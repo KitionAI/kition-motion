@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-motion-pin-key-history
+feature: motion.agent.premises
+intent: >-
+  Writes refuse deletion of a consumed key with changed, while allowing a distant insertion.
+  An effect addressed by its name refuses a proven rename with relocated.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of what the agent tools' writes rest on
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion
+      test: sdk_key_history
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-insertion-gaps
+feature: motion.agent.premises
+intent: Reordering holds the destination gap while authored property edits permit independent changes in render consumers.
+layer: gate
+dimension: collab
+source: { kind: synthetic, from: a review of what the agent tools' writes rest on, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: insertion_gaps }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-11-17"

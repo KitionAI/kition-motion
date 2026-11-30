@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-motion-pin-exact-key
+feature: motion.agent.premises
+intent: >-
+  An exact-time key edit allows an unconsumed insertion in a large key history,
+  including another agent's edit, and refuses deletion of the addressed key with changed.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of what the agent tools' writes rest on
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion
+      test: waiting_for_sdk_nearest_budget
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

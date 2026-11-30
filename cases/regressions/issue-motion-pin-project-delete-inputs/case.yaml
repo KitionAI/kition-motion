@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-motion-pin-project-delete-inputs
+feature: motion.agent.premises
+intent: Deleting a source refuses unread consumer content and preserves unrelated layer opacity.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of what the agent tools' writes rest on
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion
+      test: sdk_project_delete_inputs
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

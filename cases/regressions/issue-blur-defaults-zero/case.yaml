@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-blur-defaults-zero
+feature: motion.effect.basics
+intent: >-
+  Gaussian Blur, Fast Box Blur, Directional Blur, Sharpen and Noise start at 0. 0.3.24 had started them visible (20, 20, 30, 20, 8), which broke the motion regression baseline; an agent gives the
+  amount with effect.apply's params instead.
+layer: unit
+source:
+  kind: probe
+  from: "Kition Desktop motion regression test (effect-directional-blur default 30 != 0; effect-blur pixels)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-effects, test: effect_defaults }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"

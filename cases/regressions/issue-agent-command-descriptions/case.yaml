@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-agent-command-descriptions
+feature: motion.agent.act
+intent: >-
+  Every command's description says what that command does. Names that collide in the generator
+  gave 39 commands another command's text (`effect.apply` read "Premultiplied 8-bit RGBA pixels in
+  place.", `time.set` described a bindable's keys, `template.delete` text deletion) and `prop.set`'s
+  only repeated its own name; agents choosing commands by description were misled. No two commands share a description unless they run one handler.
+layer: unit
+source:
+  kind: probe
+  from: a review of the command descriptions
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: commands_described }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"

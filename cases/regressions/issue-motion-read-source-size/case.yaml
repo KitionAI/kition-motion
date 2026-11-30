@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-motion-read-source-size
+feature: motion.agent.premises
+dimension: [ai, collab]
+layer: gate
+intent: Layer writes sized from the layer's source item are refused after another program resizes that item, and apply after an unrelated change of it.
+since: "2026-11-17"
+source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: independent_source_size }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }

@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-motion-pin-raw-batch
+feature: motion.model.objects
+intent: >-
+  Declared raw assignments apply after an unrelated file edit, refuse another writer's
+  change of the assigned field, and preserve the outside edit.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of what the agent tools' writes rest on
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion
+      test: sdk_raw_batch
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

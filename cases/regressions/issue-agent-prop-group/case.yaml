@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-agent-prop-group
+feature: motion.agent.observe
+intent: >-
+  `prop.get` on a property group (an effect, `transform`) answers the group's children with their
+  paths and values, and a command that takes one property names the children it could have
+  meant; neither points at a tool no agent has (the answer said "use layer.tree (MCP:
+  get_layer)").
+layer: gate
+source:
+  kind: probe
+  from: agent generation runs
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      filter: property_groups_report_actionable_errors
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-11-17"
+timeout_s: 60

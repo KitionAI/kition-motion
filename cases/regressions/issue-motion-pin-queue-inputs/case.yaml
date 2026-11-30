@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-motion-pin-queue-inputs
+feature: motion.agent.premises
+intent: Output-module duplication guards the copied module and preserves unrelated opacity.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of what the agent tools' writes rest on
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion
+      test: sdk_queue_inputs
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

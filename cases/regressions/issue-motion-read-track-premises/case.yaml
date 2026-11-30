@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-motion-read-track-premises
+feature: motion.track.motion
+intent: >-
+  Tracker creation holds source dimensions used to place default regions, and tracker options
+  hold assigned settings while allowing independent edits to unrelated layer content.
+layer: gate
+source:
+  kind: synthetic
+  from: an independent reading of the command handlers
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      test: independent_visual_guard
+  - cargo-test:
+      package: kition-motion
+      test: independent_visual
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

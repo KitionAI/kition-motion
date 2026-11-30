@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-motion-pin-mask-members
+feature: motion.agent.premises
+intent: >-
+  All-mask assignments hold membership through outside and other-agent deletions, keep private
+  facts out of receipts, and allow independent geometry changes and member reordering.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of what the agent tools' writes rest on
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion
+      test: independent_masks
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

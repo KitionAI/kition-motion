@@ -1,0 +1,2488 @@
+/*
+ * The Motion editor's own layout. Interface colours, radii and type sizes come only from the
+ * theme's tokens (`--kit-*`) and Tessera's (`--kui-*`); the colours below are content (the
+ * composition's guides, the graph's axis colours), not the interface, and stay as they are.
+ */
+.kui-app {
+  /* The graph editor's X, Y and Z curves (and their legend chips). */
+  --motion-dim-x: #e5534b;
+  --motion-dim-y: #3fb950;
+  --motion-dim-z: #4c8eda;
+  /* A legend chip's letter over its curve's colour. */
+  --motion-chip-text: #ffffff;
+  /* View ▸ grid, safe areas and guides over the composition. */
+  --motion-grid: rgba(122, 156, 255, 0.45);
+  --motion-safe: rgba(255, 255, 255, 0.55);
+  --motion-guide: #33c7ff;
+  /* The viewer's rulers: their numbers below the type scale, drawn on the viewer like its guides. */
+  --motion-ruler-font: 9px;
+}
+
+.motion-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.motion-transport {
+  gap: 4px;
+  border-top: 1px solid var(--kit-border);
+  border-bottom: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  container: motion-transport / inline-size;
+}
+
+.motion-transport > * {
+  flex-shrink: 0;
+}
+
+.motion-transport-lead,
+.motion-transport-tail {
+  flex: 1 1 0;
+}
+
+.motion-timecodes {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.motion-duration {
+  margin-left: 4px;
+}
+
+/* Narrow (the Project and Properties panels both open): the meters and the frame rate keep no room while idle. */
+@container motion-transport (max-width: 1000px) {
+  /* The buttons follow the composition's name at once, so the meters and the frame rate that
+     show while playing take the room after them and nothing moves. */
+  .motion-transport-lead {
+    flex: 0 0 8px;
+  }
+
+  .motion-fps:not([data-shown]) {
+    min-width: 0;
+  }
+
+  .motion-meters[data-idle] {
+    display: none;
+  }
+}
+
+/* Narrower: New layer and Loop show their icons only (their names stay in the tooltips). */
+@container motion-transport (max-width: 760px) {
+  .motion-transport-label {
+    display: none;
+  }
+
+  .motion-fps {
+    min-width: 0;
+  }
+}
+
+/* Narrowest: the duration goes before any control. */
+@container motion-transport (max-width: 600px) {
+  .motion-duration {
+    display: none;
+  }
+}
+
+.motion-timecode {
+  margin-left: 6px;
+  font-family: var(--kit-font-mono);
+  font-size: var(--kui-font-size-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.motion-timeline {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  height: var(--motion-timeline-height, 264px);
+  overflow: hidden;
+  border-top: 1px solid var(--kit-border);
+  background: var(--kit-surface);
+  font-size: var(--kui-font-size-sm);
+}
+
+.motion-timeline-head {
+  position: sticky;
+  top: 0;
+  /* Above the rows' keyframes and bar ends scrolled under it. */
+  z-index: 7;
+  display: flex;
+  flex: none;
+  height: 28px;
+  border-bottom: 1px solid var(--kit-border);
+  background: var(--kit-surface);
+}
+
+.motion-timeline-names {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  /* The names column grows with the switch and mode columns shown (timeline/columns.ts). */
+  width: var(--motion-names-width, 320px);
+  padding: 0 12px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* A layer's name cell: a press selects, a vertical drag reorders. */
+.motion-row-names {
+  gap: 4px;
+  padding-left: 4px;
+  cursor: default;
+  user-select: none;
+  touch-action: none;
+}
+
+.motion-switches {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.motion-switch {
+  width: 22px;
+  height: 22px;
+  color: var(--kit-text-muted);
+}
+
+.motion-switch[aria-pressed='true'] {
+  color: var(--kit-primary);
+}
+
+/* A switch a camera or a light does not have: its cell is left blank. */
+span.motion-switch[data-none],
+span.motion-cell-select[aria-hidden='true'] {
+  display: inline-block;
+  flex: none;
+}
+
+/* A switch cell: no frame, the icon alone; one that is off (and has no "off" icon of its own) is faint. */
+button.motion-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kui-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+button.motion-switch:hover:not(:disabled) {
+  background: var(--kui-hover);
+}
+
+button.motion-switch:focus-visible {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: -2px;
+}
+
+.motion-switch[data-off-dim][aria-pressed='false'] {
+  opacity: 0.35;
+}
+
+.motion-column-heads .motion-cell-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The blending mode, track matte and parent drop-downs right of the layer switches. */
+.motion-mode-cells {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+}
+
+.motion-mode-cells > * {
+  flex: none;
+  width: 100px;
+  min-width: 0;
+}
+
+.motion-cell-select {
+  height: 22px;
+  padding-block: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.motion-mode-cells .motion-cell-head {
+  overflow: hidden;
+  font-size: var(--kui-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where a dragged row lands. */
+.motion-drop-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--kit-primary);
+  pointer-events: none;
+}
+
+.motion-ruler {
+  position: relative;
+  flex: 1;
+  cursor: ew-resize;
+  user-select: none;
+}
+
+/* The work area: a band along the ruler's top whose ends drag. */
+.motion-work-area {
+  position: absolute;
+  top: 0;
+  height: 6px;
+  background: var(--kit-primary-soft);
+  pointer-events: none;
+}
+
+.motion-work-handle {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: 8px;
+  height: 12px;
+  border-radius: var(--kui-radius-xs);
+  background: var(--kit-primary);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+/* Each end sits inside the band, so the composition's last frame keeps its handle in view. */
+.motion-work-handle[data-edge='end'] {
+  margin-left: -8px;
+}
+
+/* The timeline's scrollbar in time, under the tracks, while zoomed in. */
+.motion-timeline-foot {
+  display: flex;
+  flex: none;
+  border-top: 1px solid var(--kit-border);
+}
+
+.motion-timeline-foot > .kui-scrollbar {
+  flex: 1;
+  min-width: 0;
+}
+
+.motion-ruler-mark {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding-left: 4px;
+  border-left: 1px solid var(--kit-border);
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-2xs);
+  line-height: 28px;
+}
+
+.motion-playhead {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  width: 1px;
+  height: 100%;
+  background: var(--kit-primary);
+  pointer-events: none;
+}
+
+.motion-timeline-rows {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.motion-row {
+  display: flex;
+  height: 28px;
+  border-bottom: 1px solid var(--kit-border);
+  cursor: default;
+}
+
+.motion-row[data-selected='true'] {
+  background: var(--kit-primary-soft);
+}
+
+.motion-row-index {
+  width: 20px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.motion-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.motion-row-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  /* A keyframe on the first or last frame shows whole, half over the track's edge. */
+  overflow: clip;
+  overflow-clip-margin: 7px;
+}
+
+.motion-bar {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-md);
+  background: var(--kit-surface-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.motion-bar[data-dragging] {
+  cursor: grabbing;
+}
+
+.motion-bar[data-locked] {
+  cursor: default;
+}
+
+/* A bar's ends: dragged, they trim the in and out points. Under the keyframes: a keyframe on the
+   in or out point takes a press on all of it; the end still takes one above and below it. */
+.motion-bar-end {
+  position: absolute;
+  z-index: 2;
+  top: -5px;
+  bottom: -5px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.motion-bar-end[data-edge='in'] {
+  left: -1px;
+}
+
+.motion-bar-end[data-edge='out'] {
+  right: -1px;
+}
+
+.motion-bar-readout {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  transform: translateY(-50%);
+  color: var(--kit-text);
+  font-family: var(--kit-font-mono);
+  font-size: var(--kui-font-size-2xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.motion-row[data-selected='true'] .motion-bar {
+  border-color: var(--kit-primary);
+  background: var(--kit-primary-soft);
+}
+
+/* A layer's colour label: its bar's left edge, and a tint of it (Label in the layer's menu). */
+/* A stripe drawn inside (not a border): the bar's trim ends keep their place at its edges. */
+.motion-bar[style*='--motion-label'] {
+  box-shadow: inset 4px 0 0 var(--motion-label);
+  background: color-mix(in srgb, var(--motion-label) 22%, var(--kit-surface-muted));
+}
+
+.motion-row[data-selected='true'] .motion-bar[style*='--motion-label'] {
+  /* Selected: an accent ring around the bar, so a purple label never passes for the selection. */
+  box-shadow:
+    inset 4px 0 0 var(--motion-label),
+    0 0 0 1px var(--kit-primary);
+  background: color-mix(in srgb, var(--motion-label) 22%, var(--kit-primary-soft));
+}
+
+/* A label's square: in the Label menus and before a Project panel row. */
+.motion-label-swatch {
+  display: inline-block;
+  flex: none;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+}
+
+/* A label row's icon in a right-click menu: the tick (or its blank) beside the colour's square. */
+.motion-label-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.motion-label-tick {
+  display: inline-block;
+  width: 12px;
+  font-size: var(--kui-font-size-sm);
+  line-height: 1;
+  text-align: center;
+}
+
+/* The menu bar's Layer ▸ Label rows: the colour's square before the name (colours from LABEL_ROW_STYLES). */
+.kui-menu-item[data-kit-ui-id^='control:label-'] > span:last-of-type::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+  vertical-align: -2px;
+}
+
+.motion-key {
+  z-index: 3;
+  touch-action: none;
+}
+
+/* A property's keyframe, one half per side: a diamond's half (linear), an hourglass's (Bezier), a square's (hold). */
+.motion-key[data-shape='halves']::before,
+.motion-key[data-shape='halves']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 5px;
+  background: var(--kit-text-muted);
+}
+
+.motion-key[data-shape='halves']::before {
+  left: 1.5px;
+}
+
+.motion-key[data-shape='halves']::after {
+  right: 1.5px;
+}
+
+.motion-key[data-shape='halves'][aria-selected='true']::before,
+.motion-key[data-shape='halves'][aria-selected='true']::after {
+  background: var(--kit-primary);
+}
+
+.motion-key[data-in='linear']::before {
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+.motion-key[data-in='bezier']::before {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.motion-key[data-in='hold']::before {
+  clip-path: inset(1px 0 1px 1px);
+}
+
+.motion-key[data-out='linear']::after {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.motion-key[data-out='bezier']::after {
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+.motion-key[data-out='hold']::after {
+  clip-path: inset(1px 1px 1px 0);
+}
+
+/* A marquee being dragged over the tracks: the keyframes inside it are selected on release. */
+.motion-marquee {
+  position: absolute;
+  z-index: 4;
+  border: 1px solid var(--kit-primary);
+  background: var(--kit-primary-soft);
+  pointer-events: none;
+}
+
+/* A twirl: shows or hides a layer's properties, or a group's. */
+.motion-twirl {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--kit-text-muted);
+  cursor: pointer;
+}
+
+/* A property row under a twirled-open layer. */
+.motion-prop-row {
+  height: 26px;
+}
+
+.motion-prop-names {
+  gap: 4px;
+}
+
+.motion-prop-label {
+  flex: 1;
+  min-width: 60px;
+  color: var(--kit-text-muted);
+  cursor: default;
+}
+
+.motion-prop-label[aria-pressed='true'] {
+  color: var(--kit-text);
+}
+
+.motion-prop-names .motion-prop-values {
+  flex: 0 0 132px;
+  flex-wrap: nowrap;
+}
+
+/* The timeline's numbers fit inside its 26 px rows. */
+.motion-prop-names .motion-number {
+  height: 22px;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* Three numbers (a 3D layer's Anchor Point, Position, Scale, Orientation) stay on the row: a wider
+   cell, narrower fields with less padding; each shows what fits and the whole value when typed in. */
+.motion-prop-names .motion-prop-values[data-count='3'] {
+  flex-basis: 180px;
+  gap: 3px;
+}
+
+.motion-prop-names .motion-prop-values[data-count='3'] > .motion-number {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.motion-prop-names .motion-prop-values[data-count='3'] .motion-number .kui-number-field-input {
+  padding-left: 3px;
+  padding-right: 3px;
+}
+
+.motion-empty {
+  padding: 12px;
+}
+
+/* The Properties panel: resizable from its left edge, scrolling inside. */
+.motion-side {
+  position: relative;
+  min-height: 0;
+}
+
+.motion-side-body {
+  overflow-x: hidden;
+}
+
+.motion-panel-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  width: 5px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.motion-panel-edge:hover,
+.motion-panel-edge:focus-visible,
+.motion-panel-edge[data-dragging] {
+  background: var(--kit-primary-soft);
+  outline: none;
+}
+
+.motion-layer-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.motion-layer-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.motion-layer-title > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.motion-layer-type,
+.motion-many {
+  margin: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.motion-section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.motion-props {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 8px 0 12px;
+}
+
+.motion-props .motion-props {
+  padding: 0 0 0 12px;
+}
+
+.motion-prop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: 28px;
+}
+
+/* A group in the Properties panel (Tessera's Disclosure): a 26 px header row, no rule under it. */
+.motion-prop-group {
+  border-bottom: 0;
+}
+
+.motion-prop-group > .kui-disclosure-body {
+  padding: 0;
+}
+
+.motion-prop-group-toggle {
+  gap: 4px;
+  height: 26px;
+  padding: 0;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  font-weight: 400;
+}
+
+/* A section of the Properties panel (Tessera's Disclosure): a 32 px header, its title muted and semibold. */
+.motion-section > .kui-disclosure-header {
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px 0 6px;
+}
+
+.motion-section > .kui-disclosure-header > .kui-disclosure-trigger {
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+  font-weight: 600;
+}
+
+.motion-section > .kui-disclosure-body {
+  padding: 0 0 8px;
+}
+
+.motion-hidden-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A property's keyframe diamond (IconButton, 2xs). */
+.motion-key-button {
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+/* Animated: drawn in the accent colour; a keyframe at the current time fills it. */
+.motion-key-button[data-animated='true'] {
+  color: var(--kit-primary);
+}
+
+.motion-key-button[data-key-here] svg {
+  fill: currentColor;
+}
+
+.motion-key-spacer {
+  flex: none;
+  width: 24px;
+}
+
+.motion-prop-name {
+  width: 96px;
+  flex: none;
+  overflow: hidden;
+  font-size: var(--kui-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.motion-prop-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.motion-prop-values > select,
+.motion-prop-values > input,
+.motion-prop-values > .kui-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+/* A slider under its number, across the row (past the diamond). */
+.motion-prop-values[data-kind='slider'] {
+  display: contents;
+}
+
+.motion-prop-slider {
+  flex: 1 0 calc(100% - 30px);
+  margin-left: 30px;
+}
+
+.motion-prop-slider .kui-gradient-slider-label,
+.motion-prop-slider .kui-gradient-slider-value {
+  display: none;
+}
+
+.motion-prop-values > .kui-select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Rows are dense, as a properties panel's are. */
+.motion-props .kui-input,
+.motion-props .kui-select select,
+.motion-props .motion-number {
+  height: 26px;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* A property's number (Tessera's NumberField without a lead): it takes the row's room. */
+.motion-number {
+  box-sizing: border-box;
+  flex: 1;
+  height: var(--kui-control-xs);
+  font-size: var(--kui-font-size-sm);
+}
+
+.motion-number .kui-number-field-input {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.motion-number .kui-number-field-unit {
+  font-size: var(--kui-font-size-xs);
+}
+
+.motion-color-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 248px;
+  padding: 12px;
+}
+
+/* A full cache's ▾ (right after the cache button, so the two read "Cache full N/M ▾") and what it opens. */
+.kui-app .kui-status-bar > .motion-cache-full-menu {
+  min-width: 0;
+  margin-left: -6px;
+  padding: 0 6px;
+}
+
+.motion-cache-full-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 300px;
+  padding: 12px;
+}
+
+.motion-cache-full-title {
+  font-weight: 600;
+}
+
+.motion-cache-full-text {
+  margin: 0;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.motion-cache-full-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.motion-cache-full-actions > * {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+
+/* A text layer's Text section: the content box, then the character settings two by two. */
+.motion-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 8px 12px;
+}
+
+.motion-text-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A text layer always has a font: the font box has nothing to clear. */
+.motion-text-font .kui-combobox-clear {
+  display: none;
+}
+
+.motion-text-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.motion-text-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.motion-text-item[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.motion-text-stroke {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.motion-text .motion-number {
+  height: 28px;
+}
+
+/* A group straight in a section (a text layer's More). */
+.motion-section > .kui-disclosure-body > .motion-prop-group {
+  padding: 0 8px 0 12px;
+}
+
+/* A simple shape layer's controls, then its whole contents in a closed group. */
+.motion-shape {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.motion-shape-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.motion-shape > .motion-prop-group {
+  padding: 0 8px 0 12px;
+}
+
+/* Effect cards: one per applied effect, in render order. */
+.motion-effect-list-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 8px 0 8px;
+}
+
+.motion-effect-none {
+  margin: 0 4px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.motion-effect-slot[data-drop] {
+  box-shadow: 0 -2px 0 var(--kit-primary);
+}
+
+.motion-effect-slot:empty[data-drop] {
+  height: 2px;
+}
+
+.motion-effect-card {
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  outline: none;
+}
+
+.motion-effect-card[data-selected] {
+  border-color: var(--kit-primary);
+}
+
+.motion-effect-card:focus-visible {
+  box-shadow: 0 0 0 2px var(--kit-primary-soft);
+}
+
+.motion-effect-card[data-enabled='false'] .motion-effect-title {
+  color: var(--kit-text-muted);
+  text-decoration: line-through;
+}
+
+.motion-effect-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 4px 0 2px;
+}
+
+.motion-effect-grip {
+  display: inline-flex;
+  color: var(--kit-text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.motion-effect-list-cards[data-dragging] .motion-effect-grip {
+  cursor: grabbing;
+}
+
+.motion-effect-toggle {
+  gap: 4px;
+  height: 28px;
+  padding: 0 2px;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  font-weight: 600;
+}
+
+.motion-effect-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.motion-effect-switch {
+  flex: none;
+  margin: 0 4px;
+}
+
+.motion-effect-card > .kui-disclosure-body {
+  padding: 0 0 8px;
+}
+
+.motion-effect-card > .kui-disclosure-body > .motion-props {
+  padding: 0 6px 0 4px;
+}
+
+.kui-spin {
+  animation: kui-spin 1s linear infinite;
+}
+
+@keyframes kui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The canvas's scrollbars, over its right and bottom edges; there only while the content is longer than the view. */
+.motion-scrollbars {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.motion-scrollbars > .kui-scrollbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.motion-scrollbars > .kui-scrollbar[aria-orientation='horizontal'] {
+  top: auto;
+  left: 0;
+}
+
+/* Both: each stops short of the corner they share. */
+.motion-scrollbars[data-both] > .kui-scrollbar[aria-orientation='vertical'] {
+  bottom: 14px;
+}
+
+.motion-scrollbars[data-both] > .kui-scrollbar[aria-orientation='horizontal'] {
+  right: 14px;
+}
+
+/* The editor's dialogs: fields one under another, pairs side by side. */
+.motion-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 360px;
+}
+
+.motion-form-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.motion-form-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A field's unit (每秒, per second) stays on one line beside it. */
+.motion-form-input > .kui-muted {
+  flex: none;
+  white-space: nowrap;
+}
+
+.motion-swatch {
+  flex: none;
+}
+
+/* The composition switcher beside New layer: the active composition's name. */
+.motion-comp-switcher {
+  max-width: 220px;
+  /* Its name stays readable however narrow the transport is. */
+  min-width: 96px;
+}
+
+/* Find Effect: the matches under the search field, scrolling (Tessera's SuggestionList). */
+.motion-effect-find {
+  width: 480px;
+}
+
+.motion-effect-list {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+/* An effect's row: its name (and category), its one-line description, its star; clear of the list's scroll bar. */
+.motion-effect-option {
+  padding-right: 12px;
+}
+
+.motion-effect-name {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The description wraps to two lines (the whole of it is the row's hover text). */
+.motion-effect-option .kui-list-description {
+  white-space: normal;
+}
+
+.motion-effect-about {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--kui-font-size-xs);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.motion-effect-star {
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+/* A favourite: the star filled, in the warning colour, without the pressed tint. */
+.motion-effect-star.kui-icon-button[aria-pressed='true'] {
+  background: transparent;
+  color: var(--kui-warning);
+}
+
+.motion-effect-star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* The splitter between the composition and the timeline: dragged, it sets the timeline's height. */
+/* The bar between the viewer and the timeline: a visible grip in its middle, dragged up or down. */
+.motion-splitter {
+  flex: none;
+  box-sizing: border-box;
+  height: 6px;
+  position: relative;
+  z-index: 6;
+  border-top: 1px solid var(--kit-border);
+  background: var(--kit-surface);
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.motion-splitter::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  width: 40px;
+  height: 3px;
+  margin-left: -20px;
+  border-radius: var(--kui-radius-xs);
+  background: var(--kit-text-muted);
+  opacity: 0.7;
+}
+
+.motion-splitter:hover,
+.motion-splitter:focus-visible,
+.motion-splitter[data-dragging] {
+  background: var(--kit-primary-soft);
+  outline: none;
+}
+
+/* The Project panel, left of the composition: its items, a header with Import and New Composition, and its right edge to drag. */
+.motion-project {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--kit-border);
+}
+
+/* Its header (Tessera's Panel header): the title in the text colour, Import, New Folder and New Composition at its end. */
+.motion-project > .kui-panel-header,
+.motion-queue > .kui-panel-header {
+  flex: none;
+  gap: 2px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--kit-border);
+  color: var(--kit-text);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.motion-project-title {
+  font-weight: 600;
+}
+
+/* The body holds the list (Tessera's TreeView), which scrolls. */
+.motion-project-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.motion-project-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+
+.motion-project-row {
+  padding-right: 8px;
+  border-radius: 0;
+}
+
+.motion-project-row .kui-list-lead {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.motion-project-row .kui-list-lead > svg {
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+.motion-project-row[aria-current] .motion-project-name {
+  font-weight: 600;
+}
+
+.motion-project-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.motion-project-detail {
+  flex: none;
+  font-size: var(--kui-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.motion-panel-edge[data-side='right'] {
+  right: 0;
+  left: auto;
+}
+
+/* Footage or a project item dragged over the composition or the timeline. */
+.motion-main[data-drop] {
+  outline: 2px dashed var(--kit-primary);
+  outline-offset: -2px;
+}
+
+/* A marker: a small flag along the ruler (the composition's) or a layer's row, its name beside it. */
+.motion-marker {
+  position: absolute;
+  bottom: 0;
+  z-index: 3;
+  width: 9px;
+  height: 11px;
+  margin-left: -4px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.motion-marker::before {
+  position: absolute;
+  inset: 0;
+  background: var(--kit-primary);
+  clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
+  content: '';
+}
+
+.motion-marker[data-kind='layer'] {
+  top: 2px;
+  bottom: auto;
+}
+
+.motion-marker[data-kind='layer']::before {
+  background: var(--kit-text-muted);
+}
+
+.motion-marker[aria-selected='true']::before {
+  background: var(--kit-text);
+}
+
+.motion-marker-label {
+  position: absolute;
+  top: -1px;
+  left: 11px;
+  font-size: var(--kui-font-size-2xs);
+  line-height: 11px;
+  color: var(--kit-text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The comps the person went into, before the composition switcher. */
+.motion-comp-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.motion-comp-crumb {
+  display: inline-flex;
+  align-items: center;
+}
+
+.motion-export-busy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.motion-export-bar {
+  height: 6px;
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface-muted);
+  overflow: hidden;
+}
+
+.motion-export-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--kit-primary);
+  transition: width 0.1s linear;
+}
+
+/* The timeline's Graph button (Button, 3xs), beside "Layers" in its head; the column menu's button after it. */
+.motion-graph-toggle {
+  flex: none;
+  margin-left: auto;
+}
+
+.motion-columns-button {
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+/* The graph editor, in place of the layer rows: the curves' names on the left, the plot over the tracks. */
+.motion-graph {
+  display: flex;
+  height: calc(100% - 28px);
+  min-height: 120px;
+}
+
+.motion-graph-names {
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: 6px;
+  overflow-y: auto;
+  border-right: 1px solid var(--kit-border);
+}
+
+.motion-graph-empty {
+  margin: 12px;
+}
+
+.motion-graph-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.motion-graph-legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.motion-graph-legend-name.kui-button {
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 0 2px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+}
+
+.motion-graph-legend-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.motion-graph-legend li[data-scale] .motion-graph-legend-name {
+  color: var(--kit-text);
+  font-weight: 600;
+}
+
+/* The graph's layer picker, above its tools: the timeline's layer rows are hidden while it is open. */
+.motion-graph-layer {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+/* The graph's tools above its list: value or speed, and fit all. */
+.motion-graph-tools {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.motion-graph-tools {
+  align-items: center;
+}
+
+.motion-graph-box {
+  fill: var(--kit-primary-soft);
+  stroke: var(--kit-primary);
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+
+.motion-graph-chip {
+  flex: none;
+  min-width: 14px;
+  height: 14px;
+  border-radius: var(--kui-radius-sm);
+  color: var(--motion-chip-text);
+  font-size: var(--kui-font-size-2xs);
+  line-height: 14px;
+  text-align: center;
+}
+
+.motion-graph-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.motion-graph-plot svg {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.motion-graph-grid line {
+  stroke: var(--kit-border);
+}
+
+.motion-graph-grid text {
+  fill: var(--kit-text-muted);
+  font-size: var(--kui-font-size-2xs);
+}
+
+.motion-graph-playhead {
+  stroke: var(--kit-primary);
+}
+
+.motion-graph-curve polyline {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.motion-graph-curve[data-dim='x'] { --motion-dim: var(--motion-dim-x); }
+.motion-graph-curve[data-dim='y'] { --motion-dim: var(--motion-dim-y); }
+.motion-graph-curve[data-dim='z'] { --motion-dim: var(--motion-dim-z); }
+.motion-graph-curve[data-dim='one']:not([style]) { --motion-dim: var(--kit-primary); }
+.motion-graph-chip[data-dim='x'] { background: var(--motion-dim-x); }
+.motion-graph-chip[data-dim='y'] { background: var(--motion-dim-y); }
+.motion-graph-chip[data-dim='z'] { background: var(--motion-dim-z); }
+.motion-graph-chip[data-dim='one'] { background: var(--motion-dim, var(--kit-primary)); }
+
+.motion-graph-curve polyline {
+  stroke: var(--motion-dim);
+}
+
+.motion-graph-key {
+  fill: var(--kit-surface);
+  stroke: var(--motion-dim);
+  stroke-width: 1.5;
+  cursor: move;
+}
+
+.motion-graph-key[aria-selected='true'] {
+  fill: var(--motion-dim);
+}
+
+.motion-graph-handle line {
+  stroke: var(--kit-text-muted);
+}
+
+.motion-graph-handle circle {
+  fill: var(--kit-surface);
+  stroke: var(--kit-text);
+  cursor: pointer;
+}
+
+/* View's rulers, guides, grid and safe areas over the composition (CanvasGuides.tsx). */
+.motion-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.motion-guides > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.motion-grid-line {
+  stroke: var(--motion-grid);
+  stroke-width: 1;
+}
+
+.motion-safe {
+  fill: none;
+  stroke: var(--motion-safe);
+  stroke-dasharray: 4 3;
+}
+
+.motion-guide-line {
+  stroke: var(--motion-guide);
+  stroke-width: 1;
+}
+
+.motion-guide-grab {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  cursor: row-resize;
+  pointer-events: auto;
+}
+
+.motion-guide-grab[data-vertical] {
+  right: auto;
+  cursor: col-resize;
+}
+
+.motion-guide-grab:not([data-vertical]) {
+  bottom: auto;
+}
+
+.motion-ruler-bar {
+  position: absolute;
+  overflow: hidden;
+  background: var(--kit-surface);
+  border-color: var(--kit-border);
+  border-style: solid;
+  border-width: 0;
+  color: var(--kit-text-muted);
+  font-size: var(--motion-ruler-font);
+  pointer-events: auto;
+}
+
+.motion-ruler-bar[data-side='top'] {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  border-bottom-width: 1px;
+  cursor: row-resize;
+}
+
+.motion-ruler-bar[data-side='left'] {
+  top: 18px;
+  left: 0;
+  bottom: 0;
+  width: 18px;
+  border-right-width: 1px;
+  cursor: col-resize;
+}
+
+.motion-ruler-bar > span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.motion-ruler-bar[data-side='top'] > span {
+  top: 2px;
+  padding-left: 2px;
+  border-left: 1px solid var(--kit-text-muted);
+  line-height: 14px;
+}
+
+.motion-ruler-bar[data-side='left'] > span {
+  left: 0;
+  padding-top: 2px;
+  border-top: 1px solid var(--kit-text-muted);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  transform-origin: center;
+}
+
+/* View ▸ Resolution in the status bar, beside the composition's summary. */
+.motion-resolution {
+  width: auto;
+  min-width: 0;
+  height: 22px;
+  margin-right: 8px;
+  padding-block: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* A property's expression on the row under it (ExpressionRow.tsx): its switch, its text, its error. */
+.motion-row.motion-expr-row {
+  height: auto;
+  min-height: 30px;
+  align-items: stretch;
+}
+
+.motion-expr-names {
+  align-items: center;
+}
+
+.motion-expr-switch,
+.motion-expr-remove {
+  flex: none;
+}
+
+.motion-expr-switch {
+  font-family: var(--kit-font-mono);
+  font-weight: 600;
+}
+
+.motion-expr-remove {
+  margin-left: auto;
+}
+
+.motion-expr-track {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 6px;
+}
+
+.motion-expr-field {
+  position: relative;
+  width: 100%;
+  min-height: 22px;
+  /* As tall as its rows (the field's own fixed height would hide them); a person may make it taller. */
+  height: auto;
+  padding: 0 8px;
+  resize: vertical;
+  font-family: var(--kit-font-mono);
+  font-size: var(--kui-font-size-sm);
+  line-height: 1.4;
+  /* The error's line shows through from behind it. */
+  background: transparent;
+}
+
+/* The pick-whip and the function menu beside the expression's text. */
+.motion-expr-edit {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.motion-expr-whip {
+  flex: none;
+  color: var(--kit-text-muted);
+  touch-action: none;
+}
+
+.motion-expr-whip:hover:not(:disabled) {
+  color: var(--kit-text);
+}
+
+.motion-expr-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--kit-radius-control);
+}
+
+/* The line an expression error is on, behind the field's text. */
+.motion-expr-line {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  height: 1.4em;
+  font-size: var(--kui-font-size-sm);
+  background: color-mix(in srgb, var(--kit-danger) 22%, transparent);
+  pointer-events: none;
+}
+
+/* A pick-whip being dragged: a line from its handle to the pointer, and the row it would link to. */
+.motion-whip-line {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+.motion-whip-line line {
+  stroke: var(--kit-primary);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.motion-row[data-pick-over] {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: -2px;
+}
+
+.motion-expr-error {
+  color: var(--kui-danger-strong);
+  font-size: var(--kui-font-size-sm);
+  /* A headline and, under it, the engine's own words when the editor has none for them. */
+  white-space: pre-line;
+}
+
+.motion-expr-result {
+  font-size: var(--kui-font-size-sm);
+}
+
+/* What an input method is composing on the canvas, until it is committed (App.tsx). */
+.motion-preedit {
+  position: absolute;
+  z-index: 20;
+  min-width: 8px;
+  padding: 2px 6px;
+  border: 1px solid var(--kit-primary);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  text-decoration: underline;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/*
+ * The status bar never wraps: its controls keep their size, the tool's hint gives way first (cut
+ * short, the whole text in its tooltip), then the composition's summary.
+ */
+.kui-app .kui-status-bar {
+  overflow: hidden;
+}
+
+.kui-app .kui-status-bar > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.kui-app .kui-status-bar > .motion-summary {
+  /* The first to give way when the bar is full (before the tool's hint and the readout). */
+  flex-shrink: 20;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What the active tool says, in the status bar: one line, cut short when the bar is narrow. */
+.kui-app .kui-status-bar > .motion-tool-status {
+  /* Its own width first (the spacer after it takes what is left), shrinking with an ellipsis only
+     once the readout and the summary have given way. */
+  flex: 0 0.001 auto;
+  min-width: 3em;
+  overflow: hidden;
+  color: var(--kit-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Align section: what to align to, then a row of align buttons and one of distribute buttons. */
+.motion-align {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 12px 4px;
+}
+
+.motion-align-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.motion-align-row > .kui-muted {
+  flex: 0 0 64px;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* The Character and Paragraph headings, their switches (pressed, not, or half-pressed for mixed), and a field with a toggle beside it. */
+.motion-text-heading {
+  margin: 4px 0 0;
+  font-size: var(--kui-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.motion-text-scope {
+  margin: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.motion-text-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.motion-text-toggle {
+  border: 1px solid transparent;
+  color: var(--kit-text-muted);
+}
+
+.motion-text-toggle[aria-pressed='true'] {
+  color: var(--kit-primary);
+}
+
+/* Mixed (the selected characters differ): a dashed edge. */
+.motion-text-toggle[aria-pressed='mixed'] {
+  border-color: var(--kit-border);
+  border-style: dashed;
+  color: var(--kit-text);
+}
+
+.motion-text-pair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Several layers' colours differ: a striped sample, not SwatchButton's "no colour" stroke. */
+.motion-swatch[data-mixed] .kui-swatch-button-sample {
+  background: repeating-linear-gradient(45deg, var(--kit-surface) 0 4px, var(--kit-border) 4px 8px);
+}
+
+.motion-number[data-mixed] .kui-number-field-input::placeholder {
+  color: var(--kit-text-muted);
+}
+
+/* A group's header: its twirl and name, then (a shape item's) Add menu and buttons at the right. */
+.motion-prop-group-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.motion-prop-group-head > .motion-prop-group-toggle {
+  flex: 1;
+  min-width: 0;
+}
+
+.motion-item-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.motion-item-actions .kui-icon-button,
+.motion-prop-group-head > .kui-icon-button {
+  width: 22px;
+  height: 22px;
+}
+
+.motion-prop-group[data-off] > .motion-prop-group-head > .motion-prop-group-toggle {
+  opacity: 0.5;
+}
+
+/* A gradient's stops: Tessera's GradientStops (the bar and the markers under it), the picked stop's fields. */
+.motion-gradient {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.motion-gradient-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The preview's frame cache: a thin bar along the ruler's foot over the kept frames. */
+.motion-cache-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  pointer-events: none;
+}
+
+/* Green, unlike the playhead and the work area (the theme's primary colour): frames ready to play. */
+.motion-cache-run {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: var(--kui-success);
+  opacity: 0.9;
+}
+
+/* View ▸ Region of Interest: the region drawn and outlined over the picture. */
+.motion-roi {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  outline: none;
+}
+
+.motion-roi[data-drawing] {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.motion-roi > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.motion-roi-box {
+  fill: none;
+  stroke: var(--kit-primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+/* The playback frame rate and the frame cache's size beside the transport's buttons. */
+.motion-fps {
+  /* Room for "28.7 / 30 帧/秒" kept while stopped: the buttons before it stay where they are. */
+  display: inline-block;
+  min-width: 11em;
+  font-size: var(--kui-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A switch button in the transport and the status bar (Loop, Skip frames, Region, Draw mask): pressed while on. */
+.kui-app .motion-toggle[aria-pressed='true'] {
+  border-color: var(--kit-primary);
+  background: var(--kit-primary-soft);
+  color: var(--kit-primary);
+}
+
+.kui-app .motion-toggle {
+  border: 1px solid transparent;
+}
+
+/* A layer style in the Properties panel: its on/off and remove buttons beside its group's head. */
+.motion-style {
+  position: relative;
+}
+
+.motion-style[data-off] > .motion-prop-group {
+  opacity: 0.55;
+}
+
+.motion-style-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  /* Clear of the panel's scroll bar. */
+  padding-right: 14px;
+  margin-bottom: -28px;
+  pointer-events: none;
+}
+
+.motion-style-actions > * {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+}
+
+/* A row of buttons in a section (Time: remap, freeze, reverse). */
+.motion-section-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+/* A text animator in the Properties panel: its name, Add and Remove menus, then its groups. */
+.motion-animator {
+  margin-top: 6px;
+  border-top: 1px solid var(--kit-border);
+  padding-top: 4px;
+}
+
+.motion-animator-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.motion-animator-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Two or three numbers side by side keep room for a sign and three digits (-100). */
+.motion-prop-values > .motion-number {
+  min-width: 52px;
+}
+
+/* A column header that turns a composition switch on and off: a button, pressed while on. */
+.motion-comp-switch {
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  cursor: pointer;
+}
+
+.motion-comp-switch[aria-pressed='true'] {
+  border-color: var(--kit-primary);
+  background: var(--kit-primary-soft);
+  color: var(--kit-primary);
+}
+
+/* A shape group's quick settings when the layer has several items: its name over them. */
+.motion-shape-quick {
+  margin-bottom: 6px;
+}
+
+.motion-shape-quick-name {
+  display: block;
+  padding: 2px 0;
+  font-size: var(--kui-font-size-xs);
+}
+
+/* A property's name in the Properties panel selects it (as on the timeline): shown selected. */
+.motion-prop-name[role='button'] {
+  cursor: pointer;
+}
+
+.motion-prop-name[data-selected] {
+  color: var(--kit-primary);
+}
+
+/* The split between the layer names (with their columns) and the tracks: drag it, double-click resets it. */
+.motion-timeline-head .motion-timeline-names {
+  position: relative;
+}
+
+.motion-names-split {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  z-index: 2;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* Its grip: a line down the split with three dots in the middle, seen without hovering. */
+.motion-names-split::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  border-radius: 1px;
+  background: var(--kit-text-muted);
+  opacity: 0.55;
+}
+
+.motion-names-split::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 3px;
+  height: 13px;
+  margin-top: -6px;
+  background: radial-gradient(circle, var(--kit-text) 1.2px, transparent 1.4px) 0 0 / 3px 5px repeat-y;
+}
+
+.motion-names-split:hover,
+.motion-names-split[data-dragging] {
+  background: var(--kit-primary-soft);
+}
+
+.motion-names-split:hover::before,
+.motion-names-split[data-dragging]::before {
+  background: var(--kit-primary);
+}
+
+/* The text animators: inset like the section's other rows, their buttons clear of the panel's scroll bar. */
+.motion-animators {
+  padding: 0 14px 0 12px;
+}
+
+/* The source time a time remapping shows now, as a timecode under its value. */
+.motion-remap-time {
+  align-self: flex-end;
+  font-size: var(--kui-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A text animator's parts, flat under its head: what it animates, then its selectors. */
+.motion-animator-part-name {
+  display: block;
+  padding: 2px 0;
+  font-size: var(--kui-font-size-xs);
+}
+
+.motion-animator-part > .motion-props {
+  padding-left: 0;
+}
+
+/* The next step after adding an animator, in one short line under it. */
+.motion-animator-hint {
+  margin: 4px 0 2px;
+  font-size: var(--kui-font-size-xs);
+  line-height: 1.4;
+}
+
+/* The left column: the Project panel and, under it, the Render Queue. */
+.motion-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.motion-sidebar > .motion-project {
+  flex: 1 1 60%;
+  width: auto !important;
+}
+
+.motion-project-search {
+  flex: none;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.motion-project-search input {
+  width: 100%;
+}
+
+.motion-project-list[data-drop],
+.motion-project-row[data-drop] {
+  outline: 1px dashed var(--kit-primary);
+  outline-offset: -1px;
+  background: var(--kit-primary-soft);
+}
+
+.motion-project-row[data-missing] .motion-project-name {
+  color: var(--kui-danger-strong);
+  font-style: italic;
+}
+
+/* The selected item's details under the list. */
+.motion-project-info {
+  flex: none;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--kit-border);
+  font-size: var(--kui-font-size-xs);
+}
+
+.motion-project-info-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 4px;
+}
+
+.motion-project-info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 0;
+}
+
+.motion-project-info dl > div {
+  display: contents;
+}
+
+.motion-project-info dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The Render Queue panel: its jobs, each with its buttons, details and progress. */
+.motion-queue {
+  display: flex;
+  flex: 1 1 40%;
+  flex-direction: column;
+  min-height: 140px;
+  border-top: 1px solid var(--kit-border);
+  border-right: 1px solid var(--kit-border);
+}
+
+.motion-queue-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* Clear of the scroll bar: WebKit gives a press there to the scroller. */
+  padding: 0 16px 0 0;
+}
+
+.motion-queue-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px 6px 8px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.motion-queue-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.motion-queue-comp {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.motion-queue-tools {
+  display: inline-flex;
+  flex: none;
+}
+
+/* The job's buttons, under its name, lined up with it (past the box and the number). */
+.motion-queue-tools-line {
+  padding-left: 18px;
+}
+
+.motion-queue-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Render, Stop and Stop All: under the title, the whole column's width. */
+.motion-queue-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+/* Stop reads as a stop button: a filled square, in the warning colour. */
+.kui-app .motion-queue-stop {
+  color: var(--kit-danger);
+}
+
+.motion-queue-stop svg {
+  fill: currentColor;
+}
+
+/* A job's destination folder, on a line of its own (a new job takes the one used last). */
+.motion-queue-folder {
+  font-size: var(--kui-font-size-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.motion-queue-detail,
+.motion-queue-status {
+  font-size: var(--kui-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.motion-queue-status[data-state='failed'],
+.motion-queue-status[data-state='unsupported'] {
+  color: var(--kui-danger-strong);
+}
+
+/* The transport's audio meters while it plays (Tessera's LevelMeter, bare): left over right, -60 dB to 0 dB, with a hold mark. */
+.motion-meters {
+  display: inline-block;
+  flex: none;
+  width: 64px;
+  height: 18px;
+  margin: 0 6px;
+}
+
+.motion-meters[data-idle] {
+  visibility: hidden;
+}
+
+/* An audio layer's waveform row (LL): its sound from in point to out point. */
+.motion-waveform {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  height: calc(100% - 4px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.motion-waveform polygon {
+  fill: var(--kit-primary);
+  opacity: 0.75;
+}
+
+.motion-waveform line {
+  stroke: var(--kit-primary);
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.motion-wave-row .motion-row-track {
+  height: 40px;
+}
+
+.motion-wave-row {
+  min-height: 40px;
+}
+
+/* The status bar's readout of the position and colour under the pointer. */
+.kui-app .kui-status-bar > .motion-info {
+  /* Gives way (cut at its end) before the tool's hint does; its position stays readable. */
+  flex: 0 1000 auto;
+  min-width: 5.5em;
+  overflow: hidden;
+}
+
+.motion-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--kui-font-size-xs);
+  white-space: nowrap;
+}
+
+.motion-info-swatch {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+}
+
+/* A switch column's head as a short name (Columns ▸ Column names as text). */
+.motion-column-short {
+  font-size: var(--kui-font-size-2xs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* The shape Add menu's search field, at its top. */
+.motion-add-search {
+  padding: 4px 6px;
+}
+
+.motion-add-search input {
+  width: 100%;
+  min-width: 180px;
+}
+
+.motion-add-none {
+  margin: 4px 10px;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* The graph editor's legend: show or hide a curve (eye), show it alone (solo). */
+.motion-graph-legend-eye {
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+/* A shown curve's eye: plain text colour, not the pressed tint (only a solo is tinted). */
+.motion-graph-legend-eye.kui-icon-button[data-testid^='motion-graph-eye-'][aria-pressed='true'] {
+  background: transparent;
+  color: var(--kit-text);
+}
+
+.motion-graph-legend li[data-hidden] .motion-graph-legend-name {
+  opacity: 0.5;
+}
+
+/* The viewer and, with View ▸ Two Views, a second 3D view beside it. */
+.motion-views {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.motion-views > .kui-canvas-region {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.motion-second-view {
+  position: relative;
+  display: flex;
+  /* Its width (flex-basis) is set by its divider: about 28–32 % of the window by default. */
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-width: 200px;
+  border-left: 1px solid var(--kit-border);
+  background: var(--kit-surface);
+}
+
+/* The bar on the second view's left edge: dragged left or right it sets the view's width. */
+.motion-second-divider {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.motion-second-divider::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 3px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: var(--kui-radius-xs);
+  background: var(--kit-text-muted);
+  opacity: 0.7;
+}
+
+.motion-second-divider:hover,
+.motion-second-divider:focus-visible {
+  background: color-mix(in srgb, var(--kit-primary) 45%, transparent);
+  outline: none;
+}
+
+.motion-second-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+/* The picture on the viewer's own background, over the pane's whole height. */
+.motion-second-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--kit-canvas);
+}
+
+.motion-second-note {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  font-size: var(--kui-font-size-xs);
+  pointer-events: none;
+}
+
+.motion-second-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}

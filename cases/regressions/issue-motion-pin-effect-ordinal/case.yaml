@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-motion-pin-effect-ordinal
+feature: motion.agent.premises
+intent: An effect ordinal refuses when an earlier deletion redirects its recipient, and accepts an unrelated edit.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of what the agent tools' writes rest on
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion
+      test: sdk_effect_ordinal
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

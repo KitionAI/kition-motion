@@ -1,0 +1,16 @@
+[package]
+name = "kition-motion-opusenc"
+description = "Pure-Rust Opus encoder (SILK NB/MB/WB, hybrid SWB/FB and CELT FB modes, 48 kHz, 20 ms; OpusHead) for WebM export audio, written from the public specifications (RFC 6716, RFC 7845)"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+kition-film-opus = { workspace = true }

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-keys-select-unknown-params
+feature: motion.keys.select
+intent: >-
+  keyframe.select rejects an unknown or misspelled parameter (`times`, a top-level `layer` or `path`)
+  and a missing `keys` list with invalid params naming the accepted keys, instead of answering 0
+  and leaving the next keyframe command disabled; `keys: []` still clears the selection.
+layer: unit
+source:
+  kind: probe
+  from: an agent's promo run (keyframe.select {layer, path, times} answered 0, then keyframe.velocity failed)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: "commands::prop::select_keys_param_tests" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"
