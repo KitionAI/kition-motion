@@ -78,26 +78,26 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 
 # media codecs + containers: Kition Film's pure-Rust crates, pinned to a revision.
 # Only `crates/media/media`, `crates/formats/export` and `crates/formats/interchange` may depend on these.
-kition-film-codecs = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-media = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-frame = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-color = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-time = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
+kition-film-codecs = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-media = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-frame = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-color = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-time = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
 # encoders + muxer (crates/formats/export)
-kition-film-h264enc = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-prores = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-aac = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-isobmff = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
+kition-film-h264enc = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-prores = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-aac = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-isobmff = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
 # decoder used as the round-trip oracle of kition-motion-opusenc (crates/formats/export dev-dependency)
-kition-film-opus = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-vp9 = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
+kition-film-opus = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-vp9 = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
 # decoders used as the round-trip oracles of kition-motion-hevcenc / kition-motion-av1enc (dev-dependencies only)
-kition-film-hevc = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-av1 = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
+kition-film-hevc = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-av1 = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
 # timeline interchange (EDL, FCP7 XML, FCPXML, OTIO) for editing-app interop (crates/formats/interchange only)
-kition-film-interchange = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-project = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
-kition-film-geom = { git = "https://github.com/KitionAI/kition-film", rev = "89f6002cc88d92882359b11a0c945451c503dfa0" }
+kition-film-interchange = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-project = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
+kition-film-geom = { git = "https://github.com/KitionAI/kition-film", rev = "58d9701021b485dbb5e258c55769f5816e582d5e" }
 
 # Local co-development against a Kition Film checkout next to this repo: uncomment.
 # [patch."https://github.com/KitionAI/kition-film"]
