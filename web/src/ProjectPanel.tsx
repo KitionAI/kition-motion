@@ -256,8 +256,11 @@ export function ProjectPanel({
     choose([reveal.item])
     setActiveRow(String(reveal.item))
     if (reveal.rename && !readOnly) {
-      // As the header's New Folder button: the new folder's name is ready to type over.
-      renameWhenShown.current = reveal.item
+      // As the header's New Folder button: the new folder's name is ready to type over. Its row may
+      // show already (the summary with it came first): then no change of rows follows to start it.
+      const shown = search === '' ? rows.find((row) => row.item.id === reveal.item)?.item : undefined
+      if (shown) rename(shown)
+      else renameWhenShown.current = reveal.item
       return
     }
     requestAnimationFrame(() => {
