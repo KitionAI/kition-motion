@@ -88,7 +88,8 @@ async function snapshot({ page, kit }) {
   const render = `${await kit.getByTestId('motion-export').getAttribute('aria-label')} ${await kit.getByTestId('motion-export').isDisabled()}`
   const d = inspected.details ?? {}
   const layers = (d.info?.layers ?? []).map((layer) => `${layer.id}:${layer.name}:${layer.selected}:${JSON.stringify(layer.switches)}`).join('|')
-  return { revision: inspected.revision, comp: JSON.stringify(d.comp), time: d.time, layers, enabled, files, view, play, render }
+  const find = await kit.getByTestId('motion-find-bar').count()
+  return { revision: inspected.revision, comp: JSON.stringify(d.comp), time: d.time, layers, enabled, files, view, play, render, find }
 }
 const changes = (a, b) => Object.keys(a).filter((key) => a[key] !== b[key])
 const errorToasts = (kit) => kit.locator('.kui-toast[data-level="error"]').count()
@@ -331,6 +332,14 @@ async function finishDialog(ctx, leaf, state) {
     const back = (await details()).info.layers.find((each) => each.id === layer.id)
     if (Math.abs(back.out - layer.out) > 1e-3) throw new Error('undo did not restore the length')
     return `stretched to 200 % (${was.toFixed(2)} s → ${now.toFixed(2)} s) holding the in point; undo restored it`
+  }
+  if (await field('motion-properties').count()) {
+    const text = await field('motion-properties').innerText()
+    if (!/Compositions/.test(text)) throw new Error(`Properties… shows no facts: ${text.slice(0, 120)}`)
+    await page.keyboard.press('Escape')
+    await settled(page, async () => !(await dialogOpen(kit)))
+    if (await dialogOpen(kit)) throw new Error('the Properties dialog stayed open')
+    return 'showed the project\'s facts'
   }
   if (await field('motion-export-dialog').count()) {
     const movies = async () => (await page.evaluate(() => [...window.devHost.files.keys()])).filter((name) => name.endsWith('.mp4'))

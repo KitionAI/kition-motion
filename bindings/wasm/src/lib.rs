@@ -1292,6 +1292,7 @@ impl KitDocument for MotionDocument {
                 }
                 .with_kit_schema()
                 .typed_from(param_types())
+                .with_export_schema()
             })
             .collect();
         for command in &mut commands {
@@ -1331,10 +1332,6 @@ impl KitDocument for MotionDocument {
                 "transition.iris" => &["center"],
                 _ => &[],
             };
-        }
-        if let (Some(command), Ok(schema)) = (commands.iter_mut().find(|command| command.id == EXPORT), serde_json::from_str::<Value>(EXPORT_SCHEMA))
-        {
-            command.schema = Some(schema);
         }
         kition_kit::files::declare(&mut commands, files::FILES);
         commands.push(render::command());
@@ -1615,6 +1612,22 @@ fn param_types() -> &'static serde_json::Map<String, serde_json::Value> {
 /// table wins over a type the SDK guessed from a key's name (`size` is a number there; a shape's
 /// `size` is `[w, h]`, agent runs), never over one the notation spells out (an enum or a choice
 /// of types).
+/// `file.export`'s schema is [`EXPORT_SCHEMA`], set before the id, place and object passes.
+trait WithExportSchema {
+    fn with_export_schema(self) -> Self;
+}
+
+impl WithExportSchema for KitCommand {
+    fn with_export_schema(mut self) -> Self {
+        if self.id == EXPORT
+            && let Ok(schema) = serde_json::from_str::<Value>(EXPORT_SCHEMA)
+        {
+            self.schema = Some(schema);
+        }
+        self
+    }
+}
+
 trait TypedFrom {
     fn typed_from(self, types: &serde_json::Map<String, serde_json::Value>) -> Self;
 }

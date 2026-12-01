@@ -275,13 +275,13 @@ try {
   await kit.getByTestId('motion-cache-ahead').click()
   await h.until(async () => (await kit.getByTestId('motion-cache-ahead').textContent()) === '后台缓存')
 
-  // 12. Export says 完整 and 二分之一, as the Render Queue does.
+  // 12. Export's scopes use the Render Queue's words (the whole composition, the work area).
   await kit.getByTestId('motion-menu-File').click()
   await kit.locator('[role=menu] [data-testid="motion-cmd-file.export"]').first().click()
-  await kit.getByTestId('motion-export-size').waitFor()
-  const sizes = await kit.getByTestId('motion-export-size').locator('option').allTextContents()
-  const ranges = await kit.getByTestId('motion-export-range').locator('option').allTextContents()
-  h.step('Export’s sizes and range use the Render Queue’s words', sizes.some((each) => each.startsWith('完整')) && sizes.some((each) => each.startsWith('二分之一')) && ranges.some((each) => each.startsWith('工作区域')), `${sizes.join(' | ')} / ${ranges.join(' | ')}`)
+  await kit.getByTestId('motion-export-dialog').waitFor()
+  await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
+  const ranges = (await kit.getByTestId('motion-export-dialog-scope').textContent()) ?? ''
+  h.step('Export’s range uses the Render Queue’s words', ranges.includes('整个合成') && ranges.includes('工作区域'), ranges)
   await kit.getByTestId('motion-export-dialog-cancel').click()
 
   // 13. F11 is the browser's: the view stays.

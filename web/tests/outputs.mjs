@@ -29,7 +29,8 @@ async function exportAs(format, scope, fill = async () => {}) {
 
 /** The scale row at half size (a custom scale of 0.5). */
 async function halfSize() {
-  await kit.getByTestId('motion-export-dialog-field-scale-custom').click()
+  const custom = kit.getByTestId('motion-export-dialog-field-scale-custom-input')
+  if (!(await custom.count())) await kit.locator('button[data-testid="motion-export-dialog-field-scale-custom"]').click()
   await kit.getByTestId('motion-export-dialog-field-scale-custom-input').fill('0.5')
   await kit.getByTestId('motion-export-dialog-field-scale-custom-input').press('Tab')
 }

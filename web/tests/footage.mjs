@@ -461,7 +461,7 @@ try {
   const stopped = await page.evaluate(() => [...window.devHost.files.keys()].filter((name) => /\.(mp4|webm|gif)$/.test(name)))
   step('Stop ends the export, writes no file and keeps the dialog', stopped.length === 0 && (await kit.getByTestId('motion-export-dialog').count()) === 1, JSON.stringify(stopped))
   await kit.getByTestId('motion-export-dialog-scope-workArea').click()
-  await kit.getByTestId('motion-export-dialog-field-scale-custom').click()
+  if (!(await kit.getByTestId('motion-export-dialog-field-scale-custom-input').count())) await kit.locator('button[data-testid="motion-export-dialog-field-scale-custom"]').click()
   await kit.getByTestId('motion-export-dialog-field-scale-custom-input').fill('0.5')
   await kit.getByTestId('motion-export-dialog-field-scale-custom-input').press('Tab')
   if (shots) await page.screenshot({ path: `${shots}phase4-export-dialog.png` })

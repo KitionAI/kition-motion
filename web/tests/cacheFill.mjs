@@ -267,16 +267,18 @@ try {
   await button.click()
   await h.until(async () => (await button.getAttribute('aria-pressed')) === 'false')
 
-  // 9. Export… offers Third and Quarter, as the Render Queue does.
+  // 9. Export… takes a quarter of the size (a custom scale of 0.25), as the Render Queue does.
   await menu('File', [], 'motion-cmd-file.export')
-  const size = kit.getByTestId('motion-export-size')
-  await size.waitFor()
-  const sizes = await size.locator('option').allTextContents()
-  h.step('Export… offers 完整, 二分之一, 三分之一 and 四分之一', ['完整', '二分之一', '三分之一（640 × 360）', '四分之一（480 × 270）'].every((label) => sizes.some((each) => each.startsWith(label))), sizes.join(' | '))
-  await size.selectOption('quarter')
-  h.step('四分之一 can be chosen', (await size.inputValue()) === 'quarter')
+  const dialog = kit.getByTestId('motion-export-dialog')
+  await dialog.waitFor()
+  await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
+  const custom = kit.getByTestId('motion-export-dialog-field-scale-custom-input')
+  if (!(await custom.count())) await kit.locator('button[data-testid="motion-export-dialog-field-scale-custom"]').click()
+  await custom.fill('0.25')
+  await custom.press('Tab')
+  h.step('a quarter of the size can be chosen', Number(await custom.inputValue()) === 0.25, await custom.inputValue())
   await page.keyboard.press('Escape')
-  await h.until(async () => (await size.count()) === 0)
+  await h.until(async () => (await dialog.count()) === 0)
 
   // 10. The Render Queue: a job shows the folder it writes to; a new one takes the folder used last.
   await menu('File', [], 'motion-control-add-to-render-queue')

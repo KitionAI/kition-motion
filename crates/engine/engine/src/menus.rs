@@ -561,8 +561,6 @@ File
     Lottie JSON... | file.export {"format":"json"}
     Graphics Template... | templateProps.exportTemplate
   ---
-  Find | edit.find
-  ---
   Add Footage to Comp | layer.addItem
   New Comp from Selection... | comp.newFromSelection
   ---
@@ -604,6 +602,7 @@ File
   Reveal in Finder | file.revealInFinder
   ---
   Project Settings... | file.projectSettings
+  Properties... | file.properties
   [!mac] ---
   [!mac] Exit | app.quit
 Edit
@@ -631,6 +630,7 @@ Edit
   Extract Work Area | edit.extractWorkArea
   Select All | edit.selectAll
   Deselect All | edit.deselectAll
+  Find... | edit.find
   ---
   Label
     Select Label Group | edit.selectLabelGroup
