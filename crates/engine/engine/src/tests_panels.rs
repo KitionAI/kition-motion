@@ -152,7 +152,9 @@ fn media_browser_and_metadata() {
     assert_eq!(m["project"]["footage"], json!(1));
     // Editable comments: item (undoable) and project.
     s.execute("project.setComment", json!({"items": [id], "comment": "telemetry"})).unwrap();
-    s.execute("project.setProjectComment", json!({"comment": "client cut"})).unwrap();
+    let properties = s.execute("file.properties", json!({"set": {"comment": "client cut"}})).unwrap();
+    assert_eq!(properties["metadata"]["comment"], json!("client cut"));
+    assert!(properties["facts"].as_array().unwrap().iter().any(|fact| fact["label"] == "Footage" && fact["value"] == "1"), "{properties}");
     let m = s.execute("item.metadata", json!({"item": id})).unwrap();
     assert_eq!(m["item"]["comment"], json!("telemetry"));
     assert_eq!(m["project"]["comment"], json!("client cut"));

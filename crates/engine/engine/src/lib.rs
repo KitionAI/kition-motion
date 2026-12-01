@@ -460,6 +460,8 @@ pub struct Session {
     pub host_files_only: bool,
     /// The viewer snapshot (Take Snapshot / Show Snapshot).
     pub snapshot: Option<viewer::Snapshot>,
+    /// The text match Edit ▸ Find showed last (`edit.find`): what was searched, and where.
+    pub find_at: Option<commands::find::FindAt>,
     /// The JavaScript scripting engine (set by the host that links `kition-motion-script`):
     /// `script.run`, File ▸ Scripts ▸ Run Script File… (`.jsx`/`.js`) and the Script Console.
     pub script: Option<ScriptRunner>,
@@ -626,6 +628,7 @@ impl Default for Session {
             autosave_folder_override: None,
             host_files_only: false,
             snapshot: None,
+            find_at: None,
             script: None,
             plugin_loader: None,
             script_windows: script_windows::ScriptWindows::default(),

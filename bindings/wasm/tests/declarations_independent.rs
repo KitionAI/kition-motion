@@ -63,8 +63,8 @@ pub const ROWS: &[(&str, &str)] = &[
         "path=new; resolves=comp,name forces new when layer absent; reads=part,shape tool paint defaults; holds=comp dimensions,duration,frameRate; checks=nonempty vertices,paint valid; writes=new shape layer and contents; source=commands/viewer_cmds.rs:229",
     ),
     (
-        "project.setProjectComment",
-        "path=assign; resolves=none; reads=none; holds=project.settings.comment; checks=comment string; writes=project.settings.comment; source=commands/panels_cmds.rs:156",
+        "file.properties",
+        "path=assign; resolves=none; reads=none; holds=project.settings.comment; checks=set.comment string; writes=project.settings.comment; source=commands/panels_cmds.rs:156",
     ),
     (
         "job.cancel",

@@ -43,7 +43,7 @@ fn near(a: [f32; 4], b: [f32; 3]) -> bool {
 fn extractor_shows_the_chosen_layer_and_channels_of_a_layered_exr() {
     let path = layered_exr();
     let mut s = kition_motion_host::session();
-    let r = s.execute("file.import", json!({"paths": [path]})).unwrap();
+    let r = s.execute("file.import", json!({"path": [path]})).unwrap();
     assert_eq!(r["errors"], json!([]), "the file imports: {r}");
     s.execute("comp.new", json!({"name": "EXR", "width": 8, "height": 4, "frameRate": 24, "duration": 1})).unwrap();
     let layer = s.execute("layer.addItem", json!({"item": r["items"][0]})).unwrap()["layer"].clone();

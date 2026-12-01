@@ -108,7 +108,7 @@ fn browser_import(s: &mut Session, p: &Value) -> Result<Value> {
     // A numbered still picked in the browser still brings its image sequence (`sequence: false`
     // for the picked stills alone); `file.import` alone imports stills.
     let sequence = p.get("sequence").and_then(Value::as_bool).unwrap_or(true);
-    let mut r = s.execute("file.import", json!({"paths": paths, "sequence": sequence}))?;
+    let mut r = s.execute("file.import", json!({"path": paths, "sequence": sequence}))?;
     // Dragged into the Timeline or the Composition viewer: into the comp, where they were dropped.
     let errors = super::file::add_to_comp(s, &r, target, p);
     if !errors.is_empty()
@@ -155,13 +155,42 @@ fn metadata(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"project": project, "item": item}))
 }
 
-fn project_comment(s: &mut Session, p: &Value) -> Result<Value> {
-    let text = str_p(p, "comment").ok_or_else(|| bad("project.setProjectComment", "missing `comment`"))?.to_string();
-    s.edit("Project Comment", super::merge_p(p), |proj, _| {
-        proj.settings.comment = text;
-        Ok(())
-    })?;
-    Ok(Value::Null)
+/// File ▸ Properties… (KitCommon `file.properties`): the project's facts (its counts and
+/// settings) and the metadata a person may change, its comment; `set` (`{comment}`) changes it,
+/// one undo step.
+fn properties(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "file.properties";
+    if let Some(set) = p.get("set") {
+        let set = set.as_object().ok_or_else(|| bad(CMD, "set: an object of the metadata to change ({comment})"))?;
+        if let Some(key) = set.keys().find(|key| key.as_str() != "comment") {
+            return Err(bad(CMD, format!("set: the project's metadata is `comment`, not `{key}`")));
+        }
+        if let Some(comment) = set.get("comment") {
+            let text = comment.as_str().ok_or_else(|| bad(CMD, format!("set.comment: text, not {comment}")))?.to_string();
+            s.edit("Project Comment", super::merge_p(p), |proj, _| {
+                proj.settings.comment = text;
+                Ok(())
+            })?;
+        }
+    }
+    let read = mb::project_metadata(&s.project, s.path.as_deref());
+    let fact = |label: &str, value: &Value| json!({ "label": label, "value": value.as_str().map_or_else(|| value.to_string(), str::to_owned) });
+    let mut facts = Vec::new();
+    for (label, key) in [
+        ("Items", "items"),
+        ("Compositions", "compositions"),
+        ("Footage", "footage"),
+        ("Solids", "solids"),
+        ("Folders", "folders"),
+        ("Render Queue jobs", "renderQueue"),
+        ("Color depth", "bitDepth"),
+        ("Audio sample rate", "audioSampleRate"),
+    ] {
+        if let Some(value) = read.get(key).filter(|value| !value.is_null()) {
+            facts.push(fact(label, value));
+        }
+    }
+    Ok(json!({ "facts": facts, "metadata": { "comment": s.project.settings.comment } }))
 }
 
 // ---------------------------------------------------------------- Scopes
@@ -259,7 +288,15 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         query!("mediaBrowser.fileInfo", "File Info", "{path}", file_info),
         query!("item.metadata", "Metadata", "{item?: id|name}", metadata),
-        cmd!("project.setProjectComment", "Project Comment", [], None, "{comment}", always, project_comment),
+        cmd!(
+            "file.properties",
+            "Properties...",
+            ["File"],
+            None,
+            "{set?: {comment?: string} (the metadata to change; absent: only read)}",
+            always,
+            properties
+        ),
         query!(
             "scope.analyze",
             "Scopes",

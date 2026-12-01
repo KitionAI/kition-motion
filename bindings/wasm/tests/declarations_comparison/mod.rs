@@ -88,7 +88,7 @@ fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
         "face.model.install" | "roto.model.install" => (json!({"path":"weights.bin"}), BTreeSet::new()),
         "face.model.download" | "face.model.remove" => (json!({"id":"mediapipe-face"}), BTreeSet::new()),
         "roto.model.download" | "roto.model.remove" => (json!({"id":"mobilesam"}), BTreeSet::new()),
-        "project.setProjectComment" => (json!({"comment":"replacement"}), premise(json!("project"), &["attrs.settings.comment"])),
+        "file.properties" => (json!({"set":{"comment":"replacement"}}), premise(json!("project"), &["attrs.settings.comment"])),
         "renderQueue.setNotify" => (json!({"notify":true}), BTreeSet::new()),
         "renderQueue.setOverflowFolders" => (json!({"folders":null}), BTreeSet::new()),
         "view.clearGuides" => (json!({"comp":comp}), premise(json!(comp), &["comp.guides"])),
@@ -119,7 +119,7 @@ fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
 
 // Coverage cannot trade one established path for another at the same count.
 const COMPARED_FLOOR: &[(&str, &str)] = &[
-    ("project.setProjectComment", "absolute project comment assignment"),
+    ("file.properties", "absolute project comment assignment"),
     ("renderQueue.setNotify", "absolute bool or toggle"),
     ("renderQueue.setOverflowFolders", "folder list or null/absent clear"),
     ("view.clearGuides", "all guides"),

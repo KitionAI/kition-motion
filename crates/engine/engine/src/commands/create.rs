@@ -172,7 +172,7 @@ fn image_footage(s: &mut Session, source: &str, n: usize, img: &crate::vector::V
     };
     let png = super::comp_more::encode_png(&img.rgba, img.width, img.height).map_err(EngineError::Other)?;
     s.services.write_file(&path, &png).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
-    let r = super::file::import(s, &json!({"paths": [path]}))?;
+    let r = super::file::import(s, &json!({"path": [path]}))?;
     if let Some(e) = r["errors"].as_array().and_then(|e| e.first()) {
         return Err(EngineError::Other(e.as_str().unwrap_or("import failed").to_string()));
     }

@@ -293,14 +293,23 @@ mod tests {
         doc.execute("renderQueue.add", json!({ "format": "wav", "timeSpan": "custom", "start": 0, "end": 0.5, "output": "Sound.wav" })).unwrap();
         let ids = doc.render_snapshot();
         let (png, wav) = (ids[0].as_u64().unwrap(), ids[1].as_u64().unwrap());
-        doc.export.put(doc.new_queue_export(png, "Shot_[#####].png").unwrap());
-        while !doc.export_step(f64::INFINITY).unwrap().finished {}
-        let names = doc.export_finish_files().unwrap();
+        let job = doc.export_start(&json!({ "queueItem": png, "path": "Shot_[#####].png" }).to_string()).unwrap();
+        let names = loop {
+            let report = doc.export_step(job, f64::INFINITY).unwrap();
+            if report.finished {
+                break report.files;
+            }
+        };
         assert!(!names.is_empty() && names.iter().all(|name| name.starts_with("Shot_") && name.ends_with(".png")), "{names:?}");
         assert!(names.iter().all(|name| doc.take_file(name).is_some_and(|bytes| bytes.get(25) == Some(&6))), "RGBA PNGs");
-        doc.export.put(doc.new_queue_export(wav, "Sound.wav").unwrap());
-        while !doc.export_step(f64::INFINITY).unwrap().finished {}
-        assert_eq!(doc.export_finish_files().unwrap(), vec!["Sound.wav".to_owned()]);
+        let job = doc.export_start(&json!({ "queueItem": wav, "path": "Sound.wav" }).to_string()).unwrap();
+        let names = loop {
+            let report = doc.export_step(job, f64::INFINITY).unwrap();
+            if report.finished {
+                break report.files;
+            }
+        };
+        assert_eq!(names, vec!["Sound.wav".to_owned()]);
         assert!(doc.take_file("Sound.wav").is_some_and(|bytes| bytes.starts_with(b"RIFF")));
     }
 

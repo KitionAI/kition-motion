@@ -61,7 +61,7 @@ fn near(a: [f32; 3], b: [f32; 4]) -> bool {
 /// A flat file as footage in a comp of its size: (session, footage item, comp).
 fn flat_in_comp(path: &str) -> (Session, ItemId, ItemId) {
     let mut s = kition_motion_host::session();
-    let r = s.execute_checked("file.import", json!({"paths": [path]})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path]})).unwrap();
     let item = ItemId(r["items"][0].as_u64().unwrap());
     s.execute_checked("comp.new", json!({"name": "C", "width": 64, "height": 48, "frameRate": 30, "duration": 1})).unwrap();
     s.execute_checked("layer.addItem", json!({"item": item.0})).unwrap();
@@ -89,7 +89,7 @@ fn reload_keeps_a_psd_layer_item_on_its_layer() {
     d.layers = vec![WLayer::solid("Background", Rect::new(0, 0, 64, 48), RED), WLayer::solid("Patch", Rect::new(0, 0, 32, 48), BLUE)];
     std::fs::write(&path, write(&d)).unwrap();
     let mut s = kition_motion_host::session();
-    let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "compositionLayerSizes"})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "compositionLayerSizes"})).unwrap();
     let cid = ItemId(r["comps"][0].as_u64().unwrap());
     let items: Vec<ItemId> = r["items"].as_array().unwrap().iter().filter_map(|v| v.as_u64()).map(ItemId).collect();
     let patch = *items.iter().find(|i| s.project.item(**i).is_some_and(|it| it.name.starts_with("Patch/"))).unwrap();
@@ -180,7 +180,7 @@ fn image_sequences_reload_by_themselves_only_with_all_footage() {
     png(&a, 255);
     png(&b, 255);
     let mut s = kition_motion_host::session();
-    let r = s.execute_checked("file.import", json!({"paths": [&a], "sequence": true})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [&a], "sequence": true})).unwrap();
     let item = ItemId(r["items"][0].as_u64().unwrap());
     assert_eq!(footage(&s, item).sequence.len(), 2, "imported as a sequence");
     // Non-Sequence Footage (the default, as is usual): sequences are never stamped.

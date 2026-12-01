@@ -87,7 +87,7 @@ fn import_recent(s: &mut Session, p: &Value) -> Result<Value> {
         }
         _ => s.prefs.recent_footage.first().cloned().ok_or_else(|| bad("file.importRecent", "no recent footage"))?,
     };
-    super::file::import(s, &json!({"paths": [path]}))
+    super::file::import(s, &json!({"path": [path]}))
 }
 
 fn has_recent_footage(s: &Session) -> std::result::Result<(), String> {

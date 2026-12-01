@@ -64,7 +64,8 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
     if let Some(answer) = crate::rest_masks::under(session, command, params) {
         return Some(answer);
     }
-    if command == "project.setProjectComment" {
+    // File ▸ Properties… with `set` assigns the project's comment; without it, it only reads.
+    if command == "file.properties" && params.get("set").and_then(|set| set.get("comment")).is_some() {
         return Some(Under { premises: vec![fields("project", ["attrs.settings.comment"])], ..Default::default() });
     }
     if matches!(command, "view.addGuide" | "view.clearGuides" | "view.importGuides" | "view.moveGuide" | "view.removeGuide") {

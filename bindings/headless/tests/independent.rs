@@ -27,9 +27,9 @@ async fn pair(bytes: &[u8], command: &str, params: Value, relevant: (&str, Value
 async fn assigned_project_comment_holds_only_its_field() {
     pair(
         &project(2),
-        "project.setProjectComment",
-        json!({"comment":"mine"}),
-        ("project.setProjectComment", json!({"comment":"theirs"})),
+        "file.properties",
+        json!({"set":{"comment":"mine"}}),
+        ("file.properties", json!({"set":{"comment":"theirs"}})),
         ("comp.settings", json!({"background":"#123456"})),
     )
     .await;

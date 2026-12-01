@@ -536,98 +536,164 @@ impl MotionDocument {
         self.take_file(&path).ok_or_else(|| "the render produced no file".to_owned())
     }
 
-    /// A render named `path` in memory, from a copy of the project, so the document and its
-    /// Render Queue are left as they are: `settings` is `file.export`'s parameters as JSON (a
-    /// movie, the sound or an image sequence), or `{"queueItem": id}` for a Render Queue panel
-    /// job. Nothing has rendered yet.
-    fn new_export(&self, path: &str, settings: &str) -> Result<movie::Export, String> {
-        // A Render Queue panel job (`{"queueItem": id}`) renders from the queue's copy.
-        if let Some(item) = movie::queue_item(settings) {
-            return self.new_queue_export(item, path);
-        }
-        let params: Value =
-            serde_json::from_str(settings).map_err(|error| format!("the export settings are file.export's parameters as a JSON object: {error}"))?;
-        let request = ExportRequest::parse(&params).map_err(command_failure)?;
-        self.new_request_export(&request, path)
-    }
-
     /// The render of `request` (one the Render Queue's encoders make: [`ExportRequest::rendered`])
     /// named `path` in memory, from a copy of the project. Nothing has rendered yet.
     fn new_request_export(&self, request: &ExportRequest, path: &str) -> Result<movie::Export, String> {
         let Some(mut params) = request.queue_params(Some(path)) else {
             return Err(format!("{} is written at once, not rendered a batch at a time: run file.export", request.format.extension()));
         };
-        if request.comp.is_none() {
-            let comp = self.session.active_comp_id().ok_or("no composition is open")?;
-            params["comp"] = json!(comp.0);
-        }
+        let comp = match &request.comp {
+            Some(_) => export::comp_of(&self.session, request).map_err(command_failure)?.0,
+            None => self.session.active_comp_id().ok_or("no composition is open")?,
+        };
+        params["comp"] = json!(comp.0);
         let mut scratch = Self::new_session(&self.services, &self.pool);
         scratch.state = self.session.state.clone();
         scratch.project = Arc::new({
             let mut project = (*self.session.project).clone();
             project.render_queue.clear();
+            // A PNG flattened on a colour of its own: the copy's composition has it as its background.
+            if let (export::Background::Color(color), Some(composition)) = (request.background, project.comp_mut(comp)) {
+                composition.background = color;
+            }
             project
         });
         scratch.execute("renderQueue.add", params).map_err(command_failure)?;
         Ok(movie::Export::new(scratch.render_stepped()?, path))
     }
 
-    /// `file.export` (KitCommon CM-F1), the one export: the files `request` makes, by name, with
-    /// facts about them. Movies, the sound and image sequences render through the Render Queue's
-    /// encoders from a copy of the project, all at once; Lottie and a single picture the engine
-    /// writes ([`kition_motion_engine::commands::export::write`]). The project is left as it is.
-    fn export_files(&self, request: &ExportRequest) -> Result<(Vec<(String, Vec<u8>)>, serde_json::Map<String, Value>), String> {
+    /// The export job of `request` (`file.export`'s parameters, without `path`): movies, the sound
+    /// and image sequences render through the Render Queue's encoders from a copy of the project,
+    /// a batch of frames at each step; Lottie and a single picture the engine writes now
+    /// ([`kition_motion_engine::commands::export::write`]) and keeps in memory. The project is left
+    /// as it is.
+    fn request_job(&self, request: &ExportRequest) -> Result<movie::Job, String> {
         if !request.rendered() {
             let written = export::write(&self.session, request).map_err(command_failure)?;
-            return Ok((vec![(written.name, written.bytes)], written.facts));
+            self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(written.name.clone(), Arc::from(written.bytes));
+            return Ok(movie::Job::written(vec![written.name], request.format.mime(), written.facts));
         }
         let (comp, name) = export::comp_of(&self.session, request).map_err(command_failure)?;
         let request = ExportRequest { comp: Some(json!(comp.0)), ..request.clone() };
-        let mut started = self.new_request_export(&request, &request.file_name(&name))?;
-        while !started.step(f64::INFINITY).finished {}
-        let names = self.finished_files(&started)?;
-        let mut files = Vec::with_capacity(names.len());
-        for name in names {
-            let bytes = self.take_file(&name).ok_or_else(|| format!("the render kept no {name}"))?;
-            files.push((name, bytes));
-        }
-        Ok((files, serde_json::Map::new()))
+        Ok(movie::Job::rendering(self.new_request_export(&request, &request.file_name(&name))?, Some(request.format.mime())))
     }
 
-    /// `file.export`'s answer for `params` (see [`export::answer`]).
+    /// The job `settings` starts (`exportStart`): `file.export`'s parameters, or a Render Queue
+    /// panel job `{"queueItem": id, "path": name}`, which renders from the queue's copy.
+    fn new_job(&self, settings: &Value) -> Result<movie::Job, String> {
+        if let Some(item) = settings.get("queueItem").and_then(Value::as_u64) {
+            let path = settings
+                .get("path")
+                .and_then(Value::as_str)
+                .filter(|path| !path.is_empty())
+                .ok_or("a Render Queue job names its file: {queueItem, path}")?;
+            return Ok(movie::Job::rendering(self.new_queue_export(item, path)?, None));
+        }
+        let request = ExportRequest::parse(settings).map_err(command_failure)?;
+        if request.path.is_some() {
+            return Err("exportStart keeps the files in memory for takeFile: leave `path` out (file.export writes to a path)".to_owned());
+        }
+        self.request_job(&request)
+    }
+
+    /// Works on `job` for about `milliseconds` (at least one batch of frames): how far it is, and
+    /// once finished its files in memory, or why it failed.
+    fn step_job(&self, job: &mut movie::Job, milliseconds: f64) -> movie::Report {
+        let Some(export) = job.render.as_mut() else {
+            return movie::Report {
+                done: 1,
+                total: 1,
+                finished: true,
+                files: job.files.clone(),
+                mime: job.mime,
+                facts: job.facts.clone(),
+                error: None,
+            };
+        };
+        let progress = export.step(milliseconds);
+        if !progress.finished {
+            return movie::Report::running(progress);
+        }
+        let mut report = movie::Report::running(progress);
+        report.finished = true;
+        report.mime = job.mime;
+        report.facts = job.facts.clone();
+        match self.finished_files(export) {
+            Ok(files) => report.files = files,
+            Err(error) => report.error = Some(error),
+        }
+        report
+    }
+
+    /// `file.export` (KitCommon CM-F1), the one export: its job run to the end, and the files it
+    /// made answered (base64) or, with `path`, written there. `path` is refused to an agent, in a
+    /// kit whose host owns every file, and in a browser, which has no file system.
     pub(crate) fn file_export(&self, params: &Value) -> Result<Value, String> {
         let request = ExportRequest::parse(params).map_err(command_failure)?;
-        let (files, facts) = self.export_files(&request)?;
-        Ok(export::answer(request.format, files, facts))
+        if let Some(path) = &request.path {
+            let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent);
+            if agent || kition_kit::host::hosting().files_only || cfg!(target_arch = "wasm32") {
+                return Err(format!(
+                    "`{EXPORT}` writes no file by path here ({path}): the host writes files. Leave `path` out and the bytes come back"
+                ));
+            }
+        }
+        let mut job = self.request_job(&ExportRequest { path: None, ..request.clone() })?;
+        let report = loop {
+            let report = self.step_job(&mut job, f64::INFINITY);
+            if report.finished {
+                break report;
+            }
+        };
+        if let Some(error) = report.error {
+            return Err(error);
+        }
+        let mut files = Vec::with_capacity(report.files.len());
+        for name in report.files {
+            let bytes = self.take_file(&name).ok_or_else(|| format!("the export kept no {name}"))?;
+            files.push((name, bytes));
+        }
+        match &request.path {
+            None => Ok(export::answer(request.format, files, report.facts)),
+            Some(path) => {
+                for (target, (_, bytes)) in export::paths_of(path, &files).iter().zip(&files) {
+                    write_export(target, bytes)?;
+                }
+                Ok(export::written(request.format, path, &files, report.facts))
+            }
+        }
     }
 
-    /// Starts an export as [`MotionDocument::render_movie`] makes it, without rendering yet:
-    /// [`MotionDocument::export_step`] renders a little at a time, [`MotionDocument::export_finish`]
-    /// hands over the file and [`MotionDocument::export_cancel`] stops. Starting again drops an
-    /// unfinished export.
-    pub fn export_start(&mut self, path: &str, settings: &str) -> Result<movie::Progress, String> {
-        self.export_cancel();
-        let export = self.new_export(path, settings)?;
-        let progress = export.progress(false);
-        self.export.put(export);
-        Ok(progress)
+    /// Starts an export job without working on it yet (see [`Self::new_job`]); answers its id.
+    /// [`MotionDocument::export_step`] works on it a little at a time and
+    /// [`MotionDocument::export_cancel`] stops it. Starting again drops an unfinished job.
+    pub fn export_start(&mut self, settings: &str) -> Result<u64, String> {
+        let settings: Value =
+            serde_json::from_str(settings).map_err(|error| format!("the export settings are file.export's parameters as a JSON object: {error}"))?;
+        self.drop_job();
+        let job = self.new_job(&settings)?;
+        let id = job.id;
+        self.export.put(job);
+        Ok(id)
     }
 
-    /// Renders the export for about `milliseconds` (at least one batch of frames) and says how
-    /// far it is.
-    pub fn export_step(&mut self, milliseconds: f64) -> Result<movie::Progress, String> {
-        self.export.with(|export| export.step(milliseconds)).ok_or_else(|| "no export is running".to_owned())
+    /// Works on job `job` for about `milliseconds` (at least one batch of frames) and says how far
+    /// it is; once finished, the job is over and its files are in memory for [`Self::take_file`].
+    pub fn export_step(&mut self, job: u64, milliseconds: f64) -> Result<movie::Report, String> {
+        let report = self
+            .export
+            .with(|running| (running.id == job).then(|| self.step_job(running, milliseconds)))
+            .flatten()
+            .ok_or_else(|| format!("no export job {job} is running"))?;
+        if report.finished {
+            drop(self.export.take());
+        }
+        Ok(report)
     }
 
-    /// The finished export's files, by name, left in memory for [`Self::take_file`]: the one
-    /// file of a movie or a sound, or every frame of an image sequence (its output named the
-    /// frame number `[#####]`), in order. An export that failed answers why.
-    pub fn export_finish_files(&mut self) -> Result<Vec<String>, String> {
-        let export = self.export.take().ok_or("no export is running")?;
-        self.finished_files(&export)
-    }
-
-    /// A finished export's files, by name, left in memory (see [`Self::export_finish_files`]).
+    /// A finished render's files, by name, left in memory: the one file of a movie or a sound, or
+    /// every frame of an image sequence (its output named the frame number `[#####]`), in order.
+    /// A render that failed answers why.
     fn finished_files(&self, export: &movie::Export) -> Result<Vec<String>, String> {
         let first = export.finished()?;
         let pattern = export.path().to_owned();
@@ -721,13 +787,6 @@ impl MotionDocument {
         Ok(json!({ "files": files, "missing": missing }))
     }
 
-    /// The finished export's file; an export that failed answers why, one still running says so.
-    pub fn export_finish(&mut self) -> Result<Vec<u8>, String> {
-        let export = self.export.take().ok_or("no export is running")?;
-        let path = export.finished()?;
-        self.take_file(&path).ok_or_else(|| "the render produced no file".to_owned())
-    }
-
     /// Whether the Selection tool snaps moved layers to the guides and to the grid; answers the
     /// grid's spacing in composition pixels (what the editor draws the grid at).
     pub fn set_snap_targets(&mut self, guides: bool, grid: bool) -> f64 {
@@ -762,9 +821,21 @@ impl MotionDocument {
         self.pen_masks = masks;
     }
 
-    /// Stops the export and drops what it wrote; whether one was running.
-    pub fn export_cancel(&mut self) -> bool {
-        let Some(mut export) = self.export.take() else { return false };
+    /// Stops job `job` and drops what it wrote; whether it was running.
+    pub fn export_cancel(&mut self, job: u64) -> bool {
+        if self.export.with(|running| running.id == job) != Some(true) {
+            return false;
+        }
+        self.drop_job()
+    }
+
+    /// Stops the running job, if any, and drops what it wrote; whether one was running.
+    fn drop_job(&mut self) -> bool {
+        let Some(mut job) = self.export.take() else { return false };
+        for name in std::mem::take(&mut job.files) {
+            let _ = self.take_file(&name);
+        }
+        let Some(mut export) = job.render else { return true };
         export.cancel();
         let _ = self.take_file(export.path());
         // An image sequence's frames written so far go too.
@@ -894,9 +965,34 @@ pub const TRIED_COMMANDS: &[&str] = &[
 pub const MAX_AUDIO_SECONDS: f64 = 10.0;
 
 /// The one export command (KitCommon CM-F1), which the agent's `<prefix>_export` runs too (KHP
-/// A41): the files in the answer (base64 `data`), so no path reaches the engine and it may run
-/// headless. Rendered from a copy, as [`MotionDocument::render_movie`].
+/// A41): without `path` the files come back in the answer (base64 `data`), so it may run headless;
+/// `path` is refused to an agent and wherever the host owns the files
+/// ([`MotionDocument::file_export`]). Rendered from a copy, as [`MotionDocument::render_movie`].
 const EXPORT: &str = "file.export";
+
+/// `file.export`'s parameters (KitCommon CM-F2, CM-F3): each one that applies to some formats only
+/// names them (`Formats: png, jpg.`); the defaults are the engine's.
+const EXPORT_SCHEMA: &str = r##"{
+"format":{"type":"string","enum":["mp4","webm","gif","png","jpg","wav","json","lottie"],"required":true,"description":"The format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (one per frame with `timeSpan`), wav sound, json (Lottie) and lottie (dotLottie)."},
+"path":{"type":"string","description":"Where to write the file (a sequence's frames: `[#####]` in the name, else the frame number before the extension). Absent: the bytes come back in the answer as base64 `data` (`files` for a sequence). Refused to an agent and where the host owns the files."},
+"comp":{"oneOf":[{"type":"integer","description":"item id"},{"type":"string","description":"comp name"}],"description":"The composition, an item id or a name; absent: the active composition."},
+"time":{"type":"number","minimum":0,"description":"Formats: png, jpg. One picture at this time in seconds; absent: the current time. Not with `timeSpan`."},
+"timeSpan":{"oneOf":[{"type":"string","enum":["comp","workArea"]},{"type":"object","additionalProperties":false,"properties":{"start":{"type":"number","description":"seconds"},"end":{"type":"number","description":"seconds"}}}],"description":"Formats: mp4, webm, gif, wav, png, jpg. The stretch written: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in seconds; for png and jpg, a numbered picture per frame of it (an image sequence)."},
+"scale":{"type":"number","minimum":0.01,"maximum":4,"default":1,"description":"Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`."},
+"width":{"type":"integer","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's width in pixels, with `height` (not with `scale`)."},
+"height":{"type":"integer","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`)."},
+"fps":{"type":"number","minimum":1,"maximum":240,"description":"Formats: mp4, webm, gif, png, jpg. Frames per second of a movie or an image sequence (png and jpg with `timeSpan`); absent: the composition's rate."},
+"quality":{"type":"integer","minimum":0,"maximum":100,"default":90,"description":"Formats: jpg. The JPEG quality, 0 to 100."},
+"background":{"type":"string","description":"Formats: png. \"transparent\" keeps the alpha channel, or a colour #rrggbb the picture is flattened onto; absent: the composition's background colour."},
+"includeExpressions":{"type":"boolean","default":false,"description":"Formats: json, lottie. Keep expressions in the animation."},
+"textAsShapes":{"type":"boolean","default":false,"description":"Formats: json, lottie. Write text layers as shapes."}
+}"##;
+
+/// Commands a headless kit (`kition-motion`) offers the agent although a parameter names a file:
+/// `file.import` and `animation.applyRecentPreset` read through lent files (the workspace, never
+/// the process's file system), and `file.export` answers the bytes and refuses `path` to an agent
+/// ([`EXPORT`]).
+pub const SANDBOXED: &[&str] = &["file.import", "animation.applyRecentPreset", EXPORT];
 
 /// Every effect's name, the keywords of `effect.apply` (KHP command keywords): an agent's search
 /// for `gradient ramp` or `blur` finds the command the effect is a parameter of (agents
@@ -952,6 +1048,41 @@ impl MotionDocument {
         }
         result
     }
+}
+
+/// Standard base64 (padding optional) as bytes; `None` for anything else.
+fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    let digit = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => u32::from(c - b'A'),
+            b'a'..=b'z' => u32::from(c - b'a') + 26,
+            b'0'..=b'9' => u32::from(c - b'0') + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        })
+    };
+    let (mut out, mut buffer, mut bits) = (Vec::with_capacity(text.len() / 4 * 3), 0u32, 0u32);
+    for byte in text.trim_end_matches('=').bytes() {
+        buffer = (buffer << 6) | digit(byte)?;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buffer >> bits) & 0xff) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// Writes an export's file at `path` (`file.export` with `path`, outside a browser).
+#[cfg(not(target_arch = "wasm32"))]
+fn write_export(path: &str, bytes: &[u8]) -> Result<(), String> {
+    std::fs::write(path, bytes).map_err(|error| format!("cannot write {path}: {error}"))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn write_export(path: &str, _bytes: &[u8]) -> Result<(), String> {
+    Err(format!("cannot write {path}: no file system on the web; leave `path` out and the bytes come back"))
 }
 
 /// Standard base64 with padding.
@@ -1201,6 +1332,10 @@ impl KitDocument for MotionDocument {
                 _ => &[],
             };
         }
+        if let (Some(command), Ok(schema)) = (commands.iter_mut().find(|command| command.id == EXPORT), serde_json::from_str::<Value>(EXPORT_SCHEMA))
+        {
+            command.schema = Some(schema);
+        }
         kition_kit::files::declare(&mut commands, files::FILES);
         commands.push(render::command());
         commands
@@ -1422,11 +1557,13 @@ impl KitDocument for MotionDocument {
     fn export(&self, format: &str, options: &Value) -> Result<Vec<u8>, String> {
         let mut params = options.as_object().cloned().unwrap_or_default();
         params.insert("format".into(), json!(format));
-        let request = ExportRequest::parse(&Value::Object(params)).map_err(command_failure)?;
-        let (files, _) = self.export_files(&request)?;
-        match <[_; 1]>::try_from(files) {
-            Ok([(_, bytes)]) => Ok(bytes),
-            Err(files) => Err(format!("this export is {} files: run file.export, which answers every one", files.len())),
+        params.remove("path");
+        let answer = self.file_export(&Value::Object(params))?;
+        match answer.get("count").and_then(Value::as_u64) {
+            Some(count) => Err(format!("this export is {count} files: run file.export, which answers every one")),
+            None => {
+                base64_decode(answer.get("data").and_then(Value::as_str).unwrap_or_default()).ok_or_else(|| "the export answered no file".to_owned())
+            }
         }
     }
 }
@@ -1568,33 +1705,20 @@ pub mod web {
             self.0.mix_audio(from, seconds, rate).map_err(|message| JsError::new(&message))
         }
 
-        /// Starts exporting the active composition as a movie named `path` (see
-        /// [`MotionDocument::export_start`]); answers the progress as JSON `{done, total, finished}`.
+        /// Starts an export job (see [`MotionDocument::export_start`]): `settings` is
+        /// `file.export`'s parameters as JSON, or `{queueItem, path}`; answers `{job}` as JSON.
         #[wasm_bindgen(js_name = exportStart)]
-        pub fn export_start(&mut self, path: &str, settings: &str) -> Result<String, JsError> {
-            self.0.export_start(path, settings).map(|progress| progress.to_json()).map_err(|message| JsError::new(&message))
+        pub fn export_start(&mut self, settings: &str) -> Result<String, JsError> {
+            self.0.export_start(settings).map(|job| json!({ "job": job }).to_string()).map_err(|message| JsError::new(&message))
         }
 
-        /// Renders the export for about `milliseconds` (see [`MotionDocument::export_step`]).
+        /// Works on job `job` for about `milliseconds` (see [`MotionDocument::export_step`]):
+        /// `{finished, progress, phrase, done, total, result?, error?}` as JSON.
         #[wasm_bindgen(js_name = exportStep)]
-        pub fn export_step(&mut self, milliseconds: f64) -> Result<String, JsError> {
-            self.0.export_step(milliseconds).map(|progress| progress.to_json()).map_err(|message| JsError::new(&message))
+        pub fn export_step(&mut self, job: f64, milliseconds: f64) -> Result<String, JsError> {
+            self.0.export_step(job as u64, milliseconds).map(|report| report.to_json()).map_err(|message| JsError::new(&message))
         }
 
-        /// The finished export's files' names, as JSON, for `takeFile` (see [`MotionDocument::export_finish_files`]).
-        #[wasm_bindgen(js_name = exportFinishFiles)]
-        pub fn export_finish_files(&mut self) -> Result<String, JsError> {
-            self.0.export_finish_files().map(|names| json!(names).to_string()).map_err(|message| JsError::new(&message))
-        }
-
-        /// The finished export's bytes (see [`MotionDocument::export_finish`]).
-        #[wasm_bindgen(js_name = exportFinish)]
-        pub fn export_finish(&mut self) -> Result<Vec<u8>, JsError> {
-            self.0.export_finish().map_err(|message| JsError::new(&message))
-        }
-
-        /// View ▸ Snap to Guides and Snap to Grid for the Selection tool; answers the grid's
-        /// spacing (see [`MotionDocument::set_snap_targets`]).
         #[wasm_bindgen(js_name = setSnapTargets)]
         pub fn set_snap_targets(&mut self, guides: bool, grid: bool) -> f64 {
             self.0.set_snap_targets(guides, grid)
@@ -1706,10 +1830,10 @@ pub mod web {
             self.0.collect_files(folder).map(|answer| answer.to_string()).map_err(|message| JsError::new(&message))
         }
 
-        /// Stops the export and keeps no file (see [`MotionDocument::export_cancel`]).
+        /// Stops job `job` and keeps no file (see [`MotionDocument::export_cancel`]).
         #[wasm_bindgen(js_name = exportCancel)]
-        pub fn export_cancel(&mut self) -> bool {
-            self.0.export_cancel()
+        pub fn export_cancel(&mut self, job: f64) -> bool {
+            self.0.export_cancel(job as u64)
         }
 
         // The replica members (engine contract 2, every one K3a names). Shapes mirror
@@ -2073,30 +2197,43 @@ mod tests {
         assert_eq!(modes, labels, "the schema's order is the engine's");
     }
 
+    /// Runs export job `settings` to its end and answers its files' names in memory.
+    fn finish(doc: &mut MotionDocument, settings: &str) -> Vec<String> {
+        let job = doc.export_start(settings).unwrap();
+        loop {
+            let report = doc.export_step(job, 50.0).unwrap();
+            if report.finished {
+                assert_eq!(report.error, None);
+                break report.files;
+            }
+        }
+    }
+
     #[test]
     fn an_export_renders_a_batch_at_a_time_and_reports_its_frames() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         doc.execute("comp.settings", json!({ "duration": 1.0 })).unwrap();
         let revision = doc.revision();
-        let start = doc.export_start("Motion.webm", r#"{"format":"webm","scale":0.5}"#).unwrap();
-        assert!(!start.finished);
+        let job = doc.export_start(r#"{"format":"webm","scale":0.5}"#).unwrap();
         let mut seen = vec![];
-        loop {
-            let progress = doc.export_step(0.0).unwrap();
+        let files = loop {
+            let progress = doc.export_step(job, 0.0).unwrap();
             seen.push(progress.done);
             if progress.finished {
                 assert_eq!(progress.done, progress.total);
-                break;
+                assert!(progress.to_json().contains("\"progress\":1.0"), "{}", progress.to_json());
+                break progress.files;
             }
             assert!(progress.done <= progress.total, "{progress:?}");
+            assert!(progress.to_json().contains(&format!("Frame {} of {}", progress.done, progress.total)), "{}", progress.to_json());
             assert!(seen.len() < 1000, "the export never ends");
-        }
+        };
         assert!(seen.len() > 2, "rendered in several steps: {seen:?}");
         assert!(seen.windows(2).all(|pair| pair[0] <= pair[1]), "progress only goes up: {seen:?}");
-        let bytes = doc.export_finish().unwrap();
+        let bytes = doc.take_file(&files[0]).unwrap();
         assert_eq!(&bytes[..4], &[0x1a, 0x45, 0xdf, 0xa3], "a WebM (EBML) file");
         assert_eq!(doc.revision(), revision);
-        assert!(doc.export_finish().is_err(), "the export is over");
+        assert!(doc.export_step(job, 0.0).is_err(), "the export is over");
     }
 
     #[test]
@@ -2152,30 +2289,25 @@ mod tests {
     fn png_and_jpeg_sequences_write_a_file_per_frame_and_wav_the_sound() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         doc.execute("comp.settings", json!({ "duration": 0.2, "frameRate": 10 })).unwrap();
-        doc.export_start("Shot_[#####].png", r#"{"format":"png","sequence":true,"background":"transparent","width":32,"height":18}"#).unwrap();
-        while !doc.export_step(50.0).unwrap().finished {}
-        let names = doc.export_finish_files().unwrap();
-        assert_eq!(names, vec!["Shot_00000.png".to_owned(), "Shot_00001.png".to_owned()], "{names:?}");
+        let shot = export::comp_of(&doc.session, &ExportRequest::parse(&json!({ "format": "png" })).unwrap()).unwrap().1;
+        let names = finish(&mut doc, r#"{"format":"png","timeSpan":"comp","background":"transparent","width":32,"height":18}"#);
+        assert_eq!(names, vec![format!("{shot}_00000.png"), format!("{shot}_00001.png")], "{names:?}");
         let first = doc.take_file(&names[0]).unwrap();
         assert_eq!(&first[1..4], b"PNG");
         // An RGBA PNG: colour type 6 in its header.
         assert_eq!(first[25], 6, "the PNG keeps its alpha");
-        doc.export_start("Shot_[#####].jpg", r#"{"format":"jpg","sequence":true,"width":32,"height":18}"#).unwrap();
-        while !doc.export_step(50.0).unwrap().finished {}
-        let names = doc.export_finish_files().unwrap();
+        let names = finish(&mut doc, r#"{"format":"jpg","timeSpan":"comp","width":32,"height":18}"#);
         assert_eq!(names.len(), 2);
         assert!(names.iter().all(|name| doc.take_file(name).is_some_and(|bytes| bytes.starts_with(&[0xff, 0xd8]))));
         // Stopped half way, a sequence leaves none of its frames.
         doc.execute("comp.settings", json!({ "duration": 2.0 })).unwrap();
-        doc.export_start("Cut_[#####].png", r#"{"format":"png","sequence":true}"#).unwrap();
-        doc.export_step(0.0).unwrap();
-        assert!(doc.export_cancel());
-        assert!(doc.sequence_files("Cut_[#####].png").is_empty());
-        doc.export_start("Sound.wav", r#"{"format":"wav"}"#).unwrap();
-        while !doc.export_step(50.0).unwrap().finished {}
-        let names = doc.export_finish_files().unwrap();
-        assert_eq!(names, vec!["Sound.wav".to_owned()]);
-        assert!(doc.take_file("Sound.wav").is_some_and(|bytes| bytes.starts_with(b"RIFF")));
+        let job = doc.export_start(r#"{"format":"png","timeSpan":"comp"}"#).unwrap();
+        doc.export_step(job, 0.0).unwrap();
+        assert!(doc.export_cancel(job));
+        assert!(doc.sequence_files(&format!("{shot}_[#####].png")).is_empty());
+        let names = finish(&mut doc, r#"{"format":"wav"}"#);
+        assert_eq!(names, vec![format!("{shot}.wav")]);
+        assert!(doc.take_file(&names[0]).is_some_and(|bytes| bytes.starts_with(b"RIFF")));
     }
 
     /// `file.export` is the one export: every format in one call, the files in the answer, the
@@ -2207,7 +2339,7 @@ mod tests {
         assert_eq!((&png[1..4], png[25], frame["width"].as_u64(), frame["height"].as_u64()), (&b"PNG"[..], 6, Some(32), Some(18)));
         let jpeg = doc.execute("file.export", json!({ "format": "jpg", "quality": 60 })).unwrap();
         assert!(decode(&jpeg).starts_with(&[0xff, 0xd8]));
-        let sequence = doc.execute("file.export", json!({ "format": "jpg", "sequence": true, "width": 32, "height": 18 })).unwrap();
+        let sequence = doc.execute("file.export", json!({ "format": "jpg", "timeSpan": "comp", "width": 32, "height": 18 })).unwrap();
         assert_eq!(sequence["count"], 2, "{sequence}");
         assert!(sequence["files"].as_array().unwrap().iter().all(|file| file["name"].as_str().is_some_and(|name| name.ends_with(".jpg"))));
         let lottie = doc.execute("file.export", json!({ "format": "json", "textAsShapes": true })).unwrap();
@@ -2226,25 +2358,26 @@ mod tests {
         assert!(!doc.dirty());
         assert!(doc.session.project.render_queue.is_empty());
         assert!(doc.export("gif", &json!({ "width": 64, "height": 36 })).unwrap().starts_with(b"GIF"));
-        assert!(doc.export("png", &json!({ "sequence": true })).is_err(), "a sequence is many files");
+        assert!(doc.export("png", &json!({ "timeSpan": "comp" })).is_err(), "a sequence is many files");
     }
 
     #[test]
     fn a_cancelled_export_leaves_no_file() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         doc.execute("comp.settings", json!({ "duration": 1.0 })).unwrap();
-        doc.export_start("Motion.mp4", r#"{"format":"mp4"}"#).unwrap();
-        let progress = doc.export_step(0.0).unwrap();
+        let movie = ExportRequest::parse(&json!({ "format": "mp4" })).unwrap();
+        let name = movie.file_name(&export::comp_of(&doc.session, &movie).unwrap().1);
+        let job = doc.export_start(r#"{"format":"mp4"}"#).unwrap();
+        let progress = doc.export_step(job, 0.0).unwrap();
         assert!(!progress.finished && progress.done > 0, "{progress:?}");
-        assert!(doc.export_cancel());
-        assert!(doc.take_file("Motion.mp4").is_none(), "no file after cancel");
-        assert!(doc.export_step(0.0).is_err() && doc.export_finish().is_err());
-        assert!(!doc.export_cancel());
+        assert!(doc.export_cancel(job));
+        assert!(doc.take_file(&name).is_none(), "no file after cancel");
+        assert!(doc.export_step(job, 0.0).is_err());
+        assert!(!doc.export_cancel(job));
         assert!(doc.session.project.render_queue.is_empty());
         // A finished export still finishes as before after a cancelled one.
-        doc.export_start("Motion.gif", r#"{"format":"gif","width":64,"height":36}"#).unwrap();
-        while !doc.export_step(50.0).unwrap().finished {}
-        assert_eq!(&doc.export_finish().unwrap()[..3], b"GIF");
+        let names = finish(&mut doc, r#"{"format":"gif","width":64,"height":36}"#);
+        assert_eq!(&doc.take_file(&names[0]).unwrap()[..3], b"GIF");
     }
 
     #[test]
@@ -2258,7 +2391,7 @@ mod tests {
         .unwrap();
         kition_kit::host::set_root(Some(dir.clone()));
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
-        doc.execute("file.import", json!({ "paths": ["art/logo.svg"], "addToComp": true })).unwrap();
+        doc.execute("file.import", json!({ "path": ["art/logo.svg"], "addToComp": true })).unwrap();
         let green = doc.render(0.0, 0.0, 1.0, 64, 36).unwrap();
         assert_eq!(&green[(18 * 64 + 32) * 4..(18 * 64 + 32) * 4 + 4], &[0, 255, 0, 255]);
         // Reopened from its saved bytes, the project lends the same file again.

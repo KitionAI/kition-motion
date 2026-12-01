@@ -79,7 +79,7 @@ fn psd_imports_as_composition() {
     let path = tmp("sample.psd");
     std::fs::write(&path, sample_psd()).unwrap();
     let mut s = Session::default();
-    let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "composition"})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "composition"})).unwrap();
     assert_eq!(r["errors"], json!([]), "{r}");
     let cid = kition_motion_project::ItemId(r["comps"][0].as_u64().unwrap());
     assert_eq!(s.state.active_comp, Some(cid));
@@ -150,7 +150,7 @@ fn psd_retain_layer_sizes() {
     let path = tmp("retain.psd");
     std::fs::write(&path, sample_psd()).unwrap();
     let mut s = Session::default();
-    let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "compositionLayerSizes"})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "compositionLayerSizes"})).unwrap();
     let cid = kition_motion_project::ItemId(r["comps"][0].as_u64().unwrap());
     let c = s.project.comp(cid).unwrap();
     let base = c.layer_by_name("Base").unwrap();
@@ -169,7 +169,7 @@ fn psd_retain_layer_sizes() {
 #[test]
 fn import_rejects_unknown_kind() {
     let mut s = Session::default();
-    assert!(s.execute_checked("file.import", json!({"paths": ["x.psd"], "importAs": "banana"})).is_err());
+    assert!(s.execute_checked("file.import", json!({"path": ["x.psd"], "importAs": "banana"})).is_err());
 }
 
 fn text_session() -> (Session, u64) {

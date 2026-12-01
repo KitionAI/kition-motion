@@ -9,7 +9,7 @@ through `bindings/headless`. Files come from the host, which lends them to the e
 - **File ▸ Import ▸ File…** (`file.import`) imports one or more files. PSD and PDF /
   `.ai` files import as footage or as a composition (`importAs`).
 
-Agents: `file.import {"paths": ["/shots/plate.mov", "/shots/logo.psd"]}`.
+Agents: `file.import {"path": ["/shots/plate.mov", "/shots/logo.psd"]}`.
 
 ## Image sequences
 
@@ -37,7 +37,7 @@ WebP. Layered and vector documents (PSD, SVG, PDF) import one by one.
 Effects does, so every other frame stays at its number. Render or copy the missing files into the
 folder and choose File ▸ Reload Footage (`file.reloadFootage`) to fill the gaps.
 
-Agents: `file.import {"paths": ["/shots/shot_0001.png"], "sequence": true, "frameRate": 24}`.
+Agents: `file.import {"path": ["/shots/shot_0001.png"], "sequence": true, "frameRate": 24}`.
 
 ## Interpret Footage
 

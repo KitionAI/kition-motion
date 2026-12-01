@@ -41,7 +41,6 @@ pub fn specs() -> Vec<CommandSpec> {
         fe!("app.commandPalette", "Quick Apply...", ["Edit"], Some("Cmd+Shift+Space"), "{query?}", always),
         fe!("app.keyboardShortcuts", "Keyboard Shortcuts", ["Edit"], Some("Cmd+Alt+'"), "{}", always),
         fe!("app.templates", "Templates", [], None, "{kind: renderSettings|outputModule}", always),
-        fe!("edit.find", "Find", ["File"], Some("Cmd+F"), "{query?}", always),
         // Preview.
         fe!(
             "playback.toggle",
@@ -64,6 +63,9 @@ pub fn specs() -> Vec<CommandSpec> {
         // Viewer.
         fe!("view.zoomIn", "Zoom In", ["View"], Some("."), "{}", has_comp),
         fe!("view.zoomOut", "Zoom Out", ["View"], Some(","), "{}", has_comp),
+        fe!("view.zoomToFit", "Fit in Window", [], None, "{}", has_comp),
+        fe!("view.zoomToActual", "Zoom 100%", [], None, "{}", has_comp),
+        fe!("view.zoom", "Zoom", [], None, "{percent: number (100 shows a composition pixel as a screen pixel)}", has_comp),
         fe!("view.res.full", "Full", ["View", "Resolution"], Some("Cmd+J"), "{}", has_comp),
         fe!("view.res.half", "Half", ["View", "Resolution"], Some("Cmd+Shift+J"), "{}", has_comp),
         fe!("view.res.third", "Third", ["View", "Resolution"], None, "{}", has_comp),

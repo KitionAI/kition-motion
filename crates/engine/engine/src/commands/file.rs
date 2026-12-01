@@ -332,10 +332,10 @@ impl Prober {
 /// import layered files (PSD, PDF, `.ai`, EPS) as compositions when `importAs` (or,
 /// for dropped files, Default Drag Import As) asks for that. The other files are left to probe.
 fn prepare_import(s: &mut Session, p: &Value) -> Result<PendingImport> {
-    let paths: Vec<String> = match p.get("paths").or(p.get("path")) {
+    let paths: Vec<String> = match p.get("path") {
         Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
         Some(Value::String(x)) => vec![x.clone()],
-        _ => return Err(bad("file.import", "missing `paths`")),
+        _ => return Err(bad("file.import", "missing `path` (a file or folder, or a list of them)")),
     };
     // PSD documents as compositions (Import As: Composition / – Retain Layer Sizes).
     // Files dragged in follow Settings ▸ Import ▸ Default Drag Import As.
@@ -720,7 +720,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["File", "Import"],
             Some("Cmd+I"),
-            "{paths: [string] (files or folders), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
+            "{path: [string] (files or folders: one, or a list), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
             always,
             import_cmd
         ),

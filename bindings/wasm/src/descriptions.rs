@@ -32,8 +32,19 @@ pub fn description(id: &str) -> &'static str {
             "Editor window only: opens Quick Apply to search commands and effects by name. Headless sessions accept it and change nothing; agents use <prefix>_commands."
         }
         "edit.find" => {
-            "Editor window only: focuses the project panel search (`query`). Headless sessions accept it and change nothing; use project queries instead."
+            "Finds `text` in the active composition's text layers (their source text at the current time, top layer first) and selects the layer of the match it shows; the same search again shows the next match (`backward`: the one before). `matchCase` and `wholeWord` narrow it. Answers `count` and `current` (from 1); changes nothing in the project."
         }
+        "file.inspect" => {
+            "Reads the whole project's structure: every item (`project`, as project.summary lists them), every composition with its layers (`comps`, as comp.info answers it) and the active composition's id (`active`). Changes nothing."
+        }
+        "file.properties" => {
+            "Reads the project's facts (`facts`: its items, compositions, footage, solids, folders, Render Queue jobs, colour depth and audio sample rate, as `{label, value}`) and its metadata (`metadata`: `comment`). With `set` (`{comment}`) changes the project's comment, one undo step."
+        }
+        "view.zoomToFit" => "Frontend-only: fits the composition in the viewer. Headless sessions accept it and do nothing.",
+        "view.zoomToActual" => {
+            "Frontend-only: shows the composition at 100%, a composition pixel to a screen pixel. Headless sessions accept it and do nothing."
+        }
+        "view.zoom" => "Frontend-only: sets the viewer's zoom to `percent`. Headless sessions accept it and do nothing.",
         "app.gpuInfo" => {
             "Editor window only: shows the GPU information dialog. Headless sessions accept it and change nothing; app.capabilities reports whether GPU rendering is on."
         }
@@ -421,7 +432,7 @@ pub fn description(id: &str) -> &'static str {
             "`File.execute()` from scripts (and agents): open a file with its default application. Needs Allow Scripts to Write Files and Access Network; with Warn User When Executing Files on, the frontend asks first (`confirmed: true` skips the question)."
         }
         "file.export" => {
-            "Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or (`sequence`) one per frame, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence)."
+            "Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or one per frame of `timeSpan`, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence), or with `path` writes the file there."
         }
         "file.exportTimeline" => {
             "Exports `comp` as an editing timeline to `path`: Final Cut Pro XML for editing apps (default), .fcpxml, .otio, .edl, .aaf or .omf (`format`). `prerender` renders layers the format can't express; `precomps` nest or prerender."
@@ -1159,7 +1170,6 @@ pub fn description(id: &str) -> &'static str {
         }
         "project.setComment" => "Sets the Comment column text of project `items` (default selected). A note only.",
         "project.setLabel" => "Sets the label colour of project `items` (default selected): `label` a colour name or index 0–16.",
-        "project.setProjectComment" => "Sets the project's own comment (Project panel). A note stored in the project file.",
         "project.summary" => {
             "Returns every project item: id, name, type (composition, footage, solid, folder), label, parent folder, size, duration, and for comps their layer count and frame rate. Start here to find comp and item ids."
         }

@@ -1108,104 +1108,6 @@
    "type": "boolean"
   }
  },
- "file.export": {
-  "background": {
-   "description": "png (a single picture or a sequence): \"transparent\" keeps the alpha channel; absent: the composition's background colour",
-   "enum": [
-    "transparent"
-   ],
-   "type": "string"
-  },
-  "comp": {
-   "description": "every format: the composition, an item id or a name; absent: the active composition",
-   "oneOf": [
-    {
-     "description": "item id",
-     "type": "integer"
-    },
-    {
-     "description": "comp name",
-     "type": "string"
-    }
-   ]
-  },
-  "format": {
-   "description": "the format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (a sequence with sequence), wav sound, json (Lottie) and lottie (dotLottie)",
-   "enum": [
-    "mp4",
-    "webm",
-    "gif",
-    "png",
-    "jpg",
-    "wav",
-    "json",
-    "lottie"
-   ],
-   "type": "string"
-  },
-  "fps": {
-   "description": "mp4, webm, gif, and png or jpg sequences: frames per second, above 0 and at most 240; absent: the composition's rate",
-   "type": "number"
-  },
-  "height": {
-   "description": "mp4, webm, gif, png and jpg: the picture's height in pixels, 16 to 8192, with width (not with scale)",
-   "type": "integer"
-  },
-  "includeExpressions": {
-   "description": "json and lottie: keep expressions in the animation",
-   "type": "boolean"
-  },
-  "quality": {
-   "description": "jpg: the JPEG quality, 0 to 100 (a single picture 90 when absent)",
-   "type": "integer"
-  },
-  "range": {
-   "description": "mp4, webm, gif, wav, and png or jpg sequences: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in seconds",
-   "oneOf": [
-    {
-     "enum": [
-      "comp",
-      "workArea"
-     ],
-     "type": "string"
-    },
-    {
-     "additionalProperties": false,
-     "properties": {
-      "end": {
-       "description": "seconds",
-       "type": "number"
-      },
-      "start": {
-       "description": "seconds",
-       "type": "number"
-      }
-     },
-     "type": "object"
-    }
-   ]
-  },
-  "scale": {
-   "description": "mp4, webm, gif, png and jpg: the raster scale, 1 the composition's own size, above 0 and at most 4 (not with width and height)",
-   "type": "number"
-  },
-  "sequence": {
-   "description": "png and jpg: one file per frame of range instead of one picture at time",
-   "type": "boolean"
-  },
-  "textAsShapes": {
-   "description": "json and lottie: write text layers as shapes",
-   "type": "boolean"
-  },
-  "time": {
-   "description": "a single png or jpg picture: the time in seconds; absent: the current time",
-   "type": "number"
-  },
-  "width": {
-   "description": "mp4, webm, gif, png and jpg: the picture's width in pixels, 16 to 8192, with height (not with scale)",
-   "type": "integer"
-  }
- },
  "file.exportTimeline": {
   "comp": {
    "oneOf": [
@@ -4041,11 +3943,6 @@
  "project.setLabel": {
   "label": {
    "description": "name|index",
-   "type": "string"
-  }
- },
- "project.setProjectComment": {
-  "comment": {
    "type": "string"
   }
  },

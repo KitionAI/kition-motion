@@ -1726,7 +1726,7 @@ Project.prototype = {
   importFile: function (opts) {
     var f = opts instanceof ImportOptions ? opts.file : opts;
     if (!f) throw __err("importFile(): no file");
-    var args = { paths: [__str(f)] };
+    var args = { path: [__str(f)] };
     // The usual behaviour imports just the picked file unless ImportOptions.sequence is set.
     if (opts instanceof ImportOptions) args.sequence = !!opts.sequence;
     var r = __call("file.import", args);

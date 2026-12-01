@@ -8,10 +8,8 @@
 
 use kition_headless::{FileIdentity, Headless, KitInfo};
 
-// The commands in `SANDBOXED` name files but read them through lent files (the workspace,
-// never the process's file system), so the agent may use them.
-
-const SANDBOXED: &[&str] = &["file.import", "animation.applyRecentPreset"];
+/// Commands that name files and that the agent may use all the same (`kition_motion_kit::SANDBOXED`).
+const SANDBOXED: &[&str] = kition_motion_kit::SANDBOXED;
 /// `inspect()` keys about the editing session rather than the file.
 const VOLATILE: &[&str] = kition_motion_kit::EDITOR_STATE;
 

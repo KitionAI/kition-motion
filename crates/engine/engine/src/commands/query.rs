@@ -355,6 +355,19 @@ fn capabilities(s: &mut Session, _: &Value) -> Result<Value> {
     }))
 }
 
+/// File ▸ Inspect (KitCommon `file.inspect`): the whole project's structure: every item (as
+/// `project.summary` lists them), every composition with its layers (as `comp.info` answers it),
+/// and the active composition.
+fn inspect(s: &mut Session, _: &Value) -> Result<Value> {
+    let items = summary(s, &json!({}))?;
+    let ids: Vec<kition_motion_project::ItemId> = s.project.comps().map(|(id, _)| *id).collect();
+    let mut comps = Vec::with_capacity(ids.len());
+    for id in ids {
+        comps.push(comp_info(s, &json!({ "comp": id.0 }))?);
+    }
+    Ok(json!({ "project": items, "comps": comps, "active": s.active_comp_id().map(|id| id.0) }))
+}
+
 fn state(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(serde_json::to_value(&s.state).unwrap_or_default())
 }
@@ -365,6 +378,7 @@ pub fn specs() -> Vec<CommandSpec> {
         query!("command.describe", "Describe Command", "{command} → id, label, menu, shortcut, params doc, JSON `schema`, enabled", describe),
         query!("app.capabilities", "App Capabilities", "{} → version, command/effect counts, export formats, available services", capabilities),
         query!("project.summary", "Project Summary", "{}", summary),
+        query!("file.inspect", "Inspect", "{}", inspect),
         query!("comp.info", "Composition Info", "{comp?}", comp_info),
         query!("layer.tree", "Layer Property Tree", "{layer?, comp?, depth?, time? (comp s)} → nodes with `path`", layer_tree),
         query!("editor.state", "Editor State", "{}", state),

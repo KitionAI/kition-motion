@@ -70,7 +70,7 @@ fn layer(s: &Session, id: u64) -> kition_motion_project::Layer {
 #[test]
 fn import_gltf_and_add_model_layer() {
     let mut s = session();
-    let r = s.execute("file.import", json!({"paths": [fixture("quad.gltf")]})).unwrap();
+    let r = s.execute("file.import", json!({"path": [fixture("quad.gltf")]})).unwrap();
     let item = r["items"][0].as_u64().unwrap();
     assert_eq!(s.project.item(ItemId(item)).unwrap().type_name(), "3D Model");
     // Adding the item to the comp makes a model layer (3D, fitted, with the clip popup).
@@ -188,7 +188,7 @@ fn material_commands_and_serde() {
     assert_eq!(layer(&s, a).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 20.0);
     assert!(s.execute("material.revealSource", json!({"layer": a})).is_err());
     // The project (model and primitive sources, environment flag) round-trips through JSON.
-    let r = s.execute("file.import", json!({"paths": [fixture("quad.glb")]})).unwrap();
+    let r = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap();
     let item = r["items"][0].as_u64().unwrap();
     let m = s.execute("layer.addItem", json!({"item": item})).unwrap()["layer"].as_u64().unwrap();
     assert_eq!(s.execute("material.revealSource", json!({"layer": m})).unwrap()["item"], item);
@@ -207,7 +207,7 @@ fn adding_models_switches_classic_comps_to_advanced_3d() {
     };
     let mut s = session();
     let text = s.execute("layer.newText", json!({"text": "Hi"})).unwrap()["layer"].as_u64().unwrap();
-    let item = s.execute("file.import", json!({"paths": [fixture("quad.glb")]})).unwrap()["items"][0].as_u64().unwrap();
+    let item = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap()["items"][0].as_u64().unwrap();
     assert_eq!(s.active_comp().unwrap().renderer, Renderer::Classic3D);
     toasts(&mut s);
     let r = s.execute("layer.addItem", json!({"item": item})).unwrap();
@@ -239,7 +239,7 @@ fn adding_models_switches_classic_comps_to_advanced_3d() {
 fn importing_a_model_does_not_ask_about_alpha() {
     let mut s = session();
     assert_eq!(s.prefs.unlabeled_alpha(false), None, "Ask User");
-    let r = s.execute("file.import", json!({"paths": [fixture("quad.glb")]})).unwrap();
+    let r = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap();
     assert_eq!(r["unlabeledAlpha"], json!([]));
     assert!(!s.drain_events().iter().any(|e| matches!(e, crate::Event::Frontend { command, .. } if command == "file.interpretFootage")));
 }

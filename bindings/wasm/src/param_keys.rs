@@ -274,7 +274,7 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("project.move", &[("item", Kind::Integer)]),
     ("project.setComment", &[("item", Kind::Integer)]),
     ("project.setLabel", &[("item", Kind::Integer)]),
-    ("project.setProjectComment", &[("merge", Kind::String)]),
+    ("file.properties", &[("merge", Kind::String)]),
     ("project.usage", &[("item", Kind::Integer)]),
     ("prop.addKey", &[("comp", Kind::Integer)]),
     ("prop.convertExpressionToKeyframes", &[("comp", Kind::Integer)]),

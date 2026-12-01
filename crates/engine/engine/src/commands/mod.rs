@@ -20,6 +20,7 @@ pub mod export;
 pub mod expr_tools;
 mod file;
 pub(crate) mod file_more;
+pub mod find;
 mod focus;
 pub mod footage_panel;
 pub(crate) mod frame_export;
@@ -168,6 +169,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(render_queue::specs());
         v.extend(help::specs());
         v.extend(query::specs());
+        v.extend(find::specs());
         v.extend(batch::specs());
         v.extend(layer_menu::specs());
         v.extend(create::specs());

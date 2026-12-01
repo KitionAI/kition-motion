@@ -9016,10 +9016,12 @@
  },
  {
   "id": "panels/7",
-  "command": "project.setProjectComment",
+  "command": "file.properties",
   "path": "absolute project comment assignment",
   "params": {
-   "comment": "Review cut"
+   "set": {
+    "comment": "Review cut"
+   }
   },
   "target": "none",
   "comp": "none",

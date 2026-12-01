@@ -77,8 +77,14 @@
  "edit.find": {
   "additionalProperties": true,
   "properties": {
-   "frontend": {
-    "type": "string"
+   "count": {
+    "type": "integer"
+   },
+   "current": {
+    "type": "integer"
+   },
+   "layer": {
+    "type": "integer"
    }
   },
   "type": "object"
@@ -4988,6 +4994,51 @@
   "properties": {
    "frontend": {
     "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "view.zoomToFit": {
+  "additionalProperties": true,
+  "properties": {
+   "frontend": {
+    "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "view.zoomToActual": {
+  "additionalProperties": true,
+  "properties": {
+   "frontend": {
+    "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "view.zoom": {
+  "additionalProperties": true,
+  "properties": {
+   "frontend": {
+    "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "file.inspect": {
+  "additionalProperties": true,
+  "properties": {
+   "active": {
+    "type": "json"
+   },
+   "comps": {
+    "items": {
+     "type": "json"
+    },
+    "type": "array"
+   },
+   "project": {
+    "type": "json"
    }
   },
   "type": "object"

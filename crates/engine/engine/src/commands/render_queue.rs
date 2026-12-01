@@ -543,8 +543,17 @@ fn with_export(p: &Value, export: &Value) -> Result<Value> {
     if request.comp.is_some() {
         return Err(bad(CMD, "the job's composition is `comp`, beside `export`, not inside it"));
     }
+    if request.path.is_some() {
+        return Err(bad(CMD, "the job's file is `output`, beside `export`, not `path` inside it"));
+    }
+    if matches!(request.background, super::export::Background::Color(_)) {
+        return Err(bad(
+            CMD,
+            "a job's PNG keeps its transparency (`background: \"transparent\"`) or the composition's background colour, not another colour",
+        ));
+    }
     let queued = request.queue_params(None).ok_or_else(|| {
-        bad(CMD, "a job renders a movie, the sound or an image sequence (export.format mp4, webm, gif or wav, or png or jpg with sequence: true); write json, lottie and single pictures with file.export")
+        bad(CMD, "a job renders a movie, the sound or an image sequence (export.format mp4, webm, gif or wav, or png or jpg with timeSpan); write json, lottie and single pictures with file.export")
     })?;
     let mut out = p.clone();
     if let (Some(out), Value::Object(queued)) = (out.as_object_mut(), queued) {

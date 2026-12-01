@@ -76,12 +76,12 @@ fn psd_composition_renders_like_the_document() {
     std::fs::write(&path, &bytes).unwrap();
     let mut s = kition_motion_host::session();
     // Footage (merged image).
-    let r = s.execute_checked("file.import", json!({"paths": [path]})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path]})).unwrap();
     let merged_item = r["items"][0].as_u64().unwrap();
     // Composition and Composition – Retain Layer Sizes.
     let mut renders = vec![];
     for kind in ["composition", "compositionLayerSizes"] {
-        let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": kind})).unwrap();
+        let r = s.execute_checked("file.import", json!({"path": [path], "importAs": kind})).unwrap();
         let cid = ItemId(r["comps"][0].as_u64().unwrap());
         renders.push(s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default()));
     }
@@ -97,7 +97,7 @@ fn psd_composition_renders_like_the_document() {
         assert!(d < 2.0 / 255.0, "import kind {i}: mean diff {d}");
     }
     // A single layer as footage (Choose Layer).
-    let r = s.execute_checked("file.import", json!({"paths": [path], "layer": "Masked"})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "layer": "Masked"})).unwrap();
     let it = s.project.item(ItemId(r["items"][0].as_u64().unwrap())).unwrap();
     assert_eq!(it.name, "Masked/layers.psd");
 }
@@ -113,7 +113,7 @@ fn psd_16bit_cmyk_composition_imports() {
     let path = tmp("layers16.psd");
     std::fs::write(&path, &bytes).unwrap();
     let mut s = kition_motion_host::session();
-    let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "composition"})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "composition"})).unwrap();
     let cid = ItemId(r["comps"][0].as_u64().unwrap());
     let img = s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default());
     let expected = Image { width: 64, height: 48, data: merged.iter().map(|p| [p[0] * p[3], p[1] * p[3], p[2] * p[3], p[3]]).collect() };
@@ -130,7 +130,7 @@ fn svg_footage_and_shapes_from_vector_layer() {
         let path = tmp(name);
         std::fs::write(&path, bytes).unwrap();
         let mut s = kition_motion_host::session();
-        let r = s.execute_checked("file.import", json!({"paths": [path]})).unwrap();
+        let r = s.execute_checked("file.import", json!({"path": [path]})).unwrap();
         assert_eq!(r["errors"], json!([]), "{r}");
         let item = r["items"][0].as_u64().unwrap();
         let doc = kition_motion_svg::parse(bytes).unwrap();
@@ -169,7 +169,7 @@ fn svg_footage_continuously_rasterizes() {
     let doc = kition_motion_svg::parse(SVG).unwrap();
     let (w, h) = doc.pixel_size();
     let mut s = kition_motion_host::session();
-    let item = s.execute_checked("file.import", json!({"paths": [path]})).unwrap()["items"][0].as_u64().unwrap();
+    let item = s.execute_checked("file.import", json!({"path": [path]})).unwrap()["items"][0].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "C", "width": w, "height": h, "frameRate": 30, "duration": 1})).unwrap();
     let lid = s.execute_checked("layer.addItem", json!({"item": item})).unwrap()["layer"].as_u64().unwrap();
     for (k, v) in [("transform/anchor", json!([0, 0])), ("transform/position", json!([0, 0])), ("transform/scale", json!([300, 300]))] {
@@ -218,7 +218,7 @@ fn pdf_and_ai_footage_layers_and_shapes_from_vector_layer() {
         let path = tmp(name);
         std::fs::write(&path, &bytes).unwrap();
         let mut s = kition_motion_host::session();
-        let r = s.execute_checked("file.import", json!({"paths": [path]})).unwrap();
+        let r = s.execute_checked("file.import", json!({"path": [path]})).unwrap();
         assert_eq!(r["errors"], json!([]), "{r}");
         let item = r["items"][0].as_u64().unwrap();
         let kition_motion_project::ItemKind::Footage(f) = &s.project.item(ItemId(item)).unwrap().kind else { panic!() };
@@ -261,7 +261,7 @@ fn pdf_and_ai_footage_layers_and_shapes_from_vector_layer() {
     let path = tmp("layers.ai");
     std::fs::write(&path, &bytes).unwrap();
     let mut s = kition_motion_host::session();
-    let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "composition"})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "composition"})).unwrap();
     let cid = ItemId(r["comps"][0].as_u64().unwrap());
     let comp = s.project.comp(cid).unwrap();
     let names: Vec<&str> = comp.layers.iter().map(|l| l.name.as_str()).collect();
@@ -300,7 +300,7 @@ fn psd_smart_object_imports_its_embedded_document() {
     let path = tmp("smart.psd");
     std::fs::write(&path, write(&d)).unwrap();
     let mut s = kition_motion_host::session();
-    let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "composition"})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "composition"})).unwrap();
     assert_eq!(r["errors"], json!([]), "{r}");
     let cid = ItemId(r["comps"][0].as_u64().unwrap());
     let comp = s.project.comp(cid).unwrap();
@@ -325,7 +325,7 @@ fn eps_footage_imports() {
     let path = tmp("shape.eps");
     std::fs::write(&path, eps).unwrap();
     let mut s = kition_motion_host::session();
-    let r = s.execute_checked("file.import", json!({"paths": [path]})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path]})).unwrap();
     assert_eq!(r["errors"], json!([]), "{r}");
     let item = r["items"][0].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "E", "width": 40, "height": 20, "frameRate": 30, "duration": 1})).unwrap();
@@ -361,15 +361,15 @@ fn pdf_pages_text_and_clips_to_masks() {
     std::fs::write(&path, &bytes).unwrap();
     let mut s = kition_motion_host::session();
     // Page 2 as footage (File ▸ Import ▸ Page), named after its page.
-    let r = s.execute_checked("file.import", json!({"paths": [path], "page": 2})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "page": 2})).unwrap();
     assert_eq!(r["errors"], json!([]), "{r}");
     let item = ItemId(r["items"][0].as_u64().unwrap());
     let it = s.project.item(item).unwrap();
     assert_eq!(it.name, "pages.pdf (Page 2)");
     let kition_motion_project::ItemKind::Footage(f) = &it.kind else { panic!() };
     assert_eq!((f.width, f.height, f.page), (100, 60, 1));
-    assert!(s.execute_checked("file.import", json!({"paths": [path], "page": 3})).unwrap()["errors"][0].as_str().unwrap().contains("no page 3"));
-    assert!(s.execute("file.import", json!({"paths": [path], "page": 0})).is_err());
+    assert!(s.execute_checked("file.import", json!({"path": [path], "page": 3})).unwrap()["errors"][0].as_str().unwrap().contains("no page 3"));
+    assert!(s.execute("file.import", json!({"path": [path], "page": 0})).is_err());
     let doc = kition_motion_pdf::parse_page(&bytes, 1).unwrap();
     let direct = kition_motion_svg::rasterize(&doc, 100, 60, 1.0);
     s.execute("comp.new", json!({"name": "P", "width": 100, "height": 60, "frameRate": 30, "duration": 1})).unwrap();
@@ -403,7 +403,7 @@ fn pdf_pages_text_and_clips_to_masks() {
     assert!(d < 0.01, "shapes vs page {d}");
     assert_eq!(shapes.get(5, 30)[3], 0.0, "masked outside the clip");
     // Page 1 as a composition.
-    let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "composition", "page": 1})).unwrap();
+    let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "composition", "page": 1})).unwrap();
     let comp = s.project.comp(ItemId(r["comps"][0].as_u64().unwrap())).unwrap();
     assert_eq!((comp.width, comp.height), (120, 80));
 }
@@ -448,7 +448,7 @@ fn psd_smart_objects_with_perspective_and_warp_bake_as_placed() {
     let render = |s: &mut kition_motion_engine::Session, doc: &WDoc, file: &str| {
         let path = tmp(file);
         std::fs::write(&path, write(doc)).unwrap();
-        let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "composition"})).unwrap();
+        let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "composition"})).unwrap();
         assert_eq!(r["errors"], json!([]), "{r}");
         let cid = ItemId(r["comps"][0].as_u64().unwrap());
         let placed = s.project.comp(cid).unwrap().layers.iter().any(|l| {
@@ -498,7 +498,7 @@ fn shapes_from_vector_layer_keeps_images_as_footage_layers() {
     let path = tmp("images.pdf");
     std::fs::write(&path, &bytes).unwrap();
     let mut s = kition_motion_host::session();
-    let item = s.execute_checked("file.import", json!({"paths": [path]})).unwrap()["items"][0].as_u64().unwrap();
+    let item = s.execute_checked("file.import", json!({"path": [path]})).unwrap()["items"][0].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "I", "width": w, "height": h, "frameRate": 30, "duration": 1})).unwrap();
     let lid = s.execute_checked("layer.addItem", json!({"item": item})).unwrap()["layer"].as_u64().unwrap();
     let cid = s.active_comp_id().unwrap();

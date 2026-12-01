@@ -72,11 +72,11 @@ pub(super) const ROWS: &[Row] = &[
         source: "crates/engine/engine/src/commands/panels_cmds.rs:98; crates/engine/engine/src/commands/file.rs:207",
     },
     Row {
-        command: "project.setProjectComment",
+        command: "file.properties",
         path: "absolute project comment assignment",
         resolves: &[],
         reads: &["project.settings.comment assigned field"],
-        checks: &["comment string"],
+        checks: &["set.comment string"],
         writes: &["project.settings.comment"],
         state: &[],
         source: "crates/engine/engine/src/commands/panels_cmds.rs:160",

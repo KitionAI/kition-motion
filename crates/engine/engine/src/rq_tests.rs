@@ -209,20 +209,19 @@ fn locked_resize_uses_height_for_height_only_output_module_updates() {
     assert_eq!(item.output.output_size(comp, &item.settings), (32, 32), "explicit width retains precedence");
 }
 
-/// A job takes `file.export`'s parameters (`export`): format, range, size, rate and alpha in one
+/// A job takes `file.export`'s parameters (`export`): format, time span, size, rate and alpha in one
 /// object; formats the queue does not render, and queue settings beside it, are refused.
 #[test]
 fn a_job_takes_the_parameters_of_file_export() {
     let (mut s, _) = rq_session();
-    let export =
-        json!({"format": "png", "sequence": true, "background": "transparent", "range": {"start": 1.0, "end": 2.0}, "fps": 10, "scale": 0.5});
+    let export = json!({"format": "png", "background": "transparent", "timeSpan": {"start": 1.0, "end": 2.0}, "fps": 10, "scale": 0.5});
     let a = s.execute("renderQueue.add", json!({"export": export, "output": "/tmp/rq/frames_[#####].png"})).unwrap();
     assert_eq!(a["frames"], 10, "{a}");
     assert_eq!(a["width"], 960, "{a}");
     let item = s.project.render_queue.last().unwrap();
     assert_eq!(item.output.format, OutputFormat::PngSequence);
     assert_eq!(item.output.channels, kition_motion_project::render_queue::Channels::Rgba);
-    let b = s.execute("renderQueue.add", json!({"export": {"format": "mp4", "range": "workArea"}})).unwrap();
+    let b = s.execute("renderQueue.add", json!({"export": {"format": "mp4", "timeSpan": "workArea"}})).unwrap();
     assert!(b["outputPath"].as_str().unwrap().ends_with(".mp4"), "{b}");
     assert!(s.execute("renderQueue.add", json!({"export": {"format": "json"}})).is_err(), "Lottie is written by file.export");
     assert!(s.execute("renderQueue.add", json!({"export": {"format": "png"}})).is_err(), "one picture is written by file.export");

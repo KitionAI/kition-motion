@@ -38,13 +38,13 @@ fn the_agent_exports_the_active_composition_as_an_mp4() {
 
     // As main.rs serves it (run_manifest_model): the agent's calls go through the replica port as the agent.
     let mut kit = Headless::<MotionDocument>::with_replica_port(
-        KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap(),
+        KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("title.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let listed = kit.commands(Some(&id)).unwrap();
-    assert!(listed.iter().any(|command| command.id == "file.export"), "offered to the agent: it names no file");
+    assert!(listed.iter().any(|command| command.id == "file.export"), "offered to the agent: without `path` it names no file");
     let answer = kit.execute(&id, "file.export", Map::from_iter([("format".into(), json!("mp4"))]), Origin::Agent).unwrap();
     let result = answer.result.unwrap();
     let movie = decode(result["data"].as_str().unwrap());
@@ -52,6 +52,10 @@ fn the_agent_exports_the_active_composition_as_an_mp4() {
     assert_eq!(result["bytes"], json!(movie.len()));
     assert!(!kit.document(&id).unwrap().dirty, "exporting leaves the project as it is");
     assert!(kit.execute(&id, "file.export", Map::from_iter([("format".into(), json!("mov"))]), Origin::Agent).is_err());
+    // The agent writes no file by path: the host writes what the answer holds.
+    let target = root.join("agent.mp4").to_string_lossy().into_owned();
+    let refused = kit.execute(&id, "file.export", Map::from_iter([("format".into(), json!("mp4")), ("path".into(), json!(target))]), Origin::Agent);
+    assert!(refused.is_err() && !root.join("agent.mp4").exists(), "{refused:?}");
 }
 
 #[test]
@@ -67,7 +71,7 @@ fn the_host_exports_the_active_composition_as_a_new_mp4() {
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
     let mut kit =
-        Headless::<MotionDocument>::new(KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap());
+        Headless::<MotionDocument>::new(KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap());
     assert_eq!(
         kit.capabilities()["formats"]["export"],
         json!(["mp4", "webm", "gif", "png", "jpg", "wav", "json", "lottie"]),
@@ -103,7 +107,7 @@ fn every_export_entry_runs_the_agent_export_command() {
     doc.execute("comp.settings", json!({ "duration": 0.2 })).unwrap();
     std::fs::write(root.join("title.kmotion"), doc.save(None).unwrap()).unwrap();
     let mut kit = Headless::<MotionDocument>::with_replica_port(
-        KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap(),
+        KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());

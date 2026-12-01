@@ -116,7 +116,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
             s.project.find_by_name(name).map(|i| i.id).ok_or_else(|| bad("layer.newModel", format!("no item `{name}`")))?
         }
         (_, Some(path)) => {
-            let r = s.execute("file.import", json!({"paths": [path]}))?;
+            let r = s.execute("file.import", json!({"path": [path]}))?;
             let id = r.get("items").and_then(|a| a.get(0)).and_then(Value::as_u64);
             let err = r.get("errors").and_then(|e| e.get(0)).and_then(Value::as_str).unwrap_or("import failed").to_string();
             ItemId(id.ok_or_else(|| bad("layer.newModel", err))?)

@@ -36,7 +36,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `audioChannels` | `mono`, `stereo` | `renderQueue.setOutputModule` |
 | `audioFormat` | `16`, `24`, `32` | `renderQueue.setOutputModule` |
 | `backend` | `gpu`, `cpu` | `render.backend` |
-| `background` | `transparent` | `file.export` |
 | `baseline` | `normal`, `superscript`, `subscript` | `layer.setText` |
 | `bitDepth` | `8`, `16`, `32` | `file.projectSettings` |
 | `by` | `words`, `characters`, `lines` | `layer.applyTextPreset` |
@@ -68,6 +67,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `figureStyle` | `default`, `lining`, `oldStyle` | `layer.setText` |
 | `figureWidth` | `default`, `proportional`, `tabular` | `layer.setText` |
 | `fillType` | `none`, `solid`, `linear`, `radial` | `layer.newShape`, `shape.newPath`, `shape.newShape`, `shape.toolOptions` |
+| `format` | `mp4`, `webm`, `gif`, `png`, `jpg`, `wav`, `json`, `lottie` | `file.export` |
 | `format` | `xml`, `fcpxml`, `otio`, `edl`, `aaf`, `omf` | `file.exportTimeline` |
 | `format` | `auto`, `xml`, `fcpxml`, `otio`, `edl`, `aaf`, `omf` | `file.importTimeline` |
 | `format` | `h264`, `hevc`, `av1`, `prores`, `webm`, `png`, `jpeg`, `tiff`, `exr`, `gif`, `wav`, `aiff` | `renderQueue.add`, `renderQueue.setOutputModule` |
@@ -193,11 +193,15 @@ Defaults the engine states in its schemas (other defaults are named in the param
 |---|---|---|
 | `file.projectSettings` | `workingGamma` | `2.2` |
 | `marker.set` | `new` | `true` |
+| `file.export` | `includeExpressions` | `false` |
+| `file.export` | `quality` | `90` |
+| `file.export` | `scale` | `1` |
+| `file.export` | `textAsShapes` | `false` |
 | `view.panelBackground` | `pick` | `true` |
 
 ## Commands
 
-678 commands, by menu.
+682 commands, by menu.
 
 ### File > New
 
@@ -267,8 +271,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `folder` file
   - `path` file, read by the command beside its listed parameters
   - `stop` boolean
-- `edit.find` (reads): Editor window only: focuses the project panel search (`query`). Headless sessions accept it and change nothing; use project queries instead.
-  - `query` string
+- `file.properties` (writes): Reads the project's facts (`facts`: its items, compositions, footage, solids, folders, Render Queue jobs, colour depth and audio sample rate, as `{label, value}`) and its metadata (`metadata`: `comment`). With `set` (`{comment}`) changes the project's comment, one undo step.
+  - `merge` string, read by the command beside its listed parameters
+  - `set` object, the metadata to change; absent: only read
 - `template.saveAs` (writes): Saves the current project as a user project template `name` (with `description`, `category`); the active comp becomes its main comp. Footage is embedded up to `embedLimitMB` (256), larger files stay linked.
   - `category` string
   - `comp` integer or string, read by the command beside its listed parameters
@@ -298,7 +303,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `importAs` string, one of `footage` | `composition` | `compositionLayerSizes`, PSD, PDF, .ai and EPS files
   - `layer` integer or string, name|index (footage of one PSD layer); footage of one PSD layer
   - `page` string, number from 1 (PDF / .ai page); PDF / .ai page
-  - `paths` file[], files or folders
+  - `path` file[], files or folders: one, or a list
   - `sequence` boolean, the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually
 - `file.importMultiple` (writes): Imports several files at once (`paths`), exactly as file.import with that list: footage, image sequences or projects become project items.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -1352,6 +1357,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `id` string, read by the command beside its listed parameters
 - `app.capabilities` (reads): Returns what this build can do: version, command count, effect counts (total, GPU, float), export formats, whether import, expressions, scripting and GPU are available. No parameters.
 - `project.summary` (reads): Returns every project item: id, name, type (composition, footage, solid, folder), label, parent folder, size, duration, and for comps their layer count and frame rate. Start here to find comp and item ids. No parameters.
+- `file.inspect` (reads): Reads the whole project's structure: every item (`project`, as project.summary lists them), every composition with its layers (`comps`, as comp.info answers it) and the active composition's id (`active`). Changes nothing. No parameters.
 - `comp.info` (reads): Returns a composition's settings and layers: id, name, size, frame rate, duration (seconds), work area, background, preserve flags, and each layer's index, name, type, in/out points and switches. `comp` defaults to the active one.
   - `comp` integer or string
 - `layer.tree` (reads): Returns `layer`'s property tree at `time` (comp seconds): every group and property with its path (as prop.set takes, e.g. transform/position), value, keyframes and expression, `depth` levels deep. Read before setting properties.
@@ -1656,6 +1662,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string, read by the command beside its listed parameters
   - `time` number, s, default the current time
   - `tracker` integer or string, read by the command beside its listed parameters
+- `view.zoomToFit` (reads): Frontend-only: fits the composition in the viewer. Headless sessions accept it and do nothing. No parameters.
+- `view.zoomToActual` (reads): Frontend-only: shows the composition at 100%, a composition pixel to a screen pixel. Headless sessions accept it and do nothing. No parameters.
+- `view.zoom` (reads): Frontend-only: sets the viewer's zoom to `percent`. Headless sessions accept it and do nothing.
+  - `percent` number, 100 shows a composition pixel as a screen pixel
 - `view.panelBackground` (reads): Frontend-only: changes the viewer panel's background colour (not the comp background; use comp.settings for that). Headless sessions do nothing.
   - `color` string, black|darkGray|mediumGray|lightGray|white|custom|#hex
   - `pick` boolean, default `true`
@@ -2449,9 +2459,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` file
 - `item.metadata` (reads): Returns metadata for the project (name, path, item and comp counts, bit depth, working space, time display) and, when `item` (id or name) is given, for that item (type, size, label, comment and its own fields).
   - `item` integer, id|name
-- `project.setProjectComment` (writes): Sets the project's own comment (Project panel). A note stored in the project file.
-  - `comment` string
-  - `merge` string, read by the command beside its listed parameters
 - `scope.analyze` (reads): Analyses the comp's frame at `time`: `scope` waveform (RGB, luma, YC), vectorscope, histogram or parade, with `standard` rec601/709/2020; returns the scope data plus mean RGB and min, max and mean luma. Use to check exposure and colour.
   - `clamp` boolean
   - `comp` integer or string
@@ -2652,6 +2659,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `created` boolean, read by the command beside its listed parameters
   - `layer` integer or string
   - `select` string, read by the command beside its listed parameters
+- `edit.find` (reads): Finds `text` in the active composition's text layers (their source text at the current time, top layer first) and selects the layer of the match it shows; the same search again shows the next match (`backward`: the one before). `matchCase` and `wholeWord` narrow it. Answers `count` and `current` (from 1); changes nothing in the project.
+  - `backward` boolean, the match before the one shown
+  - `matchCase` boolean
+  - `text` string, what to find in the text layers
+  - `wholeWord` boolean
 - `app.commandPalette` (reads): Editor window only: opens Quick Apply to search commands and effects by name. Headless sessions accept it and change nothing; agents use <prefix>_commands.
   - `query` string
 - `app.keyboardShortcuts` (reads): Editor window only: opens the keyboard shortcut editor. Headless sessions accept it and change nothing.
@@ -3607,20 +3619,20 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File > Export
 
-- `file.export` (reads): Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or (`sequence`) one per frame, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence).
-  - `background` string, one of `transparent`, png (a single picture or a sequence): "transparent" keeps the alpha channel; absent: the composition's background colour
-  - `comp` integer or string, every format: the composition, an item id or a name; absent: the active composition
-  - `format` string, one of `mp4` | `webm` | `gif` | `png` | `jpg` | `wav` | `json` | `lottie`, the format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (a sequence with sequence), wav sound, json (Lottie) and lottie (dotLottie)
-  - `fps` number, mp4, webm, gif, and png or jpg sequences: frames per second, above 0 and at most 240; absent: the composition's rate
-  - `height` integer, mp4, webm, gif, png and jpg: the picture's height in pixels, 16 to 8192, with width (not with scale)
-  - `includeExpressions` boolean, json and lottie: keep expressions in the animation
-  - `quality` integer, jpg: the JPEG quality, 0 to 100 (a single picture 90 when absent)
-  - `range` string or object, mp4, webm, gif, wav, and png or jpg sequences: "comp" (the whole composition, the default), "workArea", or {start, end} in seconds
-  - `scale` number, mp4, webm, gif, png and jpg: the raster scale, 1 the composition's own size, above 0 and at most 4 (not with width and height)
-  - `sequence` boolean, png and jpg: one file per frame of range instead of one picture at time
-  - `textAsShapes` boolean, json and lottie: write text layers as shapes
-  - `time` number, a single png or jpg picture: the time in seconds; absent: the current time
-  - `width` integer, mp4, webm, gif, png and jpg: the picture's width in pixels, 16 to 8192, with height (not with scale)
+- `file.export` (reads): Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or one per frame of `timeSpan`, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence), or with `path` writes the file there.
+  - `background` string, Formats: png. "transparent" keeps the alpha channel, or a colour #rrggbb the picture is flattened onto; absent: the composition's background colour.
+  - `comp` integer or string, The composition, an item id or a name; absent: the active composition.
+  - `format` string, required, one of `mp4` | `webm` | `gif` | `png` | `jpg` | `wav` | `json` | `lottie`, The format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (one per frame with `timeSpan`), wav sound, json (Lottie) and lottie (dotLottie).
+  - `fps` number, Formats: mp4, webm, gif, png, jpg. Frames per second of a movie or an image sequence (png and jpg with `timeSpan`); absent: the composition's rate.
+  - `height` integer, Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`).
+  - `includeExpressions` boolean, default `false`, Formats: json, lottie. Keep expressions in the animation.
+  - `path` file, Where to write the file (a sequence's frames: `[#####]` in the name, else the frame number before the extension). Absent: the bytes come back in the answer as base64 `data` (`files` for a sequence). Refused to an agent and where the host owns the files.
+  - `quality` integer, default `90`, Formats: jpg. The JPEG quality, 0 to 100.
+  - `scale` number, default `1`, Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`.
+  - `textAsShapes` boolean, default `false`, Formats: json, lottie. Write text layers as shapes.
+  - `time` number, Formats: png, jpg. One picture at this time in seconds; absent: the current time. Not with `timeSpan`.
+  - `timeSpan` string or object, Formats: mp4, webm, gif, wav, png, jpg. The stretch written: "comp" (the whole composition, the default), "workArea", or {start, end} in seconds; for png and jpg, a numbered picture per frame of it (an image sequence).
+  - `width` integer, Formats: mp4, webm, gif, png, jpg. The picture's width in pixels, with `height` (not with `scale`).
 - `file.exportTimeline` (reads): Exports `comp` as an editing timeline to `path`: Final Cut Pro XML for editing apps (default), .fcpxml, .otio, .edl, .aaf or .omf (`format`). `prerender` renders layers the format can't express; `precomps` nest or prerender.
   - `comp` integer or string
   - `format` string, one of `xml` | `fcpxml` | `otio` | `edl` | `aaf` | `omf`
