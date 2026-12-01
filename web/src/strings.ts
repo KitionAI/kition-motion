@@ -1672,6 +1672,7 @@ export const PHRASES: Record<string, Record<string, string>> = { 'zh-CN': {
   "Extract Work Area": "提取工作区域",
   "Select All": "全选",
   "Deselect All": "全部取消选择",
+  "Find…": "查找…",
   // Composition.
   "New Composition": "新建合成",
   "New Composition…": "新建合成…",
