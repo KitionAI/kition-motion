@@ -277,7 +277,7 @@ try {
 
   // 12. Export says 完整 and 二分之一, as the Render Queue does.
   await kit.getByTestId('motion-menu-File').click()
-  await kit.locator('[role=menu] [data-testid="motion-cmd-file.exportMovie"]').first().click()
+  await kit.locator('[role=menu] [data-testid="motion-cmd-file.export"]').first().click()
   await kit.getByTestId('motion-export-size').waitFor()
   const sizes = await kit.getByTestId('motion-export-size').locator('option').allTextContents()
   const ranges = await kit.getByTestId('motion-export-range').locator('option').allTextContents()

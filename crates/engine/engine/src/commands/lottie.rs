@@ -1,34 +1,29 @@
-//! File ▸ Export ▸ Lottie JSON… and File ▸ Import ▸ Lottie… (`kition-motion-lottie`).
+//! Lottie for File ▸ Export… (`file.export` with `format` json or lottie) and File ▸ Import ▸
+//! Lottie… (`kition-motion-lottie`).
 
 use kition_motion_lottie::{ExportOptions, ImportedImage};
+use kition_motion_project::ItemId;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, always, b_p, bad, comp_id, has_comp, str_p};
+use super::{CommandSpec, always, bad, str_p};
 use crate::{EngineError, Result, Session, cmd};
 
-fn export_lottie(s: &mut Session, p: &Value) -> Result<Value> {
-    let path = str_p(p, "path").ok_or_else(|| bad("file.exportLottie", "missing `path`"))?.to_string();
-    let cid = comp_id(s, p)?;
-    let opts =
-        ExportOptions { include_expressions: b_p(p, "includeExpressions").unwrap_or(false), text_as_shapes: b_p(p, "textAsShapes").unwrap_or(false) };
+/// The Lottie JSON (or, `dot`, the dotLottie archive named `stem`) of composition `cid`, and what
+/// Lottie could not carry (`warnings`): `file.export` with `format` json or lottie.
+pub(crate) fn lottie_bytes(
+    s: &Session,
+    cid: ItemId,
+    include_expressions: bool,
+    text_as_shapes: bool,
+    dot: bool,
+    stem: &str,
+) -> Result<(Vec<u8>, Value)> {
+    let opts = ExportOptions { include_expressions, text_as_shapes };
     let services = s.services.clone();
     let read = move |f: &str| services.read_file(f).ok();
     let res = kition_motion_lottie::export_comp(&s.project, cid, &opts, &read).map_err(|e| EngineError::Other(e.to_string()))?;
-    let dot = path.to_ascii_lowercase().ends_with(".lottie");
-    let bytes = if dot {
-        let stem = std::path::Path::new(&path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        kition_motion_lottie::to_dotlottie(&res, &stem)
-    } else {
-        res.to_string_compact().into_bytes()
-    };
-    s.services.write_file(&path, &bytes).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
-    let n = res.warnings.len();
-    s.toast(if n == 0 {
-        format!("Exported Lottie to {path}")
-    } else {
-        format!("Exported Lottie to {path} ({n} warning{})", if n == 1 { "" } else { "s" })
-    });
-    Ok(json!({"path": path, "bytes": bytes.len(), "warnings": res.warnings}))
+    let bytes = if dot { kition_motion_lottie::to_dotlottie(&res, stem) } else { res.to_string_compact().into_bytes() };
+    Ok((bytes, json!(res.warnings)))
 }
 
 fn import_lottie(s: &mut Session, p: &Value) -> Result<Value> {
@@ -57,16 +52,5 @@ fn import_lottie(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    vec![
-        cmd!(
-            "file.exportLottie",
-            "Lottie JSON...",
-            ["File", "Export"],
-            None,
-            "{comp?, path (.json or .lottie), includeExpressions?: bool, textAsShapes?: bool}",
-            has_comp,
-            export_lottie
-        ),
-        cmd!("file.importLottie", "Lottie...", ["File", "Import"], None, "{path (.json or .lottie)}", always, import_lottie),
-    ]
+    vec![cmd!("file.importLottie", "Lottie...", ["File", "Import"], None, "{path (.json or .lottie)}", always, import_lottie)]
 }

@@ -209,7 +209,7 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.newProject, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importMultiple, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.exportLottie, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, template.list, template.thumbnail, template.add, template.saveAs, template.delete, file.newFromTemplate, file.exportMovie]
+    commands: [file.newProject, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importMultiple, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, template.list, template.thumbnail, template.add, template.saveAs, template.delete, file.newFromTemplate, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     target: "After Effects"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -505,12 +505,12 @@ features:
     cases: []
     since: "2026-11-23"
   - id: motion.editor.export
-    title: "Export (the top-bar button and File ▸ Export) asks for the format (MP4 H.264, WebM VP9, animated GIF: the ones the web build encodes into one file), the range (the whole composition or its work area), the size (full, half, or a width and height) and the frame rate (the composition's or half), renders the active composition a batch of frames at a time (exportStart, exportStep, exportFinish) with a progress bar counting the frames, while the editor keeps answering, and writes it beside the project through the host, naming the file in its message; Cancel stops the render between two steps and writes no file; File ▸ Save Frame As PNG writes the current frame beside the project"
+    title: "Export (the top-bar button and File ▸ Export, a form over the one export command file.export) asks for the format (MP4 H.264, WebM VP9, animated GIF: the ones the web build encodes into one file), the range (the whole composition or its work area), the size (full, half, or a width and height) and the frame rate (the composition's or half), renders the active composition a batch of frames at a time (exportStart, exportStep, exportFinish) with a progress bar counting the frames, while the editor keeps answering, and writes it beside the project through the host, naming the file in its message; Cancel stops the render between two steps and writes no file; File ▸ Save Frame As PNG writes the current frame beside the project"
     dimension: [function]
     priority: P0
     status: has
-    paths: [web/src/ExportDialog.tsx, bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/render_queue.rs, crates/formats/export/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/footage.mjs, web/tests/menus.mjs]
-    gap: "Progress counts frames; the last step (writing the file) shows as one message without its own progress, and a GIF quantises its palette after the last frame. HEVC, AV1, ProRes and image sequences encode in the web build but are not offered. Gated by web/tests/footage.mjs, web/tests/menus.mjs, the movie tests in bindings/wasm/src/movie.rs and the stepped and cancelled export tests in bindings/wasm/src/lib.rs."
+    paths: [web/src/ExportDialog.tsx, bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/render_queue.rs, crates/formats/export/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/footage.mjs, web/tests/menus.mjs]
+    gap: "Progress counts frames; the last step (writing the file) shows as one message without its own progress, and a GIF quantises its palette after the last frame. HEVC, AV1, ProRes and image sequences encode in the web build but are not offered. Gated by web/tests/footage.mjs, web/tests/menus.mjs, the parameter tests in crates/engine/engine/src/commands/export.rs and the stepped, cancelled and file.export tests in bindings/wasm/src/lib.rs."
     cases: []
     since: "2026-11-23"
   - id: motion.editor.markers
@@ -622,12 +622,12 @@ features:
     cases: []
     since: "2026-11-23"
   - id: motion.editor.lottie
-    title: "File ▸ Export ▸ Lottie JSON… (and Lottie in the Export dialog's formats) writes the active composition as a Lottie JSON beside the project through the host (file.exportLottie), with expressions and text as shapes as options, and lists in the dialog what of the composition Lottie could not carry, as the engine reports it"
+    title: "File ▸ Export ▸ Lottie JSON… (and Lottie and dotLottie in the Export dialog's formats) writes the active composition as a Lottie JSON or a dotLottie beside the project through the host (file.export with format json or lottie), with expressions and text as shapes as options, and lists in the dialog what of the composition Lottie could not carry, as the engine reports it"
     dimension: [function]
     priority: P2
     status: has
-    paths: [web/src/ExportDialog.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/menus.mjs]
-    gap: "The .lottie (zipped) form is not offered; the list of what could not travel is the engine's English text. Gated by web/tests/menus.mjs (the file parses and has layers)."
+    paths: [web/src/ExportDialog.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/lottie.rs, web/tests/menus.mjs]
+    gap: "The list of what could not travel is the engine's English text. Gated by web/tests/menus.mjs (the file parses and has layers)."
     cases: []
     since: "2026-11-23"
   - id: motion.editor.masks

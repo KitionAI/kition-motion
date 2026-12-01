@@ -268,7 +268,7 @@ try {
   await h.until(async () => (await button.getAttribute('aria-pressed')) === 'false')
 
   // 9. Export… offers Third and Quarter, as the Render Queue does.
-  await menu('File', [], 'motion-cmd-file.exportMovie')
+  await menu('File', [], 'motion-cmd-file.export')
   const size = kit.getByTestId('motion-export-size')
   await size.waitFor()
   const sizes = await size.locator('option').allTextContents()

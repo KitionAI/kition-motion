@@ -314,8 +314,8 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
         "path=split-precompose; resolves=comp,layer and split pieces; reads=split reads plus precompose move/adjustDuration reads; holds=editor.selectedLayers; checks=source/analysis/split/precompose checks; writes=split then each piece moved to new precomp,undo collapsed; source=scene_detect.rs:apply; layer.rs:precompose",
     ),
     (
-        "file.exportLottie",
-        "path=export; resolves=comp,path; reads=full comp and reachable source comps/footage,optional font outlines/source bytes; holds=services; checks=export valid,file write; writes=JSON/dotlottie file,toast; source=lottie.rs:export_lottie; kition_motion_lottie::export_comp",
+        "file.export",
+        "path=export; resolves=comp explicit else active; reads=full comp and reachable source comps/footage,optional font outlines/source bytes,current time for one picture; holds=services; checks=format and every parameter applies to it; writes=nothing in the project,the file's bytes in the answer; source=export.rs:write,picture; lottie.rs:lottie_bytes; kition_motion_lottie::export_comp",
     ),
     (
         "file.importLottie",
@@ -1096,7 +1096,7 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("file.interpretProxy", "", "", "item:Item items:Item"),
     ("file.addProxy", "pt", "", "comp:Item item:Item"),
     ("layer.sceneEditDetection", "pst", "layer", "comp:Item"),
-    ("file.exportLottie", "p", "", "comp:Item"),
+    ("file.export", "pt", "", "comp:Item"),
     ("file.importLottie", "p", "", ""),
     ("effect.apply", "ps", "layers", "comp:Item layer:Layer"),
     ("effect.applyLast", "ps", "layers", "comp:Item layer:Layer"),

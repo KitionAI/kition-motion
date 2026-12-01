@@ -1190,21 +1190,44 @@
   },
   "type": "object"
  },
- "file.exportLottie": {
-  "description": "The command's answer",
-  "type": "json"
- },
- "file.exportMovie": {
+ "file.export": {
   "additionalProperties": true,
   "properties": {
    "bytes": {
     "type": "integer"
    },
+   "count": {
+    "type": "integer"
+   },
    "data": {
     "type": "string"
    },
+   "files": {
+    "items": {
+     "type": "json"
+    },
+    "type": "array"
+   },
+   "height": {
+    "type": "integer"
+   },
    "mime": {
     "type": "string"
+   },
+   "name": {
+    "type": "string"
+   },
+   "time": {
+    "type": "number"
+   },
+   "warnings": {
+    "items": {
+     "type": "json"
+    },
+    "type": "array"
+   },
+   "width": {
+    "type": "integer"
    }
   },
   "type": "object"

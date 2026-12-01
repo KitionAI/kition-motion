@@ -825,9 +825,10 @@ fn derived(ids: &[String]) -> BTreeMap<String, BTreeSet<&'static str>> {
 }
 
 /// The binding's own commands, which run no engine command the scan sees: `file.render` draws an
-/// explicit view and reads no editor state; `file.exportMovie` renders the active comp from a copy,
-/// so it reads the part.
-const BINDING: &[&str] = &["file.render", "file.exportMovie"];
+/// explicit view and reads no editor state; `file.export`, which the binding answers itself,
+/// renders the active comp from a copy, so it reads the part, and one picture is at the current
+/// time.
+const BINDING: &[&str] = &["file.render", "file.export"];
 
 /// The editor state the scan finds, by command, without the kinds that are counted and not
 /// declared.
@@ -941,7 +942,7 @@ fn every_command_declares_the_editor_state_its_code_reads() {
     for command in doc.commands() {
         let declared: BTreeSet<&str> = command.reads.iter().map(|state| state.as_str()).collect();
         let expected = match command.id.as_str() {
-            "file.exportMovie" => BTreeSet::from(["part"]),
+            "file.export" => BTreeSet::from(["part", "time"]),
             id => derived.get(id).map(declared_kinds).unwrap_or_default(),
         };
         let wider: BTreeSet<&str> = declared.difference(&expected).copied().collect();

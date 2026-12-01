@@ -40,7 +40,42 @@
     {
       "extension": "mp4",
       "mime": "video/mp4",
-      "command": "file.exportMovie"
+      "command": "file.export"
+    },
+    {
+      "extension": "webm",
+      "mime": "video/webm",
+      "command": "file.export"
+    },
+    {
+      "extension": "gif",
+      "mime": "image/gif",
+      "command": "file.export"
+    },
+    {
+      "extension": "png",
+      "mime": "image/png",
+      "command": "file.export"
+    },
+    {
+      "extension": "jpg",
+      "mime": "image/jpeg",
+      "command": "file.export"
+    },
+    {
+      "extension": "wav",
+      "mime": "audio/wav",
+      "command": "file.export"
+    },
+    {
+      "extension": "json",
+      "mime": "application/json",
+      "command": "file.export"
+    },
+    {
+      "extension": "lottie",
+      "mime": "application/zip",
+      "command": "file.export"
     }
   ],
   "capabilities": [
@@ -63,7 +98,7 @@
         "settings: string"
       ],
       "returns": "string",
-      "description": "Starts rendering the active composition as a movie named path (settings: a format name or the Export dialog's JSON) from a copy of the project; answers {done, total, finished} as JSON. Nothing renders until exportStep."
+      "description": "Starts rendering a movie, the sound or an image sequence named path (settings: file.export's parameters as JSON, or {queueItem} for a Render Queue job) from a copy of the project; answers {done, total, finished} as JSON. Nothing renders until exportStep."
     },
     "exportStep": {
       "params": [
@@ -123,7 +158,7 @@
       "example": "layer.newSolid"
     },
     "export": {
-      "command": "file.exportMovie",
+      "command": "file.export",
       "data": "data"
     }
   },

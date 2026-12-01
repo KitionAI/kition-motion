@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlayIcon, Settings2Icon, SquareIcon, TrashIcon, XIcon } from '@kition/tessera/icons/react'
 import { Button, Checkbox, Dialog, Field, IconButton, Panel, Select, TextInput, formatTimecode, parseTimecode, toast, useEngineQuery, useKitEditor, useReadOnly, type HostConnection, type KitEngine } from '@kition/sdk/editor'
 import { presetFolder } from './dialogs'
-import { SEQUENCES, sequenceName, writeExport } from './ExportDialog'
+import { SEQUENCES, sequenceName, writeExport, type ExportParams } from './ExportDialog'
 import { parseAnswer, type ProjectItem, type ProjectSummary } from './footage'
 import { CATALOGS, counted } from './strings'
 import { failed, failedReason } from './errors'
@@ -138,6 +138,24 @@ function outputParams(settings: JobSettings, compName: string) {
     // A sequence: the frame number after the name (`Comp 1_00000.png`, …).
     output: [settings.folder, SEQUENCES.has(settings.format) ? sequenceName(name, extension) : `${name}.${extension}`].filter(Boolean).join('/'),
     ...(settings.format === 'png' ? { channels: settings.alpha ? 'rgba' : 'rgb' } : {}),
+  }
+}
+
+/**
+ * A job's settings as `file.export`'s parameters (`renderQueue.add` `export`): a queued job and an
+ * export take one parameter object. Only the parameters that apply to the format are given.
+ */
+function exportParams(settings: JobSettings): ExportParams {
+  const extension = QUEUE_FORMATS.find((format) => format.id === settings.format)?.extension ?? 'mp4'
+  const pictures = settings.format !== 'wav'
+  return {
+    format: extension,
+    ...(SEQUENCES.has(settings.format) ? { sequence: true } : {}),
+    range: settings.span === 'custom' ? { start: settings.start, end: settings.end } : settings.span,
+    ...(pictures && settings.size === 'custom' ? { width: settings.width, height: settings.height } : {}),
+    ...(pictures && settings.size !== 'custom' && settings.size !== 'full' ? { scale: SCALES[settings.size] } : {}),
+    ...(pictures && settings.frameRate !== null ? { fps: settings.frameRate } : {}),
+    ...(settings.format === 'png' && settings.alpha ? { background: 'transparent' } : {}),
   }
 }
 
@@ -301,7 +319,7 @@ export function useRenderQueue({ doc, host, run, query, t }: { doc: KitEngine | 
       for (const comp of comps) {
         const values = settings ?? newSettings(comp, t, taken)
         taken.add(values.folder)
-        const answer = parseAnswer<{ item?: number }>(await run('renderQueue.add', { comp: comp.id, ...renderParams(values), ...outputParams(values, comp.name) }))
+        const answer = parseAnswer<{ item?: number }>(await run('renderQueue.add', { comp: comp.id, export: exportParams(values), output: outputParams(values, comp.name).output }))
         if (answer?.item == null) continue
         made.push(answer.item)
         if (!settings && values.folder) inheritedFolders.set(answer.item, values.folder)

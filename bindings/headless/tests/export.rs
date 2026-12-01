@@ -1,6 +1,6 @@
-//! `kition-motion` exports the active composition as an MP4 (KHP A41) both ways a headless agent gets
-//! one: `file.exportMovie` answers the file's bytes (for `<prefix>_export`), run as the agent, and the
-//! host's `document.export` writes it as a new file. The Render Queue's commands name files and are
+//! `kition-motion` exports the active composition (KHP A41) both ways a headless agent gets one:
+//! `file.export` answers the file's bytes (for `<prefix>_export`), run as the agent, and the host's
+//! `document.export` writes it as a new file. The Render Queue's commands name files and are
 //! disabled headless. Neither changes the project.
 
 use kition_headless::{Headless, HostFolder, KitInfo};
@@ -44,14 +44,14 @@ fn the_agent_exports_the_active_composition_as_an_mp4() {
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("title.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let listed = kit.commands(Some(&id)).unwrap();
-    assert!(listed.iter().any(|command| command.id == "file.exportMovie"), "offered to the agent: it names no file");
-    let answer = kit.execute(&id, "file.exportMovie", Map::from_iter([("format".into(), json!("mp4"))]), Origin::Agent).unwrap();
+    assert!(listed.iter().any(|command| command.id == "file.export"), "offered to the agent: it names no file");
+    let answer = kit.execute(&id, "file.export", Map::from_iter([("format".into(), json!("mp4"))]), Origin::Agent).unwrap();
     let result = answer.result.unwrap();
     let movie = decode(result["data"].as_str().unwrap());
     assert_eq!(&movie[4..8], b"ftyp", "an MP4");
     assert_eq!(result["bytes"], json!(movie.len()));
     assert!(!kit.document(&id).unwrap().dirty, "exporting leaves the project as it is");
-    assert!(kit.execute(&id, "file.exportMovie", Map::from_iter([("format".into(), json!("gif"))]), Origin::Agent).is_err());
+    assert!(kit.execute(&id, "file.export", Map::from_iter([("format".into(), json!("mov"))]), Origin::Agent).is_err());
 }
 
 #[test]
@@ -68,7 +68,11 @@ fn the_host_exports_the_active_composition_as_a_new_mp4() {
 
     let mut kit =
         Headless::<MotionDocument>::new(KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap());
-    assert_eq!(kit.capabilities()["formats"]["export"], json!(["mp4"]), "the host is told the kit exports MP4");
+    assert_eq!(
+        kit.capabilities()["formats"]["export"],
+        json!(["mp4", "webm", "gif", "png", "jpg", "wav", "json", "lottie"]),
+        "the host is told the formats the kit exports, MP4 among them"
+    );
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("title.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
@@ -79,8 +83,8 @@ fn the_host_exports_the_active_composition_as_a_new_mp4() {
     assert!(!kit.document(&id).unwrap().dirty, "exporting leaves the project as it is");
     assert!(kit.export(&id, &target, "mp4", None).is_err(), "an export never replaces a file");
     assert!(folder.export("title.mp4").is_err(), "the host mints no export handle on an existing file");
-    assert!(kit.export(&id, &folder.export("title.gif").unwrap(), "gif", None).is_err(), "only the manifest's exports");
-    assert!(!root.join("title.gif").exists());
+    assert!(kit.export(&id, &folder.export("title.mov").unwrap(), "mov", None).is_err(), "only the manifest's exports");
+    assert!(!root.join("title.mov").exists());
 }
 
 /// Every `exports` entry of the manifest names the command `agent.export` names, the one every

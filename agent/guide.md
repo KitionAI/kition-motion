@@ -1,11 +1,11 @@
 # Motion kit
 
 The Motion kit opens, edits and checks motion graphics projects (`.kmotion`) and exports them as
-MP4. A project holds compositions, a composition holds layers, and
+MP4, WebM, GIF, PNG or JPEG pictures and sequences, WAV, or Lottie. A project holds compositions, a composition holds layers, and
 layers have transform properties you animate with keyframes. An agent can set up compositions, add
 solid, text and shape layers, apply effects, layer styles and text animation presets, ease
 keyframes, move cameras, build transitions, check the project for missing footage, broken parents
-and mattes and for type that reads poorly on video, and export the active composition to MP4.
+and mattes and for type that reads poorly on video, and export the active composition to MP4 or the kit's other formats.
 
 ## Tools
 
@@ -20,7 +20,7 @@ The kit's prefix is `effect`. Its tools are:
 | `motion_batch` | Runs one batch of object-model operations |
 | `motion_check` | What is wrong with the project, as diagnostics |
 | `motion_create` | Makes a new `.kmotion` project |
-| `motion_export` | Renders the active comp to a new MP4 file |
+| `motion_export` | Renders the active comp to a new file: mp4, webm, gif, png, jpg, wav, json (Lottie) or lottie (dotLottie) |
 | `motion_draft_ready`, `motion_draft_reopen` | Asks the person to review your draft, or takes it back to edit |
 
 Every tool takes `path`, the project's path in the workspace. With `draft: true` your edits go to

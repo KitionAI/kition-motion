@@ -16,6 +16,7 @@ pub mod content_fill;
 mod create;
 mod edit;
 mod effect;
+pub mod export;
 pub mod expr_tools;
 mod file;
 pub(crate) mod file_more;
@@ -180,6 +181,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(key_transform::specs());
         v.extend(file_more::specs());
         v.extend(relink::specs());
+        v.extend(export::specs());
         v.extend(lottie::specs());
         v.extend(timeline::specs());
         v.extend(comp_more::specs());

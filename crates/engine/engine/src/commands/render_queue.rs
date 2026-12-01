@@ -527,7 +527,42 @@ fn item_json(s: &Session, it: &RenderQueueItem, index: usize) -> Value {
     v
 }
 
+/// The parameters a job's `export` sets (`file.export`'s, as [`super::export::ExportRequest`]
+/// turns them into the queue's): given beside `export`, they would say it twice.
+const SET_BY_EXPORT: [&str; 10] = ["format", "timeSpan", "start", "end", "duration", "resolution", "resize", "frameRate", "channels", "quality"];
+
+/// `renderQueue.add` with `export`: the job renders what `file.export` with those parameters
+/// writes (a movie, the sound, or an image sequence), so a queued job and an export take one
+/// parameter object. The job's composition stays `comp`, beside `export`.
+fn with_export(p: &Value, export: &Value) -> Result<Value> {
+    const CMD: &str = "renderQueue.add";
+    if let Some(key) = SET_BY_EXPORT.iter().find(|key| p.get(**key).is_some()) {
+        return Err(bad(CMD, format!("`{key}` is set by `export`: give the export's parameters there")));
+    }
+    let request = super::export::ExportRequest::parse(export).map_err(|error| bad(CMD, format!("export: {error}")))?;
+    if request.comp.is_some() {
+        return Err(bad(CMD, "the job's composition is `comp`, beside `export`, not inside it"));
+    }
+    let queued = request.queue_params(None).ok_or_else(|| {
+        bad(CMD, "a job renders a movie, the sound or an image sequence (export.format mp4, webm, gif or wav, or png or jpg with sequence: true); write json, lottie and single pictures with file.export")
+    })?;
+    let mut out = p.clone();
+    if let (Some(out), Value::Object(queued)) = (out.as_object_mut(), queued) {
+        out.remove("export");
+        out.extend(queued);
+    }
+    Ok(out)
+}
+
 fn add(s: &mut Session, p: &Value) -> Result<Value> {
+    let expanded;
+    let p = match p.get("export") {
+        Some(export) => {
+            expanded = with_export(p, export)?;
+            &expanded
+        }
+        None => p,
+    };
     let cid = s.comp_for_queue(p)?;
     let mut it = RenderQueueItem::new(0, cid);
     // New items start from the Movie Default templates (Edit ▸ Templates).
@@ -1016,7 +1051,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add to Render Queue",
             ["Composition"],
             Some("Cmd+M"),
-            "{comp?: id|name, template?: Render Settings template, format?: h264|hevc|av1|prores|webm|png|jpeg|tiff|exr|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: s, end?: s, duration?: s, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
+            "{comp?: id|name, export?: file.export parameters, template?: Render Settings template, format?: h264|hevc|av1|prores|webm|png|jpeg|tiff|exr|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: s, end?: s, duration?: s, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
             can_add,
             add
         ),

@@ -87,6 +87,7 @@ export const KIT = {
   skipFrames: 'kit:skip-frames',
   purgeCache: 'kit:purge-cache',
   addToQueue: 'kit:add-to-render-queue',
+  exportLottie: 'kit:export-lottie',
   rove: 'kit:rove-across-time',
   convertExpression: 'kit:convert-expression',
   renderQueue: 'kit:render-queue',
@@ -282,8 +283,8 @@ const MENUS = (overlays: Overlays, alignTo: AlignTo, skipFrames: boolean, remapO
       ['New', [['New Folder', 'project.newFolder']]],
       ['Dependencies', [['Collect Files…', KIT.collectFiles], ['Remove Unused Footage', 'file.removeUnusedFootage']]],
       SEPARATOR,
-      ['Export…', 'file.exportMovie'],
-      ['Export', [['Lottie JSON…', 'file.exportLottie'], ['Add to Render Queue', KIT.addToQueue]]],
+      ['Export…', 'file.export'],
+      ['Export', [['Lottie JSON…', KIT.exportLottie], ['Add to Render Queue', KIT.addToQueue]]],
       ['Render Queue', KIT.renderQueue],
       ['Save Frame As PNG…', KIT.saveFrame],
     ],
@@ -509,7 +510,7 @@ export const VIEW_MENUS = ['View']
 
 /** The rows each menu tab shows in Single line's row, by menu. */
 export const MOTION_PRIMARY: Record<string, readonly string[]> = {
-  File: ['file.import', 'file.exportMovie', KIT.saveFrame],
+  File: ['file.import', 'file.export', KIT.saveFrame],
   Edit: ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.splitLayer', 'edit.delete'],
   Composition: ['comp.new', 'comp.settings', 'playback.toggle', KIT.addMarker, 'comp.trimToWorkArea'],
   Layer: ['layer.newText', 'layer.newSolid', 'layer.newShape', 'layer.newNull', 'layer.newAdjustment', 'layer.precompose', 'layer.addMask'],
@@ -542,7 +543,7 @@ export function hiddenRow(info: MotionInfo | null, lastEffect: boolean, view: { 
   if (!layers.some((layer) => layer.switches.locked)) hidden.add('layer.unlockAll')
   if (layers.find((layer) => layer.selected)?.type !== 'Solid') hidden.add('layer.settings')
   if (!['Footage', 'Composition', 'Solid'].includes(layers.find((layer) => layer.selected)?.type ?? '')) hidden.add('layer.revealSource')
-  if (!comp) hidden.add(KIT.addToQueue)
+  if (!comp) for (const command of [KIT.addToQueue, KIT.exportLottie]) hidden.add(command)
   if (!comp || (comp.workArea[0] <= 1e-6 && comp.workArea[1] >= comp.duration - 1e-6)) hidden.add('comp.trimToWorkArea')
   if (!selected || !lastEffect) hidden.add('effect.applyLast')
   if (view.fitted) hidden.add(KIT.zoomFit)

@@ -56,7 +56,6 @@ pub const FILES: &[FileParam] = &[
     FileParam::read("effect.plugins.load", "path", &["wasm", "wat"]),
     FileParam::create("animation.savePreset", "path", &["ecpreset"]),
     FileParam::read("file.runScript", "path", &["jsx", "js", "jsonl", "json"]),
-    FileParam::create("file.exportLottie", "path", &["json", "lottie"]),
     FileParam::read("file.importLottie", "path", &["json", "lottie"]),
     FileParam::read("file.importTimeline", "path", &["xml", "fcpxml", "otio", "edl", "aaf", "omf"]),
     FileParam::create("file.exportTimeline", "path", &["xml", "fcpxml", "otio", "edl", "aaf", "omf"]),

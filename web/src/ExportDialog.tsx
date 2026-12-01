@@ -5,9 +5,11 @@ import { counted } from './strings'
 import { Said, failed } from './errors'
 
 /**
- * The formats the web build renders (`bindings/wasm/src/movie.rs`), with their extensions: movies
- * in one file, PNG and JPEG sequences (a numbered file per frame, into a folder), WAV sound alone,
- * the current frame as one PNG (Save Frame As), and Lottie.
+ * The dialog's choices of format and the `format` of `file.export` (the one export command,
+ * `crates/engine/engine/src/commands/export.rs`) each one is, which is also the file's extension:
+ * movies in one file, PNG and JPEG sequences (`sequence`: a numbered file per frame, into a
+ * folder), WAV sound alone, the current frame as one PNG (Save Frame As), and Lottie as JSON or
+ * dotLottie. Every one is a format of the manifest's `exports`.
  */
 const FORMATS = [
   { id: 'h264', extension: 'mp4' },
@@ -18,8 +20,10 @@ const FORMATS = [
   { id: 'wav', extension: 'wav' },
   // The current frame as a PNG beside the project (File ▸ Export ▸ Save Frame As).
   { id: 'frame', extension: 'png' },
-  // A Lottie animation (`file.exportLottie`): vector, for the web and apps; no size, range or rate to choose.
+  // A Lottie animation: vector, for the web and apps; no size, range or rate to choose.
   { id: 'lottie', extension: 'json' },
+  // The same animation zipped (dotLottie).
+  { id: 'dotlottie', extension: 'lottie' },
 ] as const
 
 type Format = (typeof FORMATS)[number]['id']
@@ -27,8 +31,19 @@ type Format = (typeof FORMATS)[number]['id']
 /** The formats written as a numbered file per frame. */
 export const SEQUENCES: ReadonlySet<string> = new Set(['png', 'jpeg'])
 
-/** What the dialog sends `renderMovie` (`movie::queue_params`). */
-type Settings = { format: Exclude<Format, 'lottie' | 'frame'>; span: 'comp' | 'workArea'; size: 'full' | 'half' | 'third' | 'quarter' | { width: number; height: number }; frameRate: number | null; channels?: 'rgb' | 'rgba' }
+/** The Lottie formats: the engine writes them at once, with what Lottie could not carry. */
+const LOTTIE: ReadonlySet<string> = new Set(['lottie', 'dotlottie'])
+
+/** `file.export`'s parameters, as the dialog sets them. */
+export type ExportParams = { format: string } & Record<string, unknown>
+
+/** The bytes of a file `file.export` answered (its base64 `data`). */
+export function fromBase64(text: string): Uint8Array {
+  const raw = atob(text)
+  const bytes = new Uint8Array(raw.length)
+  for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index)
+  return bytes
+}
 
 /** An image sequence's file names: the name, an underscore and the frame number (`[#####]`, five digits). */
 export const sequenceName = (name: string, extension: string) => `${name}_[#####].${extension}`
@@ -58,6 +73,9 @@ function side(text: string) {
 /** A name for a file: the composition's, without characters a file name cannot have. */
 const fileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition'
 
+/** The dialog's sizes below full as `file.export`'s `scale`. */
+const SCALES: Record<'half' | 'third' | 'quarter', number> = { half: 0.5, third: 1 / 3, quarter: 0.25 }
+
 /** How far the engine's export is (`exportStart` and `exportStep` answer it). */
 type Progress = { done: number; total: number; finished: boolean }
 
@@ -65,11 +83,13 @@ type Progress = { done: number; total: number; finished: boolean }
 const STEP_MS = 120
 
 /**
- * Export: the active composition (all of it or its work area) at full, half, third, quarter or a custom size, at
- * its frame rate or half of it, as H.264 MP4, WebM or animated GIF, written beside the project by
- * the host. The engine renders a little at a time (`exportStart`, then `exportStep` until it has
- * finished, then `exportFinish` hands over the file), so the dialog shows the frames done and
- * Cancel stops the render between two steps and writes no file.
+ * Export: a form over `file.export`. The active composition (all of it or its work area) at full,
+ * half, third, quarter or a custom size, at its frame rate or half of it, as H.264 MP4, WebM,
+ * animated GIF, a PNG or JPEG sequence or WAV, written beside the project by the host. The engine
+ * renders those a little at a time (`exportStart` with `file.export`'s parameters, then
+ * `exportStep` until it has finished, then `exportFinish` hands over the file), so the dialog
+ * shows the frames done and Cancel stops the render between two steps and writes no file. Lottie
+ * and the current frame are one `file.export` call.
  */
 export function ExportDialog({ info, doc, lottie = false, onClose, onSaveFrame }: { info: MotionInfo; doc: KitEngine | null; lottie?: boolean; onClose: () => void; /** Save Frame As: the current frame as a PNG beside the project. */ onSaveFrame: () => Promise<void> }) {
   const { host, t, run } = useKitEditor()
@@ -110,8 +130,8 @@ export function ExportDialog({ info, doc, lottie = false, onClose, onSaveFrame }
     const extension = FORMATS.find((each) => each.id === format)?.extension ?? 'mp4'
     const folder = host.init.document.path.split('/').slice(0, -1).join('/')
     const path = [folder, `${fileName(comp.name)}.${extension}`].filter(Boolean).join('/')
-    if (format === 'lottie') {
-      await exportLottie(path)
+    if (LOTTIE.has(format)) {
+      await exportLottie(path, { format: extension, includeExpressions: expressions, textAsShapes })
       return
     }
     if (format === 'frame') {
@@ -120,12 +140,16 @@ export function ExportDialog({ info, doc, lottie = false, onClose, onSaveFrame }
       onClose()
       return
     }
-    const settings: Settings = {
-      format,
-      span,
-      size: size === 'custom' && w !== null && h !== null ? { width: w, height: h } : size === 'custom' ? 'full' : size,
-      frameRate: rate === 'half' ? Math.round((comp.fps / 2) * 1000) / 1000 : null,
-      ...(format === 'png' ? { channels: alpha ? ('rgba' as const) : ('rgb' as const) } : {}),
+    // `file.export`'s parameters: only those that apply to the format (the engine refuses the rest).
+    const pictures = format !== 'wav'
+    const settings: ExportParams = {
+      format: extension,
+      ...(sequence ? { sequence: true } : {}),
+      range: span,
+      ...(pictures && size === 'custom' && w !== null && h !== null ? { width: w, height: h } : {}),
+      ...(pictures && size !== 'custom' && size !== 'full' ? { scale: SCALES[size] } : {}),
+      ...(pictures && rate === 'half' ? { fps: Math.round((comp.fps / 2) * 1000) / 1000 } : {}),
+      ...(format === 'png' && alpha ? { background: 'transparent' } : {}),
     }
     // A sequence: numbered files into a folder of their own beside the project.
     const target = sequence ? [folder, folderName.trim().replace(/^\/+|\/+$/g, '')].filter(Boolean).join('/') : folder
@@ -165,20 +189,19 @@ export function ExportDialog({ info, doc, lottie = false, onClose, onSaveFrame }
   }
 
   /**
-   * Lottie: the engine writes the file in memory (`file.exportLottie`), the host saves it beside
-   * the project; what Lottie could not carry (the engine's warnings) stays in the dialog to read.
+   * Lottie and dotLottie: `file.export` answers the file, the host saves it beside the project;
+   * what Lottie could not carry (the engine's warnings) stays in the dialog to read.
    */
-  const exportLottie = async (path: string) => {
+  const exportLottie = async (path: string, params: ExportParams) => {
     if (!doc) return
-    const name = path.split('/').pop() ?? path
     try {
-      const answer = await run('file.exportLottie', { path: name, includeExpressions: expressions, textAsShapes })
+      const answer = await run('file.export', params)
       if (answer === null) throw new Said(t('export.lottieFailed'))
-      const bytes = await doc.invoke<Uint8Array | undefined>('takeFile', name)
-      if (!bytes) throw new Said(t('export.lottieFailed'))
-      const written = await host.exportFile(path, bytes)
+      const parsed = JSON.parse(answer) as { data?: string; warnings?: unknown }
+      if (typeof parsed.data !== 'string') throw new Said(t('export.lottieFailed'))
+      const written = await host.exportFile(path, fromBase64(parsed.data))
       toast.success(t('export.done', { name: written.split('/').pop() ?? written }))
-      const said = (JSON.parse(answer) as { warnings?: unknown }).warnings
+      const said = parsed.warnings
       const list = Array.isArray(said) ? said.map((warning) => (typeof warning === 'string' ? warning : JSON.stringify(warning))) : []
       setBusy(false)
       if (list.length) setWarnings(list)
@@ -249,7 +272,7 @@ export function ExportDialog({ info, doc, lottie = false, onClose, onSaveFrame }
             ))}
           </Select>
         </Field>
-        {format === 'lottie' ? (
+        {LOTTIE.has(format) ? (
           <>
             <Checkbox label={t('export.lottie.expressions')} checked={expressions} onChange={setExpressions} disabled={busy} testId="motion-export-lottie-expressions" />
             <Checkbox label={t('export.lottie.textAsShapes')} checked={textAsShapes} onChange={setTextAsShapes} disabled={busy} testId="motion-export-lottie-text" />

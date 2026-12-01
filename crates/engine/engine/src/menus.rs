@@ -558,7 +558,7 @@ File
   Export
     Add to Render Queue | renderQueue.add
     Editing Timeline... | file.exportTimeline
-    Lottie JSON... | file.exportLottie
+    Lottie JSON... | file.export {"format":"json"}
     Graphics Template... | templateProps.exportTemplate
   ---
   Find | edit.find

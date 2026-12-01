@@ -114,7 +114,7 @@
   "file.closeProject": ["part"],
   "file.consolidateFootage": ["part", "time"],
   "file.addProxy": ["part", "time"],
-  "file.exportLottie": ["part"],
+  "file.export": ["part", "time"],
   "file.exportTimeline": ["part"],
   "file.import": ["part", "selection", "time"],
   "file.importLottie": ["part"],

@@ -164,7 +164,7 @@ pub fn description(id: &str) -> &'static str {
         "comp.responsiveTime" => "Responsive Design — Time: protected comp markers for an intro, an outro or the work area.",
         "comp.revealInProject" => "Selects `comp` in the project panel and shows the panel. Returns {item}; changes no content.",
         "comp.saveFrameAs" => {
-            "Writes the frame at `time` (default now) as a PNG to `path`, at `scale`; `queue: true` adds a Render Queue item instead. Use comp.saveFrameAsPsd or comp.saveFrameAsExr for layered stills, file.exportMovie for video."
+            "Writes the frame at `time` (default now) as a PNG to `path`, at `scale`; `queue: true` adds a Render Queue item instead. Use comp.saveFrameAsPsd or comp.saveFrameAsExr for layered stills, file.export for video."
         }
         "comp.saveFrameAsExr" => {
             "Writes the frame at `time` as a multi-layer OpenEXR to `path` (.exr): the composite plus R,G,B,A per visible layer, linear and premultiplied. Returns path, channels, width, height and time."
@@ -420,11 +420,8 @@ pub fn description(id: &str) -> &'static str {
         "file.executeFile" => {
             "`File.execute()` from scripts (and agents): open a file with its default application. Needs Allow Scripts to Write Files and Access Network; with Warn User When Executing Files on, the frontend asks first (`confirmed: true` skips the question)."
         }
-        "file.exportLottie" => {
-            "Writes `comp` as Lottie to `path` (.json, or .lottie for dotLottie); `includeExpressions` keeps expressions, `textAsShapes` converts text to shapes. Returns path, bytes and warnings for features Lottie can't hold."
-        }
-        "file.exportMovie" => {
-            "Renders the active composition to H.264 MP4 through a scratch Render Queue item and returns it (base64 `data`, `mime`, `bytes`); only `format: mp4`. Writes no file and leaves the project's queue as it is: use <prefix>_export to save."
+        "file.export" => {
+            "Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or (`sequence`) one per frame, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence)."
         }
         "file.exportTimeline" => {
             "Exports `comp` as an editing timeline to `path`: Final Cut Pro XML for editing apps (default), .fcpxml, .otio, .edl, .aaf or .omf (`format`). `prerender` renders layers the format can't express; `precomps` nest or prerender."
@@ -1259,7 +1256,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "render.saveCurrentPreview" => "Composition ▸ Save Current Preview…: render the work area of the comp straight to a movie file.",
         "renderQueue.add" => {
-            "Adds `comp` to the Render Queue with output `format` (h264, hevc, av1, prores, webm, png/jpeg/tiff/exr sequences, gif, wav, aiff), `output` path, `template`, `resolution` and `quality`. Start it with renderQueue.render."
+            "Adds `comp` to the Render Queue with output `format` (h264, hevc, av1, prores, webm, png/jpeg/tiff/exr sequences, gif, wav, aiff), `output` path, `template`, `resolution` and `quality`, or with `export` (file.export's parameters). Start it with renderQueue.render."
         }
         "renderQueue.applyTemplate" => "Apply templates to an item: `renderSettings` and/or `outputModule` (to `module`).",
         "renderQueue.deleteTemplate" => "Deletes a render settings or output module template (`kind`, `name`) from the project's templates.",

@@ -206,14 +206,14 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
     }
 
     fn model_command(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
-        // The agent's export (KHP A41) comes here since the headless kit runs agent calls as the
-        // agent: it answers the movie, as `execute` does, and changes nothing.
-        if command == crate::EXPORT_MOVIE {
-            return self.export_movie(&params);
-        }
         // An agent's call is checked against the command's schema first (KHP A18); the kit's own
         // editor calls `execute` with what it built.
         crate::params::check(command, &params).map_err(crate::params_failure)?;
+        // The agent's export (KHP A41) comes here since the headless kit runs agent calls as the
+        // agent: it answers the files, as `execute` does, and changes nothing.
+        if command == crate::EXPORT {
+            return self.file_export(&params);
+        }
         self.execute_as(command, params, origin)
     }
 

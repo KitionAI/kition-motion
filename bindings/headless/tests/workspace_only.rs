@@ -84,7 +84,7 @@ fn act(root: &Path) {
     let _ = run(&mut kit, "layer.newSolid", json!({ "name": "Green", "color": "#00ff00" }));
     let _ = run(&mut kit, "renderQueue.add", json!({}));
     let _ = run(&mut kit, "renderQueue.render", json!({}));
-    let _ = run(&mut kit, "file.exportMovie", json!({ "format": "mp4" }));
+    let _ = run(&mut kit, "file.export", json!({ "format": "mp4" }));
     let _ = run(&mut kit, "help.enableLogging", json!({}));
     let _ = run(&mut kit, "help.revealLogFile", json!({}));
     // Scripts, once the agent lets them write files: nothing by path.
@@ -114,7 +114,7 @@ fn act(root: &Path) {
     for command in offered {
         // Quitting or closing ends the session the rest of the sweep runs in; the two renders ran
         // above on the short composition (by now the sweep has made long ones, a minute each).
-        if matches!(command.as_str(), "app.quit" | "file.close" | "file.closeProject" | "renderQueue.render" | "file.exportMovie") {
+        if matches!(command.as_str(), "app.quit" | "file.close" | "file.closeProject" | "renderQueue.render" | "file.export") {
             continue;
         }
         let _ = run(&mut kit, &command, json!({}));

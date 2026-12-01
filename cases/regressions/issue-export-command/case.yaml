@@ -5,7 +5,7 @@ intent: >-
   kit.json's `exports[].command` names the command `agent.export.command` names, the one every
   format runs (kition-sdk manifest rule K21), and that command exports the entry's format as the
   agent-ready check asks for it. The manifest named `renderQueue.render`, which refuses `format`,
-  while `file.exportMovie` exports the MP4.
+  while the export command (now `file.export`) exports the MP4.
 layer: gate
 tags: [headless]
 source:

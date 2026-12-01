@@ -41,7 +41,7 @@ import { PropertiesPanel } from './properties/PropertiesPanel'
 import { DROP_SHADOW } from './properties/LayerStylesSection'
 import { EffectCatalog } from './properties/catalog'
 import { ProjectPanel, useProjectPanel } from './ProjectPanel'
-import { ExportDialog } from './ExportDialog'
+import { ExportDialog, fromBase64 } from './ExportDialog'
 import { CanvasGuides, OVERLAY_KEYS, useOverlays } from './CanvasGuides'
 import { RegionOfInterest, type Region } from './RegionOfInterest'
 import { SecondView } from './SecondView'
@@ -448,7 +448,7 @@ const timecodeName = (seconds: number, fps: number) => timecode(seconds, fps).re
  * ones it asks values for in its own dialogs, Pre-compose (which then offers to open the new
  * composition), and the ones given another shortcut (`SHORTCUT_OVERRIDES`).
  */
-const OWN_SHORTCUTS = ['project.newFolder', 'comp.new', 'comp.settings', 'layer.newText', 'layer.newSolid', 'layer.newCamera', 'layer.newLight', 'layer.settings', 'layer.rename', 'time.set', 'file.import', 'file.exportMovie', 'keyframe.interpolation', 'keyframe.velocity', 'layer.precompose', 'layer.timeStretch', 'file.exportLottie', 'animation.savePreset', 'animation.applyPreset', ...Object.keys(OVERLAY_ROWS), ...RESOLUTIONS.map(([command]) => command), ...Object.keys(SHORTCUT_OVERRIDES)]
+const OWN_SHORTCUTS = ['project.newFolder', 'comp.new', 'comp.settings', 'layer.newText', 'layer.newSolid', 'layer.newCamera', 'layer.newLight', 'layer.settings', 'layer.rename', 'time.set', 'file.import', 'file.export', 'keyframe.interpolation', 'keyframe.velocity', 'layer.precompose', 'layer.timeStretch', 'animation.savePreset', 'animation.applyPreset', ...Object.keys(OVERLAY_ROWS), ...RESOLUTIONS.map(([command]) => command), ...Object.keys(SHORTCUT_OVERRIDES)]
 
 /**
  * Shortcuts that run on a selected layer even while their command is unavailable for it (its menu
@@ -752,17 +752,18 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       failed(t, t('collect.failed'), error)
     }
   }
-  /** The composition's current frame as a PNG beside the project. */
+  /** The composition's current frame as a PNG beside the project (`file.export`, format png). */
   const saveFrame = async () => {
-    const doc = session.doc
     const comp = state?.comp
-    if (!doc || !comp) return
+    if (!comp) return
     const folder = host.init.document.path.split('/').slice(0, -1).join('/')
     const name = `${comp.name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition'} ${timecodeName(state.time, comp.fps)}.png`
     try {
-      if ((await run('comp.saveFrameAs', { path: name })) === null) return
-      const bytes = await doc.invoke<Uint8Array | undefined>('takeFile', name)
-      if (!bytes) throw new Error('the engine wrote no picture')
+      const answer = await run('file.export', { format: 'png' })
+      if (answer === null) return
+      const data = parseAnswer<{ data?: string }>(answer)?.data
+      if (!data) throw new Error('the engine wrote no picture')
+      const bytes = fromBase64(data)
       const written = await host.exportFile([folder, name].filter(Boolean).join('/'), bytes)
       toast.success(t('frameSaved', { name: written.split('/').pop() ?? written }))
     } catch (error) {
@@ -1193,7 +1194,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     [KIT.cacheAhead]: toggleCacheAhead,
     [KIT.twoViews]: toggleTwoViews,
     [KIT.purgeCache]: purgeCache,
-    'file.exportMovie': () => {
+    // File ▸ Export… and the top-bar button: the Export dialog, a form over `file.export`.
+    'file.export': () => {
       if (renderQueue.rendering) toast.info(t('queue.busy'))
       else if (state?.comp) setExporting('movie')
     },
@@ -1220,7 +1222,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         const removed = parseAnswer<{ removed?: number }>(answer)
         if (removed) toast.success(t('project.removedUnused', { count: removed.removed ?? 0 }))
       }),
-    'file.exportLottie': () => state?.comp && setExporting('lottie'),
+    // File ▸ Export ▸ Lottie JSON…: the same dialog, on Lottie.
+    [KIT.exportLottie]: () => state?.comp && setExporting('lottie'),
     'file.import': () => void footage.importPicked(),
     'layer.precompose': () => void precompose(),
     [KIT.saveFrame]: () => void saveFrame(),
@@ -1510,7 +1513,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               <PanelLeftIcon size={14} aria-hidden="true" />
               {t('project.title')}
             </Button>
-            <Button variant="ghost" disabled={!state?.comp} onClick={() => dispatch('file.exportMovie')} data-testid="motion-render">
+            <Button variant="ghost" disabled={!state?.comp} onClick={() => dispatch('file.export')} data-testid="motion-render">
               <Download size={14} aria-hidden="true" />
               {t('renderMovie')}
             </Button>
