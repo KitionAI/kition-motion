@@ -283,6 +283,9 @@ export const FILE_OWN: readonly FileMenuRow[] = [
   { label: 'Render Queue', command: KIT.renderQueue },
 ]
 
+/** The engine commands among the File menu's own rows. */
+export const FILE_OWN_COMMANDS: readonly string[] = ['project.newFolder', 'file.removeUnusedFootage']
+
 /**
  * The engine commands of the shared File menu this editor does not offer: Save a Copy writes the
  * copy into the engine's memory in a browser, never to the host; New from Template replaces the

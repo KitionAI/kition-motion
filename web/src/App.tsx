@@ -29,7 +29,7 @@ import { engineManifest } from './engine'
 import { CATALOGS, PHRASES, counted } from './strings'
 import { learnEffectNames } from './effectNames'
 import { describe, picturePanBounds, timecode } from './motion'
-import { ARRANGE, ASSISTANT_NEEDS, type Convertible, KIT, KIT_RUNS, type SelectedKeys, FILE_NOT_OFFERED, FILE_OWN, OVERLAY_ROWS, RESOLUTIONS, SHORTCUT_OVERRIDES, THREE_D_VIEWS, type AlignTo, type ThreeDView, TRIED_ROWS, VIEW_MENUS, hiddenRow, menuRows, shortcutCommands, waitingRowStyles, waitingRows } from './menus'
+import { ARRANGE, ASSISTANT_NEEDS, type Convertible, KIT, KIT_RUNS, type SelectedKeys, FILE_NOT_OFFERED, FILE_OWN, FILE_OWN_COMMANDS, OVERLAY_ROWS, RESOLUTIONS, SHORTCUT_OVERRIDES, THREE_D_VIEWS, type AlignTo, type ThreeDView, TRIED_ROWS, VIEW_MENUS, hiddenRow, menuRows, shortcutCommands, waitingRowStyles, waitingRows } from './menus'
 import { EFFECT_PREFIX, EffectRibbon, FIND_EFFECT, FindEffectDialog, rememberEffect, type MotionEffect } from './effects'
 import { CanvasScrollbars, createViewStore } from './CanvasScrollbars'
 import { HomeTab } from './HomeTab'
@@ -1198,10 +1198,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     [t],
   )
   const compInfo = state?.comp
+  const [workStart, workEnd] = compInfo?.workArea ?? [0, 0]
   const exportOptions = useMemo<ExportOptions>(() => {
     const spans = ['mp4', 'webm', 'gif', 'wav', 'png', 'jpg']
     const seconds = (value: number) => Math.round(value * 100) / 100
-    const [start, end] = compInfo?.workArea ?? [0, 0]
+    const [start, end] = [workStart, workEnd]
     const hidden = new Set(['comp', 'time', 'timeSpan', 'width', 'height'])
     const labels: Record<string, string> = { scale: t('export.size'), fps: t('dialog.frameRate'), quality: t('export.quality'), background: t('export.background'), includeExpressions: t('export.lottie.expressions'), textAsShapes: t('export.lottie.textAsShapes') }
     return {
@@ -1221,7 +1222,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       baseName: () => (compInfo?.name ?? 'Composition').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition',
       run: runExport,
     }
-  }, [compInfo?.duration, compInfo?.name, compInfo?.workArea, runExport, t])
+  }, [compInfo?.duration, compInfo?.name, workStart, workEnd, runExport, t])
   /** Commands the editor answers itself (the rest go to the engine as they are). */
   const own: Record<string, () => void> = {
     ...Object.fromEntries(Object.entries(OVERLAY_ROWS).map(([command, key]) => [command, () => toggleOverlay(key)])),
@@ -1433,12 +1434,20 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The Animation menu's rows that cannot run now look it (greyed; a click still says why).
   const waitingStyles = useMemo(() => waitingRowStyles(waitingRows(keyState, canConvert)), [keyState, canConvert])
   // File (KitCommon CM-S1: Import…, Export…, the kit's own rows, Properties…), then the editor's menus.
+  // Rebuilt only when the commands it shows change (not at each render or engine answer, which
+  // would rebuild every menu while playback runs).
+  const latestById = useRef(editor.byId)
+  latestById.current = editor.byId
+  const fileKey = ['file.newFromTemplate', 'file.import', 'file.place', 'file.saveCopy', 'file.export', 'file.print', 'file.properties', ...FILE_OWN_COMMANDS]
+    .filter((id) => editor.byId.has(id))
+    .map((id) => `${id}:${editor.byId.get(id)?.shortcut ?? ''}`)
+    .join(' ')
   const fileRows = useMemo(
     () =>
-      fileMenu(editor, { own: FILE_OWN })
+      fileMenu({ byId: latestById.current, host, t }, { own: FILE_OWN })
         .filter((row) => !FILE_NOT_OFFERED.has(row.command))
         .map((row) => (row.command in SHORTCUT_OVERRIDES ? { ...row, shortcut: SHORTCUT_OVERRIDES[row.command] } : row)),
-    [editor],
+    [fileKey, host, t], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const rows = useMemo(() => [...fileRows, ...menuRows(effects, overlays, alignTo, skipFrames, remapOn, styled, keyState, cacheAhead, twoViews, canConvert, labelNow)], [fileRows, effects, overlays, alignTo, skipFrames, remapOn, styled, keyState, cacheAhead, twoViews, canConvert, labelNow])
   // Only the menus' engine commands (and a few more) run from their shortcuts.
