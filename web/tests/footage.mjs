@@ -431,18 +431,22 @@ try {
   step('with a layer selected, * marks the layer', (await query('marker.list', { layer: text.id })).length === 1 && (await kit.getByTestId(`motion-marker-${text.id}-0`).count()) === 1, JSON.stringify({ markers: await query('marker.list', { layer: text.id }), comp: await compMarkers(), flags: await kit.getByTestId(`motion-marker-${text.id}-0`).count() }))
   await undo()
 
-  // 13. Export: the dialog renders the work area at half size to an MP4 beside the project.
+  // 13. Export (the shared export dialog): the work area at half size to an MP4 beside the project.
   await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.workArea', params: { start: 1, end: 2 } }], false))
-  await kit.getByTestId('motion-render').click()
+  await kit.getByTestId('motion-export').click()
   await kit.getByTestId('motion-export-dialog').waitFor()
   step('the top-bar button opens the Export dialog', (await kit.getByTestId('motion-export-dialog').textContent()).includes('工作区域'))
-  // The whole composition at full size: the bar counts frames up, the engine still answers
-  // other questions between its steps, and Cancel stops the render and writes no file.
+  await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
+  // The whole composition at full size: the dialog counts frames up, the engine still answers
+  // other questions between its steps, and Stop ends the export and writes no file.
+  await kit.getByTestId('motion-export-dialog-scope-comp').click()
+  await kit.getByTestId('motion-export-dialog-field-scale-1').click()
   const exportProgress = async () => {
-    const bar = kit.getByTestId('motion-export-progress')
-    return (await bar.count()) ? { done: Number(await bar.getAttribute('data-done')), total: Number(await bar.getAttribute('data-total')) } : null
+    const bar = kit.getByTestId('motion-export-dialog-progress')
+    const said = (await bar.count()) ? ((await bar.textContent()) ?? '').match(/第 (\d+) 帧，共 (\d+) 帧/) : null
+    return said ? { done: Number(said[1]), total: Number(said[2]) } : null
   }
-  await kit.getByTestId('motion-export-dialog-ok').click()
+  await kit.getByTestId('motion-export-dialog-export').click()
   await until(async () => (await exportProgress())?.done > 0, 150)
   const first = await exportProgress()
   const asked = Date.now()
@@ -452,43 +456,25 @@ try {
   if (shots) await page.screenshot({ path: `${shots}phase6-export-progress.png` })
   step('the export shows the frames it has rendered, counting up', first?.total > 0 && later?.done > first.done && later.done < later.total, JSON.stringify({ first, later }))
   step('the engine answers while it exports', answered >= 0 && answered < 3000, `${answered} ms`)
-  const stopLabel = (await kit.getByTestId('motion-export-dialog-cancel').textContent()) ?? ''
-  await kit.getByTestId('motion-export-dialog-cancel').click()
-  await until(async () => (await kit.getByTestId('motion-export-busy').count()) === 0, 100)
-  await until(async () => (await kit.getByTestId('motion-export-stopped').count()) === 1, 50)
-  step('while it renders the button reads 停止导出, and once stopped the dialog says so above its settings', stopLabel.includes('停止导出') && (await kit.getByTestId('motion-export-stopped').count()) === 1 && (await kit.getByTestId('motion-export-dialog-cancel').textContent()) === '取消', stopLabel)
+  await kit.getByTestId('motion-export-dialog-stop').click()
+  await until(async () => (await kit.getByTestId('motion-export-dialog-progress').count()) === 0, 100)
   const stopped = await page.evaluate(() => [...window.devHost.files.keys()].filter((name) => /\.(mp4|webm|gif)$/.test(name)))
-  step('Cancel stops the export, writes no file and keeps the dialog', stopped.length === 0 && (await kit.getByTestId('motion-export-dialog').count()) === 1 && (await kit.locator('.kui-toast').allTextContents()).some((text) => text.includes('导出已停止，没有写入文件')), JSON.stringify(stopped))
-  await kit.getByTestId('motion-export-range').selectOption('workArea')
-  await kit.getByTestId('motion-export-size').selectOption('half')
+  step('Stop ends the export, writes no file and keeps the dialog', stopped.length === 0 && (await kit.getByTestId('motion-export-dialog').count()) === 1, JSON.stringify(stopped))
+  await kit.getByTestId('motion-export-dialog-scope-workArea').click()
+  await kit.getByTestId('motion-export-dialog-field-scale-custom').click()
+  await kit.getByTestId('motion-export-dialog-field-scale-custom-input').fill('0.5')
+  await kit.getByTestId('motion-export-dialog-field-scale-custom-input').press('Tab')
   if (shots) await page.screenshot({ path: `${shots}phase4-export-dialog.png` })
-  await kit.getByTestId('motion-export-dialog-ok').click()
+  await kit.getByTestId('motion-export-dialog-export').click()
   await until(async () => (await page.evaluate(() => [...window.devHost.files.keys()])).some((name) => name.endsWith('.mp4')), 300)
   const movie = await page.evaluate(() => {
     const name = [...window.devHost.files.keys()].find((key) => key.endsWith('.mp4'))
     return name ? { name, size: window.devHost.files.get(name).bytes.byteLength } : null
   })
-  step('Render writes an MP4 beside the project', movie?.name === 'Comp 1.mp4' && movie.size > 1000, JSON.stringify(movie))
+  step('Export writes an MP4 beside the project', movie?.name === 'Comp 1.mp4' && movie.size > 1000, JSON.stringify(movie))
+  await until(async () => (await kit.getByTestId('motion-export-dialog').count()) === 0, 50)
   step('says which file it wrote, and closes', (await kit.locator('.kui-toast').allTextContents()).some((text) => text.includes('Comp 1.mp4')) && (await kit.getByTestId('motion-export-dialog').count()) === 0)
-  // Stop export, then Cancel pressed again at once: the dialog closes as soon as the render has stopped.
-  const files = async () => (await page.evaluate(() => [...window.devHost.files.keys()])).filter((name) => /\.(mp4|webm|gif)$/.test(name)).length
-  const written = await files()
-  await kit.getByTestId('motion-render').click()
-  await kit.getByTestId('motion-export-dialog-ok').click()
-  await until(async () => (await exportProgress())?.done > 0, 150)
-  await kit.getByTestId('motion-export-dialog-cancel').click()
-  const relabelled = await until(async () => (await kit.getByTestId('motion-export-dialog-cancel').textContent()) === '取消', 30)
-  await kit.getByTestId('motion-export-dialog-cancel').click()
-  await until(async () => (await kit.getByTestId('motion-export-dialog').count()) === 0, 100)
-  step('after 停止导出 the button reads 取消 at once, and one more click on it closes the dialog without a file', relabelled && (await kit.getByTestId('motion-export-dialog').count()) === 0 && (await files()) === written)
-  // Escape while it renders stops the export and closes the dialog; Escape on its settings closes it.
-  await kit.getByTestId('motion-render').click()
-  await kit.getByTestId('motion-export-dialog-ok').click()
-  await until(async () => (await exportProgress())?.done > 0, 150)
-  await page.keyboard.press('Escape')
-  await until(async () => (await kit.getByTestId('motion-export-dialog').count()) === 0, 100)
-  step('Escape while it renders stops it and closes the dialog', (await kit.getByTestId('motion-export-dialog').count()) === 0 && (await files()) === written)
-  await kit.getByTestId('motion-render').click()
+  await kit.getByTestId('motion-export').click()
   await kit.getByTestId('motion-export-dialog').waitFor()
   await page.keyboard.press('Escape')
   await until(async () => (await kit.getByTestId('motion-export-dialog').count()) === 0, 30)
@@ -517,7 +503,7 @@ try {
   step('a VP8 movie is refused, saying so in Chinese', (await kit.locator('.kui-toast').allTextContents()).some((text) => text.includes('未导入 clip.webm') && text.includes('VP8')) && (await items()).length === count, (await kit.locator('.kui-toast').allTextContents()).join(' | '))
   // A sound placed at the start plays with the preview: the engine mixes it and the page schedules it.
   await putFile('tone.wav', toneWav(2))
-  const tone = (await query('file.import', { paths: ['tone.wav'] })).items?.[0]
+  const tone = (await query('file.import', { path: ['tone.wav'] })).items?.[0]
   await page.evaluate(async (item) => window.devHost.connection().ai.run([{ command: 'layer.addItem', params: { item, time: 0 } }], false), tone)
   await kit.getByTestId('motion-workspace').evaluate((element) => element.removeAttribute('data-audio'))
   await kit.getByTestId('motion-play').click()

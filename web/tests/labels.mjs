@@ -91,7 +91,7 @@ try {
 
   // 4. Collect Files: the project and its footage, copied into a folder.
   await h.putFile('drop.png', png(16, 16, [0, 200, 0]))
-  await h.setUp([{ command: 'file.import', params: { paths: ['drop.png'] } }])
+  await h.setUp([{ command: 'file.import', params: { path: ['drop.png'] } }])
   await kit.getByTestId('motion-menu-File').click()
   await kit.locator('[data-kit-ui-id="menu:File/Dependencies"]').hover()
   await kit.locator('[role=menu] [data-testid="motion-control-collect-files"]').first().click()

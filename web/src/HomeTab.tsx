@@ -27,25 +27,25 @@ export function HomeTab({ info, onCommand, wholeWorkArea, lastEffect }: { info: 
   return (
     <>
       <RibbonGroup label={p('Layer')} icon={Layers}>
-        <RibbonMenu icon={Plus} label={t('newLayer')} size="large" disabled={readOnly} testId="motion-home-new-layer" primary>
+        <RibbonMenu icon={Plus} label={t('newLayer')} size="large" disabled={readOnly} testId="motion-home-new-layer">
           {HOME_LAYERS.map((layer) => (
             <MenuItem key={layer.id} label={t(`layerKind.${layer.id}`)} onSelect={() => (OWN_NEW_LAYERS.has(layer.command) ? onCommand(layer.command) : void run(layer.command, { ...layer.params }))} testId={`motion-home-new-${layer.id}`} />
           ))}
         </RibbonMenu>
-        <CommandButton command="layer.newText" icon={Type} primary onRun={onCommand} />
-        <CommandButton command="layer.newShape" params={{ kind: 'rect' }} icon={Square} primary onRun={onCommand} />
-        <CommandButton command="layer.precompose" icon={Layers} primary />
+        <CommandButton command="layer.newText" icon={Type} onRun={onCommand} />
+        <CommandButton command="layer.newShape" params={{ kind: 'rect' }} icon={Square} onRun={onCommand} />
+        <CommandButton command="layer.precompose" icon={Layers} />
         <CommandButton command="layer.addMask" icon={SquareDashed} />
       </RibbonGroup>
 
       <RibbonGroup label={p('Animation')} icon={Diamond}>
-        <RibbonButton icon={Diamond} label={p('Add Keyframe')} size="large" primary title={t('home.addKeyHint')} disabled={readOnly || !selected.length || (!properties && !unkeyed.length)} onClick={addKeyframe} data-testid="motion-home-add-key" />
-        <CommandButton command="keyframe.easyEase" icon={Spline} primary />
+        <RibbonButton icon={Diamond} label={p('Add Keyframe')} size="large" title={t('home.addKeyHint')} disabled={readOnly || !selected.length || (!properties && !unkeyed.length)} onClick={addKeyframe} data-testid="motion-home-add-key" />
+        <CommandButton command="keyframe.easyEase" icon={Spline} />
         <CommandButton command="keyframe.toggleHold" icon={Pause} />
       </RibbonGroup>
 
       <RibbonGroup label={p('Effect')} icon={Sparkles}>
-        <RibbonMenu icon={Sparkles} label={t('home.effects')} size="large" disabled={readOnly || !enabled('effect.apply')} testId="motion-home-effects" primary>
+        <RibbonMenu icon={Sparkles} label={t('home.effects')} size="large" disabled={readOnly || !enabled('effect.apply')} testId="motion-home-effects">
           {EFFECTS.map((name) => (
             <MenuItem key={name} label={p(name)} onSelect={() => onCommand(`${EFFECT_PREFIX}${name}`)} testId={`motion-home-effect-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`} />
           ))}
@@ -57,8 +57,8 @@ export function HomeTab({ info, onCommand, wholeWorkArea, lastEffect }: { info: 
       </RibbonGroup>
 
       <RibbonGroup label={p('Composition')} icon={SquarePlus}>
-        <CommandButton command="comp.new" icon={SquarePlus} primary onRun={onCommand} />
-        <CommandButton command="comp.settings" icon={Settings2} primary onRun={onCommand} />
+        <CommandButton command="comp.new" icon={SquarePlus} onRun={onCommand} />
+        <CommandButton command="comp.settings" icon={Settings2} onRun={onCommand} />
         <RibbonStack>
           {/* Trimming to a work area that is the whole composition would change nothing. */}
           <CommandButton command="comp.trimToWorkArea" icon={Scissors} onRun={onCommand} disabled={wholeWorkArea} />

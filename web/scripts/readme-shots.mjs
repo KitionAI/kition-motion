@@ -81,12 +81,14 @@ const report = await takeShots({
       },
     },
     {
-      // Render MP4: the composition rendered to an .mp4 beside the project, and the editor saying
-      // so. The message fades, so the picture is taken soon after the host has the movie.
+      // Export: the composition rendered to an .mp4 beside the project, and the editor saying so.
+      // The message fades, so the picture is taken soon after the host has the movie.
       name: 'see-4',
       steps: async (page, { kit }) => {
         await seek(page, kit, 0.8)
-        await kit.getByTestId('motion-render').click()
+        await kit.getByTestId('motion-export').click()
+        await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
+        await kit.getByTestId('motion-export-dialog-export').click()
         await page.waitForFunction(() => [...window.devHost.files.keys()].some((name) => name.endsWith('.mp4')), null, { timeout: 120_000 })
         await page.waitForTimeout(300)
       },

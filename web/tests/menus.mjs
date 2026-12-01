@@ -85,7 +85,7 @@ async function snapshot({ page, kit }) {
   const files = await page.evaluate(() => [...window.devHost.files.keys()].sort().join(' '))
   const view = `${await kit.getByTestId('motion-workspace').getAttribute('data-view')} ${await kit.getByTestId('motion-workspace').getAttribute('data-overlays')} ${await kit.getByTestId('motion-workspace').getAttribute('data-resolution')} ${await kit.getByTestId('motion-workspace').getAttribute('data-align-to')} ${await kit.getByTestId('motion-workspace').getAttribute('data-roi')} ${await kit.getByTestId('motion-workspace').getAttribute('data-skip-frames')} cache:${Number(await kit.getByTestId('motion-workspace').getAttribute('data-cached')) > 0} ${await kit.getByTestId('motion-workspace').getAttribute('data-view3d')} ahead:${await kit.getByTestId('motion-workspace').getAttribute('data-cache-ahead')} two:${await kit.getByTestId('motion-workspace').getAttribute('data-two-views')}`
   const play = await kit.getByTestId('motion-play').getAttribute('aria-label')
-  const render = await kit.getByTestId('motion-render').textContent()
+  const render = `${await kit.getByTestId('motion-export').getAttribute('aria-label')} ${await kit.getByTestId('motion-export').isDisabled()}`
   const d = inspected.details ?? {}
   const layers = (d.info?.layers ?? []).map((layer) => `${layer.id}:${layer.name}:${layer.selected}:${JSON.stringify(layer.switches)}`).join('|')
   return { revision: inspected.revision, comp: JSON.stringify(d.comp), time: d.time, layers, enabled, files, view, play, render }
@@ -332,26 +332,12 @@ async function finishDialog(ctx, leaf, state) {
     if (Math.abs(back.out - layer.out) > 1e-3) throw new Error('undo did not restore the length')
     return `stretched to 200 % (${was.toFixed(2)} s → ${now.toFixed(2)} s) holding the in point; undo restored it`
   }
-  if ((await field('motion-export-dialog').count()) && (await field('motion-export-format').inputValue()) === 'lottie') {
-    const written = async () => (await page.evaluate(() => [...window.devHost.files.keys()])).filter((name) => name.endsWith('.json'))
-    await field('motion-export-dialog-ok').click()
-    // The export's own end: its notice (done, or why it failed). The host has the file a moment
-    // before the editor hears back, so the file alone does not mean the dialog has finished.
-    await exportEnded(ctx)
-    if (!(await written()).length) throw new Error('Export ▸ Lottie wrote no JSON')
-    const json = await page.evaluate((name) => new TextDecoder().decode(window.devHost.files.get(name).bytes), (await written())[0])
-    if (!JSON.parse(json).layers) throw new Error('the Lottie file has no layers')
-    // Then the dialog either lists what Lottie could not carry (closed with its button) or closes.
-    await settled(page, async () => (await field('motion-export-warnings').count()) > 0 || !(await dialogOpen(kit)))
-    const warned = await field('motion-export-warnings').count()
-    if (warned) await field('motion-export-dialog-close').click()
-    await settled(page, async () => !(await dialogOpen(kit)))
-    if (await dialogOpen(kit)) throw new Error('the Export dialog stayed open')
-    return `exported ${(await written())[0]} as Lottie${warned ? ', listing what it could not carry' : ''}`
-  }
   if (await field('motion-export-dialog').count()) {
     const movies = async () => (await page.evaluate(() => [...window.devHost.files.keys()])).filter((name) => name.endsWith('.mp4'))
-    await field('motion-export-dialog-ok').click()
+    // The shared export dialog offers its last values: an MP4 of the whole composition here.
+    await field('motion-export-dialog-format').selectOption('mp4')
+    await field('motion-export-dialog-scope-comp').click()
+    await field('motion-export-dialog-export').click()
     // Waits for the render's own end, its notice (done, or why it failed), not for the file: the
     // host has the file a moment before the editor hears back and closes the dialog (a
     // check made right when the file appeared once found the dialog still open on a slow runner).

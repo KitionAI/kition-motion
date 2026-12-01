@@ -1,6 +1,6 @@
 # Gaps
 
-Every known shortfall of Kition Motion, from the feature catalogue (`features.yaml`, 101 features): the
+Every known shortfall of Kition Motion, from the feature catalogue (`features.yaml`, 102 features): the
 26 features that are not yet `has`, then the differences recorded on features that work. Update the
 feature in `features.yaml` when you land work, then this list. The comparison with the target
 application is in [parity/target-app-parity.md](parity/target-app-parity.md); the order of work is
@@ -43,6 +43,7 @@ in [roadmap.md](roadmap.md).
 - `motion.editor.canvas-tools` (P0): Layers are picked by their transformed content box (glyph bounds for text, painted bounds for shapes), not by their pixels' alpha; a 3D layer shows its projected box but has no scale or rotation handles, and its move is in composition x and y; snapping does not include guides or the grid. Gated by web/tests/canvas.mjs (the test:canvas job of the kit's CI run) and the tools tests in bindings/wasm/src/tools/; no case under cases/ runs it yet.
 - `motion.editor.footage` (P0): A VP8 movie (older WebM) is refused on import with a message (no decoder reads VP8; VP9 WebM, H.264 MP4 and MOV draw), and a project that already holds one draws it black. Preview playback plays the composition's sound (mixAudio, a second ahead), with no audio while scrubbing and no level meters. The development host lends its in-memory workspace over Vite (vite.config.ts), as Kition lends a project's folder; its picker answers the first picture, movie or sound in the workspace. Gated by web/tests/footage.mjs (the test:footage job of the kit's CI run); no case under cases/ runs it yet.
 - `motion.editor.export` (P0): Progress counts frames; the last step (writing the file) shows as one message without its own progress, and a GIF quantises its palette after the last frame. HEVC, AV1, ProRes and image sequences encode in the web build but are not offered. Gated by web/tests/footage.mjs, web/tests/menus.mjs, the movie tests in bindings/wasm/src/movie.rs and the stepped and cancelled export tests in bindings/wasm/src/lib.rs.
+- `motion.editor.common` (P1): Find has no Replace: Mod+Alt+F is Layer › Transform › Fit to Comp here. Mod+Shift+E is Effect › Remove All, so Export… has no key (CM-T4).
 - `motion.editor.interpolation` (P0): A collapsed layer row's mark stands for several properties' keyframes and stays a diamond; roving keyframes are set only from the dialog's absence (not offered); Keyframe Velocity sets every dimension alike. Gated by web/tests/curves.mjs (the test:curves job of the kit's CI run); no case under cases/ runs it yet.
 - `motion.editor.stopwatch` (P0): Gated by web/tests/curves.mjs.
 - `motion.editor.text-panel` (P0): No OpenType feature, ligature, tsume, vertical or composer controls in the panel (layer.setText takes them; agents use them); a mixed font family shows an empty font box. Gated by web/tests/text.mjs and the layer.tree read-back test in crates/engine/engine/src/tests_text_edit.rs.
@@ -91,7 +92,7 @@ in [roadmap.md](roadmap.md).
 - `motion.editor.timeStretch` (P2): The duration field speaks for the first selected layer; several layers take the same factor. Gated by web/tests/menus.mjs (the dialog stretches the shape layer to 200 % and undoes).
 - `motion.editor.previewResolution` (P2): The resolution is the person's view for the session (sessionStorage); Custom… is not offered; export always renders at the size chosen in the Export dialog. Gated by web/tests/canvas.mjs and the preview test in bindings/wasm/src/lib.rs.
 - `motion.editor.presets` (P2): The picker is the host's (it offers .ecpreset files in the project's folder); there is no preset browser or list of recent presets, and the Effects ribbon's search does not list presets. Gated by web/tests/expressions.mjs and web/tests/menus.mjs.
-- `motion.editor.lottie` (P2): The .lottie (zipped) form is not offered; the list of what could not travel is the engine's English text. Gated by web/tests/menus.mjs (the file parses and has layers).
+- `motion.editor.lottie` (P2): The list of what could not travel is the engine's English text. Gated by web/tests/common.mjs (the file parses and has layers).
 - `motion.editor.sequenceAlign` (P2): The Align panel is motion.editor.align. Gated by web/tests/menus.mjs (three layers sequenced with a cross dissolve, aligned left to the selection).
 
 ## Catalogue

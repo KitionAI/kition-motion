@@ -62,9 +62,10 @@ try {
   await kit.getByTestId('motion-new-text').click()
   await until(async () => (await details()).info.layers.length === 4)
   step('adds a text layer', (await details()).info.layers.length === 4)
-  // Export opens its dialog; Render with its settings (the whole composition, MP4) writes the movie.
-  await kit.getByTestId('motion-render').click()
-  await kit.getByTestId('motion-export-dialog-ok').click()
+  // Export opens its dialog; Export with its settings (the whole composition, MP4) writes the movie.
+  await kit.getByTestId('motion-export').click()
+  await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
+  await kit.getByTestId('motion-export-dialog-export').click()
   await until(async () => (await page.evaluate(() => [...window.devHost.files.keys()])).some((name) => name.endsWith('.mp4')), 600)
   const movie = await page.evaluate(() => {
     const name = [...window.devHost.files.keys()].find((key) => key.endsWith('.mp4'))
@@ -77,20 +78,8 @@ try {
   await kit.getByTestId('motion-save').click()
   await until(async () => (await page.evaluate(() => window.devHost.files.get('Sample.kmotion').version)) > 1)
   step('saves through the host', (await page.evaluate(() => window.devHost.files.get('Sample.kmotion').version)) > 1)
-  // Focus shows the composition alone: the transport and the timeline are the kit's own bars.
-  const app = kit.locator('.kui-app')
-  await app.focus()
-  // The editor takes Cmd or Ctrl from navigator.platform (@kition/sdk/editor's isMac), while
-  // Playwright's ControlOrMeta follows the operating system running the test, and the two can
-  // disagree (WebKit on Linux). The shortcut presses the modifier the editor reads.
-  const primaryKey = (await page.evaluate(() => /Mac|iPhone|iPad/i.test(navigator.platform))) ? 'Meta' : 'Control'
-  await page.keyboard.press(`${primaryKey}+Backslash`)
-  await until(async () => (await app.getAttribute('data-mode')) === 'focus')
-  const inFocus = { transport: await kit.getByTestId('motion-transport').count(), timeline: await kit.getByTestId('motion-timeline').count() }
-  step('Focus hides the transport and the timeline', (await app.getAttribute('data-mode')) === 'focus' && inFocus.transport === 0 && inFocus.timeline === 0, JSON.stringify(inFocus))
-  await page.keyboard.press('Escape')
-  await until(async () => (await app.getAttribute('data-mode')) !== 'focus')
-  step('leaving Focus shows them again', (await kit.getByTestId('motion-transport').count()) === 1 && (await kit.getByTestId('motion-timeline').count()) === 1)
+  // The transport and the timeline are the kit's own bars, shown under the composition.
+  step('the transport and the timeline show', (await kit.getByTestId('motion-transport').count()) === 1 && (await kit.getByTestId('motion-timeline').count()) === 1)
 } catch (error) {
   failures += 1
   console.log(`FAIL ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)

@@ -1,6 +1,7 @@
 {
   "$schema": "https://github.com/KitionAI/kition-sdk/schemas/kit.schema.json",
   "khp": "1.0",
+  "common": "1.0",
   "level": "basic",
   "id": "kit.motion",
   "name": "Motion",
@@ -94,28 +95,25 @@
     },
     "exportStart": {
       "params": [
-        "path: string",
         "settings: string"
       ],
       "returns": "string",
-      "description": "Starts rendering a movie, the sound or an image sequence named path (settings: file.export's parameters as JSON, or {queueItem} for a Render Queue job) from a copy of the project; answers {done, total, finished} as JSON. Nothing renders until exportStep."
+      "description": "Starts an export job: settings is file.export's parameters as JSON (without path), or {queueItem, path} for a Render Queue job, which renders from the queue's copy of the project; answers {job} as JSON. Nothing renders until exportStep."
     },
     "exportStep": {
       "params": [
+        "job: number",
         "milliseconds: number"
       ],
       "returns": "string",
-      "description": "Renders the started export for about that long (at least one batch of frames); answers {done, total, finished} as JSON."
-    },
-    "exportFinish": {
-      "params": [],
-      "returns": "Uint8Array",
-      "description": "The finished export's file; the document is left unchanged."
+      "description": "Works on the export job for about that long (at least one batch of frames); answers {finished, progress, phrase, done, total} as JSON, and once finished result ({files, mime, ...facts}: the files left in memory for takeFile) or error."
     },
     "exportCancel": {
-      "params": [],
+      "params": [
+        "job: number"
+      ],
       "returns": "boolean",
-      "description": "Stops the export and keeps no file; whether one was running."
+      "description": "Stops the export job and keeps none of its files; whether it was running."
     }
   },
   "ui": {

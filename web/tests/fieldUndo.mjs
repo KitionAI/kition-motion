@@ -168,7 +168,6 @@ try {
   const addJob = async () => {
     const count = (await jobs()).length
     await kit.getByTestId('motion-menu-File').click()
-    await kit.locator('[data-kit-ui-id="menu:File/Export"]').hover()
     await kit.locator('[role=menu] [data-testid="motion-control-add-to-render-queue"]').first().click()
     await h.until(async () => (await jobs()).length === count + 1)
     return (await jobs()).at(-1)

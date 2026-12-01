@@ -1,5 +1,5 @@
 // The Render Queue by hand, in a real browser through the development host: node tests/renderQueue.mjs [chromium|webkit]
-// Adds a job from File ▸ Export ▸ Add to Render Queue and from the Project panel, changes its
+// Adds a job from File ▸ Add to Render Queue and from the Project panel, changes its
 // settings (range, format, size, file name and folder) in its dialog, saves and reuses a preset,
 // duplicates, reorders and removes jobs (each undone), then renders: two jobs one after another
 // while a layer is deleted by hand (the jobs render the project as it was when Render was pressed;
@@ -41,11 +41,10 @@ async function short(name, end = '0:00:00:05') {
 try {
   await h.open()
   const comp = (await h.details()).comp
-  // 1. File ▸ Export ▸ Add to Render Queue: a job for the active composition; the panel opens.
+  // 1. File ▸ Add to Render Queue: a job for the active composition; the panel opens.
   await kit.getByTestId('motion-menu-File').click()
-  await kit.locator('[role=menu] [role=menuitem]', { hasText: /^导出(?!…)/ }).first().hover()
   const addRow = kit.locator('[role=menu] [data-testid="motion-control-add-to-render-queue"]').first()
-  h.step('File ▸ 导出 ▸ 添加到渲染队列 is there', (await addRow.textContent()).includes('添加到渲染队列'))
+  h.step('File ▸ 添加到渲染队列 is there', (await addRow.textContent()).includes('添加到渲染队列'))
   await addRow.click()
   await h.until(async () => (await jobs()).length === 1)
   const first = (await jobs())[0]

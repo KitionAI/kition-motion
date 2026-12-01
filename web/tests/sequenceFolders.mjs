@@ -78,7 +78,6 @@ try {
   const job = async (id) => (await jobs()).find((each) => each.id === id)
   const addJob = async () => {
     await kit.getByTestId('motion-menu-File').click()
-    await kit.locator('[data-kit-ui-id="menu:File/Export"]').hover()
     await kit.locator('[role=menu] [data-testid="motion-control-add-to-render-queue"]').first().click()
   }
   const folderOf = (id) => kit.getByTestId(`motion-queue-item-${id}-folder`)

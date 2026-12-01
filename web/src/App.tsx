@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
-import { DownloadIcon as Download, PanelLeftIcon } from '@kition/tessera/icons/react'
+import { PanelLeftIcon } from '@kition/tessera/icons/react'
 import {
   Button,
   EditorFrame,
   EngineToolRail,
-  FrameChrome,
   KitDocumentCanvas,
   KitEditorProvider,
   HAND_TOOL,
   ZOOM_TOOL,
   catalogTabs,
   createKitStrings,
+  fileMenu,
   shortcutMatches,
   toast,
   useEngineTools,
   useKitEditorState,
   useKitSession,
+  type ExportOptions,
+  type ExportRun,
   type FrameTab,
   type HostConnection,
   type KitCanvasHandle,
@@ -27,7 +29,7 @@ import { engineManifest } from './engine'
 import { CATALOGS, PHRASES, counted } from './strings'
 import { learnEffectNames } from './effectNames'
 import { describe, picturePanBounds, timecode } from './motion'
-import { ARRANGE, ASSISTANT_NEEDS, type Convertible, KIT, KIT_RUNS, type SelectedKeys, MOTION_PRIMARY, OVERLAY_ROWS, RESOLUTIONS, SHORTCUT_OVERRIDES, THREE_D_VIEWS, type AlignTo, type ThreeDView, TRIED_ROWS, VIEW_MENUS, hiddenRow, menuRows, shortcutCommands, waitingRowStyles, waitingRows } from './menus'
+import { ARRANGE, ASSISTANT_NEEDS, type Convertible, KIT, KIT_RUNS, type SelectedKeys, FILE_NOT_OFFERED, FILE_OWN, OVERLAY_ROWS, RESOLUTIONS, SHORTCUT_OVERRIDES, THREE_D_VIEWS, type AlignTo, type ThreeDView, TRIED_ROWS, VIEW_MENUS, hiddenRow, menuRows, shortcutCommands, waitingRowStyles, waitingRows } from './menus'
 import { EFFECT_PREFIX, EffectRibbon, FIND_EFFECT, FindEffectDialog, rememberEffect, type MotionEffect } from './effects'
 import { CanvasScrollbars, createViewStore } from './CanvasScrollbars'
 import { HomeTab } from './HomeTab'
@@ -41,7 +43,7 @@ import { PropertiesPanel } from './properties/PropertiesPanel'
 import { DROP_SHADOW } from './properties/LayerStylesSection'
 import { EffectCatalog } from './properties/catalog'
 import { ProjectPanel, useProjectPanel } from './ProjectPanel'
-import { ExportDialog, fromBase64 } from './ExportDialog'
+import { PICTURES, cancelJob, startJob, stepJob, takeFiles } from './exportJob'
 import { CanvasGuides, OVERLAY_KEYS, useOverlays } from './CanvasGuides'
 import { RegionOfInterest, type Region } from './RegionOfInterest'
 import { SecondView } from './SecondView'
@@ -440,9 +442,6 @@ function storedPresetFolder() {
   }
 }
 
-/** A time as a file name can have it: `0-00-01-12`. */
-const timecodeName = (seconds: number, fps: number) => timecode(seconds, fps).replace(/:/g, '-')
-
 /**
  * Commands whose shortcuts the editor runs itself rather than the frame running the engine's: the
  * ones it asks values for in its own dialogs, Pre-compose (which then offers to open the new
@@ -649,8 +648,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   shownTime.current = playback.playing ? playback.at : null
   meterFeed.at = () => shownTime.current
   usePreviewAudio(session.doc, playback.playing, playback.playing ? (playback.origin.current?.time ?? null) : null, loop ? Math.min(state?.comp?.duration ?? 0, workArea[1]) : (state?.comp?.duration ?? 0), audioCount, playback.rounds, state, meterFeed)
-  // The Export dialog, open on a movie format or on Lottie (File ▸ Export ▸ Lottie JSON…).
-  const [exporting, setExporting] = useState<false | 'movie' | 'lottie'>(false)
   const project = useProjectPanel()
   const seek = useCallback((seconds: number) => void runQuietly('time.set', { time: Math.max(0, seconds) }).catch(() => undefined), [runQuietly])
   const step = (frames: number) => void runQuietly('time.step', { frames }).catch(() => undefined)
@@ -750,24 +747,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       toast.success(counted(t, 'collect.done', answer.files.length, { folder: inside }), answer.missing.length ? { description: t('collect.missing', { names: answer.missing.join(', ') }) } : undefined)
     } catch (error) {
       failed(t, t('collect.failed'), error)
-    }
-  }
-  /** The composition's current frame as a PNG beside the project (`file.export`, format png). */
-  const saveFrame = async () => {
-    const comp = state?.comp
-    if (!comp) return
-    const folder = host.init.document.path.split('/').slice(0, -1).join('/')
-    const name = `${comp.name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition'} ${timecodeName(state.time, comp.fps)}.png`
-    try {
-      const answer = await run('file.export', { format: 'png' })
-      if (answer === null) return
-      const data = parseAnswer<{ data?: string }>(answer)?.data
-      if (!data) throw new Error('the engine wrote no picture')
-      const bytes = fromBase64(data)
-      const written = await host.exportFile([folder, name].filter(Boolean).join('/'), bytes)
-      toast.success(t('frameSaved', { name: written.split('/').pop() ?? written }))
-    } catch (error) {
-      failed(t, t('frameFailed'), error)
     }
   }
   /** A Project item or files dragged over the composition or the timeline: taken as a copy. */
@@ -1183,6 +1162,66 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       ?.invoke('purgePreviewCache')
       .then(() => frameCache.refresh())
       .then(() => toast.success(t('cache.purged')))
+  // File ▸ Export… (KitCommon CM-F): the frame's export dialog over `file.export`. Its scopes are
+  // the composition's: all of it, its work area (movies, the sound, and PNG or JPEG pictures, one
+  // per frame), or the current frame (one PNG or JPEG picture). The engine works on the export a
+  // batch of frames at a time (`exportStart`, `exportStep`), so the dialog shows the frames done,
+  // and Stop ends it (`exportCancel`); an image sequence's files go into a folder of their own.
+  const latest = useRef({ state, rendering: renderQueue.rendering })
+  latest.current = { state, rendering: renderQueue.rendering }
+  const runExport = useCallback<ExportRun>(
+    async (params, { signal, progress, editor: frame }) => {
+      const doc = frame.session.doc
+      if (!doc) throw new Error(t('export.noDocument'))
+      if (latest.current.rendering) throw new Error(t('queue.busy'))
+      const job = await startJob(doc, params)
+      let report = await stepJob(doc, job, 0)
+      while (!report.finished) {
+        if (signal.aborted) {
+          await cancelJob(doc, job)
+          throw new DOMException('The export was stopped', 'AbortError')
+        }
+        progress({ fraction: report.total > 0 ? report.progress : null, ...(report.total > 0 ? { phrase: report.done >= report.total ? t('export.finishing') : t('export.frames', { done: report.done, total: report.total }) } : {}) })
+        report = await stepJob(doc, job)
+      }
+      if (report.error) throw new Error(report.error)
+      const names = report.result?.files ?? []
+      // A sequence: numbered files into a folder named after the composition.
+      const comp = latest.current.state?.comp?.name ?? 'Composition'
+      const folder = names.length > 1 ? `${comp.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition'}/` : ''
+      const files = await takeFiles(doc, report, folder)
+      // What Lottie could not carry of this composition.
+      const warnings = Array.isArray(report.result?.warnings) ? report.result.warnings : []
+      if (warnings.length) toast.warning(counted(t, 'export.lottie.warnings', warnings.length), { description: warnings.map((warning) => (typeof warning === 'string' ? warning : JSON.stringify(warning))).join('; ') })
+      return files
+    },
+    [t],
+  )
+  const compInfo = state?.comp
+  const exportOptions = useMemo<ExportOptions>(() => {
+    const spans = ['mp4', 'webm', 'gif', 'wav', 'png', 'jpg']
+    const seconds = (value: number) => Math.round(value * 100) / 100
+    const [start, end] = compInfo?.workArea ?? [0, 0]
+    const hidden = new Set(['comp', 'time', 'timeSpan', 'width', 'height'])
+    const labels: Record<string, string> = { scale: t('export.size'), fps: t('dialog.frameRate'), quality: t('export.quality'), background: t('export.background'), includeExpressions: t('export.lottie.expressions'), textAsShapes: t('export.lottie.textAsShapes') }
+    return {
+      scopes: [
+        { id: 'comp', label: t('export.range.comp', { seconds: seconds(compInfo?.duration ?? 0) }), formats: spans, params: () => ({ timeSpan: 'comp' }) },
+        { id: 'workArea', label: t('export.range.workArea', { start: seconds(start), end: seconds(end) }), formats: spans, params: () => ({ timeSpan: 'workArea' }) },
+        { id: 'frame', label: t('export.range.frame'), formats: [...PICTURES], params: () => ({ time: latest.current.state?.time ?? 0 }) },
+      ],
+      defaultScope: 'comp',
+      formatLabels: { mp4: t('export.format.h264'), webm: t('export.format.webm'), gif: t('export.format.gif'), png: 'PNG', jpg: 'JPEG', wav: t('export.format.wav'), json: t('export.format.lottie'), lottie: t('export.format.dotlottie') },
+      // The frame's fields from `file.export`'s schema; the composition, the time and the span are
+      // the scope's, and the size is the scale's (width and height stay for scripts and agents).
+      fields: (_value, scope, made) =>
+        made
+          .filter((field) => !hidden.has(field.name) && !(scope === 'frame' && field.name === 'fps'))
+          .map((field) => ({ ...field, label: labels[field.name] ?? field.label, ...(field.name === 'background' ? { default: 'transparent' } : {}) })),
+      baseName: () => (compInfo?.name ?? 'Composition').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition',
+      run: runExport,
+    }
+  }, [compInfo?.duration, compInfo?.name, compInfo?.workArea, runExport, t])
   /** Commands the editor answers itself (the rest go to the engine as they are). */
   const own: Record<string, () => void> = {
     ...Object.fromEntries(Object.entries(OVERLAY_ROWS).map(([command, key]) => [command, () => toggleOverlay(key)])),
@@ -1194,11 +1233,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     [KIT.cacheAhead]: toggleCacheAhead,
     [KIT.twoViews]: toggleTwoViews,
     [KIT.purgeCache]: purgeCache,
-    // File ▸ Export… and the top-bar button: the Export dialog, a form over `file.export`.
+    // File ▸ Export…, Edit ▸ Find… and File ▸ Properties…: the frame's export dialog, find bar and
+    // properties dialog (each run without parameters opens it).
     'file.export': () => {
       if (renderQueue.rendering) toast.info(t('queue.busy'))
-      else if (state?.comp) setExporting('movie')
+      else void editor.run('file.export')
     },
+    'edit.find': () => void editor.run('edit.find'),
+    'file.properties': () => void editor.run('file.properties'),
     [KIT.addToQueue]: () => state?.comp && void addToQueue([state.comp.id]),
     [KIT.renderQueue]: () => setQueueOpen((now) => !now),
     [KIT.rove]: () => {
@@ -1222,11 +1264,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         const removed = parseAnswer<{ removed?: number }>(answer)
         if (removed) toast.success(t('project.removedUnused', { count: removed.removed ?? 0 }))
       }),
-    // File ▸ Export ▸ Lottie JSON…: the same dialog, on Lottie.
-    [KIT.exportLottie]: () => state?.comp && setExporting('lottie'),
     'file.import': () => void footage.importPicked(),
     'layer.precompose': () => void precompose(),
-    [KIT.saveFrame]: () => void saveFrame(),
     [KIT.addMarker]: addMarker,
     [KIT.projectPanel]: project.toggle,
     'time.start': () => seek(0),
@@ -1236,8 +1275,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     [FIND_EFFECT]: () => setFindEffect(true),
     'view.zoomIn': () => canvas.current?.zoomBy(ZOOM_STEP),
     'view.zoomOut': () => canvas.current?.zoomBy(1 / ZOOM_STEP),
-    [KIT.zoomFit]: fit,
-    [KIT.zoom100]: () => canvas.current?.zoomTo(1),
+    'view.zoomToFit': fit,
+    'view.zoomToActual': () => canvas.current?.zoomTo(1),
     'comp.new': () => void openComp('new'),
     'keyframe.interpolation': () => void openInterpolation(),
     'keyframe.velocity': () => void openVelocity(),
@@ -1393,7 +1432,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const canConvert: Convertible = convertible.length > 0 ? true : expressionOff ? 'off' : false
   // The Animation menu's rows that cannot run now look it (greyed; a click still says why).
   const waitingStyles = useMemo(() => waitingRowStyles(waitingRows(keyState, canConvert)), [keyState, canConvert])
-  const rows = useMemo(() => menuRows(effects, overlays, alignTo, skipFrames, remapOn, styled, keyState, cacheAhead, twoViews, canConvert, labelNow), [effects, overlays, alignTo, skipFrames, remapOn, styled, keyState, cacheAhead, twoViews, canConvert, labelNow])
+  // File (KitCommon CM-S1: Import…, Export…, the kit's own rows, Properties…), then the editor's menus.
+  const fileRows = useMemo(
+    () =>
+      fileMenu(editor, { own: FILE_OWN })
+        .filter((row) => !FILE_NOT_OFFERED.has(row.command))
+        .map((row) => (row.command in SHORTCUT_OVERRIDES ? { ...row, shortcut: SHORTCUT_OVERRIDES[row.command] } : row)),
+    [editor],
+  )
+  const rows = useMemo(() => [...fileRows, ...menuRows(effects, overlays, alignTo, skipFrames, remapOn, styled, keyState, cacheAhead, twoViews, canConvert, labelNow)], [fileRows, effects, overlays, alignTo, skipFrames, remapOn, styled, keyState, cacheAhead, twoViews, canConvert, labelNow])
   // Only the menus' engine commands (and a few more) run from their shortcuts.
   const allowed = useMemo(() => shortcutCommands(rows), [rows])
   const hiddenCommands = useCallback((command: string) => !allowed.has(command), [allowed])
@@ -1404,7 +1451,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const tabs = useMemo<FrameTab[]>(
     () => [
       { id: 'home', label: t('homeTab'), ribbon: <HomeTab info={state} onCommand={dispatch} wholeWorkArea={wholeWorkArea} lastEffect={lastEffect} /> },
-      ...catalogTabs(rows, { phrase, view: VIEW_MENUS, primary: MOTION_PRIMARY, hidden, checked, onCommand: dispatch, onKitCommand: dispatch }).map((tab) =>
+      ...catalogTabs(rows, { phrase, view: VIEW_MENUS, hidden, checked, onCommand: dispatch, onKitCommand: dispatch }).map((tab) =>
         // The Effect tab's ribbon: a drop-down per category rather than a button per effect.
         tab.id === 'Effect' ? { ...tab, ribbon: <EffectRibbon effects={effects} onCommand={dispatch} lastEffect={lastEffect} /> } : tab,
       ),
@@ -1513,10 +1560,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               <PanelLeftIcon size={14} aria-hidden="true" />
               {t('project.title')}
             </Button>
-            <Button variant="ghost" disabled={!state?.comp} onClick={() => dispatch('file.export')} data-testid="motion-render">
-              <Download size={14} aria-hidden="true" />
-              {t('renderMovie')}
-            </Button>
           </>
         }
         sidebar={
@@ -1543,6 +1586,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         canvas={canvas}
         rail={<EngineToolRail hidden={hiddenRail} />}
         zoom={zoom}
+        onFit={fit}
+        zoomControl={{ commands: 'frame', onActualSize: () => canvas.current?.zoomTo(1) }}
+        exportOptions={exportOptions}
         onKeyDown={keyDown}
         hiddenCommands={hiddenCommands}
         status={
@@ -1683,7 +1729,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         }
       >
         <MotionDialogs dialog={dialog} onClose={() => setDialog(null)} onSeek={seek} />
-        {exporting && state ? <ExportDialog info={state} doc={session.doc} lottie={exporting === 'lottie'} onClose={() => setExporting(false)} onSaveFrame={saveFrame} /> : null}
         {findEffect ? <FindEffectDialog effects={effects} onApply={(effect) => applyEffect(effect.id)} onClose={() => setFindEffect(false)} /> : null}
         <div
           className="kui-row"
@@ -1803,9 +1848,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               />
             ) : null}
             </div>
-            {/* The transport and the timeline are the kit's own bars: Focus shows the composition alone. */}
+            {/* The transport and the timeline: the kit's own bars, under the composition. */}
             {state ? (
-              <FrameChrome>
+              <>
                 <Splitter height={timelineHeight} onHeight={setTimelineHeight} main={main} />
                 <Transport
                   info={shownState ?? state}
@@ -1833,7 +1878,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                   onRevealSource={(layer) => void revealSource(layer)}
                   cached={frameCache.cached}
                 />
-              </FrameChrome>
+              </>
             ) : null}
           </div>
         </div>

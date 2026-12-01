@@ -107,7 +107,7 @@ How an agent uses the tools is in [agent/guide.md](../agent/guide.md); kition-sd
 (`tools/readme-shots/`). It opens the showcase sample `motion/lumen-studio-logo-reveal` in the
 development host (`web/dev.html`) at 1440 × 900, device scale 2, in Classic mode, the light theme
 and English, and works the editor as a person would: the time ruler, the timeline's layers, the
-ribbon's menus and Render MP4. It needs the engine built in `web/public/` (`pnpm engine`), and
+ribbon's menus and Export. It needs the engine built in `web/public/` (`pnpm engine`), and
 kition-sdk and kition-showcase checkouts beside this repository (or `KITION_SDK` and
 `KITION_SHOWCASE` naming them):
 

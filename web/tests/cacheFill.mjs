@@ -279,7 +279,7 @@ try {
   await h.until(async () => (await size.count()) === 0)
 
   // 10. The Render Queue: a job shows the folder it writes to; a new one takes the folder used last.
-  await menu('File', ['Export'], 'motion-control-add-to-render-queue')
+  await menu('File', [], 'motion-control-add-to-render-queue')
   await kit.getByTestId('motion-queue-panel').waitFor()
   const jobs = async () => (await h.query('renderQueue.list', {})).items ?? []
   await h.until(async () => (await jobs()).length === 1)
@@ -292,7 +292,7 @@ try {
   await h.until(async () => (await kit.getByTestId('motion-job-dialog').count()) === 0)
   await h.until(async () => ((await kit.getByTestId(`motion-queue-item-${first.id}-folder`).textContent()) ?? '').includes('job-png'))
   h.step('the job’s row says where it writes', ((await kit.getByTestId(`motion-queue-item-${first.id}-folder`).textContent()) ?? '').includes('存到：job-png/'), await kit.getByTestId(`motion-queue-item-${first.id}-folder`).textContent())
-  await menu('File', ['Export'], 'motion-control-add-to-render-queue')
+  await menu('File', [], 'motion-control-add-to-render-queue')
   await h.until(async () => (await jobs()).length === 2)
   const second = (await jobs())[1]
   await h.until(async () => (await kit.getByTestId(`motion-queue-item-${second.id}-folder`).count()) === 1)

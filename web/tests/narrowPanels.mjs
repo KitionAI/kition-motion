@@ -57,7 +57,6 @@ try {
   // 2. The Render Queue in the side column: one-line title, the job's name readable, Stop a stop button.
   await h.setUp([{ command: 'renderQueue.add', params: { comp: (await h.details()).comp.id, timeSpan: 'comp', format: 'gif', output: 'renders/长的.gif' } }])
   await kit.getByTestId('motion-menu-File').click()
-  await kit.locator('[role=menu] [role=menuitem]', { hasText: /^导出(?!…)/ }).first().hover()
   await kit.locator('[role=menu] [data-testid="motion-control-render-queue"]').first().click()
   await kit.getByTestId('motion-queue-panel').waitFor()
   const jobs = (await h.query('renderQueue.list', {})).items ?? []

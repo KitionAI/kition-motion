@@ -209,7 +209,7 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.newProject, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importMultiple, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, template.list, template.thumbnail, template.add, template.saveAs, template.delete, file.newFromTemplate, file.export]
+    commands: [file.newProject, file.inspect, file.properties, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importMultiple, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, template.list, template.thumbnail, template.add, template.saveAs, template.delete, file.newFromTemplate, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     target: "After Effects"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -291,7 +291,7 @@ features:
     dimension: [function]
     priority: P1
     status: partial
-    commands: [view.set3DView, view.threeD.activeCamera, view.threeD.default, view.threeD.front, view.threeD.left, view.threeD.top, view.threeD.back, view.threeD.right, view.threeD.bottom, view.threeD.custom1, view.threeD.custom2, view.threeD.custom3, view.threeD.last, view.lookAtSelected, view.lookAtAll, view.reset3DView, view.set3DViewCamera, view.get3D, view.addGuide, view.clearGuides, view.importGuides, view.exportGuides, view.layout, view.shareViewOptions, view.extendedViewer, view.setRegionOfInterest, view.snapping, view.snappingOptions, view.displayColorManagement, view.simulateOutput, view.customRgb, view.splitLockedViewer, view.closeLockedViewer, view.displayColor, view.channel, view.exposure, view.resetExposure, view.takeSnapshot, view.showSnapshot, view.fastPreviewMode, view.moveGuide, view.removeGuide, view.zoomIn, view.zoomOut, view.res.full, view.res.half, view.res.third, view.res.quarter, view.res.custom, view.rulers, view.panelBackground, view.guides, view.snapToGuides, view.lockGuides, view.grid, view.snapToGrid, view.options, view.layerControls, view.fullScreen, view.newViewer, view.assign3dShortcut]
+    commands: [view.set3DView, view.threeD.activeCamera, view.threeD.default, view.threeD.front, view.threeD.left, view.threeD.top, view.threeD.back, view.threeD.right, view.threeD.bottom, view.threeD.custom1, view.threeD.custom2, view.threeD.custom3, view.threeD.last, view.lookAtSelected, view.lookAtAll, view.reset3DView, view.set3DViewCamera, view.get3D, view.addGuide, view.clearGuides, view.importGuides, view.exportGuides, view.layout, view.shareViewOptions, view.extendedViewer, view.setRegionOfInterest, view.snapping, view.snappingOptions, view.displayColorManagement, view.simulateOutput, view.customRgb, view.splitLockedViewer, view.closeLockedViewer, view.displayColor, view.channel, view.exposure, view.resetExposure, view.takeSnapshot, view.showSnapshot, view.fastPreviewMode, view.moveGuide, view.removeGuide, view.zoomIn, view.zoomToFit, view.zoomToActual, view.zoom, view.zoomOut, view.res.full, view.res.half, view.res.third, view.res.quarter, view.res.custom, view.rulers, view.panelBackground, view.guides, view.snapToGuides, view.lockGuides, view.grid, view.snapToGrid, view.options, view.layerControls, view.fullScreen, view.newViewer, view.assign3dShortcut]
     paths: [crates/engine/engine/src/commands/frontend.rs, crates/engine/engine/src/commands/three_d.rs, crates/engine/engine/src/commands/viewer_cmds.rs, crates/engine/engine/src/commands/app_more.rs]
     target: "After Effects"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -335,7 +335,7 @@ features:
     dimension: [function]
     priority: P1
     status: partial
-    commands: [project.select, project.rename, project.move, project.setLabel, project.setComment, project.delete, project.usage, project.duplicate, project.summary, project.newFolder, footage.check, footage.reloadChanged, project.deleteWithoutConfirmation, mediaBrowser.list, mediaBrowser.go, mediaBrowser.addFavorite, mediaBrowser.removeFavorite, mediaBrowser.import, mediaBrowser.action, mediaBrowser.fileInfo, item.metadata, project.setProjectComment, footage.open, footage.info, footage.setTime, footage.setIn, footage.setOut, footage.clearInOut, footage.overlayEdit, footage.rippleInsertEdit]
+    commands: [project.select, project.rename, project.move, project.setLabel, project.setComment, project.delete, project.usage, project.duplicate, project.summary, project.newFolder, footage.check, footage.reloadChanged, project.deleteWithoutConfirmation, mediaBrowser.list, mediaBrowser.go, mediaBrowser.addFavorite, mediaBrowser.removeFavorite, mediaBrowser.import, mediaBrowser.action, mediaBrowser.fileInfo, item.metadata, footage.open, footage.info, footage.setTime, footage.setIn, footage.setOut, footage.clearInOut, footage.overlayEdit, footage.rippleInsertEdit]
     paths: [crates/engine/engine/src/commands/panels_cmds.rs, crates/engine/engine/src/commands/footage_panel.rs, crates/engine/engine/src/commands/project_items.rs, bindings/wasm/src/files.rs, bindings/wasm/tests/independent_project_rename.rs]
     target: "After Effects"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -434,13 +434,22 @@ features:
     cases: [regressions/issue-wasm-logging-panic]
     since: "2026-11-17"
   - id: motion.editor.display-modes
-    title: The editor in each display mode (Menus, Single line, Classic, Focus); Focus shows the composition alone
+    title: The editor in each display mode (Menus, the default, and Classic), with the transport and the layer timeline under the composition
     dimension: [function]
     priority: P1
     status: has
     paths: [web/src/App.tsx, web/src/HomeTab.tsx, web/src/properties/PropertiesPanel.tsx, web/tests/modes.mjs, web/tests/flow.mjs]
-    cases: [regressions/issue-focus-shows-timeline]
+    cases: [motion.editor.display-modes/mode-smoke]
     since: "2026-11-17"
+  - id: motion.editor.common
+    title: "The actions every kit shares (KitCommon 1.0): File › Export… (and the top bar's export button) opens the shared export dialog over `file.export` (MP4, WebM, GIF, PNG, JPEG, WAV, Lottie JSON and dotLottie; the whole composition, its work area or the current frame as its scope; the scale, frame rate, quality, background and Lottie's options), with the frames done and Stop while it renders; File › Properties… shows `file.properties`' facts and the project's comment; Mod+F opens the shared find bar over `edit.find`, which finds text in the text layers; the status bar's zoom control drives the composition's view (`view.zoomToFit`, `view.zoomToActual`); the File menu's own rows are New Folder, Dependencies and the Render Queue"
+    gap: "Find has no Replace: Mod+Alt+F is Layer › Transform › Fit to Comp here. Mod+Shift+E is Effect › Remove All, so Export… has no key (CM-T4)."
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/main.tsx, web/src/menus.ts, web/src/exportJob.ts, web/src/RenderQueue.tsx, web/src/strings.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/movie.rs, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/find.rs, crates/engine/engine/src/commands/panels_cmds.rs, crates/engine/engine/src/commands/query.rs, web/tests/common.mjs, web/tests/outputs.mjs, web/tests/footage.mjs]
+    cases: [motion.editor.common/common-smoke]
+    since: "2026-12-01"
   - id: motion.editor.canvas-scroll
     title: "Scrolling the canvas stops a margin past the composition; a view larger than the composition and its margin keeps it centred, so a fitted composition does not scroll; a scrollbar is over the canvas's right or bottom edge only while the composition and its margin are longer than the view there"
     dimension: [function]
@@ -505,11 +514,11 @@ features:
     cases: []
     since: "2026-11-23"
   - id: motion.editor.export
-    title: "Export (the top-bar button and File ▸ Export, a form over the one export command file.export) asks for the format (MP4 H.264, WebM VP9, animated GIF: the ones the web build encodes into one file), the range (the whole composition or its work area), the size (full, half, or a width and height) and the frame rate (the composition's or half), renders the active composition a batch of frames at a time (exportStart, exportStep, exportFinish) with a progress bar counting the frames, while the editor keeps answering, and writes it beside the project through the host, naming the file in its message; Cancel stops the render between two steps and writes no file; File ▸ Save Frame As PNG writes the current frame beside the project"
+    title: "Export (the top-bar button and File ▸ Export…: the shared export dialog, a form over the one export command file.export) asks for the format (MP4 H.264, WebM VP9, animated GIF: the ones the web build encodes into one file), the scope (the whole composition, its work area, or for a picture the current frame), the scale and the frame rate, renders the active composition a batch of frames at a time (the job of exportStart and exportStep) with the frames done, while the editor keeps answering, and writes it beside the project through the host, naming the file in its notice; Stop ends the render between two steps and writes no file; PNG or JPEG with the current frame writes that frame beside the project"
     dimension: [function]
     priority: P0
     status: has
-    paths: [web/src/ExportDialog.tsx, bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/render_queue.rs, crates/formats/export/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/footage.mjs, web/tests/menus.mjs]
+    paths: [web/src/exportJob.ts, bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/render_queue.rs, crates/formats/export/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/footage.mjs, web/tests/menus.mjs]
     gap: "Progress counts frames; the last step (writing the file) shows as one message without its own progress, and a GIF quantises its palette after the last frame. HEVC, AV1, ProRes and image sequences encode in the web build but are not offered. Gated by web/tests/footage.mjs, web/tests/menus.mjs, the parameter tests in crates/engine/engine/src/commands/export.rs and the stepped, cancelled and file.export tests in bindings/wasm/src/lib.rs."
     cases: []
     since: "2026-11-23"
@@ -622,12 +631,12 @@ features:
     cases: []
     since: "2026-11-23"
   - id: motion.editor.lottie
-    title: "File ▸ Export ▸ Lottie JSON… (and Lottie and dotLottie in the Export dialog's formats) writes the active composition as a Lottie JSON or a dotLottie beside the project through the host (file.export with format json or lottie), with expressions and text as shapes as options, and lists in the dialog what of the composition Lottie could not carry, as the engine reports it"
+    title: "Lottie JSON and dotLottie in the export dialog's formats write the active composition beside the project through the host (file.export with format json or lottie), with expressions and text as shapes as options; a notice lists what of the composition Lottie could not carry, as the engine reports it"
     dimension: [function]
     priority: P2
     status: has
-    paths: [web/src/ExportDialog.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/lottie.rs, web/tests/menus.mjs]
-    gap: "The list of what could not travel is the engine's English text. Gated by web/tests/menus.mjs (the file parses and has layers)."
+    paths: [web/src/App.tsx, web/src/strings.ts, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/lottie.rs, web/tests/common.mjs]
+    gap: "The list of what could not travel is the engine's English text. Gated by web/tests/common.mjs (the file parses and has layers)."
     cases: []
     since: "2026-11-23"
   - id: motion.editor.masks
@@ -883,11 +892,11 @@ features:
     cases: []
     since: "2026-11-24"
   - id: motion.editor.output-formats
-    title: "Output formats by hand: Export… and the Render Queue write PNG sequences (with transparency, RGB + alpha, unless turned off) and JPEG sequences, a numbered file per frame (name_00000.png, …) into a folder through the host, and WAV with the composition's sound alone; Export… also saves the current frame as one PNG (as File ▸ Save Frame As PNG…); the engine hands every file of a finished export over (exportFinishFiles), and a stopped sequence leaves none of its frames"
+    title: "Output formats by hand: Export… and the Render Queue write PNG sequences (with transparency, RGB + alpha, unless turned off) and JPEG sequences, a numbered file per frame (name_00000.png, …) into a folder through the host, and WAV with the composition's sound alone; Export… also saves the current frame as one PNG; a finished export job hands every file over (its result's files), and a stopped sequence leaves none of its frames"
     dimension: [function]
     priority: P1
     status: has
-    paths: [bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/editor_reads.rs, web/src/ExportDialog.tsx, web/src/RenderQueue.tsx, web/src/strings.ts, web/tests/outputs.mjs]
+    paths: [bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/editor_reads.rs, web/src/exportJob.ts, web/src/RenderQueue.tsx, web/src/strings.ts, web/tests/outputs.mjs]
     gap: "No TIFF, EXR, ProRes or AIFF here (agents can still queue them; the panel says they are not written here). Gated by web/tests/outputs.mjs, the sequence and WAV tests in bindings/wasm/src/lib.rs and bindings/wasm/src/editor_reads.rs, and the settings test in bindings/wasm/src/movie.rs."
     cases: []
     since: "2026-11-24"

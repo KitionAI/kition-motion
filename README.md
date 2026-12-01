@@ -38,7 +38,8 @@ something you have since changed is refused instead of written over your work.
   and trim them; text keeps Chinese, Japanese, Korean and emoji as you typed them.
 - **Effects on any layer.** Apply an effect, set its parameters and reorder the stack. Draw a mask
   from its points, close it and feather it.
-- **An MP4 in one click.** Render MP4 writes the composition as an `.mp4` next to the project.
+- **Export to video, pictures and Lottie.** Export… writes the composition as MP4, WebM, GIF, PNG
+  or JPEG pictures, WAV sound, or Lottie, next to the project, and shows the frames as it renders.
 - **Your agent animates the same project.** An AI agent reads the layers and their keyframes,
   animates them, previews a frame or a contact sheet, and fixes what the check reports. It can
   work in a draft that you review before anything changes.
@@ -54,7 +55,7 @@ something you have since changed is refused instead of written over your work.
 </tr>
 <tr>
 <td width="50%"><img src="assets/readme/see-3.png" alt="The ribbon's New layer menu open over the logo reveal, offering text, shape, solid, null and other kinds of layer." /><br /><b>Layers</b>: add a text, shape, solid or null layer from the ribbon or the timeline.</td>
-<td width="50%"><img src="assets/readme/see-4.png" alt="The editor after Render MP4, with the message Rendered lumen-studio-logo-reveal.mp4 at the top." /><br /><b>Render MP4</b>: one click, and the movie is written next to the project.</td>
+<td width="50%"><img src="assets/readme/see-4.png" alt="The editor after exporting an MP4, with the message naming lumen-studio-logo-reveal.mp4 at the top." /><br /><b>Export</b>: the movie is written next to the project.</td>
 </tr>
 </table>
 

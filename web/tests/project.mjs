@@ -50,7 +50,7 @@ try {
   await h.open()
   await h.putFile('red.png', png(64, 48, [255, 0, 0]))
   await h.putFile('green.png', png(40, 40, [0, 200, 0]))
-  await h.setUp([{ command: 'file.import', params: { paths: ['red.png', 'green.png'] } }])
+  await h.setUp([{ command: 'file.import', params: { path: ['red.png', 'green.png'] } }])
   await h.until(async () => (await byName('green.png')) != null)
   const red = (await byName('red.png')).id
   const green = (await byName('green.png')).id

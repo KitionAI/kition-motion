@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlayIcon, Settings2Icon, SquareIcon, TrashIcon, XIcon } from '@kition/tessera/icons/react'
 import { Button, Checkbox, Dialog, Field, IconButton, Panel, Select, TextInput, formatTimecode, parseTimecode, toast, useEngineQuery, useKitEditor, useReadOnly, type HostConnection, type KitEngine } from '@kition/sdk/editor'
 import { presetFolder } from './dialogs'
-import { SEQUENCES, sequenceName, writeExport, type ExportParams } from './ExportDialog'
+import { cancelJob, sequenceName, startJob, stepJob, takeFiles, type ExportParams, type ExportReport } from './exportJob'
 import { parseAnswer, type ProjectItem, type ProjectSummary } from './footage'
 import { CATALOGS, counted } from './strings'
 import { failed, failedReason } from './errors'
@@ -11,7 +11,7 @@ import { failed, failedReason } from './errors'
  * The Render Queue: export jobs kept in the project (the engine's `renderQueue.*`: each job is a
  * composition, a stretch of it, a format, a size, a frame rate and an output file), listed in a
  * panel under the Project panel. Render runs the jobs whose Render box is on, one after another,
- * on the same stepped export as File ▸ Export… (`exportStart`/`exportStep`), each written beside
+ * on the same stepped export job as File ▸ Export… (`exportStart`/`exportStep`), each written beside
  * the project by the host.
  *
  * The rule for edits made while it renders: Render takes a copy of the project when it is pressed
@@ -31,6 +31,9 @@ export const QUEUE_FORMATS = [
 ] as const
 
 export type QueueFormat = (typeof QUEUE_FORMATS)[number]['id']
+
+/** The job formats written as a numbered file per frame. */
+const SEQUENCES: ReadonlySet<string> = new Set(['png', 'jpeg'])
 
 /** A job's settings, as the job dialog edits them and presets keep them. */
 export type JobSettings = {
@@ -87,8 +90,6 @@ export type JobState = {
 
 const PRESETS_KEY = 'kition-motion.render-presets'
 const LAST_KEY = 'kition-motion.render-last'
-/** How long the engine renders per `exportStep` before it answers (and can hear Stop). */
-const STEP_MS = 120
 /** How long the engine is left idle between two steps of a render. */
 const IDLE_MS = 40
 
@@ -150,8 +151,7 @@ function exportParams(settings: JobSettings): ExportParams {
   const pictures = settings.format !== 'wav'
   return {
     format: extension,
-    ...(SEQUENCES.has(settings.format) ? { sequence: true } : {}),
-    range: settings.span === 'custom' ? { start: settings.start, end: settings.end } : settings.span,
+    timeSpan: settings.span === 'custom' ? { start: settings.start, end: settings.end } : settings.span,
     ...(pictures && settings.size === 'custom' ? { width: settings.width, height: settings.height } : {}),
     ...(pictures && settings.size !== 'custom' && settings.size !== 'full' ? { scale: SCALES[settings.size] } : {}),
     ...(pictures && settings.frameRate !== null ? { fps: settings.frameRate } : {}),
@@ -359,29 +359,32 @@ export function useRenderQueue({ doc, host, run, query, t }: { doc: KitEngine | 
         setCurrent(id)
         const started = performance.now()
         update(id, { state: 'rendering', started, done: 0 })
-        const read = (json: string) => JSON.parse(json) as { done: number; total: number; finished: boolean }
+        let job: number | null = null
         try {
-          let now = read(await doc.invoke<string>('exportStart', file, JSON.stringify({ queueItem: id })))
-          update(id, { done: now.done, total: now.total })
+          job = await startJob(doc, { queueItem: id, path: file })
+          let now: ExportReport = { finished: false, progress: 0, done: 0, total: byId.get(id)?.frames ?? 0 }
           while (!now.finished && !stopOne.current && !stopAll.current) {
-            now = read(await doc.invoke<string>('exportStep', STEP_MS))
+            now = await stepJob(doc, job)
             update(id, { done: now.done, total: now.total })
             // A pause between steps: the engine's queue empties, so keys held while it answered
             // (Delete, the tools' letters) and the person's edits get their turn.
             await new Promise((resolve) => window.setTimeout(resolve, IDLE_MS))
           }
-          if (stopOne.current || stopAll.current) {
-            await doc.invoke<boolean>('exportCancel')
+          if (!now.finished) {
+            await cancelJob(doc, job)
             update(id, { state: 'stopped', elapsed: performance.now() - started })
             continue
           }
+          if (now.error) throw new Error(now.error)
           // The movie or sound, or every frame of a sequence, into the job's folder.
-          const paths = await writeExport(doc, host, [folder, inside].filter(Boolean).join('/'))
+          const into = [folder, inside].filter(Boolean).join('/')
+          const paths: string[] = []
+          for (const each of await takeFiles(doc, now)) paths.push(await host.exportFile([into, each.name].filter(Boolean).join('/'), each.bytes))
           written += 1
           const shown = (path: string) => path.split('/').slice(folder ? folder.split('/').length : 0).join('/') || path
           update(id, { state: 'done', elapsed: performance.now() - started, file: paths.length === 1 ? shown(paths[0]) : t('queue.files', { count: paths.length, first: shown(paths[0] ?? '') }) })
         } catch (error) {
-          await doc.invoke<boolean>('exportCancel').catch(() => false)
+          if (job !== null) await cancelJob(doc, job)
           update(id, { state: 'failed', elapsed: performance.now() - started, error: failedReason(t, `render queue job ${id} (${file})`, error) })
         }
       }

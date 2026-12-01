@@ -1,4 +1,4 @@
-import type { MenuRow } from '@kition/sdk/editor'
+import type { FileMenuRow, MenuRow } from '@kition/sdk/editor'
 import type { MotionInfo } from './motion'
 import { EFFECT_PREFIX, effectRows, type MotionEffect } from './effects'
 import { INTERPOLATIONS } from './timeline/interp'
@@ -69,13 +69,10 @@ const BROWSER_KEYS: ReadonlySet<string> = new Set(['view.threeD.custom1'])
 
 /** The kit's own rows (`kit:` commands): the editor runs them, not the engine. */
 export const KIT = {
-  zoomFit: 'kit:zoom-fit',
-  zoom100: 'kit:zoom-100',
   arrangeFront: 'kit:arrange-front',
   arrangeForward: 'kit:arrange-forward',
   arrangeBackward: 'kit:arrange-backward',
   arrangeBack: 'kit:arrange-back',
-  saveFrame: 'kit:save-frame',
   addMarker: 'kit:add-marker',
   projectPanel: 'kit:project-panel',
   safe: 'kit:safe-areas',
@@ -87,7 +84,6 @@ export const KIT = {
   skipFrames: 'kit:skip-frames',
   purgeCache: 'kit:purge-cache',
   addToQueue: 'kit:add-to-render-queue',
-  exportLottie: 'kit:export-lottie',
   rove: 'kit:rove-across-time',
   convertExpression: 'kit:convert-expression',
   renderQueue: 'kit:render-queue',
@@ -275,20 +271,26 @@ export function waitingRowStyles(rows: readonly string[]): string {
 }
 
 
+/**
+ * The File menu's own rows (KitCommon CM-S1's fourth group, between Export… and Properties…):
+ * New Folder, the project's dependencies, and the Render Queue. Import…, Export… and Properties…
+ * are the shared rows `fileMenu` puts around them.
+ */
+export const FILE_OWN: readonly FileMenuRow[] = [
+  { label: 'New', rows: [{ label: 'New Folder', command: 'project.newFolder', shortcut: null }] },
+  { label: 'Dependencies', rows: [{ label: 'Collect Files…', command: KIT.collectFiles }, { label: 'Remove Unused Footage', command: 'file.removeUnusedFootage' }] },
+  { label: 'Add to Render Queue', command: KIT.addToQueue },
+  { label: 'Render Queue', command: KIT.renderQueue },
+]
+
+/**
+ * The engine commands of the shared File menu this editor does not offer: Save a Copy writes the
+ * copy into the engine's memory in a browser, never to the host; New from Template replaces the
+ * open project.
+ */
+export const FILE_NOT_OFFERED: ReadonlySet<string> = new Set(['file.saveCopy', 'file.newFromTemplate'])
+
 const MENUS = (overlays: Overlays, alignTo: AlignTo, skipFrames: boolean, remapOn: boolean, styled: ReadonlySet<string>, keys: SelectedKeys, cacheAhead: boolean, twoViews: boolean, convertible: Convertible, labelNow: string | null): ReadonlyArray<readonly [string, readonly Entry[]]> => [
-  [
-    'File',
-    [
-      ['Import…', 'file.import', 'Cmd+I'],
-      ['New', [['New Folder', 'project.newFolder']]],
-      ['Dependencies', [['Collect Files…', KIT.collectFiles], ['Remove Unused Footage', 'file.removeUnusedFootage']]],
-      SEPARATOR,
-      ['Export…', 'file.export'],
-      ['Export', [['Lottie JSON…', KIT.exportLottie], ['Add to Render Queue', KIT.addToQueue]]],
-      ['Render Queue', KIT.renderQueue],
-      ['Save Frame As PNG…', KIT.saveFrame],
-    ],
-  ],
   [
     'Edit',
     [
@@ -307,6 +309,8 @@ const MENUS = (overlays: Overlays, alignTo: AlignTo, skipFrames: boolean, remapO
       SEPARATOR,
       ['Select All', 'edit.selectAll'],
       ['Deselect All', 'edit.deselectAll'],
+      SEPARATOR,
+      ['Find…', 'edit.find'],
     ],
   ],
   [
@@ -471,8 +475,8 @@ const MENUS = (overlays: Overlays, alignTo: AlignTo, skipFrames: boolean, remapO
     [
       ['Zoom In', 'view.zoomIn', '.'],
       ['Zoom Out', 'view.zoomOut', ','],
-      ['Fit in Window', KIT.zoomFit, 'Cmd+0'],
-      ['Zoom 100%', KIT.zoom100],
+      ['Fit in Window', 'view.zoomToFit', 'Cmd+0'],
+      ['Zoom 100%', 'view.zoomToActual'],
       SEPARATOR,
       ['Resolution', RESOLUTIONS.map(([command, label]) => [label, command] as const)],
       // The menu shows the keys that work in a browser (Alt+Shift+1, 2, 3; F10 to F12 are often the browser's or the system's).
@@ -508,17 +512,6 @@ export function menuRows(effects: readonly MotionEffect[], overlays: Overlays, a
 /** Menus kept in a read-only document. */
 export const VIEW_MENUS = ['View']
 
-/** The rows each menu tab shows in Single line's row, by menu. */
-export const MOTION_PRIMARY: Record<string, readonly string[]> = {
-  File: ['file.import', 'file.export', KIT.saveFrame],
-  Edit: ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.splitLayer', 'edit.delete'],
-  Composition: ['comp.new', 'comp.settings', 'playback.toggle', KIT.addMarker, 'comp.trimToWorkArea'],
-  Layer: ['layer.newText', 'layer.newSolid', 'layer.newShape', 'layer.newNull', 'layer.newAdjustment', 'layer.precompose', 'layer.addMask'],
-  Effect: ['kit:find-effect', 'effect.applyLast'],
-  Animation: ['keyframe.easyEase', 'keyframe.toggleHold'],
-  View: ['view.zoomIn', 'view.zoomOut', KIT.zoomFit, 'time.set', 'time.start', 'time.end', 'time.previousKey', 'time.nextKey'],
-}
-
 /**
  * Rows hidden where they would have nothing to act on (so a shown row always does something):
  * Arrange and Deselect All without a selection, Select All with every layer selected, Show All
@@ -543,11 +536,11 @@ export function hiddenRow(info: MotionInfo | null, lastEffect: boolean, view: { 
   if (!layers.some((layer) => layer.switches.locked)) hidden.add('layer.unlockAll')
   if (layers.find((layer) => layer.selected)?.type !== 'Solid') hidden.add('layer.settings')
   if (!['Footage', 'Composition', 'Solid'].includes(layers.find((layer) => layer.selected)?.type ?? '')) hidden.add('layer.revealSource')
-  if (!comp) for (const command of [KIT.addToQueue, KIT.exportLottie]) hidden.add(command)
+  if (!comp) hidden.add(KIT.addToQueue)
   if (!comp || (comp.workArea[0] <= 1e-6 && comp.workArea[1] >= comp.duration - 1e-6)) hidden.add('comp.trimToWorkArea')
   if (!selected || !lastEffect) hidden.add('effect.applyLast')
-  if (view.fitted) hidden.add(KIT.zoomFit)
-  if (view.actual) hidden.add(KIT.zoom100)
+  if (view.fitted) hidden.add('view.zoomToFit')
+  if (view.actual) hidden.add('view.zoomToActual')
   // The resolution the canvas shows now.
   for (const [command, , divisor] of RESOLUTIONS) if (divisor === view.preview) hidden.add(command)
   // View ▸ 3D View: only with 3D layers, and not the view shown now; Reset 3D View resets the

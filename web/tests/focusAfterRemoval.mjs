@@ -222,7 +222,6 @@ try {
     const listen = (message) => message.type() === 'warning' && warnings.push(message.text())
     page.on('console', listen)
     await kit.getByTestId('motion-menu-File').click()
-    await kit.locator('[role=menu] [role=menuitem]', { hasText: locale === 'en' ? /^Export(?!…)/ : /^导出(?!…)/ }).first().hover()
     await kit.locator('[role=menu] [data-testid="motion-control-add-to-render-queue"]').first().click()
     await kit.getByTestId('motion-queue-panel').waitFor()
     const jobs = async () => (await h.query('renderQueue.list', {}))?.items ?? []
