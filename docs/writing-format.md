@@ -263,20 +263,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `file.revealInFinder` (writes): Opens the folder holding footage `item`'s file in the system file browser. Returns {url}; fails for items that are not files.
   - `item` integer
   - `items` array, read by the command beside its listed parameters
-- `file.export` (reads): Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or (`sequence`) one per frame, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence).
-  - `background` string, one of `transparent`, png (a single picture or a sequence): "transparent" keeps the alpha channel; absent: the composition's background colour
-  - `comp` integer or string, every format: the composition, an item id or a name; absent: the active composition
-  - `format` string, one of `mp4` | `webm` | `gif` | `png` | `jpg` | `wav` | `json` | `lottie`, the format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (a sequence with sequence), wav sound, json (Lottie) and lottie (dotLottie)
-  - `fps` number, mp4, webm, gif, and png or jpg sequences: frames per second, above 0 and at most 240; absent: the composition's rate
-  - `height` integer, mp4, webm, gif, png and jpg: the picture's height in pixels, 16 to 8192, with width (not with scale)
-  - `includeExpressions` boolean, json and lottie: keep expressions in the animation
-  - `quality` integer, jpg: the JPEG quality, 0 to 100 (a single picture 90 when absent)
-  - `range` string or object, mp4, webm, gif, wav, and png or jpg sequences: "comp" (the whole composition, the default), "workArea", or {start, end} in seconds
-  - `scale` number, mp4, webm, gif, png and jpg: the raster scale, 1 the composition's own size, above 0 and at most 4 (not with width and height)
-  - `sequence` boolean, png and jpg: one file per frame of range instead of one picture at time
-  - `textAsShapes` boolean, json and lottie: write text layers as shapes
-  - `time` number, a single png or jpg picture: the time in seconds; absent: the current time
-  - `width` integer, mp4, webm, gif, png and jpg: the picture's width in pixels, 16 to 8192, with height (not with scale)
 - `file.watchFolder` (writes): Watches `folder` for .kmotion projects with queued renders, renders them and writes `<project>.status.json` beside each; renders what is there now and returns it. `stop: true` stops watching.
   - `folder` file
   - `path` file, read by the command beside its listed parameters
@@ -3621,6 +3607,20 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File > Export
 
+- `file.export` (reads): Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or (`sequence`) one per frame, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence).
+  - `background` string, one of `transparent`, png (a single picture or a sequence): "transparent" keeps the alpha channel; absent: the composition's background colour
+  - `comp` integer or string, every format: the composition, an item id or a name; absent: the active composition
+  - `format` string, one of `mp4` | `webm` | `gif` | `png` | `jpg` | `wav` | `json` | `lottie`, the format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (a sequence with sequence), wav sound, json (Lottie) and lottie (dotLottie)
+  - `fps` number, mp4, webm, gif, and png or jpg sequences: frames per second, above 0 and at most 240; absent: the composition's rate
+  - `height` integer, mp4, webm, gif, png and jpg: the picture's height in pixels, 16 to 8192, with width (not with scale)
+  - `includeExpressions` boolean, json and lottie: keep expressions in the animation
+  - `quality` integer, jpg: the JPEG quality, 0 to 100 (a single picture 90 when absent)
+  - `range` string or object, mp4, webm, gif, wav, and png or jpg sequences: "comp" (the whole composition, the default), "workArea", or {start, end} in seconds
+  - `scale` number, mp4, webm, gif, png and jpg: the raster scale, 1 the composition's own size, above 0 and at most 4 (not with width and height)
+  - `sequence` boolean, png and jpg: one file per frame of range instead of one picture at time
+  - `textAsShapes` boolean, json and lottie: write text layers as shapes
+  - `time` number, a single png or jpg picture: the time in seconds; absent: the current time
+  - `width` integer, mp4, webm, gif, png and jpg: the picture's width in pixels, 16 to 8192, with height (not with scale)
 - `file.exportTimeline` (reads): Exports `comp` as an editing timeline to `path`: Final Cut Pro XML for editing apps (default), .fcpxml, .otio, .edl, .aaf or .omf (`format`). `prerender` renders layers the format can't express; `precomps` nest or prerender.
   - `comp` integer or string
   - `format` string, one of `xml` | `fcpxml` | `otio` | `edl` | `aaf` | `omf`

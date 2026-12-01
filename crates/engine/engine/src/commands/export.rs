@@ -482,7 +482,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![cmd!(
         "file.export",
         "Export...",
-        ["File"],
+        ["File", "Export"],
         None,
         "{format: mp4|webm|gif|png|jpg|wav|json|lottie, comp?: id|name, sequence?: bool, time?: s, range?, scale?: number, width?: px, height?: px, fps?: number, quality?: 0-100, background?, includeExpressions?: bool, textAsShapes?: bool}",
         has_comp,
