@@ -70,8 +70,9 @@ fn the_host_exports_the_active_composition_as_a_new_mp4() {
     doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
-    let mut kit =
-        Headless::<MotionDocument>::new(KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap());
+    let mut kit = Headless::<MotionDocument>::new(
+        KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap(),
+    );
     assert_eq!(
         kit.capabilities()["formats"]["export"],
         json!(["mp4", "webm", "gif", "png", "jpg", "wav", "json", "lottie"]),
