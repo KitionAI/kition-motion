@@ -40,7 +40,7 @@ export type MotionDialog =
 export type VelocityValues = { inSpeed: number; inInfluence: number; outSpeed: number; outInfluence: number }
 
 /** Frame sizes a composition is often made at: [label key, width, height]. */
-const SIZE_PRESETS: ReadonlyArray<readonly [string, number, number]> = [
+export const SIZE_PRESETS: ReadonlyArray<readonly [string, number, number]> = [
   ['hd1080', 1920, 1080],
   ['uhd', 3840, 2160],
   ['hd720', 1280, 720],

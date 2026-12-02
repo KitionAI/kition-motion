@@ -56,6 +56,13 @@ fn the_agent_exports_the_active_composition_as_an_mp4() {
     let target = root.join("agent.mp4").to_string_lossy().into_owned();
     let refused = kit.execute(&id, "file.export", Map::from_iter([("format".into(), json!("mp4")), ("path".into(), json!(target))]), Origin::Agent);
     assert!(refused.is_err() && !root.join("agent.mp4").exists(), "{refused:?}");
+
+    let copy = kit.execute(&id, "file.saveCopy", Map::new(), Origin::Agent).unwrap().result.unwrap();
+    let copy_bytes = decode(copy["data"].as_str().unwrap());
+    assert_eq!(MotionDocument::open("copy.kmotion", &copy_bytes).unwrap().save(None).unwrap(), doc.save(None).unwrap());
+    let target = root.join("agent.kmotion");
+    let refused = kit.execute(&id, "file.saveCopy", Map::from_iter([("path".into(), json!(target))]), Origin::Agent);
+    assert!(refused.is_err() && !target.exists(), "{refused:?}");
 }
 
 #[test]

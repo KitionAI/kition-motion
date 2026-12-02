@@ -35,12 +35,12 @@ import { engineManifest } from './engine'
 import { CATALOGS, PHRASES, counted } from './strings'
 import { learnEffectNames } from './effectNames'
 import { describe, picturePanBounds, timecode } from './motion'
-import { ARRANGE, ASSISTANT_NEEDS, type Convertible, KIT, KIT_RUNS, type SelectedKeys, FILE_NOT_OFFERED, FILE_OWN, FILE_OWN_COMMANDS, OVERLAY_ROWS, RESOLUTIONS, SHORTCUT_OVERRIDES, THREE_D_VIEWS, type AlignTo, type ThreeDView, TRIED_ROWS, VIEW_MENUS, hiddenRow, menuRows, shortcutCommands, waitingRowStyles, waitingRows } from './menus'
+import { ARRANGE, ASSISTANT_NEEDS, type Convertible, KIT, KIT_RUNS, type SelectedKeys, FILE_OWN, FILE_OWN_COMMANDS, OVERLAY_ROWS, RESOLUTIONS, SHORTCUT_OVERRIDES, THREE_D_VIEWS, type AlignTo, type ThreeDView, TRIED_ROWS, VIEW_MENUS, hiddenRow, menuRows, shortcutCommands, waitingRowStyles, waitingRows } from './menus'
 import { EFFECT_PREFIX, EffectRibbon, FIND_EFFECT, FindEffectDialog, rememberEffect, type MotionEffect } from './effects'
 import { CanvasScrollbars, createViewStore } from './CanvasScrollbars'
 import { HomeTab } from './HomeTab'
 import { Said, failed, motionReport, toolStatus } from './errors'
-import { MotionDialogs, toHex, type MotionDialog, type Rgb } from './dialogs'
+import { MotionDialogs, SIZE_PRESETS, toHex, type MotionDialog, type Rgb } from './dialogs'
 import { Timeline, type TimelineKeys } from './timeline/Timeline'
 import { Transport } from './Transport'
 import { LABELS, LABEL_ROW_STYLES, NEW_LAYER_LABELS, currentLabel, labelRow } from './labels'
@@ -462,10 +462,16 @@ const OWN_SHORTCUTS = ['project.newFolder', 'comp.new', 'comp.settings', 'layer.
  */
 const SAY_WHY_SHORTCUTS: ReadonlySet<string> = new Set(['layer.addMask'])
 
+const SAVE_COPY = { extension: manifest.creates[0].extension }
+
+/** The composition stem used by the engine for its output files. */
+function exportStem(name: string | undefined) {
+  return name?.replace(/[\\/:*?"<>|]/g, '_').trim() || 'Composition'
+}
+
 /** A named size is a raster scale. The shared size field supplies width and height in pixel mode. */
-function renderParameters({ sizePreset, ...params }: Record<string, unknown>) {
-  if (typeof sizePreset === 'string' && Object.hasOwn(SCALES, sizePreset)) params.scale = SCALES[sizePreset]
-  return params
+function renderParameters(params: Record<string, unknown>, sizePreset: unknown) {
+  return typeof sizePreset === 'string' && Object.hasOwn(SCALES, sizePreset) ? { ...params, scale: SCALES[sizePreset] } : params
 }
 
 export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
@@ -1178,15 +1184,20 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // the composition's: all of it, its work area (movies, the sound, and PNG or JPEG pictures, one
   // per frame), or the current frame (one PNG or JPEG picture). The engine works on the export a
   // batch of frames at a time (`exportStart`, `exportStep`), so the dialog shows the frames done,
-  // and Stop ends it (`exportCancel`); an image sequence's files go into a folder of their own.
+  // and Stop ends it (`exportCancel`).
   const latest = useRef({ state, rendering: renderQueue.rendering })
   latest.current = { state, rendering: renderQueue.rendering }
+  // The frame passes command parameters to run. The submitted dialog fields also carry
+  // the named scale and the destination stem used for a sequence.
+  const exportFieldsNow = useRef<ExportValue>({ format: '' })
   const runExport = useCallback<ExportRun>(
     async (params, { signal, progress, editor: frame }) => {
       const doc = frame.session.doc
       if (!doc) throw new Error(t('export.noDocument'))
       if (latest.current.rendering) throw new Error(t('queue.busy'))
-      const job = await startJob(doc, renderParameters(params))
+      const { fileName, sizePreset } = exportFieldsNow.current
+      const comp = exportStem(latest.current.state?.comp?.name)
+      const job = await startJob(doc, renderParameters(params, sizePreset))
       let report = await stepJob(doc, job, 0)
       while (!report.finished) {
         if (signal.aborted) {
@@ -1198,10 +1209,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       }
       if (report.error) throw new Error(report.error)
       const names = report.result?.files ?? []
-      // A sequence: numbered files into a folder named after the composition.
-      const comp = latest.current.state?.comp?.name ?? 'Composition'
-      const folder = names.length > 1 ? `${comp.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition'}/` : ''
-      const files = await takeFiles(doc, report, folder)
+      // The unedited sequence goes in its composition folder. For an edited stem, give the
+      // frame the engine's numbered leaves so it can replace their stem before writing them.
+      const useCompFolder = names.length > 1 && fileName === `${comp}.${params.format}`
+      const files = await takeFiles(doc, report, useCompFolder ? `${comp}/` : '')
       // What Lottie could not carry of this composition.
       const warnings = Array.isArray(report.result?.warnings) ? report.result.warnings : []
       if (warnings.length) toast.warning(counted(t, 'export.lottie.warnings', warnings.length), { description: warnings.map((warning) => (typeof warning === 'string' ? warning : JSON.stringify(warning))).join('; ') })
@@ -1233,7 +1244,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         if (field.kind === 'size') {
           // The schema pairs width and height. Offer them only in the explicit pixel mode.
           if (value.sizePreset !== 'pixels') return []
-          return [{ ...field, formats: made.find((item) => item.kind === 'scale')?.formats, label: t('export.size.pixels'), default: { width: compInfo?.width, height: compInfo?.height } }]
+          return [{ ...field, label: t('export.size.pixels'), default: { width: compInfo?.width, height: compInfo?.height } }]
         }
         if (field.kind === 'scale') {
           const mode: ExportField = {
@@ -1251,7 +1262,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       defaultScope: 'comp',
       formatLabels: { mp4: t('export.format.h264'), webm: t('export.format.webm'), gif: t('export.format.gif'), png: 'PNG', jpg: 'JPEG', wav: t('export.format.wav'), json: t('export.format.lottie'), lottie: t('export.format.dotlottie') },
       fields: fieldsFor,
+      sizePresets: SIZE_PRESETS.map(([id, width, height]) => ({
+        id, width, height, label: t('export.size.preset', { name: t(`preset.${id}`), width, height }),
+      })),
       extraActions: ({ format, scope, fields }) => {
+        exportFieldsNow.current = fields
         const comp = latest.current.state?.comp
         if (!comp || host.readOnly || !QUEUE_FORMATS.some((entry) => entry.extension === format) || scope === 'frame') return null
         // Queue output modules support transparent PNG sequences and composition backgrounds.
@@ -1261,15 +1276,20 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           const made = exportFields(command, { formats: manifest.exports.map((entry) => entry.extension) })
           const chosen = scopes.find((entry) => entry.id === (scope ?? 'comp'))
           const params = exportParams(fields, { command, fields: fieldsFor(fields, scope, made), scope: chosen })
-          const jobs = await addQueueJobs([comp], { ...renderParameters(params), format })
+          const jobs = await addQueueJobs([comp], { ...renderParameters(params, fields.sizePreset), format })
           if (jobs.length) setQueueOpen(true)
         }
         return <QueueExportButton disabled={!queueable || queueRendering} onClick={enqueue} />
       },
-      baseName: () => (compInfo?.name ?? 'Composition').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition',
+      baseName: (value, scope) => {
+        const stem = exportStem(compInfo?.name)
+        if (scope !== 'frame' || !PICTURES.has(value.format)) return stem
+        const frame = Math.max(0, Math.round((latest.current.state?.time ?? 0) * (compInfo?.fps ?? 0)))
+        return `${stem} ${String(frame).padStart(5, '0')}`
+      },
       run: runExport,
     }
-  }, [compInfo?.duration, compInfo?.name, compInfo?.width, compInfo?.height, workStart, workEnd, addQueueJobs, queueRendering, host, runExport, t])
+  }, [compInfo?.duration, compInfo?.fps, compInfo?.name, compInfo?.width, compInfo?.height, workStart, workEnd, addQueueJobs, queueRendering, host, runExport, t])
   /** Commands the editor answers itself (the rest go to the engine as they are). */
   const own: Record<string, () => void> = {
     ...Object.fromEntries(Object.entries(OVERLAY_ROWS).map(([command, key]) => [command, () => toggleOverlay(key)])),
@@ -1287,6 +1307,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       if (renderQueue.rendering) toast.info(t('queue.busy'))
       else void editor.run('file.export')
     },
+    'file.saveCopy': () => void editor.run('file.saveCopy'),
     'edit.find': () => void editor.run('edit.find'),
     'file.properties': () => void editor.run('file.properties'),
     [KIT.addToQueue]: () => state?.comp && void addToQueue([state.comp.id]),
@@ -1491,8 +1512,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     .join(' ')
   const fileRows = useMemo(
     () =>
-      fileMenu({ byId: latestById.current, host, t }, { own: FILE_OWN })
-        .filter((row) => !FILE_NOT_OFFERED.has(row.command))
+      fileMenu({ byId: latestById.current, host, t }, { own: FILE_OWN, hidden: (id) => id === 'file.newFromTemplate' })
         .map((row) => (row.command in SHORTCUT_OVERRIDES ? { ...row, shortcut: SHORTCUT_OVERRIDES[row.command] } : row)),
     [fileKey, host, t], // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -1644,6 +1664,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         zoom={zoom}
         onFit={fit}
         zoomControl={{ commands: 'frame', onActualSize: () => canvas.current?.zoomTo(1) }}
+        saveCopy={SAVE_COPY}
         exportOptions={exportOptions}
         ownKeys={manifest.ui.keys}
         onKeyDown={keyDown}

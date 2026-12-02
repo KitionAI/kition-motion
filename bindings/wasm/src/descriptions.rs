@@ -535,7 +535,9 @@ pub fn description(id: &str) -> &'static str {
         "file.saveAs" => {
             "Saves the project to `path` and continues editing that file. Use file.saveCopy to write a copy and keep working in the original."
         }
-        "file.saveCopy" => "Writes a copy of the project to `path` and keeps working in the current file. Returns {path, bytes}.",
+        "file.saveCopy" => {
+            "Writes a project copy to `path` and returns {path, bytes}. Without a path, returns {data, bytes, extension} with the project in base64. The open project stays in place."
+        }
         "file.saveCopyAsXml" => {
             "Writes a copy of the project as XML (.ecprojx) to `path`, for tools that read XML; keeps working in the current file. Returns {path, bytes}."
         }

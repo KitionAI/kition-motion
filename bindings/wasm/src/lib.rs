@@ -91,6 +91,13 @@ impl Services for KitServices {
         Ok(())
     }
 
+    fn write_output(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
+        if host_owns_output() {
+            return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the host writes files. Leave `path` out and the bytes come back"));
+        }
+        kition_motion_engine::FsServices.write_file(path, data)
+    }
+
     fn exists(&self, path: &str) -> bool {
         self.memory(path).is_some() || kition_kit::host::size(path).is_ok()
     }
@@ -630,13 +637,10 @@ impl MotionDocument {
     /// kit whose host owns every file, and in a browser, which has no file system.
     pub(crate) fn file_export(&self, params: &Value) -> Result<Value, String> {
         let request = ExportRequest::parse(params).map_err(command_failure)?;
-        if let Some(path) = &request.path {
-            let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent);
-            if agent || kition_kit::host::hosting().files_only || cfg!(target_arch = "wasm32") {
-                return Err(format!(
-                    "`{EXPORT}` writes no file by path here ({path}): the host writes files. Leave `path` out and the bytes come back"
-                ));
-            }
+        if let Some(path) = &request.path
+            && host_owns_output()
+        {
+            return Err(format!("`{EXPORT}` writes no file by path here ({path}): the host writes files. Leave `path` out and the bytes come back"));
         }
         let mut job = self.request_job(&ExportRequest { path: None, ..request.clone() })?;
         let report = loop {
@@ -657,7 +661,7 @@ impl MotionDocument {
             None => Ok(export::answer(request.format, files, report.facts)),
             Some(path) => {
                 for (target, (_, bytes)) in export::paths_of(path, &files).iter().zip(&files) {
-                    write_export(target, bytes)?;
+                    self.services.write_output(target, bytes).map_err(|error| format!("cannot write {target}: {error}"))?;
                 }
                 Ok(export::written(request.format, path, &files, report.facts))
             }
@@ -989,10 +993,8 @@ const EXPORT_SCHEMA: &str = r##"{
 }"##;
 
 /// Commands a headless kit (`kition-motion`) offers the agent although a parameter names a file:
-/// `file.import` and `animation.applyRecentPreset` read through lent files (the workspace, never
-/// the process's file system), and `file.export` answers the bytes and refuses `path` to an agent
-/// ([`EXPORT`]).
-pub const SANDBOXED: &[&str] = &["file.import", "animation.applyRecentPreset", EXPORT];
+/// Imports read through lent files. Export and Save a Copy return bytes and refuse an agent's raw path.
+pub const SANDBOXED: &[&str] = &["file.import", "animation.applyRecentPreset", EXPORT, "file.saveCopy"];
 
 /// Every effect's name, the keywords of `effect.apply` (KHP command keywords): an agent's search
 /// for `gradient ramp` or `blur` finds the command the effect is a parameter of (agents
@@ -1074,15 +1076,9 @@ fn base64_decode(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Writes an export's file at `path` (`file.export` with `path`, outside a browser).
-#[cfg(not(target_arch = "wasm32"))]
-fn write_export(path: &str, bytes: &[u8]) -> Result<(), String> {
-    std::fs::write(path, bytes).map_err(|error| format!("cannot write {path}: {error}"))
-}
-
-#[cfg(target_arch = "wasm32")]
-fn write_export(path: &str, _bytes: &[u8]) -> Result<(), String> {
-    Err(format!("cannot write {path}: no file system on the web; leave `path` out and the bytes come back"))
+/// A browser or hosted caller hands bytes to its host. An unhosted native caller can name an output path.
+fn host_owns_output() -> bool {
+    cfg!(target_arch = "wasm32") || kition_kit::host::hosting().files_only || kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent)
 }
 
 /// Standard base64 with padding.
@@ -2372,6 +2368,28 @@ mod tests {
         assert!(doc.session.project.render_queue.is_empty());
         assert!(doc.export("gif", &json!({ "width": 64, "height": 36 })).unwrap().starts_with(b"GIF"));
         assert!(doc.export("png", &json!({ "timeSpan": "comp" })).is_err(), "a sequence is many files");
+    }
+
+    #[test]
+    fn native_copy_and_export_write_the_bytes_the_pathless_commands_return() {
+        let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
+        let revision = doc.revision();
+        for (command, params, extension) in [("file.saveCopy", json!({}), "kmotion"), ("file.export", json!({"format": "png"}), "png")] {
+            let answer = doc.execute(command, params.clone()).unwrap();
+            let bytes = base64_decode(answer["data"].as_str().unwrap()).unwrap();
+            let target = std::env::temp_dir().join(format!("kc-motion-output-{}.{extension}", std::process::id()));
+            let mut named = params;
+            named["path"] = json!(target);
+            let written = doc.execute(command, named).unwrap();
+            assert_eq!(written["path"], json!(target));
+            assert_eq!(std::fs::read(&target).unwrap(), bytes);
+            std::fs::remove_file(target).unwrap();
+            if command == "file.saveCopy" {
+                assert_eq!(MotionDocument::open("Copy.kmotion", &bytes).unwrap().save(None).unwrap(), doc.save(None).unwrap());
+            }
+        }
+        assert_eq!(doc.revision(), revision);
+        assert!(!doc.dirty());
     }
 
     #[test]

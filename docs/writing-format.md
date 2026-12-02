@@ -287,7 +287,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `file.saveAs` (writes): Saves the project to `path` and continues editing that file. Use file.saveCopy to write a copy and keep working in the original.
   - `path` file
-- `file.saveCopy` (reads): Writes a copy of the project to `path` and keeps working in the current file. Returns {path, bytes}.
+- `file.saveCopy` (reads): Writes a project copy to `path` and returns {path, bytes}. Without a path, returns {data, bytes, extension} with the project in base64. The open project stays in place.
   - `path` file
 - `file.saveCopyAsXml` (reads): Writes a copy of the project as XML (.ecprojx) to `path`, for tools that read XML; keeps working in the current file. Returns {path, bytes}.
   - `path` file, .ecprojx

@@ -50,16 +50,19 @@ try {
   h.step('PNG is a picture per frame of the composition or one of the current frame, in Chinese', scopes.includes('整个合成') && scopes.includes('当前帧'), scopes)
   await kit.getByTestId('motion-export-dialog-scope-comp').click()
   h.step('a PNG sequence keeps transparency unless told not to', await kit.getByTestId('motion-export-dialog-field-background-transparent').locator('input').isChecked().catch(() => kit.getByTestId('motion-export-dialog-field-background-transparent').isChecked()))
-  await halfSize()
+  await kit.getByTestId('motion-export-dialog-field-sizePreset').selectOption('half')
   await kit.getByTestId('motion-export-dialog-export').click()
   await h.until(async () => (await dialog().count()) === 0, 1200)
   let pngs = await files(`${comp.name}/`)
   h.step('one numbered PNG per frame in a folder of its own', pngs.length === frames && pngs[0][0] === `${comp.name}/${comp.name}_00000.png`, `${pngs.length} of ${frames}: ${pngs[0]?.[0]}`)
   h.step('with an alpha channel (RGBA)', pngs.length > 0 && pngs.every(([, bytes]) => String.fromCharCode(...bytes.slice(1, 4)) === 'PNG' && bytes[25] === 6))
+  const header = Buffer.from(pngs[0][1])
+  h.step('the named Half preset renders at half the composition dimensions', header.readUInt32BE(16) === Math.round(comp.width / 2) && header.readUInt32BE(20) === Math.round(comp.height / 2))
 
   // 2. A JPEG sequence.
   await exportAs('jpg', 'comp', async () => {
     h.step('a JPEG sequence has no transparency switch', (await kit.getByTestId('motion-export-dialog-field-background').count()) === 0)
+    await kit.getByTestId('motion-export-dialog-field-sizePreset').selectOption('scale')
     await halfSize()
   })
   const jpegs = (await files(`${comp.name}/`)).filter(([path]) => path.endsWith('.jpg'))
@@ -78,6 +81,18 @@ try {
   await h.until(async () => (await files('')).length === before + 1)
   const frame = (await files('')).find(([path]) => path.startsWith(`${comp.name} `) && path.endsWith('.png'))
   h.step('the current frame is saved as a PNG', frame != null && String.fromCharCode(...frame[1].slice(1, 4)) === 'PNG', frame?.[0])
+
+  // A typed stem reaches the host on every frame, with the engine's original five-digit suffix.
+  const firstRequest = await page.evaluate(() => window.devHost.exportNames.length)
+  await exportAs('png', 'comp', async () => {
+    await kit.getByTestId('motion-export-dialog-file-name').fill('Proof.v2')
+    await kit.getByTestId('motion-export-dialog-field-sizePreset').selectOption('quarter')
+    const fps = kit.getByTestId('motion-export-dialog-field-fps-input')
+    await fps.fill('1')
+    await fps.press('Tab')
+  })
+  const requested = await page.evaluate(start => window.devHost.exportNames.slice(start), firstRequest)
+  h.step('the host receives each numbered PNG with the typed stem', requested.length === Math.round(comp.duration) && requested.length > 1 && requested.every((name, i) => name === `Proof.v2_${String(i).padStart(5, '0')}.png`), JSON.stringify(requested))
 
   // 5. A Render Queue job writes a PNG sequence (five frames, a quarter of the size).
   await h.setUp([{ command: 'renderQueue.add', params: { comp: comp.id, timeSpan: 'custom', start: 0, end: 5 / comp.frameRate, format: 'gif', output: 'x.gif' } }])

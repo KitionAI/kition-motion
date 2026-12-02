@@ -286,13 +286,6 @@ export const FILE_OWN: readonly FileMenuRow[] = [
 /** The engine commands among the File menu's own rows. */
 export const FILE_OWN_COMMANDS: readonly string[] = ['project.newFolder', 'file.removeUnusedFootage']
 
-/**
- * The engine commands of the shared File menu this editor does not offer: Save a Copy writes the
- * copy into the engine's memory in a browser, never to the host; New from Template replaces the
- * open project.
- */
-export const FILE_NOT_OFFERED: ReadonlySet<string> = new Set(['file.saveCopy', 'file.newFromTemplate'])
-
 const MENUS = (overlays: Overlays, alignTo: AlignTo, skipFrames: boolean, remapOn: boolean, styled: ReadonlySet<string>, keys: SelectedKeys, cacheAhead: boolean, twoViews: boolean, convertible: Convertible, labelNow: string | null): ReadonlyArray<readonly [string, readonly Entry[]]> => [
   [
     'Edit',

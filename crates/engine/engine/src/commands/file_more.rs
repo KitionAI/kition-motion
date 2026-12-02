@@ -81,9 +81,13 @@ fn close_project(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 fn save_copy(s: &mut Session, p: &Value) -> Result<Value> {
-    let path = str_p(p, "path").ok_or_else(|| bad("file.saveCopy", "missing `path`"))?;
+    let Some(value) = p.get("path") else {
+        let text = s.project.to_file_json()?;
+        return Ok(json!({"data": kition_motion_track::roto::rle::base64_encode(text.as_bytes()), "bytes": text.len(), "extension": "kmotion"}));
+    };
+    let path = value.as_str().filter(|p| !p.trim().is_empty()).ok_or_else(|| bad("file.saveCopy", "path must be a file name"))?;
     let json = super::file::file_text(s, path)?;
-    s.services.write_file(path, json.as_bytes()).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
+    s.services.write_output(path, json.as_bytes()).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
     Ok(json!({"path": path, "bytes": json.len()}))
 }
 
@@ -961,7 +965,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("project.newFolder", "New Folder", ["File", "New"], Some("Cmd+Alt+Shift+N"), "{name?, parent?}", always, new_folder),
         cmd!("file.close", "Close", ["File"], Some("Cmd+W"), "{comp?}", has_comp, close),
         cmd!("file.closeProject", "Close Project", ["File"], None, "{}", always, close_project),
-        cmd!("file.saveCopy", "Save a Copy...", ["File", "Save As"], None, "{path}", always, save_copy),
+        cmd!("file.saveCopy", "Save a Copy...", ["File", "Save As"], None, "{path?: file}", always, save_copy),
         cmd!("file.importMultiple", "Multiple Files...", ["File", "Import"], Some("Cmd+Alt+I"), "{paths: [string]}", always, |s, p| s
             .execute("file.import", multiple(p))),
         cmd!(

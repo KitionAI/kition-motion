@@ -559,7 +559,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     match &request.path {
         None => Ok(answer(request.format, files, written_now.facts)),
         Some(path) => {
-            s.services.write_file(path, &files[0].1).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
+            s.services.write_output(path, &files[0].1).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
             Ok(written(request.format, path, &files, written_now.facts))
         }
     }
