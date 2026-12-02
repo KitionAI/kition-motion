@@ -71,6 +71,7 @@ pub struct Bridge {
     /// [`Session::project`] differs from it by.
     pub(crate) synced: Arc<Project>,
     pub(crate) resets: u64,
+    pub(crate) live: bool,
     /// Who the running command acts for (`None`: [`local_person`]).
     pub(crate) origin: Option<Origin>,
     /// How deep [`Session::execute`] is nested: only the outermost command is replicated.
@@ -85,7 +86,7 @@ pub struct Bridge {
 
 impl Bridge {
     pub(crate) fn new(project: Arc<Project>) -> Self {
-        Self { replica: None, synced: project, resets: 0, origin: None, depth: 0, deferred: None, clean: true }
+        Self { replica: None, synced: project, resets: 0, live: false, origin: None, depth: 0, deferred: None, clean: true }
     }
 }
 
@@ -122,6 +123,7 @@ impl Session {
     /// Drops the replica (a later request makes a fresh one): for a command that replaces the
     /// whole project and its history ([`Session::replace_project`]: new, open, demo).
     pub(crate) fn reset_kdm(&mut self) {
+        self.bridge.live = false;
         self.bridge.replica = None;
         self.bridge.synced = self.project.clone();
         self.bridge.deferred = None;
@@ -254,6 +256,92 @@ impl Session {
         }
     }
 
+    /// Runs an ordered host request without closing the active editing gesture. The SDK
+    /// owns the submission boundaries, including an acknowledgement in the middle of a drag.
+    pub fn import_live(&mut self, request: kdm_model::kition_kit::kdm::live_port::LiveRequest) -> Result<Damage> {
+        use kdm_model::kition_kit::kdm::live_port::LiveRequest;
+        let receive = matches!(&request, LiveRequest::Receive(..));
+        let start = matches!(&request, LiveRequest::Start(_)) && !self.bridge.live;
+        let anchor = if receive {
+            self.state.text_edit.clone().and_then(|edit| crate::commands::text_edit::layer_doc(self, edit.layer).map(|doc| (edit, doc.text)))
+        } else {
+            None
+        };
+        let kdm = self.ensure_kdm().ok_or_else(no_replica)?;
+        let damage = request.through(|key| kdm.ordered_import(key), |e| kdm_model::kition_kit::session::KitError::new(e)).map_err(kdm_error)?;
+        if start {
+            self.bridge.live = true;
+            self.history = Default::default();
+            self.other_history = Default::default();
+        }
+        if receive {
+            let merge = self.history.merge_key.clone();
+            self.follow_kdm();
+            self.history.merge_key = merge;
+            if let Some((edit, old)) = anchor
+                && let Some(new) = crate::commands::text_edit::layer_doc(self, edit.layer)
+                && old != new.text
+                && let Some(current) = self.state.text_edit.as_mut()
+            {
+                let old: Vec<_> = old.chars().collect();
+                let new: Vec<_> = new.text.chars().collect();
+                let prefix = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+                let suffix = old[prefix..].iter().rev().zip(new[prefix..].iter().rev()).take_while(|(a, b)| a == b).count();
+                let follow = |pos: usize| {
+                    if pos < prefix {
+                        pos
+                    } else if pos >= old.len() - suffix {
+                        new.len() - suffix + pos.saturating_sub(old.len() - suffix)
+                    } else {
+                        new.len() - suffix
+                    }
+                };
+                current.anchor = follow(edit.anchor).min(new.len());
+                current.caret = follow(edit.caret).min(new.len());
+            }
+        }
+        self.align_live_history();
+        Ok(damage)
+    }
+
+    fn align_live_history(&mut self) {
+        fn align(history: &mut crate::History, undo: usize, redo: usize, project: &Arc<Project>) {
+            for (entries, depth) in [(&mut history.undo, undo), (&mut history.redo, redo)] {
+                if entries.len() > depth {
+                    entries.truncate(depth);
+                }
+                while entries.len() < depth {
+                    entries.push(entries.last().cloned().unwrap_or_else(|| ("Edit".to_owned(), project.clone())));
+                }
+            }
+        }
+        let Some(kdm) = self.kdm() else { return };
+        let other = if self.history_scope == UndoScope::Person { UndoScope::Agent } else { UndoScope::Person };
+        let depths = |scope| (kdm.replica().undo_depth(scope), kdm.replica().redo_depth(scope));
+        let ((u, r), (ou, or)) = (depths(self.history_scope), depths(other));
+        drop(kdm);
+        align(&mut self.history, u, r, &self.project);
+        align(&mut self.other_history, ou, or, &self.project);
+    }
+
+    pub(crate) fn live_history_step(&mut self, undo: bool) -> bool {
+        self.flush_kdm();
+        let Some(mut kdm) = self.kdm() else { return false };
+        let step = if undo { kdm.undo_in(self.history_scope) } else { kdm.redo_in(self.history_scope) };
+        let Ok((outcome, _)) = step else { return false };
+        if outcome.steps() == 0 {
+            return false;
+        }
+        drop(kdm);
+        let (from, to) = if undo { (&mut self.history.undo, &mut self.history.redo) } else { (&mut self.history.redo, &mut self.history.undo) };
+        if let Some((name, _)) = from.pop() {
+            to.push((name, self.project.clone()));
+        }
+        self.follow_kdm();
+        self.align_live_history();
+        true
+    }
+
     /// Keeps the live identities and undo histories while importing a clean file reread.
     pub fn reconcile_reread(&mut self, project: &Project) -> Result<()> {
         let mut project = project.clone();
@@ -274,6 +362,7 @@ impl Session {
         self.saved_project = project;
         self.bridge.replica = Some(Mutex::new(kdm));
         self.bridge.resets = 0;
+        self.bridge.live = false;
         self.bridge.deferred = None;
         self.bridge.clean = true;
         self.bridge.origin = None;
@@ -466,6 +555,7 @@ impl Session {
     /// The replica refused the project: leave it (see [`Session::kdm_resets`]). Every history
     /// step's replica undo-step count goes with it: those steps were the dropped replica's.
     fn detach_kdm(&mut self) {
+        self.bridge.live = false;
         self.bridge.replica = None;
         self.bridge.resets = self.bridge.resets.saturating_add(1);
         self.bridge.synced = self.project.clone();

@@ -806,6 +806,9 @@ impl Session {
     /// project becomes what the replica holds then (a merged draft's or an imported file's
     /// changes made since kept); see [`kdm_bridge`].
     pub fn undo(&mut self) -> bool {
+        if self.bridge.live {
+            return self.live_history_step(true);
+        }
         if self.history.undo.is_empty() {
             return false;
         }
@@ -842,6 +845,9 @@ impl Session {
     }
 
     pub fn redo(&mut self) -> bool {
+        if self.bridge.live {
+            return self.live_history_step(false);
+        }
         if self.history.redo.is_empty() {
             return false;
         }

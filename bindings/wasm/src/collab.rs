@@ -78,7 +78,16 @@ impl MotionDocument {
     /// Imports stored changes that follow the replica's version, in order. Answers what went
     /// stale on screen: always a full repaint (the engine tracks no finer damage on its replica).
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
-        let damage = self.session.import_changes(bytes).map_err(|error| error.to_string())?;
+        let damage = if let Some(request) = kition_kit::kdm::live_port::LiveRequest::from_import(bytes) {
+            let editing = self.session.state.text_edit.is_some();
+            let damage = self.session.import_live(request).map_err(|e| e.to_string())?;
+            if editing && self.session.state.text_edit.is_none() {
+                self.removed_text_edits += 1;
+            }
+            damage
+        } else {
+            self.session.import_changes(bytes).map_err(|error| error.to_string())?
+        };
         self.lend_footage();
         Ok(if damage == Damage::None { Damage::None } else { Damage::Full })
     }
@@ -201,6 +210,11 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
     }
 
     fn model_import(&mut self, bytes: &[u8]) -> Result<(), String> {
+        // SDK live requests carry a one-use, thread-local ticket. Raw model imports below
+        // still validate against scratch before they can change the open document.
+        if let Some(request) = kition_kit::kdm::live_port::LiveRequest::from_import(bytes) {
+            return request.through(|ticket| self.import_changes(ticket), str::to_owned).map(drop);
+        }
         // Import into scratch first: a refusal must not leave rejected fields in the replica.
         use kition_kit::kdm::{ActorId, Replica};
         let snapshot = self.snapshot()?;

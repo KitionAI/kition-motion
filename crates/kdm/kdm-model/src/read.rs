@@ -316,6 +316,17 @@ struct Tree<'r> {
     seen: HashSet<ObjectId>,
 }
 
+fn stored_value(r: &Replica, object: &ObjectId) -> KdmResult<Value> {
+    let mut value = r.get(object, "value")?;
+    if value["t"] == "Text" {
+        value["v"]["text"] = match value["v"]["text"].as_str() {
+            Some(base) => json!(crate::inline_text::read(base, &r.text_delta(object, "body")?)),
+            None => json!(r.text(object, "body")?),
+        };
+    }
+    Ok(value)
+}
+
 impl Tree<'_> {
     fn node(&mut self, object: &ObjectId, depth: usize) -> KdmResult<Option<Node>> {
         if depth > MAX_DEPTH {
@@ -329,14 +340,14 @@ impl Tree<'_> {
         let meta = r.get(object, "meta")?;
         match r.get(object, "node")?.as_str() {
             Some("prop") => {
-                let mut prop = fields::prop_from(uid, meta, r.get(object, "value")?, r.get(object, "expr")?)?;
+                let mut prop = fields::prop_from(uid, meta, stored_value(r, object)?, r.get(object, "expr")?)?;
                 let mut keyed: Vec<(Keyframe, ObjectId)> = Vec::new();
                 for key in r.list(object, "keys")? {
                     if !r.exists(&key) {
                         continue;
                     }
                     let time = tick::from_value(&r.get(&key, "time")?)?;
-                    keyed.push((fields::key_from(time, r.get(&key, "value")?, r.get(&key, "data")?)?, key));
+                    keyed.push((fields::key_from(time, stored_value(r, &key)?, r.get(&key, "data")?)?, key));
                 }
                 // The engine keeps keys in time order; a merge can leave them otherwise until
                 // the repair sorts them.

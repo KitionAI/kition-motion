@@ -28,6 +28,13 @@ fn obj(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
+fn split_body(value: &mut Value) -> Option<String> {
+    if value["t"] != "Text" {
+        return None;
+    }
+    value.get_mut("v")?.as_object_mut()?.remove("text")?.as_str().map(str::to_owned)
+}
+
 fn ref_value(object: Option<&ObjectId>) -> Value {
     object.map_or(Value::Null, |o| Value::String(o.as_str().to_owned()))
 }
@@ -892,6 +899,36 @@ impl Writer<'_, '_> {
         Ok((wrote, root))
     }
 
+    // Text characters are positional. Keep style and the other typed value properties in
+    // their register. A missing inline string selects the positional field; older snapshots
+    // and direct model writes with an inline string remain readable.
+    fn create_value(&mut self, kind: &str, mut fields: Fields) -> KdmResult<ObjectId> {
+        let body = fields.get_mut("value").and_then(split_body);
+        let object = self.tx.create(kind, fields)?;
+        if let Some(body) = body
+            && !body.is_empty()
+        {
+            self.tx.text_insert(&object, "body", 0, &body)?;
+        }
+        Ok(object)
+    }
+
+    fn write_value(&mut self, object: &ObjectId, mut value: Value) -> KdmResult<()> {
+        let body = split_body(&mut value);
+        let stored = self.tx.get(object, "value")?;
+        if let (Some(base), Some(next)) = (stored["v"]["text"].as_str(), body.as_deref()) {
+            crate::inline_text::edit(self.tx, object, base, next)?;
+            value["v"]["text"] = json!(base);
+        } else {
+            let before = self.tx.text(object, "body")?;
+            splice_text(self.tx, object, "body", &before, body.as_deref().unwrap_or(""))?;
+        }
+        if stored != value {
+            self.tx.set(object, "value", value)?;
+        }
+        Ok(())
+    }
+
     fn create_node(&mut self, node: NodeRef<'_>) -> KdmResult<ObjectId> {
         let mut fields = match node {
             NodeRef::Prop(p) => obj(json!({ "uid": p.uid, "node": "prop", "meta": fields::prop_meta(p)?, "value": fields::value_json(&p.value)? })),
@@ -902,7 +939,7 @@ impl Writer<'_, '_> {
         {
             fields.insert("expr".into(), serde_json::to_value(expr).map_err(kdm_err)?);
         }
-        self.tx.create("Node", fields)
+        self.create_value("Node", fields)
     }
 
     fn diff_node(&mut self, object: &ObjectId, before: NodeRef<'_>, after: NodeRef<'_>) -> KdmResult<bool> {
@@ -917,7 +954,7 @@ impl Writer<'_, '_> {
                     wrote = true;
                 }
                 if b.value != a.value {
-                    self.tx.set(object, "value", fields::value_json(&a.value)?)?;
+                    self.write_value(object, fields::value_json(&a.value)?)?;
                     wrote = true;
                 }
                 if b.expr != a.expr {
@@ -952,7 +989,7 @@ impl Writer<'_, '_> {
 
     fn create_key(&mut self, k: &Keyframe) -> KdmResult<ObjectId> {
         let (time, value, data) = fields::key_parts(k)?;
-        self.tx.create("Key", obj(json!({ "time": time, "value": value, "data": data })))
+        self.create_value("Key", obj(json!({ "time": time, "value": value, "data": data })))
     }
 
     /// Aligns a property's keys (they have no ids in the engine) so that an edited, moved or
@@ -1021,14 +1058,18 @@ impl Writer<'_, '_> {
                     let (b_time, b_value, b_data) = &bp[i];
                     for (field, old, new) in [("time", b_time, time), ("value", b_value, value), ("data", b_data, data)] {
                         if old != new {
-                            self.tx.set(&object, field, new.clone())?;
+                            if field == "value" {
+                                self.write_value(&object, new.clone())?;
+                            } else {
+                                self.tx.set(&object, field, new.clone())?;
+                            }
                             wrote = true;
                         }
                     }
                     target.push(object);
                 }
                 None => {
-                    target.push(self.tx.create("Key", obj(json!({ "time": time, "value": value, "data": data })))?);
+                    target.push(self.create_value("Key", obj(json!({ "time": time, "value": value, "data": data })))?);
                     wrote = true;
                 }
             }

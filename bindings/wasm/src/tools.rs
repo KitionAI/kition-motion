@@ -15,6 +15,7 @@
 //! document per worker.
 
 mod camera;
+mod collaboration;
 mod geometry;
 mod gizmo;
 mod gradient;

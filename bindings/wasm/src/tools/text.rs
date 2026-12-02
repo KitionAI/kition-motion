@@ -30,6 +30,35 @@ fn laid_out(session: &Session, id: LayerId) -> Option<(TextLayout, Mat3)> {
     Some((layout_doc(&doc), m))
 }
 
+pub(super) fn caret_bounds(session: &Session, id: LayerId, offset: usize) -> Option<[f64; 4]> {
+    let (layout, matrix) = laid_out(session, id)?;
+    let offset = offset.min(layout.chars);
+    let (a, b) = layout.caret(offset);
+    let maps = with_ctx(session, |ctx| ctx.comp.layer(id).map(|layer| caret_maps(ctx, layer, layout.chars))).flatten()?;
+    let point = |p: Point| matrix.apply(maps.get(offset).map_or(vec2(p.x, p.y), |m| m.apply(vec2(p.x, p.y))));
+    let (a, b) = (point(a), point(b));
+    Some([a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y)])
+}
+
+/// The same character quads as the local selection, in composition coordinates.
+pub(super) fn range_bounds(session: &Session, id: LayerId, anchor: usize, focus: usize) -> Option<Vec<[f64; 4]>> {
+    let (layout, matrix) = laid_out(session, id)?;
+    let maps = with_ctx(session, |ctx| ctx.comp.layer(id).map(|l| caret_maps(ctx, l, layout.chars))).flatten()?;
+    let mut boxes = Vec::new();
+    for i in anchor.min(focus)..anchor.max(focus).min(layout.chars) {
+        for quad in layout.selection_quads(i, i + 1) {
+            let mut bounds = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+            for point in quad {
+                let p = vec2(point.x, point.y);
+                let q = matrix.apply(maps.get(i + 1).map_or(p, |m| m.apply(p)));
+                bounds = [bounds[0].min(q.x), bounds[1].min(q.y), bounds[2].max(q.x), bounds[3].max(q.y)];
+            }
+            boxes.push(bounds);
+        }
+    }
+    Some(boxes)
+}
+
 /// The character boundary of layer `id` nearest comp point `p`.
 fn char_at(session: &Session, id: LayerId, p: Pt) -> Option<usize> {
     let (layout, m) = laid_out(session, id)?;

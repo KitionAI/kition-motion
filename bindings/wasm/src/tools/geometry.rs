@@ -58,7 +58,6 @@ impl LayerBox {
     }
 
     /// The box's axis-aligned extent in the composition `[x0, y0, x1, y1]`.
-    #[cfg(test)]
     pub fn extent(&self) -> [f64; 4] {
         let c = self.corners();
         let xs = c.iter().map(|p| p[0]);

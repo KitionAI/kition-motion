@@ -190,6 +190,7 @@ const TRANSFORM: [&str; 5] = ["transform/anchor", "transform/position", "transfo
 
 /// One open Kition Motion project.
 pub struct MotionDocument {
+    removed_text_edits: u64,
     session: Session,
     name: String,
     services: Arc<KitServices>,
@@ -271,6 +272,7 @@ impl MotionDocument {
             frames: RefCell::new(frames::FrameCache::default()),
             shown: RefCell::new(None),
             export: movie::ExportKey::new(),
+            removed_text_edits: 0,
             snap_guides: true,
             snap_grid: false,
             preview: 1,
@@ -1260,6 +1262,7 @@ impl KitDocument for MotionDocument {
         Ok(json!({
             "comp": comp,
             "design": design,
+            "removedTextEdits": self.removed_text_edits,
             "info": self.comp_info(),
             "time": self.session.time().0 as f64 / TICKS_PER_SECOND as f64,
             "items": self.session.project.items.len(),
@@ -1848,6 +1851,12 @@ pub mod web {
         // The replica members (engine contract 2, every one K3a names). Shapes mirror
         // `kition-sdk`'s `session::web` (`export_kit_session!` does not apply here; see
         // `crate::collab` and `crate::drafts`).
+
+        #[wasm_bindgen(js_name = collaborationScene)]
+        pub fn collaboration_scene(&mut self, request: &str) -> Result<String, JsError> {
+            let request = serde_json::from_str(request).map_err(|e| JsError::new(&format!("{e}")))?;
+            self.0.collaboration_scene(&request).map(|scene| scene.to_string()).map_err(|e| JsError::new(&e))
+        }
 
         pub fn version(&mut self) -> Result<Vec<u8>, JsError> {
             self.0.version().map_err(|message| JsError::new(&message))

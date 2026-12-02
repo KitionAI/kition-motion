@@ -58,6 +58,7 @@ mod compare;
 mod edits;
 mod fields;
 mod ids;
+mod inline_text;
 mod list;
 mod local;
 mod read;

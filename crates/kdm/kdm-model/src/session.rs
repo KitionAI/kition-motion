@@ -234,6 +234,11 @@ impl MotionSession {
         self.inner.import_changes(bytes)
     }
 
+    /// Import through the ordered SDK port, preserving the active gesture's undo group.
+    pub fn ordered_import(&mut self, ticket: &[u8]) -> Result<Damage> {
+        self.inner.import_changes(ticket)
+    }
+
     /// Whether the view can be (and so, after any import, undo or redo, was) loaded from the
     /// replica as it is now.
     pub fn view_loaded(&self) -> bool {

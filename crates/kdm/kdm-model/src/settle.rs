@@ -73,7 +73,15 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> KdmResult<()> {
                 continue;
             }
             let value: PropertyValue = serde_json::from_value(before.clone()).map_err(kdm_err)?;
-            let after = serde_json::to_value(value).map_err(kdm_err)?;
+            let mut after = serde_json::to_value(value).map_err(kdm_err)?;
+            // Source Text with positional characters omits the inline string. Deserializing
+            // its style fills that default back in. Preserve the positional representation.
+            if before["t"] == "Text"
+                && before["v"].get("text").is_none()
+                && let Some(style) = after["v"].as_object_mut()
+            {
+                style.remove("text");
+            }
             if before != after {
                 tx.set(&object, "value", after)?;
             }

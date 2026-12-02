@@ -95,6 +95,7 @@
         "uid": { "kind": "integer", "sample": false },
         "node": { "kind": "enum", "values": ["prop", "group"], "sample": false },
         "meta": { "kind": "json", "sample": false },
+        "body": { "kind": "text", "sample": false, "marks": { "baseOffset": { "expand": "none" } } },
         "value": { "kind": "json", "optional": true },
         "expr": { "kind": "json", "optional": true },
         "enabled": { "kind": "boolean", "optional": true },
@@ -109,6 +110,7 @@
       "batchIndependent": true,
       "fields": {
         "time": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
+        "body": { "kind": "text", "sample": false, "marks": { "baseOffset": { "expand": "none" } } },
         "value": { "kind": "json" },
         "data": { "kind": "json" }
       }

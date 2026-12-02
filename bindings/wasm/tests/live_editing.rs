@@ -29,13 +29,15 @@ fn checkpoint(doc: &mut MotionDocument, seq: u64) -> MotionDocument {
     join
 }
 
-fn submit(writer: &mut MotionDocument, others: &mut [&mut MotionDocument], seq: u64) {
+fn submit(history: &mut MotionDocument, writer: &mut MotionDocument, others: &mut [&mut MotionDocument], seq: u64) {
     let changes = export(writer);
     assert!(!changes.is_empty());
-    for reader in others {
-        let touched = LiveRequest::TouchedObjects(vec![changes.clone()]).through(|ticket| reader.model_export(ticket), str::to_owned).unwrap();
+    {
+        let touched = LiveRequest::TouchedObjects(vec![changes.clone()]).through(|ticket| history.model_export(ticket), str::to_owned).unwrap();
         assert!(!serde_json::from_slice::<Vec<Vec<String>>>(&touched).unwrap()[0].is_empty());
-        LiveRequest::Receive(seq, changes.clone(), None).through(|ticket| reader.model_import(ticket), str::to_owned).unwrap();
+    }
+    for reader in others.iter_mut().map(|doc| &mut **doc).chain(std::iter::once(history)) {
+        kition_kit::session::__live_receive(reader, seq, &changes).through(|ticket| reader.model_import(ticket), str::to_owned).unwrap();
     }
     LiveRequest::Accept(seq, changes).through(|ticket| writer.model_import(ticket), str::to_owned).unwrap();
     assert!(export(writer).is_empty());
@@ -46,9 +48,9 @@ fn typing(doc: &mut MotionDocument, layer: &Value, text: &str) {
     run(doc, "text.insert", json!({"layer":layer,"text":text}));
 }
 
-fn source(doc: &mut MotionDocument, layer: &Value) -> String {
+fn source_text(doc: &mut MotionDocument, layer: &Value) -> String {
     let value = run(doc, "prop.get", json!({"layer":layer,"path":"text/sourceText"}));
-    value["value"]["text"].as_str().unwrap().to_owned()
+    value["value"].as_str().or_else(|| value["value"]["text"].as_str()).expect("source text").to_owned()
 }
 
 #[test]
@@ -56,16 +58,17 @@ fn live_editing_same_gap_and_personal_undo() {
     let mut a = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
     let layer = run(&mut a, "layer.newText", json!({"text":"xy","name":"Title"}))["layer"].clone();
     let mut b = checkpoint(&mut a, 0);
+    let mut history = checkpoint(&mut a, 0);
     start(&mut a, 0);
     typing(&mut a, &layer, "🟢");
     typing(&mut b, &layer, "青");
-    submit(&mut a, &mut [&mut b], 1);
-    submit(&mut b, &mut [&mut a], 2);
-    assert_eq!(source(&mut a, &layer), "x🟢青y");
-    assert_eq!(source(&mut b, &layer), "x🟢青y");
+    submit(&mut history, &mut a, &mut [&mut b], 1);
+    submit(&mut history, &mut b, &mut [&mut a], 2);
+    assert_eq!(source_text(&mut a, &layer), "x🟢青y");
+    assert_eq!(source_text(&mut b, &layer), "x🟢青y");
     assert!(a.undo().unwrap().0);
-    submit(&mut a, &mut [&mut b], 3);
-    assert_eq!(source(&mut b, &layer), "x青y");
+    submit(&mut history, &mut a, &mut [&mut b], 3);
+    assert_eq!(source_text(&mut b, &layer), "x青y");
     assert!(a.snapshot().unwrap() == b.snapshot().unwrap());
 }
 
@@ -74,15 +77,16 @@ fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
     let mut a = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
     let layers: Vec<_> = ["a", "b", "c"].map(|name| run(&mut a, "layer.newNull", json!({"name":name}))["layer"].clone()).into();
     let mut b = checkpoint(&mut a, 0);
+    let mut history = checkpoint(&mut a, 0);
     start(&mut a, 0);
     let set = |id: usize, value: u32| json!({"layer":layers[id],"path":"transform/opacity","value":value});
     run(&mut a, "engine.batch", json!({"steps":[{"command":"prop.set","params":set(0,31)},{"command":"prop.set","params":set(1,32)}]}));
     run(&mut b, "prop.set", set(2, 42));
-    submit(&mut a, &mut [&mut b], 1);
-    submit(&mut b, &mut [&mut a], 2);
+    submit(&mut history, &mut a, &mut [&mut b], 1);
+    submit(&mut history, &mut b, &mut [&mut a], 2);
     let mut c = checkpoint(&mut b, 2);
     assert!(a.undo().unwrap().0);
-    submit(&mut a, &mut [&mut b, &mut c], 3);
+    submit(&mut history, &mut a, &mut [&mut b, &mut c], 3);
     for (i, v) in [100., 100., 42.].into_iter().enumerate() {
         assert_eq!(run(&mut c, "prop.get", json!({"layer":layers[i],"path":"transform/opacity"}))["value"].as_f64(), Some(v));
     }
@@ -101,7 +105,7 @@ fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
             };
             if !export(writer).is_empty() {
                 seq += 1;
-                submit(writer, &mut readers, seq);
+                submit(&mut history, writer, &mut readers, seq);
             }
         }
     }
@@ -110,4 +114,31 @@ fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
         assert!(doc.snapshot().unwrap() == snap);
         assert_eq!(doc.save(None).unwrap(), a.save(None).unwrap());
     }
+}
+
+#[test]
+fn live_editing_earlier_inline_checkpoint_keeps_both_first_edits() {
+    let mut seed = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let layer = run(&mut seed, "layer.newText", json!({"text":"xy","name":"Title"}))["layer"].clone();
+    let file = seed.save(None).unwrap();
+    let mut old: Value = serde_json::from_slice(&seed.snapshot().unwrap()).unwrap();
+    let objects = old["objects"].as_object_mut().unwrap();
+    let source = objects.values_mut().find(|v| v["value"]["t"] == "Text").unwrap();
+    let inline = source.as_object_mut().unwrap().remove("body").unwrap();
+    source["value"]["v"]["text"] =
+        if let Some(runs) = inline.as_array() { json!(runs.iter().filter_map(|r| r["insert"].as_str()).collect::<String>()) } else { inline };
+    let saved = serde_json::to_vec(&old).unwrap();
+    let mut a = MotionDocument::open_with_replica("Live.kmotion", &file, &saved, &[]).unwrap();
+    let mut b = checkpoint(&mut a, 0);
+    let mut history = checkpoint(&mut a, 0);
+    start(&mut a, 0);
+    typing(&mut a, &layer, "α");
+    typing(&mut b, &layer, "β");
+    submit(&mut history, &mut a, &mut [&mut b], 1);
+    submit(&mut history, &mut b, &mut [&mut a], 2);
+    assert_eq!(source_text(&mut a, &layer), "xαβy");
+    assert!(a.undo().unwrap().0);
+    submit(&mut history, &mut a, &mut [&mut b], 3);
+    assert_eq!(source_text(&mut b, &layer), "xβy");
+    checkpoint(&mut b, 3);
 }
