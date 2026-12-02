@@ -3627,7 +3627,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `height` integer, Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`).
   - `includeExpressions` boolean, default `false`, Formats: json, lottie. Keep expressions in the animation.
   - `path` file, Where to write the file (a sequence's frames: `[#####]` in the name, else the frame number before the extension). Absent: the bytes come back in the answer as base64 `data` (`files` for a sequence). Refused to an agent and where the host owns the files.
-  - `quality` integer, default `90`, Formats: jpg. The JPEG quality, 0 to 100.
+  - `quality` integer, default `90`, Formats: jpg. The JPEG quality, 1 to 100.
   - `scale` number, default `1`, Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`.
   - `textAsShapes` boolean, default `false`, Formats: json, lottie. Write text layers as shapes.
   - `time` number, Formats: png, jpg. One picture at this time in seconds; absent: the current time. Not with `timeSpan`.

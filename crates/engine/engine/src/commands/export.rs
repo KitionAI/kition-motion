@@ -252,9 +252,9 @@ impl ExportRequest {
                     request.quality = Some(
                         value
                             .as_u64()
-                            .filter(|q| *q <= 100)
+                            .filter(|q| (1..=100).contains(q))
                             .and_then(|q| u8::try_from(q).ok())
-                            .ok_or_else(|| bad(CMD, format!("quality: a whole number from 0 to 100, not {value}")))?,
+                            .ok_or_else(|| bad(CMD, format!("quality: a whole number from 1 to 100, not {value}")))?,
                     )
                 }
                 "background" => request.background = background(value)?,
@@ -340,7 +340,7 @@ impl ExportRequest {
             params.insert("channels".into(), json!(if self.background == Background::Transparent { "rgba" } else { "rgb" }));
         }
         if let Some(quality) = self.quality {
-            params.insert("quality".into(), json!(quality.max(1)));
+            params.insert("quality".into(), json!(quality));
         }
         Some(Value::Object(params))
     }
@@ -481,12 +481,12 @@ fn picture(s: &Session, cid: ItemId, request: &ExportRequest) -> Result<(Vec<u8>
     Ok((bytes, width, height, t.seconds()))
 }
 
-/// 8-bit RGBA as an opaque JPEG at `quality` (1–100; 0 counts as 1).
+/// 8-bit RGBA as an opaque JPEG at `quality` (1–100).
 fn encode_jpeg(rgba: &[u8], width: u32, height: u32, quality: u8) -> std::result::Result<Vec<u8>, String> {
     use image::ImageEncoder;
     let rgb: Vec<u8> = rgba.as_chunks::<4>().0.iter().flat_map(|pixel| [pixel[0], pixel[1], pixel[2]]).collect();
     let mut out = vec![];
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality.max(1))
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)
         .write_image(&rgb, width, height, image::ExtendedColorType::Rgb8)
         .map_err(|e| e.to_string())?;
     Ok(out)
@@ -571,7 +571,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Export...",
         ["File", "Export"],
         None,
-        "{format: mp4|webm|gif|png|jpg|wav|json|lottie, path?: file, comp?: id|name, time?: s, timeSpan?, scale?: number, width?: px, height?: px, fps?: number, quality?: 0-100, background?, includeExpressions?: bool, textAsShapes?: bool}",
+        "{format: mp4|webm|gif|png|jpg|wav|json|lottie, path?: file, comp?: id|name, time?: s, timeSpan?, scale?: number, width?: px, height?: px, fps?: number, quality?: 1-100, background?, includeExpressions?: bool, textAsShapes?: bool}",
         has_comp,
         export
     )]
@@ -663,6 +663,7 @@ mod tests {
             json!({ "format": "mp4", "path": "" }),
             json!({ "format": "mp4", "output": "/etc" }),
             json!({ "format": "mp4", "width": 1e30, "height": 5 }),
+            json!({ "format": "jpg", "quality": 0 }),
             json!({ "format": "jpg", "quality": 101 }),
             json!("mp4"),
         ] {
