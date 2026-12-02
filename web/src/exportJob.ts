@@ -43,13 +43,13 @@ export async function stepJob(doc: KitEngine, job: number, milliseconds = STEP_M
 /** Stops job `job`; whether it was running. */
 export const cancelJob = (doc: KitEngine, job: number) => doc.invoke<boolean>('exportCancel', job).catch(() => false)
 
-/** A finished job's files, taken out of the engine's memory, each named `prefix` + its name. */
-export async function takeFiles(doc: KitEngine, report: ExportReport, prefix = ''): Promise<ExportedFile[]> {
+/** A finished job's files, taken out of the engine's memory with their original names. */
+export async function takeFiles(doc: KitEngine, report: ExportReport): Promise<ExportedFile[]> {
   const files: ExportedFile[] = []
   for (const name of report.result?.files ?? []) {
     const bytes = await doc.invoke<Uint8Array | undefined>('takeFile', name)
     if (!bytes) throw new Error(`the engine kept no ${name}`)
-    files.push({ name: prefix + name, bytes, ...(report.result?.mime ? { mime: report.result.mime } : {}) })
+    files.push({ name, bytes, ...(report.result?.mime ? { mime: report.result.mime } : {}) })
   }
   return files
 }

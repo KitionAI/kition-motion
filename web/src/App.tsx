@@ -1208,15 +1208,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         report = await stepJob(doc, job)
       }
       if (report.error) throw new Error(report.error)
-      const names = report.result?.files ?? []
-      // The unedited sequence goes in its composition folder. For an edited stem, give the
-      // frame the engine's numbered leaves so it can replace their stem before writing them.
-      const useCompFolder = names.length > 1 && fileName === `${comp}.${params.format}`
-      const files = await takeFiles(doc, report, useCompFolder ? `${comp}/` : '')
+      const files = await takeFiles(doc, report)
       // What Lottie could not carry of this composition.
       const warnings = Array.isArray(report.result?.warnings) ? report.result.warnings : []
       if (warnings.length) toast.warning(counted(t, 'export.lottie.warnings', warnings.length), { description: warnings.map((warning) => (typeof warning === 'string' ? warning : JSON.stringify(warning))).join('; ') })
-      return files
+      if (files.length < 2 || frame.host.kitFiles?.served) return files
+      // The path writer groups the sequence under its composition. The SDK applies the
+      // edited stem to the path's first segment, so name each numbered leaf as well.
+      const stem = fileName?.slice(0, fileName.lastIndexOf('.')) || comp
+      return files.map(file => ({ ...file, name: `${comp}/${stem}${file.name.slice(file.name.lastIndexOf('_'))}` }))
     },
     [t],
   )

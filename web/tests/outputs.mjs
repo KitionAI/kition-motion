@@ -93,6 +93,8 @@ try {
   })
   const requested = await page.evaluate(start => window.devHost.exportNames.slice(start), firstRequest)
   h.step('the host receives each numbered PNG with the typed stem', requested.length === Math.round(comp.duration) && requested.length > 1 && requested.every((name, i) => name === `Proof.v2_${String(i).padStart(5, '0')}.png`), JSON.stringify(requested))
+  const sequence = await files(`Proof.v2-${comp.name}/`)
+  h.step('the renamed sequence has a folder of its own', sequence.length === requested.length && sequence.every(([path], i) => path.endsWith(`/${requested[i]}`)), sequence.map(([path]) => path).join(' '))
 
   // 5. A Render Queue job writes a PNG sequence (five frames, a quarter of the size).
   await h.setUp([{ command: 'renderQueue.add', params: { comp: comp.id, timeSpan: 'custom', start: 0, end: 5 / comp.frameRate, format: 'gif', output: 'x.gif' } }])
