@@ -120,6 +120,12 @@ impl MotionDocument {
     /// undoes as that replica's own step. Contract 1's `execute` is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         self.refuse_unknown(command, &params)?;
+        if command == crate::EXPORT {
+            if params.get("path").is_some() && origin.kind != kition_kit::kdm::OriginKind::Person {
+                return Err("Export returns bytes to the host. Leave path out.".into());
+            }
+            return self.file_export(&params);
+        }
         if command == crate::render::RENDER {
             return crate::render::render(&self.session, &params);
         }
@@ -209,11 +215,6 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
         // An agent's call is checked against the command's schema first (KHP A18); the kit's own
         // editor calls `execute` with what it built.
         crate::params::check(command, &params).map_err(crate::params_failure)?;
-        // The agent's export (KHP A41) comes here since the headless kit runs agent calls as the
-        // agent: it answers the files, as `execute` does, and changes nothing.
-        if command == crate::EXPORT {
-            return self.file_export(&params);
-        }
         self.execute_as(command, params, origin)
     }
 
