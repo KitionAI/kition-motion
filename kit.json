@@ -2,6 +2,16 @@
   "$schema": "https://github.com/KitionAI/kition-sdk/schemas/kit.schema.json",
   "khp": "1.0",
   "common": "1.0",
+  "commonOwn": [
+    { "command": "renderQueue.add", "reason": "Adds a persistent job with its own render settings, output modules and destination to the project queue." },
+    { "command": "renderQueue.render", "reason": "Renders the checked queue jobs in order from a snapshot of the project." },
+    { "command": "render.preRender", "reason": "Queues a lossless composition render, then imports the result and replaces its uses in the project." },
+    { "command": "render.addOutputModule", "reason": "Adds a separately configured output to an existing queue job." },
+    { "command": "comp.saveFrameAsPsd", "reason": "Writes a layered still with editable composition layers, blend modes and a merged preview." },
+    { "command": "comp.saveFrameAsExr", "reason": "Writes a layered still with linear RGBA channels for every visible layer and the composite." },
+    { "command": "file.exportTimeline", "reason": "Writes an editable interchange timeline with nesting and prerender choices." },
+    { "command": "templateProps.exportTemplate", "reason": "Packages a reusable composition template with its controls and dependent footage." }
+  ],
   "level": "basic",
   "id": "kit.motion",
   "name": "Motion",
@@ -132,6 +142,17 @@
       "Help"
     ],
     "layout": "timeline",
+    "keys": [
+      "Escape", "Delete", "Backspace", "Cmd+C", "Cmd+V", "Cmd+D",
+      "J", "K", "Shift+F3", "F", "=", "-", "L", "U", "A", "P", "S", "R", "T",
+      "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+      "Shift+ArrowLeft", "Shift+ArrowRight", "Shift+ArrowUp", "Shift+ArrowDown",
+      "*", "Space", ".", ",", "Home", "End", "PageDown", "PageUp",
+      "Shift+PageDown", "Shift+PageUp", "Cmd+ArrowRight", "Cmd+ArrowLeft",
+      "Cmd+Shift+ArrowRight", "Cmd+Shift+ArrowLeft",
+      "Alt+Shift+1", "Alt+Shift+2", "Alt+Shift+3", "F10", "F12",
+      "Cmd+Alt+N", "Cmd+Alt+Shift+N", "Cmd+Alt+Shift+H", "Cmd+Alt+Shift+R"
+    ],
     "brand": {
       "light": "#b03fd6",
       "dark": "#d27cf0"

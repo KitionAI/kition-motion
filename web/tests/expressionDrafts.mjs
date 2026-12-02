@@ -280,6 +280,8 @@ try {
   await kit.locator('[role=menu] [data-testid="motion-cmd-file.export"]').first().click()
   await kit.getByTestId('motion-export-dialog').waitFor()
   await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
+  const sizes = await kit.getByTestId('motion-export-dialog-field-sizePreset').locator('option').allTextContents()
+  h.step('Export’s sizes use the Render Queue’s words', sizes.some((label) => label.startsWith('完整')) && sizes.some((label) => label.startsWith('二分之一')), sizes.join(' | '))
   const ranges = (await kit.getByTestId('motion-export-dialog-scope').textContent()) ?? ''
   h.step('Export’s range uses the Render Queue’s words', ranges.includes('整个合成') && ranges.includes('工作区域'), ranges)
   await kit.getByTestId('motion-export-dialog-cancel').click()

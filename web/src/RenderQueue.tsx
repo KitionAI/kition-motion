@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlayIcon, Settings2Icon, SquareIcon, TrashIcon, XIcon } from '@kition/tessera/icons/react'
-import { Button, Checkbox, Dialog, Field, IconButton, Panel, Select, TextInput, formatTimecode, parseTimecode, toast, useEngineQuery, useKitEditor, useReadOnly, type HostConnection, type KitEngine } from '@kition/sdk/editor'
+import { Button, Checkbox, Dialog, Field, IconButton, Panel, Select, TextInput, formatTimecode, parseTimecode, toast, useEngineQuery, useKitEditor, useReadOnly, useUi, type HostConnection, type KitEngine } from '@kition/sdk/editor'
 import { presetFolder } from './dialogs'
 import { cancelJob, sequenceName, startJob, stepJob, takeFiles, type ExportParams, type ExportReport } from './exportJob'
 import { parseAnswer, type ProjectItem, type ProjectSummary } from './footage'
@@ -93,7 +93,7 @@ const LAST_KEY = 'kition-motion.render-last'
 /** How long the engine is left idle between two steps of a render. */
 const IDLE_MS = 40
 
-const SCALES: Record<string, number> = { full: 1, half: 0.5, third: 1 / 3, quarter: 0.25 }
+export const SCALES: Readonly<Record<string, number>> = { full: 1, half: 0.5, third: 1 / 3, quarter: 0.25 }
 
 function readStored<T>(key: string, fallback: T): T {
   try {
@@ -200,9 +200,9 @@ function settingsOf(item: QueueItem): JobSettings {
  * frame) goes into a folder of its own, named after the composition (`Comp 1_sequence`, numbered
  * when a job in the queue already writes there: `taken`), never loose in the project's folder.
  */
-function newSettings(comp: { name: string; width: number; height: number }, t: Strings, taken: ReadonlySet<string>): JobSettings {
+function newSettings(comp: { name: string; width: number; height: number }, t: Strings, taken: ReadonlySet<string>, chosen?: QueueFormat): JobSettings {
   const last = lastSettings()
-  const format: QueueFormat = QUEUE_FORMATS.some((each) => each.id === last.format) ? (last.format as QueueFormat) : 'h264'
+  const format = chosen ?? QUEUE_FORMATS.find((each) => each.id === last.format)?.id ?? 'h264'
   return {
     format,
     span: last.span === 'workArea' ? 'workArea' : 'comp',
@@ -313,16 +313,17 @@ export function useRenderQueue({ doc, host, run, query, t }: { doc: KitEngine | 
 
   /** Adds jobs for `comps`, each with the settings used last; answers the new jobs' ids. */
   const add = useCallback(
-    async (comps: Array<{ id: number; name: string; width: number; height: number }>, settings?: JobSettings) => {
+    async (comps: Array<{ id: number; name: string; width: number; height: number }>, fromDialog?: ExportParams) => {
       const made: number[] = []
       const taken = foldersOf((await query<{ items?: QueueItem[] }>('renderQueue.list', {}).catch(() => null))?.items, t)
       for (const comp of comps) {
-        const values = settings ?? newSettings(comp, t, taken)
+        const format = QUEUE_FORMATS.find((each) => each.extension === fromDialog?.format)?.id
+        const values = newSettings(comp, t, taken, format)
         taken.add(values.folder)
-        const answer = parseAnswer<{ item?: number }>(await run('renderQueue.add', { comp: comp.id, export: exportParams(values), output: outputParams(values, comp.name).output }))
+        const answer = parseAnswer<{ item?: number }>(await run('renderQueue.add', { comp: comp.id, export: fromDialog ?? exportParams(values), output: outputParams(values, comp.name).output }))
         if (answer?.item == null) continue
         made.push(answer.item)
-        if (!settings && values.folder) inheritedFolders.set(answer.item, values.folder)
+        if (values.folder) inheritedFolders.set(answer.item, values.folder)
       }
       if (made.length) toast.success(made.length === 1 ? t('queue.added', { name: comps[0]?.name ?? '' }) : t('queue.addedMany', { count: made.length }))
       return made
@@ -415,6 +416,29 @@ export function useRenderQueue({ doc, host, run, query, t }: { doc: KitEngine | 
 }
 
 export type RenderQueueRuns = ReturnType<typeof useRenderQueue>
+
+/** Queues the shared dialog's current settings as one undoable edit. */
+export function QueueExportButton({ disabled, onClick }: { disabled: boolean; onClick: () => Promise<void> }) {
+  const { t, enabled } = useKitEditor()
+  const ui = useUi()
+  const action = ui.state('command:renderQueue.add')
+  const [adding, setAdding] = useState(false)
+  const control = ui.state('control:add-to-render-queue')
+  if (action.hidden || control.hidden) return null
+  const add = async () => {
+    setAdding(true)
+    try {
+      await onClick()
+    } finally {
+      setAdding(false)
+    }
+  }
+  return (
+    <Button disabled={disabled || adding || action.disabled || control.disabled || !enabled('renderQueue.add')} onClick={() => void add()} data-testid="motion-export-queue" data-kit-ui-id="command:renderQueue.add">
+      {t('project.addToQueue')}
+    </Button>
+  )
+}
 
 /**
  * The Render Queue panel: the project's jobs in order, each with its composition, output file,

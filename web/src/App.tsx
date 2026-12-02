@@ -11,12 +11,17 @@ import {
   catalogTabs,
   createKitStrings,
   fileMenu,
+  exportFields,
+  exportParams,
   shortcutMatches,
   toast,
   useEngineTools,
   useKitEditorState,
   useKitSession,
+  type ExportField,
   type ExportOptions,
+  type ExportScopeOption,
+  type ExportValue,
   type ExportRun,
   type FrameTab,
   type HostConnection,
@@ -25,6 +30,7 @@ import {
   type RasterView,
   Select,
 } from '@kition/sdk/editor'
+import manifest from '../../kit.json'
 import { engineManifest } from './engine'
 import { CATALOGS, PHRASES, counted } from './strings'
 import { learnEffectNames } from './effectNames'
@@ -50,7 +56,7 @@ import { SecondView } from './SecondView'
 import { installPointerdownFallback } from './pointerFallback'
 import { installFocusBack } from './focusBack'
 import { ITEM_MIME, parseAnswer, relativePath, useFootage, type ProjectItem, type ProjectSummary } from './footage'
-import { RenderQueuePanel, compsOf, useRenderQueue } from './RenderQueue'
+import { QUEUE_FORMATS, SCALES, QueueExportButton, RenderQueuePanel, compsOf, useRenderQueue } from './RenderQueue'
 import { CacheFullMenu } from './CacheFullMenu'
 import { EDITOR_KEYS, pressed } from './keys'
 import { AudioMeters, createMeterFeed, usePreviewAudio } from './audio'
@@ -456,10 +462,16 @@ const OWN_SHORTCUTS = ['project.newFolder', 'comp.new', 'comp.settings', 'layer.
  */
 const SAY_WHY_SHORTCUTS: ReadonlySet<string> = new Set(['layer.addMask'])
 
+/** A named size is a raster scale. The shared size field supplies width and height in pixel mode. */
+function renderParameters({ sizePreset, ...params }: Record<string, unknown>) {
+  if (typeof sizePreset === 'string' && Object.hasOwn(SCALES, sizePreset)) params.scale = SCALES[sizePreset]
+  return params
+}
+
 export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
-  const manifest = useMemo(engineManifest, [])
-  const session = useKitSession(host, manifest, describe)
+  const engine = useMemo(engineManifest, [])
+  const session = useKitSession(host, engine, describe)
   // Failures read as short sentences; the engine's English goes in the details.
   const report = useMemo(() => motionReport(t, t('commandFailed')), [t])
   const editor = useKitEditorState(session, host, t, 'motion', phrase, undefined, { report })
@@ -1174,7 +1186,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       const doc = frame.session.doc
       if (!doc) throw new Error(t('export.noDocument'))
       if (latest.current.rendering) throw new Error(t('queue.busy'))
-      const job = await startJob(doc, params)
+      const job = await startJob(doc, renderParameters(params))
       let report = await stepJob(doc, job, 0)
       while (!report.finished) {
         if (signal.aborted) {
@@ -1197,32 +1209,67 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     },
     [t],
   )
+  const { add: addQueueJobs, rendering: queueRendering } = renderQueue
   const compInfo = state?.comp
   const [workStart, workEnd] = compInfo?.workArea ?? [0, 0]
   const exportOptions = useMemo<ExportOptions>(() => {
-    const spans = ['mp4', 'webm', 'gif', 'wav', 'png', 'jpg']
+    const spans = QUEUE_FORMATS.map((entry) => entry.extension)
     const seconds = (value: number) => Math.round(value * 100) / 100
     const [start, end] = [workStart, workEnd]
-    const hidden = new Set(['comp', 'time', 'timeSpan', 'width', 'height'])
-    const labels: Record<string, string> = { scale: t('export.size'), fps: t('dialog.frameRate'), quality: t('export.quality'), background: t('export.background'), includeExpressions: t('export.lottie.expressions'), textAsShapes: t('export.lottie.textAsShapes') }
+    const hidden = new Set(['comp', 'time', 'timeSpan'])
+    const labels: Record<string, string> = { scale: t('export.size.scale'), fps: t('dialog.frameRate'), quality: t('export.quality'), background: t('export.background'), includeExpressions: t('export.lottie.expressions'), textAsShapes: t('export.lottie.textAsShapes') }
+    const scopes: ExportScopeOption[] = [
+      { id: 'comp', label: t('export.range.comp', { seconds: seconds(compInfo?.duration ?? 0) }), formats: spans, params: () => ({ timeSpan: 'comp' }) },
+      { id: 'workArea', label: t('export.range.workArea', { start: seconds(start), end: seconds(end) }), formats: spans, params: () => ({ timeSpan: 'workArea' }) },
+      { id: 'frame', label: t('export.range.frame'), formats: [...PICTURES], params: () => ({ time: latest.current.state?.time ?? 0 }) },
+    ]
+    const sizes = Object.entries(SCALES).map(([value, scale]) => ({
+      value,
+      label: t('export.size.preset', { name: t(`queue.size.${value}`), width: Math.round((compInfo?.width ?? 0) * scale), height: Math.round((compInfo?.height ?? 0) * scale) }),
+    }))
+    const fieldsFor = (value: ExportValue, scope: string | undefined, made: readonly ExportField[]): ExportField[] =>
+      made.flatMap<ExportField>((field) => {
+        if (hidden.has(field.name) || (scope === 'frame' && field.name === 'fps')) return []
+        if (field.kind === 'size') {
+          // The schema pairs width and height. Offer them only in the explicit pixel mode.
+          if (value.sizePreset !== 'pixels') return []
+          return [{ ...field, formats: made.find((item) => item.kind === 'scale')?.formats, label: t('export.size.pixels'), default: { width: compInfo?.width, height: compInfo?.height } }]
+        }
+        if (field.kind === 'scale') {
+          const mode: ExportField = {
+            name: 'sizePreset', label: t('export.size'), kind: 'choice', formats: field.formats, default: 'scale',
+            options: [{ value: 'scale', label: labels.scale }, ...sizes, { value: 'pixels', label: t('export.size.pixels') }],
+          }
+          return !value.sizePreset || value.sizePreset === 'scale' ? [mode, { ...field, label: labels.scale }] : [mode]
+        }
+        const label = labels[field.name] ?? field.label
+        if (field.name === 'quality') return [{ ...field, label, kind: 'number', min: 1, max: 100, step: 1 }]
+        return [{ ...field, label, ...(field.name === 'background' ? { default: 'transparent' } : {}) }]
+      })
     return {
-      scopes: [
-        { id: 'comp', label: t('export.range.comp', { seconds: seconds(compInfo?.duration ?? 0) }), formats: spans, params: () => ({ timeSpan: 'comp' }) },
-        { id: 'workArea', label: t('export.range.workArea', { start: seconds(start), end: seconds(end) }), formats: spans, params: () => ({ timeSpan: 'workArea' }) },
-        { id: 'frame', label: t('export.range.frame'), formats: [...PICTURES], params: () => ({ time: latest.current.state?.time ?? 0 }) },
-      ],
+      scopes,
       defaultScope: 'comp',
       formatLabels: { mp4: t('export.format.h264'), webm: t('export.format.webm'), gif: t('export.format.gif'), png: 'PNG', jpg: 'JPEG', wav: t('export.format.wav'), json: t('export.format.lottie'), lottie: t('export.format.dotlottie') },
-      // The frame's fields from `file.export`'s schema; the composition, the time and the span are
-      // the scope's, and the size is the scale's (width and height stay for scripts and agents).
-      fields: (_value, scope, made) =>
-        made
-          .filter((field) => !hidden.has(field.name) && !(scope === 'frame' && field.name === 'fps'))
-          .map((field) => ({ ...field, label: labels[field.name] ?? field.label, ...(field.name === 'background' ? { default: 'transparent' } : {}) })),
+      fields: fieldsFor,
+      extraActions: ({ format, scope, fields }) => {
+        const comp = latest.current.state?.comp
+        if (!comp || host.readOnly || !QUEUE_FORMATS.some((entry) => entry.extension === format) || scope === 'frame') return null
+        // Queue output modules support transparent PNG sequences and composition backgrounds.
+        const queueable = format !== 'png' || !fields.background || fields.background === 'transparent'
+        const enqueue = async () => {
+          const command = latestById.current.get('file.export')
+          const made = exportFields(command, { formats: manifest.exports.map((entry) => entry.extension) })
+          const chosen = scopes.find((entry) => entry.id === (scope ?? 'comp'))
+          const params = exportParams(fields, { command, fields: fieldsFor(fields, scope, made), scope: chosen })
+          const jobs = await addQueueJobs([comp], { ...renderParameters(params), format })
+          if (jobs.length) setQueueOpen(true)
+        }
+        return <QueueExportButton disabled={!queueable || queueRendering} onClick={enqueue} />
+      },
       baseName: () => (compInfo?.name ?? 'Composition').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Composition',
       run: runExport,
     }
-  }, [compInfo?.duration, compInfo?.name, workStart, workEnd, runExport, t])
+  }, [compInfo?.duration, compInfo?.name, compInfo?.width, compInfo?.height, workStart, workEnd, addQueueJobs, queueRendering, host, runExport, t])
   /** Commands the editor answers itself (the rest go to the engine as they are). */
   const own: Record<string, () => void> = {
     ...Object.fromEntries(Object.entries(OVERLAY_ROWS).map(([command, key]) => [command, () => toggleOverlay(key)])),
@@ -1452,7 +1499,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const rows = useMemo(() => [...fileRows, ...menuRows(effects, overlays, alignTo, skipFrames, remapOn, styled, keyState, cacheAhead, twoViews, canConvert, labelNow)], [fileRows, effects, overlays, alignTo, skipFrames, remapOn, styled, keyState, cacheAhead, twoViews, canConvert, labelNow])
   // Only the menus' engine commands (and a few more) run from their shortcuts.
   const allowed = useMemo(() => shortcutCommands(rows), [rows])
-  const hiddenCommands = useCallback((command: string) => !allowed.has(command), [allowed])
+  const hiddenCommands = useCallback((command: string) => !command.startsWith('kit:') && !allowed.has(command), [allowed])
   const wholeWorkArea = hiding.key.includes('comp.trimToWorkArea')
   // Layer ▸ Label ticks the label every selected layer has.
   const checked = useCallback((command: string) => (command.startsWith('kit:label-') ? labelNow !== null && labelRow(labelNow) === command : undefined), [labelNow])
@@ -1598,6 +1645,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         onFit={fit}
         zoomControl={{ commands: 'frame', onActualSize: () => canvas.current?.zoomTo(1) }}
         exportOptions={exportOptions}
+        ownKeys={manifest.ui.keys}
         onKeyDown={keyDown}
         hiddenCommands={hiddenCommands}
         status={
