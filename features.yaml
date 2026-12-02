@@ -20,6 +20,14 @@ features:
     requirements: [AX13]
     cases: [motion.agent.act/fade-out, regressions/issue-agent-layer-delete, regressions/issue-agent-paint-params, regressions/issue-agent-near-misses, regressions/issue-agent-checkbox-values, regressions/issue-file-open-description, regressions/issue-agent-command-descriptions, regressions/issue-agent-effect-params, regressions/issue-agent-shape-gradient, regressions/issue-schema-additional-properties, regressions/issue-unreadable-param-notes]
     since: "2026-11-17"
+  - id: motion.agent.storyboard
+    title: Compose timed video scenes from copy and a theme
+    dimension: [ai, function]
+    priority: P1
+    status: has
+    requirements: [AX13]
+    cases: [motion.agent.storyboard/short-video, regressions/issue-live-video-export]
+    since: "2026-12-02"
   - id: motion.agent.design
     title: An agent is told what a designer would change, with the commands that change it
     dimension: [ai]

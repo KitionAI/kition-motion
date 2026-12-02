@@ -203,6 +203,16 @@ pub fn specs() -> Vec<EffectSpec> {
             ],
         ),
         spec(
+            "ec.audio.score",
+            "Storyboard Score",
+            vec![
+                p("bpm", "Tempo", num(120.), slider(40., 240., 60., 180., 1)),
+                p("offset", "Score Offset", num(0.), slider(0., 3600., 0., 60., 2)),
+                p("length", "Scene Duration", num(3.), slider(0.01, 600., 0.1, 30., 2)),
+                p("transition", "Transition", Value::Bool(false), ParamUi::Checkbox),
+            ],
+        ),
+        spec(
             "ec.audio.tone",
             "Tone",
             vec![
@@ -225,7 +235,7 @@ pub fn is_audio_effect(id: &str) -> bool {
 
 /// Does the effect produce sound on its own (so a layer without audio becomes audible)?
 pub fn generates_audio(id: &str) -> bool {
-    id == "ec.audio.tone"
+    matches!(id, "ec.audio.tone" | "ec.audio.score")
 }
 
 /// Does the effect play the layer's audio backwards (a time mapping the mixer applies)?
@@ -317,6 +327,7 @@ pub fn process(id: &str, params: &Params, buf: &mut [f32], rate: u32, start: f64
         "ec.audio.modulator" => modulator(params, buf, sr, start),
         "ec.audio.reverb" => reverb(params, buf, sr),
         "ec.audio.stereomixer" => stereo_mixer(params, buf),
+        "ec.audio.score" => score(params, buf, sr, start),
         "ec.audio.tone" => tone(params, buf, sr, start),
         _ => {}
     }
@@ -726,6 +737,41 @@ fn stereo_mixer(params: &Params, buf: &mut [f32]) {
         let (l, r) = (f[0] * ll, f[1] * rl);
         f[0] = (l * l_to_l + r * r_to_l) * inv;
         f[1] = (l * l_to_r + r * r_to_r) * inv;
+    }
+}
+
+/// A four-chord pad, a soft downbeat and an eighth-note pluck. Absolute sample time keeps
+/// preview seeks and independently rendered export blocks in phase.
+fn score(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
+    let beat = 60. / params.f("bpm").clamp(40., 240.);
+    let offset = params.f("offset");
+    let length = params.f("length");
+    let transition = params.b("transition");
+    for (i, frame) in buf.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+        let local = start + i as f64 / sr;
+        if !(0.0..length).contains(&local) {
+            continue;
+        }
+        let t = local + offset;
+        let beats = t / beat;
+        let phase = beats.fract() * beat;
+        let root = [130.8128, 103.8262, 155.5635, 116.5409][(beats as usize / 4) % 4];
+        let attack = (phase / 0.009).min(1.);
+        let kick = 0.13 * attack * (-phase * 17.).exp() * (2. * PI * (48. * phase + 2.4 * (1. - (-phase * 26.).exp()))).sin();
+        let half = (beats * 2.).fract() * beat * 0.5;
+        let pluck =
+            0.047 * (half / 0.008).min(1.) * (-half * 16.).exp() * (2. * PI * root * [2., 3., 2.5, 3.][(beats * 2.) as usize % 4] * half).sin();
+        let chord = (beats / 4.).fract() * beat * 4.;
+        let sustain = (chord * 5.).min(1.) * ((4. * beat - chord) * 5.).min(1.);
+        let pad = |detune: f64| 0.033 * sustain * ((2. * PI * root * t).sin() + 0.65 * (2. * PI * root * 1.5 * detune * t).sin());
+        let air = if transition && local < 0.23 {
+            0.039 * (PI * local / 0.23).sin().powi(2) * (2. * PI * (750. * local + 2400. * local * local + 0.9 * (local * 12800.).sin())).sin()
+        } else {
+            0.
+        };
+        let fade = (local * 70.).min(1.) * ((length - local) * 35.).min(1.);
+        frame[0] += ((pad(1.001) + kick + pluck + air) * fade) as f32;
+        frame[1] += ((pad(0.999) + kick + pluck + air) * fade) as f32;
     }
 }
 

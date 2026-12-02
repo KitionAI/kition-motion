@@ -38,3 +38,6 @@ if [ -f "$fonts/DroidSansFallbackFull.ttf" ]; then
 else
   echo "warning: no kition-fonts checkout at $fonts; Chinese text will show as boxes" >&2
 fi
+for family in smiley-sans screen-sans-sc; do
+  cp "${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts/$family/OFL.txt" "$web/public/fonts/$family-OFL.txt"
+done

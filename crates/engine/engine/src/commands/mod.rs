@@ -52,6 +52,7 @@ mod promo_moves;
 pub(crate) mod promo_text;
 mod prop;
 pub mod template_props;
+mod video;
 pub use prop::written_key_time;
 mod prop_groups;
 mod proxy;
@@ -147,6 +148,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(crate::models::specs());
         v.extend(edit::specs());
         v.extend(comp::specs());
+        v.extend(video::specs());
         v.extend(layer::specs());
         v.extend(styles::specs());
         v.extend(three_d::specs());

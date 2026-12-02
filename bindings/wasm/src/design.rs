@@ -498,6 +498,45 @@ pub fn diagnostics(project: &Project, comp_id: ItemId, comp: &Comp) -> Vec<Diagn
         );
     }
     for (layer, doc) in &texts {
+        let start = layer.in_point.max(Tick::ZERO);
+        let end = layer.out_point.min(comp.duration);
+        if end > start && layer.switches.video {
+            let duration = (end - start).seconds();
+            let read = doc.text.chars().filter(|c| !c.is_whitespace()).map(|c| if c.is_ascii() { 0.055 } else { 0.14 }).sum::<f64>().max(0.5);
+            if duration + 0.02 < read {
+                out.push(
+                    info(
+                        "motion.short-read",
+                        format!("Allow at least {read:.1} seconds to read this text. Its visible span is {duration:.1} seconds."),
+                    )
+                    .on(on(layer)),
+                );
+            }
+            let at = Tick(start.0 + (end.0 - start.0) / 2);
+            let ctx = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, at);
+            if comp.height > comp.width
+                && let Some([x0, y0, x1, y1]) = kition_motion_engine::render::content_bounds(&ctx, layer)
+            {
+                let matrix = ctx.layer_to_comp(layer).0;
+                if [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].iter().any(|[x, y]| {
+                    let p = matrix.apply(kition_motion_engine::geom::vec2(*x, *y));
+                    let (w, h) = (f64::from(comp.width), f64::from(comp.height));
+                    p.x < w * 0.06 || p.x > w * 0.94 || p.y < h * 0.08 || p.y > h * 0.92
+                }) {
+                    out.push(
+                        info("motion.safe-area", "Move the text inside the portrait safe area (6% horizontal and 8% vertical margins).".into())
+                            .on(on(layer)),
+                    );
+                }
+            }
+            let simultaneous = texts.iter().filter(|(l, _)| l.switches.video && l.is_active_at(at)).count();
+            if simultaneous > 6 {
+                out.push(
+                    info("motion.dense-text", format!("{simultaneous} text layers appear together. Split the copy over multiple beats."))
+                        .on(on(layer)),
+                );
+            }
+        }
         let is_title = layer.id == title.id;
         if !heavy(doc, if is_title { 600 } else { 500 }) {
             let style = if is_title { "Bold" } else { "Medium" };

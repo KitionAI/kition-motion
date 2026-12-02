@@ -56,6 +56,9 @@ pub const CATALOGUE: &[Entry] = &[
     ),
     entry("motion.small-text", Severity::Info, "A text is under 3% of the frame height, hard to read in a video."),
     entry("motion.missing-font", Severity::Info, "A text asks for a font that is not installed, so it is drawn with a fallback."),
+    entry("motion.short-read", Severity::Info, "Text disappears before its estimated reading time."),
+    entry("motion.safe-area", Severity::Info, "Text extends outside the portrait safe area."),
+    entry("motion.dense-text", Severity::Info, "Too many text layers share the frame."),
     entry("motion.static-text", Severity::Info, "A text never moves."),
     entry("motion.truncated", Severity::Info, "One code was found more often than the check lists; the rest are counted in one diagnostic."),
 ];

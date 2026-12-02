@@ -1,0 +1,20 @@
+format: 1
+id: motion.agent.storyboard/short-video
+feature: motion.agent.storyboard
+intent: Compose editable, measured short-video scenes on a beat grid and render the sequence.
+layer: gate
+source:
+  kind: probe
+  from: Original short-video storyboard
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: short_video
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-02"
+timeout_s: 120

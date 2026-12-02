@@ -90,6 +90,24 @@
     "summary": "A text asks for a font that is not installed, so it is drawn with a fallback."
   },
   {
+    "code": "motion.short-read",
+    "fixture": "check-short-read.kmotion",
+    "severity": "info",
+    "summary": "Text disappears before its estimated reading time."
+  },
+  {
+    "code": "motion.safe-area",
+    "fixture": "check-safe-area.kmotion",
+    "severity": "info",
+    "summary": "Text extends outside the portrait safe area."
+  },
+  {
+    "code": "motion.dense-text",
+    "fixture": "check-dense-text.kmotion",
+    "severity": "info",
+    "summary": "Too many text layers share the frame."
+  },
+  {
     "code": "motion.static-text",
     "fixture": "check-static-text.kmotion",
     "severity": "info",

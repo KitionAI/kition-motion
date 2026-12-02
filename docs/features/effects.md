@@ -3,10 +3,10 @@
 <!-- Generated from the effect registry (crates/engine/effects/src/catalog.rs); do not edit by hand.
      Regenerate: UPDATE_DOCS=1 cargo test -p kition-motion-effects --lib effects_doc_is_current -->
 
-Kition Motion ships 306 effects with 3014 parameters in total, grouped into the same categories as the Effects & Presets panel. Every effect is our own implementation, written from public behaviour descriptions and standard image-processing literature. Parameter names, order, popup options, units, defaults and ranges follow the reference application so that projects, expressions and muscle memory carry over.
+Kition Motion ships 307 effects with 3018 parameters in total, grouped into the same categories as the Effects & Presets panel. Every effect is our own implementation, written from public behaviour descriptions and standard image-processing literature. Parameter names, order, popup options, units, defaults and ranges follow the reference application so that projects, expressions and muscle memory carry over.
 
-- **32**: 306 effects process 32-bit float (HDR, overbright) pixels without clamping.
-- **Status**: 306 implemented in full, 0 partial (what is missing is listed).
+- **32**: 307 effects process 32-bit float (HDR, overbright) pixels without clamping.
+- **Status**: 307 implemented in full, 0 partial (what is missing is listed).
 
 Effects are addressed by id (`ec.<category>.<name>`) or display name in commands and scripts, and every parameter by its id (`effects/#1/blurriness`).
 
@@ -39,6 +39,7 @@ Effects are addressed by id (`ec.<category>.<name>`) or display name in commands
 | Parametric EQ | `ec.audio.parametriceq` | 12 | 32 | Implemented |
 | Reverb | `ec.audio.reverb` | 6 | 32 | Implemented |
 | Stereo Mixer | `ec.audio.stereomixer` | 5 | 32 | Implemented |
+| Storyboard Score | `ec.audio.score` | 4 | 32 | Implemented |
 | Tone | `ec.audio.tone` | 7 | 32 | Implemented |
 
 ## Blur & Sharpen

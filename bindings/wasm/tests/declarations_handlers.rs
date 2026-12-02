@@ -31,6 +31,7 @@ families!(
     align,
     align_data,
     anim,
+    video,
     anim_tools,
     animation,
     app_more,

@@ -26,6 +26,10 @@ export const EFFECT_NAMES_ZH: Record<string, string> = {
   "Parametric EQ": "参数均衡",
   "Reverb": "混响",
   "Stereo Mixer": "立体声混合器",
+  "Storyboard Score": "分镜配乐",
+  "Tempo": "速度",
+  "Score Offset": "配乐偏移",
+  "Scene Duration": "场景时长",
   "Tone": "音调",
   // 模糊和锐化
   "Bilateral Blur": "双向模糊",

@@ -15563,5 +15563,45 @@
   "host": true,
   "evidence": "reads 'completed warp_job result and captured key', 'target effect still exists'; writes 'effect.analysis.value', 'effect.analysisKey.value' (warp_cmds.rs:109-110; warp.rs:373-416)",
   "note": "host=true for the background job's analysis result; the written effect is the job's, which on this fixture is {A}'s"
+ },
+ {
+  "id": "video/0",
+  "command": "video.scene",
+  "path": "compose",
+  "params": {
+   "component": "hook",
+   "text": "Start here"
+  },
+  "target": "none",
+  "comp": "fields",
+  "layers": true,
+  "items": false,
+  "project": false,
+  "queue": false,
+  "host": false,
+  "evidence": "Reads composition dimensions, duration and layer membership to insert measured scene layers.",
+  "note": "The composition is selected by the current part."
+ },
+ {
+  "id": "video/1",
+  "command": "video.storyboard",
+  "path": "compose",
+  "params": {
+   "scenes": [
+    {
+     "component": "hook",
+     "text": "Start here"
+    }
+   ]
+  },
+  "target": "none",
+  "comp": "fields",
+  "layers": true,
+  "items": false,
+  "project": false,
+  "queue": false,
+  "host": false,
+  "evidence": "Reads composition dimensions, duration and layer membership to insert measured scene layers.",
+  "note": "The composition is selected by the current part."
  }
 ]

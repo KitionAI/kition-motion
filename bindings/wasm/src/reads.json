@@ -1,4 +1,6 @@
 {
+  "video.scene": ["part"],
+  "video.storyboard": ["part"],
   "animation.addKeyframe": ["part", "selection", "time"],
   "animation.applyPreset": ["part", "selection", "time"],
   "animation.applyRecentPreset": ["part", "selection", "time"],

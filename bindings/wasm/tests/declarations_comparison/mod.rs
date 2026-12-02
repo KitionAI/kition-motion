@@ -84,6 +84,21 @@ fn extended_facts(answer: &Value) -> BTreeSet<String> {
 
 fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
     let (params, expected) = match row.command {
+        "video.scene" | "video.storyboard" => (
+            json!({"comp":comp}),
+            premise(
+                json!(comp),
+                &[
+                    "kind",
+                    "comp.attrs.width",
+                    "comp.attrs.height",
+                    "comp.attrs.duration",
+                    "comp.attrs.work_area",
+                    "comp.attrs.frame_rate",
+                    "~layerMembers",
+                ],
+            ),
+        ),
         "face.model.select" | "roto.model.select" => (json!({"id":"classical","wait":true}), BTreeSet::new()),
         "face.model.install" | "roto.model.install" => (json!({"path":"weights.bin"}), BTreeSet::new()),
         "face.model.download" | "face.model.remove" => (json!({"id":"mediapipe-face"}), BTreeSet::new()),
@@ -203,8 +218,8 @@ fn every_frozen_path_has_an_explicit_comparison_status() {
     if let Ok(path) = std::env::var("MOTION_DECLARATIONS_COMPARISON_REPORT") {
         std::fs::write(path, serde_json::to_vec_pretty(&json!({"exhaustive":unresolved.is_empty(),"paths":report,"unresolved":unresolved,"differing_literal_probes":differing,"editor_state":state::audit(&document),"composition_projection":composition::analyze()})).unwrap()).unwrap();
     }
-    assert_eq!(report.len(), 652, "the frozen path inventory changed");
-    assert_eq!(commands.len(), 486, "the advertised command inventory changed");
+    assert_eq!(report.len(), 654, "the frozen path inventory changed");
+    assert_eq!(commands.len(), 488, "the advertised command inventory changed");
     // This is an upper bound on unfinished work, not permission to count it as a match.
     for path in COMPARED_FLOOR {
         assert!(compared_paths.contains(path), "an established comparison path disappeared: {path:?}");

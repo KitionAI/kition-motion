@@ -26,6 +26,12 @@ pub static INTER_ITALIC: &[u8] = include_bytes!("../../../../assets/fonts/Inter-
 pub static JETBRAINS_MONO_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/JetBrainsMono-Regular.ttf");
 pub static NOTO_SERIF_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/NotoSerif-Regular.ttf");
 
+const DISPLAY_FACES: &[&[u8]] = &[
+    include_bytes!(concat!(env!("MOTION_SHARED_FONTS"), "/smiley-sans/SmileySans-Oblique.otf")),
+    include_bytes!(concat!(env!("MOTION_SHARED_FONTS"), "/screen-sans-sc/ScreenSansSC-Regular.otf")),
+    include_bytes!(concat!(env!("MOTION_SHARED_FONTS"), "/screen-sans-sc/ScreenSansSC-Bold.otf")),
+];
+
 /// The default family for new text.
 pub const DEFAULT_FAMILY: &str = "Inter";
 
@@ -310,6 +316,13 @@ fn db() -> &'static RwLock<Db> {
         for b in [INTER_REGULAR, INTER_MEDIUM, INTER_SEMIBOLD, INTER_BOLD, INTER_ITALIC, JETBRAINS_MONO_REGULAR, NOTO_SERIF_REGULAR] {
             for n in read_faces_bytes(b) {
                 push(&mut db, info_from(n, FaceData::Static(b), "bundled"));
+            }
+        }
+        // Preserve locale-specific system fallbacks when available. Generated Chinese
+        // titles select this embedded family explicitly on every platform.
+        for &b in DISPLAY_FACES {
+            for n in read_faces_bytes(b) {
+                push(&mut db, info_from(n, FaceData::Static(b), "display"));
             }
         }
         RwLock::new(db)

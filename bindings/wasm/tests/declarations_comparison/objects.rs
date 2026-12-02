@@ -528,7 +528,7 @@ fn every_frozen_path_is_compared_by_object_class() {
     for (class, ids) in report["classes"].as_object().unwrap() {
         println!("DECLARATIONS OBJECTS {class}: {} paths", ids.as_array().unwrap().len());
     }
-    assert_eq!(report["paths"].as_array().unwrap().len(), 652);
+    assert_eq!(report["paths"].as_array().unwrap().len(), 654);
     // Only-decreasing gate: no path may gain a held-LESS or held-MORE class, or become unresolved,
     // that it did not have when the comparison was first measured. Fixing a class removes it.
     let baseline: Value = serde_json::from_str(include_str!("objects_baseline.json")).unwrap();

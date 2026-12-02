@@ -88,6 +88,19 @@ fn fixture(code: &str) -> MotionDocument {
         "motion.flat-background" | "motion.no-depth" | "motion.thin-type" | "motion.static-text" => {
             run(&mut document, "layer.newText", json!({ "text": "Launch", "size": 24, "fill": "#ffffff" }));
         }
+        "motion.short-read" => {
+            run(&mut document, "layer.newText", json!({"text":"A short title that goes by too fast"}));
+            comp_mut(&mut document).1.layers[0].out_point = Tick::from_seconds_f64(0.2);
+        }
+        "motion.safe-area" => {
+            run(&mut document, "comp.settings", json!({"width":180,"height":320}));
+            run(&mut document, "layer.newText", json!({"text":"Headline","position":[2,10]}));
+        }
+        "motion.dense-text" => {
+            for i in 1..=7 {
+                run(&mut document, "layer.newText", json!({"text":format!("Label {i}")}));
+            }
+        }
         "motion.small-title" => _ = run(&mut document, "layer.newText", json!({ "text": "Launch", "size": 10, "fill": "#ffffff" })),
         "motion.weak-hierarchy" => {
             run(&mut document, "layer.newText", json!({ "text": "Launch", "size": 24, "fill": "#ffffff" }));

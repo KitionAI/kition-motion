@@ -712,6 +712,12 @@ pub fn description(id: &str) -> &'static str {
         "layer.alignVideoToData" => {
             "Lines a video layer up in time with a data footage item (`data`, with `key` its time field): the video's start `videoStart` (default the file's creation time) is matched against the data's samples, whose first sample sits at `dataStart` (comp seconds, default 0), and the layer is moved so both share one clock."
         }
+        "video.scene" => {
+            "Compose one editable hook, title, list, stat, quote, cta or outro at start (seconds). Supply text, optional subtitle, list items and theme."
+        }
+        "video.storyboard" => {
+            "Create a beat-timed short video from scenes [{component,text,subtitle?,items?,duration?}], theme, bpm and total duration in seconds. Returns editable headline ids. Set replace to rebuild generated scenes."
+        }
         "layer.applyTextPreset" => {
             "Applies a built-in text animation to a text `layer`: `preset` typewriter, fadeUpCharacters, bounceInWords, trackingIn, scramble, blurIn, jitter or dropInLines, keyed from the current time; or a promo preset from `start` (comp s, default the current time) with timing in frames: blurSlide (per word rise + blur + fade, `variant: subtitle`), letterpress (per character scale + blur), leadWordZoom (first word zoomed and centred, then settles into the line), typewriterFast (0.7 frames per character with a cursor), digitRoll (odometer digits: strip and window layers parented to the text) or countUp (`from`/`to`/`duration`, expo-out, thousands separators). `frames`, `stagger`, `ease`, `by`, `dy`, `blur`, `scale` override the tuned defaults; CJK text goes per character. One undo step; the answer has the animators or layers made and `end`. Fails on non-text layers."
         }
