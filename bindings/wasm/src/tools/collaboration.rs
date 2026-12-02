@@ -1,6 +1,6 @@
 //! Durable recipients and canvas geometry for live editing.
 use super::{MotionDocument, geometry, text, with_ctx, with_state};
-use kdm_model::layer_keys;
+use kdm_model::{NodeKey, layer_keys};
 use kition_kit::kdm::ObjectId;
 use kition_motion_engine::commands::resolve_layer;
 use kition_motion_project::{ItemId, LayerSource};
@@ -14,6 +14,9 @@ impl MotionDocument {
         let ids = replica.ids();
         let active = session.active_comp_id();
         let active_object = active.and_then(|id| ids.comps.get(&id));
+        let active_camera = active.and_then(|cid| {
+            session.view_camera(cid).is_none().then(|| session.project.comp(cid)?.active_camera(session.time()).map(|layer| layer.id.0)).flatten()
+        });
         let tool = with_state(|state| state.tool.id());
         let pick = request["pointer"].as_object().and_then(|pointer| {
             let point = [pointer.get("x")?.as_f64()?, pointer.get("y")?.as_f64()?];
@@ -44,7 +47,7 @@ impl MotionDocument {
                 .filter_map(|path| {
                     let uid = if let Some(uid) = path.as_u64() { uid } else { layer.props.prop(path.as_str()?)?.uid };
                     let name = path.as_str().map(str::to_owned).unwrap_or_else(|| uid.to_string());
-                    Some((name, json!(ids.node(layer.id, uid)?.as_str())))
+                    Some((name, json!(identity.nodes.get(&NodeKey { uid, nth: 0 })?.as_str())))
                 })
                 .collect::<serde_json::Map<_, _>>();
             let selected_keys: Vec<_> = session
@@ -52,7 +55,7 @@ impl MotionDocument {
                 .selected_keys
                 .iter()
                 .filter(|k| k.layer == layer.id)
-                .filter_map(|k| ids.node(layer.id, k.prop).map(ObjectId::as_str))
+                .filter_map(|k| identity.nodes.get(&NodeKey { uid: k.prop, nth: 0 }).map(ObjectId::as_str))
                 .collect();
             rows.push(json!({
                 "local": layer.id.0, "id": id, "comp": ids.comps.get(&cid).map(ObjectId::as_str),
@@ -101,20 +104,21 @@ impl MotionDocument {
             .iter()
             .filter_map(|(key, item)| {
                 Some(json!({
-                    "local": key.0, "id": ids.items.get(key)?.as_str(), "selected": session.state.project_selection.contains(key),
+                    "local": key.0, "id": ids.items.get(key)?.as_str(), "name": item.name, "selected": session.state.project_selection.contains(key),
                     "parent": item.parent.and_then(|id| ids.items.get(&id).map(ObjectId::as_str)),
                     "comp": ids.comps.get(key).map(ObjectId::as_str)
                 }))
             })
             .collect();
         let editing = session.state.text_edit.as_ref().and_then(|e| {
+            let layer = rows.iter().find(|row| row["selected"] == true && row["local"] == e.layer.0)?;
             Some(json!({
-                "object": ids.layer_by_id(e.layer)?.as_str(), "anchor": e.anchor, "caret": e.caret
+                "object": layer["id"], "anchor": e.anchor, "caret": e.caret
             }))
         });
         Ok(json!({
             "layers": rows, "comps": comps, "items": items, "comp": active_object.map(ObjectId::as_str),
-            "tool": tool, "hit": pick.map(|id| id.0), "editing": editing, "locations": locations, "carets": carets, "ranges": ranges
+            "tool": tool, "camera": active_camera, "hit": pick.map(|id| id.0), "editing": editing, "locations": locations, "carets": carets, "ranges": ranges
         }))
     }
 }

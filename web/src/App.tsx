@@ -1,3 +1,5 @@
+import { MotionCollaboration } from './MotionCollaboration'
+import { useMotionLeases } from './collaboration'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
 import { PanelLeftIcon } from '@kition/tessera/icons/react'
 import {
@@ -478,6 +480,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
   const engine = useMemo(engineManifest, [])
   const session = useKitSession(host, engine, describe)
+  useMotionLeases(host, session.doc)
   // Failures read as short sentences; the engine's English goes in the details.
   const report = useMemo(() => motionReport(t, t('commandFailed')), [t])
   const editor = useKitEditorState(session, host, t, 'motion', phrase, undefined, { report })
@@ -552,6 +555,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Text an input method is composing while the person types on the canvas (the engine gets it
   // when it is committed): shown where they last pressed, so they see what they type.
   const [composing, setComposing] = useState<string | null>(null)
+  const removedEdits = Number(session.doc?.info.inspected?.removedTextEdits ?? 0)
+  const lastRemoved = useRef({ doc: session.doc, count: removedEdits })
+  useEffect(() => {
+    if (lastRemoved.current.doc === session.doc && removedEdits > lastRemoved.current.count) {
+      setComposing(null)
+      host.notify({ level: 'info', title: phrase('The text layer you were editing was removed.') })
+    }
+    lastRemoved.current = { doc: session.doc, count: removedEdits }
+  }, [host, phrase, removedEdits, session.doc])
   const lastPress = useRef<{ x: number; y: number }>({ x: 24, y: 24 })
   // Where the person pressed last: on the timeline (and the transport), or on the composition.
   const lastArea = useRef<'timeline' | 'canvas'>('canvas')
@@ -1906,6 +1918,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               }}
             >
               {/* The scrollbars: there only while the composition and its margin are longer than the view. */}
+              {session.doc && host.init.capabilities.some(c => ['presence','lease','history-authors'].includes(c)) &&
+                <MotionCollaboration doc={session.doc} change={session.change.revision} views={views} />}
               <CanvasScrollbars views={views} content={(view) => picturePanBounds(picture?.width ?? 0, picture?.height ?? 0, view.zoom)} canvas={canvas} />
               {state?.comp ? <CanvasGuides views={views} comp={state.comp} overlays={overlays} gridSpacing={gridSpacing} readOnly={host.readOnly === true} /> : null}
               {state?.comp ? <RegionOfInterest views={views} comp={state.comp} region={region} drawing={drawingRegion} onDrawn={setRegionOfInterest} onCancel={() => setDrawingRegion(false)} /> : null}

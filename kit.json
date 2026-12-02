@@ -204,11 +204,7 @@
     "schemaVersion": 1
   },
   "collaboration": {
-    "merge": [
-      "timeline",
-      "binary"
-    ],
-    "leases": [],
+    "leases": ["composition", "layer", "property", "item"],
     "serverValidation": false
   },
   "objectModel": {

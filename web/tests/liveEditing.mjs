@@ -50,7 +50,13 @@ try {
   await h.query('layer.rename', { layer, name: 'Caption' })
   const scope = (await messages()).filter(m => m.method === 'host/leaseAcquire').map(m => m.params.scope).find(s => JSON.parse(s).id === object)
   assert(scope, 'a rename leases the selected layer')
-  const clean = await page.evaluate(async () => (await window.devHost.connection().ai.preview(96)).png)
+  const outputs = async () => {
+    const preview = await page.evaluate(async () => (await window.devHost.connection().ai.preview(96)).png)
+    const frame = await h.query('file.export',{format:'png',time:0,width:96,height:54})
+    assert(typeof frame.data === 'string' && frame.data.startsWith('iVBOR'), 'the exporter supplies encoded bytes')
+    return {preview, frame}
+  }
+  const clean = await outputs()
   for (const scheme of ['light', 'dark']) {
     await page.evaluate(s => window.devHost.setScheme(s), scheme)
     for (const kind of ['caret','selection','lease']) {
@@ -58,16 +64,122 @@ try {
       await picture(kind, scheme)
     }
   }
-  assert.deepEqual(await page.evaluate(async () => (await window.devHost.connection().ai.preview(96)).png), clean)
+  assert.deepEqual(await outputs(), clean)
+  // Motion prints no PDF itself. Compare the composition under browser print media.
+  await page.emulateMedia({ media: 'print' })
+  assert(await kit.locator('[data-mark="lease"]').first().isHidden())
+  const printWithPeer = await kit.getByTestId('motion-views').screenshot()
+  await peers([], null, null)
+  assert.deepEqual(await kit.getByTestId('motion-views').screenshot(), printWithPeer)
+  await page.emulateMedia({media:'screen'})
+  await peers([], null, scope)
   const before = await version()
   const history = await h.details()
-  for (const [command, params] of [['layer.rename',{layer,name:'Refused'}],['layer.delete',{layer}],['layer.move',{layer,to:1}]]) {
+  for (const [command, params] of [['layer.rename',{layer,name:'Refused'}],['edit.delete',{layers:[layer]}],['layer.arrange',{layers:[layer],index:1}]]) {
     await assert.rejects(() => h.query(command,params), /Ada|held|editing/i)
     assert.deepEqual(await version(), before)
   }
+  const beforeBatch = (await h.layer(27)).name
+  await assert.rejects(() => h.query('engine.batch', { steps: [
+    { command:'layer.rename', params:{layer:27,name:'First step must stay pending'} },
+    { command:'layer.rename', params:{layer,name:'Blocked second step'} }
+  ] }), /Ada|held|editing/i)
+  assert.equal((await h.layer(27)).name, beforeBatch)
+  assert.deepEqual(await version(), before)
   assert.equal((await h.details()).canUndo, history.canUndo)
   assert((await messages()).some(m => m.method === 'host/notify' && m.params.title.includes('Ada') && m.params.color === ada.color))
   await peers([], null, null)
+  // A timeline edit commits on release, but protects its layer throughout the drag.
+  const bar = kit.getByTestId('motion-bar-' + layer)
+  const barAt = await h.centre(bar)
+  const traceAt = (await messages()).length
+  await page.mouse.move(barAt.x, barAt.y)
+  await page.mouse.down()
+  assert(await h.until(async () => (await messages()).slice(traceAt).some(m => m.method === 'host/leaseAcquire' && m.params.scope === scope)), 'a timeline gesture holds its layer from press')
+  assert(!(await messages()).slice(traceAt).some(m => m.method === 'host/leaseRelease' && m.params.scope === scope))
+  await page.mouse.up()
+  assert(await h.until(async () => (await messages()).slice(traceAt).some(m => m.method === 'host/leaseRelease' && m.params.scope === scope)), 'a timeline gesture releases on pointerup')
+  const parent = 27, child = 4
+  await h.query('layer.setParent',{layers:[child], parent, compensate:false})
+  await h.query('layer.rename',{layer:child,name:'Child'})
+  const childGrant = (await messages()).filter(m=>m.method==='host/leaseAcquire' && JSON.parse(m.params.scope).type==='object').at(-1).params.scope
+  await peers([],null,childGrant)
+  const nestedVersion=await version()
+  await assert.rejects(()=>h.query('layer.rename',{layer:parent,name:'Blocked parent'}),/Ada|held|editing/i)
+  assert.deepEqual(await version(),nestedVersion)
+  await peers([],null,null)
+  await h.query('layer.setParent',{layers:[child],parent:null,compensate:false})
+  await h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:2,value:80})
+  const propGrant=(await messages()).filter(m=>m.method==='host/leaseAcquire' && JSON.parse(m.params.scope).type==='object').at(-1).params.scope
+  await peers([],null,propGrant)
+  await h.query('prop.addKey',{layer:parent,path:'transform/rotation',time:2,value:15})
+  await assert.rejects(()=>h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:3,value:60}),/Ada|held|editing/i)
+  await peers([],null,null)
+
+  // The second engine starts exactly at the host's accepted checkpoint. Its edits arrive
+  // through the normal ordered protocol while the editor holds the pointer or the IME.
+  await page.evaluate(async () => {
+    const c=window.devHost.connection()
+    await c.live.start(0)
+    const initial=await c.live.export()
+    let seq=0
+    if (initial.changes.byteLength) await c.live.accept(++seq,initial.changes)
+    await c.save()
+    const path=[...window.devHost.files.keys()].find(p=>p.endsWith('.kmotion'))
+    const checkpoint=window.devHost.history.replica(path)
+    const mod=await import('/engine/kition_motion_kit.js')
+    await mod.default()
+    const peer=mod.MotionDocument.openWithReplica('Shared.kmotion',new Uint8Array(),new Uint8Array(checkpoint.snapshot),new Uint8Array())
+    peer.startLive(BigInt(seq))
+    window.sendMotionEdit=async(command,params)=>{
+      peer.execute(command,JSON.stringify(params))
+      const changes=peer.exportLive()
+      await c.live.receive(++seq,changes.buffer,new ArrayBuffer(0))
+      peer.acceptLive(BigInt(seq),changes)
+    }
+  })
+  const remote=(command,params)=>page.evaluate(([command,params])=>window.sendMotionEdit(command,params),[command,params])
+  const position=async()=> (await h.query('prop.get',{layer:parent,path:'transform/position'})).value
+  const from=await position()
+  const point=await h.at(...from)
+  await page.mouse.move(point.x,point.y)
+  await page.mouse.down()
+  await page.mouse.move(point.x+16,point.y+4,{steps:4})
+  assert(await h.until(async()=> (await position())[0]!==from[0]),'the gesture moved the shape')
+  const midway=await position()
+  await remote('layer.rename',{layer:child,name:'First remote edit'})
+  await page.mouse.move(point.x+40,point.y+12,{steps:4})
+  await page.mouse.up()
+  assert(await h.until(async()=> (await position())[0]>midway[0]),'the same gesture continues after delivery')
+  assert.equal((await h.layer(child)).name,'First remote edit')
+  await row.locator('.motion-row-name').first().click()
+  assert(await h.until(()=>page.evaluate(id=>window.devHost.presences.at(-1)?.selection.includes(id),object)), 'remote delivery keeps the durable identity of the text layer: '+JSON.stringify(await page.evaluate(()=>window.devHost.presences.slice(-3))))
+  const localView=()=>kit.getByTestId('motion-workspace').getAttribute('data-view')
+  await peers([object],null,null)
+  await kit.locator('[data-mark="selection"]').first().waitFor({state:'visible',timeout:3000})
+  const textPoint=await h.centre(kit.locator('[data-mark="selection"]').first())
+  assert(textPoint, JSON.stringify({object,layers:(await h.layers()).map(l=>[l.id,l.name,l.selected]), presence:await page.evaluate(()=>window.devHost.presences.at(-1)), marks:await kit.locator('[data-mark]').count()}))
+  await peers([],null,null)
+  await kit.getByTestId('motion-tool-text').click()
+  await page.mouse.click(textPoint.x,textPoint.y)
+  const sink=kit.getByTestId('kit-text-sink')
+  assert(await h.until(()=>page.evaluate(id=>window.devHost.presences.at(-1)?.caret?.object===id,object)), 'canvas publishes a caret')
+  await sink.focus()
+  await sink.evaluate(el=>{
+    el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true,data:''}))
+    el.dispatchEvent(new CompositionEvent('compositionupdate',{bubbles:true,data:'ni'}))
+  })
+  const view=await localView()
+  const range=await page.evaluate(()=>window.devHost.presences.at(-1).textRange)
+  await remote('layer.rename',{layer:child,name:'Second remote edit'})
+  assert.equal(await kit.getByTestId('motion-preedit').textContent(),'ni')
+  assert(await sink.evaluate(el=>el===document.activeElement))
+  assert.equal(await localView(),view)
+  assert.deepEqual(await page.evaluate(()=>window.devHost.presences.at(-1).textRange),range)
+  await remote('edit.delete',{layers:[layer]})
+  assert(await h.until(()=>kit.getByTestId('motion-preedit').isHidden()), 'deletion closes preedit')
+  assert(await h.until(()=>page.evaluate(()=>!window.devHost.presences.at(-1)?.selection.length)), 'deletion clears selection')
+  assert((await messages()).some(m=>m.method==='host/notify' && /removed|deleted/i.test(m.params.title)), 'deletion is explained')
   assert((await messages()).some(m => m.method === 'replica/changed'))
   await page.evaluate(() => window.devHost.connection().save())
   const saved = await version()
@@ -75,4 +187,13 @@ try {
   await kit.getByTestId('motion-timeline').waitFor()
   assert.deepEqual(await version(), saved)
   assert.equal((await messages()).filter(m => m.method === 'replica/changed').length, 0)
+  await h.open('&replica=1&presence=1&role=viewer')
+  const viewerRow = kit.getByTestId('motion-layer-' + layer)
+  await viewerRow.locator('.motion-row-name').click()
+  assert(await h.until(() => page.evaluate(() => window.devHost.presences.at(-1)?.selection.length > 0)), 'a viewer shares selection')
+  const viewerObject = await page.evaluate(() => window.devHost.presences.at(-1).selection[0])
+  await page.evaluate(({object, ada}) => window.devHost.connection().historyAuthors.show([{ author: ada, objects: [object] }]), { object: viewerObject, ada })
+  await kit.locator('[data-mark="history"]').first().waitFor()
+  await page.evaluate(() => window.devHost.connection().historyAuthors.clear())
+  assert(await h.until(() => kit.locator('[data-mark="history"]').count().then(count => count === 0)))
 } catch (error) { h.crashed(error) } finally { await h.finish() }

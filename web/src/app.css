@@ -2486,3 +2486,8 @@ button.motion-switch:focus-visible {
   height: 100%;
   cursor: pointer;
 }
+
+.motion-project, .motion-timeline { position: relative; }
+@media print {
+  .kui-collaboration-overlay { display: none !important; }
+}

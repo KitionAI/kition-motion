@@ -558,7 +558,7 @@ What keeps it fast:
   run `footage.check {wait:true}`.
 - **No deep copies.** `Session::active_comp_arc` and `Project::comp_arc` hand out `Arc<Comp>`
   snapshots instead of clones of a comp's layers.
-- **Undo is a pointer swap.** History stores `Arc<Project>` snapshots and comps are `Arc`s, so
+- **Standalone undo is a pointer swap.** History stores `Arc<Project>` snapshots and comps are `Arc`s, so
   undo and redo of any edit are constant time. An edit copies the comps it changes (a one-layer
   edit in a 5,000-layer comp copies that comp: ~8 ms). An edit that changes nothing (a value
   set to what it already was) records no step: `Project::same_content` compares the comps the
@@ -583,6 +583,22 @@ commit before these optimizations, with the same benchmark code:
 Left for later: per-layer
 structural sharing (so a one-layer edit doesn't copy its comp), a binary or compact project format (pretty
 JSON parsing is now the bulk of open), and rendering 5,000-layer comps faster.
+
+## Live co-editing
+
+A host opens the saved project together with its KDM snapshot, then starts ordered editing at the checkpoint sequence. Motion uses the SDK document macro for the Wasm live members and its own session bridge for ordered imports. The SDK announces `live-editing` when the open engine and host support it. A matching file and snapshot keep their version and bytes. A late editor can immediately submit against that checkpoint.
+
+| Edit | Lease and lifetime |
+|---|---|
+| Transform, resize, effects, masks, text styling, timing and layer name | The layer's durable object ID in its composition, for the command, edit field or gesture. A layer also holds its property container. |
+| Editing keyframes | The durable property node resolved from the layer and property path or UID. The property has an object scope in both the layer and composition so either container can protect its contents. Separate properties can be keyed at the same time. |
+| Layer creation, layer order or parenting | The composition order. Deletion and reordering also lease the existing target layers. Layer creation has a fresh identity. |
+| Parent layers, precompositions and project folders | Descendant scopes join the container's request. A project item uses its containing folder or the project root. Moving an item takes the old and new orders. |
+| Typing and personal navigation | Characters use positional KDM text. Typing, the playhead, view and selection use no object lease. |
+
+The wire strings are JSON. A container uses `{"type":"page","page":"<container>"}`. An object uses `{"type":"object","page":"<container>","id":"<object>"}`. Commands acquiring several scopes run after all are granted. Refusal releases any provisional grants and reports the holder. Personal undo runs through the live replica, including for one command changing several layers.
+
+The editor sends durable selections and Unicode text positions in presence. The SDK collaboration overlay places peer and history marks using Motion's layer bounds, animated text layout and visible rows. Rendering and file export read only project content. Remote delivery preserves the local editing session. Removing the active canvas text layer clears its selection and preedit and displays a notice.
 
 ## Revision history
 

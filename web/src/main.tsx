@@ -33,7 +33,7 @@ const alone = window.setTimeout(() => {
 
 // `replica`: in a host that keeps replicas, a `.kmotion` keeps its KDM replica (identity,
 // collaboration) across saves; elsewhere the editor opens and saves files as before.
-void connectHost({ id: manifest.id, version: manifest.version, capabilities: ['ai', 'replica'], brand: manifest.ui.brand, display: manifest.ui.display, exports: manifest.exports, exportData: manifest.agent.export.data }).then(async (host) => {
+void connectHost({ id: manifest.id, version: manifest.version, capabilities: ['ai', 'replica', 'lease', 'presence', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display, exports: manifest.exports, exportData: manifest.agent.export.data }).then(async (host) => {
   window.clearTimeout(alone)
   // Kition Motion ships no catalogs of its own; this editor's phrases translate its menus.
   const translated = withPhrases(await loadPhrases({}, host.init.locale), PHRASES, host.init.locale)

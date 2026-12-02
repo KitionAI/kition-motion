@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BoldIcon,
   CaseSensitiveIcon,
@@ -41,6 +41,15 @@ export function fontMatches<F extends { family: string }>(families: readonly F[]
   return families.filter((each) => rank(each.family) < 2).sort((a, b) => rank(a.family) - rank(b.family))
 }
 
+/** One replacement, in Unicode scalar offsets used by the engine. */
+function replacement(before: string, after: string) {
+  const old = [...before], next = [...after]
+  let start = 0, end = old.length, tail = next.length
+  while (start < end && start < tail && old[start] === next[start]) start++
+  while (end > start && tail > start && old[end - 1] === next[tail - 1]) { end--; tail-- }
+  return {start, end, insert: next.slice(start, tail).join('')}
+}
+
 let sessions = 0
 
 /**
@@ -50,13 +59,33 @@ let sessions = 0
  * another.
  */
 function ContentBox({ node, focusNow, onFocused }: { node: TreeNode; focusNow: boolean; onFocused: () => void }) {
-  const { t, phrase, run, enabled } = useKitEditor()
+  const { t, phrase, run, enabled, host } = useKitEditor()
+  const live = host.init.capabilities.includes('live-editing')
   const { layer, time, frame, readOnly } = usePanel()
   const value = typeof node.value === 'string' ? node.value : ''
   const [text, setText] = useState(value)
   const typing = useRef<{ gesture: string; from: string } | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const send = useSender('layer.setText')
+  const pending = useRef(0)
+  const composing = useRef(false)
+  const displayed = useRef(value)
+  const domSelection = useRef<[number, number, 'forward' | 'backward' | 'none'] | null>(null)
+  const replace = (next: string, gesture: string) => {
+    const delta = replacement(displayed.current, next)
+    displayed.current = next
+    setText(next)
+    if (!live) { send({layer:layer.id, text:next}, gesture); return }
+    if (delta.start === delta.end && !delta.insert) return
+    pending.current++
+    void run('layer.setText', { layer:layer.id, text:delta.insert, range:[delta.start,delta.end], merge:gesture })
+      .finally(() => { pending.current-- })
+  }
+  useLayoutEffect(() => {
+    const restore = domSelection.current
+    if (restore && box.current) box.current.setSelectionRange(...restore)
+    domSelection.current = null
+  }, [text])
   const through = (command: 'edit.undo' | 'edit.redo') => {
     if (!enabled(command)) return
     typing.current = null
@@ -64,8 +93,27 @@ function ContentBox({ node, focusNow, onFocused }: { node: TreeNode; focusNow: b
     void run(command)
   }
   useEffect(() => {
-    if (!typing.current) setText(value)
-  }, [value])
+    if (typing.current && (!live || pending.current || composing.current)) return
+    const field = box.current, before = displayed.current
+    if (live && before !== value && field && document.activeElement === field) {
+      const delta = replacement(before, value)
+      const beforeChars = [...before]
+      const start = beforeChars.slice(0, delta.start).join('').length
+      const end = beforeChars.slice(0, delta.end).join('').length
+      const follow = (offset: number) => offset < start ? offset : start + delta.insert.length + Math.max(0, offset - end)
+      domSelection.current = [follow(field.selectionStart), follow(field.selectionEnd), field.selectionDirection]
+      // Escape may restore this visit's original text. Keep peer edits to that baseline.
+      if (typing.current) {
+        const own = replacement(typing.current.from, before)
+        const toBase = (offset: number) => offset < own.start ? offset : own.end + Math.max(0, offset - own.start - [...own.insert].length)
+        const original = [...typing.current.from]
+        original.splice(toBase(delta.start), toBase(delta.end) - toBase(delta.start), ...delta.insert)
+        typing.current.from = original.join('')
+      }
+    }
+    displayed.current = value
+    setText(value)
+  }, [live, value])
   useEffect(() => {
     if (!focusNow || !box.current) return
     box.current.focus()
@@ -103,9 +151,15 @@ function ContentBox({ node, focusNow, onFocused }: { node: TreeNode; focusNow: b
             sessions += 1
             typing.current = { gesture: `text-${layer.id}-${sessions}`, from: value }
           }
-          setText(event.target.value)
-          send({ layer: layer.id, text: event.target.value }, typing.current.gesture)
+          if (live && composing.current) setText(event.target.value)
+          else replace(event.target.value, typing.current.gesture)
         }}
+        onCompositionStart={() => { composing.current = true }}
+        onCompositionEnd={event => {
+          composing.current = false
+          if (live && typing.current) replace(event.currentTarget.value, typing.current.gesture)
+        }}
+        data-text-layer={layer.id}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault()
@@ -115,8 +169,7 @@ function ContentBox({ node, focusNow, onFocused }: { node: TreeNode; focusNow: b
             // Back to the text the box had when it took the focus, in the same undo step.
             event.preventDefault()
             if (typing.current) {
-              setText(typing.current.from)
-              send({ layer: layer.id, text: typing.current.from }, typing.current.gesture)
+              replace(typing.current.from, typing.current.gesture)
             }
             event.currentTarget.blur()
           }

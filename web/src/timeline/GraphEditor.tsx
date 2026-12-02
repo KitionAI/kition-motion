@@ -553,7 +553,7 @@ export function GraphEditor({
               const id = `${curveId(curve)}-${line.dim}`
               const points = line.points.map(([time, value]) => `${x(time).toFixed(1)},${y(curve, value).toFixed(1)}`).join(' ')
               return (
-                <g key={id} className="motion-graph-curve" data-dim={line.kind} style={lineStyle(line.kind, curveIndex)}>
+                <g key={id} className="motion-graph-curve" data-curve-layer={curve.target.layer.id} data-curve-path={curve.target.path} data-dim={line.kind} style={lineStyle(line.kind, curveIndex)}>
                   <polyline points={points} data-testid={`motion-graph-curve-${id}`} />
                   {curve.keys.map((key, index) => {
                     const mark = markOf(curve, line, key)

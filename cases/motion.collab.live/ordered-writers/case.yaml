@@ -1,0 +1,23 @@
+format: 1
+id: motion.collab.live/ordered-writers
+feature: motion.collab.live
+intent: >-
+  Two writers insert at one Unicode gap and undo their own typing, including from an earlier
+  checkpoint. Three writers preserve edits and personal multi-layer undo, accept ordered batches,
+  and converge with a cold reopen on exactly the same snapshot and saved bytes.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/live_editing.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      test: live_editing
+      filter: live_editing
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-02"

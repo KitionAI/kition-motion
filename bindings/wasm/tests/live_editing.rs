@@ -85,6 +85,9 @@ fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
     submit(&mut history, &mut a, &mut [&mut b], 1);
     submit(&mut history, &mut b, &mut [&mut a], 2);
     let mut c = checkpoint(&mut b, 2);
+    for (i, v) in [31., 32., 42.].into_iter().enumerate() {
+        assert_eq!(run(&mut c, "prop.get", json!({"layer":layers[i],"path":"transform/opacity"}))["value"].as_f64(), Some(v));
+    }
     assert!(a.undo().unwrap().0);
     submit(&mut history, &mut a, &mut [&mut b, &mut c], 3);
     for (i, v) in [100., 100., 42.].into_iter().enumerate() {
@@ -96,6 +99,11 @@ fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
         for (i, doc) in [&mut a, &mut b, &mut c].into_iter().enumerate() {
             seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
             run(doc, "prop.set", set(i, seed % 99));
+            match (seed >> 16) % 3 {
+                0 => run(doc, "layer.rename", json!({"layer":layers[i],"name":format!("Layer-{seed}")})),
+                1 => run(doc, "prop.addKey", json!({"layer":layers[i],"path":"transform/rotation","time":seed % 5,"value":seed % 360})),
+                _ => run(doc, "prop.set", json!({"layer":layers[i],"path":"transform/position","value":[seed % 64, seed % 48]})),
+            };
         }
         for i in [2, 0, 1] {
             let (writer, mut readers) = match i {

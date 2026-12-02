@@ -1,3 +1,4 @@
+import { withMotionRecipients } from '../collaboration'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DiamondIcon as Diamond } from '@kition/tessera/icons/react'
 import { Field, IconButton, Select, useKitEditor } from '@kition/sdk/editor'
@@ -38,7 +39,7 @@ let edits = 0
  * engine as `prop.set` per layer with one `merge` key, so the history has one step.
  */
 export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; layers: MotionLayer[]; readOnly: boolean }) {
-  const { run, query, t, phrase, byId } = useKitEditor()
+  const { run, query, t, phrase, byId, host, session } = useKitEditor()
   const ids = layers.map((layer) => layer.id).join(',')
   const [common, setCommon] = useState<Common[]>([])
   // Each selected layer's Transform, read again whenever the document or the time changes.
@@ -83,10 +84,12 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
     while (pending.current) {
       const { sets, merge } = pending.current
       pending.current = null
-      for (const set of sets) await run('prop.set', { layer: set.layer, path: set.path, value: set.value, time: info.time, timeBase: 'comp', merge }).catch(() => null)
+      await withMotionRecipients(host, session.doc, 'prop.set', {layers: sets.map(set => set.layer)}, async () => {
+        for (const set of sets) await run('prop.set', { ...set, time: info.time, timeBase: 'comp', merge })
+      })
     }
     busy.current = false
-  }, [run, info.time])
+  }, [host, session.doc, run, info.time])
   const send = (sets: Array<{ layer: number; path: string; value: number[] | number }>, merge: string) => {
     pending.current = { sets, merge }
     void flush()
@@ -207,7 +210,7 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
  * off for all when all were on, as one undo step (`prop.toggleAnimation` per layer, one `merge`).
  */
 function MultiStopwatch({ row, readOnly, testId }: { row: Common; readOnly: boolean; testId: string }) {
-  const { run, t } = useKitEditor()
+  const { run, t, host, session } = useKitEditor()
   const all = row.values.length > 0 && row.values.every((value) => value.animated)
   const some = row.values.some((value) => value.animated)
   const label = t(all ? 'props.stopAnimatingMany' : 'props.animateMany', { name: row.name, count: row.values.length })
@@ -224,9 +227,9 @@ function MultiStopwatch({ row, readOnly, testId }: { row: Common; readOnly: bool
       onClick={() => {
         edits += 1
         const merge = `multi-key-${Date.now()}-${edits}`
-        void (async () => {
+        void withMotionRecipients(host, session.doc, 'prop.toggleAnimation', {layers: row.values.map(value => value.layer), path: row.path}, async () => {
           for (const value of row.values) await run('prop.toggleAnimation', { layer: value.layer, path: row.path, value: !all, merge }).catch(() => null)
-        })()
+        })
       }}
       data-testid={testId}
     />
