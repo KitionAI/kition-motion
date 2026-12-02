@@ -190,6 +190,10 @@ async function guarded<T>(host: HostConnection, scopes: Scope[], edit: () => Pro
   try { return await edit() } finally { await release() }
 }
 
+export async function reserveMotionLayers(host: HostConnection, doc: KitEngine, command: string, layers: number[]): Promise<Release> {
+  return reserveAll(host, await commandScopes(doc, command, {layers}), command)
+}
+
 /** Guard a UI action that sends several individual engine commands as one edit. */
 export async function withMotionRecipients(host: HostConnection, doc: KitEngine | null, command: string, params: Params, edit: () => Promise<void>) {
   if (!doc || !host.init.capabilities.includes('lease')) return edit()
@@ -247,7 +251,7 @@ function installPanelLeases(host: HostConnection, doc: KitEngine) {
       const group = Array.from(selected, row => Number(row.dataset.pickLayer))
       return ['layer.timing', {layers: group.includes(layer) ? group : [layer]}]
     }
-    if (target.closest('.motion-side .motion-prop-values, .motion-side .motion-prop input, .motion-prop-row input, [data-switch-column]')) {
+    if (target.closest('.motion-side .motion-prop-values, .motion-side .motion-prop input, .motion-prop-row input')) {
       return ['prop.set', layer == null ? {} : {layer}]
     }
     return null

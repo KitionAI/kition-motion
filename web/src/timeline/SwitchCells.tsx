@@ -15,6 +15,7 @@ import {
   WandSparklesIcon,
   WindIcon,
 } from '@kition/tessera/icons/react'
+import { reserveMotionLayers } from '../collaboration'
 import { Select, useKitEditor } from '@kition/sdk/editor'
 import type { MotionInfo, MotionLayer, MotionMatte } from '../motion'
 import { SWITCH_COLUMNS, type ColumnId, type SwitchColumn, type SwitchId } from './columns'
@@ -55,27 +56,44 @@ export type SwitchDrag = { start: (layer: number, column: SwitchColumn, value: b
  * pointer then passes over in that column gets the same value, all one undo step (`merge`).
  */
 export function useSwitchDrag(): SwitchDrag {
-  const { run } = useKitEditor()
+  const { run, host, session } = useKitEditor()
   const serial = useRef(0)
   return {
     start: (layer, column, value) => {
       serial.current += 1
       const merge = `timeline-switch-${column.id}-${Date.now()}-${serial.current}`
       const done = new Set<number>([layer])
-      const set = (id: number) => void run('layer.setSwitch', { layers: [id], switch: column.name, value, merge })
-      set(layer)
+      const liveDoc = host.init.capabilities.includes('lease') ? session.doc : null
+      const grants: Array<Promise<(() => Promise<void>) | null>> = []
+      const visit = (id: number) => {
+        if (liveDoc) grants.push(reserveMotionLayers(host, liveDoc, 'layer.setSwitch', [id]).catch(() => null))
+        else void run('layer.setSwitch', { layers: [id], switch: column.name, value, merge })
+      }
+      visit(layer)
       const move = (event: PointerEvent) => {
         const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-switch-column]')
         const id = Number(cell?.dataset.layer)
         if (!cell || cell.dataset.switchColumn !== column.id || !Number.isFinite(id) || done.has(id)) return
         done.add(id)
-        set(id)
+        visit(id)
       }
-      const end = () => {
+      const end = (event: Event) => {
+        window.removeEventListener('blur', end)
         window.removeEventListener('pointermove', move, true)
         window.removeEventListener('pointerup', end, true)
         window.removeEventListener('pointercancel', end, true)
+        if (!liveDoc) return
+        void Promise.all(grants).then(async releases => {
+          try {
+            if (event.type === 'pointerup' && releases.every(Boolean)) {
+              await run('layer.setSwitch', { layers: [...done], switch: column.name, value, merge })
+            }
+          } finally {
+            await Promise.all(releases.map(release => release?.()))
+          }
+        })
       }
+      window.addEventListener('blur', end)
       window.addEventListener('pointermove', move, true)
       window.addEventListener('pointerup', end, true)
       window.addEventListener('pointercancel', end, true)

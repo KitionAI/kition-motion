@@ -79,6 +79,17 @@ try {
     await assert.rejects(() => h.query(command,params), /Ada|held|editing/i)
     assert.deepEqual(await version(), before)
   }
+  const shapeSwitch = kit.getByTestId('motion-switch-video-27')
+  const textSwitch = kit.getByTestId('motion-switch-video-' + layer)
+  const switchBefore = await shapeSwitch.getAttribute('aria-pressed')
+  const fromSwitch = await h.centre(shapeSwitch), toSwitch = await h.centre(textSwitch)
+  await page.mouse.move(fromSwitch.x, fromSwitch.y)
+  await page.mouse.down()
+  await page.mouse.move(toSwitch.x, toSwitch.y, {steps: 5})
+  await page.mouse.up()
+  await h.query('comp.info', {})
+  assert.equal(await shapeSwitch.getAttribute('aria-pressed'), switchBefore)
+  assert.deepEqual(await version(), before, 'a refused switch-column sweep leaves all rows alone')
   const beforeBatch = (await h.layer(27)).name
   await assert.rejects(() => h.query('engine.batch', { steps: [
     { command:'layer.rename', params:{layer:27,name:'First step must stay pending'} },
@@ -115,6 +126,17 @@ try {
   await h.query('prop.addKey',{layer:parent,path:'transform/rotation',time:2,value:15})
   await assert.rejects(()=>h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:3,value:60}),/Ada|held|editing/i)
   await peers([],null,null)
+
+  const inner = (await h.query('layer.newNull', {name:'Nested child'})).layer
+  const wrapper = await h.query('layer.precompose', {layers:[inner], name:'Nested composition', mode:'move'})
+  await h.query('layer.rename', {comp:wrapper.comp,layer:inner,name:'Nested content'})
+  const inside = (await messages()).filter(m => m.method === 'host/leaseAcquire' && JSON.parse(m.params.scope).type === 'object').at(-1).params.scope
+  await peers([], null, inside)
+  const nestedBefore = await version()
+  await assert.rejects(() => h.query('edit.delete', {layers:[wrapper.layer]}), /Ada|held|editing/i)
+  assert.deepEqual(await version(), nestedBefore)
+  await peers([], null, null)
+  await h.query('edit.delete', {layers:[wrapper.layer]})
 
   // The second engine starts exactly at the host's accepted checkpoint. Its edits arrive
   // through the normal ordered protocol while the editor holds the pointer or the IME.
@@ -154,6 +176,22 @@ try {
   assert.equal((await h.layer(child)).name,'First remote edit')
   await row.locator('.motion-row-name').first().click()
   assert(await h.until(()=>page.evaluate(id=>window.devHost.presences.at(-1)?.selection.includes(id),object)), 'remote delivery keeps the durable identity of the text layer: '+JSON.stringify(await page.evaluate(()=>window.devHost.presences.slice(-3))))
+  const field = kit.getByTestId('motion-text-content')
+  await field.focus()
+  const initialField = await field.inputValue()
+  await field.evaluate(el => el.setSelectionRange(el.value.length,el.value.length))
+  await page.keyboard.insertText('!')
+  const source = async () => {
+    const {value} = await h.query('prop.get',{layer,path:'text/sourceText'})
+    return typeof value === 'string' ? value : value.text
+  }
+  assert(await h.until(async () => (await source()) === initialField + '!'))
+  await remote('layer.setText', {layer, range:[0,0], text:'P'})
+  assert(await h.until(async () => (await field.inputValue()) === 'P' + initialField + '!'), 'focused Source Text follows remote text')
+  assert(await field.evaluate(el => el === document.activeElement && el.selectionStart === el.value.length))
+  await page.keyboard.insertText('?')
+  assert(await h.until(async () => (await source()) === 'P' + initialField + '!?'), 'the next local keystroke preserves the peer text')
+  await row.locator('.motion-row-name').first().click()
   const localView=()=>kit.getByTestId('motion-workspace').getAttribute('data-view')
   await peers([object],null,null)
   await kit.locator('[data-mark="selection"]').first().waitFor({state:'visible',timeout:3000})
