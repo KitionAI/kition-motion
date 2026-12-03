@@ -22,6 +22,17 @@ export function KeyDiamond({ layer, path, name, times, time, frame, testId, read
   const animated = times.length > 0
   const label = t(here ? 'removeKey' : 'addKey', { name })
   const clear = () => void run('prop.toggleAnimation', { layer, path, value: false })
+  // A read-only document: the diamond shows whether the property is animated and has a keyframe
+  // here, with nothing to press (a still property's place is left blank).
+  if (readOnly) {
+    return animated ? (
+      <span className="motion-key-spacer motion-key-state" role="img" aria-label={name} title={name} data-animated data-key-here={here || undefined} data-testid={testId}>
+        <Diamond size={12} aria-hidden="true" />
+      </span>
+    ) : (
+      <span className="motion-key-spacer" aria-hidden="true" data-testid={testId} />
+    )
+  }
   return (
     <>
       <IconButton

@@ -177,11 +177,12 @@ export function PropertyRows({ layer, twirl, toggled, onToggle, selected }: { la
               {/* A click on the name selects the property (Shift or Cmd adds it): what Add Expression, Copy and the keyframe commands act on. */}
               <span
                 className="motion-row-name motion-prop-label"
-                role="button"
-                tabIndex={-1}
-                aria-pressed={layer.selectedProps.includes(node.path)}
+                // Not in a read-only document: `prop.select` is declared as a change, which the shell refuses there.
+                role={readOnly ? undefined : 'button'}
+                tabIndex={readOnly ? undefined : -1}
+                aria-pressed={readOnly ? undefined : layer.selectedProps.includes(node.path)}
                 onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => void run('prop.select', { layer: layer.id, path: node.path, add: event.shiftKey || event.metaKey || event.ctrlKey })}
+                onClick={(event) => (readOnly ? undefined : void run('prop.select', { layer: layer.id, path: node.path, add: event.shiftKey || event.metaKey || event.ctrlKey }))}
                 data-testid={`motion-prop-name-${id}`}
               >
                 {name}

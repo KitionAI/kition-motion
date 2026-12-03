@@ -90,8 +90,13 @@ export function Ruler({ onSeek, onWorkArea, rulerRef, children }: { onSeek: (sec
           {rulerLabel(mark, fps)}
         </span>
       ))}
-      <span className="motion-work-handle" data-edge="start" style={{ left: leftOf(view, area[0]) }} title={t('workAreaStart')} {...handle('start')} data-testid="motion-work-start" />
-      <span className="motion-work-handle" data-edge="end" style={{ left: leftOf(view, area[1]) }} title={t('workAreaEnd')} {...handle('end')} data-testid="motion-work-end" />
+      {/* The work area is the composition's: a read-only document shows its band without the handles. */}
+      {readOnly ? null : (
+        <>
+          <span className="motion-work-handle" data-edge="start" style={{ left: leftOf(view, area[0]) }} title={t('workAreaStart')} {...handle('start')} data-testid="motion-work-start" />
+          <span className="motion-work-handle" data-edge="end" style={{ left: leftOf(view, area[1]) }} title={t('workAreaEnd')} {...handle('end')} data-testid="motion-work-end" />
+        </>
+      )}
       {/* The composition's markers. */}
       {children}
       <span className="motion-playhead" style={{ left: leftOf(view, info.time) }} aria-hidden="true" />

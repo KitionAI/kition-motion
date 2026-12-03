@@ -277,7 +277,9 @@ export function ProjectPanel({
   }
   /** A double-click: a composition opens, footage and solids become a layer, a folder opens or closes. */
   const activate = (item: ProjectItem) => {
-    if (item.type === 'Composition') void run('comp.open', { comp: item.id })
+    if (item.type === 'Composition') {
+      if (!readOnly) void run('comp.open', { comp: item.id })
+    }
     else if (item.type === 'Folder') toggleFolder(item.id)
     else if (isLayerSource(item) && !readOnly) onPlace(item.id)
   }
@@ -411,12 +413,15 @@ export function ProjectPanel({
     <Panel
       width={width}
       title={<span className="motion-project-title">{t('project.title')}</span>}
+      // A read-only document has no Import, New Folder or New Composition.
       actions={
-        <>
-          <IconButton icon={UploadIcon} label={t('project.import')} disabled={readOnly} onClick={onImport} data-testid="motion-project-import" />
-          <IconButton icon={FolderPlusIcon} label={t('project.newFolder')} disabled={readOnly} onClick={() => void newFolder(folderFor(single))} data-testid="motion-project-new-folder" />
-          <IconButton icon={NewCompIcon} label={t('project.newComp')} disabled={readOnly} onClick={onNewComp} data-testid="motion-project-new-comp" />
-        </>
+        readOnly ? undefined : (
+          <>
+            <IconButton icon={UploadIcon} label={t('project.import')} onClick={onImport} data-testid="motion-project-import" />
+            <IconButton icon={FolderPlusIcon} label={t('project.newFolder')} onClick={() => void newFolder(folderFor(single))} data-testid="motion-project-new-folder" />
+            <IconButton icon={NewCompIcon} label={t('project.newComp')} onClick={onNewComp} data-testid="motion-project-new-comp" />
+          </>
+        )
       }
       before={
         <div className="motion-project-search">
@@ -570,11 +575,15 @@ export function ProjectPanel({
           const item = byId(Number(key))
           if (item) rename(item)
         }}
+        // A read-only document has no item menu: its rows edit, and Open runs `comp.open`, declared as
+        // a change, which the shell refuses there.
         onContextMenu={(key, event) => {
           const item = byId(Number(key))
-          if (item) setMenu({ at: menuPoint(key, event as { clientX?: number; clientY?: number }), item })
+          if (item && !readOnly) setMenu({ at: menuPoint(key, event as { clientX?: number; clientY?: number }), item })
         }}
-        onBackgroundContextMenu={(event) => setMenu({ at: { x: event.clientX, y: event.clientY }, item: null })}
+        onBackgroundContextMenu={(event) => {
+          if (!readOnly) setMenu({ at: { x: event.clientX, y: event.clientY }, item: null })
+        }}
         draggable={!readOnly}
         onDragStart={(key, event) => {
           const item = byId(Number(key))
@@ -601,7 +610,7 @@ export function ProjectPanel({
             target.key == null ? null : Number(target.key),
           )
         }}
-        empty={<p className="kui-muted motion-empty">{search.trim() ? t('project.noMatch', { search: search.trim() }) : t('project.empty')}</p>}
+        empty={<p className="kui-muted motion-empty">{search.trim() ? t('project.noMatch', { search: search.trim() }) : t(readOnly ? 'project.emptyView' : 'project.empty')}</p>}
         data={{ selection: selected.join(' ') }}
         className="motion-project-list"
         testId="motion-project-list"

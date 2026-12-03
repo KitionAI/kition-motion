@@ -117,6 +117,8 @@ function SwitchCell({ layer, column, drag, readOnly }: { layer: MotionLayer; col
   const Shown = on ? iconOn : (iconOff ?? iconOn)
   const label = t(`switch.${column.id}`)
   if (cameraOrLight(layer) && !CAMERA_LIGHT_SWITCHES.has(column.id)) return <span className="motion-switch" aria-hidden="true" data-testid={`motion-switch-${column.id}-${layer.id}`} data-none />
+  // A read-only document shows the switch as it is set, not as a button.
+  if (readOnly) return <SwitchState icon={Shown} label={label} on={on} offDim={!iconOff} testId={`motion-switch-${column.id}-${layer.id}`} />
   return (
     <button
       type="button"
@@ -124,19 +126,18 @@ function SwitchCell({ layer, column, drag, readOnly }: { layer: MotionLayer; col
       aria-pressed={on}
       aria-label={label}
       title={label}
-      disabled={readOnly}
       data-switch-column={column.id}
       data-layer={layer.id}
       data-off-dim={iconOff ? undefined : true}
       onPointerDown={(event: ReactPointerEvent<HTMLButtonElement>) => {
         event.stopPropagation()
-        if (event.button !== 0 || readOnly) return
+        if (event.button !== 0) return
         event.preventDefault()
         drag.start(layer.id, column, !on)
       }}
       onClick={(event) => {
         // A press already toggled it; a click from the keyboard (no pointer) toggles it here.
-        if (event.detail !== 0 || readOnly) return
+        if (event.detail !== 0) return
         void run('layer.setSwitch', { layers: [layer.id], switch: column.name, value: !on })
       }}
       onDoubleClick={(event) => event.stopPropagation()}
@@ -144,6 +145,20 @@ function SwitchCell({ layer, column, drag, readOnly }: { layer: MotionLayer; col
     >
       <Shown size={13} aria-hidden="true" />
     </button>
+  )
+}
+
+/**
+ * A switch as it is set, in a read-only document: its icon (faint when off and it has no "off"
+ * icon of its own), named with its state, and nothing to press.
+ */
+function SwitchState({ icon: Shown, label, on, offDim, testId }: { icon: Icon; label: string; on: boolean; offDim: boolean; testId: string }) {
+  const { t } = useKitEditor()
+  const said = `${label}: ${t(on ? 'value.on' : 'value.off')}`
+  return (
+    <span className="motion-switch motion-switch-state" role="img" aria-label={said} title={said} data-on={on} data-off-dim={offDim || undefined} data-testid={testId}>
+      <Shown size={13} aria-hidden="true" />
+    </span>
   )
 }
 
@@ -167,6 +182,24 @@ export function ModeCells({ info, layer, shown, modes, readOnly }: { info: Motio
   const others = info.layers.filter((other) => other.id !== layer.id)
   const matte = layer.matte ? `${layer.matte.kind}:${layer.matte.layer}` : ''
   const matteLabel = (kind: MotionMatte['kind'], other: MotionLayer) => t('matte.option', { kind: t(`matte.${kind}`), index: other.index, name: other.name })
+  if (readOnly) {
+    // A read-only document: what each drop-down holds, as text.
+    const parent = others.find((other) => other.id === layer.parent)
+    const matteOf = layer.matte ? others.find((other) => other.id === layer.matte?.layer) : undefined
+    const cell = (column: ColumnId, text: string | null, title: string) =>
+      shown.has(column) ? (
+        <span className="motion-cell-select motion-cell-text" title={text ? `${title}: ${text}` : undefined} aria-hidden={text ? undefined : true} data-testid={`motion-cell-${column}-${layer.id}`}>
+          {text}
+        </span>
+      ) : null
+    return (
+      <span className="motion-mode-cells" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+        {cell('mode', cameraOrLight(layer) ? null : phrase(layer.blendMode), t('column.mode'))}
+        {cell('matte', cameraOrLight(layer) ? null : layer.matte ? matteLabel(layer.matte.kind, matteOf ?? layer) : t('matte.none'), t('column.matte'))}
+        {cell('parent', parent ? `${parent.index}. ${parent.name}` : t('props.noParent'), t('props.parent'))}
+      </span>
+    )
+  }
   return (
     <span className="motion-mode-cells" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
       {shown.has('mode') && cameraOrLight(layer) ? <span className="motion-cell-select" aria-hidden="true" /> : null}
@@ -265,6 +298,15 @@ export function ColumnHeads({ info, side, shown, readOnly, text = false }: { inf
         if (comp && info.comp) {
           const on = info.comp.switches[comp.field]
           const label = `${t(`compSwitch.${comp.name}`)}${t('compSwitch.hint')}`
+          if (readOnly) {
+            // A read-only document: the composition's switch as it is set, nothing to press.
+            const said = `${t(`compSwitch.${comp.name}`)}: ${t(on ? 'value.on' : 'value.off')}`
+            return (
+              <span key={column.id} className="motion-switch motion-switch-state" role="img" aria-label={said} title={said} data-on={on} data-testid={`motion-comp-switch-${comp.name}`}>
+                {text ? <span className="motion-column-short">{t(`column.short.${column.id}`)}</span> : <Shown size={13} aria-hidden="true" />}
+              </span>
+            )
+          }
           return (
             <button
               key={column.id}
@@ -273,7 +315,6 @@ export function ColumnHeads({ info, side, shown, readOnly, text = false }: { inf
               aria-pressed={on}
               aria-label={label}
               title={label}
-              disabled={readOnly}
               onClick={() => void run('comp.setSwitch', { switch: comp.name, value: !on })}
               data-testid={`motion-comp-switch-${comp.name}`}
             >

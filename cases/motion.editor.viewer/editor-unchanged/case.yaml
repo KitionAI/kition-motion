@@ -1,0 +1,24 @@
+format: 1
+id: motion.editor.viewer/editor-unchanged
+feature: motion.editor.viewer
+intent: >-
+  The same document opened by an editor keeps every control the viewer goes without: New layer and
+  the composition drop-down, switches as buttons and the parent drop-downs, the work area's handles,
+  the Properties panel, and a twirled-open layer's number fields and keyframe diamonds.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewer.mjs, chromium, edit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

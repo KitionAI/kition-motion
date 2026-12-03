@@ -6,6 +6,10 @@ import { EFFECT_NAMES_ZH, OPTION_NAMES_ZH, PARAM_NAMES_ZH } from './effectNames'
 const enUS: Catalog = {
   "layers": "Layers",
   "noLayers": "No layers yet. Add one with New layer.",
+  "noLayers.view": "This composition has no layers.",
+  "project.emptyView": "This project has no items.",
+  "value.on": "On",
+  "value.off": "Off",
   "newLayer": "New layer",
   "layerKind.text": "Text",
   "layerKind.shape": "Shape",
@@ -802,6 +806,10 @@ const enUS: Catalog = {
 const zhCN: Catalog = {
   "layers": "图层",
   "noLayers": "还没有图层。用“新建图层”添加一个。",
+  "noLayers.view": "这个合成没有图层。",
+  "project.emptyView": "这个项目里没有内容。",
+  "value.on": "开",
+  "value.off": "关",
   "newLayer": "新建图层",
   "layerKind.text": "文本",
   "layerKind.shape": "形状",

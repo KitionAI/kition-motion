@@ -71,6 +71,8 @@ export function ShapeAddMenu({ layer, group, items, testId, readOnly, compact = 
       // No path in the answer: nothing to reveal.
     }
   }
+  // A read-only document has no Add.
+  if (readOnly) return null
   return (
     <MenuButton placement="auto"
       align="start"

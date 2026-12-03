@@ -190,6 +190,33 @@ button.motion-switch:focus-visible {
   opacity: 0.35;
 }
 
+/* A read-only document's switch: its icon as it is set, nothing to press. */
+span.motion-switch-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.motion-switch-state[data-on='true'] {
+  color: var(--kit-primary);
+}
+
+.motion-switch-state[data-off-dim][data-on='false'] {
+  opacity: 0.35;
+}
+
+/* A read-only document's blending mode, matte and parent: the drop-downs' values as text. */
+.motion-cell-text {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 8px;
+  color: var(--kit-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .motion-column-heads .motion-cell-head {
   display: inline-flex;
   align-items: center;
@@ -723,6 +750,45 @@ button.motion-switch:focus-visible {
   width: 24px;
 }
 
+/* A read-only document's diamond: an animated property's, as it is, nothing to press. */
+.motion-key-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--kit-primary);
+}
+
+.motion-key-state[data-key-here] svg {
+  fill: currentColor;
+}
+
+/* A read-only document's value: text, not a field. */
+.motion-prop-text {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.motion-prop-text-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+}
+
+/* A read-only document's expression: its text, not a field. */
+.motion-expr-text {
+  margin: 0;
+  padding: 0 8px;
+  font-family: var(--kit-font-mono);
+  font-size: var(--kui-font-size-sm);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
 .motion-prop-name {
   width: 96px;
   flex: none;
@@ -1074,6 +1140,16 @@ button.motion-switch:focus-visible {
   max-width: 220px;
   /* Its name stays readable however narrow the transport is. */
   min-width: 96px;
+}
+
+/* A read-only document's composition: its name, not a drop-down. */
+.motion-comp-name {
+  flex: none;
+  max-width: 220px;
+  overflow: hidden;
+  padding: 0 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Find Effect: the matches under the search field, scrolling (Tessera's SuggestionList). */

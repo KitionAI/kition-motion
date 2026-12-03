@@ -1,0 +1,25 @@
+format: 1
+id: motion.editor.viewer/opens-unchanged
+feature: motion.editor.viewer
+intent: >-
+  A read-only document (a viewer's, as an attachment preview mounts the kit) opens without writing,
+  changing or putting anything up, and plays: Play and Pause, Space, Go to start, Next frame and a
+  press on the ruler move the current time, write nothing and draw no view-only notice, because
+  playback is viewing, not editing.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewer.mjs, chromium, open, play]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

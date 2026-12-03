@@ -1,0 +1,28 @@
+format: 1
+id: motion.editor.viewer/no-editing-controls
+feature: motion.editor.viewer
+intent: >-
+  A read-only document shows no editing leftovers: no Properties panel, no New layer, the
+  composition as its name, no editing tool, a Project panel without Import, New Folder, New
+  Composition or an item menu; in the timeline the switches, the parent and the values are text and
+  marks (no button, drop-down or field), the work area has no handles, an expression shows as text
+  without its switch, Remove, pick-whip or functions, a right-click opens no layer or keyframe menu,
+  a double-click renames nothing and opens no dialog, and Delete, Backspace, Cut and Duplicate
+  change no layer. A viewer used to see all of these, greyed out.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewer.mjs, chromium, panels, timeline]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

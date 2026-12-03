@@ -80,19 +80,22 @@ export function Transport({
     // meters and the frame rate give up their room first, then the labels, never the controls
     // (app.css, `@container motion-transport`).
     <div className="kui-bar motion-transport" data-testid="motion-transport">
-      <MenuButton
-        placement="auto"
-        trigger={({ toggle }) => (
-          <Button variant="ghost" onClick={toggle} disabled={readOnly} aria-label={t('newLayer')} title={t('newLayer')} data-testid="motion-new-layer">
-            <Plus size={14} aria-hidden="true" />
-            <span className="motion-transport-label">{t('newLayer')}</span>
-          </Button>
-        )}
-      >
-        {NEW_LAYERS.map((layer) => (
-          <MenuItem key={layer.id} label={t(`layerKind.${layer.id}`)} onSelect={() => (OWN_NEW_LAYERS.has(layer.command) ? onCommand(layer.command) : void run(layer.command, { ...layer.params }))} testId={`motion-new-${layer.id}`} />
-        ))}
-      </MenuButton>
+      {/* A read-only document has no New layer. */}
+      {readOnly ? null : (
+        <MenuButton
+          placement="auto"
+          trigger={({ toggle }) => (
+            <Button variant="ghost" onClick={toggle} aria-label={t('newLayer')} title={t('newLayer')} data-testid="motion-new-layer">
+              <Plus size={14} aria-hidden="true" />
+              <span className="motion-transport-label">{t('newLayer')}</span>
+            </Button>
+          )}
+        >
+          {NEW_LAYERS.map((layer) => (
+            <MenuItem key={layer.id} label={t(`layerKind.${layer.id}`)} onSelect={() => (OWN_NEW_LAYERS.has(layer.command) ? onCommand(layer.command) : void run(layer.command, { ...layer.params }))} testId={`motion-new-${layer.id}`} />
+          ))}
+        </MenuButton>
+      )}
       <CompPath trail={trail} onBack={onBack} />
       <CompSwitcher info={info} />
       <span className="motion-transport-lead" />

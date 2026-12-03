@@ -466,6 +466,15 @@ features:
     paths: [web/src/App.tsx, web/src/main.tsx, web/src/menus.ts, web/src/exportJob.ts, web/src/RenderQueue.tsx, web/src/strings.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/movie.rs, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/find.rs, crates/engine/engine/src/commands/panels_cmds.rs, crates/engine/engine/src/commands/query.rs, web/tests/common.mjs, web/tests/outputs.mjs, web/tests/footage.mjs]
     cases: [motion.editor.common/common-smoke]
     since: "2026-12-01"
+  - id: motion.editor.viewer
+    title: "A read-only document (a viewer's or a commenter's, as an attachment preview mounts the kit) invites no editing and still plays: it opens without writing; Play, Space, the frame buttons and the ruler move the current time without writing; there is no Properties panel (a layer's values show as text in its twirled-open timeline rows), no New layer, no editing tool (Selection, the shapes, Text, the Pen, the camera tools), the composition shows as its name, the Project panel has no Import, New Folder, New Composition or item menu; the timeline's switches and the blending mode, matte and parent show how they are set as marks and text, the work area has no handles, keyframe diamonds are marks, an expression is text, and no layer or keyframe menu, rename or keyframe dialog opens"
+    dimension: [function]
+    priority: P1
+    status: partial
+    paths: [web/src/App.tsx, web/src/Transport.tsx, web/src/CompSwitcher.tsx, web/src/ProjectPanel.tsx, web/src/timeline/Timeline.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/SwitchCells.tsx, web/src/timeline/PropertyRows.tsx, web/src/timeline/ExpressionRow.tsx, web/src/properties/PropertyValue.tsx, web/src/properties/KeyDiamond.tsx, web/src/properties/ShapeItems.tsx, web/src/strings.ts, web/src/app.css, web/tests/viewer.mjs]
+    gap: "A viewer cannot switch compositions or open a precomp: `comp.open` (and `prop.select`) only change what the person sees but are declared as changes, which the shell refuses, so the switcher shows the name and Open is left out. Without the Properties panel a viewer reads a layer's values only in its timeline rows (no text style, effect settings by section or gradient stops). Delete, Backspace and Cut reach the shell's shared keys, whose refusal notice is the shell's. The View menu is the shell's catalogue of the kit's rows (Reset 3D View there was not checked)."
+    cases: [motion.editor.viewer/opens-unchanged, motion.editor.viewer/no-editing-controls, motion.editor.viewer/editor-unchanged]
+    since: "2026-12-02"
   - id: motion.editor.canvas-scroll
     title: "Scrolling the canvas stops a margin past the composition; a view larger than the composition and its margin keeps it centred, so a fitted composition does not scroll; a scrollbar is over the canvas's right or bottom edge only while the composition and its margin are longer than the view there"
     dimension: [function]

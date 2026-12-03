@@ -366,8 +366,12 @@ function useGentleWheelZoom(workspace: RefObject<HTMLDivElement | null>, canvas:
 
 /** The view tools are the editor's own; Selection, the shapes and Text run in the engine (bindings/wasm/src/tools.rs). */
 const HOST_TOOLS = { hand: HAND_TOOL, zoom: ZOOM_TOOL }
-/** The tools that change the document: a read-only one has only the view tools. */
-const EDITING_TOOLS: ReadonlySet<string> = new Set(['selection', 'rectangle', 'ellipse', 'text'])
+/**
+ * The engine's tools, which a read-only document leaves off the rail: it has only the view tools
+ * (Hand and Zoom). Selection, the shapes, Text and the Pen change the document; the camera tools
+ * move a camera layer, and the shell gives no engine tool a viewer's pointer.
+ */
+const EDITING_TOOLS: ReadonlySet<string> = new Set(['selection', 'rectangle', 'ellipse', 'text', 'pen', 'orbit', 'track', 'dolly'])
 
 /** What the engine's Selection tool says while paths are edited (bindings/wasm/src/tools.rs). */
 const PATH_EDIT_HINT = 'Editing the path: drag its vertices or edges; Esc or a click on empty space ends it'
@@ -1807,8 +1811,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           </span>
           </>
         }
+        // A read-only document has no Properties panel (its fields, Add effect and Align all edit): a
+        // layer's values show as text in its timeline rows (twirled open).
         panels={
-          state ? (
+          state && !host.readOnly ? (
             <PropertiesPanel
               info={state}
               onAddEffect={() => setFindEffect(true)}

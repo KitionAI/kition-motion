@@ -36,6 +36,7 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
   const set = useSetProp(layer.id, node.path, time)
   const [linked, setLinked] = useState(scaleLinked)
   const numbers = editableNumbers(node, layer)
+  if (readOnly) return <ValueText node={node} meta={meta} numbers={numbers} name={name} testId={testId} compact={compact} />
   if (numbers) {
     const decimals = meta?.decimals ?? 2
     const parts = Array.isArray(node.value) ? (node.value as number[]) : null
@@ -142,6 +143,44 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
     )
   }
   return null
+}
+
+/**
+ * A read-only document's value, as text that selects and copies but takes no typing: the numbers
+ * (at the decimals the field shows, with the unit), a colour's swatch and hex, a drop-down's
+ * option, On or Off, or the text. A gradient shows nothing (its stops need the Properties panel).
+ */
+function ValueText({ node, meta, numbers, name, testId, compact }: { node: TreeNode; meta: PropMeta | null; numbers: number[] | null; name: string; testId: string; compact: boolean }) {
+  const { t, phrase } = useKitEditor()
+  let text: string
+  let swatch: string | null = null
+  if (numbers) {
+    const scale = 10 ** (meta?.decimals ?? 2)
+    const unit = compact || numbers.length > 1 ? '' : (meta?.unit ?? '')
+    text = numbers.map((value) => String(Math.round(value * scale) / scale)).join(', ') + (unit === 'px' ? ` ${unit}` : unit)
+  } else if (node.type === 'color') {
+    swatch = hexOf(node.value)
+    text = swatch
+  } else if (node.type === 'enum') {
+    const stored = typeof node.value === 'number' ? node.value : 0
+    const options = meta?.options
+    // A layer source's values from 2 up all mean Effects & Masks.
+    const value = options === LAYER_SOURCE_OPTIONS ? Math.min(stored, 2) : stored
+    const option = options?.find((each) => each.value === value)
+    text = option ? (option.key ? t(option.key) : phrase(option.label)) : String(value)
+  } else if (node.type === 'bool') {
+    text = t(node.value === true ? 'value.on' : 'value.off')
+  } else if (node.type === 'text' || node.type === 'string') {
+    text = typeof node.value === 'string' ? node.value : ''
+  } else {
+    return null
+  }
+  return (
+    <span className="motion-prop-values motion-prop-text" title={`${name}: ${text}`} data-testid={testId}>
+      {swatch ? <span className="motion-prop-text-swatch" style={{ background: swatch }} aria-hidden="true" /> : null}
+      {text}
+    </span>
+  )
 }
 
 /** A one-line text value: commits on Enter or blur, Escape drops the typed text. */

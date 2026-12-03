@@ -240,6 +240,9 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
   }
   const openMenu = (layer: MotionLayer, at: { x: number; y: number }) => {
     if (!layer.selected) void run('layer.select', { layers: [layer.id] })
+    // A read-only document has no layer menu: its rows edit, and Open Composition and Reveal Layer
+    // Source run commands declared as changes, which the shell refuses there.
+    if (readOnly) return
     const layers = layer.selected ? selected : [layer.id]
     // The colour the menu ticks: the one every layer it acts on has (none when they differ).
     const labels = new Set(info.layers.filter((each) => layers.includes(each.id)).map((each) => each.label))
@@ -282,7 +285,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
                 .map((element) => element.closest<HTMLElement>('.motion-key'))
                 .find((element) => element != null) ??
               null
-            if (!mark || keysOf(mark).length !== 1) return
+            if (readOnly || !mark || keysOf(mark).length !== 1) return
             event.stopPropagation()
             const marked = keysOf(mark)
             void run('keyframe.select', { keys: marked, timeBase: 'comp', selectProperties: true }).then((done) => done !== null && onCommand('kit:edit-key'))
@@ -291,6 +294,8 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
             const mark = event.target instanceof Element ? event.target.closest<HTMLElement>('.motion-key') : null
             if (!mark) return
             event.preventDefault()
+            // A read-only document has no keyframe menu: its rows change the keyframes.
+            if (readOnly) return
             const marked = keysOf(mark)
             if (!marked.every((key) => selectedKeys.has(keyId(key)))) void run('keyframe.select', { keys: marked, timeBase: 'comp', selectProperties: true })
             setKeyMenu({ x: event.clientX, y: event.clientY })
@@ -392,7 +397,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
                     className="motion-row-track"
                     // A double-click on a precomp layer's bar opens its composition.
                     onDoubleClick={(event) => {
-                      if (layer.type === 'Composition' && (event.target as HTMLElement).closest('.motion-bar')) onOpenPrecomp(layer.id)
+                      if (!readOnly && layer.type === 'Composition' && (event.target as HTMLElement).closest('.motion-bar')) onOpenPrecomp(layer.id)
                     }}
                     onContextMenu={(event) => {
                       if (!(event.target as HTMLElement).closest('.motion-bar')) return
@@ -420,13 +425,18 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
           ) : hideShy ? (
             // Every layer is shy and Hide Shy Layers is on: say so, with the way to show them.
             <p className="kui-muted motion-empty" data-testid="motion-all-shy">
-              {counted(t, 'shy.allHidden', all.layers.length)}{' '}
-              <Button onClick={() => void run('comp.setSwitch', { switch: 'hideShy', value: false })} data-testid="motion-show-shy">
-                {t('shy.show')}
-              </Button>
+              {counted(t, 'shy.allHidden', all.layers.length)}
+              {readOnly ? null : (
+                <>
+                  {' '}
+                  <Button onClick={() => void run('comp.setSwitch', { switch: 'hideShy', value: false })} data-testid="motion-show-shy">
+                    {t('shy.show')}
+                  </Button>
+                </>
+              )}
             </p>
           ) : (
-            <p className="kui-muted motion-empty">{t('noLayers')}</p>
+            <p className="kui-muted motion-empty" data-testid="motion-no-layers">{t(readOnly ? 'noLayers.view' : 'noLayers')}</p>
           )}
           {gestures.marquee ? <div className="motion-marquee" style={gestures.marquee} data-testid="motion-marquee" /> : null}
           {rowDrag.drop ? <div className="motion-drop-line" style={{ top: rowDrag.drop.top }} data-testid="motion-drop-line" /> : null}

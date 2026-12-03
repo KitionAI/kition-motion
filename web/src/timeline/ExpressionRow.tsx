@@ -336,6 +336,32 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
   // What the expression makes of the property now (what renders), as `prop.get` evaluates it.
   const read = useEngineQuery<{ evaluated?: unknown }>('prop.get', { layer, path }, `${text} ${enabled} ${time}`)
   const result = shownValue(read?.evaluated)
+  if (readOnly) {
+    // A read-only document: the expression's text (to read and copy), what it makes now and why it
+    // fails; no switch, Remove, pick-whip, functions or field to type in.
+    return (
+      <div className="motion-row motion-prop-row motion-expr-row" data-failed={error ? true : undefined} data-testid={testId}>
+        <div className="motion-timeline-names motion-prop-names motion-expr-names" style={{ paddingLeft: 36 + depth * 14 }}>
+          <span className="motion-row-name kui-muted">{t('expr.label')}</span>
+        </div>
+        <div className="motion-row-track motion-expr-track">
+          <pre className="motion-expr-text" aria-label={t('expr.field', { name })} data-enabled={enabled} data-testid={`${testId}-text`}>
+            {text}
+          </pre>
+          {result !== null && !error ? (
+            <span className="motion-expr-result kui-muted" data-testid={`${testId}-result`}>
+              {t('expr.result', { value: result })}
+            </span>
+          ) : null}
+          {error ? (
+            <span className="motion-expr-error" role="alert" data-testid={`${testId}-error`}>
+              {error}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
   const commit = () => {
     caret.current = null
     // The link being written replaces the draft (the engine's text comes back with it).
