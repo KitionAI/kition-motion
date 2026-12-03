@@ -160,6 +160,12 @@ pub trait Importer: Send + Sync {
     /// A footage file's bytes are now at `path` (extracted from a template): hosts whose media
     /// layer reads from memory (the browser) register them; file-based ones need nothing.
     fn register(&self, _path: &str, _data: &[u8]) {}
+    /// What a media file holds, as a decoder sees it: container, duration, the video stream
+    /// (codec, size, frame rate, pixel format) and every audio stream (codec, sample rate,
+    /// channels), as JSON. Hosts without media decoding answer an error.
+    fn describe(&self, path: &str) -> std::result::Result<serde_json::Value, String> {
+        Err(format!("{path}: media probing is not available in this build"))
+    }
     /// An image sequence's other frames (its first was probed) are footage now: hosts whose
     /// media layer reads from memory (the browser) register them; file-based ones need nothing.
     fn add_frames(&self, _paths: &[String]) {}

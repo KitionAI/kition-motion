@@ -18,13 +18,13 @@ kition-motion-expr = { workspace = true }
 kition-motion-script = { workspace = true }
 kition-motion-export = { workspace = true }
 kition-motion-plugin = { workspace = true }
+serde_json = { workspace = true }
 
 # WebAssembly effect plug-ins run in wasmi on native builds.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 kition-motion-plugin = { workspace = true, features = ["wasm"] }
 
 [dev-dependencies]
-serde_json = { workspace = true }
 kition-motion-psd = { workspace = true }
 kition-motion-svg = { workspace = true }
 kition-motion-pdf = { workspace = true }

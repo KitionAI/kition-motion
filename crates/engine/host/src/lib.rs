@@ -18,6 +18,10 @@ impl Importer for MediaImporter {
     fn probe(&self, path: &str) -> Result<Footage, String> {
         kition_motion_media::probe(path).map_err(|e| e.to_string())
     }
+    fn describe(&self, path: &str) -> Result<serde_json::Value, String> {
+        let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+        kition_motion_media::describe_bytes(path, bytes.into()).map_err(|e| e.to_string())
+    }
 }
 
 /// Render Queue export via `kition-motion-export`: to the file system, or to `sink` (the web app
@@ -28,6 +32,26 @@ pub struct FileExporter {
 }
 
 impl Exporter for FileExporter {
+    fn wav16(&self, audio: &[f32], channels: u16, rate: u32) -> Result<Vec<u8>, String> {
+        Ok(kition_motion_export::write_wav16(audio, channels, rate))
+    }
+
+    fn export_bytes(&self, job: &ExportJob) -> Result<Vec<u8>, String> {
+        let output = Arc::new(std::sync::OnceLock::new());
+        let bytes = output.clone();
+        let path = job.path.to_owned();
+        let sink = Arc::new(move |name: &str, data: Vec<u8>| {
+            if name == path {
+                let _ = bytes.set(data);
+            }
+        });
+        FileExporter { sink: Some(sink) }.export(job, &mut |_, _| true)?;
+        Arc::into_inner(output).and_then(|cell| cell.into_inner()).ok_or_else(|| "encoder produced no output".into())
+    }
+    fn remux(&self, bytes: &[u8], container: &str) -> Result<Vec<u8>, String> {
+        kition_motion_export::remux(bytes, container).map_err(|error| error.to_string())
+    }
+
     fn formats(&self) -> Vec<OutputFormat> {
         kition_motion_export::available_formats()
     }

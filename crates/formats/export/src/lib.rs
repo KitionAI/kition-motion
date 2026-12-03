@@ -34,6 +34,9 @@
 mod encode;
 mod hevc_av1;
 mod out;
+mod remux;
+pub use kition_film_media::wav::write_wav16;
+pub use remux::remux;
 mod pipeline;
 mod webm;
 mod webm_av1;

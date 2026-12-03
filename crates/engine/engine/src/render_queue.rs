@@ -57,6 +57,18 @@ pub struct ExportResult {
 
 /// Encodes render queue items (implemented by the export layer).
 pub trait Exporter: Send + Sync {
+    /// Encode interleaved PCM samples into a 16-bit WAVE file.
+    fn wav16(&self, _audio: &[f32], _channels: u16, _rate: u32) -> Result<Vec<u8>, String> {
+        Err("WAVE encoding is unavailable".into())
+    }
+    /// Render one output to memory for a standalone media command.
+    fn export_bytes(&self, _job: &ExportJob) -> Result<Vec<u8>, String> {
+        Err("in-memory media encoding is unavailable".into())
+    }
+    /// Copy encoded audio/video packets into the requested container.
+    fn remux(&self, _bytes: &[u8], _container: &str) -> Result<Vec<u8>, String> {
+        Err("media remux is unavailable".into())
+    }
     /// Formats this build can write.
     fn formats(&self) -> Vec<OutputFormat>;
     /// Render and write one item (blocking). `progress(done, total)` returns `false` to cancel;
