@@ -38,7 +38,7 @@ fn source_movie() -> Vec<u8> {
 }
 
 /// The workspace both tests read: the generated movie, made once.
-fn workspace() {
+fn workspace() -> &'static std::path::Path {
     static ROOT: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
     let dir = ROOT.get_or_init(|| {
         let dir = std::env::temp_dir().join(format!("kition-motion-montage-{}", std::process::id()));
@@ -47,6 +47,7 @@ fn workspace() {
         dir
     });
     kition_kit::host::set_root(Some(dir.clone()));
+    dir
 }
 
 fn cuts(answer: &Value) -> Vec<(f64, f64, f64)> {
@@ -139,4 +140,23 @@ fn a_montage_names_what_it_cannot_cut() {
     assert!(error.contains("choose a shorter duration") || error.contains("60"), "{error}");
     let error = doc.execute("video.montage", json!({"footage": "missing.mp4"})).unwrap_err();
     assert!(error.contains("import"), "{error}");
+}
+
+#[test]
+fn analysis_reads_replaced_movie_bytes_at_the_same_workspace_path() {
+    let dir = workspace();
+    let mut edit = MotionDocument::create("edit.kmotion", 64, 64).unwrap();
+    let mut sample = |colour| {
+        let mut movie = MotionDocument::create("source.kmotion", 64, 64).unwrap();
+        movie.execute("comp.settings", json!({"duration":1,"frameRate":8})).unwrap();
+        movie.execute("layer.newSolid", json!({"name":"Frame","color":colour})).unwrap();
+        std::fs::write(dir.join("same.mp4"), movie.render_movie("source.mp4", &json!({"format":"mp4"})).unwrap()).unwrap();
+        edit.execute("footage.analyze", json!({"footage":"same.mp4","full":true})).unwrap()["analysis"].clone()
+    };
+    let black = sample("#000000");
+    let white = sample("#ffffff");
+    assert_ne!(black["sourceId"], white["sourceId"]);
+    assert!(black["luma"][0].as_f64().unwrap() < 0.1);
+    assert!(white["luma"][0].as_f64().unwrap() > 0.9);
+    std::fs::remove_file(dir.join("same.mp4")).unwrap();
 }

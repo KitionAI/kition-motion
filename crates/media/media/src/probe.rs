@@ -78,6 +78,32 @@ pub fn probe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<Footage> {
     Ok(footage_from_info(path, src.info()))
 }
 
+/// Stream metadata for the agent-facing file probe, in source time.
+pub fn describe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<serde_json::Value> {
+    use serde_json::json;
+
+    let size = bytes.len();
+    let src = kition_film_codecs::open_bytes(path, bytes)?;
+    let info = src.info();
+    let duration = info.duration.seconds();
+    let video = info.video.as_ref().map(|v| {
+        let fps = v.frame_rate.as_f64();
+        json!({
+            "codec": v.codec, "width": v.width, "height": v.height,
+            "frameRate": fps, "pixelFormat": v.pixel_format, "hasAlpha": v.has_alpha, "bitrate": v.bitrate,
+            "frames": (duration * fps).round() as u64,
+        })
+    });
+    let audio: Vec<_> = info
+        .audio_streams
+        .iter()
+        .map(|a| json!({"codec": a.codec, "sampleRate": a.sample_rate, "channels": a.channels, "bitsPerSample": a.bits_per_sample}))
+        .collect();
+    Ok(
+        json!({"file": path, "container": info.container, "duration": duration, "fileSize": size, "video": video, "audio": audio, "startTimecode": info.start_timecode}),
+    )
+}
+
 pub(crate) fn footage_from_info(path: &str, info: &kition_film_media::MediaInfo) -> Footage {
     let v = info.video.as_ref();
     let kind = match (info.kind, v) {

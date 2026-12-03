@@ -22,9 +22,11 @@ mod layered;
 pub use layered::vector_doc;
 mod pool;
 mod probe;
+#[cfg(target_os = "macos")]
+mod videotoolbox;
 
 pub use pool::{DEFAULT_BUDGET, MediaPool, PoolStats};
-pub use probe::{DEFAULT_SEQUENCE_RATE, probe, probe_bytes, probe_model};
+pub use probe::{DEFAULT_SEQUENCE_RATE, describe_bytes, probe, probe_bytes, probe_model};
 
 /// Errors from probing or decoding footage.
 #[derive(Debug, thiserror::Error)]

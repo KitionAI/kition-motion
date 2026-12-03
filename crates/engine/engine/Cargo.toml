@@ -11,6 +11,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+sha2 = "0.10"
 kition-motion-time = { workspace = true }
 kition-motion-geom = { workspace = true }
 kition-motion-color = { workspace = true }

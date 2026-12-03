@@ -31,3 +31,11 @@ rayon = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+kition-motion-videotoolbox = { path = "../videotoolbox" }
+kition-film-isobmff = { workspace = true }
+
+[dev-dependencies]
+kition-motion-av1enc = { workspace = true }
+kition-film-isobmff = { workspace = true }

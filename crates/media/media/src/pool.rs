@@ -508,6 +508,9 @@ impl MediaPool {
         let src = self.inner.source(&path).ok_or("the file can't be opened")?;
         let s0 = start.to_units_floor(rate as i64);
         let native = src.info().audio().map_or(rate, |a| a.sample_rate);
+        if native > 768_000 || src.info().audio().is_some_and(|a| a.channels > 64) {
+            return Err("Unsupported source audio rate or channel count".into());
+        }
         if native == 0 || rate == 0 || native == rate {
             return read_stereo(&src, s0, frames, rate);
         }
@@ -791,7 +794,71 @@ impl Inner {
     }
 }
 
+impl MediaPool {
+    /// [`FootageSource::scan`] for a movie: the times split into contiguous stretches, each
+    /// decoded in order by a decoder of its own on its own thread (one per core, at most eight),
+    /// so a long-GOP or AV1 movie is read several times faster than through the one shared
+    /// playback decoder. `None` when the footage is not a movie this can read.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn scan_movie(
+        &self,
+        footage: &Footage,
+        times: &[Tick],
+        width: u32,
+        height: u32,
+        each: &(dyn Fn(usize, Option<Arc<Image>>) + Sync),
+    ) -> Option<()> {
+        if footage.missing || !footage.has_video || footage.kind != FootageKind::Video || gif_anim::is_gif(footage) {
+            return None;
+        }
+        let path: Arc<str> = footage.path.as_str().into();
+        let bytes = self.inner.read(&path).ok()?;
+        let name = std::path::Path::new(&*path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let op = AlphaOp::of(footage);
+        let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8).min(times.len().div_ceil(24).max(1));
+        let mut order: Vec<usize> = (0..times.len()).collect();
+        #[cfg(target_os = "macos")]
+        if footage.codec.starts_with("AV1") {
+            let media_times: Option<Vec<_>> = times.iter().map(|&t| Some(kition_film_time::Tick(Inner::locate(footage, t).media_t?.0))).collect();
+            if let Some(remaining) = media_times.and_then(|t| crate::videotoolbox::scan(&bytes, &t, (width, height), each)) {
+                if remaining.is_empty() {
+                    return Some(());
+                }
+                order = remaining;
+            }
+        }
+        order.sort_by_key(|&i| times[i]);
+        let chunk = order.len().div_ceil(workers).max(1);
+        std::thread::scope(|scope| {
+            for part in order.chunks(chunk) {
+                let (bytes, name) = (bytes.clone(), name.clone());
+                scope.spawn(move || {
+                    let source = kition_film_codecs::open_bytes(&name, bytes).ok();
+                    for &i in part {
+                        let frame = source.as_ref().and_then(|src| {
+                            let media_t = Inner::locate(footage, times[i]).media_t?;
+                            let vf = src.video_frame(FrameRequest::full(kition_film_time::Tick(media_t.0))).ok()?;
+                            let img = frame_to_image_scaled(&vf, width, height).unwrap_or_else(|| frame_to_image_in(&vf, op, Vec::new()));
+                            Some(Arc::new(img))
+                        });
+                        each(i, frame);
+                    }
+                });
+            }
+        });
+        Some(())
+    }
+}
+
 impl FootageSource for MediaPool {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn scan(&self, item: ItemId, footage: &Footage, times: &[Tick], width: u32, height: u32, each: &(dyn Fn(usize, Option<Arc<Image>>) + Sync)) {
+        if self.scan_movie(footage, times, width, height, each).is_none() {
+            for (i, t) in times.iter().enumerate() {
+                each(i, self.frame_at_size(item, footage, *t, width, height));
+            }
+        }
+    }
     fn set_conform_folder(&self, folder: Option<std::path::PathBuf>) {
         MediaPool::set_conform_folder(self, folder);
     }
@@ -838,6 +905,10 @@ impl FootageSource for MediaPool {
         }
         let path = loc.key.path.clone();
         crate::exr_channels::cached(&path, || self.inner.read(&path).ok())
+    }
+
+    fn audio_checked(&self, _item: ItemId, footage: &Footage, start: Tick, frames: usize, rate: u32) -> std::result::Result<Vec<f32>, String> {
+        self.try_decode_audio(footage, start, frames, rate)
     }
 
     fn audio(&self, _item: ItemId, footage: &Footage, t: Tick, frames: usize, rate: u32) -> Option<Vec<f32>> {

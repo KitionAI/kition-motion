@@ -50,11 +50,25 @@ pub trait FootageSource: Send + Sync {
     fn frame_at_size(&self, item: ItemId, footage: &Footage, t: Tick, _width: u32, _height: u32) -> Option<Arc<Image>> {
         self.frame(item, footage, t)
     }
+    /// The frames of `item` at many source times `times`, for analysis (shot changes, picture
+    /// measures): `each(i, frame)` for `times[i]`, in any order and from any thread, each frame at
+    /// most `width` × `height` when the source can make it smaller. Frames do not enter the
+    /// playback cache. Sources that can decode stretches of a movie side by side do (see
+    /// `kition-motion-media`); this default reads the frames one by one.
+    fn scan(&self, item: ItemId, footage: &Footage, times: &[Tick], width: u32, height: u32, each: &(dyn Fn(usize, Option<Arc<Image>>) + Sync)) {
+        for (i, t) in times.iter().enumerate() {
+            each(i, self.frame_at_size(item, footage, *t, width, height));
+        }
+    }
     /// `frames` interleaved stereo sample frames of `item`'s audio from source time `t` at
     /// `rate` Hz (`None` when unavailable). The first sample is `t.to_units_floor(rate)`;
     /// a sample boundary uses the earliest representable tick that selects that sample.
     fn audio(&self, _item: ItemId, _footage: &Footage, _t: Tick, _frames: usize, _rate: u32) -> Option<Vec<f32>> {
         None
+    }
+    /// Read samples for analysis, where a decoder failure must be reported to the caller.
+    fn audio_checked(&self, item: ItemId, footage: &Footage, start: Tick, frames: usize, rate: u32) -> Result<Vec<f32>, String> {
+        self.audio(item, footage, start, frames, rate).ok_or_else(|| format!("Cannot decode audio from {}", footage.path))
     }
     /// Auxiliary 3D channels of `item` at source time `t` (multi-layer OpenEXR: depth, IDs,
     /// Cryptomatte, any named channel), with `scale` relative to the file's pixels. `None` when
