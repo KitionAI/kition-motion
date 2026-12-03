@@ -1107,7 +1107,8 @@ impl Builder<'_> {
     /// fitted into `width` × `height` and broken between phrases.
     fn copy(&mut self, name: &str, text: &str, y: f64, size: f64, box_: [f64; 2], start: f64, end: f64) -> Result<(u64, TextDoc)> {
         let (w, h) = (self.comp.width as f64, self.comp.height as f64);
-        let (font, style) = video_font(text, true, false)?;
+        // Bold body faces: lighter display weights read faint over moving footage.
+        let (font, style) = video_font(text, false, false)?;
         let doc = TextDoc {
             text: text.into(),
             font: font.into(),
