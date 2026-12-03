@@ -122,7 +122,7 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
     // Captions and the title are editable text; a second call replaces the edit, faster.
     let layers = |doc: &mut MotionDocument| doc.execute("comp.info", json!({})).unwrap()["layers"].as_array().unwrap().len();
     let before = layers(&mut doc);
-    let faster = doc.execute("video.montage", json!({"footage": "source.mp4", "duration": 6, "pace": "fast", "captions": ["换一句"]})).unwrap();
+    let faster = doc.execute("video.montage", json!({"file": "source.mp4", "duration": 6, "pace": "fast", "captions": ["换一句"]})).unwrap();
     assert!(cuts(&faster).len() > pieces.len(), "fast cuts more often");
     assert!(layers(&mut doc) <= before + cuts(&faster).len());
     let text = doc.save(None).unwrap();
@@ -158,5 +158,13 @@ fn analysis_reads_replaced_movie_bytes_at_the_same_workspace_path() {
     assert_ne!(black["sourceId"], white["sourceId"]);
     assert!(black["luma"][0].as_f64().unwrap() < 0.1);
     assert!(white["luma"][0].as_f64().unwrap() > 0.9);
+    let by_file = |analysis: &Value| json!({"file":"same.mp4","analysis":analysis,"full":true});
+    let mut marked = white.clone();
+    marked["dark"] = json!(123);
+    let reused = edit.execute("footage.analyze", by_file(&marked)).unwrap();
+    assert_eq!(reused["skipped"]["darkFrames"], 123, "the matching handoff supplied the measurements");
+    let refreshed = edit.execute("footage.analyze", by_file(&black)).unwrap();
+    assert_eq!(refreshed["analysis"], white, "an old handoff cannot survive replacement at the same path");
+    assert!(edit.execute("footage.analyze", json!({"file":"same.mp4","footage":1})).is_err());
     std::fs::remove_file(dir.join("same.mp4")).unwrap();
 }

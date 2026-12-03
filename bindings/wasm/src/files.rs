@@ -26,6 +26,8 @@ pub const FILES: &[FileParam] = &[
     FileParam::write("file.save", "path", &[]),
     FileParam::create("file.saveAs", "path", &[]),
     FileParam::read("file.import", "path", IMPORTABLE),
+    FileParam::read("footage.analyze", "file", IMPORTABLE),
+    FileParam::read("video.montage", "file", IMPORTABLE),
     FileParam::read("media.probe", "file", &[]),
     FileParam::read("media.audioReport", "file", &[]),
     FileParam::read("media.contactSheet", "file", &[]),

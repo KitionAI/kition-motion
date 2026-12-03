@@ -459,7 +459,13 @@ fn analysis_source(s: &Session, footage: &Footage) -> Option<AnalysisSource> {
 }
 
 /// The analysis of the current workspace bytes, including files replaced since import.
-fn analysis(s: &Session, footage: &Footage, source: Option<AnalysisSource>) -> Result<Arc<Analysis>> {
+fn analysis(s: &Session, footage: &Footage, supplied: Option<Analysis>) -> Result<Arc<Analysis>> {
+    let source = analysis_source(s, footage);
+    if let Some(a) = supplied
+        && source.as_ref().is_some_and(|src| a.matches(src, footage))
+    {
+        return Ok(Arc::new(a));
+    }
     let workspace = Arc::downgrade(&s.services);
     if let Some(source) = &source {
         let c = cache().lock().unwrap_or_else(|e| e.into_inner());
@@ -753,7 +759,6 @@ enum CaptionIn {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MontageIn {
-    footage: Option<Value>,
     duration: Option<f64>,
     #[serde(default)]
     pace: Pace,
@@ -776,7 +781,13 @@ struct MontageIn {
 
 /// The footage item `p.footage` names (an item id, or a path or name, imported when the
 /// project does not have it yet); without one, the only movie in the project.
-fn footage_item(s: &mut Session, footage: Option<&Value>, cmd: &str, import: bool) -> Result<(Option<ItemId>, Footage)> {
+fn footage_item(s: &mut Session, params: &Value, cmd: &str, import: bool) -> Result<(Option<ItemId>, Footage)> {
+    let footage = match params.get("file") {
+        None => params.get("footage"),
+        Some(_) if params.get("footage").is_some() => return Err(bad(cmd, "Give one source in footage or file.")),
+        Some(file) if file.is_string() => Some(file),
+        Some(_) => return Err(bad(cmd, "file must be a workspace path")),
+    };
     let movie = |f: &Footage| f.has_video && !f.missing && f.duration > Tick::ZERO;
     let find = |s: &Session, path: &str| {
         s.project.items.values().find_map(|i| match &i.kind {
@@ -827,8 +838,9 @@ fn footage_item(s: &mut Session, footage: Option<&Value>, cmd: &str, import: boo
 }
 
 fn analyze(s: &mut Session, p: &Value) -> Result<Value> {
-    let (item, footage) = footage_item(s, p.get("footage"), ANALYZE, false)?;
-    let a = analysis(s, &footage, analysis_source(s, &footage))?;
+    let (item, footage) = footage_item(s, p, ANALYZE, false)?;
+    let supplied: Option<Analysis> = serde_json::from_value(p["analysis"].clone()).map_err(|e| bad(ANALYZE, e.to_string()))?;
+    let a = analysis(s, &footage, supplied)?;
     // Framed for the active composition, when there is one.
     let visible = comp_id(s, p).ok().and_then(|c| s.project.comp(c)).map_or(1., |c| {
         ((c.width as f64 / c.height.max(1) as f64) / (footage.width as f64 * footage.pixel_aspect / footage.height.max(1) as f64)).min(1.)
@@ -1264,13 +1276,9 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let cid = comp_id(s, p)?;
-    let (item, footage) = footage_item(s, opt.footage.as_ref(), MONTAGE, true)?;
+    let (item, footage) = footage_item(s, p, MONTAGE, true)?;
     let item = item.ok_or_else(|| bad(MONTAGE, "The footage is not in the project"))?;
-    let source = analysis_source(s, &footage);
-    let a = match opt.analysis {
-        Some(a) if source.as_ref().is_some_and(|src| a.matches(src, &footage)) => Arc::new(a),
-        _ => analysis(s, &footage, source)?,
-    };
+    let a = analysis(s, &footage, opt.analysis)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let mut warnings: Vec<String> = vec![];
     if length > a.duration - 0.1 {
@@ -1482,7 +1490,9 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
             "cuts": receipt_clips,
             "captions": receipt_captions,
             "title": title_id,
+            "titleText": title,
             "end": end_id,
+            "endText": end_text,
             "skipped": {"darkFrames": analysis_ref.dark, "cardFrames": analysis_ref.cards},
         });
         if !warnings.is_empty() {
@@ -1494,13 +1504,13 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!("footage.analyze", "Analyze Footage", "{footage?: path | item id, full?: bool}", analyze),
+        query!("footage.analyze", "Analyze Footage", "{footage?: path | item id, file?: path, full?: bool, analysis?: object}", analyze),
         cmd!(
             "video.montage",
             "Compose Footage Montage",
             [],
             None,
-            "{comp?, footage?: path | item id, duration?: seconds (15), pace?: slow|medium|fast, beatsPerCut?: 1-8, captions?: [string | {text, at?, duration?}], title?: string, end?: string, musicFrom?: source seconds, ranges?: [[from, to]], avoid?: [[from, to]], push?: bool, replace?: bool, analysis?: object}",
+            "{comp?, footage?: path | item id, file?: path, duration?: seconds (15), pace?: slow|medium|fast, beatsPerCut?: 1-8, captions?: [string | {text, at?, duration?}], title?: string, end?: string, musicFrom?: source seconds, ranges?: [[from, to]], avoid?: [[from, to]], push?: bool, replace?: bool, analysis?: object}",
             always,
             montage
         ),
