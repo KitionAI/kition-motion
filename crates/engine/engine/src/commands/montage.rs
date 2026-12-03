@@ -88,6 +88,32 @@ pub(crate) struct Analysis {
     cards: usize,
 }
 
+impl Analysis {
+    /// Accept a transferred analysis only when its source and parallel sample series match.
+    fn matches(&self, source: &AnalysisSource, footage: &Footage) -> bool {
+        let count = self.luma.len();
+        self.version == VERSION
+            && self.source_id.as_ref() == Some(&source.id)
+            && self.path == footage.path
+            && (self.duration - footage.duration.seconds()).abs() < 0.001
+            && (0.5..=LONGEST).contains(&self.duration)
+            && self.step >= 0.25
+            && count == ((self.duration / self.step).floor() as usize).max(1)
+            && [
+                self.contrast.len(),
+                self.colour.len(),
+                self.detail.len(),
+                self.change.len(),
+                self.flat.len(),
+                self.profile.len(),
+                self.skin.len(),
+                self.glyphs.len(),
+            ]
+            .into_iter()
+            .all(|len| len == count)
+    }
+}
+
 pub(super) fn round3(v: f32) -> f32 {
     (v * 1000.).round() / 1000.
 }
@@ -1242,7 +1268,7 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
     let item = item.ok_or_else(|| bad(MONTAGE, "The footage is not in the project"))?;
     let source = analysis_source(s, &footage);
     let a = match opt.analysis {
-        Some(a) if a.version == VERSION && source.as_ref().is_some_and(|src| Some(&src.id) == a.source_id.as_ref()) => Arc::new(a),
+        Some(a) if source.as_ref().is_some_and(|src| a.matches(src, &footage)) => Arc::new(a),
         _ => analysis(s, &footage, source)?,
     };
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
