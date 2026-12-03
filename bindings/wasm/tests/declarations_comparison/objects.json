@@ -15603,5 +15603,22 @@
   "host": false,
   "evidence": "Reads composition dimensions, duration and layer membership to insert measured scene layers.",
   "note": "The composition is selected by the current part."
+ },
+ {
+  "id": "video/2",
+  "command": "video.montage",
+  "path": "montage",
+  "params": {
+   "footage": "clip.mp4"
+  },
+  "target": "none",
+  "comp": "fields",
+  "layers": true,
+  "items": false,
+  "project": false,
+  "queue": false,
+  "host": false,
+  "evidence": "Reads composition dimensions, duration, frame rate, layer membership and which layers it generated, to replace them with cut footage, caption and soundtrack layers.",
+  "note": "The composition is selected by the current part; the movie is read through lent files."
  }
 ]

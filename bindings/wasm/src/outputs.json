@@ -5042,5 +5042,47 @@
    }
   },
   "type": "object"
+ },
+ "footage.analyze": {
+  "additionalProperties": true,
+  "properties": {
+   "analysis": {
+    "type": "json"
+   },
+   "codec": {
+    "type": "string"
+   },
+   "duration": {
+    "type": "number"
+   },
+   "footage": {
+    "type": "string"
+   },
+   "hasAudio": {
+    "type": "boolean"
+   },
+   "item": {
+    "type": "json"
+   },
+   "music": {
+    "type": "json"
+   },
+   "shots": {
+    "items": {
+     "type": "json"
+    },
+    "type": "array"
+   },
+   "size": {
+    "items": {
+     "type": "integer"
+    },
+    "type": "array"
+   },
+   "skipped": {
+    "type": "json"
+   }
+  },
+  "type": "object"
  }
 }

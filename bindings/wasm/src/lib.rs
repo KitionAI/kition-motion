@@ -995,8 +995,8 @@ const EXPORT_SCHEMA: &str = r##"{
 }"##;
 
 /// Commands a headless kit (`kition-motion`) offers the agent although a parameter names a file:
-/// Imports read through lent files. Export and Save a Copy return bytes and refuse an agent's raw path.
-pub const SANDBOXED: &[&str] = &["file.import", "animation.applyRecentPreset", EXPORT, "file.saveCopy"];
+/// Imports and footage edits (`footage.analyze`, `video.montage`) read through lent files. Export and Save a Copy return bytes and refuse an agent's raw path.
+pub const SANDBOXED: &[&str] = &["file.import", "animation.applyRecentPreset", EXPORT, "file.saveCopy", "footage.analyze", "video.montage"];
 
 /// Every effect's name, the keywords of `effect.apply` (KHP command keywords): an agent's search
 /// for `gradient ramp` or `blur` finds the command the effect is a parameter of (agents

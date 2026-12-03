@@ -39,6 +39,7 @@ pub mod markers;
 mod mask;
 pub mod mask_interp;
 pub(crate) mod model3d;
+mod montage;
 pub mod paint;
 pub mod panels_cmds;
 pub(crate) mod path_nulls;
@@ -149,6 +150,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(edit::specs());
         v.extend(comp::specs());
         v.extend(video::specs());
+        v.extend(montage::specs());
         v.extend(layer::specs());
         v.extend(styles::specs());
         v.extend(three_d::specs());

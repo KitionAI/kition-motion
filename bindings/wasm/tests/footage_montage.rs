@@ -1,0 +1,142 @@
+//! `video.montage` on generated footage: patterned shots with a black shot and a plain white card
+//! between them, over a procedural score with a steady 120 BPM beat. The edit cuts on the beat,
+//! never shows the black shot or the card, covers the vertical frame and keeps the music playing.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+
+use kition_kit::KitDocument;
+use kition_motion_kit::MotionDocument;
+use serde_json::{Value, json};
+
+/// Seconds of each generated shot, and which shots are the black one and the card.
+const SHOT: f64 = 2.0;
+const BLACK: usize = 3;
+const CARD: usize = 6;
+
+fn source_movie() -> Vec<u8> {
+    let mut doc = MotionDocument::create("source.kmotion", 320, 180).unwrap();
+    doc.execute("comp.settings", json!({"frameRate": 24, "duration": 20})).unwrap();
+    // Neighbouring shots differ in brightness as well as colour.
+    let colours = ["#c0392b", "#9fd3f0", "#2e7d32", "#000000", "#f2c14e", "#4a2a7a", "#f4f4f2", "#7fe0d0", "#8e1d50", "#d8e86a"];
+    for (i, colour) in colours.iter().enumerate() {
+        let made = doc.execute("layer.newSolid", json!({"name": format!("Shot {i}"), "color": colour})).unwrap();
+        let layer = made["layer"].as_u64().or_else(|| made["id"].as_u64()).unwrap();
+        doc.execute("layer.timing", json!({"layers": [layer], "start": 0, "in": i as f64 * SHOT, "out": (i + 1) as f64 * SHOT})).unwrap();
+        if i != BLACK && i != CARD {
+            // A pattern of its own, so each shot has texture and its own colours.
+            let cell = 10. + 6. * i as f64;
+            doc.execute(
+                "effect.apply",
+                json!({"layers": [layer], "effect": "ec.generate.checkerboard", "params": {"width": cell, "height": cell, "color": "#ffe6c8", "opacity": 55, "blendingMode": 1}}),
+            )
+            .unwrap();
+        }
+    }
+    let made = doc.execute("layer.newNull", json!({"name": "Score"})).unwrap();
+    let score = made["layer"].as_u64().or_else(|| made["id"].as_u64()).unwrap();
+    doc.execute("effect.apply", json!({"layers": [score], "effect": "ec.audio.score", "params": {"bpm": 120, "length": 20}})).unwrap();
+    doc.render_movie("source.mp4", &json!({"format": "mp4"})).unwrap()
+}
+
+/// The workspace both tests read: the generated movie, made once.
+fn workspace() {
+    static ROOT: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    let dir = ROOT.get_or_init(|| {
+        let dir = std::env::temp_dir().join(format!("kition-motion-montage-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("source.mp4"), source_movie()).unwrap();
+        dir
+    });
+    kition_kit::host::set_root(Some(dir.clone()));
+}
+
+fn cuts(answer: &Value) -> Vec<(f64, f64, f64)> {
+    answer["cuts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| (c["start"].as_f64().unwrap(), c["duration"].as_f64().unwrap(), c["source"].as_f64().unwrap()))
+        .collect()
+}
+
+#[test]
+fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
+    workspace();
+    let mut doc = MotionDocument::create("edit.kmotion", 180, 320).unwrap();
+    doc.execute("comp.settings", json!({"frameRate": 30, "duration": 6})).unwrap();
+
+    let analysis = doc.execute("footage.analyze", json!({"footage": "source.mp4"})).unwrap();
+    assert!(analysis["skipped"]["darkFrames"].as_u64().unwrap() >= 4, "{analysis}");
+    assert!(analysis["skipped"]["cardFrames"].as_u64().unwrap() >= 4, "{analysis}");
+    let bpm = analysis["music"]["bpm"].as_f64().unwrap();
+    assert!((bpm - 120.).abs() < 3., "tempo {bpm}");
+
+    let answer =
+        doc.execute("video.montage", json!({"footage": "source.mp4", "duration": 6, "title": "开场", "captions": ["你的名字是？"]})).unwrap();
+    assert_eq!(doc.execute("comp.info", json!({})).unwrap()["duration"], 6.0);
+    let music = answer["music"]["from"].as_f64().unwrap();
+    let pieces = cuts(&answer);
+    assert!(pieces.len() >= 3, "{answer}");
+    for (start, duration, source) in &pieces {
+        // Every cut lands on the score's beat grid (a frame's leeway).
+        let beat = (start + music) / 0.5;
+        assert!((beat - beat.round()).abs() * 0.5 < 0.045, "cut at {start} is off the beat ({answer})");
+        // No piece shows the black shot, the card, or a shot change.
+        let shot = (source / SHOT).floor() as usize;
+        assert!(shot != BLACK && shot != CARD, "piece from {source} s shows the black shot or the card");
+        assert_eq!(((source + duration - 0.01) / SHOT).floor() as usize, shot, "piece from {source} s runs over a cut ({answer} / {analysis})");
+    }
+    // The pieces tile the edit.
+    let end = pieces.last().map(|(s, d, _)| s + d).unwrap();
+    assert!((end - 6.).abs() < 1e-6);
+    for pair in pieces.windows(2) {
+        assert!((pair[0].0 + pair[0].1 - pair[1].0).abs() < 1e-6);
+    }
+
+    // The crop covers the vertical frame (no bars) and the music plays throughout.
+    for t in [0.2, 1.7, 3.3, 5.5] {
+        doc.execute("time.set", json!({"time": t})).unwrap();
+        let px = doc.render(0., 0., 1., 180, 320).unwrap();
+        if let Some(dir) = std::env::var_os("MONTAGE_TEST_FRAMES") {
+            image::RgbaImage::from_raw(180, 320, px.clone()).unwrap().save(std::path::Path::new(&dir).join(format!("frame-{t}.png"))).unwrap();
+        }
+        // A bar would be an all-black strip along an edge.
+        let strip = |pixels: Vec<(usize, usize)>| {
+            pixels.iter().map(|(x, y)| px[(y * 180 + x) * 4..(y * 180 + x) * 4 + 3].iter().map(|v| *v as u32).sum::<u32>()).sum::<u32>()
+                / pixels.len() as u32
+        };
+        for (name, edge) in [
+            ("top", (0..180).map(|x| (x, 1)).collect::<Vec<_>>()),
+            ("bottom", (0..180).map(|x| (x, 318)).collect()),
+            ("left", (0..320).map(|y| (1, y)).collect()),
+            ("right", (0..320).map(|y| (178, y)).collect()),
+        ] {
+            assert!(strip(edge) > 40, "a black bar along the {name} edge at {t} s");
+        }
+    }
+    // Levels are read once per mixed block, so mix in short blocks as playback and export do.
+    let peaks: Vec<f32> =
+        (0..12).map(|k| doc.mix_audio(k as f64 * 0.5, 0.5, 24000).unwrap().iter().copied().map(f32::abs).fold(0., f32::max)).collect();
+    assert!(peaks.iter().all(|p| *p > 0.02), "a silent half second in the soundtrack: {peaks:?}");
+
+    // Captions and the title are editable text; a second call replaces the edit, faster.
+    let layers = |doc: &mut MotionDocument| doc.execute("comp.info", json!({})).unwrap()["layers"].as_array().unwrap().len();
+    let before = layers(&mut doc);
+    let faster = doc.execute("video.montage", json!({"footage": "source.mp4", "duration": 6, "pace": "fast", "captions": ["换一句"]})).unwrap();
+    assert!(cuts(&faster).len() > pieces.len(), "fast cuts more often");
+    assert!(layers(&mut doc) <= before + cuts(&faster).len());
+    let text = doc.save(None).unwrap();
+    let text = String::from_utf8_lossy(&text);
+    assert!(text.contains("换一句") && !text.contains("你的名字是？"));
+    let movie = doc.render_movie("edit.mp4", &json!({"format": "mp4"})).unwrap();
+    assert!(movie.windows(4).any(|w| w == b"avc1") && movie.windows(4).any(|w| w == b"mp4a"));
+}
+
+#[test]
+fn a_montage_names_what_it_cannot_cut() {
+    workspace();
+    let mut doc = MotionDocument::create("short.kmotion", 180, 320).unwrap();
+    let error = doc.execute("video.montage", json!({"footage": "source.mp4", "duration": 60})).unwrap_err();
+    assert!(error.contains("choose a shorter duration") || error.contains("60"), "{error}");
+    let error = doc.execute("video.montage", json!({"footage": "missing.mp4"})).unwrap_err();
+    assert!(error.contains("import"), "{error}");
+}

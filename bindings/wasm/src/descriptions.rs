@@ -717,6 +717,12 @@ pub fn description(id: &str) -> &'static str {
         "video.scene" => {
             "Compose one editable hook, title, list, stat, quote, cta, outro, burst or panels scene at start (seconds). Supply text, optional subtitle, items and theme (midnight, paper, signal, anime or warm)."
         }
+        "footage.analyze" => {
+            "Reads a movie in the workspace (`footage`: its path, or a footage item id) without changing the project: its shots (with the usable part of each, a score, whether people are in frame and whether text is burned into the picture), the black frames and plain title cards it skips, and the stretch of its soundtrack with the clearest beat. `full: true` adds the whole analysis, which video.montage accepts as `analysis`."
+        }
+        "video.montage" => {
+            "Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom` to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` seconds (15), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[from, to]] source seconds. Rebuilds its own layers on each call; answers the cuts, captions and music stretch."
+        }
         "video.storyboard" => {
             "Create a beat-timed short video with a generated soundtrack from scenes [{component,text,subtitle?,items?,accent?,duration?}], theme (midnight, paper, signal, anime or warm), bpm, total duration in seconds and an optional corner tag. Scene timing is fitted to the reading time and the total; `warnings` lists each change. Returns editable headline ids. Set replace to rebuild generated scenes."
         }

@@ -132,10 +132,10 @@ enum Figure {
     Ellipse([f64; 2]),
     Star { points: f64, outer: f64, inner: f64 },
 }
-fn color(rgb: u32) -> [f64; 4] {
+pub(super) fn color(rgb: u32) -> [f64; 4] {
     [((rgb >> 16) & 255) as f64 / 255., ((rgb >> 8) & 255) as f64 / 255., (rgb & 255) as f64 / 255., 1.]
 }
-fn tick(t: f64) -> Tick {
+pub(super) fn tick(t: f64) -> Tick {
     Tick::from_seconds_f64(t)
 }
 
@@ -389,7 +389,7 @@ impl Frame<'_> {
         let (font, style) = video_font(copy, headline, name == "Subtitle")?;
         // After the camera's push (up to 114 %), copy keeps side margins of at least 8 % of the width.
         let width = w * if item { 0.52 } else { 0.72 };
-        let mut doc = TextDoc {
+        let doc = TextDoc {
             text: copy.into(),
             font: font.into(),
             size,
@@ -399,31 +399,8 @@ impl Frame<'_> {
             box_size: Some([width, h * height]),
             ..Default::default()
         };
-        // Measure the actual wrapped outlines, including font fallback and explicit newlines.
-        loop {
-            let bounds = layout_doc(&doc).bounds;
-            if bounds[2] - bounds[0] <= width + 1. && bounds[3] - bounds[1] <= h * height {
-                break;
-            }
-            doc.size *= 0.90;
-            if doc.size < w.min(h) * 0.033 {
-                return Err(bad(SCENE, format!("Shorten the copy for {name} to fit the safe area.")));
-            }
-        }
-        let fitted = doc.clone();
-        balance_lines(&mut doc, width);
-        // Type up to a fifth smaller is better than a word split across lines.
-        for step in 1..=2 {
-            if wrap_score(&layout_doc(&doc)).1 == 0 {
-                break;
-            }
-            let mut smaller = fitted.clone();
-            smaller.size *= 0.9f64.powi(step);
-            balance_lines(&mut smaller, width);
-            if wrap_score(&layout_doc(&smaller)).1 == 0 {
-                doc = smaller;
-            }
-        }
+        let doc = fit_copy(doc, width, h * height, w.min(h) * 0.033)
+            .ok_or_else(|| bad(SCENE, format!("Shorten the copy for {name} to fit the safe area.")))?;
         let bounds = layout_doc(&doc).bounds;
         let mut layer = self.layer(name, LayerSource::Text, delay);
         let middle = [(bounds[2] + bounds[0]) * 0.5, (bounds[3] + bounds[1]) * 0.5];
@@ -1133,7 +1110,39 @@ fn balance_lines(doc: &mut TextDoc, width: f64) {
     doc.box_size = Some([best.2, height]);
 }
 
-fn video_font(copy: &str, headline: bool, subtitle: bool) -> Result<(&'static str, &'static str)> {
+/// Shrinks `doc` (its box `width` × `height`) until its wrapped outlines fit, then balances its
+/// lines (see [`balance_lines`]); type up to a fifth smaller is preferred to a word split across
+/// lines. `None` when the copy needs type smaller than `min_size`.
+pub(super) fn fit_copy(mut doc: TextDoc, width: f64, height: f64, min_size: f64) -> Option<TextDoc> {
+    // Measure the actual wrapped outlines, including font fallback and explicit newlines.
+    loop {
+        let bounds = layout_doc(&doc).bounds;
+        if bounds[2] - bounds[0] <= width + 1. && bounds[3] - bounds[1] <= height {
+            break;
+        }
+        doc.size *= 0.90;
+        if doc.size < min_size {
+            return None;
+        }
+    }
+    let fitted = doc.clone();
+    balance_lines(&mut doc, width);
+    // Type up to a fifth smaller is better than a word split across lines.
+    for step in 1..=2 {
+        if wrap_score(&layout_doc(&doc)).1 == 0 {
+            break;
+        }
+        let mut smaller = fitted.clone();
+        smaller.size *= 0.9f64.powi(step);
+        balance_lines(&mut smaller, width);
+        if wrap_score(&layout_doc(&smaller)).1 == 0 {
+            doc = smaller;
+        }
+    }
+    Some(doc)
+}
+
+pub(super) fn video_font(copy: &str, headline: bool, subtitle: bool) -> Result<(&'static str, &'static str)> {
     use kition_motion_text::{fonts::face, resolve};
     if !copy.chars().any(|c| matches!(c as u32, 0x3400..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x323af)) {
         return Ok(("Inter", if subtitle { "Regular" } else { "Bold" }));
@@ -1150,7 +1159,7 @@ fn video_font(copy: &str, headline: bool, subtitle: bool) -> Result<(&'static st
     Err(bad(SCENE, "The bundled Chinese faces cannot cover the entire line. Replace the unsupported characters."))
 }
 
-fn animate(layer: &mut Layer, path: &str, from: Kv, to: Kv, seconds: f64) {
+pub(super) fn animate(layer: &mut Layer, path: &str, from: Kv, to: Kv, seconds: f64) {
     if let Some(p) = layer.props.prop_mut(path) {
         p.value = to.clone();
         p.keys = vec![Keyframe::new(Tick::ZERO, from).eased(), Keyframe::new(tick(seconds), to).eased()];
