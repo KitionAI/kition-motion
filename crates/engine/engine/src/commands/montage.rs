@@ -1052,27 +1052,24 @@ fn assign(list: &[Shot], grid: &[f64], per_cut: usize, length: f64, hold_opener:
     let holds = |i: usize| ((room(i) / unit + 0.02).floor() as usize).min(per_cut);
     // (shot, grid steps, where in the shot's usable part: 0 start … 1 end).
     let mut chosen: Vec<(usize, usize, f64)> = vec![];
-    // Shots without lettering that hold a whole cut first, then a second stretch of the long ones,
-    // then shorter strong shots (a beat or two), and shots with lettering only when nothing else is
-    // left.
     let clean = |i: usize| list[i].framing.is_none_or(|f| f.glyphs <= LETTERING);
-    let add = |chosen: &mut Vec<(usize, usize, f64)>, least: usize, any: bool| {
+    let add = |chosen: &mut Vec<(usize, usize, f64)>, least: usize, eligible: &dyn Fn(usize) -> bool| {
         for &i in &order {
             if chosen.iter().map(|c| c.1).sum::<usize>() >= steps {
                 break;
             }
-            if i != closing && holds(i) >= least && (any || clean(i)) && !chosen.iter().any(|c| c.0 == i) {
+            if i != closing && holds(i) >= least && eligible(i) && !chosen.iter().any(|c| c.0 == i) {
                 chosen.push((i, holds(i), 0.5));
             }
         }
     };
-    let twice = |chosen: &mut Vec<(usize, usize, f64)>, any: bool| {
+    let twice = |chosen: &mut Vec<(usize, usize, f64)>, least: usize, eligible: &dyn Fn(usize) -> bool| {
         for &i in &order {
             if chosen.iter().map(|c| c.1).sum::<usize>() >= steps {
                 break;
             }
             let k = ((room(i) / unit + 0.02).floor() as usize / 2).min(per_cut);
-            if i != closing && k >= if any { 1 } else { per_cut } && (any || clean(i)) && chosen.iter().filter(|c| c.0 == i).count() == 1 {
+            if i != closing && k >= least && eligible(i) && chosen.iter().filter(|c| c.0 == i).count() == 1 {
                 if let Some(first) = chosen.iter_mut().find(|c| c.0 == i) {
                     first.1 = first.1.min(k);
                     first.2 = 0.;
@@ -1081,12 +1078,18 @@ fn assign(list: &[Shot], grid: &[f64], per_cut: usize, length: f64, hold_opener:
             }
         }
     };
-    add(&mut chosen, per_cut, false);
-    twice(&mut chosen, false);
-    add(&mut chosen, per_cut.div_ceil(2), false);
-    add(&mut chosen, 1, false);
-    add(&mut chosen, 1, true);
-    twice(&mut chosen, true);
+    // A short character or scenic shot can fill one beat. Try those, and disjoint stretches
+    // of the strongest long shots, before using low-interest inserts solely for their length.
+    let best = order.iter().copied().filter(|&i| clean(i)).map(|i| list[i].score).fold(0., f64::max);
+    let preferred = |i: usize| clean(i) && list[i].score >= best * 0.60;
+    for eligible in [&preferred as &dyn Fn(usize) -> bool, &clean] {
+        add(&mut chosen, per_cut, eligible);
+        add(&mut chosen, per_cut.div_ceil(2), eligible);
+        add(&mut chosen, 1, eligible);
+        twice(&mut chosen, 1, eligible);
+    }
+    add(&mut chosen, 1, &|_| true);
+    twice(&mut chosen, 1, &|_| true);
     let filled: usize = chosen.iter().map(|c| c.1).sum();
     if filled < steps {
         return Err(format!(
