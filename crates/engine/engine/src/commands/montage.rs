@@ -1459,6 +1459,80 @@ impl Builder<'_> {
     }
 }
 
+/// Refine the usable takes in a portrait edit at playback cadence. A cut inside an
+/// existing source shot can disappear in the full-width thumbnail but fill the crop.
+fn stable_takes(s: &Session, item: ItemId, footage: &Footage, list: &mut [Shot], visible: f64, length: f64) {
+    let fps = footage.frame_rate.as_f64().clamp(1., 30.);
+    let total: f64 = list.iter().filter_map(|shot| shot.usable).map(|(a, b)| b - a).sum();
+    // Keep the extra pass bounded for long sources. Inspect the most useful shots first.
+    let mut order: Vec<_> = (0..list.len()).filter(|&i| list[i].usable.is_some()).collect();
+    order.sort_by(|&a, &b| list[b].score.total_cmp(&list[a].score));
+    let mut budget = (length * 8. * fps).min(5400.) as usize;
+    let mut windows = Vec::new();
+    let mut times = Vec::new();
+    for i in order {
+        let Some((a, b)) = list[i].usable else { continue };
+        let span = if total * fps <= budget as f64 { b - a } else { (b - a).min(length) };
+        let n = (span * fps).floor() as usize;
+        if n < 5 || n > budget {
+            continue;
+        }
+        budget -= n;
+        let start = (a + b - span) * 0.5;
+        let offset = times.len();
+        windows.push((i, offset, n, start, span));
+        let centre = list[i].framing.map_or(0.5, |f| f.centre);
+        times.extend((0..n).map(|k| (Tick::from_seconds_f64(start + (k as f64 + 0.25) / fps), centre)));
+    }
+    if times.is_empty() {
+        return;
+    }
+    let slots: Vec<_> = times.iter().map(|_| Mutex::new(None)).collect();
+    let ticks: Vec<_> = times.iter().map(|(t, _)| *t).collect();
+    // Decoders expect source times in order, including across shot boundaries.
+    let mut sequence: Vec<_> = (0..ticks.len()).collect();
+    sequence.sort_by_key(|&i| ticks[i]);
+    let ordered: Vec<_> = sequence.iter().map(|&i| ticks[i]).collect();
+    s.footage.scan(item, footage, &ordered, 128, 72, &|j, frame| {
+        let i = sequence[j];
+        if let Some(img) = frame.filter(|f| !f.is_empty()) {
+            let width = ((img.width as f64 * visible).round() as u32).clamp(1, img.width);
+            let left = ((times[i].1 * img.width as f64 - width as f64 * 0.5).round() as i64).clamp(0, (img.width - width) as i64);
+            let crop = img.crop(left, 0, width, img.height);
+            *slots[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(cuts::signature(&kition_motion_raster::resample(&crop, 48, 32)));
+        }
+    });
+    let signatures: Vec<_> = slots.into_iter().map(|s| s.into_inner().unwrap_or_else(|e| e.into_inner())).collect();
+    let opts = CutOpts { threshold: 0.13, peak_ratio: 2.5, window: 4, min_shot: 3 };
+    for (i, offset, n, start, span) in windows {
+        let frames = &signatures[offset..offset + n];
+        if frames.iter().any(Option::is_none) {
+            continue;
+        }
+        let mut changes = vec![0.];
+        changes.extend(frames.windows(2).filter_map(|p| Some(cuts::dissimilarity(p[0].as_ref()?, p[1].as_ref()?))));
+        let cuts = cuts::detect(&changes, &opts);
+        if cuts.is_empty() {
+            continue;
+        }
+        let guard = 1. / fps;
+        let mut from = start;
+        let mut best = (start, start);
+        for to in cuts.iter().map(|k| start + *k as f64 / fps).chain(std::iter::once(start + span)) {
+            if to - from > best.1 - best.0 {
+                best = (from, to);
+            }
+            from = to;
+        }
+        if best.1 - best.0 > 4. * guard {
+            list[i].usable = Some((best.0 + guard, best.1 - guard));
+        } else {
+            // A flashing insert may still be needed by a very short source.
+            list[i].score *= 0.35;
+        }
+    }
+}
+
 fn montage(s: &mut Session, p: &Value) -> Result<Value> {
     let decode = |e: serde_json::Error| bad(MONTAGE, e.to_string());
     let opt: MontageIn = serde_json::from_value(p.clone()).map_err(decode)?;
@@ -1528,7 +1602,8 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
     let (fw, fh) = (footage.width as f64 * footage.pixel_aspect.clamp(0.1, 10.), footage.height as f64);
     let (cw, ch) = (comp.width as f64, comp.height as f64);
     let visible = ((cw / ch) / (fw / fh)).min(1.);
-    let list = shots(&a, &opt.ranges, &opt.avoid, visible);
+    let mut list = shots(&a, &opt.ranges, &opt.avoid, visible);
+    stable_takes(s, item, &footage, &mut list, visible, length);
     // The closing shot must fit one of the footage's usable shots.
     let longest = list.iter().filter_map(|s| s.usable.map(|(a, b)| b - a)).fold(0., f64::max);
     let closing = bars.iter().copied().map(snap).rfind(|b| *b > 0. && length - b >= 1.2 && length - b <= 4f64.min(longest));
