@@ -51,7 +51,7 @@ import { PropertiesPanel } from './properties/PropertiesPanel'
 import { DROP_SHADOW } from './properties/LayerStylesSection'
 import { EffectCatalog } from './properties/catalog'
 import { ProjectPanel, useProjectPanel } from './ProjectPanel'
-import { PICTURES, cancelJob, startJob, stepJob, takeFiles } from './exportJob'
+import { PICTURES, cancelJob, startJob, stepJob, takeFiles, writesSeveralFiles } from './exportJob'
 import { CanvasGuides, OVERLAY_KEYS, useOverlays } from './CanvasGuides'
 import { RegionOfInterest, type Region } from './RegionOfInterest'
 import { SecondView } from './SecondView'
@@ -1270,7 +1270,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           return !value.sizePreset || value.sizePreset === 'scale' ? [mode, { ...field, label: labels.scale }] : [mode]
         }
         const label = labels[field.name] ?? field.label
-        if (field.name === 'quality') return [{ ...field, label, kind: 'number', min: 1, max: 100, step: 1 }]
+        if (field.kind === 'slider') return [{ ...field, label, min: 1, max: 100, step: 1 }]
         return [{ ...field, label, ...(field.name === 'background' ? { default: 'transparent' } : {}) }]
       })
     return {
@@ -1302,6 +1302,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         if (scope !== 'frame' || !PICTURES.has(value.format)) return stem
         const frame = Math.max(0, Math.round((latest.current.state?.time ?? 0) * (compInfo?.fps ?? 0)))
         return `${stem} ${String(frame).padStart(5, '0')}`
+      },
+      // A PNG or JPEG sequence of more than one frame: Choose… asks the host for a folder.
+      multipleFiles: (value, scope) => {
+        const span: [number, number] | null = scope === 'frame' ? null : (scope ?? 'comp') === 'workArea' ? [start, end] : [0, compInfo?.duration ?? 0]
+        const fps = typeof value.fps === 'number' && value.fps > 0 ? value.fps : (compInfo?.fps ?? 0)
+        return writesSeveralFiles(value.format, span, fps)
       },
       run: runExport,
     }

@@ -461,6 +461,10 @@ try {
   await until(async () => (await kit.getByTestId('motion-export-dialog-progress').count()) === 0, 100)
   const stopped = await page.evaluate(() => [...window.devHost.files.keys()].filter((name) => /\.(mp4|webm|gif)$/.test(name)))
   step('Stop ends the export, writes no file and keeps the dialog', stopped.length === 0 && (await kit.getByTestId('motion-export-dialog').count()) === 1, JSON.stringify(stopped))
+  // The frame's stopped notice (the kit draws none of its own).
+  const notices = () => kit.locator('.kui-toast').allTextContents()
+  await until(async () => (await notices()).some((text) => text.includes('导出已停止，没有写入文件')), 50)
+  step('once stopped, the notice says the export stopped and wrote no file', (await notices()).some((text) => text.includes('导出已停止，没有写入文件')), JSON.stringify(await notices()))
   const cancel = kit.getByTestId('motion-export-dialog-cancel')
   step('the running action reads 停止 and returns to 取消 when stopped', stopLabel === '停止' && await cancel.textContent() === '取消')
   await cancel.click()

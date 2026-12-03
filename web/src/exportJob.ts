@@ -26,6 +26,22 @@ export type ExportParams = { format: string } & Record<string, unknown>
 /** The PNG and JPEG formats, which `timeSpan` turns into a sequence (a numbered file per frame). */
 export const PICTURES: ReadonlySet<string> = new Set(['png', 'jpg'])
 
+/**
+ * How many frames the engine renders from `start` to `end` seconds at `fps`: the frames that
+ * start in `[start, end)`, at least one (`frame_count` in the project's render queue).
+ */
+export function spanFrames(start: number, end: number, fps: number): number {
+  const firstFrom = (seconds: number) => Math.ceil(seconds * fps - 1e-9)
+  return Math.max(1, firstFrom(end) - firstFrom(start))
+}
+
+/**
+ * Whether an export writes several files: a PNG or JPEG sequence over a span (`[start, end]` in
+ * seconds; none for the current frame) of more than one frame at `fps`.
+ */
+export const writesSeveralFiles = (format: string, span: readonly [number, number] | null, fps: number) =>
+  PICTURES.has(format) && span !== null && fps > 0 && spanFrames(span[0], span[1], fps) > 1
+
 /** An image sequence's file names: the name, an underscore and the frame number (`[#####]`, five digits). */
 export const sequenceName = (name: string, extension: string) => `${name}_[#####].${extension}`
 

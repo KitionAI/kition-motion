@@ -1,0 +1,23 @@
+format: 1
+id: motion.editor.common/sequence-folder
+feature: motion.editor.common
+intent: >-
+  Export… tells the shared dialog which exports write several files (`exportOptions.multipleFiles`), so Choose… asks
+  the host for a folder for them: a PNG or JPEG sequence over the whole composition or the work area of more than one
+  frame (the frames that start inside the span, at the chosen frame rate). The current frame, a span of one frame and
+  every movie, sound or Lottie export write one file and keep the file picker.
+layer: gate
+source:
+  kind: probe
+  from: the export dialog's destination
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, --test, web/tests/exportFiles.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-02"

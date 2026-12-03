@@ -463,8 +463,8 @@ features:
     dimension: [function]
     priority: P1
     status: has
-    paths: [web/src/App.tsx, web/src/main.tsx, web/src/menus.ts, web/src/exportJob.ts, web/src/RenderQueue.tsx, web/src/strings.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/movie.rs, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/find.rs, crates/engine/engine/src/commands/panels_cmds.rs, crates/engine/engine/src/commands/query.rs, web/tests/common.mjs, web/tests/outputs.mjs, web/tests/footage.mjs]
-    cases: [motion.editor.common/common-smoke]
+    paths: [web/src/App.tsx, web/src/main.tsx, web/src/menus.ts, web/src/exportJob.ts, web/src/RenderQueue.tsx, web/src/strings.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/movie.rs, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/find.rs, crates/engine/engine/src/commands/panels_cmds.rs, crates/engine/engine/src/commands/query.rs, web/tests/common.mjs, web/tests/outputs.mjs, web/tests/footage.mjs, web/tests/exportFiles.test.mjs]
+    cases: [motion.editor.common/common-smoke, motion.editor.common/sequence-folder]
     since: "2026-12-01"
   - id: motion.editor.viewer
     title: "A read-only document (a viewer's or a commenter's, as an attachment preview mounts the kit) invites no editing and still plays: it opens without writing; Play, Space, the frame buttons and the ruler move the current time without writing; there is no Properties panel (a layer's values show as text in its twirled-open timeline rows), no New layer, no editing tool (Selection, the shapes, Text, the Pen, the camera tools), the composition shows as its name, the Project panel has no Import, New Folder, New Composition or item menu; the timeline's switches and the blending mode, matte and parent show how they are set as marks and text, the work area has no handles, keyframe diamonds are marks, an expression is text, and no layer or keyframe menu, rename or keyframe dialog opens"

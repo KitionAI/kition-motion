@@ -74,6 +74,10 @@ try {
   const height = Number(await heightField.inputValue())
   h.step('editing a preset selects Custom and keeps its aspect ratio', await preset.inputValue() === '' && height === Math.round(320 * 1920 / 1080))
   const quality = kit.getByTestId('motion-export-dialog-field-quality-input')
+  // JPEG quality is the shared slider from 1 to 100: a typed 0 becomes 1.
+  await quality.fill('0')
+  await quality.press('Tab')
+  h.step('JPEG quality is a slider from 1 to 100', (await kit.getByTestId('motion-export-dialog-field-quality-slider').count()) === 1 && await quality.inputValue() === '1', await quality.inputValue())
   await quality.fill('73')
   await quality.press('Tab')
   await queueButton.click()
