@@ -13,8 +13,9 @@ A request such as "make a 15-second vertical video about our product" is a compl
 first. In the same turn, create the project, compose the storyboard and look at its frames, then reply with what
 you made. For a vertical short without a requested resolution, create the project at 1080 × 1920 and 30 fps
 (720 × 1280 only for an explicitly requested preview); for landscape use 1920 × 1080. Write short copy in the
-user's language: a hook of two to eight characters, then a big number or a before-and-after change, then what the
-product does, then the brand wordmark with a call to action.
+user's language: a hook of two to eight characters, then always one `stat` scene with a big number or a
+before-and-after change (`1 句话 → 15 秒`), then what the product does (a `list` lands one item per beat), then the
+brand wordmark with a call to action.
 
 ```json
 motion_create {"path":"Intro.kmotion","size":{"width":1080,"height":1920}}

@@ -136,7 +136,8 @@ impl Frame<'_> {
         let headline = name == "Headline";
         let item = name.starts_with("Item ");
         let (font, style) = video_font(copy, headline, name == "Subtitle")?;
-        let width = w * if item { 0.63 } else { 0.80 };
+        // After the camera's push (up to 114 %), copy keeps side margins of at least 8 % of the width.
+        let width = w * if item { 0.52 } else { 0.72 };
         let mut doc = TextDoc {
             text: copy.into(),
             font: font.into(),
@@ -175,7 +176,7 @@ impl Frame<'_> {
         let bounds = layout_doc(&doc).bounds;
         let mut layer = self.layer(name, LayerSource::Text, delay);
         let middle = [(bounds[2] + bounds[0]) * 0.5, (bounds[3] + bounds[1]) * 0.5];
-        let x = if center { w * 0.5 } else { w * if item { 0.24 } else { 0.10 } + middle[0] - bounds[0] };
+        let x = if center { w * 0.5 } else { w * if item { 0.30 } else { 0.10 } + middle[0] - bounds[0] };
         let y = h * (top + height * 0.5);
         if let Some(anchor) = layer.props.prop_mut("transform/anchor") {
             anchor.value = Kv::Vec3([middle[0], middle[1], 0.]);
@@ -303,7 +304,19 @@ impl Frame<'_> {
             .and_then(|p| p.value.as_text())
             .map(|d| d.text.clone())
             .unwrap_or_default();
-        if let Some(range) = accent_range(s, &copy) {
+        // The accent words are recoloured and underlined; a title, quote or call to action without
+        // them underlines its last line, so the scene gets a highlight sweep on its first beat.
+        let mark = accent_range(s, &copy).map(|r| (r, true)).or_else(|| {
+            if !matches!(s.component, Component::Title | Component::Quote | Component::Cta) {
+                return None;
+            }
+            let probe = self.layers.last()?.props.prop("text/sourceText")?.value.as_text()?.clone();
+            let laid = layout_doc(&probe);
+            let line = laid.glyphs.iter().map(|g| g.line_index).max()?;
+            let chars: Vec<usize> = laid.glyphs.iter().filter(|g| g.line_index == line).map(|g| g.char_index).collect();
+            Some((*chars.iter().min()?..chars.iter().max()? + 1, false))
+        });
+        if let Some((range, recolour)) = mark {
             let layer = self.layers.last_mut().ok_or(EngineError::NoComp)?;
             let vec = |layer: &Layer, path: &str| match layer.props.prop(path).map(|p| &p.value) {
                 Some(Kv::Vec3(v)) => [v[0], v[1]],
@@ -312,7 +325,9 @@ impl Frame<'_> {
             let (anchor, at) = (vec(layer, "transform/anchor"), vec(layer, "transform/position"));
             let mut under = None;
             if let Some(Kv::Text(doc)) = layer.props.prop_mut("text/sourceText").map(|p| &mut p.value) {
-                doc.apply_style(range.clone(), |style| style.fill = color(accent).map(|v| v as f32));
+                if recolour {
+                    doc.apply_style(range.clone(), |style| style.fill = color(accent).map(|v| v as f32));
+                }
                 // The underline sweeps in under the accent words once the letters have landed.
                 let laid = layout_doc(doc);
                 let marked: Vec<_> = laid.glyphs.iter().filter(|g| range.contains(&g.char_index) && !g.is_space).collect();
@@ -341,11 +356,12 @@ impl Frame<'_> {
                 }
             }
         }
-        if s.component == Component::Hook {
-            // Per-character pop: each letter rises and scales in, one after another.
+        if s.component != Component::Stat {
+            // Per-character pop: each letter rises and scales in, one after another; hooks travel furthest.
             let pop = (s.text.chars().filter(|c| !c.is_whitespace()).count() as f64 * 0.07).clamp(0.35, 0.8);
+            let rise = if s.component == Component::Hook { 0.09 } else { 0.05 };
             let mut ids = build::Ids(&mut self.project.next_id);
-            let props = [("position", Kv::Vec3([0., unit * 0.09, 0.])), ("scale", Kv::Vec3([30., 30., 100.])), ("opacity", Kv::Scalar(0.))]
+            let props = [("position", Kv::Vec3([0., unit * rise, 0.])), ("scale", Kv::Vec3([30., 30., 100.])), ("opacity", Kv::Scalar(0.))]
                 .into_iter()
                 .filter_map(|(kind, value)| {
                     build::text_anim_prop(&mut ids, kind).map(|mut p| {
@@ -392,12 +408,12 @@ impl Frame<'_> {
             let cy = (y + 0.0415) * h;
             let start = tick(self.start + delay);
             let mut mark = |name, dx: f64, dy: f64, sx: f64, sy: f64, color| {
-                let part = self.shape(name, [(0.16 + dx) * w, cy + dy * unit], [sx * unit, sy * unit], color, None);
+                let part = self.shape(name, [(0.21 + dx) * w, cy + dy * unit], [sx * unit, sy * unit], color, None);
                 part.start_time = start;
                 part.in_point = start;
                 animate(part, "transform/scale", Kv::Vec3([40., 40., 100.]), Kv::Vec3([100., 100., 100.]), 0.18);
             };
-            mark("Card", 0.34, 0., 0.82 * w / unit, 0.092 * h / unit, shade);
+            mark("Card", 0.29, 0., 0.74 * w / unit, 0.092 * h / unit, shade);
             match i % 3 {
                 0 => {
                     mark("Page", 0., 0., 0.072, 0.090, accent);
@@ -422,14 +438,14 @@ impl Frame<'_> {
             if delay < span {
                 let row = |i: usize| (0.35 + 0.105 * (i % rows) as f64 + 0.0415) * h;
                 let (beat, origin) = (self.beat, self.start);
-                let focus = self.shape("Focus", [w * 0.915, row(0)], [unit * 0.022, 0.078 * h], accent, None);
+                let focus = self.shape("Focus", [w * 0.85, row(0)], [unit * 0.022, 0.078 * h], accent, None);
                 focus.start_time = tick(origin + delay);
                 focus.in_point = focus.start_time;
                 if let Some(p) = focus.props.prop_mut("transform/position") {
                     let mut t = 0.;
                     let mut i = 0;
                     while t < span - delay {
-                        let at = Kv::Vec3([w * 0.915, row(i), 0.]);
+                        let at = Kv::Vec3([w * 0.85, row(i), 0.]);
                         p.keys.push(Keyframe::new(tick(t), at.clone()).eased());
                         p.keys.push(Keyframe::new(tick(t + beat * 0.6), at).eased());
                         t += beat;
