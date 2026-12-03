@@ -51,6 +51,9 @@ pub(crate) struct Analysis {
     /// Digest of the source bytes and footage interpretation used for this analysis.
     #[serde(default)]
     source_id: Option<String>,
+    /// Frame-level measurements from the native kit for the active crop and edit length.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stable: Option<StableWindows>,
     path: String,
     duration: f64,
     /// Seconds between sampled frames; sample `i` is at `(i + 0.5) * step`.
@@ -616,6 +619,7 @@ fn analysis(s: &Session, footage: &Footage, supplied: Option<Analysis>) -> Resul
     let mut a = Analysis {
         version: VERSION,
         source_id: source.map(|source| source.id),
+        stable: None,
         path: footage.path.clone(),
         duration,
         step,
@@ -721,6 +725,41 @@ fn sample_kind(a: &Analysis, i: usize) -> Kind {
         Kind::Card
     } else {
         Kind::Picture
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct StableWindows {
+    visible: f64,
+    duration: f64,
+    windows: Vec<(Option<(f64, f64)>, f64)>,
+}
+
+impl StableWindows {
+    /// Validate the complete plan before applying any window to the editor's shots.
+    fn apply(&self, shots: &mut [Shot], visible: f64, duration: f64) -> bool {
+        let valid = |(shot, (window, score)): (&Shot, &(Option<(f64, f64)>, f64))| {
+            score.is_finite()
+                && *score >= 0.
+                && *score <= shot.score + 1e-6
+                && match (shot.usable, window) {
+                    (None, None) => true,
+                    (Some((lo, hi)), Some((a, b))) => *a >= lo - 1e-6 && *a < *b && *b <= hi + 1e-6,
+                    _ => false,
+                }
+        };
+        if (visible - self.visible).abs() > 1e-8
+            || (duration - self.duration).abs() > 1e-8
+            || self.windows.len() != shots.len()
+            || !shots.iter().zip(&self.windows).all(valid)
+        {
+            return false;
+        }
+        for (shot, &(window, score)) in shots.iter_mut().zip(&self.windows) {
+            shot.usable = window;
+            shot.score = score;
+        }
+        true
     }
 }
 
@@ -1038,7 +1077,14 @@ fn analyze(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     if p.get("full").and_then(Value::as_bool) == Some(true) {
-        answer["analysis"] = serde_json::to_value(&*a).map_err(|e| bad(ANALYZE, e.to_string()))?;
+        let mut full = serde_json::to_value(&*a).map_err(|e| bad(ANALYZE, e.to_string()))?;
+        if let Some(length) = p["montageDuration"].as_f64().filter(|d| (3.0..=60.).contains(d)) {
+            let mut measured = list;
+            stable_takes(s, item.unwrap_or(ItemId(u64::MAX)), &footage, &mut measured, visible, length);
+            let windows = measured.into_iter().map(|shot| (shot.usable, shot.score)).collect();
+            full["stable"] = json!(StableWindows { visible, duration: length, windows });
+        }
+        answer["analysis"] = full;
     }
     Ok(answer)
 }
@@ -1294,7 +1340,16 @@ fn assign(list: &[Shot], grid: &[f64], per_cut: usize, length: f64, hold_opener:
         let best = (slot..chosen.len())
             .max_by(|&a, &b| priority(a).cmp(&priority(b)).then_with(|| list[chosen[a].0].score.total_cmp(&list[chosen[b].0].score)).then(b.cmp(&a)))
             .unwrap_or(slot);
-        let next = chosen.remove(best);
+        let mut next = chosen.remove(best);
+        let span = grid[beat + next.1] - grid[beat];
+        let hero = |i: usize| clean(i) && list[i].subject >= 0.35 && room(i) + 1e-8 >= span;
+        if !hero(next.0) {
+            let usage = |i: usize| chosen[..slot].iter().filter(|c| c.0 == i).count();
+            if let Some(&replacement) = order.iter().filter(|&&i| hero(i)).min_by_key(|&&i| (Some(i) == previous, usage(i))) {
+                next.0 = replacement;
+                next.2 = if usage(replacement) % 2 == 0 { 0. } else { 1. };
+            }
+        }
         beat += next.1;
         chosen.insert(slot, next);
     }
@@ -1603,7 +1658,10 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
     let (cw, ch) = (comp.width as f64, comp.height as f64);
     let visible = ((cw / ch) / (fw / fh)).min(1.);
     let mut list = shots(&a, &opt.ranges, &opt.avoid, visible);
-    stable_takes(s, item, &footage, &mut list, visible, length);
+    let transferred = opt.ranges.is_empty() && opt.avoid.is_empty() && a.stable.as_ref().is_some_and(|plan| plan.apply(&mut list, visible, length));
+    if !transferred {
+        stable_takes(s, item, &footage, &mut list, visible, length);
+    }
     // The closing shot must fit one of the footage's usable shots.
     let longest = list.iter().filter_map(|s| s.usable.map(|(a, b)| b - a)).fold(0., f64::max);
     let closing = bars.iter().copied().map(snap).rfind(|b| *b > 0. && length - b >= 1.2 && length - b <= 4f64.min(longest));
@@ -1807,6 +1865,7 @@ mod tests {
         Analysis {
             version: VERSION,
             source_id: None,
+            stable: None,
             path: "a.mp4".into(),
             duration: n as f64 * 0.25,
             step: 0.25,
