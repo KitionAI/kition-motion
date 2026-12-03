@@ -5067,6 +5067,16 @@
    "music": {
     "type": "json"
    },
+   "visualCues": {
+    "type": "array",
+    "items": { "type": "json" }
+   },
+   "letteringDetected": {
+    "type": "boolean"
+   },
+   "shotCount": {
+    "type": "integer"
+   },
    "shots": {
     "items": {
      "type": "json"
