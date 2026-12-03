@@ -158,7 +158,20 @@ impl Frame<'_> {
                 return Err(bad(SCENE, format!("Shorten the copy for {name} to fit the safe area.")));
             }
         }
+        let fitted = doc.clone();
         balance_lines(&mut doc, width);
+        // Type up to a fifth smaller is better than a word split across lines.
+        for step in 1..=2 {
+            if wrap_score(&layout_doc(&doc)).1 == 0 {
+                break;
+            }
+            let mut smaller = fitted.clone();
+            smaller.size *= 0.9f64.powi(step);
+            balance_lines(&mut smaller, width);
+            if wrap_score(&layout_doc(&smaller)).1 == 0 {
+                doc = smaller;
+            }
+        }
         let bounds = layout_doc(&doc).bounds;
         let mut layer = self.layer(name, LayerSource::Text, delay);
         let middle = [(bounds[2] + bounds[0]) * 0.5, (bounds[3] + bounds[1]) * 0.5];
@@ -283,7 +296,14 @@ impl Frame<'_> {
             0.,
             true,
         )?;
-        if let Some(range) = accent_range(s) {
+        let copy = self
+            .layers
+            .last()
+            .and_then(|l| l.props.prop("text/sourceText"))
+            .and_then(|p| p.value.as_text())
+            .map(|d| d.text.clone())
+            .unwrap_or_default();
+        if let Some(range) = accent_range(s, &copy) {
             let layer = self.layers.last_mut().ok_or(EngineError::NoComp)?;
             let vec = |layer: &Layer, path: &str| match layer.props.prop(path).map(|p| &p.value) {
                 Some(Kv::Vec3(v)) => [v[0], v[1]],
@@ -352,7 +372,7 @@ impl Frame<'_> {
             let prop = layer.props.prop_mut("text/sourceText").ok_or(EngineError::NoComp)?;
             let doc = prop.value.as_text().cloned().ok_or(EngineError::NoComp)?;
             // Count up the largest number, so "1 prompt → 15 seconds" climbs to 15.
-            let (start, len, number) = numbers(&s.text).max_by_key(|n| n.2).ok_or_else(|| bad(SCENE, "A stat headline needs a number."))?;
+            let (start, len, number) = numbers(&doc.text).max_by_key(|n| n.2).ok_or_else(|| bad(SCENE, "A stat headline needs a number."))?;
             let count = (span * 0.55).clamp(0.4, 1.4);
             let steps = (count * 15.).round().max(6.) as usize;
             let first = doc.char_of_byte(start);
@@ -477,17 +497,17 @@ fn numbers(text: &str) -> impl Iterator<Item = (usize, usize, u64)> + '_ {
 
 /// The characters of the headline drawn in the accent colour: the scene's `accent` words when the
 /// headline contains them, else for a hook its first word (at most three Chinese letters).
-fn accent_range(s: &Scene) -> Option<std::ops::Range<usize>> {
-    let chars = |bytes: usize| s.text[..bytes].chars().count();
+fn accent_range(s: &Scene, text: &str) -> Option<std::ops::Range<usize>> {
+    let chars = |bytes: usize| text[..bytes].chars().count();
     let accent = s.accent.trim();
     if !accent.is_empty() {
-        return s.text.find(accent).map(|at| chars(at)..chars(at) + accent.chars().count());
+        return text.find(accent).map(|at| chars(at)..chars(at) + accent.chars().count());
     }
     if s.component != Component::Hook {
         return None;
     }
-    let first = s.text.split_whitespace().next()?;
-    let at = chars(s.text.find(first)?);
+    let first = text.split_whitespace().next()?;
+    let at = chars(text.find(first)?);
     let letters = if first.is_ascii() { first.chars().count() } else { first.chars().count().min(3) };
     Some(at..at + letters)
 }
@@ -501,33 +521,43 @@ fn phrase_end(c: char) -> bool {
     c.is_whitespace() || matches!(c, '，' | '。' | '、' | '！' | '？' | '；' | '：' | '·' | '…' | '—' | ',' | '.' | '!' | '?' | ';' | ':')
 }
 
-/// How a wrapped layout reads, lower is better: a last line of one or two Chinese letters,
+/// How a wrapped layout reads, lower is better: a last line of one or two Chinese letters split off a word,
 /// breaks inside a phrase, more lines, then the spread between the longest and shortest line.
 fn wrap_score(layout: &TextLayout) -> (bool, usize, usize, u64) {
     let lines = layout.lines.max(1);
     let mut letters = vec![0usize; lines];
     let mut has_cjk = vec![false; lines];
     let mut last = vec![None; lines];
+    let mut first = vec![None; lines];
     for g in &layout.glyphs {
         let line = g.line_index.min(lines - 1);
+        if !g.is_space && first[line].is_none() {
+            first[line] = Some(g.ch);
+        }
         if g.ch.is_alphanumeric() {
             letters[line] += 1;
             has_cjk[line] |= cjk(g.ch);
         }
-        if !g.is_space {
-            last[line] = Some(g.ch);
-        }
+        // The line's last glyph: a space a wrap ended on counts as a phrase end.
+        last[line] = Some(if g.is_space { ' ' } else { g.ch });
     }
-    let orphan = lines > 1 && has_cjk[lines - 1] && letters[lines - 1] <= 2;
-    let inside = last.iter().take(lines - 1).filter(|c| !c.is_some_and(phrase_end)).count();
+    // A short last line that is a whole phrase (after punctuation or a space) can stand; one or two
+    // letters split off a word cannot, nor a single letter on its own.
+    // A break is between phrases when the line ends on punctuation or a space and the next line
+    // does not open on closing punctuation.
+    let between = |i: usize| last[i].is_some_and(phrase_end) && !first.get(i + 1).copied().flatten().is_some_and(phrase_end);
+    let whole = lines > 1 && between(lines - 2);
+    let orphan = lines > 1 && has_cjk[lines - 1] && (letters[lines - 1] <= 1 || (letters[lines - 1] <= 2 && !whole));
+    let inside = (0..lines - 1).filter(|&i| !between(i)).count();
     let widths: Vec<f64> = layout.line_boxes.iter().map(|b| b[2]).collect();
     let spread = widths.iter().copied().fold(0., f64::max) - widths.iter().copied().fold(f64::INFINITY, f64::min);
     (orphan, inside, lines, (spread.max(0.) * 16.) as u64)
 }
 
-/// Re-wraps soft-wrapped copy without changing its text, the same preference as slide titles:
-/// never leave one or two Chinese letters alone on the last line, break after punctuation or a
-/// space when one fits, and otherwise even out the line lengths. Narrows the wrap width only.
+/// Re-wraps soft-wrapped copy, the same preference as slide titles: never leave one or two
+/// Chinese letters alone on the last line, break after punctuation or a space when one fits, and
+/// otherwise even out the line lengths. It narrows the wrap width; Chinese copy may instead take a
+/// line break after a phrase (the only change to its text), when that reads better.
 fn balance_lines(doc: &mut TextDoc, width: f64) {
     if doc.text.contains(['\n', '\r', '\u{b}']) {
         return;
@@ -539,21 +569,36 @@ fn balance_lines(doc: &mut TextDoc, width: f64) {
     let height = doc.box_size.map_or(f64::MAX, |b| b[1]);
     let total: f64 = layout.glyphs.iter().map(|g| g.advance).sum();
     let narrowest = (total / layout.lines as f64).min(width);
-    let mut best = (wrap_score(&layout), width);
-    for step in 0..=24 {
-        let candidate = narrowest + (width - narrowest) * step as f64 / 24.;
+    let mut candidates: Vec<(String, f64)> = (0..=24).map(|step| (doc.text.clone(), narrowest + (width - narrowest) * step as f64 / 24.)).collect();
+    if doc.text.chars().any(cjk) {
+        for (at, c) in doc.text.char_indices() {
+            let after = at + c.len_utf8();
+            if phrase_end(c) && after < doc.text.len() {
+                let (head, tail) = (doc.text[..after].trim_end(), doc.text[after..].trim_start());
+                if !head.is_empty() && !tail.is_empty() {
+                    candidates.push((format!("{head}\n{tail}"), width));
+                }
+            }
+        }
+    }
+    let mut best = (wrap_score(&layout), doc.text.clone(), width);
+    for (text, candidate) in candidates {
         let mut trial = doc.clone();
+        trial.text = text;
         trial.box_size = Some([candidate, height]);
         let laid = layout_doc(&trial);
-        if laid.lines > layout.lines || laid.bounds[3] - laid.bounds[1] > height {
+        // A phrase break may take one more line when the box has room for it.
+        let extra = usize::from(trial.text.contains('\n'));
+        if laid.lines > layout.lines + extra || laid.bounds[3] - laid.bounds[1] > height || laid.bounds[2] - laid.bounds[0] > width + 1. {
             continue;
         }
         let score = wrap_score(&laid);
         if score < best.0 {
-            best = (score, candidate);
+            best = (score, trial.text, candidate);
         }
     }
-    doc.box_size = Some([best.1, height]);
+    doc.text = best.1;
+    doc.box_size = Some([best.2, height]);
 }
 
 fn video_font(copy: &str, headline: bool, subtitle: bool) -> Result<(&'static str, &'static str)> {
@@ -776,5 +821,22 @@ mod tests {
         assert!(!orphan && lines == 2);
         assert_eq!(inside, 0, "breaks after the comma");
         assert_eq!(doc.text, copy, "balancing never edits the copy");
+    }
+
+    #[test]
+    fn chinese_headlines_break_after_a_phrase() {
+        for (copy, first) in [("节奏，随你调整", "节奏，"), ("画面 · 字幕 · 音乐", "画面 ·")] {
+            let (font, style) = video_font(copy, true, false).unwrap();
+            let mut doc =
+                TextDoc { text: copy.into(), font: font.into(), style: style.into(), size: 120., justify: Justify::Center, ..Default::default() };
+            doc.box_size = Some([620., 600.]);
+            assert!(layout_doc(&doc).lines >= 2);
+            balance_lines(&mut doc, 620.);
+            let laid = layout_doc(&doc);
+            let line: String = laid.glyphs.iter().filter(|g| g.line_index == 0).map(|g| g.ch).collect();
+            assert_eq!(line.trim(), first, "{copy} became {:?}", doc.text);
+            let (orphan, inside, ..) = wrap_score(&laid);
+            assert!(!orphan && inside == 0, "{copy} breaks inside a phrase");
+        }
     }
 }
