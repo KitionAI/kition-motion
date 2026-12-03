@@ -5084,5 +5084,278 @@
    }
   },
   "type": "object"
+ },
+ "media.transcode": {
+  "additionalProperties": true,
+  "properties": {
+   "bytes": {
+    "type": "integer"
+   },
+   "data": {
+    "type": "string"
+   },
+   "format": {
+    "type": "string"
+   },
+   "mime": {
+    "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "media.trim": {
+  "additionalProperties": true,
+  "properties": {
+   "bytes": {
+    "type": "integer"
+   },
+   "data": {
+    "type": "string"
+   },
+   "format": {
+    "type": "string"
+   },
+   "mime": {
+    "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "media.concat": {
+  "additionalProperties": true,
+  "properties": {
+   "bytes": {
+    "type": "integer"
+   },
+   "data": {
+    "type": "string"
+   },
+   "format": {
+    "type": "string"
+   },
+   "mime": {
+    "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "media.remux": {
+  "additionalProperties": true,
+  "properties": {
+   "bytes": {
+    "type": "integer"
+   },
+   "data": {
+    "type": "string"
+   },
+   "format": {
+    "type": "string"
+   },
+   "mime": {
+    "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "media.probe": {
+  "additionalProperties": true,
+  "properties": {
+   "audio": {
+    "items": {
+     "type": "json"
+    },
+    "type": "array"
+   },
+   "container": {
+    "type": "json"
+   },
+   "duration": {
+    "type": "number"
+   },
+   "file": {
+    "type": "string"
+   },
+   "fileSize": {
+    "type": "json"
+   },
+   "startTimecode": {
+    "type": "json"
+   },
+   "video": {
+    "type": "json"
+   }
+  },
+  "type": "object"
+ },
+ "media.contactSheet": {
+  "additionalProperties": true,
+  "properties": {
+   "columns": {
+    "type": "integer"
+   },
+   "file": {
+    "type": "string"
+   },
+   "height": {
+    "type": "integer"
+   },
+   "png": {
+    "type": "string"
+   },
+   "rows": {
+    "type": "integer"
+   },
+   "times": {
+    "items": {
+     "type": "number"
+    },
+    "type": "array"
+   },
+   "width": {
+    "type": "integer"
+   }
+  },
+  "type": "object"
+ },
+ "media.audioReport": {
+  "additionalProperties": true,
+  "properties": {
+   "beats": {
+    "items": {
+     "type": "number"
+    },
+    "type": "array"
+   },
+   "bpm": {
+    "type": "json"
+   },
+   "clarity": {
+    "type": "json"
+   },
+   "duration": {
+    "type": "number"
+   },
+   "file": {
+    "type": "string"
+   },
+   "hasAudio": {
+    "type": "boolean"
+   },
+   "peakDb": {
+    "type": "json"
+   },
+   "rmsDb": {
+    "type": "json"
+   },
+   "silences": {
+    "items": {
+     "type": "json"
+    },
+    "type": "array"
+   },
+   "analysisRate": {
+    "type": "integer"
+   },
+   "onsetRate": {
+    "type": "number"
+   },
+   "onsetLag": {
+    "type": "number"
+   },
+   "onset": {
+    "type": "array",
+    "items": {
+     "type": "number"
+    }
+   }
+  },
+  "type": "object"
+ },
+ "media.cutsOnBeat": {
+  "additionalProperties": true,
+  "properties": {
+   "beats": {
+    "items": {
+     "type": "number"
+    },
+    "type": "array"
+   },
+   "blackSpans": {
+    "items": {
+     "type": "json"
+    },
+    "type": "array"
+   },
+   "bpm": {
+    "type": "json"
+   },
+   "cuts": {
+    "items": {
+     "type": "number"
+    },
+    "type": "array"
+   },
+   "duration": {
+    "type": "number"
+   },
+   "file": {
+    "type": "string"
+   },
+   "frameRate": {
+    "type": "number"
+   },
+   "hasAudio": {
+    "type": "json"
+   },
+   "medianOffsetMs": {
+    "type": "json"
+   },
+   "offsetsMs": {
+    "items": {
+     "type": "number"
+    },
+    "type": "array"
+   },
+   "onBeat": {
+    "type": "json"
+   },
+   "silences": {
+    "type": "json"
+   },
+   "toleranceMs": {
+    "type": "number"
+   }
+  },
+  "type": "object"
+ },
+ "media.decodeAudio": {
+  "additionalProperties": true,
+  "type": "object",
+  "properties": {
+   "file": {
+    "type": "string"
+   },
+   "format": {
+    "type": "string"
+   },
+   "data": {
+    "type": "string"
+   },
+   "sampleRate": {
+    "type": "integer"
+   },
+   "channels": {
+    "type": "integer"
+   },
+   "frames": {
+    "type": "integer"
+   },
+   "duration": {
+    "type": "number"
+   },
+   "from": {
+    "type": "number"
+   }
+  }
  }
 }

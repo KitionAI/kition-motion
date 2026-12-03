@@ -174,6 +174,11 @@ impl Importer for LentImporter {
         Ok(footage)
     }
 
+    fn describe(&self, path: &str) -> Result<Value, String> {
+        let bytes = kition_kit::host::read(path)?;
+        kition_motion_media::describe_bytes(path, bytes.into()).map_err(|error| error.to_string())
+    }
+
     fn register(&self, path: &str, data: &[u8]) {
         self.pool.add_bytes(path, data.into());
     }
@@ -995,8 +1000,25 @@ const EXPORT_SCHEMA: &str = r##"{
 }"##;
 
 /// Commands a headless kit (`kition-motion`) offers the agent although a parameter names a file:
-/// Imports and footage edits (`footage.analyze`, `video.montage`) read through lent files. Export and Save a Copy return bytes and refuse an agent's raw path.
-pub const SANDBOXED: &[&str] = &["file.import", "animation.applyRecentPreset", EXPORT, "file.saveCopy", "footage.analyze", "video.montage"];
+/// Imports, footage edits (`footage.analyze`, `video.montage`) and media checks (`media.*`) read
+/// through lent files. Export and Save a Copy return bytes and refuse an agent's raw path.
+pub const SANDBOXED: &[&str] = &[
+    "file.import",
+    "animation.applyRecentPreset",
+    EXPORT,
+    "file.saveCopy",
+    "footage.analyze",
+    "video.montage",
+    "media.transcode",
+    "media.remux",
+    "media.trim",
+    "media.concat",
+    "media.probe",
+    "media.decodeAudio",
+    "media.contactSheet",
+    "media.audioReport",
+    "media.cutsOnBeat",
+];
 
 /// Every effect's name, the keywords of `effect.apply` (KHP command keywords): an agent's search
 /// for `gradient ramp` or `blur` finds the command the effect is a parameter of (agents

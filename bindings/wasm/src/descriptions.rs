@@ -720,6 +720,33 @@ pub fn description(id: &str) -> &'static str {
         "footage.analyze" => {
             "Reads a movie in the workspace (`footage`: its path, or a footage item id) without changing the project: its shots (with the usable part of each, a score, whether people are in frame and whether text is burned into the picture), the black frames and plain title cards it skips, and the stretch of its soundtrack with the clearest beat. `full: true` adds the whole analysis, which video.montage accepts as `analysis`."
         }
+        "media.transcode" => {
+            "Encode a workspace file using Kition codecs. Choose mp4 (H.264/AAC), mov (ProRes/PCM), webm (VP9/Opus) or wav (48 kHz stereo PCM). Optional from and to select source seconds. Returns the encoded file as base64 data with its MIME type and byte count."
+        }
+        "media.trim" => {
+            "Extract the interval starting at from and ending just before to in source seconds. Encodes the workspace file to mp4 (default), mov, webm or wav and returns base64 data."
+        }
+        "media.concat" => {
+            "Join at least two workspace files in the supplied order. Choose mp4 (default), mov, webm or wav. Movie output fits each clip within the first clip's dimensions at its frame rate. Returns base64 data."
+        }
+        "media.remux" => {
+            "Copy encoded audio and video packets from an MP4 or QuickTime file into an mp4 or mov container while preserving packet timing. Returns the file as base64 data."
+        }
+        "media.probe" => {
+            "Probes a media file in the workspace (`file`) with the kit's own decoders, without changing the project: container, duration, file size, the video stream (codec, size, frame rate, estimated frame count, pixel format, alpha, bitrate) and every audio stream (codec, sample rate, channels). Reads H.264, HEVC, VP9, AV1, ProRes and AAC, Opus, MP3, FLAC, PCM in MP4, MOV, Matroska and WebM."
+        }
+        "media.contactSheet" => {
+            "Draws frames of a movie in the workspace (`file`) into one PNG grid, returned base64 in `png`: `count` frames spread over the movie (or `from`..`to`), or exact `times` (source seconds), `columns` per row and `width` pixels per frame. Changes nothing in the project."
+        }
+        "media.decodeAudio" => {
+            "Decodes the primary audio stream of a workspace file to PCM16 WAV, returned as base64 in data. Set sampleRate (8000–192000 Hz, default 22050), channels (1 or 2, default mono) and optional from and to in seconds. Choose a range for results exceeding 4194304 samples."
+        }
+        "media.audioReport" => {
+            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceDb`, default -40, for at least `minSilence` seconds) and its beat: tempo, clarity and every beat time. The onset array gives normalized attack strengths. Bin i is at i/onsetRate + onsetLag seconds. Changes nothing in the project."
+        }
+        "media.cutsOnBeat" => {
+            "Checks a finished edit (`file`, a movie in the workspace): finds every cut frame by frame and the beat of its own soundtrack, and answers each cut's offset from the nearest beat (ms), the median offset, the share of cuts within `tolerance` (default one frame), black stretches and silences. Changes nothing in the project."
+        }
         "video.montage" => {
             "Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom` to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` seconds (15), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[from, to]] source seconds. Rebuilds its own layers on each call; answers the cuts, captions and music stretch."
         }

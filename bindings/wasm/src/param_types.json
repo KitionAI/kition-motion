@@ -5991,5 +5991,61 @@
    "description": "Default|Standard|Small Screen|Animation|Effects|Motion Tracking|Paint|Text|Minimal|All Panels",
    "type": "string"
   }
+ },
+ "media.contactSheet": {
+  "count": {
+   "type": "integer"
+  },
+  "columns": {
+   "type": "integer"
+  },
+  "times": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "width": {
+   "type": "integer"
+  },
+  "from": {
+   "type": "number"
+  },
+  "to": {
+   "type": "number"
+  }
+ },
+ "media.decodeAudio": {
+  "sampleRate": {
+   "type": "integer"
+  },
+  "channels": {
+   "type": "integer"
+  },
+  "from": {
+   "type": "number"
+  },
+  "to": {
+   "type": "number"
+  }
+ },
+ "media.audioReport": {
+  "silenceDb": {
+   "type": "number"
+  },
+  "minSilence": {
+   "type": "number"
+  }
+ },
+ "media.cutsOnBeat": {
+  "silenceDb": {
+   "type": "number"
+  },
+  "minSilence": {
+   "type": "number"
+  },
+  "tolerance": {
+   "type": "number"
+  }
  }
 }
