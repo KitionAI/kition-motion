@@ -2,8 +2,8 @@
 use super::{CommandSpec, always, bad, comp_id};
 use crate::{EngineError, Result, Session, cmd};
 use kition_motion_keyframe::{Justify, Keyframe, TextDoc, Value as Kv};
-use kition_motion_project::{Comp, Layer, LayerSource, Project, build};
-use kition_motion_text::layout_doc;
+use kition_motion_project::{Comp, Layer, LayerId, LayerSource, Project, build};
+use kition_motion_text::{TextLayout, layout_doc};
 use kition_motion_time::Tick;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -32,6 +32,9 @@ struct Scene {
     subtitle: String,
     #[serde(default)]
     items: Vec<String>,
+    /// The words of the headline set in the theme's accent colour.
+    #[serde(default)]
+    accent: String,
     duration: Option<f64>,
 }
 impl Scene {
@@ -145,16 +148,18 @@ impl Frame<'_> {
             ..Default::default()
         };
         // Measure the actual wrapped outlines, including font fallback and explicit newlines.
-        let bounds = loop {
+        loop {
             let bounds = layout_doc(&doc).bounds;
             if bounds[2] - bounds[0] <= width + 1. && bounds[3] - bounds[1] <= h * height {
-                break bounds;
+                break;
             }
             doc.size *= 0.90;
             if doc.size < w.min(h) * 0.033 {
                 return Err(bad(SCENE, format!("Shorten the copy for {name} to fit the safe area.")));
             }
-        };
+        }
+        balance_lines(&mut doc, width);
+        let bounds = layout_doc(&doc).bounds;
         let mut layer = self.layer(name, LayerSource::Text, delay);
         let middle = [(bounds[2] + bounds[0]) * 0.5, (bounds[3] + bounds[1]) * 0.5];
         let x = if center { w * 0.5 } else { w * if item { 0.24 } else { 0.10 } + middle[0] - bounds[0] };
@@ -209,37 +214,64 @@ impl Frame<'_> {
         self.layers.push(layer);
         Ok(())
     }
+
+    /// A null at the frame centre that every scene layer follows: a short punch-in on the cut,
+    /// then a steady push, so no scene holds still.
+    fn camera(&mut self, index: usize) -> LayerId {
+        let w = self.comp.width as f64;
+        let h = self.comp.height as f64;
+        let span = self.end - self.start;
+        let mut camera = self.layer("Camera", LayerSource::Null, 0.);
+        let centre = Kv::Vec3([w * 0.5, h * 0.5, 0.]);
+        for path in ["transform/anchor", "transform/position"] {
+            if let Some(p) = camera.props.prop_mut(path) {
+                p.value = centre.clone();
+            }
+        }
+        let punch = (self.beat * 0.5).clamp(0.12, 0.22).min(span * 0.5);
+        if let Some(scale) = camera.props.prop_mut("transform/scale") {
+            let key = |t, v| Keyframe::new(tick(t), Kv::Vec3([v, v, 100.]));
+            scale.keys = vec![key(0., 114.).eased(), key(punch, 100.), key(span, 100. + (3.5 * span).clamp(6., 14.))];
+        }
+        if let Some(rotation) = camera.props.prop_mut("transform/rotation") {
+            let turn = if index.is_multiple_of(2) { 2. } else { -2. };
+            rotation.keys = vec![Keyframe::new(tick(punch), Kv::Scalar(0.)), Keyframe::new(tick(span), Kv::Scalar(turn))];
+        }
+        let id = camera.id;
+        self.layers.push(camera);
+        id
+    }
+
     fn draw(&mut self, s: &Scene, index: usize, total: usize) -> Result<u64> {
         let w = self.comp.width as f64;
         let h = self.comp.height as f64;
         let unit = w.min(h);
+        let span = self.end - self.start;
         let Palette { ground, shade, ink, accent } = self.palette;
         self.shape("Field", [w * 0.5, h * 0.5], [w, h], ground, None);
+        let first_moving = self.layers.len();
+        let camera = self.camera(index);
         let center = s.component == Component::Outro;
         let axis = [w * if index.is_multiple_of(2) { 0.78 } else { 0.22 }, h * 0.67];
         for n in 0..3 {
             let d = unit * (0.56 + n as f64 * 0.48);
-            let span = self.end - self.start;
             let ring = self.shape("Orbit", axis, [d, d], shade, Some(unit * if n == 1 { 0.11 } else { 0.018 }));
             animate(ring, "transform/scale", Kv::Vec3([87., 87., 100.]), Kv::Vec3([106., 106., 100.]), span);
         }
-        // The moving rule carries the accent across cuts and shows progress through the piece.
-        let fill = w * 0.80 * (index + 1) as f64 / total as f64;
-        self.shape("Track", [w * 0.50, h * 0.885], [w * 0.8, unit * 0.008], shade, None);
-        self.shape("Progress", [w * 0.10 + fill * 0.5, h * 0.885], [fill, unit * 0.008], accent, None);
         let (top, room, em) = match s.component {
-            Component::Hook => (0.24, 0.42, 0.27),
-            Component::Title => (0.28, 0.34, 0.23),
+            Component::Hook => (0.27, 0.40, 0.27),
+            Component::Title => (0.30, 0.32, 0.23),
             Component::List => (0.14, 0.19, 0.16),
-            Component::Quote => (0.25, 0.38, 0.16),
-            Component::Stat => (0.20, 0.44, 0.33),
-            Component::Cta => (0.30, 0.31, 0.21),
+            Component::Quote => (0.27, 0.36, 0.16),
+            Component::Stat => (0.26, 0.36, 0.33),
+            Component::Cta => (0.32, 0.29, 0.21),
             Component::Outro => (0.34, 0.30, 0.25),
         };
         if s.component == Component::Quote {
-            self.shape("Quotation rule", [w * 0.105, h * 0.24], [unit * 0.014, h * 0.07], accent, None);
+            self.shape("Quotation rule", [w * 0.105, h * 0.26], [unit * 0.014, h * 0.07], accent, None);
         } else if !center {
-            self.shape("Accent rule", [w * 0.16, h * (top - 0.04)], [w * 0.12, unit * 0.014], accent, None);
+            let rule = self.shape("Accent rule", [w * 0.16, h * (top - 0.04)], [w * 0.12, unit * 0.014], accent, None);
+            animate(rule, "transform/scale", Kv::Vec3([0., 100., 100.]), Kv::Vec3([100., 100., 100.]), 0.3);
         }
         let headline = self.words(
             "Headline",
@@ -251,13 +283,67 @@ impl Frame<'_> {
             0.,
             true,
         )?;
-        if s.component == Component::Hook {
+        if let Some(range) = accent_range(s) {
             let layer = self.layers.last_mut().ok_or(EngineError::NoComp)?;
-            let source = layer.props.prop_mut("text/sourceText").ok_or(EngineError::NoComp)?;
-            if let Kv::Text(doc) = &mut source.value {
-                let first = doc.text.split_whitespace().next().unwrap_or("").chars().count();
-                let length = if doc.text.is_ascii() { first } else { first.min(3) };
-                doc.apply_style(0..length, |style| style.fill = color(accent).map(|v| v as f32));
+            let vec = |layer: &Layer, path: &str| match layer.props.prop(path).map(|p| &p.value) {
+                Some(Kv::Vec3(v)) => [v[0], v[1]],
+                _ => [0., 0.],
+            };
+            let (anchor, at) = (vec(layer, "transform/anchor"), vec(layer, "transform/position"));
+            let mut under = None;
+            if let Some(Kv::Text(doc)) = layer.props.prop_mut("text/sourceText").map(|p| &mut p.value) {
+                doc.apply_style(range.clone(), |style| style.fill = color(accent).map(|v| v as f32));
+                // The underline sweeps in under the accent words once the letters have landed.
+                let laid = layout_doc(doc);
+                let marked: Vec<_> = laid.glyphs.iter().filter(|g| range.contains(&g.char_index) && !g.is_space).collect();
+                if let (Some(first), Some(last)) = (marked.first(), marked.last())
+                    && first.line_index == last.line_index
+                {
+                    let left = first.origin.x;
+                    let right = last.origin.x + last.advance;
+                    let y = first.origin.y + first.size * 0.25;
+                    under = Some(([at[0] + left - anchor[0], at[1] + y - anchor[1]], right - left, first.size * 0.09));
+                }
+            }
+            if let Some((left, length, thick)) = under {
+                let sweep = if s.component == Component::Hook { 0.45 } else { self.beat };
+                let bar = self.shape("Highlight", [left[0] + length * 0.5, left[1]], [length, thick], accent, None);
+                if let Some(p) = bar.props.prop_mut("transform/anchor") {
+                    p.value = Kv::Vec3([-length * 0.5, 0., 0.]);
+                }
+                if let Some(p) = bar.props.prop_mut("transform/position") {
+                    p.value = Kv::Vec3([left[0], left[1], 0.]);
+                }
+                if let Some(scale) = bar.props.prop_mut("transform/scale") {
+                    let key = |t: f64, v| Keyframe::new(tick(t), Kv::Vec3([v, 100., 100.])).eased();
+                    scale.value = Kv::Vec3([100., 100., 100.]);
+                    scale.keys = vec![key(sweep, 0.), key(sweep + 0.35, 100.)];
+                }
+            }
+        }
+        if s.component == Component::Hook {
+            // Per-character pop: each letter rises and scales in, one after another.
+            let pop = (s.text.chars().filter(|c| !c.is_whitespace()).count() as f64 * 0.07).clamp(0.35, 0.8);
+            let mut ids = build::Ids(&mut self.project.next_id);
+            let props = [("position", Kv::Vec3([0., unit * 0.09, 0.])), ("scale", Kv::Vec3([30., 30., 100.])), ("opacity", Kv::Scalar(0.))]
+                .into_iter()
+                .filter_map(|(kind, value)| {
+                    build::text_anim_prop(&mut ids, kind).map(|mut p| {
+                        p.value = value;
+                        p
+                    })
+                })
+                .collect();
+            let mut animator = build::text_animator(&mut ids, "Pop in", props);
+            if let Some(shape) = animator.group_mut("selectors/#1").and_then(|sel| sel.sub_mut("advanced")).and_then(|adv| adv.get_mut("shape")) {
+                shape.value = Kv::Enum(1);
+            }
+            if let Some(start) = animator.group_mut("selectors/#1").and_then(|sel| sel.get_mut("start")) {
+                start.keys = vec![Keyframe::new(Tick::ZERO, Kv::Scalar(0.)), Keyframe::new(tick(pop), Kv::Scalar(100.)).eased()];
+            }
+            let layer = self.layers.last_mut().ok_or(EngineError::NoComp)?;
+            if let Some(animators) = layer.props.group_mut("text/animators") {
+                animators.children.push(animator.into());
             }
         }
         if s.component == Component::Stat {
@@ -265,16 +351,20 @@ impl Frame<'_> {
             let layer = self.layers.last_mut().ok_or(EngineError::NoComp)?;
             let prop = layer.props.prop_mut("text/sourceText").ok_or(EngineError::NoComp)?;
             let doc = prop.value.as_text().cloned().ok_or(EngineError::NoComp)?;
-            let start = s.text.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
-            let len = s.text[start..].bytes().take_while(|b| b.is_ascii_digit()).count();
-            let number = s.text[start..start + len].parse::<u64>().map_err(|_| bad(SCENE, "Use a smaller integer for the count."))?;
-            for i in 0..=12 {
+            // Count up the largest number, so "1 prompt → 15 seconds" climbs to 15.
+            let (start, len, number) = numbers(&s.text).max_by_key(|n| n.2).ok_or_else(|| bad(SCENE, "A stat headline needs a number."))?;
+            let count = (span * 0.55).clamp(0.4, 1.4);
+            let steps = (count * 15.).round().max(6.) as usize;
+            let first = doc.char_of_byte(start);
+            for i in 0..=steps {
                 let mut step = doc.clone();
-                let n = (number as f64 * (1. - (1. - i as f64 / 12.).powi(3))).round() as u64;
-                step.text.replace_range(start..start + len, &n.to_string());
-                prop.keys.push(Keyframe::new(tick(self.beat * i as f64 / 12.), Kv::Text(Box::new(step))));
+                let n = (number as f64 * (1. - (1. - i as f64 / steps as f64).powi(3))).round() as u64;
+                let digits = n.to_string();
+                step.replace_range(first..first + len, &digits, None);
+                prop.keys.push(Keyframe::new(tick(count * i as f64 / steps as f64), Kv::Text(Box::new(step))));
             }
         }
+        let rows = s.items.len();
         for (i, item) in s.items.iter().enumerate() {
             let y = 0.35 + 0.105 * i as f64;
             let delay = self.beat * (i + 1) as f64;
@@ -285,7 +375,7 @@ impl Frame<'_> {
                 let part = self.shape(name, [(0.16 + dx) * w, cy + dy * unit], [sx * unit, sy * unit], color, None);
                 part.start_time = start;
                 part.in_point = start;
-                animate(part, "transform/scale", Kv::Vec3([68., 68., 100.]), Kv::Vec3([100., 100., 100.]), 0.16);
+                animate(part, "transform/scale", Kv::Vec3([40., 40., 100.]), Kv::Vec3([100., 100., 100.]), 0.18);
             };
             mark("Card", 0.34, 0., 0.82 * w / unit, 0.092 * h / unit, shade);
             match i % 3 {
@@ -306,6 +396,28 @@ impl Frame<'_> {
             }
             self.words(&format!("Item {}", i + 1), item, y, 0.083, unit * 0.099, ink, delay, false)?;
         }
+        if rows > 0 {
+            // After the last card lands, a highlight steps down the list on every beat.
+            let delay = self.beat * (rows + 1) as f64;
+            if delay < span {
+                let row = |i: usize| (0.35 + 0.105 * (i % rows) as f64 + 0.0415) * h;
+                let (beat, origin) = (self.beat, self.start);
+                let focus = self.shape("Focus", [w * 0.915, row(0)], [unit * 0.022, 0.078 * h], accent, None);
+                focus.start_time = tick(origin + delay);
+                focus.in_point = focus.start_time;
+                if let Some(p) = focus.props.prop_mut("transform/position") {
+                    let mut t = 0.;
+                    let mut i = 0;
+                    while t < span - delay {
+                        let at = Kv::Vec3([w * 0.915, row(i), 0.]);
+                        p.keys.push(Keyframe::new(tick(t), at.clone()).eased());
+                        p.keys.push(Keyframe::new(tick(t + beat * 0.6), at).eased());
+                        t += beat;
+                        i += 1;
+                    }
+                }
+            }
+        }
         if !s.subtitle.is_empty() {
             let y = if s.component == Component::List { 0.80 } else { top + room + 0.025 };
             self.words(
@@ -319,14 +431,129 @@ impl Frame<'_> {
                 true,
             )?;
         }
-        if index > 0 {
-            let beat = self.beat;
-            let wipe = self.shape("Cut wipe", [w * 0.5, h * 0.5], [w, h], accent, None);
-            animate(wipe, "transform/position", Kv::Vec3([w * 0.5, h * 0.5, 0.]), Kv::Vec3([w * 1.52, h * 0.5, 0.]), beat * 0.42);
-            wipe.out_point = wipe.in_point + tick(beat * 0.42);
+        for layer in &mut self.layers[first_moving..] {
+            if layer.id != camera {
+                layer.parent = Some(camera);
+            }
+        }
+        // The moving rule carries the accent across cuts and shows progress through the piece; it stays put.
+        let fill = w * 0.80 * (index + 1) as f64 / total as f64;
+        let before = w * 0.80 * index as f64 / total as f64;
+        self.shape("Track", [w * 0.50, h * 0.885], [w * 0.8, unit * 0.008], shade, None);
+        let progress = self.shape("Progress", [w * 0.10 + fill * 0.5, h * 0.885], [fill, unit * 0.008], accent, None);
+        let grown = 100. * before.max(unit * 0.008) / fill;
+        animate(progress, "transform/scale", Kv::Vec3([grown, 100., 100.]), Kv::Vec3([100., 100., 100.]), 0.3);
+        if let Some(p) = progress.props.prop_mut("transform/anchor") {
+            p.value = Kv::Vec3([-fill * 0.5, 0., 0.]);
+        }
+        if let Some(p) = progress.props.prop_mut("transform/position") {
+            p.value = Kv::Vec3([w * 0.10, h * 0.885, 0.]);
         }
         Ok(headline)
     }
+}
+
+/// Byte offset, byte length and value of each run of ASCII digits.
+fn numbers(text: &str) -> impl Iterator<Item = (usize, usize, u64)> + '_ {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    std::iter::from_fn(move || {
+        while i < bytes.len() {
+            if bytes[i].is_ascii_digit() {
+                let start = i;
+                while i < bytes.len() && bytes[i].is_ascii_digit() {
+                    i += 1;
+                }
+                if let Ok(n) = text[start..i].parse::<u64>() {
+                    return Some((start, i - start, n));
+                }
+            } else {
+                i += 1;
+            }
+        }
+        None
+    })
+}
+
+/// The characters of the headline drawn in the accent colour: the scene's `accent` words when the
+/// headline contains them, else for a hook its first word (at most three Chinese letters).
+fn accent_range(s: &Scene) -> Option<std::ops::Range<usize>> {
+    let chars = |bytes: usize| s.text[..bytes].chars().count();
+    let accent = s.accent.trim();
+    if !accent.is_empty() {
+        return s.text.find(accent).map(|at| chars(at)..chars(at) + accent.chars().count());
+    }
+    if s.component != Component::Hook {
+        return None;
+    }
+    let first = s.text.split_whitespace().next()?;
+    let at = chars(s.text.find(first)?);
+    let letters = if first.is_ascii() { first.chars().count() } else { first.chars().count().min(3) };
+    Some(at..at + letters)
+}
+
+fn cjk(c: char) -> bool {
+    matches!(c as u32, 0x3400..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x323af)
+}
+
+/// Whether a soft-wrapped line may end after `c`: spaces and phrase punctuation.
+fn phrase_end(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '，' | '。' | '、' | '！' | '？' | '；' | '：' | '·' | '…' | '—' | ',' | '.' | '!' | '?' | ';' | ':')
+}
+
+/// How a wrapped layout reads, lower is better: a last line of one or two Chinese letters,
+/// breaks inside a phrase, more lines, then the spread between the longest and shortest line.
+fn wrap_score(layout: &TextLayout) -> (bool, usize, usize, u64) {
+    let lines = layout.lines.max(1);
+    let mut letters = vec![0usize; lines];
+    let mut has_cjk = vec![false; lines];
+    let mut last = vec![None; lines];
+    for g in &layout.glyphs {
+        let line = g.line_index.min(lines - 1);
+        if g.ch.is_alphanumeric() {
+            letters[line] += 1;
+            has_cjk[line] |= cjk(g.ch);
+        }
+        if !g.is_space {
+            last[line] = Some(g.ch);
+        }
+    }
+    let orphan = lines > 1 && has_cjk[lines - 1] && letters[lines - 1] <= 2;
+    let inside = last.iter().take(lines - 1).filter(|c| !c.is_some_and(phrase_end)).count();
+    let widths: Vec<f64> = layout.line_boxes.iter().map(|b| b[2]).collect();
+    let spread = widths.iter().copied().fold(0., f64::max) - widths.iter().copied().fold(f64::INFINITY, f64::min);
+    (orphan, inside, lines, (spread.max(0.) * 16.) as u64)
+}
+
+/// Re-wraps soft-wrapped copy without changing its text, the same preference as slide titles:
+/// never leave one or two Chinese letters alone on the last line, break after punctuation or a
+/// space when one fits, and otherwise even out the line lengths. Narrows the wrap width only.
+fn balance_lines(doc: &mut TextDoc, width: f64) {
+    if doc.text.contains(['\n', '\r', '\u{b}']) {
+        return;
+    }
+    let layout = layout_doc(doc);
+    if layout.lines < 2 {
+        return;
+    }
+    let height = doc.box_size.map_or(f64::MAX, |b| b[1]);
+    let total: f64 = layout.glyphs.iter().map(|g| g.advance).sum();
+    let narrowest = (total / layout.lines as f64).min(width);
+    let mut best = (wrap_score(&layout), width);
+    for step in 0..=24 {
+        let candidate = narrowest + (width - narrowest) * step as f64 / 24.;
+        let mut trial = doc.clone();
+        trial.box_size = Some([candidate, height]);
+        let laid = layout_doc(&trial);
+        if laid.lines > layout.lines || laid.bounds[3] - laid.bounds[1] > height {
+            continue;
+        }
+        let score = wrap_score(&laid);
+        if score < best.0 {
+            best = (score, candidate);
+        }
+    }
+    doc.box_size = Some([best.1, height]);
 }
 
 fn video_font(copy: &str, headline: bool, subtitle: bool) -> Result<(&'static str, &'static str)> {
@@ -377,16 +604,24 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
         return Err(bad(cmd, "Choose 40 to 240 BPM."));
     }
     let beat = 60. / bpm;
+    // Timing is fitted, not refused: a scene shorter than its reading time is lengthened, the
+    // others give back the time, and only when nothing is left does copy read faster. Each change
+    // is reported in `warnings`, so the caller can shorten copy if the pace matters.
+    let mut warnings = Vec::new();
     let mut beats = Vec::new();
     let mut floors = Vec::new();
-    for scene in &scenes {
+    for (i, scene) in scenes.iter().enumerate() {
         let min = scene.minimum(beat)?;
-        let d = scene.duration.unwrap_or(min);
-        if !(min..=300.).contains(&d) {
-            return Err(bad(cmd, format!("This scene needs at least {min:.2} seconds to read (maximum 300).")));
+        let mut d = scene.duration.unwrap_or(min);
+        if !d.is_finite() || d < 0. {
+            return Err(bad(cmd, "A scene duration must be a positive number of seconds."));
         }
-        floors.push((min / beat).ceil() as usize);
-        beats.push((d / beat).round().max((min / beat).ceil()) as usize);
+        if d < min {
+            warnings.push(format!("Scene {} lengthened from {d:.2} s to {min:.2} s so its copy can be read.", i + 1));
+            d = min;
+        }
+        floors.push((min / beat).ceil().max(1.) as usize);
+        beats.push((d.min(300.) / beat).round().max((min / beat).ceil()).max(1.) as usize);
     }
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
@@ -394,20 +629,45 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
     if !(0.0..=3600.).contains(&start) {
         return Err(bad(cmd, "Start must be 0 to 3600 seconds."));
     }
-    let minimum: usize = floors.iter().sum();
     let preferred: usize = beats.iter().sum();
     let duration = opt.duration.unwrap_or(preferred as f64 * beat);
-    if duration > 600. || duration + 1e-8 < if board { minimum as f64 * beat } else { scenes[0].minimum(beat)? } {
-        return Err(bad(cmd, format!("Shorten the copy or allocate at least {:.2} seconds, up to 600.", minimum as f64 * beat)));
+    if !duration.is_finite() || duration > 600. {
+        return Err(bad(cmd, "Choose a duration up to 600 seconds."));
     }
     let available = (duration / beat + 1e-8).floor() as usize;
-    // Round scene boundaries jointly. Individual rounding must not reject a board that fits.
+    if available < scenes.len() {
+        return Err(bad(
+            cmd,
+            format!(
+                "{duration:.2} seconds at {bpm} BPM leaves less than one beat per scene. Use fewer scenes or allow at least {:.2} seconds.",
+                scenes.len() as f64 * beat
+            ),
+        ));
+    }
+    // Round scene boundaries jointly. Take time first from scenes above their reading time.
+    let mut rushed = vec![false; scenes.len()];
     for _ in 0..preferred.saturating_sub(available) {
-        let Some((i, _)) = beats.iter().zip(&floors).enumerate().filter(|(_, (n, floor))| n > floor).max_by_key(|(_, (n, floor))| *n - *floor) else {
-            break;
+        let slack = beats.iter().zip(&floors).enumerate().filter(|(_, (n, floor))| n > floor).max_by_key(|(_, (n, floor))| *n - *floor);
+        let i = match slack {
+            Some((i, _)) => i,
+            None => match beats.iter().enumerate().filter(|(_, n)| **n > 1).max_by_key(|(_, n)| **n) {
+                Some((i, _)) => {
+                    rushed[i] = true;
+                    i
+                }
+                None => break,
+            },
         };
         beats[i] -= 1;
     }
+    for (i, _) in rushed.iter().enumerate().filter(|(_, r)| **r) {
+        warnings.push(format!(
+            "Scene {} reads faster than its {:.2} s reading time to fit {duration:.2} s. Shorten its copy for a calmer pace.",
+            i + 1,
+            floors[i] as f64 * beat
+        ));
+    }
+    let preferred: usize = beats.iter().sum();
     let extra = available.saturating_sub(preferred);
     let count = scenes.len();
     let mut time = start;
@@ -435,12 +695,18 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
             }
         }
         let end = tick(start + duration);
-        if c.layers.is_empty() || end > c.duration {
+        // A storyboard that owns the whole timeline sets its length, so the export runs exactly as long.
+        let owns = board && start == 0. && c.layers.iter().all(|l| l.comment == TAG);
+        if owns || c.layers.is_empty() || end > c.duration {
             c.duration = end;
             c.work_area = (Tick::ZERO, end);
         }
         c.layers.splice(0..0, layers.into_iter().rev());
-        Ok(json!({"comp":cid.0,"duration":duration,"bpm":bpm,"scenes":receipt}))
+        let mut answer = json!({"comp":cid.0,"duration":duration,"bpm":bpm,"scenes":receipt});
+        if !warnings.is_empty() {
+            answer["warnings"] = json!(warnings);
+        }
+        Ok(answer)
     })
 }
 
@@ -457,7 +723,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Video Scene",
             [],
             None,
-            "{comp?, component: hook|title|list|stat|quote|cta|outro, text, subtitle?, items?: [string], theme?: midnight|paper|signal, start?: seconds, duration?: seconds, bpm?: number}",
+            "{comp?, component: hook|title|list|stat|quote|cta|outro, text, subtitle?, items?: [string], accent?: string, theme?: midnight|paper|signal, start?: seconds, duration?: seconds, bpm?: number}",
             always,
             scene
         ),
@@ -491,5 +757,24 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[test]
+    fn soft_wraps_never_strand_one_chinese_letter() {
+        let copy = "从一个想法，开始创作";
+        let (font, style) = video_font(copy, false, true).unwrap();
+        let mut doc =
+            TextDoc { text: copy.into(), font: font.into(), style: style.into(), size: 40., justify: Justify::Center, ..Default::default() };
+        // The widest box that leaves "作" alone on the second line.
+        let full: f64 = layout_doc(&doc).glyphs.iter().map(|g| g.advance).sum();
+        let width = (full - 40. * 0.5).floor();
+        doc.box_size = Some([width, 400.]);
+        assert!(wrap_score(&layout_doc(&doc)).0, "the fixture starts with an orphan");
+        balance_lines(&mut doc, width);
+        let laid = layout_doc(&doc);
+        let (orphan, inside, lines, _) = wrap_score(&laid);
+        assert!(!orphan && lines == 2);
+        assert_eq!(inside, 0, "breaks after the comma");
+        assert_eq!(doc.text, copy, "balancing never edits the copy");
     }
 }

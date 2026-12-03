@@ -24,6 +24,62 @@ fn short_video_cuts_follow_beats_and_invalid_copy_is_atomic() {
 }
 
 #[test]
+fn short_video_timing_is_fitted_with_warnings() {
+    // A DeepSeek Harness real-model run (2026-12-02) asked for 2.5 s scenes whose copy needs 2.6 s.
+    let mut doc = MotionDocument::create("fit.kmotion", 180, 320).unwrap();
+    let scenes = json!([
+        {"component":"hook","text":"一句话做视频","subtitle":"Kition · 让想法动起来","duration":2.5},
+        {"component":"title","text":"画面 · 字幕 · 音乐","subtitle":"把灵感编成故事","duration":2.5},
+        {"component":"title","text":"节奏，随你调整","subtitle":"标题、动效，自由修改","duration":2.5},
+        {"component":"stat","text":"1 句话 → 15 秒","subtitle":"从一个想法，开始创作","duration":2.5},
+        {"component":"list","text":"一站式创作","items":["文档","演示","视频"],"duration":2.5},
+        {"component":"outro","text":"Kition","subtitle":"现在就试试","duration":2.5}]);
+    let board = doc.execute("video.storyboard", json!({"duration":15,"bpm":144,"scenes":scenes})).unwrap();
+    assert_eq!(board["duration"], 15.0);
+    assert!(!board["warnings"].as_array().unwrap().is_empty());
+    let info = doc.execute("comp.info", json!({})).unwrap();
+    assert_eq!(info["duration"], 15.0);
+    // Even copy that cannot be read in time is placed, faster, with a warning.
+    let tight = json!({"duration":3,"bpm":120,"replace":true,"scenes":[
+        {"component":"title","text":"这是一段需要很长时间才能读完的标题文字"},
+        {"component":"title","text":"第二段同样很长的标题文字需要更多时间"}]});
+    let board = doc.execute("video.storyboard", tight).unwrap();
+    assert!(board["warnings"].to_string().contains("reads faster"));
+    assert_eq!(doc.execute("comp.info", json!({})).unwrap()["duration"], 3.0);
+    // Input that cannot make a video at all is still refused.
+    assert!(
+        doc.execute("video.storyboard", json!({"duration":0.2,"scenes":[{"component":"hook","text":"A"},{"component":"hook","text":"B"}]})).is_err()
+    );
+}
+
+#[test]
+fn short_video_never_holds_still() {
+    let mut doc = MotionDocument::create("hold.kmotion", 90, 160).unwrap();
+    doc.execute("comp.settings", json!({"frameRate":30})).unwrap();
+    let scenes = json!([
+        {"component":"hook","text":"一句话做视频","subtitle":"Kition"},
+        {"component":"list","text":"一站式创作","items":["文档","演示","视频"]},
+        {"component":"stat","text":"1 句话 → 15 秒"},
+        {"component":"outro","text":"Kition","subtitle":"现在就试试"}]);
+    doc.execute("video.storyboard", json!({"duration":15,"bpm":120,"scenes":scenes})).unwrap();
+    let step = 0.2;
+    let frames: Vec<Vec<u8>> = (0..75)
+        .map(|i| {
+            doc.execute("time.set", json!({"time": i as f64 * step})).unwrap();
+            doc.render(0., 0., 1., 90, 160).unwrap()
+        })
+        .collect();
+    let mut still = 0.;
+    for pair in frames.windows(2) {
+        let moved = pair[0].iter().zip(&pair[1]).filter(|(a, b)| a.abs_diff(**b) > 8).count();
+        still = if moved < 40 { still + step } else { 0. };
+        assert!(still <= 1.2 + 1e-9, "a hold longer than 1.2 s");
+    }
+    // The hook moves inside its first second.
+    assert!(frames[0].iter().zip(&frames[2]).filter(|(a, b)| a.abs_diff(**b) > 8).count() > 400);
+}
+
+#[test]
 fn short_video_goldens() {
     use std::{fs, path::Path};
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cases/motion.agent.storyboard/short-video/expected");

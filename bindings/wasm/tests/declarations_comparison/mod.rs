@@ -97,7 +97,11 @@ fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
                     "comp.attrs.frame_rate",
                     "~layerMembers",
                 ],
-            ),
+            )
+            .into_iter()
+            // A storyboard reads whether each layer is one it generated.
+            .chain(if row.command == "video.storyboard" { premise(json!(layer), &["attrs.comment"]) } else { BTreeSet::new() })
+            .collect(),
         ),
         "face.model.select" | "roto.model.select" => (json!({"id":"classical","wait":true}), BTreeSet::new()),
         "face.model.install" | "roto.model.install" => (json!({"path":"weights.bin"}), BTreeSet::new()),
