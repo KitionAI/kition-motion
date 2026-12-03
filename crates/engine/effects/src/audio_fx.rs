@@ -210,6 +210,8 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("offset", "Score Offset", num(0.), slider(0., 3600., 0., 60., 2)),
                 p("length", "Scene Duration", num(3.), slider(0.01, 600., 0.1, 30., 2)),
                 p("transition", "Transition", Value::Bool(false), ParamUi::Checkbox),
+                p("style", "Style", Value::Enum(0), popup(&["Pulse", "Rush", "Warm", "Opening"])),
+                p("cue", "Cue", Value::Enum(0), popup(&["None", "Riser", "Stinger"])),
             ],
         ),
         spec(
@@ -740,39 +742,158 @@ fn stereo_mixer(params: &Params, buf: &mut [f32]) {
     }
 }
 
-/// A four-chord pad, a soft downbeat and an eighth-note pluck. Absolute sample time keeps
+/// A four-chord pad, a soft downbeat and an eighth-note pluck (Pulse); a driving kick, snare,
+/// sixteenth hats and a bright arpeggio (Rush); or a major chord progression on soft keys with a
+/// bass line, a light kick and shaker and a pentatonic melody (Warm). Absolute sample time keeps
 /// preview seeks and independently rendered export blocks in phase.
 fn score(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
     let beat = 60. / params.f("bpm").clamp(40., 240.);
     let offset = params.f("offset");
     let length = params.f("length");
     let transition = params.b("transition");
+    let style = params.e("style");
+    let cue = params.e("cue");
     for (i, frame) in buf.as_chunks_mut::<2>().0.iter_mut().enumerate() {
         let local = start + i as f64 / sr;
         if !(0.0..length).contains(&local) {
             continue;
         }
         let t = local + offset;
-        let beats = t / beat;
-        let phase = beats.fract() * beat;
-        let root = [130.8128, 103.8262, 155.5635, 116.5409][(beats as usize / 4) % 4];
-        let attack = (phase / 0.009).min(1.);
-        let kick = 0.13 * attack * (-phase * 17.).exp() * (2. * PI * (48. * phase + 2.4 * (1. - (-phase * 26.).exp()))).sin();
-        let half = (beats * 2.).fract() * beat * 0.5;
-        let pluck =
-            0.047 * (half / 0.008).min(1.) * (-half * 16.).exp() * (2. * PI * root * [2., 3., 2.5, 3.][(beats * 2.) as usize % 4] * half).sin();
-        let chord = (beats / 4.).fract() * beat * 4.;
-        let sustain = (chord * 5.).min(1.) * ((4. * beat - chord) * 5.).min(1.);
-        let pad = |detune: f64| 0.033 * sustain * ((2. * PI * root * t).sin() + 0.65 * (2. * PI * root * 1.5 * detune * t).sin());
+        let (left, right) = match style {
+            1 => rush(t, beat, sr),
+            2 => warm(t, beat),
+            3 => opening(t, beat, sr),
+            _ => pulse(t, beat),
+        };
         let air = if transition && local < 0.23 {
             0.039 * (PI * local / 0.23).sin().powi(2) * (2. * PI * (750. * local + 2400. * local * local + 0.9 * (local * 12800.).sin())).sin()
         } else {
             0.
         };
+        // A riser climbs through the scene's last two beats; a stinger hits a chord as it opens.
+        let accent = match cue {
+            1 if local > length - 2. * beat => {
+                let k = ((local - (length - 2. * beat)) / (2. * beat)).clamp(0., 1.);
+                k * k * (0.05 * noise(t, sr, 11) + 0.04 * (2. * PI * (220. + 660. * k) * local).sin())
+            }
+            2 if local < 0.9 => {
+                let e = (local / 0.004).min(1.) * (-local * 4.).exp();
+                e * (0.035 * [293.66, 369.99, 440.0, 587.33].iter().map(|f| (2. * PI * f * t).sin()).sum::<f64>()
+                    + 0.05 * noise(t, sr, 13) * (-local * 9.).exp())
+            }
+            _ => 0.,
+        };
         let fade = (local * 70.).min(1.) * ((length - local) * 35.).min(1.);
-        frame[0] += ((pad(1.001) + kick + pluck + air) * fade) as f32;
-        frame[1] += ((pad(0.999) + kick + pluck + air) * fade) as f32;
+        frame[0] += ((left + air + accent) * fade) as f32;
+        frame[1] += ((right + air + accent) * fade) as f32;
     }
+}
+
+fn pulse(t: f64, beat: f64) -> (f64, f64) {
+    let beats = t / beat;
+    let phase = beats.fract() * beat;
+    let root = [130.8128, 103.8262, 155.5635, 116.5409][(beats as usize / 4) % 4];
+    let attack = (phase / 0.009).min(1.);
+    let kick = 0.13 * attack * (-phase * 17.).exp() * (2. * PI * (48. * phase + 2.4 * (1. - (-phase * 26.).exp()))).sin();
+    let half = (beats * 2.).fract() * beat * 0.5;
+    let pluck = 0.047 * (half / 0.008).min(1.) * (-half * 16.).exp() * (2. * PI * root * [2., 3., 2.5, 3.][(beats * 2.) as usize % 4] * half).sin();
+    let chord = (beats / 4.).fract() * beat * 4.;
+    let sustain = (chord * 5.).min(1.) * ((4. * beat - chord) * 5.).min(1.);
+    let pad = |detune: f64| 0.033 * sustain * ((2. * PI * root * t).sin() + 0.65 * (2. * PI * root * 1.5 * detune * t).sin());
+    (pad(1.001) + kick + pluck, pad(0.999) + kick + pluck)
+}
+
+/// Deterministic noise in -1..1 from the absolute sample position.
+fn noise(t: f64, sr: f64, salt: u64) -> f64 {
+    let h = ((t * sr).round() as i64 as u64 ^ salt).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    ((h >> 11) as f64 / (1u64 << 53) as f64) * 2. - 1.
+}
+
+fn kick(phase: f64, level: f64) -> f64 {
+    level * (phase / 0.004).min(1.) * (-phase * 14.).exp() * (2. * PI * (52. * phase + 3.2 * (1. - (-phase * 30.).exp()))).sin()
+}
+
+/// An upbeat opening theme: I-V-vi-IV in D major with four-on-the-floor kick, snare on two and
+/// four, eighth hats, an eighth-note bass and a catchy square-and-saw lead.
+fn opening(t: f64, beat: f64, sr: f64) -> (f64, f64) {
+    let beats = t / beat;
+    let phase = beats.fract() * beat;
+    let bar = (beats / 4.) as usize % 4;
+    let roots = [146.83, 220.0, 246.94, 196.0];
+    let chord: [[f64; 3]; 4] = [[293.66, 369.99, 440.0], [220.0, 277.18, 329.63], [246.94, 293.66, 369.99], [196.0, 246.94, 293.66]];
+    let snare =
+        if (beats as usize) % 2 == 1 { 0.075 * (-phase * 20.).exp() * (0.65 * noise(t, sr, 7) + 0.35 * (2. * PI * 190. * phase).sin()) } else { 0. };
+    let eighth = (beats * 2.).fract() * beat * 0.5;
+    let hat = 0.02 * (-eighth * 70.).exp() * noise(t, sr, 3) * if (beats * 2.) as usize % 2 == 1 { 1. } else { 0.5 };
+    let bass_note = roots[bar] * 0.5 * if (beats * 2.) as usize % 4 == 3 { 2. } else { 1. };
+    let bass =
+        0.07 * (eighth / 0.004).min(1.) * (-eighth * 5.).exp() * ((2. * PI * bass_note * t).sin() + 0.3 * (2. * PI * bass_note * 2. * t).sin());
+    let pad = chord[bar].iter().map(|f| (2. * PI * f * t).sin()).sum::<f64>() * 0.011;
+    // Two bars of melody over the progression, in eighths (0 rests).
+    const LEAD: [f64; 32] = [
+        587.33, 0., 587.33, 659.25, 739.99, 0., 659.25, 587.33, 554.37, 0., 659.25, 0., 739.99, 880.0, 739.99, 659.25, 739.99, 0., 739.99, 880.0,
+        987.77, 880.0, 739.99, 659.25, 587.33, 0., 659.25, 739.99, 659.25, 587.33, 554.37, 587.33,
+    ];
+    let step = (beats * 2.) as usize;
+    let note = LEAD[step % 32];
+    let lead = if note > 0. {
+        let env = (eighth / 0.005).min(1.) * (-eighth * 6.).exp();
+        let vibrato = 1. + 0.004 * (2. * PI * 5.5 * t).sin();
+        env * (0.022 * (2. * PI * note * vibrato * t).sin().signum() + 0.018 * (2. * ((note * vibrato * t).fract()) - 1.))
+    } else {
+        0.
+    };
+    let body = kick(phase, 0.15) + snare + bass;
+    (body + pad + lead * 0.9 + hat * 0.8, body + pad + lead + hat)
+}
+
+/// i-VI-III-VII in A minor at full drive: kick on every beat, snare on two and four, sixteenth
+/// hats and a square-ish arpeggio over the chord.
+fn rush(t: f64, beat: f64, sr: f64) -> (f64, f64) {
+    let beats = t / beat;
+    let phase = beats.fract() * beat;
+    let bar = (beats / 4.) as usize % 4;
+    let chord: [f64; 3] = [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [261.63, 329.63, 392.0], [196.0, 246.94, 293.66]][bar];
+    let snare =
+        if (beats as usize) % 2 == 1 { 0.07 * (-phase * 22.).exp() * (0.6 * noise(t, sr, 7) + 0.4 * (2. * PI * 185. * phase).sin()) } else { 0. };
+    let sixteenth = (beats * 4.).fract() * beat * 0.25;
+    let hat = 0.018 * (-sixteenth * 90.).exp() * noise(t, sr, 3);
+    let step = (beats * 4.) as usize;
+    let note = chord[step % 3] * if step % 8 >= 4 { 2. } else { 1. };
+    let arp = 0.035 * (sixteenth / 0.003).min(1.) * (-sixteenth * 18.).exp() * (2. * PI * note * t).sin().signum() * 0.6
+        + 0.02 * (-sixteenth * 18.).exp() * (2. * PI * note * 2. * t).sin();
+    let bass = 0.06 * ((phase * 40.).min(1.)) * (2. * PI * chord[0] * 0.5 * t).sin() * (-phase * 3.).exp();
+    let body = kick(phase, 0.16) + snare + bass;
+    (body + arp + hat * 0.7, body + arp * 0.8 + hat)
+}
+
+/// I-V-vi-IV in F major: soft keys restruck on one and three, a bass line moving root to fifth,
+/// a light kick and offbeat shaker, and a pentatonic melody.
+fn warm(t: f64, beat: f64) -> (f64, f64) {
+    let beats = t / beat;
+    let phase = beats.fract() * beat;
+    let bar = (beats / 4.) as usize % 4;
+    let chord: [f64; 3] = [[349.23, 440.0, 523.25], [261.63, 329.63, 392.0], [293.66, 349.23, 440.0], [233.08, 293.66, 349.23]][bar];
+    let half_bar = (beats / 2.).fract() * beat * 2.;
+    let keys_env = (half_bar / 0.01).min(1.) * (-half_bar * 1.6).exp();
+    let keys = |detune: f64| {
+        chord.iter().map(|f| (2. * PI * f * detune * t).sin() + 0.25 * (2. * PI * f * 2. * detune * t).sin() * (-half_bar * 4.).exp()).sum::<f64>()
+            * 0.016
+            * keys_env
+    };
+    let in_bar = (beats as usize) % 4;
+    let bass_note = chord[0] * 0.25 * if in_bar >= 2 { 1.5 } else { 1. };
+    let bass = 0.075 * (phase / 0.01).min(1.) * (-phase * 2.2).exp() * (2. * PI * bass_note * t).sin();
+    let soft_kick = if in_bar.is_multiple_of(2) { kick(phase, 0.09) } else { 0. };
+    let off = ((beats + 0.5).fract()) * beat;
+    let shaker = 0.009 * (-off * 60.).exp() * (2. * PI * 6100. * t).sin() * (2. * PI * 7900. * t).sin();
+    const MELODY: [f64; 16] = [523.25, 587.33, 698.46, 587.33, 523.25, 440.0, 523.25, 0., 587.33, 698.46, 783.99, 698.46, 587.33, 523.25, 440.0, 0.];
+    let two = (beats / 2.) as usize;
+    let note = MELODY[two % 16];
+    let since = (beats / 2.).fract() * beat * 2.;
+    let melody = if note > 0. { 0.03 * (since / 0.006).min(1.) * (-since * 2.5).exp() * (2. * PI * note * t).sin() } else { 0. };
+    let body = bass + soft_kick + shaker;
+    (keys(1.002) + body + melody * 0.9, keys(0.998) + body + melody)
 }
 
 fn tone(params: &Params, buf: &mut [f32], sr: f64, start: f64) {

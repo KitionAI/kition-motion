@@ -22,6 +22,18 @@ enum Component {
     Quote,
     Cta,
     Outro,
+    /// An onomatopoeia burst: huge outlined lettering with an impact flash and speed lines.
+    Burst,
+    /// Two to four manga panels, one per beat, each with a sticker caption.
+    Panels,
+}
+
+/// A sound cue on the scene's score: a riser into the next cut, or a stinger as it opens.
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Cue {
+    Riser,
+    Stinger,
 }
 
 #[derive(Deserialize)]
@@ -35,6 +47,10 @@ struct Scene {
     /// The words of the headline set in the theme's accent colour.
     #[serde(default)]
     accent: String,
+    /// For a stat, the number the count starts from (default 0); above the headline's number
+    /// it counts down, as in a countdown to "3 seconds left".
+    from: Option<u64>,
+    cue: Option<Cue>,
     duration: Option<f64>,
 }
 impl Scene {
@@ -42,9 +58,10 @@ impl Scene {
         if self.text.trim().is_empty()
             || self.items.len() > 4
             || self.items.iter().any(|s| s.trim().is_empty())
-            || (self.component == Component::List) == self.items.is_empty()
+            || matches!(self.component, Component::List | Component::Panels) == self.items.is_empty()
+            || (self.component == Component::Panels && self.items.len() < 2)
         {
-            return Err(bad(SCENE, "Supply headline text and, for a list, one to four nonempty items."));
+            return Err(bad(SCENE, "Supply headline text and, for a list, one to four nonempty items (panels: two to four)."));
         }
         if self.component == Component::Stat && !self.text.chars().any(|c| c.is_ascii_digit()) {
             return Err(bad(SCENE, "A stat headline needs a number."));
@@ -67,23 +84,53 @@ enum Theme {
     Midnight,
     Paper,
     Signal,
+    /// Manga: paper, ink lines, saturated red and yellow, panels, speed lines, halftone and bursts.
+    Anime,
+    /// Cream, terracotta and charcoal with chat bubbles, sparkles and typing dots.
+    Warm,
 }
 
+#[derive(Clone, Copy)]
 struct Palette {
     ground: u32,
     shade: u32,
     ink: u32,
     accent: u32,
+    pop: u32,
 }
 impl Theme {
     fn colors(self) -> Palette {
-        let (ground, shade, ink, accent) = match self {
-            Self::Midnight => (0x101929, 0x213b55, 0xf2f6fa, 0x79efc6),
-            Self::Paper => (0xf7eedc, 0xe8d7ba, 0x302b26, 0x933c25),
-            Self::Signal => (0x372488, 0x5136aa, 0xfff8ef, 0xe9ff66),
+        let (ground, shade, ink, accent, pop) = match self {
+            Self::Midnight => (0x101929, 0x213b55, 0xf2f6fa, 0x79efc6, 0xffd166),
+            Self::Paper => (0xf7eedc, 0xe8d7ba, 0x302b26, 0x933c25, 0xe0a458),
+            Self::Signal => (0x372488, 0x5136aa, 0xfff8ef, 0xe9ff66, 0xff6b9a),
+            Self::Anime => (0xfff8ea, 0x1b1b22, 0x15151a, 0xff2e63, 0xffd23f),
+            Self::Warm => (0xf4ede4, 0xe6d6c4, 0x2b2722, 0xc96442, 0x7c9a7e),
         };
-        Palette { ground, shade, ink, accent }
+        Palette { ground, shade, ink, accent, pop }
     }
+    /// The soundtrack style of `ec.audio.score`: Pulse, Rush or Warm.
+    fn score(self) -> u32 {
+        match self {
+            Self::Anime => 3,
+            Self::Warm => 2,
+            _ => 0,
+        }
+    }
+    fn bpm(self) -> f64 {
+        match self {
+            Self::Anime => 150.,
+            Self::Warm => 104.,
+            _ => 120.,
+        }
+    }
+}
+
+/// A shape layer's path.
+enum Figure {
+    Rect([f64; 2], f64),
+    Ellipse([f64; 2]),
+    Star { points: f64, outer: f64, inner: f64 },
 }
 fn color(rgb: u32) -> [f64; 4] {
     [((rgb >> 16) & 255) as f64 / 255., ((rgb >> 8) & 255) as f64 / 255., (rgb & 255) as f64 / 255., 1.]
@@ -100,6 +147,7 @@ struct Frame<'a> {
     end: f64,
     beat: f64,
     palette: Palette,
+    theme: Theme,
 }
 impl Frame<'_> {
     fn layer(&mut self, name: &str, source: LayerSource, delay: f64) -> Layer {
@@ -128,6 +176,209 @@ impl Frame<'_> {
         let i = self.layers.len();
         self.layers.push(layer);
         &mut self.layers[i]
+    }
+
+    /// A shape layer of one or more paths (each in its own group, with the group's offset and
+    /// turn), filled with `rgb` and optionally outlined.
+    fn figure(
+        &mut self,
+        name: &str,
+        pos: [f64; 2],
+        paths: Vec<(Figure, [f64; 2], f64)>,
+        rgb: Option<u32>,
+        outline: Option<(u32, f64)>,
+    ) -> &mut Layer {
+        let mut layer = self.layer(name, LayerSource::Shape, 0.);
+        let ids = &mut build::Ids(&mut self.project.next_id);
+        for (figure, at, turn) in paths {
+            let path = match figure {
+                Figure::Rect(size, round) => build::shape_rect(ids, size, [0., 0.], round),
+                Figure::Ellipse(size) => build::shape_ellipse(ids, size, [0., 0.]),
+                Figure::Star { points, outer, inner } => build::shape_star(ids, true, points, [0., 0.], outer, inner),
+            };
+            let mut items = vec![path];
+            if let Some((stroke, width)) = outline {
+                items.push(build::shape_stroke(ids, color(stroke), width));
+            }
+            if let Some(fill) = rgb {
+                items.push(build::shape_fill(ids, color(fill)));
+            }
+            let mut group = build::shape_group(ids, name, items);
+            if let Some(p) = group.prop_mut("transform/position") {
+                p.value = Kv::Vec2(at);
+            }
+            if let Some(p) = group.prop_mut("transform/rotation") {
+                p.value = Kv::Scalar(turn);
+            }
+            if let Some(g) = layer.props.sub_mut("contents") {
+                g.children.push(group.into());
+            }
+        }
+        if let Some(p) = layer.props.prop_mut("transform/position") {
+            p.value = Kv::Vec3([pos[0], pos[1], 0.]);
+        }
+        let i = self.layers.len();
+        self.layers.push(layer);
+        &mut self.layers[i]
+    }
+
+    /// Radial speed lines around `centre`, flickering a little on every beat.
+    fn speed_lines(&mut self, centre: [f64; 2], rgb: u32, count: usize) {
+        let unit = (self.comp.width as f64).min(self.comp.height as f64);
+        let reach = (self.comp.width as f64).hypot(self.comp.height as f64);
+        let paths = (0..count)
+            .map(|i| {
+                // A fixed scatter of angles and lengths, so every render draws the same lines.
+                let jitter = ((i * 7919) % 97) as f64 / 97.;
+                let turn = 360. * i as f64 / count as f64 + jitter * 6.;
+                let length = reach * (0.28 + 0.2 * jitter);
+                let middle = unit * 0.62 + length * 0.5;
+                let (sin, cos) = turn.to_radians().sin_cos();
+                (Figure::Rect([length, unit * (0.006 + 0.01 * jitter)], 0.), [cos * middle, sin * middle], turn)
+            })
+            .collect();
+        let beat = self.beat;
+        let span = self.end - self.start;
+        let lines = self.figure("Speed lines", centre, paths, Some(rgb), None);
+        if let Some(p) = lines.props.prop_mut("transform/rotation") {
+            let mut t = 0.;
+            let mut k = 0;
+            while t < span {
+                p.keys.push(Keyframe::new(tick(t), Kv::Scalar(if k % 2 == 0 { 0. } else { 3. })).hold());
+                t += beat * 0.5;
+                k += 1;
+            }
+        }
+        if let Some(p) = lines.props.prop_mut("transform/scale") {
+            p.keys = vec![Keyframe::new(Tick::ZERO, Kv::Vec3([70., 70., 100.])).eased(), Keyframe::new(tick(0.25), Kv::Vec3([100., 100., 100.]))];
+        }
+    }
+
+    /// A field of halftone dots growing toward `corner` (a unit direction such as [1, 1]).
+    fn halftone(&mut self, corner: [f64; 2], rgb: u32) {
+        let w = self.comp.width as f64;
+        let h = self.comp.height as f64;
+        let step = w.min(h) * 0.045;
+        let mut paths = vec![];
+        for row in 0..9 {
+            for col in 0..9 {
+                let k = (row + col) as f64 / 16.;
+                let d = step * 0.9 * k;
+                if d > step * 0.08 {
+                    paths.push((Figure::Ellipse([d, d]), [-corner[0] * col as f64 * step, -corner[1] * row as f64 * step], 0.));
+                }
+            }
+        }
+        let at = [w * (0.5 + 0.5 * corner[0]) - corner[0] * step, h * (0.5 + 0.5 * corner[1]) - corner[1] * step];
+        let span = self.end - self.start;
+        let dots = self.figure("Halftone", at, paths, Some(rgb), None);
+        // Slow drift, so the texture is never a still.
+        animate(dots, "transform/position", Kv::Vec3([at[0], at[1], 0.]), Kv::Vec3([at[0] - corner[0] * step, at[1] - corner[1] * step, 0.]), span);
+    }
+
+    /// Two frames of white then black across the frame: the manga impact cut.
+    fn impact(&mut self) {
+        let w = self.comp.width as f64;
+        let h = self.comp.height as f64;
+        let frame = 1. / self.comp.frame_rate.as_f64().max(1.);
+        for (i, rgb) in [(0, 0xffffff), (1, self.palette.ink)] {
+            let start = tick(self.start + frame * i as f64);
+            let flash = self.shape("Impact", [w * 0.5, h * 0.5], [w * 1.2, h * 1.2], rgb, None);
+            flash.start_time = start;
+            flash.in_point = start;
+            flash.out_point = start + tick(frame);
+        }
+    }
+
+    /// The cut as a panel split: two inked panels part diagonally and reveal the scene.
+    fn panel_split(&mut self) {
+        let w = self.comp.width as f64;
+        let h = self.comp.height as f64;
+        let Palette { ground, ink, .. } = self.palette;
+        for side in [-1., 1.] {
+            let at = [w * 0.5 + side * w * 0.26, h * 0.5];
+            let away = [w * 0.5 + side * w * 1.1, h * 0.5 + side * h * 0.06];
+            let panel =
+                self.figure("Panel split", at, vec![(Figure::Rect([w * 0.56, h * 1.3], 0.), [0., 0.], 6.)], Some(ground), Some((ink, w * 0.012)));
+            animate(panel, "transform/position", Kv::Vec3([at[0], at[1], 0.]), Kv::Vec3([away[0], away[1], 0.]), 0.24);
+            panel.out_point = panel.in_point + tick(0.24);
+        }
+    }
+
+    /// A sticker behind the text layer at `index`: a rounded, outlined label tilted a little.
+    fn sticker(&mut self, index: usize, fill: u32, turn: f64) {
+        let Some(layer) = self.layers.get(index) else { return };
+        let Some(doc) = layer.props.prop("text/sourceText").and_then(|p| p.value.as_text()).cloned() else { return };
+        let vec = |path: &str| match layer.props.prop(path).map(|p| &p.value) {
+            Some(Kv::Vec3(v)) => [v[0], v[1]],
+            _ => [0., 0.],
+        };
+        let (anchor, at) = (vec("transform/anchor"), vec("transform/position"));
+        let b = layout_doc(&doc).bounds;
+        let pad = doc.size * 0.38;
+        let size = [b[2] - b[0] + pad * 2., b[3] - b[1] + pad * 1.4];
+        let centre = [at[0] + (b[0] + b[2]) * 0.5 - anchor[0], at[1] + (b[1] + b[3]) * 0.5 - anchor[1]];
+        let delay = (layer.start_time.seconds() - self.start).max(0.);
+        let ink = self.palette.ink;
+        let width = doc.size * 0.08;
+        let mut card = self.layer("Sticker", LayerSource::Shape, delay);
+        {
+            let ids = &mut build::Ids(&mut self.project.next_id);
+            let items = vec![
+                build::shape_rect(ids, size, [0., 0.], size[1] * 0.3),
+                build::shape_stroke(ids, color(ink), width),
+                build::shape_fill(ids, color(fill)),
+            ];
+            let group = build::shape_group(ids, "Sticker", items);
+            if let Some(g) = card.props.sub_mut("contents") {
+                g.children.push(group.into());
+            }
+        }
+        if let Some(p) = card.props.prop_mut("transform/rotation") {
+            p.value = Kv::Scalar(turn);
+        }
+        animate(&mut card, "transform/position", Kv::Vec3([centre[0], centre[1] + size[1] * 0.3, 0.]), Kv::Vec3([centre[0], centre[1], 0.]), 0.2);
+        animate(&mut card, "transform/scale", Kv::Vec3([60., 60., 100.]), Kv::Vec3([100., 100., 100.]), 0.2);
+        self.layers.insert(index, card);
+    }
+
+    /// Outlines the text layer at `index` and gives it a hard offset shadow.
+    fn comic_type(&mut self, index: usize, fill: u32, shadow: u32) {
+        let ink = self.palette.ink;
+        let Some(layer) = self.layers.get_mut(index) else { return };
+        let mut size = 0.;
+        if let Some(Kv::Text(doc)) = layer.props.prop_mut("text/sourceText").map(|p| &mut p.value) {
+            size = doc.size;
+            let fill = color(fill).map(|v| v as f32);
+            let stroke = color(ink).map(|v| v as f32);
+            doc.apply_style_all(|style| {
+                style.fill = fill;
+                style.stroke = stroke;
+                style.stroke_width = size * 0.07;
+                style.apply_stroke = true;
+            });
+            doc.fill = fill;
+            doc.stroke = stroke;
+            doc.stroke_width = size * 0.07;
+            doc.apply_stroke = true;
+            doc.stroke_over_fill = false;
+        }
+        if let Some(spec) = kition_motion_effects::find("ec.perspective.dropshadow") {
+            let mut fx = kition_motion_effects::instantiate(spec, &mut build::Ids(&mut self.project.next_id), spec.name, [0., 0.]);
+            for (key, value) in [
+                ("color", Kv::Color(color(shadow))),
+                ("opacity", Kv::Scalar(100.)),
+                ("distance", Kv::Scalar(size * 0.08)),
+                ("softness", Kv::Scalar(0.)),
+            ] {
+                if let Some(p) = fx.prop_mut(key) {
+                    p.value = value;
+                }
+            }
+            if let Some(g) = layer.props.sub_mut("effects") {
+                g.children.push(fx.into());
+            }
+        }
     }
 
     fn words(&mut self, name: &str, copy: &str, top: f64, height: f64, size: f64, rgb: u32, delay: f64, center: bool) -> Result<u64> {
@@ -206,7 +457,7 @@ impl Frame<'_> {
         Ok(id)
     }
 
-    fn score(&mut self, offset: f64, transition: bool) -> Result<()> {
+    fn score(&mut self, offset: f64, transition: bool, cue: Option<Cue>) -> Result<()> {
         let mut layer = self.layer("Soundtrack", LayerSource::Null, 0.);
         let spec = kition_motion_effects::find("ec.audio.score").ok_or_else(|| bad(BOARD, "Missing score effect"))?;
         let mut fx = kition_motion_effects::instantiate(spec, &mut build::Ids(&mut self.project.next_id), spec.name, [0., 0.]);
@@ -215,6 +466,15 @@ impl Frame<'_> {
             ("offset", Kv::Scalar(offset)),
             ("length", Kv::Scalar(self.end - self.start)),
             ("transition", Kv::Bool(transition)),
+            ("style", Kv::Enum(self.theme.score())),
+            (
+                "cue",
+                Kv::Enum(match cue {
+                    None => 0,
+                    Some(Cue::Riser) => 1,
+                    Some(Cue::Stinger) => 2,
+                }),
+            ),
         ] {
             if let Some(p) = fx.prop_mut(key) {
                 p.value = value;
@@ -256,21 +516,203 @@ impl Frame<'_> {
         id
     }
 
+    /// Manga panels down the frame, one landing per beat from alternating sides, each with a
+    /// burst mark and a sticker caption.
+    fn panels(&mut self, captions: &[String]) -> Result<()> {
+        let w = self.comp.width as f64;
+        let h = self.comp.height as f64;
+        let unit = w.min(h);
+        let Palette { ground, ink, accent, pop, .. } = self.palette;
+        let n = captions.len() as f64;
+        let (top, bottom, gap) = (0.24, 0.86, 0.022);
+        let tall = (bottom - top - gap * (n - 1.)) / n;
+        for (i, caption) in captions.iter().enumerate() {
+            let delay = self.beat * (i + 1) as f64;
+            let y = top + (tall + gap) * i as f64;
+            let centre = [w * 0.5, h * (y + tall * 0.5)];
+            let side = if i % 2 == 0 { -1. } else { 1. };
+            let turn = side * 1.5;
+            let start = tick(self.start + delay);
+            let panel =
+                self.figure("Panel", centre, vec![(Figure::Rect([w * 0.76, h * tall], 0.), [0., 0.], turn)], Some(ground), Some((ink, unit * 0.012)));
+            panel.start_time = start;
+            panel.in_point = start;
+            animate(panel, "transform/position", Kv::Vec3([centre[0] + side * w, centre[1], 0.]), Kv::Vec3([centre[0], centre[1], 0.]), 0.22);
+            let mark_at = [centre[0] - side * w * 0.26, centre[1]];
+            let remaining = self.end - self.start - delay;
+            let size = unit * tall.min(0.2) * 1.3;
+            let mark = self.figure(
+                "Panel mark",
+                mark_at,
+                vec![(Figure::Star { points: 12., outer: size * 0.5, inner: size * 0.3 }, [0., 0.], 0.)],
+                Some(if i % 2 == 0 { pop } else { accent }),
+                Some((ink, unit * 0.008)),
+            );
+            mark.start_time = start;
+            mark.in_point = start;
+            if let Some(p) = mark.props.prop_mut("transform/rotation") {
+                p.keys = vec![Keyframe::new(Tick::ZERO, Kv::Scalar(0.)), Keyframe::new(tick(remaining), Kv::Scalar(side * 40.))];
+            }
+            animate(mark, "transform/scale", Kv::Vec3([0., 0., 100.]), Kv::Vec3([100., 100., 100.]), 0.25);
+            let text_top = y + tall * 0.5 - 0.035;
+            self.words(&format!("Item {}", i + 1), caption, text_top, 0.07, unit * 0.075, ink, delay + 0.1, true)?;
+            let at = self.layers.len() - 1;
+            if let Some(Kv::Vec3(p)) = self.layers[at].props.prop("transform/position").map(|p| p.value.clone()) {
+                // Captions sit on the open side of the panel, away from the mark.
+                let shift = side * w * 0.12;
+                if let Some(pos) = self.layers[at].props.prop_mut("transform/position") {
+                    pos.value = Kv::Vec3([p[0] + shift, p[1], 0.]);
+                    for key in &mut pos.keys {
+                        if let Kv::Vec3(v) = &mut key.value {
+                            v[0] += shift;
+                        }
+                    }
+                }
+            }
+            self.sticker(at, if i % 2 == 0 { ground } else { pop }, -turn);
+        }
+        Ok(())
+    }
+
+    /// Chat bubbles drifting up, sparkles twinkling on the beat and typing dots: the warm theme.
+    fn warm_decor(&mut self, index: usize) {
+        let w = self.comp.width as f64;
+        let h = self.comp.height as f64;
+        let unit = w.min(h);
+        let span = self.end - self.start;
+        let beat = self.beat;
+        let Palette { shade, accent, pop, .. } = self.palette;
+        let flip = if index.is_multiple_of(2) { 1. } else { -1. };
+        for (k, (x, y, size)) in [(0.80, 0.16, 0.30), (0.18, 0.82, 0.22)].into_iter().enumerate() {
+            let x = 0.5 + (x - 0.5) * flip;
+            let at = [w * x, h * y];
+            let bubble = self.figure(
+                "Chat bubble",
+                at,
+                vec![
+                    (Figure::Rect([unit * size, unit * size * 0.62], unit * size * 0.2), [0., 0.], 0.),
+                    (
+                        Figure::Star { points: 3., outer: unit * size * 0.12, inner: unit * size * 0.06 },
+                        [-unit * size * 0.28 * flip, unit * size * 0.33],
+                        180.,
+                    ),
+                ],
+                Some(shade),
+                None,
+            );
+            animate(
+                bubble,
+                "transform/position",
+                Kv::Vec3([at[0], at[1] + unit * 0.04, 0.]),
+                Kv::Vec3([at[0], at[1] - unit * 0.05 * (k + 1) as f64, 0.]),
+                span,
+            );
+        }
+        for (k, (x, y, size)) in [(0.16, 0.20, 0.07), (0.86, 0.62, 0.05), (0.74, 0.30, 0.035)].into_iter().enumerate() {
+            let at = [w * (0.5 + (x - 0.5) * flip), h * y];
+            let sparkle = self.figure(
+                "Sparkle",
+                at,
+                vec![(Figure::Star { points: 4., outer: unit * size, inner: unit * size * 0.28 }, [0., 0.], 0.)],
+                Some(if k == 1 { pop } else { accent }),
+                None,
+            );
+            if let Some(p) = sparkle.props.prop_mut("transform/scale") {
+                let mut t = beat * k as f64 * 0.5;
+                while t < span {
+                    p.keys.push(Keyframe::new(tick(t), Kv::Vec3([60., 60., 100.])).eased());
+                    p.keys.push(Keyframe::new(tick(t + beat * 0.5), Kv::Vec3([110., 110., 100.])).eased());
+                    t += beat;
+                }
+            }
+            if let Some(p) = sparkle.props.prop_mut("transform/rotation") {
+                p.keys = vec![Keyframe::new(Tick::ZERO, Kv::Scalar(0.)), Keyframe::new(tick(span), Kv::Scalar(45. * flip))];
+            }
+        }
+        // Typing dots under the copy, bouncing one after another on every beat.
+        for k in 0..3 {
+            let at = [w * (0.46 + 0.04 * k as f64), h * 0.80];
+            let dot = self.figure("Typing dot", at, vec![(Figure::Ellipse([unit * 0.022, unit * 0.022]), [0., 0.], 0.)], Some(accent), None);
+            if let Some(p) = dot.props.prop_mut("transform/position") {
+                let mut t = beat * 0.18 * k as f64;
+                while t < span {
+                    p.keys.push(Keyframe::new(tick(t), Kv::Vec3([at[0], at[1], 0.])).eased());
+                    p.keys.push(Keyframe::new(tick(t + beat * 0.25), Kv::Vec3([at[0], at[1] - unit * 0.025, 0.])).eased());
+                    p.keys.push(Keyframe::new(tick(t + beat * 0.5), Kv::Vec3([at[0], at[1], 0.])).eased());
+                    t += beat;
+                }
+            }
+        }
+    }
+
+    /// A small label in the top-right corner on a sticker, for the whole storyboard.
+    fn tag(&mut self, copy: &str) -> Result<()> {
+        if copy.chars().count() > 40 {
+            return Err(bad(BOARD, "Keep the tag to at most 40 characters."));
+        }
+        let w = self.comp.width as f64;
+        let h = self.comp.height as f64;
+        let unit = w.min(h);
+        let Palette { ground, ink, .. } = self.palette;
+        let (font, style) = video_font(copy, false, true)?;
+        let doc = TextDoc {
+            text: copy.into(),
+            font: font.into(),
+            size: unit * 0.032,
+            style: style.into(),
+            fill: color(ink).map(|v| v as f32),
+            justify: Justify::Right,
+            ..Default::default()
+        };
+        let bounds = layout_doc(&doc).bounds;
+        let mut layer = self.layer("Tag", LayerSource::Text, 0.);
+        if let Some(p) = layer.props.prop_mut("text/sourceText") {
+            p.value = Kv::Text(Box::new(doc));
+        }
+        if let Some(p) = layer.props.prop_mut("transform/anchor") {
+            p.value = Kv::Vec3([bounds[2], bounds[1], 0.]);
+        }
+        if let Some(p) = layer.props.prop_mut("transform/position") {
+            p.value = Kv::Vec3([w * 0.91, h * 0.045, 0.]);
+        }
+        self.layers.push(layer);
+        let at = self.layers.len() - 1;
+        self.sticker(at, ground, 0.);
+        Ok(())
+    }
+
     fn draw(&mut self, s: &Scene, index: usize, total: usize) -> Result<u64> {
         let w = self.comp.width as f64;
         let h = self.comp.height as f64;
         let unit = w.min(h);
         let span = self.end - self.start;
-        let Palette { ground, shade, ink, accent } = self.palette;
+        let Palette { ground, shade, ink, accent, pop } = self.palette;
+        let anime = matches!(self.theme, Theme::Anime);
+        let burst = s.component == Component::Burst;
         self.shape("Field", [w * 0.5, h * 0.5], [w, h], ground, None);
         let first_moving = self.layers.len();
         let camera = self.camera(index);
-        let center = s.component == Component::Outro;
+        let center = matches!(s.component, Component::Outro | Component::Burst);
         let axis = [w * if index.is_multiple_of(2) { 0.78 } else { 0.22 }, h * 0.67];
-        for n in 0..3 {
-            let d = unit * (0.56 + n as f64 * 0.48);
-            let ring = self.shape("Orbit", axis, [d, d], shade, Some(unit * if n == 1 { 0.11 } else { 0.018 }));
-            animate(ring, "transform/scale", Kv::Vec3([87., 87., 100.]), Kv::Vec3([106., 106., 100.]), span);
+        match self.theme {
+            Theme::Anime => {
+                let corner = if index.is_multiple_of(2) { [1., 1.] } else { [-1., -1.] };
+                self.halftone(corner, if burst { accent } else { pop });
+                if burst || s.component == Component::Hook {
+                    self.speed_lines([w * 0.5, h * 0.45], shade, 56);
+                }
+            }
+            Theme::Warm => self.warm_decor(index),
+            _ => {
+                for n in 0..3 {
+                    let d = unit * (0.56 + n as f64 * 0.48);
+                    let ring = self.shape("Orbit", axis, [d, d], shade, Some(unit * if n == 1 { 0.11 } else { 0.018 }));
+                    animate(ring, "transform/scale", Kv::Vec3([87., 87., 100.]), Kv::Vec3([106., 106., 100.]), span);
+                }
+                if burst {
+                    self.speed_lines([w * 0.5, h * 0.45], accent, 48);
+                }
+            }
         }
         let (top, room, em) = match s.component {
             Component::Hook => (0.27, 0.40, 0.27),
@@ -280,6 +722,8 @@ impl Frame<'_> {
             Component::Stat => (0.26, 0.36, 0.33),
             Component::Cta => (0.32, 0.29, 0.21),
             Component::Outro => (0.34, 0.30, 0.25),
+            Component::Burst => (0.30, 0.34, 0.36),
+            Component::Panels => (0.10, 0.11, 0.12),
         };
         if s.component == Component::Quote {
             self.shape("Quotation rule", [w * 0.105, h * 0.26], [unit * 0.014, h * 0.07], accent, None);
@@ -297,6 +741,44 @@ impl Frame<'_> {
             0.,
             true,
         )?;
+        if anime || burst {
+            // Manga lettering: an inked outline and a hard offset shadow.
+            let fill = match s.component {
+                Component::Hook | Component::Burst => pop,
+                Component::Stat | Component::Cta => accent,
+                _ => ground,
+            };
+            let at = self.layers.len() - 1;
+            self.comic_type(at, fill, if fill == accent { ink } else { accent });
+        }
+        if burst {
+            let beat = self.beat;
+            let layer = self.layers.last_mut().ok_or(EngineError::NoComp)?;
+            if let Some(p) = layer.props.prop_mut("transform/rotation") {
+                p.value = Kv::Scalar(-8.);
+            }
+            if let Some(scale) = layer.props.prop_mut("transform/scale") {
+                let key = |t: f64, v| Keyframe::new(tick(t), Kv::Vec3([v, v, 100.])).eased();
+                scale.keys = vec![key(0., 20.), key(0.12, 135.), key(0.24, 100.)];
+                let mut t = beat;
+                while t < span {
+                    scale.keys.extend([key(t, 108.), key(t + beat * 0.4, 100.)]);
+                    t += beat;
+                }
+            }
+            if let Some(Kv::Vec3(rest)) = layer.props.prop("transform/position").map(|p| p.value.clone())
+                && let Some(position) = layer.props.prop_mut("transform/position")
+            {
+                // A short shake after the hit.
+                position.keys = (0..10)
+                    .map(|i| {
+                        let d = if i == 9 { 0. } else { unit * 0.012 * (1. - i as f64 / 9.) };
+                        let (dx, dy) = [(1., -1.), (-1., 1.), (1., 1.), (-1., -1.)][i % 4];
+                        Keyframe::new(tick(0.24 + i as f64 * 0.035), Kv::Vec3([rest[0] + dx * d, rest[1] + dy * d, 0.]))
+                    })
+                    .collect();
+            }
+        }
         let copy = self
             .layers
             .last()
@@ -356,9 +838,12 @@ impl Frame<'_> {
                 }
             }
         }
-        if s.component != Component::Stat {
+        if !matches!(s.component, Component::Stat | Component::Burst) {
             // Per-character pop: each letter rises and scales in, one after another; hooks travel furthest.
-            let pop = (s.text.chars().filter(|c| !c.is_whitespace()).count() as f64 * 0.07).clamp(0.35, 0.8);
+            let letters = s.text.chars().filter(|c| !c.is_whitespace()).count() as f64;
+            // A quote types out after a short pause instead, letter by letter.
+            let quote = s.component == Component::Quote;
+            let (lead, pop) = if quote { (0.3, (letters * 0.08).clamp(0.5, 1.5)) } else { (0., (letters * 0.07).clamp(0.35, 0.8)) };
             let rise = if s.component == Component::Hook { 0.09 } else { 0.05 };
             let mut ids = build::Ids(&mut self.project.next_id);
             let props = [("position", Kv::Vec3([0., unit * rise, 0.])), ("scale", Kv::Vec3([30., 30., 100.])), ("opacity", Kv::Scalar(0.))]
@@ -375,33 +860,42 @@ impl Frame<'_> {
                 shape.value = Kv::Enum(1);
             }
             if let Some(start) = animator.group_mut("selectors/#1").and_then(|sel| sel.get_mut("start")) {
-                start.keys = vec![Keyframe::new(Tick::ZERO, Kv::Scalar(0.)), Keyframe::new(tick(pop), Kv::Scalar(100.)).eased()];
+                start.keys = vec![Keyframe::new(tick(lead), Kv::Scalar(0.)), Keyframe::new(tick(lead + pop), Kv::Scalar(100.)).eased()];
             }
-            let layer = self.layers.last_mut().ok_or(EngineError::NoComp)?;
+            let layer = self.layers.iter_mut().find(|l| l.id.0 == headline).ok_or(EngineError::NoComp)?;
             if let Some(animators) = layer.props.group_mut("text/animators") {
                 animators.children.push(animator.into());
             }
         }
+        if s.component == Component::Quote && matches!(self.theme, Theme::Warm) {
+            // The quote lands in a chat bubble that pops in as it starts typing.
+            let at = self.layers.iter().position(|l| l.id.0 == headline).ok_or(EngineError::NoComp)?;
+            self.sticker(at, self.palette.shade, 0.);
+        }
         if s.component == Component::Stat {
             // Hold keys keep the count editable as native Source Text at every stage.
-            let layer = self.layers.last_mut().ok_or(EngineError::NoComp)?;
+            let layer = self.layers.iter_mut().find(|l| l.id.0 == headline).ok_or(EngineError::NoComp)?;
             let prop = layer.props.prop_mut("text/sourceText").ok_or(EngineError::NoComp)?;
             let doc = prop.value.as_text().cloned().ok_or(EngineError::NoComp)?;
             // Count up the largest number, so "1 prompt → 15 seconds" climbs to 15.
             let (start, len, number) = numbers(&doc.text).max_by_key(|n| n.2).ok_or_else(|| bad(SCENE, "A stat headline needs a number."))?;
+            let origin = s.from.unwrap_or(0).min(1_000_000_000) as f64;
             let count = (span * 0.55).clamp(0.4, 1.4);
             let steps = (count * 15.).round().max(6.) as usize;
             let first = doc.char_of_byte(start);
             for i in 0..=steps {
                 let mut step = doc.clone();
-                let n = (number as f64 * (1. - (1. - i as f64 / steps as f64).powi(3))).round() as u64;
+                let n = (origin + (number as f64 - origin) * (1. - (1. - i as f64 / steps as f64).powi(3))).round() as u64;
                 let digits = n.to_string();
                 step.replace_range(first..first + len, &digits, None);
                 prop.keys.push(Keyframe::new(tick(count * i as f64 / steps as f64), Kv::Text(Box::new(step))));
             }
         }
-        let rows = s.items.len();
-        for (i, item) in s.items.iter().enumerate() {
+        let rows = if s.component == Component::List { s.items.len() } else { 0 };
+        if s.component == Component::Panels {
+            self.panels(&s.items)?;
+        }
+        for (i, item) in s.items.iter().enumerate().take(rows) {
             let y = 0.35 + 0.105 * i as f64;
             let delay = self.beat * (i + 1) as f64;
             // A compact stack of editable cards. The document, slides and film marks reveal with their labels.
@@ -414,12 +908,21 @@ impl Frame<'_> {
                 animate(part, "transform/scale", Kv::Vec3([40., 40., 100.]), Kv::Vec3([100., 100., 100.]), 0.18);
             };
             mark("Card", 0.29, 0., 0.74 * w / unit, 0.092 * h / unit, shade);
-            match i % 3 {
+            match i % 4 {
                 0 => {
                     mark("Page", 0., 0., 0.072, 0.090, accent);
-                    mark("Line", 0., 0.008, 0.043, 0.009, ground);
+                    for dy in [-0.02, 0., 0.02] {
+                        mark("Line", 0., dy, 0.043, 0.008, ground);
+                    }
                 }
                 1 => {
+                    // Code: a bracket pair and a slash, drawn as short bars.
+                    mark("Code", 0., 0., 0.10, 0.072, accent);
+                    for (dx, sx) in [(-0.028, 0.012), (0.028, 0.012), (0., 0.008)] {
+                        mark("Bracket", dx, 0., sx, 0.04, ground);
+                    }
+                }
+                2 => {
                     mark("Screen", 0., -0.01, 0.10, 0.06, accent);
                     mark("Stand", 0., 0.033, 0.05, 0.012, accent);
                 }
@@ -462,13 +965,26 @@ impl Frame<'_> {
                 y,
                 if s.component == Component::List { 0.05 } else { 0.13 },
                 unit * 0.080,
-                accent,
+                if matches!(self.theme, Theme::Anime | Theme::Warm) { ink } else { accent },
                 self.beat * 0.35,
                 true,
             )?;
+            // Sticker captions: a tilted label in manga, a chat bubble in the warm theme.
+            let at = self.layers.len() - 1;
+            match self.theme {
+                Theme::Anime => self.sticker(at, pop, if index.is_multiple_of(2) { -3. } else { 3. }),
+                Theme::Warm => self.sticker(at, shade, 0.),
+                _ => {}
+            }
+        }
+        if anime && index > 0 && !burst {
+            self.panel_split();
+        }
+        if burst || (anime && index == 0) {
+            self.impact();
         }
         for layer in &mut self.layers[first_moving..] {
-            if layer.id != camera {
+            if layer.id != camera && layer.parent.is_none() {
                 layer.parent = Some(camera);
             }
         }
@@ -650,6 +1166,9 @@ struct Options {
     start: Option<f64>,
     #[serde(default)]
     replace: bool,
+    /// A small label kept in the top corner for the whole piece (e.g. "concept demo").
+    #[serde(default)]
+    tag: String,
 }
 fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
     let cmd = if board { BOARD } else { SCENE };
@@ -660,7 +1179,7 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
     if scenes.is_empty() || scenes.len() > 32 {
         return Err(bad(cmd, "Supply 1 to 32 scenes."));
     }
-    let bpm = opt.bpm.unwrap_or(120.);
+    let bpm = opt.bpm.unwrap_or(opt.theme.bpm());
     if !(40.0..=240.).contains(&bpm) {
         return Err(bad(cmd, "Choose 40 to 240 BPM."));
     }
@@ -737,14 +1256,20 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
         let mut receipt = vec![];
         for (i, (scene, base)) in scenes.iter().zip(beats).enumerate() {
             let end = if i + 1 == count { start + duration } else { time + (base + extra / count + usize::from(i < extra % count)) as f64 * beat };
-            let mut frame = Frame { project, comp: &comp, layers: vec![], start: time, end, beat, palette: opt.theme.colors() };
+            let mut frame = Frame { project, comp: &comp, layers: vec![], start: time, end, beat, palette: opt.theme.colors(), theme: opt.theme };
             let headline = frame.draw(scene, i, count)?;
             if board {
-                frame.score(time - start, i > 0)?;
+                frame.score(time - start, i > 0, scene.cue)?;
             }
             receipt.push(json!({"start":time,"duration":end-time,"headline":headline}));
             layers.extend(frame.layers);
             time = end;
+        }
+        if !opt.tag.trim().is_empty() {
+            let mut frame =
+                Frame { project, comp: &comp, layers: vec![], start, end: start + duration, beat, palette: opt.theme.colors(), theme: opt.theme };
+            frame.tag(opt.tag.trim())?;
+            layers.extend(frame.layers);
         }
         let c = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
         if board {
@@ -784,7 +1309,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Video Scene",
             [],
             None,
-            "{comp?, component: hook|title|list|stat|quote|cta|outro, text, subtitle?, items?: [string], accent?: string, theme?: midnight|paper|signal, start?: seconds, duration?: seconds, bpm?: number}",
+            "{comp?, component: hook|title|list|stat|quote|cta|outro|burst|panels, text, subtitle?, items?: [string], accent?: string, from?: number, cue?: riser|stinger, theme?: midnight|paper|signal|anime|warm, start?: seconds, duration?: seconds, bpm?: number}",
             always,
             scene
         ),
@@ -793,7 +1318,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Video Storyboard",
             [],
             None,
-            "{comp?, scenes: [object], theme?: midnight|paper|signal, duration?: seconds, bpm?: number, start?: seconds, replace?: bool}",
+            "{comp?, scenes: [object], theme?: midnight|paper|signal|anime|warm, duration?: seconds, bpm?: number, start?: seconds, replace?: bool, tag?: string}",
             always,
             storyboard
         ),

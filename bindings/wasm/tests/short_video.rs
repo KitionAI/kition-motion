@@ -134,3 +134,47 @@ fn short_video_goldens() {
     }
     assert_eq!(fs::read(file).unwrap(), movie);
 }
+
+#[test]
+fn manga_and_warm_themes_keep_moving_and_score_in_their_style() {
+    let boards = [
+        json!({"duration":15,"theme":"anime","scenes":[
+            {"component":"hook","text":"一句话，做动画短片","subtitle":"迟到的早晨"},
+            {"component":"burst","text":"叮铃铃！","subtitle":"闹钟响了"},
+            {"component":"panels","text":"迟到的早晨","items":["还在床上","叼着面包","冲出家门"]},
+            {"component":"burst","text":"咚！","subtitle":"赶上了"},
+            {"component":"outro","text":"一句话做动画"}]}),
+        json!({"duration":15,"theme":"warm","tag":"Concept demo","scenes":[
+            {"component":"hook","text":"一句话，交给 AI 助手","accent":"一句话"},
+            {"component":"list","text":"想做什么都行","items":["写文章","写代码","做幻灯片"]},
+            {"component":"stat","text":"1 句话 → 15 秒"},
+            {"component":"cta","text":"想到就说","subtitle":"现在就试试"}]}),
+    ];
+    let mut peaks = vec![];
+    for board in boards {
+        let mut doc = MotionDocument::create("theme.kmotion", 90, 160).unwrap();
+        doc.execute("comp.settings", json!({"frameRate":30})).unwrap();
+        let answer = doc.execute("video.storyboard", board).unwrap();
+        assert_eq!(answer["duration"], 15.0);
+        let frames: Vec<Vec<u8>> = (0..75)
+            .map(|i| {
+                doc.execute("time.set", json!({"time": i as f64 * 0.2})).unwrap();
+                doc.render(0., 0., 1., 90, 160).unwrap()
+            })
+            .collect();
+        let mut still = 0.;
+        for pair in frames.windows(2) {
+            let moved = pair[0].iter().zip(&pair[1]).filter(|(a, b)| a.abs_diff(**b) > 8).count();
+            still = if moved < 40 { still + 0.2 } else { 0. };
+            assert!(still <= 1.2 + 1e-9, "a hold longer than 1.2 s");
+        }
+        let mix = doc.mix_audio(0., 4., 24000).unwrap();
+        peaks.push(mix.iter().copied().map(f32::abs).fold(0., f32::max));
+    }
+    for peak in peaks {
+        assert!((0.05..0.9).contains(&peak), "score peak {peak}");
+    }
+    // Panels need two to four captions.
+    let mut doc = MotionDocument::create("panels.kmotion", 90, 160).unwrap();
+    assert!(doc.execute("video.storyboard", json!({"theme":"anime","scenes":[{"component":"panels","text":"One","items":["Only one"]}]})).is_err());
+}

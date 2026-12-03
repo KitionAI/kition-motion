@@ -30,6 +30,12 @@ export const EFFECT_NAMES_ZH: Record<string, string> = {
   "Tempo": "速度",
   "Score Offset": "配乐偏移",
   "Scene Duration": "场景时长",
+  "Pulse": "律动",
+  "Rush": "疾速",
+  "Opening": "片头曲",
+  "Cue": "音效提示",
+  "Riser": "上升音效",
+  "Stinger": "重音",
   "Tone": "音调",
   // 模糊和锐化
   "Bilateral Blur": "双向模糊",
