@@ -1,5 +1,6 @@
 import { MotionCollaboration } from './MotionCollaboration'
 import { useMotionLeases } from './collaboration'
+import { useMotionViewState } from './viewState'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
 import {
   Button,
@@ -27,6 +28,7 @@ import {
   type FrameTab,
   type HostConnection,
   type KitCanvasHandle,
+  type KitViewState,
   type Phrases,
   type RasterView,
   Select,
@@ -482,7 +484,9 @@ function renderParameters(params: Record<string, unknown>, sizePreset: unknown) 
 export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
   const engine = useMemo(engineManifest, [])
-  const session = useKitSession(host, engine, describe)
+  // The person's view (composition, camera, time) as the host keeps it after each save (viewState.ts).
+  const keptView = useRef<(() => KitViewState | undefined) | null>(null)
+  const session = useKitSession(host, engine, describe, { viewState: () => keptView.current?.() })
   useMotionLeases(host, session.doc, t('leaseUnknown'))
   // Failures read as short sentences; the engine's English goes in the details.
   const report = useMemo(() => motionReport(t, t('commandFailed')), [t])
@@ -683,6 +687,24 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   usePreviewAudio(session.doc, playback.playing, playback.playing ? (playback.origin.current?.time ?? null) : null, loop ? Math.min(state?.comp?.duration ?? 0, workArea[1]) : (state?.comp?.duration ?? 0), audioCount, playback.rounds, state, meterFeed)
   const project = useProjectPanel()
   const seek = useCallback((seconds: number) => void runQuietly('time.set', { time: Math.max(0, seconds) }).catch(() => undefined), [runQuietly])
+  const viewKeeper = useMotionViewState({
+    host,
+    doc: session.doc,
+    comp: state?.comp?.id ?? null,
+    time: state?.time ?? null,
+    open: (id) => runQuietly('comp.open', { comp: id }),
+    place: (camera) => {
+      fitting.current = false
+      canvas.current?.zoomTo(camera.zoom)
+      canvas.current?.panTo(camera.x, camera.y)
+    },
+    seek,
+    camera: () => {
+      const view = canvas.current?.view()
+      return view ? { x: view.x, y: view.y, zoom: view.zoom } : null
+    },
+  })
+  keptView.current = viewKeeper.current
   const step = (frames: number) => void runQuietly('time.step', { frames }).catch(() => undefined)
   const { run, query } = editor
   const footage = useFootage({ host, run, t })
@@ -1917,6 +1939,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                 fitting.current = false
                 setViewKey(key)
                 views.set(view)
+                viewKeeper.moved()
                 // The view, for the scroll test's checks (zoom and the document point at the top left).
                 workspace.current?.setAttribute('data-view', `${view.zoom} ${view.x} ${view.y}`)
               }}

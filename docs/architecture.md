@@ -601,6 +601,10 @@ The wire strings are JSON. A container uses `{"type":"page","page":"<container>"
 
 The editor sends durable selections and Unicode text positions in presence. The SDK collaboration overlay places peer and history marks using Motion's layer bounds, animated text layout and visible rows. Rendering and file export read only project content. Remote delivery preserves the local editing session. Removing the active canvas text layer clears its selection and preedit and displays a notice.
 
+## The person's view
+
+The composition shown, the viewer's camera and the current time are the person's, kept by the host per person and device (Kit UI protocol section 7n, `web/src/viewState.ts`), never in the file or the replica: `{ "v": 1, "page": "comp:<item id>", "camera": { "x", "y", "zoom" }, "time": <seconds> }`. It is written a second after the view stops changing, at once when another composition shows, when the page goes away and after each save; it is read when the project opens, before the camera and the time are put back, and a kept composition that is gone leaves the first one at its own fitted view. A host without view states keeps nothing.
+
 ## Revision history
 
 | Date | Change | Summary |

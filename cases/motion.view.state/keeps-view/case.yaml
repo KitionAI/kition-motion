@@ -1,0 +1,27 @@
+format: 1
+id: motion.view.state/keeps-view
+feature: motion.view.state
+intent: >-
+  The composition shown, the viewer's camera and the current time are kept by the host (view state
+  version 1, page comp:<id>), never in the .kmotion: written a second after the view rests and at
+  once when another composition shows, and put back when the project opens again; a kept
+  composition that is gone leaves the first one at its own view.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/viewState.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewState.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewState.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-03"

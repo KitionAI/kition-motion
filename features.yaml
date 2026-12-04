@@ -117,6 +117,14 @@ features:
     paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/tools/collaboration.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src, web/src/collaboration.ts, web/src/MotionCollaboration.tsx]
     cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours]
     since: "2026-12-02"
+  - id: motion.view.state
+    title: The person's view (composition, camera, time) is kept by the host, never in the file, and comes back when the project opens
+    dimension: [function, platform]
+    priority: P1
+    status: has
+    paths: [web/src/viewState.ts, web/src/App.tsx, web/tests/viewState.mjs]
+    cases: [motion.view.state/keeps-view]
+    since: "2026-12-03"
   - id: motion.collab.drafts
     title: "Drafts merge in and earlier versions restore as one undo step; receipts, replies in tool ids and the object model come from the engine; a file changed outside keeps its replica"
     dimension: [collab, ai, data-safety]
