@@ -483,7 +483,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
   const engine = useMemo(engineManifest, [])
   const session = useKitSession(host, engine, describe)
-  useMotionLeases(host, session.doc)
+  useMotionLeases(host, session.doc, t('leaseUnknown'))
   // Failures read as short sentences; the engine's English goes in the details.
   const report = useMemo(() => motionReport(t, t('commandFailed')), [t])
   const editor = useKitEditorState(session, host, t, 'motion', phrase, undefined, { report })

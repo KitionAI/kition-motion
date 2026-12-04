@@ -66,18 +66,36 @@ function itemScopes(scene: Scene, picked: Item[]): Scope[] {
   return scopes
 }
 
+/**
+ * Writes that coordinate with nobody (positional text, personal history): no lease. A writing
+ * command whose scopes come out empty is another thing: what it changes is not known, so it is
+ * refused (`guarded`).
+ */
+const FREE = null
+/** Commands that change the project itself (its items, Render Queue, settings) with nothing selected to say where. */
+const projectCommands = /^(?:file\.(?:import|importRecent|place|removeUnusedFootage|collect|consolidate|reduce)|renderQueue\.|render\.|footage\.|item\.|template\.|video\.montage$)/
+
 const keyCommands = /^(?:keyframe\.|prop\.(?:addKey|deleteKey|removeKey|setKey|toggleKey|toggleAnimation))/
 const orderCommands = /^(?:layer\.(?:arrange|setParent|precompose)|edit\.(?:delete|cut|paste|duplicate|splitLayer|extractWorkArea|liftWorkArea))$/
 
-async function commandScopes(doc: KitEngine, command: string, params: Params, agent?: Agent): Promise<Scope[]> {
+/** The scopes `command` needs: `FREE` (null) for none, an empty list when they cannot be told. */
+async function commandScopes(doc: KitEngine, command: string, params: Params, agent?: Agent): Promise<Scope[] | null> {
   if (command === 'engine.batch' && Array.isArray(params.steps)) {
     const scopes: Scope[] = []
-    for (const step of params.steps) scopes.push(...await commandScopes(doc, step.command ?? step.id, step.params ?? {}, agent))
-    return scopes
+    let free = true
+    for (const step of params.steps) {
+      const each = await commandScopes(doc, step.command ?? step.id, step.params ?? {}, agent)
+      if (each === FREE) continue
+      free = false
+      // One step whose scopes cannot be told leaves the whole batch unknown.
+      if (!each.length) return []
+      scopes.push(...each)
+    }
+    return free ? FREE : scopes
   }
-  if (/^(?:text\.(?:edit|endEdit|setSelection|moveCaret|insert|delete)|edit\.(?:undo|redo|pasteTextMatchFormatting))$/.test(command)) return []
+  if (/^(?:text\.(?:edit|endEdit|setSelection|moveCaret|insert|delete)|edit\.(?:undo|redo|pasteTextMatchFormatting))$/.test(command)) return FREE
   if (command === 'layer.setText' && typeof params.text === 'string' &&
-      Object.keys(params).every(key => ['text', 'layer', 'comp', 'time', 'merge', 'range'].includes(key))) return []
+      Object.keys(params).every(key => ['text', 'layer', 'comp', 'time', 'merge', 'range'].includes(key))) return FREE
 
   const personal = agent?.state.state ? JSON.parse(agent.state.state) : undefined
   const comp = params.comp ?? agent?.set?.part?.comp ?? personal?.activeComp
@@ -122,12 +140,26 @@ async function commandScopes(doc: KitEngine, command: string, params: Params, ag
   if (/^camera\.(?:orbit|pan|dolly)$/.test(command)) return layerScopes(scene, layers.filter(layer => layer.local === scene.camera))
   if (/^(?:comp\.|view\.(?:add|move|remove|clear|import)Guide)/.test(command)) return order
   if (/^layer\.(?:hideOtherVideo|showAllVideo|unlockAll)$/.test(command)) return [...order, ...layerScopes(scene, layers)]
+  if (projectCommands.test(command)) return [page('project')]
   const scopes = layerScopes(scene, rows)
   if (orderCommands.test(command)) scopes.push(...order)
   return scopes.length ? scopes : order
 }
 
 type Release = () => Promise<void>
+type Outcome = Awaited<ReturnType<ReturnType<typeof kitLeases>['reconfirm']>>
+
+/** The SDK's words for a lease the host cannot be asked for (the connection is down). */
+const UNREACHABLE = 'The other editors cannot be reached: this object cannot be changed until the connection is back'
+
+/** A refused lease told to the person (who holds it, or that the others cannot be reached) and thrown. */
+function refusal(host: HostConnection, outcome: Outcome, command: string, scope: string) {
+  const holder = outcome.granted ? null : outcome.holder
+  const reason = outcome.granted ? 'held' : outcome.reason
+  const title = reason === 'unavailable' ? UNREACHABLE : (holder?.name ?? 'Another editor') + ' is editing this object'
+  host.notify({ level: reason === 'unavailable' ? 'warning' : 'info', title, ...(holder?.color ? { color: holder.color } : {}) })
+  return new KitRpcError(-32000, title, { reason, holder, command, scope })
+}
 type Grant = { users: number; ready: Promise<void>; close: () => void; finished: Promise<void> }
 const grants = new WeakMap<HostConnection, Map<string, Grant>>()
 
@@ -138,7 +170,16 @@ async function reserve(host: HostConnection, scope: Scope, command: string): Pro
   let held = grants.get(host)
   if (!held) grants.set(host, held = new Map())
   let grant = held.get(key)
-  if (!grant) {
+  if (grant) {
+    // A grant held since a drag, a field's focus or a tool's press began may have expired while the
+    // connection was down, and someone else may hold the scope now: before the command that
+    // writes, confirm it is still this session's, else ask for it again (L2).
+    const leases = kitLeases(host)
+    if (!leases.list().some(l => l.holder.self && l.scope === key)) {
+      const again = await leases.reconfirm(key)
+      if (!again.granted) throw refusal(host, again, command, key)
+    }
+  } else {
     const entered = latch(), done = latch()
     const blocking = kitLeases(host).list().find(l => !l.holder.self && intersects(scope, l.scope))
     if (blocking) {
@@ -150,7 +191,8 @@ async function reserve(host: HostConnection, scope: Scope, command: string): Pro
       entered.resolve()
       await done.promise
     }).then(outcome => {
-      if (!outcome.granted) throw new KitRpcError(-32000, (outcome.holder?.name ?? 'Another editor') + ' is editing this object',
+      // `withObjectLease` has told the person (who holds it, or that the others cannot be reached).
+      if (!outcome.granted) throw new KitRpcError(-32000, outcome.reason === 'unavailable' ? UNREACHABLE : (outcome.holder?.name ?? 'Another editor') + ' is editing this object',
         { reason: outcome.reason, holder: outcome.holder, command, scope: key })
     })
     grant = { users: 0, ready: Promise.race([entered.promise, finished]), close: done.resolve, finished }
@@ -185,13 +227,23 @@ async function reserveAll(host: HostConnection, scopes: Scope[], command: string
   }
 }
 
-async function guarded<T>(host: HostConnection, scopes: Scope[], edit: () => Promise<T>, command: string): Promise<T> {
+/** What the person is told when a command's scopes cannot be told (L4); set by `useMotionLeases`. */
+let unknownNotice = 'Not changed: Motion could not tell what this edit changes, so it could not check whether someone else is editing it.'
+
+async function guarded<T>(host: HostConnection, scopes: Scope[] | null, edit: () => Promise<T>, command: string): Promise<T> {
+  if (scopes === FREE) return edit()
+  // A writing command whose scopes cannot be told is not run: it might change what someone else
+  // holds (L4).
+  if (!scopes.length) {
+    host.notify({ level: 'warning', title: unknownNotice })
+    throw new KitRpcError(-32000, unknownNotice, { reason: 'unknown', command })
+  }
   const release = await reserveAll(host, scopes, command)
   try { return await edit() } finally { await release() }
 }
 
 export async function reserveMotionLayers(host: HostConnection, doc: KitEngine, command: string, layers: number[]): Promise<Release> {
-  return reserveAll(host, await commandScopes(doc, command, {layers}), command)
+  return reserveAll(host, await commandScopes(doc, command, {layers}) ?? [], command)
 }
 
 /** Guard a UI action that sends several individual engine commands as one edit. */
@@ -217,7 +269,8 @@ function installPanelLeases(host: HostConnection, doc: KitEngine) {
   const hold = (target: Element, command: string, params: Params, onRefused: () => void): Hold => {
     let ended = false
     let release: Release | undefined
-    void commandScopes(doc, command, params).then(scopes => reserveAll(host, scopes, command)).then(grant => {
+    // A field or gesture whose scopes cannot be told holds nothing: the command it ends in is refused (L4).
+    void commandScopes(doc, command, params).then(scopes => reserveAll(host, scopes ?? [], command)).then(grant => {
       if (ended) void grant()
       else release = grant
     }).catch(error => {
@@ -321,7 +374,9 @@ function installPanelLeases(host: HostConnection, doc: KitEngine) {
   return () => { abort.abort(); pointer?.end(); focus?.end() }
 }
 
-export function useMotionLeases(host: HostConnection, doc: KitEngine | null) {
+/** `unknown`: the notice of an edit whose scopes cannot be told (the editor's words, in its language). */
+export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unknown?: string) {
+  if (unknown) unknownNotice = unknown
   useLayoutEffect(() => {
     if (!doc || host.readOnly || !host.init.capabilities.includes('lease')) return
     const closePanelLeases = installPanelLeases(host, doc)
@@ -358,6 +413,8 @@ export function useMotionLeases(host: HostConnection, doc: KitEngine | null) {
           if (!scene.editing && !pointer) {
             const scopes = layerScopes(scene,scene.layers.filter(l=>l.selected))
             if (scene.comp && /^(Delete|Backspace)$/.test(String(args[0]))) scopes.push(page(scene.comp))
+            // No layer selected: the key moves or removes nothing of the document's layers.
+            if (!scopes.length) return call()
             try { return await guarded(host,scopes,call,'selection') } catch (e) { if (e instanceof KitRpcError) return unchanged(); throw e }
           }
         }

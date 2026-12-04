@@ -110,6 +110,28 @@ try {
   assert(!(await messages()).slice(traceAt).some(m => m.method === 'host/leaseRelease' && m.params.scope === scope))
   await page.mouse.up()
   assert(await h.until(async () => (await messages()).slice(traceAt).some(m => m.method === 'host/leaseRelease' && m.params.scope === scope)), 'a timeline gesture releases on pointerup')
+  // A held gesture confirms its lease before it commits (L2): the lease lapsed while the gesture
+  // held it (the connection was down) and Ada holds the layer now, so the release writes nothing
+  // and says who has it.
+  const heldVersion = await version()
+  const noticesAt = (await messages()).length
+  await page.mouse.move(barAt.x, barAt.y)
+  await page.mouse.down()
+  assert(await h.until(async () => (await messages()).slice(noticesAt).some(m => m.method === 'host/leaseAcquire' && m.params.scope === scope)), 'the second gesture holds its layer')
+  // What the kit hears as the document's leases: its own is gone, Ada has the layer.
+  await peers([], null, scope)
+  await page.evaluate(([scope, ada]) => window.devHost.connection().leasesChanged([{ scope, holder: { principalId: ada.principal, name: ada.name, color: ada.color, self: false } }]), [scope, ada])
+  await page.mouse.move(barAt.x + 40, barAt.y, { steps: 4 })
+  await page.mouse.up()
+  assert(await h.until(async () => (await messages()).slice(noticesAt).some(m => m.method === 'host/notify' && m.params.title.includes('Ada'))), 'a lapsed lease taken by another is not written over, and the person is told')
+  await h.query('comp.info', {})
+  assert.deepEqual(await version(), heldVersion, 'the refused gesture wrote nothing')
+  await peers([], null, null)
+  // A writing command whose scopes cannot be told is refused, not run without a lease (L4).
+  const unknownAt = (await messages()).length
+  await assert.rejects(() => h.query('project.rename', { name: 'Nothing named' }), /无法确定|could not tell/)
+  assert.deepEqual(await version(), heldVersion, 'the unknown edit wrote nothing')
+  assert((await messages()).slice(unknownAt).some(m => m.method === 'host/notify' && /无法确定|could not tell/.test(m.params.title)), 'the person is told why')
   const parent = 27, child = 4
   await h.query('layer.setParent',{layers:[child], parent, compensate:false})
   await h.query('layer.rename',{layer:child,name:'Child'})
