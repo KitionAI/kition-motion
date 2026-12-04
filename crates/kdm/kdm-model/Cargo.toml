@@ -17,6 +17,8 @@ kition-motion-keyframe = { workspace = true }
 kition-motion-project = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
+zip = { workspace = true }
 
 [dev-dependencies]
 kition-motion-color = { workspace = true }

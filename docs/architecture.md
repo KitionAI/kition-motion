@@ -87,7 +87,7 @@ behind `bindings/wasm`.
 | L1 | `segment` | Swappable trained models for Rotoscope Brush and face tracking: the `MaskModel` and `FaceModel` interfaces, a registry of open-licensed models (authors, license, URL, size, SHA-256), PyTorch checkpoint and TensorFlow Lite readers (with an interpreter), SHA-256, MobileSAM (TinyViT + Segment Anything decoder) and MediaPipe Face Landmarker (BlazeFace + Face Mesh V2) on rayon and ndarray's safe GEMM |
 | L1 | `psd` | Photoshop PSD/PSB reader (layers, groups, masks, blend modes, text, layer effects, adjustment layers; 8/16/32-bit; RGB/CMYK/Gray/Lab) and a minimal writer, from Adobe's published format specification |
 | L1 | `path` | Bezier paths, path operators (trim, offset, round corners, zig zag, twist, merge…), stroking, coverage masks |
-| L2 | `project` | The document: items, compositions, layers, the property tree, render queue model, `.kmotion` serde |
+| L2 | `project` | The document: items, compositions, layers, the property tree, render queue model, the project's JSON |
 | L2 | `text` | Fonts, shaping, layout, per-glyph geometry, text animators and selectors |
 | L2 | `effects` | The effect registry (306 effects) and their CPU implementations |
 | L2 | `svg` | SVG import (W3C SVG 1.1/2 static subset: shapes, paths, transforms, `use`, CSS, gradients) and rasterisation at any scale |
@@ -135,37 +135,35 @@ Everything animatable is a `Property` in the layer's `PropGroup` tree, addressed
 `transform/position`, `effects/#1/blurriness`, `masks/#1/feather`, or by `@uid`. Effects, masks,
 text animators and shape contents are groups in the same tree.
 
-A project file (`.kmotion`) is the project as readable JSON, headed by `savedBy` (the Kition Motion
-version that wrote it) and `schema`; `.ecprojx` is the same data as XML (File ▸ Save a Copy As
-XML). Saving goes through `Project::to_file_json`, which checks that the text reads back before
-anything is written (JSON can't hold NaN or infinity), and files are written atomically. A file
-holds the project's content only, never a session's or a machine's state: its `next_id` is the
-first id past every id the content holds (`Project::content_next_id`, not the id range a session's
-replica mints from), and what a render left on the Render Queue and the Render Queue preferences
-stay on the machine, so an unchanged project saves the bytes it was opened from and two sessions
-that open one file save the same bytes. The person's view (open compositions, current times,
-selections, zoom, preview resolution) is the editor's state and never in the file. Opening
-a file that a newer Kition Motion saved shows a warning: fields this version doesn't know are
-dropped if it saves the project. Save, Save As, Save a Copy and Increment and Save keep the
-file's format (`.ecprojx` stays XML).
+A project file (`.kmotion`, `application/vnd.kition.motion+zip`) is a ZIP container
+(`kdm_model::container`, the layout kition-board's `.kboard` has): a stored `mimetype` entry
+first, `meta.json` (the format and its version, the kit, the KDM and schema versions and the
+project's document id) and `content.json`, the project's KDM content (kition-sdk data model 7.4:
+the `kit.motion` replica's state with its document id and object ids, no history). Opening a file
+loads that content as the project's replica (`kdm_model::file::open_file`), so the document keeps
+its identity and its objects keep their ids across saves, copies and machines; saving writes the
+replica's content (`Session::file_bytes`). A byte copy of a file is the same document; a host
+forks a file into a new one (`file.fork`). Entries this build does not know are written back
+unchanged. A file of a newer format or schema is refused (`newer-version`), never half-read, and
+so is a project in the earlier JSON layout (refused as damaged: no reader of it is kept); bytes
+that are no project are refused too. `.ecprojx` is the project as XML (File ▸ Save a Copy As
+XML), a copy of its own: opening one makes a new document, and a project opened from one saves as
+XML again.
 
-`schema` changes when a saved value changes meaning; a project from an older schema is converted
-when it is opened (`kition_motion_engine::upgrade_effects`, which also refreshes effect instances
-from the registry) and saved with the current one, which older versions refuse to open rather than
-render wrongly. Schema 2 put effect positions on shape and text layers in effect space (§4). Opening a schema 1 project moves what an effect on a shape or text layer (not an adjustment
-layer, whose effects see the comp below as before) holds as a position by half the comp size,
-so points that were set keep their place in the comp: point parameters with their keyframes, Paint
-stroke paths and clone positions, Puppet mesh seeds, pin rest points and positions, and Liquify
-and Rotoscope Brush strokes. A point parameter still at its default and not animated is left alone:
-the old default sat at the comp's bottom-right corner, where most effects did nothing, and the
-same value is now the layer centre. Expression controls (Point Control…)
-keep their values, because their meaning is up to the expressions that read them, and expressions
-are not rewritten, so an expression that computes an effect point on a shape or text layer from
-other values may need `+ [thisComp.width / 2, thisComp.height / 2]`. Effects that use the layer
-bounds (edge pinning, wipes, Offset, generators) now cover the whole comp-sized bounds instead of
-their bottom-right quarter. Tracking data of effects that analyse footage (Warp Stabilizer, 3D
-Camera Tracker, Mocha shape) is left as it is: footage has a source rectangle, whose effect space
-did not change.
+Saving checks that the project reads back first (`Project::to_file_json`: JSON can't hold NaN or
+infinity), and files are written atomically. A file holds the project's content only, never a
+session's or a machine's state: what a render left on the Render Queue and the Render Queue
+preferences stay on the machine, and the content depends on the state alone, so an unchanged
+project saves the bytes it was opened from and two sessions that open one file save the same
+bytes. The person's view (open compositions, current times, selections, zoom, preview resolution)
+is the editor's state and never in the file. Footage is a workspace file the project names by its
+path, never bytes in the file. A layer's parent or track matte that names no layer of its
+composition (an oddity the checks report) is kept as data, so the file holds what the project
+held. Save, Save As, Save a Copy and Increment and Save keep the file's format (`.ecprojx` stays
+XML).
+
+There is one format version and one schema version, and no conversion of an earlier one: a
+project that needs one is not opened.
 
 ## 4. Rendering
 

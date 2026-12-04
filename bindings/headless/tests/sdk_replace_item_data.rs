@@ -10,7 +10,7 @@ fn item_of(project: &Value, item: &Value) -> Value {
 }
 
 fn saved_item(fixture: &Fixture, item: &Value) -> Value {
-    item_of(&serde_json::from_slice(&std::fs::read(fixture.file()).unwrap()).unwrap(), item)
+    item_of(&kdm_model::file::project_json(&std::fs::read(fixture.file()).unwrap()).unwrap(), item)
 }
 
 #[tokio::test]

@@ -12,11 +12,15 @@ workspace = true
 [dependencies]
 kition-motion-kit = { path = "../wasm" }
 kition-headless = { workspace = true }
-
-[dev-dependencies]
+# file.identity and file.fork: the replica a .kmotion embeds
+kdm-model = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
 kition-kit-server = { workspace = true }
+
+[dev-dependencies]
 serde_json = { workspace = true }
+# common/mod.rs rewrites a file's project as JSON, as another program does.
+kition-motion-project = { workspace = true }
 # outside.rs and ids.rs drive the kit through the kits' MCP server's tools, as an agent does.
 kition-kits = { workspace = true }
 # file.identity and file.fork through the real process (tests/identity.rs).

@@ -55,8 +55,10 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod compare;
+pub mod container;
 mod edits;
 mod fields;
+pub mod file;
 mod ids;
 mod inline_text;
 mod list;
@@ -146,12 +148,11 @@ impl std::fmt::Debug for MotionModel {
     }
 }
 
-/// A new replica of `actor` holding `project`, written in its creating transaction (not an
+/// A new replica of document `doc` and `actor` holding `project`, written in its creating transaction (not an
 /// undo step); also answers the ids that write minted.
-pub(crate) fn create_replica(project: &Project, actor: ActorId, origin: &Origin) -> KdmResult<(Replica, Ids)> {
+pub(crate) fn create_replica(project: &Project, doc: DocId, actor: ActorId, origin: &Origin) -> KdmResult<(Replica, Ids)> {
     let mut ids = Ids::default();
-    let (replica, ()) =
-        Replica::create_with(MotionModel::schema(), DocId::new(), actor, origin, |tx| write_document(tx, project, &mut ids).map(|_| ()))?;
+    let (replica, ()) = Replica::create_with(MotionModel::schema(), doc, actor, origin, |tx| write_document(tx, project, &mut ids).map(|_| ()))?;
     Ok((replica, ids))
 }
 
@@ -191,14 +192,13 @@ impl KitModel for MotionModel {
         validate::validate(tx, changed).map_err(kit_err)
     }
 
-    fn import(_name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
-        let text = std::str::from_utf8(bytes).map_err(|_| KitError::new("not a text project file"))?;
-        let project = Project::from_file_json(text).map_err(kit_err)?;
-        let (replica, _) = create_replica(&project, actor, &Origin::system("import")).map_err(kit_err)?;
-        Ok(replica)
+    /// The document a `.kmotion` file holds, with its docId and object ids ([`file::import_file`]).
+    fn import(_name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
+        file::import_file(bytes, blobs, actor)
     }
 
-    fn export(&self, _replica: &Replica, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-        Ok(self.project.to_file_json().map_err(kit_err)?.into_bytes())
+    /// The replica as a `.kmotion` file: its content, no history ([`file::save_replica`]).
+    fn export(&self, replica: &Replica, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+        file::save_replica(replica, None)
     }
 }

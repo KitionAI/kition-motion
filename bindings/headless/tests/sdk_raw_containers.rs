@@ -59,7 +59,11 @@ async fn raw_folder_and_property_group_creation_preserve_an_unrelated_edit() {
         let answer = fixture.call("batch", json!({"basis":basis,"ops":[operation]})).await;
         assert!(answer.is_ok(), "{kind}: {answer:?}");
         assert_eq!(opacity_on_disk(&fixture.file(), layer), 23.0);
-        assert!(std::fs::read_to_string(fixture.file()).unwrap().contains(if kind == "folder" { "Independent folder" } else { "Independent group" }));
+        assert!(kdm_model::file::project_json(&std::fs::read(fixture.file()).unwrap()).unwrap().to_string().contains(if kind == "folder" {
+            "Independent folder"
+        } else {
+            "Independent group"
+        }));
         fixture.shutdown().await;
     }
 }

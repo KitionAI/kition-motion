@@ -9,9 +9,12 @@
 //! replicates as one. Each new history step remembers how many replica undo steps it took
 //! ([`crate::KdmSteps`]).
 //!
-//! **Lazy.** The replica is made when a host first asks for it ([`Session::ensure_kdm`]: its
-//! version, snapshot or changes), from the project as it is then: a session no host shares
-//! (a script's scratch session) pays nothing.
+//! **The file's replica, else lazy.** A project opened from a `.kmotion` file has the replica the
+//! file holds (its content: the document's id and object ids, [`Session::adopt_file`]). Any other
+//! project (a new one, an XML copy) gets its replica when a host first asks for it
+//! ([`Session::ensure_kdm`]: its version, snapshot or changes), from the project as it is then,
+//! under the project's document id ([`Session::doc_id`]): a session no host shares (a script's
+//! scratch session) pays nothing. [`Session::file_bytes`] writes the `.kmotion` file.
 //!
 //! **Undo is per person.** [`Session::undo`]/[`Session::redo`] step the replica as many times as
 //! the history step is worth, then take what the replica holds as the project — its own snapshot
@@ -82,11 +85,29 @@ pub struct Bridge {
     /// (opening, a reset, a history jump): a step the replica holds nothing of is replayed onto
     /// it as a change of its own.
     pub(crate) clean: bool,
+    /// What the project's `.kmotion` file holds besides its content (its docId, the entries this
+    /// build does not know, written back on save), when the project was opened from one.
+    pub(crate) file_base: Option<kdm_model::file::FileBase>,
+    /// The project's document id while it has no replica (one made later, or a file written
+    /// without one, keeps it): the id of the file it was opened from, or the one its first file
+    /// got.
+    pub(crate) doc_id: std::sync::OnceLock<String>,
 }
 
 impl Bridge {
     pub(crate) fn new(project: Arc<Project>) -> Self {
-        Self { replica: None, synced: project, resets: 0, live: false, origin: None, depth: 0, deferred: None, clean: true }
+        Self {
+            replica: None,
+            synced: project,
+            resets: 0,
+            live: false,
+            origin: None,
+            depth: 0,
+            deferred: None,
+            clean: true,
+            file_base: None,
+            doc_id: std::sync::OnceLock::new(),
+        }
     }
 }
 
@@ -128,6 +149,66 @@ impl Session {
         self.bridge.synced = self.project.clone();
         self.bridge.deferred = None;
         self.bridge.clean = true;
+        self.bridge.file_base = None;
+        self.bridge.doc_id = std::sync::OnceLock::new();
+    }
+
+    /// Makes `opened` (a `.kmotion` file's replica, `kdm_model::file::open_file`) the project's
+    /// replica, after [`Session::replace_project`] made the file's project the session's: the
+    /// file's document, with its docId and object ids. When the project differs from what the file
+    /// holds (footage found beside the file), the difference is recorded onto the replica as one
+    /// `import` change, no one's undo step.
+    pub(crate) fn adopt_file(&mut self, opened: kdm_model::file::OpenedFile) -> Result<()> {
+        let mut kdm = opened.session;
+        if !kdm_model::same_content(kdm.project(), &self.project) {
+            kdm.replace(&Origin::system("import"), &self.project).map_err(kdm_error)?;
+        }
+        kdm.adopt_view(&self.project);
+        self.bridge.doc_id = std::sync::OnceLock::from(opened.base.doc_id().to_owned());
+        self.bridge.file_base = Some(opened.base);
+        self.bridge.replica = Some(Mutex::new(kdm));
+        self.bridge.synced = self.project.clone();
+        self.bridge.deferred = None;
+        self.bridge.clean = true;
+        Ok(())
+    }
+
+    /// The project as its `.kmotion` file holds it ([`Session::file_bytes_of`] the project).
+    pub fn file_bytes(&self) -> Result<Vec<u8>> {
+        self.file_bytes_of(&self.project)
+    }
+
+    /// `project` (the project, or a copy of it such as Collect Files writes) as a `.kmotion` file
+    /// of this project's document: the replica's content with its docId and object ids
+    /// (`kdm_model::file::save_file`), with the entries this build does not know of the file the
+    /// project was opened from. What the replica does not hold yet (a change not replicated, a
+    /// copy's own paths) is written to a copy of the replica for the file. A project without a
+    /// replica is written under its document id ([`Session::doc_id`]), its objects with new ids.
+    pub fn file_bytes_of(&self, project: &Project) -> Result<Vec<u8>> {
+        // A value a file can't hold (NaN, an infinity) fails the save rather than write a file that
+        // reads back otherwise or not at all.
+        project.to_file_json()?;
+        let base = self.bridge.file_base.as_ref();
+        if let Some(kdm) = self.kdm() {
+            if kdm_model::same_content(kdm.project(), project) {
+                return kdm_model::file::save_file(&kdm, base).map_err(kdm_error);
+            }
+            let snapshot = kdm.snapshot().map_err(kdm_error)?;
+            drop(kdm);
+            let mut copy = MotionSession::open_snapshot(&snapshot).map_err(kdm_error)?;
+            copy.record(&Origin::system("save"), project).map_err(kdm_error)?;
+            return kdm_model::file::save_file(&copy, base).map_err(kdm_error);
+        }
+        kdm_model::file::encode_as(project, Some(&self.doc_id())).map_err(kdm_error)
+    }
+
+    /// The project's document id: its replica's, else the one its files are written under (and
+    /// a replica made later is made under).
+    pub fn doc_id(&self) -> String {
+        match self.kdm() {
+            Some(kdm) => kdm.replica().doc_id().to_string(),
+            None => self.bridge.doc_id.get_or_init(|| kdm_model::kition_kit::kdm::DocId::new().to_string()).clone(),
+        }
     }
 
     /// Who the running (or next) command acts for: the origin of [`Session::execute_as`], or the
@@ -191,8 +272,14 @@ impl Session {
     pub fn ensure_kdm(&mut self) -> Option<&mut MotionSession> {
         self.sync_kdm();
         if self.bridge.replica.is_none() {
-            match MotionSession::create(&self.project) {
+            let doc = self.bridge.doc_id.get().and_then(|id| kdm_model::kition_kit::kdm::DocId::parse(id).ok());
+            let made = match doc {
+                Some(doc) => MotionSession::create_as(&self.project, doc, kdm_model::kition_kit::kdm::ActorId::random()),
+                None => MotionSession::create(&self.project),
+            };
+            match made {
                 Ok(kdm) => {
+                    let _ = self.bridge.doc_id.set(kdm.replica().doc_id().to_string());
                     self.bridge.replica = Some(Mutex::new(kdm));
                     self.bridge.synced = self.project.clone();
                     self.bridge.deferred = None;
@@ -356,6 +443,8 @@ impl Session {
     /// empty). [`Session::state`] resets to its defaults, with the first composition open.
     pub fn open_snapshot(&mut self, bytes: &[u8]) -> Result<()> {
         let kdm = MotionSession::open_snapshot(bytes).map_err(kdm_error)?;
+        self.bridge.doc_id = std::sync::OnceLock::from(kdm.replica().doc_id().to_string());
+        self.bridge.file_base = None;
         let project = Arc::new(kdm.project().clone());
         self.project = project.clone();
         self.bridge.synced = project.clone();
@@ -382,18 +471,27 @@ impl Session {
     }
 
     /// Opens the project file at `path` (as File ▸ Open reads it) with the replica a host stored
-    /// for it (a `.kmotion` cannot carry its own). The host vouches that the two were saved
-    /// together, but the file is what the person saved: when the replica does not hold the
-    /// file's content, the file wins — its content is recorded onto the replica as one `import`
-    /// change (not an undo step), keeping the replica's own identity and every object the two
-    /// share under its id. A file the replica cannot hold is an error (the host opens it
-    /// plainly).
+    /// for it, which keeps the document's history. The stored replica must be the file's document
+    /// (the docId the file names); the host vouches that the two were saved together, but the file
+    /// is what the person saved: when the replica does not hold the file's content, the file wins —
+    /// its content is recorded onto the replica as one `import` change (not an undo step), keeping
+    /// the document's identity and every object the two share under its id. A file that does not
+    /// open, or a replica of another document, is an error (the host opens the file plainly).
     pub fn open_with_replica(&mut self, path: &str, snapshot: &[u8]) -> Result<()> {
         self.execute("file.open", serde_json::json!({ "path": path }))?;
         let file = self.project.clone();
+        let file_doc = self.bridge.file_base.as_ref().map(|base| base.doc_id().to_owned());
+        let base = self.bridge.file_base.take();
         let kept_path = self.path.clone();
         self.open_snapshot(snapshot)?;
         self.path = kept_path;
+        let stored = self.doc_id();
+        if let Some(file_doc) = file_doc
+            && file_doc != stored
+        {
+            return Err(EngineError::Other(format!("the stored replica is of document {stored}, not of the document {file_doc} the file names")));
+        }
+        self.bridge.file_base = base;
         let kdm = self.bridge.replica.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)).ok_or_else(no_replica)?;
         if !kdm.holds(&file).map_err(kdm_error)? {
             kdm.replace(&Origin::system("import"), &file).map_err(kdm_error)?;

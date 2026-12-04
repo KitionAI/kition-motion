@@ -6,7 +6,7 @@
 // square, the current one ticked beside its square; the layer menu ticks the current one beside its
 // square too. Results are read from the engine (`comp.info`, `project.summary`) and the host's
 // files. Prints PASS or FAIL per step.
-import { start, png } from './harness.mjs'
+import { kmotionContent, start, png } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -101,10 +101,10 @@ try {
   await page.keyboard.press('Enter')
   const file = (path) => page.evaluate((name) => {
     const entry = window.devHost.files.get(name)
-    return entry ? new TextDecoder().decode(new Uint8Array(entry.bytes).slice(0, 200000)) : null
+    return entry ? Array.from(new Uint8Array(entry.bytes)) : null
   }, path)
   await h.until(async () => (await file('收集/Sample.kmotion')) != null, 100)
-  const copy = (await file('收集/Sample.kmotion')) ?? ''
+  const copy = kmotionContent((await file('收集/Sample.kmotion')) ?? []) ?? ''
   h.step('the project’s copy is in the folder', copy.length > 0)
   h.step('pointing at its own footage', copy.includes('(Footage)/drop.png'))
   h.step('and the footage is beside it', (await file('收集/(Footage)/drop.png')) != null)

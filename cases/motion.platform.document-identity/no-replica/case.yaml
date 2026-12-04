@@ -2,19 +2,18 @@ format: 1
 id: motion.platform.document-identity/no-replica
 feature: motion.platform.document-identity
 intent: >-
-  Through the real kition-motion process, which lists the feature file.identity: a .kmotion is the
-  project as JSON and embeds no replica (the kit makes one under a new id on every open), so a
-  saved project, its byte copy and an empty .kmotion carry no identity (docId null); file.fork
-  writes the same bytes with no docId to a new file, which opens as the project, leaves the source
-  unchanged, and never replaces an existing file (file_conflict).
+  Through the real kition-motion process: an empty .kmotion (made for the kit before it saved a
+  project) carries no identity, and its fork is the same bytes with no docId; bytes that are not a
+  project, and a project in the earlier JSON layout, are refused as unsupported_format by both
+  file.identity and file.fork, never answered with no identity, and the fork writes nothing.
 layer: gate
 source:
   kind: synthetic
-  from: bindings/headless/tests/identity.rs (a_motion_project_carries_no_identity_and_forks_into_the_same_bytes)
+  from: bindings/headless/tests/identity.rs (an_unsaved_project_has_no_identity_and_bytes_that_are_no_project_are_refused)
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-motion, test: identity, filter: a_motion_project_carries_no_identity_and_forks_into_the_same_bytes }
+  - cargo-test: { package: kition-motion, test: identity, filter: an_unsaved_project_has_no_identity_and_bytes_that_are_no_project_are_refused }
 expected:
   - actual: out:cargo-test
     compare: exit

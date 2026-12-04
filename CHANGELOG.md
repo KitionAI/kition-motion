@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `.kmotion` is the shared native container: `mimetype`, `meta.json` (the document id) and `content.json` (the project's KDM content); a byte copy is the same document, `file.fork` makes a new one, entries the kit does not know are kept, and a project in the earlier JSON layout is refused.
 - The editor's frame follows the redesign: no Project button in the top bar (View ▸ Project Panel), File ▸ New Folder beside the host's New, an icon of its own on every menu row, autosave on.
 
 ## 0.1.0

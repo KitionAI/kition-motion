@@ -1270,7 +1270,7 @@ fn geometry_mask_fixture() -> (kition_motion_kit::MotionDocument, u64, u64, u64)
     let layer = doc.execute("layer.newSolid", json!({"name":"Source","color":"#336699"})).unwrap()["layer"].as_u64().unwrap();
     let mask = doc.execute("mask.new", json!({"layer":layer,"vertices":[[0,0],[20,0],[20,20]],"closed":false})).unwrap()["mask"].as_u64().unwrap();
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    let saved: serde_json::Value = serde_json::from_slice(&doc.save(None).unwrap()).unwrap();
+    let saved: serde_json::Value = kdm_model::file::project_json(&doc.save(None).unwrap()).unwrap();
     let masks = &saved["items"][comp.to_string()]["kind"]["layers"][0]["props"]["children"][0];
     assert_eq!(masks["match"], "masks", "the fixture's raw KDM prefix is props.children.0");
     assert_eq!(masks["children"][0]["uid"], mask);
@@ -1428,7 +1428,8 @@ fn geometry_track_apply_requires_stored_target_and_parent_chain() {
     for (time, value) in [(0, [8, 8]), (1, [10, 10])] {
         session.execute("prop.addKey", json!({"layer":source,"prop":attach,"time":time,"value":value})).unwrap();
     }
-    let mut doc = kition_motion_kit::MotionDocument::open("Track premises.kmotion", session.project.to_json().as_bytes()).unwrap();
+    let mut doc =
+        kition_motion_kit::MotionDocument::open("Track premises.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).unwrap();
     let params = json!({"layer":source,"tracker":tracker,"dimensions":"xy"});
     let actual = geometry_runtime_under(&mut doc, comp, "track.apply", params.clone());
     assert_eq!(doc.execute("track.apply", params).unwrap()["frames"], 2, "this is the Transform apply branch with a real analyzed track");
@@ -1460,7 +1461,8 @@ fn geometry_release_light_requires_camera_parent_matrix() {
     let parent = session.execute("layer.newNull", json!({"name":"Rig parent"})).unwrap()["layer"].as_u64().unwrap();
     session.execute("layer.setParent", json!({"layers":[camera],"parent":parent,"compensate":false})).unwrap();
     session.execute("layer.setParent", json!({"layers":[light],"parent":camera,"compensate":false})).unwrap();
-    let mut doc = kition_motion_kit::MotionDocument::open("Rig premises.kmotion", session.project.to_json().as_bytes()).unwrap();
+    let mut doc =
+        kition_motion_kit::MotionDocument::open("Rig premises.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).unwrap();
     let params = json!({"layers":[light],"camera":camera,"on":false});
     let actual = geometry_runtime_under(&mut doc, comp, "light.controlWithCamera", params.clone());
     assert_eq!(doc.execute("light.controlWithCamera", params).unwrap()["controlled"], false);
@@ -1483,7 +1485,8 @@ fn geometry_auto_trace_requires_nested_render_source() {
     let solid = session.project.comp(ItemId(nested)).unwrap().layer(LayerId(child)).unwrap().source.item().unwrap().0;
     let comp = session.execute("comp.new", json!({"name":"Main","width":32,"height":32,"duration":2})).unwrap()["comp"].as_u64().unwrap();
     let layer = session.execute("layer.addItem", json!({"item":nested})).unwrap()["layer"].as_u64().unwrap();
-    let mut doc = kition_motion_kit::MotionDocument::open("Render premises.kmotion", session.project.to_json().as_bytes()).unwrap();
+    let mut doc =
+        kition_motion_kit::MotionDocument::open("Render premises.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).unwrap();
     let params = json!({"layer":layer,"channel":"red","blur":0,"minimumArea":0});
     let actual = geometry_runtime_under(&mut doc, comp, "layer.autoTrace", params.clone());
     assert!(doc.execute("layer.autoTrace", params).unwrap()["masks"].as_u64().unwrap() > 0, "the nested solid produces traceable pixels");

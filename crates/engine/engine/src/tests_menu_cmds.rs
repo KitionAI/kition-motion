@@ -1043,8 +1043,10 @@ fn project_files_keep_their_format_warn_about_newer_versions_and_never_save_unre
     let a = solid(&mut s, "#ff0000");
     let path = tmp("Safe.kmotion");
     s.execute("file.saveAs", json!({"path": path})).unwrap();
-    let saved = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(kition_motion_project::saved_by(&saved).as_deref(), Some(kition_motion_project::APP_VERSION));
+    let saved = std::fs::read(&path).unwrap();
+    // A `.kmotion` is the project's content with its document id (no version of the writer).
+    assert!(kdm_model::file::is_container(&saved));
+    assert_eq!(kdm_model::file::doc_id_of(&saved), Some(s.doc_id()));
     // Save a Copy and Increment and Save keep an XML project XML.
     let copy = tmp("Copy.ecprojx");
     s.execute("file.saveCopy", json!({"path": copy})).unwrap();
@@ -1053,12 +1055,13 @@ fn project_files_keep_their_format_warn_about_newer_versions_and_never_save_unre
     let r = s.execute("file.incrementAndSave", json!({})).unwrap();
     let inc = r["path"].as_str().unwrap().to_string();
     assert!(inc.ends_with("Xml 2.ecprojx"), "{inc}");
-    assert!(std::fs::read_to_string(&inc).unwrap().starts_with("<?xml"));
+    let xml = std::fs::read_to_string(&inc).unwrap();
+    assert!(xml.starts_with("<?xml"));
     let r = s.execute("file.open", json!({"path": inc})).unwrap();
     assert_eq!(r["savedBy"], json!(kition_motion_project::APP_VERSION));
-    // A project from a newer version opens with a warning.
-    let newer = tmp("Newer.kmotion");
-    std::fs::write(&newer, saved.replacen(kition_motion_project::APP_VERSION, "999.0.0", 1)).unwrap();
+    // An XML project from a newer version opens with a warning.
+    let newer = tmp("Newer.ecprojx");
+    std::fs::write(&newer, xml.replacen(kition_motion_project::APP_VERSION, "999.0.0", 1)).unwrap();
     s.drain_events();
     let r = s.execute("file.open", json!({"path": newer})).unwrap();
     assert_eq!(r["savedBy"], json!("999.0.0"));
@@ -1078,12 +1081,16 @@ fn project_files_keep_their_format_warn_about_newer_versions_and_never_save_unre
         .value = KV::Scalar(f64::NAN);
     let e = s.execute("file.save", json!({})).unwrap_err().to_string();
     assert!(e.contains("can't be saved"), "{e}");
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
-    // Not a project: a clear message.
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    // Not a project, and a project in the earlier JSON layout: a clear message.
     let junk = tmp("Junk.kmotion");
     std::fs::write(&junk, "{ not json").unwrap();
     let e = s.execute("file.open", json!({"path": junk})).unwrap_err().to_string();
     assert!(e.contains("is not a project Kition Motion can open"), "{e}");
+    let old = tmp("Old.kmotion");
+    std::fs::write(&old, s.project.to_file_json().unwrap_or_else(|_| r#"{"schema":1,"items":{}}"#.into())).unwrap();
+    let e = s.execute("file.open", json!({"path": old})).unwrap_err().to_string();
+    assert!(e.contains("is not a project Kition Motion can open") && e.contains("damaged"), "{e}");
 }
 
 #[test]

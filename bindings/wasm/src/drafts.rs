@@ -411,7 +411,7 @@ mod tests {
     #[test]
     fn changes_since_answers_a_receipt_or_why_not() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        assert!(doc.changes_since(&[])["changes"].is_null(), "no replica yet");
+        assert!(doc.changes_since(&[])["unavailable"].is_null(), "the file's replica answers from its start");
         let since = doc.version().unwrap();
         let red = doc.session.active_comp().and_then(|comp| comp.layers.first()).map(|layer| layer.id.0).unwrap();
         doc.execute("layer.rename", json!({ "layer": red, "name": "Receipt" })).unwrap();

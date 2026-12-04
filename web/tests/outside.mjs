@@ -7,7 +7,7 @@
 // and every object of the stored replica keeps its object id (the replica the next save stores). Prints PASS or FAIL per step.
 import { readFileSync } from 'node:fs'
 import { parseSchema, Replica } from '@kition/sdk/kdm'
-import { start } from './harness.mjs'
+import { kmotionContent, kmotionWithContent, start } from './harness.mjs'
 
 const PATH = 'Sample.kmotion'
 const SCHEMA = parseSchema(readFileSync(new URL('../../crates/kdm/kdm-model/model/schema.json', import.meta.url), 'utf8'))
@@ -18,7 +18,7 @@ await h.autosaveOff()
 const { page, kit, step, until } = h
 
 const version = () => page.evaluate((path) => window.devHost.files.get(path).version, PATH)
-const fileText = async () => Buffer.from(await page.evaluate((path) => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), PATH)).toString('utf8')
+const fileBytes = async () => page.evaluate((path) => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), PATH)
 /** The objects of the replica the host stores for the document (object id → object), or null. */
 const storedObjects = async () => {
   const bytes = await page.evaluate((path) => {
@@ -47,12 +47,14 @@ try {
   const layers = await h.layers()
   const renamed = layers[0]
 
-  // Another program renames the top layer in the file; the editor reopens it with its replica.
-  const project = JSON.parse(await fileText())
-  const comp = Object.values(project.items).find((item) => item.kind?.type === 'Comp' && item.kind.layers.some((layer) => layer.id === renamed.id))
-  step('the saved file holds the layer', comp != null, JSON.stringify(renamed))
-  comp.kind.layers.find((layer) => layer.id === renamed.id).name = 'Changed outside'
-  const changed = Array.from(Buffer.from(JSON.stringify(project, null, 2), 'utf8'))
+  // Another program renames the top layer in the file's content; the editor reopens it with its
+  // replica.
+  const bytes = await fileBytes()
+  const content = JSON.parse(kmotionContent(bytes) ?? '{}')
+  const layer = Object.values(content.objects ?? {}).find((object) => object.$type === 'Layer' && object.id === renamed.id)
+  step('the saved file holds the layer', layer != null, JSON.stringify(renamed))
+  layer.name = 'Changed outside'
+  const changed = Array.from(kmotionWithContent(bytes, JSON.stringify(content)))
   await page.evaluate((list) => window.devHost.reopenChanged(new Uint8Array(list).buffer), changed)
   await kit.getByTestId('motion-timeline').waitFor({ timeout: 60000 })
   const shows = await until(async () => (await h.layers()).some((layer) => layer.name === 'Changed outside'), 300)

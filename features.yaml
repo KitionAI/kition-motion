@@ -144,12 +144,12 @@ features:
     cases: [motion.platform.document-text/text-layers]
     since: "2026-11-17"
   - id: motion.platform.document-identity
-    title: "A host asks the document id a .kmotion carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kmotion embeds no replica, so it carries none and forks into the same bytes"
+    title: "A host asks the document id a .kmotion carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kmotion embeds its replica as the project's content, so a byte copy is the same document and a fork is a new one"
     dimension: [platform, data-safety]
     priority: P1
     status: has
-    paths: [bindings/headless/src/main.rs, kit.json]
-    cases: [motion.platform.document-identity/no-replica]
+    paths: [bindings/headless/src/main.rs, crates/kdm/kdm-model/src/file.rs, crates/kdm/kdm-model/src/container.rs, kit.json]
+    cases: [motion.platform.document-identity/fork, motion.platform.document-identity/no-replica]
     since: "2026-11-20"
   - id: motion.effects.list
     title: List the effects and their parameters with defaults in the units prop.set takes

@@ -429,8 +429,8 @@ fn differences(a: &Value, b: &Value, at: &str, out: &mut Vec<String>) {
 /// file with the agent's edit (as it saw the document at `basis`) applied, and nothing else.
 /// `None` for rows this check does not model.
 fn merge_of(row: &str, comp: u64, layer: u64, saved: &[u8], now: &[u8]) -> Option<Result<(), String>> {
-    let mut want: Value = serde_json::from_slice(saved).unwrap();
-    let now: Value = serde_json::from_slice(now).unwrap();
+    let mut want: Value = kdm_model::file::project_json(saved).unwrap();
+    let now: Value = kdm_model::file::project_json(now).unwrap();
     let c = &mut want["items"][comp.to_string()]["kind"];
     let target = c["layers"].as_array_mut().unwrap().iter_mut().find(|l| l["id"] == layer)?;
     // The observed marker 1 is at 4 s, comp and layer time alike at `basis` (the layer starts at 0).

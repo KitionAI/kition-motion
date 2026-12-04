@@ -6,7 +6,7 @@
 // node tests/common.mjs [chromium|webkit]; prints PASS or FAIL per step, exits 1 on any FAIL.
 import { readFileSync } from 'node:fs'
 import { checkCommonEditor } from '@kition/sdk/dev-host/common-smoke'
-import { openExportDialog, start } from './harness.mjs'
+import { kmotionContent, openExportDialog, start } from './harness.mjs'
 
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))
 const h = await start(process.argv[2] ?? 'chromium')
@@ -42,9 +42,9 @@ try {
   const copy = await h.until(async () => page.evaluate(() => [...window.devHost.files.keys()].some((name) => name !== 'Sample.kmotion' && name.endsWith('.kmotion'))))
   const saved = await page.evaluate(() => {
     const entry = [...window.devHost.files].find(([name]) => name !== 'Sample.kmotion' && name.endsWith('.kmotion'))
-    return entry ? { name: entry[0], project: JSON.parse(new TextDecoder().decode(entry[1].bytes)) } : null
+    return entry ? { name: entry[0], bytes: Array.from(new Uint8Array(entry[1].bytes)) } : null
   })
-  h.step('Save a Copy writes the edited project and leaves the open file at its original version', copy && saved !== null && JSON.stringify(saved.project).includes('Kition motion') && (await page.evaluate(() => window.devHost.files.get('Sample.kmotion').version)) === sourceVersion, saved?.name)
+  h.step('Save a Copy writes the edited project and leaves the open file at its original version', copy && saved !== null && (kmotionContent(saved.bytes) ?? '').includes('Kition motion') && (await page.evaluate(() => window.devHost.files.get('Sample.kmotion').version)) === sourceVersion, saved?.name)
 
   // 3. File ▸ Properties… (CM-S10): the facts `file.properties` answers, and the comment it keeps.
   await kit.getByTestId('motion-menu-File').click()

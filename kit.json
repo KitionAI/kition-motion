@@ -32,7 +32,7 @@
       "extensions": [
         "kmotion"
       ],
-      "mime": "application/vnd.kition.motion+json",
+      "mime": "application/vnd.kition.motion+zip",
       "role": "edit"
     }
   ],

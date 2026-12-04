@@ -43,7 +43,7 @@ impl Fixture {
     }
 
     fn document(&self) -> MotionDocument {
-        let mut document = MotionDocument::open("Animation.kmotion", self.session.project.to_json().as_bytes()).unwrap();
+        let mut document = MotionDocument::open("Animation.kmotion", &kdm_model::file::encode_project(&self.session.project).unwrap()).unwrap();
         document.set_context(&CallContext { part: Some(json!({"comp":self.comp})), time: Some(1.0), on: Vec::new() }).unwrap();
         document.execute("layer.select", json!({"layers":[self.layer]})).unwrap();
         if !self.session.state.selected_keys.is_empty() {

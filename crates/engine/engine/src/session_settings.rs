@@ -233,7 +233,7 @@ impl Session {
     ///
     /// With [`autosave::AutoSaveState::background`] the project is serialised and written on a
     /// background thread (the path is returned at once; [`Session::autosave_wait`] waits).
-    /// Auto-saves are compact JSON (opened like any project); File ▸ Save writes pretty JSON.
+    /// Auto-saves are `.kmotion` files of the project's document (opened like any project).
     pub fn autosave_now(&mut self) -> Result<String> {
         if self.host_files_only {
             return Err(EngineError::Other("auto-save is unavailable here: the host saves the document (it has no folder for auto-saves)".into()));
@@ -246,20 +246,21 @@ impl Session {
         let plan = autosave::plan_in(self.file_ops(), &prefs, self.path.as_deref(), root.as_deref(), self.autosave.last_slot).map_err(fail)?;
         if self.autosave.background && !cfg!(target_arch = "wasm32") {
             let project = self.project.clone();
+            let doc_id = self.doc_id();
             let config = self.config.clone();
             let job = plan.clone();
             let pending = autosave::PendingWrite::spawn(plan.path.clone(), move || {
-                let json = project.to_json_compact();
+                let bytes = kdm_model::file::encode_as(&project, Some(&doc_id)).map_err(|e| std::io::Error::other(e.to_string()))?;
                 match &config {
-                    Some(c) => job.write(c.files(), json.as_bytes()),
-                    None => job.write(&crate::config::StdFiles, json.as_bytes()),
+                    Some(c) => job.write(c.files(), &bytes),
+                    None => job.write(&crate::config::StdFiles, &bytes),
                 }
             })
             .map_err(fail)?;
             self.autosave.pending = Some(pending);
         } else {
-            let json = self.project.to_json_compact();
-            plan.write(self.file_ops(), json.as_bytes()).map_err(fail)?;
+            let bytes = self.file_bytes()?;
+            plan.write(self.file_ops(), &bytes).map_err(fail)?;
         }
         let (path, slot) = (plan.path, plan.slot);
         let p = path.to_string_lossy().to_string();

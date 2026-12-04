@@ -10,7 +10,7 @@ fn scene() -> (Vec<u8>, u64, u64) {
     document.execute("comp.settings", json!({"duration":0.2})).unwrap();
     let layer = document.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
     let bytes = document.save(None).unwrap();
-    let project: Value = serde_json::from_slice(&bytes).unwrap();
+    let project: Value = kdm_model::file::project_json(&bytes).unwrap();
     let source = project["items"]
         .as_object()
         .unwrap()

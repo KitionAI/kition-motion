@@ -125,8 +125,7 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
     let faster = doc.execute("video.montage", json!({"file": "source.mp4", "duration": 6, "pace": "fast", "captions": ["换一句"]})).unwrap();
     assert!(cuts(&faster).len() > pieces.len(), "fast cuts more often");
     assert!(layers(&mut doc) <= before + cuts(&faster).len());
-    let text = doc.save(None).unwrap();
-    let text = String::from_utf8_lossy(&text);
+    let text = serde_json::to_string(&kdm_model::file::decode(&doc.save(None).unwrap()).unwrap()).unwrap();
     assert!(text.contains("换一句") && !text.contains("你的名字是？"));
     let movie = doc.render_movie("edit.mp4", &json!({"format": "mp4"})).unwrap();
     assert!(movie.windows(4).any(|w| w == b"avc1") && movie.windows(4).any(|w| w == b"mp4a"));

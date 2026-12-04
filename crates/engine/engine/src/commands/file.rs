@@ -17,8 +17,10 @@ fn new_project(s: &mut Session, _: &Value) -> Result<Value> {
     let tpl = s.prefs.project.template_path.trim().to_string();
     if s.prefs.project.use_template && !tpl.is_empty() {
         let bytes = s.services.read_file(&tpl).map_err(|e| EngineError::Other(format!("cannot read the new project template {tpl}: {e}")))?;
-        let text = String::from_utf8(bytes).map_err(|_| EngineError::Other("the new project template is not a project file".into()))?;
-        s.replace_project(Project::from_file_json(&text)?, None);
+        // A new document with the template's content (its own docId, not the template's).
+        let template =
+            kdm_model::file::decode(&bytes).map_err(|e| EngineError::Other(format!("the new project template {tpl} is not a project file: {e}")))?;
+        s.replace_project(template, None);
         s.update_sentinel();
         return Ok(json!({"template": tpl}));
     }
@@ -40,27 +42,43 @@ fn demo(s: &mut Session, _: &Value) -> Result<Value> {
 pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("file.open", "missing `path`"))?;
     let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
-    let text = String::from_utf8(bytes).map_err(|_| EngineError::Other("not a text project file".into()))?;
-    // XML copies (File ▸ Save a Copy As XML…) open like the JSON project.
-    let text = if crate::xml_project::is_xml(&text) { crate::xml_project::from_xml(&text).map_err(EngineError::Other)? } else { text };
-    let mut proj = Project::from_file_json(&text).map_err(|e| EngineError::Other(format!("{path} is not a project Kition Motion can open: {e}")))?;
+    let not_a_project = |e: &dyn std::fmt::Display| EngineError::Other(format!("{path} is not a project Kition Motion can open: {e}"));
+    // XML copies (File ▸ Save a Copy As XML…) open like a project of their own: a new document.
+    if let Some(text) = std::str::from_utf8(&bytes).ok().filter(|text| crate::xml_project::is_xml(text)) {
+        let json = crate::xml_project::from_xml(text).map_err(EngineError::Other)?;
+        let mut proj = Project::from_file_json(&json).map_err(|e| not_a_project(&e))?;
+        resolve_relative_footage(&mut proj, path, s.services.as_ref());
+        s.replace_project(proj, Some(path.to_string()));
+        s.note_project_path(path);
+        // Written by a newer Kition Motion: what this version doesn't know would be lost on saving.
+        let saved_by = kition_motion_project::saved_by(&json);
+        if let Some(v) = saved_by.as_deref().filter(|v| kition_motion_project::is_newer_version(v, kition_motion_project::APP_VERSION)) {
+            s.toast(format!(
+                "This project was saved by Kition Motion {v}, newer than this version ({}). Settings this version doesn't know are lost if you save it.",
+                kition_motion_project::APP_VERSION
+            ));
+        }
+        let mut answer = finish_open(s, path)?;
+        answer["savedBy"] = json!(saved_by);
+        return Ok(answer);
+    }
+    // A `.kmotion` file: the document it holds, with its docId and object ids (its replica).
+    let opened = kdm_model::file::open_file(&bytes).map_err(|e| not_a_project(&e))?;
+    let mut proj = opened.session.project().clone();
     resolve_relative_footage(&mut proj, path, s.services.as_ref());
     s.replace_project(proj, Some(path.to_string()));
+    s.adopt_file(opened)?;
     s.note_project_path(path);
-    // Written by a newer Kition Motion: what this version doesn't know would be lost on saving.
-    let saved_by = kition_motion_project::saved_by(&text);
-    if let Some(v) = saved_by.as_deref().filter(|v| kition_motion_project::is_newer_version(v, kition_motion_project::APP_VERSION)) {
-        s.toast(format!(
-            "This project was saved by Kition Motion {v}, newer than this version ({}). Settings this version doesn't know are lost if you save it.",
-            kition_motion_project::APP_VERSION
-        ));
-    }
+    finish_open(s, path)
+}
+
+fn finish_open(s: &mut Session, path: &str) -> Result<Value> {
     // Lazy open: footage is checked in the background (Progress panel), not before the
     // project shows.
     if s.check_footage_on_open {
         crate::footage_check::start(s, None, false)?;
     }
-    Ok(json!({"path": path, "savedBy": saved_by}))
+    Ok(json!({"path": path, "docId": s.doc_id()}))
 }
 
 /// Footage saved with a relative path (imported by an agent as `clip.mp4`, or written by hand) is found next to the project file, as compositing apps look for footage relative to
@@ -83,22 +101,25 @@ fn resolve_relative_footage(p: &mut Project, project_path: &str, services: &dyn 
     }
 }
 
-/// The project file's text for `path`: `.kmotion` JSON, or XML for `.ecprojx` / `.xml` (a
-/// project opened from an XML copy saves as XML again). Fails, writing nothing, when the project
-/// wouldn't read back.
-pub(crate) fn file_text(s: &Session, path: &str) -> Result<String> {
-    let json = s.project.to_file_json()?;
-    if crate::xml_project::is_xml_path(path) { crate::xml_project::to_xml(&json).map_err(EngineError::Other) } else { Ok(json) }
+/// The project file's bytes for `path`: a `.kmotion` file ([`Session::file_bytes`]: the project's
+/// content with its document id), or XML for `.ecprojx` / `.xml` (a project opened from an XML copy
+/// saves as XML again). Fails, writing nothing, when the project can't be written.
+pub(crate) fn file_bytes(s: &Session, path: &str) -> Result<Vec<u8>> {
+    if crate::xml_project::is_xml_path(path) {
+        let json = s.project.to_file_json()?;
+        return Ok(crate::xml_project::to_xml(&json).map_err(EngineError::Other)?.into_bytes());
+    }
+    s.file_bytes()
 }
 
 fn save_to(s: &mut Session, path: &str) -> Result<Value> {
-    let json = file_text(s, path)?;
-    s.services.write_file(path, json.as_bytes()).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
+    let bytes = file_bytes(s, path)?;
+    s.services.write_file(path, &bytes).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
     s.path = Some(path.to_string());
     s.mark_saved();
     s.note_project_path(path);
     s.toast(format!("Saved {path}"));
-    Ok(json!({"path": path, "bytes": json.len()}))
+    Ok(json!({"path": path, "bytes": bytes.len()}))
 }
 
 fn save(s: &mut Session, p: &Value) -> Result<Value> {

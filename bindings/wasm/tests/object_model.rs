@@ -163,8 +163,8 @@ fn every_fixture_opens_with_every_item_listed() {
         let schema = <kdm_model::MotionModel as kition_kit::session::KitModel>::schema();
         let replica = Replica::load(schema, &snapshot, kition_kit::kdm::ActorId::from_u64(9).unwrap()).unwrap();
         let listed = replica.list(&ObjectId::from_string("project"), "items").unwrap();
-        let project: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(listed.len(), project["items"].as_object().unwrap().len(), "{}", path.display());
+        let project = kdm_model::file::decode(&bytes).unwrap();
+        assert_eq!(listed.len(), project.items.len(), "{}", path.display());
         assert_eq!(listed.len(), replica.objects_of_type("Item").len(), "{}", path.display());
     }
 }

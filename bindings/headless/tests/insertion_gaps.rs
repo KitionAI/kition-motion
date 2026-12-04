@@ -177,13 +177,10 @@ async fn model_moves_and_creates_have_valid_saved_forms() {
 }
 
 /// A batch a model recorded against one opening of the file, replayed on the file opened again by
-/// another manager. The kit builds its replica from the file on every open, so the raw object id
-/// of the composition's `Comp` does not survive the reopen (kition-sdk
-/// `docs/platform/data-model.md`, "Ids of a file opened again": "an `ObjectId` does not survive a
-/// reopen; tool ids read from the file do"; `docs/platform/kits/call-context.md`: "reobserve after
-/// restart/eviction"). The replay first proves the old id is refused, then re-observes the
-/// composition by its place, the project's first item, as an agent does, and replays the move
-/// against the id it reads there.
+/// another manager. A `.kmotion` holds its replica's content with its object ids, so the raw object
+/// id of the composition's `Comp` survives the reopen, as the tool ids do: re-observing the
+/// composition by its place, the project's first item, as an agent does, reads the same id, and
+/// the replayed move lands.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_composition_reference_is_reobserved_after_reopening_for_model_replay() {
     let bytes = project(3);
@@ -196,20 +193,15 @@ async fn a_composition_reference_is_reobserved_after_reopening_for_model_replay(
     source.shutdown().await;
 
     let replay = Fixture::from_bytes(&bytes, Default::default());
-    // The contract, pinned: the id from the other opening names nothing here, and nothing changes.
-    let stale = replay.call("batch", json!({"ops":[{"op":"list.move","target":held,"field":"layers","from":0,"to":2}]})).await;
-    let stale = stale.expect_err("an object id from another opening of the file must be refused");
-    assert_eq!(stale["error"]["code"], "not-found", "{stale}");
-    assert_eq!(std::fs::read(replay.file()).unwrap(), bytes, "a refused replay leaves the file as it was: {stale}");
     // Re-observe: the composition item keeps its tool id across the reopen, and its place (the
-    // project's first item) gives the Comp object's id in this opening.
+    // project's first item) gives the Comp object's id in this opening: the file's.
     let (info, again, _) = replay.inspect().await;
     assert_eq!((again, layer_ids(&info)), (comp, start.clone()), "tool ids survive the reopen");
     let followed = replay.ok("query", json!({"follow":"items.0"})).await;
     assert_eq!(followed["objects"].as_array().map(Vec::len), Some(1), "{followed}");
     assert_eq!(id_text(&followed["objects"][0]["id"]), Some(comp.to_string()), "items.0 is the composition: {followed}");
     let reobserved = followed["objects"][0]["fields"]["comp"].clone();
-    assert!(reobserved.is_string() && reobserved != held, "this opening names the Comp by a fresh id: {reobserved} (held {held})");
+    assert_eq!(reobserved, held, "this opening names the Comp by the id the file holds");
     // The replay against the re-observed id: `to` is a gap counted before the item leaves, so the
     // top layer goes between the other two, in the running kit and in the saved file.
     let moved = replay.ok("batch", json!({"ops":[{"op":"list.move","target":reobserved,"field":"layers","from":0,"to":2}]})).await;
@@ -252,10 +244,9 @@ async fn a_folder_creation_receipts_the_defaults_saved_by_the_engine() {
 }
 
 /// A property-tree creation a model recorded against one opening of the file, replayed on the file
-/// opened again by another manager. The layer's property tree root is a raw object, minted afresh
-/// on every open (kition-sdk `docs/platform/data-model.md`, "Ids of a file opened
-/// again"): the replay proves the old id is refused, re-observes the root through the layer, whose
-/// tool id survives, and creates the group there.
+/// opened again by another manager. The layer's property tree root is a raw object whose id the
+/// `.kmotion` holds, so it survives the reopen: re-observing the root through the layer, whose
+/// tool id survives too, reads the same id, and the group is created there.
 #[tokio::test(flavor = "multi_thread")]
 async fn property_tree_creations_replay_on_a_reopened_document() {
     let bytes = project(1);
@@ -274,17 +265,12 @@ async fn property_tree_creations_replay_on_a_reopened_document() {
     let create = |root: &Value| json!({"ops":[{"op":"create","type":"Node","in":format!("{}.children",root.as_str().unwrap()),"at":0,"fields":{"uid":999999,"node":"group","meta":meta,"enabled":true}}]});
 
     let replay = Fixture::from_bytes(&bytes, Default::default());
-    // The contract, pinned: the root's id from the other opening names nothing here, and nothing
-    // changes.
-    let stale = replay.call("batch", create(&held)).await.expect_err("an object id from another opening of the file must be refused");
-    assert_eq!(stale["error"]["code"], "not-found", "{stale}");
-    assert_eq!(std::fs::read(replay.file()).unwrap(), bytes, "a refused replay leaves the file as it was: {stale}");
     // Re-observe: the layer keeps its tool id, and names its property tree root by this opening's id.
     let (info, _, _) = replay.inspect().await;
     assert_eq!(layer_ids(&info), vec![layer], "tool ids survive the reopen");
     let reloaded = replay.ok("query", json!({"objects":[layer]})).await;
     let root = reloaded["objects"][0]["fields"]["props"].clone();
-    assert!(root.is_string() && root != held, "this opening names the root by a fresh id: {root} (held {held})");
+    assert_eq!(root, held, "this opening names the root by the id the file holds");
     let created = replay.ok("batch", create(&root)).await;
     // A node has no tool id of its own: the receipt tells the creation as an edit of the layer
     // holding it, at the node's place in the tree.

@@ -7,6 +7,19 @@ use serde_json::{Value, json};
 /// A solid with three effects (Gaussian Blur, Fill, Tint) and three comp markers: the agent
 /// reads, a colleague's engine changes the file, and the agent runs `step` against its basis.
 async fn stale(change: &[(&str, Value)], step: Value) -> Result<Value, Value> {
+    stale_with(change, |_| step).await
+}
+
+/// The uid of the second effect of the file's first layer.
+fn second_effect(file: &std::path::Path) -> u64 {
+    let project = kdm_model::file::project_json(&std::fs::read(file).unwrap()).unwrap();
+    let layer = project["items"].as_object().unwrap().values().find_map(|item| item["kind"]["layers"].get(0)).unwrap();
+    let effects = layer["props"]["children"].as_array().unwrap().iter().find(|group| group["match"] == "effects").unwrap();
+    effects["children"][1]["uid"].as_u64().unwrap()
+}
+
+/// [`stale`] with the step made from the uid of the second effect as the setup gave it.
+async fn stale_with(change: &[(&str, Value)], step: impl FnOnce(u64) -> Value) -> Result<Value, Value> {
     let f = Fixture::new(1);
     let (info, _, _) = f.inspect().await;
     let layer = layer_ids(&info)[0];
@@ -19,6 +32,7 @@ async fn stale(change: &[(&str, Value)], step: Value) -> Result<Value, Value> {
     }
     f.ok("run", json!({"steps":steps})).await;
     let (_, _, basis) = f.inspect().await;
+    let step = step(second_effect(&f.file()));
     drop(f.colleague(change));
     let saved = std::fs::read(f.file()).unwrap();
     let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
@@ -38,16 +52,14 @@ fn layer() -> u64 {
 #[tokio::test]
 async fn removing_an_effect_by_uid_holds_that_effect_only() {
     let layer = layer();
-    // The second effect's uid, as the same setup gives it.
-    let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
-    let fill = ["Gaussian Blur", "Fill", "Tint"]
-        .map(|effect| doc.execute("effect.apply", json!({"effect":effect,"layers":[layer]})).unwrap()["effects"][0].as_u64().unwrap())[1];
-    let remove = json!({"command":"effect.remove","params":{"layer":layer,"effect":fill}});
+    // The second effect (Fill), by the uid the setup gave it (new uids come from the session's own
+    // id range, so they are read back rather than foretold).
+    let remove = move |fill: u64| json!({"command":"effect.remove","params":{"layer":layer,"effect":fill}});
     for sibling in [1, 3] {
-        let other = stale(&[("effect.remove", json!({"layer":layer,"effect":sibling}))], remove.clone()).await;
+        let other = stale_with(&[("effect.remove", json!({"layer":layer,"effect":sibling}))], remove).await;
         assert!(other.is_ok(), "deleting effect #{sibling}: {other:?}");
     }
-    let changed = stale(&[("prop.set", json!({"layer":layer,"path":"effects/#2/opacity","value":50}))], remove).await;
+    let changed = stale_with(&[("prop.set", json!({"layer":layer,"path":"effects/#2/opacity","value":50}))], remove).await;
     assert_eq!(changed.expect_err("the named effect changed")["error"]["code"], "conflict");
 }
 

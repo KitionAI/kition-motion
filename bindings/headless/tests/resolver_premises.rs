@@ -162,7 +162,7 @@ async fn stored_float_precision_is_in_the_receipt() {
         )
         .await;
     let after = &entry(&ran["changes"]["changed"], "1")["edits"][0]["after"];
-    let file: Value = serde_json::from_slice(&std::fs::read(f.file()).unwrap()).unwrap();
+    let file: Value = kdm_model::file::project_json(&std::fs::read(f.file()).unwrap()).unwrap();
     let comp = &file["items"]["1"]["kind"];
     let stored: [f32; 3] = serde_json::from_value(comp["background"].clone()).unwrap();
     assert_eq!(*after, serde_json::to_value(stored).unwrap(), "receipt must name the f32 stored value");

@@ -21,11 +21,11 @@ use crate::{KitServices, MotionDocument};
 
 impl MotionDocument {
     /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
-    /// capability: a `.kmotion` cannot carry its own replica): the project is the
-    /// replica's, so it keeps its KDM identity across saves. When the replica does not hold what
-    /// the file holds (the file was saved past it), the file's content is recorded onto it. A
-    /// replica that does not open (damaged, a newer schema) is ignored and the file opens as
-    /// [`MotionDocument::open`] opens it.
+    /// capability), which keeps the document's history; the file holds the document's content
+    /// and id, and the stored replica must be of that document. When the replica does not hold
+    /// what the file holds (the file was saved past it), the file's content is recorded onto it. A
+    /// replica that does not open (damaged, a newer schema, another document) is ignored and the
+    /// file opens as [`MotionDocument::open`] opens it, with the replica the file holds.
     ///
     /// Empty `bytes` mean there is no file yet, only the replica (a host opening a shared project
     /// for the first time from its sync room's snapshot, to save it as a new file): the project
@@ -51,15 +51,17 @@ impl MotionDocument {
         }
     }
 
-    /// Whether the project has made its replica yet: it makes one when first asked for it
-    /// ([`MotionDocument::version`] and the rest).
+    /// Whether the project has its replica: a project opened from a `.kmotion` has the one its
+    /// file holds; any other makes one at once. `false` only after the replica refused a write
+    /// ([`MotionDocument::kdm_resets`]), until the next command or request makes a fresh one.
     pub fn has_replica(&self) -> bool {
         self.session.kdm().is_some()
     }
 
-    /// The replica's own document id (stable across saves and across opening another replica of
-    /// the same document, never the file's name): Kit UI's generic runtime reads this for the Kit
-    /// UI protocol's `replica/info` message. `None` before the project has made a replica.
+    /// The replica's own document id (the one the `.kmotion` file names, stable across saves and
+    /// across opening another replica of the same document, never the file's name): Kit UI's
+    /// generic runtime reads this for the Kit UI protocol's `replica/info` message. `None` only
+    /// while the project has no replica ([`MotionDocument::has_replica`]).
     pub fn doc_id(&self) -> Option<String> {
         self.session.kdm().map(|kdm| kdm.replica().doc_id().to_string())
     }
@@ -92,9 +94,8 @@ impl MotionDocument {
         Ok(if damage == Damage::None { Damage::None } else { Damage::Full })
     }
 
-    /// The project's replica as a snapshot, for a host's store or a draft to open as a new
-    /// replica of the same project (opening the saved bytes does not: `.kmotion` carries no
-    /// replica).
+    /// The project's replica as a snapshot (with its history), for a host's store or a draft to
+    /// open as a new replica of the same project.
     pub fn snapshot(&mut self) -> Result<Vec<u8>, String> {
         self.session.snapshot().map_err(|error| error.to_string())
     }
@@ -165,6 +166,7 @@ impl MotionDocument {
         }
         let result = result?;
         crate::rest_document::after(&mut self.session, command);
+        self.keep_replica();
         self.lend_footage();
         Ok(self.with_design(command, layer, result))
     }
@@ -272,10 +274,11 @@ mod tests {
         doc.session.active_comp().map(|c| c.layers.iter().map(|l| l.name.clone()).collect()).unwrap_or_default()
     }
 
+    /// A `.kmotion` holds its replica: the project opens with it.
     #[test]
-    fn version_and_snapshot_make_a_replica_lazily() {
+    fn version_and_snapshot_come_from_the_files_replica() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        assert!(!doc.has_replica(), "opening a .kmotion plainly makes no replica");
+        assert!(doc.has_replica(), "opening a .kmotion opens the replica it holds");
         let version = doc.version().unwrap();
         assert!(doc.has_replica());
         assert_eq!(doc.version().unwrap(), version, "asking twice makes no further replica");
@@ -325,12 +328,13 @@ mod tests {
         assert!(doc.can_undo());
     }
 
-    /// `docId` is `None` before any replica exists, and the replica's own id once one does, the
+    /// `docId` is the id the file names (`meta.json`, and its content's), not the file's name, the
     /// same after a save and a reopen with that replica.
     #[test]
-    fn doc_id_is_none_until_a_replica_exists_then_the_replicas_own_id() {
-        let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        assert_eq!(doc.doc_id(), None);
+    fn doc_id_is_the_files_and_stays_across_a_reopen() {
+        let bytes = fixture();
+        let mut doc = MotionDocument::open("Motion.kmotion", &bytes).unwrap();
+        assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file's document");
         doc.version().unwrap();
         let id = doc.doc_id().unwrap_or_else(|| panic!("a replica exists"));
         assert!(!id.is_empty());
@@ -355,7 +359,9 @@ mod tests {
         assert!(!b.dirty());
         assert!(b.session.active_comp().is_some(), "the project's composition is open");
         assert_eq!(layer_names(&b), layer_names(&a));
-        assert!(kition_motion_project::Project::from_json(std::str::from_utf8(&b.save(None).unwrap()).unwrap()).is_ok());
+        let saved = b.save(None).unwrap();
+        assert_eq!(kdm_model::file::doc_id_of(&saved), a.doc_id(), "it saves as a .kmotion of the same document");
+        assert!(kdm_model::file::decode(&saved).is_ok());
         assert!(MotionDocument::open_with_replica("Shared.kmotion", &[], b"not a replica", &[]).is_err());
     }
 
@@ -390,16 +396,18 @@ mod tests {
         assert!(b.undo().unwrap().0);
     }
 
-    /// A damaged (or missing) stored replica never stops the file from opening: it opens
-    /// plainly, never as a blank project.
+    /// A damaged (or missing) stored replica, or one of another document, never stops the file
+    /// from opening: it opens with the replica the file holds, never as a blank project.
     #[test]
     fn a_damaged_stored_replica_opens_the_file_plainly() {
         let bytes = fixture();
         let a = MotionDocument::open("Motion.kmotion", &bytes).unwrap();
-        for snapshot in [&b"not a snapshot"[..], &[][..]] {
+        let mut other = MotionDocument::open("Other.kmotion", &fixture()).unwrap();
+        let foreign = other.snapshot().unwrap();
+        for snapshot in [&b"not a snapshot"[..], &[][..], &foreign[..]] {
             let doc = MotionDocument::open_with_replica("Motion.kmotion", &bytes, snapshot, &[]).unwrap();
             assert_eq!((doc.width(), doc.height()), (a.width(), a.height()));
-            assert!(!doc.has_replica(), "the file opened plainly");
+            assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file opened with its own replica");
         }
         assert!(MotionDocument::open_with_replica("Motion.kmotion", b"not a project", b"not a snapshot", &[]).is_err());
     }

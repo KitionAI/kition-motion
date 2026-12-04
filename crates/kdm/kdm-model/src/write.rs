@@ -499,6 +499,29 @@ impl Writer<'_, '_> {
                 wrote = true;
             }
         }
+        // A parent or track matte naming a layer the composition does not have (a project's
+        // oddity, which the checks report) is kept as data in `attrs`, by engine id, so the file
+        // holds what the project held; a reference that resolves keeps no such key.
+        let dangling_parent = match (layer.parent.filter(|p| *p != layer.id), &parent) {
+            (Some(missing), None) => json!(missing.0),
+            _ => Value::Null,
+        };
+        let dangling_matte = match (layer.track_matte.filter(|m| m.layer != layer.id), &matte_target) {
+            (Some(missing), None) => serde_json::to_value(missing).map_err(kdm_err)?,
+            _ => Value::Null,
+        };
+        for (key, value) in [(fields::DANGLING_PARENT, dangling_parent), (fields::DANGLING_MATTE, dangling_matte)] {
+            let now = self.tx.map_get(&object, "attrs", key)?;
+            if now == value {
+                continue;
+            }
+            if value.is_null() {
+                self.tx.map_delete(&object, "attrs", key)?;
+            } else {
+                self.tx.map_set(&object, "attrs", key, value)?;
+            }
+            wrote = true;
+        }
         Ok(wrote)
     }
 

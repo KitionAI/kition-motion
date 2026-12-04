@@ -225,7 +225,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File
 
-- `file.open` (writes): Opens the project file at `path` (.kmotion, or an XML .ecprojx), replacing the open project; returns `savedBy`, the version that saved it. A project from a newer version opens with a warning; a file that is not a project fails.
+- `file.open` (writes): Opens the project file at `path` (.kmotion, or an XML .ecprojx), replacing the open project; returns its `docId` (and for an XML copy `savedBy`, the version that saved it, warning when it is newer). A .kmotion of a newer format, one in the earlier JSON layout, or a file that is not a project fails.
   - `path` file
 - `file.save` (writes): Saves the project to its file, or to `path` when given (the project then continues in that file). Fails when the project has no path yet: use file.saveAs.
   - `path` file

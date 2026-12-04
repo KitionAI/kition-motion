@@ -12,7 +12,7 @@
 //! The model never embeds blobs (footage is referenced by path), so a
 //! [`kition_kit::session::MemoryBlobs`] that is never written to is enough.
 
-use kition_kit::kdm::{ActorId, Origin, Replica, UndoOutcome, UndoScope, Version};
+use kition_kit::kdm::{ActorId, DocId, Origin, Replica, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{Damage, KitError, KitSession, MemoryBlobs};
 use kition_motion_project::Project;
 
@@ -64,8 +64,13 @@ impl MotionSession {
     /// The view is `project` itself (its compositions shared, not copied); its id counter is
     /// raised to this replica's own actor's slot if it was not already past it.
     pub fn create(project: &Project) -> Result<Self> {
-        let actor = ActorId::random();
-        let (replica, ids) = create_replica(project, actor, &Origin::system("create")).map_err(KitError::from)?;
+        Self::create_as(project, DocId::new(), ActorId::random())
+    }
+
+    /// [`MotionSession::create`] under the document id `doc` and the actor `actor`: a project
+    /// that already has an identity (a copy written apart from its replica keeps it).
+    pub fn create_as(project: &Project, doc: DocId, actor: ActorId) -> Result<Self> {
+        let (replica, ids) = create_replica(project, doc, actor, &Origin::system("create")).map_err(KitError::from)?;
         let mut inner: KitSession<MotionModel> = KitSession::from_replica(replica, Box::new(MemoryBlobs::default()))?;
         let mut project = project.clone();
         project.next_id = project.next_id.max(slot_base(inner.replica().actor()));
@@ -125,7 +130,7 @@ impl MotionSession {
     /// Whether the replica holds `project`'s content (as the reader reads both back, id
     /// counters aside). Errs if `project` cannot be written to a replica at all.
     pub fn holds(&self, project: &Project) -> Result<bool> {
-        let (scratch, _) = create_replica(project, ActorId::random(), &Origin::system("create")).map_err(KitError::from)?;
+        let (scratch, _) = create_replica(project, DocId::new(), ActorId::random(), &Origin::system("create")).map_err(KitError::from)?;
         let (theirs, _) = read_document(&scratch).map_err(KitError::from)?;
         let (mine, _) = read_document(self.inner.replica()).map_err(KitError::from)?;
         Ok(normalize(&theirs) == normalize(&mine))

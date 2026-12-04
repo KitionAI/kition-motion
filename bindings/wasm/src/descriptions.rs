@@ -483,7 +483,7 @@ pub fn description(id: &str) -> &'static str {
             "Replaces the open project with a new empty one (or the template set in Settings › Project), discarding unsaved changes. Not undoable; save first."
         }
         "file.open" => {
-            "Opens the project file at `path` (.kmotion, or an XML .ecprojx), replacing the open project; returns `savedBy`, the version that saved it. A project from a newer version opens with a warning; a file that is not a project fails."
+            "Opens the project file at `path` (.kmotion, or an XML .ecprojx), replacing the open project; returns its `docId` (and for an XML copy `savedBy`, the version that saved it, warning when it is newer). A .kmotion of a newer format, one in the earlier JSON layout, or a file that is not a project fails."
         }
         "file.openDemoProject" => {
             "Replaces the open project with the built-in demo project and opens its main composition at 2.5 s. Discards unsaved changes; returns {comp}."

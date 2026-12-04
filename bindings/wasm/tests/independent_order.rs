@@ -11,7 +11,7 @@ fn asking_under_first_preserves_the_typed_object_declarations() {
     let mut session = Session::default();
     session.execute("comp.new", json!({"name":"Main"})).unwrap();
     let layer = session.execute("layer.newSolid", json!({"name":"Layer"})).unwrap()["layer"].as_u64().unwrap();
-    let doc = MotionDocument::open("Order.kmotion", session.project.to_json().as_bytes()).unwrap();
+    let doc = MotionDocument::open("Order.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).unwrap();
     doc.under("layer.rename", &json!({"layer":layer,"name":"Renamed"})).unwrap();
     let commands = doc.commands();
     let command = commands.iter().find(|command| command.id == "track.new").unwrap();

@@ -36,8 +36,9 @@ fn described(doc: &mut MotionDocument) -> Value {
     json!({ "comp": comp, "markers": markers, "layers": layers })
 }
 
+/// The project a `.kmotion` holds, as JSON.
 fn project(bytes: &[u8]) -> Value {
-    serde_json::from_slice(bytes).unwrap()
+    serde_json::to_value(kdm_model::normalize(&kdm_model::file::decode(bytes).unwrap())).unwrap()
 }
 
 /// Saves, reopens from the saved bytes, and checks the reopened project is the one saved.

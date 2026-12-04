@@ -260,10 +260,15 @@ fn read_layer(
     let same_comp = |field: &str| -> KdmResult<Option<LayerId>> {
         Ok(as_ref(&replica.get(object, field)?).filter(|l| l != object && in_comp.contains(l)).and_then(|l| layer_of.get(&l).copied()))
     };
-    let parent = same_comp("parent")?;
+    // A reference that resolves wins; else the parent or matte the layer names by engine id and
+    // its composition lacks, kept as data (`fields::DANGLING_PARENT`).
+    let parent = match same_comp("parent")? {
+        Some(parent) => Some(parent),
+        None => attrs.get(fields::DANGLING_PARENT).and_then(Value::as_u64).map(LayerId),
+    };
     let matte = match (same_comp("matteLayer")?, replica.get(object, "matte")?) {
         (Some(layer), kind) if !kind.is_null() => Some(TrackMatte { layer, kind: serde_json::from_value::<MatteKind>(kind).map_err(kdm_err)? }),
-        _ => None,
+        _ => attrs.get(fields::DANGLING_MATTE).and_then(|value| serde_json::from_value::<TrackMatte>(value.clone()).ok()),
     };
     let mut layer: kition_motion_project::Layer = fields::rebuild(
         attrs,

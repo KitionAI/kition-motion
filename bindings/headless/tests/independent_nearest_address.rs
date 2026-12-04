@@ -58,7 +58,7 @@ async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
         assert_eq!(std::fs::read(fixture.file()).unwrap(), before, "refused write changed the saved file");
     } else {
         assert!(answer.is_ok(), "{answer:?}");
-        let saved: Value = serde_json::from_slice(&std::fs::read(fixture.file()).unwrap()).unwrap();
+        let saved: Value = kdm_model::file::project_json(&std::fs::read(fixture.file()).unwrap()).unwrap();
         fn property_with_uid(value: &Value, uid: u64) -> Option<&Value> {
             if value["uid"] == json!(uid) {
                 return Some(value);
@@ -122,13 +122,13 @@ async fn nearest_named_property_refuses_when_equal_named_siblings_trade_places()
         let transform = groups.iter_mut().find(|group| group["match"] == "transform").unwrap();
         transform["children"].as_array_mut().unwrap()
     }
-    let mut project: Value = serde_json::from_slice(&bytes).unwrap();
+    let mut project: Value = kdm_model::file::project_json(&bytes).unwrap();
     let children = transform_children(&mut project);
     let index = children.iter().position(|node| node["uid"] == json!(property)).unwrap();
     let mut duplicate = children[index].clone();
     duplicate["uid"] = json!(200_000);
     children.insert(index + 1, duplicate);
-    let fixture = Fixture::from_bytes(&serde_json::to_vec(&project).unwrap(), Default::default());
+    let fixture = Fixture::from_bytes(&kdm_model::file::from_project_json(&project).unwrap(), Default::default());
     let (_, _, basis) = fixture.inspect().await;
     rewrite(&fixture.file(), |project| transform_children(project).swap(index, index + 1));
     let before = std::fs::read(fixture.file()).unwrap();

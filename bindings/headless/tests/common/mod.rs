@@ -2,8 +2,8 @@
 //! `kition-motion` executable driven through the kits' MCP server's tools (`kition_kits::tools`,
 //! the library `kition mcp` serves) as an agent drives it, and two programs other than that
 //! server that change the file: a colleague's (this kit's engine, an instance of its own, opening
-//! the file, running commands and saving it) and a bare rewriter (the `.kmotion` JSON edited as
-//! JSON, no engine).
+//! the file, running commands and saving it) and a bare rewriter (the project a `.kmotion` holds
+//! edited as JSON and written back under the file's document id, no engine).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -55,12 +55,16 @@ pub fn colleague(file: &Path, steps: &[(&str, Value)]) -> Vec<Value> {
     answers
 }
 
-/// Another program rewriting the file as JSON alone (no engine), pretty-printed, after `change`.
+/// Another program rewriting the file's project as JSON alone (no engine), after `change`: the
+/// same document (its docId), its objects written anew.
 pub fn rewrite(file: &Path, change: impl FnOnce(&mut Value)) {
     let at = std::fs::metadata(file).unwrap().modified().unwrap();
-    let mut project: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    let bytes = std::fs::read(file).unwrap();
+    let doc_id = kdm_model::file::doc_id_of(&bytes).unwrap();
+    let mut project = serde_json::to_value(kdm_model::file::decode(&bytes).unwrap()).unwrap();
     change(&mut project);
-    std::fs::write(file, serde_json::to_vec_pretty(&project).unwrap()).unwrap();
+    let project: kition_motion_project::Project = serde_json::from_value(project).unwrap();
+    std::fs::write(file, kdm_model::file::encode_as(&project, Some(&doc_id)).unwrap()).unwrap();
     backdate(file, at);
 }
 

@@ -26,7 +26,7 @@ async fn applied_track_holds_the_stored_targets_parent_matrix() {
         .execute("track.new", json!({"layer":source,"target":target,"kind":"transform","position":true,"rotation":false,"scale":false}))
         .unwrap()["tracker"]
         .clone();
-    let project: Value = serde_json::from_slice(&d.save(None).unwrap()).unwrap();
+    let project: Value = kdm_model::file::project_json(&d.save(None).unwrap()).unwrap();
     let attach = prop(&project, "attachPoint").unwrap();
     for (time, value) in [(0, [8, 8]), (1, [10, 10])] {
         d.execute("prop.addKey", json!({"layer":source,"prop":attach,"time":time,"value":value})).unwrap();

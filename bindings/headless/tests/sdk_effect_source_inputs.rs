@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 const COMP: &str = "1";
 
 fn source(bytes: &[u8], layer: u64) -> u64 {
-    let project: Value = serde_json::from_slice(bytes).unwrap();
+    let project: Value = kdm_model::file::project_json(bytes).unwrap();
     project["items"]
         .as_object()
         .unwrap()

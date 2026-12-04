@@ -9,7 +9,7 @@ use kition_motion_kit::MotionDocument;
 use serde_json::{Value, json};
 
 fn source_item(bytes: &[u8], layer: u64) -> u64 {
-    let project: Value = serde_json::from_slice(bytes).unwrap();
+    let project: Value = kdm_model::file::project_json(bytes).unwrap();
     project["items"]
         .as_object()
         .unwrap()

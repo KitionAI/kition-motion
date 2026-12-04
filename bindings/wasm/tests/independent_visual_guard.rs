@@ -6,7 +6,7 @@ fn tracked() -> (MotionDocument, u64, u64, u64) {
     let mut doc = MotionDocument::create("Track.kmotion", 64, 64).unwrap();
     let layer = doc.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
     let tracker = doc.execute("track.new", json!({"layer":layer,"kind":"raw","target":null})).unwrap()["tracker"].as_u64().unwrap();
-    let project: Value = serde_json::from_slice(&doc.save(None).unwrap()).unwrap();
+    let project: Value = kdm_model::file::project_json(&doc.save(None).unwrap()).unwrap();
     let source = project["items"]
         .as_object()
         .unwrap()

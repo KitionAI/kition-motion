@@ -13,7 +13,7 @@ async fn explicit_prop_set_holds_its_snapped_key_and_accepts_an_unrelated_key_ed
         doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":time,"value":value})).unwrap();
     }
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    let mut project: Value = serde_json::from_slice(&doc.save(None).unwrap()).unwrap();
+    let mut project: Value = kdm_model::file::project_json(&doc.save(None).unwrap()).unwrap();
     let props = project["items"][comp.to_string()]["kind"]["layers"][0]["props"]["children"].as_array_mut().unwrap();
     let transform = props.iter_mut().find(|group| group["match"] == "transform").unwrap();
     let opacity = transform["children"].as_array_mut().unwrap().iter_mut().find(|property| property["match"] == "opacity").unwrap();
@@ -22,7 +22,7 @@ async fn explicit_prop_set_holds_its_snapped_key_and_accepts_an_unrelated_key_ed
     let mut off_grid = keys[0].clone();
     off_grid["time"] = json!(second / 1000 * 17);
     keys.insert(1, off_grid);
-    let bytes = serde_json::to_vec(&project).unwrap();
+    let bytes = kdm_model::file::from_project_json(&project).unwrap();
     for (must_refuse, time) in [(true, 1.0 / 30.0), (false, 1.0)] {
         let fixture = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = fixture.inspect().await;

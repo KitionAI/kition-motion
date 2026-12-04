@@ -161,7 +161,7 @@ fn an_unknown_comp_lists_the_comps() {
     assert!(message.contains(&comp.to_string()) && message.contains("Comp 1"), "lists the comps: {message}");
     // A project item that is not a composition (the red layer's solid) is no comp either.
     let solid = doc.save(None).unwrap();
-    let project: Value = serde_json::from_slice(&solid).unwrap();
+    let project: Value = kdm_model::file::project_json(&solid).unwrap();
     let item = project["items"]
         .as_object()
         .and_then(|items| items.values().find(|item| item["kind"]["type"] == "Solid").and_then(|item| item["id"].as_u64()))

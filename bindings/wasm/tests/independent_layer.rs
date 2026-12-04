@@ -1442,7 +1442,8 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
         .and_then(|layer| layer.props.sub("effects"))
         .expect("effects")
         .uid;
-    let mut doc = kition_motion_kit::MotionDocument::open("FieldRead.kmotion", session.project.to_json().as_bytes()).expect("fixture");
+    let mut doc =
+        kition_motion_kit::MotionDocument::open("FieldRead.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).expect("fixture");
     doc.set_context(&CallContext { part: Some(json!({"comp":main})), time: Some(1.0), on: vec![json!(solid)] }).expect("context");
 
     // Updated at the kition-sdk re-pin (maintainer-approved). The shared-solid scan reads every

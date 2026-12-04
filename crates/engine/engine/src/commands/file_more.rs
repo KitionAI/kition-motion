@@ -82,13 +82,13 @@ fn close_project(s: &mut Session, _: &Value) -> Result<Value> {
 
 fn save_copy(s: &mut Session, p: &Value) -> Result<Value> {
     let Some(value) = p.get("path") else {
-        let text = s.project.to_file_json()?;
-        return Ok(json!({"data": kition_motion_track::roto::rle::base64_encode(text.as_bytes()), "bytes": text.len(), "extension": "kmotion"}));
+        let bytes = s.file_bytes()?;
+        return Ok(json!({"data": kition_motion_track::roto::rle::base64_encode(&bytes), "bytes": bytes.len(), "extension": "kmotion"}));
     };
     let path = value.as_str().filter(|p| !p.trim().is_empty()).ok_or_else(|| bad("file.saveCopy", "path must be a file name"))?;
-    let json = super::file::file_text(s, path)?;
-    s.services.write_output(path, json.as_bytes()).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
-    Ok(json!({"path": path, "bytes": json.len()}))
+    let bytes = super::file::file_bytes(s, path)?;
+    s.services.write_output(path, &bytes).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
+    Ok(json!({"path": path, "bytes": bytes.len()}))
 }
 
 fn rate_of(p: &Value) -> FrameRate {

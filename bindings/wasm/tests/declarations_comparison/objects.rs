@@ -48,7 +48,7 @@ pub(super) fn fixture() -> Vec<u8> {
     assert_eq!((a, effect, mask, b, n, s, k, g, render), (4, 27, 31, 36, 75, 87, 133, 165, 194));
     assert_eq!((pre["comp"].as_u64(), pre["layer"].as_u64()), (Some(COMP2), Some(220)));
     let bytes = d.save(None).unwrap();
-    let saved: Value = serde_json::from_slice(&bytes).unwrap();
+    let saved: Value = kdm_model::file::project_json(&bytes).unwrap();
     // Solid A's Masks, Effects and Transform groups by uid and place, and the title's Animators
     // group, which the field translations name (`{masks}`, `props.children.1`, `{animators}`).
     let layer_of =
@@ -498,7 +498,7 @@ fn probe(bytes: &[u8], command: &kition_kit::KitCommand, requirement: &Value, en
     if !selection.is_empty() {
         let _ = document.execute("layer.select", json!({"layers":selection,"add":keeps}));
     }
-    let saved: Value = serde_json::from_slice(&document.save(None).unwrap()).unwrap();
+    let saved: Value = kdm_model::file::project_json(&document.save(None).unwrap()).unwrap();
     let created: BTreeSet<u64> =
         saved["items"].as_object().into_iter().flatten().filter_map(|(id, _)| id.parse().ok()).filter(|id| *id > COMP2).collect();
     PROBE_ITEMS.with(|items| *items.borrow_mut() = created);

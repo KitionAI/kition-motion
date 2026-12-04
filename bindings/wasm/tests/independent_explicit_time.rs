@@ -17,7 +17,7 @@ fn split_uses_the_addressed_compositions_time() {
     let (mut document, comp, layer) = other_active_comp();
     let result = document.execute("edit.splitLayer", json!({"comp": comp, "layers": [layer]})).unwrap();
     assert_eq!(result.as_array().unwrap().len(), 1, "{result}");
-    let project = Project::from_json(std::str::from_utf8(&document.save(None).unwrap()).unwrap()).unwrap();
+    let project: Project = kdm_model::file::decode(&document.save(None).unwrap()).unwrap();
     assert_eq!(project.comp(ItemId(comp)).unwrap().layer(LayerId(layer)).unwrap().out_point.seconds(), 3.0);
 }
 

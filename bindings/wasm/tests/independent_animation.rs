@@ -838,7 +838,7 @@ fn source_animation_field_readings() -> (MotionDocument, Vec<AnimationFieldReadi
     assert_eq!(scale_property.keys.len(), 3);
     assert_eq!(scale_property.keys.iter().map(|key| key.time.0).collect::<Vec<_>>(), vec![0, 254_016_000_000, 508_032_000_000]);
     assert!(scale_property.keys.iter().all(|key| !key.roving && !key.continuous && !key.auto_bezier && key.out_ease.is_empty()));
-    let mut doc = MotionDocument::open("AnimationFields.kmotion", session.project.to_json().as_bytes()).unwrap();
+    let mut doc = MotionDocument::open("AnimationFields.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).unwrap();
     doc.set_context(&CallContext { part: Some(json!({"comp":comp})), time: Some(1.0), on: Vec::new() }).unwrap();
 
     // Updated at the kition-sdk re-pin (maintainer-approved): the middle key's roving flag is held

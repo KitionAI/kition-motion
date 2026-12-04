@@ -3,7 +3,7 @@
 // agent's own context: never the person's selection). A script:
 //   const h = await start(process.argv[2] ?? 'chromium')
 //   try { await h.open(); …; h.step('name', ok, detail) } catch (error) { h.crashed(error) } finally { await h.finish() }
-import { deflateSync } from 'node:zlib'
+import { crc32, deflateSync, inflateRawSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
@@ -97,6 +97,79 @@ export async function openExportDialog(kit) {
 }
 
 export const clock = () => new Date().toISOString().slice(11, 23)
+
+/** The text of `content.json` (the project's KDM content) in a `.kmotion` file's bytes, or null. */
+export function kmotionContent(bytes) {
+  const data = Buffer.from(bytes)
+  for (let at = 0; at + 30 <= data.length && data.readUInt32LE(at) === 0x04034b50;) {
+    const method = data.readUInt16LE(at + 8)
+    const size = data.readUInt32LE(at + 18)
+    const name = data.toString('utf8', at + 30, at + 30 + data.readUInt16LE(at + 26))
+    const start = at + 30 + data.readUInt16LE(at + 26) + data.readUInt16LE(at + 28)
+    const body = data.subarray(start, start + size)
+    if (name === 'content.json') return (method === 8 ? inflateRawSync(body) : body).toString('utf8')
+    at = start + size
+  }
+  return null
+}
+
+/** The entries of a `.kmotion` file's bytes, by name, in order. */
+function kmotionEntries(bytes) {
+  const data = Buffer.from(bytes)
+  const entries = []
+  for (let at = 0; at + 30 <= data.length && data.readUInt32LE(at) === 0x04034b50;) {
+    const method = data.readUInt16LE(at + 8)
+    const size = data.readUInt32LE(at + 18)
+    const nameLength = data.readUInt16LE(at + 26)
+    const name = data.toString('utf8', at + 30, at + 30 + nameLength)
+    const start = at + 30 + nameLength + data.readUInt16LE(at + 28)
+    const body = data.subarray(start, start + size)
+    entries.push([name, method === 8 ? inflateRawSync(body) : Buffer.from(body)])
+    at = start + size
+  }
+  return entries
+}
+
+/**
+ * A `.kmotion` file's bytes with `content.json` replaced by `content` (text), every other entry
+ * kept: what another program that edits the project's content writes. Entries are stored.
+ */
+export function kmotionWithContent(bytes, content) {
+  const entries = kmotionEntries(bytes).map(([name, body]) => [name, name === 'content.json' ? Buffer.from(content, 'utf8') : body])
+  const local = []
+  const central = []
+  let offset = 0
+  for (const [name, body] of entries) {
+    const nameBytes = Buffer.from(name, 'utf8')
+    const header = Buffer.alloc(30)
+    header.writeUInt32LE(0x04034b50, 0)
+    header.writeUInt16LE(20, 4)
+    header.writeUInt32LE(crc32(body) >>> 0, 14)
+    header.writeUInt32LE(body.length, 18)
+    header.writeUInt32LE(body.length, 22)
+    header.writeUInt16LE(nameBytes.length, 26)
+    const record = Buffer.alloc(46)
+    record.writeUInt32LE(0x02014b50, 0)
+    record.writeUInt16LE(20, 4)
+    record.writeUInt16LE(20, 6)
+    record.writeUInt32LE(crc32(body) >>> 0, 16)
+    record.writeUInt32LE(body.length, 20)
+    record.writeUInt32LE(body.length, 24)
+    record.writeUInt16LE(nameBytes.length, 28)
+    record.writeUInt32LE(offset, 42)
+    local.push(header, nameBytes, body)
+    central.push(record, nameBytes)
+    offset += header.length + nameBytes.length + body.length
+  }
+  const directory = Buffer.concat(central)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(entries.length, 8)
+  end.writeUInt16LE(entries.length, 10)
+  end.writeUInt32LE(directory.length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...local, directory, end])
+}
 
 export async function start(which) {
   const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1', watch: null }, logLevel: 'error' })

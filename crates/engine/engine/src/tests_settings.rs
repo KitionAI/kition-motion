@@ -470,11 +470,14 @@ fn autosave_rotates_through_max_versions() {
     );
     let have: Vec<u32> = autosave::existing(&folder, "Intro").iter().map(|e| e.0).collect();
     assert_eq!(have, [1, 2, 3]);
-    let slot2 = std::fs::read_to_string(folder.join("Intro auto-save 2.kmotion")).unwrap();
+    // A `.kmotion` file's project as JSON.
+    let project_text =
+        |path: &std::path::Path| kition_motion_project::Project::to_json(&kdm_model::file::decode(&std::fs::read(path).unwrap()).unwrap());
+    let slot2 = project_text(&folder.join("Intro auto-save 2.kmotion"));
     assert!(slot2.contains("save4"), "slot 2 holds the newest save");
     // The project file itself is untouched and still dirty.
     assert!(s.is_dirty());
-    assert!(!std::fs::read_to_string(&proj).unwrap().contains("save0"));
+    assert!(!project_text(&proj).contains("save0"));
     // Lowering the maximum drops the extra slots.
     s.execute("prefs.set", json!({"key": "autoSave.maxVersions", "value": 2})).unwrap();
     s.autosave_now().unwrap();

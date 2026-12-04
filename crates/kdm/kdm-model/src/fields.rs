@@ -337,6 +337,12 @@ pub(crate) fn switches_from(fields: Fields) -> KdmResult<Value> {
 
 // --- Layers -------------------------------------------------------------------------------
 
+/// The `attrs` key of a layer's parent that names no layer of its composition, by engine id
+/// (written by the reference pass, never by [`layer_attrs`]).
+pub(crate) const DANGLING_PARENT: &str = "parent";
+/// The `attrs` key of a layer's track matte whose layer is not in its composition.
+pub(crate) const DANGLING_MATTE: &str = "track_matte";
+
 /// The layer fields that are registers, references, maps or lists of their own rather than
 /// `attrs` keys.
 const LAYER_OWN: [&str; 10] = ["id", "name", "start_time", "in_point", "out_point", "parent", "track_matte", "props", "switches", "markers"];

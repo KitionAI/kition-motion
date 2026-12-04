@@ -392,10 +392,10 @@ fn a_file_newer_than_its_stored_replica_wins_on_open() {
     let doc = a.kdm().unwrap().replica().doc_id();
     let red = layer(&a, "Red");
     a.execute("layer.rename", json!({"layer": red, "name": "Newer"})).unwrap();
-    let file = a.project.to_file_json().unwrap();
+    let file = a.file_bytes().unwrap();
 
     let memory = Arc::new(Memory::default());
-    memory.write_file("Motion.kmotion", file.as_bytes()).unwrap();
+    memory.write_file("Motion.kmotion", &file).unwrap();
     let mut b = Session { services: memory.clone(), ..Session::default() };
     b.open_with_replica("Motion.kmotion", &snapshot).unwrap();
     assert!(names(&b).contains(&"Newer".to_string()), "the file's content");

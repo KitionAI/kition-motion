@@ -285,8 +285,19 @@ impl MotionDocument {
             render_snapshot: None,
             shape_layer_name: None,
         };
+        doc.keep_replica();
         doc.lend_footage();
         doc
+    }
+
+    /// Makes the project's replica now when it has none (a new project, one opened from an XML
+    /// copy, one a command replaced): the document is its replica, so what it saves (its
+    /// `.kmotion`, with object ids) and what a host stores (its snapshot) are one document's from
+    /// the start.
+    fn keep_replica(&mut self) {
+        if self.session.kdm().is_none() {
+            self.session.ensure_kdm();
+        }
     }
 
     /// Lends every footage file the project names that is not lent yet; a missing one renders
@@ -789,7 +800,8 @@ impl MotionDocument {
             }
         }
         let project_name = self.name.rsplit('/').next().filter(|name| !name.is_empty()).unwrap_or("Project.kmotion").to_owned();
-        memory.push((format!("{folder}/{project_name}"), Arc::from(project.to_content_json().into_bytes())));
+        // The project's own `.kmotion` file (its document, with the copied footage's paths).
+        memory.push((format!("{folder}/{project_name}"), Arc::from(self.session.file_bytes_of(&project).map_err(|error| error.to_string())?)));
         let mut written = self.services.memory.lock().unwrap_or_else(PoisonError::into_inner);
         for (name, bytes) in memory {
             files.push(name.clone());
@@ -1264,6 +1276,7 @@ impl KitDocument for MotionDocument {
         let layer = params.get("layer").cloned();
         let result = self.session.execute(command, params).map_err(command_failure)?;
         rest_document::after(&mut self.session, command);
+        self.keep_replica();
         self.lend_footage();
         Ok(self.with_design(command, layer, result))
     }
@@ -1552,8 +1565,10 @@ impl KitDocument for MotionDocument {
         Ok(text::document_text(&self.session.project, limit))
     }
 
+    /// The project's `.kmotion` file: its content with its document id and object ids, no history
+    /// (`Session::file_bytes`); the person's view is their view state, not the file's.
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
-        Ok(self.session.project.to_content_json().into_bytes())
+        self.session.file_bytes().map_err(|error| error.to_string())
     }
 
     fn mark_saved(&mut self) {
@@ -2312,14 +2327,20 @@ mod tests {
             "{files:?}"
         );
         assert!(files.contains(&"Collected/Motion.kmotion".to_owned()));
-        let copy = String::from_utf8(doc.take_file("Collected/Motion.kmotion").unwrap()).unwrap();
+        let footage = |bytes: &[u8]| -> Vec<String> {
+            let project = kdm_model::file::decode(bytes).unwrap();
+            project.items.values().filter_map(|item| if let ItemKind::Footage(f) = &item.kind { Some(f.path.clone()) } else { None }).collect()
+        };
+        let copy = footage(&doc.take_file("Collected/Motion.kmotion").unwrap());
         assert!(
-            copy.contains("(Footage)/logo.svg") && copy.contains("(Footage)/logo 2.svg") && !copy.contains("art/logo.svg"),
-            "the copy points at its own footage"
+            copy.contains(&"(Footage)/logo.svg".to_owned())
+                && copy.contains(&"(Footage)/logo 2.svg".to_owned())
+                && !copy.contains(&"art/logo.svg".to_owned()),
+            "the copy points at its own footage: {copy:?}"
         );
         assert_eq!(doc.take_file("Collected/(Footage)/logo.svg").unwrap(), svg.to_vec());
         // The open project still points where it did.
-        assert!(String::from_utf8(doc.save(None).unwrap()).unwrap().contains("art/logo.svg"));
+        assert!(footage(&doc.save(None).unwrap()).contains(&"art/logo.svg".to_owned()));
         for bad in ["", "..", "a/../b", "/"] {
             assert!(doc.collect_files(bad).is_err(), "{bad:?} should be refused");
         }

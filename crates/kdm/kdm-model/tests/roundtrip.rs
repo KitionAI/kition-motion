@@ -1,7 +1,7 @@
 //! Nothing is lost on a round trip: every `.kmotion` sample in the repository, every one under
 //! `KITION_MOTION_CORPUS` (a folder, searched recursively), and a synthetic project that uses
-//! every kind of reference the model holds, imported into a replica, loaded back and exported,
-//! are the very project they were (ids included: engine ids are the objects' own data), the id
+//! every kind of reference the model holds, written as a `.kmotion` file, imported into a replica,
+//! loaded back and exported, are the very project they were (ids included: engine ids are the objects' own data), the id
 //! counter aside.
 
 mod common;
@@ -26,7 +26,7 @@ fn collect(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         let path = entry.path();
         if path.is_dir() {
             collect(&path, depth + 1, out);
-        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("kmotion" | "ecproj")) {
+        } else if path.extension().and_then(|e| e.to_str()) == Some("kmotion") {
             out.push(path);
         }
     }
@@ -40,16 +40,16 @@ fn samples() -> Vec<PathBuf> {
     found
 }
 
-/// Import -> load -> export of `text`, compared with what `Project::from_json` reads.
-fn round_trip(name: &str, text: &str) {
-    let original = Project::from_json(text).unwrap_or_else(|error| panic!("{name}: not a project: {error}"));
+/// Import -> load -> export of the `.kmotion` file `bytes`, compared with the project it holds.
+fn round_trip(name: &str, bytes: &[u8]) {
+    let original = kdm_model::file::decode(bytes).unwrap_or_else(|error| panic!("{name}: not a project: {error}"));
     let mut blobs = MemoryBlobs::default();
-    let replica = MotionModel::import(name, text.as_bytes(), &mut blobs, common::actor(1)).unwrap_or_else(|error| panic!("{name}: import: {error}"));
+    let replica = MotionModel::import(name, bytes, &mut blobs, common::actor(1)).unwrap_or_else(|error| panic!("{name}: import: {error}"));
+    assert_eq!(Some(replica.doc_id().to_string()), kdm_model::file::doc_id_of(bytes), "{name}: the file's document");
     let model = MotionModel::load(&replica, &blobs).unwrap_or_else(|error| panic!("{name}: load: {error}"));
     assert_same_content(&original, &model.project, &format!("{name}: loaded"));
     let exported = model.export(&replica, name, &blobs).unwrap_or_else(|error| panic!("{name}: export: {error}"));
-    let reread =
-        Project::from_json(std::str::from_utf8(&exported).unwrap_or_default()).unwrap_or_else(|error| panic!("{name}: exported file: {error}"));
+    let reread = kdm_model::file::decode(&exported).unwrap_or_else(|error| panic!("{name}: exported file: {error}"));
     assert_same_content(&original, &reread, &format!("{name}: exported"));
     // A peer opening the replica's snapshot reads the same project too.
     let snapshot = replica.snapshot().unwrap_or_else(|error| panic!("{name}: snapshot: {error}"));
@@ -63,8 +63,8 @@ fn every_sample_round_trips() {
     let samples = samples();
     assert!(!samples.is_empty(), "no .kmotion samples found to round-trip");
     for path in samples {
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
-        round_trip(&path.display().to_string(), &text);
+        let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
+        round_trip(&path.display().to_string(), &bytes);
     }
 }
 
@@ -75,15 +75,15 @@ fn the_corpus_round_trips() {
     let mut found = Vec::new();
     collect(Path::new(&dir), 0, &mut found);
     found.sort();
-    assert!(!found.is_empty(), "KITION_MOTION_CORPUS names no folder of .kmotion (or the engine's own .ecproj) files");
+    assert!(!found.is_empty(), "KITION_MOTION_CORPUS names no folder of .kmotion files");
     let mut checked = 0;
     for path in found {
-        let Ok(text) = std::fs::read_to_string(&path) else { continue };
-        // Files the engine itself cannot open are not this crate's business.
-        if Project::from_json(&text).is_err() {
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        // Files the kit itself cannot open are not this crate's business.
+        if kdm_model::file::decode(&bytes).is_err() {
             continue;
         }
-        round_trip(&path.display().to_string(), &text);
+        round_trip(&path.display().to_string(), &bytes);
         checked += 1;
     }
     eprintln!("round-tripped {checked} corpus projects");
@@ -178,8 +178,9 @@ fn rich_project() -> Project {
 #[test]
 fn a_project_using_every_reference_round_trips() {
     let project = rich_project();
-    let text = project.to_file_json().unwrap();
-    round_trip("rich.kmotion", &text);
+    let bytes = kdm_model::file::encode_project(&project).unwrap();
+    assert_same_content(&project, &kdm_model::file::decode(&bytes).unwrap(), "the file holds the project");
+    round_trip("rich.kmotion", &bytes);
 }
 
 #[test]

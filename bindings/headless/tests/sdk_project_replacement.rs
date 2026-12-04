@@ -17,12 +17,7 @@ async fn replacing_a_project_refuses_unread_settings_and_accepts_a_fresh_basis()
             assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
         } else {
             assert!(answer.is_ok(), "{answer:?}");
-            assert!(
-                serde_json::from_slice::<serde_json::Value>(&std::fs::read(fixture.file()).unwrap()).unwrap()["items"]
-                    .as_object()
-                    .unwrap()
-                    .is_empty()
-            );
+            assert!(kdm_model::file::project_json(&std::fs::read(fixture.file()).unwrap()).unwrap()["items"].as_object().unwrap().is_empty());
         }
         fixture.shutdown().await;
     }

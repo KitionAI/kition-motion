@@ -36,7 +36,7 @@ fn conflict(answer: Result<Value, Value>, what: &str) {
 fn solids() -> (Vec<u64>, u64) {
     let bytes = project(2);
     let ids = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"]);
-    let project: Value = serde_json::from_slice(&bytes).unwrap();
+    let project: Value = kdm_model::file::project_json(&bytes).unwrap();
     let item = project["items"][COMP]["kind"]["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == ids[0]).unwrap()["source"]["item"]
         .as_u64()
         .unwrap();
@@ -87,7 +87,7 @@ async fn project_items_a_step_reads_refuse_and_others_apply() {
     // The Solids folder a new solid files into.
     let solid = json!({"command":"layer.newSolid","params":{"name":"Late"}});
     let folder = {
-        let project: Value = serde_json::from_slice(&project(2)).unwrap();
+        let project: Value = kdm_model::file::project_json(&project(2)).unwrap();
         project["items"].as_object().unwrap().iter().find(|(_, item)| item["name"] == "Solids").map(|(id, _)| id.clone()).unwrap()
     };
     let moved = stale(&[], move |file| rewrite(file, |project| project["items"][folder.as_str()]["name"] = json!("Old Solids")), solid.clone()).await;
