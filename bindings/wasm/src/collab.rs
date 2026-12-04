@@ -175,6 +175,32 @@ impl MotionDocument {
         Ok(self.with_design(command, layer, result))
     }
 
+    /// The project's outgoing links (KitLinks 1.0 LK1, the engine extra `linksOf`): every footage
+    /// file its items reference (a still, a movie, a sound, a 3D model, each frame of an image
+    /// sequence after the first) and each proxy's, by the path the project stores (relative to the
+    /// project when it was imported from the workspace), in the project's item order,
+    /// `[{id, kind: "media", target: {path}, text}]`. Solids, compositions and placeholders are no
+    /// links. Reads no file.
+    pub fn links_of(&self) -> Value {
+        let mut links = Vec::new();
+        let mut add = |id: String, path: &str, text: &str| {
+            if !path.is_empty() {
+                links.push(serde_json::json!({ "id": id, "kind": "media", "target": { "path": path }, "text": text }));
+            }
+        };
+        for (id, item) in &self.session.project.items {
+            let kition_motion_project::ItemKind::Footage(footage) = &item.kind else { continue };
+            add(format!("item:{}", id.0), &footage.path, &item.name);
+            for (n, frame) in footage.sequence.iter().enumerate().filter(|(_, frame)| **frame != footage.path) {
+                add(format!("item:{}/frame:{n}", id.0), frame, &item.name);
+            }
+            if let Some(proxy) = &item.proxy {
+                add(format!("item:{}/proxy", id.0), &proxy.footage.path, &item.name);
+            }
+        }
+        Value::Array(links)
+    }
+
     /// Every blob the project's replica references: always empty, Motion never embeds one.
     pub fn blobs(&self) -> Result<Vec<u8>, String> {
         Ok(Vec::new())
@@ -367,6 +393,23 @@ mod tests {
         assert_eq!(kdm_model::file::doc_id_of(&saved), a.doc_id(), "it saves as a .kmotion of the same document");
         assert!(kdm_model::file::decode(&saved).is_ok());
         assert!(MotionDocument::open_with_replica("Shared.kmotion", &[], b"not a replica", &[]).is_err());
+    }
+
+    /// The project's footage files are its outgoing links, by the paths it stores; a solid is none.
+    #[test]
+    fn footage_files_are_the_projects_links() {
+        let mut doc = MotionDocument::create("Shots/Motion.kmotion", 64, 36).unwrap();
+        assert_eq!(doc.links_of(), serde_json::json!([]));
+        doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#f00"/></svg>"##;
+        doc.services.write_file("art/logo.svg", svg).unwrap();
+        let footage = kition_motion_media::probe_bytes("art/logo.svg", Arc::from(svg.to_vec())).unwrap();
+        let id =
+            Arc::make_mut(&mut doc.session.project).add_item("logo.svg", Default::default(), None, kition_motion_project::ItemKind::Footage(footage));
+        assert_eq!(
+            doc.links_of(),
+            serde_json::json!([{ "id": format!("item:{}", id.0), "kind": "media", "target": { "path": "art/logo.svg" }, "text": "logo.svg" }])
+        );
     }
 
     #[test]

@@ -1906,6 +1906,13 @@ pub mod web {
         // `kition-sdk`'s `session::web` (`export_kit_session!` does not apply here; see
         // `crate::collab` and `crate::drafts`).
 
+        /// The project's outgoing links (KitLinks LK1), JSON: its footage and proxy files by the
+        /// paths the project stores (see [`MotionDocument::links_of`]).
+        #[wasm_bindgen(js_name = linksOf)]
+        pub fn links_of(&self) -> String {
+            self.0.links_of().to_string()
+        }
+
         /// The leases a command needs, from a trial run on a scratch copy, as JSON (see
         /// [`MotionDocument::lease_scopes`]): `agent` is the SDK's agent call (`null` for the person).
         #[wasm_bindgen(js_name = leaseScopes)]

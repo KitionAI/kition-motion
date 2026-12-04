@@ -157,7 +157,10 @@ preferences stay on the machine, and the content depends on the state alone, so 
 project saves the bytes it was opened from and two sessions that open one file save the same
 bytes. The person's view (open compositions, current times, selections, zoom, preview resolution)
 is the editor's state and never in the file. Footage is a workspace file the project names by its
-path, never bytes in the file. A layer's parent or track matte that names no layer of its
+path, never bytes in the file: the project's outgoing links. The engine's extra `linksOf` answers
+them (KitLinks LK1: `{ id: "item:<id>", kind: "media", target: { path } }`, each frame of an image
+sequence and each proxy too, reading no file), and the editor reports them to a host that lists
+`links` (`links/changed`, LK4, `createLinkReporter`), so Kition packs them with a copy it sends. A layer's parent or track matte that names no layer of its
 composition (an oddity the checks report) is kept as data, so the file holds what the project
 held. Save, Save As, Save a Copy and Increment and Save keep the file's format (`.ecprojx` stays
 XML).

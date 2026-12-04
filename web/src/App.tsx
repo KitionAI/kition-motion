@@ -13,6 +13,7 @@ import {
   ZOOM_TOOL,
   catalogTabs,
   createKitStrings,
+  createLinkReporter,
   fileMenu,
   exportFields,
   exportParams,
@@ -491,6 +492,18 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const keptView = useRef<(() => KitViewState | undefined) | null>(null)
   const session = useKitSession(host, engine, describe, { viewState: () => keptView.current?.() })
   useMotionLeases(host, session.doc, t('leaseUnknown'))
+  // The project's outgoing links (its footage files by the paths it stores) reported to the host
+  // (KitLinks LK4): after it opens and after every change, only when they changed; Kition packs
+  // them with a copy sent to someone else.
+  const linkReporter = useMemo(() => createLinkReporter(host), [host])
+  useEffect(() => () => linkReporter.close(), [linkReporter])
+  useEffect(() => {
+    if (!session.doc || !linkReporter.available) return
+    void session.doc
+      .invoke<string>('linksOf')
+      .then((text) => linkReporter.report(JSON.parse(text)))
+      .catch(() => undefined)
+  }, [session.doc, session.change.revision, linkReporter])
   // Failures read as short sentences; the engine's English goes in the details.
   const report = useMemo(() => motionReport(t, t('commandFailed')), [t])
   const editor = useKitEditorState(session, host, t, 'motion', phrase, undefined, { report })
