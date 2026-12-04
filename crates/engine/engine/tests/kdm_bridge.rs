@@ -628,3 +628,36 @@ fn undoing_a_step_the_replica_holds_nothing_of_and_redoing_keeps_the_steps_after
     send(&mut s, &mut b);
     assert_same(&mut s, &mut b, "a peer gets the undos and redos");
 }
+
+#[test]
+fn typing_deleted_again_on_a_type_tool_layer_keeps_the_step_before_the_click() {
+    // The typing, deleted again, is a replica step that changes nothing in the end: undoing it on
+    // the replica passes over it and takes the step that made the layer with it. Withdrawing the
+    // visit stops there; the step before the click stays, and Undo and Redo walk it.
+    let mut a = new_session();
+    let blue = layer(&a, "Blue");
+    let opacity = |a: &mut Session| a.execute("prop.get", json!({"layer": blue, "path": "transform/opacity"})).unwrap()["value"].as_f64();
+    a.execute("prop.set", json!({"layer": blue, "path": "transform/opacity", "value": 60})).unwrap();
+    let steps = a.history.undo.len();
+    a.execute("layer.newText", json!({"text": "", "position": [100, 100], "justify": "left", "edit": true})).unwrap();
+    for text in ["a", "b"] {
+        a.execute("text.insert", json!({"text": text, "merge": "type:1"})).unwrap();
+    }
+    for _ in 0..2 {
+        a.execute("text.delete", json!({"direction": "backward", "merge": "type:1"})).unwrap();
+    }
+    a.execute("text.endEdit", json!({})).unwrap();
+    assert_eq!(names(&a), ["Red", "Green", "Blue"], "the empty layer is gone");
+    assert_eq!(opacity(&mut a), Some(60.0), "the step before the click stays");
+    assert_eq!(a.history.undo.len(), steps);
+    assert!(a.history.redo.is_empty());
+    assert!(holds(&a));
+    a.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(opacity(&mut a), Some(100.0), "Undo takes back the step before the click");
+    a.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(opacity(&mut a), Some(60.0), "and Redo brings it back");
+    assert!(a.history.redo.is_empty(), "with nothing left to redo");
+    assert_eq!(names(&a), ["Red", "Green", "Blue"], "and no empty layer");
+    assert!(holds(&a));
+    assert_eq!(a.kdm_resets(), 0);
+}

@@ -252,7 +252,11 @@ fn end_edit(s: &mut Session, _: &Value) -> Result<Value> {
     if e.created && layer_doc(s, e.layer).is_some_and(|d| d.text.is_empty()) {
         let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
         if let Some(steps) = steps_of_made_layer(s, cid, e.layer) {
-            for _ in 0..steps {
+            // Withdrawn until the history is back where it was before the click: one withdrawal can
+            // take more than one of those steps (the replica passes over a step that changed nothing
+            // in the end, typing deleted again, and undoes the step below it with it).
+            let keep = s.history.undo.len().saturating_sub(steps);
+            while s.history.undo.len() > keep {
                 if !s.withdraw_last_step() {
                     break;
                 }
