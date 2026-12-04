@@ -13,7 +13,7 @@
 // MEASURE lines with the cache's numbers.
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
-import { start } from './harness.mjs'
+import { openExportDialog, start } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -267,8 +267,9 @@ try {
   await button.click()
   await h.until(async () => (await button.getAttribute('aria-pressed')) === 'false')
 
-  // 9. Export… takes a quarter of the size (a custom scale of 0.25), as the Render Queue does.
-  await menu('File', [], 'motion-cmd-file.export')
+  // 9. Export (File › Export › More Export Options…) takes a quarter of the size (a custom scale
+  // of 0.25), as the Render Queue does.
+  await openExportDialog(kit)
   const dialog = kit.getByTestId('motion-export-dialog')
   await dialog.waitFor()
   await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')

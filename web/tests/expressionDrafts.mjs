@@ -12,7 +12,7 @@
 // 二分之一 as the Render Queue does; F11 is left to the browser; the second view fills and names
 // its layers and leaves the viewer most of the width at 1280 × 800. Results are read from the
 // engine (`layer.tree`, `prop.get`, `comp.info`, `view.get3D`). Prints PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { openExportDialog, start } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -276,8 +276,7 @@ try {
   await h.until(async () => (await kit.getByTestId('motion-cache-ahead').textContent()) === '后台缓存')
 
   // 12. Export's scopes use the Render Queue's words (the whole composition, the work area).
-  await kit.getByTestId('motion-menu-File').click()
-  await kit.locator('[role=menu] [data-testid="motion-cmd-file.export"]').first().click()
+  await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog').waitFor()
   await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
   const sizes = await kit.getByTestId('motion-export-dialog-field-sizePreset').locator('option').allTextContents()
