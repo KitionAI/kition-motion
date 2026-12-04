@@ -368,7 +368,7 @@ Every precomp layer of such a comp gets a Template Properties group (`GroupKind:
 children `eg<control id>`), kept in step by `Session::edit`; editing a child overrides it for
 that instance. The renderer draws an instance with overrides from a copy of the project with the
 overridden source properties set (`template_props::with_overrides`). Templates are `.ectemplate`
-ZIPs: `manifest.json` (controls), `project.kmotion` (the comp and its dependencies), `media/…` and
+ZIPs: `manifest.json` (controls), `project.kmotion` (a `.kmotion` file: the comp and its dependencies), `media/…` and
 `poster.png`; importing offsets every id past the project's (`template_props::offset_ids`).
 **Responsive Design — Time**: a time-stretched precomp maps time piecewise so its protected
 marker regions play at 100 % (`eval::responsive_source_time`).

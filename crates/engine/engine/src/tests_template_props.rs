@@ -238,6 +238,12 @@ fn template_export_import_round_trip_with_overrides() {
     let entries = kition_motion_lottie::zip::read_stored(&std::fs::read(&path).unwrap());
     let names: Vec<&str> = entries.iter().map(|(n, _)| n.as_str()).collect();
     assert!(names.contains(&"manifest.json") && names.contains(&"project.kmotion") && names.contains(&"poster.png"), "{names:?}");
+    // The project entry is a `.kmotion` file of its own, holding the card comp as it is.
+    let inner = &entries.iter().find(|(n, _)| n == "project.kmotion").unwrap().1;
+    assert!(kdm_model::file::is_container(inner), "project.kmotion is a .kmotion container");
+    let back = kdm_model::file::decode(inner).unwrap();
+    assert_eq!(serde_json::to_value(back.comp(card).unwrap()).unwrap(), serde_json::to_value(s.project.comp(card).unwrap()).unwrap());
+    assert_eq!(back.item(card).unwrap().name, "Card");
 
     // A fresh project imports it and gets an instance in its active comp.
     let mut t = Session::default();

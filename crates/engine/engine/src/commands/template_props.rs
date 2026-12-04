@@ -8,8 +8,8 @@
 //!   property edit of the master property); Push to Comp writes the override into the source
 //!   comp, Revert drops it.
 //! - **Templates**: `templateProps.exportTemplate` writes an open `.ectemplate` (a ZIP holding
-//!   `manifest.json` with the exposed controls, `project.kmotion` with the comp and everything it
-//!   uses, the media files and a poster frame); `templateProps.importTemplate` merges one into the
+//!   `manifest.json` with the exposed controls, `project.kmotion` (a `.kmotion` file of its own: the
+//!   comp and everything it uses), the media files and a poster frame); `templateProps.importTemplate` merges one into the
 //!   project and adds an instance to the active comp.
 
 use kition_motion_keyframe::Value as KV;
@@ -882,7 +882,8 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
     {
         entries.push(("poster.png".into(), png));
     }
-    entries.insert(0, ("project.kmotion".into(), sub.to_content_json().into_bytes()));
+    let project = kdm_model::file::encode_project(&sub).map_err(|e| EngineError::Other(format!("cannot write the template's project: {e}")))?;
+    entries.insert(0, ("project.kmotion".into(), project));
     entries.insert(0, ("manifest.json".into(), serde_json::to_vec_pretty(&manifest).unwrap_or_default()));
     let bytes = kition_motion_lottie::zip::store(&entries);
     s.services.write_file(&path, &bytes).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
@@ -902,8 +903,10 @@ pub fn read_template(bytes: &[u8]) -> std::result::Result<(Value, Project, Vec<(
     if manifest.get("version").and_then(Value::as_u64).unwrap_or(0) > TEMPLATE_VERSION as u64 {
         return Err("the template was made by a newer Kition Motion".into());
     }
-    let text = String::from_utf8(get("project.kmotion").ok_or("template has no project.kmotion")?).map_err(|e| e.to_string())?;
-    let project = Project::from_file_json(&text).map_err(|e| e.to_string())?;
+    let mut project =
+        kdm_model::file::decode(&get("project.kmotion").ok_or("template has no project.kmotion")?).map_err(|e| format!("project.kmotion: {e}"))?;
+    // The counter of the template's content, not of the replica that read it.
+    project.next_id = project.content_next_id();
     Ok((manifest, project, entries))
 }
 

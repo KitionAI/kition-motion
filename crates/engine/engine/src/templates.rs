@@ -875,7 +875,10 @@ fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
     let t = s.time_of(cid);
     let mut entries: Vec<(String, Vec<u8>)> = vec![
         ("manifest.json".into(), serde_json::to_vec_pretty(&manifest).unwrap_or_default()),
-        ("project.kmotion".into(), proj.to_content_json().into_bytes()),
+        (
+            "project.kmotion".into(),
+            kdm_model::file::encode_project(&proj).map_err(|e| EngineError::Other(format!("cannot write the template's project: {e}")))?,
+        ),
     ];
     entries.extend(media_entries);
     if let Ok((w, h, rgba)) = s.render_rgba8(cid, t, 320) {
@@ -1036,6 +1039,20 @@ mod tests {
         s.execute("template.add", json!({"id": "lower-third"})).unwrap();
         s.execute("template.saveAs", json!({"name": "On Disk"})).unwrap();
         let f = dir.join(TEMPLATES_DIR).join("On Disk.ectemplate");
+        // Its project is a `.kmotion` file of its own that reads back as the project saved (the
+        // main comp's poster time aside, which saving sets).
+        let bytes = std::fs::read(&f).unwrap();
+        let entries = kition_motion_lottie::zip::read_stored(&bytes);
+        let inner = &entries.iter().find(|(n, _)| n == "project.kmotion").unwrap().1;
+        assert!(kdm_model::file::is_container(inner), "project.kmotion is a .kmotion container");
+        let (_, back, _) = read_template(&bytes).unwrap();
+        let mut saved = (*s.project).clone();
+        for (id, c) in back.comps() {
+            if let Some(mine) = saved.comp_mut(*id) {
+                mine.poster_time = c.poster_time;
+            }
+        }
+        assert!(kdm_model::same_content(&back, &saved), "the template's project reads back as saved");
         // A real template file: the Graphics Templates reader understands it too.
         let info = s.execute("templateProps.templateInfo", json!({"path": f.to_string_lossy()})).unwrap();
         assert_eq!((info["kind"].as_str(), info["name"].as_str()), (Some("project"), Some("On Disk")));

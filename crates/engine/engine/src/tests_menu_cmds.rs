@@ -1427,3 +1427,17 @@ fn duplicate_with_shape_items_selected_duplicates_them_in_place() {
     s.execute("edit.duplicate", json!({})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), n + 1);
 }
+
+#[test]
+fn collect_files_writes_a_kmotion_file_of_the_project() {
+    let mut s = comp();
+    solid(&mut s, "#ff0000");
+    let folder = tmp("collected");
+    let r = s.execute("file.collectFiles", json!({"folder": folder})).unwrap();
+    let path = r["project"].as_str().unwrap().to_string();
+    assert!(path.ends_with(".kmotion"), "{r}");
+    let bytes = std::fs::read(&path).unwrap();
+    let opened = kdm_model::file::open_file(&bytes).expect("the collected project opens as a .kmotion file");
+    assert!(kdm_model::same_content(opened.session.project(), &s.project), "it holds the project");
+    assert_eq!(opened.base.doc_id(), s.doc_id(), "a copy of the same document");
+}
