@@ -50,6 +50,10 @@ pub fn repair_id(object: &ObjectId) -> u64 {
 }
 
 pub(crate) fn validate(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>) -> KdmResult<bool> {
+    // Comment threads are beside the project: a comment transaction leaves it as it was.
+    if crate::comments::only_comments(tx, changed) {
+        return Ok(false);
+    }
     let mut wrote = false;
     // Deleted objects have no type left to tell what they were: then everything is checked.
     let unknown = changed.iter().any(|o| !tx.exists(o));

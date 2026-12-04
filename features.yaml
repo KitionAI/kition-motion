@@ -117,6 +117,15 @@ features:
     paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/tools/collaboration.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src, web/src/collaboration.ts, web/src/MotionCollaboration.tsx]
     cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours]
     since: "2026-12-02"
+  - id: motion.review.comments
+    title: "Comment threads on layers or at a point of a composition, at a time (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel and pins over the viewer; comments are not part of undo; a .kmotion keeps them"
+    dimension: [collab]
+    priority: P1
+    status: has
+    commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
+    paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/engine.ts, web/src/collaboration.ts, kit.json]
+    cases: [motion.review.comments/threads, motion.review.comments/editor]
+    since: "2026-12-04"
   - id: motion.view.state
     title: The person's view (composition, camera, time) is kept by the host, never in the file, and comes back when the project opens
     dimension: [function, platform]

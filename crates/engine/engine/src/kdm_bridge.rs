@@ -290,6 +290,19 @@ impl Session {
         self.bridge.replica.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner))
     }
 
+    /// Writes the project's comment threads (`kdm_model::comments`) as one transaction of
+    /// `principal` that is no undo step: comments are not part of undo, so Undo and Redo, the
+    /// engine's history and the replica's, take back project changes only. The project is
+    /// unchanged; its replica is made first when it has none.
+    pub fn write_comments<R>(
+        &mut self,
+        principal: &str,
+        f: impl FnOnce(&kdm_model::MotionModel, &mut kdm_model::kition_kit::kdm::Tx<'_>) -> std::result::Result<R, String>,
+    ) -> std::result::Result<R, String> {
+        let kdm = self.ensure_kdm().ok_or_else(|| no_replica().to_string())?;
+        kdm.write_comments(principal, f)
+    }
+
     /// The replica's version (its line of changes and their count).
     pub fn version(&mut self) -> Result<Version> {
         Ok(self.ensure_kdm().ok_or_else(no_replica)?.version())

@@ -9,7 +9,9 @@
 
 pub mod acts;
 pub mod check;
+mod clock;
 mod collab;
+mod comments;
 #[cfg(test)]
 mod conformance;
 pub mod descriptions;
@@ -225,6 +227,9 @@ pub struct MotionDocument {
     /// What the canvas tools name a new shape layer (`形状图层` in Chinese), numbered; `None`: the
     /// engine's English name. The editor sets it in its language (`setLayerNames`).
     pub(crate) shape_layer_name: Option<String>,
+    /// A comment was written since the last save: the file has unsaved changes although the
+    /// project itself is as it was.
+    pub(crate) comments_unsaved: bool,
 }
 
 /// A native host (`bindings/headless`) needs the document to be `Send`: checked here, where the
@@ -284,6 +289,7 @@ impl MotionDocument {
             pen_masks: false,
             render_snapshot: None,
             shape_layer_name: None,
+            comments_unsaved: false,
         };
         doc.keep_replica();
         doc.lend_footage();
@@ -1248,7 +1254,7 @@ impl KitDocument for MotionDocument {
     }
 
     fn dirty(&self) -> bool {
-        self.session.is_dirty()
+        self.comments_unsaved || self.session.is_dirty()
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -1263,6 +1269,11 @@ impl KitDocument for MotionDocument {
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
         self.refuse_unknown(command, &params)?;
+        // Comments are beside the project: no editor state, no undo step.
+        if comments::is_comment(command) {
+            let origin = self.session.origin();
+            return self.comment_command(command, &params, &origin);
+        }
         if command == EXPORT {
             return self.file_export(&params);
         }
@@ -1369,6 +1380,7 @@ impl KitDocument for MotionDocument {
         }
         kition_kit::files::declare(&mut commands, files::FILES);
         commands.push(render::command());
+        commands.extend(comments::commands());
         commands
     }
 
@@ -1466,6 +1478,9 @@ impl KitDocument for MotionDocument {
     /// What a step names by its place now: a layer by stack position (`"#3"`) or a time with no
     /// layer named ([`place`]), for the premise guard. No edit.
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if comments::is_comment(command) {
+            return Ok(self.comment_under(command, params));
+        }
         if let Some(answer) = raw_sequences::under(&self.session, command, params)? {
             return Ok(Some(answer));
         }
@@ -1572,6 +1587,7 @@ impl KitDocument for MotionDocument {
     }
 
     fn mark_saved(&mut self) {
+        self.comments_unsaved = false;
         self.session.mark_saved();
         if self.session.path.is_none() {
             self.session.path = Some(self.name.clone());

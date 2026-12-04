@@ -114,7 +114,10 @@ mod comparison;
 #[test]
 fn write_registry_inventory() {
     let doc = MotionDocument::create("blind-handlers", 64, 64).unwrap();
-    let writes: BTreeSet<_> = doc.commands().into_iter().filter(|command| command.mutates).map(|c| c.id).collect();
+    // The comment commands write threads beside the project, not through an engine handler: their
+    // premises are the binding's (`bindings/wasm/src/comments.rs`, tested in tests/comments.rs).
+    let writes: BTreeSet<_> =
+        doc.commands().into_iter().filter(|command| command.mutates && !command.id.starts_with("comment.")).map(|c| c.id).collect();
     let mut covered = BTreeSet::new();
     for (family, rows) in families() {
         let mut commands = BTreeSet::new();

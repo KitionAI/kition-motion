@@ -827,8 +827,19 @@ fn derived(ids: &[String]) -> BTreeMap<String, BTreeSet<&'static str>> {
 /// The binding's own commands, which run no engine command the scan sees: `file.render` draws an
 /// explicit view and reads no editor state; `file.export`, which the binding answers itself,
 /// renders the active comp from a copy, so it reads the part, and one picture is at the current
-/// time.
-const BINDING: &[&str] = &["file.render", "file.export"];
+/// time; the comment commands (`comments.rs`) write threads beside the project, named by their
+/// parameters alone, and read no editor state.
+const BINDING: &[&str] = &[
+    "file.render",
+    "file.export",
+    "comment.list",
+    "comment.add",
+    "comment.reply",
+    "comment.edit",
+    "comment.resolve",
+    "comment.move",
+    "comment.delete",
+];
 
 /// The editor state the scan finds, by command, without the kinds that are counted and not
 /// declared.

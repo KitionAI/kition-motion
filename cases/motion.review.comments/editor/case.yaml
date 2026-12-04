@@ -1,0 +1,29 @@
+format: 1
+id: motion.review.comments/editor
+feature: motion.review.comments
+intent: >-
+  The person selects a layer and starts a thread from the frame's comments panel; it is anchored to
+  the layer at the current time, its pin at the layer box's top-right corner over the viewer, and
+  the pin follows the layer when the person aligns it; a reply; Cmd/Ctrl+Z after the comments takes
+  back the alignment and never a comment; resolving takes the pin away. A person who may only
+  comment starts a thread on the read-only project at a point of the composition, written as them,
+  and the project stays as it was.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/comments.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-04"

@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { KitRpcError } from '@kition/sdk/protocol'
 import { kitLeases, withObjectLease, type HostConnection, type KitEngine } from '@kition/sdk/editor'
+import { isCommentCommand, threadScope } from './engine'
 
 type Params = Record<string, unknown>
 export type Box = [number, number, number, number]
@@ -375,10 +376,30 @@ function installPanelLeases(host: HostConnection, doc: KitEngine) {
 }
 
 /** `unknown`: the notice of an edit whose scopes cannot be told (the editor's words, in its language). */
+/**
+ * A comment command: a thread's (reply, edit, resolve, move, delete) holds `thread:<id>` with the
+ * comment permission, which a person who may only comment has; a new thread and the list take no
+ * lease. Comments never take the project's leases.
+ */
+async function commentEdit<T>(host: HostConnection, command: string, params: Params, edit: () => Promise<T>): Promise<T> {
+  const scope = threadScope(command, params)
+  if (!scope) return edit()
+  let result: T | undefined
+  const outcome = await withObjectLease(host, scope, async () => { result = await edit() }, { permission: 'comment' })
+  if (!outcome.granted) throw new KitRpcError(-32000, outcome.reason === 'unavailable' ? UNREACHABLE : 'Someone else is changing this comment thread')
+  return result as T
+}
+
 export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unknown?: string) {
   if (unknown) unknownNotice = unknown
   useLayoutEffect(() => {
-    if (!doc || host.readOnly || !host.init.capabilities.includes('lease')) return
+    if (!doc || !host.init.capabilities.includes('lease')) return
+    if (host.readOnly) {
+      // A commenter's page: only comment commands write, each with its thread's lease.
+      const execute = doc.execute.bind(doc)
+      doc.execute = (command, params = {}, origin, agent) => isCommentCommand(command) ? commentEdit(host, command, params, () => execute(command, params, origin, agent)) : execute(command, params, origin, agent)
+      return () => { doc.execute = execute }
+    }
     const closePanelLeases = installPanelLeases(host, doc)
     const execute = doc.execute.bind(doc)
     const tool = doc.tool.bind(doc)
@@ -396,6 +417,7 @@ export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unk
     const release = async () => { const held = pointer; pointer = null; await held?.() }
     doc.execute = (command, params = {}, origin, agent) => ordered(async () => {
       const edit = () => execute(command, params, origin, agent)
+      if (isCommentCommand(command)) return commentEdit(host, command, params, edit)
       if (command !== 'engine.batch' && !(await catalog).has(command)) return edit()
       const scopes = await commandScopes(doc,command,params,agent)
       return guarded(host, scopes, edit, command)

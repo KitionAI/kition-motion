@@ -1,0 +1,25 @@
+format: 1
+id: motion.review.comments/threads
+feature: motion.review.comments
+intent: >-
+  Comment threads on layers (by engine id or object id, kept as the object id) or at a point of a
+  composition, at a time of it: added, replied to, edited by their author only, resolved, moved and
+  deleted; listed with where each is (composition, layer, time) and where it shows now (at, on the
+  layer's box, so it follows the layer), orphaned when the layer is gone; wrong anchors are refused.
+  Comments are not part of undo: Undo after a comment takes back the project change before it and
+  leaves the comment, a comment is never what Undo or Redo takes back, and the project's own undo
+  and redo are as they were. An agent's comment is written as the agent. A .kmotion keeps the
+  threads, and a peer gets them with the changes.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: comments }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-04"

@@ -1,6 +1,7 @@
 import { MotionCollaboration } from './MotionCollaboration'
 import { useMotionLeases } from './collaboration'
 import { useMotionViewState } from './viewState'
+import { CommentPins } from './CommentPins'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
 import {
   Button,
@@ -20,6 +21,8 @@ import {
   useEngineTools,
   useKitEditorState,
   useKitSession,
+  type CommentAnchor,
+  type CommentsOptions,
   type ExportField,
   type ExportOptions,
   type ExportScopeOption,
@@ -1260,6 +1263,29 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const { add: addQueueJobs, rendering: queueRendering } = renderQueue
   const compInfo = state?.comp
   const [workStart, workEnd] = compInfo?.workArea ?? [0, 0]
+  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
+  // thread goes on the selected layers at the current time, else at the middle of the view in the
+  // composition shown; the pins are the viewer's (CommentPins.tsx).
+  const commentOptions = useMemo<CommentsOptions>(
+    () => ({
+      markerVariant: () => 'pin',
+      selectionAnchor: () => {
+        const now = latest.current.state
+        if (!now?.comp) return null
+        const time = Math.round(now.time * 1000) / 1000
+        const at = timecode(now.time, now.comp.fps)
+        const selected = now.layers.filter((layer) => layer.selected).slice(0, 100)
+        if (selected.length) {
+          return { ids: selected.map((layer) => String(layer.id)), time, label: t('commentLayer', { name: selected[0]?.name ?? '', time: at }) } as CommentAnchor
+        }
+        const view = views.get()
+        if (!view || !(view.zoom > 0)) return null
+        const point = { x: Math.round(view.x + view.width / view.zoom / 2), y: Math.round(view.y + view.height / view.zoom / 2) }
+        return { page: String(now.comp.id), point, time, label: t('commentPoint', { comp: now.comp.name, time: at }) } as CommentAnchor
+      },
+    }),
+    [t, views],
+  )
   const exportOptions = useMemo<ExportOptions>(() => {
     const spans = QUEUE_FORMATS.map((entry) => entry.extension)
     const seconds = (value: number) => Math.round(value * 100) / 100
@@ -1702,6 +1728,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         zoomControl={{ commands: 'frame', onActualSize: () => canvas.current?.zoomTo(1) }}
         saveCopy={SAVE_COPY}
         exportOptions={exportOptions}
+        commentOptions={commentOptions}
         ownKeys={manifest.ui.keys}
         onKeyDown={keyDown}
         hiddenCommands={hiddenCommands}
@@ -1949,6 +1976,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                 <MotionCollaboration doc={session.doc} change={session.change.revision} views={views} />}
               <CanvasScrollbars views={views} content={(view) => picturePanBounds(picture?.width ?? 0, picture?.height ?? 0, view.zoom)} canvas={canvas} />
               {state?.comp ? <CanvasGuides views={views} comp={state.comp} overlays={overlays} gridSpacing={gridSpacing} readOnly={host.readOnly === true} /> : null}
+              <CommentPins views={views} comp={state?.comp?.id ?? null} time={state?.time ?? null} onSeek={seek} />
               {state?.comp ? <RegionOfInterest views={views} comp={state.comp} region={region} drawing={drawingRegion} onDrawn={setRegionOfInterest} onCancel={() => setDrawingRegion(false)} /> : null}
             </KitDocumentCanvas>
             {twoViews && view3d.has3D && state?.comp ? (

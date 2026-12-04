@@ -130,6 +130,10 @@ impl MotionDocument {
     /// undoes as that replica's own step. Contract 1's `execute` is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         self.refuse_unknown(command, &params)?;
+        // Comments are beside the project: no editor state, no undo step.
+        if crate::comments::is_comment(command) {
+            return self.comment_command(command, &params, origin);
+        }
         if command == crate::EXPORT {
             if params.get("path").is_some() && origin.kind != kition_kit::kdm::OriginKind::Person {
                 return Err("Export returns bytes to the host. Leave path out.".into());

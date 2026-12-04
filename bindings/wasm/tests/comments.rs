@@ -1,0 +1,168 @@
+//! Comment threads on a project (feature motion.review.comments, `kdm_model::comments`): threads on
+//! layers (by engine id or object id) or at a point of a composition, at a time; replies, edits by
+//! their author only, resolving, moving and deleting; where each shows (`comp`, `layer`, `time`,
+//! `at`), following its layer, and orphaned when the layer is gone. Comments are not part of undo
+//! (owner, 2026-12-03): Undo after a comment takes back the project change before it and leaves
+//! the comment, a comment write is never what Undo takes back, and the project's own undo and redo
+//! are as they were. A `.kmotion` keeps the threads.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+
+use kition_kit::KitDocument;
+use kition_kit::kdm::Origin;
+use kition_motion_kit::MotionDocument;
+use serde_json::{Value, json};
+
+fn run(doc: &mut MotionDocument, command: &str, params: Value) -> Value {
+    doc.execute(command, params.clone()).unwrap_or_else(|e| panic!("{command} {params}: {e}"))
+}
+
+fn threads(doc: &mut MotionDocument) -> Vec<Value> {
+    run(doc, "comment.list", json!({}))["threads"].as_array().unwrap().clone()
+}
+
+fn layers(doc: &mut MotionDocument) -> Vec<u64> {
+    run(doc, "comp.info", json!({}))["layers"].as_array().unwrap().iter().map(|layer| layer["id"].as_u64().unwrap()).collect()
+}
+
+/// A 320 × 180 project with one red solid, 100 × 50, in the middle of the composition.
+fn project() -> (MotionDocument, u64, u64) {
+    let mut doc = MotionDocument::create("Review.kmotion", 320, 180).unwrap();
+    let layer = run(&mut doc, "layer.newSolid", json!({ "name": "Red", "color": "#ff0000", "width": 100, "height": 50 }))["layer"].as_u64().unwrap();
+    let comp = run(&mut doc, "comp.info", json!({}))["id"].as_u64().unwrap();
+    (doc, comp, layer)
+}
+
+#[test]
+fn threads_on_layers_and_points_are_written_listed_and_followed() {
+    let (mut doc, comp, layer) = project();
+    let added = run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": [layer], "time": 1.5, "label": "Red · 0:00:01:15" }, "body": "Too bright?", "author": "ann", "name": "Ann" }),
+    );
+    let (thread, first) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+    let listed = threads(&mut doc);
+    assert_eq!(listed.len(), 1);
+    let shown = &listed[0];
+    assert_eq!((shown["comp"].as_u64(), shown["layer"].as_u64(), shown["time"].as_f64()), (Some(comp), Some(layer), Some(1.5)), "{shown}");
+    assert_eq!(shown["comments"][0]["body"], "Too bright?");
+    assert_eq!(shown["comments"][0]["author"], "ann");
+    let object = shown["anchor"]["ids"][0].as_str().unwrap().to_owned();
+    assert_ne!(object, layer.to_string(), "the anchor keeps the layer's object id");
+    assert!(shown["anchor"]["page"].is_string(), "the composition is the anchor's page: {shown}");
+    // Without a point the pin sits at the layer box's top-right corner: the solid is centred.
+    assert_eq!(shown["at"], json!([210.0, 65.0]), "{shown}");
+
+    // The pin follows the layer.
+    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/position", "value": [60, 40] }));
+    assert_eq!(threads(&mut doc)[0]["at"], json!([110.0, 15.0]));
+
+    // A point of the composition, the same layer named by its object id, replies, edits, resolve.
+    let point =
+        run(&mut doc, "comment.add", json!({ "anchor": { "page": comp, "point": [10, 20], "time": 0 }, "body": "Title here", "author": "ann" }));
+    assert_eq!(threads(&mut doc)[1]["at"], json!([10.0, 20.0]));
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [5, 5] }, "body": "Corner", "author": "ann" }));
+    let reply = run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Yes", "author": "bob" }));
+    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": first, "body": "Much too bright", "author": "ann" }));
+    let refused = doc.execute("comment.edit", json!({ "id": thread, "comment": reply["comment"], "body": "No", "author": "ann" })).unwrap_err();
+    assert!(refused.contains("only its author"), "{refused}");
+    run(&mut doc, "comment.resolve", json!({ "id": point["thread"] }));
+    let listed = threads(&mut doc);
+    assert_eq!(listed[0]["comments"].as_array().unwrap().len(), 2);
+    assert_eq!(listed[0]["comments"][0]["body"], "Much too bright");
+    assert_eq!(listed[1]["resolved"], true);
+    assert_eq!(run(&mut doc, "comment.list", json!({ "resolved": false }))["threads"].as_array().unwrap().len(), 2);
+
+    // Moving and deleting; a thread whose layer is gone is orphaned.
+    run(&mut doc, "comment.move", json!({ "id": point["thread"], "anchor": { "page": comp, "point": [30, 30], "time": 2 } }));
+    assert_eq!(threads(&mut doc)[1]["time"], 2.0);
+    run(&mut doc, "comment.delete", json!({ "id": point["thread"] }));
+    assert_eq!(threads(&mut doc).len(), 2);
+    run(&mut doc, "edit.delete", json!({ "layers": [layer] }));
+    assert!(threads(&mut doc).iter().all(|thread| thread["orphaned"] == true));
+
+    // Wrong anchors are refused and write nothing.
+    for anchor in [
+        json!({ "ids": [987_654] }),
+        json!({ "page": comp }),
+        json!({ "page": comp, "point": [1, 2], "time": -1 }),
+        json!({ "page": "nowhere", "point": [0, 0] }),
+    ] {
+        assert!(doc.execute("comment.add", json!({ "anchor": anchor, "body": "x" })).is_err(), "{anchor}");
+    }
+    assert_eq!(threads(&mut doc).len(), 2);
+}
+
+/// Comments are not part of undo: Undo after a comment takes back the edit before it and leaves
+/// the comment; the project's undo and redo are as they were without the comment.
+#[test]
+fn a_comment_is_never_what_undo_takes_back() {
+    let (mut doc, _, layer) = project();
+    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 40 }));
+    let before = run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"].clone();
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer], "time": 0 }, "body": "Keep me" }));
+    assert!(doc.dirty(), "the file has a comment to save");
+    assert!(doc.undo().unwrap().0, "Undo takes back the opacity");
+    assert_ne!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], before);
+    assert_eq!(threads(&mut doc).len(), 1, "and leaves the comment");
+    assert!(doc.redo().unwrap().0);
+    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], before);
+    // Undo back to the solid's creation: the layer goes, the comment stays; Redo brings the layer
+    // back around it.
+    assert!(doc.undo().unwrap().0 && doc.undo().unwrap().0);
+    assert!(layers(&mut doc).is_empty());
+    assert_eq!(threads(&mut doc).len(), 1);
+    assert!(doc.redo().unwrap().0 && doc.redo().unwrap().0);
+    assert_eq!(layers(&mut doc), vec![layer]);
+    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], before);
+    assert!(!doc.redo().unwrap().0, "nothing more to redo: the comment was no step");
+    assert_eq!(threads(&mut doc).len(), 1);
+    // A comment between two steps of a person's edits leaves those steps as they were.
+    let (mut doc, _, layer) = project();
+    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 10 }));
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "One" }))["thread"].clone();
+    run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Two" }));
+    run(&mut doc, "comment.resolve", json!({ "id": thread }));
+    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 20 }));
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], 10.0);
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], 100.0);
+    let kept = threads(&mut doc);
+    assert_eq!((kept.len(), kept[0]["comments"].as_array().unwrap().len(), kept[0]["resolved"].clone()), (1, 2, json!(true)));
+}
+
+/// An agent's comment is written as the agent, not as the page's person; it cannot write as
+/// someone else.
+#[test]
+fn a_comment_is_written_as_its_caller() {
+    let (mut doc, _, layer) = project();
+    let agent = Origin::agent("agent:reviewer");
+    doc.execute_as("comment.add", json!({ "anchor": { "ids": [layer] }, "body": "From the agent" }), &agent).unwrap();
+    assert_eq!(threads(&mut doc)[0]["comments"][0]["author"], "agent:reviewer");
+    let refused = doc.execute_as("comment.add", json!({ "anchor": { "ids": [layer] }, "body": "x", "author": "ann" }), &agent).unwrap_err();
+    assert!(refused.contains("written as its caller"), "{refused}");
+    assert!(!doc.can_undo() || doc.undo().unwrap().0, "the agent's comment is no undo step of anyone's");
+    assert_eq!(threads(&mut doc).len(), 1);
+}
+
+/// A `.kmotion` keeps the threads; saving clears the unsaved mark; a peer gets them with the
+/// changes.
+#[test]
+fn the_file_keeps_the_threads_and_a_peer_gets_them() {
+    let (mut doc, _, layer) = project();
+    let since = doc.version().unwrap();
+    let snapshot = doc.snapshot().unwrap();
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer], "time": 0.5 }, "body": "Saved with the file" }));
+    let bytes = doc.save(None).unwrap();
+    doc.mark_saved();
+    assert!(!doc.dirty());
+    let mut reopened = MotionDocument::open("Review.kmotion", &bytes).unwrap();
+    let listed = threads(&mut reopened);
+    assert_eq!((listed.len(), listed[0]["time"].as_f64()), (1, Some(0.5)));
+    assert_eq!(listed[0]["comments"][0]["body"], "Saved with the file");
+    let mut peer = MotionDocument::open_with_replica("Review.kmotion", &[], &snapshot, &[]).unwrap();
+    peer.import_changes(&doc.export_changes(&since).unwrap()).unwrap();
+    assert_eq!(threads(&mut peer).len(), 1);
+}

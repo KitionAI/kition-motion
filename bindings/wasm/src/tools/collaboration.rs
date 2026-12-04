@@ -122,3 +122,14 @@ impl MotionDocument {
         }))
     }
 }
+
+impl MotionDocument {
+    /// Layer `layer`'s box in the active composition at its current time (`[x0, y0, x1, y1]`,
+    /// composition pixels): where a comment on it shows.
+    pub(crate) fn layer_extent(&self, layer: kition_motion_project::LayerId) -> Option<[f64; 4]> {
+        let session = &self.session;
+        let comp = session.project.comp(session.active_comp_id()?)?;
+        let layer = comp.layer(layer)?;
+        with_ctx(session, |ctx| geometry::layer_box(ctx, layer).map(|b| b.extent())).flatten()
+    }
+}

@@ -2567,3 +2567,20 @@ span.motion-switch-state {
 @media print {
   .kui-collaboration-overlay { display: none !important; }
 }
+
+/* Comment pins (CommentPins.tsx): Tessera's CommentMarker, its bottom-left corner on the thread's
+   spot; above the composition and its guides, below the menus. */
+.motion-comment-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.motion-comment-pin {
+  position: absolute;
+  line-height: 0;
+  pointer-events: auto;
+  transform: translateY(-100%);
+}

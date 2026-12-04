@@ -153,6 +153,26 @@ impl MotionSession {
         Ok(damage)
     }
 
+    /// Writes comment threads (`crate::comments`) as one transaction of `principal` that is no
+    /// undo step of anyone's: comments are not part of undo, so the person's and the agent's Undo
+    /// take back project changes only, and [`MotionSession::record`]'s count of undo steps is
+    /// untouched. The project (the view) is unchanged.
+    pub fn write_comments<R>(
+        &mut self,
+        principal: &str,
+        f: impl FnOnce(&MotionModel, &mut kition_kit::kdm::Tx<'_>) -> std::result::Result<R, String>,
+    ) -> std::result::Result<R, String> {
+        let origin = Origin::new(kition_kit::kdm::OriginKind::System, principal).with_label("comment");
+        let mut failed = None;
+        let result = self.inner.execute(&origin, |model, tx| {
+            f(model, tx).map_err(|error| {
+                failed = Some(error.clone());
+                KitError::new(error)
+            })
+        });
+        result.map(|(value, _)| value).map_err(|error| failed.unwrap_or_else(|| error.to_string()))
+    }
+
     /// Starts an undo group (ending any open one first): the transactions until
     /// [`MotionSession::end_undo_group`] undo as one step.
     pub fn begin_undo_group(&mut self) -> Result<()> {

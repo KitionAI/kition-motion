@@ -92,7 +92,11 @@ fn every_object_and_every_type_is_reachable_from_the_root() {
     assert_eq!(items(&replica).len(), d.project.items.len(), "one listing per item");
     let reached = reachable(&replica);
     let types: BTreeSet<&str> = reached.iter().map(|(_, ty)| ty.as_str()).collect();
-    let declared: BTreeSet<&str> = replica.schema().types.keys().map(String::as_str).collect();
+    // Comment threads live beside the project, never inside it (kition-sdk `kdm::comment`: nothing
+    // in the content points back at a thread, so a commenter changes comment objects only); an
+    // agent reads them with `comment.list`.
+    let declared: BTreeSet<&str> =
+        replica.schema().types.keys().map(String::as_str).filter(|ty| !kition_kit::kdm::comment::is_comment_type(ty)).collect();
     assert_eq!(types, declared, "every type the schema declares");
     let objects: BTreeSet<&ObjectId> = reached.iter().map(|(object, _)| object).collect();
     for ty in &declared {
