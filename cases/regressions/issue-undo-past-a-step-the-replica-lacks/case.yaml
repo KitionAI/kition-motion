@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-undo-past-a-step-the-replica-lacks
+feature: motion.edit.history
+dimension: collab
+intent: >-
+  In a new project whose composition was made before the replica existed (a step worth no replica
+  steps), undoing past that step and redoing brings back the layer added after it: the replay of
+  that step may give its objects new identities, so the replica steps of the entries further along
+  the same way replay too instead of changing nothing. The replica holds the project and a peer
+  that takes the changes ends equal.
+layer: gate
+source:
+  kind: probe
+  from: kit pass 2026-12-04
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: undoing_a_step_the_replica_holds_nothing_of_and_redoing_keeps_the_steps_after_it }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-04"
+timeout_s: 60

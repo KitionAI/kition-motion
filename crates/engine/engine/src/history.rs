@@ -111,6 +111,10 @@ impl KdmSteps {
         Self::take(&mut self.redo, state)
     }
 
+    pub(crate) fn clear_undo(&mut self) {
+        self.undo.clear();
+    }
+
     pub(crate) fn clear_redo(&mut self) {
         self.redo.clear();
     }

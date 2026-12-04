@@ -606,3 +606,25 @@ fn a_type_tool_click_left_empty_leaves_no_step_on_the_engine_or_the_replica() {
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after undo and redo");
 }
+
+#[test]
+fn undoing_a_step_the_replica_holds_nothing_of_and_redoing_keeps_the_steps_after_it() {
+    // A new project: its composition is made before a host asks for the replica, so that step is
+    // worth no replica steps; the layer's step is the replica's.
+    let mut s = Session::default();
+    s.execute("file.newProject", json!({})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": 1})).unwrap();
+    assert!(s.ensure_kdm().is_some());
+    s.execute("layer.newSolid", json!({"name": "Solid"})).unwrap();
+    let mut b = peer(&mut s);
+    assert!(s.undo() && s.undo(), "the layer and the composition undo");
+    assert!(s.project.comps().next().is_none());
+    assert!(holds(&s));
+    assert!(s.redo() && s.redo(), "and redo");
+    let layers: Vec<String> = s.project.comps().next().map(|(_, c)| c.layers.iter().map(|l| l.name.clone()).collect()).unwrap_or_default();
+    assert_eq!(layers, ["Solid"], "the layer comes back with its composition");
+    assert!(holds(&s), "the replica holds the project");
+    assert_eq!(s.kdm_resets(), 0);
+    send(&mut s, &mut b);
+    assert_same(&mut s, &mut b, "a peer gets the undos and redos");
+}

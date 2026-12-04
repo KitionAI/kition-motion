@@ -696,8 +696,20 @@ impl Session {
         if steps == 0 {
             if self.bridge.clean {
                 self.open_or_close_kdm_group(false);
+                let before = self.kdm().map(|kdm| kdm.version());
                 let after = self.project.clone();
                 self.record_kdm(&history_origin(), &after);
+                // The replay wrote a change: the replica steps of the entries further along this
+                // way were made on objects it may have given new identities (a composition it
+                // deleted and made again), so stepping the replica through them would change
+                // nothing; they replay too.
+                if self.kdm().map(|kdm| kdm.version()) != before {
+                    if undo {
+                        self.history.kdm.clear_undo();
+                    } else {
+                        self.history.kdm.clear_redo();
+                    }
+                }
             } else if let Some(kdm) = self.bridge.replica.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)) {
                 self.project = view_of(kdm, &self.project, floor);
             }
