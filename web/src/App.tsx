@@ -615,6 +615,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // A composition opened (new, or switched to) fits the window once its picture has its size.
   const compId = state?.comp?.id
   const fitted = useRef<number | undefined>(undefined)
+  /** Counts the kept cameras put back (the view state's `place`). */
+  const placed = useRef(0)
   useEffect(() => {
     if (compId === undefined || !picture) return
     if (fitted.current === undefined) {
@@ -623,7 +625,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }
     if (fitted.current === compId || picture.width !== state?.comp?.width || picture.height !== state?.comp?.height) return
     fitted.current = compId
-    requestAnimationFrame(fit)
+    // A kept camera put back before this frame (the view state) wins over the fit.
+    const placedBefore = placed.current
+    requestAnimationFrame(() => {
+      if (placed.current === placedBefore) fit()
+    })
   }, [compId, picture, state?.comp?.width, state?.comp?.height])
   const views = useMemo(createViewStore, [])
   useGentleWheelZoom(workspace, canvas)
@@ -709,8 +715,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     comp: state?.comp?.id ?? null,
     time: state?.time ?? null,
     open: (id) => runQuietly('comp.open', { comp: id }),
-    place: (camera) => {
+    place: (camera, comp) => {
       fitting.current = false
+      // The kept camera is the composition's view: its picture arriving later does not fit it again.
+      if (comp !== null) fitted.current = comp
+      placed.current += 1
       canvas.current?.zoomTo(camera.zoom)
       canvas.current?.panTo(camera.x, camera.y)
     },

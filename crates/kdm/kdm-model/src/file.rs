@@ -95,7 +95,7 @@ fn read(bytes: &[u8]) -> Result<(Container, Replica)> {
 /// `newer-version: …` for files it does not open. Never writes, never repairs.
 pub fn open_file(bytes: &[u8]) -> Result<OpenedFile> {
     let (parts, replica) = read(bytes)?;
-    let schema_version = u32::try_from(replica.schema().schema_version).unwrap_or(u32::MAX);
+    let schema_version = replica.schema().schema_version;
     let session = MotionSession::open_snapshot(&parts.content)?;
     Ok(OpenedFile { session, base: FileBase { doc_id: parts.meta.doc_id, extra: parts.extra }, schema_version })
 }

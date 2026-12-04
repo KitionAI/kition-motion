@@ -18,6 +18,9 @@ export type MotionViewState = { v: 1; page?: string; camera?: Camera; time?: num
 /** How long the view rests before it is written, ms. */
 export const VIEW_STATE_PAUSE_MS = 1000
 
+/** How many frames the kept view waits for the kept composition to show. */
+const SHOW_FRAMES = 240
+
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
 /** The `page` of composition item `id`. */
@@ -51,8 +54,9 @@ type Options = {
   time: number | null
   /** Opens composition item `id` (`comp.open`: the person's view, no edit); fails when it is gone. */
   open: (id: number) => Promise<unknown>
-  /** Puts the viewer's camera back (zoom, then the top-left point). */
-  place: (camera: Camera) => void
+  /** Puts the viewer's camera back (zoom, then the top-left point) for composition `comp`, which
+   * then opens with that camera instead of fitted. */
+  place: (camera: Camera, comp: number | null) => void
   /** Moves the current time. */
   seek: (seconds: number) => void
   /** The viewer's camera now, or null before it is laid out. */
@@ -99,12 +103,22 @@ export function useMotionViewState({ host, doc, comp, time, open, place, seek, c
       // A camera belongs to its composition: one that is gone keeps the viewer's own (fitted) view.
       const after = () => {
         if (!current) return
-        if (same && kept?.camera) latest.current.place(kept.camera)
+        if (same && kept?.camera) latest.current.place(kept.camera, wanted ?? latest.current.comp)
         if (same && kept?.time !== undefined) latest.current.seek(kept.time)
         setRestored(doc)
       }
-      // After the opened composition's own fit (two frames).
-      requestAnimationFrame(() => requestAnimationFrame(after))
+      // Once the kept composition shows (its state can come a few frames after `comp.open`), after
+      // the opened composition's own fit (two frames).
+      let frames = 0
+      const shows = () => {
+        if (!current) return
+        if (wanted !== null && same && latest.current.comp !== wanted && frames++ < SHOW_FRAMES) {
+          requestAnimationFrame(shows)
+          return
+        }
+        requestAnimationFrame(() => requestAnimationFrame(after))
+      }
+      shows()
     })()
     return () => {
       current = false
