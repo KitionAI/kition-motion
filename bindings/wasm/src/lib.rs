@@ -21,6 +21,7 @@ mod editor_reads;
 mod field_holds;
 mod files;
 mod frames;
+mod lease_scopes;
 mod movie;
 mod param_keys;
 mod params;
@@ -1904,6 +1905,15 @@ pub mod web {
         // The replica members (engine contract 2, every one K3a names). Shapes mirror
         // `kition-sdk`'s `session::web` (`export_kit_session!` does not apply here; see
         // `crate::collab` and `crate::drafts`).
+
+        /// The leases a command needs, from a trial run on a scratch copy, as JSON (see
+        /// [`MotionDocument::lease_scopes`]): `agent` is the SDK's agent call (`null` for the person).
+        #[wasm_bindgen(js_name = leaseScopes)]
+        pub fn lease_scopes(&mut self, command: &str, params: &str, agent: &str) -> Result<String, JsError> {
+            let params = kition_kit::parse_params(params).map_err(|message| JsError::new(&message))?;
+            let agent: serde_json::Value = serde_json::from_str(agent).unwrap_or(serde_json::Value::Null);
+            Ok(self.0.lease_scopes(command, params, &agent).to_string())
+        }
 
         #[wasm_bindgen(js_name = collaborationScene)]
         pub fn collaboration_scene(&mut self, request: &str) -> Result<String, JsError> {

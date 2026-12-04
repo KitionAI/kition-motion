@@ -114,8 +114,8 @@ features:
     dimension: [collab, data-safety]
     priority: P0
     status: has
-    paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/tools/collaboration.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src, web/src/collaboration.ts, web/src/MotionCollaboration.tsx]
-    cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours]
+    paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lease_scopes.rs, bindings/wasm/src/tools/collaboration.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src, web/src/collaboration.ts, web/src/MotionCollaboration.tsx]
+    cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours, motion.collab.live/lease-scopes]
     since: "2026-12-02"
   - id: motion.review.comments
     title: "Comment threads on layers or at a point of a composition, at a time (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel and pins over the viewer; comments are not part of undo; a .kmotion keeps them"

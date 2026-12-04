@@ -75,7 +75,7 @@ try {
   await peers([], null, scope)
   const before = await version()
   const history = await h.details()
-  for (const [command, params] of [['layer.rename',{layer,name:'Refused'}],['edit.delete',{layers:[layer]}],['layer.arrange',{layers:[layer],index:1}]]) {
+  for (const [command, params] of [['layer.rename',{layer,name:'Refused'}],['edit.delete',{layers:[layer]}],['layer.arrange',{layers:[layer],index:2}]]) {
     await assert.rejects(() => h.query(command,params), /Ada|held|editing/i)
     assert.deepEqual(await version(), before)
   }

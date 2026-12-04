@@ -1,0 +1,358 @@
+//! The leases a command needs, from a trial run (kit-data motion N7, owner 2026-12-03): the
+//! command runs on a scratch copy of the session (the project shares its compositions until one
+//! is changed, so the copy is cheap), and what it changed, compared object by object, names the
+//! scopes One's lease classes take (`{"type":"page","page"}` for a container, `{"type":"object",
+//! "page","id"}` for an object in one), by the replica's object ids:
+//!
+//! - an item: the item in its folder (the project's root is `project`); a new or removed item, or
+//!   one moved, also its folders' lists; a removed composition also its layers;
+//! - a composition's own settings, markers, guides and template controls, and its layer list
+//!   (new, removed or reordered layers): the composition;
+//! - a layer's own fields (timing, switches, name, source, parent, matte, markers), or the layer
+//!   going: the layer in its composition and its property container, and what hangs on it (its
+//!   child layers, a precomposition's source composition and its layers), as the person sees it;
+//! - properties and keyframes: each property or group node it changed, in the layer and in the
+//!   composition, so two people change different properties of one layer at once;
+//! - the project's settings and Render Queue: `project`.
+//!
+//! The editor keeps the free cases (typing, undo, the playhead) and the project's own commands
+//! (import, the Render Queue, footage, templates, a montage: `project` without a trial, so a
+//! montage's analysis does not run twice) in `web/src/collaboration.ts`.
+
+use std::collections::{BTreeSet, HashMap};
+
+use kdm_model::{Ids, LayerKey, NodeKey, changed_nodes};
+use kition_kit::kdm::ObjectId;
+use kition_motion_engine::Session;
+use kition_motion_engine::context::LayerRef;
+use kition_motion_project::{Comp, Item, ItemId, ItemKind, Layer, Project};
+use serde_json::{Value, json};
+
+use crate::MotionDocument;
+
+const PROJECT: &str = "project";
+
+fn page(page: &str) -> Value {
+    json!({ "type": "page", "page": page })
+}
+
+fn object(page: &str, id: &str) -> Value {
+    json!({ "type": "object", "page": page, "id": id })
+}
+
+/// Scopes, each once, in the order first named.
+#[derive(Default)]
+struct Scopes {
+    seen: BTreeSet<String>,
+    list: Vec<Value>,
+}
+
+impl Scopes {
+    fn push(&mut self, scope: Value) {
+        if self.seen.insert(scope.to_string()) {
+            self.list.push(scope);
+        }
+    }
+}
+
+/// The folder an item is in, as a page: its parent's object id, or `project`.
+fn folder(ids: &Ids, item: &Item) -> String {
+    item.parent.and_then(|parent| ids.items.get(&parent)).map_or_else(|| PROJECT.to_owned(), |id| id.as_str().to_owned())
+}
+
+/// A composition without its layers: what its own scope covers.
+fn comp_own(comp: &Comp) -> Comp {
+    Comp { layers: Vec::new(), ..comp.clone() }
+}
+
+/// An item without its composition: what the item's own scope covers.
+fn item_own(item: &Item) -> Item {
+    let mut own = item.clone();
+    if own.as_comp().is_some() {
+        own.kind = ItemKind::Folder;
+    }
+    own
+}
+
+fn layer_scopes(scopes: &mut Scopes, comp: &str, layer: &str) {
+    scopes.push(object(comp, layer));
+    scopes.push(page(layer));
+}
+
+/// A layer whose own fields change, or that goes: the layer, and what hangs on it as the person
+/// sees it: its child layers (parented to it) and, for a precomposition layer, its source
+/// composition with that composition's layers, each the same way.
+fn layer_tree(scopes: &mut Scopes, project: &Project, ids: &Ids, comp: ItemId, layer: &Layer) {
+    let mut queue = vec![(comp, layer.id)];
+    let mut seen = BTreeSet::new();
+    while let Some((cid, lid)) = queue.pop() {
+        if !seen.insert((cid, lid)) || seen.len() > 10_000 {
+            continue;
+        }
+        let (Some(comp_id), Some(comp)) = (ids.comps.get(&cid), project.comp(cid)) else { continue };
+        let Some(layer) = comp.layer(lid) else { continue };
+        if let Some(object_id) = ids.layer(LayerKey { id: lid, nth: 0 }) {
+            layer_scopes(scopes, comp_id.as_str(), object_id.as_str());
+        }
+        if let kition_motion_project::LayerSource::Comp { item } = layer.source
+            && let (Some(source_id), Some(source)) = (ids.comps.get(&item), project.comp(item))
+        {
+            scopes.push(page(source_id.as_str()));
+            queue.extend(source.layers.iter().map(|inner| (item, inner.id)));
+        }
+        queue.extend(comp.layers.iter().filter(|child| child.parent == Some(lid)).map(|child| (cid, child.id)));
+    }
+}
+
+/// What `after` changed of `before`, as scopes (see the module).
+fn scopes_of(before: &Project, after: &Project, ids: &Ids) -> Vec<Value> {
+    let mut scopes = Scopes::default();
+    if before.settings != after.settings || before.render_queue != after.render_queue || before.render_templates != after.render_templates {
+        scopes.push(page(PROJECT));
+    }
+    let all: BTreeSet<ItemId> = before.items.keys().chain(after.items.keys()).copied().collect();
+    for id in all {
+        let object_id = ids.items.get(&id).map(ObjectId::as_str);
+        match (before.items.get(&id), after.items.get(&id)) {
+            (None, Some(new)) => scopes.push(page(&folder(ids, new))),
+            (Some(old), None) => {
+                let at = folder(ids, old);
+                if let Some(object_id) = object_id {
+                    scopes.push(object(&at, object_id));
+                }
+                scopes.push(page(&at));
+                if let (Some(comp), Some(comp_id)) = (old.as_comp(), ids.comps.get(&id)) {
+                    scopes.push(page(comp_id.as_str()));
+                    for layer in &comp.layers {
+                        layer_tree(&mut scopes, before, ids, id, layer);
+                    }
+                }
+            }
+            (Some(old), Some(new)) => {
+                let comps = (old.as_comp(), new.as_comp());
+                let own_changed = item_own(old) != item_own(new);
+                if own_changed {
+                    let at = folder(ids, old);
+                    if let Some(object_id) = object_id {
+                        scopes.push(object(&at, object_id));
+                    }
+                    if old.parent != new.parent {
+                        scopes.push(page(&at));
+                        scopes.push(page(&folder(ids, new)));
+                    }
+                }
+                if let ((Some(a), Some(b)), Some(comp_id)) = (comps, ids.comps.get(&id)) {
+                    comp_scopes(&mut scopes, ids, before, id, comp_id.as_str(), a, b);
+                }
+            }
+            (None, None) => {}
+        }
+    }
+    scopes.list
+}
+
+/// What changed in one composition (see the module).
+fn comp_scopes(scopes: &mut Scopes, ids: &Ids, before_project: &Project, cid: ItemId, comp_id: &str, before: &Comp, after: &Comp) {
+    if std::ptr::eq(before, after) || before == after {
+        return;
+    }
+    let order = |comp: &Comp| comp.layers.iter().map(|layer| layer.id).collect::<Vec<_>>();
+    if order(before) != order(after) || comp_own(before) != comp_own(after) {
+        scopes.push(page(comp_id));
+    }
+    let earlier: HashMap<_, &Layer> = before.layers.iter().map(|layer| (layer.id, layer)).collect();
+    for layer in &after.layers {
+        let Some(old) = earlier.get(&layer.id) else { continue };
+        if *old == layer {
+            continue;
+        }
+        let Some(lids) = ids.layers.get(&LayerKey { id: layer.id, nth: 0 }) else {
+            scopes.push(page(comp_id));
+            continue;
+        };
+        let layer_id = lids.object.as_str();
+        let mut header = (*old).clone();
+        header.props = layer.props.clone();
+        if header != *layer {
+            layer_tree(scopes, before_project, ids, cid, old);
+        }
+        if old.props != layer.props {
+            let nodes = changed_nodes(&old.props, &layer.props);
+            let named: Option<Vec<&ObjectId>> = nodes.map(|keys| keys.iter().filter_map(|key: &NodeKey| lids.nodes.get(key)).collect());
+            match named {
+                Some(nodes) if !nodes.is_empty() => {
+                    for node in nodes {
+                        scopes.push(object(layer_id, node.as_str()));
+                        scopes.push(object(comp_id, node.as_str()));
+                    }
+                }
+                _ => layer_scopes(scopes, comp_id, layer_id),
+            }
+        }
+    }
+    for layer in &before.layers {
+        if !after.layers.iter().any(|other| other.id == layer.id) {
+            layer_tree(scopes, before_project, ids, cid, layer);
+        }
+    }
+}
+
+impl MotionDocument {
+    /// The scopes `command` with `params` needs (see the module), for a call made in `agent`'s
+    /// context (`{state?, set?: {part?, time?, on?}}`, the SDK's agent call; `null` for the
+    /// person's own): `{"scopes": [...]}`, `{"free": true}` when the trial changes nothing of the
+    /// project, or `{"failed": message}` when the trial's call fails (the real call fails the same
+    /// way and writes nothing).
+    pub fn lease_scopes(&mut self, command: &str, params: Value, agent: &Value) -> Value {
+        self.keep_replica_now();
+        let mut scratch = Session {
+            project: self.session.project.clone(),
+            state: self.session.state.clone(),
+            prefs: self.session.prefs.clone(),
+            services: self.session.services.clone(),
+            footage: self.session.footage.clone(),
+            path: self.session.path.clone(),
+            ..Session::default()
+        };
+        if let Err(error) = apply_agent(&mut scratch, agent) {
+            return json!({ "failed": error });
+        }
+        let before = scratch.project.clone();
+        if let Err(error) = scratch.execute(command, params) {
+            return json!({ "failed": error.to_string() });
+        }
+        if scratch.project.same_content(&before) {
+            return json!({ "free": true });
+        }
+        let Some(kdm) = self.session.kdm() else { return json!({ "failed": "the project has no replica" }) };
+        json!({ "scopes": scopes_of(&before, &scratch.project, kdm.ids()) })
+    }
+
+    fn keep_replica_now(&mut self) {
+        if self.session.kdm().is_none() {
+            self.session.ensure_kdm();
+        }
+    }
+}
+
+/// The agent's call context on the scratch session: its editor state, then the part, time and
+/// layers its call names.
+fn apply_agent(scratch: &mut Session, agent: &Value) -> Result<(), String> {
+    if agent.is_null() {
+        return Ok(());
+    }
+    if let Some(state) = agent.get("state").and_then(|state| state.get("state")).and_then(Value::as_str)
+        && let Ok(saved) = serde_json::from_str::<Value>(state)
+        && let Ok(state) = serde_json::from_value::<kition_motion_engine::context::CallState>(crate::state_members::snapshot(&saved))
+    {
+        scratch.restore_call_state(&state);
+    }
+    let Some(set) = agent.get("set").filter(|set| set.is_object()) else { return Ok(()) };
+    let comp = set.get("part").and_then(|part| part.get("comp")).and_then(|comp| comp.as_u64().or_else(|| comp.as_str()?.parse().ok()));
+    let time = set.get("time").and_then(Value::as_f64);
+    let on: Vec<LayerRef> = set
+        .get("on")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|member| match member {
+            Value::Number(n) => n.as_u64().map(LayerRef::Id),
+            Value::String(name) => Some(LayerRef::Name(name.clone())),
+            _ => None,
+        })
+        .collect();
+    if comp.is_none() && time.is_none() && on.is_empty() {
+        return Ok(());
+    }
+    scratch.set_call_context(comp, time, &on).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use kition_kit::KitDocument;
+    use serde_json::{Value, json};
+
+    use crate::MotionDocument;
+
+    fn scopes(doc: &mut MotionDocument, command: &str, params: Value) -> Value {
+        doc.lease_scopes(command, params, &Value::Null)
+    }
+
+    fn kinds(answer: &Value) -> Vec<(String, String, Option<String>)> {
+        answer["scopes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| (s["type"].as_str().unwrap().to_owned(), s["page"].as_str().unwrap().to_owned(), s["id"].as_str().map(str::to_owned)))
+            .collect()
+    }
+
+    #[test]
+    fn a_trial_run_names_what_the_command_changes() {
+        let mut doc = MotionDocument::create("Lease.kmotion", 320, 180).unwrap();
+        let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
+        let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].as_u64().unwrap();
+        let revision = doc.revision();
+        let (comp, red_object, blue_object, opacity, position) = {
+            let kdm = doc.session.kdm().unwrap();
+            let ids = kdm.ids();
+            let cid = doc.session.active_comp_id().unwrap();
+            let layer = |id: u64| ids.layers[&kdm_model::LayerKey { id: kition_motion_project::LayerId(id), nth: 0 }].clone();
+            let red_ids = layer(red);
+            let comp = doc.session.project.comp(cid).unwrap();
+            let props = &comp.layer(kition_motion_project::LayerId(red)).unwrap().props;
+            let node = |path: &str| red_ids.nodes[&kdm_model::NodeKey { uid: props.prop(path).unwrap().uid, nth: 0 }].as_str().to_owned();
+            (
+                ids.comps[&cid].as_str().to_owned(),
+                red_ids.object.as_str().to_owned(),
+                layer(blue).object.as_str().to_owned(),
+                node("transform/opacity"),
+                node("transform/position"),
+            )
+        };
+        // A property: that property's node, in the layer and in the composition.
+        let set = scopes(&mut doc, "prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 20 }));
+        assert_eq!(
+            kinds(&set),
+            vec![("object".into(), red_object.clone(), Some(opacity.clone())), ("object".into(), comp.clone(), Some(opacity.clone())),],
+            "{set}"
+        );
+        let other = scopes(&mut doc, "prop.set", json!({ "layer": red, "path": "transform/position", "value": [10, 10] }));
+        assert!(kinds(&other).iter().all(|(_, _, id)| id.as_deref() == Some(position.as_str())), "another property, another node: {other}");
+        // A layer's own field: the layer and its property container.
+        let renamed = scopes(&mut doc, "layer.rename", json!({ "layer": blue, "name": "Sky" }));
+        assert_eq!(
+            kinds(&renamed),
+            vec![("object".into(), comp.clone(), Some(blue_object.clone())), ("page".into(), blue_object.clone(), None)],
+            "{renamed}"
+        );
+        // A new layer and a reorder: the composition's list.
+        let added = scopes(&mut doc, "layer.newNull", json!({}));
+        assert!(kinds(&added).contains(&("page".into(), comp.clone(), None)), "{added}");
+        // The project's settings.
+        let settings = scopes(&mut doc, "file.properties", json!({ "set": { "comment": "notes" } }));
+        assert!(kinds(&settings).contains(&("page".into(), "project".into(), None)), "{settings}");
+        // Nothing of the project changes: free. A failing call: failed.
+        assert_eq!(scopes(&mut doc, "layer.select", json!({ "layers": [red] })), json!({ "free": true }));
+        assert!(scopes(&mut doc, "layer.rename", json!({ "layer": 987_654, "name": "x" }))["failed"].is_string());
+        // The trial changes nothing of the document.
+        assert_eq!(doc.revision(), revision);
+        assert_eq!(doc.session.project.comp(doc.session.active_comp_id().unwrap()).unwrap().layers.len(), 2);
+    }
+
+    /// An agent's call is tried in its own context: the layers its call names.
+    #[test]
+    fn an_agents_call_is_tried_in_its_context() {
+        let mut doc = MotionDocument::create("Lease.kmotion", 320, 180).unwrap();
+        let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
+        let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].as_u64().unwrap();
+        doc.execute("layer.select", json!({ "layers": [blue] })).unwrap();
+        let agent = json!({ "set": { "on": [red] } });
+        let answer = doc.lease_scopes("layer.rename", json!({ "name": "Agent's" }), &agent);
+        let red_object = {
+            let kdm = doc.session.kdm().unwrap();
+            kdm.ids().layers[&kdm_model::LayerKey { id: kition_motion_project::LayerId(red), nth: 0 }].object.as_str().to_owned()
+        };
+        assert!(answer["scopes"].as_array().unwrap().iter().any(|s| s["id"] == red_object.as_str()), "{answer}");
+    }
+}

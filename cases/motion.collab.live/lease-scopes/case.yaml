@@ -1,0 +1,27 @@
+format: 1
+id: motion.collab.live/lease-scopes
+feature: motion.collab.live
+intent: >-
+  The leases an edit takes come from a trial run of the command on a scratch copy of the project,
+  compared object by object: a property or keyframe edit names only the property it changed, in
+  the layer and in the composition (another property of the same layer is another scope); a
+  layer's own field names the layer and its property container; a new layer names the
+  composition's list; the project's settings name the project; a command that changes nothing of
+  the project needs no lease; a call that fails is reported as failed (the editor refuses it); an
+  agent's call is tried in its own context (the layers it names); the trial changes nothing of the
+  document.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/src/lease_scopes.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: "lease_scopes::tests::"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-04"

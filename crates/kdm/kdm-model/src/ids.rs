@@ -209,3 +209,30 @@ fn visit_controls<'a>(
     }
     Ok(keys)
 }
+
+/// The nodes of a property tree an edit from `before` to `after` changed, by key: a property whose
+/// own content changed, and a group whose own fields or whose list of children changed (a node
+/// added or removed changes its group's list). A group whose children alone changed inside is not
+/// listed, so two edits of different properties of one group name different nodes. `None` when a
+/// tree cannot be flattened.
+pub fn changed_nodes(before: &PropGroup, after: &PropGroup) -> Option<Vec<NodeKey>> {
+    let old = flatten(before).ok()?;
+    let new = flatten(after).ok()?;
+    let by_key: HashMap<NodeKey, &Flat<'_>> = old.iter().map(|flat| (flat.key, flat)).collect();
+    let mut changed = Vec::new();
+    for flat in &new {
+        let Some(was) = by_key.get(&flat.key) else { continue };
+        let same = match (flat.node, was.node) {
+            (NodeRef::Prop(a), NodeRef::Prop(b)) => a == b,
+            (NodeRef::Group(a), NodeRef::Group(b)) => {
+                a.match_id == b.match_id && a.name == b.name && a.kind == b.kind && a.enabled == b.enabled && flat.children == was.children
+            }
+            _ => false,
+        };
+        if !same {
+            changed.push(flat.key);
+        }
+    }
+    // A node the edit removed: its group's list changed, and the group is listed above.
+    Some(changed)
+}

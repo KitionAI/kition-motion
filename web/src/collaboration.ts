@@ -48,8 +48,6 @@ function layerScopes(scene: Scene, layers: Layer[]): Scope[] {
   }
   return scopes
 }
-type Agent = Parameters<KitEngine['execute']>[3]
-
 function itemScopes(scene: Scene, picked: Item[]): Scope[] {
   const scopes: Scope[] = []
   const visited = new Set<string>()
@@ -67,25 +65,59 @@ function itemScopes(scene: Scene, picked: Item[]): Scope[] {
   return scopes
 }
 
+type Agent = Parameters<KitEngine['execute']>[3]
+
 /**
  * Writes that coordinate with nobody (positional text, personal history): no lease. A writing
  * command whose scopes come out empty is another thing: what it changes is not known, so it is
  * refused (`guarded`).
  */
 const FREE = null
-/** Commands that change the project itself (its items, Render Queue, settings) with nothing selected to say where. */
+/**
+ * Commands that change the project itself (its items, Render Queue, settings): the project's
+ * scope, without a trial run (an import reads files, a montage analyses a movie: once is enough).
+ */
 const projectCommands = /^(?:file\.(?:import|importRecent|place|removeUnusedFootage|collect|consolidate|reduce)|renderQueue\.|render\.|footage\.|item\.|template\.|video\.montage$)/
+
+/** What the engine's trial run answers (`leaseScopes`, bindings/wasm/src/lease_scopes.rs). */
+type Trial = { scopes?: Scope[]; free?: boolean; failed?: string }
+
+/**
+ * The scopes `command` needs: `FREE` (null) for none, an empty list when they cannot be told. The
+ * engine runs the command on a scratch copy of the project (in the agent's call context for an
+ * agent's call) and names what it changed, by object id (kit-data motion N7). A trial whose call
+ * fails tells nothing, so the edit is refused (L4).
+ */
+async function commandScopes(doc: KitEngine, command: string, params: Params, agent?: Agent): Promise<Scope[] | null> {
+  if (/^(?:text\.(?:edit|endEdit|setSelection|moveCaret|insert|delete)|edit\.(?:undo|redo|pasteTextMatchFormatting))$/.test(command)) return FREE
+  if (command === 'layer.setText' && typeof params.text === 'string' &&
+      Object.keys(params).every(key => ['text', 'layer', 'comp', 'time', 'merge', 'range'].includes(key))) return FREE
+  if (projectCommands.test(command)) return [page('project')]
+  const trial = JSON.parse(await doc.invoke<string>('leaseScopes', command, JSON.stringify(params), JSON.stringify(agent ?? null))) as Trial
+  if (trial.free) return FREE
+  // A trial whose call failed tells nothing of what the edit changes: refused (L4).
+  if (trial.failed !== undefined) return []
+  // Rebuilt here so every scope is written the one way the host compares (its keys in order).
+  return Array.isArray(trial.scopes) ? trial.scopes.flatMap((scope) => {
+    const parsed = parseScope(JSON.stringify(scope))
+    return parsed ? [parsed.type === 'object' ? object(parsed.page, parsed.id) : page(parsed.page)] : []
+  }) : []
+}
 
 const keyCommands = /^(?:keyframe\.|prop\.(?:addKey|deleteKey|removeKey|setKey|toggleKey|toggleAnimation))/
 const orderCommands = /^(?:layer\.(?:arrange|setParent|precompose)|edit\.(?:delete|cut|paste|duplicate|splitLayer|extractWorkArea|liftWorkArea))$/
 
-/** The scopes `command` needs: `FREE` (null) for none, an empty list when they cannot be told. */
-async function commandScopes(doc: KitEngine, command: string, params: Params, agent?: Agent): Promise<Scope[] | null> {
+/**
+ * The scopes a gesture or a focused field holds from the press (or focus) until the command it
+ * ends in: that command's final parameters are not known yet, so no trial can run; the layers,
+ * properties and items under the pointer are read from the collaboration scene.
+ */
+async function heldScopes(doc: KitEngine, command: string, params: Params, agent?: Agent): Promise<Scope[] | null> {
   if (command === 'engine.batch' && Array.isArray(params.steps)) {
     const scopes: Scope[] = []
     let free = true
     for (const step of params.steps) {
-      const each = await commandScopes(doc, step.command ?? step.id, step.params ?? {}, agent)
+      const each = await heldScopes(doc, step.command ?? step.id, step.params ?? {}, agent)
       if (each === FREE) continue
       free = false
       // One step whose scopes cannot be told leaves the whole batch unknown.
@@ -271,7 +303,7 @@ function installPanelLeases(host: HostConnection, doc: KitEngine) {
     let ended = false
     let release: Release | undefined
     // A field or gesture whose scopes cannot be told holds nothing: the command it ends in is refused (L4).
-    void commandScopes(doc, command, params).then(scopes => reserveAll(host, scopes ?? [], command)).then(grant => {
+    void heldScopes(doc, command, params).then(scopes => reserveAll(host, scopes ?? [], command)).then(grant => {
       if (ended) void grant()
       else release = grant
     }).catch(error => {

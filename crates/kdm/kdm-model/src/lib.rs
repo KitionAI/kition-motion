@@ -80,7 +80,7 @@ use kition_motion_project::Project;
 
 pub use compare::{normalize, same_content};
 pub use edits::check_model_edits;
-pub use ids::{CompParts, ControlKey, Ids, LayerIds, LayerKey, NodeKey, layer_keys};
+pub use ids::{CompParts, ControlKey, Ids, LayerIds, LayerKey, NodeKey, changed_nodes, layer_keys};
 pub use read::read_document;
 pub use session::{MotionSession, slot_base};
 pub use settle::settle_batch;
