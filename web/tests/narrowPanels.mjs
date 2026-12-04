@@ -21,7 +21,7 @@ try {
   await h.open()
 
   // 1. The Project panel open (the Properties panel is open too): the transport stays on one line.
-  await kit.getByTestId('motion-project-toggle').click()
+  await h.toggleProjectPanel()
   await kit.getByTestId('motion-project-panel').waitFor().catch(() => undefined)
   await page.waitForTimeout(400)
   const transport = await box('motion-transport')
@@ -110,10 +110,9 @@ try {
   h.step('its tooltip says why, in Chinese', ((await kit.getByTestId('motion-key-menu-rove-row').getAttribute('title')) ?? '').includes('第一个和最后一个关键帧'))
   await page.keyboard.press('Escape')
 
-  // 5. File ▸ New ▸ New Folder: its name is ready to type over.
+  // 5. File ▸ New Folder: its name is ready to type over.
   let items = await h.items()
   await kit.getByTestId('motion-menu-File').click()
-  await kit.locator('[data-kit-ui-id="menu:File/New"]').hover()
   await kit.locator('[role=menu] [data-testid="motion-cmd-project.newFolder"]').first().click()
   await h.until(async () => (await h.items()).length === items.length + 1)
   const folder = (await h.items()).find((item) => !items.some((old) => old.id === item.id))
@@ -194,8 +193,7 @@ try {
   await h.setUp([{ command: 'layer.setSwitch', params: { layers: [SHAPE], switch: 'threeD', value: false } }])
 
   // 10. A Project item onto the timeline with one plain press, move and release.
-  await kit.getByTestId('motion-project-toggle').isVisible()
-  if ((await kit.getByTestId('motion-project-panel').count()) === 0) await kit.getByTestId('motion-project-toggle').click()
+  if ((await kit.getByTestId('motion-project-panel').count()) === 0) await h.toggleProjectPanel()
   const solid = (await h.items()).find((item) => item.type === 'Solid')
   const solidsFolder = (await h.items()).find((item) => item.id === solid.parent)
   if (solidsFolder) await kit.getByTestId(`motion-item-twirl-${solidsFolder.id}`).click()

@@ -82,6 +82,20 @@ export function toneWav(seconds = 1, rate = 48000) {
 }
 
 /** `HH:MM:SS.mmm`, for the lines that say which step a run had reached. */
+/** Shows or hides the Project panel: View ▸ Project Panel (the top bar has no Project button). */
+export async function toggleProjectPanel(kit) {
+  await kit.getByTestId('motion-menu-View').click()
+  await kit.locator('[role=menu] [data-testid="motion-control-project-panel"]').first().click()
+}
+
+/** Opens the export dialog the way a person does: File ▸ Export ▸ More Export Options… (the top bar has no Export button). */
+export async function openExportDialog(kit) {
+  const menu = kit.getByTestId('motion-menu-File')
+  await ((await menu.count()) ? menu : kit.getByTestId('ribbon-tab-File')).click()
+  await kit.getByTestId('motion-file-export-menu').hover()
+  await kit.getByTestId('motion-file-export-more').click()
+}
+
 export const clock = () => new Date().toISOString().slice(11, 23)
 
 export async function start(which) {
@@ -189,6 +203,14 @@ export async function start(which) {
     },
     async focusEditor() {
       await kit.locator('.kui-app').focus()
+    },
+    /** Shows or hides the Project panel (View ▸ Project Panel). */
+    async toggleProjectPanel() {
+      await toggleProjectPanel(kit)
+    },
+    /** Turns the editor's autosave off for the pages opened after it (a test that counts the host's saved versions). */
+    async autosaveOff() {
+      await page.addInitScript(() => window.localStorage.setItem('kit.motion.autosave', 'off'))
     },
     async undo() {
       await h.focusEditor()

@@ -273,11 +273,12 @@ export function waitingRowStyles(rows: readonly string[]): string {
 
 /**
  * The File menu's own rows (KitCommon CM-S1's fourth group, between Export… and Properties…):
- * New Folder, the project's dependencies, and the Render Queue. Import…, Export… and Properties…
+ * New Folder (a folder in the project's panel, not in the workspace: its own name beside the
+ * host's New), the project's dependencies, and the Render Queue. Import…, Export… and Properties…
  * are the shared rows `fileMenu` puts around them.
  */
 export const FILE_OWN: readonly FileMenuRow[] = [
-  { label: 'New', rows: [{ label: 'New Folder', command: 'project.newFolder', shortcut: null }] },
+  { label: 'New Folder', command: 'project.newFolder', shortcut: null },
   { label: 'Dependencies', rows: [{ label: 'Collect Files…', command: KIT.collectFiles }, { label: 'Remove Unused Footage', command: 'file.removeUnusedFootage' }] },
   { label: 'Add to Render Queue', command: KIT.addToQueue },
   { label: 'Render Queue', command: KIT.renderQueue },

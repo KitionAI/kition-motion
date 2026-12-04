@@ -147,10 +147,8 @@ try {
 
   // 9. New Folder shows no key (Cmd+Alt+Shift+N is New Mask's).
   await kit.getByTestId('motion-menu-File').click()
-  await kit.locator('[data-kit-ui-id="menu:File/New"]').hover()
   const folderRow = kit.locator('[role=menu] [data-testid="motion-cmd-project.newFolder"]').first()
-  h.step('File ▸ 新建 ▸ 新建文件夹 shows no key', (await folderRow.locator('kbd').count()) === 0, await folderRow.textContent())
-  await page.keyboard.press('Escape')
+  h.step('File ▸ 新建文件夹 shows no key', (await folderRow.locator('kbd').count()) === 0, await folderRow.textContent())
   await page.keyboard.press('Escape')
 
   // 10. Shift+8 and the full-width ＊ add a marker.

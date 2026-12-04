@@ -76,7 +76,7 @@ try {
   h.step('选择标签组 selects every layer with the same label', (await h.layer(NIGHT))?.selected && (await h.layer(SHAPE))?.selected && !(await h.layers()).find((layer) => layer.id !== SHAPE && layer.id !== NIGHT)?.selected)
 
   // 3. A Project item's label.
-  await kit.getByTestId('motion-project-toggle').click()
+  await h.toggleProjectPanel()
   const comp = (await h.items()).find((item) => item.type === 'Composition')
   await kit.getByTestId(`motion-item-${comp.id}`).click({ button: 'right' })
   await kit.getByTestId('motion-item-menu-label').hover()

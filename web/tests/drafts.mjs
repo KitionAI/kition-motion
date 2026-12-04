@@ -13,6 +13,8 @@ import { start } from './harness.mjs'
 
 const PATH = 'Sample.kmotion'
 const h = await start(process.argv[2] ?? 'chromium')
+// The editor's autosave off: this test counts the host's saved versions (Save, Save a Copy).
+await h.autosaveOff()
 const { page, kit, step } = h
 let at = 'opening'
 
@@ -36,11 +38,16 @@ const newNull = async () => {
   await kit.getByTestId(`motion-layer-${id}`).waitFor({ state: 'visible' })
   return id
 }
-/** The editor's Undo or Redo button (`motion-undo`, `motion-redo`), once it can run. */
+/** Edit ▸ Undo or Redo (`motion-undo`, `motion-redo`: the top bar has no such buttons), once it can run. */
 const press = async (testId) => {
-  const button = kit.getByTestId(testId)
-  await must(() => button.isEnabled(), `${testId} is enabled`)
-  await button.click()
+  const row = kit.locator(`[role=menu] [data-testid="motion-cmd-edit.${testId === 'motion-undo' ? 'undo' : 'redo'}"]`).first()
+  await must(async () => {
+    await kit.getByTestId('motion-menu-Edit').click()
+    if (await row.isEnabled()) return true
+    await page.keyboard.press('Escape')
+    return false
+  }, `${testId} is enabled`)
+  await row.click()
 }
 
 try {

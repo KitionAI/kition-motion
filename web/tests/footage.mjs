@@ -10,6 +10,7 @@ import { deflateSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
+import { openExportDialog, toggleProjectPanel } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.argv[3] === 'shots' ? new URL('../../target/shots/', import.meta.url).pathname : null
@@ -218,9 +219,9 @@ try {
   const image = (await items()).find((item) => item.name === 'red.png')
   step('File ▸ Import imports it again', image?.type === 'Image')
 
-  // 2. The Project panel: shown from the top bar, listing the project with sizes.
+  // 2. The Project panel: shown from View ▸ Project Panel, listing the project with sizes.
   step('the Project panel starts hidden', (await kit.getByTestId('motion-project-panel').count()) === 0)
-  await kit.getByTestId('motion-project-toggle').click()
+  await toggleProjectPanel(kit)
   await kit.getByTestId('motion-project-panel').waitFor()
   const row = kit.getByTestId(`motion-item-${image.id}`)
   step('the panel lists the picture with its size', (await row.textContent()).includes('64 × 48'), await row.textContent())
@@ -341,10 +342,10 @@ try {
   step('and back again', (await activeComp()) === comp1)
 
   // 10. The panel closes and opens again; its state lasts the session.
-  await kit.getByTestId('motion-project-toggle').click()
+  await toggleProjectPanel(kit)
   await until(async () => (await kit.getByTestId('motion-project-panel').count()) === 0)
-  step('the top-bar button hides the panel', (await kit.getByTestId('motion-project-panel').count()) === 0)
-  await kit.getByTestId('motion-project-toggle').click()
+  step('View ▸ Project Panel hides the panel', (await kit.getByTestId('motion-project-panel').count()) === 0)
+  await toggleProjectPanel(kit)
   await kit.getByTestId('motion-project-panel').waitFor()
   const edge = await kit.getByTestId('motion-project-edge').boundingBox()
   const width = (await kit.getByTestId('motion-project-panel').boundingBox()).width
@@ -433,7 +434,7 @@ try {
 
   // 13. Export (the shared export dialog): the work area at half size to an MP4 beside the project.
   await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.workArea', params: { start: 1, end: 2 } }], false))
-  await kit.getByTestId('motion-export').click()
+  await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog').waitFor()
   step('the top-bar button opens the Export dialog', (await kit.getByTestId('motion-export-dialog').textContent()).includes('工作区域'))
   await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
@@ -472,7 +473,7 @@ try {
   const movies = () => page.evaluate(() => [...window.devHost.files.keys()].filter((name) => /\.(mp4|webm|gif)$/.test(name)))
   step('Cancel after Stop closes the dialog without writing a file', (await movies()).length === 0)
 
-  await kit.getByTestId('motion-export').click()
+  await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
   await kit.getByTestId('motion-export-dialog-scope-comp').click()
   await kit.getByTestId('motion-export-dialog-field-scale-1').click()
@@ -485,7 +486,7 @@ try {
   await kit.getByTestId('motion-export-dialog').waitFor({ state: 'hidden' })
   step('the next Escape closes the stopped dialog without writing a file', (await movies()).length === 0)
 
-  await kit.getByTestId('motion-export').click()
+  await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
   await kit.getByTestId('motion-export-dialog-scope-workArea').click()
   if (!(await kit.getByTestId('motion-export-dialog-field-scale-custom-input').count())) await kit.locator('button[data-testid="motion-export-dialog-field-scale-custom"]').click()
@@ -501,7 +502,7 @@ try {
   step('Export writes an MP4 beside the project', movie?.name === 'Comp 1.mp4' && movie.size > 1000, JSON.stringify(movie))
   await until(async () => (await kit.getByTestId('motion-export-dialog').count()) === 0, 50)
   step('says which file it wrote, and closes', (await kit.locator('.kui-toast').allTextContents()).some((text) => text.includes('Comp 1.mp4')) && (await kit.getByTestId('motion-export-dialog').count()) === 0)
-  await kit.getByTestId('motion-export').click()
+  await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog').waitFor()
   await page.keyboard.press('Escape')
   await until(async () => (await kit.getByTestId('motion-export-dialog').count()) === 0, 30)

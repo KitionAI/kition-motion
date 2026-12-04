@@ -94,7 +94,7 @@ const SEGMENTS = [
     const tools = await Promise.all(EDITING_TOOLS.map(async (id) => [id, await kit.getByTestId(`motion-tool-${id}`).count()]))
     h.step('no editing tool on the rail', tools.every(([, count]) => count === 0), JSON.stringify(tools))
     // The Project panel lists the items with nothing that adds, renames or deletes.
-    await kit.getByTestId('motion-project-toggle').click()
+    await h.toggleProjectPanel()
     await kit.getByTestId('motion-project-list').waitFor()
     h.step('the Project panel has no Import, New Folder or New Composition', (await Promise.all(['import', 'new-folder', 'new-comp'].map((id) => kit.getByTestId(`motion-project-${id}`).count()))).every((count) => count === 0))
     await kit.getByTestId('motion-item-1').click({ button: 'right' })

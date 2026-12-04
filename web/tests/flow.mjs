@@ -3,6 +3,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
+import { openExportDialog } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1', watch: null }, logLevel: 'error' })
@@ -12,6 +13,8 @@ const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 await delayEngineReplies(context)
 if (which === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+// The editor's autosave off: this test saves with Save and counts the host's versions.
+await context.addInitScript(() => window.localStorage.setItem('kit.motion.autosave', 'off'))
 const page = await context.newPage()
 const errors = []
 let failures = 0
@@ -63,7 +66,7 @@ try {
   await until(async () => (await details()).info.layers.length === 4)
   step('adds a text layer', (await details()).info.layers.length === 4)
   // Export opens its dialog; Export with its settings (the whole composition, MP4) writes the movie.
-  await kit.getByTestId('motion-export').click()
+  await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
   await kit.getByTestId('motion-export-dialog-export').click()
   await until(async () => (await page.evaluate(() => [...window.devHost.files.keys()])).some((name) => name.endsWith('.mp4')), 600)

@@ -54,7 +54,7 @@ try {
   await h.until(async () => (await byName('green.png')) != null)
   const red = (await byName('red.png')).id
   const green = (await byName('green.png')).id
-  await kit.getByTestId('motion-project-toggle').click()
+  await h.toggleProjectPanel()
   await kit.getByTestId('motion-project-panel').waitFor()
 
   // 1. New Folder from the panel's header: named for renaming at once; Enter keeps the name typed.

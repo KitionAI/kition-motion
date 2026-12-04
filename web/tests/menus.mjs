@@ -85,7 +85,8 @@ async function snapshot({ page, kit }) {
   const files = await page.evaluate(() => [...window.devHost.files.keys()].sort().join(' '))
   const view = `${await kit.getByTestId('motion-workspace').getAttribute('data-view')} ${await kit.getByTestId('motion-workspace').getAttribute('data-overlays')} ${await kit.getByTestId('motion-workspace').getAttribute('data-resolution')} ${await kit.getByTestId('motion-workspace').getAttribute('data-align-to')} ${await kit.getByTestId('motion-workspace').getAttribute('data-roi')} ${await kit.getByTestId('motion-workspace').getAttribute('data-skip-frames')} cache:${Number(await kit.getByTestId('motion-workspace').getAttribute('data-cached')) > 0} ${await kit.getByTestId('motion-workspace').getAttribute('data-view3d')} ahead:${await kit.getByTestId('motion-workspace').getAttribute('data-cache-ahead')} two:${await kit.getByTestId('motion-workspace').getAttribute('data-two-views')}`
   const play = await kit.getByTestId('motion-play').getAttribute('aria-label')
-  const render = `${await kit.getByTestId('motion-export').getAttribute('aria-label')} ${await kit.getByTestId('motion-export').isDisabled()}`
+  // Whether an export runs (its dialog and progress): the top bar has no Export button to read any more.
+  const render = `${await kit.getByTestId('motion-export-dialog').count()} ${await kit.getByTestId('motion-export-dialog-progress').count()}`
   const d = inspected.details ?? {}
   const layers = (d.info?.layers ?? []).map((layer) => `${layer.id}:${layer.name}:${layer.selected}:${JSON.stringify(layer.switches)}`).join('|')
   const find = await kit.getByTestId('motion-find-bar').count()
@@ -182,7 +183,9 @@ async function click({ page, kit }, leaf) {
 }
 
 const undo = async ({ kit, page }) => {
-  await kit.getByTestId('motion-undo').click()
+  // Edit ▸ Undo (the top bar has no Undo button).
+  await kit.getByTestId('motion-menu-Edit').click()
+  await kit.locator('[role=menu] [data-testid="motion-cmd-edit.undo"]').first().click()
   await page.waitForTimeout(500)
 }
 
@@ -480,8 +483,10 @@ try {
         return list
       })()).map((effect) => effect.name),
     )
-    const english = leaves.filter((leaf) => !CJK.test(leaf.label) && !effectNames.has(leaf.label))
-    step(`${state}: every label is in Chinese (effect names excepted)`, english.length === 0, english.map((leaf) => leaf.path.join(' › ')).slice(0, 12).join('; '))
+    // File ▸ Export ▸ is the SDK's shared row per export format, named by the format (MP4 (H.264)…, PNG…).
+    const formatRow = (leaf) => leaf.path.length === 3 && leaf.path[0] === '文件' && leaf.path[1] === '导出' && /^[A-Za-z0-9.（）() ]+…$/.test(leaf.label)
+    const english = leaves.filter((leaf) => !CJK.test(leaf.label) && !effectNames.has(leaf.label) && !formatRow(leaf))
+    step(`${state}: every label is in Chinese (effect and format names excepted)`, english.length === 0, english.map((leaf) => leaf.path.join(' › ')).slice(0, 12).join('; '))
     const enabled = leaves.filter((leaf) => leaf.kind === 'leaf' && !leaf.disabled)
     const effects = enabled.filter((leaf) => leaf.testid?.startsWith('motion-control-effect:'))
     const others = enabled.filter((leaf) => !effects.includes(leaf))

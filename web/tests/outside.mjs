@@ -13,6 +13,8 @@ const PATH = 'Sample.kmotion'
 const SCHEMA = parseSchema(readFileSync(new URL('../../crates/kdm/kdm-model/model/schema.json', import.meta.url), 'utf8'))
 
 const h = await start(process.argv[2] ?? 'chromium')
+// The editor's autosave off: this test counts the host's saved versions (Save, Save a Copy).
+await h.autosaveOff()
 const { page, kit, step, until } = h
 
 const version = () => page.evaluate((path) => window.devHost.files.get(path).version, PATH)

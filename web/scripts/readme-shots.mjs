@@ -86,7 +86,11 @@ const report = await takeShots({
       name: 'see-4',
       steps: async (page, { kit }) => {
         await seek(page, kit, 0.8)
-        await kit.getByTestId('motion-export').click()
+        // File ▸ Export ▸ More Export Options… (in Classic the File tab opens the File menu).
+        const file = kit.getByTestId('motion-menu-File')
+        await ((await file.count()) ? file : kit.getByTestId('ribbon-tab-File')).click()
+        await kit.getByTestId('motion-file-export-menu').hover()
+        await kit.getByTestId('motion-file-export-more').click()
         await kit.getByTestId('motion-export-dialog-format').selectOption('mp4')
         await kit.getByTestId('motion-export-dialog-export').click()
         await page.waitForFunction(() => [...window.devHost.files.keys()].some((name) => name.endsWith('.mp4')), null, { timeout: 120_000 })

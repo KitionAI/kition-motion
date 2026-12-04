@@ -158,7 +158,7 @@ try {
   h.step('the panel’s buttons are back', (await kit.getByTestId(`motion-queue-item-${first.id}-remove`).isEnabled()))
 
   // 8. From the Project panel: a composition's menu adds a job.
-  await kit.getByTestId('motion-project-toggle').click()
+  await h.toggleProjectPanel()
   await kit.getByTestId(`motion-item-${comp.id}`).click({ button: 'right' })
   await kit.getByTestId('motion-item-menu-queue').click()
   await h.until(async () => (await jobs()).length === 3)

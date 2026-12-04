@@ -6,10 +6,12 @@
 // node tests/common.mjs [chromium|webkit]; prints PASS or FAIL per step, exits 1 on any FAIL.
 import { readFileSync } from 'node:fs'
 import { checkCommonEditor } from '@kition/sdk/dev-host/common-smoke'
-import { start } from './harness.mjs'
+import { openExportDialog, start } from './harness.mjs'
 
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))
 const h = await start(process.argv[2] ?? 'chromium')
+// The editor's autosave off: this test counts the host's saved versions (Save, Save a Copy).
+await h.autosaveOff()
 const { page, kit } = h
 
 try {
@@ -55,7 +57,7 @@ try {
 
   // 4. Export (CM-F7, CM-F12): Lottie JSON from the shared dialog, beside the project.
   const before = await page.evaluate(() => [...window.devHost.files.keys()])
-  await kit.getByTestId('motion-export').click()
+  await openExportDialog(kit)
   const dialog = kit.getByTestId('motion-export-dialog')
   h.step('the top-bar button opens the export dialog', await h.until(async () => (await dialog.count()) === 1))
   const queueButton = kit.getByTestId('motion-export-queue')

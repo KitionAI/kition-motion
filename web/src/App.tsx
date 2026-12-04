@@ -1,7 +1,6 @@
 import { MotionCollaboration } from './MotionCollaboration'
 import { useMotionLeases } from './collaboration'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
-import { PanelLeftIcon } from '@kition/tessera/icons/react'
 import {
   Button,
   EditorFrame,
@@ -1652,14 +1651,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       <EditorFrame
         tabs={tabs}
         defaultTab="home"
-        actions={
-          <>
-            <Button variant="ghost" className="motion-toggle" aria-pressed={project.open} onClick={project.toggle} title={t('project.toggle')} data-testid="motion-project-toggle">
-              <PanelLeftIcon size={14} aria-hidden="true" />
-              {t('project.title')}
-            </Button>
-          </>
-        }
+        autosave={!host.readOnly}
         sidebar={
           state && (project.open || queueOpen) ? (
             <div className="motion-sidebar" style={{ width: project.width }}>

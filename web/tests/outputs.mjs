@@ -3,7 +3,7 @@
 // own (a numbered file per frame), a JPEG sequence, the sound alone as WAV and the current frame
 // as one PNG; a Render Queue job writes a PNG sequence too. Results are read from the host's
 // files. Prints PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { openExportDialog, start } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -18,7 +18,7 @@ const dialog = () => kit.getByTestId('motion-export-dialog')
 
 /** File ▸ Export… with `format` and `scope`, the rest set by `fill`, exported; waits for the dialog to close. */
 async function exportAs(format, scope, fill = async () => {}) {
-  await kit.getByTestId('motion-export').click()
+  await openExportDialog(kit)
   await dialog().waitFor()
   await kit.getByTestId('motion-export-dialog-format').selectOption(format)
   if (scope) await kit.getByTestId(`motion-export-dialog-scope-${scope}`).click()
@@ -41,7 +41,7 @@ try {
   const frames = Math.round(comp.duration * comp.frameRate)
 
   // 1. A PNG sequence with transparency, into a folder of its own.
-  await kit.getByTestId('motion-export').click()
+  await openExportDialog(kit)
   await dialog().waitFor()
   const formats = await kit.getByTestId('motion-export-dialog-format').locator('option').allTextContents()
   h.step('Export offers PNG, JPEG and WAV, in Chinese', ['PNG', 'JPEG', 'WAV（只有声音）'].every((label) => formats.includes(label)), formats.join(' | '))
