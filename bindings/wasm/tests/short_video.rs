@@ -128,7 +128,10 @@ fn short_video_goldens() {
     assert!((0.05..0.6).contains(&peak), "score peak {peak}");
     let movie = doc.render_movie("storyboard.mp4", &json!({"format":"mp4"})).unwrap();
     assert!(movie.windows(4).any(|w| w == b"avc1") && movie.windows(4).any(|w| w == b"mp4a"));
-    let file = folder.join("storyboard.mp4");
+    // The movie is compared byte for byte. Linux's libm rounds a few pixels differently from
+    // macOS's (at most a few grey levels on a handful of pixels per frame), so Linux has its own
+    // reference render; like `LIBM_VARIANTS` in the effects' `sim_expected.rs`.
+    let file = folder.join(if cfg!(target_os = "linux") { "storyboard.linux.mp4" } else { "storyboard.mp4" });
     if write {
         fs::write(&file, &movie).unwrap();
     }
