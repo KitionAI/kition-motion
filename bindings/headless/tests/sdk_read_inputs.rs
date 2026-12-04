@@ -27,6 +27,26 @@ async fn stale(setup: &[(&str, Value)], change: impl FnOnce(&std::path::Path), s
     answer
 }
 
+/// [`stale`] with `step` made from the id of the layer `setup` made, as the fixture's own session
+/// minted it (a session mints new ids in its replica's own range: they are read, not foretold).
+async fn stale_on(setup: &[(&str, Value)], change: impl FnOnce(&std::path::Path), step: impl FnOnce(u64) -> Value) -> Result<Value, Value> {
+    let f = Fixture::new(2);
+    let before = layers_on_disk(&f.file());
+    let steps: Vec<Value> = setup.iter().map(|(command, params)| json!({"command":command,"params":params})).collect();
+    f.ok("run", json!({"steps":steps})).await;
+    let made = layers_on_disk(&f.file()).into_iter().find(|id| !before.contains(id)).expect("the setup made a layer");
+    let step = step(made);
+    let (_, _, basis) = f.inspect().await;
+    change(&f.file());
+    let saved = std::fs::read(f.file()).unwrap();
+    let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
+    if answer.is_err() {
+        assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+    }
+    f.shutdown().await;
+    answer
+}
+
 fn conflict(answer: Result<Value, Value>, what: &str) {
     let refused = answer.expect_err(what);
     assert_eq!(refused["error"]["code"], "conflict", "{what}: {}", refused["error"]);
@@ -127,18 +147,14 @@ async fn other_layers_a_step_reads_refuse_and_others_apply() {
     assert!(renamed.is_ok(), "{renamed:?}");
     // A null parented to the top solid: parenting the bottom solid to the null keeps it in place
     // through the null's parent's transform.
-    let mut doc = MotionDocument::open(FILE, &project(2)).unwrap();
-    let parent_null = doc.execute("layer.newNull", json!({"name":"Null"})).unwrap()["layer"].as_u64().unwrap();
-    let setup = [("layer.newNull", json!({"name":"Null"})), ("layer.setParent", json!({"layers":[parent_null],"parent":ids[0]}))];
-    let parent = json!({"command":"layer.setParent","params":{"layers":[ids[1]],"parent":parent_null}});
-    let moved = stale(
-        &setup,
-        |file| drop(colleague(file, &[("prop.set", json!({"layer":ids[0],"path":"transform/position","value":[10,20]}))])),
-        parent.clone(),
-    )
-    .await;
+    // The null is the agent's selection once made: `layer.setParent` without `layers` parents it.
+    let setup = [("layer.newNull", json!({"name":"Null"})), ("layer.setParent", json!({"parent":ids[0]}))];
+    let parent = |parent_null: u64| json!({"command":"layer.setParent","params":{"layers":[ids[1]],"parent":parent_null}});
+    let moved =
+        stale_on(&setup, |file| drop(colleague(file, &[("prop.set", json!({"layer":ids[0],"path":"transform/position","value":[10,20]}))])), parent)
+            .await;
     conflict(moved, "the new parent's parent moved");
-    let renamed = stale(&setup, |file| drop(colleague(file, &[("layer.rename", json!({"layer":ids[0],"name":"Other"}))])), parent).await;
+    let renamed = stale_on(&setup, |file| drop(colleague(file, &[("layer.rename", json!({"layer":ids[0],"name":"Other"}))])), parent).await;
     assert!(renamed.is_ok(), "{renamed:?}");
 }
 
@@ -151,14 +167,11 @@ fn opacity_of(layer: u64) -> impl FnOnce(&std::path::Path) {
 #[tokio::test]
 async fn names_and_the_active_camera_a_step_finds_refuse_and_others_apply() {
     let (ids, _) = solids();
-    let mut doc = MotionDocument::open(FILE, &project(2)).unwrap();
-    let camera = doc.execute("layer.newCamera", json!({"name":"Cam"})).unwrap()["layer"].as_u64().unwrap();
     let setup = [("layer.newCamera", json!({"name":"Cam"}))];
-    let orbit = json!({"command":"camera.orbitNull","params":{"layer":camera}});
-    let taken =
-        stale(&setup, |file| drop(colleague(file, &[("layer.rename", json!({"layer":ids[1],"name":"Cam Orbit Null"}))])), orbit.clone()).await;
+    let orbit = |camera: u64| json!({"command":"camera.orbitNull","params":{"layer":camera}});
+    let taken = stale_on(&setup, |file| drop(colleague(file, &[("layer.rename", json!({"layer":ids[1],"name":"Cam Orbit Null"}))])), orbit).await;
     conflict(taken, "the null's name was taken");
-    let faded = stale(&setup, opacity_of(ids[1]), orbit).await;
+    let faded = stale_on(&setup, opacity_of(ids[1]), orbit).await;
     assert!(faded.is_ok(), "{faded:?}");
     for command in ["view.reset3DView", "view.lookAtAll"] {
         let step = json!({"command":command,"params":{}});

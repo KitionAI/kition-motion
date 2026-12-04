@@ -41,6 +41,26 @@ async fn stale(setup: &[(&str, Value)], change: impl FnOnce(&std::path::Path), s
     answer
 }
 
+/// [`stale`] with `step` made from the id of the layer `setup` made, as the fixture's own session
+/// minted it (a session mints new ids in its replica's own range: they are read, not foretold).
+async fn stale_on(setup: &[(&str, Value)], change: impl FnOnce(&std::path::Path), step: impl FnOnce(u64) -> Value) -> Result<Value, Value> {
+    let f = Fixture::new(2);
+    let before = layers_on_disk(&f.file());
+    let steps: Vec<Value> = setup.iter().map(|(command, params)| json!({"command":command,"params":params})).collect();
+    f.ok("run", json!({"steps":steps})).await;
+    let made = layers_on_disk(&f.file()).into_iter().find(|id| !before.contains(id)).expect("the setup made a layer");
+    let step = step(made);
+    let (_, _, basis) = f.inspect().await;
+    change(&f.file());
+    let saved = std::fs::read(f.file()).unwrap();
+    let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
+    if answer.is_err() {
+        assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+    }
+    f.shutdown().await;
+    answer
+}
+
 fn ids() -> (Vec<u8>, u64, u64) {
     let bytes = project(2);
     let solid = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
@@ -77,33 +97,27 @@ async fn effect_point_defaults_hold_the_source_size_and_the_frame_only_for_a_zer
 #[tokio::test]
 async fn an_effect_on_a_text_layer_holds_the_frame_it_is_sized_by() {
     // Text has no source item: effect_bounds falls back to the composition's frame.
-    let mut doc = MotionDocument::open(FILE, &project(2)).unwrap();
-    let text = doc.execute("layer.newText", json!({"text":"Title"})).unwrap()["layer"].as_u64().unwrap();
     let setup = [("layer.newText", json!({"text":"Title"}))];
-    let step = json!({"command":"effect.apply","params":{"effect":"Gradient Ramp","layers":[text]}});
-    let reframed = stale(&setup, |file| rewrite(file, |project| project["items"][COMP]["kind"]["width"] = json!(640)), step.clone()).await;
+    let step = |text: u64| json!({"command":"effect.apply","params":{"effect":"Gradient Ramp","layers":[text]}});
+    let reframed = stale_on(&setup, |file| rewrite(file, |project| project["items"][COMP]["kind"]["width"] = json!(640)), step).await;
     assert_eq!(reframed.expect_err("text effects are sized by the frame")["error"]["code"], "conflict");
-    let renamed = stale(&setup, |file| rewrite(file, |project| project["items"][COMP]["name"] = json!("Other")), step).await;
+    let renamed = stale_on(&setup, |file| rewrite(file, |project| project["items"][COMP]["name"] = json!("Other")), step).await;
     assert!(renamed.is_ok(), "{renamed:?}");
 }
 
 #[tokio::test]
 async fn a_camera_tool_on_a_named_camera_does_not_hold_the_frame_but_the_active_camera_holds_the_stack_above() {
-    let mut doc = MotionDocument::open(FILE, &project(2)).unwrap();
-    let camera = doc.execute("layer.newCamera", json!({"name":"Camera"})).unwrap()["layer"].as_u64().unwrap();
     let setup = [("layer.newCamera", json!({"name":"Camera"}))];
     for (command, params) in
         [("camera.orbit", json!({"dx":10,"dy":5})), ("camera.pan", json!({"dx":10,"dy":5})), ("camera.dolly", json!({"amount":20}))]
     {
-        let mut named = params.clone();
-        named["layer"] = json!(camera);
+        let named = |camera: u64| {
+            let mut named = params.clone();
+            named["layer"] = json!(camera);
+            json!({"command":command,"params":named})
+        };
         // The frame enters only as a fallback for a camera without a Position.
-        let reframed = stale(
-            &setup,
-            |file| rewrite(file, |project| project["items"][COMP]["kind"]["width"] = json!(640)),
-            json!({"command":command,"params":named}),
-        )
-        .await;
+        let reframed = stale_on(&setup, |file| rewrite(file, |project| project["items"][COMP]["kind"]["width"] = json!(640)), named).await;
         assert!(reframed.is_ok(), "{command}: {reframed:?}");
         // Without `layer`, the active camera is the topmost video-enabled one: another camera
         // switched on above it would be moved instead.

@@ -24,8 +24,21 @@ pub fn kit() -> &'static KitDefinition {
 }
 
 /// A 320 x 180, 30 fps, 10 s comp `Main` holding `layers` solids, `L0` at the bottom up to
-/// `L<layers-1>` at the top (each new solid goes on top).
+/// `L<layers-1>` at the top (each new solid goes on top). Made once per size and test process: a
+/// new document mints its ids in its replica's own range, so every call answers the same file
+/// (the same document, the same ids).
 pub fn project(layers: usize) -> Vec<u8> {
+    static MADE: std::sync::Mutex<Vec<(usize, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
+    let mut made = MADE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, bytes)) = made.iter().find(|(size, _)| *size == layers) {
+        return bytes.clone();
+    }
+    let bytes = make_project(layers);
+    made.push((layers, bytes.clone()));
+    bytes
+}
+
+fn make_project(layers: usize) -> Vec<u8> {
     let mut doc = MotionDocument::create(FILE, 320, 180).unwrap();
     doc.execute("comp.settings", json!({ "duration": 10, "name": "Main" })).unwrap();
     for n in 0..layers {
