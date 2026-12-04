@@ -168,3 +168,27 @@ fn analysis_reads_replaced_movie_bytes_at_the_same_workspace_path() {
     assert!(edit.execute("footage.analyze", json!({"file":"same.mp4","footage":1})).is_err());
     std::fs::remove_file(dir.join("same.mp4")).unwrap();
 }
+
+/// The native kit measures stable takes for the montage it is about to hand to the editor, so the
+/// editor does not decode the frames again. The request must pass the command's own schema.
+#[test]
+fn analysis_hands_stable_takes_for_a_montage_to_the_editor() {
+    workspace();
+    let mut native = MotionDocument::create("native.kmotion", 180, 320).unwrap();
+    let full = native.execute("footage.analyze", json!({"footage": "source.mp4", "full": true, "montageDuration": 6, "comp": 1})).unwrap();
+    let stable = &full["analysis"]["stable"];
+    assert_eq!(stable["duration"], 6.0, "{stable}");
+    let visible = stable["visible"].as_f64().unwrap();
+    assert!((visible - (180. / 320.) / (16. / 9.)).abs() < 1e-6, "framed for the portrait comp: {visible}");
+    assert!(!stable["windows"].as_array().unwrap().is_empty(), "{stable}");
+
+    let montage = |analysis: Option<&Value>| {
+        let mut doc = MotionDocument::create("edit.kmotion", 180, 320).unwrap();
+        let mut params = json!({"footage": "source.mp4", "duration": 6});
+        if let Some(analysis) = analysis {
+            params["analysis"] = analysis.clone();
+        }
+        cuts(&doc.execute("video.montage", params).unwrap())
+    };
+    assert_eq!(montage(Some(&full["analysis"])), montage(None), "the handed-off takes give the same edit");
+}

@@ -1842,7 +1842,7 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "footage.analyze",
             "Analyze Footage",
-            "{footage?: path | item id, file?: path, compact?: bool, full?: bool, analysis?: object}",
+            "{comp?, footage?: path | item id, file?: path, compact?: bool, full?: bool, montageDuration?: seconds, analysis?: object}",
             analyze
         ),
         cmd!(
