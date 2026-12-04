@@ -137,9 +137,7 @@
       "Layer",
       "Effect",
       "Animation",
-      "View",
-      "Window",
-      "Help"
+      "View"
     ],
     "layout": "timeline",
     "keys": [
