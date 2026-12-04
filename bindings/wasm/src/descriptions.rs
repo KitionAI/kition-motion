@@ -463,7 +463,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "file.importVanishingPoint" => "Import an exported preset (renamed if the name is taken) and activate it.",
         "file.incrementAndSave" => {
-            "Saves the project as a new numbered file next to the current one (Intro.aep → Intro 2.aep) and continues in it. Fails if the project was never saved."
+            "Saves the project as a new numbered file next to the current one (Intro.kmotion → Intro 2.kmotion) and continues in it. Fails if the project was never saved."
         }
         "file.installScript" => {
             "Copies the script at `path` (.jsx or .js) into the Scripts folder so it appears in File › Scripts; it does not run it. Run scripts with file.runScript."

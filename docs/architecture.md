@@ -589,6 +589,8 @@ JSON parsing is now the bulk of open), and rendering 5,000-layer comps faster.
 
 A host opens the saved project together with its KDM snapshot, then starts ordered editing at the checkpoint sequence. Motion uses the SDK document macro for the Wasm live members and its own session bridge for ordered imports. The SDK announces `live-editing` when the open engine and host support it. A matching file and snapshot keep their version and bytes. A late editor can immediately submit against that checkpoint.
 
+The headless `kition-motion` serves the same live members (`model.liveStart`, `model.liveExport`, `model.liveReceive`, `model.liveAccept`, listed in `kit.json` `headless.features`), so a host that archives a session replays its ordered changes onto the last saved snapshot and saves the project. Motion keeps no comment threads yet: a marker's comment is the marker's own text, not a review comment.
+
 | Edit | Lease and lifetime |
 |---|---|
 | Transform, resize, effects, masks, text styling, timing and layer name | The layer's durable object ID in its composition, for the command, edit field or gesture. A layer also holds its property container. |
