@@ -131,8 +131,39 @@ fn sort_run(files: &mut Vec<String>, alphabetical: bool) {
 fn run_files(services: &dyn Services, path: &str, alphabetical: bool) -> Vec<String> {
     let Some(key) = run_key(path, alphabetical) else { return vec![] };
     let mut files: Vec<String> = services.list_dir(&key.0).into_iter().filter(|p| run_key(p, alphabetical).as_ref() == Some(&key)).collect();
+    if files.is_empty() && !alphabetical {
+        files = probe_run(services, path);
+    }
     sort_run(&mut files, alphabetical);
     files
+}
+
+/// The most frames a run found by probing may have.
+const MAX_PROBED_FRAMES: u64 = 100_000;
+
+/// A run found without listing its folder (a host that lends files but lists no folders, as a
+/// kit's host does): from `path`'s frame number, the numbered files that exist next to it, down
+/// and up until the first missing number, with the same digits (`shot_0001.png`,
+/// `shot_0002.png`, …).
+fn probe_run(services: &dyn Services, path: &str) -> Vec<String> {
+    let name = file_name(path);
+    let dir = path.get(..path.len() - name.len()).unwrap_or("");
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) => (stem, format!(".{ext}")),
+        None => (name.as_str(), String::new()),
+    };
+    let Some((prefix, digits)) = split_frame_number(stem) else { return vec![] };
+    let Ok(number) = digits.parse::<u64>() else { return vec![] };
+    let width = digits.len();
+    let at = |n: u64| format!("{dir}{prefix}{n:0width$}{ext}");
+    let (mut first, mut last) = (number, number);
+    while first > 0 && number - first < MAX_PROBED_FRAMES && services.exists(&at(first - 1)) {
+        first -= 1;
+    }
+    while last - first < MAX_PROBED_FRAMES && services.exists(&at(last + 1)) {
+        last += 1;
+    }
+    (first..=last).map(at).collect()
 }
 
 /// What importing `paths` makes, in the order picked: folders become their importable files,
@@ -273,6 +304,41 @@ mod tests {
         fn is_dir(&self, path: &str) -> bool {
             self.0.iter().any(|p| folder(p) == path)
         }
+    }
+
+    /// A host that lends files but lists no folders.
+    struct Lent(Vec<&'static str>);
+    impl Services for Lent {
+        fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
+            Err(std::io::Error::other(path.to_string()))
+        }
+        fn write_file(&self, _: &str, _: &[u8]) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn exists(&self, path: &str) -> bool {
+            self.0.contains(&path)
+        }
+        fn list_dir(&self, _: &str) -> Vec<String> {
+            vec![]
+        }
+        fn is_dir(&self, _: &str) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_run_is_found_by_probing_when_the_folder_cannot_be_listed() {
+        let lent = Lent(vec!["../f/shot_0001.png", "../f/shot_0002.png", "../f/shot_0003.png", "../f/shot_0005.png", "../f/one 2.png"]);
+        let on = SequenceOptions::default();
+        assert_eq!(
+            group(&lent, &strs(&["../f/shot_0002.png"]), on),
+            [Source::Sequence { files: strs(&["../f/shot_0001.png", "../f/shot_0002.png", "../f/shot_0003.png"]), alphabetical: false }]
+        );
+        assert_eq!(group(&lent, &strs(&["../f/one 2.png"]), on), [Source::File("../f/one 2.png".into())]);
+        assert_eq!(
+            group(&lent, &strs(&["../f/shot_0002.png"]), SequenceOptions::for_import(&serde_json::json!({"sequence": false}))),
+            [Source::File("../f/shot_0002.png".into())]
+        );
     }
 
     fn strs(v: &[&str]) -> Vec<String> {
