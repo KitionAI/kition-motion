@@ -11,14 +11,14 @@ publish = false
 workspace = true
 
 [dependencies]
+kition-container = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
 kition-motion-time = { workspace = true }
 kition-motion-keyframe = { workspace = true }
 kition-motion-project = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
-zip = { workspace = true }
 
 [dev-dependencies]
+zip = { workspace = true }
 kition-motion-color = { workspace = true }

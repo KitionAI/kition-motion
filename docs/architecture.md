@@ -136,7 +136,7 @@ Everything animatable is a `Property` in the layer's `PropGroup` tree, addressed
 text animators and shape contents are groups in the same tree.
 
 A project file (`.kmotion`, `application/vnd.kition.motion+zip`) is a ZIP container
-(`kdm_model::container`, the layout kition-board's `.kboard` has): a stored `mimetype` entry
+(the Kition document file of kition-sdk's `KitModel` M25 to M27, read and written by kition-sdk's `kition-container` through `kdm_model::container`): a stored `mimetype` entry
 first, `meta.json` (the format and its version, the kit, the KDM and schema versions and the
 project's document id) and `content.json`, the project's KDM content (kition-sdk data model 7.4:
 the `kit.motion` replica's state with its document id and object ids, no history). Opening a file

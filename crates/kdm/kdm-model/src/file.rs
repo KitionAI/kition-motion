@@ -19,8 +19,7 @@ use kition_motion_project::Project;
 use crate::container::{self, Container, ContainerError, Meta};
 use crate::{MotionModel, MotionSession, read_document};
 
-/// The kit `meta.json` names.
-pub const KIT: &str = "kit.motion";
+pub use crate::container::KIT;
 
 /// What a project's file holds besides its content.
 #[derive(Clone, Debug, Default, PartialEq)]
