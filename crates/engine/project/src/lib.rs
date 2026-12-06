@@ -11,6 +11,7 @@ pub mod props;
 pub mod render_queue;
 pub mod render_templates;
 pub mod sequence;
+pub mod stored;
 pub mod styles;
 pub mod template_props;
 pub mod tracking;
@@ -949,6 +950,9 @@ pub enum AlphaMode {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Footage {
+    /// The footage's file, by its path relative to the project; stored as a `media` link
+    /// ([`stored`]), left out when empty.
+    #[serde(rename = "file", default, skip_serializing_if = "String::is_empty", with = "stored::media_link")]
     pub path: String,
     pub kind: FootageKind,
     pub width: u32,
@@ -970,8 +974,8 @@ pub struct Footage {
     pub codec: String,
     #[serde(default)]
     pub missing: bool,
-    /// Image sequence files (when kind = Sequence).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Image sequence files (when kind = Sequence), each stored as a `media` link ([`stored`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty", with = "stored::media_links")]
     pub sequence: Vec<String>,
     /// Colour profile (from the file's metadata, or Interpret Footage). `None` = sRGB.
     #[serde(default, skip_serializing_if = "Option::is_none")]

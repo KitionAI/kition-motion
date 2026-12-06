@@ -1,0 +1,97 @@
+//! The JSON forms of the values whose stored shape differs from their Rust shape (kition-sdk
+//! `KitModel` M28, M29; `KitLinks` LR-S1). Every other type's JSON follows from its serde
+//! attributes: lower camelCase member names and words, a `kind` member naming the shape of a value
+//! that has several, no `null` (an unset member is left out). The same JSON is what the `.kmotion`
+//! content holds, what commands take and answer and what the editor reads: one value has one JSON
+//! form. The interchange and export formats (Lottie, SVG, PSD, the timeline interchange, the
+//! render pipeline) are written from the Rust values, not from this JSON.
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+/// A stored link (KitLinks LR-S1, kition-sdk's `kdm.Link`): `{"kind":"media","target":{"path":…}}`.
+#[derive(Serialize, Deserialize)]
+struct Link {
+    kind: String,
+    target: Target,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Target {
+    path: String,
+}
+
+fn media(path: &str) -> Link {
+    Link { kind: "media".to_owned(), target: Target { path: path.to_owned() } }
+}
+
+fn path_of<E: serde::de::Error>(link: Link) -> Result<String, E> {
+    if link.kind != "media" {
+        return Err(E::custom(format!("a `{}` link where a `media` link is stored", link.kind)));
+    }
+    Ok(link.target.path)
+}
+
+/// A footage file of the workspace (a movie, a still, a sound, a 3D model, a data file), by its
+/// path relative to the project: a `media` link. An empty path (no file) is left out
+/// (`skip_serializing_if = "String::is_empty"`).
+pub(crate) mod media_link {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(path: &str, s: S) -> Result<S::Ok, S::Error> {
+        media(path).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+        path_of(Link::deserialize(d)?)
+    }
+}
+
+/// The frames of an image sequence, in play order: one `media` link per frame file. A list rather
+/// than a pattern, because a sequence imported in alphabetical order, or with gaps in its numbering,
+/// names files no pattern and count describe, and the host's link index counts each frame.
+pub(crate) mod media_links {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(paths: &[String], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(paths.iter().map(|path| media(path)))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+        Vec::<Link>::deserialize(d)?.into_iter().map(path_of).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::{Footage, FootageKind};
+
+    /// A footage item's file and an image sequence's frames are stored links of kind `media`; a
+    /// footage item without a file has no `file` member.
+    #[test]
+    fn footage_files_are_stored_as_media_links() {
+        let footage = Footage {
+            path: "shots/fx_0001.png".into(),
+            kind: FootageKind::Sequence,
+            sequence: vec!["shots/fx_0001.png".into(), "shots/fx_0002.png".into()],
+            ..Footage::default()
+        };
+        let stored = serde_json::to_value(&footage).unwrap();
+        assert_eq!(stored["file"], json!({ "kind": "media", "target": { "path": "shots/fx_0001.png" } }));
+        assert_eq!(
+            stored["sequence"],
+            json!([
+                { "kind": "media", "target": { "path": "shots/fx_0001.png" } },
+                { "kind": "media", "target": { "path": "shots/fx_0002.png" } }
+            ])
+        );
+        assert_eq!(serde_json::from_value::<Footage>(stored).unwrap(), footage);
+        let none = serde_json::to_value(Footage::default()).unwrap();
+        assert!(none.get("file").is_none() && none.get("path").is_none(), "{none}");
+        assert_eq!(serde_json::from_value::<Footage>(none).unwrap().path, "");
+        let mut other = serde_json::to_value(&footage).unwrap();
+        other["file"]["kind"] = json!("embed");
+        assert!(serde_json::from_value::<Footage>(other).is_err(), "a footage file is a media link");
+    }
+}

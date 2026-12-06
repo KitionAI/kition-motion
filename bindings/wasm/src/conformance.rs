@@ -47,11 +47,14 @@ fn fixture(code: &str) -> MotionDocument {
     match code {
         "motion.missing-footage" => {
             let id = ItemId(document.session.project.next_id + 1000);
-            let footage: kition_motion_project::Footage = serde_json::from_value(json!({
-                "path": "clips/beach.mp4", "kind": "Video", "width": 320, "height": 180, "pixel_aspect": 1.0,
-                "frame_rate": { "num": 30, "den": 1 }, "duration": 0, "has_video": true, "has_audio": false, "alpha": "Straight",
-            }))
-            .expect("footage");
+            let footage = kition_motion_project::Footage {
+                path: "clips/beach.mp4".into(),
+                kind: kition_motion_project::FootageKind::Video,
+                width: 320,
+                height: 180,
+                has_video: true,
+                ..Default::default()
+            };
             let comp = document.session.active_comp_id().expect("a composition");
             let mut item = document.session.project.items[&comp].clone();
             (item.id, item.name, item.kind) = (id, "beach.mp4".into(), ItemKind::Footage(footage));
