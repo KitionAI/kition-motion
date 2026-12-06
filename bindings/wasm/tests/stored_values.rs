@@ -5,7 +5,9 @@
 //! every value in its content is scanned for `null`, snake_case member names, capitalised words
 //! and values of several shapes that are not told apart by `kind`. Then a layer, a keyframed
 //! property, a text document, a footage item with its link and a render queue item are compared
-//! with their JSON as the file holds it, written by hand from the rules.
+//! with their JSON as the file holds it, written by hand from the rules. The same project, every
+//! committed `.kmotion` and the minimal file of `docs/format.md` conform to the schema, which
+//! describes every value they hold (`KitModel` M31, `kition_kdm::testing::conformance`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use std::sync::Arc;
@@ -124,8 +126,8 @@ fn set_value(layer: &mut Layer, path: &str, value: PropValue) {
 
 /// A project using every layer source kind, every kind of effect parameter, keyframes with every
 /// interpolation, text with character and paragraph settings, masks, shapes, markers, a camera, a
-/// light, a render queue item and a comment, as its file's content.
-fn everything() -> Value {
+/// light, a render queue item and a comment, as its `.kmotion` file.
+fn everything_file() -> Vec<u8> {
     let mut doc = MotionDocument::create("Stored.kmotion", 320, 180).unwrap();
     let comp = run(&mut doc, "comp.info", json!({}))["id"].as_u64().unwrap();
     let plate = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Plate", "color": "#336699" })));
@@ -260,8 +262,17 @@ fn everything() -> Value {
 
     let mut doc = MotionDocument::open("Stored.kmotion", &kdm_model::file::encode_project(&project).unwrap()).unwrap();
     run(&mut doc, "comment.add", json!({ "anchor": { "ids": [plate], "time": 1 }, "body": "Check the fade", "author": "ann" }));
-    let parts = kdm_model::container::read(&doc.save(None).unwrap()).unwrap();
-    serde_json::from_slice(&parts.content).unwrap()
+    doc.save(None).unwrap()
+}
+
+/// The content (`content.json`) of the `.kmotion` file `bytes`.
+fn content_of(bytes: &[u8]) -> Value {
+    serde_json::from_slice(&kdm_model::container::read(bytes).unwrap().content).unwrap()
+}
+
+/// [`everything_file`]'s content.
+fn everything() -> Value {
+    content_of(&everything_file())
 }
 
 /// Members whose values are text a person or a file gave (names, comments, codecs, fonts,
@@ -611,4 +622,121 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
             }
         })
     );
+}
+
+/// What `kition_kdm::testing::conformance` reports of the replica the `.kmotion` file `bytes`
+/// holds, and whether it is clean: the schema describes every value (`KitModel` M31), every type
+/// it names resolves, and the content holds what it describes.
+fn conforms(bytes: &[u8]) -> (bool, String) {
+    let replica = kdm_model::file::import_file(bytes, &mut kition_kit::session::MemoryBlobs::default(), kition_kit::kdm::ActorId::random()).unwrap();
+    let report = kition_kit::kdm::testing::conformance(&replica).unwrap();
+    (report.is_clean(), report.to_string())
+}
+
+/// The schema describes every value a project stores, and a project using every feature conforms
+/// to it: each field holds its kind's value and each described value has the described shape,
+/// kition-sdk's shared types (`kdm.Link`, `kdm.CommentAnchor`) as it publishes them. A comment's
+/// time is stored in ticks, as every stored time; a key's colour label is its word.
+#[test]
+fn a_project_using_every_feature_conforms_to_the_schema() {
+    let bytes = everything_file();
+    let (clean, report) = conforms(&bytes);
+    assert!(clean, "{report}");
+    let content = content_of(&bytes);
+    let anchors: Vec<&Value> = objects(&content, "CommentThread").into_iter().filter_map(|(_, thread)| thread.get("anchor")).collect();
+    assert_eq!(anchors.len(), 1, "the comment thread");
+    assert_eq!(anchors[0]["time"], json!(SECOND), "the comment's time, 1 s, in ticks: {}", anchors[0]);
+
+    let mut project = kdm_model::file::decode(&bytes).unwrap();
+    let comp = project
+        .items
+        .iter()
+        .find(|(_, item)| matches!(&item.kind, ItemKind::Comp(c) if c.layers.iter().any(|layer| layer.name == "Plate")))
+        .map(|(id, _)| *id)
+        .unwrap();
+    let plate = comp_of(&mut project, comp).layers.iter_mut().find(|layer| layer.name == "Plate").unwrap();
+    plate.props.prop_mut("transform/opacity").unwrap().keys[0].label = 8;
+    let labelled = kdm_model::file::encode_project(&project).unwrap();
+    let (clean, report) = conforms(&labelled);
+    assert!(clean, "with a labelled key:\n{report}");
+    let labels: Vec<Value> = objects(&content_of(&labelled), "Key")
+        .into_iter()
+        .filter_map(|(_, key)| key.get("data").and_then(|data| data.get("label")).cloned())
+        .collect();
+    assert_eq!(labels, [json!("blue")], "a key's label is its word");
+}
+
+/// Every committed `.kmotion` (the conformance projects, the agent cases' inputs and the editor's
+/// sample) conforms to the schema.
+#[test]
+fn every_committed_project_conforms_to_the_schema() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    let mut folders = vec![root.join("conformance"), root.join("cases"), root.join("web/public/sample")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display())) {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "kmotion") {
+                files.push(path);
+            }
+        }
+    }
+    assert!(files.len() >= 27, "the committed projects: {files:?}");
+    for file in files {
+        let (clean, report) = conforms(&std::fs::read(&file).unwrap());
+        assert!(clean, "{}:\n{report}", file.display());
+    }
+}
+
+/// The JSON block of `docs/format.md`'s "A minimal file" section.
+fn minimal_file_on_the_format_page() -> Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/format.md");
+    let page = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let section = page.split_once("## A minimal file").map_or("", |(_, rest)| rest);
+    let block = section.split_once("```json\n").and_then(|(_, rest)| rest.split_once("\n```")).map(|(block, _)| block);
+    let block = block.unwrap_or_else(|| panic!("docs/format.md: no ```json block under \"A minimal file\""));
+    serde_json::from_str(block).unwrap_or_else(|error| panic!("docs/format.md: the minimal file is not JSON: {error}"))
+}
+
+/// The ids of `content`'s objects by type, for the types that have exactly one object.
+fn ids_by_type(content: &Value) -> std::collections::BTreeMap<String, Option<String>> {
+    let mut out = std::collections::BTreeMap::new();
+    for (id, object) in content["objects"].as_object().into_iter().flatten() {
+        let ty = object["$type"].as_str().unwrap_or_default().to_owned();
+        out.entry(ty).and_modify(|seen: &mut Option<String>| *seen = None).or_insert_with(|| Some(id.clone()));
+    }
+    out
+}
+
+/// `docs/format.md`'s minimal file is what the kit stores for a new project holding one empty
+/// composition (1920 × 1080, 30 fps, 10 seconds), its minted ids aside, and it conforms.
+#[test]
+fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
+    let mut project = Project::default();
+    let comp = kition_motion_engine::project::Comp::new(1920, 1080, FrameRate { num: 30, den: 1 }, Tick(10 * SECOND));
+    project.add_item("Comp 1", Label::Sandstone, None, ItemKind::Comp(Arc::new(comp)));
+    let bytes = kdm_model::file::encode_project(&project).unwrap();
+    let stored = content_of(&bytes);
+    let page = minimal_file_on_the_format_page();
+    // The kit mints new ids for every project: the page's stand for them, matched by type (each
+    // type has one object here), and the document id by its member.
+    let mut text = stored.to_string();
+    let theirs = ids_by_type(&page);
+    for (ty, ours) in ids_by_type(&stored) {
+        if let (Some(ours), Some(Some(theirs))) = (ours, theirs.get(&ty))
+            && ours != *theirs
+        {
+            text = text.replace(&ours, theirs);
+        }
+    }
+    if let (Some(ours), Some(theirs)) = (stored["docId"].as_str(), page["docId"].as_str()) {
+        text = text.replace(ours, theirs);
+    }
+    let stored: Value = serde_json::from_str(&text).unwrap();
+    let pretty = serde_json::to_string_pretty(&stored).unwrap();
+    assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
+    let (clean, report) = conforms(&bytes);
+    assert!(clean, "the minimal file:\n{report}");
 }

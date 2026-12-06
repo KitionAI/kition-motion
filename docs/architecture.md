@@ -179,9 +179,10 @@ pipeline are written from the Rust values, so their output does not follow from 
 
 - **Form.** Member names are lower camelCase (`frameRate`, `motionBlur`, `startTime`,
   `strokeWidth`, `outputModules`); words are lower camelCase (`"best"`, `"alphaInverted"`,
-  `"seaFoam"`, `"darkGreen"`; the irregular ones are `"bpc8"`, `"bpc16"`, `"bpc32"`, `"h264"`,
-  `"proRes"`, `"pngSequence"`, `"webm"`, `"hevc"`, `"av1"`, `"p4444Xq"`, `"classic3d"`,
-  `"advanced3d"`, `"feet35"`, `"displayP3"`, `"rec2100Pq"`, `"acesCg"`). A value of several
+  `"seaFoam"`, `"darkGreen"`, a key's colour `label` as a layer's; the irregular ones are
+  `"bpc8"`, `"bpc16"`, `"bpc32"`, `"h264"`, `"proRes"`, `"pngSequence"`, `"webm"`, `"hevc"`,
+  `"av1"`, `"p4444Xq"`, `"classic3d"`, `"advanced3d"`, `"feet35"`, `"displayP3"`, `"rec2100Pq"`,
+  `"acesCg"`). A value of several
   shapes names its shape by `kind`: a property value (`{"kind":"scalar","value":30}`,
   `{"kind":"vec3","value":[160,90,0]}`, `{"kind":"color","value":[1,0,0,1]}`,
   `{"kind":"path","value":{…}}`, `{"kind":"text","value":{…}}`, `{"kind":"gradient","value":{…}}`,
@@ -211,8 +212,7 @@ Units:
 
 | Value | Unit |
 | --- | --- |
-| A time or a duration (a layer's `startTime`, `inPoint`, `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `workArea`, `displayStart`, `posterTime`, a footage item's `duration`, a render's custom time span) | ticks, 254 016 000 000 per second (`kition_motion_time::TICKS_PER_SECOND`), exact for every frame and sample rate, as Kition Film stores them. The registers are decimal strings (`"254016000000"`); a tick inside a map or `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
-| A comment anchor's `time` | seconds of composition time (KitCommon's anchor, as Kition Film's anchors give it) |
+| A time or a duration (a layer's `startTime`, `inPoint`, `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `workArea`, `displayStart`, `posterTime`, a footage item's `duration`, a render's custom time span, a comment anchor's `time`) | ticks, 254 016 000 000 per second (`kition_motion_time::TICKS_PER_SECOND`), exact for every frame and sample rate, as Kition Film stores them. The registers are decimal strings (`"254016000000"`); a tick inside a map or `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
 | A frame rate | a rational `{"num":30,"den":1}` |
 | A composition's or a solid's size, a layer's position and anchor, a mask's vertices and feather, a guide's position, a text's size, leading, baseline shift and box, an Output Module's crop and resize | pixels of the composition (or of the layer, for a mask and a layer's anchor) |
 | A pixel aspect ratio | a number, a pixel's width over its height |

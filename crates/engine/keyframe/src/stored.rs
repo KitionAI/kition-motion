@@ -186,6 +186,32 @@ pub(crate) mod variations {
     }
 }
 
+/// A keyframe's colour label, an index into the label list (0: none), as the label's word
+/// (`"blue"`, `KitModel` M28(b)), as a layer's and an item's label are written.
+pub(crate) mod key_label {
+    use kition_motion_color::Label;
+    use serde::de::Error as _;
+    use serde::ser::Error as _;
+
+    use super::*;
+
+    pub fn serialize<S: Serializer>(label: &u8, s: S) -> Result<S::Ok, S::Error> {
+        match Label::ALL.get(usize::from(*label)) {
+            Some(word) => word.serialize(s),
+            None => Err(S::Error::custom(format!("key label {label} is not in the label list"))),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+        let word = Label::deserialize(d)?;
+        Label::ALL
+            .iter()
+            .position(|label| *label == word)
+            .and_then(|index| u8::try_from(index).ok())
+            .ok_or_else(|| D::Error::custom("a key label not in the label list"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -209,5 +235,21 @@ mod tests {
         let gradient = serde_json::to_value(Value::Gradient(Gradient::default())).unwrap();
         assert_eq!(gradient["value"]["colors"][1], json!({ "position": 1.0, "color": [0.0, 0.0, 0.0, 1.0] }));
         assert_eq!(gradient["value"]["opacities"][0], json!({ "position": 0.0, "opacity": 1.0 }));
+    }
+
+    /// A key's colour label is the label's word; a key without one has no `label`.
+    #[test]
+    fn a_key_label_is_its_word() {
+        use crate::Keyframe;
+        use kition_motion_time::Tick;
+
+        let mut key = Keyframe::new(Tick::ZERO, Value::Scalar(1.0));
+        assert!(serde_json::to_value(&key).unwrap().get("label").is_none());
+        key.label = 8;
+        let stored = serde_json::to_value(&key).unwrap();
+        assert_eq!(stored["label"], json!("blue"));
+        assert_eq!(serde_json::from_value::<Keyframe>(stored).unwrap().label, 8);
+        key.label = 17;
+        assert!(serde_json::to_value(&key).is_err(), "a label past the list is not written");
     }
 }

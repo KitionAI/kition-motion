@@ -11,8 +11,10 @@
 //!   corner.
 //! - in a composition: `{ page, point, time?, label? }`, `point` in composition pixels.
 //!
-//! `time` (seconds of composition time) is Motion's own key of the anchor: the frame the comment
-//! is about; the editor shows it and goes there. A layer is named by its object id or by its
+//! `time` is Motion's own key of the anchor: the frame the comment is about, which the editor shows
+//! and goes to. Commands take and answer it in seconds of composition time; the thread keeps it in
+//! ticks, as every stored time (a whole number up to ±2^53, its decimal string beyond, as
+//! `crate::big` writes ticks inside a value). A layer is named by its object id or by its
 //! engine id; a composition by its `Comp` object id, its item's engine id or its name. The anchor
 //! keeps object ids.
 //!
@@ -29,6 +31,7 @@ use std::collections::BTreeSet;
 use kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, NewComment};
 use kition_kit::kdm::{ObjectId, Replica, Tx};
 use kition_motion_project::{ItemId, LayerId};
+use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use crate::{MotionModel, layer_keys};
@@ -293,7 +296,7 @@ pub fn anchor(model: &MotionModel, value: Option<&Value>) -> Result<(CommentAnch
     let shared = CommentAnchor { ids: ids.iter().map(|id| id.as_str().to_owned()).collect(), point, page, label, ..CommentAnchor::default() };
     let mut stored = serde_json::to_value(&shared).map_err(invalid)?;
     if let (Some(time), Some(fields)) = (time, stored.as_object_mut()) {
-        fields.insert("time".into(), json!(time));
+        fields.insert("time".into(), crate::big::encode(json!(Tick::from_seconds_f64(time).0)));
     }
     Ok((shared, stored))
 }
@@ -308,10 +311,19 @@ pub struct Place {
     pub time: Option<f64>,
 }
 
+/// The ticks of a thread's stored `time`: a whole number, or the decimal string of one beyond
+/// ±2^53.
+fn stored_ticks(value: &Value) -> Option<Tick> {
+    match value {
+        Value::String(digits) => digits.parse().ok().map(Tick),
+        other => other.as_i64().map(Tick),
+    }
+}
+
 /// Where `anchor` (as a thread keeps it) is now: see [`Place`].
 pub fn place(model: &MotionModel, anchor: &Value) -> Option<Place> {
     let point = anchor.get("point").and_then(|p| Some([p.get("x")?.as_f64()?, p.get("y")?.as_f64()?]));
-    let time = anchor.get("time").and_then(Value::as_f64);
+    let time = anchor.get("time").and_then(stored_ticks).map(Tick::seconds);
     let ids = anchor.get("ids").and_then(Value::as_array).cloned().unwrap_or_default();
     if !ids.is_empty() {
         let (_, comp, layer) = ids.iter().find_map(|id| layer_of(model, id, None).filter(|_| id.is_string()))?;

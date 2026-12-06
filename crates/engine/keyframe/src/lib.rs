@@ -89,8 +89,9 @@ pub struct Keyframe {
     pub spatial_continuous: bool,
     #[serde(default)]
     pub roving: bool,
-    /// Keyframe color label: index into the label list (0 = None).
-    #[serde(default, skip_serializing_if = "is_zero")]
+    /// Keyframe color label: index into the label list (0 = None). Stored as the label's word
+    /// (`"blue"`, `stored::key_label`).
+    #[serde(default, skip_serializing_if = "is_zero", with = "crate::stored::key_label")]
     pub label: u8,
 }
 

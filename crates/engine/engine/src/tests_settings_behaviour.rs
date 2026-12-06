@@ -607,7 +607,7 @@ fn keyframe_labels_and_label_groups() {
     assert_eq!(layer(&s, a).label, kition_motion_color::Label::Red, "the layer keeps its label");
     // Serde: labels round-trip; unlabeled keys don't write the field.
     let json = s.project.to_json();
-    assert!(json.contains(&format!("\"label\": {blue}")) || json.contains(&format!("\"label\":{blue}")));
+    assert!(json.contains("\"label\": \"blue\"") || json.contains("\"label\":\"blue\""));
     let back = kition_motion_project::Project::from_json(&json).unwrap();
     assert_eq!(
         back.comp(s.active_comp_id().unwrap()).unwrap().layer(LayerId(a)).unwrap().props.prop("transform/opacity").unwrap().keys[2].label,
