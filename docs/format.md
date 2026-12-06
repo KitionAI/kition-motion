@@ -256,6 +256,19 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `globalLight` | object: `angle`, `altitude` |  | required | The Global Light every layer's layer styles can follow. |
 | `graphicsTemplate` | object: `name` |  |  | A Graphics Templates definition: its name; its controls are `controls`. Left out: none. |
 
+`Comp.attrs.globalLight` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `angle` | [`Property`](#property) |  | required | In degrees. |
+| `altitude` | [`Property`](#property) |  | required | In degrees. |
+
+`Comp.attrs.graphicsTemplate` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+
 ### `Control`
 
 | Field | Kind | Value | Notes |
@@ -268,13 +281,19 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 
 `Control.kind` variants:
 
-Value: object tagged by `kind`: `property`, `mirror`, `media`, `comment`, `group`.
 Told apart by `kind`:
 - `property`: `layer`: integer (≥ 0); `prop`: integer (≥ 0); `links`: array of object: `layer`, `prop` (optional)
 - `mirror`: `of`: integer (≥ 0)
 - `media`: `layer`: integer (≥ 0)
 - `comment`: `text`: string
 - `group`: no further members
+
+`Control.kind.links[]` members (variant `property`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `layer` | integer (≥ 0) |  | required |  |
+| `prop` | integer (≥ 0) |  | required |  |
 
 ### `Guide`
 
@@ -304,6 +323,13 @@ tool id `` + `id`.
 | `label` | [`Label`](#label) |  | required |  |
 | `comment` | string |  | required | The item's comment; empty: none. |
 | `proxy` | object: `footage`, `enabled` |  |  | A stand-in used instead of the item; left out: none. |
+
+`Item.attrs.proxy` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `footage` | [`Footage`](#footage) |  | required |  |
+| `enabled` | boolean |  | required | The proxy is in use. |
 
 ### `Key`
 
@@ -398,6 +424,13 @@ tool id `` + `id`.
 | `navigation` | boolean |  | required | A navigation cue point rather than an event. |
 | `params` | array of object: `name`, `value` |  |  | The cue point's parameters; left out: none. |
 
+`Marker.cuePoint.params[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `value` | string |  | required |  |
+
 ### `Node`
 
 | Field | Kind | Value | Notes |
@@ -420,7 +453,6 @@ tool id `` + `id`.
 
 `Node.meta` variants:
 
-Value: object that is one of `ui`, `groupKind`.
 Told apart by the one member it holds:
 - `ui`: `match`: string; `name`: string; `ui`: [`ParamUi`](#paramui); `spatial`: boolean; `holdOnly`: boolean; `threeDOnly`: boolean; `twoDOnly`: boolean; `shownDims`: integer (≥ 0, ≤ 3); `staticOnly`: boolean
 - `groupKind`: `match`: string; `name`: string; `groupKind`: [`GroupKind`](#groupkind)
@@ -483,6 +515,13 @@ The character settings of a run of text.
 | `verticalRomanUpright` | boolean |  | required | Upright Latin characters in vertical text. |
 | `opentype` | [`OpenType`](#opentype) |  |  |  |
 | `variations` | array of object: `axis`, `value` |  |  | Variable font axis values; left out: none. |
+
+`CharStyle.variations[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `axis` | string |  | required | The four-letter axis tag (`wght`). |
+| `value` | number |  | required |  |
 
 ### `ColorSpace`
 
@@ -559,6 +598,20 @@ A gradient: colour stops and opacity stops.
 | `colors` | array of object: `position`, `color` |  | required | The colour stops, each at a position along the gradient. |
 | `opacities` | array of object: `position`, `opacity` |  | required | The opacity stops. |
 
+`Gradient.colors[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `position` | number (≥ 0, ≤ 1) | fraction | required |  |
+| `color` | [`Rgba`](#rgba) |  | required |  |
+
+`Gradient.opacities[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `position` | number (≥ 0, ≤ 1) | fraction | required |  |
+| `opacity` | number (≥ 0, ≤ 1) | fraction | required |  |
+
 ### `GroupKind`
 
 What a group represents, with its settings.
@@ -584,7 +637,7 @@ Told apart by the one member it holds:
 
 - `color`: `color`: [`Rgb`](#rgb); `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0)
 - `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`Ticks`](#ticks); `hasVideo`: boolean; `hasAudio`: boolean; `alpha`: one of `straight`, `premultiplied`, `ignore`; `premulColor`: [`Rgb`](#rgb); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: string (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
-- none of them: no further members
+- none of them: `{}`
 
 ### `Kerning`
 
@@ -709,6 +762,37 @@ What a render writes and how.
 | `opusBitrateKbps` | integer (≥ 0) |  | required | Kilobits per second. |
 | `opusApplication` | one of `audio`, `voip` |  | required |  |
 | `includeProjectLink` | boolean |  | required |  |
+
+`OutputModule.crop` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `useRoi` | boolean |  | required | Crop to `roi` instead of the edges. |
+| `roi` | [number, number, number, number] |  |  | The region of interest, `[left, top, right, bottom]` in composition pixels. |
+| `top` | integer | pixels | required |  |
+| `left` | integer | pixels | required |  |
+| `bottom` | integer | pixels | required |  |
+| `right` | integer | pixels | required | Pixels taken off each edge; below 0 adds transparent pixels. |
+
+`OutputModule.resize` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `width` | integer (≥ 0) | pixels | required |  |
+| `height` | integer (≥ 0) | pixels | required |  |
+| `lockAspect` | boolean |  | required |  |
+| `quality` | one of `low`, `high` |  | required |  |
+
+`OutputModule.codec` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `profile` | one of `main`, `main10` |  | required |  |
+| `level` | integer (≥ 0) |  |  |  |
+| `rateControl` | one of `bitrate`, `quality` |  | required |  |
+| `quality` | integer (≥ 0, ≤ 100) |  | required |  |
 
 ### `ParaStyle`
 
@@ -846,6 +930,13 @@ The project's render templates and their defaults.
 | `outputModules` | array of [`OutputModule`](#outputmodule) |  |  | Named output modules; left out: none. |
 | `defaults` | object: `renderSettings`, `outputModules` |  | required |  |
 
+`RenderTemplates.defaults` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `renderSettings` | array of [`SlotTemplate`](#slottemplate) |  | required |  |
+| `outputModules` | array of [`SlotTemplate`](#slottemplate) |  | required |  |
+
 ### `Rgb`
 
 Red, green and blue, each a fraction 0 to 1.
@@ -869,6 +960,15 @@ A Bezier path (a mask, a shape path).
 | `outTangents` | array of [number, number] |  | required | Each vertex's outgoing tangent, relative to the vertex. |
 | `closed` | boolean |  | required | Whether the last vertex joins the first. |
 | `feather` | array of object: `segment`, `t`, `radius`, `tension` |  |  | Variable-width mask feather points; left out: none. |
+
+`ShapePath.feather[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `segment` | integer (≥ 0) |  | required | The segment, from vertex `segment` to the next. |
+| `t` | number (≥ 0, ≤ 1) | fraction | required | Where on the segment, as its Bezier parameter. |
+| `radius` | number | pixels | required | The feather; above 0 outward, below 0 inward. |
+| `tension` | number (≥ 0, ≤ 1) | fraction | required | 0: the radius blends smoothly into the neighbouring points; 1: linearly. |
 
 ### `SlotTemplate`
 
@@ -939,6 +1039,20 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `runs` | array of object: `len`, `style` |  |  | Character settings by run, in order, where they differ from the document's; left out: none. |
 | `paragraphs` | array of [`ParaStyle`](#parastyle) |  |  | Paragraph settings by paragraph, in order; left out: the document's for every paragraph. |
 
+`TextDocument.variations[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `axis` | string |  | required |  |
+| `value` | number |  | required |  |
+
+`TextDocument.runs[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `len` | integer (≥ 0) |  | required | The number of characters the run covers. |
+| `style` | [`CharStyle`](#charstyle) |  | required |  |
+
 ### `Ticks`
 
 A time or a duration in ticks, 254,016,000,000 per second.
@@ -978,6 +1092,19 @@ A motion tracker's settings.
 | `scale` | boolean |  | required |  |
 | `target` | integer (≥ 0) |  |  | The layer the track is applied to, by its `id`; left out: none. |
 | `options` | object: `channel`, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, `threshold`, `action`, `trackShape` |  | required |  |
+
+`TrackerSettings.options` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `channel` | one of `rgb`, `luminance`, `saturation` |  | required |  |
+| `blur` | number (≥ 0) | pixels | required | The blur before matching. |
+| `enhance` | boolean |  | required |  |
+| `subpixel` | boolean |  | required |  |
+| `adaptEveryFrame` | boolean |  | required |  |
+| `threshold` | number (≥ 0, ≤ 100) |  | required | The lowest confidence kept, in percent. |
+| `action` | one of `continue`, `stop`, `extrapolate`, `adapt` |  | required | What a frame below the threshold does. |
+| `trackShape` | boolean |  | required |  |
 
 ## Shared types
 
