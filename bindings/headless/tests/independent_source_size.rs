@@ -13,9 +13,10 @@ async fn check(command: &str, params: Value, change: impl FnOnce(&mut Value, u64
     let mut params = params;
     params["layers"] = json!([layer]);
     rewrite(&fixture.file(), |project| {
-        let comp = project["items"].as_object().unwrap().values().find(|item| item["kind"]["layers"].is_array()).unwrap().clone();
-        let source =
-            comp["kind"]["layers"].as_array().unwrap().iter().find(|candidate| candidate["id"] == layer).unwrap()["source"]["item"].as_u64().unwrap();
+        let comp = project["items"].as_object().unwrap().values().find(|item| item["kind"]["data"]["layers"].is_array()).unwrap().clone();
+        let source = comp["kind"]["data"]["layers"].as_array().unwrap().iter().find(|candidate| candidate["id"] == layer).unwrap()["source"]["item"]
+            .as_u64()
+            .unwrap();
         change(project, source);
     });
     let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
@@ -30,8 +31,8 @@ async fn check(command: &str, params: Value, change: impl FnOnce(&mut Value, u64
 
 #[tokio::test]
 async fn effect_defaults_hold_the_source_size() {
-    let resize = |project: &mut Value, item: u64| project["items"][item.to_string()]["kind"]["width"] = json!(100);
-    let recolour = |project: &mut Value, item: u64| project["items"][item.to_string()]["kind"]["color"] = json!([0.0, 0.0, 1.0]);
+    let resize = |project: &mut Value, item: u64| project["items"][item.to_string()]["kind"]["data"]["width"] = json!(100);
+    let recolour = |project: &mut Value, item: u64| project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0]);
     for (command, params) in [("effect.apply", json!({"effect":"Gradient Ramp"})), ("layer.transform", json!({"op":"fit"}))] {
         check(command, params.clone(), resize, true).await;
         check(command, params, recolour, false).await;

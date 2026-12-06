@@ -114,7 +114,7 @@ fn source_dimensions(session: &Session, reads: &mut Reads, cid: ItemId, layer: &
                     reads.field(id.0, "comp.attrs.height");
                 }
                 ItemKind::Footage(footage) => {
-                    reads.field(id.0, "data.has_video");
+                    reads.field(id.0, "data.hasVideo");
                     if footage.has_video {
                         reads.field(id.0, "data.width");
                         reads.field(id.0, "data.height");
@@ -181,7 +181,7 @@ fn environment(session: &Session, params: &Value) -> Option<Under> {
         reads.field(id.0, "attrs.source");
         reads.field(id.0, "attrs.environment");
         if on {
-            reads.field(id.0, "switches.three_d");
+            reads.field(id.0, "switches.threeD");
         }
     }
     Some(reads.finish())
@@ -239,7 +239,7 @@ fn layer_settings(session: &Session, params: &Value) -> Option<Under> {
             }
         } else {
             for (parameter, field) in
-                [("color", "data.color"), ("width", "data.width"), ("height", "data.height"), ("pixelAspect", "data.pixel_aspect")]
+                [("color", "data.color"), ("width", "data.width"), ("height", "data.height"), ("pixelAspect", "data.pixelAspect")]
             {
                 if params.get(parameter).is_some() {
                     reads.field(item.0, field);
@@ -263,7 +263,7 @@ fn source_duration(session: &Session, reads: &mut Reads, layer: &Layer, loops: b
             if footage.kind != FootageKind::Still {
                 reads.field(id.0, "data.duration");
                 if loops {
-                    reads.field(id.0, "data.loop_count");
+                    reads.field(id.0, "data.loopCount");
                 }
             }
         }
@@ -274,7 +274,7 @@ fn source_duration(session: &Session, reads: &mut Reads, layer: &Layer, loops: b
 fn slip(session: &Session, params: &Value) -> Option<Under> {
     let mut reads = Reads::default();
     let (cid, comp) = composition(session, params, &mut reads)?;
-    reads.field(cid.0, "comp.attrs.frame_rate");
+    reads.field(cid.0, "comp.attrs.frameRate");
     for id in layers(session, params, cid, comp, &mut reads)? {
         let layer = comp.layer(id)?;
         // The branch reads presence, so existing remap key values do not matter.
@@ -308,7 +308,7 @@ fn enable_time_remap(session: &Session, params: &Value) -> Option<Under> {
         if target && !has {
             reads.timing(id.0);
             if layer.layer_time(layer.in_point) > layer.layer_time(layer.out_point) {
-                reads.field(cid.0, "comp.attrs.frame_rate");
+                reads.field(cid.0, "comp.attrs.frameRate");
             } else {
                 source_duration(session, &mut reads, layer, false);
             }
@@ -325,7 +325,7 @@ fn marker_fields(session: &Session, command: &str, params: &Value) -> Option<Und
     let mut reads = Reads::default();
     let (cid, comp) = composition(session, params, &mut reads)?;
     for id in layers(session, params, cid, comp, &mut reads)? {
-        reads.field(id.0, "attrs.markers_locked");
+        reads.field(id.0, "attrs.markersLocked");
         if command == "layer.deleteAllMarkers" && !comp.layer(id)?.markers_locked {
             reads.field(id.0, "markers");
         }

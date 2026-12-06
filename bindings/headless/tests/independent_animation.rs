@@ -24,7 +24,7 @@ fn property<'a>(project: &'a mut Value, layer: u64, name: &str) -> &'a mut Value
         .as_object_mut()
         .unwrap()
         .values_mut()
-        .find_map(|item| item["kind"]["layers"].as_array_mut())
+        .find_map(|item| item["kind"]["data"]["layers"].as_array_mut())
         .unwrap()
         .iter_mut()
         .find(|item| item["id"] == layer)
@@ -189,7 +189,7 @@ async fn outgoing_linear_ease_holds_next_value_without_previous_value() {
     for (relevant, key) in [(true, 2), (false, 0)] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        rewrite(&f.file(), |project| property(project, source, "scale")["keys"][key]["value"]["v"] = json!([71, 82, 93]));
+        rewrite(&f.file(), |project| property(project, source, "scale")["keys"][key]["value"]["value"] = json!([71, 82, 93]));
         let answer = f
             .call(
                 "run",

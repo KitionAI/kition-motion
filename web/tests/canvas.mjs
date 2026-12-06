@@ -467,7 +467,7 @@ try {
     const masksOf = async () => {
       const tree = await query('layer.tree', { layer: MASKED })
       const group = tree.properties.children.find((child) => child.match === 'masks')
-      return (group?.children ?? []).map((mask) => ({ uid: mask.uid, path: mask.path, mode: mask.mask?.mode, inverted: mask.mask?.inverted, shape: mask.children.find((child) => child.match === 'path')?.value?.v }))
+      return (group?.children ?? []).map((mask) => ({ uid: mask.uid, path: mask.path, mode: mask.mask?.mode, inverted: mask.mask?.inverted, shape: mask.children.find((child) => child.match === 'path')?.value?.value }))
     }
     const rail = await kit.locator('[data-testid^="motion-tool-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
     step('the rail has the Pen', rail.includes('motion-tool-pen'), rail.join(' '))
@@ -485,7 +485,7 @@ try {
     await click(541, 301)
     await until(async () => (await masksOf()).length === 1)
     const made = (await masksOf())[0]
-    step('a click on the first point closes the mask, with the dragged point curved', made?.shape?.closed === true && made.shape.vertices.length === 4 && Math.abs(made.shape.out_tangents[2][0]) > 5, JSON.stringify(made?.shape))
+    step('a click on the first point closes the mask, with the dragged point curved', made?.shape?.closed === true && made.shape.vertices.length === 4 && Math.abs(made.shape.outTangents[2][0]) > 5, JSON.stringify(made?.shape))
     await undo()
     await until(async () => (await masksOf()).length === 0)
     step('one undo takes the mask away', (await masksOf()).length === 0)

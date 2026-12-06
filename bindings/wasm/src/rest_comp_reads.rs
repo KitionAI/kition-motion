@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 const SIZE: &[&str] = &["comp.attrs.width", "comp.attrs.height"];
 const SIZE_DURATION: &[&str] = &["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration"];
 
-const RATE: &[&str] = &["comp.attrs.frame_rate"];
-const RATE_DURATION: &[&str] = &["comp.attrs.frame_rate", "comp.attrs.duration"];
+const RATE: &[&str] = &["comp.attrs.frameRate"];
+const RATE_DURATION: &[&str] = &["comp.attrs.frameRate", "comp.attrs.duration"];
 
 /// The composition fields a command reads, with the parameter that must be present for the read
 /// (`None`: always). Sources are the handler family rows (`declarations_handlers/<family>.rs`).
@@ -48,38 +48,38 @@ fn reads(command: &str, params: &Value) -> Option<&'static [&'static str]> {
         | "warp.analyze"
         | "track.warpStabilizer" => RATE_DURATION,
         // promo_moves.rs:280-344: frames at the comp's rate, the default centre at its middle.
-        "layer.gather" if !has("center") => &["comp.attrs.frame_rate", "comp.attrs.width", "comp.attrs.height"],
+        "layer.gather" if !has("center") => &["comp.attrs.frameRate", "comp.attrs.width", "comp.attrs.height"],
         "layer.gather" => RATE,
         // promo_moves.rs:152-160: the float lasts to the composition's end unless `end` is given.
         "layer.handheld" if !has("end") => &["comp.attrs.duration"],
         // text_anim/6-10 (text_anim/5 reads it only when `frames` is given; held for it too).
         "layer.applyTextPreset" => RATE,
         // three_d.rs:252-258: a Light Type change rebuilds the light's groups at the frame centre.
-        "layer.lightSettings" if (has("kind") || has("type")) && has("frame") => &["comp.attrs.frame_rate", "comp.attrs.width", "comp.attrs.height"],
+        "layer.lightSettings" if (has("kind") || has("type")) && has("frame") => &["comp.attrs.frameRate", "comp.attrs.width", "comp.attrs.height"],
         "layer.lightSettings" if has("kind") || has("type") => SIZE,
         // three_d/12 (three_d.rs:641-662): the view camera frames the comp; build::layer sizes and
         // spans the new camera.
         "camera.fromView" => SIZE_DURATION,
         // promo_light.rs:85-140: the spotlight's solid is the frame, its radius ramps in frames.
-        "light.spotlight" => &["comp.attrs.frame_rate", "comp.attrs.width", "comp.attrs.height", "comp.attrs.pixel_aspect", "comp.attrs.duration"],
+        "light.spotlight" => &["comp.attrs.frameRate", "comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect", "comp.attrs.duration"],
         // promo_light.rs:279-285: `to` is reached `frames` after `start`, unless `keys` are given.
         "layer.liftShadow" if has("to") && !has("keys") => RATE,
         // create.rs:90-130: outlines become a new shape layer (build::layer) or a frame-sized solid.
         "layer.add" if params.get("op").and_then(Value::as_str) == Some("shapesFromText") => SIZE_DURATION,
         "layer.add" if params.get("op").and_then(Value::as_str) == Some("masksFromText") => {
-            &["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixel_aspect"]
+            &["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect"]
         }
         // path_nulls.rs:173-185: each null is a layer.newNull; tracing keys its progress in time.
         "path.nullsFollowPoints" | "path.pointsFollowNulls" => SIZE_DURATION,
-        "path.tracePath" => &["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frame_rate"],
+        "path.tracePath" => &["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frameRate"],
         // layer.rs:335: the next or previous layer skips shy layers while they are hidden.
-        "layer.selectNext" | "layer.selectPrevious" => &["comp.attrs.hide_shy"],
+        "layer.selectNext" | "layer.selectPrevious" => &["comp.attrs.hideShy"],
         // three_d/1, three_d/4: a `frame` argument is converted with the comp's rate.
         "layer.cameraSettings" | "layer.lightSettings" if has("frame") => RATE,
         // track/8: an explicit time is snapped to the comp's frames.
         "track.setPoint" if has("time") => RATE,
         // autotrace/1: a work-area span is walked frame by frame.
-        "layer.autoTrace" if params.get("timeSpan").and_then(Value::as_str) == Some("workArea") => &["comp.attrs.frame_rate", "comp.attrs.work_area"],
+        "layer.autoTrace" if params.get("timeSpan").and_then(Value::as_str) == Some("workArea") => &["comp.attrs.frameRate", "comp.attrs.workArea"],
         // layer.rs transform_op: centring/resetting/fitting uses the frame size. Flips keep
         // their existing premise, since no output uses the cloned composition's size.
         "layer.transform"
@@ -100,15 +100,15 @@ fn reads(command: &str, params: &Value) -> Option<&'static [&'static str]> {
         | "layer.newPrimitive" => SIZE_DURATION,
         // align.rs placed() uses comp pixel aspect; alignment to the frame also reads its size.
         "layer.align" if params.get("to").and_then(Value::as_str).is_none_or(|to| to == "composition") => {
-            &["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixel_aspect"]
+            &["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect"]
         }
-        "layer.align" | "layer.distribute" => &["comp.attrs.pixel_aspect"],
+        "layer.align" | "layer.distribute" => &["comp.attrs.pixelAspect"],
         // Work-area edits consume the span even when each affected layer is explicit.
-        "edit.liftWorkArea" | "edit.extractWorkArea" => &["comp.attrs.work_area"],
+        "edit.liftWorkArea" | "edit.extractWorkArea" => &["comp.attrs.workArea"],
         // responsive_time.rs marks a frame-snapped duration or the current work-area span.
-        "comp.responsiveTime" => &["comp.attrs.frame_rate", "comp.attrs.duration", "comp.attrs.work_area", "comp.markers"],
+        "comp.responsiveTime" => &["comp.attrs.frameRate", "comp.attrs.duration", "comp.attrs.workArea", "comp.markers"],
         // promo_camera/0: the move spans the comp and frames its size.
-        "camera.move" => &["comp.attrs.frame_rate", "comp.attrs.duration", "comp.attrs.width", "comp.attrs.height"],
+        "camera.move" => &["comp.attrs.frameRate", "comp.attrs.duration", "comp.attrs.width", "comp.attrs.height"],
         _ => return None,
     };
     Some(fields)
@@ -152,8 +152,8 @@ fn reads_source_size(command: &str, params: &Value) -> bool {
 fn source_premise(session: &Session, comp: u64, layer: u64) -> Option<Premise> {
     let layer = session.project.comp(ItemId(comp))?.layer(LayerId(layer))?;
     let (item, fields): (ItemId, &[&str]) = match layer.source {
-        LayerSource::Solid { item } | LayerSource::Footage { item } => (item, &["data.width", "data.height", "data.pixel_aspect"]),
-        LayerSource::Comp { item } => (item, &["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixel_aspect"]),
+        LayerSource::Solid { item } | LayerSource::Footage { item } => (item, &["data.width", "data.height", "data.pixelAspect"]),
+        LayerSource::Comp { item } => (item, &["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect"]),
         _ => return None,
     };
     Some(Premise::on(json!(item.0)).fields(fields.iter().copied()).positions(Vec::<String>::new()))
@@ -218,7 +218,7 @@ pub(crate) fn extend(session: &Session, command: &str, params: &Value, under: &m
 }
 
 /// The composition switches the promo presets assign when `motionBlur` is on (promo_ease.rs:355-362).
-const MOTION_BLUR: &[&str] = &["comp.attrs.enable_motion_blur", "comp.attrs.shutter_angle", "comp.attrs.motion_blur_samples"];
+const MOTION_BLUR: &[&str] = &["comp.attrs.enableMotionBlur", "comp.attrs.shutterAngle", "comp.attrs.motionBlurSamples"];
 
 /// Whether `command` turns the composition's motion blur on: the promo moves, carries and text
 /// presets that call `promo_ease::motion_blur` unless `motionBlur` is false.

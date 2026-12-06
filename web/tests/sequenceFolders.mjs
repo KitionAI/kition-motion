@@ -109,7 +109,7 @@ try {
   const movie = (await jobs())[0]
   const own = `${movie.compName}_序列`
   await h.until(async () => (await folderOf(movie.id).count()) === 1)
-  h.step('(set-up) a new job is a movie (H.264) into the project’s folder', movie.output?.format === 'H264' && (await folderOf(movie.id).getAttribute('data-folder')) === '' && ((await folderOf(movie.id).textContent()) ?? '').includes('项目文件夹'), `${movie.output?.format} · ${await folderOf(movie.id).textContent()}`)
+  h.step('(set-up) a new job is a movie (H.264) into the project’s folder', movie.output?.format === 'h264' && (await folderOf(movie.id).getAttribute('data-folder')) === '' && ((await folderOf(movie.id).textContent()) ?? '').includes('项目文件夹'), `${movie.output?.format} · ${await folderOf(movie.id).textContent()}`)
   await openSettings(movie.id)
   const toPng = await pickFormat('png')
   h.step(`switched to PNG sequence, the movie job’s folder box becomes ${own}`, toPng === own, JSON.stringify(toPng))
@@ -119,8 +119,8 @@ try {
   await kit.getByTestId('motion-job-end').fill('0:00:00:02')
   await kit.getByTestId('motion-job-size').selectOption('quarter')
   await closeWith('motion-job-dialog-ok')
-  await h.until(async () => (await folderOf(movie.id).getAttribute('data-folder')) === own && (await job(movie.id))?.output?.format === 'PngSequence')
-  h.step(`OK: the job is a PNG sequence into ${own}/`, (await job(movie.id))?.output?.format === 'PngSequence' && (await folderOf(movie.id).getAttribute('data-folder')) === own && ((await folderOf(movie.id).textContent()) ?? '').includes(`${own}/`), await folderOf(movie.id).textContent())
+  await h.until(async () => (await folderOf(movie.id).getAttribute('data-folder')) === own && (await job(movie.id))?.output?.format === 'pngSequence')
+  h.step(`OK: the job is a PNG sequence into ${own}/`, (await job(movie.id))?.output?.format === 'pngSequence' && (await folderOf(movie.id).getAttribute('data-folder')) === own && ((await folderOf(movie.id).textContent()) ?? '').includes(`${own}/`), await folderOf(movie.id).textContent())
   const filesBefore = new Set(await page.evaluate(() => [...window.devHost.files.keys()]))
   await kit.getByTestId('motion-queue-render').click()
   const state = (id) => kit.getByTestId(`motion-queue-item-${id}-status`).getAttribute('data-state')
@@ -135,12 +135,12 @@ try {
   await h.until(async () => (await jobs()).length === 2)
   const sequence = (await jobs())[1]
   await h.until(async () => (await folderOf(sequence.id).getAttribute('data-folder')) === `${own} 2`)
-  h.step(`(set-up) the next job is a PNG sequence into ${own} 2/`, sequence.output?.format === 'PngSequence' && (await folderOf(sequence.id).getAttribute('data-folder')) === `${own} 2`, await folderOf(sequence.id).textContent())
+  h.step(`(set-up) the next job is a PNG sequence into ${own} 2/`, sequence.output?.format === 'pngSequence' && (await folderOf(sequence.id).getAttribute('data-folder')) === `${own} 2`, await folderOf(sequence.id).textContent())
   await openSettings(sequence.id)
   const toGif = await pickFormat('gif')
   h.step('switched to GIF, the sequence job’s folder box empties (the project’s folder)', toGif === '', JSON.stringify(toGif))
   await closeWith('motion-job-dialog-ok')
-  await h.until(async () => (await job(sequence.id))?.output?.format === 'Gif' && (await folderOf(sequence.id).getAttribute('data-folder')) === '')
+  await h.until(async () => (await job(sequence.id))?.output?.format === 'gif' && (await folderOf(sequence.id).getAttribute('data-folder')) === '')
   const gifOut = (await job(sequence.id))?.output?.output ?? ''
   h.step(`OK: the GIF is written as ${sequence.compName}.gif in the project’s folder, not in a _序列 folder`, (await folderOf(sequence.id).getAttribute('data-folder')) === '' && ((await folderOf(sequence.id).textContent()) ?? '').includes('项目文件夹') && !gifOut.includes('/') && gifOut.endsWith('.gif'), `${gifOut} · ${await folderOf(sequence.id).textContent()}`)
   // Back to a sequence (not saved): a folder of its own that no other job writes to.
@@ -162,7 +162,7 @@ try {
   const keptPng = await pickFormat('png')
   h.step('opened again, the job’s own folder (mine) stays when it becomes a sequence', keptPng === 'mine', JSON.stringify(keptPng))
   await closeWith('motion-job-dialog-cancel')
-  h.step('Cancel changes nothing', (await folderOf(sequence.id).getAttribute('data-folder')) === 'mine' && (await job(sequence.id))?.output?.format === 'Gif', `${await folderOf(sequence.id).getAttribute('data-folder')} · ${(await job(sequence.id))?.output?.format}`)
+  h.step('Cancel changes nothing', (await folderOf(sequence.id).getAttribute('data-folder')) === 'mine' && (await job(sequence.id))?.output?.format === 'gif', `${await folderOf(sequence.id).getAttribute('data-folder')} · ${(await job(sequence.id))?.output?.format}`)
 
   // 2. Colorama's names: the channel pickers apart from the layer's source; the reworded headings.
   await reopen('zh-CN', 1440, 900)

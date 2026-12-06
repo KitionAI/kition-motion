@@ -223,10 +223,10 @@ fn premise_of(session: &Session, layer: &Layer, command: &str, params: &Value) -
     let id = json!(layer.id.0);
     let assigned_field = match command {
         "layer.setComment" => Some("attrs.comment"),
-        "layer.setBlendMode" => Some("attrs.blend_mode"),
+        "layer.setBlendMode" => Some("attrs.blendMode"),
         "layer.quality" => Some("switches.quality"),
         "layer.sampling" => Some("switches.sampling"),
-        "layer.frameBlending" => Some("switches.frame_blend"),
+        "layer.frameBlending" => Some("switches.frameBlend"),
         _ => None,
     };
     if let Some(field) = assigned_field {
@@ -245,11 +245,11 @@ fn premise_of(session: &Session, layer: &Layer, command: &str, params: &Value) -
             "collapse" => "switches.collapse",
             "quality" => "switches.quality",
             "fx" | "effects" => "switches.effects",
-            "frameBlend" => "switches.frame_blend",
-            "motionBlur" => "switches.motion_blur",
+            "frameBlend" => "switches.frameBlend",
+            "motionBlur" => "switches.motionBlur",
             "adjustment" => "switches.adjustment",
             "guide" => "switches.guide",
-            "preserveTransparency" => "attrs.preserve_transparency",
+            "preserveTransparency" => "attrs.preserveTransparency",
             _ => return None,
         };
         let targets = ["layer", "layers"].iter().filter_map(|key| params.get(*key)).map(|value| value.as_array().map_or(1, Vec::len)).sum::<usize>();
@@ -315,7 +315,7 @@ fn premise_of(session: &Session, layer: &Layer, command: &str, params: &Value) -
         let by_time = params.get("index").is_none_or(Value::is_null);
         let timed = by_time || params.get("time").is_some_and(|time| !time.is_null());
         let marker = if by_time { format!("markers[time={}]", time.0) } else { format!("markers.{index}") };
-        let mut fields = vec![marker, "attrs.markers_locked".to_owned()];
+        let mut fields = vec![marker, "attrs.markersLocked".to_owned()];
         if timed {
             fields.push("attrs.stretch".to_owned());
         }
@@ -323,7 +323,7 @@ fn premise_of(session: &Session, layer: &Layer, command: &str, params: &Value) -
     }
     if command == "layer.addMarker" || command.starts_with("marker.") && params.get("layer").is_some_and(|layer| !layer.is_null()) {
         // Markers are stored in layer time; stack position and In/Out points do not affect it.
-        return Some(Premise::on(id).fields(["markers", "attrs.markers_locked", "attrs.stretch"]).positions(["startTime"]));
+        return Some(Premise::on(id).fields(["markers", "attrs.markersLocked", "attrs.stretch"]).positions(["startTime"]));
     }
     if command == "layer.rename" {
         return Some(Premise::on(id).fields(["name"]).positions(Vec::<String>::new()));
@@ -437,7 +437,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
             }
         }
         if params.get("template").is_some() {
-            answer.premises.push(Premise::on("project").fields(["attrs.render_templates"]).positions(Vec::<String>::new()));
+            answer.premises.push(Premise::on("project").fields(["attrs.renderTemplates"]).positions(Vec::<String>::new()));
         }
     }
     let Some((comp_id, comp)) = comp_of(session, params) else { return Ok(under) };
@@ -455,13 +455,13 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
             under
                 .get_or_insert_with(Under::default)
                 .premises
-                .push(Premise::on(json!(comp_id.0)).fields(["comp.attrs.frame_rate"]).positions(Vec::<String>::new()));
+                .push(Premise::on(json!(comp_id.0)).fields(["comp.attrs.frameRate"]).positions(Vec::<String>::new()));
         }
     }
     if command == "comp.workArea" {
         under.get_or_insert_with(Under::default).premises.push(
             Premise::on(json!(comp_id.0))
-                .fields(["comp.attrs.work_area", "comp.attrs.frame_rate", "comp.attrs.duration"])
+                .fields(["comp.attrs.workArea", "comp.attrs.frameRate", "comp.attrs.duration"])
                 .positions(Vec::<String>::new()),
         );
     }
@@ -604,7 +604,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
             pending.push(parent.id);
         }
         if !pending.is_empty() {
-            extra.push(Premise::on(json!(comp_id.0)).fields(["comp.attrs.pixel_aspect"]).positions(Vec::<String>::new()));
+            extra.push(Premise::on(json!(comp_id.0)).fields(["comp.attrs.pixelAspect"]).positions(Vec::<String>::new()));
         }
         let mut seen = HashSet::new();
         while let Some(id) = pending.pop() {
@@ -613,7 +613,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
             }
             let Some(layer) = comp.layer(id) else { continue };
             let mut fields =
-                vec!["parent".to_owned(), "attrs.stretch".to_owned(), "switches".to_owned(), "attrs.auto_orient".to_owned(), "sourceItem".to_owned()];
+                vec!["parent".to_owned(), "attrs.stretch".to_owned(), "switches".to_owned(), "attrs.autoOrient".to_owned(), "sourceItem".to_owned()];
             if let Some(transform) = layer.transform() {
                 for property in [
                     "anchor",
@@ -638,7 +638,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
             }
             extra.push(Premise::on(json!(id.0)).fields(fields).positions(["startTime"]));
             if let Some(source) = layer.source.item() {
-                let aspect = if session.project.comp(source).is_some() { "comp.attrs.pixel_aspect" } else { "data.pixel_aspect" };
+                let aspect = if session.project.comp(source).is_some() { "comp.attrs.pixelAspect" } else { "data.pixelAspect" };
                 extra.push(Premise::on(json!(source.0)).fields(["kind", aspect]).positions(Vec::<String>::new()));
             }
             pending.extend(layer.parent);
@@ -682,9 +682,9 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
                 let mut fields = vec![
                     "parent".to_owned(),
                     "attrs.stretch".to_owned(),
-                    "switches.three_d".to_owned(),
+                    "switches.threeD".to_owned(),
                     "attrs.source".to_owned(),
-                    "attrs.auto_orient".to_owned(),
+                    "attrs.autoOrient".to_owned(),
                 ];
                 if let Some(transform) = layer.transform() {
                     for name in [

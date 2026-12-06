@@ -93,7 +93,7 @@ try {
   // The shape's middle (its position), where the light falls.
   const centre = ((await h.query('prop.get', { layer: SHAPE, path: 'transform/position' }))?.value ?? [0, 0]).slice(0, 2)
   await kit.getByTestId(`motion-switch-threeD-${SHAPE}`).click()
-  await until(async () => (await h.layer(SHAPE)).switches.three_d === true)
+  await until(async () => (await h.layer(SHAPE)).switches.threeD === true)
   await kit.getByTestId('motion-tool-orbit').waitFor({ timeout: 5000 }).catch(() => null)
   step('they are there once a layer is 3D', (await kit.getByTestId('motion-tool-orbit').count()) === 1)
   await page.waitForTimeout(500)

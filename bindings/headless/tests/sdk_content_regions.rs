@@ -13,7 +13,7 @@ async fn stale(change: &[(&str, Value)], step: Value) -> Result<Value, Value> {
 /// The uid of the second effect of the file's first layer.
 fn second_effect(file: &std::path::Path) -> u64 {
     let project = kdm_model::file::project_json(&std::fs::read(file).unwrap()).unwrap();
-    let layer = project["items"].as_object().unwrap().values().find_map(|item| item["kind"]["layers"].get(0)).unwrap();
+    let layer = project["items"].as_object().unwrap().values().find_map(|item| item["kind"]["data"]["layers"].get(0)).unwrap();
     let effects = layer["props"]["children"].as_array().unwrap().iter().find(|group| group["match"] == "effects").unwrap();
     effects["children"][1]["uid"].as_u64().unwrap()
 }

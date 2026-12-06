@@ -86,7 +86,7 @@ try {
   const jobs = async () => (await h.query('renderQueue.list', {})).items
   await h.until(async () => (await jobs()).length === 1)
   const [queued] = await jobs()
-  h.step('Add to Render Queue keeps the format, span, linked dimensions and JPEG quality', queued?.output.format === 'JpegSequence' && queued.span.kind === 'workArea' && queued.width === 320 && queued.height === height && height > 0 && queued.output.quality === 73, JSON.stringify(queued))
+  h.step('Add to Render Queue keeps the format, span, linked dimensions and JPEG quality', queued?.output.format === 'jpegSequence' && queued.span.kind === 'workArea' && queued.width === 320 && queued.height === height && height > 0 && queued.output.quality === 73, JSON.stringify(queued))
   h.step('queuing writes no file', JSON.stringify(await page.evaluate(() => [...window.devHost.files.keys()])) === JSON.stringify(before))
   await kit.getByTestId('motion-export-dialog-format').selectOption('json')
   h.step('switching from JPEG to Lottie clears raster controls', (await preset.count()) === 0 && (await quality.count()) === 0)

@@ -380,8 +380,8 @@ mod tests {
         let list = s.execute("renderQueue.list", json!({})).unwrap();
         for it in list["items"].as_array().unwrap() {
             assert_eq!(it["statusLabel"], "Done", "{it}");
-            assert!(it["render_time"].as_f64().is_some());
-            assert!(std::path::Path::new(it["last_output"].as_str().unwrap()).exists(), "{it}");
+            assert!(it["renderTime"].as_f64().is_some());
+            assert!(std::path::Path::new(it["lastOutput"].as_str().unwrap()).exists(), "{it}");
         }
         assert!(std::path::Path::new(&path).metadata().unwrap().len() > 500);
         assert!(dir.join("seq_000.png").exists() && dir.join("seq_005.png").exists() && !dir.join("seq_006.png").exists());

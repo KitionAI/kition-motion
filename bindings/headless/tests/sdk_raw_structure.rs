@@ -27,7 +27,7 @@ async fn structural(form: &str) -> Vec<Value> {
         let owner = p["id"].as_str().unwrap();
         let loaded = f.ok("query", json!({"objects":[p["fields"]["keys"][1]]})).await;
         let fields =
-            json!({"time":(254_016_000_000_i64*9/2).to_string(),"value":{"t":"Scalar","v":77},"data":loaded["objects"][0]["fields"]["data"]});
+            json!({"time":(254_016_000_000_i64*9/2).to_string(),"value":{"kind":"scalar","value":77},"data":loaded["objects"][0]["fields"]["data"]});
         let (_, _, basis) = f.inspect().await;
         if change != "none" {
             f.colleague(&[match change {

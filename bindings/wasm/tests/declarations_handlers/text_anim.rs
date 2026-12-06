@@ -22,9 +22,9 @@ pub(super) const ROWS: &[Row] = &[
     text_row!(
         "layer.addTextAnimator",
         "normal properties",
-        &["perChar3d.value", "animators count when name omitted", "project.next_id"],
+        &["perChar3d.value", "animators count when name omitted", "project.nextId"],
         &["selected text layer for enabled", "text/animators group exists", "at least one requested property recognized unless empty property list"],
-        &["animators.children append new animator with range selector and property defaults", "project.next_id"],
+        &["animators.children append new animator with range selector and property defaults", "project.nextId"],
         &["active_comp default", "selected_layers default"],
         "commands/text_anim.rs:109; project/src/build.rs:163,283"
     ),
@@ -37,7 +37,7 @@ pub(super) const ROWS: &[Row] = &[
             "text.perChar3d true",
             "switches.three_d true",
             "animator shown_dims/value dimensionality/rotation names; missing X/Y rotations inserted",
-            "project.next_id"
+            "project.nextId"
         ],
         &["active_comp default", "selected_layers default"],
         "commands/text_anim.rs:113,230"
@@ -45,32 +45,42 @@ pub(super) const ROWS: &[Row] = &[
     text_row!(
         "layer.addTextAnimatorProperty",
         "append missing property types",
-        &["animator membership/order and selected property ancestry", "text.perChar3d.value", "existing animator property match_ids", "project.next_id"],
+        &[
+            "animator membership/order and selected property ancestry",
+            "text.perChar3d.value",
+            "existing animator property match_ids",
+            "project.nextId"
+        ],
         &["recognized property kinds", "resolved animator exists"],
-        &["animator properties append only absent matches", "project.next_id"],
+        &["animator properties append only absent matches", "project.nextId"],
         &["active_comp", "selected_layers default", "selected_props if animator omitted"],
         "commands/text_anim.rs:138,55,81; project/src/build.rs:283"
     ),
     text_row!(
         "layer.addTextSelector",
         "append selector",
-        &["animator membership/order and selected property ancestry", "selectors membership and count of same kind", "project.next_id"],
+        &["animator membership/order and selected property ancestry", "selectors membership and count of same kind", "project.nextId"],
         &["animator exists", "kind range|wiggly|expression"],
-        &["selectors group if missing", "selectors.children append default selector", "project.next_id"],
+        &["selectors group if missing", "selectors.children append default selector", "project.nextId"],
         &["active_comp", "selected_layers default", "selected_props if animator omitted"],
         "commands/text_anim.rs:167; project/src/build.rs:230"
     ),
     text_row!(
         "layer.enablePerChar3D",
         "enable/disable/toggle",
-        &["layer.source", "perChar3d value when toggle", "all animator property match_ids/shown_dims/value kinds and rotation membership", "project.next_id"],
+        &[
+            "layer.source",
+            "perChar3d value when toggle",
+            "all animator property match_ids/shown_dims/value kinds and rotation membership",
+            "project.nextId"
+        ],
         &["text layer"],
         &[
             "perChar3d value or missing property insertion",
             "switches.three_d true only enabling",
             "animator shown_dims, Vec2->Vec3 preserved XY/default Z, rotation names",
             "rotationX/Y inserted on enable with rotation or removed on disable",
-            "project.next_id"
+            "project.nextId"
         ],
         &["active_comp", "selected_layers default"],
         "commands/text_anim.rs:198,230"
@@ -79,23 +89,27 @@ pub(super) const ROWS: &[Row] = &[
         "layer.applyTextPreset",
         "standard built-in JSON preset",
         &[
-            "layer.start_time/stretch",
+            "layer.startTime/stretch",
             "text.perChar3d.value",
             "text/animators membership",
-            "project.next_id",
+            "project.nextId",
             "when frames supplied: sourceText sampled TextDoc.text, comp.frame_rate"
         ],
         &["preset id/name exists", "start finite if supplied", "frames positive if supplied", "text/animators exists"],
-        &["append fresh animator/selectors/properties and preset key/value defaults", "project.next_id"],
+        &["append fresh animator/selectors/properties and preset key/value defaults", "project.nextId"],
         &["active_comp", "selected_layers default", "current time when start omitted"],
         "commands/text_anim.rs:302,351; project/src/build.rs:163,230,283"
     ),
     text_row!(
         "layer.applyTextPreset",
         "promo blurSlide",
-        &["sampled TextDoc.text for CJK basedOn", "text.perChar3d.value", "layer.start_time/stretch", "comp.frame_rate", "project.next_id"],
+        &["sampled TextDoc.text for CJK basedOn", "text.perChar3d.value", "layer.startTime/stretch", "comp.frameRate", "project.nextId"],
         &["text source", "valid start"],
-        &["new animator properties/selectors/keys", "optional layer.motion_blur, comp.enable_motion_blur/shutter_angle/motion_blur_samples", "project.next_id"],
+        &[
+            "new animator properties/selectors/keys",
+            "optional layer.motion_blur, comp.enable_motion_blur/shutter_angle/motion_blur_samples",
+            "project.nextId"
+        ],
         &["active_comp", "selected_layers default", "time_of(comp) when start omitted"],
         "commands/promo_text.rs:174,214; independent handler reading by blind_visual"
     ),
@@ -108,11 +122,11 @@ pub(super) const ROWS: &[Row] = &[
             "anchorGrouping.value",
             "groupingAlignment.value and keys empty check",
             "layer timing",
-            "comp.frame_rate",
-            "project.next_id"
+            "comp.frameRate",
+            "project.nextId"
         ],
         &["text source"],
-        &["new animator", "grouping values only for unkeyed defaults", "optional motion blur comp/layer fields", "project.next_id"],
+        &["new animator", "grouping values only for unkeyed defaults", "optional motion blur comp/layer fields", "project.nextId"],
         &["active_comp", "selected_layers default", "time_of(comp) default"],
         "commands/promo_text.rs:273; independent handler reading by blind_visual"
     ),
@@ -126,11 +140,11 @@ pub(super) const ROWS: &[Row] = &[
             "perChar3d",
             "grouping fields/key membership",
             "layer timing",
-            "comp.frame_rate",
-            "project.next_id"
+            "comp.frameRate",
+            "project.nextId"
         ],
         &["text source"],
-        &["new animator(s)/keys", "grouping default values", "optional motion blur comp/layer fields", "project.next_id"],
+        &["new animator(s)/keys", "grouping default values", "optional motion blur comp/layer fields", "project.nextId"],
         &["active_comp", "selected_layers default", "time_of(comp) default"],
         "commands/promo_text.rs:308; independent handler reading by blind_visual"
     ),
@@ -143,7 +157,7 @@ pub(super) const ROWS: &[Row] = &[
             "sourceText base and every TextDoc key when alignment changes",
             "transform.anchor base and key values when alignment changes",
             "layer timing",
-            "comp.frame_rate"
+            "comp.frameRate"
         ],
         &["text source"],
         &["sourceText.expr", "conditional all sourceText justification values and anchor base/key X offsets"],
@@ -153,7 +167,7 @@ pub(super) const ROWS: &[Row] = &[
     text_row!(
         "layer.applyTextPreset",
         "promo countUp",
-        &["sampled TextDoc.text determines number/prefix/suffix/default to/default decimals", "layer timing", "comp.frame_rate"],
+        &["sampled TextDoc.text determines number/prefix/suffix/default to/default decimals", "layer timing", "comp.frameRate"],
         &["text source"],
         &["sourceText.value figureWidth tabular", "sourceText.expr"],
         &["active_comp", "selected_layers default", "time_of(comp) default"],
@@ -164,10 +178,10 @@ pub(super) const ROWS: &[Row] = &[
         "promo digitRoll",
         &[
             "full sampled TextDoc/layout/font/size/leading",
-            "layer.name/start_time/in_point/out_point/stretch/three_d",
+            "layer.name/startTime/inPoint/outPoint/stretch/three_d",
             "comp.width/height/duration/frame_rate and names/insertion gap",
             "perChar3d",
-            "project.next_id"
+            "project.nextId"
         ],
         &["text source contains digit"],
         &[
@@ -175,7 +189,7 @@ pub(super) const ROWS: &[Row] = &[
             "sourceText base figureWidth",
             "append original hide animator",
             "optional motion blur strips and comp/shutter",
-            "project.next_id"
+            "project.nextId"
         ],
         &["active_comp", "selected_layers default", "time_of(comp) default"],
         "commands/promo_text.rs:508; independent handler reading by blind_visual"
@@ -185,14 +199,14 @@ pub(super) const ROWS: &[Row] = &[
         "axis supplied",
         &[
             "sourceText sampled full TextDoc",
-            "layer.start_time/stretch",
+            "layer.startTime/stretch",
             "font/layout first glyph resolved face and variable axes",
             "target animator resolution if supplied",
             "animators count when new",
-            "project.next_id"
+            "project.nextId"
         ],
         &["text property", "font variable axes nonempty", "requested axis exists", "target properties or text animators group exists"],
-        &["append variable-axis property to existing animator or create new animator", "project.next_id"],
+        &["append variable-axis property to existing animator or create new animator", "project.nextId"],
         &["active_comp", "selected_layers default", "current time", "font registry"],
         "commands/text_anim.rs:455; project/src/build.rs:163"
     ),

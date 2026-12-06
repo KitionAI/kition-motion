@@ -508,9 +508,9 @@ mod tests {
             answer["loaded"][0]["fields"][field].clone()
         };
         let mut settings = load(&mut exchange, &mut doc, "root", "attrs")["settings"].clone();
-        settings["working_gamma"] = json!(2.4);
+        settings["workingGamma"] = json!(2.4);
         let set = json!({ "ops": [{ "op": "map.set", "target": "root", "field": "attrs", "key": "settings", "value": settings }] });
         exchange.batch(&mut doc, &set, false).unwrap();
-        assert_eq!(load(&mut Exchange::new(), &mut doc, "root", "attrs")["settings"]["working_gamma"], 2.4);
+        assert_eq!(load(&mut Exchange::new(), &mut doc, "root", "attrs")["settings"]["workingGamma"], 2.4);
     }
 }

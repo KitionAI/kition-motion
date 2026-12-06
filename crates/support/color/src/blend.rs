@@ -6,6 +6,7 @@ use crate::luminance;
 
 /// The blend modes of the Layer ▸ Blending Mode menu, in menu order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum BlendMode {
     #[default]
     Normal,

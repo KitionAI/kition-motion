@@ -364,7 +364,7 @@ fn templates_save_apply_default_and_persist() {
     let names: Vec<&str> = t["renderSettings"].as_array().unwrap().iter().map(|r| r["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["Best Settings", "Draft Settings", "DV Settings", "Multi-Machine Settings", "Current Settings"]);
     assert!(t["outputModules"].as_array().unwrap().iter().any(|m| m["name"] == "High Quality with Alpha"));
-    assert_eq!(t["defaults"]["renderSettings"]["Movie"], "Best Settings");
+    assert_eq!(t["defaults"]["renderSettings"]["movie"], "Best Settings");
     // A new item starts from the Movie defaults.
     let a = s.execute("renderQueue.add", json!({"output": "/tmp/t/a.mp4"})).unwrap();
     assert_eq!(a["renderSettingsSummary"], "Best Settings");
@@ -377,7 +377,7 @@ fn templates_save_apply_default_and_persist() {
         )
         .unwrap();
     assert_eq!(r["renderSettingsSummary"], "Custom");
-    assert_eq!(r["settings"]["field_render"], "UpperFirst");
+    assert_eq!(r["settings"]["fieldRender"], "upperFirst");
     s.execute(
         "renderQueue.setOutputModule",
         json!({"item": a["item"], "format": "png", "channels": "rgba", "color": "premultiplied", "crop": {"top": 2, "bottom": 2}, "resize": {"width": 320, "height": 200, "lockAspect": false, "quality": "low"}}),

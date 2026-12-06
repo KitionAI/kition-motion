@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 /// A Bezier shape in the usual (Lottie) vertex model: vertices with tangents relative to
 /// their vertex.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ShapePath {
     pub vertices: Vec<[f64; 2]>,
     pub in_tangents: Vec<[f64; 2]>,
@@ -145,7 +146,11 @@ pub use crate::text_doc::{Justify, TextDoc};
 /// A gradient: colour stops `(position 0..1, rgba)` and opacity stops `(position, alpha)`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Gradient {
+    /// Stored as `[{"position":…,"color":[r,g,b,a]}]` ([`crate::stored::color_stops`]).
+    #[serde(with = "crate::stored::color_stops")]
     pub colors: Vec<(f64, [f32; 4])>,
+    /// Stored as `[{"position":…,"opacity":…}]` ([`crate::stored::opacity_stops`]).
+    #[serde(with = "crate::stored::opacity_stops")]
     pub opacities: Vec<(f64, f32)>,
 }
 
@@ -241,8 +246,9 @@ fn gradient_json(j: &serde_json::Value) -> Option<Gradient> {
 }
 
 /// The value of a property.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "t", content = "v")]
+/// Stored as `{"kind":…,"value":…}` ([`crate::stored`]): the shape named by `kind` in lower
+/// camelCase, its value in `value` (a layer reference that names no layer has no `value`).
+#[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Scalar(f64),
     Vec2([f64; 2]),

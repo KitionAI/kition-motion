@@ -27,7 +27,7 @@ fn style_insertions_compare_fields_after_their_object_classes_match() {
         let layer = doc.execute("layer.newSolid", json!({})).unwrap()["layer"].as_u64().unwrap();
         let params = if command == "layer.style.add" { json!({"layers":[layer],"style":"dropShadow"}) } else { json!({"layers":[layer]}) };
         let mut required = premise(json!(layer), &["~styleLayout"]);
-        required.extend(premise(json!(comp), &["comp.attrs.global_light"]));
+        required.extend(premise(json!(comp), &["comp.attrs.globalLight"]));
         assert_eq!(facts(doc.under(command, &params).unwrap()), required, "{command}: a new blending group copies global light");
         compared.insert(command);
     }

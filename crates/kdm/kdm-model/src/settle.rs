@@ -18,7 +18,7 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> KdmResult<()> {
             created_item = true;
         }
         if tx.map_get(&object, "attrs", "label")?.is_null() {
-            tx.map_set(&object, "attrs", "label", serde_json::json!("None"))?;
+            tx.map_set(&object, "attrs", "label", serde_json::json!("none"))?;
         }
         if tx.map_get(&object, "attrs", "comment")?.is_null() {
             tx.map_set(&object, "attrs", "comment", serde_json::json!(""))?;
@@ -34,7 +34,7 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> KdmResult<()> {
         keyed.sort();
         crate::list::align(tx, &root, "items", &keyed.into_iter().map(|(_, object)| object).collect::<Vec<_>>())?;
     }
-    for (ty, field, keys) in [("Comp", "attrs", &["background"][..]), ("Item", "data", &["color", "premul_color"][..])] {
+    for (ty, field, keys) in [("Comp", "attrs", &["background"][..]), ("Item", "data", &["color", "premulColor"][..])] {
         for object in tx.objects_of_type(ty) {
             for key in keys {
                 let before = tx.map_get(&object, field, key)?;
@@ -76,9 +76,9 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> KdmResult<()> {
             let mut after = serde_json::to_value(value).map_err(kdm_err)?;
             // Source Text with positional characters omits the inline string. Deserializing
             // its style fills that default back in. Preserve the positional representation.
-            if before["t"] == "Text"
-                && before["v"].get("text").is_none()
-                && let Some(style) = after["v"].as_object_mut()
+            if before["kind"] == "text"
+                && before["value"].get("text").is_none()
+                && let Some(style) = after["value"].as_object_mut()
             {
                 style.remove("text");
             }

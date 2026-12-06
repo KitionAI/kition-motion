@@ -93,7 +93,7 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Result<
                 }
             }
         } else if layer.can_have_styles() {
-            answer.premises.push(Premise::on(json!(cid.0)).fields(["comp.attrs.global_light"]).positions(Vec::<String>::new()));
+            answer.premises.push(Premise::on(json!(cid.0)).fields(["comp.attrs.globalLight"]).positions(Vec::<String>::new()));
         }
         answer.premises.push(Premise::on(json!(layer.id.0)).fields(fields).positions(Vec::<String>::new()));
     }

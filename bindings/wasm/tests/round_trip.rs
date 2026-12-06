@@ -132,5 +132,5 @@ fn effects_and_masks_survive_save_and_reopen() {
     let blur = run(&mut reopened, "prop.get", json!({ "layer": sky, "path": "effects/#2/blurriness" }));
     assert_eq!(blur["value"], 12.0);
     let path = run(&mut reopened, "prop.get", json!({ "layer": sky, "path": "masks/#1/path" }));
-    assert_eq!(path["value"]["v"]["closed"], true);
+    assert_eq!(path["value"]["value"]["closed"], true);
 }

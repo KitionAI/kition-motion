@@ -198,9 +198,9 @@ fn masks<'a>(reads: &mut Reads, layer: &'a Layer) -> Option<(String, &'a PropGro
 fn target(reads: &mut Reads, layer: &Layer, masks_path: &str, masks: &PropGroup, uid: Uid, assigned: &str) {
     let Some((path, group)) = selected_group(masks, uid, masks_path) else { return };
     reads.field(layer.id, format!("{path}.uid"));
-    reads.field(layer.id, format!("{path}.meta.kind.kind"));
+    reads.field(layer.id, format!("{path}.meta.groupKind.kind"));
     if matches!(group.kind, GroupKind::Mask { .. }) {
-        reads.field(layer.id, format!("{path}.meta.kind.{assigned}"));
+        reads.field(layer.id, format!("{path}.meta.groupKind.{assigned}"));
     }
 }
 
@@ -208,9 +208,9 @@ fn target(reads: &mut Reads, layer: &Layer, masks_path: &str, masks: &PropGroup,
 /// paths::edit_mask_groups. Shape-path targets are resolved but skipped by that editor.
 pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<Under> {
     let assigned = match command {
-        "path.convertToBezier" => "roto_bezier",
-        "layer.mask.motionBlur" => "motion_blur",
-        "layer.mask.featherFalloff" => "feather_falloff",
+        "path.convertToBezier" => "rotoBezier",
+        "layer.mask.motionBlur" => "motionBlur",
+        "layer.mask.featherFalloff" => "featherFalloff",
         _ => return None,
     };
     let mut reads = Reads::default();
@@ -356,18 +356,18 @@ mod tests {
         let uid = under(&session, "layer.mask.motionBlur", &json!({"layer":first.0,"mask":one,"mode":"off"})).unwrap();
         assert!(uid.within.is_empty());
         assert_eq!(fields(&uid, first).len(), 5);
-        assert!(fields(&uid, first).contains(&format!("props.children.0.children[uid={one}].meta.kind.motion_blur")));
+        assert!(fields(&uid, first).contains(&format!("props.children.0.children[uid={one}].meta.groupKind.motionBlur")));
         for key in [json!(1), json!("Mask 1")] {
             let indexed = under(&session, "layer.mask.motionBlur", &json!({"layer":first.0,"mask":key,"mode":"off"})).unwrap();
             assert_eq!(indexed.within.len(), 1);
             assert_eq!(indexed.within[0].field, "props.children.0.children");
             assert_eq!((indexed.within[0].from, indexed.within[0].to), (0, 1));
-            assert!(fields(&indexed, first).contains(&format!("props.children.0.children[uid={one}].meta.kind.motion_blur")));
+            assert!(fields(&indexed, first).contains(&format!("props.children.0.children[uid={one}].meta.groupKind.motionBlur")));
         }
         let all = under(&session, "layer.mask.motionBlur", &json!({"layer":first.0,"mode":"off"})).unwrap();
         assert_eq!((all.within[0].from, all.within[0].to), (0, 3));
         for uid in [one, two] {
-            assert!(fields(&all, first).contains(&format!("props.children.0.children[uid={uid}].meta.kind.motion_blur")));
+            assert!(fields(&all, first).contains(&format!("props.children.0.children[uid={uid}].meta.groupKind.motionBlur")));
         }
         assert!(fields(&all, first).iter().all(|field| !field.contains("opacity") && field != "props.children.0.children"));
     }
@@ -379,7 +379,7 @@ mod tests {
         session.state.selected_props = vec![(first, one)];
         let got = under(&session, "path.convertToBezier", &json!({"layers":[other.0]})).unwrap();
         assert_eq!(got.premises.len(), 1);
-        assert!(fields(&got, first).contains(&format!("props.children.0.children[uid={two}].meta.kind.roto_bezier")));
+        assert!(fields(&got, first).contains(&format!("props.children.0.children[uid={two}].meta.groupKind.rotoBezier")));
         assert!(!fields(&got, first).iter().any(|field| field.contains(&format!("uid={one}"))));
     }
 
@@ -404,7 +404,7 @@ mod tests {
         session.state.selected_props = vec![(first, path)];
         let got = under(&session, "layer.mask.featherFalloff", &json!({"layer":other.0,"mode":"linear"})).unwrap();
         assert!(fields(&got, other).is_empty());
-        assert!(fields(&got, first).contains(&format!("props.children.0.children[uid={one}].meta.kind.feather_falloff")));
+        assert!(fields(&got, first).contains(&format!("props.children.0.children[uid={one}].meta.groupKind.featherFalloff")));
         assert!(fields(&got, first).iter().any(|field| field.contains(&format!("uid={path}"))));
     }
 

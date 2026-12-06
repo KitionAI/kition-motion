@@ -45,7 +45,7 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
             fields.push(format!("props.children.{index}.meta.match"));
         }
     }
-    fields.extend([format!("{group}.uid"), format!("{group}.meta.kind.kind"), format!("{group}.meta.kind.roto_bezier")]);
+    fields.extend([format!("{group}.uid"), format!("{group}.meta.groupKind.kind"), format!("{group}.meta.groupKind.rotoBezier")]);
     for (index, node) in
         masks.children.iter().find(|node| node.uid() == mask)?.as_group()?.children.iter().enumerate().take(property_index.saturating_add(1))
     {

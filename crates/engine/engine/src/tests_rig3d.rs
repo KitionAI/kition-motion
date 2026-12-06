@@ -336,7 +336,7 @@ fn environment_background_draws_the_sky_through_the_camera() {
     assert!(b[2] > 0.9 && b[0] < 0.1, "bottom {b:?}");
     // Serde keeps the flag; undo removes the layer.
     let json = serde_json::to_value(&bg).unwrap();
-    assert_eq!(json["environment_background"], Value::Bool(true));
+    assert_eq!(json["environmentBackground"], Value::Bool(true));
     s.execute("edit.undo", json!({})).unwrap();
     assert!(s.active_comp().unwrap().layer(bg.id).is_none());
 }

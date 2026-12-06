@@ -57,14 +57,15 @@ fn solids() -> (Vec<u64>, u64) {
     let bytes = project(2);
     let ids = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"]);
     let project: Value = kdm_model::file::project_json(&bytes).unwrap();
-    let item = project["items"][COMP]["kind"]["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == ids[0]).unwrap()["source"]["item"]
-        .as_u64()
-        .unwrap();
+    let item =
+        project["items"][COMP]["kind"]["data"]["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == ids[0]).unwrap()["source"]["item"]
+            .as_u64()
+            .unwrap();
     (ids, item)
 }
 
 fn reframe(file: &std::path::Path) {
-    rewrite(file, |project| project["items"][COMP]["kind"]["width"] = json!(640));
+    rewrite(file, |project| project["items"][COMP]["kind"]["data"]["width"] = json!(640));
 }
 
 fn rename_comp(file: &std::path::Path) {
@@ -97,7 +98,7 @@ async fn composition_attributes_a_step_reads_refuse_and_others_apply() {
 async fn project_items_a_step_reads_refuse_and_others_apply() {
     let (_, item) = solids();
     let recolour =
-        move |file: &std::path::Path| rewrite(file, |project| project["items"][item.to_string()]["kind"]["color"] = json!([0.0, 0.0, 1.0]));
+        move |file: &std::path::Path| rewrite(file, |project| project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0]));
     // `Main` is taken, so the new comp is `Main 2` unless another item took that name since.
     let new_comp = json!({"command":"comp.new","params":{"name":"Main","open":false}});
     let taken = stale(&[], move |file| rewrite(file, |project| project["items"][item.to_string()]["name"] = json!("Main 2")), new_comp.clone()).await;
@@ -191,7 +192,7 @@ async fn an_expression_closure_refuses_a_referenced_layer_and_applies_a_project_
     let setup = [("prop.setExpression", json!({"layer":ids[0],"path":"transform/opacity","expression":expression}))];
     let convert = json!({"command":"prop.convertExpressionToKeyframes","params":{"layer":ids[0],"path":"transform/opacity"}});
     conflict(stale(&setup, opacity_of(ids[1]), convert.clone()).await, "the referenced layer changed");
-    let setting = stale(&setup, |file| rewrite(file, |project| project["settings"]["time_display"] = json!("Frames")), convert).await;
+    let setting = stale(&setup, |file| rewrite(file, |project| project["settings"]["timeDisplay"] = json!("frames")), convert).await;
     assert!(setting.is_ok(), "{setting:?}");
 }
 

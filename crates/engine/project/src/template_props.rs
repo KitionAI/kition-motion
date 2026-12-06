@@ -22,6 +22,7 @@ pub const GROUP: &str = "templateProps";
 
 /// A composition's Graphics Templates definition.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GraphicsTemplate {
     /// Template name (Graphics Templates panel ▸ name field; the exported template's title).
     #[serde(default)]
@@ -32,6 +33,7 @@ pub struct GraphicsTemplate {
 
 /// One entry of the Graphics Templates panel.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EgControl {
     pub id: u64,
     /// Display name (renamable; defaults to the property's name).
@@ -45,7 +47,7 @@ pub struct EgControl {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum EgKind {
     /// A property of a layer of the comp. `links`: further properties the control drives
     /// (they follow the main property in the comp and take the instance's value in every
@@ -72,6 +74,7 @@ pub enum EgKind {
 
 /// A further property driven by a property control.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EgLink {
     pub layer: LayerId,
     pub prop: Uid,
@@ -79,7 +82,7 @@ pub struct EgLink {
 
 /// The kind of control a property becomes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum ControlType {
     Text,
     Color,

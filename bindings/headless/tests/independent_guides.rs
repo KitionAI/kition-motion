@@ -22,7 +22,7 @@ async fn indexed_guide_write_refuses_a_different_guide_at_the_same_position() {
             fixture.colleague(&[("view.removeGuide", json!({"index":0}))]);
         } else {
             rewrite(&fixture.file(), |project| {
-                project["items"][comp.to_string()]["kind"]["guides"].as_array_mut().unwrap().swap(0, 1);
+                project["items"][comp.to_string()]["kind"]["data"]["guides"].as_array_mut().unwrap().swap(0, 1);
             });
         }
         let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":"view.moveGuide","params":{"index":0,"position":30}}]})).await;

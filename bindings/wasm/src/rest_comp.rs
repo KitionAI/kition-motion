@@ -137,7 +137,7 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
     let (id, comp) = composition(session, params, &mut reads)?;
     match command {
         "video.scene" | "video.storyboard" | "video.montage" => {
-            for field in ["width", "height", "duration", "work_area", "frame_rate"] {
+            for field in ["width", "height", "duration", "workArea", "frameRate"] {
                 reads.field(id.0, format!("comp.attrs.{field}"));
             }
             reads.field(id.0, "~layerMembers");
@@ -158,19 +158,19 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
                 }
             }
         }
-        "comp.setPosterTime" => reads.field(id.0, "comp.attrs.poster_time"),
+        "comp.setPosterTime" => reads.field(id.0, "comp.attrs.posterTime"),
         "comp.setSwitch" => {
             let field = match params.get("switch")?.as_str()? {
-                "hideShy" | "shy" => "hide_shy",
-                "motionBlur" => "enable_motion_blur",
-                "frameBlending" => "enable_frame_blending",
-                "draft3d" | "draft3D" => "draft_3d",
+                "hideShy" | "shy" => "hideShy",
+                "motionBlur" => "enableMotionBlur",
+                "frameBlending" => "enableFrameBlending",
+                "draft3d" | "draft3D" => "draft3d",
                 _ => return None,
             };
             reads.field(id.0, format!("comp.attrs.{field}"));
         }
         "comp.trimToWorkArea" => {
-            for field in ["work_area", "duration", "frame_rate"] {
+            for field in ["workArea", "duration", "frameRate"] {
                 reads.field(id.0, format!("comp.attrs.{field}"));
             }
             reads.field(id.0, "~layerMembers");
@@ -195,28 +195,28 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
                 ("name", "name"),
                 ("width", "comp.attrs.width"),
                 ("height", "comp.attrs.height"),
-                ("frameRate", "comp.attrs.frame_rate"),
-                ("fps", "comp.attrs.frame_rate"),
-                ("startTime", "comp.attrs.display_start"),
-                ("pixelAspect", "comp.attrs.pixel_aspect"),
+                ("frameRate", "comp.attrs.frameRate"),
+                ("fps", "comp.attrs.frameRate"),
+                ("startTime", "comp.attrs.displayStart"),
+                ("pixelAspect", "comp.attrs.pixelAspect"),
                 ("background", "comp.attrs.background"),
-                ("shutterAngle", "comp.attrs.shutter_angle"),
-                ("shutterPhase", "comp.attrs.shutter_phase"),
-                ("motionBlurSamples", "comp.attrs.motion_blur_samples"),
-                ("adaptiveSampleLimit", "comp.attrs.motion_blur_adaptive_limit"),
-                ("preserveFrameRate", "comp.attrs.preserve_frame_rate"),
-                ("preserveResolution", "comp.attrs.preserve_resolution"),
+                ("shutterAngle", "comp.attrs.shutterAngle"),
+                ("shutterPhase", "comp.attrs.shutterPhase"),
+                ("motionBlurSamples", "comp.attrs.motionBlurSamples"),
+                ("adaptiveSampleLimit", "comp.attrs.motionBlurAdaptiveLimit"),
+                ("preserveFrameRate", "comp.attrs.preserveFrameRate"),
+                ("preserveResolution", "comp.attrs.preserveResolution"),
             ] {
                 if params.get(parameter).is_some_and(|value| !value.is_null()) {
                     reads.field(id.0, field);
                 }
             }
             if params.get("startTime").and_then(Value::as_f64).is_none() && params.get("startTimecode").and_then(Value::as_str).is_some() {
-                reads.field(id.0, "comp.attrs.frame_rate");
-                reads.field(id.0, "comp.attrs.display_start");
+                reads.field(id.0, "comp.attrs.frameRate");
+                reads.field(id.0, "comp.attrs.displayStart");
             }
             if params.get("duration").and_then(Value::as_f64).is_some() {
-                for field in ["duration", "frame_rate", "work_area"] {
+                for field in ["duration", "frameRate", "workArea"] {
                     reads.field(id.0, format!("comp.attrs.{field}"));
                 }
             }

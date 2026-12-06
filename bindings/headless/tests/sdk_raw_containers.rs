@@ -140,7 +140,7 @@ async fn raw_key_creation_refuses_a_group_as_a_key_owner() {
         .clone();
     let data = fixture.ok("query", json!({"objects":[key]})).await["objects"][0]["fields"]["data"].clone();
     let saved = std::fs::read(fixture.file()).unwrap();
-    let answer = fixture.call("batch",json!({"ops":[{"op":"create","type":"Key","in":format!("{}.keys",root.as_str().unwrap()),"at":0,"fields":{"time":"0","value":{"t":"Scalar","v":99},"data":data}}]})).await;
+    let answer = fixture.call("batch",json!({"ops":[{"op":"create","type":"Key","in":format!("{}.keys",root.as_str().unwrap()),"at":0,"fields":{"time":"0","value":{"kind":"scalar","value":99},"data":data}}]})).await;
     assert!(answer.is_err(), "a group cannot own a key that the native file silently omits: {answer:?}");
     assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
     fixture.shutdown().await;

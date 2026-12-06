@@ -65,7 +65,7 @@ async function open(state) {
   // A 64 × 48 red picture in the workspace, for File ▸ Import's picker to pick.
   await page.evaluate((data) => window.devHost.files.set('picture.png', { bytes: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer, version: 1 }), PICTURE)
   // An animation preset in the workspace, for Animation ▸ Apply Animation Preset's picker to pick.
-  await page.evaluate((text) => window.devHost.files.set('Half.ecpreset', { bytes: new TextEncoder().encode(text).buffer, version: 1 }), JSON.stringify({ kitionMotionAnimationPreset: 1, name: 'Half', properties: [{ path: 'transform/opacity', value: { t: 'Scalar', v: 50 }, keys: [], expression: null }], effects: [] }))
+  await page.evaluate((text) => window.devHost.files.set('Half.ecpreset', { bytes: new TextEncoder().encode(text).buffer, version: 1 }), JSON.stringify({ kitionMotionAnimationPreset: 1, name: 'Half', properties: [{ path: 'transform/opacity', value: { kind: 'scalar', value: 50 }, keys: [], expression: null }], effects: [] }))
   await page.waitForTimeout(400)
   const primary = (await page.evaluate(() => /Mac|iPhone|iPad/i.test(navigator.platform))) ? 'Meta' : 'Control'
   const ruler = await kit.getByTestId('motion-ruler').boundingBox()

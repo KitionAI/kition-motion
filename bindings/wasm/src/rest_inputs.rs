@@ -48,18 +48,18 @@ pub(crate) fn extend(session: &Session, command: &str, params: &Value, answer: &
     if command == "layer.precompose" {
         let answer = answer.get_or_insert_with(Under::default);
         let mut settings = vec![
-            "comp.attrs.frame_rate",
-            "comp.attrs.pixel_aspect",
+            "comp.attrs.frameRate",
+            "comp.attrs.pixelAspect",
             "comp.attrs.background",
-            "comp.attrs.shutter_angle",
-            "comp.attrs.shutter_phase",
-            "comp.attrs.motion_blur_samples",
-            "comp.attrs.motion_blur_adaptive_limit",
+            "comp.attrs.shutterAngle",
+            "comp.attrs.shutterPhase",
+            "comp.attrs.motionBlurSamples",
+            "comp.attrs.motionBlurAdaptiveLimit",
             "comp.attrs.renderer",
-            "comp.attrs.enable_motion_blur",
-            "comp.attrs.enable_frame_blending",
-            "comp.attrs.preserve_frame_rate",
-            "comp.attrs.preserve_resolution",
+            "comp.attrs.enableMotionBlur",
+            "comp.attrs.enableFrameBlending",
+            "comp.attrs.preserveFrameRate",
+            "comp.attrs.preserveResolution",
         ];
         if params.get("mode").and_then(Value::as_str) == Some("leave") {
             if let Some(layer) = targets.first().and_then(|id| comp.layer(*id))
@@ -72,7 +72,7 @@ pub(crate) fn extend(session: &Session, command: &str, params: &Value, answer: &
                         (source.width, source.height, Some(source.duration))
                     }
                     kition_motion_project::ItemKind::Footage(source) => {
-                        names.extend(["data.width", "data.height", "data.has_video", "data.duration"]);
+                        names.extend(["data.width", "data.height", "data.hasVideo", "data.duration"]);
                         let size = if source.has_video { (source.width, source.height) } else { (0, 0) };
                         (size.0, size.1, (source.duration.0 > 0).then_some(source.duration))
                     }
@@ -110,20 +110,20 @@ fn project_inputs(command: &str, params: &Value, answer: &mut Option<Under>) {
     match command {
         "file.projectSettings" => {
             // Validation always checks the current engine/working-space pair.
-            names.extend(["attrs.settings.color_engine", "attrs.settings.working_space"]);
+            names.extend(["attrs.settings.colorEngine", "attrs.settings.workingSpace"]);
             for (parameter, field) in [
-                ("bitDepth", "attrs.settings.bit_depth"),
+                ("bitDepth", "attrs.settings.bitDepth"),
                 ("linearize", "attrs.settings.linearize"),
-                ("blendLinear", "attrs.settings.blend_linear"),
-                ("blendColorsUsing1Gamma", "attrs.settings.blend_linear"),
-                ("colorEngine", "attrs.settings.color_engine"),
-                ("workingSpace", "attrs.settings.working_space"),
-                ("workingGamma", "attrs.settings.working_gamma"),
+                ("blendLinear", "attrs.settings.blendLinear"),
+                ("blendColorsUsing1Gamma", "attrs.settings.blendLinear"),
+                ("colorEngine", "attrs.settings.colorEngine"),
+                ("workingSpace", "attrs.settings.workingSpace"),
+                ("workingGamma", "attrs.settings.workingGamma"),
                 ("hdr", "attrs.settings.hdr"),
-                ("outputSpace", "attrs.settings.output_space"),
-                ("renderer", "attrs.settings.gpu_acceleration"),
-                ("gpuAcceleration", "attrs.settings.gpu_acceleration"),
-                ("timeDisplay", "attrs.settings.time_display"),
+                ("outputSpace", "attrs.settings.outputSpace"),
+                ("renderer", "attrs.settings.gpuAcceleration"),
+                ("gpuAcceleration", "attrs.settings.gpuAcceleration"),
+                ("timeDisplay", "attrs.settings.timeDisplay"),
             ] {
                 if params.get(parameter).is_some() {
                     names.push(field);
@@ -133,15 +133,15 @@ fn project_inputs(command: &str, params: &Value, answer: &mut Option<Under>) {
                 names.push("attrs.settings.hdr");
             }
         }
-        "file.cycleBitDepth" => names.push("attrs.settings.bit_depth"),
-        "render.backend" if params.get("backend").or_else(|| params.get("renderer")).is_some() => names.push("attrs.settings.gpu_acceleration"),
+        "file.cycleBitDepth" => names.push("attrs.settings.bitDepth"),
+        "render.backend" if params.get("backend").or_else(|| params.get("renderer")).is_some() => names.push("attrs.settings.gpuAcceleration"),
         "renderQueue.saveTemplate" | "renderQueue.deleteTemplate" | "renderQueue.setTemplateDefault" => {
             // These handlers clone and replace the template collection, including defaults.
-            names.push("attrs.render_templates");
+            names.push("attrs.renderTemplates");
         }
-        "renderQueue.add" | "render.preRender" | "file.addProxy" | "renderQueue.applyTemplate" => names.push("attrs.render_templates"),
-        "comp.saveFrameAs" if params.get("queue").and_then(Value::as_bool) == Some(true) => names.push("attrs.render_templates"),
-        "comp.newFromSelection" if params.get("addToRenderQueue").and_then(Value::as_bool) == Some(true) => names.push("attrs.render_templates"),
+        "renderQueue.add" | "render.preRender" | "file.addProxy" | "renderQueue.applyTemplate" => names.push("attrs.renderTemplates"),
+        "comp.saveFrameAs" if params.get("queue").and_then(Value::as_bool) == Some(true) => names.push("attrs.renderTemplates"),
+        "comp.newFromSelection" if params.get("addToRenderQueue").and_then(Value::as_bool) == Some(true) => names.push("attrs.renderTemplates"),
         _ => {}
     }
     if !names.is_empty() {
@@ -188,7 +188,7 @@ fn queue_inputs(session: &Session, command: &str, params: &Value, answer: &mut O
     let Some(item) = queue.get(index) else { return };
     let answer = answer.get_or_insert_with(Under::default);
     if command == "render.addOutputModule" {
-        answer.premises.push(fields(format!("render:{}", item.id), ["item.output", "item.extra_outputs", "item.status"]));
+        answer.premises.push(fields(format!("render:{}", item.id), ["item.output", "item.extraOutputs", "item.status"]));
     } else {
         let resize = params.get("resize");
         let height = params.get("resizeHeight").is_some() || resize.and_then(|r| r.get("height")).is_some();
@@ -206,7 +206,7 @@ fn queue_inputs(session: &Session, command: &str, params: &Value, answer: &mut O
                 .unwrap_or_else(|| resize.is_some_and(Value::is_object) || params.get("resizeHeight").is_some() || output.resize.enabled);
             let locked = resize.and_then(|r| r.get("lockAspect")).and_then(Value::as_bool).unwrap_or(output.resize.lock_aspect);
             if height && !width && enabled && locked {
-                answer.premises.push(fields(json!(item.comp.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixel_aspect"]));
+                answer.premises.push(fields(json!(item.comp.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect"]));
             }
         }
     }
@@ -385,19 +385,19 @@ fn selection_comp_inputs(session: &Session, command: &str, answer: &mut Option<U
         let mut names = vec!["kind", "name", "attrs.label"];
         match &item.kind {
             kition_motion_project::ItemKind::Comp(_) => {
-                names.extend(["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixel_aspect", "comp.attrs.frame_rate", "comp.attrs.duration"])
+                names.extend(["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect", "comp.attrs.frameRate", "comp.attrs.duration"])
             }
             kition_motion_project::ItemKind::Footage(_) => names.extend([
                 "data.kind",
                 "data.width",
                 "data.height",
-                "data.pixel_aspect",
-                "data.frame_rate",
+                "data.pixelAspect",
+                "data.frameRate",
                 "data.duration",
-                "data.has_video",
-                "data.loop_count",
+                "data.hasVideo",
+                "data.loopCount",
             ]),
-            kition_motion_project::ItemKind::Solid(_) => names.extend(["data.width", "data.height", "data.pixel_aspect"]),
+            kition_motion_project::ItemKind::Solid(_) => names.extend(["data.width", "data.height", "data.pixelAspect"]),
             kition_motion_project::ItemKind::Folder => {}
         }
         answer.premises.push(fields(json!(item.id.0), names));

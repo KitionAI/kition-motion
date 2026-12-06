@@ -131,9 +131,9 @@ fn live_editing_earlier_inline_checkpoint_keeps_both_first_edits() {
     let file = seed.save(None).unwrap();
     let mut old: Value = serde_json::from_slice(&seed.snapshot().unwrap()).unwrap();
     let objects = old["objects"].as_object_mut().unwrap();
-    let source = objects.values_mut().find(|v| v["value"]["t"] == "Text").unwrap();
+    let source = objects.values_mut().find(|v| v["value"]["kind"] == "text").unwrap();
     let inline = source.as_object_mut().unwrap().remove("body").unwrap();
-    source["value"]["v"]["text"] =
+    source["value"]["value"]["text"] =
         if let Some(runs) = inline.as_array() { json!(runs.iter().filter_map(|r| r["insert"].as_str()).collect::<String>()) } else { inline };
     let saved = serde_json::to_vec(&old).unwrap();
     let mut a = MotionDocument::open_with_replica("Live.kmotion", &file, &saved, &[]).unwrap();

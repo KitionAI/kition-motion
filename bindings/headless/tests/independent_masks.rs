@@ -25,7 +25,7 @@ fn mask_children(project: &mut Value, layer: u64) -> &mut Vec<Value> {
         .as_object_mut()
         .unwrap()
         .values_mut()
-        .find_map(|item| item["kind"]["layers"].as_array_mut())
+        .find_map(|item| item["kind"]["data"]["layers"].as_array_mut())
         .unwrap()
         .iter_mut()
         .find(|item| item["id"] == layer)
@@ -203,7 +203,7 @@ async fn all_mask_assignment_accepts_geometry_and_member_reordering() {
             if reorder {
                 children.swap(0, 1);
             } else {
-                children[0]["children"][0]["value"]["v"]["vertices"][0][0] = json!(71);
+                children[0]["children"][0]["value"]["value"]["vertices"][0][0] = json!(71);
             }
         });
         let answer =

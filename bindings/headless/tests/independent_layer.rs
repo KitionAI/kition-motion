@@ -14,7 +14,7 @@ fn source_item(bytes: &[u8], layer: u64) -> u64 {
         .as_object()
         .unwrap()
         .values()
-        .filter_map(|item| item["kind"]["layers"].as_array())
+        .filter_map(|item| item["kind"]["data"]["layers"].as_array())
         .flatten()
         .find(|item| item["id"] == layer)
         .unwrap()["source"]["item"]

@@ -110,7 +110,7 @@ try {
   await kit.getByTestId('motion-job-name').fill('镜头')
   await kit.getByTestId('motion-job-folder').fill('队列')
   await kit.getByTestId('motion-job-dialog-ok').click()
-  await h.until(async () => (await h.query('renderQueue.list', {})).items[0]?.output?.format === 'PngSequence')
+  await h.until(async () => (await h.query('renderQueue.list', {})).items[0]?.output?.format === 'pngSequence')
   h.step('the job is a PNG sequence named with the frame number', (await h.query('renderQueue.list', {})).items[0]?.output?.output === '队列/镜头_[#####].png', (await h.query('renderQueue.list', {})).items[0]?.output?.output)
   await kit.getByTestId('motion-queue-render').click()
   const status = kit.getByTestId(`motion-queue-item-${job.id}-status`)

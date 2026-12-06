@@ -42,16 +42,16 @@ async fn replayed_key_creation_keeps_its_returned_reference() {
     let (_, _, basis) = f.inspect().await;
     f.colleague(&[("comp.settings", json!({"background":"#ff0000"}))]);
     let result = f.ok("batch", json!({"basis":basis,"ops":[
-        {"op":"create","type":"Key","ref":"$new","fields":{"time":(2_i64*254_016_000_000).to_string(),"value":{"t":"Scalar","v":20},"data":old["objects"][0]["fields"]["data"]}},
+        {"op":"create","type":"Key","ref":"$new","fields":{"time":(2_i64*254_016_000_000).to_string(),"value":{"kind":"scalar","value":20},"data":old["objects"][0]["fields"]["data"]}},
         {"op":"list.insert","target":owner,"field":"keys","index":1,"item":"$new"},
-        {"op":"set","target":"$new","field":"value","value":{"t":"Scalar","v":77}}
+        {"op":"set","target":"$new","field":"value","value":{"kind":"scalar","value":77}}
     ]})).await;
     let created = result["refs"]["$new"].clone();
     assert!(created.is_string(), "{result}");
     let current = f.ok("query", json!({"objects":[owner]})).await;
     assert!(current["objects"][0]["fields"]["keys"].as_array().unwrap().contains(&created), "{result}: {current}");
     let queried = f.ok("query", json!({"objects":[created]})).await;
-    assert_eq!(queried["objects"][0]["fields"]["value"]["v"], 77);
+    assert_eq!(queried["objects"][0]["fields"]["value"]["value"], 77);
     assert!(keys_on_disk(&f.file(), layer, OPACITY).contains(&(2.0, json!(77.0))));
     f.shutdown().await;
 }

@@ -202,9 +202,9 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
             p["items"][comp.to_string()]["comment"] = json!("Colleague");
             return;
         }
-        let c = &mut p["items"][comp.to_string()]["kind"];
+        let c = &mut p["items"][comp.to_string()]["kind"]["data"];
         if change == "work-area" {
-            c["work_area"] = json!([SECOND, 9 * SECOND]);
+            c["workArea"] = json!([SECOND, 9 * SECOND]);
             return;
         }
         let layers = c["layers"].as_array_mut().unwrap();
@@ -276,14 +276,14 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
         let l = &mut c["layers"][i];
         match change {
             "layer-start" => {
-                for name in ["start_time", "in_point", "out_point"] {
+                for name in ["startTime", "inPoint", "outPoint"] {
                     l[name] = json!(l[name].as_i64().unwrap() + SECOND);
                 }
                 return;
             }
             "stretch" => {
                 l["stretch"] = json!(200);
-                l["out_point"] = json!(20 * SECOND);
+                l["outPoint"] = json!(20 * SECOND);
                 return;
             }
             "rename" => {
@@ -291,11 +291,11 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
                 return;
             }
             "trim-in" => {
-                l["in_point"] = json!(2 * SECOND);
+                l["inPoint"] = json!(2 * SECOND);
                 return;
             }
             "trim-out" => {
-                l["out_point"] = json!(9 * SECOND);
+                l["outPoint"] = json!(9 * SECOND);
                 return;
             }
             _ => {}
@@ -326,7 +326,7 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
                     4 * SECOND
                 };
                 k["time"] = json!(t);
-                k["value"]["v"] = json!(33);
+                k["value"]["value"] = json!(33);
                 keys.retain(|k| k["time"] != t);
                 keys.push(k);
                 keys.sort_by_key(|k| k["time"].as_i64().unwrap());
@@ -347,13 +347,13 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
                     k["time"] = json!(k["time"].as_i64().unwrap() + SECOND);
                 }
             }
-            "value-at" => keys[1]["value"]["v"] = json!(33),
-            "value-after" => keys[3]["value"]["v"] = json!(33),
-            "ease-after" => keys[3]["out_interp"] = json!("Hold"),
-            "ease-left" => keys[1]["out_interp"] = json!("Hold"),
+            "value-at" => keys[1]["value"]["value"] = json!(33),
+            "value-after" => keys[3]["value"]["value"] = json!(33),
+            "ease-after" => keys[3]["outInterp"] = json!("hold"),
+            "ease-left" => keys[1]["outInterp"] = json!("hold"),
             "ease-right" => {
-                keys[2]["in_interp"] = json!("Bezier");
-                keys[2]["in_ease"] = json!([{"speed":10,"influence":0.7}]);
+                keys[2]["inInterp"] = json!("bezier");
+                keys[2]["inEase"] = json!([{"speed":10,"influence":0.7}]);
             }
             _ => panic!("missing writer for {change}"),
         }
@@ -431,7 +431,7 @@ fn differences(a: &Value, b: &Value, at: &str, out: &mut Vec<String>) {
 fn merge_of(row: &str, comp: u64, layer: u64, saved: &[u8], now: &[u8]) -> Option<Result<(), String>> {
     let mut want: Value = kdm_model::file::project_json(saved).unwrap();
     let now: Value = kdm_model::file::project_json(now).unwrap();
-    let c = &mut want["items"][comp.to_string()]["kind"];
+    let c = &mut want["items"][comp.to_string()]["kind"]["data"];
     let target = c["layers"].as_array_mut().unwrap().iter_mut().find(|l| l["id"] == layer)?;
     // The observed marker 1 is at 4 s, comp and layer time alike at `basis` (the layer starts at 0).
     let marker = |markers: &mut Value| {
@@ -440,7 +440,7 @@ fn merge_of(row: &str, comp: u64, layer: u64, saved: &[u8], now: &[u8]) -> Optio
     };
     match row {
         "layer-timing" => {
-            for name in ["start_time", "in_point", "out_point"] {
+            for name in ["startTime", "inPoint", "outPoint"] {
                 target[name] = json!(target[name].as_i64().unwrap() + SECOND / 2);
             }
         }
@@ -603,12 +603,12 @@ async fn model_time_matrix_waiting_for_sdk() {
             let loaded = f.ok("query", json!({"objects":[key]})).await;
             let data = loaded["objects"][0]["fields"]["data"].clone();
             let (_, _, basis) = f.inspect().await;
-            let fields = json!({"time":(SECOND*9/2).to_string(),"value":{"t":"Scalar","v":77},"data":data});
+            let fields = json!({"time":(SECOND*9/2).to_string(),"value":{"kind":"scalar","value":77},"data":data});
             let marker_owner = if row == "comp-markers" { comp_owner.clone() } else { json!(layer) };
             let marker = f.ok("query", json!({"objects":[marker_owner]})).await["objects"][0]["fields"]["markers"][1].clone();
             let base_row = row.strip_suffix("-current-parent").unwrap_or(row);
             let mut ops = match base_row {
-                "key-id" => json!([{"op":"set","target":key,"field":"value","value":{"t":"Scalar","v":77}}]),
+                "key-id" => json!([{"op":"set","target":key,"field":"value","value":{"kind":"scalar","value":77}}]),
                 "key-index" => json!([{"op":"list.remove","target":owner,"field":"keys","index":1}]),
                 "key-create" => json!([{"op":"create","type":"Key","in":format!("{owner}.keys"),"at":2,"fields":fields}]),
                 "key-insert" => {

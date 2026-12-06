@@ -46,7 +46,7 @@ try {
 
   // 2. A 3D layer's Z position, orientation and rotations in the panel and on the timeline.
   await kit.getByTestId(`motion-switch-threeD-${SHAPE}`).click()
-  await until(async () => (await h.layer(SHAPE)).switches.three_d === true)
+  await until(async () => (await h.layer(SHAPE)).switches.threeD === true)
   await kit.getByTestId(`motion-layer-${SHAPE}`).locator('.motion-row-name').click()
   await kit.getByTestId('motion-prop-orientation').waitFor({ timeout: 5000 }).catch(() => null)
   step('a 3D layer shows Orientation and X and Y Rotation in the panel', (await kit.getByTestId('motion-prop-orientation').count()) === 1 && (await kit.getByTestId('motion-prop-rotationX').count()) === 1 && (await kit.getByTestId('motion-prop-rotationY').count()) === 1)

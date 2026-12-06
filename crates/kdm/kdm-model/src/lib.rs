@@ -46,14 +46,15 @@
 //! content, then time, then value) and only a real insert or delete creates or deletes an object.
 //!
 //! **Tick range.** A layer's start, in and out points, every keyframe's time and every marker's
-//! time and duration are decimal strings, exact at any `Tick`. Other ticks inside a register (a
-//! composition's duration and work area) stay the engine's own JSON numbers: a KDM value cannot hold an integer past
-//! ±2^53, about 9.85 hours at `kition_motion_time::TICKS_PER_SECOND`; such a project fails to
-//! replicate with an error (never a panic or silent corruption), the same residual limit Kition
-//! Film documents.
+//! time and duration are decimal-string registers, exact at any `Tick`. Ticks inside a map or
+//! `json` register (a composition's duration and work area, a footage item's duration, a render's
+//! custom time span) are JSON integers up to ±2^53 (about 9.85 hours at
+//! `kition_motion_time::TICKS_PER_SECOND`) and their decimal strings beyond (`big`), as Kition
+//! Film stores them, so a value of any length reads back exactly.
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+mod big;
 pub mod comments;
 mod compare;
 pub mod container;
@@ -86,6 +87,11 @@ pub use session::{MotionSession, slot_base};
 pub use settle::settle_batch;
 pub use validate::repair_id;
 pub use write::{write_changes, write_document};
+
+/// What a register or a map key is written as to unset it: `Tx::set` and `Tx::map_set` with it
+/// remove the register, so the content never holds a `null` (`KitModel` M28(d)); reading a missing
+/// register answers it too.
+pub(crate) const UNSET: serde_json::Value = serde_json::Value::Null;
 
 /// Re-exported so downstream crates (the engine command bridge) share this crate's exact pin,
 /// rather than taking their own dependency on `kition-sdk` that could drift from it.

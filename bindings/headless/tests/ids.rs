@@ -75,8 +75,8 @@ async fn a_receipt_names_a_property_change_under_its_layer() {
     assert_eq!(fields.len(), 1, "{ran}");
     // A json value's change is told at its changed leaf: `….value.v`, and in
     // the commands' words (`named`).
-    assert!(fields[0].starts_with("props.children.") && fields[0].ends_with(".value.v"), "{ran}");
-    assert_eq!(entry(changed, &layer.to_string())["edits"][0]["named"], "transform/opacity.value.v", "{ran}");
+    assert!(fields[0].starts_with("props.children.") && fields[0].ends_with(".value.value"), "{ran}");
+    assert_eq!(entry(changed, &layer.to_string())["edits"][0]["named"], "transform/opacity.value.value", "{ran}");
     println!("a property change: {}", ran["changes"]);
     f.shutdown().await;
 }

@@ -85,7 +85,7 @@ fn source_size(session: &Session, reads: &mut Reads, cid: ItemId, layer: &Layer)
                     }
                 }
                 ItemKind::Footage(footage) => {
-                    reads.field(id.0, "data.has_video");
+                    reads.field(id.0, "data.hasVideo");
                     if footage.has_video {
                         reads.field(id.0, "data.width");
                         if footage.width != 0 {
@@ -129,7 +129,7 @@ fn create(session: &Session, command: &str, params: &Value) -> Option<Under> {
         for (index, _) in root.children.iter().enumerate() {
             let member = format!("{prefix}.children.{index}");
             reads.field(id.0, format!("{member}.node"));
-            reads.field(id.0, format!("{member}.meta.kind.kind"));
+            reads.field(id.0, format!("{member}.meta.groupKind.kind"));
         }
         // The generated name counts existing tracker groups; appending names the end gap.
         reads.window(id.0, format!("{prefix}.children"), 0, root.children.len().saturating_add(1));
@@ -200,7 +200,7 @@ fn options(session: &Session, params: &Value) -> Option<Under> {
         for (index, node) in root.children.iter().enumerate() {
             let member = format!("{prefix}.children.{index}");
             reads.field(id.0, format!("{member}.node"));
-            reads.field(id.0, format!("{member}.meta.kind.kind"));
+            reads.field(id.0, format!("{member}.meta.groupKind.kind"));
             if params.get("tracker").and_then(Value::as_str).is_some_and(|name| !name.starts_with('#')) {
                 reads.field(id.0, format!("{member}.meta.name"));
             }
@@ -216,7 +216,7 @@ fn options(session: &Session, params: &Value) -> Option<Under> {
     reads.field(id.0, format!("{member}.uid"));
     reads.window(id.0, format!("{prefix}.children"), tracker_index, tracker_index.saturating_add(1));
     reads.field(id.0, format!("{member}.node"));
-    reads.field(id.0, format!("{member}.meta.kind.kind"));
+    reads.field(id.0, format!("{member}.meta.groupKind.kind"));
     if params.get("name").and_then(Value::as_str).is_some() {
         reads.field(id.0, format!("{member}.meta.name"));
     }
@@ -236,7 +236,7 @@ fn options(session: &Session, params: &Value) -> Option<Under> {
             None => value.as_str().is_some(),
         });
         if assigned {
-            reads.field(id.0, format!("{member}.meta.kind.settings.options.{parameter}"));
+            reads.field(id.0, format!("{member}.meta.groupKind.settings.options.{parameter}"));
         }
     }
     Some(reads.finish())

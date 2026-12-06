@@ -226,10 +226,10 @@ fn reference(reads: &mut Reads, target: &Address<'_>, same_layer: bool, compact:
 fn dimensions(reads: &mut Reads, target: &Address<'_>) {
     reads.field(target.layer.id.0, format!("{}.value", target.path));
     if matches!(target.property.value, kition_motion_engine::keyframe::Value::Vec3(_)) {
-        reads.field(target.layer.id.0, format!("{}.meta.shown_dims", target.path));
+        reads.field(target.layer.id.0, format!("{}.meta.shownDims", target.path));
         if target.property.shown_dims == 2 {
             reads.field(target.layer.id.0, "attrs.source");
-            reads.field(target.layer.id.0, "switches.three_d");
+            reads.field(target.layer.id.0, "switches.threeD");
         }
     }
 }
@@ -410,7 +410,7 @@ pub(crate) fn supplemental(session: &Session, command: &str, params: &Value) -> 
         }
         let mut reads = Reads::default();
         if params.get("time").is_some_and(|time| !time.is_null()) {
-            reads.field(target.cid.0, "comp.attrs.frame_rate");
+            reads.field(target.cid.0, "comp.attrs.frameRate");
         }
         if !uid_address(params)
             && params.get("selected").and_then(Value::as_bool) != Some(true)
@@ -439,7 +439,7 @@ pub(crate) fn supplemental(session: &Session, command: &str, params: &Value) -> 
     let mut destination_params = params.clone();
     destination_params["time"] = params.get("newTime")?.clone();
     let destination = kition_motion_engine::commands::written_key_time(session, &destination_params, "prop.addKey")?;
-    reads.field(target.cid.0, "comp.attrs.frame_rate");
+    reads.field(target.cid.0, "comp.attrs.frameRate");
     for (neighbor, lower) in [(index.checked_sub(1), true), (index.checked_add(1), false)] {
         let Some(neighbor) = neighbor.and_then(|index| target.property.keys.get(index)) else { continue };
         let clamps = if lower { neighbor.time.0.saturating_add(1) > destination.0 } else { neighbor.time.0.saturating_sub(1) < destination.0 };
@@ -464,7 +464,7 @@ fn set_key(reads: &mut Reads, target: &Address<'_>, session: &Session, params: &
         reads.field(id, format!("{prefix}.value"));
     }
     if params.get("newTime").is_some() {
-        reads.field(target.cid.0, "comp.attrs.frame_rate");
+        reads.field(target.cid.0, "comp.attrs.frameRate");
         for neighbor in [index.checked_sub(1), index.checked_add(1)].into_iter().flatten().filter_map(|index| target.property.keys.get(index)) {
             reads.field(id, format!("{}.keys[time={}].time", target.path, neighbor.time.0));
         }
@@ -504,11 +504,11 @@ fn set_ease(reads: &mut Reads, target: &Address<'_>, params: &Value) -> Option<(
         reads.field(id, format!("{}.keys", target.path));
         return Some(());
     }
-    for field in ["time", "value", "data.auto_bezier", "data.continuous"] {
+    for field in ["time", "value", "data.autoBezier", "data.continuous"] {
         reads.field(id, format!("{prefix}.{field}"));
     }
-    reads.field(id, format!("{prefix}.data.{side}_interp"));
-    reads.field(id, format!("{prefix}.data.{side}_ease"));
+    reads.field(id, format!("{prefix}.data.{side}Interp"));
+    reads.field(id, format!("{prefix}.data.{side}Ease"));
     if stored_ready {
         return Some(());
     }
@@ -518,7 +518,7 @@ fn set_ease(reads: &mut Reads, target: &Address<'_>, params: &Value) -> Option<(
         reads.field(id, format!("{neighbor_prefix}.time"));
         reads.field(id, format!("{neighbor_prefix}.value"));
         if !out {
-            reads.field(id, format!("{neighbor_prefix}.data.out_interp"));
+            reads.field(id, format!("{neighbor_prefix}.data.outInterp"));
         }
         reads.window(
             id,

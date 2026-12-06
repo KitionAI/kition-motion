@@ -93,8 +93,8 @@ fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
                     "comp.attrs.width",
                     "comp.attrs.height",
                     "comp.attrs.duration",
-                    "comp.attrs.work_area",
-                    "comp.attrs.frame_rate",
+                    "comp.attrs.workArea",
+                    "comp.attrs.frameRate",
                     "~layerMembers",
                 ],
             )
@@ -117,11 +117,11 @@ fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
         "layer.setComment" => (json!({"layer":layer,"comment":"replacement"}), premise(json!(layer), &["attrs.comment"])),
         "layer.setBlendMode" => (
             if row.path == "step" { json!({"layer":layer,"step":1}) } else { json!({"layer":layer,"mode":"normal"}) },
-            premise(json!(layer), &["attrs.blend_mode"]),
+            premise(json!(layer), &["attrs.blendMode"]),
         ),
         "layer.quality" => (json!({"layer":layer,"quality":"best"}), premise(json!(layer), &["switches.quality"])),
         "layer.sampling" => (json!({"layer":layer,"sampling":"bilinear"}), premise(json!(layer), &["switches.sampling"])),
-        "layer.frameBlending" => (json!({"layer":layer,"mode":"off"}), premise(json!(layer), &["switches.frame_blend"])),
+        "layer.frameBlending" => (json!({"layer":layer,"mode":"off"}), premise(json!(layer), &["switches.frameBlend"])),
         "comp.workArea" => (
             match row.path {
                 "set begin at CTI" => json!({"comp":comp,"set":"begin"}),
@@ -129,7 +129,7 @@ fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
                 "explicit start/end or normalization only" => json!({"comp":comp,"start":0,"end":1}),
                 _ => return None,
             },
-            premise(json!(comp), &["comp.attrs.work_area", "comp.attrs.frame_rate", "comp.attrs.duration"]),
+            premise(json!(comp), &["comp.attrs.workArea", "comp.attrs.frameRate", "comp.attrs.duration"]),
         ),
         _ => return None,
     };

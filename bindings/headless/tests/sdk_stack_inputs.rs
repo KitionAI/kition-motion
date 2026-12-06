@@ -20,7 +20,14 @@ async fn stale(layers: usize, change: impl FnOnce(&Fixture, &[u64]), command: &s
 fn video_off(f: &Fixture, layer: u64) {
     rewrite(&f.file(), |project| {
         for item in project["items"].as_object_mut().unwrap().values_mut() {
-            for entry in item["kind"]["layers"].as_array_mut().into_iter().flatten() {
+            for entry in item
+                .get_mut("kind")
+                .and_then(|kind| kind.get_mut("data"))
+                .and_then(|data| data.get_mut("layers"))
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+            {
                 if entry["id"] == layer {
                     entry["switches"]["video"] = json!(false);
                 }

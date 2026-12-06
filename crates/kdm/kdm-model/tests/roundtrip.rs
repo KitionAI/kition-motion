@@ -152,8 +152,8 @@ fn rich_project() -> Project {
             serde_json::from_value(json!({
                 "name": "Lower third",
                 "controls": [
-                    { "id": 9001, "name": "Where", "kind": { "type": "Property", "layer": d.green.0, "prop": position_uid, "links": [{ "layer": d.red.0, "prop": opacity_uid }] } },
-                    { "id": 9002, "name": "Note", "kind": { "type": "Comment", "text": "hi" } }
+                    { "id": 9001, "name": "Where", "kind": { "kind": "property", "layer": d.green.0, "prop": position_uid, "links": [{ "layer": d.red.0, "prop": opacity_uid }] } },
+                    { "id": 9002, "name": "Note", "kind": { "kind": "comment", "text": "hi" } }
                 ]
             }))
             .unwrap(),

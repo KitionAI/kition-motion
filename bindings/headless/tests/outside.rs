@@ -116,10 +116,10 @@ async fn another_agents_change_of_the_target_is_refused_as_changed_and_the_retry
 fn shifted_by_one_second(before: &[u8], after: &[u8], comp: u64, layer: u64) -> &'static str {
     let mut want: Value = kdm_model::file::project_json(before).unwrap();
     let now: Value = kdm_model::file::project_json(after).unwrap();
-    let Some(target) = want["items"][comp.to_string()]["kind"]["layers"].as_array_mut().unwrap().iter_mut().find(|l| l["id"] == layer) else {
+    let Some(target) = want["items"][comp.to_string()]["kind"]["data"]["layers"].as_array_mut().unwrap().iter_mut().find(|l| l["id"] == layer) else {
         return "the layer is gone";
     };
-    for name in ["start_time", "in_point", "out_point"] {
+    for name in ["startTime", "inPoint", "outPoint"] {
         target[name] = json!(target[name].as_i64().unwrap() + 254_016_000_000);
     }
     if want["items"] == now["items"] { "the merge of both edits" } else { "another result" }
@@ -269,7 +269,7 @@ async fn a_key_at_a_time_on_a_layer_shifted_in_time_is_refused_as_relocated() {
 /// The comp's markers, as `(comp seconds, comment)`, in the file.
 fn comp_markers_on_disk(f: &Fixture, comp: u64) -> Vec<(f64, String)> {
     let project: Value = kdm_model::file::project_json(&std::fs::read(f.file()).unwrap()).unwrap();
-    let markers = project["items"][comp.to_string()]["kind"]["markers"].as_array().cloned().unwrap_or_default();
+    let markers = project["items"][comp.to_string()]["kind"]["data"]["markers"].as_array().cloned().unwrap_or_default();
     markers.iter().map(|m| (m["time"].as_i64().unwrap() as f64 / 254_016_000_000.0, m["comment"].as_str().unwrap_or_default().to_owned())).collect()
 }
 
@@ -459,9 +459,10 @@ async fn a_move_refuses_a_write_by_id_only_when_the_call_depends_on_position() {
             let mut want: Value = kdm_model::file::project_json(&before).unwrap();
             let now: Value = kdm_model::file::project_json(&std::fs::read(f.file()).unwrap()).unwrap();
             for item in want["items"].as_object_mut().unwrap().values_mut() {
-                let layers = item.get_mut("kind").and_then(|kind| kind.get_mut("layers")).and_then(Value::as_array_mut);
+                let layers =
+                    item.get_mut("kind").and_then(|kind| kind.get_mut("data")).and_then(|data| data.get_mut("layers")).and_then(Value::as_array_mut);
                 for layer in layers.into_iter().flatten().filter(|l| l["id"] == mine) {
-                    for name in ["start_time", "in_point", "out_point"] {
+                    for name in ["startTime", "inPoint", "outPoint"] {
                         layer[name] = json!(layer[name].as_i64().unwrap() + 127_008_000_000);
                     }
                 }

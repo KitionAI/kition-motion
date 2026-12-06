@@ -141,7 +141,7 @@ pub(crate) fn supplemental(session: &Session, command: &str, params: &Value) -> 
         None => *session.state.selected_layers.first()?,
     };
     let layer = comp.layer(lid)?;
-    let mut answer = Under { premises: vec![fields(json!(cid.0), ["comp.attrs.frame_rate", "comp.attrs.duration"])], ..Default::default() };
+    let mut answer = Under { premises: vec![fields(json!(cid.0), ["comp.attrs.frameRate", "comp.attrs.duration"])], ..Default::default() };
     if let Some(id) = layer.source.item() {
         let names = match &session.project.item(id)?.kind {
             kition_motion_project::ItemKind::Comp(_) => vec!["kind", "comp"],

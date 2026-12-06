@@ -22,17 +22,17 @@ fn cases(comp: u64) -> Vec<Case<'static>> {
                 // holds its old field under the card's same-field decision.
                 for (parameter, value, field) in [
                     ("name", json!("Renamed"), "name"),
-                    ("frameRate", json!(24), "comp.attrs.frame_rate"),
-                    ("startTime", json!(2), "comp.attrs.display_start"),
+                    ("frameRate", json!(24), "comp.attrs.frameRate"),
+                    ("startTime", json!(2), "comp.attrs.displayStart"),
                     ("renderer", json!("classic3D"), "comp.attrs.renderer"),
-                    ("pixelAspect", json!(2), "comp.attrs.pixel_aspect"),
+                    ("pixelAspect", json!(2), "comp.attrs.pixelAspect"),
                     ("background", json!("#123456"), "comp.attrs.background"),
-                    ("shutterAngle", json!(90), "comp.attrs.shutter_angle"),
-                    ("shutterPhase", json!(-90), "comp.attrs.shutter_phase"),
-                    ("motionBlurSamples", json!(8), "comp.attrs.motion_blur_samples"),
-                    ("adaptiveSampleLimit", json!(32), "comp.attrs.motion_blur_adaptive_limit"),
-                    ("preserveFrameRate", json!(true), "comp.attrs.preserve_frame_rate"),
-                    ("preserveResolution", json!(true), "comp.attrs.preserve_resolution"),
+                    ("shutterAngle", json!(90), "comp.attrs.shutterAngle"),
+                    ("shutterPhase", json!(-90), "comp.attrs.shutterPhase"),
+                    ("motionBlurSamples", json!(8), "comp.attrs.motionBlurSamples"),
+                    ("adaptiveSampleLimit", json!(32), "comp.attrs.motionBlurAdaptiveLimit"),
+                    ("preserveFrameRate", json!(true), "comp.attrs.preserveFrameRate"),
+                    ("preserveResolution", json!(true), "comp.attrs.preserveResolution"),
                 ] {
                     let mut params = json!({"comp":comp});
                     params[parameter] = value;
@@ -48,21 +48,21 @@ fn cases(comp: u64) -> Vec<Case<'static>> {
                     row,
                     scope: "classic/timecode".to_owned(),
                     params: json!({"comp":comp,"startTimecode":"00:00:02:00"}),
-                    required: premise(json!(comp), &["comp.attrs.display_start", "comp.attrs.frame_rate", "comp.attrs.renderer"]),
+                    required: premise(json!(comp), &["comp.attrs.displayStart", "comp.attrs.frameRate", "comp.attrs.renderer"]),
                 });
             } else if row.command == "comp.settings" && row.path == "duration supplied" {
                 cases.push(Case {
                     row,
                     scope: "classic/duration".to_owned(),
                     params: json!({"comp":comp,"duration":2}),
-                    required: premise(json!(comp), &["comp.attrs.duration", "comp.attrs.work_area", "comp.attrs.frame_rate", "comp.attrs.renderer"]),
+                    required: premise(json!(comp), &["comp.attrs.duration", "comp.attrs.workArea", "comp.attrs.frameRate", "comp.attrs.renderer"]),
                 });
             } else if row.command == "comp.setSwitch" {
                 for (name, field) in [
-                    ("hideShy", "comp.attrs.hide_shy"),
-                    ("motionBlur", "comp.attrs.enable_motion_blur"),
-                    ("frameBlending", "comp.attrs.enable_frame_blending"),
-                    ("draft3d", "comp.attrs.draft_3d"),
+                    ("hideShy", "comp.attrs.hideShy"),
+                    ("motionBlur", "comp.attrs.enableMotionBlur"),
+                    ("frameBlending", "comp.attrs.enableFrameBlending"),
+                    ("draft3d", "comp.attrs.draft3d"),
                 ] {
                     let mut params = json!({"comp":comp,"switch":name});
                     if row.path == "explicit value" {
@@ -75,7 +75,7 @@ fn cases(comp: u64) -> Vec<Case<'static>> {
                     row,
                     scope: "current-time".to_owned(),
                     params: json!({"comp":comp}),
-                    required: premise(json!(comp), &["comp.attrs.poster_time"]),
+                    required: premise(json!(comp), &["comp.attrs.posterTime"]),
                 });
             }
         }

@@ -98,6 +98,7 @@ pub const DEFAULT_ALTITUDE: f64 = 30.0;
 
 /// A composition's Global Light, mirrored into every layer's Blending Options.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GlobalLight {
     pub angle: Property,
     pub altitude: Property,

@@ -218,7 +218,7 @@ try {
     }
     const movie = await addJob()
     const comp = movie.compName
-    h.step(`${locale}: (set-up) a new job is a movie (H.264) into the project’s folder`, movie.output?.format === 'H264' && !(await stored(movie.id)).includes('/'), await stored(movie.id))
+    h.step(`${locale}: (set-up) a new job is a movie (H.264) into the project’s folder`, movie.output?.format === 'h264' && !(await stored(movie.id)).includes('/'), await stored(movie.id))
     for (const typed of [`${comp}${other}`, `${comp}${other} 2`, `${comp}${own} 3`]) {
       await openSettings(movie.id)
       await typeFolder(typed)
@@ -231,7 +231,7 @@ try {
     await openSettings(movie.id)
     const box = await pickFormat('png')
     await ok()
-    await h.until(async () => (await job(movie.id))?.output?.format === 'PngSequence')
+    await h.until(async () => (await job(movie.id))?.output?.format === 'pngSequence')
     h.step(`${locale}: made a PNG sequence, the job keeps its folder ${comp}${own}/ (written in the project)`, box === `${comp}${own}` && (await stored(movie.id)).startsWith(`${comp}${own}/`), `${box} · ${await stored(movie.id)}`)
     // Its folder box emptied at OK: the job still keeps a sequence folder of its own (not one picked at render time).
     await openSettings(movie.id)
@@ -243,7 +243,7 @@ try {
     // A new job after a sequence is a sequence too: its folder is in the job from the start.
     const next = await addJob()
     const nextOut = await stored(next.id)
-    h.step(`${locale}: the next new job (a PNG sequence) has its folder in the job: ${comp}${own} 2/`, next.output?.format === 'PngSequence' && nextOut.startsWith(`${comp}${own} 2/`), nextOut)
+    h.step(`${locale}: the next new job (a PNG sequence) has its folder in the job: ${comp}${own} 2/`, next.output?.format === 'pngSequence' && nextOut.startsWith(`${comp}${own} 2/`), nextOut)
   }
 
   // 5. Text layer names in either language.

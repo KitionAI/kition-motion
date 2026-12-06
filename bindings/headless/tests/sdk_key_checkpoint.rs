@@ -40,8 +40,8 @@ async fn waiting_for_sdk_key_value_checkpoint_after_an_earlier_key_deletion() {
         json!((4_i64 * 254_016_000_000).to_string()),
         "the retained id must still name the observed key: {current}"
     );
-    assert_eq!(current["objects"][0]["fields"]["value"]["v"], 40, "{current}");
-    let answer = f.call("batch", json!({"basis":basis,"ops":[{"op":"set","target":key,"field":"value","value":{"t":"Scalar","v":77}}]})).await;
+    assert_eq!(current["objects"][0]["fields"]["value"]["value"], 40, "{current}");
+    let answer = f.call("batch", json!({"basis":basis,"ops":[{"op":"set","target":key,"field":"value","value":{"kind":"scalar","value":77}}]})).await;
     assert!(answer.is_ok(), "the observed key's value did not change: {answer:?}");
     assert!(keys_on_disk(&f.file(), layer, OPACITY).iter().any(|(time, value)| *time == 4.0 && value.as_f64() == Some(77.0)));
     f.shutdown().await;

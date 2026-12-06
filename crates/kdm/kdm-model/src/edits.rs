@@ -20,7 +20,7 @@ pub fn check_model_edits(before: &Replica, after: &Replica) -> KdmResult<()> {
     for (ty, keys, instead) in [
         ("Layer", &["markers", "switches"][..], "the layer's `markers` list or `switches` map"),
         ("Comp", &["markers", "guides"][..], "the composition's `markers` or `guides` list"),
-        ("Project", &["render_prefs"][..], "nothing: Render Queue preferences stay on each machine"),
+        ("Project", &["renderPrefs"][..], "nothing: Render Queue preferences stay on each machine"),
     ] {
         for object in after.objects_of_type(ty) {
             if let Some(key) = keys.iter().find(|key| !after.map_get(&object, "attrs", key).is_ok_and(|value| value.is_null())) {
@@ -39,7 +39,7 @@ pub fn check_model_edits(before: &Replica, after: &Replica) -> KdmResult<()> {
         // These are the engine's declared hard limits, not its narrower slider range.
         // Percent alone is insufficient: scale, offset and intensity can exceed 100.
         let ui = &meta["ui"];
-        if ui["kind"] != "Slider" || ui["min"].as_f64() != Some(0.0) || ui["max"].as_f64() != Some(100.0) {
+        if ui["kind"] != "slider" || ui["min"].as_f64() != Some(0.0) || ui["max"].as_f64() != Some(100.0) {
             continue;
         }
         check_percentage(before, after, &node, &meta)?;
@@ -57,7 +57,7 @@ fn check_percentage(before: &Replica, after: &Replica, object: &ObjectId, meta: 
     if before.exists(object) && before.get(object, "value")? == value {
         return Ok(());
     }
-    if let Some(number) = value.get("v").and_then(Value::as_f64)
+    if let Some(number) = value.get("value").and_then(Value::as_f64)
         && !(0.0..=100.0).contains(&number)
     {
         return Err(kdm_err(format!("{} must be between 0 and 100", meta["name"].as_str().unwrap_or("percentage"))));

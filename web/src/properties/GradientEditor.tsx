@@ -8,25 +8,28 @@ import { ColorSwatch, hexOf } from './ColorSwatch'
 /** One colour stop: where it is (0–1), its colour, and its opacity (0–1). */
 type Stop = { at: number; hex: string; alpha: number }
 
-/** A gradient as `layer.tree` gives it (`{t: 'Gradient', v: {colors, opacities}}`), as stops. */
+/** A gradient as `layer.tree` gives it (`{kind: 'gradient', value: {colors, opacities}}`), as stops. */
 export function gradientStops(value: unknown): Stop[] {
-  const raw = (value && typeof value === 'object' && 'v' in value ? (value as { v: unknown }).v : value) as { colors?: unknown; opacities?: unknown } | null
-  const colors = Array.isArray(raw?.colors) ? raw.colors : []
-  const opacities = (Array.isArray(raw?.opacities) ? raw.opacities : []).filter((one): one is [number, number] => Array.isArray(one) && typeof one[0] === 'number' && typeof one[1] === 'number')
+  const raw = (value && typeof value === 'object' && 'value' in value ? (value as { value: unknown }).value : value) as { colors?: unknown; opacities?: unknown } | null
+  type ColorStop = { position: number; color: unknown }
+  type OpacityStop = { position: number; opacity: number }
+  const colors = (Array.isArray(raw?.colors) ? raw.colors : []).filter((one): one is ColorStop => !!one && typeof one === 'object' && typeof (one as ColorStop).position === 'number')
+  const opacities = (Array.isArray(raw?.opacities) ? raw.opacities : []).filter(
+    (one): one is OpacityStop => !!one && typeof one === 'object' && typeof (one as OpacityStop).position === 'number' && typeof (one as OpacityStop).opacity === 'number',
+  )
   const alphaAt = (at: number) => {
     if (!opacities.length) return 1
-    const sorted = [...opacities].sort((a, b) => a[0] - b[0])
-    if (at <= sorted[0][0]) return sorted[0][1]
+    const sorted = [...opacities].sort((a, b) => a.position - b.position)
+    if (at <= sorted[0].position) return sorted[0].opacity
     for (let i = 1; i < sorted.length; i += 1) {
-      const [p0, a0] = sorted[i - 1]
-      const [p1, a1] = sorted[i]
+      const { position: p0, opacity: a0 } = sorted[i - 1]
+      const { position: p1, opacity: a1 } = sorted[i]
       if (at <= p1) return p1 > p0 ? a0 + ((a1 - a0) * (at - p0)) / (p1 - p0) : a1
     }
-    return sorted[sorted.length - 1][1]
+    return sorted[sorted.length - 1].opacity
   }
   const stops = colors
-    .filter((one): one is [number, unknown] => Array.isArray(one) && typeof one[0] === 'number')
-    .map(([at, color]) => ({ at: Math.min(1, Math.max(0, at)), hex: hexOf(color), alpha: alphaAt(at) }))
+    .map(({ position: at, color }) => ({ at: Math.min(1, Math.max(0, at)), hex: hexOf(color), alpha: alphaAt(at) }))
     .sort((a, b) => a.at - b.at)
   return stops.length >= 2 ? stops : [{ at: 0, hex: '#ffffff', alpha: 1 }, { at: 1, hex: '#000000', alpha: 1 }]
 }

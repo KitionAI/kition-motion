@@ -7,7 +7,7 @@ fn layer_source(project: &Value, layer: u64) -> Value {
         .as_object()
         .unwrap()
         .values()
-        .filter_map(|item| item["kind"]["layers"].as_array())
+        .filter_map(|item| item["kind"]["data"]["layers"].as_array())
         .flatten()
         .find(|item| item["id"] == layer)
         .unwrap()["source"]
@@ -15,7 +15,9 @@ fn layer_source(project: &Value, layer: u64) -> Value {
 }
 fn retarget(project: &mut Value, layer: u64, source: Value) {
     for item in project["items"].as_object_mut().unwrap().values_mut() {
-        if let Some(layers) = item["kind"]["layers"].as_array_mut() {
+        if let Some(layers) =
+            item.get_mut("kind").and_then(|kind| kind.get_mut("data")).and_then(|data| data.get_mut("layers")).and_then(Value::as_array_mut)
+        {
             for item in layers {
                 if item["id"] == layer {
                     item["source"] = source.clone();

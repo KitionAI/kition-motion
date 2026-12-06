@@ -20,6 +20,7 @@ pub const DEFAULT_SEQUENCE_TEMPLATE: &str = "[compName]_[#####].[fileExtension]"
 
 /// Render Settings ▸ Quality.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum RenderQuality {
     #[default]
     Best,
@@ -28,7 +29,7 @@ pub enum RenderQuality {
 
 /// Render Settings ▸ Time Span.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum TimeSpan {
     /// The composition's work area.
     #[default]
@@ -41,6 +42,7 @@ pub enum TimeSpan {
 
 /// Render Settings ▸ Proxy Use: which proxies a render uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ProxyUse {
     /// Each item's Use Proxy switch (what the viewer shows).
     #[default]
@@ -87,6 +89,7 @@ impl ProxyUse {
 /// Render Settings ▸ Field Render: interlaced output, each frame woven from two fields rendered
 /// half a frame apart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FieldRender {
     #[default]
     Off,
@@ -122,6 +125,7 @@ fn norm(s: &str) -> String {
 /// rate) spread over five interlaced frames in 2:3 cadence. The phase names which of the five
 /// frames are Whole (both fields from one film frame) or Split.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Pulldown {
     #[default]
     Off,
@@ -182,6 +186,7 @@ impl Pulldown {
 
 /// A layer switch override (Render Settings ▸ Frame Blending / Motion Blur).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum SwitchOverride {
     /// The layer switches and the composition's enable switch.
     #[default]
@@ -212,6 +217,7 @@ impl SwitchOverride {
 
 /// Render Settings ▸ Effects.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum EffectsMode {
     #[default]
     Current,
@@ -240,6 +246,7 @@ impl EffectsMode {
 
 /// Render Settings ▸ Solo Switches / Guide Layers: the current switches, or all off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum CurrentOrOff {
     #[default]
     Current,
@@ -264,6 +271,7 @@ impl CurrentOrOff {
 
 /// Render Settings ▸ Color Depth.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ColorDepth {
     /// The project's bit depth.
     #[default]
@@ -320,7 +328,7 @@ fn default_true() -> bool {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct RenderSettings {
     /// The template these settings came from ("" or "Custom" once edited).
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -330,6 +338,7 @@ pub struct RenderSettings {
     pub resolution: f64,
     pub time_span: TimeSpan,
     /// `None` = use the comp's frame rate (Time Sampling ▸ Use comp's frame rate).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub frame_rate: Option<FrameRate>,
     /// Motion blur allowed at all (false = Off for All Layers; see `motion_blur_mode`).
     pub motion_blur: bool,
@@ -500,6 +509,7 @@ impl RenderSettings {
 
 /// Output Module ▸ Format.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum OutputFormat {
     /// H.264 video (+ AAC audio) in MP4.
     #[default]
@@ -514,6 +524,7 @@ pub enum OutputFormat {
     /// Animated GIF.
     Gif,
     /// WebM: VP9 video (alpha with RGB + Alpha) + Opus audio.
+    #[serde(rename = "webm")]
     WebM,
     /// Audio only: WAV (16-bit PCM).
     Wav,
@@ -676,6 +687,7 @@ fn strip_extension(path: &str, strip: impl Fn(&str) -> bool) -> Option<&str> {
 
 /// Output Module ▸ Channels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Channels {
     /// Opaque, composited over the comp background colour.
     #[default]
@@ -698,6 +710,7 @@ impl Channels {
 
 /// Output Module ▸ Color: how RGB is stored with alpha.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AlphaMode {
     /// Unmatted colour.
     #[default]
@@ -708,6 +721,7 @@ pub enum AlphaMode {
 
 /// Output Module ▸ Audio Output.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AudioOutput {
     /// On when the comp has audible layers.
     #[default]
@@ -718,6 +732,7 @@ pub enum AudioOutput {
 
 /// Output Module ▸ Audio Output ▸ sample format (PCM outputs: WAV, AIFF, QuickTime).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AudioFormat {
     #[default]
     S16,
@@ -746,12 +761,13 @@ impl AudioFormat {
 
 /// Output Module ▸ Crop (pixels of the rendered frame; negative values add transparent pixels).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Crop {
     pub enabled: bool,
     /// Use Region of Interest: crop to `roi` (comp pixels, captured from the viewer's region of
     /// interest when the option is turned on) instead of the edge values.
     pub use_roi: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub roi: Option<[f64; 4]>,
     pub top: i32,
     pub left: i32,
@@ -780,6 +796,7 @@ impl Crop {
 
 /// Output Module ▸ Resize quality.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ResizeQuality {
     /// Bilinear.
     Low,
@@ -790,7 +807,7 @@ pub enum ResizeQuality {
 
 /// Output Module ▸ Resize.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Resize {
     pub enabled: bool,
     pub width: u32,
@@ -833,6 +850,7 @@ pub fn post_render_parse(s: &str) -> Option<PostRenderAction> {
 
 /// ProRes flavour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ProResProfile {
     Proxy,
     Lt,
@@ -870,6 +888,7 @@ impl ProResProfile {
 
 /// HEVC / AV1 profile: 8-bit (HEVC Main, AV1 Main 8-bit) or 10-bit (HEVC Main 10, AV1 Main 10-bit).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum CodecProfile {
     #[default]
     Main,
@@ -902,6 +921,7 @@ impl CodecProfile {
 /// HEVC / AV1 rate control: a target bitrate ([`OutputModule::bitrate_kbps`]) or constant
 /// quality ([`VideoCodecOptions::quality`], CRF-like).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum RateControlMode {
     #[default]
     Bitrate,
@@ -926,10 +946,11 @@ impl RateControlMode {
 
 /// Video codec options of the HEVC and AV1 formats (and AV1 in WebM).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct VideoCodecOptions {
     pub profile: CodecProfile,
     /// Level × 10 (`41` = level 4.1); `None` picks the lowest level that fits the frame size and rate.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub level: Option<u8>,
     pub rate_control: RateControlMode,
     /// Constant-quality setting 1–100 (100 ≈ visually lossless), used with [`RateControlMode::Quality`].
@@ -983,6 +1004,7 @@ impl VideoCodecOptions {
 
 /// The video codec of a WebM output.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum WebmVideoCodec {
     #[default]
     Vp9,
@@ -1002,6 +1024,7 @@ impl WebmVideoCodec {
 /// Opus coding application: general audio (music and mixed content) or voice (speech-tuned
 /// SILK / hybrid coding at low bitrates).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum OpusApplication {
     #[default]
     Audio,
@@ -1018,7 +1041,7 @@ impl OpusApplication {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct OutputModule {
     /// The template this module came from ("" or "Custom" once edited).
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -1229,6 +1252,8 @@ impl OutputModule {
 
 /// Render Queue item status (the Status column).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// Stored (where a render's state is written at all) as `{"kind":"failed","message":…}`.
+#[serde(tag = "kind", content = "message", rename_all = "camelCase")]
 pub enum RenderStatus {
     /// Render checkbox off.
     Unqueued,
@@ -1256,6 +1281,7 @@ impl RenderStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RenderQueueItem {
     /// Stable id (unique within the queue).
     pub id: u64,
@@ -1269,13 +1295,13 @@ pub struct RenderQueueItem {
     #[serde(default)]
     pub output: OutputModule,
     /// Unix seconds when the last render of this item started.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started: Option<u64>,
     /// Seconds the last render took.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub render_time: Option<f64>,
     /// Resolved path of the last render (first file for sequences).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_output: Option<String>,
     /// Further Output Modules (Composition ▸ Add Output Module): the same frames are encoded
     /// once per module.
@@ -1291,6 +1317,7 @@ pub struct RenderQueueItem {
 
 /// Render Queue item ▸ Log.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum RenderLog {
     /// A log only when the render fails.
     #[default]
@@ -1351,7 +1378,7 @@ pub trait StorageQuota: Send + Sync {
 
 /// Project-wide Render Queue preferences.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct RenderQueuePrefs {
     /// Notify when the render finishes (a frontend may play a sound and show a notification).
     pub notify: bool,
@@ -1368,6 +1395,7 @@ impl RenderQueuePrefs {
 
 /// What happens after an item renders (Output Module ▸ Post-Render Action).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum PostRenderAction {
     #[default]
     None,
@@ -1397,6 +1425,7 @@ impl PostRenderAction {
 /// render and how, without what a render on one machine left on it (status, start, duration,
 /// last output).
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RenderDefinition<'a> {
     pub id: u64,
     pub comp: ItemId,
@@ -1736,7 +1765,7 @@ mod tests {
         h.keyframe_interval = 0;
         assert_eq!(h.summary(), "HEVC (H.265) · Main · 10000 kbps · Level Auto · Key every auto");
         // Older projects (no codec fields) load with the defaults.
-        let old: OutputModule = serde_json::from_str(r#"{"format":"H264","bitrate_kbps":5000}"#).unwrap();
+        let old: OutputModule = serde_json::from_str(r#"{"format":"h264","bitrateKbps":5000}"#).unwrap();
         assert_eq!((old.codec, old.webm_codec, old.opus_bitrate_kbps), (VideoCodecOptions::default(), WebmVideoCodec::Vp9, 192));
     }
 }

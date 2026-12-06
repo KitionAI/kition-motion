@@ -17,6 +17,7 @@ use serde_json::Value as J;
 
 /// Horizontal paragraph alignment (the usual seven Paragraph panel buttons).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Justify {
     #[default]
     Left,
@@ -66,6 +67,7 @@ impl Justify {
 
 /// Kerning between a character and the one before it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "amount", rename_all = "camelCase")]
 pub enum Kerning {
     /// The font's kerning pairs (`kern` / GPOS).
     #[default]
@@ -100,6 +102,7 @@ impl Kerning {
 
 /// Superscript / subscript.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum BaselineOption {
     #[default]
     Normal,
@@ -127,6 +130,7 @@ impl BaselineOption {
 
 /// Paragraph direction.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Direction {
     #[default]
     Ltr,
@@ -135,6 +139,7 @@ pub enum Direction {
 
 /// Line-breaking composer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Composer {
     /// Balances the breaks of the whole paragraph (the usual default for new text).
     #[default]
@@ -152,6 +157,7 @@ fn yes() -> bool {
 
 /// Figure style (OpenType `lnum` / `onum`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FigureStyle {
     /// The font's default figures.
     #[default]
@@ -162,6 +168,7 @@ pub enum FigureStyle {
 
 /// Figure spacing (OpenType `pnum` / `tnum`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FigureWidth {
     #[default]
     Default,
@@ -174,7 +181,7 @@ pub enum FigureWidth {
 /// fields (they use the font's `smcp` / `sups` / `subs` glyphs when it has them and synthesize
 /// them otherwise).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct OpenType {
     /// `dlig`.
     pub discretionary_ligatures: bool,
@@ -271,7 +278,7 @@ impl OpenType {
 
 /// The formatting of a run of characters (Character panel).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct CharStyle {
     pub font: String,
     pub style: String,
@@ -284,6 +291,7 @@ pub struct CharStyle {
     /// 1/1000 em after each character.
     pub tracking: f64,
     /// Baseline-to-baseline distance; None = auto (120% of the size).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub leading: Option<f64>,
     /// Pixels, positive = up.
     pub baseline_shift: f64,
@@ -308,7 +316,7 @@ pub struct CharStyle {
     pub opentype: OpenType,
     /// Variable font axis values (tag, user units; axes not listed stay at their defaults):
     /// the Character panel's Variable Font Axes.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty", with = "crate::stored::variations")]
     pub variations: Vec<(String, f32)>,
 }
 
@@ -327,6 +335,7 @@ impl CharStyle {
 
 /// A run of `len` characters sharing a style.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StyleRun {
     pub len: usize,
     pub style: CharStyle,
@@ -334,7 +343,7 @@ pub struct StyleRun {
 
 /// Paragraph panel settings of one paragraph.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct ParaStyle {
     pub justify: Justify,
     /// Start (left in LTR) and end margins, and the first line's extra indent, in pixels.
@@ -357,7 +366,7 @@ impl Default for ParaStyle {
 
 /// The value of a text layer's Source Text (hold-interpolated).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct TextDoc {
     pub text: String,
     pub font: String,
@@ -371,6 +380,7 @@ pub struct TextDoc {
     pub stroke_over_fill: bool,
     pub tracking: f64,
     /// None = auto (120% of size).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub leading: Option<f64>,
     pub justify: Justify,
     pub baseline_shift: f64,
@@ -381,6 +391,7 @@ pub struct TextDoc {
     pub all_caps: bool,
     pub small_caps: bool,
     /// Paragraph text box (width, height) with top-left at `box_pos`; None = point text.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub box_size: Option<[f64; 2]>,
     pub box_pos: [f64; 2],
     pub tsume: f64,
@@ -395,7 +406,7 @@ pub struct TextDoc {
     #[serde(skip_serializing_if = "OpenType::is_default")]
     pub opentype: OpenType,
     /// Base variable font axis values (see [`CharStyle::variations`]).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty", with = "crate::stored::variations")]
     pub variations: Vec<(String, f32)>,
     pub indent_left: f64,
     pub indent_right: f64,
@@ -1316,9 +1327,9 @@ mod tests {
         assert!(j.get("runs").is_none() && j.get("paragraphs").is_none());
         // A document saved before style runs existed (no new fields).
         let old = r#"{"text":"Old","font":"Inter","style":"Bold","size":50.0,"fill":[1,0,0,1],"stroke":[0,0,0,1],
-            "stroke_width":0.0,"apply_fill":true,"apply_stroke":false,"stroke_over_fill":true,"tracking":10.0,
-            "leading":null,"justify":"Center","baseline_shift":0.0,"h_scale":100.0,"v_scale":100.0,"faux_bold":false,
-            "faux_italic":false,"all_caps":false,"small_caps":false,"box_size":[300.0,200.0],"box_pos":[0.0,0.0]}"#;
+            "strokeWidth":0.0,"applyFill":true,"applyStroke":false,"strokeOverFill":true,"tracking":10.0,
+            "justify":"center","baselineShift":0.0,"hScale":100.0,"vScale":100.0,"fauxBold":false,
+            "fauxItalic":false,"allCaps":false,"smallCaps":false,"boxSize":[300.0,200.0],"boxPos":[0.0,0.0]}"#;
         let d: TextDoc = serde_json::from_str(old).unwrap();
         assert!(d.is_uniform());
         assert_eq!(d.style_at(2).size, 50.0);

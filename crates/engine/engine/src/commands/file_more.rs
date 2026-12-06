@@ -809,7 +809,7 @@ fn interpret(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .filter_map(|i| match s.project.item(*i).map(|x| &x.kind) {
             Some(ItemKind::Footage(f)) => Some(json!({
-                "item": i.0, "alpha": format!("{:?}", f.alpha), "matteColor": f.premul_color, "invertAlpha": f.invert_alpha,
+                "item": i.0, "alpha": super::render_queue::word(&f.alpha), "matteColor": f.premul_color, "invertAlpha": f.invert_alpha,
                 "fields": f.fields.label(), "pixelAspect": f.pixel_aspect, "loop": f.loop_count, "frameRate": f.frame_rate.as_f64(),
                 "linearLight": f.linear_light, "preserveRgb": f.preserve_rgb, "startTimecode": f.timecode(0), "overrideStart": f.start_timecode.is_some(),
                 "frames": f.sequence_frames(),

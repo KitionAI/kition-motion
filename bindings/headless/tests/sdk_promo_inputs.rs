@@ -3,7 +3,7 @@ use common::*;
 use serde_json::{Value, json};
 
 fn set_comp(project: &mut Value, comp: u64, field: &str, value: Value) {
-    project["items"][comp.to_string()]["kind"][field] = value;
+    project["items"][comp.to_string()]["kind"]["data"][field] = value;
 }
 
 #[tokio::test]
@@ -14,7 +14,7 @@ async fn gather_holds_the_motion_blur_it_assigns_unless_motion_blur_is_off() {
         let layers = layer_ids(&info);
         rewrite(&f.file(), |project| {
             if shutter {
-                set_comp(project, comp, "shutter_angle", json!(90.0));
+                set_comp(project, comp, "shutterAngle", json!(90.0));
             } else {
                 set_comp(project, comp, "background", json!([1.0, 0.0, 0.0]));
             }

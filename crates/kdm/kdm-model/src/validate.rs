@@ -172,7 +172,7 @@ fn items(tx: &mut Tx<'_>) -> KdmResult<bool> {
         if let Some(parent) = get_ref(tx, item, "parent")?
             && !tx.exists(&parent)
         {
-            tx.set(item, "parent", Value::Null)?;
+            tx.set(item, "parent", crate::UNSET)?;
             wrote = true;
         }
     }
@@ -187,7 +187,7 @@ fn items(tx: &mut Tx<'_>) -> KdmResult<bool> {
             while let Some(parent) = get_ref(tx, &at, "parent")?.filter(|p| tx.exists(p)) {
                 if let Some(pos) = chain.iter().position(|o| *o == parent) {
                     if let Some(smallest) = chain.get(pos..).and_then(|cycle| cycle.iter().min()).cloned() {
-                        tx.set(&smallest, "parent", Value::Null)?;
+                        tx.set(&smallest, "parent", crate::UNSET)?;
                         wrote = true;
                         broke = true;
                     }
@@ -286,15 +286,15 @@ fn layers(tx: &mut Tx<'_>) -> KdmResult<bool> {
                 if let Some(target) = get_ref(tx, layer, field)?
                     && (target == *layer || !here.contains(&target))
                 {
-                    tx.set(layer, field, Value::Null)?;
+                    tx.set(layer, field, crate::UNSET)?;
                     if field == "matteLayer" {
-                        tx.set(layer, "matte", Value::Null)?;
+                        tx.set(layer, "matte", crate::UNSET)?;
                     }
                     wrote = true;
                 }
             }
             if get_ref(tx, layer, "matteLayer")?.is_none() && !tx.get(layer, "matte")?.is_null() {
-                tx.set(layer, "matte", Value::Null)?;
+                tx.set(layer, "matte", crate::UNSET)?;
                 wrote = true;
             }
         }
@@ -307,7 +307,7 @@ fn layers(tx: &mut Tx<'_>) -> KdmResult<bool> {
                 while let Some(parent) = get_ref(tx, &at, "parent")? {
                     if let Some(pos) = chain.iter().position(|o| *o == parent) {
                         if let Some(smallest) = chain.get(pos..).and_then(|cycle| cycle.iter().min()).cloned() {
-                            tx.set(&smallest, "parent", Value::Null)?;
+                            tx.set(&smallest, "parent", crate::UNSET)?;
                             wrote = true;
                             broke = true;
                         }

@@ -142,6 +142,7 @@ pub struct TrackerSettings {
     pub rotation: bool,
     pub scale: bool,
     /// Motion Target (None: no target; Stabilize always applies to the tracked layer).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<LayerId>,
     pub options: TrackerOptions,
 }

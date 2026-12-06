@@ -2009,7 +2009,7 @@
   "fields": {
    "target": [
     "props.children.1.children[uid={effect}].node",
-    "props.children.1.children[uid={effect}].meta.kind",
+    "props.children.1.children[uid={effect}].meta.groupKind",
     "props.children.1.children[uid={effect}].meta.name"
    ]
   }
@@ -2035,7 +2035,7 @@
   "fields": {
    "target": [
     "props.children.1.children[uid={effect}].node",
-    "props.children.1.children[uid={effect}].meta.kind",
+    "props.children.1.children[uid={effect}].meta.groupKind",
     "props.children.1.children[uid={effect}].enabled"
    ]
   }
@@ -5530,8 +5530,8 @@
      {
       "path": "transform/opacity",
       "value": {
-       "t": "Scalar",
-       "v": 40.0
+       "kind": "scalar",
+       "value": 40.0
       },
       "keys": [],
       "expression": null
@@ -6518,8 +6518,8 @@
    "target": [
     "props.children.0.meta.match",
     "props.children.0.children[uid={mask}].uid",
-    "props.children.0.children[uid={mask}].meta.kind.kind",
-    "props.children.0.children[uid={mask}].meta.kind.mode"
+    "props.children.0.children[uid={mask}].meta.groupKind.kind",
+    "props.children.0.children[uid={mask}].meta.groupKind.mode"
    ]
   }
  },
@@ -6544,8 +6544,8 @@
    "target": [
     "props.children.0.meta.match",
     "props.children.0.children[uid={mask}].uid",
-    "props.children.0.children[uid={mask}].meta.kind.kind",
-    "props.children.0.children[uid={mask}].meta.kind.inverted"
+    "props.children.0.children[uid={mask}].meta.groupKind.kind",
+    "props.children.0.children[uid={mask}].meta.groupKind.inverted"
    ]
   }
  },
@@ -6570,8 +6570,8 @@
    "target": [
     "props.children.0.meta.match",
     "props.children.0.children[uid={mask}].uid",
-    "props.children.0.children[uid={mask}].meta.kind.kind",
-    "props.children.0.children[uid={mask}].meta.kind.locked"
+    "props.children.0.children[uid={mask}].meta.groupKind.kind",
+    "props.children.0.children[uid={mask}].meta.groupKind.locked"
    ]
   }
  },
@@ -9381,7 +9381,7 @@
   "fields": {
    "target": [
     "attrs.source",
-    "attrs.auto_orient",
+    "attrs.autoOrient",
     "transform/poi"
    ]
   }

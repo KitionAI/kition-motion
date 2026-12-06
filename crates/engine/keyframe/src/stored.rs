@@ -1,0 +1,213 @@
+//! The JSON forms of the values whose stored shape differs from their Rust shape (kition-sdk
+//! `KitModel` M28): a property [`Value`] names its shape by `kind`, pairs are objects with named
+//! members. Every other type's JSON follows from its serde attributes (lower camelCase member names
+//! and words, no `null`). The same JSON is what a `.kmotion` holds and what commands take and
+//! answer; Lottie, SVG and the other export formats are written from the Rust values.
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::value::{Gradient, ShapePath, TextDoc, Value};
+
+/// [`Value`] as written: `{"kind":"scalar","value":30}`, `{"kind":"vec3","value":[160,90,0]}`,
+/// `{"kind":"layer"}` for a layer reference that names no layer.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum ValueRef<'a> {
+    Scalar {
+        value: f64,
+    },
+    Vec2 {
+        value: &'a [f64; 2],
+    },
+    Vec3 {
+        value: &'a [f64; 3],
+    },
+    Color {
+        value: &'a [f64; 4],
+    },
+    Bool {
+        value: bool,
+    },
+    Enum {
+        value: u32,
+    },
+    Path {
+        value: &'a ShapePath,
+    },
+    Text {
+        value: &'a TextDoc,
+    },
+    Layer {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        value: Option<u64>,
+    },
+    Gradient {
+        value: &'a Gradient,
+    },
+    #[serde(rename = "string")]
+    Str {
+        value: &'a str,
+    },
+}
+
+/// [`Value`] as read.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum ValueForm {
+    Scalar {
+        value: f64,
+    },
+    Vec2 {
+        value: [f64; 2],
+    },
+    Vec3 {
+        value: [f64; 3],
+    },
+    Color {
+        value: [f64; 4],
+    },
+    Bool {
+        value: bool,
+    },
+    Enum {
+        value: u32,
+    },
+    Path {
+        value: ShapePath,
+    },
+    Text {
+        value: Box<TextDoc>,
+    },
+    Layer {
+        #[serde(default)]
+        value: Option<u64>,
+    },
+    Gradient {
+        value: Gradient,
+    },
+    #[serde(rename = "string")]
+    Str {
+        value: String,
+    },
+}
+
+impl Serialize for Value {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Value::Scalar(value) => ValueRef::Scalar { value: *value },
+            Value::Vec2(value) => ValueRef::Vec2 { value },
+            Value::Vec3(value) => ValueRef::Vec3 { value },
+            Value::Color(value) => ValueRef::Color { value },
+            Value::Bool(value) => ValueRef::Bool { value: *value },
+            Value::Enum(value) => ValueRef::Enum { value: *value },
+            Value::Path(value) => ValueRef::Path { value },
+            Value::Text(value) => ValueRef::Text { value },
+            Value::Layer(value) => ValueRef::Layer { value: *value },
+            Value::Gradient(value) => ValueRef::Gradient { value },
+            Value::Str(value) => ValueRef::Str { value },
+        }
+        .serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Value {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Value, D::Error> {
+        Ok(match ValueForm::deserialize(d)? {
+            ValueForm::Scalar { value } => Value::Scalar(value),
+            ValueForm::Vec2 { value } => Value::Vec2(value),
+            ValueForm::Vec3 { value } => Value::Vec3(value),
+            ValueForm::Color { value } => Value::Color(value),
+            ValueForm::Bool { value } => Value::Bool(value),
+            ValueForm::Enum { value } => Value::Enum(value),
+            ValueForm::Path { value } => Value::Path(value),
+            ValueForm::Text { value } => Value::Text(value),
+            ValueForm::Layer { value } => Value::Layer(value),
+            ValueForm::Gradient { value } => Value::Gradient(value),
+            ValueForm::Str { value } => Value::Str(value),
+        })
+    }
+}
+
+/// A gradient's colour stops: `[{"position":0.5,"color":[r,g,b,a]}]`, position and channels as
+/// fractions 0 to 1.
+pub(crate) mod color_stops {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct Stop {
+        position: f64,
+        color: [f32; 4],
+    }
+
+    pub fn serialize<S: Serializer>(stops: &[(f64, [f32; 4])], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(stops.iter().map(|&(position, color)| Stop { position, color }))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(f64, [f32; 4])>, D::Error> {
+        Ok(Vec::<Stop>::deserialize(d)?.into_iter().map(|stop| (stop.position, stop.color)).collect())
+    }
+}
+
+/// A gradient's opacity stops: `[{"position":0.5,"opacity":1}]`, both fractions 0 to 1.
+pub(crate) mod opacity_stops {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct Stop {
+        position: f64,
+        opacity: f32,
+    }
+
+    pub fn serialize<S: Serializer>(stops: &[(f64, f32)], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(stops.iter().map(|&(position, opacity)| Stop { position, opacity }))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(f64, f32)>, D::Error> {
+        Ok(Vec::<Stop>::deserialize(d)?.into_iter().map(|stop| (stop.position, stop.opacity)).collect())
+    }
+}
+
+/// A variable font's axis values: `[{"axis":"wght","value":700}]`.
+pub(crate) mod variations {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct Variation {
+        axis: String,
+        value: f32,
+    }
+
+    pub fn serialize<S: Serializer>(axes: &[(String, f32)], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(axes.iter().map(|(axis, value)| Variation { axis: axis.clone(), value: *value }))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(String, f32)>, D::Error> {
+        Ok(Vec::<Variation>::deserialize(d)?.into_iter().map(|v| (v.axis, v.value)).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn values_name_their_shape_by_kind() {
+        let cases = [
+            (Value::Scalar(30.0), json!({ "kind": "scalar", "value": 30.0 })),
+            (Value::Vec3([160.0, 90.0, 0.0]), json!({ "kind": "vec3", "value": [160.0, 90.0, 0.0] })),
+            (Value::Layer(None), json!({ "kind": "layer" })),
+            (Value::Layer(Some(7)), json!({ "kind": "layer", "value": 7 })),
+            (Value::Str("a".into()), json!({ "kind": "string", "value": "a" })),
+            (Value::Enum(2), json!({ "kind": "enum", "value": 2 })),
+        ];
+        for (value, stored) in cases {
+            assert_eq!(serde_json::to_value(&value).unwrap(), stored);
+            assert_eq!(serde_json::from_value::<Value>(stored).unwrap(), value);
+        }
+        let gradient = serde_json::to_value(Value::Gradient(Gradient::default())).unwrap();
+        assert_eq!(gradient["value"]["colors"][1], json!({ "position": 1.0, "color": [0.0, 0.0, 0.0, 1.0] }));
+        assert_eq!(gradient["value"]["opacities"][0], json!({ "position": 0.0, "opacity": 1.0 }));
+    }
+}

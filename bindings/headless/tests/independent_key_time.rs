@@ -14,7 +14,7 @@ async fn explicit_prop_set_holds_its_snapped_key_and_accepts_an_unrelated_key_ed
     }
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let mut project: Value = kdm_model::file::project_json(&doc.save(None).unwrap()).unwrap();
-    let props = project["items"][comp.to_string()]["kind"]["layers"][0]["props"]["children"].as_array_mut().unwrap();
+    let props = project["items"][comp.to_string()]["kind"]["data"]["layers"][0]["props"]["children"].as_array_mut().unwrap();
     let transform = props.iter_mut().find(|group| group["match"] == "transform").unwrap();
     let opacity = transform["children"].as_array_mut().unwrap().iter_mut().find(|property| property["match"] == "opacity").unwrap();
     let keys = opacity["keys"].as_array_mut().unwrap();

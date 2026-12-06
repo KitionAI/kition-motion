@@ -13,6 +13,7 @@ use kition_motion_time::FrameRate;
 
 /// A default slot (the Defaults section of the Templates dialogs).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum TemplateSlot {
     /// New Render Queue items rendering a movie.
     Movie,
@@ -52,6 +53,7 @@ impl TemplateSlot {
 
 /// Which template list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum TemplateKind {
     RenderSettings,
     OutputModule,
@@ -69,9 +71,12 @@ impl TemplateKind {
 
 /// Defaults per slot (template names).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct TemplateDefaults {
+    /// Stored as `[{"slot":"movie","template":"Best Settings"}]` ([`crate::stored::slot_templates`]).
+    #[serde(with = "crate::stored::slot_templates")]
     pub render_settings: Vec<(TemplateSlot, String)>,
+    #[serde(with = "crate::stored::slot_templates")]
     pub output_modules: Vec<(TemplateSlot, String)>,
 }
 
@@ -100,7 +105,7 @@ impl Default for TemplateDefaults {
 
 /// Templates saved with the project, plus the defaults.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct RenderTemplates {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub render_settings: Vec<RenderSettings>,

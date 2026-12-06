@@ -56,7 +56,7 @@ const items = async (layer, path) => (find(await tree(layer), path)?.children ??
 async function shapePath(layer) {
   const walk = (node) => (node?.match === 'path' && node.children ? node : (node?.children ?? []).map(walk).find(Boolean))
   const item = walk(await tree(layer))
-  return item?.children?.find((child) => child.match === 'path')?.value?.v ?? null
+  return item?.children?.find((child) => child.match === 'path')?.value?.value ?? null
 }
 
 try {
@@ -134,7 +134,7 @@ try {
   const painted = await items(SHAPE, inner)
   step('a new Gradient Fill goes above the existing Fill, so it shows in front', painted.indexOf('gfill') >= 0 && painted.indexOf('gfill') < painted.indexOf('fill'), JSON.stringify(painted))
   const colors = `${inner}/gfill/colors`
-  const stops = async () => find(await tree(SHAPE), colors)?.value?.v?.colors ?? []
+  const stops = async () => find(await tree(SHAPE), colors)?.value?.value?.colors ?? []
   for (const toggle of ['contents', 'contents.group', 'contents.group.contents', 'contents.group.contents.gfill']) {
     const button = kit.getByTestId(`motion-group-toggle-${toggle}`).first()
     if ((await button.count()) && (await button.getAttribute('aria-expanded')) === 'false') await button.click()
@@ -146,7 +146,7 @@ try {
   const bar = await kit.getByTestId(`${editor}-bar`).boundingBox()
   await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2)
   await until(async () => (await stops()).length === 3)
-  step('a click on the gradient bar adds a stop there', (await stops()).length === 3 && near((await stops())[1][0], 0.5, 0.02), JSON.stringify(await stops()))
+  step('a click on the gradient bar adds a stop there', (await stops()).length === 3 && near((await stops())[1].position, 0.5, 0.02), JSON.stringify(await stops()))
   // Delete straight after: the new stop has the focus, so it goes and the layer stays.
   await until(async () => (await kit.getByTestId(`${editor}-stop-1`).evaluate((element) => element === element.ownerDocument.activeElement).catch(() => false)), 30)
   await page.keyboard.press('Delete')
@@ -159,8 +159,8 @@ try {
   step('one undo brings the deleted stop back', (await stops()).length === 3, JSON.stringify(await undoState()))
   const marker = await h.centre(kit.getByTestId(`${editor}-stop-1`))
   await h.drag(marker, { x: bar.x + bar.width * 0.25, y: marker.y })
-  await until(async () => near((await stops())[1]?.[0], 0.25, 0.03))
-  step('a stop drags along the bar', near((await stops())[1]?.[0], 0.25, 0.03), JSON.stringify(await stops()))
+  await until(async () => near((await stops())[1]?.position, 0.25, 0.03))
+  step('a stop drags along the bar', near((await stops())[1]?.position, 0.25, 0.03), JSON.stringify(await stops()))
   await kit.getByTestId(`${editor}-remove`).click()
   await until(async () => (await stops()).length === 2)
   step('the bin removes the picked stop', (await stops()).length === 2)
@@ -224,11 +224,11 @@ try {
   step('one undo puts them back', near((await shapePath(pathLayer.id))?.vertices?.[0]?.[0], first.vertices[0][0], 0.5))
   await click(600, 650, ['Alt'])
   await until(async () => {
-    const tangent = (await shapePath(pathLayer.id))?.in_tangents?.[2] ?? [0, 0]
+    const tangent = (await shapePath(pathLayer.id))?.inTangents?.[2] ?? [0, 0]
     return Math.abs(tangent[0]) + Math.abs(tangent[1]) > 1
   })
   now = await shapePath(pathLayer.id)
-  step('Alt-click turns a corner smooth', Math.abs(now.in_tangents[2][0]) + Math.abs(now.in_tangents[2][1]) > 1, JSON.stringify(now.in_tangents))
+  step('Alt-click turns a corner smooth', Math.abs(now.inTangents[2][0]) + Math.abs(now.inTangents[2][1]) > 1, JSON.stringify(now.inTangents))
   await h.undo()
   await kit.getByTestId('motion-tool-pen').click()
   await click(600, 550)

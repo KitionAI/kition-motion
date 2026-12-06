@@ -1271,7 +1271,7 @@ fn geometry_mask_fixture() -> (kition_motion_kit::MotionDocument, u64, u64, u64)
     let mask = doc.execute("mask.new", json!({"layer":layer,"vertices":[[0,0],[20,0],[20,20]],"closed":false})).unwrap()["mask"].as_u64().unwrap();
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let saved: serde_json::Value = kdm_model::file::project_json(&doc.save(None).unwrap()).unwrap();
-    let masks = &saved["items"][comp.to_string()]["kind"]["layers"][0]["props"]["children"][0];
+    let masks = &saved["items"][comp.to_string()]["kind"]["data"]["layers"][0]["props"]["children"][0];
     assert_eq!(masks["match"], "masks", "the fixture's raw KDM prefix is props.children.0");
     assert_eq!(masks["children"][0]["uid"], mask);
     doc.execute("layer.select", json!({"layers":[]})).unwrap();
@@ -1295,9 +1295,9 @@ fn geometry_mask_scalar_fields_match_handler_assignments() {
     let group = format!("props.children.0.children[uid={mask}]");
     let mut differences = Vec::new();
     for (command, params, assigned) in [
-        ("path.convertToBezier", json!({"layer":layer,"mask":mask}), "roto_bezier"),
-        ("layer.mask.motionBlur", json!({"layer":layer,"mask":mask,"mode":"off"}), "motion_blur"),
-        ("layer.mask.featherFalloff", json!({"layer":layer,"mask":mask,"mode":"linear"}), "feather_falloff"),
+        ("path.convertToBezier", json!({"layer":layer,"mask":mask}), "rotoBezier"),
+        ("layer.mask.motionBlur", json!({"layer":layer,"mask":mask,"mode":"off"}), "motionBlur"),
+        ("layer.mask.featherFalloff", json!({"layer":layer,"mask":mask,"mode":"linear"}), "featherFalloff"),
     ] {
         // paths::masks_for probes match="path" by uid before layer_menu::target_masks;
         // edit_mask_groups then matches GroupKind::Mask and assigns exactly one scalar.
@@ -1305,8 +1305,8 @@ fn geometry_mask_scalar_fields_match_handler_assignments() {
             "props.children.0.meta.match".to_owned(),
             format!("{group}.uid"),
             format!("{group}.meta.match"),
-            format!("{group}.meta.kind.kind"),
-            format!("{group}.meta.kind.{assigned}"),
+            format!("{group}.meta.groupKind.kind"),
+            format!("{group}.meta.groupKind.{assigned}"),
         ];
         let expected = Under { premises: vec![Premise::on(json!(layer)).fields(fields).positions(Vec::<String>::new())], ..Default::default() };
         let actual = geometry_runtime_under(&mut doc, comp, command, params);
@@ -1339,8 +1339,8 @@ fn geometry_mask_closed_fields_match_static_path_branch() {
         "attrs.stretch".to_owned(),
         "props.children.0.meta.match".to_owned(),
         format!("{group}.uid"),
-        format!("{group}.meta.kind.kind"),
-        format!("{group}.meta.kind.roto_bezier"),
+        format!("{group}.meta.groupKind.kind"),
+        format!("{group}.meta.groupKind.rotoBezier"),
         format!("{group}.children.0.meta.match"),
         format!("{group}.children.0.value"),
         format!("{group}.children.0.keys"),
@@ -1390,8 +1390,8 @@ fn geometry_null_matrix_premise(id: u64) -> kition_kit::Premise {
         .fields([
             "attrs.source",
             "attrs.stretch",
-            "switches.three_d",
-            "attrs.auto_orient",
+            "switches.threeD",
+            "attrs.autoOrient",
             "parent",
             "transform/positionX",
             "transform/position",
@@ -1439,8 +1439,8 @@ fn geometry_track_apply_requires_stored_target_and_parent_chain() {
             .positions(["startTime"]),
         geometry_null_matrix_premise(parent),
         geometry_null_matrix_premise(ancestor),
-        Premise::on(json!(solid)).fields(["kind", "data.pixel_aspect"]).positions(Vec::<String>::new()),
-        Premise::on(json!(comp)).fields(["comp.attrs.pixel_aspect"]).positions(Vec::<String>::new()),
+        Premise::on(json!(solid)).fields(["kind", "data.pixelAspect"]).positions(Vec::<String>::new()),
+        Premise::on(json!(comp)).fields(["comp.attrs.pixelAspect"]).positions(Vec::<String>::new()),
     ];
     // tracking::apply reads settings.target, target timing/initial transform, and
     // comp_to_parent -> EvalCtx::layer_to_comp/world_matrix for both null ancestors.
@@ -1503,7 +1503,7 @@ fn geometry_auto_trace_requires_nested_render_source() {
                 "transform/rotation",
             ])
             .positions(["startTime", "inPoint", "outPoint"]),
-        Premise::on(json!(solid)).fields(["kind", "data.color", "data.width", "data.height", "data.pixel_aspect"]).positions(Vec::<String>::new()),
+        Premise::on(json!(solid)).fields(["kind", "data.color", "data.width", "data.height", "data.pixelAspect"]).positions(Vec::<String>::new()),
     ];
     // autotrace::run -> tracking::source_frame -> Renderer::layer_input/content
     // -> precomp_source/render -> nested solid pixels. These objects are not params.

@@ -70,13 +70,13 @@ fn none_of_it_is_left_in_attrs() {
     for key in ["markers", "guides"] {
         assert!(replica.map_get(&comp, "attrs", key).unwrap().is_null(), "Comp.attrs.{key}");
     }
-    assert_eq!(replica.map_get(&comp, "attrs", "graphics_template").unwrap(), serde_json::json!({ "name": "T" }), "the template keeps only its name");
+    assert_eq!(replica.map_get(&comp, "attrs", "graphicsTemplate").unwrap(), serde_json::json!({ "name": "T" }), "the template keeps only its name");
     assert_eq!(replica.list(&comp, "markers").unwrap().len(), 1);
     assert_eq!(replica.list(&comp, "guides").unwrap().len(), 1);
     assert_eq!(replica.list(&comp, "controls").unwrap().len(), 1);
     let start = replica.list(&comp, "markers").unwrap()[0].clone();
     assert_eq!(replica.text(&start, "comment").unwrap(), "start");
-    assert!(replica.map_get(&ObjectId::from_string("project"), "attrs", "render_prefs").unwrap().is_null(), "Render Queue preferences stay local");
+    assert!(replica.map_get(&ObjectId::from_string("project"), "attrs", "renderPrefs").unwrap().is_null(), "Render Queue preferences stay local");
 }
 
 #[test]

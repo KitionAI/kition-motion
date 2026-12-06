@@ -30,7 +30,7 @@ fn items(s: &mut Session, layer: u64, kind: &str) -> Vec<Value> {
 }
 
 fn path_of(s: &mut Session, layer: u64, uid: u64) -> Value {
-    s.execute("prop.get", json!({"layer": layer, "path": format!("@{uid}")})).map(|v| v["value"]["v"].clone()).unwrap_or(Value::Null)
+    s.execute("prop.get", json!({"layer": layer, "path": format!("@{uid}")})).map(|v| v["value"]["value"].clone()).unwrap_or(Value::Null)
 }
 
 #[test]

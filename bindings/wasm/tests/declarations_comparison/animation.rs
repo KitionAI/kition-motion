@@ -210,7 +210,7 @@ fn key_probe(row: &Row, scope: &'static str) -> (MotionDocument, Probe, &'static
     }
     if row.path == "newTime supplied" {
         params["newTime"] = json!(1.6);
-        required.extend(premise(json!(fixture.comp), &["comp.attrs.frame_rate"]));
+        required.extend(premise(json!(fixture.comp), &["comp.attrs.frameRate"]));
         // Existing neighbour times are used as the clamp bounds, even when no clamp fires.
         for time in [0, 508_032_000_000i64] {
             field(&mut required, fixture.layer, format!("transform/opacity.keys[time={time}].time"));
@@ -241,11 +241,11 @@ fn selected_probe(row: &Row) -> (MotionDocument, Probe, &'static str) {
     }
     let fields: &[&str] = match row.command {
         "keyframe.setLabel" => &["data.label"],
-        "keyframe.easyEase" => &["value", "data.in_interp", "data.in_ease", "data.out_interp", "data.out_ease", "data.auto_bezier"],
-        "keyframe.easyEaseIn" => &["value", "data.in_interp", "data.in_ease", "data.auto_bezier"],
-        "keyframe.easyEaseOut" => &["value", "data.out_interp", "data.out_ease", "data.auto_bezier"],
-        "keyframe.toggleHold" => &["data.out_interp", "data.in_interp", "data.auto_bezier", "data.continuous", "data.out_ease"],
-        "keyframe.interpolation" => &["value", "data.in_interp", "data.out_interp", "data.auto_bezier", "data.continuous"],
+        "keyframe.easyEase" => &["value", "data.inInterp", "data.inEase", "data.outInterp", "data.outEase", "data.autoBezier"],
+        "keyframe.easyEaseIn" => &["value", "data.inInterp", "data.inEase", "data.autoBezier"],
+        "keyframe.easyEaseOut" => &["value", "data.outInterp", "data.outEase", "data.autoBezier"],
+        "keyframe.toggleHold" => &["data.outInterp", "data.inInterp", "data.autoBezier", "data.continuous", "data.outEase"],
+        "keyframe.interpolation" => &["value", "data.inInterp", "data.outInterp", "data.autoBezier", "data.continuous"],
         _ => unreachable!(),
     };
     for name in fields {

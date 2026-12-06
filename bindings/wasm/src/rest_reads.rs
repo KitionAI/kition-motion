@@ -53,7 +53,7 @@ fn source_size(session: &Session, layer: &Layer, answer: &mut Under) -> bool {
             let (names, width): (&[&str], u32) = match &source.kind {
                 ItemKind::Comp(comp) => (&["kind", "comp.attrs.width", "comp.attrs.height"], comp.width),
                 ItemKind::Footage(footage) => {
-                    (&["kind", "data.has_video", "data.width", "data.height"], if footage.has_video { footage.width } else { 0 })
+                    (&["kind", "data.hasVideo", "data.width", "data.height"], if footage.has_video { footage.width } else { 0 })
                 }
                 ItemKind::Solid(solid) => (&["kind", "data.width", "data.height"], solid.width),
                 ItemKind::Folder => (&["kind"], 0),
@@ -226,7 +226,7 @@ fn frame_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, c
         names.extend(["comp.attrs.width", "comp.attrs.height"]);
     }
     if rate {
-        names.push("comp.attrs.frame_rate");
+        names.push("comp.attrs.frameRate");
     }
     if !names.is_empty() {
         answer.premises.push(field(json!(cid.0), names));
@@ -280,7 +280,7 @@ fn setting_inputs(session: &Session, command: &str, params: &Value, cid: ItemId,
             }
             // time_p (commands/mod.rs:568-576): a `frame` without a `time` counts frames.
             if params.get("frame").is_some() && params.get("time").is_none() {
-                names.push("comp.attrs.frame_rate");
+                names.push("comp.attrs.frameRate");
             }
         }
         "layer.enableTimeRemap" => {
@@ -292,7 +292,7 @@ fn setting_inputs(session: &Session, command: &str, params: &Value, cid: ItemId,
                 want.unwrap_or(!has) && !has && layer.layer_time(layer.in_point) > layer.layer_time(layer.out_point)
             });
             if reversed_on {
-                names.push("comp.attrs.frame_rate");
+                names.push("comp.attrs.frameRate");
             }
         }
         "file.replaceWithSolid" => {
@@ -391,12 +391,12 @@ fn item_inputs(session: &Session, command: &str, params: &Value, comp: &Comp, an
             let Some(view) = &session.state.footage_panel else { return };
             match session.project.item(view.item).map(|item| &item.kind) {
                 Some(ItemKind::Footage(_)) => {
-                    answer.premises.push(field(json!(view.item.0), ["kind", "data.kind", "data.duration", "data.frame_rate"]))
+                    answer.premises.push(field(json!(view.item.0), ["kind", "data.kind", "data.duration", "data.frameRate"]))
                 }
                 _ => {
                     answer.premises.push(field(json!(view.item.0), ["kind"]));
                     if let Some(active) = session.active_comp_id() {
-                        answer.premises.push(field(json!(active.0), ["comp.attrs.frame_rate"]));
+                        answer.premises.push(field(json!(active.0), ["comp.attrs.frameRate"]));
                     }
                 }
             }
@@ -565,7 +565,7 @@ fn naming_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
         "footage.overlayEdit" => {
             // A new layer of the shown item, built in the frame and duration at the frame rate.
             sibling_names(cid, comp, answer);
-            answer.premises.push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frame_rate"]));
+            answer.premises.push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frameRate"]));
         }
         "camera.orbitNull" => {
             sibling_names(cid, comp, answer);
@@ -597,7 +597,7 @@ fn naming_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
             // and the new layer is named among the rest.
             spans(cid, comp, answer);
             sibling_names(cid, comp, answer);
-            answer.premises.push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frame_rate"]));
+            answer.premises.push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frameRate"]));
             let at = params.get("at").and_then(Value::as_f64).map_or_else(|| session.time_of(cid), kition_motion_time::Tick::from_seconds_f64);
             for layer in comp.layers.iter().filter(|layer| layer.in_point < at && layer.out_point > at) {
                 answer.premises.push(Premise::on(json!(layer.id.0)));
@@ -751,7 +751,7 @@ fn differences(now: &kition_motion_project::Project, then: &kition_motion_projec
         project.push("attrs.settings");
     }
     if now.render_templates != then.render_templates {
-        project.push("attrs.render_templates");
+        project.push("attrs.renderTemplates");
     }
     if !project.is_empty() {
         answer.premises.push(field("project", project));
@@ -918,9 +918,7 @@ fn render_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
             if params.get("applyToNewLayer").and_then(Value::as_bool) == Some(true) {
                 sibling_names(cid, comp, answer);
                 folder_lookup(session, "Solids", answer);
-                answer
-                    .premises
-                    .push(field(json!(cid.0), ["comp.attrs.pixel_aspect", "comp.attrs.duration", "comp.attrs.width", "comp.attrs.height"]));
+                answer.premises.push(field(json!(cid.0), ["comp.attrs.pixelAspect", "comp.attrs.duration", "comp.attrs.width", "comp.attrs.height"]));
             }
         }
         "renderQueue.render" => {
@@ -942,7 +940,7 @@ fn render_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
         | "layer.sceneEditDetection" => {
             let Some(layer) = layer_of(session, comp, params).and_then(|id| comp.layer(id)) else { return };
             layer_pixels(session, comp, layer, answer);
-            answer.premises.push(field(json!(cid.0), ["comp.attrs.frame_rate", "comp.attrs.duration", "comp.attrs.width", "comp.attrs.height"]));
+            answer.premises.push(field(json!(cid.0), ["comp.attrs.frameRate", "comp.attrs.duration", "comp.attrs.width", "comp.attrs.height"]));
             if matches!(command, "track.camera" | "camera.analyze" | "camera.solveStatus" | "camera.deletePoints") {
                 render_settings(answer);
                 folder_lookup(session, "Solids", answer);
@@ -1152,7 +1150,7 @@ fn source_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
         }
         "file.import" | "mediaBrowser.import" if params.get("addToComp").and_then(Value::as_bool) == Some(true) => {
             sibling_names(cid, comp, answer);
-            answer.premises.push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frame_rate"]));
+            answer.premises.push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frameRate"]));
         }
         "layer.precompose" => {
             let targets = layers_of(session, comp, params);
@@ -1214,7 +1212,7 @@ fn geometry_inputs(session: &Session, command: &str, params: &Value, cid: ItemId
             }
             answer
                 .premises
-                .push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixel_aspect", "comp.guides", "~layerMembers"]));
+                .push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect", "comp.guides", "~layerMembers"]));
             for layer in &comp.layers {
                 answer.premises.push(field(json!(layer.id.0), ["~resizeInputs"]));
             }
@@ -1295,7 +1293,7 @@ fn geometry_inputs(session: &Session, command: &str, params: &Value, cid: ItemId
                 sibling_names(active.0, active.1, answer);
                 answer
                     .premises
-                    .push(field(json!(active.0.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frame_rate"]));
+                    .push(field(json!(active.0.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frameRate"]));
             }
         }
         // The source composition's settings are cloned whole (rig3d.rs stereoRig).

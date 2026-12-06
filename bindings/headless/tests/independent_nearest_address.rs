@@ -72,9 +72,9 @@ async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
         let keys = property_with_uid(&saved, property).unwrap()["keys"].as_array().unwrap();
         let nearest = keys.iter().find(|key| key["time"] == json!(254_016_000_000_i64)).unwrap();
         if command == "keyframe.setEase" {
-            assert_eq!(nearest["out_ease"][0]["speed"], json!(2.0), "{nearest}");
+            assert_eq!(nearest["outEase"][0]["speed"], json!(2.0), "{nearest}");
         } else {
-            assert_eq!(nearest["value"]["v"], json!(77.0), "{nearest}");
+            assert_eq!(nearest["value"]["value"], json!(77.0), "{nearest}");
         }
     }
     fixture.shutdown().await;
@@ -117,8 +117,8 @@ async fn nearest_key_value_accepts_changes_that_keep_its_destination_and_inputs(
 async fn nearest_named_property_refuses_when_equal_named_siblings_trade_places() {
     let (bytes, layer, property) = fixture();
     fn transform_children(project: &mut Value) -> &mut Vec<Value> {
-        let comp = project["items"].as_object_mut().unwrap().values_mut().find(|item| item["kind"]["layers"].is_array()).unwrap();
-        let groups = comp["kind"]["layers"][0]["props"]["children"].as_array_mut().unwrap();
+        let comp = project["items"].as_object_mut().unwrap().values_mut().find(|item| item["kind"]["data"]["layers"].is_array()).unwrap();
+        let groups = comp["kind"]["data"]["layers"][0]["props"]["children"].as_array_mut().unwrap();
         let transform = groups.iter_mut().find(|group| group["match"] == "transform").unwrap();
         transform["children"].as_array_mut().unwrap()
     }

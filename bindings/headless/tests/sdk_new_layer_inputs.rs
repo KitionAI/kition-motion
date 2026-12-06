@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 async fn stale(bytes: &[u8], field: &str, value: Value, steps: Value) -> Result<Value, Value> {
     let f = Fixture::from_bytes(bytes, Default::default());
     let (_, comp, basis) = f.inspect().await;
-    rewrite(&f.file(), |project| project["items"][comp.to_string()]["kind"][field] = value);
+    rewrite(&f.file(), |project| project["items"][comp.to_string()]["kind"]["data"][field] = value);
     let saved = std::fs::read(f.file()).unwrap();
     let answer = f.call("run", json!({"basis":basis,"steps":steps})).await;
     if answer.is_err() {
@@ -50,7 +50,7 @@ async fn a_spotlight_holds_the_frame_it_builds_its_solid_from() {
     let layer = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
     let steps = json!([{"command":"light.spotlight","params":{"target":layer}}]);
     refuses_and_applies(&bytes, ("height", json!(90)), red(), steps.clone()).await;
-    refuses_and_applies(&bytes, ("frame_rate", json!({"num":24,"den":1})), red(), steps).await;
+    refuses_and_applies(&bytes, ("frameRate", json!({"num":24,"den":1})), red(), steps).await;
 }
 
 #[tokio::test]
@@ -68,9 +68,9 @@ async fn a_lift_shadow_ramp_holds_the_frame_rate_but_explicit_keys_do_not() {
     let bytes = project(1);
     let layer = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
     let ramp = json!([{"command":"layer.liftShadow","params":{"layer":layer,"elevation":6,"to":12,"frames":18,"start":0}}]);
-    refuses_and_applies(&bytes, ("frame_rate", json!({"num":24,"den":1})), red(), ramp).await;
+    refuses_and_applies(&bytes, ("frameRate", json!({"num":24,"den":1})), red(), ramp).await;
     let keys = json!([{"command":"layer.liftShadow","params":{"layer":layer,"keys":[[0,6],[1,12]]}}]);
-    let applied = stale(&bytes, "frame_rate", json!({"num":24,"den":1}), keys).await;
+    let applied = stale(&bytes, "frameRate", json!({"num":24,"den":1}), keys).await;
     assert!(applied.is_ok(), "{applied:?}");
 }
 
@@ -97,8 +97,8 @@ async fn path_nulls_hold_the_frame_and_duration_their_nulls_take() {
 async fn select_next_holds_whether_shy_layers_are_hidden() {
     let (bytes, _) = with(&[("layer.newSolid", json!({"name":"Top"}))]);
     let steps = json!([{"command":"layer.selectNext"}]);
-    refuses_and_applies(&bytes, ("hide_shy", json!(true)), red(), steps.clone()).await;
-    refuses_and_applies(&bytes, ("hide_shy", json!(true)), red(), json!([{"command":"layer.selectPrevious"}])).await;
+    refuses_and_applies(&bytes, ("hideShy", json!(true)), red(), steps.clone()).await;
+    refuses_and_applies(&bytes, ("hideShy", json!(true)), red(), json!([{"command":"layer.selectPrevious"}])).await;
 }
 
 #[tokio::test]

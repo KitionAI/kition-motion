@@ -84,7 +84,7 @@ fn marker_json(c: &Comp, o: Owner, i: usize, m: &Marker) -> Value {
         "chapter": m.chapter,
         "url": m.url,
         "frameTarget": m.frame_target,
-        "cuePoint": m.cue_point.as_ref().map(|q| json!({"name": q.name, "navigation": q.navigation, "params": q.params})),
+        "cuePoint": m.cue_point.as_ref().map(|q| json!({"name": q.name, "navigation": q.navigation, "params": q.params.iter().map(|(name, value)| json!({"name": name, "value": value})).collect::<Vec<_>>()})),
         "protected": m.protected,
         "label": m.label.name(),
     })
@@ -209,7 +209,7 @@ fn apply_fields(c: &Comp, o: Owner, m: &mut Marker, p: &Value, cmd: &str) -> Res
                 .unwrap_or_default();
             m.cue_point = Some(CuePoint { name, navigation, params });
         }
-        Some(v) => return Err(bad(cmd, format!("cuePoint: {{name, navigation?, params?: [[name, value]…]}} or null, got {v}"))),
+        Some(v) => return Err(bad(cmd, format!("cuePoint: {{name, navigation?, params?: [{{name, value}}…]}} or null, got {v}"))),
         None => {}
     }
     Ok(())
@@ -375,7 +375,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Marker Settings",
             [],
             None,
-            "{layer? (omit: comp marker), index? (0-based) | at? (comp s) | new?: true, time? (comp s), duration? (s), comment?, chapter?, url?, frameTarget?, cuePoint?: {name, navigation?, params?: [[name, value]…]} | null, protected?, label?}",
+            "{layer? (omit: comp marker), index? (0-based) | at? (comp s) | new?: true, time? (comp s), duration? (s), comment?, chapter?, url?, frameTarget?, cuePoint?: {name, navigation?, params?: [{name, value}…]} | null, protected?, label?}",
             has_comp,
             set
         ),

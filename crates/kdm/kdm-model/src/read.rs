@@ -133,7 +133,7 @@ pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
     }
     let proj = project_id();
     let attrs = map_fields(replica, &proj, "attrs")?;
-    let mut project: Project = fields::rebuild(attrs, vec![("items", json!({})), ("next_id", json!(0))])?;
+    let mut project: Project = fields::rebuild(attrs, vec![("items", json!({})), ("nextId", json!(0))])?;
     project.render_queue.clear();
     let mut ids = Ids::default();
 
@@ -214,7 +214,7 @@ pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
         let name = replica.get(object, "name")?;
         let mut item: Item = fields::rebuild(
             attrs,
-            vec![("id", json!(id.0)), ("name", name), ("parent", json!(parent.map(|p| p.0))), ("kind", json!({ "type": "Folder" }))],
+            vec![("id", json!(id.0)), ("name", name), ("parent", json!(parent.map(|p| p.0))), ("kind", json!({ "kind": "folder" }))],
         )?;
         item.kind = kind;
         ids.items.insert(id, object.clone());
@@ -275,11 +275,11 @@ fn read_layer(
         vec![
             ("id", json!(id.0)),
             ("name", replica.get(object, "name")?),
-            ("start_time", json!(start.0)),
-            ("in_point", json!(in_point.0)),
-            ("out_point", json!(out_point.0)),
+            ("startTime", json!(start.0)),
+            ("inPoint", json!(in_point.0)),
+            ("outPoint", json!(out_point.0)),
             ("parent", json!(parent.map(|p| p.0))),
-            ("track_matte", serde_json::to_value(matte).map_err(kdm_err)?),
+            ("trackMatte", serde_json::to_value(matte).map_err(kdm_err)?),
             ("props", fields::empty_group_json()),
             ("switches", fields::switches_from(map_fields(replica, object, "switches")?)?),
         ],
@@ -323,8 +323,8 @@ struct Tree<'r> {
 
 fn stored_value(r: &Replica, object: &ObjectId) -> KdmResult<Value> {
     let mut value = r.get(object, "value")?;
-    if value["t"] == "Text" {
-        value["v"]["text"] = match value["v"]["text"].as_str() {
+    if value["kind"] == "text" {
+        value["value"]["text"] = match value["value"]["text"].as_str() {
             Some(base) => json!(crate::inline_text::read(base, &r.text_delta(object, "body")?)),
             None => json!(r.text(object, "body")?),
         };

@@ -61,6 +61,45 @@ pub(crate) mod media_links {
     }
 }
 
+/// A marker cue point's parameters: `[{"name":…,"value":…}]`.
+pub(crate) mod cue_params {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct Param {
+        name: String,
+        value: String,
+    }
+
+    pub fn serialize<S: Serializer>(params: &[(String, String)], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(params.iter().map(|(name, value)| Param { name: name.clone(), value: value.clone() }))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(String, String)>, D::Error> {
+        Ok(Vec::<Param>::deserialize(d)?.into_iter().map(|param| (param.name, param.value)).collect())
+    }
+}
+
+/// The default template of each slot: `[{"slot":"movie","template":"Best Settings"}]`.
+pub(crate) mod slot_templates {
+    use super::*;
+    use crate::render_templates::TemplateSlot;
+
+    #[derive(Serialize, Deserialize)]
+    struct SlotDefault {
+        slot: TemplateSlot,
+        template: String,
+    }
+
+    pub fn serialize<S: Serializer>(defaults: &[(TemplateSlot, String)], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(defaults.iter().map(|(slot, template)| SlotDefault { slot: *slot, template: template.clone() }))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(TemplateSlot, String)>, D::Error> {
+        Ok(Vec::<SlotDefault>::deserialize(d)?.into_iter().map(|default| (default.slot, default.template)).collect())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

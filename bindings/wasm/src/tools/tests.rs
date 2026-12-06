@@ -310,9 +310,9 @@ fn masks_of(doc: &mut MotionDocument, layer: u64) -> Vec<(Vec<[f64; 2]>, Vec<[f6
             list.iter()
                 .map(|mask| {
                     let value = mask["children"].as_array().unwrap().iter().find(|p| p["match"] == "path").unwrap()["value"].clone();
-                    let path = value["v"].clone();
+                    let path = value["value"].clone();
                     assert!(path.get("vertices").is_some(), "a path: {path}");
-                    (pts(&path["vertices"]), pts(&path["out_tangents"]), path["closed"].as_bool().unwrap_or(false))
+                    (pts(&path["vertices"]), pts(&path["outTangents"]), path["closed"].as_bool().unwrap_or(false))
                 })
                 .collect()
         })
@@ -441,9 +441,9 @@ fn shape_path_of(doc: &mut MotionDocument, layer: u64) -> (u64, Vec<[f64; 2]>, V
     }
     let tree = doc.execute("layer.tree", json!({ "layer": layer })).unwrap();
     let item = find(&tree["properties"]).expect("a shape path");
-    let value = item["children"].as_array().unwrap().iter().find(|p| p["match"] == "path").unwrap()["value"]["v"].clone();
+    let value = item["children"].as_array().unwrap().iter().find(|p| p["match"] == "path").unwrap()["value"]["value"].clone();
     let pts = |v: &Value| v.as_array().map(|a| a.iter().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect()).unwrap_or_default();
-    (item["uid"].as_u64().unwrap(), pts(&value["vertices"]), pts(&value["in_tangents"]))
+    (item["uid"].as_u64().unwrap(), pts(&value["vertices"]), pts(&value["inTangents"]))
 }
 
 #[test]

@@ -164,7 +164,7 @@ fn an_unknown_comp_lists_the_comps() {
     let project: Value = kdm_model::file::project_json(&solid).unwrap();
     let item = project["items"]
         .as_object()
-        .and_then(|items| items.values().find(|item| item["kind"]["type"] == "Solid").and_then(|item| item["id"].as_u64()))
+        .and_then(|items| items.values().find(|item| item["kind"]["kind"] == "solid").and_then(|item| item["id"].as_u64()))
         .unwrap_or_else(|| panic!("a solid item in {}", project["items"]));
     let error = refused(&mut doc, json!({ "target": { "comp": item, "time": 0.5 } }));
     assert!(error.contains("/target/comp") && error.contains(&comp.to_string()), "{error}");

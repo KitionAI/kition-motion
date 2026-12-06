@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 
 /// An RGB colour space.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ColorSpace {
     /// sRGB IEC 61966-2-1.
     Srgb,

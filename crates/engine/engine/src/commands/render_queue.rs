@@ -480,6 +480,11 @@ fn requeue(it: &mut RenderQueueItem) {
     }
 }
 
+/// The word a value of a fixed set is stored as (its serde form), for answers that name one.
+pub(crate) fn word<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_value(value).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
+}
+
 fn item_json(s: &Session, it: &RenderQueueItem, index: usize) -> Value {
     let comp = s.project.comp(it.comp);
     let name = s.project.item(it.comp).map(|i| i.name.clone());
@@ -760,7 +765,7 @@ fn formats(s: &mut Session, _: &Value) -> Result<Value> {
         .iter()
         .map(|f| {
             json!({
-                "id": format!("{f:?}"),
+                "id": word(f),
                 "label": f.label(),
                 "extension": f.extension(),
                 "sequence": f.is_sequence(),
@@ -895,13 +900,13 @@ fn templates_json(t: &RenderTemplates) -> Value {
         .map(|m| json!({"name": m.name, "builtin": RenderTemplates::is_builtin(TemplateKind::OutputModule, &m.name), "summary": format!("{} · {}", m.format.label(), m.channels.label()), "module": m}))
         .collect();
     let slots = |k: TemplateKind| -> Value {
-        TemplateSlot::ALL.iter().map(|sl| (format!("{sl:?}"), json!(t.default_name(k, *sl)))).collect::<serde_json::Map<String, Value>>().into()
+        TemplateSlot::ALL.iter().map(|sl| (word(sl), json!(t.default_name(k, *sl)))).collect::<serde_json::Map<String, Value>>().into()
     };
     json!({
         "renderSettings": rs,
         "outputModules": om,
         "defaults": {"renderSettings": slots(TemplateKind::RenderSettings), "outputModules": slots(TemplateKind::OutputModule)},
-        "slots": TemplateSlot::ALL.iter().map(|sl| json!({"id": format!("{sl:?}"), "label": sl.label()})).collect::<Vec<_>>(),
+        "slots": TemplateSlot::ALL.iter().map(|sl| json!({"id": word(sl), "label": sl.label()})).collect::<Vec<_>>(),
         "resizePresets": RESIZE_PRESETS.iter().map(|(n, w, h)| json!({"name": n, "width": w, "height": h})).collect::<Vec<_>>(),
     })
 }
@@ -980,7 +985,7 @@ fn set_template_default(s: &mut Session, p: &Value) -> Result<Value> {
         proj.render_templates = t;
         Ok(())
     })?;
-    Ok(json!({"slot": format!("{slot:?}"), "name": name}))
+    Ok(json!({"slot": word(&slot), "name": name}))
 }
 
 /// Apply templates to an item: `renderSettings` and/or `outputModule` (to `module`).

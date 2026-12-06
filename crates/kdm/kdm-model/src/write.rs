@@ -29,14 +29,14 @@ fn obj(value: Value) -> Map<String, Value> {
 }
 
 fn split_body(value: &mut Value) -> Option<String> {
-    if value["t"] != "Text" {
+    if value["kind"] != "text" {
         return None;
     }
-    value.get_mut("v")?.as_object_mut()?.remove("text")?.as_str().map(str::to_owned)
+    value.get_mut("value")?.as_object_mut()?.remove("text")?.as_str().map(str::to_owned)
 }
 
 fn ref_value(object: Option<&ObjectId>) -> Value {
-    object.map_or(Value::Null, |o| Value::String(o.as_str().to_owned()))
+    object.map_or(crate::UNSET, |o| Value::String(o.as_str().to_owned()))
 }
 
 /// Writes only the keys of a map field that differ between `before` (`None`: an empty map) and
@@ -338,7 +338,7 @@ impl Writer<'_, '_> {
                 if let Some(parts) = self.ids.parts.remove(&id) {
                     self.delete_parts(&parts)?;
                 }
-                self.tx.set(object, "comp", Value::Null)?;
+                self.tx.set(object, "comp", crate::UNSET)?;
                 wrote = true;
             }
             (_, ItemKind::Comp(y)) => {
@@ -486,7 +486,7 @@ impl Writer<'_, '_> {
         let matte_target = layer.track_matte.filter(|m| m.layer != layer.id).and_then(|m| in_comp(m.layer)).and_then(|k| self.ids.layer(k)).cloned();
         let matte_kind = match (&matte_target, &layer.track_matte) {
             (Some(_), Some(m)) => serde_json::to_value(m.kind).map_err(kdm_err)?,
-            _ => Value::Null,
+            _ => crate::UNSET,
         };
         for (field, value) in [
             ("sourceItem", ref_value(source.as_ref())),
@@ -504,11 +504,11 @@ impl Writer<'_, '_> {
         // holds what the project held; a reference that resolves keeps no such key.
         let dangling_parent = match (layer.parent.filter(|p| *p != layer.id), &parent) {
             (Some(missing), None) => json!(missing.0),
-            _ => Value::Null,
+            _ => crate::UNSET,
         };
         let dangling_matte = match (layer.track_matte.filter(|m| m.layer != layer.id), &matte_target) {
             (Some(missing), None) => serde_json::to_value(missing).map_err(kdm_err)?,
-            _ => Value::Null,
+            _ => crate::UNSET,
         };
         for (key, value) in [(fields::DANGLING_PARENT, dangling_parent), (fields::DANGLING_MATTE, dangling_matte)] {
             let now = self.tx.map_get(&object, "attrs", key)?;
@@ -733,7 +733,7 @@ impl Writer<'_, '_> {
         for key in before.fields.keys().chain(after.fields.keys().filter(|k| !before.fields.contains_key(*k))) {
             let new = after.fields.get(key);
             if before.fields.get(key) != new {
-                self.tx.set(object, key, new.cloned().unwrap_or(Value::Null))?;
+                self.tx.set(object, key, new.cloned().unwrap_or(crate::UNSET))?;
                 wrote = true;
             }
         }
@@ -939,9 +939,9 @@ impl Writer<'_, '_> {
     fn write_value(&mut self, object: &ObjectId, mut value: Value) -> KdmResult<()> {
         let body = split_body(&mut value);
         let stored = self.tx.get(object, "value")?;
-        if let (Some(base), Some(next)) = (stored["v"]["text"].as_str(), body.as_deref()) {
+        if let (Some(base), Some(next)) = (stored["value"]["text"].as_str(), body.as_deref()) {
             crate::inline_text::edit(self.tx, object, base, next)?;
-            value["v"]["text"] = json!(base);
+            value["value"]["text"] = json!(base);
         } else {
             let before = self.tx.text(object, "body")?;
             splice_text(self.tx, object, "body", &before, body.as_deref().unwrap_or(""))?;

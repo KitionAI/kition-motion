@@ -206,7 +206,7 @@ fn adaptive_sample_limit_drives_layer_samples() {
     fn strip(v: &mut Value) {
         match v {
             Value::Object(o) => {
-                o.remove("motion_blur_adaptive_limit");
+                o.remove("motionBlurAdaptiveLimit");
                 o.values_mut().for_each(strip);
             }
             Value::Array(a) => a.iter_mut().for_each(strip),
@@ -216,7 +216,7 @@ fn adaptive_sample_limit_drives_layer_samples() {
     let mut v: Value = serde_json::from_str(&s.project.to_json()).unwrap();
     strip(&mut v);
     let json = v.to_string();
-    assert!(!json.contains("motion_blur_adaptive_limit"));
+    assert!(!json.contains("motionBlurAdaptiveLimit"));
     assert_eq!(Project::from_json(&json).unwrap().comp(s.active_comp_id().unwrap()).unwrap().motion_blur_adaptive_limit, 128);
 }
 

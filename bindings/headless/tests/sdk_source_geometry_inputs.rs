@@ -10,7 +10,7 @@ fn source(bytes: &[u8], layer: u64) -> u64 {
         .as_object()
         .unwrap()
         .values()
-        .filter_map(|item| item["kind"]["layers"].as_array())
+        .filter_map(|item| item["kind"]["data"]["layers"].as_array())
         .flatten()
         .find(|item| item["id"] == layer)
         .unwrap()["source"]["item"]
@@ -28,9 +28,9 @@ async fn alignment_holds_source_dimensions_but_ignores_source_color() {
         let (_, _, basis) = f.inspect().await;
         rewrite(&f.file(), |project| {
             if dimensions {
-                project["items"][item.to_string()]["kind"]["width"] = json!(100);
+                project["items"][item.to_string()]["kind"]["data"]["width"] = json!(100);
             } else {
-                project["items"][item.to_string()]["kind"]["color"] = json!([0.0, 0.0, 1.0]);
+                project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0]);
             }
         });
         let saved = std::fs::read(f.file()).unwrap();
@@ -57,9 +57,9 @@ async fn parent_compensation_holds_source_aspect_but_ignores_source_color() {
         let (_, _, basis) = f.inspect().await;
         rewrite(&f.file(), |project| {
             if aspect {
-                project["items"][item.to_string()]["kind"]["pixel_aspect"] = json!(2.0);
+                project["items"][item.to_string()]["kind"]["data"]["pixelAspect"] = json!(2.0);
             } else {
-                project["items"][item.to_string()]["kind"]["color"] = json!([0.0, 0.0, 1.0]);
+                project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0]);
             }
         });
         let saved = std::fs::read(f.file()).unwrap();

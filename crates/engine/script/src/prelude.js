@@ -447,7 +447,7 @@ TextDocument.prototype = {
   set applyFill(v) { this.__set("applyFill", !!v); },
   get applyStroke() { return this.__style("applyStroke", false); },
   set applyStroke(v) { this.__set("applyStroke", !!v); },
-  get strokeOverFill() { return "strokeOverFill" in this.__changed ? this.__changed.strokeOverFill : (this.__base ? this.__base.stroke_over_fill : true); },
+  get strokeOverFill() { return "strokeOverFill" in this.__changed ? this.__changed.strokeOverFill : (this.__base ? this.__base.strokeOverFill : true); },
   set strokeOverFill(v) { this.__set("strokeOverFill", !!v); },
   get tracking() { return this.__style("tracking", 0); },
   set tracking(v) { this.__set("tracking", __num(v, "tracking")); },
@@ -492,14 +492,14 @@ TextDocument.prototype = {
   },
   get tsume() { return this.__style("tsume", 0); },
   set tsume(v) { this.__set("tsume", __num(v)); },
-  get boxText() { return !!(this.__base && this.__base.box_size); },
+  get boxText() { return !!(this.__base && this.__base.boxSize); },
   get pointText() { return !this.boxText; },
-  get boxTextSize() { return this.__base && this.__base.box_size ? this.__base.box_size.slice() : undefined; },
+  get boxTextSize() { return this.__base && this.__base.boxSize ? this.__base.boxSize.slice() : undefined; },
   set boxTextSize(v) {
     var p = this.boxTextPos || [0, 0];
     this.__set("box", [p[0], p[1], v[0], v[1]]);
   },
-  get boxTextPos() { return this.__base && this.__base.box_size ? this.__base.box_pos.slice() : undefined; },
+  get boxTextPos() { return this.__base && this.__base.boxSize ? this.__base.boxPos.slice() : undefined; },
   get startIndent() { return this.__style("indentLeft", 0); },
   set startIndent(v) { this.__set("indentLeft", __num(v)); },
   get endIndent() { return this.__style("indentRight", 0); },
@@ -758,7 +758,7 @@ Property.prototype.property = function () { return null; };
       if (!v || !v.vertices) throw __err("value must be a Shape");
       var n = v.vertices.length;
       function fit(a) { var o = []; for (var i = 0; i < n; i++) o.push(a && a[i] ? [a[i][0], a[i][1]] : [0, 0]); return o; }
-      return { vertices: fit(v.vertices), in_tangents: fit(v.inTangents), out_tangents: fit(v.outTangents), closed: v.closed !== false };
+      return { vertices: fit(v.vertices), inTangents: fit(v.inTangents), outTangents: fit(v.outTangents), closed: v.closed !== false };
     }
     if (t === "LAYER_INDEX") {
       var idx = v && v.__id !== undefined ? v.index : __num(v);
@@ -1606,7 +1606,7 @@ RenderQueueItem.prototype = {
   set timeSpanStart(v) { __call("renderQueue.setRenderSettings", { item: this.__id, timeSpan: "custom", start: __num(v), end: __num(v) + this.timeSpanDuration }); },
   get timeSpanDuration() { var s = this.__info().settings; return s.end !== undefined && s.start !== undefined ? s.end - s.start : this.comp.duration; },
   set timeSpanDuration(v) { var s = this.timeSpanStart; __call("renderQueue.setRenderSettings", { item: this.__id, timeSpan: "custom", start: s, end: s + __num(v) }); },
-  get elapsedSeconds() { return this.__info().render_time || 0; },
+  get elapsedSeconds() { return this.__info().renderTime || 0; },
   get startTime() { var s = this.__info().started; return s ? new Date(s * 1000) : null; },
   get logType() { return LogType.ERRORS_ONLY; },
   set logType(v) {},

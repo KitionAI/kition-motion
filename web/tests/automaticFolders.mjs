@@ -100,7 +100,7 @@ try {
   const first = (await jobs())[0]
   const own = `${first.compName}_序列`
   await h.until(async () => (await folderOf(first.id).count()) === 1)
-  h.step('(set-up) a new job is a movie (H.264) into the project’s folder', first.output?.format === 'H264' && (await folderOf(first.id).getAttribute('data-folder')) === '', `${first.output?.format} · ${await folderOf(first.id).textContent()}`)
+  h.step('(set-up) a new job is a movie (H.264) into the project’s folder', first.output?.format === 'h264' && (await folderOf(first.id).getAttribute('data-folder')) === '', `${first.output?.format} · ${await folderOf(first.id).textContent()}`)
   await openSettings(first.id)
   await typeFolder('x')
   await page.keyboard.press('Backspace')
@@ -109,7 +109,7 @@ try {
   h.step(`typed x, deleted it, then PNG sequence: the folder box becomes ${own}`, afterEmptied === own, JSON.stringify(afterEmptied))
   await twoFrames()
   await closeWith('motion-job-dialog-ok')
-  await h.until(async () => (await folderOf(first.id).getAttribute('data-folder')) === own && (await job(first.id))?.output?.format === 'PngSequence')
+  await h.until(async () => (await folderOf(first.id).getAttribute('data-folder')) === own && (await job(first.id))?.output?.format === 'pngSequence')
   const firstFiles = await renderNew(first.id)
   h.step(`rendered (2 frames), the frames land in ${own}/ and nowhere else`, (await state(first.id)) === 'done' && firstFiles.length === 2 && firstFiles.every((path) => path.startsWith(`${own}/`) && path.endsWith('.png')), firstFiles.join(' | '))
   console.log(`FILES ${h.which}: ${firstFiles.join(' | ')}`)
@@ -121,7 +121,7 @@ try {
   await h.until(async () => (await jobs()).length === 2)
   const second = (await jobs())[1]
   await h.until(async () => (await folderOf(second.id).count()) === 1)
-  h.step(`(set-up) the next job is a PNG sequence into ${own} 2/`, second.output?.format === 'PngSequence' && (await folderOf(second.id).getAttribute('data-folder')) === `${own} 2`, await folderOf(second.id).textContent())
+  h.step(`(set-up) the next job is a PNG sequence into ${own} 2/`, second.output?.format === 'pngSequence' && (await folderOf(second.id).getAttribute('data-folder')) === `${own} 2`, await folderOf(second.id).textContent())
   await openSettings(second.id)
   await emptyFolder()
   await kit.getByTestId('motion-job-name').click()
@@ -152,7 +152,7 @@ try {
   const typedMovie = await pickFormat('h264')
   h.step('a folder typed in the job’s dialog (renders) stays through PNG sequence and H.264', typedPng === 'renders' && typedMovie === 'renders', `${typedPng} / ${typedMovie}`)
   await closeWith('motion-job-dialog-ok')
-  await h.until(async () => (await folderOf(third.id).getAttribute('data-folder')) === 'renders' && (await job(third.id))?.output?.format === 'H264')
+  await h.until(async () => (await folderOf(third.id).getAttribute('data-folder')) === 'renders' && (await job(third.id))?.output?.format === 'h264')
   await openSettings(third.id)
   const reopened = await pickFormat('png')
   h.step('opened again, the job’s own typed folder (renders) stays when it becomes a sequence', reopened === 'renders', JSON.stringify(reopened))
@@ -162,14 +162,14 @@ try {
   await h.until(async () => (await jobs()).length === 4)
   const fourth = (await jobs())[3]
   await h.until(async () => (await folderOf(fourth.id).getAttribute('data-folder')) === 'renders')
-  h.step('(set-up) the next new job is a movie into renders/ (the folder used last)', fourth.output?.format === 'H264' && (await folderOf(fourth.id).getAttribute('data-folder')) === 'renders', await folderOf(fourth.id).textContent())
+  h.step('(set-up) the next new job is a movie into renders/ (the folder used last)', fourth.output?.format === 'h264' && (await folderOf(fourth.id).getAttribute('data-folder')) === 'renders', await folderOf(fourth.id).textContent())
   await openSettings(fourth.id)
   const inheritedPng = await pickFormat('png')
   h.step(`the inherited folder is a default: PNG sequence gives ${own} 2 (${own} is taken; the second job’s box was emptied)`, inheritedPng === `${own} 2`, JSON.stringify(inheritedPng))
   const inheritedBack = await pickFormat('h264')
   h.step('and back to H.264 it is renders again', inheritedBack === 'renders', JSON.stringify(inheritedBack))
   await closeWith('motion-job-dialog-cancel')
-  h.step('Cancel changes nothing', (await folderOf(fourth.id).getAttribute('data-folder')) === 'renders' && (await job(fourth.id))?.output?.format === 'H264', `${await folderOf(fourth.id).getAttribute('data-folder')} · ${(await job(fourth.id))?.output?.format}`)
+  h.step('Cancel changes nothing', (await folderOf(fourth.id).getAttribute('data-folder')) === 'renders' && (await job(fourth.id))?.output?.format === 'h264', `${await folderOf(fourth.id).getAttribute('data-folder')} · ${(await job(fourth.id))?.output?.format}`)
 
   // A box holding the composition's sequence folder is automatic whatever was typed before: in
   // one visit typed into, emptied, PNG sequence (the box becomes <comp>_序列), then H.264: the box
@@ -184,7 +184,7 @@ try {
   await h.until(async () => (await jobs()).length === 3)
   const fifth = (await jobs())[2]
   await h.until(async () => (await folderOf(fifth.id).getAttribute('data-folder')) === 'renders')
-  h.step('(set-up) the new job is a movie into renders/ (the folder used last)', fifth.output?.format === 'H264' && (await folderOf(fifth.id).getAttribute('data-folder')) === 'renders', await folderOf(fifth.id).textContent())
+  h.step('(set-up) the new job is a movie into renders/ (the folder used last)', fifth.output?.format === 'h264' && (await folderOf(fifth.id).getAttribute('data-folder')) === 'renders', await folderOf(fifth.id).textContent())
   await openSettings(fifth.id)
   await typeFolder('x')
   await emptyFolder()
@@ -193,7 +193,7 @@ try {
   const roundMovie = await pickFormat('h264')
   h.step(`then H.264: the box no longer holds ${own}, it is the inherited renders again`, roundMovie === 'renders', JSON.stringify(roundMovie))
   await closeWith('motion-job-dialog-ok')
-  await h.until(async () => (await job(fifth.id))?.output?.format === 'H264' && (await folderOf(fifth.id).getAttribute('data-folder')) === 'renders')
+  await h.until(async () => (await job(fifth.id))?.output?.format === 'h264' && (await folderOf(fifth.id).getAttribute('data-folder')) === 'renders')
   const fifthOut = (await job(fifth.id))?.output?.output ?? ''
   h.step(`OK: the movie job is saved into renders/, its row says so, nothing goes into ${own}`, (await folderOf(fifth.id).getAttribute('data-folder')) === 'renders' && fifthOut.startsWith('renders/') && !fifthOut.includes(own), `${fifthOut} · ${await folderOf(fifth.id).textContent()}`)
 

@@ -17,6 +17,7 @@ pub use space::{ColorSpace, Conversion};
 
 /// Straight (un-premultiplied) RGBA, 0..1 nominal (32 bpc may exceed).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Rgba {
     pub r: f32,
     pub g: f32,
@@ -159,6 +160,7 @@ pub fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (f32, f32, f32) {
 
 /// Item/layer label colours (16 slots + None), defaults as in the public Labels preferences.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Label {
     None,
     #[default]

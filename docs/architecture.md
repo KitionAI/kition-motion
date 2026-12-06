@@ -168,6 +168,67 @@ XML).
 There is one format version and one schema version, and no conversion of an earlier one: a
 project that needs one is not opened.
 
+### 3.1 Stored values
+
+What a `.kmotion`'s `content.json` holds follows kition-sdk's `KitModel` M28 to M30 and `KitLinks`
+LR-S1, and it is the same JSON that commands take and answer and the engine's project JSON holds
+(one value, one JSON form). The engine's Rust types carry it in their serde attributes;
+`kition_motion_project::stored` and `kition_motion_keyframe::stored` hold the values whose JSON
+differs from their Rust shape. Lottie, SVG, PSD, PDF, the timeline interchange and the render
+pipeline are written from the Rust values, so their output does not follow from this JSON.
+
+- **Form.** Member names are lower camelCase (`frameRate`, `motionBlur`, `startTime`,
+  `strokeWidth`, `outputModules`); words are lower camelCase (`"best"`, `"alphaInverted"`,
+  `"seaFoam"`, `"darkGreen"`; the irregular ones are `"bpc8"`, `"bpc16"`, `"bpc32"`, `"h264"`,
+  `"proRes"`, `"pngSequence"`, `"webm"`, `"hevc"`, `"av1"`, `"p4444Xq"`, `"classic3d"`,
+  `"advanced3d"`, `"feet35"`, `"displayP3"`, `"rec2100Pq"`, `"acesCg"`). A value of several
+  shapes names its shape by `kind`: a property value (`{"kind":"scalar","value":30}`,
+  `{"kind":"vec3","value":[160,90,0]}`, `{"kind":"color","value":[1,0,0,1]}`,
+  `{"kind":"path","value":{…}}`, `{"kind":"text","value":{…}}`, `{"kind":"gradient","value":{…}}`,
+  `{"kind":"layer"}` for a layer reference that names no layer), a layer's source
+  (`{"kind":"solid","item":3}`, `{"kind":"light","light":"spot"}`), an item's kind
+  (`{"kind":"footage","data":{…}}`), a property group's kind (`groupKind`, beside the node's own
+  `kind`), a parameter's control (`{"kind":"slider","min":0,…}`), a Graphics Templates control, a
+  render's time span, a text run's kerning (`{"kind":"manual","amount":-20}`) and a render's status.
+  Pairs are objects with named members: a gradient's stops (`{"position":0.5,"color":[…]}`,
+  `{"position":0.5,"opacity":1}`), a variable font's axes (`{"axis":"wght","value":700}`), a cue
+  point's parameters (`{"name":…,"value":…}`) and the default templates (`{"slot":"movie","template":…}`).
+  No `null` is written: an unset member is left out, an unset register is not in the content, and
+  a reader takes a missing member as unset. The KDM schema's own fields (`Node.node` with `prop`
+  and `group`, `Item.kind`, `Marker.label`) take the same words.
+- **Links.** A footage item's file, each frame of an image sequence and a proxy's file are files
+  of the workspace, stored as links (`{"kind":"media","target":{"path":"clips/shot.mov"}}`,
+  kition-sdk's `kdm.Link`) in `file` and `sequence`, the path relative to the project; an image
+  sequence is one link per frame file, in play order, because a sequence imported in alphabetical
+  order or with gaps in its numbering names files no pattern describes. The links the project
+  reports to the host (`linksOf`, KitLinks LK1) are these. Render output paths are destinations a
+  render writes, not links, and stay the Output Module's own `output`.
+- **Expressions.** Expressions and scripts address properties by the names their language
+  defines (`transform.opacity`, `thisLayer.inPoint`, `marker.key(1).comment`), never by these
+  stored member names.
+
+Units:
+
+| Value | Unit |
+| --- | --- |
+| A time or a duration (a layer's `startTime`, `inPoint`, `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `workArea`, `displayStart`, `posterTime`, a footage item's `duration`, a render's custom time span) | ticks, 254 016 000 000 per second (`kition_motion_time::TICKS_PER_SECOND`), exact for every frame and sample rate, as Kition Film stores them. The registers are decimal strings (`"254016000000"`); a tick inside a map or `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
+| A comment anchor's `time` | seconds of composition time (KitCommon's anchor, as Kition Film's anchors give it) |
+| A frame rate | a rational `{"num":30,"den":1}` |
+| A composition's or a solid's size, a layer's position and anchor, a mask's vertices and feather, a guide's position, a text's size, leading, baseline shift and box, an Output Module's crop and resize | pixels of the composition (or of the layer, for a mask and a layer's anchor) |
+| A pixel aspect ratio | a number, a pixel's width over its height |
+| An angle (a rotation, an orientation, a composition's shutter angle and phase, the global light's angle and altitude) | degrees |
+| A solid's colour, a composition's background | `[r, g, b]`, channels as fractions 0 … 1 |
+| A mask's outline colour | `[r, g, b]` in 8-bit channel values 0 … 255, the colour the timeline draws |
+| A keyframe's ease influence, a gradient's stop positions and opacities, a mask feather point's tension, a render's resolution (its output scale) | a fraction 0 … 1, 1 being 100% |
+| An animatable property's value (opacity, scale, an effect's parameter) | the unit its definition declares (`ui`: `percent`, `angle`, `pixels`, a slider's range), the unit expressions read, presets keep and commands take: opacity 0 … 100, scale 100 = 100% |
+| A layer's time stretch (`stretch`) | percent, 100 = normal speed, negative for reversed, as the Time Stretch dialog and expressions give it |
+| A text document's horizontal and vertical scale and tsume | percent, as expressions read a Source Text style |
+| A text's tracking and manual kerning | thousandths of an em |
+| A tracker's confidence threshold (`threshold`) | percent, compared with each track point's Confidence property, which expressions read in percent |
+| An Output Module's quality and a codec's constant-quality setting | the encoders' scale 1 … 100 |
+| A bitrate | kilobits per second |
+| A sample rate | hertz |
+
 ## 4. Rendering
 
 `Renderer::comp_frame(comp, t)` walks the layers bottom to top. For each visible layer it renders

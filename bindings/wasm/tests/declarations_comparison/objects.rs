@@ -51,8 +51,9 @@ pub(super) fn fixture() -> Vec<u8> {
     let saved: Value = kdm_model::file::project_json(&bytes).unwrap();
     // Solid A's Masks, Effects and Transform groups by uid and place, and the title's Animators
     // group, which the field translations name (`{masks}`, `props.children.1`, `{animators}`).
-    let layer_of =
-        |id: u64| saved["items"][COMP.to_string()]["kind"]["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap().clone();
+    let layer_of = |id: u64| {
+        saved["items"][COMP.to_string()]["kind"]["data"]["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap().clone()
+    };
     let solid = layer_of(a);
     let children = solid["props"]["children"].as_array().unwrap();
     for (index, (name, uid)) in [("masks", MASKS), ("effects", EFFECTS), ("transform", TRANSFORM)].into_iter().enumerate() {
@@ -563,7 +564,7 @@ fn every_frozen_path_is_compared_by_object_class() {
 fn an_independent_project_guard_does_not_invent_a_composition_read() {
     let command = kition_kit::KitCommand { id: "render.backend".to_owned(), ..Default::default() };
     let answer = Under {
-        premises: vec![kition_kit::Premise::on("project").fields(["attrs.settings.gpu_acceleration"]).positions(Vec::<String>::new())],
+        premises: vec![kition_kit::Premise::on("project").fields(["attrs.settings.gpuAcceleration"]).positions(Vec::<String>::new())],
         ..Default::default()
     };
     let actual = held(&command, &json!({"backend":"gpu"}), &[], &answer);

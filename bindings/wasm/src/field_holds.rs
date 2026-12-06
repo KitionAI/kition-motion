@@ -103,7 +103,7 @@ pub(crate) fn premise(_session: &Session, layer: &Layer, command: &str, params: 
             layer.props.find_group(uid)?;
             let group = node_path(layer, uid)?;
             let assigned = if command == "prop.renameGroup" { "meta.name" } else { "enabled" };
-            Some(held(layer, [format!("{group}.node"), format!("{group}.meta.kind"), format!("{group}.{assigned}")], false))
+            Some(held(layer, [format!("{group}.node"), format!("{group}.meta.groupKind"), format!("{group}.{assigned}")], false))
         }
         // effect.rs:316-327, layer_menu.rs:465-471, mask.rs:617-636: every effect or mask of the
         // layer is removed, so the whole group (what it holds now).
@@ -122,7 +122,12 @@ pub(crate) fn premise(_session: &Session, layer: &Layer, command: &str, params: 
             };
             Some(held(
                 layer,
-                [format!("{group}.meta.match"), format!("{mask}.uid"), format!("{mask}.meta.kind.kind"), format!("{mask}.meta.kind.{member}")],
+                [
+                    format!("{group}.meta.match"),
+                    format!("{mask}.uid"),
+                    format!("{mask}.meta.groupKind.kind"),
+                    format!("{mask}.meta.groupKind.{member}"),
+                ],
                 false,
             ))
         }
@@ -147,9 +152,9 @@ pub(crate) fn premise(_session: &Session, layer: &Layer, command: &str, params: 
         "layer.autoOrient" => {
             let mode = params.get("mode")?.as_str()?.to_ascii_lowercase().replace([' ', '-', '_'], "");
             let fields: &[&str] = match mode.as_str() {
-                "off" | "alongpath" | "orientalongpath" => &["attrs.auto_orient"],
-                "towardscamera" | "orienttowardscamera" => &["attrs.auto_orient", "attrs.source"],
-                "towardspointofinterest" | "towardspoi" | "orienttowardspointofinterest" => &["attrs.auto_orient", "attrs.source", "transform/poi"],
+                "off" | "alongpath" | "orientalongpath" => &["attrs.autoOrient"],
+                "towardscamera" | "orienttowardscamera" => &["attrs.autoOrient", "attrs.source"],
+                "towardspointofinterest" | "towardspoi" | "orienttowardspointofinterest" => &["attrs.autoOrient", "attrs.source", "transform/poi"],
                 _ => return None,
             };
             Some(held(layer, fields.iter().copied(), false))

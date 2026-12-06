@@ -342,7 +342,8 @@ fn describe(s: &mut Session, p: &Value) -> Result<Value> {
 /// What this build can do: counts agents use to orient themselves.
 fn capabilities(s: &mut Session, _: &Value) -> Result<Value> {
     let fx = kition_motion_effects::registry();
-    let formats: Vec<Value> = s.exporter.as_ref().map(|e| e.formats().iter().map(|f| json!(format!("{f:?}"))).collect()).unwrap_or_default();
+    let formats: Vec<Value> =
+        s.exporter.as_ref().map(|e| e.formats().iter().map(|f| json!(super::render_queue::word(f))).collect()).unwrap_or_default();
     Ok(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "commands": super::command_specs().len(),

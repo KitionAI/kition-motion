@@ -176,7 +176,7 @@ fn color_engine_aces_working_spaces_and_hdr() {
     let back: Project = serde_json::from_str(&serde_json::to_string(&*s.project).unwrap()).unwrap();
     assert_eq!(back.settings, s.project.settings);
     let mut v = serde_json::to_value(&s.project.settings).unwrap();
-    for k in ["color_engine", "hdr", "output_space"] {
+    for k in ["colorEngine", "hdr", "outputSpace"] {
         v.as_object_mut().unwrap().remove(k);
     }
     let old: kition_motion_project::ProjectSettings = serde_json::from_value(v).unwrap();
@@ -219,7 +219,7 @@ fn feet_and_frames_display_and_entry() {
     assert!(s.execute("file.projectSettings", json!({"timeDisplay": "furlongs"})).is_err());
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.settings.time_display, TimeDisplayStyle::Frames);
-    assert_eq!(serde_json::to_value(TimeDisplayStyle::Feet16).unwrap(), json!("Feet16"));
+    assert_eq!(serde_json::to_value(TimeDisplayStyle::Feet16).unwrap(), json!("feet16"));
 }
 
 /// View ▸ Simulate Output ▸ My Custom RGB…: typed-in primaries/white/gamma or an ICC profile,

@@ -10,7 +10,7 @@ fn field(id: Value, names: impl IntoIterator<Item = impl Into<String>>) -> Premi
 }
 fn aspect(session: &Session, layer: &Layer, answer: &mut Under) {
     if let Some(item) = layer.source.item() {
-        let path = if session.project.comp(item).is_some() { "comp.attrs.pixel_aspect" } else { "data.pixel_aspect" };
+        let path = if session.project.comp(item).is_some() { "comp.attrs.pixelAspect" } else { "data.pixelAspect" };
         answer.premises.push(field(json!(item.0), ["kind", path]));
     }
 }
@@ -28,8 +28,8 @@ pub(crate) fn matrix(session: &Session, cid: ItemId, comp: &Comp, start: LayerId
                     "attrs.source",
                     "sourceItem",
                     "attrs.stretch",
-                    "switches.three_d",
-                    "attrs.auto_orient",
+                    "switches.threeD",
+                    "attrs.autoOrient",
                     "parent",
                     "transform/anchor",
                     "transform/position",
@@ -51,7 +51,7 @@ pub(crate) fn matrix(session: &Session, cid: ItemId, comp: &Comp, start: LayerId
         aspect(session, layer, answer);
         next = layer.parent;
     }
-    answer.premises.push(field(json!(cid.0), ["comp.attrs.pixel_aspect"]));
+    answer.premises.push(field(json!(cid.0), ["comp.attrs.pixelAspect"]));
 }
 fn source_items(session: &Session, source: ItemId) -> Result<Vec<ItemId>, String> {
     let mut pending = vec![source];
@@ -91,9 +91,9 @@ pub(crate) fn pixels(session: &Session, source: ItemId, answer: &mut Under) -> R
                         "kind",
                         "comp.attrs.width",
                         "comp.attrs.height",
-                        "comp.attrs.pixel_aspect",
+                        "comp.attrs.pixelAspect",
                         "comp.attrs.background",
-                        "comp.attrs.frame_rate",
+                        "comp.attrs.frameRate",
                         "comp.attrs.duration",
                         "comp.attrs.renderer",
                         "~layerMembers",
@@ -107,7 +107,7 @@ pub(crate) fn pixels(session: &Session, source: ItemId, answer: &mut Under) -> R
                                 "sourceItem",
                                 "switches",
                                 "attrs.stretch",
-                                "attrs.auto_orient",
+                                "attrs.autoOrient",
                                 "parent",
                                 "matte",
                                 "matteLayer",
@@ -122,7 +122,7 @@ pub(crate) fn pixels(session: &Session, source: ItemId, answer: &mut Under) -> R
                     );
                 }
             }
-            ItemKind::Solid(_) => answer.premises.push(field(json!(id.0), ["kind", "data.color", "data.width", "data.height", "data.pixel_aspect"])),
+            ItemKind::Solid(_) => answer.premises.push(field(json!(id.0), ["kind", "data.color", "data.width", "data.height", "data.pixelAspect"])),
             ItemKind::Footage(_) => answer.premises.push(field(json!(id.0), ["kind", "data", "attrs.proxy"])),
             ItemKind::Folder => {}
         }

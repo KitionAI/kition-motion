@@ -22,12 +22,12 @@ import { failed, failedReason } from './errors'
 
 /** The formats a job renders here: movies in one file, PNG and JPEG sequences (a numbered file per frame) and WAV sound. Engine name (`renderQueue.add`), the item's serialized name, extension. */
 export const QUEUE_FORMATS = [
-  { id: 'h264', item: 'H264', extension: 'mp4' },
-  { id: 'webm', item: 'WebM', extension: 'webm' },
-  { id: 'gif', item: 'Gif', extension: 'gif' },
-  { id: 'png', item: 'PngSequence', extension: 'png' },
-  { id: 'jpeg', item: 'JpegSequence', extension: 'jpg' },
-  { id: 'wav', item: 'Wav', extension: 'wav' },
+  { id: 'h264', item: 'h264', extension: 'mp4' },
+  { id: 'webm', item: 'webm', extension: 'webm' },
+  { id: 'gif', item: 'gif', extension: 'gif' },
+  { id: 'png', item: 'pngSequence', extension: 'png' },
+  { id: 'jpeg', item: 'jpegSequence', extension: 'jpg' },
+  { id: 'wav', item: 'wav', extension: 'wav' },
 ] as const
 
 export type QueueFormat = (typeof QUEUE_FORMATS)[number]['id']

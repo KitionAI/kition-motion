@@ -78,6 +78,7 @@ pub enum ProjectError {
 
 /// Project bit depth.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum BitDepth {
     #[default]
     Bpc8,
@@ -122,6 +123,7 @@ impl BitDepth {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum TimeDisplayStyle {
     #[default]
     Timecode,
@@ -163,6 +165,7 @@ impl TimeDisplayStyle {
 
 /// Project Settings ▸ Color ▸ Color Engine.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ColorEngine {
     /// Built-in colour management (ICC-style working spaces).
     #[default]
@@ -174,6 +177,7 @@ pub enum ColorEngine {
 /// Project Settings ▸ Color ▸ HDR: how over-range (HDR) values reach a standard-dynamic-range
 /// display or output.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum HdrMode {
     /// Values above 1.0 clip.
     #[default]
@@ -185,13 +189,14 @@ pub enum HdrMode {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectSettings {
     pub bit_depth: BitDepth,
     /// Linearize Working Space: the working space uses linear light (1.0 gamma) for everything
     /// (sources, effects, blending). Needs a working space.
     pub linearize: bool,
     /// Working Space (colour management). `None` = no colour management.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub working_space: Option<ColorSpace>,
     /// Blend Colors Using 1.0 Gamma: layers blend in linear light (sources and effects stay in
     /// the working space's encoding).
@@ -216,7 +221,7 @@ pub struct ProjectSettings {
     pub hdr: HdrMode,
     /// The space the top-level comp is output in (renders and the viewer's source). `None` =
     /// sRGB; Rec. 2100 PQ / HLG give HDR output.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_space: Option<ColorSpace>,
     /// Working Gamma, 2.2 or 2.4 (`app.project.workingGamma`): with no working space, the curve
     /// Interpret As Linear Light footage is encoded with and Blend Colors Using 1.0 Gamma
@@ -258,6 +263,7 @@ impl Default for ProjectSettings {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Marker {
     pub time: Tick,
     #[serde(default)]
@@ -282,25 +288,30 @@ pub struct Marker {
 
 /// A marker's cue point (Composition/Layer Marker dialog ▸ Cue Point).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CuePoint {
     pub name: String,
     /// Navigation (true) or Event cue point.
     #[serde(default)]
     pub navigation: bool,
-    /// (name, value) parameter pairs.
-    #[serde(default)]
+    /// (name, value) parameter pairs, stored as `[{"name":…,"value":…}]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", with = "stored::cue_params")]
     pub params: Vec<(String, String)>,
 }
 
 /// 3D renderer of a composition.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Renderer {
     #[default]
+    #[serde(rename = "classic3d")]
     Classic3D,
+    #[serde(rename = "advanced3d")]
     Advanced3D,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Comp {
     pub width: u32,
     pub height: u32,
@@ -357,6 +368,7 @@ pub struct Comp {
 
 /// A viewer guide line: vertical guides sit at an x position, horizontal ones at a y position.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Guide {
     pub vertical: bool,
     pub position: f64,
@@ -458,6 +470,7 @@ impl Comp {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum LightKind {
     Parallel,
     Spot,
@@ -482,6 +495,7 @@ impl LightKind {
 
 /// A parametric 3D primitive (Layer ▸ New ▸ Cube/Sphere/Plane/Torus/Cone/Cylinder).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum PrimitiveKind {
     #[default]
     Cube,
@@ -512,7 +526,7 @@ impl PrimitiveKind {
 
 /// What a layer shows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type")]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum LayerSource {
     /// Footage item (video, still, sequence, audio).
     Footage {
@@ -531,6 +545,7 @@ pub enum LayerSource {
     Null,
     Camera,
     Light {
+        #[serde(rename = "light")]
         kind: LightKind,
     },
     /// An imported 3D model (a footage item of kind [`FootageKind::Model`]; Advanced 3D).
@@ -539,6 +554,7 @@ pub enum LayerSource {
     },
     /// A parametric 3D primitive (Advanced 3D).
     Primitive {
+        #[serde(rename = "primitive")]
         kind: PrimitiveKind,
     },
 }
@@ -575,6 +591,7 @@ impl LayerSource {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Quality {
     #[default]
     Best,
@@ -583,6 +600,7 @@ pub enum Quality {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Sampling {
     #[default]
     Bilinear,
@@ -590,6 +608,7 @@ pub enum Sampling {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FrameBlend {
     #[default]
     Off,
@@ -598,6 +617,7 @@ pub enum FrameBlend {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Switches {
     pub video: bool,
     pub audio: bool,
@@ -771,6 +791,7 @@ impl Comp {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum MatteKind {
     #[default]
     Alpha,
@@ -792,12 +813,14 @@ impl MatteKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TrackMatte {
     pub layer: LayerId,
     pub kind: MatteKind,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AutoOrient {
     #[default]
     Off,
@@ -807,6 +830,7 @@ pub enum AutoOrient {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Layer {
     pub id: LayerId,
     pub name: String,
@@ -825,9 +849,9 @@ pub struct Layer {
     pub blend_mode: BlendMode,
     #[serde(default)]
     pub preserve_transparency: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub track_matte: Option<TrackMatte>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<LayerId>,
     #[serde(default)]
     pub markers: Vec<Marker>,
@@ -898,6 +922,7 @@ impl Layer {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FootageKind {
     #[default]
     Video,
@@ -913,6 +938,7 @@ pub enum FootageKind {
 
 /// Interpret Footage ▸ Fields and Pulldown ▸ Separate Fields.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FieldOrder {
     /// Progressive frames.
     #[default]
@@ -941,6 +967,7 @@ impl FieldOrder {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AlphaMode {
     #[default]
     Straight,
@@ -949,6 +976,7 @@ pub enum AlphaMode {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Footage {
     /// The footage's file, by its path relative to the project; stored as a `media` link
     /// ([`stored`]), left out when empty.
@@ -960,7 +988,7 @@ pub struct Footage {
     pub pixel_aspect: f64,
     pub frame_rate: FrameRate,
     /// Native rate before "Conform to frame rate".
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_rate: Option<FrameRate>,
     pub duration: Tick,
     pub has_video: bool,
@@ -1082,6 +1110,7 @@ impl Footage {
 /// A proxy: a stand-in file used instead of a footage item or composition (File ▸ Set Proxy /
 /// Create Proxy), when its Use Proxy switch is on and the render's Proxy Use allows it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Proxy {
     /// The proxy's footage (path, size, rate…; File ▸ Interpret Footage ▸ Proxy edits it).
     pub footage: Footage,
@@ -1093,6 +1122,7 @@ pub struct Proxy {
 /// A layer of a layered still (a PSD document, or a PDF / `.ai` / EPS file) used as
 /// footage (File ▸ Import ▸ Composition / Composition – Retain Layer Sizes, or Choose Layer).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SourceLayer {
     /// Layer record index in the file (bottom of the stack = 0).
     pub index: u32,
@@ -1115,6 +1145,7 @@ fn one() -> u32 {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Solid {
     pub color: [f32; 3],
     pub width: u32,
@@ -1123,7 +1154,8 @@ pub struct Solid {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type")]
+/// Stored as `{"kind":"footage","data":{…}}`: the kind's word and its own data (none for a folder).
+#[serde(tag = "kind", content = "data", rename_all = "camelCase")]
 #[allow(clippy::large_enum_variant)]
 pub enum ItemKind {
     Folder,
@@ -1133,6 +1165,7 @@ pub enum ItemKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Item {
     pub id: ItemId,
     pub name: String,
@@ -1140,7 +1173,7 @@ pub struct Item {
     #[serde(default)]
     pub comment: String,
     /// Containing folder (None = project root).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<ItemId>,
     pub kind: ItemKind,
     /// The item's proxy (footage and compositions).
@@ -1196,6 +1229,7 @@ impl Item {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Project {
     pub schema: u32,
     pub settings: ProjectSettings,
@@ -1374,6 +1408,7 @@ impl Project {
             t.is_default()
         }
         #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
         struct Content<'a> {
             #[serde(rename = "savedBy", skip_serializing_if = "Option::is_none")]
             saved_by: Option<&'a str>,

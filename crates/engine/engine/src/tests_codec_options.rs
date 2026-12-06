@@ -27,7 +27,7 @@ fn hevc_and_av1_output_module_options() {
     assert_eq!(om.format, OutputFormat::Hevc);
     assert_eq!(om.codec, VideoCodecOptions { profile: CodecProfile::Main10, level: Some(41), rate_control: RateControlMode::Quality, quality: 85 });
     assert_eq!(om.keyframe_interval, 30);
-    assert_eq!(a["output"]["codec"]["profile"], "Main10", "{a}");
+    assert_eq!(a["output"]["codec"]["profile"], "main10", "{a}");
     let id = a["item"].clone();
     s.execute("renderQueue.setOutputModule", json!({"item": id, "format": "av1", "level": null, "rateControl": "bitrate", "bitrate": 3000})).unwrap();
     let om = &s.project.render_queue[0].output;
@@ -51,7 +51,7 @@ fn hevc_and_av1_output_module_options() {
     // The formats query lists the new formats and option values.
     let f = s.execute("renderQueue.formats", json!({})).unwrap();
     let ids: Vec<&str> = f["formats"].as_array().unwrap().iter().filter_map(|v| v["id"].as_str()).collect();
-    assert!(ids.contains(&"Hevc") && ids.contains(&"Av1"), "{ids:?}");
+    assert!(ids.contains(&"hevc") && ids.contains(&"av1"), "{ids:?}");
     assert_eq!(f["codecProfiles"], json!(["Main", "Main 10"]));
     assert!(f["hevcLevels"].as_array().unwrap().contains(&json!("4.1")));
     assert_eq!(f["webmCodecs"], json!(["vp9", "av1"]));
@@ -112,7 +112,7 @@ fn output_to_keeps_a_format_that_writes_the_extension() {
     // The module's own default name (HEVC resolves to `Main.mp4`) changes nothing either.
     let a = s.execute("renderQueue.add", json!({"format": "hevc"})).unwrap();
     let r = s.execute("renderQueue.setOutput", json!({"item": a["item"], "path": a["outputPath"]})).unwrap();
-    assert_eq!((&r["output"]["format"], &r["outputModuleSummary"]), (&json!("Hevc"), &a["outputModuleSummary"]), "{r}");
+    assert_eq!((&r["output"]["format"], &r["outputModuleSummary"]), (&json!("hevc"), &a["outputModuleSummary"]), "{r}");
 }
 
 /// Output To ends in the format's extension exactly once. A name from a save dialog

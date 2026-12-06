@@ -27,7 +27,7 @@ async fn stale_run(bytes: &[u8], change: impl FnOnce(&Fixture, u64), command: &s
 }
 
 fn comp_field(f: &Fixture, comp: u64, field: &str, value: Value) {
-    rewrite(&f.file(), |project| project["items"][comp.to_string()]["kind"][field] = value);
+    rewrite(&f.file(), |project| project["items"][comp.to_string()]["kind"]["data"][field] = value);
 }
 
 #[tokio::test]

@@ -8,7 +8,7 @@ pub type Uid = u64;
 
 /// How a property is presented and edited.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ParamUi {
     /// Plain number with an optional valid range and a (narrower) slider range.
     #[default]
@@ -61,12 +61,14 @@ impl ParamUi {
 
 /// Expression attached to a property.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Expression {
     pub text: String,
     pub enabled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Property {
     pub uid: Uid,
     /// Stable id within its parent kind (`position`, `blurriness`…).
@@ -170,7 +172,7 @@ impl Property {
 
 /// What a group represents, with its non-animatable header data.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum GroupKind {
     #[default]
     Plain,
@@ -209,6 +211,7 @@ pub enum GroupKind {
 
 /// Mask motion blur (sub-frame samples of an animated mask path).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum MaskMotionBlur {
     /// Blur when the layer's Motion Blur switch is on.
     #[default]
@@ -219,6 +222,7 @@ pub enum MaskMotionBlur {
 
 /// How a mask's feather ramps: Smooth (Gaussian) or Linear.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FeatherFalloff {
     #[default]
     Smooth,
@@ -226,6 +230,7 @@ pub enum FeatherFalloff {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum MaskMode {
     None,
     #[default]
@@ -257,12 +262,13 @@ impl MaskMode {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PropGroup {
     pub uid: Uid,
     #[serde(rename = "match")]
     pub match_id: String,
     pub name: String,
-    #[serde(default)]
+    #[serde(rename = "groupKind", default)]
     pub kind: GroupKind,
     /// fx switch for effects, eye for shape groups, etc.
     #[serde(default = "yes")]
@@ -276,7 +282,7 @@ fn yes() -> bool {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "node")]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Node {
     Prop(Property),
     Group(PropGroup),

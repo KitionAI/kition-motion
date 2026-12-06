@@ -29,7 +29,7 @@ fn comp_marker_dialog_fields_and_undo() {
     assert_eq!(m["frameTarget"], "_blank");
     assert_eq!(m["cuePoint"]["name"], "cue");
     assert_eq!(m["cuePoint"]["navigation"], true);
-    assert_eq!(m["cuePoint"]["params"][0][1], "v");
+    assert_eq!(m["cuePoint"]["params"][0]["value"], "v");
     assert_eq!(m["protected"], true);
     assert_eq!(m["label"], "Aqua");
     s.execute("edit.undo", json!({})).unwrap();

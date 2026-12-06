@@ -107,10 +107,10 @@ type Inspected = {
         collapse?: boolean
         quality?: string
         effects?: boolean
-        frame_blend?: string
-        motion_blur?: boolean
+        frameBlend?: string
+        motionBlur?: boolean
         adjustment?: boolean
-        three_d?: boolean
+        threeD?: boolean
       }
       trackMatte?: { layer?: number; kind?: string } | null
       animated?: Animated[]
@@ -164,12 +164,12 @@ export function describe(info: KitEngineInfo): MotionInfo {
         locked: layer.switches?.locked === true,
         shy: layer.switches?.shy === true,
         collapse: layer.switches?.collapse === true,
-        quality: (layer.switches?.quality ?? 'Best') === 'Best',
+        quality: (layer.switches?.quality ?? 'best') === 'best',
         effects: layer.switches?.effects !== false,
-        frameBlend: (layer.switches?.frame_blend ?? 'Off') !== 'Off',
-        motionBlur: layer.switches?.motion_blur === true,
+        frameBlend: (layer.switches?.frameBlend ?? 'off') !== 'off',
+        motionBlur: layer.switches?.motionBlur === true,
         adjustment: layer.switches?.adjustment === true,
-        threeD: layer.switches?.three_d === true,
+        threeD: layer.switches?.threeD === true,
       },
       matte: layer.trackMatte?.layer != null ? { layer: layer.trackMatte.layer, kind: matteKind(layer.trackMatte.kind) } : null,
       animated: layer.animated ?? [],

@@ -163,7 +163,7 @@ async fn stored_float_precision_is_in_the_receipt() {
         .await;
     let after = &entry(&ran["changes"]["changed"], "1")["edits"][0]["after"];
     let file: Value = kdm_model::file::project_json(&std::fs::read(f.file()).unwrap()).unwrap();
-    let comp = &file["items"]["1"]["kind"];
+    let comp = &file["items"]["1"]["kind"]["data"];
     let stored: [f32; 3] = serde_json::from_value(comp["background"].clone()).unwrap();
     assert_eq!(*after, serde_json::to_value(stored).unwrap(), "receipt must name the f32 stored value");
     f.shutdown().await;
@@ -216,9 +216,9 @@ async fn a_layer_control_value_holds_its_referenced_layer() {
 #[test]
 fn sdk_numeric_members_describe_tagged_property_values() {
     let schema = kition_kit::kdm::Schema::parse(
-        r#"{"kdm":1,"kit":"kit.motion","schemaVersion":1,"root":"Node","types":{"Node":{"fields":{"value":{"kind":"json","members":{"v":{"minimum":0,"maximum":100}}}}}}}"#,
+        r#"{"kdm":1,"kit":"kit.motion","schemaVersion":1,"root":"Node","types":{"Node":{"fields":{"value":{"kind":"json","members":{"value":{"minimum":0,"maximum":100}}}}}}}"#,
     )
     .unwrap();
-    assert!(schema.check_value("Node", "value", &json!({"t":"Scalar","v":100})).is_ok());
-    assert!(schema.check_value("Node", "value", &json!({"t":"Scalar","v":101})).is_err());
+    assert!(schema.check_value("Node", "value", &json!({"kind":"scalar","value":100})).is_ok());
+    assert!(schema.check_value("Node", "value", &json!({"kind":"scalar","value":101})).is_err());
 }

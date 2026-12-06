@@ -11,7 +11,7 @@ fn tracked() -> (MotionDocument, u64, u64, u64) {
         .as_object()
         .unwrap()
         .values()
-        .filter_map(|item| item["kind"]["layers"].as_array())
+        .filter_map(|item| item["kind"]["data"]["layers"].as_array())
         .flatten()
         .find(|item| item["id"] == layer)
         .unwrap()["source"]["item"]
@@ -44,7 +44,7 @@ fn tracker_option_assignment_holds_its_register_without_layer_content() {
     let under = doc.under("track.options", &json!({"layer":layer,"tracker":tracker,"blur":7})).unwrap().unwrap();
     let premise = under.premises.iter().find(|premise| premise.id == json!(layer)).unwrap_or_else(|| panic!("missing tracker owner: {under:?}"));
     let fields = premise.fields.as_ref().unwrap();
-    assert!(fields.iter().any(|field| field.ends_with(".meta.kind.settings.options.blur")), "{under:?}");
+    assert!(fields.iter().any(|field| field.ends_with(".meta.groupKind.settings.options.blur")), "{under:?}");
     assert!(!fields.iter().any(|field| field.contains("transform") || field == "attrs.comment" || field == "props"), "{under:?}");
     assert_eq!(premise.positions.as_deref(), Some([].as_slice()), "{under:?}");
 }

@@ -71,7 +71,7 @@ fn add_configure_render() {
     assert!(r["outputPath"].as_str().unwrap().ends_with("_[#####].png"), "{r}");
     assert!(s.execute("renderQueue.setOutputModule", json!({"item": id, "format": "jpeg", "channels": "rgba"})).is_err());
     let r = s.execute("renderQueue.setOutput", json!({"item": id, "path": "/tmp/rq/out.mov"})).unwrap();
-    assert_eq!(r["output"]["format"], "ProRes", "Output To with .mov switches to ProRes");
+    assert_eq!(r["output"]["format"], "proRes", "Output To with .mov switches to ProRes");
     assert_eq!(std::path::Path::new(r["outputPath"].as_str().unwrap()), std::path::absolute("/tmp/rq/out.mov").unwrap());
     // A second item that fails, a third that is unqueued.
     let b = s.execute("renderQueue.add", json!({"format": "gif", "output": "/tmp/rq/fail.gif"})).unwrap();
@@ -113,7 +113,7 @@ fn persists_in_project_file() {
     assert_eq!(p.render_queue, s.project.render_queue);
     assert_eq!(p.render_queue[0].settings.quality, RenderQuality::Draft);
     // Projects without a queue still load.
-    let old = json.replace("\"render_queue\"", "\"_ignored\"");
+    let old = json.replace("\"renderQueue\"", "\"_ignored\"");
     assert!(kition_motion_project::Project::from_json(&old).unwrap().render_queue.is_empty());
 }
 

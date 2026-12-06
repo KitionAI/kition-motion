@@ -57,7 +57,7 @@ async fn opacity_outside_its_range_is_refused() {
     let f = Fixture::new(2);
     let (info, _, _) = f.inspect().await;
     let layer = layer_ids(&info)[0];
-    f.refused("batch", json!({"ops": [{"op": "set", "target": layer, "field": "transform/opacity.value.v", "value": 101}]})).await;
+    f.refused("batch", json!({"ops": [{"op": "set", "target": layer, "field": "transform/opacity.value.value", "value": 101}]})).await;
     assert_eq!(opacity_on_disk(&f.file(), layer), 100.0);
     f.shutdown().await;
 }

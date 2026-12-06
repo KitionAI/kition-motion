@@ -34,8 +34,9 @@ async fn raw_key_value_holds_its_field_and_retains_its_identity_after_outside_re
             _ => ("layer.rename", json!({"layer":layer,"name":"Colleague"})),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
-        let answer =
-            fixture.call("batch", json!({"basis":basis,"ops":[{"op":"set","target":key,"field":"value","value":{"t":"Scalar","v":77}}]})).await;
+        let answer = fixture
+            .call("batch", json!({"basis":basis,"ops":[{"op":"set","target":key,"field":"value","value":{"kind":"scalar","value":77}}]}))
+            .await;
         if change == "same" {
             let error = answer.unwrap_err();
             assert_conflict(&error, key.as_str().unwrap(), "changed");

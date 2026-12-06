@@ -42,8 +42,8 @@ pub(super) const ROWS: &[Row] = &[
         path: "flight then squash/ring-out",
         resolves: &["comp", "layer:refs|first-selected", "to:numeric point in position space"],
         reads: &[
-            "comp.frame_rate",
-            "layer.start_time/stretch",
+            "comp.frameRate",
+            "layer.startTime/stretch",
             "transform.position/anchor/scale at start value/keys (no expressions in tr3)",
             "local_rect text glyph/shape/effect bounds closure",
             "position/scale existing keys outside planned range preserved; hold_only; keys emptiness",
@@ -61,7 +61,7 @@ pub(super) const ROWS: &[Row] = &[
         path: "ordered explicit layers gather onto ring",
         resolves: &["comp", "layers:nonempty explicit array refs in ring slot order"],
         reads: &[
-            "comp.frame_rate",
+            "comp.frameRate",
             "comp.width/height for default center",
             "each layer.start_time/stretch",
             "each transform.position.value/keys at staggered start (no expression)",

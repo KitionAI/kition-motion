@@ -22,7 +22,7 @@ pub(crate) type Fields = Map<String, Value>;
 
 /// `value` as a JSON object (every model struct serializes to one).
 pub(crate) fn object_of<T: Serialize>(value: &T) -> KdmResult<Fields> {
-    match serde_json::to_value(value).map_err(kdm_err)? {
+    match crate::big::to_value(value)? {
         Value::Object(fields) => Ok(fields),
         other => Err(kdm_err(format!("expected an object, got {other}"))),
     }
@@ -40,7 +40,7 @@ pub(crate) fn rebuild<T: DeserializeOwned>(mut fields: Fields, extra: Vec<(&str,
     for (key, value) in extra {
         fields.insert(key.to_owned(), value);
     }
-    serde_json::from_value(Value::Object(fields)).map_err(kdm_err)
+    crate::big::from_value(Value::Object(fields))
 }
 
 // --- Project ------------------------------------------------------------------------------
@@ -59,7 +59,7 @@ pub(crate) fn project_attrs(p: &Project) -> KdmResult<Fields> {
         render_templates: render_templates.clone(),
         render_prefs: Default::default(),
     };
-    Ok(without(object_of(&header)?, &["items", "next_id", "render_queue", "render_prefs"]))
+    Ok(without(object_of(&header)?, &["items", "nextId", "renderQueue", "renderPrefs"]))
 }
 
 // --- Render Queue -------------------------------------------------------------------------
@@ -97,13 +97,13 @@ pub(crate) fn render_item(r: &RenderQueueItem) -> KdmResult<Value> {
         post_render: *post_render,
         log: *log,
     };
-    Ok(Value::Object(without(object_of(&definition)?, &["status", "started", "render_time", "last_output"])))
+    Ok(Value::Object(without(object_of(&definition)?, &["status", "started", "renderTime", "lastOutput"])))
 }
 
 /// A Render Queue item from its `item` register, with the status a machine that has not rendered
 /// it gives it: queued when its Render box is checked, else unqueued.
 pub(crate) fn render_item_from(item: Value) -> KdmResult<RenderQueueItem> {
-    let mut item: RenderQueueItem = serde_json::from_value(item).map_err(kdm_err)?;
+    let mut item: RenderQueueItem = crate::big::from_value(item)?;
     item.forget_render();
     Ok(item)
 }
@@ -141,8 +141,8 @@ pub(crate) fn item_kind(i: &Item) -> KdmResult<(&'static str, Fields)> {
 pub(crate) fn kind_from(kind: &str, data: Fields) -> KdmResult<ItemKind> {
     Ok(match kind {
         "folder" => ItemKind::Folder,
-        "footage" => ItemKind::Footage(serde_json::from_value(Value::Object(data)).map_err(kdm_err)?),
-        "solid" => ItemKind::Solid(serde_json::from_value(Value::Object(data)).map_err(kdm_err)?),
+        "footage" => ItemKind::Footage(crate::big::from_value(Value::Object(data))?),
+        "solid" => ItemKind::Solid(crate::big::from_value(Value::Object(data))?),
         other => return Err(kdm_err(format!("unknown item kind `{other}`"))),
     })
 }
@@ -212,7 +212,7 @@ pub(crate) fn comp_header(c: &Comp) -> Comp {
 /// controls (lists of objects). A Graphics Templates definition is its name alone.
 pub(crate) fn comp_attrs(c: &Comp) -> KdmResult<Fields> {
     let mut attrs = without(object_of(&comp_header(c))?, &["layers", "markers", "guides"]);
-    if let Some(Value::Object(template)) = attrs.get_mut("graphics_template") {
+    if let Some(Value::Object(template)) = attrs.get_mut("graphicsTemplate") {
         template.remove("controls");
     }
     Ok(attrs)
@@ -286,20 +286,16 @@ pub(crate) fn guide_from(fields: &Fields) -> KdmResult<Guide> {
 pub(crate) fn control_parts(c: &EgControl) -> KdmResult<Fields> {
     let EgControl { id, name, kind, as_type } = c;
     let kind = match kind {
-        EgKind::Group { .. } => json!({ "type": "Group" }),
+        EgKind::Group { .. } => json!({ "kind": "group" }),
         other => serde_json::to_value(other).map_err(kdm_err)?,
     };
     let mut fields = Fields::new();
     fields.insert("id".into(), json!(id));
     fields.insert("name".into(), json!(name));
     fields.insert("kind".into(), kind);
-    fields.insert(
-        "asType".into(),
-        match as_type {
-            Some(t) => serde_json::to_value(t).map_err(kdm_err)?,
-            None => Value::Null,
-        },
-    );
+    if let Some(t) = as_type {
+        fields.insert("asType".into(), serde_json::to_value(t).map_err(kdm_err)?);
+    }
     Ok(fields)
 }
 
@@ -308,7 +304,7 @@ pub(crate) fn control_from(fields: &Fields) -> KdmResult<EgControl> {
     let id = fields.get("id").and_then(Value::as_u64).ok_or_else(|| kdm_err("a template control's id is not a whole number"))?;
     let name = fields.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
     let mut kind = fields.get("kind").cloned().unwrap_or(Value::Null);
-    if kind.get("type").and_then(Value::as_str) == Some("Group")
+    if kind.get("kind").and_then(Value::as_str) == Some("group")
         && let Value::Object(group) = &mut kind
     {
         group.insert("children".into(), json!([]));
@@ -341,11 +337,11 @@ pub(crate) fn switches_from(fields: Fields) -> KdmResult<Value> {
 /// (written by the reference pass, never by [`layer_attrs`]).
 pub(crate) const DANGLING_PARENT: &str = "parent";
 /// The `attrs` key of a layer's track matte whose layer is not in its composition.
-pub(crate) const DANGLING_MATTE: &str = "track_matte";
+pub(crate) const DANGLING_MATTE: &str = "trackMatte";
 
 /// The layer fields that are registers, references, maps or lists of their own rather than
 /// `attrs` keys.
-const LAYER_OWN: [&str; 10] = ["id", "name", "start_time", "in_point", "out_point", "parent", "track_matte", "props", "switches", "markers"];
+const LAYER_OWN: [&str; 10] = ["id", "name", "startTime", "inPoint", "outPoint", "parent", "trackMatte", "props", "switches", "markers"];
 
 /// A layer without its property tree, switches (a map of their own) and markers (a list of
 /// objects).

@@ -123,7 +123,7 @@
         "time": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
         "duration": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
         "comment": { "kind": "text" },
-        "label": { "kind": "enum", "values": ["None", "Red", "Yellow", "Aqua", "Pink", "Lavender", "Peach", "SeaFoam", "Blue", "Green", "Purple", "Orange", "Brown", "Fuchsia", "Cyan", "Sandstone", "DarkGreen"] },
+        "label": { "kind": "enum", "values": ["none", "red", "yellow", "aqua", "pink", "lavender", "peach", "seaFoam", "blue", "green", "purple", "orange", "brown", "fuchsia", "cyan", "sandstone", "darkGreen"] },
         "chapter": { "kind": "string" },
         "url": { "kind": "string" },
         "protected": { "kind": "boolean" },

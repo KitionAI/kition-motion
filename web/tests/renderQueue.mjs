@@ -60,16 +60,16 @@ try {
 
   // 2. Its settings: frames 0-4 as a GIF at a quarter of the size, named and in a folder.
   await settings(first.id, () => short('短片'))
-  await h.until(async () => (await job(first.id))?.output?.format === 'Gif' && (await job(first.id))?.span?.kind === 'custom')
+  await h.until(async () => (await job(first.id))?.output?.format === 'gif' && (await job(first.id))?.span?.kind === 'custom')
   const set = await job(first.id)
-  h.step('the job renders frames 0-4 as a GIF', set?.output?.format === 'Gif' && set?.span?.kind === 'custom' && Math.abs(set.span.end - 5 / comp.frameRate) < 1e-3, JSON.stringify(set?.span))
+  h.step('the job renders frames 0-4 as a GIF', set?.output?.format === 'gif' && set?.span?.kind === 'custom' && Math.abs(set.span.end - 5 / comp.frameRate) < 1e-3, JSON.stringify(set?.span))
   h.step('at a quarter of the size', set?.width === Math.round(comp.width / 4), String(set?.width))
   h.step('into renders/短片.gif', set?.output?.output === 'renders/短片.gif', set?.output?.output)
   await h.until(async () => (await kit.getByTestId(`motion-queue-item-${first.id}-detail`).textContent()).includes('renders/短片.gif'))
   h.step('the panel shows the file, format and size', (await kit.getByTestId(`motion-queue-item-${first.id}-detail`).textContent()).includes('GIF'), await kit.getByTestId(`motion-queue-item-${first.id}-detail`).textContent())
   await h.undo()
-  await h.until(async () => (await job(first.id))?.output?.format !== 'Gif')
-  h.step('undo puts the output settings back', (await job(first.id))?.output?.format !== 'Gif' && (await job(first.id))?.span?.kind === 'custom')
+  await h.until(async () => (await job(first.id))?.output?.format !== 'gif')
+  h.step('undo puts the output settings back', (await job(first.id))?.output?.format !== 'gif' && (await job(first.id))?.span?.kind === 'custom')
   await h.undo()
   await h.until(async () => (await job(first.id))?.span?.kind !== 'custom')
   h.step('undo again the range', (await job(first.id))?.span?.kind !== 'custom')
@@ -78,7 +78,7 @@ try {
     await short('短片', '0:00:02:00')
     await kit.getByTestId('motion-job-size').selectOption('full')
   })
-  await h.until(async () => (await job(first.id))?.output?.format === 'Gif')
+  await h.until(async () => (await job(first.id))?.output?.format === 'gif')
 
   // 3. A preset: saved from one job's dialog, offered in the next.
   await kit.getByTestId(`motion-queue-item-${first.id}-settings`).click()
@@ -90,7 +90,7 @@ try {
   await kit.getByTestId(`motion-queue-item-${first.id}-duplicate`).click()
   await h.until(async () => (await jobs()).length === 2)
   const second = (await jobs()).find((each) => each.id !== first.id)
-  h.step('Duplicate adds a copy below', (await jobs())[1]?.id === second?.id && second?.output?.format === 'Gif')
+  h.step('Duplicate adds a copy below', (await jobs())[1]?.id === second?.id && second?.output?.format === 'gif')
   await settings(second.id, async () => {
     const options = await kit.getByTestId('motion-job-preset').locator('option').allTextContents()
     h.step('the saved preset is offered', options.includes('小 GIF'), options.join(','))
@@ -164,7 +164,7 @@ try {
   await h.until(async () => (await jobs()).length === 3)
   h.step('the Project panel adds a composition to the queue', (await jobs()).length === 3 && (await jobs())[2].comp === comp.id)
   const third = (await jobs())[2]
-  h.step('starting from the settings used last (GIF)', third.output?.format === 'Gif', third.output?.format)
+  h.step('starting from the settings used last (GIF)', third.output?.format === 'gif', third.output?.format)
   await kit.getByTestId('motion-queue-close').click()
   h.step('the panel closes', (await kit.getByTestId('motion-queue-panel').count()) === 0)
 } catch (error) {

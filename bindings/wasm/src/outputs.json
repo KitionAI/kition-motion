@@ -332,7 +332,7 @@
         "effects": {
          "type": "boolean"
         },
-        "frame_blend": {
+        "frameBlend": {
          "type": "string"
         },
         "guide": {
@@ -341,7 +341,7 @@
         "locked": {
          "type": "boolean"
         },
-        "motion_blur": {
+        "motionBlur": {
          "type": "boolean"
         },
         "quality": {
@@ -356,7 +356,7 @@
         "solo": {
          "type": "boolean"
         },
-        "three_d": {
+        "threeD": {
          "type": "boolean"
         },
         "video": {
@@ -1893,7 +1893,7 @@
      "effects": {
       "type": "boolean"
      },
-     "frame_blend": {
+     "frameBlend": {
       "type": "string"
      },
      "guide": {
@@ -1902,7 +1902,7 @@
      "locked": {
       "type": "boolean"
      },
-     "motion_blur": {
+     "motionBlur": {
       "type": "boolean"
      },
      "quality": {
@@ -1917,7 +1917,7 @@
      "solo": {
       "type": "boolean"
      },
-     "three_d": {
+     "threeD": {
       "type": "boolean"
      },
      "video": {
@@ -3541,22 +3541,22 @@
       "module": {
        "additionalProperties": true,
        "properties": {
-        "alpha_mode": {
+        "alphaMode": {
          "type": "string"
         },
         "audio": {
          "type": "string"
         },
-        "audio_channels": {
+        "audioChannels": {
          "type": "integer"
         },
-        "audio_format": {
+        "audioFormat": {
          "type": "string"
         },
-        "audio_sample_rate": {
+        "audioSampleRate": {
          "type": "integer"
         },
-        "bitrate_kbps": {
+        "bitrateKbps": {
          "type": "integer"
         },
         "channels": {
@@ -3571,28 +3571,28 @@
         "format": {
          "type": "string"
         },
-        "gif_loop": {
+        "gifLoop": {
          "type": "boolean"
         },
-        "include_project_link": {
+        "includeProjectLink": {
          "type": "boolean"
         },
-        "keyframe_interval": {
+        "keyframeInterval": {
          "type": "integer"
         },
         "name": {
          "type": "string"
         },
-        "opus_application": {
+        "opusApplication": {
          "type": "string"
         },
-        "opus_bitrate_kbps": {
+        "opusBitrateKbps": {
          "type": "integer"
         },
         "output": {
          "type": "string"
         },
-        "prores_profile": {
+        "proresProfile": {
          "type": "string"
         },
         "quality": {
@@ -3601,10 +3601,10 @@
         "resize": {
          "type": "json"
         },
-        "webm_bitrate": {
+        "webmBitrate": {
          "type": "boolean"
         },
-        "webm_codec": {
+        "webmCodec": {
          "type": "string"
         }
        },
@@ -3634,34 +3634,34 @@
       "settings": {
        "additionalProperties": true,
        "properties": {
-        "color_depth": {
+        "colorDepth": {
          "type": "string"
         },
         "effects": {
          "type": "string"
         },
-        "field_render": {
+        "fieldRender": {
          "type": "string"
         },
-        "frame_blending": {
+        "frameBlending": {
          "type": "string"
         },
-        "frame_rate": {
+        "frameRate": {
          "type": "json"
         },
-        "guide_layers": {
+        "guideLayers": {
          "type": "string"
         },
-        "motion_blur": {
+        "motionBlur": {
          "type": "boolean"
         },
-        "motion_blur_mode": {
+        "motionBlurMode": {
          "type": "string"
         },
         "name": {
          "type": "string"
         },
-        "proxy_use": {
+        "proxyUse": {
          "type": "string"
         },
         "pulldown": {
@@ -3673,16 +3673,16 @@
         "resolution": {
          "type": "number"
         },
-        "skip_existing": {
+        "skipExisting": {
          "type": "boolean"
         },
         "solo": {
          "type": "string"
         },
-        "storage_overflow": {
+        "storageOverflow": {
          "type": "boolean"
         },
-        "time_span": {
+        "timeSpan": {
          "type": "json"
         }
        },

@@ -21,7 +21,7 @@ fn bulk_layer_markers_have_field_comparisons_after_their_classes_match() {
             // that flag before clearing the complete marker array; other layer content is unused.
             let params = if row.command == "layer.markersLock" { json!({"layers":[layer],"value":false}) } else { json!({"layers":[layer]}) };
             let mut required =
-                BTreeSet::from([format!("exists:{layer}"), format!("positions:{layer}:*"), format!("field:{layer}:attrs.markers_locked")]);
+                BTreeSet::from([format!("exists:{layer}"), format!("positions:{layer}:*"), format!("field:{layer}:attrs.markersLocked")]);
             if row.command == "layer.deleteAllMarkers" {
                 required.insert(format!("field:{layer}:markers"));
             }
