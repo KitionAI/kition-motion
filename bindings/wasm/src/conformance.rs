@@ -134,6 +134,12 @@ fn png(document: &MotionDocument, scale: f64) -> Vec<u8> {
     out.into_inner()
 }
 
+/// The file `document` saves to, opened and saved once more: what a save after opening writes.
+fn settled(document: &MotionDocument) -> Vec<u8> {
+    let first = document.save(None).expect("save");
+    MotionDocument::open("fixture.kmotion", &first).expect("reopen").save(None).expect("save again")
+}
+
 fn codes(document: &MotionDocument) -> Vec<String> {
     document.check().into_iter().map(|diagnostic| diagnostic.code).collect()
 }
@@ -147,7 +153,7 @@ fn every_fixture_reports_its_code_and_basic_is_clean() {
     if write {
         std::fs::create_dir_all(out.join("expected")).expect("conformance/expected");
         std::fs::create_dir_all(repo().join("agent")).expect("agent");
-        std::fs::write(out.join("basic.kmotion"), basic.save(None).expect("save")).expect("basic");
+        std::fs::write(out.join("basic.kmotion"), settled(&basic)).expect("basic");
         std::fs::write(out.join("edit.json"), format!("{:#}\n", edit())).expect("edit.json");
         std::fs::write(out.join("expected/basic.png"), png(&basic, 1.0)).expect("expected");
         std::fs::write(out.join("expected/basic-scale-2.png"), png(&basic, 2.0)).expect("expected scale 2");
@@ -161,7 +167,7 @@ fn every_fixture_reports_its_code_and_basic_is_clean() {
     }
     let mut failures = Vec::new();
     for entry in CATALOGUE {
-        let bytes = fixture(entry.code).save(None).expect("save");
+        let bytes = settled(&fixture(entry.code));
         let reopened = MotionDocument::open("fixture.kmotion", &bytes).expect("reopen");
         let found = codes(&reopened);
         if !found.iter().any(|code| code == entry.code) {

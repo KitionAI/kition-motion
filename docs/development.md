@@ -82,6 +82,23 @@ way must not be committed.
 `crates/engine/engine/src/perf.rs` (`engine::perf::ops_bench`) measures everyday operations on a large
 generated project; see [architecture.md §7](architecture.md).
 
+### Rewrite the committed projects
+
+Every committed `.kmotion` is written by the kit's own code, so a change to what a project file
+holds is followed by writing them again (from the repository root):
+
+1. `KITION_WRITE_CONFORMANCE=1 cargo test -p kition-motion-kit conformance`: the conformance
+   projects, their expected previews and `agent/checks.json` (`conformance/`);
+2. `cargo run -p kition-motion-kit --example inputs -- .`: the case inputs
+   (`cases/*/*/input/*.kmotion`);
+3. `cargo run -p kition-motion-kit --example sample -- web/public/sample/Sample.kmotion`: the
+   editor's sample (the native twin of `web/scripts/sample.mjs`, which writes the same project
+   from a WebAssembly build).
+
+`bindings/wasm/tests/inputs.rs` checks that the case inputs and the sample are what their writers
+write; `crates/kdm/kdm-model/src/container_tests.rs` that every committed file reads and writes
+back through the shared container.
+
 ## Run the headless kit for an agent
 
 `kition-motion` (`bindings/headless`) serves one project at a time over the Kit Protocol.
