@@ -12,17 +12,17 @@ publish = false
 
 [workspace.dependencies]
 # kition-sdk, pinned by commit (one revision for every crate of it)
-kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "483d813bb0c61fb794e1c002edd2b230fea17a3d" }
-kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "483d813bb0c61fb794e1c002edd2b230fea17a3d" }
-kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "483d813bb0c61fb794e1c002edd2b230fea17a3d" }
+kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "e81781f7e2634e9e462b6f266247c334f76dc849" }
+kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "e81781f7e2634e9e462b6f266247c334f76dc849" }
+kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "e81781f7e2634e9e462b6f266247c334f76dc849" }
 # The Kition document file (mimetype, meta.json, content.json), the `.kmotion` container.
-kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "483d813bb0c61fb794e1c002edd2b230fea17a3d" }
+kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "e81781f7e2634e9e462b6f266247c334f76dc849" }
 # The shared time type `kdm.Tick` (`kition_kdm::tick`), whose form every stored and read time takes.
-kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "483d813bb0c61fb794e1c002edd2b230fea17a3d" }
+kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "e81781f7e2634e9e462b6f266247c334f76dc849" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
-kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "483d813bb0c61fb794e1c002edd2b230fea17a3d" }
+kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "e81781f7e2634e9e462b6f266247c334f76dc849" }
 # The `kition` command line's MCP tools (the `kition-kits` library), for the headless kit's end-to-end tests.
-kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "483d813bb0c61fb794e1c002edd2b230fea17a3d" }
+kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "e81781f7e2634e9e462b6f266247c334f76dc849" }
 
 # internal
 kition-motion-time = { path = "crates/media/time" }
