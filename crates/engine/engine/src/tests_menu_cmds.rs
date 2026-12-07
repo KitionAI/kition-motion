@@ -1333,16 +1333,16 @@ fn j_k_and_select_all_use_only_the_properties_the_timeline_shows() {
     // Only Opacity is revealed: K skips the hidden Rotation key at 2 s, stopping at 1 s and then
     // at the work area's end.
     let visible = json!([{"layer": a, "prop": op}]);
-    s.execute_checked("time.nextKey", json!({"visible": visible})).unwrap();
+    s.execute_checked("time.nextKey", json!({"shownProperties": visible})).unwrap();
     assert_eq!(s.time().seconds(), 1.0);
-    s.execute_checked("time.nextKey", json!({"visible": visible})).unwrap();
+    s.execute_checked("time.nextKey", json!({"shownProperties": visible})).unwrap();
     assert!(s.time().seconds() > 3.9, "work area end, not the hidden key: {}", s.time().seconds());
     // Without `visible` (agents), every key of the layers counts, as before.
     s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("time.nextKey", json!({})).unwrap();
     assert_eq!(s.time().seconds(), 2.0);
     // Select All Keyframes: the shown properties' keys only.
-    s.execute_checked("keyframe.selectAll", json!({"visible": visible})).unwrap();
+    s.execute_checked("keyframe.selectAll", json!({"shownProperties": visible})).unwrap();
     assert_eq!(s.state.selected_keys.len(), 1);
     assert_eq!(s.state.selected_keys[0].prop, op);
 }

@@ -1188,13 +1188,14 @@ fn velocity(s: &mut Session, p: &Value) -> Result<Value> {
         let cur_in = cur(keys, false);
         let cur_out = cur(keys, true);
         let k = &mut keys[i];
+        let scale = k.value.speed_scale();
         let apply = |list: &mut Vec<Ease>, base: Vec<Ease>, sp: &Option<Vec<f64>>, inf: &Option<Vec<f64>>| {
             if list.len() != n {
                 *list = base;
             }
             for (d, e) in list.iter_mut().enumerate() {
                 if let Some(v) = sp.as_ref().and_then(|v| v.get(d).or(v.first())) {
-                    e.speed = *v;
+                    e.speed = *v * scale;
                 }
                 if let Some(v) = inf.as_ref().and_then(|v| v.get(d).or(v.first())) {
                     e.influence = v.clamp(0.001, 1.0);

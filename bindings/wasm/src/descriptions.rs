@@ -653,7 +653,7 @@ pub fn description(id: &str) -> &'static str {
         "keyframe.selectEqual" => "Adds to the selection every keyframe, on the same properties, whose value equals a selected keyframe's value.",
         "keyframe.selectFollowing" => "Adds to the selection every keyframe after the last selected one on the same properties.",
         "keyframe.selectLabelGroup" => {
-            "Select every keyframe that shares a label with a selected keyframe, on the selected or all layers. `visible` (property uids revealed in the Timeline) limits the \"Visible Keyframes\" scopes; without it every property counts as visible."
+            "Select every keyframe that shares a label with a selected keyframe, on the selected or all layers. `shownProperties` (property uids revealed in the Timeline) limits the \"Visible Keyframes\" scopes; without it every property counts as visible."
         }
         "keyframe.selectPrevious" => "Adds to the selection every keyframe before the first selected one on the same properties.",
         "keyframe.set" => "Edit one key directly: move it in time and/or set its value (Graph Editor drags).",

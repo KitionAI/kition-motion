@@ -246,7 +246,7 @@ fn keyframe_label_groups() {
     assert!(s.state.selected_keys.iter().any(|k| k.layer == LayerId(b) && (k.time.seconds() - 1.0).abs() < 1e-6));
     // Visible keyframes: only the revealed properties count.
     s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": 0}]})).unwrap();
-    assert_eq!(s.execute("keyframe.selectLabelGroup", json!({"scope": "visibleAll", "visible": [ua]})).unwrap()["keys"], json!(1));
+    assert_eq!(s.execute("keyframe.selectLabelGroup", json!({"scope": "visibleAll", "shownProperties": [ua]})).unwrap()["keys"], json!(1));
     // Unlabelled keys group together too (label None).
     s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": {"seconds": 1.0}}]})).unwrap();
     assert_eq!(s.execute("keyframe.selectLabelGroup", json!({"scope": "all"})).unwrap()["keys"], json!(3));

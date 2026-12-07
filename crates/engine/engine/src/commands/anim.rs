@@ -288,6 +288,7 @@ fn set_ease(s: &mut Session, p: &Value) -> Result<Value> {
         // Start from what the side presents now so untouched dimensions keep their shape.
         let cur: Vec<Ease> = (0..n).map(|d| side_ease(&pr.keys, i, d, spatial, out).unwrap_or_default()).collect();
         let k = &mut pr.keys[i];
+        let scale = k.value.speed_scale();
         let list = if out { &mut k.out_ease } else { &mut k.in_ease };
         if list.len() != n {
             *list = cur.clone();
@@ -297,7 +298,7 @@ fn set_ease(s: &mut Session, p: &Value) -> Result<Value> {
                 continue;
             }
             if let Some(v) = speed {
-                e.speed = v;
+                e.speed = v * scale;
             }
             if let Some(v) = influence {
                 e.influence = v;
@@ -328,6 +329,9 @@ fn set_ease(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Speed units for a property (Keyframe Velocity dialog).
 fn units(pr: &Property) -> &'static str {
+    if matches!(pr.value, kition_motion_keyframe::Value::Time(_)) {
+        return "seconds/sec";
+    }
     if pr.spatial {
         return "pixels/sec";
     }
@@ -381,7 +385,7 @@ fn info(s: &mut Session, p: &Value) -> Result<Value> {
             json!(
                 (0..dims)
                     .map(|d| side_ease(&pr.keys, i, d, pr.spatial, out)
-                        .map(|e| json!({"speed": e.speed, "influence": e.influence}))
+                        .map(|e| json!({"speed": e.speed / k.value.speed_scale(), "influence": e.influence}))
                         .unwrap_or(Value::Null))
                     .collect::<Vec<_>>()
             )
@@ -459,7 +463,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Select All Keyframes",
             [],
             Some("Cmd+Alt+A"),
-            "{layers?, visible?: [{layer, prop}] (every key of these properties)}",
+            "{layers?, shownProperties?: [{layer, prop}] (every key of these properties)}",
             keys_or_layers,
             select_all
         ),

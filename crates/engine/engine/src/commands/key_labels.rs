@@ -24,7 +24,7 @@ fn set_label(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Select every keyframe that shares a label with a selected keyframe, on the selected or all
-/// layers. `visible` (property uids revealed in the Timeline) limits the "Visible Keyframes"
+/// layers. `shownProperties` (property uids revealed in the Timeline) limits the "Visible Keyframes"
 /// scopes; without it every property counts as visible.
 fn select_label_group(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "keyframe.selectLabelGroup";
@@ -45,7 +45,7 @@ fn select_label_group(s: &mut Session, p: &Value) -> Result<Value> {
         _ => return Err(bad(c, "scope: selected|all|visibleSelected|visibleAll")),
     };
     let visible: Option<Vec<u64>> = (scope.starts_with("visible"))
-        .then(|| p.get("visible").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).collect()))
+        .then(|| p.get("shownProperties").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).collect()))
         .flatten();
     let key_layers: Vec<_> = s.state.selected_keys.iter().map(|k| k.layer).collect();
     let mut sel = Vec::new();
@@ -76,7 +76,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Select Keyframe Label Group",
             [],
             None,
-            "{scope: selected|all|visibleSelected|visibleAll, visible?: [prop uid]}",
+            "{scope: selected|all|visibleSelected|visibleAll, shownProperties?: [prop uid]}",
             has_comp,
             select_label_group
         ),

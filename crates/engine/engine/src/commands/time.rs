@@ -185,11 +185,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Go to Next Keyframe or Marker",
             [],
             Some("K"),
-            "{visible?: [{layer, prop}] (only these properties' keys, as the Timeline shows them)}",
+            "{shownProperties?: [{layer, prop}] (only these properties' keys, as the Timeline shows them)}",
             has_comp,
             |s, p| go(s, &with_to(p, "nextKey"))
         ),
-        cmd!("time.previousKey", "Go to Previous Keyframe or Marker", [], Some("J"), "{visible?: [{layer, prop}]}", has_comp, |s, p| go(
+        cmd!("time.previousKey", "Go to Previous Keyframe or Marker", [], Some("J"), "{shownProperties?: [{layer, prop}]}", has_comp, |s, p| go(
             s,
             &with_to(p, "prevKey")
         )),
@@ -198,7 +198,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Go To",
             [],
             None,
-            "{to: start|end|workStart|workEnd|layerIn|layerOut|nextKey|prevKey, prop?: uid, visible?: [{layer, prop}]}",
+            "{to: start|end|workStart|workEnd|layerIn|layerOut|nextKey|prevKey, prop?: uid, shownProperties?: [{layer, prop}]}",
             has_comp,
             go
         ),

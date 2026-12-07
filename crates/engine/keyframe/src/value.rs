@@ -386,6 +386,12 @@ impl Value {
     pub fn as_layer(&self) -> Option<u64> {
         if let Value::Layer(l) = self { *l } else { None }
     }
+    /// How many stored units one unit of a key's ease speed is, as commands read and write the
+    /// speed: a time property's speed is in seconds per second (its value is ticks), any other
+    /// kind's in its own units per second.
+    pub fn speed_scale(&self) -> f64 {
+        if matches!(self, Value::Time(_)) { crate::TICKS_PER_SECOND as f64 } else { 1.0 }
+    }
     /// A time value's ticks, `None` for another kind.
     pub fn as_time(&self) -> Option<Tick> {
         if let Value::Time(t) = self { Some(*t) } else { None }
