@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { toast, type HostConnection } from '@kition/sdk/editor'
 import { failed } from './errors'
+import { ticks } from './ticks'
 
 /**
  * Importing footage. Files go only through the host: File ▸ Import asks the host to pick one in
@@ -32,7 +33,7 @@ export type FootageInfo = {
 }
 
 /** A project item as `project.summary` lists it; `uses` counts the layers (in every composition) using it. */
-export type ProjectItem = { id: number; name: string; /** `folder`, `comp`, `solid`, or a footage item's kind (`video`, `still`, `sequence`, `audio`, `model`, `data`). */ kind: string; parent: number | null; /** Its colour label by the engine's name. */ label?: string; size?: [number, number]; duration?: number; frameRate?: number; layers?: number; uses?: number; footage?: FootageInfo }
+export type ProjectItem = { id: number; name: string; /** `folder`, `comp`, `solid`, or a footage item's kind (`video`, `still`, `sequence`, `audio`, `model`, `data`). */ kind: string; parent: number | null; /** Its colour label by the engine's name. */ label?: string; size?: [number, number]; /** In ticks, as the engine answers it. */ duration?: number; frameRate?: number; layers?: number; uses?: number; footage?: FootageInfo }
 
 /** `selection`: the Project panel's selected items (the engine's, `project.select`). */
 export type ProjectSummary = { activeComp?: number | null; items?: ProjectItem[]; selection?: number[] }
@@ -66,7 +67,11 @@ export function parseAnswer<T>(text: string | null): T | null {
 const extension = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
 
 /** Where `layer.addItem` puts a new layer: its in point, and a point in the composition. */
+/** Where an item becomes a layer: at `time` (composition seconds), and at `position`. */
 export type Placement = { time?: number; position?: [number, number] }
+
+/** A placement as `layer.addItem` takes it: its time in ticks. */
+const placementParams = (placement: Placement) => ({ ...(placement.position ? { position: placement.position } : {}), ...(placement.time != null ? { time: ticks(placement.time) } : {}) })
 
 type ImportAnswer = { items?: number[]; errors?: string[]; warnings?: string[] }
 
@@ -93,7 +98,7 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
         const codec = /cannot be decoded/.test(error) ? /\b(VP8)\b/.exec(error)?.[1] : undefined
         failed(t, t(codec ? 'import.codec' : known ? 'import.unreadable' : 'import.unsupported', { name, codec: codec ?? '' }), error)
       }
-      if (placement) for (const item of items) await run('layer.addItem', { item, ...placement })
+      if (placement) for (const item of items) await run('layer.addItem', { item, ...placementParams(placement) })
       if (items.length) toast.success(items.length === 1 ? t('import.done', { name: names[0] }) : t('import.doneMany', { count: items.length }))
       return items
     },
@@ -138,7 +143,7 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
   )
 
   /** A project item as a new layer of the active composition (one undo step). */
-  const place = useCallback((item: number, placement: Placement) => void run('layer.addItem', { item, ...placement }), [run])
+  const place = useCallback((item: number, placement: Placement) => void run('layer.addItem', { item, ...placementParams(placement) }), [run])
 
   /**
    * Replace Footage ▸ File…: a file the person picks in the workspace takes footage `item`'s

@@ -3,7 +3,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
-import { openExportDialog } from './harness.mjs'
+import { openExportDialog, secs } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1', watch: null }, logLevel: 'error' })
@@ -46,16 +46,16 @@ try {
   step('the Properties panel shows the selection', await kit.getByTestId('motion-value-position-0').isVisible())
   const ruler = await kit.getByTestId('motion-ruler').boundingBox()
   await page.mouse.click(ruler.x + ruler.width * 0.5, ruler.y + ruler.height / 2)
-  await until(async () => (await details()).time > 1.3)
-  step('scrubs the ruler', (await details()).time > 1.3 && (await details()).time < 1.7, String((await details()).time))
+  await until(async () => secs((await details()).time) > 1.3)
+  step('scrubs the ruler', secs((await details()).time) > 1.3 && secs((await details()).time) < 1.7, String(secs((await details()).time)))
   await kit.getByTestId('motion-play').click()
   await page.waitForTimeout(600)
   await kit.getByTestId('motion-play').click()
-  step('plays and pauses', (await details()).time > 1.6, String((await details()).time))
+  step('plays and pauses', secs((await details()).time) > 1.6, String(secs((await details()).time)))
   // Where playback stopped depends on the machine's speed (it may stop on the key at 2.5 s, where
   // an edit changes that key): the edit happens at 1.8 s, between the layer's keys.
   await page.mouse.click(ruler.x + ruler.width * 0.6, ruler.y + ruler.height / 2)
-  await until(async () => Math.abs((await details()).time - 1.8) < 0.05)
+  await until(async () => Math.abs(secs((await details()).time) - 1.8) < 0.05)
   await kit.getByTestId('motion-value-position-1').fill('200')
   await kit.getByTestId('motion-value-position-1').press('Enter')
   const keys = async () => (await details()).info.layers.find((layer) => layer.id === shape.id).animated.find((property) => property.name === 'Position')?.times.length ?? 0

@@ -42,7 +42,7 @@ try {
   })
   await h.open('&replica=1&live=1&leases=1&presence=1')
   assert(await page.evaluate(() => !!window.devHost.connection().live), 'Motion negotiates live editing')
-  const layer = (await h.layers()).find(l => l.type.toLowerCase().includes('text')).id
+  const layer = (await h.layers()).find(l => l.kind === 'text').id
   const row = kit.getByTestId('motion-layer-' + layer)
   await row.locator('.motion-row-name').first().click()
   assert(await h.until(() => page.evaluate(() => window.devHost.presences.at(-1)?.selection.length === 1)), 'timeline selection is shared')
@@ -142,11 +142,11 @@ try {
   assert.deepEqual(await version(),nestedVersion)
   await peers([],null,null)
   await h.query('layer.setParent',{layers:[child],parent:null,compensate:false})
-  await h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:2,value:80})
+  await h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:{ seconds: 2 },value:80})
   const propGrant=(await messages()).filter(m=>m.method==='host/leaseAcquire' && JSON.parse(m.params.scope).type==='object').at(-1).params.scope
   await peers([],null,propGrant)
-  await h.query('prop.addKey',{layer:parent,path:'transform/rotation',time:2,value:15})
-  await assert.rejects(()=>h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:3,value:60}),/Ada|held|editing/i)
+  await h.query('prop.addKey',{layer:parent,path:'transform/rotation',time:{ seconds: 2 },value:15})
+  await assert.rejects(()=>h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:{ seconds: 3 },value:60}),/Ada|held|editing/i)
   await peers([],null,null)
 
   const inner = (await h.query('layer.newNull', {name:'Nested child'})).layer

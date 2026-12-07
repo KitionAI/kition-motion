@@ -1,3 +1,5 @@
+import { secondsOf } from '../ticks'
+
 /** A keyframe side's interpolation as the engine names it (`prop.get`'s `in` and `out`). */
 export type Side = 'linear' | 'bezier' | 'hold'
 
@@ -13,8 +15,13 @@ export function sideOf(label: unknown): Side {
 /** One keyframe of a property as `prop.get` answers it (the fields the editor reads). */
 export type PropKey = { compTime: number; layerTime: number; value: unknown; in?: string; out?: string }
 
-/** What `prop.get` answers for a property (the fields the editor reads). */
-export type PropRead = { uid?: number; type?: string; keys?: PropKey[] }
+/** What `prop.get` answers for a property (the fields the editor reads; key times in ticks). */
+export type PropRead = { uid?: number; kind?: string; keys?: PropKey[] }
+
+/** A property's keys as `prop.get` answers them, with their times in seconds (the engine answers ticks). */
+export function keysInSeconds(read: PropRead | null | undefined): PropKey[] {
+  return (read?.keys ?? []).map((key) => ({ ...key, compTime: secondsOf(key.compTime), layerTime: secondsOf(key.layerTime) }))
+}
 
 /**
  * The Animation menu's Keyframe Interpolation rows and the key menu's: each sets the selected

@@ -180,3 +180,19 @@ fn a_parent_held_by_a_repeated_layer_id_survives_deleting_the_other_holder() {
     write(&mut replica, &d.project, &after, &mut ids);
     assert_eq!(layer(&read(&replica), d.inner, child).parent, Some(twin));
 }
+
+/// Every stored time is `kdm.Tick`: the tick registers hold JSON integers, and a time beyond
+/// ±2^53 ticks (about 9.85 hours) is not written; the replica keeps what it held.
+#[test]
+fn a_time_beyond_two_to_the_53_ticks_is_not_written() {
+    let d = demo();
+    let (mut replica, mut ids) = new_replica(&d.project);
+    let opacity = uid(&d.project, d.main, d.red, "transform/opacity");
+    let key_objects = ids.keys(d.red, opacity).to_vec();
+    assert_eq!(replica.get(&key_objects[1], "time").unwrap(), serde_json::json!(common::seconds(1.0).0), "an integer register");
+    let mut far = d.project.clone();
+    layer_mut(&mut far, d.main, d.red).out_point = kition_motion_time::Tick((1_i64 << 53) + 1);
+    let refused = replica.transact(&Origin::person("user:test"), |tx| kdm_model::write_changes(tx, &d.project, &far, &mut ids));
+    assert!(refused.is_err(), "a time beyond 2^53 ticks is refused: {refused:?}");
+    common::assert_same_content(&d.project, &read(&replica), "the replica keeps what it held");
+}

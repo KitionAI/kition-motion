@@ -10,7 +10,7 @@ fn fixture() -> (Fixture, u64, u64) {
     let mut document = MotionDocument::create(FILE, 64, 64).unwrap();
     let source = document.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
     for (time, value) in [(0, 0), (1, 100)] {
-        document.execute("prop.addKey", json!({"layer":source,"path":OPACITY,"time":time,"value":value})).unwrap();
+        document.execute("prop.addKey", json!({"layer":source,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
     }
     document.execute("prop.select", json!({"layer":source,"path":OPACITY})).unwrap();
     document.execute("animation.savePreset", json!({"path":"fade.ecpreset"})).unwrap();
@@ -28,7 +28,7 @@ async fn recent_preset_at_a_call_time_refuses_a_changed_destination_and_accepts_
         let (fixture, target, unrelated) = fixture();
         let (_, comp, basis) = fixture.inspect().await;
         if target_changed {
-            fixture.colleague(&[("prop.addKey", json!({"layer":target,"path":OPACITY,"time":3,"value":55}))]);
+            fixture.colleague(&[("prop.addKey", json!({"layer":target,"path":OPACITY,"time":{"seconds": 3},"value":55}))]);
         } else {
             fixture.colleague(&[opacity(unrelated, 23.0)]);
         }

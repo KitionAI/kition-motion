@@ -5,7 +5,7 @@ use kition_motion_project::{GroupKind, ItemId, Layer, LayerId, PropGroup, Proper
 use kition_motion_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, b_p, bad, comp_id, f_p, has_comp, has_keys, has_layers, layer_mut, layer_p, layers_p, merge_p, selected_leaf_props, str_p};
+use super::{CommandSpec, b_p, bad, comp_id, has_comp, has_keys, has_layers, layer_mut, layer_p, layers_p, merge_p, selected_leaf_props, str_p};
 use crate::{EngineError, KeyRef, Result, Session, VertexRef, cmd, query};
 
 /// Resolve `{layer, path}` (or `{layer, prop: uid}`) to (comp, layer, prop uid).
@@ -155,14 +155,10 @@ pub(crate) fn key_time(
     snap: bool,
 ) -> Result<Option<Tick>> {
     let Some(value) = p.get(param) else { return Ok(None) };
-    let seconds = value
-        .as_f64()
-        .filter(|t| t.is_finite() && *t >= Tick::MIN.seconds() && *t <= Tick::MAX.seconds())
-        .ok_or_else(|| bad(cmd, format!("`{param}` must be finite seconds within the supported time range")))?;
+    let t = super::tick_of(value).map_err(|why| bad(cmd, format!("`{param}`: {why}")))?;
     if !layer.stretch.is_finite() || layer.stretch == 0.0 {
         return Err(bad(cmd, "the layer has an invalid time stretch"));
     }
-    let t = Tick::from_seconds_f64(seconds);
     let conversion_error = || bad(cmd, format!("`{param}` converts outside the supported time range"));
     let in_range = |ticks: i64| (Tick::MIN.0..=Tick::MAX.0).contains(&ticks);
     // Validate before Layer's saturating conversion: otherwise a huge stretch can silently
@@ -197,13 +193,11 @@ pub(crate) fn key_time(
 
 pub(crate) fn key_timing(layer: &Layer, t: Tick) -> Value {
     let ct = layer.comp_time(t);
-    let mut out = json!({"time": t.seconds(), "layerTime": t.seconds(), "compTime": ct.seconds()});
+    let mut out = json!({"time": t.0, "layerTime": t.0, "compTime": ct.0});
     if !layer.is_active_at(ct) {
         out["warning"] = json!(format!(
-            "Keyframe at comp time {} s is outside the layer's active range [{} s, {} s).",
-            ct.seconds(),
-            layer.in_point.seconds(),
-            layer.out_point.seconds()
+            "Keyframe at comp time {} ticks is outside the layer's active range [{}, {}) ticks.",
+            ct.0, layer.in_point.0, layer.out_point.0
         ));
     }
     out
@@ -423,19 +417,20 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(property_reply(p, layer, pr, at.unwrap_or_else(|| layer.layer_time(s.time_of(cid))), out))
 }
 
-/// Read one property: value at `time` (comp seconds, default the CTI), keyframes and expression.
+/// Read one property: value at `time` (comp time, ticks or `{"seconds": x}`; default the CTI),
+/// keyframes and expression.
 /// A group (`effects/#1`, `transform`) reads as its children, one level deep, as layer.tree gives
 /// them (agent runs: agents read an effect's group to find its parameters).
 fn get(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, "prop.get")?;
-    let t = f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or_else(|| s.time_of(cid));
+    let t = super::tick_p(p, "time", "prop.get")?.unwrap_or_else(|| s.time_of(cid));
     let l = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
     if find_prop(&l.props, str_p(p, "path").unwrap_or_default()).is_none()
         && let Some((g, path)) = group_ref(l, p)
     {
         let mut out = super::query::group_json(g, &path, l, t, 0, 1);
         out["layer"] = json!(lid.0);
-        out["time"] = json!(t.seconds());
+        out["time"] = json!(t.0);
         return Ok(out);
     }
     let (cid, lid, uid) = prop_ref(s, p, "prop.get")?;
@@ -447,15 +442,15 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
         .map(|k| {
             let mut info = key_timing(l, k.time);
             info["value"] = pr.ui.read_value(&k.value);
-            info["in"] = json!(k.in_interp.label());
-            info["out"] = json!(k.out_interp.label());
+            info["in"] = json!(super::word_of(&k.in_interp));
+            info["out"] = json!(super::word_of(&k.out_interp));
             info
         })
         .collect();
     let raw = pr.value_at(l.layer_time(t));
     let mut out = json!({
         "layer": lid.0, "uid": pr.uid, "match": pr.match_id, "name": pr.name, "kind": pr.value.kind_name(),
-        "time": t.seconds(), "value": pr.ui.read_value(&raw), "animated": !pr.keys.is_empty(),
+        "time": t.0, "value": pr.ui.read_value(&raw), "animated": !pr.keys.is_empty(),
         "keys": keys, "expression": pr.expr.as_ref().map(|e| e.text.clone()),
     });
     // With an expression, `value` is the keyframed (pre-expression) value; also report what the
@@ -933,7 +928,7 @@ pub(crate) fn edit_keys(
     })
 }
 
-/// Move the selected keys by `d` comp seconds, snapped to the comp's frames in comp time (keys
+/// Move the selected keys by `d` (ticks of comp time), snapped to the comp's frames in comp time (keys
 /// of time-stretched layers move with the pointer, not by the layer-time distance). Keys of
 /// locked layers stay. A key landing on another key of its property replaces it.
 pub(crate) fn shift_keys(s: &mut Session, label: &str, merge: Option<&str>, d: Tick) -> Result<Value> {
@@ -997,7 +992,7 @@ pub(crate) fn shift_keys(s: &mut Session, label: &str, merge: Option<&str>, d: T
 }
 
 fn move_keys(s: &mut Session, p: &Value) -> Result<Value> {
-    let d = Tick::from_seconds_f64(f_p(p, "delta").ok_or_else(|| bad("keyframe.move", "missing `delta` (seconds)"))?);
+    let d = super::tick_req(p, "delta", "keyframe.move")?;
     shift_keys(s, "Move Keyframes", merge_p(p), d)
 }
 
@@ -1261,13 +1256,13 @@ fn convert_expr_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!("prop.get", "Get Property", "{layer?, path|prop, time? (comp s)}", get),
+        query!("prop.get", "Get Property", "{layer?, path|prop, time?: ticks|{seconds} (comp time)}", get),
         cmd!(
             "prop.set",
             "Set Property Value",
             [],
             None,
-            "{layer?, path|prop, value, time? (layer s by default), timeBase?: layer|comp, merge?, selected? (also the other selected layers), offset? (them by the same change)}",
+            "{layer?, path|prop, value, time?: ticks|{seconds} (layer time by default), timeBase?: layer|comp, merge?, selected? (also the other selected layers), offset? (them by the same change)}",
             has_layers,
             set_selected
         ),
@@ -1285,7 +1280,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Keyframe",
             [],
             None,
-            "{layer?, path|prop, time? (layer s by default), timeBase?: layer|comp, value?}",
+            "{layer?, path|prop, time?: ticks|{seconds} (layer time by default), timeBase?: layer|comp, value?}",
             has_layers,
             add_key
         ),
@@ -1333,11 +1328,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Select Keyframes",
             [],
             None,
-            "{keys: [{layer, prop: uid | path (or `path`), time (layer s by default)}], timeBase?: layer|comp, add?, toggle?: bool (Shift+click: in or out of the selection), selectProperties?: bool (their properties and layers too, as a Timeline click does)}",
+            "{keys: [{layer, prop: uid | path (or `path`), time: ticks|{seconds} (layer time by default)}], timeBase?: layer|comp, add?, toggle?: bool (Shift+click: in or out of the selection), selectProperties?: bool (their properties and layers too, as a Timeline click does)}",
             has_comp,
             select_keys
         ),
-        cmd!("keyframe.move", "Move Keyframes", [], None, "{delta (s), merge?}", has_keys, move_keys),
+        cmd!("keyframe.move", "Move Keyframes", [], None, "{delta: ticks|{seconds}, merge?}", has_keys, move_keys),
         cmd!("keyframe.delete", "Delete Keyframes", [], None, "{}", has_keys, delete_keys),
         cmd!("keyframe.easyEase", "Easy Ease", ["Animation", "Keyframe Assistant"], Some("F9"), "{which?: both|in|out}", has_keys, ease),
         cmd!("keyframe.easyEaseIn", "Easy Ease In", ["Animation", "Keyframe Assistant"], Some("Shift+F9"), "{}", has_keys, |s, _| ease(
@@ -1395,10 +1390,10 @@ mod select_keys_param_tests {
     #[test]
     fn keys_select_rejects_unknown_parameters_and_a_missing_key_list() {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "Keys", "width": 64, "height": 36, "frameRate": 30, "duration": 3, "open": true})).unwrap();
+        s.execute("comp.new", json!({"name": "Keys", "width": 64, "height": 36, "frameRate": 30, "duration": {"seconds": 3}, "open": true})).unwrap();
         let l = s.execute("layer.newSolid", json!({"name": "A", "color": "#ffffff"})).unwrap()["layer"].clone();
         s.execute("prop.addKey", json!({"layer": l, "path": "transform/rotation", "time": 0, "value": 0})).unwrap();
-        s.execute("prop.addKey", json!({"layer": l, "path": "transform/rotation", "time": 1, "value": 90})).unwrap();
+        s.execute("prop.addKey", json!({"layer": l, "path": "transform/rotation", "time": {"seconds": 1}, "value": 90})).unwrap();
         let e = s.execute("keyframe.select", json!({"layer": l, "path": "transform/rotation", "times": [0, 1]})).unwrap_err();
         assert!(matches!(e, EngineError::BadParams { .. }), "{e:?}");
         let msg = e.to_string();
@@ -1408,7 +1403,7 @@ mod select_keys_param_tests {
         let n = s
             .execute(
                 "keyframe.select",
-                json!({"keys": [{"layer": l, "path": "transform/rotation", "time": 0}, {"layer": l, "path": "transform/rotation", "time": 1}]}),
+                json!({"keys": [{"layer": l, "path": "transform/rotation", "time": 0}, {"layer": l, "path": "transform/rotation", "time": {"seconds": 1}}]}),
             )
             .unwrap();
         assert_eq!(n, json!(2));

@@ -29,13 +29,13 @@ fn session(store: &Arc<MemoryConfig>) -> Session {
 
 /// A comp with one solid; returns its id.
 fn setup(s: &mut Session) -> u64 {
-    s.execute("comp.new", json!({"name": "Ease", "width": 640, "height": 360, "frameRate": 30, "duration": 10})).unwrap();
+    s.execute("comp.new", json!({"name": "Ease", "width": 640, "height": 360, "frameRate": 30, "duration": { "seconds": 10 }})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Box", "color": "#ff0000", "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap()
 }
 
 fn animate(s: &mut Session, l: u64, path: &str, keys: &[(f64, Value)]) {
     for (t, v) in keys {
-        s.execute("prop.addKey", json!({"layer": l, "path": path, "time": t, "value": v})).unwrap();
+        s.execute("prop.addKey", json!({"layer": l, "path": path, "time": { "seconds": t }, "value": v})).unwrap();
     }
 }
 
@@ -83,7 +83,7 @@ fn per_key_methods_keep_the_key_selection_and_report_eases_as_they_play() {
     let mut s = session(&store);
     let l = setup(&mut s);
     animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(100)), (2.0, json!(0))]);
-    let key = |t: f64| json!({"layer": l, "path": "transform/opacity", "time": t});
+    let key = |t: f64| json!({"layer": l, "path": "transform/opacity", "time": { "seconds": t }});
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("keyframe.select", json!({"keys": [key(0.0), key(2.0)]})).unwrap();
     let before = s.state.selected_keys.clone();

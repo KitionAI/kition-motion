@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::video::{fit_copy, tick, video_font};
-use super::{CommandSpec, always, bad, comp_id};
+use super::{CommandSpec, always, bad, comp_id, tick_json};
 use crate::{EngineError, Result, Session, cmd, query};
 
 const MONTAGE: &str = "video.montage";
@@ -923,17 +923,34 @@ enum Pace {
     Fast,
 }
 
+/// A time a command gives (`kdm.Tick`: ticks or `{"seconds": x}`), held in seconds for the
+/// analysis and the edit.
+#[derive(Clone, Copy)]
+pub(super) struct Secs(pub(super) f64);
+
+impl<'de> Deserialize<'de> for Secs {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Secs, D::Error> {
+        let v = Value::deserialize(d)?;
+        super::tick_of(&v).map(|t| Secs(t.seconds())).map_err(serde::de::Error::custom)
+    }
+}
+
+/// A time in seconds as answers give it: ticks.
+fn ticks(seconds: f64) -> Value {
+    super::tick_json(Tick::from_seconds_f64(seconds))
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum CaptionIn {
     Text(String),
-    Timed { text: String, at: Option<f64>, duration: Option<f64> },
+    Timed { text: String, at: Option<Secs>, duration: Option<Secs> },
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MontageIn {
-    duration: Option<f64>,
+    duration: Option<Secs>,
     #[serde(default)]
     pace: Pace,
     beats_per_cut: Option<u32>,
@@ -943,11 +960,11 @@ struct MontageIn {
     title: String,
     #[serde(default)]
     end: String,
-    music_from: Option<f64>,
+    music_from: Option<Secs>,
     #[serde(default)]
-    ranges: Vec<[f64; 2]>,
+    ranges: Vec<[Secs; 2]>,
     #[serde(default)]
-    avoid: Vec<[f64; 2]>,
+    avoid: Vec<[Secs; 2]>,
     push: Option<bool>,
     replace: Option<bool>,
     analysis: Option<Analysis>,
@@ -1024,11 +1041,11 @@ fn analyze(s: &mut Session, p: &Value) -> Result<Value> {
         "footage": footage.path,
         "item": item.map(|i| i.0),
         "codec": footage.codec,
-        "duration": a.duration,
+        "duration": tick_json(footage.duration),
         "size": [footage.width, footage.height],
         "hasAudio": footage.has_audio,
-        "shots": list.iter().map(|s| json!({"from": s.from, "to": s.to, "usable": s.usable.map(|(a, b)| [round2(a), round2(b)]), "score": s.score, "subjectEvidence": round2(s.subject), "divided": s.divided, "people": s.framing.is_some_and(|f| f.skin > 0.03), "lettering": s.framing.is_some_and(|f| f.glyphs > LETTERING), "skin": s.framing.map(|f| round3(f.skin as f32)), "glyphs": s.framing.map(|f| (f.glyphs * 10000.).round() / 10000.)})).collect::<Vec<_>>(),
-        "music": music_window(&a, 15f64.min(a.duration * 0.5), None).map(|(from, beats, clear)| json!({"from": round2(from), "bpm": tempo(&beats), "clarity": round2(clear)})),
+        "shots": list.iter().map(|s| json!({"start": ticks(s.from), "end": ticks(s.to), "usable": s.usable.map(|(a, b)| [ticks(a), ticks(b)]), "score": s.score, "subjectEvidence": round2(s.subject), "divided": s.divided, "people": s.framing.is_some_and(|f| f.skin > 0.03), "lettering": s.framing.is_some_and(|f| f.glyphs > LETTERING), "skin": s.framing.map(|f| round3(f.skin as f32)), "glyphs": s.framing.map(|f| (f.glyphs * 10000.).round() / 10000.)})).collect::<Vec<_>>(),
+        "music": music_window(&a, 15f64.min(a.duration * 0.5), None).map(|(from, beats, clear)| json!({"start": ticks(from), "bpm": tempo(&beats), "clarity": round2(clear)})),
         "skipped": {"darkFrames": a.dark, "cardFrames": a.cards},
     });
     let mut ranked: Vec<_> = list.iter().filter(|shot| shot.usable.is_some() && !shot.divided).collect();
@@ -1062,7 +1079,7 @@ fn analyze(s: &mut Session, p: &Value) -> Result<Value> {
             "neutral or mixed"
         };
         if !cues.iter().any(|v: &Value| v["subject"] == subject && v["palette"] == palette) {
-            cues.push(json!({"at": round2((shot.from + shot.to) * 0.5), "subject": subject, "palette": palette}));
+            cues.push(json!({"at": ticks((shot.from + shot.to) * 0.5), "subject": subject, "palette": palette}));
             if cues.len() == 6 {
                 break;
             }
@@ -1078,7 +1095,7 @@ fn analyze(s: &mut Session, p: &Value) -> Result<Value> {
     }
     if p.get("full").and_then(Value::as_bool) == Some(true) {
         let mut full = serde_json::to_value(&*a).map_err(|e| bad(ANALYZE, e.to_string()))?;
-        if let Some(length) = p["montageDuration"].as_f64().filter(|d| (3.0..=60.).contains(d)) {
+        if let Some(length) = super::tick_p(p, "montageDuration", ANALYZE)?.map(Tick::seconds).filter(|d| (3.0..=60.).contains(d)) {
             let mut measured = list;
             stable_takes(s, item.unwrap_or(ItemId(u64::MAX)), &footage, &mut measured, visible, length);
             let windows = measured.into_iter().map(|shot| (shot.usable, shot.score)).collect();
@@ -1591,7 +1608,10 @@ fn stable_takes(s: &Session, item: ItemId, footage: &Footage, list: &mut [Shot],
 fn montage(s: &mut Session, p: &Value) -> Result<Value> {
     let decode = |e: serde_json::Error| bad(MONTAGE, e.to_string());
     let opt: MontageIn = serde_json::from_value(p.clone()).map_err(decode)?;
-    let length = opt.duration.unwrap_or(15.);
+    let length = opt.duration.map_or(15., |d| d.0);
+    let music_from = opt.music_from.map(|t| t.0);
+    let seconds = |r: &[[Secs; 2]]| r.iter().map(|[a, b]| [a.0, b.0]).collect::<Vec<[f64; 2]>>();
+    let (ranges, avoid) = (seconds(&opt.ranges), seconds(&opt.avoid));
     if !(3.0..=60.).contains(&length) {
         return Err(bad(MONTAGE, "Choose a duration of 3 to 60 seconds."));
     }
@@ -1601,9 +1621,9 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
     if opt.beats_per_cut.is_some_and(|k| !(1..=8).contains(&k)) {
         return Err(bad(MONTAGE, "beatsPerCut is 1 to 8."));
     }
-    for r in opt.ranges.iter().chain(&opt.avoid) {
+    for r in ranges.iter().chain(&avoid) {
         if !(r[0].is_finite() && r[1].is_finite() && r[0] < r[1]) {
-            return Err(bad(MONTAGE, "Ranges are [from, to] in source seconds with from < to."));
+            return Err(bad(MONTAGE, "Ranges are [start, end] in source time with start before end."));
         }
     }
     let cid = comp_id(s, p)?;
@@ -1616,10 +1636,10 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(MONTAGE, format!("The footage is {:.1} s long; choose a shorter duration.", a.duration)));
     }
     // The soundtrack's stretch and its beats; footage without a beat is cut on a steady grid.
-    let (music, beats) = match music_window(&a, length, opt.music_from) {
+    let (music, beats) = match music_window(&a, length, music_from) {
         Some((start, beats, _)) => (start, beats),
         None => {
-            let start = opt.music_from.unwrap_or(0.).clamp(0., a.duration - length);
+            let start = music_from.unwrap_or(0.).clamp(0., a.duration - length);
             warnings.push(if footage.has_audio {
                 "The soundtrack has no steady beat; cuts follow a 120 BPM grid.".into()
             } else {
@@ -1657,8 +1677,8 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
     let (fw, fh) = (footage.width as f64 * footage.pixel_aspect.clamp(0.1, 10.), footage.height as f64);
     let (cw, ch) = (comp.width as f64, comp.height as f64);
     let visible = ((cw / ch) / (fw / fh)).min(1.);
-    let mut list = shots(&a, &opt.ranges, &opt.avoid, visible);
-    let transferred = opt.ranges.is_empty() && opt.avoid.is_empty() && a.stable.as_ref().is_some_and(|plan| plan.apply(&mut list, visible, length));
+    let mut list = shots(&a, &ranges, &avoid, visible);
+    let transferred = ranges.is_empty() && avoid.is_empty() && a.stable.as_ref().is_some_and(|plan| plan.apply(&mut list, visible, length));
     if !transferred {
         stable_takes(s, item, &footage, &mut list, visible, length);
     }
@@ -1688,7 +1708,7 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
     for (i, c) in opt.captions.iter().enumerate() {
         let (text, at, hold) = match c {
             CaptionIn::Text(t) => (t.trim().to_string(), None, None),
-            CaptionIn::Timed { text, at, duration } => (text.trim().to_string(), *at, *duration),
+            CaptionIn::Timed { text, at, duration } => (text.trim().to_string(), at.map(|t| t.0), duration.map(|t| t.0)),
         };
         if text.is_empty() || text.chars().count() > 40 {
             return Err(bad(MONTAGE, "Each caption is 1 to 40 characters."));
@@ -1750,7 +1770,7 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
         for (text, start, end) in &timed {
             let (id, _) = b.copy("Caption", text, 0.74, (cw.min(ch) * 0.12).max(ch * 0.075), [cw * 0.88, ch * 0.2], *start, *end)?;
             b.scrim(0.56, 1.0, 0.72, *start, *end);
-            receipt_captions.push(json!({"layer": id, "text": text, "start": round2(*start), "end": round2(*end)}));
+            receipt_captions.push(json!({"layer": id, "text": text, "start": ticks(*start), "end": ticks(*end)}));
         }
         let mut end_id = None;
         if !end_text.is_empty() {
@@ -1778,8 +1798,8 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
                 set(&mut layer, "transform/scale", scale(cover));
             }
             receipt_clips.push(json!({
-                "layer": layer.id.0, "start": round2(clip.start), "duration": round2(span),
-                "source": round2(clip.source), "shot": [list[clip.shot].from, list[clip.shot].to], "score": clip.score, "crop": round2(centre), "subjectEvidence": round2(list[clip.shot].subject), "divided": list[clip.shot].divided, "lettering": framing.glyphs > LETTERING,
+                "layer": layer.id.0, "start": ticks(clip.start), "duration": ticks(span),
+                "source": ticks(clip.source), "shot": [ticks(list[clip.shot].from), ticks(list[clip.shot].to)], "score": clip.score, "crop": round2(centre), "subjectEvidence": round2(list[clip.shot].subject), "divided": list[clip.shot].divided, "lettering": framing.glyphs > LETTERING,
             }));
             b.layers.push(layer);
         }
@@ -1818,10 +1838,10 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
         let mut answer = json!({
             "comp": cid.0,
             "footage": name,
-            "duration": length,
+            "duration": ticks(length),
             "bpm": tempo(&beats.iter().map(|b| b + music).collect::<Vec<_>>()),
             "beatsPerCut": per_cut,
-            "music": {"from": round2(music), "to": round2(music + length), "layer": sound},
+            "music": {"start": ticks(music), "end": ticks(music + length), "layer": sound},
             "cuts": receipt_clips,
             "captions": receipt_captions,
             "title": title_id,
@@ -1842,7 +1862,7 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "footage.analyze",
             "Analyze Footage",
-            "{comp?, footage?: path | item id, file?: path, compact?: bool, full?: bool, montageDuration?: seconds, analysis?: object}",
+            "{comp?, footage?: path | item id, file?: path, compact?: bool, full?: bool, montageDuration?: ticks|{seconds}, analysis?: object}",
             analyze
         ),
         cmd!(
@@ -1850,7 +1870,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Footage Montage",
             [],
             None,
-            "{comp?, footage?: path | item id, file?: path, duration?: seconds (15), pace?: slow|medium|fast, beatsPerCut?: 1-8, captions?: [string | {text, at?, duration?}], title?: string, end?: string, musicFrom?: source seconds, ranges?: [[from, to]], avoid?: [[from, to]], push?: bool, replace?: bool, analysis?: object}",
+            "{comp?, footage?: path | item id, file?: path, duration?: ticks|{seconds} (15 s), pace?: slow|medium|fast, beatsPerCut?: 1-8, captions?: [string | {text, at?: ticks|{seconds}, duration?: ticks|{seconds}}], title?: string, end?: string, musicFrom?: ticks|{seconds} (source time), ranges?: [[start, end]] (source time, ticks|{seconds}), avoid?: [[start, end]], push?: bool, replace?: bool, analysis?: object}",
             always,
             montage
         ),

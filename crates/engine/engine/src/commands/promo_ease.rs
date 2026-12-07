@@ -430,14 +430,14 @@ fn apply_ease(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "keyframe.applyEase";
     let (cid, lid, uid) = prop_ref(s, p, C)?;
     let shape = shape_p(p)?;
-    // `from` and `to` snap to the comp's frame grid, as prop.addKey snaps the keys' times.
+    // `start` and `end` snap to the comp's frame grid, as prop.addKey snaps the keys' times.
     let (from, to) = {
         let comp = s.project.comp(cid).ok_or(crate::EngineError::NoComp)?;
         let layer = comp.layer(lid).ok_or(crate::EngineError::NoComp)?;
         let base = super::prop::KeyTimeBase::from_params(p, C)?;
         (
-            super::prop::key_time(layer, comp.frame_rate, p, "from", base, C, true)?,
-            super::prop::key_time(layer, comp.frame_rate, p, "to", base, C, true)?,
+            super::prop::key_time(layer, comp.frame_rate, p, "start", base, C, true)?,
+            super::prop::key_time(layer, comp.frame_rate, p, "end", base, C, true)?,
         )
     };
     let label = match &shape {
@@ -458,7 +458,7 @@ fn apply_ease(s: &mut Session, p: &Value) -> Result<Value> {
                 // Segments whose both keys are in range, last first (inserted keys shift indices).
                 let segs: Vec<usize> = (0..pr.keys.len() - 1).filter(|i| inside(pr.keys[*i].time) && inside(pr.keys[*i + 1].time)).collect();
                 if segs.is_empty() {
-                    return Err(bad(C, "no two consecutive keyframes between `from` and `to`"));
+                    return Err(bad(C, "no two consecutive keyframes between `start` and `end`"));
                 }
                 let mut inserted = 0;
                 for i in segs.iter().rev() {
@@ -490,7 +490,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Ease Preset",
             [],
             None,
-            "{layer?, path?: string, prop?: integer, preset?: snappy|out|smooth|swift|settle|pop|reseat|fly|linear|crisp|lively|noBounce|cardFlip|spring, bezier?: [x1, y1, x2, y2], from?: seconds (layer time), to?: seconds (layer time), damping?: number, stiffness?: number, mass?: number, merge?: string}",
+            "{layer?, path?: string, prop?: integer, preset?: snappy|out|smooth|swift|settle|pop|reseat|fly|linear|crisp|lively|noBounce|cardFlip|spring, bezier?: [x1, y1, x2, y2], start?: ticks|{seconds} (layer time), end?: ticks|{seconds} (layer time), damping?: number, stiffness?: number, mass?: number, merge?: string}",
             has_comp,
             apply_ease
         ),

@@ -9,9 +9,9 @@ fn fixture() -> (Vec<u8>, u64, u64) {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for (time, value) in [(0, 10), (1, 20), (4, 40)] {
-        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":time,"value":value})).unwrap();
+        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
     }
-    document.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":1,"side":"out","speed":1})).unwrap();
+    document.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":1})).unwrap();
     let property = document.execute("prop.get", json!({"layer":layer,"path":OPACITY})).unwrap()["uid"].as_u64().unwrap();
     (document.save(None).unwrap(), layer, property)
 }
@@ -22,19 +22,25 @@ async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
     let (_, _, basis) = fixture.inspect().await;
     match change {
         "delete" => {
-            fixture.colleague(&[("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":1}]})), ("keyframe.delete", json!({}))]);
+            fixture.colleague(&[
+                ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 1}}]})),
+                ("keyframe.delete", json!({})),
+            ]);
         }
         "nearer" => {
-            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":1.1,"value":30}))]);
+            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1.1},"value":30}))]);
         }
         "distant" => {
-            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":3,"value":30}))]);
+            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":30}))]);
         }
         "distant-value" => {
-            fixture.colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":4,"value":90}))]);
+            fixture.colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"value":90}))]);
         }
         "distant-delete" => {
-            fixture.colleague(&[("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":4}]})), ("keyframe.delete", json!({}))]);
+            fixture.colleague(&[
+                ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 4}}]})),
+                ("keyframe.delete", json!({})),
+            ]);
         }
         _ => {
             fixture.colleague(&[("prop.set", json!({"layer":layer,"path":"transform/rotation","value":45}))]);
@@ -42,9 +48,9 @@ async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
     }
     let before = std::fs::read(fixture.file()).unwrap();
     let mut params = if command == "keyframe.setEase" {
-        json!({"layer":layer,"time":1.2,"side":"out","speed":2})
+        json!({"layer":layer,"time":{"seconds": 1.2},"side":"out","speed":2})
     } else {
-        json!({"layer":layer,"time":1.2,"value":77})
+        json!({"layer":layer,"time":{"seconds": 1.2},"value":77})
     };
     if named {
         params["path"] = json!(OPACITY);
@@ -135,7 +141,7 @@ async fn nearest_named_property_refuses_when_equal_named_siblings_trade_places()
     let answer = fixture
         .call(
             "run",
-            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"path":OPACITY,"time":1.2,"side":"out","speed":2}}]}),
+            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 1.2},"side":"out","speed":2}}]}),
         )
         .await;
     assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");

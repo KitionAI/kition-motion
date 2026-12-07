@@ -62,7 +62,7 @@ fn add_configure_render() {
     let r = s
         .execute(
             "renderQueue.setRenderSettings",
-            json!({"item": id, "resolution": "half", "timeSpan": "custom", "start": 1.0, "end": 2.0, "frameRate": 10}),
+            json!({"item": id, "resolution": "half", "timeSpan": "custom", "start": {"seconds": 1.0}, "end": {"seconds": 2.0}, "frameRate": 10}),
         )
         .unwrap();
     assert_eq!(r["frames"], 10);
@@ -172,7 +172,7 @@ fn without_exporter() {
 #[test]
 fn queue_add_accepts_render_settings_templates_without_output_module_namesakes() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name":"C","width":64,"height":64,"duration":1})).unwrap();
+    s.execute("comp.new", json!({"name":"C","width":64,"height":64,"duration":{"seconds":1}})).unwrap();
     let all = s.execute("renderQueue.templates", json!({})).unwrap();
     let names = all["renderSettings"].as_array().unwrap();
     assert!(!names.is_empty());
@@ -191,7 +191,7 @@ fn queue_add_accepts_render_settings_templates_without_output_module_namesakes()
 fn locked_resize_uses_height_for_height_only_output_module_updates() {
     for change in [json!({"resizeHeight": 32}), json!({"resize": {"height": 32, "lockAspect": true}})] {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name":"Square","width":64,"height":64,"frameRate":10,"duration":1})).unwrap();
+        s.execute("comp.new", json!({"name":"Square","width":64,"height":64,"frameRate":10,"duration":{"seconds":1}})).unwrap();
         s.execute("renderQueue.add", json!({})).unwrap();
         s.execute("renderQueue.setOutputModule", json!({"resize": {"width": 64, "lockAspect": true}})).unwrap();
         s.execute("renderQueue.setOutputModule", change).unwrap();
@@ -201,7 +201,7 @@ fn locked_resize_uses_height_for_height_only_output_module_updates() {
         assert_eq!(item.output.resize.height, 32);
     }
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name":"Square","width":64,"height":64,"duration":1})).unwrap();
+    s.execute("comp.new", json!({"name":"Square","width":64,"height":64,"duration":{"seconds":1}})).unwrap();
     s.execute("renderQueue.add", json!({})).unwrap();
     s.execute("renderQueue.setOutputModule", json!({"resize": {"width": 32, "height": 54, "lockAspect": true}})).unwrap();
     let item = &s.project.render_queue[0];
@@ -214,7 +214,7 @@ fn locked_resize_uses_height_for_height_only_output_module_updates() {
 #[test]
 fn a_job_takes_the_parameters_of_file_export() {
     let (mut s, _) = rq_session();
-    let export = json!({"format": "png", "background": "transparent", "timeSpan": {"start": 1.0, "end": 2.0}, "fps": 10, "scale": 0.5});
+    let export = json!({"format": "png", "background": "transparent", "timeSpan": {"start": {"seconds": 1.0}, "end": {"seconds": 2.0}}, "fps": 10, "scale": 0.5});
     let a = s.execute("renderQueue.add", json!({"export": export, "output": "/tmp/rq/frames_[#####].png"})).unwrap();
     assert_eq!(a["frames"], 10, "{a}");
     assert_eq!(a["width"], 960, "{a}");

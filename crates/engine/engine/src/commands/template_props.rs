@@ -103,11 +103,11 @@ fn add_property(s: &mut Session, p: &Value) -> Result<Value> {
     let index = p.get("index").and_then(Value::as_u64).map(|i| i as usize);
     let rename = str_p(p, "name").map(str::to_string);
     // `as`: show the property as another control (Source Text as `font`, Scale as `scale`).
-    let as_type = match str_p(p, "as") {
+    let control_kind = match str_p(p, "controlKind") {
         None => None,
         Some(a) => {
-            let t =
-                ControlType::parse(a).ok_or_else(|| bad(C, format!("as: font|scale|text|color|slider|checkbox|point|angle|dropdown, not `{a}`")))?;
+            let t = ControlType::parse(a)
+                .ok_or_else(|| bad(C, format!("`controlKind`: font|scale|text|color|slider|checkbox|point|angle|dropdown, not `{a}`")))?;
             Some(t)
         }
     };
@@ -122,36 +122,36 @@ fn add_property(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(C, format!("`{}` can't be added to Graphics Templates (unsupported property type)", pr.name)));
         }
         // The natural control needs no `as`.
-        let as_type = as_type.filter(|t| control_type(pr) != Some(*t));
-        if let Some(t) = as_type
+        let control_kind = control_kind.filter(|t| control_type(pr) != Some(*t));
+        if let Some(t) = control_kind
             && !template_props::can_show_as(pr, t)
         {
             return Err(bad(C, format!("`{}` can't be shown as a {} control", pr.name, t.label())));
         }
         let eg = s.project.comp(*cid).and_then(|c| c.graphics_template.as_ref());
         let existing = eg
-            .and_then(|e| e.control_for_as(*lid, *uid, as_type).or_else(|| as_type.is_none().then(|| e.driver_of(*lid, *uid)).flatten()))
+            .and_then(|e| e.control_for_as(*lid, *uid, control_kind).or_else(|| control_kind.is_none().then(|| e.driver_of(*lid, *uid)).flatten()))
             .map(|c| (c.id, c.name.clone()));
-        let (kind, as_type) = match existing {
+        let (kind, control_kind) = match existing {
             Some(_) if !mirror => continue,
             Some((of, _)) => (EgKind::Mirror { of }, None),
-            None => (EgKind::Property { layer: *lid, prop: *uid, links: vec![] }, as_type),
+            None => (EgKind::Property { layer: *lid, prop: *uid, links: vec![] }, control_kind),
         };
-        let name = rename.clone().or(existing.map(|e| e.1)).unwrap_or_else(|| match as_type {
+        let name = rename.clone().or(existing.map(|e| e.1)).unwrap_or_else(|| match control_kind {
             Some(ControlType::Font) => format!("{} Font", l.name),
             _ => pr.name.clone(),
         });
-        added.push((*cid, kind, name, as_type));
+        added.push((*cid, kind, name, control_kind));
     }
     let ids = s.edit("Add Property to Graphics Templates", None, |proj, st| {
         if let Some((cid, ..)) = added.first() {
             st.template_props_primary.get_or_insert(*cid);
         }
         let mut ids = vec![];
-        for (k, (cid, kind, name, as_type)) in added.iter().enumerate() {
+        for (k, (cid, kind, name, control_kind)) in added.iter().enumerate() {
             let id = proj.alloc();
             let eg = eg_of(proj, *cid)?;
-            let ctl = EgControl { id, name: name.clone(), kind: kind.clone(), as_type: *as_type };
+            let ctl = EgControl { id, name: name.clone(), kind: kind.clone(), control_kind: *control_kind };
             insert(eg, ctl, group, index.map(|i| i + k), C)?;
             ids.push(id);
         }
@@ -176,7 +176,7 @@ fn add_mirror(s: &mut Session, p: &Value) -> Result<Value> {
     let index = p.get("index").and_then(Value::as_u64).map(|i| i as usize);
     let id = s.edit("Add Mirror to Graphics Templates", None, |proj, _| {
         let id = proj.alloc();
-        insert(eg_of(proj, cid)?, EgControl { id, name, kind: EgKind::Mirror { of }, as_type: None }, group, index, C)?;
+        insert(eg_of(proj, cid)?, EgControl { id, name, kind: EgKind::Mirror { of }, control_kind: None }, group, index, C)?;
         Ok(id)
     })?;
     Ok(json!({"control": id, "of": of}))
@@ -206,7 +206,7 @@ fn link_property(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let eg = s.project.comp(cid).and_then(|c| c.graphics_template.clone()).unwrap_or_default();
     let ctl = eg.resolve(control).ok_or_else(|| bad(C, format!("no control {control}")))?.clone();
-    if ctl.as_type == Some(ControlType::Font) {
+    if ctl.control_kind == Some(ControlType::Font) {
         return Err(bad(C, "a Font control can't drive other properties"));
     }
     let (main, _) =
@@ -303,7 +303,7 @@ fn add_media(s: &mut Session, p: &Value) -> Result<Value> {
         if eg.flat().iter().any(|c| matches!(c.kind, EgKind::Media { layer } if layer == lid)) {
             return Err(bad(C, "this layer already has a Media Replacement control"));
         }
-        insert(eg, EgControl { id, name, kind: EgKind::Media { layer: lid }, as_type: None }, group, None, C)?;
+        insert(eg, EgControl { id, name, kind: EgKind::Media { layer: lid }, control_kind: None }, group, None, C)?;
         Ok(id)
     })?;
     Ok(json!({"control": id}))
@@ -318,7 +318,7 @@ fn add_group(s: &mut Session, p: &Value) -> Result<Value> {
         let id = proj.alloc();
         insert(
             eg_of(proj, cid)?,
-            EgControl { id, name, kind: EgKind::Group { children: vec![] }, as_type: None },
+            EgControl { id, name, kind: EgKind::Group { children: vec![] }, control_kind: None },
             None,
             index,
             "templateProps.addGroup",
@@ -337,7 +337,7 @@ fn add_comment(s: &mut Session, p: &Value) -> Result<Value> {
         let id = proj.alloc();
         insert(
             eg_of(proj, cid)?,
-            EgControl { id, name: "Comment".into(), kind: EgKind::Comment { text }, as_type: None },
+            EgControl { id, name: "Comment".into(), kind: EgKind::Comment { text }, control_kind: None },
             group,
             None,
             "templateProps.addComment",
@@ -462,15 +462,15 @@ fn can_add(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid, uid) = super::prop::prop_ref(s, p, C)?;
     let l = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
     let pr = l.props.find(uid).ok_or_else(|| bad(C, "no such property"))?;
-    let as_type = str_p(p, "as").and_then(ControlType::parse);
-    let ty = match as_type {
+    let control_kind = str_p(p, "controlKind").and_then(ControlType::parse);
+    let ty = match control_kind {
         Some(t) if template_props::can_show_as(pr, t) => Some(t),
         Some(t) => return Ok(json!({"ok": false, "reason": format!("`{}` can't be shown as a {} control", pr.name, t.label())})),
         None => control_type(pr),
     };
     let in_eg = super::match_path_of(&l.props, uid).is_some_and(|m| m.starts_with(template_props::GROUP));
     Ok(match ty {
-        Some(t) if !in_eg => json!({"ok": true, "type": t}),
+        Some(t) if !in_eg => json!({"ok": true, "controlKind": t}),
         _ => json!({"ok": false, "reason": format!("`{}` can't be added to Graphics Templates (unsupported property type)", pr.name)}),
     })
 }
@@ -497,7 +497,7 @@ pub fn supported_properties(project: &Project, cid: ItemId) -> Vec<Value> {
                 if path.starts_with(template_props::GROUP) {
                     return;
                 }
-                out.push(json!({"layer": l.id.0, "layerName": l.name, "uid": pr.uid, "path": path, "name": l.props.name_path_of(pr.uid), "type": t}));
+                out.push(json!({"layer": l.id.0, "layerName": l.name, "uid": pr.uid, "path": path, "name": l.props.name_path_of(pr.uid), "controlKind": t}));
             }
         });
     }
@@ -516,7 +516,7 @@ fn control_json(project: &Project, cid: ItemId, c: &EgControl) -> Value {
                 "id": c.id, "name": c.name, "kind": "property", "layer": layer.0, "prop": prop,
                 "layerName": src.map(|(l, _)| l.name.clone()),
                 "path": src.and_then(|(l, _)| super::match_path_of(&l.props, *prop)),
-                "type": src.and_then(|(_, pr)| template_props::effective_type(c, pr)),
+                "controlKind": src.and_then(|(_, pr)| template_props::effective_type(c, pr)),
                 "value": src.map(|(_, pr)| value_json(template_props::effective_type(c, pr), pr, &pr.value_at(Tick::ZERO))),
                 "missing": src.is_none(),
                 "links": links,
@@ -534,13 +534,13 @@ fn control_json(project: &Project, cid: ItemId, c: &EgControl) -> Value {
                 "prop": src.map(|(_, pr)| pr.uid),
                 "layerName": src.map(|(l, _)| l.name.clone()),
                 "path": src.and_then(|(l, pr)| super::match_path_of(&l.props, pr.uid)),
-                "type": src.and_then(|(_, pr)| ty(pr)),
+                "controlKind": src.and_then(|(_, pr)| ty(pr)),
                 "value": src.map(|(_, pr)| value_json(ty(pr), pr, &pr.value_at(Tick::ZERO))),
                 "missing": src.is_none(),
             })
         }
         EgKind::Media { layer } => json!({
-            "id": c.id, "name": c.name, "kind": "media", "type": "media", "layer": layer.0,
+            "id": c.id, "name": c.name, "kind": "media", "controlKind": "media", "layer": layer.0,
             "item": template_props::source_media(project, cid, c).map(|i| i.0),
         }),
         EgKind::Comment { text } => json!({"id": c.id, "name": c.name, "kind": "comment", "text": text}),
@@ -621,7 +621,7 @@ fn instance_json(s: &mut Session, p: &Value) -> Result<Value> {
             "uid": pr.as_ref().map(|x| x.uid),
             "path": pr.as_ref().and_then(|x| super::match_path_of(&l.props, x.uid)),
             "value": pr.as_ref().map(|x| value_json(template_props::effective_type(c, x), x, &x.value_at(l.layer_time(t)))),
-            "type": pr.as_ref().and_then(|x| template_props::effective_type(c, x)).or((kind == "media").then_some(ControlType::Media)),
+            "controlKind": pr.as_ref().and_then(|x| template_props::effective_type(c, x)).or((kind == "media").then_some(ControlType::Media)),
             "overridden": pr.as_ref().is_some_and(|x| over.contains(&x.uid)),
         }));
     }
@@ -651,8 +651,8 @@ fn set_override(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!({"control": control, "item": item.0}));
     }
     let mut value = p.get("value").cloned().ok_or_else(|| bad(C, "missing `value` (or `item`)"))?;
-    let as_type = s.project.comp(src).and_then(|c| c.graphics_template.as_ref()).and_then(|e| e.find(control)).and_then(|c| c.as_type);
-    if as_type == Some(ControlType::Font) {
+    let control_kind = s.project.comp(src).and_then(|c| c.graphics_template.as_ref()).and_then(|e| e.find(control)).and_then(|c| c.control_kind);
+    if control_kind == Some(ControlType::Font) {
         let cur =
             s.project.comp(cid).and_then(|c| c.layer(lid)).and_then(|l| l.props.find(uid)).map(|pr| pr.value.clone()).unwrap_or(KV::Scalar(0.0));
         value = font_value(&cur, &value).ok_or_else(|| bad(C, "a Font control takes {font?, style?, size?} or a font family name"))?;
@@ -731,14 +731,14 @@ fn push_to_comp(s: &mut Session, p: &Value) -> Result<Value> {
     for (control, uid) in &ts {
         // A mirror pushes into its master's properties.
         let (Some(ctl), Some(pr)) = (eg.resolve(*control), l.props.find(*uid)) else { continue };
-        writes.push((ctl.kind.clone(), pr.clone(), ctl.as_type));
+        writes.push((ctl.kind.clone(), pr.clone(), ctl.control_kind));
     }
     s.edit("Push Override Values to Source", None, |proj, _| {
         let sc = proj.comp_mut(src).ok_or(EngineError::NoComp)?;
-        for (kind, pr, as_type) in &writes {
+        for (kind, pr, control_kind) in &writes {
             match kind {
                 // A Font control writes only the font (the source keeps its text and keys).
-                EgKind::Property { layer, prop, .. } if *as_type == Some(ControlType::Font) => {
+                EgKind::Property { layer, prop, .. } if *control_kind == Some(ControlType::Font) => {
                     if let Some(target) = sc.layer_mut(*layer).and_then(|l| l.props.find_mut(*prop)) {
                         template_props::merge_font(&mut target.value, &pr.value);
                         for k in &mut target.keys {
@@ -871,7 +871,7 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
         "width": comp.width,
         "height": comp.height,
         "frameRate": comp.frame_rate.as_f64(),
-        "duration": comp.duration.seconds(),
+        "duration": comp.duration.0,
         "controls": manifest_controls(&s.project, cid, &eg),
         "media": media,
         "poster": "poster.png",
@@ -988,7 +988,7 @@ fn import_template(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(cid) = target
         && s.project.comp(cid).is_some()
     {
-        let r = s.execute("layer.addItem", json!({"comp": cid.0, "item": new_comp.0, "time": 0.0}))?;
+        let r = s.execute("layer.addItem", json!({"comp": cid.0, "item": new_comp.0, "time": 0}))?;
         layer = r["layer"].clone();
     }
     s.toast(format!("Imported template “{name}”"));
@@ -1032,7 +1032,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Property to Graphics Templates",
             ["Animation"],
             None,
-            "{comp?, layer?, path?|prop?: uid (default: the selected properties), name?, group?: control id, index?, as?: font (Source Text font family/style/size) | scale (uniform Scale), mirror?: bool (a property already present is added as a mirror; default true)}",
+            "{comp?, layer?, path?|prop?: uid (default: the selected properties), name?, group?: control id, index?, controlKind?: font (Source Text font family/style/size) | scale (uniform Scale), mirror?: bool (a property already present is added as a mirror; default true)}",
             has_selected_props,
             add_property
         ),
@@ -1093,7 +1093,12 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("templateProps.revert", "Revert", [], None, "{layer, control? (default: all overridden)}", has_instance, revert),
         cmd!("effect.editDropdown", "Edit Dropdown Menu", [], None, "{layer, path?|prop?, items: [string]}", has_comp, edit_dropdown),
         query!("templateProps.list", "Graphics Templates controls", "{comp?, supported?: bool}", list),
-        query!("templateProps.canAdd", "Can Add Property to Graphics Templates", "{layer, path|prop, as?} → {ok, type?, reason?}", can_add),
+        query!(
+            "templateProps.canAdd",
+            "Can Add Property to Graphics Templates",
+            "{layer, path|prop, controlKind?} → {ok, controlKind?, reason?}",
+            can_add
+        ),
         cmd!(
             "comp.openInGraphicsTemplates",
             "Open in Graphics Templates",

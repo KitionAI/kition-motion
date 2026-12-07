@@ -8,7 +8,7 @@ use crate::Session;
 
 fn comp() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     s
 }
 
@@ -38,7 +38,7 @@ fn a_shape_path_whose_uid_is_a_mask_index_is_edited_not_the_mask() {
     let mut s = Session::default();
     // The shape layer is made first, so its Path item's uid is small; masks added after it get
     // larger uids, and enough of them make the Path's uid a valid 1-based mask index too.
-    s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     let layer = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("path.convertToBezier", json!({"layer": layer})).unwrap();
     let path = items(&mut s, layer, "path").into_iter().find(|item| item["children"].is_array()).expect("a Path item");

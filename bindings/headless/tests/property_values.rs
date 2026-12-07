@@ -33,7 +33,7 @@ fn the_agent_keys_and_sets_numbers_and_vectors() {
     let layer = kit.describe(&id).unwrap().state["info"]["layers"][0]["id"].clone();
     let calls = [
         ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 100 })),
-        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 2, "value": 0 })),
+        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": 2}, "value": 0 })),
         ("prop.set", json!({ "layer": layer, "path": "transform/position", "value": [10, 20] })),
         ("layer.setTransform", json!({ "layers": [layer], "prop": "rotation", "value": 45 })),
     ];
@@ -70,10 +70,10 @@ fn an_animated_path_keys_the_same_property_again() {
     let layer = kit.describe(&id).unwrap().state["info"]["layers"][0]["id"].clone();
     let calls = [
         ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 100 })),
-        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 2, "value": 0 })),
+        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": 2}, "value": 0 })),
         ("effect.apply", json!({ "layer": layer, "effect": "Gaussian Blur" })),
         ("effect.apply", json!({ "layer": layer, "effect": "Gaussian Blur" })),
-        ("prop.addKey", json!({ "layer": layer, "path": "effects/#2/blurriness", "time": 1, "value": 4 })),
+        ("prop.addKey", json!({ "layer": layer, "path": "effects/#2/blurriness", "time": {"seconds": 1}, "value": 4 })),
     ];
     for (command, given) in calls {
         if let Err(error) = kit.execute(&id, command, params(given.clone()), Origin::Agent) {
@@ -86,7 +86,7 @@ fn an_animated_path_keys_the_same_property_again() {
     assert_eq!(before.len(), 2, "the second blur's blurriness and opacity are keyed: {before:?}");
     for (i, entry) in before.iter().enumerate() {
         let path = entry["path"].clone();
-        let given = json!({ "layer": layer, "path": path, "time": 3 });
+        let given = json!({ "layer": layer, "path": path, "time": {"seconds": 3} });
         if let Err(error) = kit.execute(&id, "prop.addKey", params(given.clone()), Origin::Agent) {
             panic!("prop.addKey {given} was refused: {}", error.message);
         }
@@ -126,8 +126,8 @@ fn the_agent_sets_checkboxes_and_one_number_speeds() {
     let calls = [
         ("prop.set", json!({ "layer": layer, "path": "materialOptions/acceptsLights", "value": false })),
         ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0 })),
-        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 1, "value": 100 })),
-        ("keyframe.select", json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": 1 }] })),
+        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": 1}, "value": 100 })),
+        ("keyframe.select", json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": {"seconds": 1} }] })),
         ("keyframe.velocity", json!({ "outSpeed": 0, "inSpeed": 0 })),
     ];
     for (command, given) in calls {

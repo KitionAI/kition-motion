@@ -60,7 +60,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "`points` is empty"));
     }
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = comp.frame_rate.snap_nearest(super::time_p(s, p, Some(comp)));
+    let t = comp.frame_rate.snap_nearest(super::time_p(s, p, Some(comp), cmd)?);
     let layer = comp.layer(lid).ok_or_else(|| bad(cmd, "no layer"))?;
     if layer.effects().is_none() || !layer.source.is_av() {
         return Err(bad(cmd, "Liquify works on footage, solid, text, shape and precomp layers"));
@@ -150,7 +150,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Liquify Stroke",
             [],
             None,
-            "{layer?, effect?: uid, tool?: warp|turbulence|twirlClockwise|twirlCounterclockwise|pucker|bloat|shiftPixels|reflection|clone|reconstruction|freeze|thaw, points: [[x,y],…] (effect space), size?, pressure? (1-100), jitter? (1-100), cloneOffset?: [dx,dy], time? (s) | frame?}",
+            "{layer?, effect?: uid, tool?: warp|turbulence|twirlClockwise|twirlCounterclockwise|pucker|bloat|shiftPixels|reflection|clone|reconstruction|freeze|thaw, points: [[x,y],…] (effect space), size?, pressure? (1-100), jitter? (1-100), cloneOffset?: [dx,dy], time?: ticks|{seconds} (comp time) | frame?}",
             has_comp,
             stroke
         ),

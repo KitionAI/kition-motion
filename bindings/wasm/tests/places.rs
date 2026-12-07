@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 /// `#1`, `Red` `#2`.
 fn fixture() -> (MotionDocument, u64, u64, u64) {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": 4, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
     let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
-    doc.execute("layer.timing", json!({ "layers": [red], "start": 1 })).unwrap();
+    doc.execute("layer.timing", json!({ "layers": [red], "startTime": { "seconds": 1 } })).unwrap();
     let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].as_u64().unwrap();
     let main = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     doc.execute("layer.select", json!({ "layers": [] })).unwrap();
@@ -50,7 +50,7 @@ fn a_stack_position_names_the_layer_there_now_and_its_window() {
 fn a_time_names_what_the_command_acts_on_there() {
     let (mut doc, main, red, blue) = fixture();
     // A time that names nothing: moving the current time.
-    assert_eq!(under(&mut doc, main, 2.0, &[], "time.set", json!({ "time": 3 })), Some(Under::default()));
+    assert_eq!(under(&mut doc, main, 2.0, &[], "time.set", json!({ "time": { "seconds": 3 } })), Some(Under::default()));
     // A comp marker holds only the comp markers, through the owning ref.
     let markers =
         Some(Under { premises: vec![Premise::on(json!(main)).fields(["comp.markers"]).positions(Vec::<String>::new())], ..Default::default() });
@@ -62,7 +62,7 @@ fn a_time_names_what_the_command_acts_on_there() {
     // Any other command at a time: the layers alive then, the time as a span over their In and
     // Out points.
     let at = |seconds: i64| {
-        let ticks = json!((seconds * 127_008_000_000).to_string());
+        let ticks = json!(seconds * 127_008_000_000);
         let span = TimeSpan {
             from: ticks.clone(),
             to: ticks,

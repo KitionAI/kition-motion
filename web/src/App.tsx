@@ -73,6 +73,7 @@ import { INTERPOLATIONS } from './timeline/interp'
 import { distinctKeys, type SelectedKey } from './timeline/keys'
 import { SamplerContext, WaveformContext, type CurveSampler, type Waveform, type WaveformReader } from './timeline/samples'
 import { isThreeD } from './timeline/tree'
+import { secondsOf, ticks } from './ticks'
 
 /**
  * Plays the composition from the current time. With `skip` (Skip Frames to Keep Real Time, the
@@ -122,7 +123,7 @@ function usePlayback(run: (command: string, params?: Record<string, unknown>, da
       if (last.current !== null) {
         const time = last.current
         last.current = null
-        void run('time.set', { time })
+        void run('time.set', { time: ticks(time) })
           .catch(() => undefined)
           .finally(() => setAt(null))
       }
@@ -156,7 +157,7 @@ function usePlayback(run: (command: string, params?: Record<string, unknown>, da
         busy = true
         first = false
         try {
-          await run('time.set', { time: next }, null, { refresh: 'repaint' })
+          await run('time.set', { time: ticks(next) }, null, { refresh: 'repaint' })
           last.current = next
           shown = next
           if (!stopped) setAt(next)
@@ -722,7 +723,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   meterFeed.at = () => shownTime.current
   usePreviewAudio(session.doc, playback.playing, playback.playing ? (playback.origin.current?.time ?? null) : null, loop ? Math.min(state?.comp?.duration ?? 0, workArea[1]) : (state?.comp?.duration ?? 0), audioCount, playback.rounds, state, meterFeed)
   const project = useProjectPanel()
-  const seek = useCallback((seconds: number) => void runQuietly('time.set', { time: Math.max(0, seconds) }).catch(() => undefined), [runQuietly])
+  const seek = useCallback((seconds: number) => void runQuietly('time.set', { time: ticks(Math.max(0, seconds)) }).catch(() => undefined), [runQuietly])
   const viewKeeper = useMotionViewState({
     host,
     doc: session.doc,
@@ -1140,7 +1141,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   /** The keyframe value dialog, on the one selected keyframe (a double-click on it, or its menu's Edit Value…). */
   const openKeyValue = async () => {
     const keys = await query<Array<{ layer: number; path?: string; name?: string; compTime: number; value: unknown }>>('keyframe.info', {})
-    const key = Array.isArray(keys) && keys.length === 1 ? keys[0] : null
+    const read = Array.isArray(keys) && keys.length === 1 ? keys[0] : null
+    const key = read ? { ...read, compTime: secondsOf(read.compTime) } : null
     if (!key || !state?.comp || !key.path) return
     // The property's name as the timeline shows it (in the editor's language); a 2D layer's
     // Position, Anchor Point or Scale shows x and y only, as the timeline does.
@@ -1309,7 +1311,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       selectionAnchor: () => {
         const now = latest.current.state
         if (!now?.comp) return null
-        const time = Math.round(now.time * 1000) / 1000
+        const time = ticks(now.time)
         const at = timecode(now.time, now.comp.fps)
         const selected = now.layers.filter((layer) => layer.selected).slice(0, 100)
         if (selected.length) {
@@ -1332,7 +1334,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const scopes: ExportScopeOption[] = [
       { id: 'comp', label: t('export.range.comp', { seconds: seconds(compInfo?.duration ?? 0) }), formats: spans, params: () => ({ timeSpan: 'comp' }) },
       { id: 'workArea', label: t('export.range.workArea', { start: seconds(start), end: seconds(end) }), formats: spans, params: () => ({ timeSpan: 'workArea' }) },
-      { id: 'frame', label: t('export.range.frame'), formats: [...PICTURES], params: () => ({ time: latest.current.state?.time ?? 0 }) },
+      { id: 'frame', label: t('export.range.frame'), formats: [...PICTURES], params: () => ({ time: ticks(latest.current.state?.time ?? 0) }) },
     ]
     const sizes = Object.entries(SCALES).map(([value, scale]) => ({
       value,
@@ -1646,7 +1648,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const toolSays = useMemo(() => (tools.status ? toolStatus(t, phrase, (text) => Object.hasOwn(PHRASES['zh-CN'] ?? {}, text), tools.status) : null), [tools.status, t, phrase])
   const anySelected = state?.layers.some((layer) => layer.selected) ?? false
   // On a selected shape layer the Pen draws a new path in it, or a mask with its option on.
-  const shapeSelected = state?.layers.find((layer) => layer.selected)?.type === 'Shape'
+  const shapeSelected = state?.layers.find((layer) => layer.selected)?.kind === 'shape'
   const penHint = !anySelected ? 'pen.hint.shape' : shapeSelected && !penMasks ? 'pen.hint.path' : 'pen.hint.mask'
   const toolHint = toolSays ? toolSays : tools.active === 'pen' && !host.readOnly ? t(penHint) : null
 

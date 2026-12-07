@@ -40,7 +40,7 @@ pub fn project(layers: usize) -> Vec<u8> {
 
 fn make_project(layers: usize) -> Vec<u8> {
     let mut doc = MotionDocument::create(FILE, 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": 10, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
     for n in 0..layers {
         let color = format!("#{:02x}{:02x}{:02x}", (n * 37) % 256, (n * 91) % 256, (n * 53) % 256);
         doc.execute("layer.newSolid", json!({ "name": format!("L{n}"), "color": color })).unwrap();
@@ -105,7 +105,10 @@ pub fn opacity_on_disk(file: &Path, id: u64) -> f64 {
 pub fn keys_on_disk(file: &Path, id: u64, path: &str) -> Vec<(f64, Value)> {
     let mut doc = on_disk(file);
     let got = doc.execute("prop.get", json!({ "layer": id, "path": path, "time": 0 })).unwrap();
-    got["keys"].as_array().map(|keys| keys.iter().map(|key| (key["compTime"].as_f64().unwrap(), key["value"].clone())).collect()).unwrap_or_default()
+    got["keys"]
+        .as_array()
+        .map(|keys| keys.iter().map(|key| (key["compTime"].as_i64().unwrap() as f64 / 254_016_000_000.0, key["value"].clone())).collect())
+        .unwrap_or_default()
 }
 
 /// The ids of the layers an inspect's `details.info` lists, top first.

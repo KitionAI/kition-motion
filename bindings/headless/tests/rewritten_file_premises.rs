@@ -164,11 +164,11 @@ fn seed() -> (Vec<u8>, u64, Vec<u64>) {
     let mut doc = MotionDocument::open(FILE, &project(5)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[2];
     for t in [1, 4, 6, 8] {
-        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":t,"value":t*10})).unwrap();
+        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": t},"value":t*10})).unwrap();
     }
     for t in [1, 4, 8] {
-        doc.execute("comp.addMarker", json!({"time":t,"comment":format!("C{t}")})).unwrap();
-        doc.execute("layer.addMarker", json!({"layer":layer,"time":t,"comment":format!("L{t}")})).unwrap();
+        doc.execute("comp.addMarker", json!({"time":{"seconds": t},"comment":format!("C{t}")})).unwrap();
+        doc.execute("layer.addMarker", json!({"layer":layer,"time":{"seconds": t},"comment":format!("L{t}")})).unwrap();
     }
     let effects = ["Gaussian Blur", "Fill", "Gaussian Blur"]
         .into_iter()
@@ -362,21 +362,21 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
 
 fn steps(row: &str, layer: u64, effects: &[u64]) -> Vec<Value> {
     let command = |id: &str, params: Value| json!({"command":id,"params":params});
-    let key = |id: &str, t: f64| command(id, json!({"layer":layer,"path":OPACITY,"time":t,"value":77}));
+    let key = |id: &str, t: f64| command(id, json!({"layer":layer,"path":OPACITY,"time":{"seconds": t},"value":77}));
     match row {
         "key-time" => vec![key("keyframe.set", 4.0)],
         "key-nearest" => vec![key("keyframe.set", 4.4)],
         "point-add" => vec![key("prop.addKey", 4.5)],
-        "point-add-sampled" => vec![command("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":4.5}))],
+        "point-add-sampled" => vec![command("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4.5}}))],
         "point-set" => vec![key("prop.set", 4.5)],
         "current-time" => vec![json!({"command":"prop.set","at":{"time":4.5},"params":{"layer":layer,"path":OPACITY,"value":77}})],
-        "key-move" => vec![command("keyframe.set", json!({"layer":layer,"path":OPACITY,"time":4,"newTime":5}))],
+        "key-move" => vec![command("keyframe.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"newTime":{"seconds": 5}}))],
         "layer-id" | "layer-index" | "layer-name" => vec![command(
             "layer.rename",
             json!({"layer":if row=="layer-id" {json!(layer)} else if row=="layer-index" {json!("#3")} else {json!("L2")},"name":"Mine"}),
         )],
-        "layer-timing" => vec![command("layer.timing", json!({"layers":[layer],"delta":0.5}))],
-        "work-area" => vec![command("comp.workArea", json!({"start":2,"end":7}))],
+        "layer-timing" => vec![command("layer.timing", json!({"layers":[layer],"delta":{"seconds": 0.5}}))],
+        "work-area" => vec![command("comp.workArea", json!({"start":{"seconds": 2},"end":{"seconds": 7}}))],
         "comp-marker-index" | "comp-marker-time" | "layer-marker-index" | "layer-marker-time" => {
             let mut p = json!({"comment":"Mine"});
             if row.starts_with("layer-") {
@@ -390,13 +390,16 @@ fn steps(row: &str, layer: u64, effects: &[u64]) -> Vec<Value> {
             json!({"layer":layer,"effect":if row=="effect-id" {json!(effects[1])} else if row=="effect-index" {json!(2)} else {json!("Fill")}}),
         )],
         "range-delete" | "range-shift" | "range-scale" => vec![
-            command("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":4},{"layer":layer,"path":OPACITY,"time":6}]})),
+            command(
+                "keyframe.select",
+                json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 4}},{"layer":layer,"path":OPACITY,"time":{"seconds": 6}}]}),
+            ),
             if row == "range-delete" {
                 command("keyframe.delete", json!({}))
             } else if row == "range-shift" {
-                command("keyframe.move", json!({"delta":0.25}))
+                command("keyframe.move", json!({"delta":{"seconds": 0.25}}))
             } else {
-                command("keyframe.transform", json!({"timeScale":1.1,"timeAnchor":4}))
+                command("keyframe.transform", json!({"timeScale":1.1,"timeAnchor":{"seconds": 4}}))
             },
         ],
         _ => panic!("missing action {row}"),
@@ -558,7 +561,7 @@ async fn model_time_matrix_waiting_for_sdk() {
     // not next to it, so its rows observe the seed with a fifth key (9.5 s) and delete that one.
     let trailing = {
         let mut doc = MotionDocument::open(FILE, &bytes).unwrap();
-        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":9.5,"value":95})).unwrap();
+        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9.5},"value":95})).unwrap();
         doc.save(None).unwrap()
     };
     let mut counts = [0_usize; 4];
@@ -603,7 +606,7 @@ async fn model_time_matrix_waiting_for_sdk() {
             let loaded = f.ok("query", json!({"objects":[key]})).await;
             let data = loaded["objects"][0]["fields"]["data"].clone();
             let (_, _, basis) = f.inspect().await;
-            let fields = json!({"time":(SECOND*9/2).to_string(),"value":{"kind":"scalar","value":77},"data":data});
+            let fields = json!({"time":SECOND*9/2,"value":{"kind":"scalar","value":77},"data":data});
             let marker_owner = if row == "comp-markers" { comp_owner.clone() } else { json!(layer) };
             let marker = f.ok("query", json!({"objects":[marker_owner]})).await["objects"][0]["fields"]["markers"][1].clone();
             let base_row = row.strip_suffix("-current-parent").unwrap_or(row);
@@ -756,7 +759,10 @@ fn declarations_hold_both_selected_keys_and_a_layer_moved_to_another_comp() {
     assert!(named.within.iter().all(|window| window.field != "comp.layers"), "{named:?}");
     assert!(named.premises.iter().all(|premise| premise.positions.as_ref().is_some_and(Vec::is_empty)));
     let selected = doc
-        .under("keyframe.select", &json!({"keys":[{"layer":layer,"path":OPACITY,"time":4},{"layer":layer,"path":OPACITY,"time":6}]}))
+        .under(
+            "keyframe.select",
+            &json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 4}},{"layer":layer,"path":OPACITY,"time":{"seconds": 6}}]}),
+        )
         .unwrap()
         .unwrap();
     assert_eq!(selected.premises.len(), 1);

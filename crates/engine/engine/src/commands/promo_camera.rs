@@ -177,17 +177,14 @@ fn parallax(s: &mut Session, p: &Value, cid: ItemId, comp: Comp, start: Tick) ->
         }
         Ok(())
     })?;
-    Ok(json!({"preset": "parallax", "layers": layers.iter().map(|l| l.0).collect::<Vec<_>>(), "speeds": speeds, "end": end.seconds()}))
+    Ok(json!({"preset": "parallax", "layers": layers.iter().map(|l| l.0).collect::<Vec<_>>(), "speeds": speeds, "end": end.0}))
 }
 
 fn camera_move(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let preset = str_p(p, "preset").ok_or_else(|| bad(C, "`preset`: pushHover|craneRise|orbit|parallax"))?.to_string();
-    let start = match p.get("start") {
-        None | Some(Value::Null) => s.time_of(cid),
-        Some(v) => v.as_f64().filter(|x| x.is_finite()).map(Tick::from_seconds_f64).ok_or_else(|| bad(C, "`start` must be comp seconds"))?,
-    };
+    let start = super::tick_p(p, "start", C)?.unwrap_or_else(|| s.time_of(cid));
     if preset == "parallax" {
         return parallax(s, p, cid, comp, start);
     }
@@ -317,7 +314,7 @@ fn camera_move(s: &mut Session, p: &Value) -> Result<Value> {
         Ok((cam_id, rig_id))
     })?;
     Ok(
-        json!({"preset": preset, "camera": cam_id.0, "rig": rig_id.0, "point": point, "layers3d": three.iter().map(|l| l.0).collect::<Vec<_>>(), "end": end.seconds()}),
+        json!({"preset": preset, "camera": cam_id.0, "rig": rig_id.0, "point": point, "layers3d": three.iter().map(|l| l.0).collect::<Vec<_>>(), "end": end.0}),
     )
 }
 
@@ -327,7 +324,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Camera Move",
         [],
         None,
-        "{comp?, preset: pushHover|craneRise|orbit|parallax, target?: json (layer id, name or #n the camera works around), point?: [x, y] (comp px, instead of target), start?: seconds (comp time; default the current time), frames?: number (pushHover total 66, craneRise 102, orbit 90, parallax 90), layers?: [integer] (made 3D, default the target; parallax: the layers far to near), from?: number (start scale: pushHover 0.8, craneRise 3), scale?: number (pushHover 2.6, craneRise 1, orbit 1), rotY?: degrees (pushHover 34), rotX?: degrees (pushHover 8, craneRise -8, orbit 0), pushFrames?: number (pushHover in and out, 18), degrees?: degrees (orbit sweep, 30), ease?: json (curve name or [x1, y1, x2, y2] for the main move), speeds?: [number] (parallax, default 0.35, 0.7, 1.4), distance?: px (parallax travel of a speed-1 layer, 600), direction?: [x, y] (parallax, default [-1, 0]), farBlur?: px (5), farDesaturate?: number (0.7), nearBlur?: px (7), name?: string, motionBlur?: boolean (moving layers get motion blur, shutter 180, 10 samples; default true)}",
+        "{comp?, preset: pushHover|craneRise|orbit|parallax, target?: json (layer id, name or #n the camera works around), point?: [x, y] (comp px, instead of target), start?: ticks|{seconds} (comp time; default the current time), frames?: number (pushHover total 66, craneRise 102, orbit 90, parallax 90), layers?: [integer] (made 3D, default the target; parallax: the layers far to near), from?: number (start scale: pushHover 0.8, craneRise 3), scale?: number (pushHover 2.6, craneRise 1, orbit 1), rotY?: degrees (pushHover 34), rotX?: degrees (pushHover 8, craneRise -8, orbit 0), pushFrames?: number (pushHover in and out, 18), degrees?: degrees (orbit sweep, 30), ease?: json (curve name or [x1, y1, x2, y2] for the main move), speeds?: [number] (parallax, default 0.35, 0.7, 1.4), distance?: px (parallax travel of a speed-1 layer, 600), direction?: [x, y] (parallax, default [-1, 0]), farBlur?: px (5), farDesaturate?: number (0.7), nearBlur?: px (7), name?: string, motionBlur?: boolean (moving layers get motion blur, shutter 180, 10 samples; default true)}",
         has_comp,
         camera_move
     )]

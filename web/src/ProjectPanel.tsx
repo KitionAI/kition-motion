@@ -13,6 +13,7 @@ import {
 import { Button, ContextMenu, Dialog, IconButton, MenuItem, MenuSeparator, Panel, TextInput, toast, useEngineQuery, useKitEditor, useReadOnly, type ContextMenuPoint } from '@kition/sdk/editor'
 import { TreeView, type ListHandle, type ListRow } from '@kition/tessera/ui'
 import type { MotionInfo } from './motion'
+import { secondsOf } from './ticks'
 import { ITEM_MIME, ITEMS_MIME, isLayerSource, parseAnswer, type ProjectItem, type ProjectSummary } from './footage'
 import { LabelMenu, labelHex } from './labels'
 import { counted } from './strings'
@@ -272,7 +273,7 @@ export function ProjectPanel({
   const typeName = (item: ProjectItem) => t(`project.type.${item.kind}`)
   const detail = (item: ProjectItem) => {
     const size = item.size ? `${item.size[0]} × ${item.size[1]}` : ''
-    const seconds = item.duration != null && item.kind !== 'still' && item.kind !== 'solid' ? t('project.seconds', { value: round(item.duration) }) : ''
+    const seconds = item.duration != null && item.kind !== 'still' && item.kind !== 'solid' ? t('project.seconds', { value: round(secondsOf(item.duration)) }) : ''
     return [size, seconds].filter(Boolean).join(' · ')
   }
   /** A double-click: a composition opens, footage and solids become a layer, a folder opens or closes. */
@@ -633,7 +634,7 @@ function ProjectDetails({ items, typeName }: { items: ProjectItem[]; typeName: (
   const footage = item.footage
   const rows: Array<[string, string, string]> = [['type', t('project.info.type'), typeName(item)]]
   if (item.size) rows.push(['size', t('project.info.size'), `${item.size[0]} × ${item.size[1]}`])
-  if (item.duration != null && item.kind !== 'still' && item.kind !== 'solid' && item.kind !== 'folder') rows.push(['duration', t('project.info.duration'), t('project.seconds', { value: round(item.duration) })])
+  if (item.duration != null && item.kind !== 'still' && item.kind !== 'solid' && item.kind !== 'folder') rows.push(['duration', t('project.info.duration'), t('project.seconds', { value: round(secondsOf(item.duration)) })])
   if (item.frameRate != null) rows.push(['frameRate', t('project.info.frameRate'), footage?.conformed ? t('project.info.conformed', { fps: round(item.frameRate), native: round(footage.nativeFrameRate) }) : t('project.info.fps', { fps: round(item.frameRate) })])
   if (footage) {
     if (footage.hasVideo) rows.push(['alpha', t('project.info.alpha'), t(`interpret.alpha.${footage.alphaChannel}`)])

@@ -1,4 +1,5 @@
 import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
+import { secondsOf } from './ticks'
 
 /** One animated property of a layer and its key times, in composition seconds. */
 type Animated = { path: string; name: string; times: number[] }
@@ -34,12 +35,19 @@ function matteKind(label: string | undefined): MotionMatte['kind'] {
   return plain.includes('luma') ? (inverted ? 'lumaInverted' : 'luma') : inverted ? 'alphaInverted' : 'alpha'
 }
 
-/** One layer of the composition, top first: `in`, `out`, and `start` in composition seconds. */
+/** A layer's kind, as the engine names it (`text`, `camera`, `comp`, ...). */
+export type LayerKind = 'footage' | 'comp' | 'solid' | 'text' | 'shape' | 'null' | 'camera' | 'light' | 'model' | 'primitive' | string
+
+/**
+ * One layer of the composition, top first: `in`, `out`, and `start` in composition seconds (the
+ * engine's `inPoint`, `outPoint` and `startTime`, which it answers in ticks).
+ */
 export type MotionLayer = {
   id: number
   index: number
   name: string
-  type: string
+  /** Its kind, the engine's word (`solid`, `camera`); [`layerKindLabel`] gives its English name. */
+  kind: LayerKind
   in: number
   out: number
   start: number
@@ -94,9 +102,10 @@ type Inspected = {
       index?: number
       name?: string
       kind?: string
-      in?: number
-      out?: number
-      start?: number
+      /** Ticks, as every time the engine answers. */
+      inPoint?: number
+      outPoint?: number
+      startTime?: number
       selected?: boolean
       switches?: {
         video?: boolean
@@ -125,7 +134,7 @@ type Inspected = {
 }
 
 /** The English name of a layer's kind (`solid` is Solid), as the editor shows and translates it. */
-const LAYER_TYPES: Record<string, string> = {
+const LAYER_KIND_LABELS: Record<string, string> = {
   footage: 'Footage',
   comp: 'Composition',
   solid: 'Solid',
@@ -136,6 +145,11 @@ const LAYER_TYPES: Record<string, string> = {
   light: 'Light',
   model: '3D Model',
   primitive: '3D Primitive',
+}
+
+/** The English name of a layer's kind (`solid` is Solid); empty for an unknown kind. */
+export function layerKindLabel(kind: string): string {
+  return LAYER_KIND_LABELS[kind] ?? ''
 }
 
 /** The English words of an engine word (`colorBurn` is Color Burn), as the editor shows and translates them. */
@@ -157,8 +171,8 @@ export function describe(info: KitEngineInfo): MotionInfo {
           width: comp.width ?? info.width,
           height: comp.height ?? info.height,
           fps,
-          duration: comp.duration ?? 0,
-          workArea: inspected.info?.workArea ?? [0, comp.duration ?? 0],
+          duration: secondsOf(comp.duration),
+          workArea: inspected.info?.workArea ? [secondsOf(inspected.info.workArea[0]), secondsOf(inspected.info.workArea[1])] : [0, secondsOf(comp.duration)],
           switches: {
             hideShy: inspected.info?.switches?.hideShy === true,
             motionBlur: inspected.info?.switches?.motionBlur !== false,
@@ -166,16 +180,16 @@ export function describe(info: KitEngineInfo): MotionInfo {
           },
         }
       : null,
-    time: inspected.time ?? 0,
+    time: secondsOf(inspected.time),
     frame: 1 / fps,
     layers: (inspected.info?.layers ?? []).map((layer) => ({
       id: layer.id ?? 0,
       index: layer.index ?? 0,
       name: layer.name ?? '',
-      type: LAYER_TYPES[layer.kind ?? ''] ?? '',
-      in: layer.in ?? 0,
-      out: layer.out ?? 0,
-      start: layer.start ?? 0,
+      kind: layer.kind ?? '',
+      in: secondsOf(layer.inPoint),
+      out: secondsOf(layer.outPoint),
+      start: secondsOf(layer.startTime),
       selected: layer.selected === true,
       switches: {
         video: layer.switches?.video !== false,
@@ -192,7 +206,7 @@ export function describe(info: KitEngineInfo): MotionInfo {
         threeD: layer.switches?.threeD === true,
       },
       matte: layer.trackMatte?.layer != null ? { layer: layer.trackMatte.layer, kind: matteKind(layer.trackMatte.kind) } : null,
-      animated: layer.animated ?? [],
+      animated: (layer.animated ?? []).map((one) => ({ ...one, times: one.times.map((time) => secondsOf(time)) })),
       blendMode: layer.blendMode ?? 'normal',
       label: layer.label ?? 'None',
       parent: layer.parent ?? null,

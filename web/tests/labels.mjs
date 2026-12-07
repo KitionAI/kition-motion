@@ -77,7 +77,7 @@ try {
 
   // 3. A Project item's label.
   await h.toggleProjectPanel()
-  const comp = (await h.items()).find((item) => item.type === 'Composition')
+  const comp = (await h.items()).find((item) => item.kind === 'comp')
   await kit.getByTestId(`motion-item-${comp.id}`).click({ button: 'right' })
   await kit.getByTestId('motion-item-menu-label').hover()
   await kit.getByTestId('motion-item-menu-label-Yellow').click()

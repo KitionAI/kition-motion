@@ -112,7 +112,8 @@ impl ParamUi {
 
     /// A value shaped like `current` from what a command was given: the stored form a project
     /// holds and `motion_query` reads (`{"kind": "enum", "value": "radial"}`), a drop-down
-    /// option's word (`"radial"`), or a plain value (a number, an array, `"#rrggbb"`).
+    /// option's word (`"radial"`; never its index), or a plain value (a number, an array,
+    /// `"#rrggbb"`).
     pub fn value_from_input(&self, current: &Value, j: &serde_json::Value) -> Option<Value> {
         if let Some(kind) = j.get("kind").and_then(serde_json::Value::as_str)
             && j.get("value").is_some()
@@ -120,8 +121,10 @@ impl ParamUi {
         {
             return self.value_from_stored(j.clone()).ok().filter(|v| v.kind_name() == kind && v.kind_name() == current.kind_name());
         }
-        if let (Value::Enum(_), Some(word)) = (current, j.as_str()) {
-            return self.option_words()?.iter().position(|w| w == word).map(|i| Value::Enum(i as u32));
+        if let (Value::Enum(_), Some(words)) = (current, self.option_words()) {
+            // A drop-down takes its option's word only, never the option's index.
+            let word = j.as_str()?;
+            return words.iter().position(|w| w == word).map(|i| Value::Enum(i as u32));
         }
         current.coerce_json(j)
     }

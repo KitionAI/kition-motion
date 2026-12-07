@@ -442,14 +442,14 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
     }
     let Some((comp_id, comp)) = comp_of(session, params) else { return Ok(under) };
     if command == "layer.timing" {
-        // `commands/layer.rs` `timing` snaps `delta`, `start`, `in` and `out` to the comp's frame
+        // `commands/layer.rs` `timing` snaps `delta`, `startTime`, `inPoint` and `outPoint` to the comp's frame
         // grid and keeps one frame (`frame_duration`) in a trim; the moves to the current time
         // read neither (the handler rows layer/21-24).
         let op = params.get("op").and_then(Value::as_str).unwrap_or("set");
         let snaps = match op {
             "trimInToTime" | "trimOutToTime" => true,
             "moveInToTime" | "moveOutToTime" => false,
-            _ => ["delta", "start", "in", "out"].iter().any(|key| params.get(*key).and_then(Value::as_f64).is_some()),
+            _ => ["delta", "startTime", "inPoint", "outPoint"].iter().any(|key| params.get(*key).is_some_and(|value| !value.is_null())),
         };
         if snaps {
             under
@@ -900,7 +900,7 @@ fn under_targets(session: &Session, command: &str, params: &Value) -> Result<Opt
 /// replays exactly which layers were alive there since `basis`; the stack is another order.
 fn alive_at(comp: &Comp, t: Tick, parent: Value) -> Under {
     let objects = comp.layers.iter().filter(|layer| layer.in_point <= t && t < layer.out_point).map(|layer| json!(layer.id.0)).collect();
-    let at = json!(t.0.to_string());
+    let at = json!(t.0);
     let span = TimeSpan { from: at.clone(), to: at, start: "inPoint".to_owned(), end: Some("outPoint".to_owned()), duration: None, identity: None };
     Under { objects, within: vec![Within { parent, field: LAYERS.to_owned(), time: Some(span), ..Default::default() }], ..Default::default() }
 }

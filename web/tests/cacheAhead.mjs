@@ -5,7 +5,7 @@
 // Cache ahead button shows the state and turns it off (an edit then leaves the cache empty).
 // Results are read from the engine's frame cache (the workspace's data-preview). Prints PASS or
 // FAIL per step and the frame rates measured.
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit, step, until } = h
@@ -39,14 +39,14 @@ function median(rates) {
 async function playFromStart() {
   await h.focusEditor()
   await page.keyboard.press('Home')
-  await until(async () => (await h.details()).time === 0)
+  await until(async () => secs((await h.details()).time) === 0)
   return playRates()
 }
 
 try {
   await h.open()
   const comp = (await h.details()).comp
-  const frames = Math.round(comp.duration * comp.frameRate)
+  const frames = Math.round(secs(comp.duration) * comp.frameRate)
   // Playback here runs to the end and stops: Loop off.
   await kit.getByTestId('motion-loop').click()
   await until(async () => (await kit.getByTestId('motion-loop').getAttribute('aria-pressed')) === 'false')

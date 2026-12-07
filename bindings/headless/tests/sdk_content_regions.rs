@@ -28,7 +28,7 @@ async fn stale_with(change: &[(&str, Value)], step: impl FnOnce(u64) -> Value) -
         steps.push(json!({"command":"effect.apply","params":{"effect":effect,"layers":[layer]}}));
     }
     for (time, comment) in [(1, "C1"), (4, "C4"), (8, "C8")] {
-        steps.push(json!({"command":"comp.addMarker","params":{"time":time,"comment":comment}}));
+        steps.push(json!({"command":"comp.addMarker","params":{"time":{"seconds": time},"comment":comment}}));
     }
     f.ok("run", json!({"steps":steps})).await;
     let (_, _, basis) = f.inspect().await;
@@ -68,7 +68,7 @@ async fn removing_an_effect_by_uid_holds_that_effect_only() {
 #[tokio::test]
 async fn setting_a_marker_by_index_holds_that_marker_only() {
     let set = json!({"command":"marker.set","params":{"index":1,"comment":"Mine"}});
-    let later = stale(&[("comp.addMarker", json!({"time":9,"comment":"C9"}))], set.clone()).await;
+    let later = stale(&[("comp.addMarker", json!({"time":{"seconds": 9},"comment":"C9"}))], set.clone()).await;
     assert!(later.is_ok(), "{later:?}");
     let edited = stale(&[("marker.set", json!({"index":1,"comment":"Theirs"}))], set).await;
     assert_eq!(edited.expect_err("the marker was edited")["error"]["code"], "conflict");

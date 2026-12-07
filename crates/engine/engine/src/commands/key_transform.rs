@@ -40,7 +40,7 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = start.comp(cid).ok_or(EngineError::NoComp)?;
     let fr = comp.frame_rate;
     let ts = f_p(p, "timeScale").unwrap_or(1.0);
-    let toff = f_p(p, "timeOffset").unwrap_or(0.0);
+    let toff = super::tick_p(p, "timeOffset", "keyframe.transform")?.unwrap_or(Tick::ZERO).seconds();
     let vs = f_p(p, "valueScale").unwrap_or(1.0);
     let voff = f_p(p, "valueOffset").unwrap_or(0.0);
     let va = f_p(p, "valueAnchor").unwrap_or(0.0);
@@ -55,7 +55,7 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // Default time anchor: the earliest selected key (comp time).
     let first = sel.iter().filter_map(|k| comp.layer(k.layer).map(|l| l.comp_time(k.time))).min().unwrap_or(Tick::ZERO);
-    let ta = f_p(p, "timeAnchor").map(Tick::from_seconds_f64).unwrap_or(first);
+    let ta = super::tick_p(p, "timeAnchor", "keyframe.transform")?.unwrap_or(first);
     let map_t = |ct: Tick| -> Tick {
         let x = ta.seconds() + (ct.seconds() - ta.seconds()) * ts + toff;
         fr.snap_nearest(Tick::from_seconds_f64(x.max(0.0)))
@@ -115,7 +115,7 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
 /// being auto Bezier.
 fn spatial_tangents(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid, uid) = prop_ref(s, p, "keyframe.setSpatialTangents")?;
-    let t = Tick::from_seconds_f64(f_p(p, "time").ok_or_else(|| bad("keyframe.setSpatialTangents", "missing `time` (layer s)"))?);
+    let t = super::tick_req(p, "time", "keyframe.setSpatialTangents")?;
     let (tin, tout) = (v3(p.get("in")), v3(p.get("out")));
     if tin.is_none() && tout.is_none() {
         return Err(bad("keyframe.setSpatialTangents", "pass `in` and/or `out` [dx, dy, dz?]"));
@@ -158,7 +158,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Transform Keyframes",
             [],
             None,
-            "{timeScale?, timeAnchor? (comp s), timeOffset? (s), valueScale?, valueAnchor?, valueOffset?, dim? | dims?: [d…], merge?, fromStart?: bool (with merge: values are the whole transform since the drag started)}",
+            "{timeScale?, timeAnchor?: ticks|{seconds} (comp time), timeOffset?: ticks|{seconds}, valueScale?, valueAnchor?, valueOffset?, dim? | dims?: [d…], merge?, fromStart?: bool (with merge: values are the whole transform since the drag started)}",
             has_keys,
             transform
         ),
@@ -167,7 +167,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Spatial Tangents",
             [],
             None,
-            "{layer?, path|prop, time (layer s), in?: [dx,dy,dz?], out?, break?, merge?}",
+            "{layer?, path|prop, time: ticks|{seconds} (layer time), in?: [dx,dy,dz?], out?, break?, merge?}",
             has_comp,
             spatial_tangents
         ),

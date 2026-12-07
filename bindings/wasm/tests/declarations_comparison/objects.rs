@@ -28,12 +28,12 @@ fn id(answer: &Value, key: &str) -> u64 {
 /// The fixture `objects.json` names by placeholder; its ids are asserted, not assumed.
 pub(super) fn fixture() -> Vec<u8> {
     let mut d = MotionDocument::create("Fixture.kmotion", 320, 180).unwrap();
-    d.execute("comp.settings", json!({"name":"Main","duration":10,"frameRate":30})).unwrap();
+    d.execute("comp.settings", json!({"name":"Main","duration":{"seconds":10},"frameRate":30})).unwrap();
     let a = id(&d.execute("layer.newSolid", json!({"name":"Solid A","color":"#ff0000"})).unwrap(), "layer");
     let effect = d.execute("effect.apply", json!({"effect":"Gaussian Blur","layers":[a]})).unwrap()["effects"][0].as_u64().unwrap();
     let mask = id(&d.execute("mask.new", json!({"layer":a,"vertices":[[0,0],[100,0],[100,100]],"closed":true})).unwrap(), "mask");
     for (time, value) in [(0, 10), (1, 50), (2, 90)] {
-        d.execute("prop.addKey", json!({"layer":a,"path":"transform/opacity","time":time,"value":value})).unwrap();
+        d.execute("prop.addKey", json!({"layer":a,"path":"transform/opacity","time":{"seconds":time},"value":value})).unwrap();
     }
     let b = id(&d.execute("layer.newText", json!({"text":"Title"})).unwrap(), "layer");
     let n = id(&d.execute("layer.newNull", json!({"name":"Null"})).unwrap(), "layer");
@@ -41,7 +41,7 @@ pub(super) fn fixture() -> Vec<u8> {
     let s = id(&d.execute("layer.newShape", json!({"kind":"rect","name":"Shape"})).unwrap(), "layer");
     let k = id(&d.execute("layer.newCamera", json!({"name":"Camera"})).unwrap(), "layer");
     let g = id(&d.execute("layer.newLight", json!({"name":"Light"})).unwrap(), "layer");
-    d.execute("comp.addMarker", json!({"time":1,"comment":"Beat"})).unwrap();
+    d.execute("comp.addMarker", json!({"time":{"seconds":1},"comment":"Beat"})).unwrap();
     let render = id(&d.execute("renderQueue.add", json!({"comp":COMP})).unwrap(), "id");
     let inner = id(&d.execute("layer.newSolid", json!({"name":"Inner"})).unwrap(), "layer");
     let pre = d.execute("layer.precompose", json!({"layers":[inner],"name":"Pre","mode":"move"})).unwrap();

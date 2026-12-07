@@ -39,13 +39,17 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     let added = run(
         &mut doc,
         "comment.add",
-        json!({ "anchor": { "ids": [layer], "time": 1.5, "label": "Red · 0:00:01:15" }, "body": "Too bright?", "author": "ann", "name": "Ann" }),
+        json!({ "anchor": { "ids": [layer], "time": { "seconds": 1.5 }, "label": "Red · 0:00:01:15" }, "body": "Too bright?", "author": "ann", "name": "Ann" }),
     );
     let (thread, first) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
     let listed = threads(&mut doc);
     assert_eq!(listed.len(), 1);
     let shown = &listed[0];
-    assert_eq!((shown["comp"].as_u64(), shown["layer"].as_u64(), shown["time"].as_f64()), (Some(comp), Some(layer), Some(1.5)), "{shown}");
+    assert_eq!(
+        (shown["comp"].as_u64(), shown["layer"].as_u64(), shown["time"].as_i64()),
+        (Some(comp), Some(layer), Some(381_024_000_000)),
+        "{shown}"
+    );
     assert_eq!(shown["comments"][0]["body"], "Too bright?");
     assert_eq!(shown["comments"][0]["author"], "ann");
     let object = shown["anchor"]["ids"][0].as_str().unwrap().to_owned();
@@ -75,8 +79,8 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     assert_eq!(run(&mut doc, "comment.list", json!({ "resolved": false }))["threads"].as_array().unwrap().len(), 2);
 
     // Moving and deleting; a thread whose layer is gone is orphaned.
-    run(&mut doc, "comment.move", json!({ "id": point["thread"], "anchor": { "page": comp, "point": [30, 30], "time": 2 } }));
-    assert_eq!(threads(&mut doc)[1]["time"], 2.0);
+    run(&mut doc, "comment.move", json!({ "id": point["thread"], "anchor": { "page": comp, "point": [30, 30], "time": { "seconds": 2 } } }));
+    assert_eq!(threads(&mut doc)[1]["time"], json!(508_032_000_000_i64));
     run(&mut doc, "comment.delete", json!({ "id": point["thread"] }));
     assert_eq!(threads(&mut doc).len(), 2);
     run(&mut doc, "edit.delete", json!({ "layers": [layer] }));
@@ -86,7 +90,7 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     for anchor in [
         json!({ "ids": [987_654] }),
         json!({ "page": comp }),
-        json!({ "page": comp, "point": [1, 2], "time": -1 }),
+        json!({ "page": comp, "point": [1, 2], "time": { "seconds": -1 } }),
         json!({ "page": "nowhere", "point": [0, 0] }),
     ] {
         assert!(doc.execute("comment.add", json!({ "anchor": anchor, "body": "x" })).is_err(), "{anchor}");
@@ -154,13 +158,13 @@ fn the_file_keeps_the_threads_and_a_peer_gets_them() {
     let (mut doc, _, layer) = project();
     let since = doc.version().unwrap();
     let snapshot = doc.snapshot().unwrap();
-    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer], "time": 0.5 }, "body": "Saved with the file" }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer], "time": { "seconds": 0.5 } }, "body": "Saved with the file" }));
     let bytes = doc.save(None).unwrap();
     doc.mark_saved();
     assert!(!doc.dirty());
     let mut reopened = MotionDocument::open("Review.kmotion", &bytes).unwrap();
     let listed = threads(&mut reopened);
-    assert_eq!((listed.len(), listed[0]["time"].as_f64()), (1, Some(0.5)));
+    assert_eq!((listed.len(), listed[0]["time"].as_i64()), (1, Some(127_008_000_000)));
     assert_eq!(listed[0]["comments"][0]["body"], "Saved with the file");
     let mut peer = MotionDocument::open_with_replica("Review.kmotion", &[], &snapshot, &[]).unwrap();
     peer.import_changes(&doc.export_changes(&since).unwrap()).unwrap();

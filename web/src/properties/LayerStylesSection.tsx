@@ -23,8 +23,8 @@ export const LAYER_STYLES: ReadonlyArray<readonly [id: string, label: string]> =
 export const DROP_SHADOW = { distance: 20, size: 20, opacity: 100 }
 
 /** Layers that take styles: the ones that draw pixels of their own (not an adjustment layer: the engine's `can_have_styles`). */
-const NO_STYLES = new Set(['Camera', 'Light', 'Null', 'Audio'])
-const takesStyles = (layer: MotionLayer) => !NO_STYLES.has(layer.type) && !layer.switches.adjustment
+const NO_STYLES = new Set(['camera', 'light', 'null'])
+const takesStyles = (layer: MotionLayer) => !NO_STYLES.has(layer.kind) && !layer.switches.adjustment
 
 /**
  * The layer's styles (Layer ▸ Layer Styles): an Add menu with each style it does not have yet; each
@@ -44,7 +44,7 @@ export function LayerStylesSection({ layer, group }: { layer: MotionLayer; group
   const missing = LAYER_STYLES.filter(([id]) => !has.has(id))
   return (
     <Section
-      scope={layer.type}
+      scope={layer.kind}
       id="layerStyles"
       title={applied.length ? `${t('props.layerStyles')} (${applied.length})` : t('props.layerStyles')}
       testId="motion-section-layerStyles"
@@ -88,7 +88,7 @@ export function LayerStylesSection({ layer, group }: { layer: MotionLayer; group
                 <IconButton icon={TrashIcon} label={t('style.remove', { name })} disabled={readOnly} onClick={() => void run('layer.style.remove', { layer: layer.id, style: style.match })} data-testid={`motion-style-remove-${style.match}`} />
               </span>
             )}
-            <PropertyGroup node={style} scope={layer.type} depth={0} byDefault={style.match !== 'blendingOptions'} label={name} key={id} />
+            <PropertyGroup node={style} scope={layer.kind} depth={0} byDefault={style.match !== 'blendingOptions'} label={name} key={id} />
           </div>
         )
       })}

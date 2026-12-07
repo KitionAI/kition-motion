@@ -78,12 +78,13 @@ async fn a_key_move_holds_the_interval_that_can_clamp_its_destination() {
         let (info, _, _) = f.inspect().await;
         let layer = layer_ids(&info)[0];
         for time in [0, 2, 4] {
-            f.ok("run", json!({"steps":[{"command":"prop.addKey","params":{"layer":layer,"path":OPACITY,"time":time,"value":20}}]})).await;
+            f.ok("run", json!({"steps":[{"command":"prop.addKey","params":{"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":20}}]}))
+                .await;
         }
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":if dependent {2.5} else {3.5},"value":30}))]);
+        f.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": if dependent {2.5} else {3.5}},"value":30}))]);
         let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":2,"newTime":3}}]}))
+            .call("run", json!({"basis":basis,"steps":[{"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 2},"newTime":{"seconds": 3}}}]}))
             .await;
         if dependent {
             let error = answer.expect_err("a new neighbour would clamp the requested move");

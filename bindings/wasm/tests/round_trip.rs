@@ -55,7 +55,7 @@ fn saves_and_reopens(mut doc: MotionDocument) -> MotionDocument {
 
 fn new_comp() -> MotionDocument {
     let mut doc = MotionDocument::create("Promo.kmotion", 640, 360).unwrap();
-    run(&mut doc, "comp.settings", json!({ "width": 640, "height": 360, "frameRate": 25, "duration": 4, "background": "#101018" }));
+    run(&mut doc, "comp.settings", json!({ "width": 640, "height": 360, "frameRate": 25, "duration": { "seconds": 4 }, "background": "#101018" }));
     doc
 }
 
@@ -66,7 +66,7 @@ fn layers_and_their_settings_survive_save_and_reopen() {
     let title = layer(&run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Spring fair \u{6625}\u{5b63}", "position": [320, 160], "size": 48, "fill": "#ffffff" }),
+        json!({ "text": "Spring fair \u{6625}\u{5b63}", "position": [320, 160], "fontSize": 48, "fill": "#ffffff" }),
     ));
     let badge = layer(&run(&mut doc, "layer.newShape", json!({ "fill": "#5645d4" })));
     let rig = layer(&run(&mut doc, "layer.newNull", json!({})));
@@ -74,9 +74,9 @@ fn layers_and_their_settings_survive_save_and_reopen() {
     run(&mut doc, "layer.rename", json!({ "layer": rig, "name": "Rig" }));
     run(&mut doc, "layer.setBlendMode", json!({ "layers": [badge], "mode": "screen" }));
     run(&mut doc, "layer.setParent", json!({ "layers": [title], "parent": rig }));
-    run(&mut doc, "layer.timing", json!({ "layers": [badge], "in": 0.5, "out": 3.5 }));
+    run(&mut doc, "layer.timing", json!({ "layers": [badge], "inPoint": { "seconds": 0.5 }, "outPoint": { "seconds": 3.5 } }));
     run(&mut doc, "prop.set", json!({ "layer": title, "path": "text/sourceText", "value": "Spring fair \u{6625}\u{5b63} \u{1f338}" }));
-    run(&mut doc, "comp.addMarker", json!({ "time": 2, "comment": "Logo in" }));
+    run(&mut doc, "comp.addMarker", json!({ "time": { "seconds": 2 }, "comment": "Logo in" }));
 
     let mut reopened = saves_and_reopens(doc);
     let comp = run(&mut reopened, "comp.info", json!({}));
@@ -92,13 +92,13 @@ fn keyframes_eases_and_expressions_survive_save_and_reopen() {
     let mut doc = new_comp();
     let title = layer(&run(&mut doc, "layer.newText", json!({ "text": "Kition", "position": [320, 180], "fontSize": 40, "fill": "#ffffff" })));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 0, "value": 0 }));
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 1, "value": 100 }));
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 100 }));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": 0, "value": [320, 240] }));
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": 1.5, "value": [320, 180] }));
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": { "seconds": 1.5 }, "value": [320, 180] }));
     run(
         &mut doc,
         "keyframe.select",
-        json!({ "keys": [{ "layer": title, "path": "transform/opacity", "time": 0 }, { "layer": title, "path": "transform/opacity", "time": 1 }] }),
+        json!({ "keys": [{ "layer": title, "path": "transform/opacity", "time": 0 }, { "layer": title, "path": "transform/opacity", "time": { "seconds": 1 } }] }),
     );
     run(&mut doc, "keyframe.easyEase", json!({}));
     run(&mut doc, "prop.set", json!({ "layer": title, "path": "transform/rotation", "value": -8 }));
@@ -108,7 +108,7 @@ fn keyframes_eases_and_expressions_survive_save_and_reopen() {
     let opacity = run(&mut reopened, "prop.get", json!({ "layer": title, "path": "transform/opacity" }));
     let keys = opacity["keys"].as_array().unwrap();
     assert_eq!(keys.len(), 2);
-    assert!(keys.iter().all(|key| key["in"] == "Bezier" && key["out"] == "Bezier"), "{opacity}");
+    assert!(keys.iter().all(|key| key["in"] == "bezier" && key["out"] == "bezier"), "{opacity}");
     let scale = run(&mut reopened, "prop.get", json!({ "layer": title, "path": "transform/scale" }));
     assert_eq!(scale["expression"], "[100 + time * 10, 100 + time * 10]");
 }

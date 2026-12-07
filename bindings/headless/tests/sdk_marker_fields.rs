@@ -8,7 +8,7 @@ use serde_json::json;
 async fn layer_marker_operations_hold_consumed_fields_and_preserve_opacity() {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
-    document.execute("layer.addMarker", json!({"layer":layer,"time":2,"comment":"Observed"})).unwrap();
+    document.execute("layer.addMarker", json!({"layer":layer,"time":{"seconds": 2},"comment":"Observed"})).unwrap();
     let bytes = document.save(None).unwrap();
     for command in ["layer.markersLock", "layer.deleteAllMarkers"] {
         for dependent in [true, false] {

@@ -11,22 +11,33 @@ use serde_json::{Value, json};
 const SHOT: f64 = 2.0;
 const BLACK: usize = 3;
 const CARD: usize = 6;
+/// Ticks in a second (`kdm.Tick`): the times the commands take and answer.
+const TICKS: i64 = 254_016_000_000;
+
+/// A time the kit answers in ticks, as seconds.
+fn seconds(time: &Value) -> f64 {
+    time.as_i64().unwrap() as f64 / TICKS as f64
+}
 
 fn source_movie() -> Vec<u8> {
     let mut doc = MotionDocument::create("source.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({"frameRate": 24, "duration": 20})).unwrap();
+    doc.execute("comp.settings", json!({"frameRate": 24, "duration": {"seconds": 20}})).unwrap();
     // Neighbouring shots differ in brightness as well as colour.
     let colours = ["#c0392b", "#9fd3f0", "#2e7d32", "#000000", "#f2c14e", "#4a2a7a", "#f4f4f2", "#7fe0d0", "#8e1d50", "#d8e86a"];
     for (i, colour) in colours.iter().enumerate() {
         let made = doc.execute("layer.newSolid", json!({"name": format!("Shot {i}"), "color": colour})).unwrap();
         let layer = made["layer"].as_u64().or_else(|| made["id"].as_u64()).unwrap();
-        doc.execute("layer.timing", json!({"layers": [layer], "start": 0, "in": i as f64 * SHOT, "out": (i + 1) as f64 * SHOT})).unwrap();
+        doc.execute(
+            "layer.timing",
+            json!({"layers": [layer], "startTime": 0, "inPoint": {"seconds": i as f64 * SHOT}, "outPoint": {"seconds": (i + 1) as f64 * SHOT}}),
+        )
+        .unwrap();
         if i != BLACK && i != CARD {
             // A pattern of its own, so each shot has texture and its own colours.
             let cell = 10. + 6. * i as f64;
             doc.execute(
                 "effect.apply",
-                json!({"layers": [layer], "effect": "ec.generate.checkerboard", "params": {"width": cell, "height": cell, "color": "#ffe6c8", "opacity": 55, "blendingMode": 1}}),
+                json!({"layers": [layer], "effect": "ec.generate.checkerboard", "params": {"width": cell, "height": cell, "color": "#ffe6c8", "opacity": 55, "blendingMode": "normal"}}),
             )
             .unwrap();
         }
@@ -51,19 +62,14 @@ fn workspace() -> &'static std::path::Path {
 }
 
 fn cuts(answer: &Value) -> Vec<(f64, f64, f64)> {
-    answer["cuts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| (c["start"].as_f64().unwrap(), c["duration"].as_f64().unwrap(), c["source"].as_f64().unwrap()))
-        .collect()
+    answer["cuts"].as_array().unwrap().iter().map(|c| (seconds(&c["start"]), seconds(&c["duration"]), seconds(&c["source"]))).collect()
 }
 
 #[test]
 fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
     workspace();
     let mut doc = MotionDocument::create("edit.kmotion", 180, 320).unwrap();
-    doc.execute("comp.settings", json!({"frameRate": 30, "duration": 6})).unwrap();
+    doc.execute("comp.settings", json!({"frameRate": 30, "duration": {"seconds": 6}})).unwrap();
 
     let analysis = doc.execute("footage.analyze", json!({"footage": "source.mp4"})).unwrap();
     assert!(analysis["skipped"]["darkFrames"].as_u64().unwrap() >= 4, "{analysis}");
@@ -71,10 +77,11 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
     let bpm = analysis["music"]["bpm"].as_f64().unwrap();
     assert!((bpm - 120.).abs() < 3., "tempo {bpm}");
 
-    let answer =
-        doc.execute("video.montage", json!({"footage": "source.mp4", "duration": 6, "title": "开场", "captions": ["你的名字是？"]})).unwrap();
-    assert_eq!(doc.execute("comp.info", json!({})).unwrap()["duration"], 6.0);
-    let music = answer["music"]["from"].as_f64().unwrap();
+    let answer = doc
+        .execute("video.montage", json!({"footage": "source.mp4", "duration": {"seconds": 6}, "title": "开场", "captions": ["你的名字是？"]}))
+        .unwrap();
+    assert_eq!(doc.execute("comp.info", json!({})).unwrap()["duration"], json!(6 * TICKS));
+    let music = seconds(&answer["music"]["start"]);
     let pieces = cuts(&answer);
     assert!(pieces.len() >= 3, "{answer}");
     for (start, duration, source) in &pieces {
@@ -95,7 +102,7 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
 
     // The crop covers the vertical frame (no bars) and the music plays throughout.
     for t in [0.2, 1.7, 3.3, 5.5] {
-        doc.execute("time.set", json!({"time": t})).unwrap();
+        doc.execute("time.set", json!({"time": {"seconds": t}})).unwrap();
         let px = doc.render(0., 0., 1., 180, 320).unwrap();
         if let Some(dir) = std::env::var_os("MONTAGE_TEST_FRAMES") {
             image::RgbaImage::from_raw(180, 320, px.clone()).unwrap().save(std::path::Path::new(&dir).join(format!("frame-{t}.png"))).unwrap();
@@ -122,7 +129,8 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
     // Captions and the title are editable text; a second call replaces the edit, faster.
     let layers = |doc: &mut MotionDocument| doc.execute("comp.info", json!({})).unwrap()["layers"].as_array().unwrap().len();
     let before = layers(&mut doc);
-    let faster = doc.execute("video.montage", json!({"file": "source.mp4", "duration": 6, "pace": "fast", "captions": ["换一句"]})).unwrap();
+    let faster =
+        doc.execute("video.montage", json!({"file": "source.mp4", "duration": {"seconds": 6}, "pace": "fast", "captions": ["换一句"]})).unwrap();
     assert!(cuts(&faster).len() > pieces.len(), "fast cuts more often");
     assert!(layers(&mut doc) <= before + cuts(&faster).len());
     let text = serde_json::to_string(&kdm_model::file::decode(&doc.save(None).unwrap()).unwrap()).unwrap();
@@ -135,7 +143,7 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
 fn a_montage_names_what_it_cannot_cut() {
     workspace();
     let mut doc = MotionDocument::create("short.kmotion", 180, 320).unwrap();
-    let error = doc.execute("video.montage", json!({"footage": "source.mp4", "duration": 60})).unwrap_err();
+    let error = doc.execute("video.montage", json!({"footage": "source.mp4", "duration": {"seconds": 60}})).unwrap_err();
     assert!(error.contains("choose a shorter duration") || error.contains("60"), "{error}");
     let error = doc.execute("video.montage", json!({"footage": "missing.mp4"})).unwrap_err();
     assert!(error.contains("import"), "{error}");
@@ -147,7 +155,7 @@ fn analysis_reads_replaced_movie_bytes_at_the_same_workspace_path() {
     let mut edit = MotionDocument::create("edit.kmotion", 64, 64).unwrap();
     let mut sample = |colour| {
         let mut movie = MotionDocument::create("source.kmotion", 64, 64).unwrap();
-        movie.execute("comp.settings", json!({"duration":1,"frameRate":8})).unwrap();
+        movie.execute("comp.settings", json!({"duration":{"seconds":1},"frameRate":8})).unwrap();
         movie.execute("layer.newSolid", json!({"name":"Frame","color":colour})).unwrap();
         std::fs::write(dir.join("same.mp4"), movie.render_movie("source.mp4", &json!({"format":"mp4"})).unwrap()).unwrap();
         edit.execute("footage.analyze", json!({"footage":"same.mp4","full":true})).unwrap()["analysis"].clone()
@@ -174,7 +182,8 @@ fn analysis_reads_replaced_movie_bytes_at_the_same_workspace_path() {
 fn analysis_hands_stable_takes_for_a_montage_to_the_editor() {
     workspace();
     let mut native = MotionDocument::create("native.kmotion", 180, 320).unwrap();
-    let full = native.execute("footage.analyze", json!({"footage": "source.mp4", "full": true, "montageDuration": 6, "comp": 1})).unwrap();
+    let full =
+        native.execute("footage.analyze", json!({"footage": "source.mp4", "full": true, "montageDuration": {"seconds": 6}, "comp": 1})).unwrap();
     let stable = &full["analysis"]["stable"];
     assert_eq!(stable["duration"], 6.0, "{stable}");
     let visible = stable["visible"].as_f64().unwrap();
@@ -183,7 +192,7 @@ fn analysis_hands_stable_takes_for_a_montage_to_the_editor() {
 
     let montage = |analysis: Option<&Value>| {
         let mut doc = MotionDocument::create("edit.kmotion", 180, 320).unwrap();
-        let mut params = json!({"footage": "source.mp4", "duration": 6});
+        let mut params = json!({"footage": "source.mp4", "duration": {"seconds": 6}});
         if let Some(analysis) = analysis {
             params["analysis"] = analysis.clone();
         }

@@ -54,7 +54,7 @@ fn cases(comp: u64) -> Vec<Case<'static>> {
                 cases.push(Case {
                     row,
                     scope: "classic/duration".to_owned(),
-                    params: json!({"comp":comp,"duration":2}),
+                    params: json!({"comp":comp,"duration":{"seconds":2}}),
                     required: premise(json!(comp), &["comp.attrs.duration", "comp.attrs.workArea", "comp.attrs.frameRate", "comp.attrs.renderer"]),
                 });
             } else if row.command == "comp.setSwitch" {

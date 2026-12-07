@@ -5,7 +5,7 @@
 // read-only. A person's mouse and keys only; the results are read from the page, the engine
 // (ai.inspect, read-only queries) and the host's files.
 // node tests/viewer.mjs [chromium|webkit] [segment…]   (segments: open, play, panels, timeline, edit)
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const SHAPE = 27
 const TEXT = 73
@@ -23,7 +23,7 @@ const version = () => page.evaluate((name) => window.devHost.files.get(name)?.ve
 const fileNames = () => page.evaluate(() => [...window.devHost.files.keys()].sort().join(' '))
 /** Whether the host was ever told the document changed (dirty) since the viewer opened it. */
 const everDirty = () => page.evaluate(() => window.devHost.changes.some((change) => change.dirty))
-const time = async () => (await h.details()).time
+const time = async () => secs((await h.details()).time)
 const tagOf = (testId) => kit.getByTestId(testId).evaluate((element) => element.tagName)
 /** Whether the shell's "this document is view only" notice (a refused command) is anywhere on the page; the frame's own badge says 仅查看. */
 const refused = async () => `${await kit.locator('body').innerText()} ${await page.locator('#status').innerText()}`.includes('此文档仅供查看')
@@ -74,7 +74,7 @@ const SEGMENTS = [
     // A press on the ruler scrubs.
     const ruler = await kit.getByTestId('motion-ruler').boundingBox()
     await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + ruler.height / 2)
-    const duration = (await h.details()).comp.duration
+    const duration = secs((await h.details()).comp.duration)
     h.step('a press on the ruler moves the time there', await h.until(async () => Math.abs((await time()) - duration / 2) < duration / 10), `${await time()} of ${duration}`)
     // Space plays and stops too.
     await h.focusEditor()

@@ -4,6 +4,7 @@ import { timecode, type MotionLayer } from '../motion'
 import { labelHex } from '../labels'
 import { snapIn, useTimeline } from './context'
 import { leftOf, secondsFor } from './view'
+import { ticks } from '../ticks'
 
 /** What a press on a bar does: move the layer, or trim its in or out point. */
 type Grip = 'move' | 'in' | 'out'
@@ -83,9 +84,9 @@ export function LayerBar({ layer, shift, onShift }: { layer: MotionLayer; shift:
     const next = dragged(current, event.clientX - current.x)
     if (current.grip === 'move') {
       const delta = next.in - layer.in
-      if (Math.abs(delta) > 1e-9) void run('layer.timing', { layers: current.layers, delta })
-    } else if (current.grip === 'in' && Math.abs(next.in - layer.in) > 1e-9) void run('layer.timing', { layers: [layer.id], in: next.in })
-    else if (current.grip === 'out' && Math.abs(next.out - layer.out) > 1e-9) void run('layer.timing', { layers: [layer.id], out: next.out })
+      if (Math.abs(delta) > 1e-9) void run('layer.timing', { layers: current.layers, delta: ticks(delta) })
+    } else if (current.grip === 'in' && Math.abs(next.in - layer.in) > 1e-9) void run('layer.timing', { layers: [layer.id], inPoint: ticks(next.in) })
+    else if (current.grip === 'out' && Math.abs(next.out - layer.out) > 1e-9) void run('layer.timing', { layers: [layer.id], outPoint: ticks(next.out) })
   }
 
   const fps = info.comp?.fps ?? 30

@@ -135,7 +135,7 @@ fn output_to_ends_in_the_format_extension_once() {
         assert_eq!((om.format, om.output.as_str()), (want, path), "{format} → {out}");
         assert!(r["outputPath"].as_str().unwrap().ends_with(&path[5..]), "{r}");
     }
-    s.execute("comp.new", json!({"name": "Comp 2.mov", "width": 64, "height": 36, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Comp 2.mov", "width": 64, "height": 36, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     for (format, name) in [("prores", "Comp 2.mov"), ("h264", "Comp 2.mov.mp4"), ("png", "Comp 2.mov_[#####].png")] {
         let a = s.execute("renderQueue.add", json!({"format": format})).unwrap();
         let path = a["outputPath"].as_str().unwrap();

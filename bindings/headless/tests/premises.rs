@@ -22,7 +22,7 @@ fn keys(layer: u64) -> Value {
     Value::Array(
         [1.0, 2.0, 3.0, 4.0]
             .iter()
-            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": t, "value": t * 10.0 } }))
+            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": t}, "value": t * 10.0 } }))
             .collect(),
     )
 }
@@ -54,8 +54,8 @@ async fn a_key_at_a_time_is_held_by_its_time() {
         let mine = layer_ids(&info)[2];
         f.ok("run", json!({ "steps": keys(mine) })).await;
         let (_, _, basis) = f.inspect().await;
-        let value = ("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": 2.0, "value": 25 }));
-        let before = ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": 1.5, "value": 15 }));
+        let value = ("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 2.0}, "value": 25 }));
+        let before = ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 15 }));
         match change {
             "its value, then a key before" => {
                 f.colleague(&[value]);
@@ -69,7 +69,7 @@ async fn a_key_at_a_time_is_held_by_its_time() {
                 f.colleague(&[before]);
             }
             _ => {
-                f.colleague(&[("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": 3.5, "value": 35 }))]);
+                f.colleague(&[("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 3.5}, "value": 35 }))]);
             }
         }
         let answer = f.call("run", json!({ "basis": basis, "steps": [key_at_2(mine)] })).await;
@@ -298,14 +298,14 @@ async fn a_comp_marker_edit_needs_the_comp_markers() {
         for change in ["comment", "another item"] {
             let f = Fixture::new(LAYERS);
             let (_, comp, _) = f.inspect().await;
-            f.colleague(&[("marker.set", json!({ "new": true, "time": 1.0, "comment": "first" }))]);
+            f.colleague(&[("marker.set", json!({ "new": true, "time": {"seconds": 1.0}, "comment": "first" }))]);
             let (_, _, basis) = f.inspect().await;
             f.colleague(&[match change {
-                "comment" => ("marker.set", json!({ "at": 1.0, "comment": "theirs" })),
+                "comment" => ("marker.set", json!({ "at": {"seconds": 1.0}, "comment": "theirs" })),
                 _ => ("project.rename", json!({ "item": "L0", "name": "Elsewhere" })),
             }]);
             let step = match by {
-                "at" => json!({ "command": "marker.set", "params": { "at": 1.0, "comment": "mine" } }),
+                "at" => json!({ "command": "marker.set", "params": { "at": {"seconds": 1.0}, "comment": "mine" } }),
                 _ => json!({ "command": "marker.set", "params": { "index": 0, "comment": "mine" } }),
             };
             let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;

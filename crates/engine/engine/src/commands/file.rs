@@ -518,8 +518,12 @@ pub(crate) fn import_psd_comp(s: &mut Session, path: &str, bytes: Vec<u8>, retai
     let psd = kition_motion_psd::Psd::parse(bytes).map_err(|e| EngineError::Other(e.to_string()))?;
     let name = std::path::Path::new(path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "PSD".into());
     let rate = kition_motion_time::FrameRate::FPS_29_97;
-    let secs = if s.prefs.import.still_footage == "seconds" { s.prefs.import.still_seconds } else { 10.0 };
-    let duration = rate.snap_nearest(kition_motion_time::Tick::from_seconds_f64(secs));
+    let still = if s.prefs.import.still_footage == "seconds" {
+        s.prefs.import.still_duration
+    } else {
+        kition_motion_time::Tick(10 * kition_motion_time::TICKS_PER_SECOND)
+    };
+    let duration = rate.snap_nearest(still);
     let r = s.edit("Import", None, |proj, st| {
         let r = crate::psd_import::import(proj, &psd, path, &name, retain, rate, duration);
         st.project_selection = vec![r.comp];
@@ -538,8 +542,12 @@ fn import_vector_comp(s: &mut Session, path: &str, bytes: &[u8], page: u32) -> R
         name = format!("{name} (Page {})", page + 1);
     }
     let rate = kition_motion_time::FrameRate::FPS_29_97;
-    let secs = if s.prefs.import.still_footage == "seconds" { s.prefs.import.still_seconds } else { 10.0 };
-    let duration = rate.snap_nearest(kition_motion_time::Tick::from_seconds_f64(secs));
+    let still = if s.prefs.import.still_footage == "seconds" {
+        s.prefs.import.still_duration
+    } else {
+        kition_motion_time::Tick(10 * kition_motion_time::TICKS_PER_SECOND)
+    };
+    let duration = rate.snap_nearest(still);
     let (comp, folder, items) = s.edit("Import", None, |proj, st| {
         let r = crate::vector::import_vector_comp(proj, path, bytes, &name, page, rate, duration).map_err(EngineError::Other)?;
         st.project_selection = vec![r.0];
@@ -745,7 +753,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["File", "Import"],
             Some("Cmd+I"),
-            "{path: [string] (files or folders: one, or a list), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
+            "{path: [string] (files or folders: one, or a list), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?: ticks|{seconds}, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
             always,
             import_cmd
         ),

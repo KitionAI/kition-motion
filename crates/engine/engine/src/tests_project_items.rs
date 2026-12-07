@@ -8,7 +8,7 @@ use crate::Session;
 #[test]
 fn move_into_folder_rename_label_comment_with_undo() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "A", "width": 64, "height": 64, "frameRate": 24, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "A", "width": 64, "height": 64, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
     let comp = s.active_comp_id().unwrap();
     let f = ItemId(s.execute("project.newFolder", json!({"name": "Shots"})).unwrap()["item"].as_u64().unwrap());
     let g = ItemId(s.execute("project.newFolder", json!({"name": "Inner", "parent": f.0})).unwrap()["item"].as_u64().unwrap());
@@ -43,10 +43,10 @@ fn move_into_folder_rename_label_comment_with_undo() {
 #[test]
 fn delete_and_duplicate_items() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Inner", "width": 64, "height": 64, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Inner", "width": 64, "height": 64, "duration": {"seconds": 1}})).unwrap();
     let inner = s.active_comp_id().unwrap();
     s.execute("layer.newNull", json!({})).unwrap();
-    s.execute("comp.new", json!({"name": "Outer", "width": 64, "height": 64, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Outer", "width": 64, "height": 64, "duration": {"seconds": 1}})).unwrap();
     let outer = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"item": inner.0})).unwrap();
     s.execute("renderQueue.add", json!({"comp": inner.0})).unwrap();
@@ -79,8 +79,9 @@ fn new_layers_take_their_items_label() {
     use crate::color::Label;
     use kition_motion_project::{Footage, FootageKind, ItemKind};
     let mut s = Session::default();
-    let inner = s.execute("comp.new", json!({"name": "Inner", "width": 64, "height": 64, "duration": 1})).unwrap()["comp"].as_u64().unwrap();
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "duration": 1})).unwrap();
+    let inner =
+        s.execute("comp.new", json!({"name": "Inner", "width": 64, "height": 64, "duration": {"seconds": 1}})).unwrap()["comp"].as_u64().unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "duration": {"seconds": 1}})).unwrap();
     s.execute("file.importPlaceholder", json!({"name": "Clip"})).unwrap();
     let clip = s.state.project_selection[0].0;
     let model = std::sync::Arc::make_mut(&mut s.project)
@@ -108,7 +109,7 @@ fn new_layers_take_their_items_label() {
 #[test]
 fn property_group_edits() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 64, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 64, "duration": {"seconds": 1}})).unwrap();
     let l = s.execute("layer.newSolid", json!({})).unwrap()["layer"].as_u64().unwrap();
     let a = s.execute("effect.apply", json!({"layer": l, "effect": "Gaussian Blur"})).unwrap()["effects"][0].as_u64().unwrap();
     let b = s.execute("effect.apply", json!({"layer": l, "effect": "Invert"})).unwrap()["effects"][0].as_u64().unwrap();
@@ -135,7 +136,7 @@ fn property_group_edits() {
 #[test]
 fn delete_removes_selected_groups_not_their_layer() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 64, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 64, "duration": {"seconds": 1}})).unwrap();
     let t = s.execute("layer.newText", json!({"text": "ABCD"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.addTextAnimator", json!({"layer": t, "properties": ["tracking"]})).unwrap();
     let sh = s.execute("layer.newShape", json!({"kind": "star"})).unwrap()["layer"].as_u64().unwrap();

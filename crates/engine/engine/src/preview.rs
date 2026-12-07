@@ -155,9 +155,9 @@ pub struct PreviewPreset {
     /// Render the whole range before playing it.
     pub cache_before_playback: bool,
     pub range: PreviewRange,
-    /// Play Around Current Time: seconds before and after the current time.
-    pub pre_roll: f64,
-    pub post_roll: f64,
+    /// Play Around Current Time: the time before and after the current time (ticks).
+    pub pre_roll: Tick,
+    pub post_roll: Tick,
     pub play_from: PlayFrom,
     /// Frames per second; `None` = Auto (the comp's rate).
     pub frame_rate: Option<f64>,
@@ -186,8 +186,8 @@ impl Default for PreviewPreset {
             loop_: true,
             cache_before_playback: false,
             range: PreviewRange::WorkAreaExtended,
-            pre_roll: 2.0,
-            post_roll: 2.0,
+            pre_roll: Tick(2 * kition_motion_time::TICKS_PER_SECOND),
+            post_roll: Tick(2 * kition_motion_time::TICKS_PER_SECOND),
             play_from: PlayFrom::CurrentTime,
             frame_rate: None,
             skip: 0,
@@ -220,8 +220,9 @@ impl PreviewPreset {
     }
 
     fn normalize(&mut self) {
-        self.pre_roll = if self.pre_roll.is_finite() { self.pre_roll.clamp(0.0, 3600.0) } else { 2.0 };
-        self.post_roll = if self.post_roll.is_finite() { self.post_roll.clamp(0.0, 3600.0) } else { 2.0 };
+        let hour = Tick(3600 * kition_motion_time::TICKS_PER_SECOND);
+        self.pre_roll = self.pre_roll.clamp(Tick::ZERO, hour);
+        self.post_roll = self.post_roll.clamp(Tick::ZERO, hour);
         self.frame_rate = self.frame_rate.filter(|r| r.is_finite() && *r > 0.0).map(|r| r.clamp(0.01, 999.0));
         self.skip = self.skip.min(99);
         self.custom_resolution = self.custom_resolution.clamp(1, 40);
@@ -342,8 +343,8 @@ pub fn plan(p: &PreviewPreset, comp: &Comp, now: Tick) -> PreviewPlan {
         PreviewRange::WorkAreaExtended => (wa.min(cur), wb.max(cur)),
         PreviewRange::EntireDuration => (0, last),
         PreviewRange::AroundCurrentTime => {
-            let pre = (p.pre_roll * fr.as_f64()).round() as i64;
-            let post = (p.post_roll * fr.as_f64()).round() as i64;
+            let pre = (p.pre_roll.seconds() * fr.as_f64()).round() as i64;
+            let post = (p.post_roll.seconds() * fr.as_f64()).round() as i64;
             ((cur - pre).max(0), (cur + post).min(last))
         }
     };
@@ -442,7 +443,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Change Preview Settings",
             [],
             None,
-            "{shortcut?, current?: shortcut shown in the panel, reset?: bool, values?: {…}, includeVideo?, includeAudio?, includeOverlays?, includeLayerControls?, loop?, cacheBeforePlayback?, range?: workArea|workAreaExtended|entireDuration|aroundCurrentTime, preRoll?, postRoll?: seconds, playFrom?: rangeStart|currentTime, frameRate?: fps|\"auto\", skip?, resolution?: auto|full|half|third|quarter|custom, customResolution?, fullScreen?, playCachedFrames?, moveTimeToPreviewTime?}",
+            "{shortcut?, current?: shortcut shown in the panel, reset?: bool, values?: {…}, includeVideo?, includeAudio?, includeOverlays?, includeLayerControls?, loop?, cacheBeforePlayback?, range?: workArea|workAreaExtended|entireDuration|aroundCurrentTime, preRoll?: ticks, postRoll?: ticks, playFrom?: rangeStart|currentTime, frameRate?: fps|\"auto\", skip?, resolution?: auto|full|half|third|quarter|custom, customResolution?, fullScreen?, playCachedFrames?, moveTimeToPreviewTime?}",
             always,
             set
         ),
@@ -456,7 +457,7 @@ mod tests {
 
     fn comp_session() -> Session {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "C", "width": 320, "height": 180, "frameRate": 24, "duration": 10})).unwrap();
+        s.execute("comp.new", json!({"name": "C", "width": 320, "height": 180, "frameRate": 24, "duration": {"seconds": 10}})).unwrap();
         s
     }
 
@@ -481,8 +482,8 @@ mod tests {
         let pl = plan(&p, &c, at(5.0));
         assert_eq!((pl.start, pl.end, pl.first), (0, 239, 120));
         p.range = PreviewRange::AroundCurrentTime;
-        p.pre_roll = 1.0;
-        p.post_roll = 0.5;
+        p.pre_roll = Tick::from_seconds_f64(1.0);
+        p.post_roll = Tick::from_seconds_f64(0.5);
         let pl = plan(&p, &c, at(5.0));
         assert_eq!((pl.start, pl.end, pl.first), (96, 132, 120));
         // Pre-roll clamps at the comp start.

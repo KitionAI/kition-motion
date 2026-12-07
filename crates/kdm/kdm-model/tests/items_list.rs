@@ -68,7 +68,7 @@ fn full_demo() -> common::Demo {
                 id: 9001,
                 name: "Note".into(),
                 kind: kition_motion_project::template_props::EgKind::Comment { text: "hi".into() },
-                as_type: None,
+                control_kind: None,
             }],
         });
     }

@@ -33,24 +33,26 @@ fn max_diff(a: &Image, b: &Image) -> f32 {
 /// (with its own motion blur switch), and Pre's shutter is closed (0°).
 fn scene(collapse: bool, inner_move: bool) -> (Session, u64) {
     let mut s = Session::default();
-    let pre = id(&s.execute("comp.new", json!({"name": "Pre", "width": W, "height": H, "frameRate": 24, "duration": 2})).unwrap(), "comp");
+    let pre =
+        id(&s.execute("comp.new", json!({"name": "Pre", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 2}})).unwrap(), "comp");
     let sq = id(&s.execute("layer.newSolid", json!({"name": "Square", "color": "#ffffff", "width": 20, "height": 20})).unwrap(), "layer");
     if inner_move {
         s.execute("comp.settings", json!({"shutterAngle": 0})).unwrap();
         s.execute("comp.setSwitch", json!({"switch": "motionBlur", "value": true})).unwrap();
         s.execute("layer.setSwitch", json!({"layers": [sq], "switch": "motionBlur", "value": true})).unwrap();
         for (t, x) in [(0.0, -160.0), (1.0, 320.0)] {
-            s.execute("prop.addKey", json!({"layer": sq, "path": "transform/position", "time": t, "value": [x, 45.0]})).unwrap();
+            s.execute("prop.addKey", json!({"layer": sq, "path": "transform/position", "time": {"seconds": t}, "value": [x, 45.0]})).unwrap();
         }
     }
-    let main = id(&s.execute("comp.new", json!({"name": "Main", "width": W, "height": H, "frameRate": 24, "duration": 2})).unwrap(), "comp");
+    let main =
+        id(&s.execute("comp.new", json!({"name": "Main", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 2}})).unwrap(), "comp");
     s.execute("comp.setSwitch", json!({"switch": "motionBlur", "value": true})).unwrap();
     let l = id(&s.execute("layer.addItem", json!({"item": pre})).unwrap(), "layer");
     s.execute("layer.setSwitch", json!({"layers": [l], "switch": "motionBlur", "value": true})).unwrap();
     s.execute("layer.setSwitch", json!({"layers": [l], "switch": "collapse", "value": collapse})).unwrap();
     if !inner_move {
         for (t, x) in [(0.0, -160.0), (1.0, 320.0)] {
-            s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": t, "value": [x, 45.0]})).unwrap();
+            s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": {"seconds": t}, "value": [x, 45.0]})).unwrap();
         }
     }
     (s, main)
@@ -87,7 +89,8 @@ fn collapsed_layers_use_the_containing_comps_shutter() {
 fn animated_shape_content_is_motion_blurred() {
     let shape = |content: bool, blur: bool| {
         let mut s = Session::default();
-        let c = id(&s.execute("comp.new", json!({"name": "S", "width": W, "height": H, "frameRate": 24, "duration": 2})).unwrap(), "comp");
+        let c =
+            id(&s.execute("comp.new", json!({"name": "S", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 2}})).unwrap(), "comp");
         s.execute("comp.setSwitch", json!({"switch": "motionBlur", "value": true})).unwrap();
         let l =
             id(&s.execute("layer.newShape", json!({"kind": "rect", "size": [20, 20], "fill": "#ffffff", "position": [80, 45]})).unwrap(), "layer");
@@ -107,7 +110,7 @@ fn animated_shape_content_is_motion_blurred() {
         for (t, dx) in [(0.0, -240.0), (1.0, 240.0)] {
             let mut p = target.clone();
             p["layer"] = json!(l);
-            p["time"] = json!(t);
+            p["time"] = json!({"seconds": t});
             p["value"] = json!([base[0] + dx, base[1]]);
             s.execute("prop.addKey", p).unwrap();
         }

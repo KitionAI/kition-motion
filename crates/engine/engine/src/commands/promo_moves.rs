@@ -121,10 +121,8 @@ fn seed_p(p: &Value, cmd: &str) -> Result<u64> {
 fn shake(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "layer.shake";
     let (cid, lid, cam) = target(s, p, C)?;
-    let hit = match p.get("frame") {
-        None | Some(Value::Null) => s.time_of(cid).seconds(),
-        Some(v) => v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(C, "`frame` must be comp seconds"))?,
-    };
+    let hit_at = super::tick_p(p, "time", C)?.unwrap_or_else(|| s.time_of(cid));
+    let hit = hit_at.seconds();
     let amp = pos(p, "amplitude", 14.0, C)?;
     let rot = pos(p, "rotation", 1.5, C)?;
     let decay = pos(p, "decay", 6.0, C)?;
@@ -155,7 +153,7 @@ fn shake(s: &mut Session, p: &Value) -> Result<Value> {
     );
     let done =
         apply(s, cid, lid, cam, "Shake", &format!("Shake (layer.shake): {amp} px, {rot}°, decay {decay}/s, {freq} Hz"), &body, ["dx", "dy"], "dr")?;
-    Ok(json!({"layer": lid.0, "camera": cam, "frame": hit, "props": done}))
+    Ok(json!({"layer": lid.0, "camera": cam, "time": hit_at.0, "props": done}))
 }
 
 // ---------------------------------------------------------------- handheld
@@ -164,31 +162,35 @@ fn handheld(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "layer.handheld";
     let (cid, lid, cam) = target(s, p, C)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let start = num(p, "start", 0.0, C)?;
-    let end = num(p, "end", comp.duration.seconds(), C)?;
+    let start_at = super::tick_p(p, "start", C)?.unwrap_or(Tick::ZERO);
+    let end_at = super::tick_p(p, "end", C)?.unwrap_or(comp.duration);
+    if start_at < Tick::ZERO {
+        return Err(bad(C, "`start` must be 0 or later"));
+    }
+    let (start, end) = (start_at.seconds(), end_at.seconds());
     if end <= start {
         return Err(bad(C, "`end` must be after `start`"));
     }
     let amount = pos(p, "amount", 6.0, C)?;
     let rot = pos(p, "rotation", 0.4, C)?;
-    let ramp = pos(p, "ramp", 0.4, C)?.max(0.001);
+    let ramp = super::tick_p(p, "ramp", C)?.map_or(0.4, Tick::seconds).max(0.001);
     let seed = seed_p(p, C)?;
-    let mut holds = vec![];
+    let mut holds: Vec<[Tick; 2]> = vec![];
     match p.get("holds") {
         None | Some(Value::Null) => {}
         Some(Value::Array(a)) => {
             for h in a {
-                match h.as_array().map(|v| v.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>()) {
-                    Some(Some(v)) if v.len() == 2 && v.iter().all(|x| x.is_finite()) && v[1] >= v[0] => holds.push([v[0], v[1]]),
-                    _ => return Err(bad(C, "`holds`: [[from, to], …] comp seconds, from ≤ to")),
+                match h.as_array().map(|v| v.iter().map(|t| super::tick_of(t).ok()).collect::<Option<Vec<Tick>>>()) {
+                    Some(Some(v)) if v.len() == 2 && v[1] >= v[0] => holds.push([v[0], v[1]]),
+                    _ => return Err(bad(C, "`holds`: [[start, end], …] comp time (ticks or {\"seconds\": x}), start ≤ end")),
                 }
             }
         }
-        Some(_) => return Err(bad(C, "`holds`: [[from, to], …] comp seconds")),
+        Some(_) => return Err(bad(C, "`holds`: [[start, end], …] comp time")),
     }
     let ph = phases(seed, 6);
     let ph = |i: usize| js(ph.get(i).copied().unwrap_or(0.0));
-    let hs: Vec<String> = holds.iter().map(|h| format!("[{}, {}]", js(h[0]), js(h[1]))).collect();
+    let hs: Vec<String> = holds.iter().map(|h| format!("[{}, {}]", js(h[0].seconds()), js(h[1].seconds()))).collect();
     let body = format!(
         "  // Handheld float {start}–{end} s (seed {seed}): two slow sines per axis; exactly zero inside the holds.\n\
   function ss(x) {{ x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); }}\n\
@@ -217,7 +219,8 @@ fn handheld(s: &mut Session, p: &Value) -> Result<Value> {
         ph(5)
     );
     let done = apply(s, cid, lid, cam, "Handheld", &format!("Handheld (layer.handheld): {amount} px, {rot}°"), &body, ["dx", "dy"], "dr")?;
-    Ok(json!({"layer": lid.0, "camera": cam, "start": start, "end": end, "holds": holds, "props": done}))
+    let holds: Vec<[i64; 2]> = holds.iter().map(|h| [h[0].0, h[1].0]).collect();
+    Ok(json!({"layer": lid.0, "camera": cam, "start": start_at.0, "end": end_at.0, "holds": holds, "props": done}))
 }
 
 // ---------------------------------------------------------------- hop
@@ -283,7 +286,7 @@ fn hop(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(())
     })?;
     let settled = land + pe::frames(&comp, ring);
-    Ok(json!({"layer": lid.0, "land": land.seconds(), "end": settled.seconds()}))
+    Ok(json!({"layer": lid.0, "land": land.0, "end": settled.0}))
 }
 
 // ---------------------------------------------------------------- gather
@@ -347,7 +350,7 @@ fn gather(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(())
     })?;
     let end = start + pe::frames(&comp, stagger * (n.saturating_sub(1)) as f64 + frames);
-    Ok(json!({"layers": layers.iter().map(|l| l.0).collect::<Vec<_>>(), "center": centre, "radius": radius, "end": end.seconds()}))
+    Ok(json!({"layers": layers.iter().map(|l| l.0).collect::<Vec<_>>(), "center": centre, "radius": radius, "end": end.0}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -357,7 +360,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shake",
             [],
             None,
-            "{comp?, layer?: json (layer id, name or #n; a camera layer shakes its position and point of interest), camera?: json (a camera layer, or true for the comp's top camera), frame?: seconds (comp time of the hit; zero before it; default the current time), amplitude?: px (default 14), rotation?: degrees (default 1.5), decay?: number (per second: falls off as exp(-decay t), default 6), frequency?: Hz (default 12), seed?: integer (default 1)}",
+            "{comp?, layer?: json (layer id, name or #n; a camera layer shakes its position and point of interest), camera?: json (a camera layer, or true for the comp's top camera), time?: ticks|{seconds} (comp time of the hit; zero before it; default the current time), amplitude?: px (default 14), rotation?: degrees (default 1.5), decay?: number (per second: falls off as exp(-decay t), default 6), frequency?: Hz (default 12), seed?: integer (default 1)}",
             has_comp,
             shake
         ),
@@ -366,7 +369,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Handheld",
             [],
             None,
-            "{comp?, layer?: json (layer id, name or #n), camera?: json (a camera layer, or true for the comp's top camera), start?: seconds (comp time, default 0), end?: seconds (default the comp's end), amount?: px (default 6), rotation?: degrees (default 0.4), ramp?: seconds (ease in and out of the float and of each hold, default 0.4), holds?: [[seconds, seconds]] (comp time ranges where the float is exactly zero), seed?: integer (default 1)}",
+            "{comp?, layer?: json (layer id, name or #n), camera?: json (a camera layer, or true for the comp's top camera), start?: ticks|{seconds} (comp time, default 0), end?: ticks|{seconds} (default the comp's end), amount?: px (default 6), rotation?: degrees (default 0.4), ramp?: ticks|{seconds} (ease in and out of the float and of each hold, default 0.4 s), holds?: [[start, end]] (comp time ranges, ticks|{seconds}, where the float is exactly zero), seed?: integer (default 1)}",
             has_comp,
             handheld
         ),
@@ -375,7 +378,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Hop",
             [],
             None,
-            "{comp?, layer?: json (layer id, name or #n), to: [x, y] (landing position, in the layer's position space: comp px when unparented), start?: seconds (comp time; default the current time), frames?: number (the flight, default 18), height?: px (apex above the straight line, default 160), squash?: number (landing squash, 0.25 = 125 % wide / 75 % tall), stretch?: number (stretch along the flight, default 0.4 × squash), ringFrames?: number (damped ring-out after landing, default 16), motionBlur?: boolean (default true)}",
+            "{comp?, layer?: json (layer id, name or #n), to: [x, y] (landing position, in the layer's position space: comp px when unparented), start?: ticks|{seconds} (comp time; default the current time), frames?: number (the flight, default 18), height?: px (apex above the straight line, default 160), squash?: number (landing squash, 0.25 = 125 % wide / 75 % tall), stretch?: number (stretch along the flight, default 0.4 × squash), ringFrames?: number (damped ring-out after landing, default 16), motionBlur?: boolean (default true)}",
             has_comp,
             hop
         ),
@@ -384,7 +387,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Gather",
             [],
             None,
-            "{comp?, layers: [json] (layer ids, names or #n; slot order around the ring from the top, clockwise), start?: seconds (comp time; default the current time), frames?: number (each layer's flight, default 30), center?: [x, y] (comp px, default the comp centre), radius?: px (default 120), stagger?: number (frames between layers, default 2), arc?: degrees (how far each spirals around, default 90; negative turns the other way), ease?: json (curve name or [x1, y1, x2, y2], default out), motionBlur?: boolean (default true)}",
+            "{comp?, layers: [json] (layer ids, names or #n; slot order around the ring from the top, clockwise), start?: ticks|{seconds} (comp time; default the current time), frames?: number (each layer's flight, default 30), center?: [x, y] (comp px, default the comp centre), radius?: px (default 120), stagger?: number (frames between layers, default 2), arc?: degrees (how far each spirals around, default 90; negative turns the other way), ease?: json (curve name or [x1, y1, x2, y2], default out), motionBlur?: boolean (default true)}",
             has_comp,
             gather
         ),

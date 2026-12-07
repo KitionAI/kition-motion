@@ -9,46 +9,50 @@ use crate::{Event, Session};
 #[test]
 fn font_and_scale_controls_override_per_instance() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Title", "width": 64, "height": 64, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Title", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     let title = s.active_comp_id().unwrap();
     let text = s.execute("layer.newText", json!({"text": "Hello"})).unwrap()["layer"].as_u64().unwrap();
     // Source Text: as text and as font; Scale as one slider.
     let t = s.execute("templateProps.addProperty", json!({"layer": text, "path": "text/sourceText"})).unwrap()["controls"][0].as_u64().unwrap();
-    let f = s.execute("templateProps.addProperty", json!({"layer": text, "path": "text/sourceText", "as": "font"})).unwrap()["controls"][0]
+    let f = s.execute("templateProps.addProperty", json!({"layer": text, "path": "text/sourceText", "controlKind": "font"})).unwrap()["controls"][0]
         .as_u64()
         .unwrap();
-    let sc = s.execute("templateProps.addProperty", json!({"layer": text, "path": "transform/scale", "as": "scale"})).unwrap()["controls"][0]
-        .as_u64()
-        .unwrap();
+    let sc = s.execute("templateProps.addProperty", json!({"layer": text, "path": "transform/scale", "controlKind": "scale"})).unwrap()["controls"]
+        [0]
+    .as_u64()
+    .unwrap();
     // Adding the same font control again adds nothing with `mirror: false` (else a mirror of
     // it); opacity can't be a font.
     assert!(
-        s.execute("templateProps.addProperty", json!({"layer": text, "path": "text/sourceText", "as": "font", "mirror": false})).unwrap()["controls"]
+        s.execute("templateProps.addProperty", json!({"layer": text, "path": "text/sourceText", "controlKind": "font", "mirror": false})).unwrap()["controls"]
             .as_array()
             .unwrap()
             .is_empty()
     );
-    let m = s.execute("templateProps.addProperty", json!({"layer": text, "path": "text/sourceText", "as": "font"})).unwrap();
+    let m = s.execute("templateProps.addProperty", json!({"layer": text, "path": "text/sourceText", "controlKind": "font"})).unwrap();
     assert_eq!(m["mirrors"].as_array().unwrap().len(), 1);
     let ml = s.execute("templateProps.list", json!({})).unwrap();
     let mirror = ml["controls"].as_array().unwrap().iter().find(|c| c["kind"] == "mirror").unwrap().clone();
-    assert_eq!((mirror["of"].as_u64(), mirror["type"].as_str()), (Some(f), Some("font")));
+    assert_eq!((mirror["of"].as_u64(), mirror["controlKind"].as_str()), (Some(f), Some("font")));
     s.execute("edit.undo", json!({})).unwrap();
-    assert!(s.execute("templateProps.addProperty", json!({"layer": text, "path": "transform/opacity", "as": "font"})).is_err());
-    assert_eq!(s.execute("templateProps.canAdd", json!({"layer": text, "path": "transform/opacity", "as": "font"})).unwrap()["ok"], false);
-    assert_eq!(s.execute("templateProps.canAdd", json!({"layer": text, "path": "transform/scale", "as": "scale"})).unwrap()["type"], "scale");
+    assert!(s.execute("templateProps.addProperty", json!({"layer": text, "path": "transform/opacity", "controlKind": "font"})).is_err());
+    assert_eq!(s.execute("templateProps.canAdd", json!({"layer": text, "path": "transform/opacity", "controlKind": "font"})).unwrap()["ok"], false);
+    assert_eq!(
+        s.execute("templateProps.canAdd", json!({"layer": text, "path": "transform/scale", "controlKind": "scale"})).unwrap()["controlKind"],
+        "scale"
+    );
     let l = s.execute("templateProps.list", json!({})).unwrap();
-    let types: Vec<&str> = l["controls"].as_array().unwrap().iter().map(|c| c["type"].as_str().unwrap()).collect();
+    let types: Vec<&str> = l["controls"].as_array().unwrap().iter().map(|c| c["controlKind"].as_str().unwrap()).collect();
     assert_eq!(types, ["text", "font", "scale"]);
     assert!(l["controls"][1]["value"]["fontSize"].as_f64().unwrap() > 0.0);
     let eg = s.project.comp(title).unwrap().graphics_template.clone().unwrap();
-    assert_eq!(eg.find(f).unwrap().as_type, Some(ControlType::Font));
+    assert_eq!(eg.find(f).unwrap().control_kind, Some(ControlType::Font));
     // Survives save / load (serde).
     let j = serde_json::to_value(&eg).unwrap();
     assert_eq!(serde_json::from_value::<template_props::GraphicsTemplate>(j).unwrap(), eg);
 
     // An instance: change the text, then the font and the scale.
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     let inst = s.execute("layer.addItem", json!({"item": title.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [inst]})).unwrap();
     s.execute("templateProps.set", json!({"layer": inst, "control": t, "value": "Bye"})).unwrap();
@@ -58,7 +62,7 @@ fn font_and_scale_controls_override_per_instance() {
     assert_eq!(i["controls"][1]["value"]["fontFamily"], "Serif Test");
     assert_eq!(i["controls"][1]["value"]["fontSize"], 40.0);
     assert_eq!(i["controls"][1]["overridden"], true);
-    assert_eq!(i["controls"][2]["type"], "scale");
+    assert_eq!(i["controls"][2]["controlKind"], "scale");
     assert_eq!(i["controls"][2]["value"][0], 50.0);
     assert_eq!(i["controls"][2]["value"][1], 50.0);
     // What the instance renders: the overridden text with the overridden font, scaled.
@@ -92,9 +96,9 @@ fn font_and_scale_controls_override_per_instance() {
 #[test]
 fn open_in_graphics_templates_sets_the_primary_comp() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "A", "width": 32, "height": 32, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "A", "width": 32, "height": 32, "duration": {"seconds": 1}})).unwrap();
     let a = s.active_comp_id().unwrap();
-    s.execute("comp.new", json!({"name": "B", "width": 32, "height": 32, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "B", "width": 32, "height": 32, "duration": {"seconds": 1}})).unwrap();
     s.drain_events();
     let r = s.execute("comp.openInGraphicsTemplates", json!({"comp": a.0})).unwrap();
     assert_eq!(r["name"], "A");

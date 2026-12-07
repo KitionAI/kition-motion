@@ -1,7 +1,7 @@
 import { cameraOrLight } from '../timeline/SwitchCells'
 import { useEffect, useRef, useState } from 'react'
 import { Field, Select, TextInput, useKitEditor } from '@kition/sdk/editor'
-import { wordLabel, type MotionInfo, type MotionLayer } from '../motion'
+import { layerKindLabel, wordLabel, type MotionInfo, type MotionLayer } from '../motion'
 
 /**
  * The top of the Properties panel: the layer's name (typed in place), its type, its blending
@@ -68,7 +68,7 @@ export function LayerHeader({ info, layer, readOnly, count }: { info: MotionInfo
           data-testid="motion-layer-name"
         />
         <span className="motion-layer-type kui-muted" data-testid="motion-layer-type">
-          {phrase(layer.type)}
+          {phrase(layerKindLabel(layer.kind))}
         </span>
       </div>
       <div className="motion-form-pair">

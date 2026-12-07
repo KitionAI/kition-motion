@@ -23,12 +23,14 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": 4, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
     let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
-    doc.execute("layer.timing", json!({ "layers": [red], "start": 1 })).unwrap();
+    doc.execute("layer.timing", json!({ "layers": [red], "startTime": { "seconds": 1 } })).unwrap();
     let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].as_u64().unwrap();
     let main = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    let other = doc.execute("comp.new", json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": 2 })).unwrap()["comp"]
+    let other = doc
+        .execute("comp.new", json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": { "seconds": 2 } }))
+        .unwrap()["comp"]
         .as_u64()
         .unwrap();
     let green = doc.execute("layer.newSolid", json!({ "name": "Green", "color": "#00ff00" })).unwrap()["layer"].as_u64().unwrap();
@@ -89,7 +91,7 @@ fn contexts_that_move_the_editor_pass_the_sdk_check() {
     let moving = context(&[json!(f.blue), json!(f.red)], Some(f.main), Some(2.5));
     kition_kit::testing::check_context(&mut f.doc, &moving, kition_motion_kit::EDITOR_STATE).unwrap();
     kition_kit::testing::check_context(&mut f.doc, &context(&[json!("Red")], None, Some(3.99)), kition_motion_kit::EDITOR_STATE).unwrap();
-    assert_eq!(seen(&f.doc), (json!(f.main), json!(0.0), vec![]), "restored");
+    assert_eq!(seen(&f.doc), (json!(f.main), json!(0), vec![]), "restored");
 }
 
 /// A context in the other comp makes it active, sets its current time on the start of the frame
@@ -98,7 +100,7 @@ fn contexts_that_move_the_editor_pass_the_sdk_check() {
 #[test]
 fn a_context_in_another_comp_moves_the_editor_and_restoring_puts_it_back() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": 1.5 })).unwrap();
+    f.doc.execute("time.set", json!({ "time": { "seconds": 1.5 } })).unwrap();
     f.doc.execute("layer.select", json!({ "layers": [f.red] })).unwrap();
     let saved = f.doc.editor_state();
     assert!(!saved.is_null(), "the kit keeps editor state");
@@ -106,9 +108,9 @@ fn a_context_in_another_comp_moves_the_editor_and_restoring_puts_it_back() {
     let (revision, dirty) = (f.doc.revision(), f.doc.dirty());
     f.doc.set_context(&context(&[json!(f.green)], Some(f.other), Some(1.03))).unwrap();
     // 25 fps: 1.03 s is in frame 25, which starts at 1 s.
-    assert_eq!(seen(&f.doc), (json!(f.other), json!(1.0), vec![f.green]));
-    let drawn = f.doc.execute("file.render", json!({ "target": { "comp": f.other, "time": 1.03 } })).unwrap();
-    assert_eq!(drawn["frames"][0]["time"], json!(1.0), "at.time lands where file.render draws target.time");
+    assert_eq!(seen(&f.doc), (json!(f.other), json!(254_016_000_000_i64), vec![f.green]));
+    let drawn = f.doc.execute("file.render", json!({ "target": { "comp": f.other, "time": { "seconds": 1.03 } } })).unwrap();
+    assert_eq!(drawn["frames"][0]["time"], json!(254_016_000_000_i64), "at.time lands where file.render draws target.time");
     assert_eq!((f.doc.revision(), f.doc.dirty()), (revision, dirty), "setting the context is no edit");
     f.doc.restore_editor_state(&saved).unwrap();
     assert_eq!(f.doc.editor_state(), saved);
@@ -122,7 +124,7 @@ fn a_context_in_another_comp_moves_the_editor_and_restoring_puts_it_back() {
 #[test]
 fn on_and_part_drive_a_selection_command() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": 0.5 })).unwrap();
+    f.doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
     f.doc.execute("layer.select", json!({ "layers": [f.red] })).unwrap();
     let before = seen(&f.doc);
     let saved = f.doc.editor_state();
@@ -139,7 +141,7 @@ fn on_and_part_drive_a_selection_command() {
 #[test]
 fn at_time_drives_current_time_commands_in_comp_time() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": 0.5 })).unwrap();
+    f.doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
     let before = seen(&f.doc);
     let saved = f.doc.editor_state();
     f.doc.set_context(&context(&[], None, Some(2.0))).unwrap();
@@ -147,12 +149,12 @@ fn at_time_drives_current_time_commands_in_comp_time() {
     f.doc.set_context(&context(&[], None, Some(1.25))).unwrap();
     let split = agent(&mut f.doc, "edit.splitLayer", json!({ "layers": [f.blue] })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
-    assert_eq!(key_times(&f.doc, f.red), json!([2.0]), "the key is at 2 s of comp time");
+    assert_eq!(key_times(&f.doc, f.red), json!([508_032_000_000_i64]), "the key is at 2 s of comp time");
     let piece = split[0].as_u64().unwrap();
     let info = f.doc.execute("comp.info", json!({ "comp": f.main })).unwrap();
     let piece = info["layers"].as_array().unwrap().iter().find(|row| row["id"] == json!(piece)).unwrap();
-    let drawn = f.doc.execute("file.render", json!({ "target": { "comp": f.main, "time": 1.25 } })).unwrap();
-    assert_eq!(piece["in"], drawn["frames"][0]["time"], "the split is where file.render draws 1.25 s: {piece}");
+    let drawn = f.doc.execute("file.render", json!({ "target": { "comp": f.main, "time": { "seconds": 1.25 } } })).unwrap();
+    assert_eq!(piece["inPoint"], drawn["frames"][0]["time"], "the split is where file.render draws 1.25 s: {piece}");
     assert_eq!(seen(&f.doc), before, "the current time is the person's");
 }
 
@@ -211,15 +213,15 @@ fn what_the_project_lacks_is_refused_and_changes_nothing() {
 #[test]
 fn an_agent_command_given_its_layers_leaves_the_editor_as_it_was() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": 0.5 })).unwrap();
+    f.doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
     f.doc.execute("layer.select", json!({ "layers": [f.red] })).unwrap();
     let saved = f.doc.editor_state();
     agent(&mut f.doc, "effect.apply", json!({ "effect": "Gaussian Blur", "layers": [f.blue] })).unwrap();
     assert_eq!(f.doc.editor_state(), saved, "applying an effect to named layers selected it");
     agent(&mut f.doc, "effect.apply", json!({ "effect": "Gaussian Blur", "layers": [f.blue], "params": { "Nope": 1 } })).unwrap_err();
     assert_eq!(f.doc.editor_state(), saved);
-    agent(&mut f.doc, "time.set", json!({ "time": 2 })).unwrap();
-    assert_eq!(seen(&f.doc).1, json!(2.0), "an agent's time.set moves the current time");
+    agent(&mut f.doc, "time.set", json!({ "time": { "seconds": 2 } })).unwrap();
+    assert_eq!(seen(&f.doc).1, json!(508_032_000_000_i64), "an agent's time.set moves the current time");
     f.doc.execute_as("effect.apply", json!({ "effect": "Gaussian Blur", "layers": [f.blue] }), &Origin::person("user:a")).unwrap();
     assert_ne!(f.doc.editor_state()["selectedProps"], saved["selectedProps"], "a person's apply selects the effect");
 }
@@ -287,12 +289,16 @@ fn run_steps(doc: &mut MotionDocument, steps: &[Value]) {
 fn the_guides_context_examples_run_as_written() {
     for heading in ["## Example 4", "## Example 5"] {
         let mut doc = MotionDocument::open("Promo.kmotion", PROMO).unwrap();
-        doc.execute("time.set", json!({ "time": 0.5 })).unwrap();
+        doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
         let before = seen(&doc);
         run_steps(&mut doc, &guide_steps(heading));
         assert_eq!(seen(&doc), before, "{heading}");
         let title = doc.execute("prop.get", json!({ "comp": 1, "layer": 27, "path": "transform/opacity" })).unwrap();
-        assert_eq!((title["keys"][0]["compTime"].clone(), title["keys"][0]["value"].clone()), (json!(2.0), json!(0.0)), "{heading}: {title}");
+        assert_eq!(
+            (title["keys"][0]["compTime"].clone(), title["keys"][0]["value"].clone()),
+            (json!(508_032_000_000_i64), json!(0.0)),
+            "{heading}: {title}"
+        );
         if heading.ends_with('5') {
             let logo = doc.execute("prop.get", json!({ "comp": 66, "layer": 68, "path": "transform/opacity" })).unwrap();
             assert_eq!(logo["value"], json!(50.0), "{logo}");

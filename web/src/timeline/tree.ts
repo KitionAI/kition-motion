@@ -77,7 +77,7 @@ export function groupOpen(path: string, toggled: boolean) {
 
 /** Whether a layer is in 3D: its 3D switch is on, or it is a camera or a light (always 3D). */
 export function isThreeD(layer: MotionLayer) {
-  return layer.switches.threeD || layer.type === 'Camera' || layer.type === 'Light'
+  return layer.switches.threeD || layer.kind === 'camera' || layer.kind === 'light'
 }
 
 /** Whether a 2D layer shows the node (a 3D layer shows everything). */

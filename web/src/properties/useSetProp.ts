@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react'
 import { useKitEditor } from '@kition/sdk/editor'
+import { ticks } from '../ticks'
 
 /**
  * Running `command` with changing parameters: `send(params)` is one undo step; `send(params,
@@ -32,5 +33,5 @@ export function useSender(command: string) {
 /** Setting one property of a layer at a composition time (`prop.set`), as `useSender` sends. */
 export function useSetProp(layer: number, path: string, time: number) {
   const send = useSender('prop.set')
-  return useCallback((value: unknown, gesture?: string) => send({ layer, path, value, time, timeBase: 'comp' }, gesture), [layer, path, send, time])
+  return useCallback((value: unknown, gesture?: string) => send({ layer, path, value, time: ticks(time), timeBase: 'comp' }, gesture), [layer, path, send, time])
 }

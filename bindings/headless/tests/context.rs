@@ -28,14 +28,19 @@ fn kit() -> Headless<MotionDocument> {
 /// with a green solid `Green`.
 fn project() -> MotionDocument {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": 4, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
     doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
     let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].clone();
     for (time, value) in [(1.0, 0.0), (1.5, 100.0)] {
-        doc.execute("prop.addKey", json!({ "layer": blue, "path": "transform/opacity", "time": time, "value": value, "timeBase": "comp" })).unwrap();
+        doc.execute(
+            "prop.addKey",
+            json!({ "layer": blue, "path": "transform/opacity", "time": {"seconds": time}, "value": value, "timeBase": "comp" }),
+        )
+        .unwrap();
     }
     let main = doc.inspect().unwrap()["comp"]["id"].clone();
-    doc.execute("comp.new", json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": 2, "open": true })).unwrap();
+    doc.execute("comp.new", json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": { "seconds": 2 }, "open": true }))
+        .unwrap();
     doc.execute("layer.newSolid", json!({ "name": "Green", "color": "#00ff00" })).unwrap();
     doc.execute("comp.open", json!({ "comp": main })).unwrap();
     doc
@@ -90,7 +95,7 @@ fn what_an_agent_reads_leaves_out_exactly_the_declared_editor_state() {
         }
     }
     let animated = &described["info"]["layers"][0]["animated"][0];
-    assert_eq!(animated["times"], json!([1.0, 1.5]), "keyframe times are the document's: {animated}");
+    assert_eq!(animated["times"], json!([254_016_000_000_i64, 381_024_000_000_i64]), "keyframe times are the document's: {animated}");
     assert!(animated["path"].as_str().is_some_and(|path| !path.is_empty()), "an animated property's path is the document's: {animated}");
     let _ = std::fs::remove_dir_all(root);
 }
@@ -102,7 +107,7 @@ fn the_current_time_and_the_selection_change_nothing_an_agent_reads() {
     let (mut kit, id, root) = open("unchanged");
     let before = kit.describe(&id).unwrap().state;
     let blue = before["info"]["layers"][0]["id"].clone();
-    run(&mut kit, &id, "time.set", json!({ "time": 2.5 }), Origin::User);
+    run(&mut kit, &id, "time.set", json!({ "time": { "seconds": 2.5 } }), Origin::User);
     run(&mut kit, &id, "layer.select", json!({ "layers": [blue] }), Origin::User);
     assert_eq!(kit.describe(&id).unwrap().state, before, "the editor's state changed what the agent reads of the project");
     let _ = std::fs::remove_dir_all(root);
@@ -166,7 +171,7 @@ fn a_key_at_a_time_leaves_the_current_time_alone() {
     let (mut kit, id, root) = open("key-at-time");
     let described = kit.describe(&id).unwrap().state;
     let [blue, red] = ids(&described, &["Blue", "Red"]).try_into().unwrap();
-    run(&mut kit, &id, "time.set", json!({ "time": 0.5 }), Origin::User);
+    run(&mut kit, &id, "time.set", json!({ "time": { "seconds": 0.5 } }), Origin::User);
     run(&mut kit, &id, "layer.select", json!({ "layers": [blue] }), Origin::User);
     let before = seen(&mut kit, &id);
     let saved = kit.context_get(&id).unwrap();
@@ -183,7 +188,7 @@ fn a_key_at_a_time_leaves_the_current_time_alone() {
     assert_eq!(seen(&mut kit, &id), before, "the current time and the selection are the person's");
     let after = kit.describe(&id).unwrap().state;
     let row = after["info"]["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == red).unwrap().clone();
-    assert_eq!(row["animated"][0]["times"], json!([2.0]), "{row}");
+    assert_eq!(row["animated"][0]["times"], json!([2 * 254_016_000_000_i64]), "{row}");
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -200,7 +205,7 @@ fn two_comps_in_one_run_and_a_failing_step_leave_the_editor_as_it_was() {
     let info = project().execute("comp.info", json!({ "comp": "Other" })).unwrap();
     let (other, green_id) = (info["id"].clone(), info["layers"][0]["id"].clone());
     assert!(other.is_u64() && green_id.is_u64(), "{info}");
-    run(&mut kit, &id, "time.set", json!({ "time": 1.5 }), Origin::User);
+    run(&mut kit, &id, "time.set", json!({ "time": { "seconds": 1.5 } }), Origin::User);
     let before = seen(&mut kit, &id);
     let shy = json!({ "switch": "shy", "value": true });
     let ran = motion_run(

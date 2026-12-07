@@ -112,7 +112,8 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn apply(s: &mut Session, cid: ItemId, lid: LayerId, mode: Mode, cuts: &[Tick]) -> Result<Value> {
-    let secs: Vec<f64> = cuts.iter().map(|t| t.seconds()).collect();
+    // Cut times (comp time), as ticks.
+    let secs: Vec<i64> = cuts.iter().map(|t| t.0).collect();
     if cuts.is_empty() {
         return Ok(json!({"cuts": secs, "layers": [lid.0]}));
     }

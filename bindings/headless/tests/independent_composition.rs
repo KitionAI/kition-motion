@@ -12,7 +12,7 @@ async fn check(command: &str, params: Value, change: (&str, Value), refuse: bool
     let mut params = params;
     params["comp"] = json!(comp);
     if change.0 == "comp.setPosterTime" {
-        fixture.colleague(&[("time.set", json!({"time":1})), change]);
+        fixture.colleague(&[("time.set", json!({"time":{"seconds": 1}})), change]);
     } else {
         fixture.colleague(&[change]);
     }
@@ -31,7 +31,7 @@ async fn scalar_settings_hold_assignments_and_accept_unrelated_fields() {
     for (mine, theirs) in [
         (json!({"name":"Mine"}), json!({"name":"Theirs"})),
         (json!({"frameRate":24}), json!({"frameRate":15})),
-        (json!({"startTime":1}), json!({"startTime":2})),
+        (json!({"displayStart":{"seconds": 1}}), json!({"displayStart":{"seconds": 2}})),
         (json!({"shutterAngle":90}), json!({"shutterAngle":270})),
         (json!({"preserveResolution":true}), json!({"preserveResolution":true})),
     ] {
@@ -59,7 +59,7 @@ async fn resize_accepts_unrelated_child_fields() {
 async fn work_area_trim_holds_each_layers_timing() {
     let document = MotionDocument::open(FILE, &project(2)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
-    check("comp.trimToWorkArea", json!({}), ("layer.timing", json!({"layer":layer,"start":1})), true).await;
+    check("comp.trimToWorkArea", json!({}), ("layer.timing", json!({"layer":layer,"startTime":{"seconds": 1}})), true).await;
 }
 
 #[tokio::test]

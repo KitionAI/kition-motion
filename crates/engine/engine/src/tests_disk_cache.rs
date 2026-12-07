@@ -21,7 +21,7 @@ fn session(dir: &str) -> Session {
 }
 
 fn project(s: &mut Session) -> kition_motion_project::ItemId {
-    s.execute("comp.new", json!({"name": "D", "width": 160, "height": 90, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "D", "width": 160, "height": 90, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     s.execute("layer.newSolid", json!({"color": "#3080ff", "width": 80, "height": 40})).unwrap();
     s.execute("effect.apply", json!({"layer": "#1", "effect": "Gaussian Blur"})).unwrap();
     s.execute("prop.set", json!({"layer": "#1", "path": "effects/#1/blurriness", "value": 12})).unwrap();
@@ -124,7 +124,7 @@ fn footage_changes_change_the_salt() {
     s.execute("comp.setSwitch", json!({"switch": "hideShy", "value": true})).unwrap();
     assert_eq!(kition_motion_render::disk_cache::comp_content_key(&s.project, cid), k2);
     // Unrelated comps do not change it.
-    s.execute("comp.new", json!({"name": "Other", "width": 10, "height": 10, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "width": 10, "height": 10, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     assert_eq!(kition_motion_render::disk_cache::comp_content_key(&s.project, cid), k2);
     // A proxy, and its Use Proxy switch, change the pixels.
     let set_proxy = |s: &mut Session, enabled: bool| {

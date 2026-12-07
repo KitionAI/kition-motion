@@ -77,7 +77,7 @@ impl LargeSpec {
 
 fn base_comp(name: &str) -> Comp {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": name, "width": 1920, "height": 1080, "frameRate": 30, "duration": 10})).expect("comp.new");
+    s.execute("comp.new", json!({"name": name, "width": 1920, "height": 1080, "frameRate": 30, "duration": {"seconds": 10}})).expect("comp.new");
     s.active_comp().expect("comp").clone()
 }
 

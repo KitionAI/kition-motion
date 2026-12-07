@@ -4,6 +4,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
+import { secs } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1', watch: null }, logLevel: 'error' })
@@ -31,7 +32,7 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps
 const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
 const layers = async () => (await details()).info.layers
 const layer = async (id) => (await layers()).find((each) => each.id === id)
-const times = async (id, path) => (await layer(id))?.animated.find((property) => property.path === path)?.times ?? []
+const times = async (id, path) => ((await layer(id))?.animated.find((property) => property.path === path)?.times ?? []).map(secs)
 /** A read-only engine query (the agent's own context: never the person's selection). */
 const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
 const kit = page.frameLocator('#kit')
@@ -50,7 +51,7 @@ async function open() {
 /** A track's box and its pixels per second (the timeline shows the whole composition until zoomed). */
 async function track(testId) {
   const area = await kit.getByTestId(testId).locator('.motion-row-track').first().boundingBox()
-  const duration = (await details()).comp.duration
+  const duration = secs((await details()).comp.duration)
   return { ...area, pps: area.width / duration, x: area.x, at: (seconds) => area.x + (seconds * area.width) / duration, cy: area.y + area.height / 2 }
 }
 
@@ -68,9 +69,9 @@ async function drag(from, to, during) {
 /** Seeks by clicking the ruler at `seconds`. */
 async function seek(seconds) {
   const ruler = await box('motion-ruler')
-  const duration = (await details()).comp.duration
+  const duration = secs((await details()).comp.duration)
   await page.mouse.click(ruler.x + (seconds * ruler.width) / duration, ruler.y + ruler.height - 4)
-  await until(async () => near((await details()).time, seconds, 0.02))
+  await until(async () => near(secs((await details()).time), seconds, 0.02))
 }
 
 const SHAPE = 27
@@ -87,32 +88,32 @@ try {
     await until(async () => (await readoutNow()).includes('0:00:00:15'), 20)
     return readoutNow()
   })
-  await until(async () => near((await layer(SHAPE)).in, 0.5))
+  await until(async () => near(secs((await layer(SHAPE)).inPoint), 0.5))
   let shape = await layer(SHAPE)
-  step('dragging a bar moves the layer in time', near(shape.in, 0.5) && near(shape.out, 3.5), `${shape.in}–${shape.out}`)
+  step('dragging a bar moves the layer in time', near(secs(shape.inPoint), 0.5) && near(secs(shape.outPoint), 3.5), `${secs(shape.inPoint)}–${secs(shape.outPoint)}`)
   step('the bar shows its new in and out while dragging', readout.includes('0:00:00:15') && readout.includes('0:00:03:15'), readout)
   await page.keyboard.press(`${primary}+KeyZ`)
-  await until(async () => near((await layer(SHAPE)).in, 0))
-  step('one undo takes the whole drag back', near((await layer(SHAPE)).in, 0), String((await layer(SHAPE)).in))
+  await until(async () => near(secs((await layer(SHAPE)).inPoint), 0))
+  step('one undo takes the whole drag back', near(secs((await layer(SHAPE)).inPoint), 0), String(secs((await layer(SHAPE)).inPoint)))
   row = await track(`motion-layer-${SHAPE}`)
   // A keyframe sits on the in point and takes a press on all of it: the bar's start is pressed just above it.
   const keyAtIn = await kit.getByTestId(`motion-key-${SHAPE}-0`).boundingBox().catch(() => null)
   const endY = keyAtIn ? keyAtIn.y - 2 : row.cy
   await drag({ x: row.at(0) + 2, y: endY }, { x: row.at(0.5) + 2, y: endY })
-  await until(async () => near((await layer(SHAPE)).in, 0.5))
+  await until(async () => near(secs((await layer(SHAPE)).inPoint), 0.5))
   shape = await layer(SHAPE)
-  step('dragging the start of a bar trims the in point', near(shape.in, 0.5) && near(shape.out, 3), `${shape.in}–${shape.out}`)
+  step('dragging the start of a bar trims the in point', near(secs(shape.inPoint), 0.5) && near(secs(shape.outPoint), 3), `${secs(shape.inPoint)}–${secs(shape.outPoint)}`)
   await drag({ x: row.at(3) - 2, y: row.cy }, { x: row.at(2.5) - 2, y: row.cy })
-  await until(async () => near((await layer(SHAPE)).out, 2.5))
+  await until(async () => near(secs((await layer(SHAPE)).outPoint), 2.5))
   shape = await layer(SHAPE)
-  step('dragging the end of a bar trims the out point', near(shape.in, 0.5) && near(shape.out, 2.5), `${shape.in}–${shape.out}`)
+  step('dragging the end of a bar trims the out point', near(secs(shape.inPoint), 0.5) && near(secs(shape.outPoint), 2.5), `${secs(shape.inPoint)}–${secs(shape.outPoint)}`)
   await seek(1)
   // Between half a frame and the snap distance from the playhead: a frame would round away from it.
   const frame = row.pps / 30
   const offset = (frame / 2 + 8) / 2
   await drag({ x: row.at(0.5) + 2, y: row.cy }, { x: row.at(1) + offset, y: row.cy })
-  await until(async () => (await layer(SHAPE)).in > 0.6)
-  step('a dragged end snaps to the playhead', frame / 2 < 8 && near((await layer(SHAPE)).in, 1), `${(await layer(SHAPE)).in} (frame ${frame.toFixed(1)} px, offset ${offset.toFixed(1)} px)`)
+  await until(async () => secs((await layer(SHAPE)).inPoint) > 0.6)
+  step('a dragged end snaps to the playhead', frame / 2 < 8 && near(secs((await layer(SHAPE)).inPoint), 1), `${secs((await layer(SHAPE)).inPoint)} (frame ${frame.toFixed(1)} px, offset ${offset.toFixed(1)} px)`)
 
   // 2. Rows: reorder, switches, rename, menu, delete, duplicate, deselect.
   await open()
@@ -154,7 +155,7 @@ try {
   await kit.getByTestId(`motion-name-${SOLID}`).click({ button: 'right' })
   await kit.getByTestId('motion-layer-menu-split').click()
   await until(async () => (await layers()).length === count + 2)
-  step('the menu splits the layer at the current time', (await layers()).length === count + 2 && near((await layer(SOLID)).out, 1) !== near((await layer(SOLID)).in, 1), JSON.stringify(await layer(SOLID).then((each) => [each.in, each.out])))
+  step('the menu splits the layer at the current time', (await layers()).length === count + 2 && near(secs((await layer(SOLID)).outPoint), 1) !== near(secs((await layer(SOLID)).inPoint), 1), JSON.stringify(await layer(SOLID).then((each) => [each.in, each.out])))
   await kit.getByTestId(`motion-name-${SHAPE}`).click()
   await until(async () => (await layers()).filter((each) => each.selected).length === 1)
   await page.keyboard.press('Backspace')
@@ -254,11 +255,11 @@ try {
   position = await times(SHAPE, 'transform/position')
   step('Cmd+C and Cmd+V paste the keyframe at the playhead', position.length === 3 && position.some((time) => near(time, 1)), JSON.stringify(position))
   await page.keyboard.press('k')
-  await until(async () => near((await details()).time, 2.5, 0.02))
-  step('K jumps to the next keyframe', near((await details()).time, 2.5, 0.02), String((await details()).time))
+  await until(async () => near(secs((await details()).time), 2.5, 0.02))
+  step('K jumps to the next keyframe', near(secs((await details()).time), 2.5, 0.02), String(secs((await details()).time)))
   await page.keyboard.press('j')
-  await until(async () => near((await details()).time, 1, 0.02))
-  step('J jumps to the previous keyframe', near((await details()).time, 1, 0.02), String((await details()).time))
+  await until(async () => near(secs((await details()).time), 1, 0.02))
+  step('J jumps to the previous keyframe', near(secs((await details()).time), 1, 0.02), String(secs((await details()).time)))
   // A marquee from the empty Anchor Point track down across Position's keyframes at 0 and 1.
   const anchor = await track(`motion-prop-row-${SHAPE}-transform.anchor`)
   lane = await track(`motion-prop-row-${SHAPE}-transform.position`)
@@ -269,10 +270,10 @@ try {
   step('a marquee on empty track selects the keyframes inside it', marquee.at1 === 'true' && marquee.at25 === 'false', JSON.stringify(marquee))
   await page.keyboard.press('F9')
   // prop.get: keyframe.info with a property path for `prop` answers nothing (it finds keys by uid only).
-  const keyAt = async (time) => (await query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys.find((key) => near(key.compTime, time))
-  await until(async () => (await keyAt(1))?.in === 'Bezier')
+  const keyAt = async (time) => (await query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys.find((key) => near(secs(key.compTime), time))
+  await until(async () => (await keyAt(1))?.in === 'bezier')
   const eased = await keyAt(1)
-  step('F9 eases the selected keyframes', eased?.in === 'Bezier' && eased?.out === 'Bezier' && (await keyAt(2.5))?.in === 'Linear', JSON.stringify({ in: eased?.in, out: eased?.out }))
+  step('F9 eases the selected keyframes', eased?.in === 'bezier' && eased?.out === 'bezier' && (await keyAt(2.5))?.in === 'linear', JSON.stringify({ in: eased?.in, out: eased?.out }))
   await kit.getByTestId(`motion-twirl-layer-${SHAPE}`).click()
   const collapsed = kit.getByTestId(`motion-key-${SHAPE}-2500`)
   await collapsed.waitFor()
@@ -282,7 +283,7 @@ try {
   const own = await track(`motion-layer-${SHAPE}`)
   await drag({ x: own.at(2.5), y: own.cy }, { x: own.at(2.8), y: own.cy })
   await until(async () => (await times(SHAPE, 'transform/position')).some((time) => near(time, 2.8)))
-  step('and drags them', (await times(SHAPE, 'transform/position')).some((time) => near(time, 2.8)) && near((await layer(SHAPE)).in, 0), JSON.stringify(await times(SHAPE, 'transform/position')))
+  step('and drags them', (await times(SHAPE, 'transform/position')).some((time) => near(time, 2.8)) && near(secs((await layer(SHAPE)).inPoint), 0), JSON.stringify(await times(SHAPE, 'transform/position')))
 
   // 5. Time navigation: zoom with = and - and Cmd+wheel, scroll when zoomed, ruler ticks, the work area.
   await open()
@@ -317,8 +318,8 @@ try {
   const end = await box('motion-work-end')
   const rulerBox = await box('motion-ruler')
   await drag({ x: end.x + end.width / 2, y: end.y + end.height / 2 }, { x: rulerBox.x + (2 * rulerBox.width) / 3, y: end.y + end.height / 2 })
-  await until(async () => near((await details()).info.workArea[1], 2))
-  step('dragging the work area end on the ruler sets it', near((await details()).info.workArea[1], 2), JSON.stringify((await details()).info.workArea))
+  await until(async () => near(secs((await details()).info.workArea[1]), 2))
+  step('dragging the work area end on the ruler sets it', near(secs((await details()).info.workArea[1]), 2), JSON.stringify((await details()).info.workArea))
   const workStart = await box('motion-work-start')
   // What the press hits and which pointer events the ruler sees, printed with the result (for a failure on another platform).
   const press = { x: workStart.x + workStart.width / 2, y: workStart.y + workStart.height / 2 }
@@ -330,9 +331,9 @@ try {
     return at?.dataset?.testid ?? at?.className ?? 'nothing'
   }, [press.x - kitFrame.x, press.y - kitFrame.y])
   await drag(press, { x: rulerBox.x + (0.5 * rulerBox.width) / 3, y: workStart.y + workStart.height / 2 })
-  await until(async () => near((await details()).info.workArea[0], 0.5))
+  await until(async () => near(secs((await details()).info.workArea[0]), 0.5))
   const seen = await kit.getByTestId('motion-ruler').evaluate(() => window.__rulerEvents.join(' '))
-  step('and its start', near((await details()).info.workArea[0], 0.5) && near((await details()).info.workArea[1], 2), `${JSON.stringify((await details()).info.workArea)} (press on ${hit}, time ${(await details()).time}; ${seen})`)
+  step('and its start', near(secs((await details()).info.workArea[0]), 0.5) && near(secs((await details()).info.workArea[1]), 2), `${JSON.stringify((await details()).info.workArea)} (press on ${hit}, time ${secs((await details()).time)}; ${seen})`)
 
   // 6. A keyframe on a layer's in point takes a press on all of it, its inner half too, not the bar's end.
   await open()
@@ -341,7 +342,7 @@ try {
   const keyBox = await keyMark.boundingBox()
   await page.mouse.click(keyBox.x + keyBox.width * 0.8, keyBox.y + keyBox.height / 2)
   await until(async () => (await keyMark.getAttribute('aria-selected')) === 'true')
-  step('a press on the inner half of a keyframe on the in point selects the keyframe', (await keyMark.getAttribute('aria-selected')) === 'true' && near((await layer(SHAPE)).in, 0), `${await keyMark.getAttribute('aria-selected')} in ${(await layer(SHAPE)).in}`)
+  step('a press on the inner half of a keyframe on the in point selects the keyframe', (await keyMark.getAttribute('aria-selected')) === 'true' && near(secs((await layer(SHAPE)).inPoint), 0), `${await keyMark.getAttribute('aria-selected')} in ${secs((await layer(SHAPE)).inPoint)}`)
 
   // 7. T follows the last press: on the timeline it shows Opacity, on the composition it picks the Text tool.
   // (The press on the name selects the layer alone: T waits until the row shows that.)

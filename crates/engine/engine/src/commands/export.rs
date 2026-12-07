@@ -98,8 +98,8 @@ impl Format {
 pub enum Range {
     Comp,
     WorkArea,
-    /// From and to, in seconds.
-    Custom(f64, f64),
+    /// Its start and end, in ticks (comp time).
+    Custom(Tick, Tick),
 }
 
 /// What a PNG's transparent pixels are written on (`background`).
@@ -120,8 +120,8 @@ pub struct ExportRequest {
     pub format: Format,
     /// The composition (id or name); absent: the active one.
     pub comp: Option<Value>,
-    /// One picture's time in seconds; absent: the current time.
-    pub time: Option<f64>,
+    /// One picture's time (comp time); absent: the current time.
+    pub time: Option<Tick>,
     /// The stretch a movie or the sound covers; for PNG and JPEG, a numbered picture per frame
     /// of it (an image sequence) instead of one picture at `time`.
     pub time_span: Option<Range>,
@@ -223,10 +223,10 @@ impl ExportRequest {
                 }
                 "time" => {
                     request.time = Some(
-                        value
-                            .as_f64()
-                            .filter(|t| t.is_finite() && *t >= 0.0)
-                            .ok_or_else(|| bad(CMD, format!("time: seconds from 0, not {value}")))?,
+                        super::tick_of(value)
+                            .ok()
+                            .filter(|t| *t >= Tick::ZERO)
+                            .ok_or_else(|| bad(CMD, format!("time: ticks from 0 (254016000000 a second) or {{\"seconds\": x}}, not {value}")))?,
                     )
                 }
                 "timeSpan" => request.time_span = Some(range(value)?),
@@ -323,8 +323,8 @@ impl ExportRequest {
             }
             Range::Custom(start, end) => {
                 params.insert("timeSpan".into(), json!("custom"));
-                params.insert("start".into(), json!(start));
-                params.insert("end".into(), json!(end));
+                params.insert("start".into(), json!(start.0));
+                params.insert("end".into(), json!(end.0));
             }
         }
         if let Some(scale) = self.scale {
@@ -380,13 +380,13 @@ fn range(value: &Value) -> Result<Range> {
         Value::String(kind) if kind == "comp" => Ok(Range::Comp),
         Value::String(kind) if kind == "workArea" => Ok(Range::WorkArea),
         Value::Object(span) => {
-            let at = |key: &str| span.get(key).and_then(Value::as_f64).filter(|t| t.is_finite() && *t >= 0.0);
+            let at = |key: &str| span.get(key).and_then(|t| super::tick_of(t).ok()).filter(|t| *t >= Tick::ZERO);
             match (at("start"), at("end")) {
                 (Some(start), Some(end)) if end > start && span.len() == 2 => Ok(Range::Custom(start, end)),
-                _ => Err(bad(CMD, format!("timeSpan: {{start, end}} in seconds, end after start, not {value}"))),
+                _ => Err(bad(CMD, format!("timeSpan: {{start, end}}, each ticks or {{\"seconds\": x}}, end after start, not {value}"))),
             }
         }
-        _ => Err(bad(CMD, format!("timeSpan: \"comp\", \"workArea\" or {{start, end}} in seconds, not {value}"))),
+        _ => Err(bad(CMD, format!("timeSpan: \"comp\", \"workArea\" or {{start, end}} (ticks or {{\"seconds\": x}}), not {value}"))),
     }
 }
 
@@ -435,9 +435,9 @@ pub fn write(s: &Session, request: &ExportRequest) -> Result<Written> {
             let (bytes, width, height, time) = picture(s, cid, request)?;
             facts.insert("width".into(), json!(width));
             facts.insert("height".into(), json!(height));
-            facts.insert("time".into(), json!(time));
+            facts.insert("time".into(), json!(time.0));
             let fps = s.project.comp(cid).map_or(30.0, |comp| comp.frame_rate.as_f64());
-            let frame = (time * fps).round().max(0.0) as u64;
+            let frame = (time.seconds() * fps).round().max(0.0) as u64;
             (format!("{} {frame:05}.{}", safe_name(&base), request.format.extension()), bytes)
         }
         other => {
@@ -455,10 +455,10 @@ pub fn write(s: &Session, request: &ExportRequest) -> Result<Written> {
 }
 
 /// One picture of composition `cid` at the request's time (else the current time): its bytes,
-/// width, height and time in seconds.
-fn picture(s: &Session, cid: ItemId, request: &ExportRequest) -> Result<(Vec<u8>, u32, u32, f64)> {
+/// width, height and time.
+fn picture(s: &Session, cid: ItemId, request: &ExportRequest) -> Result<(Vec<u8>, u32, u32, Tick)> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = request.time.map(Tick::from_seconds_f64).unwrap_or(s.time());
+    let t = request.time.unwrap_or(s.time());
     let scale = request.scale.unwrap_or(1.0);
     let img = s.render(cid, t, kition_motion_render::RenderOpts { scale, backend: kition_motion_render::Backend::Auto, ..Default::default() });
     let (mut width, mut height) = (img.width, img.height);
@@ -478,7 +478,7 @@ fn picture(s: &Session, cid: ItemId, request: &ExportRequest) -> Result<(Vec<u8>
         _ => super::comp_more::encode_png(&rgba, width, height),
     }
     .map_err(|e| EngineError::Other(format!("{} encoding failed: {e}", request.format.extension())))?;
-    Ok((bytes, width, height, t.seconds()))
+    Ok((bytes, width, height, t))
 }
 
 /// 8-bit RGBA as an opaque JPEG at `quality` (1–100).
@@ -604,8 +604,14 @@ mod tests {
         assert_eq!(params["resize"], json!({ "enabled": true, "width": 320, "height": 180, "lockAspect": false }));
         assert_eq!(params["frameRate"], 15.0);
         assert_eq!(parse(json!({ "format": "mp4", "scale": 0.5 })).unwrap().queue_params(None).unwrap()["resolution"], 0.5);
-        let custom = parse(json!({ "format": "gif", "timeSpan": { "start": 0.5, "end": 1.0 } })).unwrap().queue_params(None).unwrap();
-        assert_eq!((custom["timeSpan"].as_str(), custom["start"].as_f64(), custom["end"].as_f64()), (Some("custom"), Some(0.5), Some(1.0)));
+        let custom = parse(json!({ "format": "gif", "timeSpan": { "start": { "seconds": 0.5 }, "end": { "seconds": 1.0 } } }))
+            .unwrap()
+            .queue_params(None)
+            .unwrap();
+        assert_eq!(
+            (custom["timeSpan"].as_str(), custom["start"].as_i64(), custom["end"].as_i64()),
+            (Some("custom"), Some(127_008_000_000), Some(254_016_000_000))
+        );
         assert!(parse(json!({ "format": "mp4", "scale": 5 })).is_err());
     }
 
@@ -625,7 +631,12 @@ mod tests {
 
     #[test]
     fn single_pictures_and_lottie_are_written_by_the_engine() {
-        for p in [json!({ "format": "png" }), json!({ "format": "jpg", "time": 1 }), json!({ "format": "json" }), json!({ "format": "lottie" })] {
+        for p in [
+            json!({ "format": "png" }),
+            json!({ "format": "jpg", "time": { "seconds": 1 } }),
+            json!({ "format": "json" }),
+            json!({ "format": "lottie" }),
+        ] {
             let request = parse(p.clone()).unwrap();
             assert!(!request.rendered() && request.queue_params(None).is_none(), "{p}");
         }
@@ -637,8 +648,8 @@ mod tests {
             (json!({ "format": "wav", "scale": 2 }), "`scale` applies to"),
             (json!({ "format": "mp4", "background": "transparent" }), "`background` applies to png"),
             (json!({ "format": "json", "timeSpan": "comp" }), "`timeSpan` applies to"),
-            (json!({ "format": "mp4", "time": 1 }), "`time` applies to"),
-            (json!({ "format": "png", "timeSpan": "comp", "time": 1 }), "`time` (one picture) or `timeSpan`"),
+            (json!({ "format": "mp4", "time": { "seconds": 1 } }), "`time` applies to"),
+            (json!({ "format": "png", "timeSpan": "comp", "time": { "seconds": 1 } }), "`time` (one picture) or `timeSpan`"),
             (json!({ "format": "png", "quality": 80 }), "`quality` applies to jpg"),
             (json!({ "format": "gif", "includeExpressions": true }), "`includeExpressions` applies to json and lottie"),
             (json!({ "format": "png", "fps": 12 }), "`fps` applies to"),

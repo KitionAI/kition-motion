@@ -12,10 +12,10 @@ use serde_json::{Value, json};
 
 fn movie(name: &str, colours: &[&str], score: bool) -> Vec<u8> {
     let mut doc = MotionDocument::create(name, 64, 48).unwrap();
-    doc.execute("comp.settings", json!({"frameRate":12, "duration":colours.len()})).unwrap();
+    doc.execute("comp.settings", json!({"frameRate":12, "duration":{"seconds":colours.len()}})).unwrap();
     for (i, colour) in colours.iter().enumerate() {
         let layer = doc.execute("layer.newSolid", json!({"name":"Shot","color":colour})).unwrap();
-        doc.execute("layer.timing", json!({"layers":[layer["layer"]],"start":0,"in":i,"out":i+1})).unwrap();
+        doc.execute("layer.timing", json!({"layers":[layer["layer"]],"startTime":0,"inPoint":{"seconds":i},"outPoint":{"seconds":i+1}})).unwrap();
     }
     if score {
         let layer = doc.execute("layer.newNull", json!({"name":"Sound"})).unwrap();
@@ -74,11 +74,23 @@ fn verify_movie(path: &str, bytes: Arc<[u8]>, duration: f64, colours: &[(f64, us
 #[test]
 fn trim_and_transcode_decode_at_the_requested_source_times() {
     let mut doc = workspace();
-    let trimmed = bytes(&mut doc, "media.trim", json!({"file":"shots.mp4","start":0.75,"end":1.5}), "mp4", "video/mp4");
+    let trimmed = bytes(&mut doc, "media.trim", json!({"file":"shots.mp4","start":{"seconds":0.75},"end":{"seconds":1.5}}), "mp4", "video/mp4");
     verify_movie("trim.mp4", trimmed, 0.75, &[(0.1, 0), (0.4, 2)], true);
-    let transcoded = bytes(&mut doc, "media.transcode", json!({"file":"shots.mp4","start":0.5,"end":1.5,"format":"webm"}), "webm", "video/webm");
+    let transcoded = bytes(
+        &mut doc,
+        "media.transcode",
+        json!({"file":"shots.mp4","start":{"seconds":0.5},"end":{"seconds":1.5},"format":"webm"}),
+        "webm",
+        "video/webm",
+    );
     verify_movie("converted.webm", transcoded, 1., &[(0.25, 0), (0.75, 2)], true);
-    let wav = bytes(&mut doc, "media.transcode", json!({"file":"shots.mp4","start":0.25,"end":0.75,"format":"wav"}), "wav", "audio/wav");
+    let wav = bytes(
+        &mut doc,
+        "media.transcode",
+        json!({"file":"shots.mp4","start":{"seconds":0.25},"end":{"seconds":0.75},"format":"wav"}),
+        "wav",
+        "audio/wav",
+    );
     let audio = probe_bytes("sound.wav", wav.clone()).unwrap();
     assert!(audio.has_audio && !audio.has_video);
     assert!((audio.duration.seconds() - 0.5).abs() < 1e-4);
@@ -105,9 +117,9 @@ fn bad_inputs_fail_without_changing_the_project() {
     for (command, params) in [
         ("media.remux", json!({"file":"../escape.mp4","format":"mov"})),
         ("media.remux", json!({"file":"shots.mp4","format":"webm"})),
-        ("media.trim", json!({"file":"shots.mp4","start":1,"end":0})),
-        ("media.trim", json!({"file":"shots.mp4","start":0,"end":12})),
-        ("media.trim", json!({"file":"shots.mp4","end":1})),
+        ("media.trim", json!({"file":"shots.mp4","start":{"seconds":1},"end":0})),
+        ("media.trim", json!({"file":"shots.mp4","start":0,"end":{"seconds":12}})),
+        ("media.trim", json!({"file":"shots.mp4","end":{"seconds":1}})),
         ("media.concat", json!({"files":["green.mp4"]})),
         ("media.concat", json!({"files":["green.mp4","missing.mp4"]})),
         ("media.transcode", json!({"file":"green.mp4","format":"wav"})),

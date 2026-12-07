@@ -8,7 +8,7 @@ use kition_motion_project::{
 use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, b_p, bad, comp_id, f_p, frontend, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, str_p};
+use super::{CommandSpec, b_p, bad, comp_id, frontend, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, str_p};
 use crate::{EngineError, Result, Session, cmd};
 
 // ---------------------------------------------------------------- enablement
@@ -554,7 +554,7 @@ fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
     if ids.is_empty() {
         return Err(bad("layer.addMarker", "no layer"));
     }
-    let t = f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(s.time());
+    let t = super::tick_p(p, "time", "layer.addMarker")?.unwrap_or(s.time());
     let comment = str_p(p, "comment").unwrap_or_default().to_string();
     let added = s.edit("Add Marker", None, |proj, _| {
         let mut added = vec![];
@@ -570,14 +570,14 @@ fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
             l.markers.sort_by_key(|m| m.time);
             // The marker's index as `marker.list {layer}` and `marker.delete {layer, index}` see it.
             if let Some(index) = l.markers.iter().position(|m| m.time == lt) {
-                added.push(json!({"layer": lid.0, "index": index, "time": t.seconds()}));
+                added.push(json!({"layer": lid.0, "index": index, "time": t.0}));
             }
         }
         Ok(added)
     })?;
-    // Like comp.addMarker: the time (comp seconds), and each added marker (layers whose markers
+    // Like comp.addMarker: the time (comp time, ticks), and each added marker (layers whose markers
     // are locked get none).
-    Ok(json!({"time": t.seconds(), "markers": added}))
+    Ok(json!({"time": t.0, "markers": added}))
 }
 
 fn markers_lock(s: &mut Session, p: &Value) -> Result<Value> {
@@ -755,7 +755,8 @@ fn sequence(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("layer.sequence", "select two or more layers"));
     }
     let overlap = b_p(p, "overlap").unwrap_or(false);
-    let dur = if overlap { Tick::from_seconds_f64(f_p(p, "duration").unwrap_or(1.0)) } else { Tick::ZERO };
+    let dur =
+        if overlap { super::tick_p(p, "duration", "layer.sequence")?.unwrap_or(Tick(kition_motion_time::TICKS_PER_SECOND)) } else { Tick::ZERO };
     let transition = str_p(p, "transition").unwrap_or("off").to_string();
     s.edit("Sequence Layers", None, |proj, _| {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
@@ -846,7 +847,15 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("layer.mask.lock", "Locked", ["Layer", "Mask"], None, "{layer?, mask?, value?}", has_masks, mask_lock),
         cmd!("layer.mask.unlockAll", "Unlock All Masks", ["Layer", "Mask"], None, "{layers?}", has_masks, mask_unlock_all),
         cmd!("layer.mask.lockOthers", "Lock Other Masks", ["Layer", "Mask"], None, "{layer?, mask?}", has_masks, mask_lock_others),
-        cmd!("layer.addMarker", "Add Marker", ["Layer", "Markers"], None, "{layers?, time?, comment?}", has_layers, add_marker),
+        cmd!(
+            "layer.addMarker",
+            "Add Marker",
+            ["Layer", "Markers"],
+            None,
+            "{layers?, time?: ticks|{seconds} (comp time), comment?} → {time, markers: [{layer, index, time}]} in ticks",
+            has_layers,
+            add_marker
+        ),
         cmd!("layer.markersLock", "Lock Markers", ["Layer", "Markers"], None, "{layers?, value?}", has_layers, markers_lock),
         cmd!("layer.deleteAllMarkers", "Delete All Markers", ["Layer", "Markers"], None, "{layers?}", has_markers, delete_all_markers),
         cmd!(
@@ -868,7 +877,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Sequence Layers...",
             ["Animation", "Keyframe Assistant"],
             None,
-            "{layers? (in order), overlap?: bool, duration? (s), transition?: off|dissolveFront|crossDissolve}",
+            "{layers? (in order), overlap?: bool, duration?: ticks|{seconds} (the overlap, 1 s), transition?: off|dissolveFront|crossDissolve}",
             has_multiple_layers,
             sequence
         ),
@@ -884,16 +893,17 @@ mod add_marker_reply_tests {
     #[test]
     fn layer_add_marker_returns_the_marker_it_added() {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "Markers", "width": 64, "height": 36, "frameRate": 30, "duration": 5, "open": true})).unwrap();
+        s.execute("comp.new", json!({"name": "Markers", "width": 64, "height": 36, "frameRate": 30, "duration": {"seconds": 5}, "open": true}))
+            .unwrap();
         let l = s.execute("layer.newSolid", json!({"name": "A", "color": "#ffffff"})).unwrap()["layer"].clone();
-        s.execute("layer.timing", json!({"layer": l, "start": 1})).unwrap();
-        s.execute("layer.addMarker", json!({"layers": [l], "time": 1.5, "comment": "early"})).unwrap();
-        let r = s.execute("layer.addMarker", json!({"layers": [l], "time": 3, "comment": "beat"})).unwrap();
-        assert_eq!(r["time"], json!(3.0));
-        assert_eq!(r["markers"], json!([{"layer": l, "index": 1, "time": 3.0}]));
+        s.execute("layer.timing", json!({"layer": l, "startTime": {"seconds": 1}})).unwrap();
+        s.execute("layer.addMarker", json!({"layers": [l], "time": {"seconds": 1.5}, "comment": "early"})).unwrap();
+        let r = s.execute("layer.addMarker", json!({"layers": [l], "time": {"seconds": 3}, "comment": "beat"})).unwrap();
+        assert_eq!(r["time"], json!(762_048_000_000_i64));
+        assert_eq!(r["markers"], json!([{"layer": l, "index": 1, "time": 762_048_000_000_i64}]));
         // The reply names the marker marker.list shows.
         let listed = s.execute("marker.list", json!({"layer": l})).unwrap();
-        assert_eq!(listed[1]["time"], json!(3.0));
+        assert_eq!(listed[1]["time"], json!(762_048_000_000_i64));
         assert_eq!(listed[1]["comment"], "beat");
     }
 }

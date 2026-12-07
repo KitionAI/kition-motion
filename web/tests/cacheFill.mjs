@@ -13,7 +13,7 @@
 // MEASURE lines with the cache's numbers.
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
-import { openExportDialog, start } from './harness.mjs'
+import { openExportDialog, start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -128,9 +128,9 @@ try {
   // the layer never runs back along the line.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 0, value: [200, 360] } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 1, value: [300, 360] } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 1.4, value: [340, 360] } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 2.5, value: [900, 360] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 1 }, value: [300, 360] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 1.4 }, value: [340, 360] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 2.5 }, value: [900, 360] } },
   ])
   await selectShape()
   await h.focusEditor()
@@ -166,7 +166,7 @@ try {
   const timeline = kit.getByTestId('motion-timeline')
   const viewOf = async () => (await timeline.getAttribute('data-view')).split(' ').map(Number)
   const before = await viewOf()
-  const duration = (await h.details()).comp.duration
+  const duration = secs((await h.details()).comp.duration)
   await kit.getByTestId('motion-graph-toggle').click()
   await h.until(async () => (await viewOf())[1] < before[1] - 0.2, 80)
   const fitted = await viewOf()
@@ -184,12 +184,12 @@ try {
   await page.keyboard.press('Enter')
   await h.until(async () => (await h.details()).comp?.width === 1920 && (await h.details()).comp?.name !== '短片')
   const comp = (await h.details()).comp
-  h.step('Composition ▸ New Composition… with Enter makes 1920 × 1080, 10 s, 30 fps', comp.width === 1920 && comp.height === 1080 && near(comp.duration, 10, 1e-6) && near(comp.frameRate, 30, 1e-6), JSON.stringify({ w: comp.width, h: comp.height, d: comp.duration, fps: comp.frameRate }))
+  h.step('Composition ▸ New Composition… with Enter makes 1920 × 1080, 10 s, 30 fps', comp.width === 1920 && comp.height === 1080 && near(secs(comp.duration), 10, 1e-6) && near(comp.frameRate, 30, 1e-6), JSON.stringify({ w: comp.width, h: comp.height, d: secs(comp.duration), fps: comp.frameRate }))
   await h.setUp([
     { command: 'layer.newSolid', params: { name: 'Ground', color: '#2a6fdb' } },
     { command: 'layer.newSolid', params: { name: 'Card', color: '#f2c14e', width: 600, height: 300 } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: 0, value: [400, 300] } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: 9, value: [1500, 800] } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 9 }, value: [1500, 800] } },
     { command: 'edit.deselectAll', params: {} },
   ])
   await button.click()
@@ -206,7 +206,7 @@ try {
   const seek = async (seconds) => {
     const ruler = await kit.locator('.motion-ruler').first().boundingBox()
     await page.mouse.click(ruler.x + (seconds * ruler.width) / 10, ruler.y + ruler.height - 4)
-    await h.until(async () => near((await h.details()).time, seconds, 0.05))
+    await h.until(async () => near(secs((await h.details()).time), seconds, 0.05))
   }
   const hitsAtFirst = (await h.cache()).hits
   await seek(4)

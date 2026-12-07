@@ -53,13 +53,15 @@ fn demo_layer_cache_is_transparent() {
 fn add_item_at_a_stack_index_and_time() {
     let mut s = Session::default();
     let clip =
-        s.execute("comp.new", json!({"name": "Clip", "width": 16, "height": 16, "frameRate": 30, "duration": 1})).unwrap()["comp"].as_u64().unwrap();
-    s.execute("comp.new", json!({"name": "Main", "width": 32, "height": 32, "frameRate": 30, "duration": 4})).unwrap();
+        s.execute("comp.new", json!({"name": "Clip", "width": 16, "height": 16, "frameRate": 30, "duration": {"seconds": 1}})).unwrap()["comp"]
+            .as_u64()
+            .unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 32, "height": 32, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     for name in ["C", "B", "A"] {
         s.execute("layer.newSolid", json!({"name": name})).unwrap();
     }
     let names = |s: &Session| s.active_comp().unwrap().layers.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
-    s.execute("layer.addItem", json!({"item": clip, "index": 2, "time": 1.01})).unwrap();
+    s.execute("layer.addItem", json!({"item": clip, "index": 2, "time": {"seconds": 1.01}})).unwrap();
     assert_eq!(names(&s), ["A", "Clip", "B", "C"]);
     let l = &s.active_comp().unwrap().layers[1];
     assert_eq!(l.in_point, kition_motion_time::Tick::from_seconds_f64(1.0), "on the nearest frame");
@@ -81,9 +83,9 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
         }
     }
     let mut s = Session { importer: Some(std::sync::Arc::new(Probe)), ..Default::default() };
-    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Bg"})).unwrap();
-    let params = json!({"path": ["/drop/a.png", "/drop/b.png"], "addToComp": true, "position": [40.0, 50.0], "index": 1, "time": 1.0});
+    let params = json!({"path": ["/drop/a.png", "/drop/b.png"], "addToComp": true, "position": [40.0, 50.0], "index": 1, "time": {"seconds": 1.0}});
     s.execute("file.import", params).unwrap();
     let comp = s.active_comp().unwrap();
     assert_eq!(comp.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["a.png", "b.png", "Bg"]);
@@ -126,7 +128,7 @@ fn background_imports_report_progress_and_select_what_arrived() {
     }
     let allow = Arc::new(AtomicUsize::new(1));
     let mut s = Session { importer: Some(Arc::new(Gated { started: AtomicUsize::new(0), allow: allow.clone() })), ..Default::default() };
-    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     let undo = s.history.undo.len();
     let r = s.execute("file.import", json!({"path": ["/drop/a.png", "/drop/b.png", "/drop/a.png"], "background": true})).unwrap();
     let job = r["job"].as_str().unwrap().to_string();
@@ -165,7 +167,7 @@ fn background_imports_report_progress_and_select_what_arrived() {
 #[test]
 fn audio_lock_and_shy_keep_cached_layers() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 160, "height": 90, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 160, "height": 90, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     s.execute("layer.newSolid", json!({"color": "#3080ff", "width": 80, "height": 40})).unwrap();
     s.execute("effect.apply", json!({"layer": "#1", "effect": "Gaussian Blur"})).unwrap();
     s.execute("prop.set", json!({"layer": "#1", "path": "effects/#1/blurriness", "value": 12})).unwrap();
@@ -194,14 +196,14 @@ fn every_command_has_unique_id_and_runs_or_reports() {
 #[test]
 fn layer_workflow_with_undo() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     let r = s.execute("layer.newSolid", json!({"color": "#336699"})).unwrap();
     let lid = r["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": lid, "path": "transform/opacity", "value": 50})).unwrap();
     let tree = s.execute("layer.tree", json!({"layer": lid})).unwrap();
     assert!(tree.to_string().contains("\"value\":50.0"));
     s.execute("prop.toggleAnimation", json!({"layer": lid, "path": "transform/position"})).unwrap();
-    s.execute("time.set", json!({"time": 2.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
     s.execute("prop.set", json!({"layer": lid, "path": "transform/position", "value": [100, 100]})).unwrap();
     let comp = s.active_comp().unwrap();
     let pos = comp.layers[0].props.prop("transform/position").unwrap();
@@ -209,7 +211,7 @@ fn layer_workflow_with_undo() {
     s.execute("prop.select", json!({"layer": lid, "path": "transform/position"})).unwrap();
     assert_eq!(s.state.selected_keys.len(), 2);
     s.execute("keyframe.easyEase", json!({})).unwrap();
-    s.execute("keyframe.move", json!({"delta": 0.5})).unwrap();
+    s.execute("keyframe.move", json!({"delta": {"seconds": 0.5}})).unwrap();
     let pos = s.active_comp().unwrap().layers[0].props.prop("transform/position").unwrap().clone();
     assert!((pos.keys[0].time.seconds() - 0.5).abs() < 0.02);
     assert_eq!(pos.keys[0].out_interp, kition_motion_keyframe::Interp::Bezier);
@@ -230,7 +232,7 @@ fn layer_workflow_with_undo() {
 #[test]
 fn text_shape_mask_matte_parent() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 800, "height": 450, "duration": 3})).unwrap();
+    s.execute("comp.new", json!({"width": 800, "height": 450, "duration": {"seconds": 3}})).unwrap();
     let t = s.execute("layer.newText", json!({"text": "Hello", "fontSize": 90})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.addTextAnimator", json!({"layer": t, "properties": ["position", "opacity"]})).unwrap();
     let sh = s.execute("layer.newShape", json!({"kind": "star", "fill": "#ffcc00"})).unwrap()["layer"].as_u64().unwrap();
@@ -254,7 +256,7 @@ fn text_shape_mask_matte_parent() {
 #[test]
 fn blend_mode_and_track_matte_read_back_as_they_are_written() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 200, "height": 100, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"width": 200, "height": 100, "duration": {"seconds": 1}})).unwrap();
     let matte = s.execute("layer.newSolid", json!({"name": "Matte"})).unwrap()["layer"].as_u64().unwrap();
     let fill = s.execute("layer.newSolid", json!({"name": "Fill"})).unwrap()["layer"].as_u64().unwrap();
     let row = |s: &mut Session| {
@@ -285,7 +287,7 @@ fn blend_mode_and_track_matte_read_back_as_they_are_written() {
 #[test]
 fn a_drop_down_reads_and_writes_its_option_word() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 200, "height": 100, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"width": 200, "height": 100, "duration": {"seconds": 1}})).unwrap();
     let l = s.execute("layer.newSolid", json!({"name": "Ramp"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("effect.apply", json!({"layer": l, "effect": "Gradient Ramp", "params": {"shape": "radialRamp"}})).unwrap();
     let get = |s: &mut Session| s.execute("prop.get", json!({"layer": l, "path": "effects/#1/shape"})).unwrap()["value"].clone();
@@ -294,7 +296,9 @@ fn a_drop_down_reads_and_writes_its_option_word() {
     assert_eq!(get(&mut s), json!("linearRamp"));
     s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": {"kind": "enum", "value": "radialRamp"}})).unwrap();
     assert_eq!(get(&mut s), json!("radialRamp"));
-    s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": 0})).unwrap();
+    let index = s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": 0})).unwrap_err().to_string();
+    assert!(index.contains("linearRamp"), "an option's index is not a value: {index}");
+    s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": "linearRamp"})).unwrap();
     let read = get(&mut s);
     assert_eq!(read, json!("linearRamp"));
     s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": read})).unwrap();
@@ -309,7 +313,7 @@ fn a_drop_down_reads_and_writes_its_option_word() {
 #[test]
 fn toolbar_fill_and_stroke_paint_selected_shape_layers() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 400, "height": 300, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"width": 400, "height": 300, "duration": {"seconds": 2}})).unwrap();
     let sh = s.execute("layer.newShape", json!({"kind": "rect", "fill": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
     let paint = |s: &mut Session| s.execute("shape.fillStroke", json!({})).unwrap();
     assert_eq!(paint(&mut s)["stroke"], serde_json::Value::Null, "drawn without a stroke");
@@ -342,7 +346,7 @@ fn toolbar_fill_and_stroke_paint_selected_shape_layers() {
 #[test]
 fn selecting_a_mask_selects_its_points() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 400, "height": 300, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"width": 400, "height": 300, "duration": {"seconds": 2}})).unwrap();
     let l = s.execute("layer.newSolid", json!({"color": "#808080"})).unwrap()["layer"].as_u64().unwrap();
     let m1 = s.execute("layer.addMask", json!({"layer": l, "shape": "rect"})).unwrap()["mask"].as_u64().unwrap();
     let m2 = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
@@ -466,7 +470,7 @@ fn set_text_paragraph_fill_and_leading() {
 #[test]
 fn near_misses_are_named_and_sizes_read_both_ways() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 1920, "height": 1080, "frameRate": 30, "duration": 6})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 1920, "height": 1080, "frameRate": 30, "duration": {"seconds": 6}})).unwrap();
     let ring = s.execute("layer.newShape", json!({"kind": "ellipse", "size": 520, "name": "Ring"})).unwrap()["layer"].as_u64().unwrap();
     let card = s.execute("layer.newShape", json!({"kind": "rounded", "size": [472, 350], "name": "Card"})).unwrap()["layer"].as_u64().unwrap();
     for (layer, size) in [(ring, "[520.0,520.0]"), (card, "[472.0,350.0]")] {
@@ -526,20 +530,43 @@ fn property_groups_report_actionable_errors() {
     // The Transform group's properties by their short names, as agents write them, in `path` or
     // as a name in `prop` (agent runs: `{"prop": "position"}`), and in keyframe.select's keys.
     s.execute("prop.addKey", json!({"layer": l, "path": "position", "time": 0, "value": [10, 10]})).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "prop": "position", "time": 1, "value": [20, 20]})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "prop": "position", "time": {"seconds": 1}, "value": [20, 20]})).unwrap();
     s.execute("keyframe.select", json!({"keys": [{"layer": l, "prop": "position", "time": 0}]})).unwrap();
     let value = s.execute("prop.get", json!({"layer": l, "path": "transform/position"})).unwrap();
     assert!(value.to_string().contains("10"), "{value}");
 }
 
+/// A time is ticks (`kdm.Tick`) or `{"seconds": x}`: a plain number of seconds is refused,
+/// naming the forms, and the two forms of one time write the same key.
+#[test]
+fn a_time_in_plain_seconds_is_refused_and_both_forms_agree() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name": "T", "width": 64, "height": 64, "duration": {"seconds": 4}, "frameRate": 30})).unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let before = serde_json::to_value(s.project.as_ref()).unwrap();
+    let error = s.execute("prop.set", json!({"layer": l, "path": "transform/opacity", "time": 1.5, "value": 40})).unwrap_err().to_string();
+    assert!(error.contains("`time`") && error.contains("seconds") && error.contains("ticks"), "the error names the forms: {error}");
+    assert_eq!(serde_json::to_value(s.project.as_ref()).unwrap(), before, "a refused time changes nothing");
+    let ticks = kition_motion_time::Tick::from_seconds_f64(1.5).0;
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": 0, "value": 100})).unwrap();
+    s.execute("prop.set", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.5}, "value": 40})).unwrap();
+    let by_seconds = s.execute("prop.get", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.5}})).unwrap();
+    s.execute("prop.set", json!({"layer": l, "path": "transform/opacity", "time": ticks, "value": 40})).unwrap();
+    let by_ticks = s.execute("prop.get", json!({"layer": l, "path": "transform/opacity", "time": ticks})).unwrap();
+    assert_eq!(by_seconds, by_ticks, "{{\"seconds\": 1.5}} and {ticks} ticks are one time");
+    assert_eq!(by_ticks["time"], json!(ticks), "reads answer ticks");
+    assert_eq!(by_ticks["keys"].as_array().map(Vec::len), Some(2), "the second set edits the first set's key");
+    assert_eq!(by_ticks["keys"][1]["time"], json!(ticks));
+}
+
 #[test]
 fn prop_get_and_render_rgba8() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "T", "width": 320, "height": 180, "duration": 2.0, "frameRate": 30})).unwrap();
+    s.execute("comp.new", json!({"name": "T", "width": 320, "height": 180, "duration": {"seconds": 2.0}, "frameRate": 30})).unwrap();
     let l = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 0.0, "value": [0, 0]})).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 1.0, "value": [100, 50]})).unwrap();
-    let v = s.execute("prop.get", json!({"layer": l, "path": "transform/position", "time": 1.0})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 0, "value": [0, 0]})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": {"seconds": 1.0}, "value": [100, 50]})).unwrap();
+    let v = s.execute("prop.get", json!({"layer": l, "path": "transform/position", "time": {"seconds": 1.0}})).unwrap();
     assert_eq!(v["animated"], true);
     assert_eq!(v["keys"].as_array().unwrap().len(), 2);
     assert_eq!(v["value"][0].as_f64().unwrap(), 100.0);
@@ -608,9 +635,9 @@ fn layer_tree_paths_resolve() {
 #[test]
 fn comp_settings_anchor_start_timecode_renderer() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "A", "width": 100, "height": 100, "duration": 2.0})).unwrap();
+    s.execute("comp.new", json!({"name": "A", "width": 100, "height": 100, "duration": {"seconds": 2.0}})).unwrap();
     let l = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 0.0, "value": [10, 20]})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 0, "value": [10, 20]})).unwrap();
     let pos = |s: &Session| {
         let pr = s.active_comp().unwrap().layer(crate::project::LayerId(l)).unwrap().props.prop("transform/position").unwrap().clone();
         pr.keys[0].value.components()
@@ -656,7 +683,7 @@ fn comp_rejects_zero_and_negative_frame_rates() {
     for fps in [0.0, -30.0, 0.0001] {
         assert!(s.execute("comp.new", json!({"frameRate": fps})).is_err(), "{fps}");
     }
-    s.execute("comp.new", json!({"frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     assert!(s.execute("comp.settings", json!({"frameRate": 0})).is_err());
     assert_eq!(s.active_comp().unwrap().frame_rate, crate::time::FrameRate::FPS_30);
 }
@@ -666,7 +693,7 @@ fn render_queue_add_accepts_documented_settings_when_checked() {
     let mut s = demo();
     let r = s.execute_checked(
         "renderQueue.add",
-        json!({"format": "gif", "output": "/tmp/x.gif", "resolution": "quarter", "timeSpan": "custom", "start": 0.0, "end": 0.5, "quality": "draft", "loop": true}),
+        json!({"format": "gif", "output": "/tmp/x.gif", "resolution": "quarter", "timeSpan": "custom", "start": 0, "end": {"seconds": 0.5}, "quality": "draft", "loop": true}),
     );
     // Without an exporter the add itself still succeeds (rendering is what needs one).
     assert!(r.is_ok(), "{r:?}");
@@ -676,7 +703,7 @@ fn render_queue_add_accepts_documented_settings_when_checked() {
 #[test]
 fn new_text_rejects_malformed_positions_without_creating_a_layer() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 64, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 64, "duration": {"seconds": 1}})).unwrap();
     for position in [json!([]), json!([10]), json!(["x", 20]), json!([null, 20])] {
         let err = s.execute("layer.newText", json!({"text": "Hello", "position": position})).unwrap_err();
         assert!(err.to_string().contains("position: [x, y]"), "{err}");

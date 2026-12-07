@@ -10,8 +10,10 @@ use serde_json::{Value, json};
 #[tokio::test]
 async fn waiting_for_sdk_another_agents_edit_of_the_indexed_marker_refuses_as_changed() {
     let f = Fixture::new(1);
-    let steps: Vec<Value> =
-        [(1, "C1"), (4, "C4")].iter().map(|(time, comment)| json!({"command":"comp.addMarker","params":{"time":time,"comment":comment}})).collect();
+    let steps: Vec<Value> = [(1, "C1"), (4, "C4")]
+        .iter()
+        .map(|(time, comment)| json!({"command":"comp.addMarker","params":{"time":{"seconds": time},"comment":comment}}))
+        .collect();
     f.ok("run", json!({"steps":steps})).await;
     let (_, comp, basis) = f.inspect().await;
     f.call_by("agent-other", "run", json!({"steps":[{"command":"marker.set","params":{"comp":comp,"index":1,"comment":"Theirs"}}]})).await;

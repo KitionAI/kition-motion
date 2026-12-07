@@ -5,15 +5,25 @@ use serde_json::json;
 
 use crate::tests_timeline::setup;
 
+/// A time as reads answer it: ticks.
+fn ticks(seconds: f64) -> serde_json::Value {
+    json!(kition_motion_time::Tick::from_seconds_f64(seconds).0)
+}
+
+/// A time read (ticks) in seconds; panics on anything but a whole number of ticks.
+fn secs(v: &serde_json::Value) -> f64 {
+    kition_motion_time::Tick(v.as_i64().unwrap_or_else(|| panic!("{v} is not ticks"))).seconds()
+}
+
 #[test]
 fn comp_marker_dialog_fields_and_undo() {
     let (mut s, _) = setup();
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("comp.addMarker", json!({"comment": "a"})).unwrap();
     let r = s
         .execute(
             "marker.set",
-            json!({"index": 0, "time": 1.51, "duration": 0.5, "comment": "Intro", "chapter": "One", "url": "https://example.com", "frameTarget": "_blank",
+            json!({"index": 0, "time": {"seconds": 1.51}, "duration": {"seconds": 0.5}, "comment": "Intro", "chapter": "One", "url": "https://example.com", "frameTarget": "_blank",
                    "cuePoint": {"name": "cue", "navigation": true, "params": [["k", "v"]]}, "protected": true, "label": "Aqua"}),
         )
         .unwrap();
@@ -21,8 +31,8 @@ fn comp_marker_dialog_fields_and_undo() {
     let l = s.execute("marker.list", json!({})).unwrap();
     let m = &l[0];
     // Snapped to whole frames (30 fps).
-    assert!((m["time"].as_f64().unwrap() - 1.5).abs() < 1e-9, "{m}");
-    assert!((m["duration"].as_f64().unwrap() - 0.5).abs() < 1e-9);
+    assert!((secs(&m["time"]) - 1.5).abs() < 1e-9, "{m}");
+    assert!((secs(&m["duration"]) - 0.5).abs() < 1e-9);
     assert_eq!(m["comment"], "Intro");
     assert_eq!(m["chapter"], "One");
     assert_eq!(m["url"], "https://example.com");
@@ -35,12 +45,12 @@ fn comp_marker_dialog_fields_and_undo() {
     s.execute("edit.undo", json!({})).unwrap();
     let l = s.execute("marker.list", json!({})).unwrap();
     assert_eq!(l[0]["comment"], "a");
-    assert_eq!(l[0]["time"], 1.0);
+    assert_eq!(l[0]["time"], ticks(1.0));
     s.execute("edit.redo", json!({})).unwrap();
     // Find by time, clear the cue point, delete with undo.
-    s.execute("marker.set", json!({"at": 1.5, "cuePoint": null})).unwrap();
+    s.execute("marker.set", json!({"at": {"seconds": 1.5}, "cuePoint": null})).unwrap();
     assert!(s.execute("marker.list", json!({})).unwrap()[0]["cuePoint"].is_null());
-    s.execute("marker.delete", json!({"at": 1.5})).unwrap();
+    s.execute("marker.delete", json!({"at": {"seconds": 1.5}})).unwrap();
     assert_eq!(s.execute("marker.list", json!({})).unwrap().as_array().unwrap().len(), 0);
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.execute("marker.list", json!({})).unwrap().as_array().unwrap().len(), 1);
@@ -51,36 +61,36 @@ fn comp_marker_dialog_fields_and_undo() {
 fn drag_merges_into_one_undo_step_and_markers_stay_sorted() {
     let (mut s, _) = setup();
     for t in [0.5, 2.0] {
-        s.execute("marker.set", json!({"new": true, "time": t})).unwrap();
+        s.execute("marker.set", json!({"new": true, "time": {"seconds": t}})).unwrap();
     }
     let before = s.history.undo.len();
     // A drag: several moves merged under one key; passing the other marker re-sorts.
     let mut idx = 0;
     for t in [1.0, 1.5, 2.5] {
-        idx = s.execute("marker.set", json!({"index": idx, "time": t, "merge": "mk-drag"})).unwrap()["index"].as_u64().unwrap();
+        idx = s.execute("marker.set", json!({"index": idx, "time": {"seconds": t}, "merge": "mk-drag"})).unwrap()["index"].as_u64().unwrap();
     }
     assert_eq!(idx, 1);
     assert_eq!(s.history.undo.len(), before + 1);
     let l = s.execute("marker.list", json!({})).unwrap();
-    assert_eq!(l[0]["time"], 2.0);
-    assert_eq!(l[1]["time"], 2.5);
+    assert_eq!(l[0]["time"], ticks(2.0));
+    assert_eq!(l[1]["time"], ticks(2.5));
     s.execute("edit.undo", json!({})).unwrap();
-    assert_eq!(s.execute("marker.list", json!({})).unwrap()[0]["time"], 0.5);
+    assert_eq!(s.execute("marker.list", json!({})).unwrap()[0]["time"], ticks(0.5));
 }
 
 #[test]
 fn layer_markers_convert_and_update_from_source() {
     let (mut s, l) = setup();
     // Layer starts at 1 s: layer markers are stored in layer time but addressed in comp time.
-    s.execute("layer.timing", json!({"layers": [l], "start": 1.0})).unwrap();
-    s.execute("marker.set", json!({"layer": l, "new": true, "time": 2.0, "comment": "hit"})).unwrap();
+    s.execute("layer.timing", json!({"layers": [l], "startTime": {"seconds": 1.0}})).unwrap();
+    s.execute("marker.set", json!({"layer": l, "new": true, "time": {"seconds": 2.0}, "comment": "hit"})).unwrap();
     let c = s.active_comp().unwrap();
     let lay = c.layer(kition_motion_project::LayerId(l)).unwrap();
     assert_eq!(lay.markers[0].time.seconds(), 1.0);
-    assert_eq!(s.execute("marker.list", json!({"layer": l})).unwrap()[0]["time"], 2.0);
+    assert_eq!(s.execute("marker.list", json!({"layer": l})).unwrap()[0]["time"], ticks(2.0));
     // Layer → comp marker keeps the comp time.
     s.execute("marker.convert", json!({"layer": l, "index": 0})).unwrap();
-    assert_eq!(s.execute("marker.list", json!({})).unwrap()[0]["time"], 2.0);
+    assert_eq!(s.execute("marker.list", json!({})).unwrap()[0]["time"], ticks(2.0));
     assert_eq!(s.execute("marker.list", json!({"layer": l})).unwrap().as_array().unwrap().len(), 0);
     // And back.
     s.execute("marker.convert", json!({"index": 0, "toLayer": l})).unwrap();
@@ -96,7 +106,7 @@ fn layer_markers_convert_and_update_from_source() {
     let r = s.execute("layer.precompose", json!({"layers": [l], "name": "Inner"})).unwrap();
     let inner = r["comp"].as_u64().unwrap();
     let outer_layer = r["layer"].as_u64().unwrap();
-    s.execute("marker.set", json!({"comp": inner, "new": true, "time": 0.5, "comment": "src"})).unwrap();
+    s.execute("marker.set", json!({"comp": inner, "new": true, "time": {"seconds": 0.5}, "comment": "src"})).unwrap();
     s.execute("layer.select", json!({"layers": [outer_layer]})).unwrap();
     let r = s.execute("layer.updateMarkersFromSource", json!({})).unwrap();
     assert_eq!(r["added"], 1);
@@ -136,7 +146,7 @@ fn precompose_leave_and_move_attributes() {
     assert!(s.execute("layer.precompose", json!({"layers": [t], "mode": "leave"})).is_err());
     assert!(s.execute("layer.precompose", json!({"layers": [t, l], "mode": "leave"})).is_err());
     // Move all attributes + adjust duration + open: the layer moves inside, trimmed to its span.
-    s.execute("layer.timing", json!({"layers": [l], "in": 1.0, "out": 3.0})).unwrap();
+    s.execute("layer.timing", json!({"layers": [l], "inPoint": {"seconds": 1.0}, "outPoint": {"seconds": 3.0}})).unwrap();
     let r = s.execute("layer.precompose", json!({"layers": [l], "name": "Move", "adjustDuration": true, "open": true})).unwrap();
     let inner = ItemId(r["comp"].as_u64().unwrap());
     let ic = s.project.comp(inner).unwrap();
@@ -152,17 +162,18 @@ fn precompose_leave_and_move_attributes() {
 #[test]
 fn nested_comp_markers_follow_the_precomp_layers_timing() {
     let mut s = crate::Session::default();
-    let pre =
-        s.execute("comp.new", json!({"name": "Pre", "width": 32, "height": 32, "frameRate": 10, "duration": 4})).unwrap()["comp"].as_u64().unwrap();
+    let pre = s.execute("comp.new", json!({"name": "Pre", "width": 32, "height": 32, "frameRate": 10, "duration": {"seconds": 4}})).unwrap()["comp"]
+        .as_u64()
+        .unwrap();
     for (t, c) in [(1.0, "beat"), (3.0, "drop")] {
-        s.execute("marker.set", json!({"new": true, "time": t, "comment": c})).unwrap();
+        s.execute("marker.set", json!({"new": true, "time": {"seconds": t}, "comment": c})).unwrap();
     }
-    s.execute("comp.new", json!({"name": "Main", "width": 32, "height": 32, "frameRate": 10, "duration": 20})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 32, "height": 32, "frameRate": 10, "duration": {"seconds": 20}})).unwrap();
     let l = s.execute("layer.addItem", json!({"item": pre})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.timing", json!({"layers": [l], "start": 2.0})).unwrap();
+    s.execute("layer.timing", json!({"layers": [l], "startTime": {"seconds": 2.0}})).unwrap();
     let times = |s: &mut crate::Session| -> Vec<(f64, String)> {
         let v = s.execute_checked("marker.nested", json!({"layer": l})).unwrap();
-        v.as_array().unwrap().iter().map(|m| (m["time"].as_f64().unwrap(), m["comment"].as_str().unwrap().to_string())).collect()
+        v.as_array().unwrap().iter().map(|m| (secs(&m["time"]), m["comment"].as_str().unwrap().to_string())).collect()
     };
     assert_eq!(times(&mut s), vec![(3.0, "beat".to_string()), (5.0, "drop".to_string())]);
     // Stretched to 200 %: twice as far from the start.
@@ -170,12 +181,12 @@ fn nested_comp_markers_follow_the_precomp_layers_timing() {
     assert_eq!(times(&mut s), vec![(4.0, "beat".to_string()), (8.0, "drop".to_string())]);
     s.execute("layer.timeStretch", json!({"layers": [l], "percent": 100})).unwrap();
     // Trimmed: markers outside the In–Out range are not on the bar.
-    s.execute("layer.timing", json!({"layers": [l], "out": 4.0})).unwrap();
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": {"seconds": 4.0}})).unwrap();
     assert_eq!(times(&mut s), vec![(3.0, "beat".to_string())]);
-    s.execute("layer.timing", json!({"layers": [l], "out": 6.0})).unwrap();
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": {"seconds": 6.0}})).unwrap();
     // Time remapping at half speed: nested 1 s is reached 2 s into the layer.
     s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "timeRemap", "time": 4.0, "value": 2.0})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "timeRemap", "time": {"seconds": 4.0}, "value": 2.0})).unwrap();
     let t = times(&mut s);
     assert_eq!(t.first(), Some(&(4.0, "beat".to_string())), "{t:?}");
     // Not a precomp layer.

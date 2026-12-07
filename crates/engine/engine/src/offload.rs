@@ -1135,7 +1135,7 @@ mod tests {
             result.name = "worker result".into();
             s.execute("track.analyze", serde_json::json!({"wait": false})).unwrap();
             if change_input {
-                s.execute("layer.timing", serde_json::json!({"layer": clip.0, "start": 0.2})).unwrap();
+                s.execute("layer.timing", serde_json::json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
             } else {
                 s.execute("renderQueue.setNotify", serde_json::json!({"notify": true})).unwrap();
             }
@@ -1193,7 +1193,7 @@ mod tests {
             };
             s.offload_analysis(WorkerJob::ContentFill { plan: Box::new(plan.clone()) }).unwrap();
             if change_input {
-                s.execute("layer.timing", serde_json::json!({"layer": clip.0, "start": 0.2})).unwrap();
+                s.execute("layer.timing", serde_json::json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
             } else {
                 s.execute("renderQueue.setNotify", serde_json::json!({"notify": true})).unwrap();
             }

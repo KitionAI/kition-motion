@@ -29,8 +29,8 @@ pub fn commands() -> Vec<KitCommand> {
     .into_iter()
     .map(|(id, title, params, mutates)| {
         let description = match id {
-            "comment.list" => "Lists the comment threads: each with its anchor (layers or a point of a composition, at a time), its comments, and where it is now (comp, layer, time, at); `orphaned` when its place is gone.",
-            "comment.add" => "Starts a comment thread: `anchor` is {ids: [layer ids], page?, point?, time?, label?} on layers of one composition, or {page: composition, point: [x, y], time?, label?} at a point of one; `time` is seconds of composition time. Not an undo step.",
+            "comment.list" => "Lists the comment threads: each with its anchor (layers or a point of a composition, at a time), its comments, and where it is now (comp, layer, time in ticks, at); `orphaned` when its place is gone.",
+            "comment.add" => "Starts a comment thread: `anchor` is {ids: [layer ids], page?, point?, time?, label?} on layers of one composition, or {page: composition, point: [x, y], time?, label?} at a point of one; `time` is composition time, ticks (254016000000 a second) or {\"seconds\": x}. Not an undo step.",
             "comment.reply" => "Adds a comment to thread `id`. Not an undo step.",
             "comment.edit" => "Changes the text of comment `comment` of thread `id`; only its author may. Not an undo step.",
             "comment.resolve" => "Marks thread `id` resolved (or open again with resolved: false). Not an undo step.",

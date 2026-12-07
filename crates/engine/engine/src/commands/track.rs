@@ -61,7 +61,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Move Track Point",
             [],
             None,
-            "{layer?, tracker?, point: n (1-based), center?: [x,y], featureSize?: [w,h], searchOffset?: [x,y], searchSize?: [w,h], attachOffset?: [x,y], move?: [dx,dy], time? (s)}",
+            "{layer?, tracker?, point: n (1-based), center?: [x,y], featureSize?: [w,h], searchOffset?: [x,y], searchSize?: [w,h], attachOffset?: [x,y], move?: [dx,dy], time?: ticks|{seconds} (comp time)}",
             has_track,
             set_point
         ),
@@ -70,7 +70,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Analyze",
             [],
             None,
-            "{layer?, tracker?, direction?: forward|backward|frameForward|frameBackward, start? (s), end? (s), wait?: block until done}",
+            "{layer?, tracker?, direction?: forward|backward|frameForward|frameBackward, start?: ticks|{seconds} (comp time), end?: ticks|{seconds} (comp time), wait?: block until done}",
             has_track,
             analyze
         ),
@@ -399,7 +399,7 @@ fn set_point(s: &mut Session, p: &V) -> Result<V> {
     let n = p.get("point").and_then(V::as_u64).unwrap_or(1).max(1) as usize;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let layer = comp.layer(lid).ok_or(EngineError::NoComp)?;
-    let t = f_p(p, "time").map(Tick::from_seconds_f64).map(|t| comp.frame_rate.snap_nearest(t)).unwrap_or_else(|| s.time());
+    let t = super::tick_p(p, "time", "track.setPoint")?.map(|t| comp.frame_rate.snap_nearest(t)).unwrap_or_else(|| s.time());
     let lt = layer.layer_time(t);
     let merge = super::merge_p(p).map(str::to_string);
     s.edit("Move Track Point", merge.as_deref(), |proj, _| {
@@ -444,8 +444,8 @@ fn analyze(s: &mut Session, p: &V) -> Result<V> {
     let layer = comp.layer(lid).ok_or(EngineError::NoComp)?;
     let (tg, settings) = layer.tracker(uid).ok_or_else(|| bad("track.analyze", "no tracker"))?;
     let now = comp.frame_rate.snap_nearest(if s.state.active_comp == Some(cid) { s.time() } else { Tick::ZERO });
-    let start = f_p(p, "start").map(|v| comp.frame_rate.snap_nearest(Tick::from_seconds_f64(v)));
-    let end = f_p(p, "end").map(|v| comp.frame_rate.snap_nearest(Tick::from_seconds_f64(v)));
+    let start = super::tick_p(p, "start", "track.analyze")?.map(|v| comp.frame_rate.snap_nearest(v));
+    let end = super::tick_p(p, "end", "track.analyze")?.map(|v| comp.frame_rate.snap_nearest(v));
     let times = analysis_times(comp, layer, dir, now, start, end);
     if times.len() < 2 {
         return Err(bad("track.analyze", "nothing to analyze in that direction (at the layer's end)"));
@@ -472,8 +472,8 @@ fn analyze(s: &mut Session, p: &V) -> Result<V> {
     let prog = s.track_progress();
     Ok(json!({
         "frames": times.len() - 1,
-        "start": times[0].seconds(),
-        "end": times.last().map(|t| t.seconds()),
+        "start": times[0].0,
+        "end": times.last().map(|t| t.0),
         "running": s.is_tracking(),
         "progress": prog,
     }))
@@ -619,7 +619,7 @@ mod tests {
     #[test]
     fn empty_or_subframe_analysis_range_returns_no_frames() {
         let mut session = Session::default();
-        session.execute("comp.new", json!({"width": 16, "height": 16, "frameRate": 25, "duration": 1})).unwrap();
+        session.execute("comp.new", json!({"width": 16, "height": 16, "frameRate": 25, "duration": {"seconds": 1}})).unwrap();
         session.execute("layer.newSolid", json!({})).unwrap();
         let comp = session.active_comp().unwrap();
         let mut layer = comp.layers.first().unwrap().clone();

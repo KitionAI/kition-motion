@@ -153,13 +153,13 @@ fn everything_file() -> Vec<u8> {
     run(&mut doc, "layer.addMask", json!({ "layer": plate, "shape": "ellipse" }));
     run(&mut doc, "layer.addMask", json!({ "layer": plate, "shape": "star", "mode": "subtract" }));
     run(&mut doc, "layer.style.dropShadow", json!({ "layers": [plate] }));
-    run(&mut doc, "comp.addMarker", json!({ "time": 1, "comment": "Intro" }));
+    run(&mut doc, "comp.addMarker", json!({ "time": { "seconds": 1 }, "comment": "Intro" }));
     run(
         &mut doc,
         "marker.set",
-        json!({ "index": 0, "duration": 0.5, "chapter": "One", "cuePoint": { "name": "cue", "params": [{ "name": "k", "value": "v" }] }, "label": "Aqua" }),
+        json!({ "index": 0, "duration": { "seconds": 0.5 }, "chapter": "One", "cuePoint": { "name": "cue", "params": [{ "name": "k", "value": "v" }] }, "label": "Aqua" }),
     );
-    run(&mut doc, "layer.addMarker", json!({ "layers": [title], "time": 0.5, "comment": "Beat" }));
+    run(&mut doc, "layer.addMarker", json!({ "layers": [title], "time": { "seconds": 0.5 }, "comment": "Beat" }));
     run(&mut doc, "layer.precompose", json!({ "layers": [null_layer], "name": "Inner" }));
     run(&mut doc, "renderQueue.add", json!({ "comp": comp, "format": "prores" }));
 
@@ -268,7 +268,7 @@ fn everything_file() -> Vec<u8> {
     project.render_queue.push(queued);
 
     let mut doc = MotionDocument::open("Stored.kmotion", &kdm_model::file::encode_project(&project).unwrap()).unwrap();
-    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [plate], "time": 1 }, "body": "Check the fade", "author": "ann" }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [plate], "time": { "seconds": 1 } }, "body": "Check the fade", "author": "ann" }));
     doc.save(None).unwrap()
 }
 
@@ -446,9 +446,9 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
             "$type": "Layer",
             "id": plate["id"],
             "name": "Plate",
-            "startTime": "0",
-            "inPoint": "0",
-            "outPoint": (10 * SECOND).to_string(),
+            "startTime": 0,
+            "inPoint": 0,
+            "outPoint": 10 * SECOND,
             "attrs": {
                 "source": { "kind": "solid", "item": plate["attrs"]["source"]["item"] },
                 "label": "seaFoam",
@@ -517,14 +517,14 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
     assert_eq!(
         keys,
         [
-            json!({ "$type": "Key", "time": "0", "value": { "kind": "scalar", "value": 100 }, "data": data("linear", "linear", json!([]), json!([])) }),
+            json!({ "$type": "Key", "time": 0, "value": { "kind": "scalar", "value": 100 }, "data": data("linear", "linear", json!([]), json!([])) }),
             json!({
                 "$type": "Key",
-                "time": SECOND.to_string(),
+                "time": SECOND,
                 "value": { "kind": "scalar", "value": 50 },
                 "data": data("bezier", "bezier", json!([{ "speed": 0, "influence": 0.5 }]), json!([{ "speed": 10, "influence": 0.25 }]))
             }),
-            json!({ "$type": "Key", "time": (2 * SECOND).to_string(), "value": { "kind": "scalar", "value": 0 }, "data": data("hold", "hold", json!([]), json!([])) }),
+            json!({ "$type": "Key", "time": 2 * SECOND, "value": { "kind": "scalar", "value": 0 }, "data": data("hold", "hold", json!([]), json!([])) }),
         ]
     );
 

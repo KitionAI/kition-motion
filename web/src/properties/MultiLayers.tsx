@@ -9,6 +9,7 @@ import { ValueField } from '../ValueField'
 import { blendModes } from './LayerHeader'
 import { nodeName, propMeta } from './meta'
 import { Section } from './Section'
+import { ticks } from '../ticks'
 
 /** One property every selected layer has: its name and each layer's numbers (parts shown). */
 type Common = { path: string; name: string; values: Array<{ layer: number; parts: number[]; whole: number[] | number; /** Whether the layer's property has keyframes. */ animated: boolean }>; decimals: number; unit?: string; min?: number; max?: number }
@@ -45,7 +46,7 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
   // Each selected layer's Transform, read again whenever the document or the time changes.
   useEffect(() => {
     let current = true
-    void Promise.all(layers.map((layer) => query<{ properties?: TreeNode }>('layer.tree', { layer: layer.id, depth: 3, time: info.time }).then((tree) => ({ layer, tree })))).then((trees) => {
+    void Promise.all(layers.map((layer) => query<{ properties?: TreeNode }>('layer.tree', { layer: layer.id, depth: 3, time: ticks(info.time) }).then((tree) => ({ layer, tree })))).then((trees) => {
       if (!current) return
       const groups = trees.map(({ layer, tree }) => ({ layer, transform: tree?.properties?.children?.find((node) => node.match === 'transform') }))
       if (groups.some((group) => !group.transform)) {
@@ -85,7 +86,7 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
       const { sets, merge } = pending.current
       pending.current = null
       await withMotionRecipients(host, session.doc, 'prop.set', {layers: sets.map(set => set.layer)}, async () => {
-        for (const set of sets) await run('prop.set', { ...set, time: info.time, timeBase: 'comp', merge })
+        for (const set of sets) await run('prop.set', { ...set, time: ticks(info.time), timeBase: 'comp', merge })
       })
     }
     busy.current = false

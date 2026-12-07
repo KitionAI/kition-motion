@@ -9,7 +9,7 @@ use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, always, bad, comp_id, f_p};
+use super::{CommandSpec, always, bad, comp_id};
 use crate::{EngineError, Result, Session, cmd};
 
 /// What the Footage panel shows (source time).
@@ -58,12 +58,13 @@ pub fn timecode(item: Option<&kition_motion_project::Item>, fr: kition_motion_ti
     }
 }
 
-fn source_time(s: &Session, p: &Value, item: ItemId) -> Option<Tick> {
+/// The `time` (ticks or `{"seconds": x}`, source time) or `frame` a command gives, on a frame.
+fn source_time(s: &Session, p: &Value, item: ItemId, cmd: &str) -> Result<Option<Tick>> {
     let (_, fr) = source_timing(s, item);
-    if let Some(t) = f_p(p, "time") {
-        return Some(fr.snap_nearest(Tick::from_seconds_f64(t.max(0.0))));
+    if let Some(t) = super::tick_p(p, "time", cmd)? {
+        return Ok(Some(fr.snap_nearest(t.max(Tick::ZERO))));
     }
-    p.get("frame").and_then(Value::as_i64).map(|f| fr.tick_of(f.max(0)))
+    Ok(p.get("frame").and_then(Value::as_i64).map(|f| fr.tick_of(f.max(0))))
 }
 
 fn open(s: &mut Session, p: &Value) -> Result<Value> {
@@ -89,16 +90,16 @@ fn clamp_time(s: &Session, item: ItemId, t: Tick) -> Tick {
 
 fn set_time(s: &mut Session, p: &Value) -> Result<Value> {
     let item = view_mut(s, "footage.setTime")?.item;
-    let t = source_time(s, p, item).ok_or_else(|| bad("footage.setTime", "missing `time` or `frame`"))?;
+    let t = source_time(s, p, item, "footage.setTime")?.ok_or_else(|| bad("footage.setTime", "missing `time` or `frame`"))?;
     let t = clamp_time(s, item, t);
     view_mut(s, "footage.setTime")?.time = t;
-    Ok(json!(t.seconds()))
+    Ok(json!(t.0))
 }
 
 fn set_mark(s: &mut Session, p: &Value, out: bool) -> Result<Value> {
     let c = if out { "footage.setOut" } else { "footage.setIn" };
     let v = view_mut(s, c)?.clone();
-    let t = source_time(s, p, v.item).unwrap_or(v.time);
+    let t = source_time(s, p, v.item, c)?.unwrap_or(v.time);
     let t = clamp_time(s, v.item, t);
     let (_, fr) = source_timing(s, v.item);
     let view = view_mut(s, c)?;
@@ -133,11 +134,10 @@ fn edit_into_comp(s: &mut Session, p: &Value, ripple: bool) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let view = s.state.footage_panel.clone().filter(|v| v.item == item);
     let (dur, _) = source_timing(s, item);
-    let src_in = f_p(p, "in").map(Tick::from_seconds_f64).or(view.as_ref().and_then(|v| v.in_point)).unwrap_or(Tick::ZERO);
+    let src_in = super::tick_p(p, "inPoint", c)?.or(view.as_ref().and_then(|v| v.in_point)).unwrap_or(Tick::ZERO);
     let fr = comp.frame_rate;
-    let at = fr.snap_nearest(f_p(p, "at").map(Tick::from_seconds_f64).unwrap_or_else(|| s.time_of(cid))).max(Tick::ZERO);
-    let src_out =
-        f_p(p, "out").map(Tick::from_seconds_f64).or(view.as_ref().and_then(|v| v.out_point)).or(dur).unwrap_or(src_in + (comp.duration - at));
+    let at = fr.snap_nearest(super::tick_p(p, "at", c)?.unwrap_or_else(|| s.time_of(cid))).max(Tick::ZERO);
+    let src_out = super::tick_p(p, "outPoint", c)?.or(view.as_ref().and_then(|v| v.out_point)).or(dur).unwrap_or(src_in + (comp.duration - at));
     if src_out <= src_in {
         return Err(bad(c, "the Out point must be after the In point"));
     }
@@ -191,7 +191,7 @@ fn edit_into_comp(s: &mut Session, p: &Value, ripple: bool) -> Result<Value> {
         st.selected_keys.clear();
         Ok(lid)
     })?;
-    Ok(json!({"layer": id.0, "in": at.seconds(), "duration": len.seconds()}))
+    Ok(json!({"layer": id.0, "inPoint": at.0, "duration": len.0}))
 }
 
 fn has_view_or_footage(s: &Session) -> std::result::Result<(), String> {
@@ -210,7 +210,7 @@ fn info(s: &mut Session, _: &Value) -> Result<Value> {
     let name = item.map(|i| i.name.clone()).unwrap_or_default();
     let frame = fr.frame_at(v.time);
     Ok(
-        json!({"item": v.item.0, "name": name, "time": v.time.seconds(), "frame": frame, "timecode": timecode(item, fr, frame), "in": v.in_point.map(|t| t.seconds()), "out": v.out_point.map(|t| t.seconds()), "duration": dur.map(|d| d.seconds()), "frameRate": fr.as_f64()}),
+        json!({"item": v.item.0, "name": name, "time": v.time.0, "frame": frame, "timecode": timecode(item, fr, frame), "inPoint": v.in_point.map(|t| t.0), "outPoint": v.out_point.map(|t| t.0), "duration": dur.map(|d| d.0), "frameRate": fr.as_f64()}),
     )
 }
 
@@ -218,20 +218,40 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!("footage.open", "Open in Footage Panel", [], None, "{item: id|name}", always, open),
         crate::query!("footage.info", "Footage Panel State", "{}", info),
-        cmd!("footage.setTime", "Footage Panel Time", [], None, "{time? (s, source) | frame?}", has_view_or_footage, set_time),
-        cmd!("footage.setIn", "Set In Point", [], None, "{time? | frame? (default: the panel's time)}", has_view_or_footage, |s, p| set_mark(
-            s, p, false
-        )),
-        cmd!("footage.setOut", "Set Out Point", [], None, "{time? | frame? (default: the panel's time)}", has_view_or_footage, |s, p| set_mark(
-            s, p, true
-        )),
+        cmd!(
+            "footage.setTime",
+            "Footage Panel Time",
+            [],
+            None,
+            "{time?: ticks|{seconds} (source time) | frame?} → the panel's time in ticks",
+            has_view_or_footage,
+            set_time
+        ),
+        cmd!(
+            "footage.setIn",
+            "Set In Point",
+            [],
+            None,
+            "{time?: ticks|{seconds} (source time) | frame? (default: the panel's time)}",
+            has_view_or_footage,
+            |s, p| set_mark(s, p, false)
+        ),
+        cmd!(
+            "footage.setOut",
+            "Set Out Point",
+            [],
+            None,
+            "{time?: ticks|{seconds} (source time) | frame? (default: the panel's time)}",
+            has_view_or_footage,
+            |s, p| set_mark(s, p, true)
+        ),
         cmd!("footage.clearInOut", "Clear In and Out", [], None, "{}", has_view_or_footage, clear_marks),
         cmd!(
             "footage.overlayEdit",
             "Overlay Edit",
             [],
             None,
-            "{item?, comp?, in? (s), out? (s), at? (comp s; default the current time)}",
+            "{item?, comp?, inPoint?: ticks|{seconds} (source time), outPoint?: ticks|{seconds} (source time), at?: ticks|{seconds} (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
             can_edit,
             |s, p| { edit_into_comp(s, p, false) }
         ),
@@ -240,7 +260,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Ripple Insert Edit",
             [],
             None,
-            "{item?, comp?, in? (s), out? (s), at? (comp s; default the current time)}",
+            "{item?, comp?, inPoint?: ticks|{seconds} (source time), outPoint?: ticks|{seconds} (source time), at?: ticks|{seconds} (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
             can_edit,
             |s, p| edit_into_comp(s, p, true)
         ),

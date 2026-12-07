@@ -1,7 +1,13 @@
 import type { MotionLayer } from '../motion'
+import { ticks } from '../ticks'
 
 /** One keyframe: its layer, its property's path, and its time in composition seconds. */
 export type KeyRef = { layer: number; path: string; time: number }
+
+/** Keyframes as `keyframe.select` takes them: their times in ticks. */
+export function keyParams(keys: readonly KeyRef[]) {
+  return keys.map((key) => ({ layer: key.layer, path: key.path, time: ticks(key.time) }))
+}
 
 /** A keyframe's identity, the same for a ref drawn and a ref the engine reports selected. */
 export function keyId(key: KeyRef) {

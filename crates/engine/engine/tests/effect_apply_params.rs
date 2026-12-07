@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 fn solid() -> (Session, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Params", "width": 192, "height": 108, "duration": 2, "frameRate": 30})).unwrap();
+    s.execute("comp.new", json!({"name": "Params", "width": 192, "height": 108, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
     let layer = s.execute("layer.newSolid", json!({"name": "BG", "color": "#101828"})).unwrap()["layer"].as_u64().unwrap();
     (s, layer)
 }
@@ -54,7 +54,7 @@ fn an_unknown_parameter_changes_nothing_and_names_the_right_ones() {
 #[test]
 fn a_layer_style_takes_its_settings_in_the_same_step() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Glow", "width": 192, "height": 108, "duration": 2, "frameRate": 30})).unwrap();
+    s.execute("comp.new", json!({"name": "Glow", "width": 192, "height": 108, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
     let text = s.execute("layer.newText", json!({"text": "3"})).unwrap()["layer"].as_u64().unwrap();
     let r = s.execute("layer.style.outerGlow", json!({"layers": [text], "params": {"size": 40, "color": "#2f7bff", "opacity": 90}})).unwrap();
     let get = |name: &str| r["params"].as_array().unwrap().iter().find(|p| p["name"].as_str() == Some(name)).unwrap()["value"].clone();
@@ -94,7 +94,8 @@ fn a_starting_value_never_overrides_params() {
 #[test]
 fn an_effect_and_its_settings_are_one_undo_step() {
     let (mut s, layer) = solid();
-    s.execute("effect.apply", json!({"layers": [layer], "effect": "Gradient Ramp", "params": {"Start Color": "#1d4ed8", "shape": 1}})).unwrap();
+    s.execute("effect.apply", json!({"layers": [layer], "effect": "Gradient Ramp", "params": {"Start Color": "#1d4ed8", "shape": "radialRamp"}}))
+        .unwrap();
     s.execute("layer.style.add", json!({"layers": [layer], "style": "outerGlow", "params": {"size": 40, "opacity": 90}})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     let styles = s.execute("layer.style.list", json!({"layer": layer})).unwrap();

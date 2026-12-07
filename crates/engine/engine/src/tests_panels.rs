@@ -35,7 +35,7 @@ impl FootageSource for Gen {
 /// layer, footage item).
 fn setup(w: u32, h: u32, secs: f64, make: impl Fn(u32) -> Image + Send + Sync + 'static) -> (Session, ItemId, LayerId, ItemId) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Panels", "width": w, "height": h, "frameRate": FPS, "duration": secs})).unwrap();
+    s.execute("comp.new", json!({"name": "Panels", "width": w, "height": h, "frameRate": FPS, "duration": {"seconds": secs}})).unwrap();
     let cid = s.active_comp_id().unwrap();
     let (lid, item) = s
         .edit("clip", None, |p, _| {
@@ -171,7 +171,7 @@ fn media_browser_and_metadata() {
 #[test]
 fn scopes_read_the_comp_frame() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 64, "height": 48, "frameRate": 25, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"width": 64, "height": 48, "frameRate": 25, "duration": {"seconds": 1}})).unwrap();
     s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
     let v = s.execute("scope.analyze", json!({"scope": "vectorscopeYuv", "size": 101})).unwrap();
     let st = kition_motion_raster::scopes::ColorStandard::Rec709;
@@ -196,12 +196,12 @@ fn footage_panel_overlay_and_ripple_insert() {
             .iter()
             .any(|e| matches!(e, crate::Event::Frontend { command, params } if command == "window.panel" && params["panel"] == "footage"))
     );
-    s.execute("footage.setTime", json!({"time": 1.0})).unwrap();
+    s.execute("footage.setTime", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("footage.setIn", json!({})).unwrap();
     s.execute("footage.setOut", json!({"frame": 49})).unwrap();
     let info = s.execute("footage.info", json!({})).unwrap();
-    assert_eq!(info["in"], json!(1.0));
-    assert_eq!(info["out"], json!(2.0));
+    assert_eq!(info["inPoint"], json!(Tick::from_seconds_f64(1.0).0));
+    assert_eq!(info["outPoint"], json!(Tick::from_seconds_f64(2.0).0));
     // Overlay Edit at 0.6 s: a 1 s layer on top showing source 1–2 s.
     s.set_time(Tick::from_seconds_f64(0.6));
     let r = s.execute("footage.overlayEdit", json!({})).unwrap();
@@ -230,7 +230,7 @@ fn footage_panel_overlay_and_ripple_insert() {
     // One undo step each.
     assert!(s.undo());
     assert_eq!(s.project.comp(cid).unwrap().layers.len(), 2);
-    assert!(s.execute("footage.setOut", json!({"time": 0.5})).is_ok());
+    assert!(s.execute("footage.setOut", json!({"time": {"seconds": 0.5}})).is_ok());
     assert_eq!(s.state.footage_panel.as_ref().unwrap().in_point, None, "an Out before the In clears the In");
 }
 
@@ -433,7 +433,7 @@ fn scene_edit_detection_finds_cuts() {
     let (mut s, cid, clip, _) = setup(80, 48, 1.0, shot_frame);
     // Markers.
     let r = s.execute("layer.sceneEditDetection", json!({"mode": "markers", "wait": true})).unwrap();
-    assert_eq!(r["cuts"], json!([0.4, 0.72]));
+    assert_eq!(r["cuts"], json!([Tick::from_seconds_f64(0.4).0, Tick::from_seconds_f64(0.72).0]));
     let l = s.project.comp(cid).unwrap().layer(clip).unwrap();
     assert_eq!(l.markers.iter().map(|m| m.time.seconds()).collect::<Vec<_>>(), vec![0.4, 0.72]);
     s.undo();
@@ -466,7 +466,7 @@ fn deferred_scene_detection_refuses_changed_input() {
         let (mut s, cid, clip, _) = setup(80, 48, 1.0, shot_frame);
         s.execute("layer.sceneEditDetection", json!({"mode": "markers", "wait": false})).unwrap();
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "start": 0.2})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }
@@ -500,7 +500,7 @@ fn deferred_content_fill_refuses_changed_input() {
         let out = tmp(if change_input { "caf-stale" } else { "caf-fresh" });
         s.execute("contentFill.generate", json!({"method": "edgeBlend", "outputDir": out.to_string_lossy(), "wait": false})).unwrap();
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "start": 0.04})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.04}})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }
@@ -611,18 +611,18 @@ fn align_video_to_data() {
     let gps = add_data(&mut s, "gps", "csv", "lat,lon,timestamp\n1,2,2026-05-01T10:00:00Z\n1,2,2026-05-01T10:00:01Z\n");
     // The video started 5 s after the first sample: it moves 5 s later.
     let r = s.execute("layer.alignVideoToData", json!({"data": gps, "videoStart": "2026-05-01T10:00:05Z"})).unwrap();
-    assert_eq!(r["startTime"], json!(5.0));
+    assert_eq!(r["startTime"], json!(Tick::from_seconds_f64(5.0).0));
     let l = s.project.comp(cid).unwrap().layer(clip).unwrap();
     assert_eq!((l.start_time.seconds(), l.in_point.seconds()), (5.0, 5.0));
     s.undo();
     // Data placed at 2 s, timestamps as times of day, video start as timecode.
     let log = add_data(&mut s, "log", "json", r#"{"samples": [{"t": "09:59:58.0", "v": 1}, {"t": "09:59:59.0", "v": 2}]}"#);
-    let r = s.execute("layer.alignVideoToData", json!({"data": "log", "videoStart": "10:00:00:00", "dataStart": 2.0})).unwrap();
+    let r = s.execute("layer.alignVideoToData", json!({"data": "log", "videoStart": "10:00:00:00", "dataStart": {"seconds": 2.0}})).unwrap();
     assert_eq!(r["key"], json!("t"));
-    assert_eq!(r["startTime"], json!(4.0));
+    assert_eq!(r["startTime"], json!(Tick::from_seconds_f64(4.0).0));
     // A video that started before the data moves earlier (negative start).
     let r = s.execute("layer.alignVideoToData", json!({"data": log, "videoStart": "2026-05-01T09:59:57Z"})).unwrap();
-    assert_eq!(r["startTime"], json!(-1.0));
+    assert_eq!(r["startTime"], json!(Tick::from_seconds_f64(-1.0).0));
     // Errors: unknown key, no data.
     assert!(s.execute("layer.alignVideoToData", json!({"data": gps, "key": "nope", "videoStart": 0})).is_err());
     let _: Value = Value::Null;

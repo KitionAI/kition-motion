@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 fn bulk_layer_markers_have_field_comparisons_after_their_classes_match() {
     let mut document = MotionDocument::create("Marker comparison", 64, 64).unwrap();
     let layer = document.execute("layer.newSolid", json!({})).unwrap()["layer"].as_u64().unwrap();
-    document.execute("layer.addMarker", json!({"layer":layer,"time":1,"comment":"Observed"})).unwrap();
+    document.execute("layer.addMarker", json!({"layer":layer,"time":{"seconds":1},"comment":"Observed"})).unwrap();
     let mut compared = BTreeSet::new();
     for (_, rows) in families() {
         for row in rows {

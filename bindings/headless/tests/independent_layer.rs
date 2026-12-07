@@ -202,11 +202,13 @@ async fn source_user_removed_from_another_comp() {
 
 fn source_span(out: f64) -> (Vec<u8>, u64, u64) {
     let mut doc = MotionDocument::open(FILE, &project(0)).unwrap();
-    let item = doc.execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"duration":6,"frameRate":24})).unwrap()["item"]
+    let item = doc
+        .execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"duration":{"seconds": 6},"frameRate":24}))
+        .unwrap()["item"]
         .as_u64()
         .unwrap();
     let layer = doc.execute("layer.addItem", json!({"item":item})).unwrap()["layer"].as_u64().unwrap();
-    doc.execute("layer.timing", json!({"layers":[layer],"out":out})).unwrap();
+    doc.execute("layer.timing", json!({"layers":[layer],"outPoint":{"seconds": out}})).unwrap();
     (doc.save(None).unwrap(), layer, item)
 }
 
@@ -217,11 +219,12 @@ async fn slip_source_span_holds_duration_without_unrelated_values() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
-            0 => ("file.replaceWithPlaceholder", json!({"item":item,"duration":3})),
+            0 => ("file.replaceWithPlaceholder", json!({"item":item,"duration":{"seconds": 3}})),
             1 => opacity(layer, 23.0),
             _ => ("project.setComment", json!({"items":[item],"comment":"Unrelated source comment"})),
         }]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.slip","params":{"layers":[layer],"delta":-4}}]})).await;
+        let answer =
+            f.call("run", json!({"basis":basis,"steps":[{"command":"layer.slip","params":{"layers":[layer],"delta":{"seconds": -4}}}]})).await;
         if change == 0 {
             assert_conflict(&answer.unwrap_err(), &item.to_string(), "changed");
         } else {
@@ -241,7 +244,7 @@ async fn remap_source_endpoint_holds_duration_without_unrelated_values() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
-            0 => ("file.replaceWithPlaceholder", json!({"item":item,"duration":3})),
+            0 => ("file.replaceWithPlaceholder", json!({"item":item,"duration":{"seconds": 3}})),
             1 => opacity(layer, 23.0),
             _ => ("project.setComment", json!({"items":[item],"comment":"Unrelated source comment"})),
         }]);
@@ -262,7 +265,8 @@ async fn remap_source_endpoint_holds_duration_without_unrelated_values() {
 #[tokio::test]
 async fn time_commands_hold_remap_presence() {
     let (bytes, layer, _) = source_span(2.0);
-    for (command, params) in [("layer.slip", json!({"layers":[layer],"delta":-1})), ("layer.enableTimeRemap", json!({"layers":[layer],"value":true}))]
+    for (command, params) in
+        [("layer.slip", json!({"layers":[layer],"delta":{"seconds": -1}})), ("layer.enableTimeRemap", json!({"layers":[layer],"value":true}))]
     {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;

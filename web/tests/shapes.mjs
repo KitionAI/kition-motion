@@ -204,7 +204,7 @@ try {
   for (const [x, y] of [[400, 450], [600, 450], [600, 650], [400, 650], [401, 451]]) await click(x, y)
   await until(async () => (await h.layers()).length === count + 1)
   const pathLayer = (await h.layers()).find((layer) => layer.selected)
-  step('the Pen with nothing selected draws a new shape layer', (await h.layers()).length === count + 1 && pathLayer?.type === 'Shape', JSON.stringify(pathLayer?.type))
+  step('the Pen with nothing selected draws a new shape layer', (await h.layers()).length === count + 1 && pathLayer?.kind === 'shape', JSON.stringify(pathLayer?.kind))
   const first = await shapePath(pathLayer.id)
   step('its path has the four points, closed', first?.vertices?.length === 4 && first.closed === true, JSON.stringify(first))
   await kit.getByTestId('motion-tool-selection').click()

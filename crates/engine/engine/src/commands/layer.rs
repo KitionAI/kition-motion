@@ -9,7 +9,7 @@ use kition_motion_project::{
 use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, b_p, bad, comp_id, f_p, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, resolve_layer, str_p, unlocked};
+use super::{CommandSpec, b_p, bad, comp_id, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, resolve_layer, str_p, unlocked};
 use crate::{EngineError, Result, Session, cmd};
 
 pub(crate) fn color_p(p: &Value, k: &str) -> Option<[f32; 3]> {
@@ -270,10 +270,9 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         ItemKind::Footage(f) if f.kind == kition_motion_project::FootageKind::Still => {
             // `duration`, else Settings ▸ Import ▸ Still Footage: length of the composition or a
             // duration.
-            let d = f_p(p, "duration")
-                .filter(|d| d.is_finite() && *d > 0.0)
-                .or((s.prefs.import.still_footage == "seconds").then_some(s.prefs.import.still_seconds))
-                .map(Tick::from_seconds_f64);
+            let d = super::tick_p(p, "duration", "layer.addItem")?
+                .filter(|d| *d > Tick::ZERO)
+                .or((s.prefs.import.still_footage == "seconds").then_some(s.prefs.import.still_duration));
             (LayerSource::Footage { item }, (f.width, f.height), d)
         }
         ItemKind::Footage(f) if f.kind == kition_motion_project::FootageKind::Data => {
@@ -282,7 +281,7 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         ItemKind::Footage(f) if f.kind == kition_motion_project::FootageKind::Model => {
             return super::model3d::new_model(
                 s,
-                &serde_json::json!({"comp": cid.0, "item": item.0, "time": f_p(p, "time"), "index": p.get("index"), "position": p.get("position")}),
+                &serde_json::json!({"comp": cid.0, "item": item.0, "time": p.get("time"), "index": p.get("index"), "position": p.get("position")}),
             );
         }
         ItemKind::Footage(f) => (LayerSource::Footage { item }, (f.width, f.height), Some(f.duration)),
@@ -294,7 +293,7 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
     let fr = comp.frame_rate;
     // Settings ▸ General ▸ Create Layers at Composition Start Time (off: at the current time).
     let default_start = if s.prefs.general.create_layers_at_comp_start || s.active_comp_id() != Some(cid) { Tick::ZERO } else { s.time() };
-    let start = fr.snap_nearest(f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(default_start));
+    let start = fr.snap_nearest(super::tick_p(p, "time", "layer.addItem")?.unwrap_or(default_start));
     let id = s.edit("Add Footage to Comp", None, |proj, st| {
         let mut l = build::layer(proj, &comp, &it.name, src, size, dur);
         l.start_time = start;
@@ -880,8 +879,8 @@ fn timing(s: &mut Session, p: &Value) -> Result<Value> {
     let op = str_p(p, "op").unwrap_or("set").to_string();
     // Layer times stay on frame boundaries of the comp (as is usual).
     let fr = s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_rate;
-    let snap = |k: &str| f_p(p, k).map(|v| fr.snap_nearest(Tick::from_seconds_f64(v)));
-    let (delta, start, inp, outp) = (snap("delta"), snap("start"), snap("in"), snap("out"));
+    let snap = |k: &str| super::tick_p(p, k, "layer.timing").map(|t| t.map(|t| fr.snap_nearest(t)));
+    let (delta, start, inp, outp) = (snap("delta")?, snap("startTime")?, snap("inPoint")?, snap("outPoint")?);
     s.edit("Layer Timing", merge_p(p), |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let fd = comp.frame_duration();
@@ -932,10 +931,10 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let fr = comp.frame_rate;
-    let delta = match (p.get("frames").and_then(Value::as_i64), f_p(p, "delta")) {
+    let delta = match (p.get("frames").and_then(Value::as_i64), super::tick_p(p, "delta", "layer.slip")?) {
         (Some(f), _) => fr.tick_of(f),
-        (None, Some(d)) => fr.snap_nearest(Tick::from_seconds_f64(d)),
-        _ => return Err(bad("layer.slip", "delta (seconds) or frames required")),
+        (None, Some(d)) => fr.snap_nearest(d),
+        _ => return Err(bad("layer.slip", "`delta` (ticks or {\"seconds\": x}) or `frames` required")),
     };
     // Allowed shift per layer: the source span [lo, hi] in comp time must keep covering in..out.
     let mut shifts: Vec<(LayerId, Tick)> = Vec::new();
@@ -974,7 +973,7 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"slipped": shifts.iter().map(|(id, d)| json!({"layer": id.0, "delta": d.seconds()})).collect::<Vec<_>>()}))
+    Ok(json!({"slipped": shifts.iter().map(|(id, d)| json!({"layer": id.0, "delta": d.0})).collect::<Vec<_>>()}))
 }
 
 fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1565,7 +1564,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Footage to Comp",
             ["File"],
             Some("Cmd+/"),
-            "{item: id|name, time? (s, the In point), index? (1-based stack position; default above the selected layer), position? ([x, y] comp px; default the centre), duration? (s, for a still)}",
+            "{item: id|name, time?: ticks|{seconds} (comp time the layer starts at), index? (1-based stack position; default above the selected layer), position? ([x, y] comp px; default the centre), duration?: ticks|{seconds} (for a still)}",
             has_comp,
             add_item
         ),
@@ -1599,11 +1598,19 @@ pub fn specs() -> Vec<CommandSpec> {
             "Layer Timing",
             [],
             None,
-            "{layers?, op?: moveInToTime|moveOutToTime|trimInToTime|trimOutToTime, delta?, start?, in?, out?, merge?}",
+            "{layers?, op?: moveInToTime|moveOutToTime|trimInToTime|trimOutToTime, delta?: ticks|{seconds}, startTime?: ticks|{seconds}, inPoint?: ticks|{seconds}, outPoint?: ticks|{seconds} (comp time), merge?}",
             has_layers,
             timing
         ),
-        cmd!("layer.slip", "Slip Edit", [], None, "{layers?, delta? (seconds) | frames?, merge?}", has_layers, slip),
+        cmd!(
+            "layer.slip",
+            "Slip Edit",
+            [],
+            None,
+            "{layers?, delta?: ticks|{seconds} | frames?, merge?} → {slipped: [{layer, delta}]} with delta in ticks",
+            has_layers,
+            slip
+        ),
         cmd!("layer.slipBack", "Slip Edit 1 Frame Earlier", [], Some("Alt+PageUp"), "{layers?}", has_layers, |s, p| {
             let mut p = p.clone();
             p["frames"] = json!(-1);
@@ -1690,7 +1697,7 @@ mod parent_chain_tests {
 
     fn fixture() -> (Session, u64, u64, u64) {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name":"Parent safety","width":16,"height":16,"duration":1})).unwrap();
+        s.execute("comp.new", json!({"name":"Parent safety","width":16,"height":16,"duration":{"seconds":1}})).unwrap();
         let a = s.execute("layer.newSolid", json!({"name":"A"})).unwrap()["layer"].as_u64().unwrap();
         let b = s.execute("layer.newSolid", json!({"name":"B"})).unwrap()["layer"].as_u64().unwrap();
         let c = s.execute("layer.newSolid", json!({"name":"C"})).unwrap()["layer"].as_u64().unwrap();

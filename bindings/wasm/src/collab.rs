@@ -380,7 +380,7 @@ mod tests {
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
         let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].clone();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0 })).unwrap();
-        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 1, "value": 100 })).unwrap();
+        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 100 })).unwrap();
         doc.save(None).unwrap()
     }
 
@@ -602,7 +602,7 @@ mod tests {
         assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own replica");
 
         let red = a.session.active_comp().and_then(|c| c.layers.iter().find(|l| l.name == "Red")).map(|l| l.id.0).unwrap();
-        a.execute("prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 40, "time": 1 })).unwrap();
+        a.execute("prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 40, "time": { "seconds": 1 } })).unwrap();
         a.execute("layer.arrange", json!({ "layers": [red], "to": "front" })).unwrap();
 
         let since = b.version().unwrap();

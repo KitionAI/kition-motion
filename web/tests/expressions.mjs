@@ -8,6 +8,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
+import { secs } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.argv[3] === 'shots' ? new URL('../../target/shots/', import.meta.url).pathname : null
@@ -88,16 +89,16 @@ try {
   /** The person's current time, set by a click on the ruler. */
   const seek = async (seconds) => {
     const ruler = await kit.getByTestId('motion-ruler').boundingBox()
-    const duration = (await details()).comp.duration
+    const duration = secs((await details()).comp.duration)
     await page.mouse.click(ruler.x + (seconds * ruler.width) / duration, ruler.y + ruler.height - 4)
-    await until(async () => Math.abs((await details()).time - seconds) < 0.02)
+    await until(async () => Math.abs(secs((await details()).time) - seconds) < 0.02)
   }
   await kit.locator('.kui-app').focus()
   step('the typed expression is the property’s, committed with Enter', (await prop(SHAPE, ROTATION))?.expression === 'time * 90')
   await seek(1)
   const result = kit.getByTestId(`${row}-result`)
   await until(async () => ((await result.textContent()) ?? '').includes('90'))
-  step('the row shows what the expression makes of the property (90 at 1 s)', ((await result.textContent()) ?? '').includes('90'), `${(await result.textContent()) ?? ''} at ${(await details()).time} s, evaluated ${JSON.stringify((await query('prop.get', { layer: SHAPE, path: ROTATION, time: 1 })).evaluated)}`)
+  step('the row shows what the expression makes of the property (90 at 1 s)', ((await result.textContent()) ?? '').includes('90'), `${(await result.textContent()) ?? ''} at ${secs((await details()).time)} s, evaluated ${JSON.stringify((await query('prop.get', { layer: SHAPE, path: ROTATION, time: 1 })).evaluated)}`)
   if (shots) {
     await kit.getByTestId(row).scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${shots}phase6-expression.png` })

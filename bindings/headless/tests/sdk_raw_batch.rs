@@ -17,7 +17,7 @@ async fn raw_key_value_holds_its_field_and_retains_its_identity_after_outside_re
     let mut document = kition_motion_kit::MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for time in [1, 4, 8] {
-        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":time,"value":time*10})).unwrap();
+        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":time*10})).unwrap();
     }
     let bytes = document.save(None).unwrap();
     for change in ["same", "before", "after", "ease", "unrelated"] {
@@ -27,10 +27,10 @@ async fn raw_key_value_holds_its_field_and_retains_its_identity_after_outside_re
         let key = property["fields"]["keys"][1].clone();
         let (_, _, basis) = fixture.inspect().await;
         fixture.colleague(&[match change {
-            "same" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":4,"value":43})),
-            "before" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":0.5,"value":5})),
-            "after" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":9,"value":90})),
-            "ease" => ("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":4,"side":"out","speed":3})),
+            "same" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"value":43})),
+            "before" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 0.5},"value":5})),
+            "after" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9},"value":90})),
+            "ease" => ("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"side":"out","speed":3})),
             _ => ("layer.rename", json!({"layer":layer,"name":"Colleague"})),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
@@ -81,7 +81,7 @@ async fn raw_assignment_refuses_the_same_field_and_accepts_an_unrelated_outside_
 async fn raw_comp_marker_field_holds_its_field_and_preserves_other_edits() {
     let mut document = kition_motion_kit::MotionDocument::open(FILE, &project(1)).unwrap();
     for time in [1, 4, 8] {
-        document.execute("comp.addMarker", json!({"time":time,"comment":format!("C{time}")})).unwrap();
+        document.execute("comp.addMarker", json!({"time":{"seconds": time},"comment":format!("C{time}")})).unwrap();
     }
     let bytes = document.save(None).unwrap();
     for change in ["before", "same", "other-field", "after", "unrelated"] {
@@ -94,10 +94,10 @@ async fn raw_comp_marker_field_holds_its_field_and_preserves_other_edits() {
         let marker = loaded["objects"][0]["fields"]["markers"][1].clone();
         let (_, _, basis) = fixture.inspect().await;
         fixture.colleague(&[match change {
-            "before" => ("comp.addMarker", json!({"time":0.5,"comment":"Before"})),
+            "before" => ("comp.addMarker", json!({"time":{"seconds": 0.5},"comment":"Before"})),
             "same" => ("marker.set", json!({"index":1,"chapter":"Colleague"})),
             "other-field" => ("marker.set", json!({"index":1,"comment":"Colleague"})),
-            "after" => ("comp.addMarker", json!({"time":9,"comment":"After"})),
+            "after" => ("comp.addMarker", json!({"time":{"seconds": 9},"comment":"After"})),
             _ => opacity(layer, 23.0),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
@@ -110,9 +110,12 @@ async fn raw_comp_marker_field_holds_its_field_and_preserves_other_edits() {
             assert!(answer.is_ok(), "{change}: {answer:?}");
             let markers = on_disk(&fixture.file()).execute("marker.list", json!({})).unwrap();
             let markers = markers.as_array().unwrap();
-            assert!(markers.iter().any(|m| m["time"] == json!(4.0) && m["chapter"] == "Mine"), "{change}: {markers:?}");
+            assert!(markers.iter().any(|m| m["time"] == json!(4 * 254_016_000_000_i64) && m["chapter"] == "Mine"), "{change}: {markers:?}");
             if change == "other-field" {
-                assert!(markers.iter().any(|m| m["time"] == json!(4.0) && m["comment"] == "Colleague"), "both fields: {markers:?}");
+                assert!(
+                    markers.iter().any(|m| m["time"] == json!(4 * 254_016_000_000_i64) && m["comment"] == "Colleague"),
+                    "both fields: {markers:?}"
+                );
             }
             if change == "before" || change == "after" {
                 assert_eq!(markers.len(), 4, "{markers:?}");
@@ -131,7 +134,7 @@ async fn raw_layer_marker_field_holds_its_field_and_its_layer() {
     let mut document = kition_motion_kit::MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for time in [1, 4, 8] {
-        document.execute("layer.addMarker", json!({"layer":layer,"time":time,"comment":format!("L{time}")})).unwrap();
+        document.execute("layer.addMarker", json!({"layer":layer,"time":{"seconds": time},"comment":format!("L{time}")})).unwrap();
     }
     let bytes = document.save(None).unwrap();
     for change in ["same", "before", "after", "precomp", "unrelated"] {
@@ -142,8 +145,8 @@ async fn raw_layer_marker_field_holds_its_field_and_its_layer() {
         let (_, _, basis) = fixture.inspect().await;
         fixture.colleague(&[match change {
             "same" => ("marker.set", json!({"layer":layer,"index":1,"chapter":"Colleague"})),
-            "before" => ("layer.addMarker", json!({"layer":layer,"time":0.5,"comment":"Before"})),
-            "after" => ("layer.addMarker", json!({"layer":layer,"time":9,"comment":"After"})),
+            "before" => ("layer.addMarker", json!({"layer":layer,"time":{"seconds": 0.5},"comment":"Before"})),
+            "after" => ("layer.addMarker", json!({"layer":layer,"time":{"seconds": 9},"comment":"After"})),
             "precomp" => ("layer.precompose", json!({"layers":[layer],"name":"Moved","mode":"move"})),
             _ => opacity(layer, 23.0),
         }]);

@@ -59,7 +59,7 @@ impl Importer for ModelImporter {
 
 fn session() -> Session {
     let mut s = Session { footage: Arc::new(DiskModels), importer: Some(Arc::new(ModelImporter)), ..Default::default() };
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 2}})).unwrap();
     s
 }
 

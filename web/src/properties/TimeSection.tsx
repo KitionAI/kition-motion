@@ -6,7 +6,7 @@ import { PropertyRow, usePanel } from './PropertyTree'
 import { Section } from './Section'
 
 /** Layers whose source time can be remapped: footage and compositions. */
-export const REMAPPABLE = new Set(['Footage', 'Composition'])
+export const REMAPPABLE = new Set(['footage', 'comp'])
 
 /**
  * A footage or composition layer's time: Enable Time Remapping (keys at its in and out points,
@@ -17,7 +17,7 @@ export const REMAPPABLE = new Set(['Footage', 'Composition'])
 export function TimeSection({ layer, remap }: { layer: MotionLayer; remap: TreeNode | undefined }) {
   const { run, t } = useKitEditor()
   const { readOnly, time, frame } = usePanel()
-  if (!REMAPPABLE.has(layer.type)) return null
+  if (!REMAPPABLE.has(layer.kind)) return null
   const layers = [layer.id]
   const fps = frame > 0 ? 1 / frame : 30
   // The source time the remapping shows now, in seconds (the field) and as a timecode under it.
@@ -27,7 +27,7 @@ export function TimeSection({ layer, remap }: { layer: MotionLayer; remap: TreeN
     if ((await run(command, { layers })) !== null) toast.success(done)
   }
   return (
-    <Section scope={layer.type} id="time" title={t('props.time')} testId="motion-section-time">
+    <Section scope={layer.kind} id="time" title={t('props.time')} testId="motion-section-time">
       <div className="motion-props">
       {remap ? <PropertyRow node={remap} label={t('remap.name')} /> : null}
       {shown !== null ? (

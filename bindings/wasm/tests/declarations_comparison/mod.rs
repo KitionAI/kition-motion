@@ -126,7 +126,7 @@ fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
             match row.path {
                 "set begin at CTI" => json!({"comp":comp,"set":"begin"}),
                 "set end at CTI" => json!({"comp":comp,"set":"end"}),
-                "explicit start/end or normalization only" => json!({"comp":comp,"start":0,"end":1}),
+                "explicit start/end or normalization only" => json!({"comp":comp,"start":0,"end":{"seconds":1}}),
                 _ => return None,
             },
             premise(json!(comp), &["comp.attrs.workArea", "comp.attrs.frameRate", "comp.attrs.duration"]),

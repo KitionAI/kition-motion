@@ -125,7 +125,7 @@ fn deferred_mask_tracking_refuses_changed_input() {
         s.execute("track.mask", json!({"layer": clip.0, "mask": uid, "method": "position", "wait": false})).unwrap();
         assert!(s.mask_job.is_some());
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "start": 0.2})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }
@@ -173,8 +173,11 @@ fn mask_interpolation_creates_matching_keys() {
     })
     .unwrap();
     let prop = mask_path(&s, clip, uid).uid;
-    s.execute("keyframe.select", json!({"keys": [{"layer": clip.0, "prop": prop, "time": 0.0}, {"layer": clip.0, "prop": prop, "time": 0.8}]}))
-        .unwrap();
+    s.execute(
+        "keyframe.select",
+        json!({"keys": [{"layer": clip.0, "prop": prop, "time": 0}, {"layer": clip.0, "prop": prop, "time": {"seconds": 0.8}}]}),
+    )
+    .unwrap();
     assert_eq!(s.state.selected_keys.len(), 2);
     let r = s
         .execute_checked(
@@ -207,12 +210,12 @@ fn mask_interpolation_creates_matching_keys() {
     let r = s
         .execute(
             "mask.interpolate",
-            json!({"layer": clip.0, "mask": uid, "times": [0.0, 0.8], "keyframeRate": 10, "keyframeFields": true, "linearVertexPaths": true}),
+            json!({"layer": clip.0, "mask": uid, "times": [0, {"seconds": 0.8}], "keyframeRate": 10, "keyframeFields": true, "linearVertexPaths": true}),
         )
         .unwrap();
     assert_eq!(r["keys"], 15, "{r}");
-    assert!(s.execute("mask.interpolate", json!({"layer": clip.0, "mask": uid, "times": [0.0]})).is_err());
-    assert!(s.execute_checked("mask.interpolate", json!({"matchingMethod": "magic", "times": [0, 0.8], "layer": clip.0})).is_err());
+    assert!(s.execute("mask.interpolate", json!({"layer": clip.0, "mask": uid, "times": [0]})).is_err());
+    assert!(s.execute_checked("mask.interpolate", json!({"matchingMethod": "magic", "times": [0, {"seconds": 0.8}], "layer": clip.0})).is_err());
 }
 
 // ---------------------------------------------------------------- Warp Stabilizer
@@ -244,7 +247,7 @@ fn jitter(p: &[[f64; 2]]) -> f64 {
 }
 
 fn warp_at(s: &mut Session, f: u32) -> Homography {
-    s.execute("time.set", json!({"time": frame_time(f).seconds()})).unwrap();
+    s.execute("time.set", json!({"time": frame_time(f).0})).unwrap();
     let st = s.execute("warp.status", json!({})).unwrap();
     let m: [[f64; 3]; 3] = serde_json::from_value(st["warp"].clone()).unwrap_or_else(|_| panic!("{st}"));
     Homography(m)
@@ -279,7 +282,7 @@ fn deferred_native_warp_refuses_changed_input() {
         s.execute("warp.analyze", json!({"layer": clip.0, "wait": false})).unwrap();
         assert!(s.warp_job.is_some());
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "start": 0.2})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }
@@ -404,7 +407,7 @@ fn warp_analysis_invalidates_and_cancels() {
     let cid = s.active_comp_id().unwrap();
     assert_eq!(s.execute("warp.status", json!({})).unwrap()["analyzed"], true);
     // Trimming the layer clears the analysis and queues it again.
-    s.execute("layer.timing", json!({"layers": [clip.0], "out": 0.8})).unwrap();
+    s.execute("layer.timing", json!({"layers": [clip.0], "outPoint": {"seconds": 0.8}})).unwrap();
     let st = s.execute("warp.status", json!({})).unwrap();
     assert_eq!(st["analyzed"], false, "{st}");
     assert_eq!(st["pending"], true);

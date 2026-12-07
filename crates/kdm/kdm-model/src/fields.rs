@@ -284,7 +284,7 @@ pub(crate) fn guide_from(fields: &Fields) -> KdmResult<Guide> {
 /// A Graphics Templates control as its registers: its id, name, kind (a group's without its
 /// children, which are a list of objects) and the control it shows as.
 pub(crate) fn control_parts(c: &EgControl) -> KdmResult<Fields> {
-    let EgControl { id, name, kind, as_type } = c;
+    let EgControl { id, name, kind, control_kind } = c;
     let kind = match kind {
         EgKind::Group { .. } => json!({ "kind": "group" }),
         other => serde_json::to_value(other).map_err(kdm_err)?,
@@ -293,8 +293,8 @@ pub(crate) fn control_parts(c: &EgControl) -> KdmResult<Fields> {
     fields.insert("id".into(), json!(id));
     fields.insert("name".into(), json!(name));
     fields.insert("kind".into(), kind);
-    if let Some(t) = as_type {
-        fields.insert("asType".into(), serde_json::to_value(t).map_err(kdm_err)?);
+    if let Some(t) = control_kind {
+        fields.insert("controlKind".into(), serde_json::to_value(t).map_err(kdm_err)?);
     }
     Ok(fields)
 }
@@ -310,11 +310,11 @@ pub(crate) fn control_from(fields: &Fields) -> KdmResult<EgControl> {
         group.insert("children".into(), json!([]));
     }
     let kind: EgKind = serde_json::from_value(kind).map_err(kdm_err)?;
-    let as_type = match fields.get("asType") {
+    let control_kind = match fields.get("controlKind") {
         None | Some(Value::Null) => None,
         Some(t) => Some(serde_json::from_value(t.clone()).map_err(kdm_err)?),
     };
-    Ok(EgControl { id, name, kind, as_type })
+    Ok(EgControl { id, name, kind, control_kind })
 }
 
 /// A layer's switches as one register each.

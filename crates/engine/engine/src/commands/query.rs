@@ -49,7 +49,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
                 o["size"] = json!([w, h]);
             }
             if let Some(d) = i.duration() {
-                o["duration"] = json!(d.seconds());
+                o["duration"] = json!(d.0);
             }
             if !i.is_folder() {
                 o["uses"] = json!(uses.get(&i.id).copied().unwrap_or(0));
@@ -92,7 +92,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
         "renderer": super::file::backend_status(s),
         "items": items,
         "activeComp": s.state.active_comp.map(|c| c.0),
-        "time": s.time().seconds(),
+        "time": s.time().0,
         "selectedLayers": s.state.selected_layers.iter().map(|l| l.0).collect::<Vec<_>>(),
         // The Project panel's selected items (`project.select`), in the order they were selected.
         "selection": s.state.project_selection.iter().map(|i| i.0).collect::<Vec<_>>(),
@@ -103,7 +103,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
 fn layer_json(l: &Layer, idx: usize) -> Value {
     json!({
         "id": l.id.0, "index": idx, "name": l.name, "kind": l.source.kind_word(), "label": l.label.name(),
-        "in": l.in_point.seconds(), "out": l.out_point.seconds(), "start": l.start_time.seconds(), "stretch": l.stretch,
+        "inPoint": l.in_point.0, "outPoint": l.out_point.0, "startTime": l.start_time.0, "stretch": l.stretch,
         "blendMode": l.blend_mode.word(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.word()})),
         "switches": serde_json::to_value(&l.switches).unwrap_or_default(),
@@ -115,8 +115,8 @@ fn comp_info(s: &mut Session, p: &Value) -> Result<Value> {
     let c = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let name = s.project.item(cid).map(|i| i.name.clone()).unwrap_or_default();
     Ok(json!({
-        "id": cid.0, "name": name, "width": c.width, "height": c.height, "frameRate": c.frame_rate.as_f64(), "duration": c.duration.seconds(),
-        "workArea": [c.work_area.0.seconds(), c.work_area.1.seconds()], "background": c.background,
+        "id": cid.0, "name": name, "width": c.width, "height": c.height, "frameRate": c.frame_rate.as_f64(), "duration": c.duration.0,
+        "workArea": [c.work_area.0.0, c.work_area.1.0], "background": c.background,
         "preserveFrameRate": c.preserve_frame_rate, "preserveResolution": c.preserve_resolution,
         // The composition's switches (`comp.setSwitch`): Hide Shy Layers, and the Motion Blur,
         // Frame Blending and Draft 3D enables.
@@ -168,7 +168,7 @@ pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_motion_
                             o["keys"] = json!(
                                 p.keys
                                     .iter()
-                                    .map(|k| json!({"time": k.time.seconds(), "value": p.ui.read_value(&k.value), "in": k.in_interp.label(), "out": k.out_interp.label()}))
+                                    .map(|k| json!({"time": k.time.0, "value": p.ui.read_value(&k.value), "in": super::word_of(&k.in_interp), "out": super::word_of(&k.out_interp)}))
                                     .collect::<Vec<_>>()
                             );
                         }
@@ -246,9 +246,9 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let idx = c.index_of(lid).unwrap_or(0);
     let l = c.layer(lid).ok_or(EngineError::NoComp)?;
     let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(16) as usize;
-    let t = p.get("time").and_then(Value::as_f64).map(kition_motion_time::Tick::from_seconds_f64).unwrap_or_else(|| s.time());
+    let t = super::tick_p(p, "time", "layer.tree")?.unwrap_or_else(|| s.time());
     let mut o = layer_json(l, idx);
-    o["time"] = json!(t.seconds());
+    o["time"] = json!(t.0);
     o["properties"] = group_json(&l.props, "", l, t, 0, depth);
     // A light's type (Parallel, Spot, Point, Ambient, Environment): its settings depend on it.
     if let kition_motion_project::LayerSource::Light { kind } = l.source {
@@ -408,7 +408,7 @@ pub fn specs() -> Vec<CommandSpec> {
         query!("project.summary", "Project Summary", "{}", summary),
         query!("file.inspect", "Inspect", "{}", inspect),
         query!("comp.info", "Composition Info", "{comp?}", comp_info),
-        query!("layer.tree", "Layer Property Tree", "{layer?, comp?, depth?, time? (comp s)} → nodes with `path`", layer_tree),
+        query!("layer.tree", "Layer Property Tree", "{layer?, comp?, depth?, time?: ticks|{seconds} (comp time)} → nodes with `path`", layer_tree),
         query!("editor.state", "Editor State", "{}", state),
     ]
 }

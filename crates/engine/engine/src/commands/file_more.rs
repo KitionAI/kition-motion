@@ -95,10 +95,11 @@ fn rate_of(p: &Value) -> FrameRate {
     f_p(p, "frameRate").map(FrameRate::from_f64).unwrap_or(FrameRate::FPS_29_97)
 }
 
-fn placeholder_footage(p: &Value) -> Footage {
+fn placeholder_footage(p: &Value, cmd: &str) -> Result<Footage> {
+    let duration = super::tick_p(p, "duration", cmd)?.unwrap_or(Tick(30 * kition_motion_time::TICKS_PER_SECOND));
     let w = p.get("width").and_then(Value::as_u64).unwrap_or(1920) as u32;
     let h = p.get("height").and_then(Value::as_u64).unwrap_or(1080) as u32;
-    Footage {
+    Ok(Footage {
         path: String::new(),
         kind: FootageKind::Video,
         width: w,
@@ -106,7 +107,7 @@ fn placeholder_footage(p: &Value) -> Footage {
         pixel_aspect: 1.0,
         frame_rate: rate_of(p),
         native_rate: None,
-        duration: Tick::from_seconds_f64(f_p(p, "duration").unwrap_or(30.0)),
+        duration,
         has_video: true,
         has_audio: false,
         alpha: AlphaMode::Straight,
@@ -117,12 +118,12 @@ fn placeholder_footage(p: &Value) -> Footage {
         sequence: vec![],
         color_profile: None,
         ..Default::default()
-    }
+    })
 }
 
 fn import_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_p(p, "name").unwrap_or("Placeholder").to_string();
-    let f = placeholder_footage(p);
+    let f = placeholder_footage(p, "file.importPlaceholder")?;
     let id = s.edit("Import Placeholder", None, |proj, st| {
         let id = proj.add_item(&name, Label::Aqua, None, ItemKind::Footage(f));
         st.project_selection = vec![id];
@@ -177,21 +178,23 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
     if single && from >= items.len() {
         return Err(bad("comp.newFromSelection", format!("`dimensionsFrom` must be below {}", items.len())));
     }
-    let still = f_p(p, "duration")
-        .or((s.prefs.import.still_footage == "seconds").then_some(s.prefs.import.still_seconds))
-        .filter(|d| d.is_finite() && *d > 0.0)
-        .unwrap_or(10.0);
+    let c = "comp.newFromSelection";
+    let still = super::tick_p(p, "duration", c)?
+        .or((s.prefs.import.still_footage == "seconds").then_some(s.prefs.import.still_duration))
+        .filter(|d| *d > Tick::ZERO)
+        .unwrap_or(Tick(10 * kition_motion_time::TICKS_PER_SECOND));
+    let overlap_duration = super::tick_p(p, "overlapDuration", c)?.filter(|d| *d >= Tick::ZERO).unwrap_or(Tick(kition_motion_time::TICKS_PER_SECOND));
     // Layer ▸ Keyframe Assistant ▸ Sequence Layers' parameters.
     let sequence = b_p(p, "sequence").unwrap_or(false).then(|| {
         json!({
             "overlap": b_p(p, "overlap").unwrap_or(false),
-            "duration": f_p(p, "overlapDuration").filter(|d| d.is_finite() && *d >= 0.0).unwrap_or(1.0),
+            "duration": overlap_duration.0,
             "transition": str_p(p, "transition").unwrap_or("off"),
         })
     });
     let queue = b_p(p, "addToRenderQueue").unwrap_or(false);
     let proj = s.project.clone();
-    let duration = |i: ItemId| proj.item(i).and_then(|it| it.duration()).filter(|d| *d > Tick::ZERO).unwrap_or(Tick::from_seconds_f64(still));
+    let duration = |i: ItemId| proj.item(i).and_then(|it| it.duration()).filter(|d| *d > Tick::ZERO).unwrap_or(still);
     let groups: Vec<Vec<ItemId>> = if single { vec![items.clone()] } else { items.iter().map(|i| vec![*i]).collect() };
     super::app_more::grouped(s, "New Comp from Selection", |s| {
         let mut made = vec![];
@@ -205,15 +208,12 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
                 ItemKind::Comp(c) => c.pixel_aspect,
                 ItemKind::Folder => 1.0,
             };
-            let overlap = sequence
-                .as_ref()
-                .filter(|q| q["overlap"] == true)
-                .map_or(Tick::ZERO, |q| Tick::from_seconds_f64(q["duration"].as_f64().unwrap_or(1.0)));
+            let overlap = sequence.as_ref().filter(|q| q["overlap"] == true).map_or(Tick::ZERO, |_| overlap_duration);
             let dur = match &sequence {
                 Some(_) if g.len() > 1 => {
                     g.iter().map(|i| duration(*i)).fold(Tick::ZERO, |a, d| a + d) - Tick(overlap.0.saturating_mul(g.len() as i64 - 1))
                 }
-                _ => g.iter().map(|i| duration(*i)).max().unwrap_or(Tick::from_seconds_f64(still)),
+                _ => g.iter().map(|i| duration(*i)).max().unwrap_or(still),
             }
             .max(rate.frame_duration());
             let name = lead.name.rsplit_once('.').map(|(a, _)| a.to_string()).unwrap_or(lead.name.clone());
@@ -227,7 +227,7 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
             // Added bottom first, so the first selected ends up on top.
             let mut layers = vec![];
             for item in g.iter().rev() {
-                layers.push(s.execute("layer.addItem", json!({"comp": cid.0, "item": item.0, "duration": still}))?["layer"].clone());
+                layers.push(s.execute("layer.addItem", json!({"comp": cid.0, "item": item.0, "duration": still.0}))?["layer"].clone());
             }
             layers.reverse();
             if let Some(q) = &sequence
@@ -893,7 +893,7 @@ fn replace_with_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
     let item = *items_p(s, p).first().ok_or_else(|| bad("file.replaceWithPlaceholder", "select footage"))?;
     let base = match s.project.item(item).map(|x| &x.kind) {
         Some(ItemKind::Footage(f)) => {
-            json!({"width": f.width, "height": f.height, "frameRate": f.frame_rate.as_f64(), "duration": f.duration.seconds()})
+            json!({"width": f.width, "height": f.height, "frameRate": f.frame_rate.as_f64(), "duration": f.duration.0})
         }
         _ => json!({}),
     };
@@ -903,7 +903,7 @@ fn replace_with_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
             m.insert(k.clone(), v.clone());
         }
     }
-    let f = placeholder_footage(&merged);
+    let f = placeholder_footage(&merged, "file.replaceWithPlaceholder")?;
     s.edit("Replace Footage", None, |proj, _| {
         let it = proj.item_mut(item).ok_or_else(|| bad("file.replaceWithPlaceholder", "no such item"))?;
         it.kind = ItemKind::Footage(f);
@@ -974,7 +974,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Placeholder...",
             ["File", "Import"],
             None,
-            "{name?, width?, height?, frameRate?, duration? (s)}",
+            "{name?, width?, height?, frameRate?, duration?: ticks|{seconds} (30 s)}",
             always,
             import_placeholder
         ),
@@ -984,7 +984,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Comp from Selection...",
             ["File"],
             Some("Cmd+Alt+\\"),
-            "{duration? (s, for stills), single?: bool (one comp for all), dimensionsFrom?: index, sequence?: bool, overlap?: bool, overlapDuration? (s), transition?: off|dissolveFront|crossDissolve, addToRenderQueue?: bool} → {comps}",
+            "{duration?: ticks|{seconds} (for stills), single?: bool (one comp for all), dimensionsFrom?: index, sequence?: bool, overlap?: bool, overlapDuration?: ticks|{seconds}, transition?: off|dissolveFront|crossDissolve, addToRenderQueue?: bool} → {comps}",
             has_project_selection,
             new_comp_from_selection
         ),
@@ -1078,7 +1078,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Placeholder...",
             ["File", "Replace Footage"],
             None,
-            "{item?, width?, height?, frameRate?, duration?}",
+            "{item?, width?, height?, frameRate?, duration?: ticks|{seconds}}",
             has_footage_selection,
             replace_with_placeholder
         ),

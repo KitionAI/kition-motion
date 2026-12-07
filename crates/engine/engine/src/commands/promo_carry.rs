@@ -303,7 +303,7 @@ createPath(vs, ins, outs, true);"
         st.selected_layers = vec![lid];
         Ok((mask_uid, ring_id))
     })?;
-    Ok(json!({"layer": lid.0, "mask": mask_uid, "ring": ring_id.map(|r| r.0), "end": end.seconds()}))
+    Ok(json!({"layer": lid.0, "mask": mask_uid, "ring": ring_id.map(|r| r.0), "end": end.0}))
 }
 
 // ---------------------------------------------------------------- morphRect
@@ -480,7 +480,7 @@ fn morph_rect(s: &mut Session, p: &Value) -> Result<Value> {
         st.selected_layers = vec![to];
         Ok(out)
     })?;
-    Ok(json!({"from": from.0, "to": to.0, "masks": masks, "fromRect": a, "toRect": b, "radius": radius, "end": end.seconds()}))
+    Ok(json!({"from": from.0, "to": to.0, "masks": masks, "fromRect": a, "toRect": b, "radius": radius, "end": end.0}))
 }
 
 // ---------------------------------------------------------------- zoomThrough
@@ -594,7 +594,7 @@ fn zoom_through(s: &mut Session, p: &Value) -> Result<Value> {
         st.selected_layers = vec![to];
         Ok(())
     })?;
-    Ok(json!({"layer": from.0, "toLayer": to.0, "target": target, "fill": fill, "boundary": boundary.seconds(), "end": landed.seconds()}))
+    Ok(json!({"layer": from.0, "toLayer": to.0, "target": target, "fill": fill, "boundary": boundary.0, "end": landed.0}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -604,7 +604,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Iris Transition",
             [],
             None,
-            "{comp?, layer: json (the incoming layer or precomp), center?: json ([x, y] comp px, or a layer id, name or #n whose middle the iris follows; default the comp centre), start?: seconds (comp time; default the current time), frames?: number (default 14), feather?: px (mask feather, default 0), ease?: json (curve name or [x1, y1, x2, y2], default swift), ring?: json ({color?: color, width?: px (default 6)} or true: a stroke on the iris edge)}",
+            "{comp?, layer: json (the incoming layer or precomp), center?: json ([x, y] comp px, or a layer id, name or #n whose middle the iris follows; default the comp centre), start?: ticks|{seconds} (comp time; default the current time), frames?: number (default 14), feather?: px (mask feather, default 0), ease?: json (curve name or [x1, y1, x2, y2], default swift), ring?: json ({color?: color, width?: px (default 6)} or true: a stroke on the iris edge)}",
             has_comp,
             iris
         ),
@@ -613,7 +613,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Morph Rect Transition",
             [],
             None,
-            "{comp?, from: json (the outgoing layer: its on-screen rectangle at start), to: json (the incoming layer: its rectangle at the end), start?: seconds (comp time; default the current time), frames?: number (default 18), ease?: json (curve name or [x1, y1, x2, y2], default smooth), radius?: json (corner radius px: a number or [from, to]; default each layer's own rectangle roundness, else 0), motionBlur?: boolean (default true)}",
+            "{comp?, from: json (the outgoing layer: its on-screen rectangle at start), to: json (the incoming layer: its rectangle at the end), start?: ticks|{seconds} (comp time; default the current time), frames?: number (default 18), ease?: json (curve name or [x1, y1, x2, y2], default smooth), radius?: json (corner radius px: a number or [from, to]; default each layer's own rectangle roundness, else 0), motionBlur?: boolean (default true)}",
             has_comp,
             morph_rect
         ),
@@ -622,7 +622,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Zoom Through Transition",
             [],
             None,
-            "{comp?, layer: json (the outgoing layer), target?: [x, y] (comp px at start: the point pushed into; default the layer's middle), toLayer: json (the incoming layer), start?: seconds (comp time; default the current time), frames?: number (the push, default 12), size?: px (the area around the target that fills the frame at the end of the push, default 48), ease?: json (push curve in log scale, default ease-in [0.5, 0, 0.75, 0.5]), overshoot?: number (incoming start scale, default 1.25), settleFrames?: number (default 16), settleEase?: json (default snappy), blend?: number (frames the upper layer fades over once the frame is filled, default 2), motionBlur?: boolean (default true)}",
+            "{comp?, layer: json (the outgoing layer), target?: [x, y] (comp px at start: the point pushed into; default the layer's middle), toLayer: json (the incoming layer), start?: ticks|{seconds} (comp time; default the current time), frames?: number (the push, default 12), size?: px (the area around the target that fills the frame at the end of the push, default 48), ease?: json (push curve in log scale, default ease-in [0.5, 0, 0.75, 0.5]), overshoot?: number (incoming start scale, default 1.25), settleFrames?: number (default 16), settleEase?: json (default snappy), blend?: number (frames the upper layer fades over once the frame is filled, default 2), motionBlur?: boolean (default true)}",
             has_comp,
             zoom_through
         ),

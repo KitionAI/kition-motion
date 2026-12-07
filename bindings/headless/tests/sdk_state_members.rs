@@ -57,7 +57,7 @@ async fn a_person_moving_only_the_time_leaves_a_selection_reader_applying() {
     let (bytes, _) = tracked();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
     let (_, comp, basis) = fixture.inspect().await;
-    person(&fixture, "time.set", json!({"time": 2})).await;
+    person(&fixture, "time.set", json!({"time": {"seconds": 2}})).await;
     let answer = fixture.call("run", json!({"basis":basis,"steps":[status(comp, Some(0.0))]})).await;
     assert!(answer.is_ok(), "only the current time moved, and the step gives its own time, yet it was refused: {answer:?}");
     fixture.shutdown().await;
@@ -80,7 +80,7 @@ async fn a_person_moving_the_time_refuses_a_time_reader_as_changed_time() {
     let (bytes, _) = tracked();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
     let (_, comp, basis) = fixture.inspect().await;
-    person(&fixture, "time.set", json!({"time": 2})).await;
+    person(&fixture, "time.set", json!({"time": {"seconds": 2}})).await;
     let refused = fixture.call("run", json!({"basis":basis,"steps":[status(comp, None)]})).await.unwrap_err();
     assert_eq!(refused["error"]["code"], "conflict", "the time track.status reads is no premise: {refused}");
     assert_eq!(state_conflicts(&refused), [("time".to_owned(), "changed".to_owned())], "{refused}");

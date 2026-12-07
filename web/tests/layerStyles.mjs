@@ -5,7 +5,7 @@
 // The Time section of a composition layer enables time remapping, freezes a frame, reverses the
 // layer and removes the remapping. Results are read from the engine (read-only queries). Prints
 // PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit, step, until } = h
@@ -88,8 +88,8 @@ try {
 
   // 8. Time remapping on a composition layer (the solid pre-composed).
   await h.setUp([{ command: 'layer.precompose', params: { layers: [SOLID], name: 'Remap me' } }])
-  await until(async () => (await h.layers()).some((layer) => layer.type === 'Composition'))
-  const comp = (await h.layers()).find((layer) => layer.type === 'Composition')
+  await until(async () => (await h.layers()).some((layer) => layer.kind === 'comp'))
+  const comp = (await h.layers()).find((layer) => layer.kind === 'comp')
   await kit.getByTestId(`motion-layer-${comp.id}`).click()
   await kit.getByTestId('motion-section-time').waitFor()
   await kit.getByTestId('motion-remap-toggle').click()
@@ -100,8 +100,8 @@ try {
   step('the Time section shows Time Remap with its diamond', (await kit.getByTestId('motion-prop-timeRemap').count()) === 1 && (await kit.getByTestId('motion-add-key-timeRemap').count()) === 1)
   const ruler = await kit.getByTestId('motion-ruler').boundingBox()
   await page.mouse.click(ruler.x + ruler.width * 0.3, ruler.y + ruler.height / 2)
-  await until(async () => (await h.details()).time > 0.1)
-  const now = (await h.details()).time
+  await until(async () => secs((await h.details()).time) > 0.1)
+  const now = secs((await h.details()).time)
   await kit.getByTestId('motion-freeze-frame').click()
   await until(async () => ((await node(comp.id, 'timeRemap'))?.keys ?? []).length === 1)
   const frozen = await node(comp.id, 'timeRemap')

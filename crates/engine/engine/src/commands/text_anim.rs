@@ -365,11 +365,8 @@ fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
         })
         .ok_or_else(|| bad(C, format!("no preset {want}")))?;
     let name = preset.get("name").and_then(Value::as_str).unwrap_or("Preset").to_string();
-    // From `start` (comp seconds), else the current time.
-    let now = match p.get("start") {
-        None | Some(Value::Null) => s.time(),
-        Some(v) => Tick::from_seconds_f64(v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(C, "`start` must be comp seconds"))?),
-    };
+    // From `start` (comp time: ticks or `{"seconds": x}`), else the current time.
+    let now = super::tick_p(p, "start", C)?.unwrap_or_else(|| s.time());
     let scale = frames_scale(s, p, cid, lid, &want, &preset, now)?;
     let uids = s.edit(&format!("Apply Text Preset {name}"), None, |proj, _| {
         let mut next = proj.next_id;
@@ -545,7 +542,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Text Animation Preset",
             [],
             None,
-            "{layer?, preset: typewriter|fadeUpCharacters|bounceInWords|trackingIn|scramble|blurIn|jitter|dropInLines|blurSlide|letterpress|leadWordZoom|typewriterFast|digitRoll|countUp, start?: seconds (comp time; default the current time), frames?: number (frames per word, character or digit; typewriterFast: per character), stagger?: number (frames between units), by?: words|characters|lines, variant?: default|subtitle, ease?: json (a curve name such as out, or [x1, y1, x2, y2]), dy?: px, blur?: px (CSS blur radius), scale?: number (start scale, 1 = 100%), hold?: number (frames the lead word holds), push?: number (fraction the lead word grows over its hold), cursor?: string, from?: number, to?: number, duration?: seconds, decimals?: integer, separator?: string, cycles?: integer (extra full turns of a digit roll), motionBlur?: boolean (fast presets turn on layer motion blur, shutter 180, 10 samples; default true)}",
+            "{layer?, preset: typewriter|fadeUpCharacters|bounceInWords|trackingIn|scramble|blurIn|jitter|dropInLines|blurSlide|letterpress|leadWordZoom|typewriterFast|digitRoll|countUp, start?: ticks|{seconds} (comp time; default the current time), frames?: number (frames per word, character or digit; typewriterFast: per character), stagger?: number (frames between units), by?: words|characters|lines, variant?: default|subtitle, ease?: json (a curve name such as out, or [x1, y1, x2, y2]), dy?: px, blur?: px (CSS blur radius), scale?: number (start scale, 1 = 100%), hold?: number (frames the lead word holds), push?: number (fraction the lead word grows over its hold), cursor?: string, from?: number, to?: number, duration?: ticks|{seconds}, decimals?: integer, separator?: string, cycles?: integer (extra full turns of a digit roll), motionBlur?: boolean (fast presets turn on layer motion blur, shutter 180, 10 samples; default true)}",
             has_text_layer,
             apply_preset
         ),

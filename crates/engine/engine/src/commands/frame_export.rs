@@ -197,7 +197,7 @@ pub fn layered_exr(s: &Session, cid: ItemId, t: Tick, scale: f64) -> Result<(Vec
 fn frame_args(s: &Session, p: &Value, cmd: &str, ext: &str) -> Result<(String, ItemId, Tick, f64)> {
     let path = str_p(p, "path").ok_or_else(|| bad(cmd, format!("missing `path` (.{ext})")))?.to_string();
     let cid = comp_id(s, p)?;
-    let t = f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or_else(|| s.time_of(cid));
+    let t = super::tick_p(p, "time", cmd)?.unwrap_or_else(|| s.time_of(cid));
     let scale = f_p(p, "scale").unwrap_or(1.0).clamp(0.01, 4.0);
     Ok((path, cid, t, scale))
 }
@@ -207,7 +207,7 @@ fn save_psd(s: &mut Session, p: &Value) -> Result<Value> {
     let (bytes, n, w, h) = layered_psd(s, cid, t, scale)?;
     s.services.write_file(&path, &bytes).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
     s.toast(format!("Saved {n} layers to {path}"));
-    Ok(json!({"path": path, "layers": n, "width": w, "height": h, "time": t.seconds()}))
+    Ok(json!({"path": path, "layers": n, "width": w, "height": h, "time": t.0}))
 }
 
 fn save_exr(s: &mut Session, p: &Value) -> Result<Value> {
@@ -215,7 +215,7 @@ fn save_exr(s: &mut Session, p: &Value) -> Result<Value> {
     let (bytes, channels, w, h) = layered_exr(s, cid, t, scale)?;
     s.services.write_file(&path, &bytes).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
     s.toast(format!("Saved a multi-layer EXR to {path}"));
-    Ok(json!({"path": path, "channels": channels, "width": w, "height": h, "time": t.seconds()}))
+    Ok(json!({"path": path, "channels": channels, "width": w, "height": h, "time": t.0}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -225,7 +225,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "PSD Layers...",
             ["Composition", "Save Frame As"],
             None,
-            "{path (.psd), comp?, time?, scale?} → a layered PSD: one layer per visible comp layer (blend mode, opacity) + the merged frame",
+            "{path (.psd), comp?, time?: ticks|{seconds} (comp time), scale?} → a layered PSD: one layer per visible comp layer (blend mode, opacity) + the merged frame",
             has_comp,
             save_psd
         ),
@@ -234,7 +234,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "ProEXR...",
             ["Composition", "Save Frame As"],
             None,
-            "{path (.exr), comp?, time?, scale?} → a multi-layer OpenEXR: composite R,G,B,A + `<layer>.R/G/B/A` per layer (linear, premultiplied)",
+            "{path (.exr), comp?, time?: ticks|{seconds} (comp time), scale?} → a multi-layer OpenEXR: composite R,G,B,A + `<layer>.R/G/B/A` per layer (linear, premultiplied)",
             has_comp,
             save_exr
         ),

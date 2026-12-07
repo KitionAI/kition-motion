@@ -85,7 +85,9 @@ generated project; see [architecture.md §7](architecture.md).
 ### Rewrite the committed projects
 
 Every committed `.kmotion` is written by the kit's own code, so a change to what a project file
-holds is followed by writing them again (from the repository root):
+holds is followed by writing them again (from the repository root). Set `KITION_REPRODUCIBLE_IDS` (a
+number, the seed; for example `KITION_REPRODUCIBLE_IDS=1794182400`) for each command: the writers
+then count the document id, actors and object ids from it, and two runs write the same bytes:
 
 1. `KITION_WRITE_CONFORMANCE=1 cargo test -p kition-motion-kit conformance`: the conformance
    projects, their expected previews and `agent/checks.json` (`conformance/`);

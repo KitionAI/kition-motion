@@ -145,7 +145,8 @@ page!(AutoSave {
 page!(CompositionPrefs {
     /// Motion path: `all`, `none`, `seconds`, `keyframes`.
     motion_path: String = "keyframes".into(),
-    motion_path_seconds: f64 = 15.0,
+    /// The span `seconds` draws (ticks).
+    motion_path_duration: Tick = Tick(15 * kition_motion_time::TICKS_PER_SECOND),
     motion_path_keyframes: u32 = 15,
     show_rendering_progress: bool = true,
     hardware_accelerate_panels: bool = true,
@@ -212,7 +213,8 @@ page!(TypePrefs {
 page!(Import {
     /// Still footage duration: `compLength` or `seconds`.
     still_footage: String = "compLength".into(),
-    still_seconds: f64 = 5.0,
+    /// A still's duration when `still_footage` is `seconds` (ticks).
+    still_duration: Tick = Tick(5 * kition_motion_time::TICKS_PER_SECOND),
     sequence_fps: f64 = 30.0,
     report_missing_frames: bool = true,
     /// Automatically Reload Footage whose file another app changed (size or modification time),
@@ -761,7 +763,7 @@ impl Prefs {
         match c.motion_path.as_str() {
             "none" => None,
             "seconds" => {
-                let half = Tick::from_seconds_f64(c.motion_path_seconds.max(0.0) / 2.0);
+                let half = Tick(c.motion_path_duration.max(Tick::ZERO).0 / 2);
                 let (a, b) = ((now - half).max(first), (now + half).min(last));
                 (a < b).then_some((a, b))
             }
@@ -1148,7 +1150,7 @@ pub fn pages() -> Vec<Page> {
                     ]),
                     true,
                 ),
-                s("composition.motionPathSeconds", "Seconds", Kind::Float(0.0, 3600.0, "s"), true),
+                s("composition.motionPathDuration", "Seconds", Kind::Int(0, 3600 * kition_motion_time::TICKS_PER_SECOND, "tick"), true),
                 s("composition.motionPathKeyframes", "Keyframes", Kind::Int(1, 10_000, ""), true),
                 Section("Display"),
                 s("composition.showRenderingProgress", "Show Rendering Progress in Info Panel and Flowchart", B, true),
@@ -1228,7 +1230,7 @@ pub fn pages() -> Vec<Page> {
                     Kind::Choice(&[("Length of Composition", "compLength"), ("Duration (Seconds)", "seconds")]),
                     true,
                 ),
-                s("import.stillSeconds", "Still Duration", Kind::Float(0.04, 86_400.0, "s"), true),
+                s("import.stillDuration", "Still Duration", Kind::Int(kition_motion_time::TICKS_PER_SECOND / 25, Tick::MAX.0, "tick"), true),
                 s("import.sequenceFps", "Sequence Footage", Kind::Float(1.0, 999.0, "frames per second"), true),
                 s("import.reportMissingFrames", "Report Missing Frames", B, true),
                 s(

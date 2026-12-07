@@ -20,7 +20,9 @@ fn check_rate(p: &Value, cmd: &str) -> Result<()> {
     }
 }
 
-fn apply_settings(c: &mut Comp, p: &Value) {
+fn apply_settings(c: &mut Comp, p: &Value, cmd: &str) -> Result<()> {
+    let display_start = super::tick_p(p, "displayStart", cmd)?;
+    let duration = super::tick_p(p, "duration", cmd)?;
     let (ow, oh) = (c.width, c.height);
     if let Some(w) = p.get("width").and_then(Value::as_u64) {
         c.width = (w as u32).clamp(4, 30000);
@@ -42,8 +44,8 @@ fn apply_settings(c: &mut Comp, p: &Value) {
             }
         }
     }
-    if let Some(t) = f_p(p, "startTime") {
-        c.display_start = Tick::from_seconds_f64(t);
+    if let Some(t) = display_start {
+        c.display_start = t;
     } else if let Some(tc) = str_p(p, "startTimecode")
         && let Ok(f) = kition_motion_time::parse_timecode(tc, c.frame_rate, c.frame_rate.supports_drop_frame(), 0)
     {
@@ -57,10 +59,10 @@ fn apply_settings(c: &mut Comp, p: &Value) {
     if let Some(r) = rate_p(p) {
         c.frame_rate = r;
     }
-    if let Some(d) = f_p(p, "duration") {
+    if let Some(d) = duration {
         let old = c.duration;
         // Whole frames, at least one.
-        c.duration = c.frame_rate.snap_nearest(Tick::from_seconds_f64(d)).max(c.frame_rate.frame_duration());
+        c.duration = c.frame_rate.snap_nearest(d).max(c.frame_rate.frame_duration());
         if c.work_area.1 == old {
             c.work_area.1 = c.duration;
         }
@@ -95,6 +97,7 @@ fn apply_settings(c: &mut Comp, p: &Value) {
     if let Some(b) = p.get("preserveResolution").and_then(Value::as_bool) {
         c.preserve_resolution = b;
     }
+    Ok(())
 }
 
 fn new_comp(s: &mut Session, p: &Value) -> Result<Value> {
@@ -106,7 +109,7 @@ fn new_comp(s: &mut Session, p: &Value) -> Result<Value> {
     if s.prefs.three_d.default_renderer == "advanced" {
         c.renderer = kition_motion_project::Renderer::Advanced3D;
     }
-    apply_settings(&mut c, p);
+    apply_settings(&mut c, p, "comp.new")?;
     let id = s.edit("New Composition", None, |proj, st| {
         let mut name = name.clone();
         let mut k = 2;
@@ -134,12 +137,12 @@ fn settings(s: &mut Session, p: &Value) -> Result<Value> {
             it.name = n.to_string();
         }
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
-        apply_settings(c, p);
+        apply_settings(c, p, "comp.settings")?;
         super::model3d::sync_geometry_options(proj, cid);
         Ok(())
     })?;
     let c = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    Ok(json!({"width": c.width, "height": c.height, "frameRate": c.frame_rate.as_f64(), "duration": c.duration.seconds()}))
+    Ok(json!({"width": c.width, "height": c.height, "frameRate": c.frame_rate.as_f64(), "duration": c.duration.0}))
 }
 
 fn open(s: &mut Session, p: &Value) -> Result<Value> {
@@ -172,8 +175,8 @@ fn close(s: &mut Session, p: &Value) -> Result<Value> {
 fn work_area(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let t = s.time();
-    let begin = f_p(p, "start").map(Tick::from_seconds_f64);
-    let end = f_p(p, "end").map(Tick::from_seconds_f64);
+    let begin = super::tick_p(p, "start", "comp.workArea")?;
+    let end = super::tick_p(p, "end", "comp.workArea")?;
     let which = str_p(p, "set");
     s.edit("Work Area", super::merge_p(p), |proj, _| {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
@@ -196,7 +199,7 @@ fn work_area(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(())
     })?;
     let c = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    Ok(json!({"start": c.work_area.0.seconds(), "end": c.work_area.1.seconds()}))
+    Ok(json!({"start": c.work_area.0.0, "end": c.work_area.1.0}))
 }
 
 /// Keep `work_area` inside the composition and at least one frame long.
@@ -257,7 +260,7 @@ fn comp_switch(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let t = time_p(s, p, s.project.comp(cid));
+    let t = time_p(s, p, s.project.comp(cid), "comp.addMarker")?;
     let comment = str_p(p, "comment").unwrap_or("").to_string();
     s.edit("Add Marker", None, |proj, _| {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
@@ -265,7 +268,7 @@ fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
         c.markers.sort_by_key(|m| m.time);
         Ok(())
     })?;
-    Ok(json!({"time": t.seconds()}))
+    Ok(json!({"time": t.0}))
 }
 
 fn poster(s: &mut Session, p: &Value) -> Result<Value> {
@@ -285,7 +288,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Composition...",
             ["Composition"],
             Some("Cmd+N"),
-            "{name?, width?, height?, frameRate?, duration? (s), startTime? (s) | startTimecode?, background?: [r,g,b]|#hex, pixelAspect?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool, preserveResolution?: bool, renderer?: classic3D|advanced3D, anchor?, open?}",
+            "{name?, width?, height?, frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: [r,g,b]|#hex, pixelAspect?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool, preserveResolution?: bool, renderer?: classic3D|advanced3D, anchor?, open?}",
             always,
             new_comp
         ),
@@ -294,7 +297,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Composition Settings...",
             ["Composition"],
             Some("Cmd+K"),
-            "{comp?, name?, width?, height?, anchor?: 0..8 (resize anchor, 4 = center), frameRate?, duration?, startTime? (s) | startTimecode?, background?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool (nested or in the render queue it shows only its own frames), preserveResolution?: bool (nested, it renders at full size), pixelAspect?, renderer?: classic3D|advanced3D}",
+            "{comp?, name?, width?, height?, anchor?: 0..8 (resize anchor, 4 = center), frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool (nested or in the render queue it shows only its own frames), preserveResolution?: bool (nested, it renders at full size), pixelAspect?, renderer?: classic3D|advanced3D}",
             has_comp,
             settings
         ),
@@ -302,8 +305,24 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("comp.trimToWorkArea", "Trim Comp to Work Area", ["Composition"], Some("Cmd+Shift+X"), "{comp?}", has_comp, trim_to_wa),
         cmd!("comp.open", "Open Composition", [], None, "{comp: id|name}", always, open),
         cmd!("comp.close", "Close Composition", [], None, "{comp?}", has_comp, close),
-        cmd!("comp.workArea", "Set Work Area", [], None, "{start?, end?, set?: begin|end (at CTI)}", has_comp, work_area),
+        cmd!(
+            "comp.workArea",
+            "Set Work Area",
+            [],
+            None,
+            "{start?: ticks|{seconds}, end?: ticks|{seconds}, set?: begin|end (at CTI)} → {start, end} in ticks",
+            has_comp,
+            work_area
+        ),
         cmd!("comp.setSwitch", "Composition Switch", [], None, "{switch: hideShy|motionBlur|frameBlending|draft3d, value?}", has_comp, comp_switch),
-        cmd!("comp.addMarker", "Add Marker", [], Some("Num*"), "{time?, comment?}", has_comp, add_marker),
+        cmd!(
+            "comp.addMarker",
+            "Add Marker",
+            [],
+            Some("Num*"),
+            "{time?: ticks|{seconds} (comp time), comment?} → {time} in ticks",
+            has_comp,
+            add_marker
+        ),
     ]
 }

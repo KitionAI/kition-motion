@@ -13,6 +13,8 @@ enum Kind {
     Boolean,
     Array,
     IndexOrName,
+    /// A time (`kdm.Tick`): ticks, or `{"seconds": x}`.
+    Tick,
 }
 
 impl Kind {
@@ -20,6 +22,11 @@ impl Kind {
         let description = "read by the command beside its listed parameters";
         let kind = match self {
             Kind::IndexOrName => return json!({ "oneOf": [{ "type": "integer" }, { "type": "string" }], "description": description }),
+            Kind::Tick => {
+                let mut node = crate::tick_schema();
+                node["description"] = json!(description);
+                return node;
+            }
             Kind::Integer => "integer",
             Kind::Number => "number",
             Kind::String => "string",
@@ -37,16 +44,16 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("animation.reveal", &[("comp", Kind::Integer)]),
     ("app.keyboardShortcuts", &[("layer", Kind::Integer), ("tracker", Kind::IndexOrName), ("comp", Kind::Integer)]),
     ("camera.analyze", &[("comp", Kind::Integer)]),
-    ("camera.addFromSolve", &[("time", Kind::Number), ("comp", Kind::Integer)]),
-    ("camera.deletePoints", &[("time", Kind::Number), ("comp", Kind::Integer)]),
+    ("camera.addFromSolve", &[("time", Kind::Tick), ("comp", Kind::Integer)]),
+    ("camera.deletePoints", &[("time", Kind::Tick), ("comp", Kind::Integer)]),
     ("camera.fromModel", &[("layer", Kind::Integer)]),
     ("camera.linkFocusToPoi", &[("layer", Kind::Integer)]),
     ("camera.move", &[("dx", Kind::Number), ("dy", Kind::Number), ("layer", Kind::Integer), ("tracker", Kind::IndexOrName)]),
     ("camera.orbit", &[("tracker", Kind::IndexOrName), ("comp", Kind::Integer)]),
     ("camera.orbitNull", &[("camera", Kind::Integer)]),
     ("camera.points", &[("comp", Kind::Integer)]),
-    ("camera.selectPoints", &[("time", Kind::Number), ("layer", Kind::Integer), ("effect", Kind::String), ("comp", Kind::Integer)]),
-    ("camera.setGroundPlane", &[("time", Kind::Number), ("comp", Kind::Integer)]),
+    ("camera.selectPoints", &[("time", Kind::Tick), ("layer", Kind::Integer), ("effect", Kind::String), ("comp", Kind::Integer)]),
+    ("camera.setGroundPlane", &[("time", Kind::Tick), ("comp", Kind::Integer)]),
     ("camera.solveStatus", &[("comp", Kind::Integer)]),
     ("command.describe", &[("id", Kind::String)]),
     ("comp.addMarker", &[("comp", Kind::Integer)]),
@@ -125,7 +132,7 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("keyframe.set", &[("comp", Kind::Integer)]),
     ("keyframe.setEase", &[("comp", Kind::Integer)]),
     ("keyframe.setSpatialTangents", &[("comp", Kind::Integer)]),
-    ("keyframe.toggleTransform", &[("layer", Kind::Integer), ("comp", Kind::Integer), ("time", Kind::Number), ("path", Kind::String)]),
+    ("keyframe.toggleTransform", &[("layer", Kind::Integer), ("comp", Kind::Integer), ("time", Kind::Tick), ("path", Kind::String)]),
     ("keyframe.velocity", &[("merge", Kind::String)]),
     ("keyframe.wiggle", &[("tolerance", Kind::Number), ("quality", Kind::String)]),
     ("layer.addItem", &[("comp", Kind::Integer)]),
@@ -289,7 +296,7 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("prop.select", &[("comp", Kind::Integer)]),
     ("prop.separateDimensions", &[("comp", Kind::Integer)]),
     ("prop.set", &[("comp", Kind::Integer)]),
-    ("prop.setExpression", &[("comp", Kind::Integer), ("merge", Kind::String), ("time", Kind::Number)]),
+    ("prop.setExpression", &[("comp", Kind::Integer), ("merge", Kind::String), ("time", Kind::Tick)]),
     ("prop.setGroupEnabled", &[("comp", Kind::Integer)]),
     ("prop.toggleAnimation", &[("comp", Kind::Integer)]),
     ("prop.toggleKey", &[("comp", Kind::Integer)]),

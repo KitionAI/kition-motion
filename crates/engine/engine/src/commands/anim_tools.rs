@@ -391,7 +391,8 @@ fn smooth(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
-/// Motion Sketch: `points` are `[t, x, y]` (t = capture seconds from the start) or `[x, y]`
+/// Motion Sketch: `points` are `[t, x, y]` (t = capture time from the start, ticks or
+/// `{"seconds": x}`) or `[x, y]`
 /// (one per frame); recorded from `start` (default the current time).
 fn sketch(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "motion.sketch";
@@ -402,10 +403,14 @@ fn sketch(s: &mut Session, p: &Value) -> Result<Value> {
     let pts = p.get("points").and_then(Value::as_array).ok_or_else(|| bad(c, "missing `points`: [[t, x, y]…] or [[x, y]…] in comp pixels"))?;
     let mut rec: Vec<(f64, [f64; 2])> = vec![];
     for (i, v) in pts.iter().enumerate() {
-        let a: Vec<f64> = v.as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
-        match a.len() {
-            2 => rec.push((i as f64 * fd, [a[0], a[1]])),
-            3.. => rec.push((a[0], [a[1], a[2]])),
+        let items = v.as_array().map(Vec::as_slice).unwrap_or_default();
+        let xy = |a: &[Value]| -> Option<[f64; 2]> { Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?]) };
+        match items.len() {
+            2 => rec.push((i as f64 * fd, xy(items).ok_or_else(|| bad(c, format!("point {i}: expected [x, y] in comp pixels")))?)),
+            3 => {
+                let t = super::tick_of(&items[0]).map_err(|why| bad(c, format!("point {i}: the capture time {why}")))?;
+                rec.push((t.seconds(), xy(&items[1..]).ok_or_else(|| bad(c, format!("point {i}: expected [t, x, y]")))?));
+            }
             _ => return Err(bad(c, format!("point {i}: expected [t, x, y] or [x, y]"))),
         }
     }
@@ -416,7 +421,7 @@ fn sketch(s: &mut Session, p: &Value) -> Result<Value> {
     // Capture speed: 100 % plays back at the recorded speed; 200 % plays back twice as slow.
     let speed = f_p(p, "captureSpeed").unwrap_or(100.0).max(1.0) / 100.0;
     let smoothing = f_p(p, "smoothing").unwrap_or(1.0).max(0.0);
-    let start = p.get("start").and_then(Value::as_f64).map(Tick::from_seconds_f64).unwrap_or_else(|| s.time());
+    let start = super::tick_p(p, "start", c)?.unwrap_or_else(|| s.time());
     let f0 = fr.frame_at(start);
     let t_rec0 = rec[0].0;
     let span = (rec.last().map(|r| r.0).unwrap_or(0.0) - t_rec0) * speed;
@@ -479,7 +484,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Motion Sketch",
             [],
             None,
-            "{layer?, points: [[t, x, y]…] (t = capture seconds) | [[x, y]…] (one per frame), start? (s, default current time), captureSpeed? (%, 100), smoothing? (px, 1)}",
+            "{layer?, points: [[t, x, y]…] (t = capture time from the start: ticks|{seconds}) | [[x, y]…] (one per frame), start?: ticks|{seconds} (comp time, default the current time), captureSpeed? (%, 100), smoothing? (px, 1)}",
             has_comp,
             sketch
         ),

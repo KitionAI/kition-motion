@@ -78,7 +78,7 @@ pub fn probe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<Footage> {
     Ok(footage_from_info(path, src.info()))
 }
 
-/// Stream metadata for the agent-facing file probe, in source time.
+/// Stream metadata for the agent-facing file probe, in source time (`duration` in ticks).
 pub fn describe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<serde_json::Value> {
     use serde_json::json;
 
@@ -100,7 +100,7 @@ pub fn describe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<serde_json::Value>
         .map(|a| json!({"codec": a.codec, "sampleRate": a.sample_rate, "channels": a.channels, "bitsPerSample": a.bits_per_sample}))
         .collect();
     Ok(
-        json!({"file": path, "container": info.container, "duration": duration, "fileSize": size, "video": video, "audio": audio, "startTimecode": info.start_timecode}),
+        json!({"file": path, "container": info.container, "duration": info.duration.0, "fileSize": size, "video": video, "audio": audio, "startTimecode": info.start_timecode}),
     )
 }
 

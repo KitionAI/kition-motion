@@ -98,6 +98,12 @@ export async function openExportDialog(kit) {
 
 export const clock = () => new Date().toISOString().slice(11, 23)
 
+/** Ticks in a second: the engine takes and answers every time as ticks (`kdm.Tick`). */
+export const TICKS_PER_SECOND = 254_016_000_000
+
+/** A time the engine answered (ticks), in seconds. */
+export const secs = (ticks) => (typeof ticks === 'number' ? ticks / TICKS_PER_SECOND : NaN)
+
 /** The text of `content.json` (the project's KDM content) in a `.kmotion` file's bytes, or null. */
 export function kmotionContent(bytes) {
   const data = Buffer.from(bytes)

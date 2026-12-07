@@ -139,7 +139,7 @@ async fn a_layer_inserted_above_the_target_refuses_only_a_write_by_id_that_depen
     f.colleague(&[new_solid_on_top()]);
     assert_eq!(layers_on_disk(&f.file())[3], mine, "the target is fourth from the top now");
     let before = std::fs::read(f.file()).unwrap();
-    let timing = json!({ "command": "layer.timing", "params": { "layers": [mine], "delta": 1.0 } });
+    let timing = json!({ "command": "layer.timing", "params": { "layers": [mine], "delta": {"seconds": 1.0} } });
     let timed = f.ok("run", json!({ "basis": basis, "steps": [timing] })).await;
     assert_eq!(shifted_by_one_second(&before, &std::fs::read(f.file()).unwrap(), comp, mine), "the merge of both edits");
     assert_eq!(layers_on_disk(&f.file())[3], mine, "the colleague's solid kept on top");
@@ -202,7 +202,7 @@ async fn another_agents_layer_above_the_target_refuses_only_a_write_by_id_that_d
     let (command, params) = new_solid_on_top();
     f.call_by("agent-other", "run", json!({ "steps": [{ "command": command, "params": params, "at": { "part": { "comp": comp } } }] })).await;
     let before = std::fs::read(f.file()).unwrap();
-    let timing = json!({ "command": "layer.timing", "params": { "layers": [mine], "delta": 1.0 } });
+    let timing = json!({ "command": "layer.timing", "params": { "layers": [mine], "delta": {"seconds": 1.0} } });
     let timed = f.ok("run", json!({ "basis": basis, "steps": [timing] })).await;
     assert_eq!(shifted_by_one_second(&before, &std::fs::read(f.file()).unwrap(), comp, mine), "the merge of both edits");
     f.ok("run", json!({ "basis": revision(&timed), "steps": [set_opacity(mine, 50.0)] })).await;
@@ -254,7 +254,7 @@ async fn a_key_at_a_time_on_a_layer_shifted_in_time_is_refused_as_relocated() {
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
-    f.colleague(&[("layer.timing", json!({ "layers": [mine], "delta": 1.0 }))]);
+    f.colleague(&[("layer.timing", json!({ "layers": [mine], "delta": {"seconds": 1.0} }))]);
     let before = std::fs::read(f.file()).unwrap();
     let key = json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "value": 20 }, "at": { "time": 2.0 } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [key] })).await;
@@ -283,14 +283,17 @@ async fn a_marker_edit_by_time_after_a_retime_is_refused() {
     let f = Fixture::new(LAYERS);
     let (_, comp, _) = f.inspect().await;
     let setup = json!([
-        { "command": "marker.set", "params": { "new": true, "time": 2.0, "comment": "A" }, "at": { "part": { "comp": comp } } },
-        { "command": "marker.set", "params": { "new": true, "time": 3.0, "comment": "B" }, "at": { "part": { "comp": comp } } },
+        { "command": "marker.set", "params": { "new": true, "time": {"seconds": 2.0}, "comment": "A" }, "at": { "part": { "comp": comp } } },
+        { "command": "marker.set", "params": { "new": true, "time": {"seconds": 3.0}, "comment": "B" }, "at": { "part": { "comp": comp } } },
     ]);
     f.ok("run", json!({ "steps": setup })).await;
     let (_, _, basis) = f.inspect().await;
-    f.colleague(&[("marker.set", json!({ "comp": comp, "at": 2.0, "time": 1.0 })), ("marker.set", json!({ "comp": comp, "at": 3.0, "time": 2.0 }))]);
+    f.colleague(&[
+        ("marker.set", json!({ "comp": comp, "at": {"seconds": 2.0}, "time": {"seconds": 1.0} })),
+        ("marker.set", json!({ "comp": comp, "at": {"seconds": 3.0}, "time": {"seconds": 2.0} })),
+    ]);
     assert_eq!(comp_markers_on_disk(&f, comp), [(1.0, "A".to_owned()), (2.0, "B".to_owned())]);
-    let step = json!({ "command": "marker.set", "params": { "at": 2.0, "comment": "agent" }, "at": { "part": { "comp": comp } } });
+    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" }, "at": { "part": { "comp": comp } } });
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
     assert_conflict(&refused, &comp.to_string(), "changed");
@@ -306,17 +309,17 @@ async fn a_marker_edit_by_time_after_another_agents_retime_is_refused() {
     let f = Fixture::new(LAYERS);
     let (_, comp, _) = f.inspect().await;
     let setup = json!([
-        { "command": "marker.set", "params": { "new": true, "time": 2.0, "comment": "A" }, "at": { "part": { "comp": comp } } },
-        { "command": "marker.set", "params": { "new": true, "time": 3.0, "comment": "B" }, "at": { "part": { "comp": comp } } },
+        { "command": "marker.set", "params": { "new": true, "time": {"seconds": 2.0}, "comment": "A" }, "at": { "part": { "comp": comp } } },
+        { "command": "marker.set", "params": { "new": true, "time": {"seconds": 3.0}, "comment": "B" }, "at": { "part": { "comp": comp } } },
     ]);
     f.ok("run", json!({ "steps": setup })).await;
     let (_, _, basis) = f.inspect().await;
     let moves = json!([
-        { "command": "marker.set", "params": { "comp": comp, "at": 2.0, "time": 1.0 } },
-        { "command": "marker.set", "params": { "comp": comp, "at": 3.0, "time": 2.0 } },
+        { "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 2.0}, "time": {"seconds": 1.0} } },
+        { "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 3.0}, "time": {"seconds": 2.0} } },
     ]);
     f.call_by("agent-other", "run", json!({ "steps": moves })).await;
-    let step = json!({ "command": "marker.set", "params": { "at": 2.0, "comment": "agent" }, "at": { "part": { "comp": comp } } });
+    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" }, "at": { "part": { "comp": comp } } });
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
     assert_conflict(&refused, &comp.to_string(), "changed");
@@ -436,7 +439,9 @@ async fn fifty_unrelated_file_changes_refuse_no_write_under_premise_and_every_wr
 /// what moved; one that is not (`prop.set`) is refused as `relocated` after both.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_move_refuses_a_write_by_id_only_when_the_call_depends_on_position() {
-    for (move_, theirs) in [("insert above", new_solid_on_top()), ("shift in time", ("layer.timing", json!({ "layers": ["#3"], "delta": 1.0 })))] {
+    for (move_, theirs) in
+        [("insert above", new_solid_on_top()), ("shift in time", ("layer.timing", json!({ "layers": ["#3"], "delta": {"seconds": 1.0} })))]
+    {
         let f = Fixture::new(LAYERS);
         let (info, _, basis) = f.inspect().await;
         let mine = layer_ids(&info)[2];
@@ -450,7 +455,7 @@ async fn a_move_refuses_a_write_by_id_only_when_the_call_depends_on_position() {
         // layer's start, In and Out, not its stack place: refused after the
         // shift, applied after the insert above with the result the merge of both edits.
         let before = std::fs::read(f.file()).unwrap();
-        let timing = json!({ "basis": basis, "steps": [{ "command": "layer.timing", "params": { "layers": [mine], "delta": 0.5 } }] });
+        let timing = json!({ "basis": basis, "steps": [{ "command": "layer.timing", "params": { "layers": [mine], "delta": {"seconds": 0.5} } }] });
         if move_ == "shift in time" {
             let refused = f.refused("run", timing).await;
             assert_conflict(&refused, &mine.to_string(), "relocated");
@@ -487,7 +492,7 @@ fn target_keys(layer: impl Into<Value> + Clone) -> Value {
     Value::Array(
         KEY_TIMES
             .iter()
-            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer.clone().into(), "path": OPACITY, "time": t, "value": t * 10.0 } }))
+            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer.clone().into(), "path": OPACITY, "time": {"seconds": t}, "value": t * 10.0 } }))
             .collect(),
     )
 }
@@ -543,9 +548,11 @@ async fn a_key_at_a_time_is_refused_after_a_change_of_its_property_or_the_layers
             f.ok("run", json!({ "steps": target_keys(mine) })).await;
             let (_, _, basis) = f.inspect().await;
             let theirs: Vec<(&str, Value)> = match change {
-                "(a) shift" => vec![("layer.timing", json!({ "layers": [mine], "delta": 1.0 }))],
-                "(b) the key at T moved" => vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": T, "newTime": 2.5 }))],
-                "(c) another key" => vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": 3.0, "value": 99 }))],
+                "(a) shift" => vec![("layer.timing", json!({ "layers": [mine], "delta": {"seconds": 1.0} }))],
+                "(b) the key at T moved" => {
+                    vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": T}, "newTime": {"seconds": 2.5} }))]
+                }
+                "(c) another key" => vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 3.0}, "value": 99 }))],
                 "(d) another property" => vec![("prop.set", json!({ "layer": mine, "path": "transform/rotation", "value": 45 }))],
                 "(e) another layer" => vec![opacity(other, 30.0)],
                 _ => vec![],
@@ -717,11 +724,11 @@ async fn fifty_rounds_of_mixed_editing() {
                 ]
             }
             Theirs::Delete => vec![("edit.delete", json!({ "layers": [other] }))],
-            Theirs::ShiftOther => vec![("layer.timing", json!({ "layers": [other], "delta": 1.0 }))],
-            Theirs::ShiftTarget => vec![("layer.timing", json!({ "layers": [mine], "delta": 1.0 }))],
+            Theirs::ShiftOther => vec![("layer.timing", json!({ "layers": [other], "delta": {"seconds": 1.0} }))],
+            Theirs::ShiftTarget => vec![("layer.timing", json!({ "layers": [mine], "delta": {"seconds": 1.0} }))],
             Theirs::MoveKey => {
                 let t = KEY_TIMES[next(KEY_TIMES.len())];
-                vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": t, "newTime": t + 0.5 }))]
+                vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": t}, "newTime": {"seconds": t + 0.5}}))]
             }
         };
         let rotation = |file: &std::path::Path| value_on_disk(file, mine, "transform/rotation");
@@ -866,7 +873,7 @@ async fn changes_of_the_target_under_its_place() {
             let (seen_key, seen_rotation) = (key_on_disk_at(&f.file(), mine, T), rotation(&f.file()));
             f.colleague(&[match change {
                 "RotateUnderPlace" => ("prop.set", json!({ "layer": mine, "path": "transform/rotation", "value": 45 })),
-                "KeyBefore" => ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": 1.5, "value": 15 })),
+                "KeyBefore" => ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 15 })),
                 _ => ("layer.timeStretch", json!({ "layers": [mine], "percent": 200 })),
             }]);
             let now_sixth = layers_on_disk(&f.file()).get(MINE).copied();
@@ -929,11 +936,11 @@ async fn zz_receipt_sizes() {
         let (info, _, _) = f.inspect().await;
         let mine = layer_ids(&info)[0];
         let steps: Vec<Value> = (0..count)
-            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "time": k as f64 * 0.04, "value": k % 100 } }))
+            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "time": {"seconds": k as f64 * 0.04}, "value": k % 100 } }))
             .collect();
         f.ok("run", json!({ "steps": steps })).await;
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("keyframe.selectAll", json!({ "layers": [mine] })), ("keyframe.move", json!({ "delta": 0.5 }))]);
+        f.colleague(&[("keyframe.selectAll", json!({ "layers": [mine] })), ("keyframe.move", json!({ "delta": {"seconds": 0.5} }))]);
         let ran = f
             .ok("run", json!({ "basis": basis, "steps": [{ "command": "layer.rename", "params": { "layer": layer_ids(&info)[1], "name": "x" } }] }))
             .await;

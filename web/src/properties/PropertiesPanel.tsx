@@ -17,6 +17,7 @@ import { TextControls, type TextSelection } from './TextSection'
 import { TextAnimateMenus, TextAnimators } from './TextAnimators'
 import { cameraOrLight } from '../timeline/SwitchCells'
 import { MultiLayers } from './MultiLayers'
+import { ticks } from '../ticks'
 
 /** How deep the panel reads a layer's property tree (shape groups nest). */
 const TREE_DEPTH = 10
@@ -54,7 +55,7 @@ function LightType({ layer, kind }: { layer: number; kind: string }) {
 
 function TypeSection({ node, layer, focusText, onFocused, text, lightKind }: { node: TreeNode; layer: MotionLayer; focusText: boolean; onFocused: () => void; text: TextSelection | null; lightKind?: string }) {
   const { phrase, t } = useKitEditor()
-  const scope = layer.type
+  const scope = layer.kind
   if (node.match === 'text') {
     // The content box and the character settings first; Source Text is the box.
     const main = { ...node, children: (node.children ?? []).filter((child) => !TEXT_MORE.has(child.path) && child.match !== 'sourceText' && child.path !== 'text/animators') }
@@ -97,7 +98,7 @@ export function PropertiesPanel({ info, onAddEffect, typingOnCanvas = false, ali
   const wanted = first != null ? info.layers.find((item) => item.id === first) : undefined
   const chosen = info.layers.filter((item) => item.selected)
   const selected = chosen.length
-  const answer = useEngineQuery<{ id?: number; properties?: TreeNode; text?: TextSelection; lightKind?: string }>('layer.tree', wanted ? { layer: wanted.id, depth: TREE_DEPTH, time: info.time } : { layer: -1 })
+  const answer = useEngineQuery<{ id?: number; properties?: TreeNode; text?: TextSelection; lightKind?: string }>('layer.tree', wanted ? { layer: wanted.id, depth: TREE_DEPTH, time: ticks(info.time) } : { layer: -1 })
   // The layer the panel shows is the one its tree answer is for: just after another layer is
   // selected, until that layer's tree arrives, the panel goes on showing the previous layer whole
   // (its name, its fields, edits to it), never one layer's values under another layer's name, so
@@ -119,7 +120,7 @@ export function PropertiesPanel({ info, onAddEffect, typingOnCanvas = false, ali
     const ids = new Set(info.layers.map((item) => item.id))
     const before = known.current
     known.current = ids
-    if (before && wanted && wanted.type === 'Text' && !before.has(wanted.id) && !onCanvas.current) {
+    if (before && wanted && wanted.kind === 'text' && !before.has(wanted.id) && !onCanvas.current) {
       remember('Text:text', true)
       setFresh(wanted.id)
     }
@@ -138,25 +139,25 @@ export function PropertiesPanel({ info, onAddEffect, typingOnCanvas = false, ali
           <LayerHeader info={info} layer={layer} readOnly={readOnly} count={selected} />
           {/* Align near the top, closed until opened (its state remembered), so it is reached without scrolling. */}
  {/* Cameras and lights have no picture to line up. */}
-          {layer.type === 'Camera' || layer.type === 'Light' ? null : <AlignSection scope="all" alignTo={align.to} onAlignTo={align.onTo} idle={align.idle} onCommand={align.onCommand} readOnly={readOnly} />}
+          {layer.kind === 'camera' || layer.kind === 'light' ? null : <AlignSection scope="all" alignTo={align.to} onAlignTo={align.onTo} idle={align.idle} onCommand={align.onCommand} readOnly={readOnly} />}
           {top
             .filter((node) => node.children && !PLACED.has(node.match ?? '') && visible(node, layer) && hasRows(node, layer))
             .map((node) => (
               <TypeSection key={node.path} node={node} layer={layer} focusText={fresh === layer.id} onFocused={focused} text={tree?.text ?? null} lightKind={tree?.lightKind} />
             ))}
-          {layer.type === 'Solid' ? <SolidSection /> : null}
+          {layer.kind === 'solid' ? <SolidSection /> : null}
           <TimeSection layer={layer} remap={group('timeRemap')} />
           {/* A camera or a light has no pixels: no effects or layer styles. */}
           {cameraOrLight(layer) ? null : <EffectsSection layer={layer} group={group('effects')} onAdd={onAddEffect} />}
           {cameraOrLight(layer) ? null : <LayerStylesSection layer={layer} group={group('layerStyles')} />}
           {transform ? (
-            <Section scope={layer.type} id="transform" title={t('props.transform')} testId="motion-section-transform">
-              <PropertyChildren node={transform} scope={layer.type} depth={0} />
+            <Section scope={layer.kind} id="transform" title={t('props.transform')} testId="motion-section-transform">
+              <PropertyChildren node={transform} scope={layer.kind} depth={0} />
             </Section>
           ) : null}
           {masks && hasRows(masks, layer) ? (
-            <Section scope={layer.type} id="masks" title={t('props.masks')} testId="motion-section-masks">
-              <PropertyChildren node={masks} scope={layer.type} depth={0} />
+            <Section scope={layer.kind} id="masks" title={t('props.masks')} testId="motion-section-masks">
+              <PropertyChildren node={masks} scope={layer.kind} depth={0} />
             </Section>
           ) : null}
         </PanelContext.Provider>

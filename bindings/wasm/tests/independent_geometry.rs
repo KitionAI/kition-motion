@@ -1410,7 +1410,8 @@ fn geometry_track_apply_requires_stored_target_and_parent_chain() {
     use serde_json::json;
 
     let mut session = Session::default();
-    let comp = session.execute("comp.new", json!({"name":"Track","width":32,"height":32,"duration":2})).unwrap()["comp"].as_u64().unwrap();
+    let comp =
+        session.execute("comp.new", json!({"name":"Track","width":32,"height":32,"duration":{"seconds":2}})).unwrap()["comp"].as_u64().unwrap();
     let source = session.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
     let target = session.execute("layer.newNull", json!({"name":"Target"})).unwrap()["layer"].as_u64().unwrap();
     let parent = session.execute("layer.newNull", json!({"name":"Parent"})).unwrap()["layer"].as_u64().unwrap();
@@ -1426,7 +1427,7 @@ fn geometry_track_apply_requires_stored_target_and_parent_chain() {
     let solid = source_layer.source.item().unwrap().0;
     let attach = source_layer.tracker(tracker).unwrap().0.track_points().next().unwrap().get("attachPoint").unwrap().uid;
     for (time, value) in [(0, [8, 8]), (1, [10, 10])] {
-        session.execute("prop.addKey", json!({"layer":source,"prop":attach,"time":time,"value":value})).unwrap();
+        session.execute("prop.addKey", json!({"layer":source,"prop":attach,"time":{"seconds":time},"value":value})).unwrap();
     }
     let mut doc =
         kition_motion_kit::MotionDocument::open("Track premises.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).unwrap();
@@ -1455,7 +1456,7 @@ fn geometry_release_light_requires_camera_parent_matrix() {
     use serde_json::json;
 
     let mut session = Session::default();
-    let comp = session.execute("comp.new", json!({"name":"Rig","width":32,"height":32,"duration":2})).unwrap()["comp"].as_u64().unwrap();
+    let comp = session.execute("comp.new", json!({"name":"Rig","width":32,"height":32,"duration":{"seconds":2}})).unwrap()["comp"].as_u64().unwrap();
     let camera = session.execute("layer.newCamera", json!({"name":"Camera"})).unwrap()["layer"].as_u64().unwrap();
     let light = session.execute("layer.newLight", json!({"name":"Light","kind":"spot"})).unwrap()["layer"].as_u64().unwrap();
     let parent = session.execute("layer.newNull", json!({"name":"Rig parent"})).unwrap()["layer"].as_u64().unwrap();
@@ -1479,11 +1480,12 @@ fn geometry_auto_trace_requires_nested_render_source() {
     use serde_json::json;
 
     let mut session = Session::default();
-    let nested = session.execute("comp.new", json!({"name":"Nested","width":32,"height":32,"duration":2})).unwrap()["comp"].as_u64().unwrap();
+    let nested =
+        session.execute("comp.new", json!({"name":"Nested","width":32,"height":32,"duration":{"seconds":2}})).unwrap()["comp"].as_u64().unwrap();
     let child =
         session.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":"#ff0000"})).unwrap()["layer"].as_u64().unwrap();
     let solid = session.project.comp(ItemId(nested)).unwrap().layer(LayerId(child)).unwrap().source.item().unwrap().0;
-    let comp = session.execute("comp.new", json!({"name":"Main","width":32,"height":32,"duration":2})).unwrap()["comp"].as_u64().unwrap();
+    let comp = session.execute("comp.new", json!({"name":"Main","width":32,"height":32,"duration":{"seconds":2}})).unwrap()["comp"].as_u64().unwrap();
     let layer = session.execute("layer.addItem", json!({"item":nested})).unwrap()["layer"].as_u64().unwrap();
     let mut doc =
         kition_motion_kit::MotionDocument::open("Render premises.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).unwrap();

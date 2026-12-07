@@ -21,7 +21,7 @@ fn solid(s: &mut Session, name: &str) -> u64 {
 }
 fn fixture(three: bool, rotated: bool) -> (Session, u64, u64) {
     let mut s = Session::default();
-    command(&mut s, "comp.new", json!({"name":"Synthetic 3D parent","width":64,"height":48,"duration":2,"frameRate":24}));
+    command(&mut s, "comp.new", json!({"name":"Synthetic 3D parent","width":64,"height":48,"duration": {"seconds": 2},"frameRate":24}));
     Arc::make_mut(&mut s.project).settings.bit_depth = BitDepth::Bpc32;
     let parent = solid(&mut s, "Parent");
     let child = solid(&mut s, "Child");
@@ -149,7 +149,7 @@ fn parenting_3d_unparent_preserves_position() {
 fn parenting_3d_animated_position_preserves_authored_keys() {
     let (mut s, p, c) = fixture(true, false);
     for (time, value) in [(0.0, json!([27.0, 22.0, 2.0])), (1.0, json!([35.0, 29.0, 5.0]))] {
-        command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/position","time":time,"value":value}));
+        command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/position","time": {"seconds": time},"value":value}));
     }
     let times = [0.0, 0.25, 0.75, 1.0].map(Tick::from_seconds_f64);
     let before = times.map(|t| world(&s, c, t));
@@ -194,7 +194,7 @@ fn parenting_3d_separated_position_preserves_each_axis_and_undo() {
         ("positionZ", vec![(0.0, 2.0), (0.25, 3.0), (1.0, 5.0)]),
     ] {
         for (time, value) in keys {
-            command(&mut s, "prop.addKey", json!({"layer":c,"path":format!("transform/{name}"),"time":time,"value":value}));
+            command(&mut s, "prop.addKey", json!({"layer":c,"path":format!("transform/{name}"),"time": {"seconds": time},"value":value}));
         }
     }
     let times = [0.0, 0.25, 0.5, 0.75, 1.0].map(Tick::from_seconds_f64);
@@ -229,7 +229,7 @@ fn parenting_3d_separated_position_preserves_each_axis_and_undo() {
 fn parenting_3d_position_spatial_tangents_follow_relative_parent_space() {
     let (mut s, p, c) = fixture(true, true);
     for (time, value) in [(0.0, json!([27.0, 22.0, 2.0])), (1.0, json!([35.0, 29.0, 5.0]))] {
-        command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/position","time":time,"value":value}));
+        command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/position","time": {"seconds": time},"value":value}));
     }
     // Generated manual spatial-curve data; temporal interpolation remains linear.
     let cid = s.active_comp_id().unwrap();
@@ -282,7 +282,7 @@ fn rotation_properties(s: &Session, c: u64) -> Vec<kition_motion_engine::project
 fn axis_animation(s: &mut Session, c: u64) {
     for (name, values) in [("rotationX", [-21.0, 35.0]), ("rotationY", [9.0, -30.0]), ("rotation", [12.0, 28.0])] {
         for (time, value) in [(0.0, values[0]), (1.0, values[1])] {
-            command(s, "prop.addKey", json!({"layer":c,"path":format!("transform/{name}"),"time":time,"value":value}));
+            command(s, "prop.addKey", json!({"layer":c,"path":format!("transform/{name}"),"time": {"seconds": time},"value":value}));
         }
     }
 }
@@ -323,7 +323,7 @@ fn parenting_uniform_parent_preserves_animated_eased_scale() {
     use kition_motion_engine::keyframe::{Ease, Interp};
     let (mut s, p, c) = fixture(true, true);
     for (time, value) in [(0.0, json!([80.0, 120.0, 95.0])), (1.0, json!([135.0, 75.0, 150.0]))] {
-        command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/scale","time":time,"value":value}));
+        command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/scale","time": {"seconds": time},"value":value}));
     }
     let cid = s.active_comp_id().unwrap();
     let scale = Arc::make_mut(&mut s.project).comp_mut(cid).unwrap().layer_mut(LayerId(c)).unwrap().props.prop_mut("transform/scale").unwrap();
@@ -396,7 +396,7 @@ fn parenting_animated_orientation_and_nonuniform_parent_keep_authored_pose_bound
         let (mut s, p, c) = fixture(true, true);
         if animated {
             for (time, value) in [(0.0, json!([-8.0, 12.0, -13.0])), (1.0, json!([5.0, 18.0, 14.0]))] {
-                command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/orientation","time":time,"value":value}));
+                command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/orientation","time": {"seconds": time},"value":value}));
             }
         } else {
             set(&mut s, p, "transform/scale", json!([120.0, 100.0, 80.0]));
@@ -427,7 +427,7 @@ fn parenting_uniform_parent_preserves_eased_position_at_quarter_times_and_undo()
         let (mut s, p, c) = fixture(true, false);
         set(&mut s, p, "transform/scale", json!([factor, factor, factor]));
         for (time, value) in [(0.0, json!([27.0, 22.0, 2.0])), (1.0, json!([35.0, 29.0, 5.0]))] {
-            command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/position","time":time,"value":value}));
+            command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/position","time": {"seconds": time},"value":value}));
         }
         let cid = s.active_comp_id().unwrap();
         let position =

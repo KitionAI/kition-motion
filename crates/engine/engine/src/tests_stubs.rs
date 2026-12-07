@@ -14,7 +14,7 @@ use crate::{Event, ExportJob, ExportResult, Exporter, Importer, Session};
 
 fn comp() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 400, "height": 300, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 400, "height": 300, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     s
 }
 
@@ -150,8 +150,8 @@ fn mask_motion_blur_feather_falloff_and_hide_locked() {
     // Mask motion blur blurs an animated mask path.
     s.execute("layer.mask.set", json!({"layer": l, "field": "feather", "value": 0})).unwrap();
     let still = s.render_rgba8(cid, Tick::from_seconds_f64(0.5), 0).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "masks/#1/path", "time": 0.0})).unwrap();
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "masks/#1/path", "time": 0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("mask.selectVertices", json!({"vertices": []})).unwrap();
     s.execute("path.freeTransform", json!({"layer": l, "offset": [80, 0]})).unwrap();
     let blurred = s.render_rgba8(cid, Tick::from_seconds_f64(0.5), 0).unwrap();
@@ -310,7 +310,7 @@ fn pre_render_imports_and_replaces() {
     let (mut s, ex) = rq();
     let inner = s.active_comp_id().unwrap();
     s.execute("layer.newSolid", json!({"color": "#00ff00"})).unwrap();
-    s.execute("comp.new", json!({"name": "Outer", "width": 400, "height": 300, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Outer", "width": 400, "height": 300, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     let outer = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"item": inner.0})).unwrap();
     s.open_comp(inner);
@@ -373,7 +373,7 @@ fn templates_save_apply_default_and_persist() {
     let r = s
         .execute(
             "renderQueue.setRenderSettings",
-            json!({"item": a["item"], "fieldRender": "upper", "pulldown": "WSSWW", "colorDepth": 16, "effects": "allOff", "solo": "allOff", "guideLayers": "current", "frameBlending": "offForAll", "motionBlur": "onForChecked", "duration": 0.5, "storageOverflow": false}),
+            json!({"item": a["item"], "fieldRender": "upper", "pulldown": "WSSWW", "colorDepth": 16, "effects": "allOff", "solo": "allOff", "guideLayers": "current", "frameBlending": "offForAll", "motionBlur": "onForChecked", "duration": {"seconds": 0.5}, "storageOverflow": false}),
         )
         .unwrap();
     assert_eq!(r["renderSettingsSummary"], "Custom");
@@ -418,7 +418,7 @@ fn templates_save_apply_default_and_persist() {
 fn save_frame_as_queues_with_the_frame_defaults() {
     let (mut s, _) = rq();
     s.execute("renderQueue.setTemplateDefault", json!({"kind": "outputModule", "slot": "still", "name": "TIFF Sequence with Alpha"})).unwrap();
-    let r = s.execute("comp.saveFrameAs", json!({"queue": true, "time": 1.0})).unwrap();
+    let r = s.execute("comp.saveFrameAs", json!({"queue": true, "time": {"seconds": 1.0}})).unwrap();
     assert_eq!(r["queued"], true);
     let it = s.project.render_queue.last().unwrap();
     assert_eq!(it.output.format, OutputFormat::TiffSequence);

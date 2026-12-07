@@ -43,7 +43,7 @@ pub struct EgControl {
     /// Source Text property as a [`ControlType::Font`] control, a Scale as a uniform
     /// [`ControlType::Scale`] slider.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub as_type: Option<ControlType>,
+    pub control_kind: Option<ControlType>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -99,7 +99,7 @@ pub enum ControlType {
 }
 
 impl ControlType {
-    /// By label or serde name, case-insensitively (`"font"`, `"Scale"`…).
+    /// By its word, exactly as a project stores it (`font`, `scale`, `slider`…).
     pub fn parse(s: &str) -> Option<ControlType> {
         [
             ControlType::Text,
@@ -114,7 +114,7 @@ impl ControlType {
             ControlType::Scale,
         ]
         .into_iter()
-        .find(|t| t.label().eq_ignore_ascii_case(s.trim()))
+        .find(|t| serde_json::to_value(t).ok().and_then(|w| w.as_str().map(|w| w == s)).unwrap_or(false))
     }
     pub fn label(self) -> &'static str {
         match self {
@@ -164,9 +164,9 @@ pub fn can_show_as(p: &Property, ty: ControlType) -> bool {
     }
 }
 
-/// The control `c` shows for its property `p` (its `as_type`, else the natural one).
+/// The control `c` shows for its property `p` (its `control_kind`, else the natural one).
 pub fn effective_type(c: &EgControl, p: &Property) -> Option<ControlType> {
-    c.as_type.filter(|t| can_show_as(p, *t)).or_else(|| control_type(p))
+    c.control_kind.filter(|t| can_show_as(p, *t)).or_else(|| control_type(p))
 }
 
 /// Apply a Font control's value: the font family, style and size of `from` onto `to` (the text,
@@ -237,12 +237,12 @@ impl GraphicsTemplate {
     pub fn control_for(&self, layer: LayerId, prop: Uid) -> Option<&EgControl> {
         self.flat().into_iter().find(|c| matches!(c.kind, EgKind::Property { layer: l, prop: p, .. } if l == layer && p == prop))
     }
-    /// The control exposing property `prop` of `layer` as `as_type` (`None` = its natural
+    /// The control exposing property `prop` of `layer` as `control_kind` (`None` = its natural
     /// control): a property can have one control of each kind (Source Text as Text and Font).
-    pub fn control_for_as(&self, layer: LayerId, prop: Uid, as_type: Option<ControlType>) -> Option<&EgControl> {
+    pub fn control_for_as(&self, layer: LayerId, prop: Uid, control_kind: Option<ControlType>) -> Option<&EgControl> {
         self.flat()
             .into_iter()
-            .find(|c| c.as_type == as_type && matches!(c.kind, EgKind::Property { layer: l, prop: p, .. } if l == layer && p == prop))
+            .find(|c| c.control_kind == control_kind && matches!(c.kind, EgKind::Property { layer: l, prop: p, .. } if l == layer && p == prop))
     }
     /// The property control a property drives: its main property or one of its links.
     pub fn driver_of(&self, layer: LayerId, prop: Uid) -> Option<&EgControl> {
@@ -352,7 +352,7 @@ fn sync_links(before: &Project, p: &mut Project) {
         for c in eg.flat() {
             let targets = c.kind.targets();
             // Font controls take only the font: they never drive whole values.
-            if targets.len() < 2 || c.as_type == Some(ControlType::Font) {
+            if targets.len() < 2 || c.control_kind == Some(ControlType::Font) {
                 continue;
             }
             let get = |cm: &crate::Comp, (l, u): (LayerId, Uid)| cm.layer(l).and_then(|l| l.props.find(u).cloned());
@@ -674,12 +674,12 @@ pub fn with_overrides(project: &Project, comp: ItemId, overrides: &[Override]) -
     let mut any = false;
     // Whole values first, then Font controls (which change only the font of whatever text the
     // instance shows). A mirror acts as its master control.
-    let is_font = |o: &&Override| eg.resolve(o.control).is_some_and(|c| c.as_type == Some(ControlType::Font));
+    let is_font = |o: &&Override| eg.resolve(o.control).is_some_and(|c| c.control_kind == Some(ControlType::Font));
     let ordered = overrides.iter().filter(|o| !is_font(o)).chain(overrides.iter().filter(is_font));
     for o in ordered {
         let Some(ctl) = eg.resolve(o.control) else { continue };
         match &ctl.kind {
-            EgKind::Property { .. } if ctl.as_type == Some(ControlType::Font) => {
+            EgKind::Property { .. } if ctl.control_kind == Some(ControlType::Font) => {
                 for (layer, prop) in ctl.kind.targets() {
                     if let Some(pr) = c.layer_mut(layer).and_then(|l| l.props.find_mut(prop)) {
                         merge_font(&mut pr.value, &o.value);

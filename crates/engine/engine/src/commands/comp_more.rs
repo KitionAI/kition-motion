@@ -82,7 +82,7 @@ fn queue_frame(s: &mut Session, p: &Value) -> Result<Value> {
     use kition_motion_project::render_templates::TemplateSlot;
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(s.time());
+    let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or(s.time());
     let mut it = RenderQueueItem::new(0, cid);
     it.settings = s.project.render_templates.default_render_settings(TemplateSlot::Still);
     it.settings.time_span = TimeSpan::Custom { start: t, end: t + comp.frame_duration() };
@@ -99,7 +99,7 @@ fn queue_frame(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(id)
     })?;
     let path = s.project.render_queue.last().and_then(|i| s.resolve_output(i));
-    Ok(json!({"item": id, "queued": true, "output": path, "time": t.seconds()}))
+    Ok(json!({"item": id, "queued": true, "output": path, "time": t.0}))
 }
 
 fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {
@@ -109,7 +109,7 @@ fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("comp.saveFrameAs", "missing `path` (.png)"))?.to_string();
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(s.time());
+    let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or(s.time());
     let scale = f_p(p, "scale").unwrap_or(1.0).clamp(0.01, 4.0);
     let bg = comp.background;
     let img = s.render(cid, t, kition_motion_render::RenderOpts { scale, backend: kition_motion_render::Backend::Auto, ..Default::default() });
@@ -117,7 +117,7 @@ fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {
     let png = encode_png(&rgba, img.width, img.height).map_err(|e| EngineError::Other(format!("PNG encoding failed: {e}")))?;
     s.services.write_file(&path, &png).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
     s.toast(format!("Saved frame to {path}"));
-    Ok(json!({"path": path, "width": img.width, "height": img.height, "time": t.seconds()}))
+    Ok(json!({"path": path, "width": img.width, "height": img.height, "time": t.0}))
 }
 
 /// Responsive Design — Time: protected comp markers for an intro, an outro or the work area.
@@ -140,7 +140,7 @@ fn responsive_time(s: &mut Session, p: &Value) -> Result<Value> {
         c.markers.sort_by_key(|m| m.time);
         Ok(())
     })?;
-    Ok(json!({"start": start.seconds(), "end": end.seconds()}))
+    Ok(json!({"start": start.0, "end": end.0}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -152,10 +152,18 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["Composition", "Save Frame As"],
             Some("Cmd+Alt+S"),
-            "{path (.png; with queue: an output path or template), time?, scale?, queue?: bool (add a Render Queue item from the Frame Default templates instead of writing now)}",
+            "{path (.png; with queue: an output path or template), time?: ticks|{seconds} (comp time), scale?, queue?: bool (add a Render Queue item from the Frame Default templates instead of writing now)}",
             has_comp,
             save_frame
         ),
-        cmd!("comp.responsiveTime", "Responsive Design — Time", [], None, "{op: intro|outro|workArea}", has_comp, responsive_time),
+        cmd!(
+            "comp.responsiveTime",
+            "Responsive Design — Time",
+            [],
+            None,
+            "{op: intro|outro|workArea} → {start, end} in ticks",
+            has_comp,
+            responsive_time
+        ),
     ]
 }

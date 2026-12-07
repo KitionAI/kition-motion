@@ -37,7 +37,7 @@ fn design_check_without_false_positives() {
     let on_back = run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Footnote", "position": [640, 650], "size": 40, "fill": "#151a2a", "style": "Bold" }),
+        json!({ "text": "Footnote", "position": [640, 650], "fontSize": 40, "fill": "#151a2a", "style": "Bold" }),
     )["layer"]
         .as_u64()
         .unwrap();
@@ -50,7 +50,11 @@ fn design_check_without_false_positives() {
         run(&mut doc, "layer.newText", json!({ "text": "0", "position": [640, 200], "fontSize": 72, "fill": "#ffffff", "style": "Bold" }))["layer"]
             .as_u64()
             .unwrap();
-    run(&mut doc, "layer.applyTextPreset", json!({ "layer": count, "preset": "countUp", "from": 0, "to": 42, "start": 0.2, "duration": 1 }));
+    run(
+        &mut doc,
+        "layer.applyTextPreset",
+        json!({ "layer": count, "preset": "countUp", "from": 0, "to": 42, "start": { "seconds": 0.2 }, "duration": { "seconds": 1 } }),
+    );
     assert!(!on(&doc, "motion.static-text").contains(&count), "{:?}", on(&doc, "motion.static-text"));
 
     // Two titles of the same size, one after the other: never on screen together.
@@ -59,11 +63,11 @@ fn design_check_without_false_positives() {
         run(&mut seq, "layer.newText", json!({ "text": "Chapter one", "position": [640, 360], "fontSize": 96, "style": "Bold" }))["layer"].clone();
     let b =
         run(&mut seq, "layer.newText", json!({ "text": "Chapter two", "position": [640, 360], "fontSize": 90, "style": "Bold" }))["layer"].clone();
-    run(&mut seq, "layer.timing", json!({ "layers": [a], "in": 0, "out": 3 }));
-    run(&mut seq, "layer.timing", json!({ "layers": [b], "in": 3, "out": 6 }));
+    run(&mut seq, "layer.timing", json!({ "layers": [a], "inPoint": 0, "outPoint": { "seconds": 3 } }));
+    run(&mut seq, "layer.timing", json!({ "layers": [b], "inPoint": { "seconds": 3 }, "outPoint": { "seconds": 6 } }));
     assert!(on(&seq, "motion.weak-hierarchy").is_empty(), "{:?}", seq.check());
     // On screen together, they compete.
-    run(&mut seq, "layer.timing", json!({ "layers": [b], "in": 1, "out": 6 }));
+    run(&mut seq, "layer.timing", json!({ "layers": [b], "inPoint": { "seconds": 1 }, "outPoint": { "seconds": 6 } }));
     assert_eq!(on(&seq, "motion.weak-hierarchy").len(), 1, "{:?}", seq.check());
 }
 
@@ -86,12 +90,12 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
         json!({ "name": "Plate", "kind": "rect", "size": [720, 150], "position": [460, 585], "fill": "#0e1a22" }),
     )["layer"]
         .clone();
-    run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/position", "time": 0.3, "value": [-380, 585, 0] }));
-    run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/position", "time": 1.0, "value": [460, 585, 0] }));
+    run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/position", "time": { "seconds": 0.3 }, "value": [-380, 585, 0] }));
+    run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/position", "time": { "seconds": 1.0 }, "value": [460, 585, 0] }));
     let name = run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Amara Osei", "position": [146, 584], "size": 58, "fill": "#ffffff", "style": "Bold", "justify": "left" }),
+        json!({ "text": "Amara Osei", "position": [146, 584], "fontSize": 58, "fill": "#ffffff", "style": "Bold", "justify": "left" }),
     )["layer"]
         .as_u64()
         .unwrap();
@@ -100,7 +104,7 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let caption = run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Coral lab", "position": [640, 200], "size": 40, "fill": "#ffffff", "style": "Bold" }),
+        json!({ "text": "Coral lab", "position": [640, 200], "fontSize": 40, "fill": "#ffffff", "style": "Bold" }),
     )["layer"]
         .as_u64()
         .unwrap();

@@ -3,8 +3,9 @@ import { EyeIcon, EyeOffIcon, TargetIcon } from '@kition/tessera/icons/react'
 import { Button, IconButton, Segmented, Select, useKitEditor } from '@kition/sdk/editor'
 import type { MotionLayer } from '../motion'
 import { snapIn, useTimeline } from './context'
-import { sideOf, type PropRead, type Side } from './interp'
-import { keyId } from './keys'
+import { keysInSeconds, sideOf, type PropRead, type Side } from './interp'
+import { keyId, keyParams } from './keys'
+import { secondsOf, ticks } from '../ticks'
 import { pathId } from './PropertyRows'
 import { useSampler } from './samples'
 import { isThreeD } from './tree'
@@ -72,11 +73,12 @@ function useCurves(targets: readonly GraphTarget[], from: number, to: number, co
       const read: Curve[] = []
       for (const target of targets) {
         const prop = await query<PropRead>('prop.get', { layer: target.layer.id, path: target.path }).catch(() => null)
-        const dims = dimsOf(prop?.type, target.layer)
+        const dims = dimsOf(prop?.kind, target.layer)
         if (!prop || prop.uid == null || !dims || !prop.keys?.length) continue
+        // Key times: the engine answers and takes ticks; the graph works in seconds.
         const info = await query<KeyInfo[]>('keyframe.info', { keys: prop.keys.map((key) => ({ layer: target.layer.id, prop: prop.uid, time: key.layerTime })) }).catch(() => null)
-        const eases = new Map((Array.isArray(info) ? info : []).map((key) => [Math.round(key.time * 1e6), key]))
-        const keys = prop.keys.flatMap((key): GraphKey[] => {
+        const eases = new Map((Array.isArray(info) ? info : []).map((key) => [Math.round(secondsOf(key.time) * 1e6), key]))
+        const keys = keysInSeconds(prop).flatMap((key): GraphKey[] => {
           const value = numbersOf(key.value, dims)
           if (!value) return []
           const ease = eases.get(Math.round(key.layerTime * 1e6))
@@ -332,7 +334,7 @@ export function GraphEditor({
     // behind the engine (a click elsewhere just before, not answered yet). The drag's edit waits
     // for it.
     const params = add ? { toggle: true } : isSelected(curve, key) ? { add: true } : {}
-    selecting.current = run('keyframe.select', { keys: [keyRef(curve, key)], timeBase: 'comp', selectProperties: true, ...params })
+    selecting.current = run('keyframe.select', { keys: keyParams([keyRef(curve, key)]), timeBase: 'comp', selectProperties: true, ...params })
     if (readOnly) return
     event.currentTarget.setPointerCapture(event.pointerId)
     held.current = live
@@ -402,24 +404,24 @@ export function GraphEditor({
         if (!drag.add) void run('keyframe.select', { keys: [], timeBase: 'comp' })
         return
       }
-      void run('keyframe.select', { keys: inside, timeBase: 'comp', ...(drag.add ? { add: true } : {}) })
+      void run('keyframe.select', { keys: keyParams(inside), timeBase: 'comp', ...(drag.add ? { add: true } : {}) })
       return
     }
     const { curve, key, dim } = drag
     const { layer, path } = curve.target
     if (drag.kind === 'key') {
       if (!drag.moved) return
-      const params: Record<string, unknown> = { layer: layer.id, path, time: key.compTime, timeBase: 'comp' }
+      const params: Record<string, unknown> = { layer: layer.id, path, time: ticks(key.compTime), timeBase: 'comp' }
       if (mode === 'value') {
         const value = key.value.map((part, index) => (index === dim ? drag.value : part))
         params.value = curve.dims === 1 ? value[0] : value
       }
-      if (Math.abs(drag.time - key.compTime) > 1e-9) params.newTime = drag.time
+      if (Math.abs(drag.time - key.compTime) > 1e-9) params.newTime = ticks(drag.time)
       if (params.value !== undefined || params.newTime !== undefined) void selecting.current.then(() => run('keyframe.set', params))
       return
     }
     const ease = handleEase(drag, key, mode)
-    if (ease) void run('keyframe.setEase', { layer: layer.id, path, time: key.layerTime, side: drag.side, dim, influence: ease.influence, speed: ease.speed })
+    if (ease) void run('keyframe.setEase', { layer: layer.id, path, time: ticks(key.layerTime), side: drag.side, dim, influence: ease.influence, speed: ease.speed })
   }
 
   // The layer whose curves show, chosen here as well as in the viewer (the timeline's layer rows

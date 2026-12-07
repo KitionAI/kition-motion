@@ -7,7 +7,7 @@ fn other_active_comp() -> (MotionDocument, u64, u64) {
     let mut document = MotionDocument::create("Time.kmotion", 16, 16).unwrap();
     let comp = document.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let layer = document.execute("layer.newSolid", json!({"name": "Source"})).unwrap()["layer"].as_u64().unwrap();
-    document.execute("time.set", json!({"time": 3})).unwrap();
+    document.execute("time.set", json!({"time": {"seconds": 3}})).unwrap();
     document.execute("comp.new", json!({"name": "Other", "width": 16, "height": 16})).unwrap();
     (document, comp, layer)
 }
@@ -26,6 +26,6 @@ fn layered_frame_exports_use_the_addressed_compositions_time() {
     for (command, path) in [("comp.saveFrameAsPsd", "Frame.psd"), ("comp.saveFrameAsExr", "Frame.exr")] {
         let (mut document, comp, _) = other_active_comp();
         let result = document.execute(command, json!({"comp": comp, "path": path})).unwrap();
-        assert_eq!(result["time"], 3.0, "{command}: {result}");
+        assert_eq!(result["time"], json!(3 * 254_016_000_000_i64), "{command}: {result}");
     }
 }

@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useEngineQuery, useKitEditor } from '@kition/sdk/editor'
 import { snapIn, useTimeline } from './context'
 import { leftOf, secondsFor } from './view'
+import { secondsOf, ticks } from '../ticks'
 
 /** A marker: the composition's (`layer` null) or a layer's, by its index in `marker.list`. */
 export type MarkerRef = { layer: number | null; index: number }
@@ -26,7 +27,8 @@ export function MarkerFlags({ layer, selected, onSelect, onRename }: { layer: nu
   const { info, view, readOnly } = frame
   const { run, t } = useKitEditor()
   const answer = useEngineQuery<Marker[]>('marker.list', layer == null ? {} : { layer })
-  const markers = Array.isArray(answer) ? answer : []
+  // The engine answers ticks; the timeline draws in seconds.
+  const markers = Array.isArray(answer) ? answer.map((marker) => ({ ...marker, time: secondsOf(marker.time), duration: secondsOf(marker.duration) })) : []
   const press = useRef<{ pointerId: number; x: number; width: number; index: number; moved: boolean } | null>(null)
   const [moving, setMoving] = useState<{ index: number; time: number } | null>(null)
   const duration = info.comp?.duration ?? 0
@@ -72,7 +74,7 @@ export function MarkerFlags({ layer, selected, onSelect, onRename }: { layer: nu
               setMoving(null)
               if (!current.moved) return
               const next = at(marker, current, event.clientX)
-              if (Math.abs(next - marker.time) > 1e-9) void run('marker.set', { ...markerParams(ref), time: next })
+              if (Math.abs(next - marker.time) > 1e-9) void run('marker.set', { ...markerParams(ref), time: ticks(next) })
             }}
             onPointerCancel={() => {
               press.current = null

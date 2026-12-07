@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { CommentMarker, useFrameComments, useKitEditor } from '@kition/sdk/editor'
 import { useView } from './CanvasGuides'
 import type { ViewStore } from './CanvasScrollbars'
+import { secondsOrNull } from './ticks'
 
 /** A pin's size (Tessera's `CommentMarker`); pins on one spot step aside by this. */
 const PIN = 24
 
-/** Where `comment.list` says a thread shows: its composition, time and point (composition pixels). */
+/** Where `comment.list` says a thread shows: its composition, time (seconds here; the engine answers ticks) and point (composition pixels). */
 type Shown = { readonly id: string; readonly comp?: number; readonly time?: number; readonly at?: readonly [number, number] }
 
 /**
@@ -20,7 +21,7 @@ function usePlaces(threads: unknown, time: number | null): ReadonlyMap<string, S
   useEffect(() => {
     let current = true
     void query<{ threads?: Shown[] }>('comment.list', {}).then((answer) => {
-      if (current) setPlaces(new Map((answer?.threads ?? []).map((thread) => [String(thread.id), thread])))
+      if (current) setPlaces(new Map((answer?.threads ?? []).map((thread) => [String(thread.id), { ...thread, time: secondsOrNull(thread.time) ?? undefined }])))
     }).catch(() => undefined)
     return () => { current = false }
   }, [query, threads, revision, time])

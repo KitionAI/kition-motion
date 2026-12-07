@@ -7,7 +7,7 @@ use crate::Session;
 
 fn comp() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     s
 }
 
@@ -83,14 +83,14 @@ fn a_broken_range_or_keys_at_one_time_do_not_panic() {
     // neighbours and keeps it where it is.
     set_opacity_ui(&mut s, kition_motion_project::ParamUi::Number);
     for t in 0..5 {
-        s.execute("prop.addKey", json!({"layer": solid, "path": "transform/opacity", "time": t, "value": 10 * t})).unwrap();
+        s.execute("prop.addKey", json!({"layer": solid, "path": "transform/opacity", "time": {"seconds": t}, "value": 10 * t})).unwrap();
     }
     let one = kition_motion_time::Tick::from_seconds_f64(1.0);
     edit_opacity(&mut s, |pr| {
         pr.keys[2].time = one;
         pr.keys[3].time = kition_motion_time::Tick(one.0 + 1);
     });
-    let moved = s.execute("keyframe.set", json!({"layer": solid, "path": "transform/opacity", "time": 1, "newTime": 3}));
+    let moved = s.execute("keyframe.set", json!({"layer": solid, "path": "transform/opacity", "time": {"seconds": 1}, "newTime": {"seconds": 3}}));
     assert!(moved.is_ok(), "{moved:?}");
 }
 

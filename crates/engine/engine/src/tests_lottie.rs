@@ -18,7 +18,7 @@ fn decode(answer: &Value) -> Vec<u8> {
 
 fn session() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     s.execute("layer.newSolid", json!({"color": "#ff8000", "width": 100, "height": 60})).unwrap();
     s.execute("layer.newShape", json!({})).ok();
     s
@@ -28,8 +28,8 @@ fn session() -> Session {
 fn export_and_import_lottie_commands() {
     let mut s = session();
     let n_layers = s.active_comp().unwrap().layers.len();
-    s.execute("prop.addKey", json!({"layer": "#1", "path": "transform/opacity", "time": 0.0, "value": 0.0})).unwrap();
-    s.execute("prop.addKey", json!({"layer": "#1", "path": "transform/opacity", "time": 1.0, "value": 100.0})).unwrap();
+    s.execute("prop.addKey", json!({"layer": "#1", "path": "transform/opacity", "time": 0, "value": 0.0})).unwrap();
+    s.execute("prop.addKey", json!({"layer": "#1", "path": "transform/opacity", "time": {"seconds": 1.0}, "value": 100.0})).unwrap();
     let path = tmp("main.json");
     let r = s.execute_checked("file.export", json!({"format": "json", "includeExpressions": true})).unwrap();
     assert!(r["bytes"].as_u64().unwrap() > 100);

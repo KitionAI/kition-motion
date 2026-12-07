@@ -257,7 +257,7 @@ async fn run_work(w: MaskWork, shared: &MaskTrackShared) {
         s.done = k as u64;
         s.elapsed = t0.elapsed().as_secs_f64();
         s.fps = if s.elapsed > 0.0 { k as f64 / s.elapsed } else { 0.0 };
-        s.time = w.times[k].seconds();
+        s.time = w.times[k];
         crate::offload::report(s.done, s.total);
     }
     let mut s = lock(&shared.state);
@@ -314,7 +314,7 @@ async fn run_face<F: std::future::Future<Output = Option<(Arc<kition_motion_rast
         s.done = k as u64;
         s.elapsed = t0.elapsed().as_secs_f64();
         s.fps = if s.elapsed > 0.0 { k as f64 / s.elapsed } else { 0.0 };
-        s.time = w.times[k].seconds();
+        s.time = w.times[k];
         crate::offload::report(s.done, s.total);
     }
     let mut s = lock(&shared.state);

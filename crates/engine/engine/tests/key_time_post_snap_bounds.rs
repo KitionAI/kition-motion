@@ -17,10 +17,10 @@ fn stored_comp_time(s: &Session, layer: u64, value: f64) -> Tick {
 
 fn check_bound(upper: bool) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Post-snap bound", "width": 80, "height": 60, "duration": 20, "frameRate": 25})).unwrap();
+    s.execute("comp.new", json!({"name": "Post-snap bound", "width": 80, "height": 60, "duration": {"seconds": 20}, "frameRate": 25})).unwrap();
     let layer = s.execute("layer.newSolid", json!({"name": "A", "color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
     let start = if upper { 10.0 } else { -10.0 };
-    s.execute("layer.timing", json!({"layer": layer, "start": start})).unwrap();
+    s.execute("layer.timing", json!({"layer": layer, "startTime": {"seconds": start}})).unwrap();
     let owner = s.active_comp().unwrap().layer(LayerId(layer)).unwrap();
     assert_eq!(owner.start_time, Tick::from_seconds_f64(start), "ordinary frame-aligned start");
     assert_eq!(owner.stretch, 100.0);
@@ -28,9 +28,8 @@ fn check_bound(upper: bool) {
     let bound = if upper { Tick::MAX } else { Tick::MIN };
     let nearby = if upper { bound - Tick(TICKS_PER_SECOND) } else { bound + Tick(TICKS_PER_SECOND) };
     let control_history = s.history.undo.len();
-    let control = s
-        .execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": nearby.seconds(), "timeBase": "comp", "value": 25}))
-        .unwrap();
+    let control =
+        s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": nearby.0, "timeBase": "comp", "value": 25})).unwrap();
     assert_eq!(control["count"].as_u64(), Some(1), "nearby in-range key succeeds");
     let actual_control = stored_comp_time(&s, layer, 25.0);
     assert!((Tick::MIN..=Tick::MAX).contains(&actual_control), "actual nearby comp time remains supported");
@@ -44,8 +43,7 @@ fn check_bound(upper: bool) {
     let before = project(&s);
     let history_before = s.history.undo.len();
     let redo_before = s.history.redo.len();
-    let outcome =
-        s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": bound.seconds(), "timeBase": "comp", "value": 75}));
+    let outcome = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": bound.0, "timeBase": "comp", "value": 75}));
     if let Ok(reply) = &outcome {
         assert_eq!(reply["count"].as_u64(), Some(2), "the accepted boundary call added its key");
         let actual = stored_comp_time(&s, layer, 75.0);

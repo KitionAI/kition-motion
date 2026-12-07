@@ -279,8 +279,8 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `asType` | enum | one of `text`, `color`, `slider`, `checkbox`, `point`, `angle`, `dropdown`, `media`, `font`, `scale` | optional |
 | `children` | list | `Control` |  |
+| `controlKind` | enum | one of `text`, `color`, `slider`, `checkbox`, `point`, `angle`, `dropdown`, `media`, `font`, `scale` | optional, The kind of control a property is shown as when it is not its own (a Source Text as `font`, a Scale as `scale`); left out: its own. |
 | `id` | integer |  | read-only |
 | `kind` | json | object tagged by `kind`: `property`, `mirror`, `media`, `comment`, `group` | What a Graphics Templates control drives. |
 | `name` | string |  |  |

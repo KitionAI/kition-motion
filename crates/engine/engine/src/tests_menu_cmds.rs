@@ -10,7 +10,7 @@ use crate::{EngineError, Event, Session};
 
 fn comp() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 640, "height": 360, "frameRate": 30, "duration": 10})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
     s
 }
 
@@ -130,7 +130,7 @@ fn opaque_bounds(s: &Session, t: Tick) -> (u32, u32, i64, i64, i64, i64, u32) {
 fn separated_position_follows_canvas_resize_and_crop() {
     let square = |separated: bool| {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "Test", "width": 100, "height": 100, "frameRate": 10, "duration": 2})).unwrap();
+        s.execute("comp.new", json!({"name": "Test", "width": 100, "height": 100, "frameRate": 10, "duration": {"seconds": 2}})).unwrap();
         let a =
             s.execute("layer.newSolid", json!({"name": "Square", "color": "#ffffff", "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
         s.execute("layer.setTransform", json!({"layer": a, "prop": "position", "value": [40, 50]})).unwrap();
@@ -178,7 +178,7 @@ fn separated_position_follows_canvas_resize_and_crop() {
     let (mut separated, b) = square(true);
     separated.execute("edit.undo", json!({})).unwrap();
     separated.execute("prop.addKey", json!({"layer": b, "path": "transform/position", "time": 0, "value": [40, 50]})).unwrap();
-    separated.execute("prop.addKey", json!({"layer": b, "path": "transform/position", "time": 1, "value": [60, 50]})).unwrap();
+    separated.execute("prop.addKey", json!({"layer": b, "path": "transform/position", "time": {"seconds": 1}, "value": [60, 50]})).unwrap();
     separated.execute("prop.separateDimensions", json!({"layer": b, "value": true})).unwrap();
     separated.execute("comp.settings", json!({"width": 200})).unwrap();
     placed(&separated, b, 0.0, 90.0, 50.0);
@@ -189,7 +189,7 @@ fn separated_position_follows_canvas_resize_and_crop() {
     let (mut separated, b) = square(true);
     separated.execute("edit.undo", json!({})).unwrap();
     separated.execute("prop.addKey", json!({"layer": b, "path": "transform/position", "time": 0, "value": [40, 50]})).unwrap();
-    separated.execute("prop.addKey", json!({"layer": b, "path": "transform/position", "time": 1, "value": [60, 50]})).unwrap();
+    separated.execute("prop.addKey", json!({"layer": b, "path": "transform/position", "time": {"seconds": 1}, "value": [60, 50]})).unwrap();
     separated.execute("prop.separateDimensions", json!({"layer": b, "value": true})).unwrap();
     separated.execute("view.setRegionOfInterest", json!({"frame": {"x": 10, "y": 20, "width": 70, "height": 70}})).unwrap();
     separated.execute("comp.cropToRegionOfInterest", json!({})).unwrap();
@@ -221,7 +221,7 @@ fn opaque_centroid(s: &Session) -> (f64, f64, u32) {
 #[test]
 fn separated_position_set_transform_moves_the_layer() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Scene", "width": 100, "height": 100, "frameRate": 30, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Scene", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let a = s.execute("layer.newSolid", json!({"name": "Square", "color": "#ff0000", "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
     let (x, y, n) = opaque_centroid(&s);
     assert_eq!(n, 100);
@@ -289,9 +289,9 @@ fn mask_menu_on_existing_masks() {
 fn layer_markers_lock_and_delete() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("layer.addMarker", json!({"comment": "hit"})).unwrap();
-    s.execute("layer.addMarker", json!({"time": 2.0})).unwrap();
+    s.execute("layer.addMarker", json!({"time": {"seconds": 2.0}})).unwrap();
     assert_eq!(layer(&s, a).markers.len(), 2);
     s.execute("layer.markersLock", json!({})).unwrap();
     assert!(layer(&s, a).markers_locked);
@@ -330,13 +330,13 @@ fn keyframe_clipboard_paste_and_paste_reversed() {
     let a = solid(&mut s, "#ff0000");
     let b = solid(&mut s, "#00ff00");
     s.execute("prop.toggleAnimation", json!({"layer": a, "path": "transform/opacity"})).unwrap();
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("prop.set", json!({"layer": a, "path": "transform/opacity", "value": 0})).unwrap();
     s.execute("prop.select", json!({"layer": a, "path": "transform/opacity"})).unwrap();
     s.execute("edit.copy", json!({})).unwrap();
     assert_eq!(s.state.key_clipboard.iter().map(|c| c.keys.len()).sum::<usize>(), 2);
     s.execute("layer.select", json!({"layers": [b]})).unwrap();
-    s.execute("time.set", json!({"time": 2.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
     s.execute("edit.paste", json!({})).unwrap();
     let keys = layer(&s, b).props.prop("transform/opacity").unwrap().keys.clone();
     assert_eq!(keys.len(), 2);
@@ -373,13 +373,13 @@ fn copy_a_selected_property_pastes_onto_the_same_property() {
     // The Transform group with an animated Opacity: its keys (at the CTI) and the other values,
     // in one undo step.
     s.execute("prop.toggleAnimation", json!({"layer": a, "path": "transform/opacity"})).unwrap();
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("prop.set", json!({"layer": a, "path": "transform/opacity", "value": 0})).unwrap();
     let transform = layer(&s, a).props.sub("transform").unwrap().uid;
     s.execute("prop.select", json!({"layer": a, "prop": transform})).unwrap();
     s.execute("edit.copy", json!({})).unwrap();
     s.execute("layer.select", json!({"layers": [b]})).unwrap();
-    s.execute("time.set", json!({"time": 2.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
     let undo = s.history.undo.len();
     s.execute("edit.paste", json!({})).unwrap();
     assert_eq!(s.history.undo.len(), undo + 1);
@@ -432,7 +432,7 @@ fn property_links_and_expression_only() {
 fn lift_and_extract_work_area() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
-    s.execute("comp.workArea", json!({"start": 2.0, "end": 4.0})).unwrap();
+    s.execute("comp.workArea", json!({"start": {"seconds": 2.0}, "end": {"seconds": 4.0}})).unwrap();
     s.execute("edit.liftWorkArea", json!({})).unwrap();
     let c = s.active_comp().unwrap();
     assert_eq!(c.layers.len(), 2, "split around the gap");
@@ -455,8 +455,8 @@ fn an_inverted_saved_work_area_takes_an_end_edit() {
     let mut s = comp();
     let cid = s.active_comp_id().unwrap();
     std::sync::Arc::make_mut(&mut s.project).comp_mut(cid).unwrap().work_area = (Tick::from_seconds_f64(9.0), Tick::from_seconds_f64(2.0));
-    s.execute("comp.workArea", json!({"end": 1.0})).unwrap();
-    s.execute("comp.workArea", json!({"start": 50.0})).unwrap();
+    s.execute("comp.workArea", json!({"end": {"seconds": 1.0}})).unwrap();
+    s.execute("comp.workArea", json!({"start": {"seconds": 50.0}})).unwrap();
     let c = s.active_comp().unwrap();
     assert!(c.work_area.0 >= Tick::ZERO && c.work_area.0 + c.frame_duration() <= c.work_area.1 && c.work_area.1 <= c.duration);
 }
@@ -478,22 +478,22 @@ fn work_area_stays_ordered_when_the_start_passes_the_end() {
     };
 
     let mut s = comp();
-    s.execute("comp.workArea", json!({"end": 2.0})).unwrap();
-    s.execute("comp.workArea", json!({"start": 8.0})).unwrap();
+    s.execute("comp.workArea", json!({"end": {"seconds": 2.0}})).unwrap();
+    s.execute("comp.workArea", json!({"start": {"seconds": 8.0}})).unwrap();
     assert_eq!(ordered(&s).1, one_frame_at_two(&s));
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(ordered(&s).1, (Tick::ZERO, Tick::from_seconds_f64(2.0)));
 
-    s.execute("comp.workArea", json!({"start": 0.0, "end": 2.0})).unwrap();
+    s.execute("comp.workArea", json!({"start": 0, "end": {"seconds": 2.0}})).unwrap();
     s.execute("comp.trimToWorkArea", json!({})).unwrap();
     assert_eq!(ordered(&s), (Tick::from_seconds_f64(2.0), (Tick::ZERO, Tick::from_seconds_f64(2.0))));
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(ordered(&s).0, Tick::from_seconds_f64(10.0));
 
     let mut s = comp();
-    s.execute("comp.workArea", json!({"start": 9.0, "end": 10.0})).unwrap();
+    s.execute("comp.workArea", json!({"start": {"seconds": 9.0}, "end": {"seconds": 10.0}})).unwrap();
     let before = ordered(&s);
-    s.execute("comp.settings", json!({"duration": 2.0})).unwrap();
+    s.execute("comp.settings", json!({"duration": {"seconds": 2.0}})).unwrap();
     let (dur, wa) = ordered(&s);
     assert_eq!(dur, Tick::from_seconds_f64(2.0));
     assert_eq!(wa, one_frame_at_two(&s));
@@ -501,8 +501,8 @@ fn work_area_stays_ordered_when_the_start_passes_the_end() {
     assert_eq!(ordered(&s), before);
 
     let mut s = comp();
-    s.execute("comp.workArea", json!({"end": 2.0})).unwrap();
-    s.execute("time.set", json!({"time": 8.0})).unwrap();
+    s.execute("comp.workArea", json!({"end": {"seconds": 2.0}})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 8.0}})).unwrap();
     s.execute("comp.workArea", json!({"set": "begin"})).unwrap();
     assert_eq!(ordered(&s).1, one_frame_at_two(&s));
     let path = tmp("WorkArea.kmotion");
@@ -574,7 +574,7 @@ fn animation_menu_keys_presets_text() {
     // Add Keyframe on selected properties.
     s.execute("prop.select", json!({"layer": a, "path": "transform/scale"})).unwrap();
     s.execute("animation.addKeyframe", json!({})).unwrap();
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [400, 400]})).unwrap();
     assert_eq!(layer(&s, a).props.prop("transform/scale").unwrap().keys.len(), 2);
     // Exponential Scale: a key per frame, geometric in between.
@@ -595,7 +595,7 @@ fn animation_menu_keys_presets_text() {
     s.execute("prop.select", json!({"layer": a, "path": "transform/scale"})).unwrap();
     s.execute("animation.savePreset", json!({"path": path})).unwrap();
     let b = solid(&mut s, "#00ff00");
-    s.execute("time.set", json!({"time": 3.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 3.0}})).unwrap();
     let r = s.execute("animation.applyPreset", json!({"path": path, "layers": [b]})).unwrap();
     assert_eq!(r["applied"], 1);
     let keys = layer(&s, b).props.prop("transform/scale").unwrap().keys.clone();
@@ -640,9 +640,9 @@ fn sequence_layers() {
     let b = solid(&mut s, "#00ff00");
     let c = solid(&mut s, "#0000ff");
     for (id, out) in [(a, 2.0), (b, 3.0), (c, 1.0)] {
-        s.execute("layer.timing", json!({"layers": [id], "out": out})).unwrap();
+        s.execute("layer.timing", json!({"layers": [id], "outPoint": {"seconds": out}})).unwrap();
     }
-    s.execute("layer.sequence", json!({"layers": [a, b, c], "overlap": true, "duration": 0.5, "transition": "dissolveFront"})).unwrap();
+    s.execute("layer.sequence", json!({"layers": [a, b, c], "overlap": true, "duration": {"seconds": 0.5}, "transition": "dissolveFront"})).unwrap();
     assert!((layer(&s, b).in_point.seconds() - 1.5).abs() < 1e-6);
     assert!((layer(&s, c).in_point.seconds() - 4.0).abs() < 1e-6);
     assert_eq!(layer(&s, c).props.prop("transform/opacity").unwrap().keys.len(), 2);
@@ -754,7 +754,7 @@ fn crop_comp_and_save_frame() {
     let bytes = std::fs::read(&path).unwrap();
     assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
     // Responsive Design — Time.
-    s.execute("time.set", json!({"time": 2.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
     s.execute("comp.responsiveTime", json!({"op": "intro"})).unwrap();
     let m = &s.active_comp().unwrap().markers[0];
     assert!(m.protected && (m.duration.seconds() - 2.0).abs() < 1e-6);
@@ -1006,7 +1006,7 @@ fn new_comp_from_selection_is_one_undo_step_with_the_dialog_options() {
     s.state.project_selection = vec![a, b];
     // Multiple compositions (the default): one per item, its size and pixel aspect; one undo step.
     let steps = s.history.undo.len();
-    let r = s.execute("comp.newFromSelection", json!({"duration": 4})).unwrap();
+    let r = s.execute("comp.newFromSelection", json!({"duration": {"seconds": 4}})).unwrap();
     let comps: Vec<u64> = r["comps"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
     assert_eq!(comps.len(), 2);
     let cb = s.project.comp(kition_motion_project::ItemId(comps[1])).unwrap();
@@ -1019,7 +1019,7 @@ fn new_comp_from_selection_is_one_undo_step_with_the_dialog_options() {
     let r = s
         .execute(
             "comp.newFromSelection",
-            json!({"single": true, "dimensionsFrom": 1, "duration": 3, "sequence": true, "overlap": true, "overlapDuration": 1, "addToRenderQueue": true}),
+            json!({"single": true, "dimensionsFrom": 1, "duration": {"seconds": 3}, "sequence": true, "overlap": true, "overlapDuration": {"seconds": 1}, "addToRenderQueue": true}),
         )
         .unwrap();
     let c = s.project.comp(kition_motion_project::ItemId(r["comps"][0].as_u64().unwrap())).unwrap();
@@ -1131,16 +1131,25 @@ fn new_comp_from_selection_survives_hostile_sequence_numbers() {
     let a = still(&mut s, "a.png");
     let b = still(&mut s, "b.png");
     let c = still(&mut s, "c.png");
-    for overlap in [json!(1e30), json!(-5), json!(f64::MAX)] {
+    for overlap in [json!(kition_motion_time::Tick::MAX.0), json!({"seconds": -5}), json!({"seconds": 30000})] {
         s.state.project_selection = vec![a, b, c];
         // A huge overlap overflowed the duration arithmetic (a panic with overflow checks, a
         // wrapped, too long comp without them).
         let r = s
-            .execute("comp.newFromSelection", json!({"single": true, "sequence": true, "overlap": true, "overlapDuration": overlap, "duration": 2}))
+            .execute(
+                "comp.newFromSelection",
+                json!({"single": true, "sequence": true, "overlap": true, "overlapDuration": overlap, "duration": {"seconds": 2}}),
+            )
             .unwrap();
         let c = s.project.comp(kition_motion_project::ItemId(r["comps"][0].as_u64().unwrap())).unwrap();
         assert!(c.duration.seconds() <= 6.0 && c.duration > kition_motion_time::Tick::ZERO, "{overlap}: {}", c.duration.seconds());
     }
+    // An overlap beyond the time range (±2^53 ticks) is refused, not clamped.
+    s.state.project_selection = vec![a, b, c];
+    assert!(
+        s.execute("comp.newFromSelection", json!({"single": true, "sequence": true, "overlap": true, "overlapDuration": {"seconds": f64::MAX}}))
+            .is_err()
+    );
     s.state.project_selection = vec![a, b];
     assert!(s.execute("comp.newFromSelection", json!({"single": true, "dimensionsFrom": 99})).is_err());
 }
@@ -1151,7 +1160,7 @@ fn key_times(s: &Session, l: u64) -> Vec<f64> {
 
 fn opacity_keys(s: &mut Session, l: u64, times: &[f64]) {
     for (i, t) in times.iter().enumerate() {
-        s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": t, "value": i as f64 * 10.0})).unwrap();
+        s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": t}, "value": i as f64 * 10.0})).unwrap();
     }
 }
 
@@ -1160,15 +1169,15 @@ fn dragging_a_key_past_another_keeps_it() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
     opacity_keys(&mut s, a, &[1.0, 2.0]);
-    s.execute("keyframe.select", json!({"keys": [{"layer": a, "path": "transform/opacity", "time": 1.0}]})).unwrap();
+    s.execute("keyframe.select", json!({"keys": [{"layer": a, "path": "transform/opacity", "time": {"seconds": 1.0}}]})).unwrap();
     // One drag, frame by frame, from 1 s over the 2 s key to 3 s.
     for _ in 0..60 {
-        s.execute("keyframe.move", json!({"delta": 1.0 / 30.0, "merge": "key-drag"})).unwrap();
+        s.execute("keyframe.move", json!({"delta": {"seconds": 1.0 / 30.0}, "merge": "key-drag"})).unwrap();
     }
     assert_eq!(key_times(&s, a), vec![2.0, 3.0], "the 2 s key passed over is still there");
     // Dropped exactly on a key: it replaces it, as is usual.
     s.history.merge_key = None;
-    s.execute("keyframe.move", json!({"delta": -1.0, "merge": "key-drag-2"})).unwrap();
+    s.execute("keyframe.move", json!({"delta": {"seconds": -1.0}, "merge": "key-drag-2"})).unwrap();
     assert_eq!(key_times(&s, a), vec![2.0]);
     // The whole drag was one undo step.
     s.execute("edit.undo", json!({})).unwrap();
@@ -1188,8 +1197,8 @@ fn keys_of_a_stretched_layer_move_with_the_pointer() {
         l.comp_time(l.props.prop("transform/opacity").unwrap().keys[i].time).seconds()
     };
     let before = comp_time(&s, 1);
-    s.execute("keyframe.select", json!({"keys": [{"layer": a, "path": "transform/opacity", "time": 1.0}]})).unwrap();
-    s.execute("keyframe.move", json!({"delta": 0.5})).unwrap();
+    s.execute("keyframe.select", json!({"keys": [{"layer": a, "path": "transform/opacity", "time": {"seconds": 1.0}}]})).unwrap();
+    s.execute("keyframe.move", json!({"delta": {"seconds": 0.5}})).unwrap();
     assert!((comp_time(&s, 1) - (before + 0.5)).abs() < 1.0 / 30.0, "{} → {}", before, comp_time(&s, 1));
     s.execute("keyframe.nudge", json!({"frames": 3})).unwrap();
     assert!((comp_time(&s, 1) - (before + 0.6)).abs() < 1.0 / 60.0, "three comp frames");
@@ -1200,7 +1209,7 @@ fn key_selection_toggles_and_skips_locked_layers_and_hold_restores_bezier() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
     opacity_keys(&mut s, a, &[0.0, 1.0]);
-    let k = |t: f64| json!({"layer": a, "path": "transform/opacity", "time": t});
+    let k = |t: f64| json!({"layer": a, "path": "transform/opacity", "time": {"seconds": t}});
     s.execute("keyframe.select", json!({"keys": [k(0.0)]})).unwrap();
     s.execute("keyframe.select", json!({"keys": [k(1.0)], "toggle": true})).unwrap();
     assert_eq!(s.state.selected_keys.len(), 2);
@@ -1228,13 +1237,13 @@ fn transform_drags_apply_their_whole_offset_to_the_keys_they_started_with() {
     s.execute("keyframe.selectAll", json!({"layers": [a]})).unwrap();
     // Squeezed onto one frame on the way, then back: the three keys survive.
     for k in [0.5, 0.01, 0.0001, 1.0] {
-        s.execute("keyframe.transform", json!({"timeScale": k, "timeAnchor": 0.0, "merge": "box", "fromStart": true})).unwrap();
+        s.execute("keyframe.transform", json!({"timeScale": k, "timeAnchor": 0, "merge": "box", "fromStart": true})).unwrap();
     }
     assert_eq!(key_times(&s, a), vec![0.0, 1.0, 2.0]);
     // A slow move in tiny steps still arrives (each step is the whole offset).
     s.history.merge_key = None;
     for i in 1..=30 {
-        s.execute("keyframe.transform", json!({"timeOffset": i as f64 * 0.1 / 30.0, "merge": "move", "fromStart": true})).unwrap();
+        s.execute("keyframe.transform", json!({"timeOffset": {"seconds": i as f64 * 0.1 / 30.0}, "merge": "move", "fromStart": true})).unwrap();
     }
     assert_eq!(key_times(&s, a), vec![0.1, 1.1, 2.1]);
 }
@@ -1244,10 +1253,11 @@ fn select_equal_previous_and_following_keyframes() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
     for (t, v) in [(0.0, 20.0), (1.0, 50.0), (2.0, 20.0), (3.0, 70.0)] {
-        s.execute("prop.addKey", json!({"layer": a, "path": "transform/opacity", "time": t, "value": v})).unwrap();
+        s.execute("prop.addKey", json!({"layer": a, "path": "transform/opacity", "time": {"seconds": t}, "value": v})).unwrap();
     }
-    let pick =
-        |s: &mut Session, t: f64| s.execute("keyframe.select", json!({"keys": [{"layer": a, "path": "transform/opacity", "time": t}]})).unwrap();
+    let pick = |s: &mut Session, t: f64| {
+        s.execute("keyframe.select", json!({"keys": [{"layer": a, "path": "transform/opacity", "time": {"seconds": t}}]})).unwrap()
+    };
     let times = |s: &Session| {
         let mut v: Vec<f64> = s.state.selected_keys.iter().map(|k| k.time.seconds()).collect();
         v.sort_by(f64::total_cmp);
@@ -1270,13 +1280,13 @@ fn keys_from_several_layers_paste_in_order_and_paste_reversed_respects_stretch()
     let a = solid(&mut s, "#ff0000");
     let b = solid(&mut s, "#00ff00");
     opacity_keys(&mut s, a, &[0.0, 1.0]);
-    s.execute("prop.addKey", json!({"layer": b, "path": "transform/opacity", "time": 0.0, "value": 77})).unwrap();
+    s.execute("prop.addKey", json!({"layer": b, "path": "transform/opacity", "time": 0, "value": 77})).unwrap();
     let c = solid(&mut s, "#0000ff");
     let d = solid(&mut s, "#ffffff");
     // Copy A's and B's Opacity keys, paste onto C and D: A → C, B → D (in order).
     s.execute("keyframe.selectAll", json!({"layers": [a, b]})).unwrap();
     s.execute("keyframe.copy", json!({})).unwrap();
-    s.execute("time.set", json!({"time": 2.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
     s.execute("layer.select", json!({"layers": [c, d]})).unwrap();
     s.execute("keyframe.paste", json!({})).unwrap();
     assert_eq!(key_times(&s, c), vec![2.0, 3.0], "A's two keys");
@@ -1286,7 +1296,7 @@ fn keys_from_several_layers_paste_in_order_and_paste_reversed_respects_stretch()
     s.execute_checked("layer.timeStretch", json!({"layers": [e], "percent": 200})).unwrap();
     s.execute("keyframe.selectAll", json!({"layers": [a]})).unwrap();
     s.execute("keyframe.copy", json!({})).unwrap();
-    s.execute("time.set", json!({"time": 0.0})).unwrap();
+    s.execute("time.set", json!({"time": 0})).unwrap();
     s.execute("layer.select", json!({"layers": [e]})).unwrap();
     s.execute("edit.pasteReversedKeyframes", json!({})).unwrap();
     let pr = layer(&s, e).props.prop("transform/opacity").unwrap().clone();
@@ -1302,7 +1312,7 @@ fn j_and_k_stop_at_keys_markers_and_the_work_area() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
     opacity_keys(&mut s, a, &[2.0]);
-    s.execute("comp.workArea", json!({"start": 1.0, "end": 3.0})).unwrap();
+    s.execute("comp.workArea", json!({"start": {"seconds": 1.0}, "end": {"seconds": 3.0}})).unwrap();
     s.execute("layer.select", json!({"layers": [a]})).unwrap();
     let mut stops = vec![];
     for _ in 0..4 {
@@ -1318,7 +1328,7 @@ fn j_k_and_select_all_use_only_the_properties_the_timeline_shows() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
     opacity_keys(&mut s, a, &[1.0]);
-    s.execute("prop.addKey", json!({"layer": a, "path": "transform/rotation", "time": 2.0, "value": 45})).unwrap();
+    s.execute("prop.addKey", json!({"layer": a, "path": "transform/rotation", "time": {"seconds": 2.0}, "value": 45})).unwrap();
     let op = layer(&s, a).props.prop("transform/opacity").unwrap().uid;
     // Only Opacity is revealed: K skips the hidden Rotation key at 2 s, stopping at 1 s and then
     // at the work area's end.
@@ -1328,7 +1338,7 @@ fn j_k_and_select_all_use_only_the_properties_the_timeline_shows() {
     s.execute_checked("time.nextKey", json!({"visible": visible})).unwrap();
     assert!(s.time().seconds() > 3.9, "work area end, not the hidden key: {}", s.time().seconds());
     // Without `visible` (agents), every key of the layers counts, as before.
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("time.nextKey", json!({})).unwrap();
     assert_eq!(s.time().seconds(), 2.0);
     // Select All Keyframes: the shown properties' keys only.

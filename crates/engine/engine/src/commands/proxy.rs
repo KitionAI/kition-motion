@@ -201,7 +201,7 @@ fn create_proxy(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(id)
     })?;
     let path = s.project.render_queue.last().and_then(|i| s.resolve_output(i));
-    Ok(json!({"item": id, "comp": cid.0, "kind": if still { "still" } else { "movie" }, "output": path, "time": Tick::ZERO.seconds()}))
+    Ok(json!({"item": id, "comp": cid.0, "kind": if still { "still" } else { "movie" }, "output": path, "time": Tick::ZERO.0}))
 }
 
 fn has_comp_selection(s: &Session) -> std::result::Result<(), String> {

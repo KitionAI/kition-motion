@@ -21,13 +21,13 @@ fn watch_folder_renders_queued_projects_and_writes_status() {
     let ex = Arc::new(MockExporter { log: Default::default() });
     // A project with a queued render, and one (in a subfolder) with nothing queued.
     let mut a = Session { exporter: Some(ex.clone()), ..Default::default() };
-    a.execute("comp.new", json!({"name": "Shot", "width": 32, "height": 32, "frameRate": 10, "duration": 0.5})).unwrap();
+    a.execute("comp.new", json!({"name": "Shot", "width": 32, "height": 32, "frameRate": 10, "duration": {"seconds": 0.5}})).unwrap();
     a.execute("renderQueue.add", json!({})).unwrap();
     let pa = dir.join("a.kmotion");
     a.execute("file.saveAs", json!({"path": pa.to_string_lossy()})).unwrap();
     std::fs::create_dir_all(dir.join("collected")).unwrap();
     let mut b = Session::default();
-    b.execute("comp.new", json!({"name": "Idle", "width": 32, "height": 32, "duration": 1})).unwrap();
+    b.execute("comp.new", json!({"name": "Idle", "width": 32, "height": 32, "duration": {"seconds": 1}})).unwrap();
     let pb = dir.join("collected/b.kmotion");
     b.execute("file.saveAs", json!({"path": pb.to_string_lossy()})).unwrap();
 
@@ -79,7 +79,7 @@ fn help_tutorials() {
 /// A comp with a 2D solid at (50, 40) carrying a square mask.
 fn masked() -> (Session, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Paths", "width": 100, "height": 80, "frameRate": 10, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Paths", "width": 100, "height": 80, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let l = s.execute("layer.newSolid", json!({"name": "Plate", "color": "#808080", "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
     s.execute("mask.new", json!({"layer": l, "vertices": [[0, 0], [40, 0], [40, 40], [0, 40]], "closed": true})).unwrap();
     (s, l)
@@ -134,7 +134,7 @@ fn trace_path_adds_a_progress_null() {
 #[test]
 fn vr_comp_editor_turns_the_face_cameras_together() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Scene", "width": 64, "height": 64, "frameRate": 10, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Scene", "width": 64, "height": 64, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Wall", "color": "#ff0000"})).unwrap();
     s.execute("comp.vr.addEnvironment", json!({"size": 64})).unwrap();
     let envs = s.execute("comp.vr.environments", json!({})).unwrap();

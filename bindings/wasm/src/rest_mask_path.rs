@@ -64,7 +64,7 @@ mod tests {
     #[test]
     fn only_the_explicit_uid_static_mask_branch_is_narrowed() {
         let mut session = Session::default();
-        session.execute("comp.new", json!({"name":"Mask path","width":32,"height":32,"duration":2})).unwrap();
+        session.execute("comp.new", json!({"name":"Mask path","width":32,"height":32,"duration":{ "seconds": 2 }})).unwrap();
         let layer = session.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
         let mask =
             session.execute("mask.new", json!({"layer":layer,"vertices":[[0,0],[20,0],[20,20]],"closed":false})).unwrap()["mask"].as_u64().unwrap();

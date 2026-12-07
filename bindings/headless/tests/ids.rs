@@ -139,7 +139,7 @@ fn short(value: &Value) -> String {
 fn keys(layer: u64, n: usize) -> Value {
     Value::Array(
         (0..n)
-            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": k as f64 / 30.0, "value": (k % 100) as f64 } }))
+            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": k as f64 / 30.0}, "value": (k % 100) as f64 } }))
             .collect(),
     )
 }
@@ -160,30 +160,39 @@ async fn receipt_sizes_of_edits_in_time() {
             let one = receipt(
                 &f,
                 "one keyframe's value",
-                json!([{ "command": "keyframe.set", "params": { "layer": layer, "path": OPACITY, "time": 2.0 / 30.0, "value": 77 } }]),
+                json!([{ "command": "keyframe.set", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": 2.0 / 30.0}, "value": 77 } }]),
             )
             .await;
             assert_eq!(ids(&one["changed"]), std::slice::from_ref(&id));
             let added = receipt(
                 &f,
                 "one keyframe added",
-                json!([{ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": 3.0, "value": 5 } }]),
+                json!([{ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": 3.0}, "value": 5 } }]),
             )
             .await;
             assert_eq!(ids(&added["changed"]), std::slice::from_ref(&id));
-            let trimmed = receipt(&f, "in-point moved", json!([{ "command": "layer.timing", "params": { "layers": [layer], "in": 1.0 } }])).await;
+            let trimmed =
+                receipt(&f, "in-point moved", json!([{ "command": "layer.timing", "params": { "layers": [layer], "inPoint": {"seconds": 1.0} } }]))
+                    .await;
             assert_eq!(ids(&trimmed["changed"]), std::slice::from_ref(&id));
             let (_, comp, _) = f.inspect().await;
-            f.ok("run", json!({ "steps": [{ "command": "marker.set", "params": { "comp": comp, "new": true, "time": 2.0, "comment": "A" } }] }))
-                .await;
-            let marker =
-                receipt(&f, "a comp marker moved", json!([{ "command": "marker.set", "params": { "comp": comp, "at": 2.0, "time": 3.0 } }])).await;
+            f.ok(
+                "run",
+                json!({ "steps": [{ "command": "marker.set", "params": { "comp": comp, "new": true, "time": {"seconds": 2.0}, "comment": "A" } }] }),
+            )
+            .await;
+            let marker = receipt(
+                &f,
+                "a comp marker moved",
+                json!([{ "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 2.0}, "time": {"seconds": 3.0} } }]),
+            )
+            .await;
             assert_eq!(ids(&marker["changed"]), [comp.to_string()], "the comp's item holds its markers: {marker}");
         }
         let shifted = receipt(
             &f,
             &format!("layer shifted 1 s, {n} keys"),
-            json!([{ "command": "layer.timing", "params": { "layers": [layer], "delta": 1.0 } }]),
+            json!([{ "command": "layer.timing", "params": { "layers": [layer], "delta": {"seconds": 1.0} } }]),
         )
         .await;
         assert_eq!(ids(&shifted["changed"]), std::slice::from_ref(&id));
@@ -197,7 +206,7 @@ async fn receipt_sizes_of_edits_in_time() {
         let moved = receipt(
             &f,
             &format!("every keyframe moved 0.5 s, {n} keys"),
-            json!([{ "command": "keyframe.selectAll", "on": [layer] }, { "command": "keyframe.move", "on": [layer], "params": { "delta": 0.5 } }]),
+            json!([{ "command": "keyframe.selectAll", "on": [layer] }, { "command": "keyframe.move", "on": [layer], "params": { "delta": {"seconds": 0.5} } }]),
         )
         .await;
         assert_eq!(ids(&moved["changed"]), std::slice::from_ref(&id));

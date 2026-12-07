@@ -38,7 +38,7 @@ pub struct FillSettings {
     pub lighting_correction: String,
     /// Reference frame: a layer of the comp and the comp time of the frame to use.
     pub reference_layer: Option<LayerId>,
-    pub reference_time: Option<f64>,
+    pub reference_time: Option<Tick>,
 }
 
 impl Default for FillSettings {
@@ -89,10 +89,10 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => {
             let comp = s.active_comp().ok_or(EngineError::NoComp)?;
             st.reference_layer = Some(super::resolve_layer(comp, v).ok_or_else(|| bad(c, format!("no layer {v}")))?);
-            st.reference_time = Some(f_p(p, "referenceTime").unwrap_or(s.time().seconds()));
+            st.reference_time = Some(super::tick_p(p, "referenceTime", c)?.unwrap_or(s.time()));
         }
         None => {
-            if let Some(t) = f_p(p, "referenceTime") {
+            if let Some(t) = super::tick_p(p, "referenceTime", c)? {
                 st.reference_time = Some(t);
             }
         }
@@ -289,7 +289,7 @@ fn generate(s: &mut Session, p: &Value) -> Result<Value> {
         ..Default::default()
     };
     let expand = st.alpha_expansion.round().max(0.0) as usize;
-    let reference = st.reference_layer.filter(|r| comp.layer(*r).is_some()).map(|r| (r, Tick::from_seconds_f64(st.reference_time.unwrap_or(0.0))));
+    let reference = st.reference_layer.filter(|r| comp.layer(*r).is_some()).map(|r| (r, st.reference_time.unwrap_or(Tick::ZERO)));
     let dir = str_p(p, "outputDir").map(str::to_string).unwrap_or_else(|| default_dir(s, &layer.name));
     let plan = FillPlan {
         comp: cid,
@@ -403,14 +403,14 @@ fn open_panel(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    const P: &str = "{layer?, method?: object|surface|edgeBlend, range?: workArea|entire, alphaExpansion? (px), lightingCorrection?: none|subtle|moderate|strong, referenceLayer?, referenceTime? (s), outputDir?, wait?: bool}";
+    const P: &str = "{layer?, method?: object|surface|edgeBlend, range?: workArea|entire, alphaExpansion? (px), lightingCorrection?: none|subtle|moderate|strong, referenceLayer?, referenceTime?: ticks|{seconds} (comp time), outputDir?, wait?: bool}";
     vec![
         cmd!(
             "contentFill.set",
             "Content-Aware Fill Settings",
             [],
             None,
-            "{method?: object|surface|edgeBlend, range?: workArea|entire, alphaExpansion? (px), lightingCorrection?: none|subtle|moderate|strong, referenceLayer?: layer|null, referenceTime? (s)}",
+            "{method?: object|surface|edgeBlend, range?: workArea|entire, alphaExpansion? (px), lightingCorrection?: none|subtle|moderate|strong, referenceLayer?: layer|null, referenceTime?: ticks|{seconds} (comp time)}",
             always,
             set
         ),

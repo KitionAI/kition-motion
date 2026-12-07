@@ -20,7 +20,7 @@ fn out_dir(name: &str) -> std::path::PathBuf {
 /// colour, opacity and text are exposed. Returns (session, card comp, solid layer).
 fn card() -> (Session, ItemId, u64, Value) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Card", "width": 64, "height": 64, "frameRate": 30, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Card", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let card = s.active_comp_id().unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "BG", "color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("effect.apply", json!({"layer": solid, "effect": "Fill"})).unwrap();
@@ -50,11 +50,11 @@ fn controls_are_listed_typed_and_editable() {
     let top: Vec<&str> = l["controls"].as_array().unwrap().iter().map(|c| c["kind"].as_str().unwrap()).collect();
     assert_eq!(top, ["property", "property", "group", "comment"]);
     assert_eq!(l["controls"][0]["name"], "Card Color");
-    assert_eq!(l["controls"][0]["type"], "color");
-    assert_eq!(l["controls"][1]["type"], "slider");
-    assert_eq!(l["controls"][2]["children"][0]["type"], "text");
-    assert!(l["supported"].as_array().unwrap().iter().any(|p| p["path"] == "transform/position" && p["type"] == "point"));
-    assert!(l["supported"].as_array().unwrap().iter().any(|p| p["path"] == "transform/rotation" && p["type"] == "angle"));
+    assert_eq!(l["controls"][0]["controlKind"], "color");
+    assert_eq!(l["controls"][1]["controlKind"], "slider");
+    assert_eq!(l["controls"][2]["children"][0]["controlKind"], "text");
+    assert!(l["supported"].as_array().unwrap().iter().any(|p| p["path"] == "transform/position" && p["controlKind"] == "point"));
+    assert!(l["supported"].as_array().unwrap().iter().any(|p| p["path"] == "transform/rotation" && p["controlKind"] == "angle"));
     // Rename, move into the group, remove; all undoable.
     let opacity = ids["opacity"].as_u64().unwrap();
     s.execute("templateProps.rename", json!({"control": opacity, "name": "Fade"})).unwrap();
@@ -82,7 +82,7 @@ fn controls_are_listed_typed_and_editable() {
     let d = s.execute("templateProps.addProperty", json!({"layer": solid, "path": "effects/#2/menu"})).unwrap()["controls"][0].as_u64().unwrap();
     let l = s.execute("templateProps.list", json!({})).unwrap();
     let c = l["controls"].as_array().unwrap().iter().find(|c| c["id"] == d).unwrap().clone();
-    assert_eq!(c["type"], "dropdown");
+    assert_eq!(c["controlKind"], "dropdown");
     let comp = s.project.comp(card).unwrap();
     let menu = comp.layer(LayerId(solid)).unwrap().props.prop("effects/#2/menu").unwrap();
     assert!(matches!(&menu.ui, kition_motion_project::ParamUi::Popup { options } if options.len() == 4 && options[3] == "Huge"));
@@ -91,7 +91,7 @@ fn controls_are_listed_typed_and_editable() {
 #[test]
 fn master_properties_override_per_instance_push_and_revert() {
     let (mut s, card, solid, ids) = card();
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let main = s.active_comp_id().unwrap();
     let a = s.execute("layer.addItem", json!({"item": card.0})).unwrap()["layer"].as_u64().unwrap();
     let b = s.execute("layer.addItem", json!({"item": card.0})).unwrap()["layer"].as_u64().unwrap();
@@ -184,7 +184,7 @@ fn mirrored_and_linked_properties() {
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     // Instances: setting the mirror sets the master (and both links) for that instance only.
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let main = s.active_comp_id().unwrap();
     let a = s.execute("layer.addItem", json!({"item": card.0})).unwrap()["layer"].as_u64().unwrap();
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
@@ -247,7 +247,7 @@ fn template_export_import_round_trip_with_overrides() {
 
     // A fresh project imports it and gets an instance in its active comp.
     let mut t = Session::default();
-    t.execute("comp.new", json!({"name": "Show", "width": 64, "height": 64, "frameRate": 30, "duration": 2})).unwrap();
+    t.execute("comp.new", json!({"name": "Show", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let show = t.active_comp_id().unwrap();
     t.execute("layer.newSolid", json!({"name": "Back", "color": "#00ff00"})).unwrap();
     let r = t.execute("templateProps.importTemplate", json!({"path": path})).unwrap();
@@ -311,11 +311,11 @@ fn media_replacement_swaps_footage_per_instance() {
             Ok((r, b))
         })
         .unwrap();
-    s.execute("comp.new", json!({"name": "Slot", "width": 16, "height": 16, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Slot", "width": 16, "height": 16, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     let slot = s.active_comp_id().unwrap();
     let fl = s.execute("layer.addItem", json!({"item": red.0})).unwrap()["layer"].as_u64().unwrap();
     let m = s.execute("templateProps.addMedia", json!({"layer": fl})).unwrap()["control"].as_u64().unwrap();
-    s.execute("comp.new", json!({"name": "Main", "width": 16, "height": 16, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 16, "height": 16, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     let main = s.active_comp_id().unwrap();
     let inst = s.execute("layer.addItem", json!({"item": slot.0})).unwrap()["layer"].as_u64().unwrap();
     assert!(center(&s, main)[0] > 0.99);
@@ -323,7 +323,7 @@ fn media_replacement_swaps_footage_per_instance() {
     let px = center(&s, main);
     assert!(px[2] > 0.99 && px[0] < 0.01, "{px:?}");
     assert!(center(&s, slot)[0] > 0.99, "the source keeps its media");
-    assert_eq!(s.execute("templateProps.instance", json!({"layer": inst})).unwrap()["controls"][0]["type"], "media");
+    assert_eq!(s.execute("templateProps.instance", json!({"layer": inst})).unwrap()["controls"][0]["controlKind"], "media");
     s.execute("templateProps.revert", json!({"layer": inst})).unwrap();
     assert!(center(&s, main)[0] > 0.99);
 }
@@ -333,16 +333,16 @@ fn media_replacement_swaps_footage_per_instance() {
 #[test]
 fn protected_regions_keep_speed_under_time_stretch() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Inner", "width": 32, "height": 32, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Inner", "width": 32, "height": 32, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     let inner = s.active_comp_id().unwrap();
     // Intro 0–1 s and outro 3–4 s.
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("comp.responsiveTime", json!({"op": "intro"})).unwrap();
-    s.execute("time.set", json!({"time": 3.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 3.0}})).unwrap();
     s.execute("comp.responsiveTime", json!({"op": "outro"})).unwrap();
     let comp = s.project.comp(inner).unwrap().clone();
     assert_eq!(crate::render::eval::protected_regions(&comp), vec![(0.0, 1.0), (3.0, 4.0)]);
-    s.execute("comp.new", json!({"name": "Outer", "width": 32, "height": 32, "frameRate": 30, "duration": 10})).unwrap();
+    s.execute("comp.new", json!({"name": "Outer", "width": 32, "height": 32, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
     let outer = s.active_comp_id().unwrap();
     let l = s.execute("layer.addItem", json!({"item": inner.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [l]})).unwrap();

@@ -30,7 +30,8 @@ fn project_colour_settings_are_undoable() {
 #[test]
 fn footage_colour_profile_is_interpreted() {
     let mut s = Session::default();
-    let id = s.execute("file.importPlaceholder", json!({"name": "clip", "width": 64, "height": 36, "frameRate": 24, "duration": 2})).unwrap();
+    let id =
+        s.execute("file.importPlaceholder", json!({"name": "clip", "width": 64, "height": 36, "frameRate": 24, "duration": {"seconds": 2}})).unwrap();
     let item =
         id["item"].as_u64().or_else(|| id.as_u64()).map(kition_motion_project::ItemId).unwrap_or_else(|| *s.project.items.keys().last().unwrap());
     let profile = |s: &Session| match &s.project.item(item).unwrap().kind {
@@ -49,25 +50,25 @@ fn footage_colour_profile_is_interpreted() {
 fn slip_moves_the_source_under_fixed_in_and_out() {
     use kition_motion_time::Tick;
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 100, "height": 100, "frameRate": 30, "duration": 10})).unwrap();
-    let nested = s.execute("comp.new", json!({"name": "Nested", "duration": 4, "open": false})).unwrap()["comp"].as_u64().unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
+    let nested = s.execute("comp.new", json!({"name": "Nested", "duration": {"seconds": 4}, "open": false})).unwrap()["comp"].as_u64().unwrap();
     s.execute("layer.addItem", json!({"item": nested})).unwrap();
     let id = s.active_comp().unwrap().layers[0].id.0;
     // Trim to 1 s .. 3 s of a 4 s source.
-    s.execute("layer.timing", json!({"layers": [id], "in": 1.0, "out": 3.0})).unwrap();
+    s.execute("layer.timing", json!({"layers": [id], "inPoint": {"seconds": 1.0}, "outPoint": {"seconds": 3.0}})).unwrap();
     let get = |s: &Session| s.active_comp().unwrap().layers[0].clone();
     let before = get(&s);
     assert_eq!((before.start_time, before.in_point.seconds(), before.out_point.seconds()), (Tick::ZERO, 1.0, 3.0));
     // Slip the source 0.5 s later: in/out stay, the source (start) moves.
-    s.execute("layer.slip", json!({"layers": [id], "delta": 0.5})).unwrap();
+    s.execute("layer.slip", json!({"layers": [id], "delta": {"seconds": 0.5}})).unwrap();
     let l = get(&s);
     assert_eq!((l.start_time.seconds(), l.in_point, l.out_point), (0.5, before.in_point, before.out_point));
     // The source time at comp 2 s is now 1.5 s.
     assert_eq!(l.layer_time(Tick::from_seconds_f64(2.0)).seconds(), 1.5);
     // Clamped so the source still covers in..out: at most start = in (1 s).
-    let r = s.execute("layer.slip", json!({"layers": [id], "delta": 5.0})).unwrap();
+    let r = s.execute("layer.slip", json!({"layers": [id], "delta": {"seconds": 5.0}})).unwrap();
     assert_eq!(get(&s).start_time.seconds(), 1.0);
-    assert_eq!(r["slipped"][0]["delta"], json!(0.5));
+    assert_eq!(r["slipped"][0]["delta"], json!(Tick::from_seconds_f64(0.5).0));
     // Alt+PageUp / Alt+PageDown nudge by a frame.
     s.execute("layer.slipBack", json!({"layers": [id]})).unwrap();
     assert!((get(&s).start_time.seconds() - (1.0 - 1.0 / 30.0)).abs() < 1e-9);
@@ -80,5 +81,5 @@ fn slip_moves_the_source_under_fixed_in_and_out() {
     assert_eq!(crate::find_command("layer.slipForward").and_then(|c| c.shortcut), Some("Alt+PageDown"));
     // Layers without a source duration can't slip.
     s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
-    assert!(s.execute("layer.slip", json!({"delta": 0.5})).is_err());
+    assert!(s.execute("layer.slip", json!({"delta": {"seconds": 0.5}})).is_err());
 }

@@ -9,7 +9,7 @@
 // give the Front view; a Project item dragged onto the timeline with one plain press, move and
 // release makes a layer; a text selection follows characters an animator moves. Prints PASS or
 // FAIL per step.
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -77,7 +77,7 @@ try {
   await kit.getByTestId('motion-queue-close').click()
 
   // 3. The keyframe dialog: the property's name in Chinese; a 2D layer's Position has x and y only.
-  const keyTimes = async () => ((await h.query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys ?? []).map((key) => key.compTime ?? key.time)
+  const keyTimes = async () => ((await h.query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys ?? []).map((key) => secs(key.compTime ?? key.time))
   await kit.getByTestId(`motion-layer-${SHAPE}`).locator('.motion-row-name').click()
   await h.until(async () => (await h.layer(SHAPE))?.selected)
   await page.keyboard.press('KeyP')
@@ -89,11 +89,11 @@ try {
   const title = await kit.getByTestId('motion-key-dialog').locator('h2, [role=heading], .kui-dialog-title').first().textContent().catch(async () => kit.getByTestId('motion-key-dialog').textContent())
   h.step('the dialog names Position in Chinese', title.includes('位置') && !title.includes('Position'), title)
   h.step('a 2D layer’s Position shows X and Y, no Z', (await kit.getByTestId('motion-key-value-1').count()) === 1 && (await kit.getByTestId('motion-key-value-2').count()) === 0)
-  const before = (await h.query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys.find((key) => Math.abs((key.compTime ?? key.time) - last) < 1e-3).value
+  const before = (await h.query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys.find((key) => Math.abs(secs(key.compTime ?? key.time) - last) < 1e-3).value
   await kit.getByTestId('motion-key-value-0').fill(String(before[0] + 25))
   await page.keyboard.press('Enter')
   await h.until(async () => (await h.query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys.some((key) => Math.abs(key.value[0] - before[0] - 25) < 1e-3))
-  const typed = (await h.query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys.find((key) => Math.abs((key.compTime ?? key.time) - last) < 1e-3).value
+  const typed = (await h.query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys.find((key) => Math.abs(secs(key.compTime ?? key.time) - last) < 1e-3).value
   h.step('typing x keeps y and the hidden z', Math.abs(typed[0] - before[0] - 25) < 1e-3 && Math.abs(typed[1] - before[1]) < 1e-3 && Math.abs((typed[2] ?? 0) - (before[2] ?? 0)) < 1e-3, JSON.stringify({ before, typed }))
   await h.undo()
   await h.until(async () => (await h.query('prop.get', { layer: SHAPE, path: 'transform/position' })).keys.some((key) => Math.abs(key.value[0] - before[0]) < 1e-3))
@@ -194,7 +194,7 @@ try {
 
   // 10. A Project item onto the timeline with one plain press, move and release.
   if ((await kit.getByTestId('motion-project-panel').count()) === 0) await h.toggleProjectPanel()
-  const solid = (await h.items()).find((item) => item.type === 'Solid')
+  const solid = (await h.items()).find((item) => item.kind === 'solid')
   const solidsFolder = (await h.items()).find((item) => item.id === solid.parent)
   if (solidsFolder) await kit.getByTestId(`motion-item-twirl-${solidsFolder.id}`).click()
   const source = kit.getByTestId(`motion-item-${solid.id}`)

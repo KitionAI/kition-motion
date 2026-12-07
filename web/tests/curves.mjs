@@ -5,6 +5,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
+import { secs } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.argv[3] === 'shots' ? new URL('../../target/shots/', import.meta.url).pathname : null
@@ -32,7 +33,7 @@ const until = async (check, tries = 50) => {
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps
 const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
 const layer = async (id) => (await details()).info.layers.find((each) => each.id === id)
-const times = async (id, path) => (await layer(id))?.animated.find((property) => property.path === path)?.times ?? []
+const times = async (id, path) => ((await layer(id))?.animated.find((property) => property.path === path)?.times ?? []).map(secs)
 /** A read-only engine query (the agent's own context: never the person's selection). */
 const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
 /** An agent's edit, to set a scene up. */
@@ -67,9 +68,9 @@ async function undo() {
 }
 async function seek(seconds) {
   const ruler = await box('motion-ruler')
-  const duration = (await details()).comp.duration
+  const duration = secs((await details()).comp.duration)
   await page.mouse.click(ruler.x + (seconds * ruler.width) / duration, ruler.y + ruler.height - 4)
-  await until(async () => near((await details()).time, seconds, 0.02))
+  await until(async () => near(secs((await details()).time), seconds, 0.02))
 }
 async function drag(from, to) {
   await page.mouse.move(from.x, from.y)
@@ -107,27 +108,27 @@ try {
   step('linear keyframes show as diamonds (both halves linear)', same(await shape(0), ['linear', 'linear']) && same(await shape(2500), ['linear', 'linear']), JSON.stringify([await shape(0), await shape(2500)]))
   await selectBoth()
   await page.keyboard.press('F9')
-  await until(async () => same(await sides(POSITION), [['Bezier', 'Bezier'], ['Bezier', 'Bezier']]))
-  step('F9 eases the selected keyframes', same(await sides(POSITION), [['Bezier', 'Bezier'], ['Bezier', 'Bezier']]), JSON.stringify(await sides(POSITION)))
+  await until(async () => same(await sides(POSITION), [['bezier', 'bezier'], ['bezier', 'bezier']]))
+  step('F9 eases the selected keyframes', same(await sides(POSITION), [['bezier', 'bezier'], ['bezier', 'bezier']]), JSON.stringify(await sides(POSITION)))
   await until(async () => same(await shape(0), ['bezier', 'bezier']))
   step('an eased keyframe shows as an hourglass', same(await shape(0), ['bezier', 'bezier']) && same(await shape(2500), ['bezier', 'bezier']), JSON.stringify([await shape(0), await shape(2500)]))
   await undo()
-  await until(async () => same(await sides(POSITION), [['Linear', 'Linear'], ['Linear', 'Linear']]))
-  step('one undo takes the ease away', same(await sides(POSITION), [['Linear', 'Linear'], ['Linear', 'Linear']]), JSON.stringify(await sides(POSITION)))
+  await until(async () => same(await sides(POSITION), [['linear', 'linear'], ['linear', 'linear']]))
+  step('one undo takes the ease away', same(await sides(POSITION), [['linear', 'linear'], ['linear', 'linear']]), JSON.stringify(await sides(POSITION)))
   await selectBoth()
   await page.keyboard.press('Shift+F9')
-  await until(async () => (await sides(POSITION))[1]?.[0] === 'Bezier')
-  step('Shift+F9 eases only the incoming sides', same(await sides(POSITION), [['Bezier', 'Linear'], ['Bezier', 'Linear']]), JSON.stringify(await sides(POSITION)))
+  await until(async () => (await sides(POSITION))[1]?.[0] === 'bezier')
+  step('Shift+F9 eases only the incoming sides', same(await sides(POSITION), [['bezier', 'linear'], ['bezier', 'linear']]), JSON.stringify(await sides(POSITION)))
   await undo()
   await selectBoth()
   await page.keyboard.press(`${primary}+Shift+F9`)
-  await until(async () => (await sides(POSITION))[0]?.[1] === 'Bezier')
-  step(`${primary}+Shift+F9 eases only the outgoing sides`, same(await sides(POSITION), [['Linear', 'Bezier'], ['Linear', 'Bezier']]), JSON.stringify(await sides(POSITION)))
+  await until(async () => (await sides(POSITION))[0]?.[1] === 'bezier')
+  step(`${primary}+Shift+F9 eases only the outgoing sides`, same(await sides(POSITION), [['linear', 'bezier'], ['linear', 'bezier']]), JSON.stringify(await sides(POSITION)))
   await undo()
   await selectBoth()
   await interpolationRow('motion-control-interp-hold')
-  await until(async () => (await sides(POSITION))[0]?.[1] === 'Hold')
-  step('Animation ▸ Keyframe Interpolation ▸ Hold holds the keyframes', (await sides(POSITION)).every((side) => side[1] === 'Hold'), JSON.stringify(await sides(POSITION)))
+  await until(async () => (await sides(POSITION))[0]?.[1] === 'hold')
+  step('Animation ▸ Keyframe Interpolation ▸ Hold holds the keyframes', (await sides(POSITION)).every((side) => side[1] === 'hold'), JSON.stringify(await sides(POSITION)))
   await until(async () => (await shape(0))[1] === 'hold')
   step('a hold keyframe shows a square half', (await shape(0))[1] === 'hold', JSON.stringify(await shape(0)))
   await undo()
@@ -136,8 +137,8 @@ try {
   await kit.getByTestId(`motion-key-${SHAPE}-transform.position-0`).click({ button: 'right' })
   await kit.getByTestId('motion-key-menu').waitFor()
   await kit.getByTestId('motion-key-menu-bezier').click()
-  await until(async () => (await sides(POSITION))[0]?.[1] === 'Bezier')
-  step('the keyframe menu sets Bezier on the clicked keyframe', same(await sides(POSITION), [['Bezier', 'Bezier'], ['Linear', 'Linear']]), JSON.stringify(await sides(POSITION)))
+  await until(async () => (await sides(POSITION))[0]?.[1] === 'bezier')
+  step('the keyframe menu sets Bezier on the clicked keyframe', same(await sides(POSITION), [['bezier', 'bezier'], ['linear', 'linear']]), JSON.stringify(await sides(POSITION)))
   await undo()
   // Keyframe Interpolation… (Cmd+Alt+K): the temporal interpolation from a dialog.
   await selectBoth()
@@ -146,8 +147,8 @@ try {
   step(`${primary}+Alt+K opens Keyframe Interpolation`, (await kit.getByTestId('motion-interp-dialog').count()) === 1)
   await kit.getByTestId('motion-interp-temporal').selectOption('hold')
   await kit.getByTestId('motion-interp-dialog-ok').click()
-  await until(async () => (await sides(POSITION))[0]?.[1] === 'Hold')
-  step('its Hold holds the selected keyframes', (await sides(POSITION)).every((side) => side[1] === 'Hold'), JSON.stringify(await sides(POSITION)))
+  await until(async () => (await sides(POSITION))[0]?.[1] === 'hold')
+  step('its Hold holds the selected keyframes', (await sides(POSITION)).every((side) => side[1] === 'hold'), JSON.stringify(await sides(POSITION)))
   await undo()
   // Keyframe Velocity… from the keyframe menu: influence typed in, one undo step.
   const uid = (await query('prop.get', { layer: SHAPE, path: POSITION })).uid
@@ -183,16 +184,16 @@ try {
   const from = await centre(last)
   await drag(from, { x: from.x - 120, y: from.y + 30 })
   const keys = async () => (await query('prop.get', { layer: SHAPE, path: POSITION })).keys
-  await until(async () => (await keys())[1].compTime < 2.4)
+  await until(async () => secs((await keys())[1].compTime) < 2.4)
   const moved = (await keys())[1]
-  step('a key drags earlier in time, on a frame', moved.compTime < 2.4 && near(moved.compTime * 30, Math.round(moved.compTime * 30), 1e-6), String(moved.compTime))
+  step('a key drags earlier in time, on a frame', secs(moved.compTime) < 2.4 && near(secs(moved.compTime) * 30, Math.round(secs(moved.compTime) * 30), 1e-6), String(secs(moved.compTime)))
   step('and to another value', moved.value[0] < 1079 && near(moved.value[1], 360, 1e-6), JSON.stringify(moved.value))
   await undo()
-  await until(async () => near((await keys())[1].compTime, 2.5, 1e-6))
-  step('one undo puts the key back in time and value', near((await keys())[1].compTime, 2.5, 1e-6) && near((await keys())[1].value[0], 1080, 1e-6), JSON.stringify((await keys())[1]))
+  await until(async () => near(secs((await keys())[1].compTime), 2.5, 1e-6))
+  step('one undo puts the key back in time and value', near(secs((await keys())[1].compTime), 2.5, 1e-6) && near((await keys())[1].value[0], 1080, 1e-6), JSON.stringify((await keys())[1]))
   // A handle: Opacity eases in time alone, so its eased keys show handles.
   await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: 0, value: 100 })
-  await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: 2, value: 0 })
+  await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: { seconds: 2 }, value: 0 })
   const opacityKey = kit.getByTestId(`motion-graph-key-${SHAPE}-transform.opacity-0-0`)
   await opacityKey.waitFor()
   await opacityKey.click()
@@ -317,7 +318,7 @@ try {
   const positionHandle = kit.getByTestId(`motion-graph-handle-${SHAPE}-transform.position-0-2500-in`)
   await positionHandle.waitFor({ timeout: 4000 }).catch(() => null)
   step('an eased Position key shows its handle in the speed graph', (await positionHandle.count()) === 1)
-  const positionEase = async () => (await query('keyframe.info', { keys: [{ layer: SHAPE, prop: uid, time: 2.5 }] }))[0]?.inEase?.[0]
+  const positionEase = async () => (await query('keyframe.info', { keys: [{ layer: SHAPE, prop: uid, time: { seconds: 2.5 } }] }))[0]?.inEase?.[0]
   const easeBefore = await positionEase()
   if (await positionHandle.count()) {
     const at = await centre(positionHandle)

@@ -6,7 +6,7 @@
 // comments takes back the alignment and never a comment; resolving takes the pin away. A person
 // who may only comment (`&role=commenter`) starts a thread on the read-only project, at the middle
 // of the view, written as them. Prints PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit, step, until } = h
@@ -44,8 +44,8 @@ try {
   step('a new thread on the selected layer', await startThread('Is this square too big?'))
   step('the engine holds the thread', await until(async () => (await threads()).length === 1))
   let [thread] = await threads()
-  const time = (await h.details()).time
-  step('anchored to the layer at the current time', thread.layer === SHAPE && Math.abs(thread.time - time) < 0.01 && /\d:\d\d:\d\d:\d\d/.test(thread.anchor.label ?? ''), JSON.stringify(thread))
+  const time = secs((await h.details()).time)
+  step('anchored to the layer at the current time', thread.layer === SHAPE && Math.abs(secs(thread.time) - time) < 0.01 && /\d:\d\d:\d\d:\d\d/.test(thread.anchor.label ?? ''), JSON.stringify(thread))
   step('its pin sits at the layer box’s top-right corner', JSON.stringify(thread.at) === JSON.stringify([350, 210]), JSON.stringify(thread.at))
   step('the panel lists it', await until(async () => (await panel().textContent()).includes('Is this square too big?')))
   step('its pin shows over the viewer', await until(async () => (await pinAt(thread.id)) !== null))

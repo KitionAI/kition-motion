@@ -9,7 +9,7 @@ use crate::Session;
 /// 200×100 comp, 2 s at 30 fps, with a 100×60 blue solid centred (comp 50..150 × 20..80).
 fn setup() -> (Session, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": 2, "frameRate": 30})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
     let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": [0, 0, 1]})).unwrap()["layer"].as_u64().unwrap();
     (s, id)
 }
@@ -59,7 +59,9 @@ fn brush_stroke_is_an_undoable_effect() {
 fn durations_set_spans_and_write_on_keys() {
     let (mut s, id) = setup();
     s.set_time(Tick::from_seconds_f64(0.5));
-    let r = s.execute("paint.stroke", json!({"layer": id, "points": [[10, 30], [90, 30]], "durationMode": "writeOn", "duration": 0.5})).unwrap();
+    let r = s
+        .execute("paint.stroke", json!({"layer": id, "points": [[10, 30], [90, 30]], "durationMode": "writeOn", "duration": {"seconds": 0.5}}))
+        .unwrap();
     let l = layer(&s, id);
     let g = l.props.find_group(r["stroke"].as_u64().unwrap()).unwrap();
     let end = g.sub("stroke_options").unwrap().get("end").unwrap();
@@ -200,7 +202,7 @@ fn puppet_pins_deform_and_undo() {
 fn first_puppet_pin_leaves_the_layer_still() {
     // An 800×600 solid in a 1920×1080 comp turned about the first pin at these spots.
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 1920, "height": 1080, "duration": 2, "frameRate": 30})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 1920, "height": 1080, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
     let id = s.execute("layer.newSolid", json!({"width": 800, "height": 600, "color": [0, 0, 1]})).unwrap()["layer"].as_u64().unwrap();
     let cid = s.active_comp_id().unwrap();
     let before = s.render(cid, Tick::ZERO, RenderOpts::default());
@@ -307,7 +309,7 @@ fn puppet_select_all_takes_the_pin_kind_and_several_pins_record_together() {
     assert_eq!(s.execute("edit.selectAll", json!({})).unwrap(), json!(1));
     // Recording a drag of pin A with B selected too: B moves by the same displacement.
     let steps = s.history.undo.len();
-    let samples: Vec<Value> = [0.0, 0.25, 0.5].iter().map(|t| json!([t, 10.0, 30.0 + 40.0 * t])).collect();
+    let samples: Vec<Value> = [0.0, 0.25, 0.5].iter().map(|t| json!([{"seconds": t}, 10.0, 30.0 + 40.0 * t])).collect();
     let r = s.execute("puppet.recordPin", json!({"layer": id, "pin": a, "pins": [b], "samples": samples, "smoothing": 0})).unwrap();
     assert_eq!(r["pins"], json!([a, b]));
     assert_eq!(s.history.undo.len(), steps + 1, "one undo step");
@@ -371,15 +373,18 @@ fn puppet_follow_through_trails_the_leader_by_cascading_delays() {
     // Leader first, then the followers (in any order): nearer pins trail less.
     s.execute("puppet.selectPins", json!({"layer": id, "pins": [lead, far, near]})).unwrap();
     let steps = s.history.undo.len();
-    let r = s.execute("puppet.follow", json!({"delay": 0.2})).unwrap();
+    let r = s.execute("puppet.follow", json!({"delay": {"seconds": 0.2}})).unwrap();
     assert_eq!(s.history.undo.len(), steps + 1, "one undo step");
     assert_eq!(r["leader"], lead);
-    assert_eq!(r["pins"], json!([{"pin": near, "delay": 0.2}, {"pin": far, "delay": 0.4}]));
+    assert_eq!(r["pins"], json!([{"pin": near, "delay": Tick::from_seconds_f64(0.2).0}, {"pin": far, "delay": Tick::from_seconds_f64(0.4).0}]));
     let e = expr_of(&s, id, pos_uid(&s, &far));
     assert!(e.contains("(\"Puppet Pin 1\")(\"Position\")") && e.contains("valueAtTime(time - 0.4)") && e.contains("- [10, 30]) * 1"), "{e}");
     // Without cascade every follower trails by the same delay; `amount` scales the motion.
-    s.execute("puppet.follow", json!({"layer": id, "leader": "Puppet Pin 1", "pins": [far, near], "delay": 0.25, "amount": 50, "cascade": false}))
-        .unwrap();
+    s.execute(
+        "puppet.follow",
+        json!({"layer": id, "leader": "Puppet Pin 1", "pins": [far, near], "delay": {"seconds": 0.25}, "amount": 50, "cascade": false}),
+    )
+    .unwrap();
     assert!(expr_of(&s, id, pos_uid(&s, &far)).contains("valueAtTime(time - 0.25)") && expr_of(&s, id, pos_uid(&s, &far)).contains("* 0.5"));
     // Errors: no followers, or a pin without a Position.
     assert!(s.execute("puppet.follow", json!({"layer": id, "leader": "Puppet Pin 1", "pins": [lead]})).is_err());
@@ -436,7 +441,7 @@ fn puppet_pin_recording_makes_keys_at_the_frame_rate() {
     let pin = a["pin"].as_u64().unwrap();
     s.set_time(Tick::from_seconds_f64(0.5));
     // A 0.5 s drag sampled at irregular wall-clock times: right 30 px, linear in time.
-    let samples: Vec<Value> = [0.0, 0.07, 0.2, 0.33, 0.41, 0.5].iter().map(|t| json!([t, 10.0 + 60.0 * t, 30.0])).collect();
+    let samples: Vec<Value> = [0.0, 0.07, 0.2, 0.33, 0.41, 0.5].iter().map(|t| json!([{"seconds": t}, 10.0 + 60.0 * t, 30.0])).collect();
     let r = s.execute("puppet.recordPin", json!({"layer": id, "pin": pin, "samples": samples, "smoothing": 0})).unwrap();
     // 0.5 s at 30 fps from 0.5 s: frames 15..=30, one key per frame.
     assert_eq!(r["frames"], 16, "{r}");

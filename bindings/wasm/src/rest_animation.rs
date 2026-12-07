@@ -331,7 +331,7 @@ pub(crate) fn covered(session: &Session, command: &str, params: &Value, objects:
         return None;
     }
     let time = if command == "keyframe.setEase" {
-        Tick::from_seconds_f64(params.get("time")?.as_f64().filter(|time| time.is_finite())?)
+        Tick::from_param(params.get("time")?).ok()?
     } else {
         kition_motion_engine::commands::written_key_time(session, params, command)?
     };
@@ -482,7 +482,7 @@ fn set_key(reads: &mut Reads, target: &Address<'_>, session: &Session, params: &
 }
 
 fn set_ease(reads: &mut Reads, target: &Address<'_>, params: &Value) -> Option<()> {
-    let time = Tick::from_seconds_f64(params.get("time")?.as_f64().filter(|time| time.is_finite())?);
+    let time = Tick::from_param(params.get("time")?).ok()?;
     let index = nearest(target.property, time)?;
     let key = target.property.keys.get(index)?;
     let out = match params.get("side")?.as_str()? {

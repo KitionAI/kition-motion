@@ -118,7 +118,8 @@ pub struct JobRecord {
     pub status: String,
     pub message: String,
     pub result: Value,
-    pub seconds: f64,
+    /// How long it ran (ticks).
+    pub duration: kition_motion_time::Tick,
 }
 
 /// One row of the Progress panel.
@@ -219,7 +220,7 @@ impl Session {
             status: status.into(),
             message: message.clone(),
             result,
-            seconds: t.started.elapsed().as_secs_f64(),
+            duration: kition_motion_time::Tick::from_seconds_f64(t.started.elapsed().as_secs_f64()),
         };
         let toast = match status {
             "done" if !message.is_empty() => message.clone(),

@@ -51,7 +51,7 @@ struct Scene {
     /// it counts down, as in a countdown to "3 seconds left".
     from: Option<u64>,
     cue: Option<Cue>,
-    duration: Option<f64>,
+    duration: Option<super::montage::Secs>,
 }
 impl Scene {
     fn minimum(&self, beat: f64) -> Result<f64> {
@@ -1171,8 +1171,8 @@ struct Options {
     #[serde(default)]
     theme: Theme,
     bpm: Option<f64>,
-    duration: Option<f64>,
-    start: Option<f64>,
+    duration: Option<super::montage::Secs>,
+    start: Option<super::montage::Secs>,
     #[serde(default)]
     replace: bool,
     /// A small label kept in the top corner for the whole piece (e.g. "concept demo").
@@ -1201,7 +1201,7 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
     let mut floors = Vec::new();
     for (i, scene) in scenes.iter().enumerate() {
         let min = scene.minimum(beat)?;
-        let mut d = scene.duration.unwrap_or(min);
+        let mut d = scene.duration.map_or(min, |d| d.0);
         if !d.is_finite() || d < 0. {
             return Err(bad(cmd, "A scene duration must be a positive number of seconds."));
         }
@@ -1214,12 +1214,12 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
     }
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let start = opt.start.unwrap_or(0.);
+    let start = opt.start.map_or(0., |t| t.0);
     if !(0.0..=3600.).contains(&start) {
         return Err(bad(cmd, "Start must be 0 to 3600 seconds."));
     }
     let preferred: usize = beats.iter().sum();
-    let duration = opt.duration.unwrap_or(preferred as f64 * beat);
+    let duration = opt.duration.map_or(preferred as f64 * beat, |d| d.0);
     if !duration.is_finite() || duration > 600. {
         return Err(bad(cmd, "Choose a duration up to 600 seconds."));
     }
@@ -1270,7 +1270,7 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
             if board {
                 frame.score(time - start, i > 0, scene.cue)?;
             }
-            receipt.push(json!({"start":time,"duration":end-time,"headline":headline}));
+            receipt.push(json!({"start": tick(time).0, "duration": (tick(end) - tick(time)).0, "headline": headline}));
             layers.extend(frame.layers);
             time = end;
         }
@@ -1297,7 +1297,7 @@ fn compose(s: &mut Session, p: &Value, board: bool) -> Result<Value> {
             c.work_area = (Tick::ZERO, end);
         }
         c.layers.splice(0..0, layers.into_iter().rev());
-        let mut answer = json!({"comp":cid.0,"duration":duration,"bpm":bpm,"scenes":receipt});
+        let mut answer = json!({"comp": cid.0, "duration": tick(duration).0, "bpm": bpm, "scenes": receipt});
         if !warnings.is_empty() {
             answer["warnings"] = json!(warnings);
         }
@@ -1318,7 +1318,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Video Scene",
             [],
             None,
-            "{comp?, component: hook|title|list|stat|quote|cta|outro|burst|panels, text, subtitle?, items?: [string], accent?: string, from?: number, cue?: riser|stinger, theme?: midnight|paper|signal|anime|warm, start?: seconds, duration?: seconds, bpm?: number}",
+            "{comp?, component: hook|title|list|stat|quote|cta|outro|burst|panels, text, subtitle?, items?: [string], accent?: string, from?: number, cue?: riser|stinger, theme?: midnight|paper|signal|anime|warm, start?: ticks|{seconds} (comp time), duration?: ticks|{seconds}, bpm?: number}",
             always,
             scene
         ),
@@ -1327,7 +1327,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Video Storyboard",
             [],
             None,
-            "{comp?, scenes: [object], theme?: midnight|paper|signal|anime|warm, duration?: seconds, bpm?: number, start?: seconds, replace?: bool, tag?: string}",
+            "{comp?, scenes: [object], theme?: midnight|paper|signal|anime|warm, duration?: ticks|{seconds}, bpm?: number, start?: ticks|{seconds} (comp time), replace?: bool, tag?: string}",
             always,
             storyboard
         ),

@@ -7,6 +7,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
+import { secs } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.argv[3] === 'shots' ? new URL('../../target/shots/', import.meta.url).pathname : null
@@ -153,7 +154,7 @@ try {
   await drag([700, 100], [1000, 300])
   await until(async () => (await layers()).length === before.length + 1)
   const rect = await newest(before)
-  step('a drag draws a rectangle layer', rect?.type === 'Shape' || rect?.name?.startsWith('Shape'), JSON.stringify(rect))
+  step('a drag draws a rectangle layer', rect?.kind === 'shape' || rect?.name?.startsWith('Shape'), JSON.stringify(rect))
   const rectSize = await value(rect.id, 'contents/group/contents/rect/size')
   step('the rectangle is the size dragged (300 × 200)', nearAll(rectSize, [300, 200], 2), JSON.stringify(rectSize))
   const rectPos = await value(rect.id, 'transform/position')
@@ -257,15 +258,15 @@ try {
   await until(async () => (await query('prop.get', { layer: rect.id, path: 'transform/position' })).keys.length === 1)
   const ruler = await kit.getByTestId('motion-ruler').boundingBox()
   await page.mouse.click(ruler.x + ruler.width * 0.5, ruler.y + ruler.height / 2)
-  await until(async () => (await details()).time > 1.3)
-  const now = (await details()).time
+  await until(async () => secs((await details()).time) > 1.3)
+  const now = secs((await details()).time)
   // Both ends on whole page pixels: WebKit reports the pointer in whole pixels, and at the viewer's
   // zoom one page pixel is about two composition pixels, so the layer moves by what the pointer
   // travelled between those pixels (about 40, 20), from where the drag drew it.
   const travelled = await drag([850, 200], [890, 220], { held: [primary], whole: true })
   await until(async () => ((await query('prop.get', { layer: rect.id, path: 'transform/position' })).keys ?? []).length === 2)
   const keys = (await query('prop.get', { layer: rect.id, path: 'transform/position' })).keys ?? []
-  const atNow = (await query('prop.get', { layer: rect.id, path: 'transform/position', time: now })).value
+  const atNow = (await query('prop.get', { layer: rect.id, path: 'transform/position', time: { seconds: now } })).value
   step(
     'moving an animated position keys it at the current time',
     keys.length === 2 && nearAll(atNow, from(...travelled), 1.5) && nearAll(travelled, [40, 20], 2.5),
@@ -274,7 +275,7 @@ try {
   await undo()
   await focusEditor()
   await page.keyboard.press('Home')
-  await until(async () => (await details()).time === 0)
+  await until(async () => secs((await details()).time) === 0)
 
   // 8. Text: T, a click, typing lands in the new layer's Source Text; shortcuts do not fire.
   await click(-80, 300)
@@ -317,7 +318,7 @@ try {
 
   // 10. Space: a tap plays and pauses; held with a drag it pans and does not play.
   await focusEditor()
-  const t0 = (await details()).time
+  const t0 = secs((await details()).time)
   await page.keyboard.down('Space')
   const mid = await at(640, 360)
   await page.mouse.move(mid.x, mid.y)
@@ -326,15 +327,15 @@ try {
   await page.mouse.up()
   await page.keyboard.up('Space')
   await page.waitForTimeout(400)
-  step('Space with a drag pans and does not play', near((await details()).time, t0), `${t0} → ${(await details()).time}`)
+  step('Space with a drag pans and does not play', near(secs((await details()).time), t0), `${t0} → ${secs((await details()).time)}`)
   await page.keyboard.press('Space')
   await page.waitForTimeout(500)
-  const playing = (await details()).time
+  const playing = secs((await details()).time)
   await page.keyboard.press('Space')
   await page.waitForTimeout(300)
-  const paused = (await details()).time
+  const paused = secs((await details()).time)
   await page.waitForTimeout(400)
-  step('a Space tap plays and a second one pauses', playing > t0 && near((await details()).time, paused), `${t0} → ${playing}, then ${paused} → ${(await details()).time}`)
+  step('a Space tap plays and a second one pauses', playing > t0 && near(secs((await details()).time), paused), `${t0} → ${playing}, then ${paused} → ${secs((await details()).time)}`)
 
   // 11. Drawing after Space played and paused (a key held back during playback must not leave the
   // canvas panning), with the rectangle shown while it is dragged.

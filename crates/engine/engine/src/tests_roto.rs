@@ -248,7 +248,7 @@ fn deferred_native_roto_freeze_refuses_changed_input() {
         s.execute("roto.freeze", json!({"layer": clip.0, "wait": false})).unwrap();
         assert!(s.roto_job.is_some());
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "start": 0.2})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }

@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Button, Checkbox, Dialog, Field, Select, TextInput, formatTimecode, parseHex, parseTimecode, rgbToHex, toast, useKitEditor } from '@kition/sdk/editor'
 import { ColorSwatch } from './properties/ColorSwatch'
 import { parseAnswer, type ProjectItem } from './footage'
+import { ticks } from './ticks'
 
 /** A colour as the engine gives it: [r, g, b] from 0 to 1. */
 export type Rgb = readonly [number, number, number]
@@ -157,7 +158,7 @@ function CompDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { kind: 
   const preset = SIZE_PRESETS.find(([, pw, ph]) => pw === w && ph === h)?.[0] ?? ''
   const submit = () => {
     if (!valid) return
-    const params = { name: name.trim(), width: Math.round(w), height: Math.round(h), frameRate: fps, duration: seconds, background }
+    const params = { name: name.trim(), width: Math.round(w), height: Math.round(h), frameRate: fps, duration: ticks(seconds), background }
     void run(dialog.mode === 'new' ? 'comp.new' : 'comp.settings', params)
     onDone()
   }
@@ -559,7 +560,7 @@ function SequenceDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { ki
       testId="motion-sequence-dialog"
       onSubmit={() => {
         if (!valid) return
-        void run('layer.sequence', overlap ? { overlap: true, duration: seconds, transition } : { overlap: false })
+        void run('layer.sequence', overlap ? { overlap: true, duration: ticks(seconds), transition } : { overlap: false })
         onDone()
       }}
       onClose={onDone}
@@ -705,7 +706,7 @@ function KeyValueDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { ki
       onSubmit={() => {
         if (!valid || seconds === null) return
         const value = numbers == null ? undefined : typeof dialog.value === 'number' ? values[0] : [...values, ...kept]
-        void run('keyframe.set', { layer: dialog.layer, path: dialog.path, time: dialog.time, timeBase: 'comp', ...(Math.abs(seconds - dialog.time) > 1e-6 ? { newTime: seconds } : {}), ...(value !== undefined ? { value } : {}) })
+        void run('keyframe.set', { layer: dialog.layer, path: dialog.path, time: ticks(dialog.time), timeBase: 'comp', ...(Math.abs(seconds - dialog.time) > 1e-6 ? { newTime: ticks(seconds) } : {}), ...(value !== undefined ? { value } : {}) })
         onDone()
       }}
       onClose={onDone}

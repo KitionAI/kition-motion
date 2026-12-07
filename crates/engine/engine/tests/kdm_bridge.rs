@@ -16,13 +16,13 @@ use serde_json::json;
 /// A three-layer composition (Red over Green over Blue), Red's opacity animated, with its replica.
 fn new_session() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     for (name, color) in [("Blue", "#0000ff"), ("Green", "#00ff00"), ("Red", "#ff0000")] {
         s.execute("layer.newSolid", json!({"name": name, "color": color})).unwrap();
     }
     let red = layer(&s, "Red");
     s.execute("prop.addKey", json!({"layer": red, "path": "transform/opacity", "time": 0, "value": 0})).unwrap();
-    s.execute("prop.addKey", json!({"layer": red, "path": "transform/opacity", "time": 1, "value": 100})).unwrap();
+    s.execute("prop.addKey", json!({"layer": red, "path": "transform/opacity", "time": {"seconds": 1}, "value": 100})).unwrap();
     assert!(s.ensure_kdm().is_some(), "the replica is made on request");
     s
 }
@@ -88,11 +88,11 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
     let cases: Vec<(&str, fn(&mut Session))> = vec![
         ("prop.set on an animated property (a keyframe edit)", |s| {
             let red = layer(s, "Red");
-            s.execute("prop.set", json!({"layer": red, "path": "transform/opacity", "value": 40, "time": 1})).unwrap();
+            s.execute("prop.set", json!({"layer": red, "path": "transform/opacity", "value": 40, "time": {"seconds": 1}})).unwrap();
         }),
         ("prop.addKey", |s| {
             let green = layer(s, "Green");
-            s.execute("prop.addKey", json!({"layer": green, "path": "transform/rotation", "time": 2, "value": 90})).unwrap();
+            s.execute("prop.addKey", json!({"layer": green, "path": "transform/rotation", "time": {"seconds": 2}, "value": 90})).unwrap();
         }),
         ("layer.arrange (a layer move)", |s| {
             let blue = layer(s, "Blue");
@@ -154,7 +154,7 @@ fn undo_after_a_file_reread_keeps_it_and_reverts_only_the_local_one() {
     let mut a = new_session();
     let mut b = peer(&mut a);
     let (red, green) = (layer(&a, "Red"), layer(&a, "Green"));
-    a.execute("prop.set", json!({"layer": red, "path": "transform/opacity", "value": 30, "time": 1})).unwrap();
+    a.execute("prop.set", json!({"layer": red, "path": "transform/opacity", "value": 30, "time": {"seconds": 1}})).unwrap();
     let mut file = (*a.project).clone();
     let main = *file.comps().find(|(_, c)| c.layer(LayerId(green)).is_some()).unwrap().0;
     file.comp_mut(main).unwrap().layer_mut(LayerId(green)).unwrap().name = "Outside".into();
@@ -215,7 +215,7 @@ fn playhead_and_selection_changes_write_nothing() {
     let mut a = new_session();
     let b = peer(&mut a);
     let version = a.version().unwrap();
-    a.execute("time.set", json!({"time": 2.0})).unwrap();
+    a.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
     let red = layer(&a, "Red");
     a.execute("layer.select", json!({"layers": [red]})).unwrap();
     assert_eq!(a.version().unwrap(), version, "no transaction");
@@ -277,10 +277,11 @@ fn layers_a_draft_and_the_document_add_both_survive_under_distinct_ids() {
 #[test]
 fn deleting_a_precomp_a_draft_uses_removes_its_layer() {
     let mut a = new_session();
-    let inner =
-        a.execute("comp.new", json!({"name": "Inner", "width": 64, "height": 64, "frameRate": 30, "duration": 1, "open": false})).unwrap()["comp"]
-            .as_u64()
-            .unwrap();
+    let inner = a
+        .execute("comp.new", json!({"name": "Inner", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 1}, "open": false}))
+        .unwrap()["comp"]
+        .as_u64()
+        .unwrap();
     let main = a.project.comps().find(|(_, c)| c.layers.len() == 3).map(|(id, _)| id.0).unwrap();
     a.execute("comp.open", json!({"comp": main})).unwrap();
     let mut b = peer(&mut a);
@@ -331,7 +332,7 @@ fn a_history_jump_replicates_as_one_change_and_its_line_undoes() {
 #[test]
 fn a_step_taken_before_the_replica_existed_undoes_onto_it() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Early"})).unwrap();
     assert!(s.kdm().is_none(), "no replica until a host asks");
     let mut b = {
@@ -357,7 +358,7 @@ fn a_direct_write_outside_a_command_is_replicated_by_the_next_one() {
         }
     });
     a.project = Arc::new(p);
-    a.execute("time.set", json!({"time": 1.0})).unwrap();
+    a.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     assert!(holds(&a), "replicated before the next command ran");
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "the peer has it");
@@ -436,7 +437,7 @@ fn a_write_the_replica_refuses_resets_it_and_a_fresh_one_is_made_on_request() {
         Ok(())
     })
     .unwrap();
-    s.execute("time.set", json!({"time": 0.5})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 0.5}})).unwrap();
     assert!(s.kdm().is_none(), "the project left its replica");
     assert_eq!(s.kdm_resets(), 1);
     assert!(s.undo(), "undo works without a replica");
@@ -446,8 +447,9 @@ fn a_write_the_replica_refuses_resets_it_and_a_fresh_one_is_made_on_request() {
     assert_same(&mut s, &mut b, "a peer joins the fresh replica");
 }
 
-/// Changes made raw on a replica of `a`'s (stored changes that follow it): a layer whose start
-/// is not a tick listed in the composition (so the project cannot be read back).
+/// Changes made raw on a replica of `a`'s (stored changes that follow it): a layer whose
+/// properties' group has settings that are not a group's, listed in the composition (so the
+/// project cannot be read back; the replica takes it, since its times are whole ticks).
 fn changes_the_view_cannot_load(a: &mut Session) -> Vec<u8> {
     use kdm_model::kition_kit::kdm::{ActorId, Origin as KdmOrigin, Replica};
     use kdm_model::kition_kit::session::KitModel;
@@ -455,8 +457,8 @@ fn changes_the_view_cannot_load(a: &mut Session) -> Vec<u8> {
     let since = raw.version();
     raw.transact(&KdmOrigin::person("user:collaborator"), |tx| {
         let comp = tx.objects_of_type("Comp").into_iter().next().unwrap();
-        let node = tx.create("Node", json!({"uid": 1, "node": "group", "meta": {"match": "layer", "name": "x"}}).as_object().cloned().unwrap())?;
-        let layer = json!({"id": 5, "name": "x", "startTime": "not a tick", "inPoint": "0", "outPoint": "1", "props": node.as_str()});
+        let node = tx.create("Node", json!({"uid": 1, "node": "group", "meta": "not a group's settings"}).as_object().cloned().unwrap())?;
+        let layer = json!({"id": 5, "name": "x", "startTime": 0, "inPoint": 0, "outPoint": 1, "props": node.as_str()});
         let layer = tx.create("Layer", layer.as_object().cloned().unwrap())?;
         tx.list_insert(&comp, "layers", 0, &layer)?;
         Ok(())
@@ -501,14 +503,15 @@ fn random_command(s: &mut Session, rng: &mut Rng) -> String {
         0 | 1 => match pick(rng) {
             Some(l) => (
                 "prop.addKey",
-                json!({"layer": l, "path": paths[rng.below(2) as usize], "time": rng.below(30) as f64 / 10.0, "value": rng.below(100)}),
+                json!({"layer": l, "path": paths[rng.below(2) as usize], "time": {"seconds": rng.below(30) as f64 / 10.0}, "value": rng.below(100)}),
             ),
             None => return "no layer".into(),
         },
         2 | 3 => match pick(rng) {
-            Some(l) => {
-                ("prop.set", json!({"layer": l, "path": paths[rng.below(2) as usize], "time": rng.below(30) as f64 / 10.0, "value": rng.below(100)}))
-            }
+            Some(l) => (
+                "prop.set",
+                json!({"layer": l, "path": paths[rng.below(2) as usize], "time": {"seconds": rng.below(30) as f64 / 10.0}, "value": rng.below(100)}),
+            ),
             None => return "no layer".into(),
         },
         4 => match pick(rng) {
@@ -613,7 +616,7 @@ fn undoing_a_step_the_replica_holds_nothing_of_and_redoing_keeps_the_steps_after
     // worth no replica steps; the layer's step is the replica's.
     let mut s = Session::default();
     s.execute("file.newProject", json!({})).unwrap();
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     assert!(s.ensure_kdm().is_some());
     s.execute("layer.newSolid", json!({"name": "Solid"})).unwrap();
     let mut b = peer(&mut s);

@@ -444,9 +444,9 @@ impl MotionDocument {
         KitDocument::execute(self, command, params)
     }
 
-    /// The comp time now, in seconds (what `prop.set` takes with `timeBase: comp`).
-    pub(crate) fn now(&self) -> f64 {
-        self.session.time().seconds()
+    /// The comp time now, in ticks (what `prop.set` takes with `timeBase: comp`).
+    pub(crate) fn now(&self) -> i64 {
+        self.session.time().0
     }
 
     /// The answer after an event.

@@ -22,7 +22,7 @@ async fn check_command(command: &str, params: Value, change: (&str, Value), refu
     }
     let mut change = change;
     change.1["comp"] = json!(comp);
-    fixture.colleague(&[("time.set", json!({"time":0.1})), change.clone()]);
+    fixture.colleague(&[("time.set", json!({"time":{"seconds": 0.1}})), change.clone()]);
     let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":0.1}}]})).await;
     if refuse {
         let error = answer.expect_err("the frame grid the write snaps to changed");

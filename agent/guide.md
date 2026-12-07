@@ -20,7 +20,7 @@ dialogue when their text is actually supplied.
 ```json
 motion_create {"path":"Cut.kmotion","size":{"width":1080,"height":1920}}
 motion_run {"path":"Cut.kmotion","basis":"<returned revision>","steps":[
-  {"command":"video.montage","params":{"file":"source.mp4","duration":15,"title":"<hook>","captions":["<line drawn from the visual cues>"]}}
+  {"command":"video.montage","params":{"file":"source.mp4","duration":{"seconds":15},"title":"<hook>","captions":["<line drawn from the visual cues>"]}}
 ]}
 motion_export {"path":"Cut.kmotion","format":"mp4","to":"Cut.mp4"}
 ```
@@ -31,7 +31,7 @@ caption text and timing, closing line and editable layer IDs. A singular caption
 changes the hook (the title when it serves as the hook). Use `layer.setText` with its layer ID for
 a text-only edit. To change the pace too, rerun the montage with the original file, title, complete
 caption list and closing line, changing only the requested text and pace (`slow`, `medium` or `fast`).
-Preserve timing with `{text, at: start, duration: end - start}` from each caption in the receipt. Replace all captions only on an explicit request for all.
+Preserve timing with `{text, at: start, duration: end - start}` (ticks, as the receipt gives them) from each caption in the receipt. Replace all captions only on an explicit request for all.
 For detailed object changes request `changes: "all"` on the run.
 
 ## One prompt to a short video
@@ -47,8 +47,8 @@ brand wordmark with a call to action.
 ```json
 motion_create {"path":"Intro.kmotion","size":{"width":1080,"height":1920}}
 motion_run {"path":"Intro.kmotion","steps":[
-  {"command":"comp.settings","params":{"frameRate":30,"duration":15}},
-  {"command":"video.storyboard","params":{"duration":15,"theme":"midnight","bpm":128,"scenes":[
+  {"command":"comp.settings","params":{"frameRate":30,"duration":{"seconds":15}}},
+  {"command":"video.storyboard","params":{"duration":{"seconds":15},"theme":"midnight","bpm":128,"scenes":[
     {"component":"hook","text":"One prompt. One video.","accent":"One prompt."},
     {"component":"stat","text":"1 prompt → 15 seconds","subtitle":"From an idea to a finished video"},
     {"component":"list","text":"Create with words","items":["Documents","Slides","Video"]},
@@ -81,8 +81,8 @@ alone on a line), chooses fonts that cover it, cuts on the beat grid and generat
 Timing is fitted, never refused: leave out scene durations and Motion gives each scene its reading time and
 shares out the rest. A scene given less time than its copy needs is lengthened, and the others give the time
 back, so the total stays as asked. The answer's `warnings` lists each change; shorten the copy named there if
-the pace matters. To add a single component, use `video.scene` with the same scene fields, theme, start and
-duration in seconds.
+the pace matters. To add a single component, use `video.scene` with the same scene fields, theme, `start` and
+`duration` (times: ticks or `{"seconds": x}`).
 
 To change copy or pace, resubmit the storyboard with the revised scenes, a higher BPM for a faster rhythm and
 `replace: true`; it rebuilds only the generated scenes. A single headline can also change with `layer.setText`
@@ -95,7 +95,7 @@ motion_export {"path":"Intro.kmotion","format":"mp4","to":"Intro.mp4"}
 ```
 
 For more control over a montage, `beatsPerCut` sets how often it cuts, `musicFrom` selects a stretch
-of soundtrack in source seconds, and `ranges` and `avoid` limit which parts of the movie it uses.
+of soundtrack (a source time), and `ranges` and `avoid` limit which parts of the movie it uses.
 
 ## Media files
 
@@ -110,15 +110,15 @@ writes the grid. Within a project, use the following steps through `motion_run`.
 | Task | Motion command |
 |---|---|
 | Read the container, codecs, dimensions, frame rate, duration and audio tracks | `media.probe` with `file` |
-| Grab a PNG at an exact time | `media.contactSheet` with `file`, `times: [2.5]` and `columns: 1` |
+| Grab a PNG at an exact time | `media.contactSheet` with `file`, `times: [{"seconds": 2.5}]` and `columns: 1` |
 | Sample a movie as a PNG grid | `media.contactSheet` with `file`, `count`, `columns` and tile `width` |
 | Read loudness, silence intervals, tempo and beats | `media.audioReport` with `file` |
-| Decode an audio interval to WAV at a chosen sample rate | `media.decodeAudio` with `file`, `sampleRate`, `channels`, `from` and `to` |
+| Decode an audio interval to WAV at a chosen sample rate | `media.decodeAudio` with `file`, `sampleRate`, `channels`, `start` and `end` |
 | Transcode to MP4, WebM, MOV or WAV | `media.transcode` with `file` and `format` |
-| Export an interval | `media.trim` with `file`, `start` and `end` in source seconds |
+| Export an interval | `media.trim` with `file`, `start` and `end` (source times) |
 | Join clips in the order supplied | `media.concat` with `files` and `format` |
 | Repackage compatible tracks without encoding | `media.remux` with `file` and target `format` |
-| Measure the distance from each picture cut to the nearest soundtrack beat | `media.cutsOnBeat` with `file` and optional `tolerance` in seconds |
+| Measure the distance from each picture cut to the nearest soundtrack beat | `media.cutsOnBeat` with `file` and optional `tolerance` (a duration); it answers `offsets` and `tolerance` in ticks |
 
 ## Tools
 
@@ -178,18 +178,23 @@ your draft of the project and leave the file as it is; only the person merges or
   `subtract`, `lumaInverted`, `spot`).
 - **Positions** are pixels in the comp, with `(0, 0)` at its top-left corner and `y` growing down.
   Text `fontSize` is in pixels. Rotations are in degrees; opacity runs from 0 to 100.
-- **Time is in seconds.** Comp time runs from 0 at the comp's first frame; a layer's own time
-  (layer time) runs from 0 at the layer's start, which is `start` seconds into the comp (`in` and
-  `start` differ for a trimmed layer). How each time is meant:
+- **Time is in ticks.** Every time and duration a command takes or answers is the shared
+  `kdm.Tick`: a whole number of ticks, 254,016,000,000 a second (exact for every frame rate and
+  sample rate). A command also takes a time as `{"seconds": 1.5}`, the nearest tick; a plain
+  number is always ticks (`"time": 1.5` is refused, `"time": 2` is two ticks, not two seconds).
+  Reads always answer ticks: divide by 254016000000 for seconds. Comp time runs from 0 at the
+  comp's first frame; a layer's own time (layer time) runs from 0 at the layer's start, which is
+  `startTime` into the comp (`inPoint` and `startTime` differ for a trimmed layer). How each time
+  is meant:
 
   | Time | Base |
   |---|---|
-  | a step's `at.time` | comp seconds, always |
-  | `time` of [`prop.set`](/kits/motion/commands/prop.set/), [`prop.addKey`](/kits/motion/commands/prop.addKey/), [`keyframe.set`](/kits/motion/commands/keyframe.set/) (and its `newTime`), [`keyframe.select`](/kits/motion/commands/keyframe.select/)'s `keys[].time`, [`keyframe.applyEase`](/kits/motion/commands/keyframe.applyEase/)'s `from` and `to` | layer seconds, or comp seconds with `timeBase: "comp"` |
-  | `time` of [`keyframe.setEase`](/kits/motion/commands/keyframe.setEase/) and [`keyframe.setSpatialTangents`](/kits/motion/commands/keyframe.setSpatialTangents/) | layer seconds only |
-  | `time` of [`prop.get`](/kits/motion/commands/prop.get/) and [`layer.tree`](/kits/motion/commands/layer.tree/); `in`, `out` and `start` of [`layer.timing`](/kits/motion/commands/layer.timing/); `start` and `frame` of the presets below; a preview's `target.time` and `target.range` | comp seconds |
-  | the `times` of `details.info.layers[].animated` | comp seconds |
-  | a key `prop.get` answers | `time` and `layerTime` in layer seconds, `compTime` in comp seconds |
+  | a step's `at.time` | comp seconds, always (a plain number: the call's context, not a command parameter) |
+  | `time` of [`prop.set`](/kits/motion/commands/prop.set/), [`prop.addKey`](/kits/motion/commands/prop.addKey/), [`keyframe.set`](/kits/motion/commands/keyframe.set/) (and its `newTime`), [`keyframe.select`](/kits/motion/commands/keyframe.select/)'s `keys[].time`, [`keyframe.applyEase`](/kits/motion/commands/keyframe.applyEase/)'s `start` and `end` | layer time, or comp time with `timeBase: "comp"` |
+  | `time` of [`keyframe.setEase`](/kits/motion/commands/keyframe.setEase/) and [`keyframe.setSpatialTangents`](/kits/motion/commands/keyframe.setSpatialTangents/) | layer time only |
+  | `time` of [`prop.get`](/kits/motion/commands/prop.get/) and [`layer.tree`](/kits/motion/commands/layer.tree/); `startTime`, `inPoint` and `outPoint` of [`layer.timing`](/kits/motion/commands/layer.timing/); `start` and `time` of the presets below; a preview's `target.time` and `target.range` | comp time |
+  | the `times` of `details.info.layers[].animated` | comp time |
+  | a key `prop.get` answers | `time` and `layerTime` in layer time, `compTime` in comp time |
 
   A command whose `time` is left out acts at the comp's current time, which is comp time
   (`prop.addKey` without `time` keys the layer at the layer time showing then). Name that time
@@ -226,7 +231,8 @@ A `motion_run` step is `{ "command", "params"?, "on"?, "at"? }`:
 - **`at.part`** names the step's comp, `{ "comp": <id> }` (the item id `project.summary` lists, as
   a preview's `target.comp` names it). The run's `target: { "comp": <id> }` names it for every step
   without its own `at.part`. Without either, the step acts in the comp open in the editor.
-- **`at.time`** is seconds of the step's comp time (never layer time): the comp's current time is
+- **`at.time`** is seconds of the step's comp time (never layer time; the call's context, a plain
+  number of seconds, unlike command parameters): the comp's current time is
   set there for the step, on the start of the frame showing it, as a preview draws `target.time`
   (at 30 fps, 1.25 s is frame 37, at 1.2333 s). It must lie from 0 to before the comp's end;
   else the step is refused with the range. Commands that act at the current time act there.
@@ -257,11 +263,12 @@ what it reads besides its parameters (`x-khp-reads`: `selection`, `part`, `time`
 taken from the current time or the comp open in the editor, so the same call shows the same
 picture every time:
 
-- **One frame:** `target: { "time": 1.5 }` is the frame showing 1.5 s after the comp's start (comp
-  seconds, 0 at its first frame whatever its start timecode; from 0 to before its end).
-- **Motion over a span:** `target: { "range": [2, 6], "frames": 6 }` is one picture of 6 frames
+- **One frame:** `target: { "time": { "seconds": 1.5 } }` is the frame showing 1.5 s after the
+  comp's start (comp time, 0 at its first frame whatever its start timecode; from 0 to before its
+  end). Ticks work too: `target: { "time": 381024000000 }`.
+- **Motion over a span:** `target: { "range": [{ "seconds": 2 }, { "seconds": 6 }], "frames": 6 }` is one picture of 6 frames
   (2 to 12) spread evenly from 2 s to 6 s, both included, in a grid in reading order; each frame
-  has its time burned into its bottom-left corner. A range ending at the comp's end shows its last
+  has its time burned into its bottom-left corner (the answer's `frames[].time` is in ticks). A range ending at the comp's end shows its last
   frame.
 - **The whole comp:** without a `target`, a contact sheet of up to 6 frames from start to end.
 - **Which comp:** `target.comp` is the comp's item id (`details.comp.id`). Without it the preview
@@ -321,8 +328,8 @@ nothing with a glow or a shadow. Each of these takes one step:
 ### Promo motion
 
 Promo-video motion (tuned at 30 fps) takes a few commands instead of hand-built keyframes and
-expressions. Each command is one undo step; times are comp seconds unless noted, and durations are
-frames of the comp.
+expressions. Each command is one undo step; times are comp times (ticks or `{"seconds": x}`) unless noted, and
+lengths such as `frames` and `stagger` are frames of the comp.
 
 ### Easing
 
@@ -356,7 +363,7 @@ frame, and a spring for physical, bouncy landings.
 ### Text presets
 
 [`layer.applyTextPreset`](/kits/motion/commands/layer.applyTextPreset/) `{layer, preset, start?,
-frames?, stagger?, ease?, by?, …}` takes its timing in frames and `start` in comp seconds (default
+frames?, stagger?, ease?, by?, …}` takes its timing in frames and `start` as a comp time (default
 the current time). Per-unit timing comes from an Expression Selector, so every word or character has
 its own start, length and curve. Text with CJK characters goes per character (`by:
 words|characters|lines` overrides it).
@@ -368,7 +375,7 @@ words|characters|lines` overrides it).
 | `leadWordZoom` | first word 2.3× centred, pushes 6 % over a 30 f `hold`, then (0.5, 0, 0.05, 1) over 24 f shrinks it as the line slides into place; other words push in 0.5 em over 12 f, 4 f apart | `scale`, `push`, `hold`, `frames`, `stagger`, `ease` |
 | `typewriterFast` | 0.7 f per character, cursor `\|` blinking once typed (Source Text expression; centred one-line text becomes left-aligned in place) | `frames`, `cursor` (`""` = none) |
 | `digitRoll` | every digit rolls like an odometer through one full 0–9 turn, (0.25, 0.8, 0.25, 1), 22 f, 4 f apart, tabular figures; adds a strip and a hidden window (its matte) per digit, parented to the text | `frames`, `stagger`, `cycles`, `ease` |
-| `countUp` | the first number in the text counts from 0 with expo-out over 1.2 s, `,` thousands separators, prefix and suffix kept | `from`, `to`, `duration` (s), `decimals`, `separator` |
+| `countUp` | the first number in the text counts from 0 with expo-out over 1.2 s, `,` thousands separators, prefix and suffix kept | `from`, `to` (numbers), `duration` (ticks or `{"seconds": x}`), `decimals`, `separator` |
 
 ### Light
 
@@ -437,16 +444,16 @@ position and point of interest move together, plus Z rotation) and are written a
 **on top of** what the property already does: its keys, or its existing expression, which runs
 first. They are seeded and closed-form, so every render is identical.
 
-- [`layer.shake`](/kits/motion/commands/layer.shake/) `{layer | camera, frame?: s, amplitude?: 14,
-  rotation?: 1.5, decay?: 6, frequency?: 12, seed?: 1}`: a decaying shake from the hit at `frame`
-  (comp seconds): three sines per axis at `frequency` Hz with seeded phases, scaled by
+- [`layer.shake`](/kits/motion/commands/layer.shake/) `{layer | camera, time?, amplitude?: 14,
+  rotation?: 1.5, decay?: 6, frequency?: 12, seed?: 1}`: a decaying shake from the hit at `time`
+  (comp time): three sines per axis at `frequency` Hz with seeded phases, scaled by
   exp(−decay·t), and exactly zero before the hit. Put it on the frame something lands
   ([`layer.hop`](/kits/motion/commands/layer.hop/)) or a word slams in. A full-frame layer shows its
   edges when it shakes: shake a camera, or scale the layer up a few percent; give layers that
   should move together the same `seed`.
 - [`layer.handheld`](/kits/motion/commands/layer.handheld/) `{layer | camera, start?: 0, end?,
-  amount?: 6, rotation?: 0.4, ramp?: 0.4, holds?: [[s0, s1]…], seed?}`: a slow two-sine float
-  (0.1–0.3 Hz) between `start` and `end`, easing in and out over `ramp` seconds and exactly zero
+  amount?: 6, rotation?: 0.4, ramp?, holds?: [[start, end]…], seed?}`: a slow two-sine float
+  (0.1–0.3 Hz) between `start` and `end`, easing in and out over `ramp` (default 0.4 s) and exactly zero
   inside every hold, so a beat that must read (a number, a logo) sits perfectly still.
 
 ### Arrivals
@@ -478,14 +485,14 @@ A new project is 1920 × 1080 at 30 fps. Make the background, the title and the 
 
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"duration": 4}},
+  {"command": "comp.settings", "params": {"duration": {"seconds": 4}}},
   {"command": "layer.newSolid", "params": {"name": "Background", "color": "#141b2d"}},
   {"command": "layer.newText", "params": {"text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": "#ffffff"}},
   {"command": "layer.newText", "params": {"text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": "#c7d2fe"}}
 ]}
 ```
 
-Answer: `completed: [{command: "comp.settings", result: {duration: 4, frameRate: 30, width: 1920,
+Answer: `completed: [{command: "comp.settings", result: {duration: 1016064000000, frameRate: 30, width: 1920,
 height: 1080}}, {command: "layer.newSolid", result: {layer: 4}}, {command: "layer.newText",
 result: {layer: 27}}, {command: "layer.newText", result: {layer: 66}}]`. Then give the frame depth
 and motion, by the new layers' ids:
@@ -496,8 +503,8 @@ motion_run {"path": "Title.kmotion", "steps": [
     "params": {"shape": "radialRamp", "start": [960, 430], "startColor": "#3a4566", "end": [2208, 430], "endColor": "#090c14"}}},
   {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 60, "color": "#a5b4fc"}}},
   {"command": "layer.style.add", "params": {"style": "dropShadow", "layers": [66], "params": {"distance": 8, "size": 24, "opacity": 50}}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 27, "preset": "blurSlide", "start": 0.2}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 66, "preset": "blurSlide", "variant": "subtitle", "start": 0.8}}
+  {"command": "layer.applyTextPreset", "params": {"layer": 27, "preset": "blurSlide", "start": {"seconds": 0.2}}},
+  {"command": "layer.applyTextPreset", "params": {"layer": 66, "preset": "blurSlide", "variant": "subtitle", "start": {"seconds": 0.8}}}
 ]}
 motion_check {"path": "Title.kmotion"}
 → {"diagnostics": []}
@@ -537,16 +544,16 @@ them in the next call:
 
 ```json
 motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": 6, "background": "#0b0b10"}},
+  {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": {"seconds": 6}, "background": "#0b0b10"}},
   {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "fontSize": 150, "fill": "#ffffff"}},
   {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "fontSize": 120, "fill": "#ffd34d"}}
 ]}
 motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": 0.2}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 52, "preset": "digitRoll", "start": 1.2}},
-  {"command": "light.sheen", "params": {"layer": 51, "start": 2.4}},
-  {"command": "light.spotlight", "params": {"target": 52, "start": 3.2}},
-  {"command": "camera.move", "params": {"preset": "pushHover", "target": 52, "start": 4.0, "frames": 54}}
+  {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": {"seconds": 0.2}}},
+  {"command": "layer.applyTextPreset", "params": {"layer": 52, "preset": "digitRoll", "start": {"seconds": 1.2}}},
+  {"command": "light.sheen", "params": {"layer": 51, "start": {"seconds": 2.4}}},
+  {"command": "light.spotlight", "params": {"target": 52, "start": {"seconds": 3.2}}},
+  {"command": "camera.move", "params": {"preset": "pushHover", "target": 52, "start": {"seconds": 4}, "frames": 54}}
 ]}
 ```
 
@@ -562,9 +569,9 @@ motion_run {"path": "Promo.kmotion", "steps": [
 ```
 
 The key is at 2 s of comp time (1 s of the layer's own time), and the current time is where the
-person left it. `"params": {"layer": 27, "path": "transform/opacity", "time": 2, "timeBase":
-"comp", "value": 0}` does the same; `"time": 2` without `timeBase` would be 2 s of the layer's
-time, 3 s of the comp's.
+person left it. `"params": {"layer": 27, "path": "transform/opacity", "time": {"seconds": 2}, "timeBase":
+"comp", "value": 0}` does the same (`"time": 508032000000` in ticks); without `timeBase` it would
+be 2 s of the layer's time, 3 s of the comp's. A plain `"time": 2` is two ticks, not two seconds.
 
 ## Example 5: change layers in two comps in one run
 
@@ -588,10 +595,11 @@ on a comp staying open after a run, name it in every step that needs it.
 - **An empty comp:** a new project has one empty comp, so `motion_check` reports
   `motion.empty-comp` until you add a layer.
 - **The stack:** `index` 1 is the top of the stack; a layer added later goes on top.
-- **Keyframe times** are seconds (`time: 1` is one second in, not frame 1), of the layer's own
-  time unless `timeBase: "comp"` (see the table under [Addressing](#addressing-and-coordinates));
-  a step's `at.time`, a preview's `target.time` and `target.range` are comp seconds, never layer
-  seconds. Use [`prop.addKey`](/kits/motion/commands/prop.addKey/) with `path` and `value`, one
+- **Keyframe times** are ticks or `{"seconds": x}` (`time: {"seconds": 1}` is one second in;
+  `time: 1` is one tick, and `time: 1.5` is refused), of the layer's own time unless
+  `timeBase: "comp"` (see the table under [Addressing](#addressing-and-coordinates)); a
+  preview's `target.time` and `target.range` are comp times, and a step's `at.time` is comp
+  seconds, never layer time. Use [`prop.addKey`](/kits/motion/commands/prop.addKey/) with `path` and `value`, one
   call per keyframe.
 - **Files:** Import workspace media through `file.import` in `motion_run`. Use `motion_export` to write the finished movie to a new workspace file.
 - **Undo:** your [`edit.undo`](/kits/motion/commands/edit.undo/) takes back your own steps only;
@@ -728,7 +736,7 @@ to that same field refuses `changed`, so an absolute value cannot silently erase
 - **Comments** (`comment.add`, `reply`, `edit`, `resolve`, `move`, `delete`) write only comment
   threads, never the project, and are not part of undo: Undo never takes one back. A thread is
   anchored to layers of one composition (`anchor.ids`, layer ids) or a point of a composition
-  (`anchor.page`, `anchor.point` in composition pixels), at a time (`anchor.time`, seconds).
+  (`anchor.page`, `anchor.point` in composition pixels), at a time (`anchor.time`, comp time: ticks or `{"seconds": x}`; threads answer it in ticks).
   `comment.add` and `comment.move` hold that the anchor's layers are there; a reply that the
   thread is there; `resolve` its `resolved`; an edit the thread's comments and the comment's author
   and text (only its author changes it); deleting one comment holds it whole, deleting the thread

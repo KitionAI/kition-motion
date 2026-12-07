@@ -60,9 +60,9 @@ pub struct PaintOptions {
     /// Offset (source − destination) remembered by Aligned.
     pub clone_offset: Option<[f64; 2]>,
     pub lock_source_time: bool,
-    /// Source Time Shift in seconds (or the locked Source Time).
-    pub clone_time_shift: f64,
-    pub clone_time: f64,
+    /// Source Time Shift (or the locked Source Time), ticks.
+    pub clone_time_shift: Tick,
+    pub clone_time: Tick,
     /// Clone Source Overlay.
     pub show_overlay: bool,
     pub overlay_opacity: f64,
@@ -97,8 +97,8 @@ impl Default for PaintOptions {
             aligned: true,
             clone_offset: None,
             lock_source_time: false,
-            clone_time_shift: 0.0,
-            clone_time: 0.0,
+            clone_time_shift: Tick::ZERO,
+            clone_time: Tick::ZERO,
             show_overlay: false,
             overlay_opacity: 50.0,
             overlay_difference: false,
@@ -162,11 +162,14 @@ fn apply_options(o: &mut PaintOptions, p: &Value, cmd: &str) -> Result<()> {
         ("hardness", &mut o.hardness),
         ("spacing", &mut o.spacing),
         ("minSize", &mut o.min_size),
-        ("cloneTimeShift", &mut o.clone_time_shift),
-        ("cloneTime", &mut o.clone_time),
         ("overlayOpacity", &mut o.overlay_opacity),
     ] {
         if let Some(v) = f_p(p, k) {
+            *f = v;
+        }
+    }
+    for (k, f) in [("cloneTimeShift", &mut o.clone_time_shift), ("cloneTime", &mut o.clone_time)] {
+        if let Some(v) = super::tick_p(p, k, cmd)? {
             *f = v;
         }
     }
@@ -324,7 +327,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let fr = comp.frame_rate;
     let fd = fr.frame_duration();
-    let t = fr.snap_nearest(super::time_p(s, p, Some(comp)));
+    let t = fr.snap_nearest(super::time_p(s, p, Some(comp), cmd)?);
     let layer = comp.layer(lid).ok_or_else(|| bad(cmd, "no layer"))?;
     let lt = layer.layer_time(t);
     let size = kition_motion_render::effect_bounds(&s.project, comp, layer).0;
@@ -339,8 +342,9 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         _ => (paint::FOREVER, false),
     };
     // Write On: End animates 0 → 100 % over the time the stroke took to draw.
-    let draw = f_p(p, "duration").unwrap_or(points.len() as f64 / fr.as_f64().max(1.0)).max(0.0);
-    let draw_end = lt + fr.snap_nearest(Tick::from_seconds_f64(draw)).max(fd);
+    let draw =
+        super::tick_p(p, "duration", cmd)?.unwrap_or_else(|| Tick::from_seconds_f64(points.len() as f64 / fr.as_f64().max(1.0))).max(Tick::ZERO);
+    let draw_end = lt + fr.snap_nearest(draw).max(fd);
     // Clone position: explicit, Aligned offset, or the source point.
     let first = points[0];
     let mut clone_position = pt(p.get("clonePosition"));
@@ -378,9 +382,9 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         target: None,
         clone_source,
         clone_position: clone_position.unwrap_or(first),
-        clone_time_shift: o.clone_time_shift,
+        clone_time_shift: o.clone_time_shift.seconds(),
         lock_time: o.lock_source_time,
-        clone_time: o.clone_time,
+        clone_time: o.clone_time.seconds(),
         in_time: in_t,
         out_time: out_t,
         duration: o.duration,
@@ -464,7 +468,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paint Stroke",
             [],
             None,
-            "{layer?, kind?: brush|clone|eraser, points: [[x,y,pressure?],…] (effect space), time? (s) | frame?, duration? (s, drawing time for Write On), color?: [r,g,b,a], diameter?, angle?, hardness?, roundness?, spacing?, opacity?, flow?, mode?, channels?: RGBA|RGB|Alpha, durationMode?: constant|writeOn|singleFrame|custom, customFrames?, eraseMode?: layerSourceAndPaint|paintOnly|lastStrokeOnly, cloneSource?: layer id, clonePosition?: [x,y], cloneTimeShift? (s), lockSourceTime?, cloneTime? (s), sizePressure?, minSize?, opacityPressure?, flowPressure?}",
+            "{layer?, kind?: brush|clone|eraser, points: [[x,y,pressure?],…] (effect space), frame? | time?: ticks|{seconds} (comp time), duration?: ticks|{seconds} (drawing time for Write On), color?: [r,g,b,a], diameter?, angle?, hardness?, roundness?, spacing?, opacity?, flow?, mode?, channels?: RGBA|RGB|Alpha, durationMode?: constant|writeOn|singleFrame|custom, customFrames?, eraseMode?: layerSourceAndPaint|paintOnly|lastStrokeOnly, cloneSource?: layer id, clonePosition?: [x,y], cloneTimeShift?: ticks|{seconds}, lockSourceTime?, cloneTime?: ticks|{seconds} (layer time), sizePressure?, minSize?, opacityPressure?, flowPressure?}",
             has_comp,
             stroke
         ),

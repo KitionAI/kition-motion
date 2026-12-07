@@ -63,7 +63,7 @@ fn flat_in_comp(path: &str) -> (Session, ItemId, ItemId) {
     let mut s = kition_motion_host::session();
     let r = s.execute_checked("file.import", json!({"path": [path]})).unwrap();
     let item = ItemId(r["items"][0].as_u64().unwrap());
-    s.execute_checked("comp.new", json!({"name": "C", "width": 64, "height": 48, "frameRate": 30, "duration": 1})).unwrap();
+    s.execute_checked("comp.new", json!({"name": "C", "width": 64, "height": 48, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
     s.execute_checked("layer.addItem", json!({"item": item.0})).unwrap();
     let cid = s.active_comp_id().unwrap();
     (s, item, cid)

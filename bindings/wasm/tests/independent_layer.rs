@@ -1412,9 +1412,10 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
     use serde_json::json;
 
     let mut session = Session::default();
-    let main = session.execute("comp.new", json!({"name":"Main","width":320,"height":180,"frameRate":30,"duration":10})).expect("main")["comp"]
-        .as_u64()
-        .expect("comp id");
+    let main =
+        session.execute("comp.new", json!({"name":"Main","width":320,"height":180,"frameRate":30,"duration":{"seconds":10}})).expect("main")["comp"]
+            .as_u64()
+            .expect("comp id");
     let solid = session.execute("layer.newSolid", json!({"name":"Solid"})).expect("solid")["layer"].as_u64().expect("layer id");
     let solid_item =
         session.project.comp(ItemId(main)).and_then(|comp| comp.layer(LayerId(solid))).and_then(|layer| layer.source.item()).expect("source").0;
@@ -1423,13 +1424,13 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
     let ancestor = session.execute("layer.newNull", json!({"name":"Ancestor"})).expect("ancestor")["layer"].as_u64().expect("layer id");
     session.execute("layer.setParent", json!({"layers":[parent],"parent":ancestor,"compensate":false})).expect("parent chain");
     let footage = session
-        .execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"frameRate":24,"duration":6}))
+        .execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"frameRate":24,"duration":{"seconds":6}}))
         .expect("footage")["item"]
         .as_u64()
         .expect("item id");
     let footage_layer = session.execute("layer.addItem", json!({"item":footage})).expect("footage layer")["layer"].as_u64().expect("layer id");
     let empty = session
-        .execute("comp.new", json!({"name":"Empty","width":320,"height":180,"frameRate":30,"duration":10,"open":false}))
+        .execute("comp.new", json!({"name":"Empty","width":320,"height":180,"frameRate":30,"duration":{"seconds":10},"open":false}))
         .expect("empty")["comp"]
         .as_u64()
         .expect("comp id");
@@ -1488,7 +1489,7 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
         FieldReading {
             case: "work-area-clamps",
             command: "comp.workArea",
-            params: json!({"comp":main,"start":1}),
+            params: json!({"comp":main,"start":{"seconds":1}}),
             premises: vec![field_premise(main, &["comp.attrs.workArea", "comp.attrs.frameRate", "comp.attrs.duration"], &[])],
             source: "commands/comp.rs:170 work_area,201 keep_work_area_ordered",
         },
@@ -1575,7 +1576,7 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
         FieldReading {
             case: "slip-source-span",
             command: "layer.slip",
-            params: json!({"layers":[footage_layer],"delta":1}),
+            params: json!({"layers":[footage_layer],"delta":{"seconds":1}}),
             premises: vec![
                 // Remap presence only.
                 field_premise(

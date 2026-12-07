@@ -4,7 +4,7 @@
 // its Skip frames switch; the status bar's Region button draws a region of interest on the canvas
 // (only it is rendered, the rest grey; Escape stops drawing, a second click clears it). Prints PASS
 // or FAIL per step, and the measured frame rates and render times.
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit, step, until } = h
@@ -16,7 +16,7 @@ const playing = async () => (await kit.getByTestId('motion-play').getAttribute('
 /** Plays from the start to the end; answers the frame rates the transport showed and the cache counters before and after. */
 async function playThrough() {
   await page.keyboard.press('Home')
-  await until(async () => (await h.details()).time === 0)
+  await until(async () => secs((await h.details()).time) === 0)
   await page.waitForTimeout(400)
   const before = await h.cache()
   const rates = []
@@ -35,7 +35,7 @@ async function playThrough() {
 try {
   await h.open()
   const comp = (await h.details()).comp
-  const frames = Math.round(comp.duration * comp.frameRate)
+  const frames = Math.round(secs(comp.duration) * comp.frameRate)
   // Playback here runs to the end and stops: Loop (on by default) off first.
   await kit.getByTestId('motion-loop').click()
   await until(async () => (await kit.getByTestId('motion-loop').getAttribute('aria-pressed')) === 'false')
@@ -77,7 +77,7 @@ try {
   // 5. The region of interest: drawn on the canvas, only it rendered.
   await h.focusEditor()
   await page.keyboard.press('Home')
-  await until(async () => (await h.details()).time === 0)
+  await until(async () => secs((await h.details()).time) === 0)
   await kit.getByTestId('motion-roi').click()
   await until(async () => (await workspace().getAttribute('data-roi')) === 'drawing')
   await page.keyboard.press('Escape')

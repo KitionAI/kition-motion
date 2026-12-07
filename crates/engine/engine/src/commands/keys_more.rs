@@ -20,11 +20,18 @@ fn label_index(s: &Session, name: &str) -> Option<u8> {
     Label::ALL.iter().position(|x| *x == l).map(|i| i as u8)
 }
 
-fn keys_p(s: &Session, p: &Value) -> Vec<KeyRef> {
-    match p.get("keys") {
-        Some(Value::Array(a)) => a.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect(),
-        _ => s.state.selected_keys.clone(),
-    }
+/// `keys: [{layer, prop, time}]` (`time` in layer time, ticks or `{"seconds": x}`), else the
+/// selected keyframes.
+fn keys_p(s: &Session, p: &Value, cmd: &str) -> Result<Vec<KeyRef>> {
+    let Some(Value::Array(a)) = p.get("keys") else { return Ok(s.state.selected_keys.clone()) };
+    a.iter()
+        .map(|k| {
+            let layer = k.get("layer").and_then(Value::as_u64).ok_or_else(|| bad(cmd, "`keys[].layer`: a layer id"))?;
+            let prop = k.get("prop").and_then(Value::as_u64).ok_or_else(|| bad(cmd, "`keys[].prop`: a property uid"))?;
+            let time = super::tick_of(k.get("time").unwrap_or(&Value::Null)).map_err(|why| bad(cmd, format!("`keys[].time`: {why}")))?;
+            Ok(KeyRef { layer: LayerId(layer), prop, time })
+        })
+        .collect()
 }
 
 /// Edit ▸ Label on keyframes: colour the selected (or given) keyframes (label names as renamed
@@ -32,7 +39,7 @@ fn keys_p(s: &Session, p: &Value) -> Vec<KeyRef> {
 pub(crate) fn label_keys(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_p(p, "label").unwrap_or("Red");
     let idx = label_index(s, name).ok_or_else(|| bad("edit.label", format!("unknown label `{name}`")))?;
-    let keys = keys_p(s, p);
+    let keys = keys_p(s, p, "edit.label")?;
     if keys.is_empty() {
         return Err(bad("edit.label", "select keyframes first"));
     }

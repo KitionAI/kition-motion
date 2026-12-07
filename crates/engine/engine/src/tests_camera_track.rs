@@ -84,7 +84,7 @@ fn deferred_camera_analysis_refuses_changed_input() {
         s.execute("track.camera", json!({"layer": clip.0, "wait": false})).unwrap();
         assert!(s.camera_job.is_some());
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "start": 0.2})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }
@@ -221,7 +221,7 @@ fn track_camera_solves_and_creates_layers_on_the_plane() {
 
     // Pick floor points on frame 12 (their 3D positions lie on y = 1.5 in the true scene: the
     // ones seen below the horizon at the bottom of the frame).
-    s.execute("time.set", json!({"time": frame_time(12).seconds()})).unwrap();
+    s.execute("time.set", json!({"time": frame_time(12).0})).unwrap();
     let pts = s.execute("camera.points", json!({})).unwrap();
     let list = pts["points"].as_array().unwrap();
     assert!(list.len() > 30, "{}", list.len());

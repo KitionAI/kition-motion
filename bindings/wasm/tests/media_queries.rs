@@ -7,13 +7,18 @@ use std::path::Path;
 use kition_kit::KitDocument;
 use kition_motion_engine::track::roto::rle::base64_decode;
 use kition_motion_kit::MotionDocument;
+use kition_motion_time::Tick;
 use serde_json::{Value, json};
+
+/// Ticks in a second (`kdm.Tick`): the times the media commands take and answer.
+const SECOND: i64 = 254_016_000_000;
 
 fn movie(root: &Path, format: &str, filename: &str, seconds: f64) -> usize {
     let mut doc = MotionDocument::create("source.kmotion", 64, 48).unwrap();
-    doc.execute("comp.settings", json!({"frameRate": 12, "duration": seconds})).unwrap();
+    doc.execute("comp.settings", json!({"frameRate": 12, "duration": {"seconds": seconds}})).unwrap();
     let solid = doc.execute("layer.newSolid", json!({"name": "White", "color": "#ffffff"})).unwrap();
-    doc.execute("layer.timing", json!({"layers":[solid["layer"]], "start":0,"in":seconds / 2.,"out":seconds})).unwrap();
+    doc.execute("layer.timing", json!({"layers":[solid["layer"]], "startTime":0,"inPoint":{"seconds":seconds / 2.},"outPoint":{"seconds":seconds}}))
+        .unwrap();
     let score = doc.execute("layer.newNull", json!({"name":"Score"})).unwrap();
     doc.execute("effect.apply", json!({"layers":[score["layer"]],"effect":"ec.audio.score","params":{"bpm":120,"length":seconds}})).unwrap();
     doc.execute("renderQueue.add", json!({"format":format,"output":filename})).unwrap();
@@ -52,15 +57,15 @@ fn probes_encodings_and_reads_source_frames_and_audio_without_editing_the_docume
         assert_eq!(probe["video"]["height"], 48);
         assert_eq!(probe["video"]["frameRate"], 12.);
         assert_eq!(probe["video"]["frames"], (seconds * 12.) as u64);
-        assert!((probe["duration"].as_f64().unwrap() - seconds).abs() < 0.03);
+        assert!((probe["duration"].as_i64().unwrap() as f64 / 254_016_000_000.0 - seconds).abs() < 0.03);
         // These source times straddle a single frame boundary and arrive out of order.
         let t = seconds / 2.;
-        let sheet = doc.execute("media.contactSheet", json!({"file":file,"width":64,"times":[t,t-0.0001]})).unwrap();
+        let sheet = doc.execute("media.contactSheet", json!({"file":file,"width":64,"times":[{"seconds":t},{"seconds":t-0.0001}]})).unwrap();
         let img = image::load_from_memory(&bytes(&sheet, "png")).unwrap().to_rgba8();
         assert_eq!(img.dimensions(), (128, 48));
         assert!(img.get_pixel(32, 24)[0] > 220, "{codec}");
         assert!(img.get_pixel(96, 24)[0] < 25, "{codec}");
-        assert_eq!(sheet["times"], json!([t, t - 0.0001]));
+        assert_eq!(sheet["times"], json!([Tick::from_seconds_f64(t).0, Tick::from_seconds_f64(t - 0.0001).0]));
         let grab = doc.execute("media.contactSheet", json!({"file":file,"count":1,"columns":1,"width":64})).unwrap();
         assert_eq!(grab["width"], 64);
         assert_eq!(grab["height"], 48);
@@ -93,11 +98,13 @@ fn probes_encodings_and_reads_source_frames_and_audio_without_editing_the_docume
     assert!((onset.len() as f64 / sound["onsetRate"].as_f64().unwrap() - 8.).abs() < 0.04);
     assert!(onset.iter().any(|x| x.as_f64().unwrap() > 0.5));
     let cuts = doc.execute("media.cutsOnBeat", input.clone()).unwrap();
-    assert_eq!(cuts["cuts"], json!([4.]));
-    assert_eq!(cuts["blackSpans"], json!([[0., 4.]]));
-    assert!(cuts["medianOffsetMs"].as_f64().unwrap() < 85., "{cuts}");
+    assert_eq!(cuts["cuts"], json!([4 * SECOND]));
+    assert_eq!(cuts["blackSpans"], json!([[0, 4 * SECOND]]));
+    assert!(cuts["medianOffset"].as_i64().unwrap() < 85 * SECOND / 1000, "{cuts}");
     assert_eq!(cuts["onBeat"], 1.);
-    let wav = doc.execute("media.decodeAudio", json!({"file":"score.mp4","from":1.125,"to":2.625,"channels":2,"sampleRate":16000})).unwrap();
+    let wav = doc
+        .execute("media.decodeAudio", json!({"file":"score.mp4","start":{"seconds":1.125},"end":{"seconds":2.625},"channels":2,"sampleRate":16000}))
+        .unwrap();
     assert_eq!(wav["frames"], 24000);
     let data = bytes(&wav, "data");
     assert_eq!(data.len(), 44 + 24_000 * 4);
@@ -107,11 +114,16 @@ fn probes_encodings_and_reads_source_frames_and_audio_without_editing_the_docume
     assert!(wav_info["video"].is_null());
     assert_eq!(wav_info["audio"][0]["sampleRate"], 16000);
     assert_eq!(wav_info["audio"][0]["channels"], 2);
-    assert_eq!(wav_info["duration"], 1.5);
+    assert_eq!(wav_info["duration"], 381_024_000_000_i64);
     let mono = doc.execute("media.decodeAudio", json!({"file":"decoded.wav"})).unwrap();
     assert_eq!(mono["sampleRate"], 22050);
     assert_eq!(mono["channels"], 1);
-    for params in [json!({"times":[0.0,"bad"]}), json!({"times":[9]}), json!({"count":64,"width":1920}), json!({"from":4,"to":2})] {
+    for params in [
+        json!({"times":[{"seconds":0.0},"bad"]}),
+        json!({"times":[{"seconds":9}]}),
+        json!({"count":64,"width":1920}),
+        json!({"start":{"seconds":4},"end":{"seconds":2}}),
+    ] {
         let mut params = params;
         params["file"] = json!("score.mp4");
         assert!(doc.execute("media.contactSheet", params).is_err());

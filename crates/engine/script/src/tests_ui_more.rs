@@ -156,7 +156,7 @@ r.concat([c.motionGraphicsTemplateName, c.motionGraphicsTemplateControllerCount,
 #[test]
 fn graphics_templates_scripting_hooks() {
     let mut s = session();
-    s.execute("comp.new", json!({"name": "Card", "width": 64, "height": 64, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Card", "width": 64, "height": 64, "duration": { "seconds": 1 }})).unwrap();
     s.execute("layer.newText", json!({"text": "Hi"})).unwrap();
     let o = run_code(&mut s, MOGRT, "mogrt.jsx");
     assert!(o.error.is_none(), "{:?} {:?}", o.error, o.output);
@@ -164,7 +164,7 @@ fn graphics_templates_scripting_hooks() {
     let cid = s.active_comp_id().unwrap();
     assert_eq!(s.project.comp(cid).unwrap().graphics_template.as_ref().unwrap().name, "Lower Third");
     // Another comp can't take this comp's properties.
-    s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64, "duration": { "seconds": 1 }})).unwrap();
     let code = "var card = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === 'Card') card = app.project.item(i); var o = app.project.activeItem; var p = card.layer(1).property('ADBE Transform Group').property('ADBE Position'); [p.canAddToMotionGraphicsTemplate(o), p.canAddToMotionGraphicsTemplate(card)].join('|')";
     let o = run_code(&mut s, code, "x.jsx");
     assert_eq!(o.result, json!("false|true"), "{:?}", o.error);
@@ -188,7 +188,7 @@ fn graphics_templates_scripting_hooks() {
 #[test]
 fn create_nulls_from_paths_expressions_evaluate() {
     let mut s = session();
-    s.execute("comp.new", json!({"name": "Paths", "width": 100, "height": 80, "frameRate": 10, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Paths", "width": 100, "height": 80, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
     let l = s.execute("layer.newSolid", json!({"name": "Plate", "color": "#808080", "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
     s.execute("mask.new", json!({"layer": l, "vertices": [[0, 0], [40, 0], [40, 40], [0, 40]], "closed": true})).unwrap();
     s.execute("path.nullsFollowPoints", json!({"layer": l})).unwrap();
@@ -237,7 +237,7 @@ fn near(a: [f64; 2], b: [f64; 2]) -> bool {
 #[test]
 fn puppet_pin_rigs_follow_and_lead_with_live_expressions() {
     let mut s = session();
-    s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": 2, "frameRate": 30})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": { "seconds": 2 }, "frameRate": 30})).unwrap();
     let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": [0, 0, 1]})).unwrap()["layer"].as_u64().unwrap();
     s.execute("puppet.addPin", json!({"layer": id, "position": [10, 30]})).unwrap();
     s.execute("puppet.addPin", json!({"layer": id, "position": [90, 30]})).unwrap();
@@ -262,16 +262,17 @@ fn puppet_pin_rigs_follow_and_lead_with_live_expressions() {
 #[test]
 fn puppet_follow_through_delays_the_leaders_motion() {
     let mut s = session();
-    s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": 2, "frameRate": 30})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": { "seconds": 2 }, "frameRate": 30})).unwrap();
     let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": [0, 0, 1]})).unwrap()["layer"].as_u64().unwrap();
     let lead = s.execute("puppet.addPin", json!({"layer": id, "position": [10, 30]})).unwrap()["pin"].clone();
     s.execute("puppet.addPin", json!({"layer": id, "position": [50, 30]})).unwrap();
     s.execute("puppet.addPin", json!({"layer": id, "position": [90, 30]})).unwrap();
     // The leader drops 20 px between 0 and 0.5 s.
-    s.execute("puppet.movePin", json!({"layer": id, "pin": lead, "position": [10, 50], "time": 0.5})).unwrap();
-    s.execute("puppet.follow", json!({"layer": id, "leader": "Puppet Pin 1", "pins": ["Puppet Pin 2", "Puppet Pin 3"], "delay": 0.2})).unwrap();
+    s.execute("puppet.movePin", json!({"layer": id, "pin": lead, "position": [10, 50], "time": { "seconds": 0.5 }})).unwrap();
+    s.execute("puppet.follow", json!({"layer": id, "leader": "Puppet Pin 1", "pins": ["Puppet Pin 2", "Puppet Pin 3"], "delay": { "seconds": 0.2 }}))
+        .unwrap();
     let y = |s: &mut Session, pin: usize, t: f64| {
-        let info = s.execute("puppet.info", json!({"layer": id, "time": t})).unwrap();
+        let info = s.execute("puppet.info", json!({"layer": id, "time": { "seconds": t }})).unwrap();
         info["meshes"][0]["pins"][pin]["position"][1].as_f64().unwrap()
     };
     // At rest before anything moves; pin 2 trails 0.2 s and pin 3 (farther) 0.4 s.

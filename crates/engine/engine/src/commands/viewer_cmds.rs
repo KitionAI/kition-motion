@@ -162,7 +162,7 @@ fn take_snapshot(s: &mut Session, p: &Value) -> Result<Value> {
     let (w, h) = (img.width, img.height);
     s.snapshot = Some(Snapshot { comp: cid, time: t, scale, image: std::sync::Arc::new(img) });
     s.events.push(crate::Event::ProjectChanged { revision: s.revision });
-    Ok(json!({"width": w, "height": h, "time": t.seconds()}))
+    Ok(json!({"width": w, "height": h, "time": t.0}))
 }
 
 fn has_snapshot(s: &Session) -> std::result::Result<(), String> {

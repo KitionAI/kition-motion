@@ -4,6 +4,7 @@ import { Button, Checkbox, Dialog, Field, IconButton, Panel, Select, TextInput, 
 import { presetFolder } from './dialogs'
 import { cancelJob, sequenceName, startJob, stepJob, takeFiles, type ExportParams, type ExportReport } from './exportJob'
 import { parseAnswer, type ProjectItem, type ProjectSummary } from './footage'
+import { secondsOf, ticks } from './ticks'
 import { CATALOGS, counted } from './strings'
 import { failed, failedReason } from './errors'
 
@@ -70,6 +71,7 @@ export type QueueItem = {
   height?: number
   frames?: number
   frameRate?: number
+  /** In ticks, as the engine answers every time. */
   span?: { kind: 'workArea' | 'comp' | 'custom'; start: number; end: number }
   settings?: { resolution?: number }
   output?: { format?: string; output?: string; channels?: string; resize?: { enabled?: boolean; width?: number; height?: number } }
@@ -125,7 +127,7 @@ export const fileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, '_').tr
 function renderParams(settings: JobSettings) {
   return {
     timeSpan: settings.span,
-    ...(settings.span === 'custom' ? { start: settings.start, end: settings.end } : {}),
+    ...(settings.span === 'custom' ? { start: ticks(settings.start), end: ticks(settings.end) } : {}),
     resolution: settings.size === 'custom' ? 'full' : settings.size,
     frameRate: settings.frameRate,
   }
@@ -151,7 +153,7 @@ function exportParams(settings: JobSettings): ExportParams {
   const pictures = settings.format !== 'wav'
   return {
     format: extension,
-    timeSpan: settings.span === 'custom' ? { start: settings.start, end: settings.end } : settings.span,
+    timeSpan: settings.span === 'custom' ? { start: ticks(settings.start), end: ticks(settings.end) } : settings.span,
     ...(pictures && settings.size === 'custom' ? { width: settings.width, height: settings.height } : {}),
     ...(pictures && settings.size !== 'custom' && settings.size !== 'full' ? { scale: SCALES[settings.size] } : {}),
     ...(pictures && settings.frameRate !== null ? { fps: settings.frameRate } : {}),
@@ -182,8 +184,8 @@ function settingsOf(item: QueueItem): JobSettings {
   return {
     format: formatOf(item)?.id ?? 'h264',
     span: item.span?.kind ?? 'workArea',
-    start: item.span?.start ?? 0,
-    end: item.span?.end ?? 1,
+    start: secondsOf(item.span?.start),
+    end: secondsOf(item.span?.end, 1),
     size,
     width: resize?.width ?? item.width ?? 1920,
     height: resize?.height ?? item.height ?? 1080,
@@ -535,7 +537,7 @@ export function RenderQueuePanel({ queue, onClose }: { queue: RenderQueueRuns; o
                 {t('queue.into', { folder: folder ? `${folder}/` : t('queue.projectFolder') })}
               </div>
               <div className="motion-queue-detail kui-muted" data-testid={`motion-queue-item-${item.id}-detail`}>
-                {[folder ? `${folder}/${file}` : file, format ? t(`export.format.${format.id}`) : t('queue.unsupported', { format: item.output?.format ?? '' }), item.width && item.height ? `${item.width} × ${item.height}` : '', item.frameRate ? t('queue.fps', { fps: Math.round(item.frameRate * 100) / 100 }) : '', item.span ? t(`queue.span.${item.span.kind}`, { start: Math.round(item.span.start * 100) / 100, end: Math.round(item.span.end * 100) / 100 }) : '']
+                {[folder ? `${folder}/${file}` : file, format ? t(`export.format.${format.id}`) : t('queue.unsupported', { format: item.output?.format ?? '' }), item.width && item.height ? `${item.width} × ${item.height}` : '', item.frameRate ? t('queue.fps', { fps: Math.round(item.frameRate * 100) / 100 }) : '', item.span ? t(`queue.span.${item.span.kind}`, { start: Math.round(secondsOf(item.span.start) * 100) / 100, end: Math.round(secondsOf(item.span.end) * 100) / 100 }) : '']
                   .filter(Boolean)
                   .join(' · ')}
               </div>

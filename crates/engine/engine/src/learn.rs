@@ -85,7 +85,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("menu.Composition"),
                     accepts: &["comp.new"],
                     when: Value::Null,
-                    show: vec![("comp.new", json!({"name": "Title Animation", "width": 1920, "height": 1080, "duration": 5}))],
+                    show: vec![("comp.new", json!({"name": "Title Animation", "width": 1920, "height": 1080, "duration": {"seconds": 5}}))],
                 }),
                 step(S {
                     title: "Type a title",
@@ -112,7 +112,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("timeline.ruler"),
                     accepts: &["time.set", "time.step", "time.go"],
                     when: Value::Null,
-                    show: vec![("time.set", json!({"time": 1.0}))],
+                    show: vec![("time.set", json!({"time": {"seconds": 1.0}}))],
                 }),
                 step(S {
                     title: "Set the end position",
@@ -136,7 +136,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("panel.Preview"),
                     accepts: &["playback.toggle"],
                     when: Value::Null,
-                    show: vec![("time.set", json!({"time": 0.0})), ("playback.toggle", json!({}))],
+                    show: vec![("time.set", json!({"time": 0})), ("playback.toggle", json!({}))],
                 }),
             ],
         },
@@ -160,7 +160,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("timeline.layer.*.row"),
                     accepts: &["layer.select"],
                     when: Value::Null,
-                    show: vec![("layer.select", json!({"layers": ["Lower Third"]})), ("time.set", json!({"time": 5.5}))],
+                    show: vec![("layer.select", json!({"layers": ["Lower Third"]})), ("time.set", json!({"time": {"seconds": 5.5}}))],
                 }),
                 step(S {
                     title: "Add a track point",
@@ -176,7 +176,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("tracker.analyze.forward"),
                     accepts: &["track.analyze"],
                     when: Value::Null,
-                    show: vec![("track.analyze", json!({"direction": "forward", "end": 6.0, "wait": true}))],
+                    show: vec![("track.analyze", json!({"direction": "forward", "end": {"seconds": 6.0}, "wait": true}))],
                 }),
                 step(S {
                     title: "Make a null to carry the motion",
@@ -224,7 +224,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("menu.Composition"),
                     accepts: &["comp.new"],
                     when: Value::Null,
-                    show: vec![("comp.new", json!({"name": "3D Scene", "width": 1920, "height": 1080, "duration": 5}))],
+                    show: vec![("comp.new", json!({"name": "3D Scene", "width": 1920, "height": 1080, "duration": {"seconds": 5}}))],
                 }),
                 step(S {
                     title: "Add a floor",

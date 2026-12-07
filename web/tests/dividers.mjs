@@ -121,10 +121,10 @@ try {
   const before = (await h.layers()).map((layer) => layer.id)
   await h.setUp([
     { command: 'layer.newSolid', params: { name: 'Keys', color: '#2a6fdb', width: 200, height: 200 } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: 0.2, value: [500, 300] } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: 0.8, value: [700, 300] } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: 2, value: 100 } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: 2.6, value: 20 } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 0.2 }, value: [500, 300] } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 0.8 }, value: [700, 300] } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: { seconds: 2 }, value: 100 } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: { seconds: 2.6 }, value: 20 } },
   ])
   await h.until(async () => (await h.layers()).some((layer) => !before.includes(layer.id)))
   const solid = (await h.layers()).find((layer) => !before.includes(layer.id)).id
@@ -150,8 +150,8 @@ try {
   // Elsewhere: a click in the viewer on another layer fits its keys, not the ones shown before.
   await h.setUp([
     { command: 'layer.newSolid', params: { name: 'Late', color: '#f2c14e', width: 160, height: 160 } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: 1.6, value: [900, 420] } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: 1.9, value: [960, 420] } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 1.6 }, value: [900, 420] } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 1.9 }, value: [960, 420] } },
   ])
   await h.until(async () => (await h.layers()).some((layer) => layer.name === 'Late'))
   const late = (await h.layers()).find((layer) => layer.name === 'Late').id
@@ -316,7 +316,7 @@ try {
   // still say why when chosen; once they can run they look like any other row.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 2, value: [700, 400] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 2 }, value: [700, 400] } },
   ])
   await rowName(SHAPE).click()
   await h.until(async () => (await h.layers()).filter((layer) => layer.selected).map((layer) => layer.id).join() === String(SHAPE))

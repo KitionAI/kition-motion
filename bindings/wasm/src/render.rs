@@ -37,8 +37,6 @@ const MAX_FRAMES: u64 = 12;
 const WHOLE_FRAMES: u64 = 6;
 /// Black pixels between a contact sheet's frames.
 const GAP: u32 = 2;
-/// Seconds an agent may name (well beyond any composition, well within a tick count).
-const MAX_SECONDS: f64 = 1.0e7;
 /// The most layers a refusal lists.
 const LISTED_LAYERS: usize = 20;
 
@@ -47,9 +45,9 @@ pub fn command() -> KitCommand {
     KitCommand {
         id: RENDER.to_owned(),
         title: "Render Preview".to_owned(),
-        description: "Renders what the Composition viewer shows of a composition at a time, as a PNG, without moving the current time or opening the comp: `target.time` (seconds from the start of the comp, comp time) for one frame, or `target.range` [from, to] with `target.frames` (2 to 12) for a contact sheet of frames laid out in a grid, each labelled with its time. `target.comp` names the comp by its item id; without it, the project's main comp (the only one no other comp uses as a layer). Without a target it answers a contact sheet of the whole comp. Changes nothing.".to_owned(),
+        description: "Renders what the Composition viewer shows of a composition at a time, as a PNG, without moving the current time or opening the comp: `target.time` (comp time: ticks, 254016000000 a second, or {\"seconds\": x}) for one frame, or `target.range` [start, end] (comp times) with `target.frames` (2 to 12) for a contact sheet of frames laid out in a grid, each labelled with its time. `target.comp` names the comp by its item id; without it, the project's main comp (the only one no other comp uses as a layer). Without a target it answers a contact sheet of the whole comp. Changes nothing.".to_owned(),
         params: Some(
-            "{target?: {time?: seconds, comp?: item id, range?: [from, to] seconds, frames?: 2-12, path?: \"comp:<id>[/layer:<id>]\"}, scale?: >0-2 (default 1), maxSize?: 16-4096 (default 1024)} → {png (base64), mimeType, width, height, scale, comp, frames: [{time, frame, label}], columns, rows}".to_owned(),
+            "{target?: {time?: ticks|{seconds}, comp?: item id, range?: [start, end] (ticks|{seconds}), frames?: 2-12, path?: \"comp:<id>[/layer:<id>]\"}, scale?: >0-2 (default 1), maxSize?: 16-4096 (default 1024)} → {png (base64), mimeType, width, height, scale, comp, frames: [{time, frame, label}], columns, rows}".to_owned(),
         ),
         schema: Some(json!({
             "target": {
@@ -57,9 +55,9 @@ pub fn command() -> KitCommand {
                 "additionalProperties": false,
                 "description": "What to show. `time` alone shows one frame; `range` with `frames` a contact sheet; neither, the whole comp as a contact sheet.",
                 "properties": {
-                    "time": { "type": "number", "description": "Seconds from the start of the comp (comp time, 0 at its first frame), from 0 to before its end. The frame showing at that time is drawn." },
+                    "time": { "oneOf": [{ "type": "integer", "description": "ticks, 254016000000 a second" }, { "type": "object", "properties": { "seconds": { "type": "number" } }, "required": ["seconds"] }], "unit": "tick", "description": "Comp time (kdm.Tick: ticks from the start of the comp, or {\"seconds\": x}), from 0 to before its end. The frame showing at that time is drawn." },
                     "comp": { "type": "integer", "description": "The composition's item id (`comp.id` in motion_inspect). Needed when the project has several comps that no other comp uses." },
-                    "range": { "type": "array", "items": { "type": "number" }, "description": "[from, to]: seconds from the start of the comp, from < to, within it. The frames are spread evenly from `from` to `to`, both included; `to` at the comp's end shows its last frame." },
+                    "range": { "type": "array", "items": { "oneOf": [{ "type": "integer", "description": "ticks" }, { "type": "object", "properties": { "seconds": { "type": "number" } }, "required": ["seconds"] }], "unit": "tick" }, "description": "[start, end]: comp times (ticks, or {\"seconds\": x}), start < end, within the comp. The frames are spread evenly from `start` to `end`, both included; `end` at the comp's end shows its last frame." },
                     "frames": { "type": "integer", "description": "How many frames the contact sheet of `range` shows, 2 to 12 (default 6)." },
                     "path": { "type": "string", "description": "A diagnostic's target: `comp:<id>` (or `item:<id>`) names the comp, `comp:<id>/layer:<id>` shows the middle of that layer's time in the comp unless `time` or `range` is given." },
                 },
@@ -77,7 +75,7 @@ pub fn command() -> KitCommand {
                 "height": { "type": "integer", "required": true },
                 "scale": { "type": "number", "required": true, "description": "The scale each frame was drawn at, after `maxSize`." },
                 "comp": { "type": "integer", "required": true, "description": "The composition drawn." },
-                "frames": { "type": "array", "required": true, "items": { "type": "json" }, "description": "Each frame drawn, in reading order: {time (comp seconds at the frame's start), frame (counted from 0), label}." },
+                "frames": { "type": "array", "required": true, "items": { "type": "json" }, "description": "Each frame drawn, in reading order: {time (comp time at the frame's start, in ticks), frame (counted from 0), label}." },
                 "columns": { "type": "integer", "required": true },
                 "rows": { "type": "integer", "required": true },
             },
@@ -158,11 +156,10 @@ fn main_comp(project: &Project) -> Result<ItemId, String> {
     }
 }
 
-fn number(value: &Value, path: &str, what: &str) -> Result<f64, String> {
-    value
-        .as_f64()
-        .filter(|n| n.is_finite() && n.abs() <= MAX_SECONDS)
-        .ok_or_else(|| wrong(path, format!("`{}` is {value}: {what}", path.trim_start_matches('/').replace('/', ".")), what))
+/// A time a call gives (`kdm.Tick`: ticks, or `{"seconds": x}`).
+fn tick_at(value: &Value, path: &str, what: &str) -> Result<Tick, String> {
+    Tick::from_param(value)
+        .map_err(|why| wrong(path, format!("`{}` is {value}: {why}; {what}", path.trim_start_matches('/').replace('/', ".")), what))
 }
 
 fn whole(value: &Value, path: &str, what: &str) -> Result<u64, String> {
@@ -206,20 +203,23 @@ fn last_tick(comp: &Comp) -> Tick {
     Tick((comp.duration.0 - 1).max(0))
 }
 
-/// `given` seconds as a time of comp `id`, from 0 to before its end.
-fn time_on(comp: &Comp, id: ItemId, name: &str, given: f64, path: &str) -> Result<Tick, String> {
-    let t = Tick::from_seconds_f64(given);
+/// `t` as a time of comp `id`, from 0 to before its end.
+fn time_on(comp: &Comp, id: ItemId, name: &str, t: Tick, path: &str) -> Result<Tick, String> {
     if t >= Tick::ZERO && t < comp.duration {
         return Ok(t);
     }
     let last = comp.frame_rate.snap(last_tick(comp));
     let message = format!(
-        "{given} s is outside comp {} \"{name}\", which runs from 0 to {} s: pass a time from 0 to {} s (where its last frame starts), in comp seconds",
+        "{} ticks ({} s) is outside comp {} \"{name}\", which runs from 0 to {} ticks ({} s): pass a time from 0 to {} ticks ({} s, where its last frame starts)",
+        t.0,
+        seconds(t),
         id.0,
+        comp.duration.0,
         seconds(comp.duration),
+        last.0,
         seconds(last)
     );
-    Err(wrong(path, message, "seconds from the start of the comp"))
+    Err(wrong(path, message, "a comp time in ticks, or {\"seconds\": x}"))
 }
 
 /// `n` times spread evenly from `from` to `to`, both included; a time at the comp's end is its
@@ -328,29 +328,31 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         ));
     }
     if frames.is_some() && range.is_none() {
-        return Err(wrong("/target/frames", "`frames` counts the frames of a `range`: give `range` [from, to] too".to_owned(), "range"));
+        return Err(wrong("/target/frames", "`frames` counts the frames of a `range`: give `range` [start, end] too".to_owned(), "range"));
     }
     if let Some(time) = time {
-        let t = time_on(comp, id, name, number(time, "/target/time", "seconds from the start of the comp")?, "/target/time")?;
+        let t = time_on(comp, id, name, tick_at(time, "/target/time", "a comp time in ticks, or {\"seconds\": x}")?, "/target/time")?;
         return Ok(View { comp: id, times: vec![t], sheet: false });
     }
     if let Some(range) = range {
         let ends = range.as_array().filter(|ends| ends.len() == 2).ok_or_else(|| {
-            wrong("/target/range", format!("`target.range` is {range}: [from, to] in seconds from the start of the comp"), "[from, to]")
+            wrong("/target/range", format!("`target.range` is {range}: [start, end], comp times in ticks or {{\"seconds\": x}}"), "[start, end]")
         })?;
-        let from = number(&ends[0], "/target/range", "[from, to] in seconds")?;
-        let to = number(&ends[1], "/target/range", "[from, to] in seconds")?;
-        let (a, b) = (Tick::from_seconds_f64(from), Tick::from_seconds_f64(to));
+        let a = tick_at(&ends[0], "/target/range", "[start, end], comp times in ticks or {\"seconds\": x}")?;
+        let b = tick_at(&ends[1], "/target/range", "[start, end], comp times in ticks or {\"seconds\": x}")?;
         if !(a >= Tick::ZERO && a < b && b <= comp.duration) {
             return Err(wrong(
                 "/target/range",
                 format!(
-                    "`target.range` [{from}, {to}] is not a span of comp {} \"{name}\", which runs from 0 to {} s: pass 0 <= from < to <= {}, in comp seconds",
+                    "`target.range` [{}, {}] is not a span of comp {} \"{name}\", which runs from 0 to {} ticks ({} s): pass 0 <= start < end <= {} ticks",
+                    a.0,
+                    b.0,
                     id.0,
+                    comp.duration.0,
                     seconds(comp.duration),
-                    seconds(comp.duration)
+                    comp.duration.0
                 ),
-                "[from, to] within the comp",
+                "[start, end] within the comp",
             ));
         }
         let n = match frames {
@@ -443,7 +445,7 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
         .iter()
         .map(|t| {
             let at = rate.snap(*t);
-            json!({ "time": at.seconds(), "frame": rate.frame_at(at), "label": format!("{} s", seconds(at)) })
+            json!({ "time": at.0, "frame": rate.frame_at(at), "label": format!("{} s", seconds(at)) })
         })
         .collect();
     let (rgba, width, height) = if view.sheet {

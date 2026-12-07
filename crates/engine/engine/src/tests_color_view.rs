@@ -13,7 +13,7 @@ use crate::viewer::{DisplayColor, SimProfile, Simulation};
 
 fn session() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 48, "frameRate": 24, "duration": 10})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 48, "frameRate": 24, "duration": {"seconds": 10}})).unwrap();
     s
 }
 

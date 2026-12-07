@@ -54,8 +54,9 @@ fn item_index(s: &Session, p: &Value, cmd: &str) -> Result<usize> {
     Err(bad(cmd, "pass `item` (id) or `index` (1-based)"))
 }
 
-fn time_p(p: &Value, k: &str) -> Option<Tick> {
-    f_p(p, k).map(Tick::from_seconds_f64)
+/// A time span parameter (comp time; ticks or `{"seconds": x}`).
+fn time_p(p: &Value, k: &str, cmd: &str) -> Result<Option<Tick>> {
+    super::tick_p(p, k, cmd)
 }
 
 /// Parse an enum parameter.
@@ -100,8 +101,8 @@ fn apply_settings(rs: &mut RenderSettings, templates: &RenderTemplates, p: &Valu
         }
         _ => {}
     }
-    let (start, mut end) = (time_p(p, "start"), time_p(p, "end"));
-    if let Some(d) = time_p(p, "duration") {
+    let (start, mut end) = (time_p(p, "start", cmd)?, time_p(p, "end", cmd)?);
+    if let Some(d) = time_p(p, "duration", cmd)? {
         // Time Span ▸ Custom ▸ Duration: from the given (or current custom) start.
         let a = start.unwrap_or(match rs.time_span {
             TimeSpan::Custom { start, .. } => start,
@@ -119,7 +120,7 @@ fn apply_settings(rs: &mut RenderSettings, templates: &RenderTemplates, p: &Valu
     } else if start.is_some() || end.is_some() {
         let (a, b) = match rs.time_span {
             TimeSpan::Custom { start, end } => (start, end),
-            _ => (Tick::ZERO, Tick(i64::MAX / 4)),
+            _ => (Tick::ZERO, Tick::MAX),
         };
         rs.time_span = TimeSpan::Custom { start: start.unwrap_or(a), end: end.unwrap_or(b) };
     }
@@ -517,7 +518,7 @@ fn item_json(s: &Session, it: &RenderQueueItem, index: usize) -> Value {
         o.insert("width".into(), json!(w));
         o.insert("height".into(), json!(h));
         o.insert("frames".into(), json!(frames));
-        // The stretch rendered and its frame rate, in seconds and frames per second.
+        // The stretch rendered (comp time, ticks) and its frame rate in frames per second.
         if let Some(c) = comp {
             let (a, b) = it.settings.span(c);
             let kind = match it.settings.time_span {
@@ -525,7 +526,7 @@ fn item_json(s: &Session, it: &RenderQueueItem, index: usize) -> Value {
                 TimeSpan::LengthOfComp => "comp",
                 TimeSpan::Custom { .. } => "custom",
             };
-            o.insert("span".into(), json!({"kind": kind, "start": a.seconds(), "end": b.seconds()}));
+            o.insert("span".into(), json!({"kind": kind, "start": a.0, "end": b.0}));
             o.insert("frameRate".into(), json!(it.settings.rate(c).as_f64()));
         }
     }
@@ -1065,7 +1066,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add to Render Queue",
             ["Composition"],
             Some("Cmd+M"),
-            "{comp?: id|name, export?: file.export parameters, template?: Render Settings template, format?: h264|hevc|av1|prores|webm|png|jpeg|tiff|exr|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: s, end?: s, duration?: s, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
+            "{comp?: id|name, export?: file.export parameters, template?: Render Settings template, format?: h264|hevc|av1|prores|webm|png|jpeg|tiff|exr|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
             can_add,
             add
         ),
@@ -1076,7 +1077,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Settings...",
             [],
             None,
-            "{item?|index?, template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: current|8|16|32, frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: s, end?: s, duration?: s, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
+            "{item?|index?, template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: current|8|16|32, frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
             has_items,
             set_render_settings
         ),

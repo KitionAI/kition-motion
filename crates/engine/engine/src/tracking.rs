@@ -136,8 +136,8 @@ pub struct TrackProgress {
     /// Stopped by "If Confidence is Below … ▸ Stop Tracking".
     pub low_confidence_stop: bool,
     pub error: Option<String>,
-    /// Comp time (seconds) of the last analysed frame.
-    pub time: f64,
+    /// Comp time (ticks) of the last analysed frame.
+    pub time: Tick,
 }
 
 /// One analysed frame.
@@ -304,7 +304,7 @@ pub(crate) async fn run_work(w: Work, shared: &TrackShared) {
         s.done = k as u64;
         s.elapsed = t0.elapsed().as_secs_f64();
         s.fps = if s.elapsed > 0.0 { k as f64 / s.elapsed } else { 0.0 };
-        s.time = w.times[k].seconds();
+        s.time = w.times[k];
         crate::offload::report(s.done, s.total);
     }
     let mut s = lock(&shared.state);

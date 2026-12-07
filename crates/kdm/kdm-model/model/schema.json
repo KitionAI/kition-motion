@@ -141,9 +141,9 @@
       "fields": {
         "id": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "startTime": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
-        "inPoint": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
-        "outPoint": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "startTime": { "kind": "integer", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "inPoint": { "kind": "integer", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "outPoint": { "kind": "integer", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
         "attrs": {
           "kind": "map",
           "entries": {
@@ -317,7 +317,7 @@
       },
       "batchIndependent": true,
       "fields": {
-        "time": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "time": { "kind": "integer", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
         "text": {
           "kind": "text",
           "sample": false,
@@ -332,8 +332,8 @@
       "batchIndependent": true,
       "text": "comment",
       "fields": {
-        "time": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
-        "duration": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "time": { "kind": "integer", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "duration": { "kind": "integer", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
         "comment": { "kind": "text" },
         "label": {
           "kind": "enum",
@@ -408,10 +408,11 @@
           },
           "description": "What a Graphics Templates control drives."
         },
-        "asType": {
+        "controlKind": {
           "kind": "enum",
           "values": ["text", "color", "slider", "checkbox", "point", "angle", "dropdown", "media", "font", "scale"],
-          "optional": true
+          "optional": true,
+          "description": "The kind of control a property is shown as when it is not its own (a Source Text as `font`, a Scale as `scale`); left out: its own."
         },
         "children": { "kind": "list", "of": "Control" }
       }

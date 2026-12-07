@@ -140,15 +140,15 @@ fn build(request: &Value) -> Result<Value, String> {
     if let Some(spec) = request.get("frames").filter(|spec| spec.is_object()) {
         let dir = spec["dir"].as_str().ok_or("frames.dir: a directory")?;
         let seek = spec["seek"].as_str().ok_or("frames.seek: a command")?;
-        // The parameter the seek command takes the time in, in seconds.
-        let param = spec["param"].as_str().unwrap_or("seconds");
+        // The parameter the seek command takes the time in (a time is `{"seconds": x}` or ticks).
+        let param = spec["param"].as_str().unwrap_or("time");
         let (from, to, fps) =
             (spec["from"].as_f64().unwrap_or(0.0), spec["to"].as_f64().ok_or("frames.to: seconds")?, spec["fps"].as_f64().unwrap_or(10.0));
         let max = spec["max"].as_u64().unwrap_or(320) as u32;
         while from + f64::from(frames) / fps < to {
             let seconds = from + f64::from(frames) / fps;
             let mut params = Map::new();
-            params.insert(param.to_owned(), json!(seconds));
+            params.insert(param.to_owned(), json!({ "seconds": seconds }));
             doc.execute(seek, Value::Object(params)).map_err(|error| format!("{seek} {seconds}: {error}"))?;
             render(&doc, max, None, &format!("{dir}/{frames:04}.png"))?;
             frames += 1;

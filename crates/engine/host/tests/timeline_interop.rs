@@ -140,7 +140,7 @@ fn imported_timelines_render_as_edited() {
 fn export_prerenders_and_reimports_the_same_pixels() {
     let red = png("x_red.png", [255, 0, 0]);
     let mut s = kition_motion_host::session();
-    s.execute("comp.new", json!({"name": "Spot", "width": W, "height": H, "frameRate": 25, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Spot", "width": W, "height": H, "frameRate": 25, "duration": { "seconds": 2 }})).unwrap();
     let cid = s.active_comp_id().unwrap();
     let item = s.execute("file.import", json!({"path": [red]})).unwrap()["items"][0].as_u64().unwrap();
     let lr = s.execute("layer.addItem", json!({"item": item})).unwrap()["layer"].as_u64().unwrap();

@@ -28,7 +28,7 @@ fn index_of(states: &[Value], label: &str, nth: usize) -> u64 {
 #[test]
 fn undo_then_new_step_keeps_a_branch() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": {"seconds": 2}})).unwrap();
     solid(&mut s, "A");
     solid(&mut s, "B");
     solid(&mut s, "C");
@@ -84,7 +84,7 @@ fn undo_then_new_step_keeps_a_branch() {
 #[test]
 fn branches_of_branches_and_purge() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": {"seconds": 2}})).unwrap();
     solid(&mut s, "A");
     solid(&mut s, "B");
     s.undo();
@@ -120,7 +120,7 @@ fn branches_of_branches_and_purge() {
 fn undo_levels_trim_branches() {
     let mut s = Session::default();
     s.prefs.general.undo_levels = 3;
-    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": {"seconds": 2}})).unwrap();
     for n in ["A", "B", "C", "D", "E"] {
         solid(&mut s, n);
     }
@@ -141,7 +141,7 @@ fn undo_levels_trim_branches() {
 #[test]
 fn modified_mark_follows_undo_and_no_op_edits_record_nothing() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": {"seconds": 2}})).unwrap();
     solid(&mut s, "A");
     let path = std::env::temp_dir().join(format!("ec-dirty-{}.kmotion", std::process::id()));
     s.execute("file.saveAs", json!({"path": path.to_string_lossy()})).unwrap();
@@ -183,7 +183,7 @@ fn modified_mark_follows_undo_and_no_op_edits_record_nothing() {
 #[test]
 fn a_session_restored_with_unsaved_changes_stays_modified() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "H", "width": 64, "height": 64, "duration": {"seconds": 2}})).unwrap();
     let p = (*s.project).clone();
     // The web app reopens the last visit's project, which had unsaved changes.
     s.replace_project(p, None);
@@ -243,7 +243,7 @@ fn evicted_branch_parent_does_not_discard_other_reachable_branches() {
 #[test]
 fn undoing_a_delete_selects_the_layers_it_brings_back() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "U", "width": 64, "height": 64, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "U", "width": 64, "height": 64, "duration": {"seconds": 2}})).unwrap();
     solid(&mut s, "A");
     solid(&mut s, "B");
     let ids: Vec<_> = s.active_comp().unwrap().layers.iter().map(|l| l.id).collect();

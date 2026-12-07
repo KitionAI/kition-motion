@@ -104,11 +104,11 @@ fn smoother_never_touches_keys_outside_the_selected_span() {
         let ends = |p: &kition_motion_project::Property| {
             p.keys.iter().filter(|k| k.time == first || k.time == last).map(|k| (k.time, k.value.clone())).collect::<Vec<_>>()
         };
-        let select = |s: &mut crate::Session, times: Vec<f64>| {
+        let select = |s: &mut crate::Session, times: Vec<i64>| {
             let picked: Vec<_> = times.into_iter().map(|t| json!({"layer": l, "path": "transform/position", "time": t})).collect();
             s.execute("keyframe.select", json!({"keys": picked})).unwrap();
         };
-        select(&mut s, order.iter().map(|&i| orig.keys[i].time.seconds()).collect());
+        select(&mut s, order.iter().map(|&i| orig.keys[i].time.0).collect());
         s.execute("keyframe.smooth", json!({"tolerance": tolerance})).unwrap();
         let once = prop(&s, l, "transform/position");
         assert_eq!(outside(&once), outside(&orig), "{order:?}: the keyframes outside the span are kept");
@@ -116,7 +116,7 @@ fn smoother_never_touches_keys_outside_the_selected_span() {
         let inside = |p: &kition_motion_project::Property| p.keys.iter().filter(|k| k.time >= first && k.time <= last).count();
         assert!(inside(&once) <= inside(&orig), "{order:?}: no more keys than were there");
         // Again, with the same tolerance, over the same span.
-        select(&mut s, once.keys.iter().filter(|k| k.time >= first && k.time <= last).map(|k| k.time.seconds()).collect());
+        select(&mut s, once.keys.iter().filter(|k| k.time >= first && k.time <= last).map(|k| k.time.0).collect());
         s.execute("keyframe.smooth", json!({"tolerance": tolerance})).unwrap();
         let twice = prop(&s, l, "transform/position");
         assert_eq!(outside(&twice), outside(&orig), "{order:?}: a second run keeps them too");
@@ -221,8 +221,8 @@ fn smoothing_smooth_keys_again_changes_nothing() {
 fn motion_sketch_records_position_keys() {
     let (mut s, l) = setup();
     // 1 s of capture: a straight line from (0,0) to (300,150), sampled every 0.1 s.
-    let pts: Vec<serde_json::Value> = (0..=10).map(|i| json!([i as f64 * 0.1, i as f64 * 30.0, i as f64 * 15.0])).collect();
-    let r = s.execute("motion.sketch", json!({"layer": l, "points": pts, "start": 0.5, "smoothing": 0})).unwrap();
+    let pts: Vec<serde_json::Value> = (0..=10).map(|i| json!([{"seconds": i as f64 * 0.1}, i as f64 * 30.0, i as f64 * 15.0])).collect();
+    let r = s.execute("motion.sketch", json!({"layer": l, "points": pts, "start": {"seconds": 0.5}, "smoothing": 0})).unwrap();
     let p = prop(&s, l, "transform/position");
     assert_eq!(r["keys"], 31);
     assert_eq!(p.keys.len(), 31);
@@ -238,7 +238,7 @@ fn motion_sketch_records_position_keys() {
     assert!(p.keys.len() <= 4, "{}", p.keys.len());
     assert!((p.keys.last().unwrap().time.seconds() - 2.0).abs() < 1e-9);
     // [x, y] points: one per frame.
-    s.execute("motion.sketch", json!({"layer": l, "points": [[0, 0], [10, 0], [20, 0]], "start": 3, "smoothing": 0})).unwrap();
+    s.execute("motion.sketch", json!({"layer": l, "points": [[0, 0], [10, 0], [20, 0]], "start": {"seconds": 3}, "smoothing": 0})).unwrap();
     let p = prop(&s, l, "transform/position");
     let t = s.active_comp().unwrap().frame_rate.tick_of(92);
     assert!(p.keys.iter().any(|k| k.time == t && k.value.as_vec2() == [20.0, 0.0]));

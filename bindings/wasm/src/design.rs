@@ -649,7 +649,7 @@ mod tests {
             ("effect.apply", json!({ "effect": "Gradient Ramp", "layers": [back] })),
             ("effect.apply", json!({ "effect": "CC Vignette", "layers": [back] })),
             ("effect.apply", json!({ "effect": "Add Grain", "layers": [back] })),
-            ("prop.set", json!({ "layer": back, "path": "effects/#1/shape", "value": 1 })),
+            ("prop.set", json!({ "layer": back, "path": "effects/#1/shape", "value": "radialRamp" })),
             ("light.sheen", json!({ "layer": title })),
             ("layer.liftShadow", json!({ "layer": title })),
             ("layer.style.add", json!({ "style": "outerGlow", "layers": [title] })),
@@ -750,7 +750,7 @@ mod tests {
         doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 120 })).unwrap();
         doc.execute("effect.apply", json!({ "effect": "Gradient Ramp", "layers": [back] })).unwrap();
         assert!(codes(&doc.inspect().unwrap()["design"]).contains(&"design.flat-background".to_string()));
-        doc.execute("prop.set", json!({ "layer": back, "path": "effects/#1/shape", "value": 1 })).unwrap();
+        doc.execute("prop.set", json!({ "layer": back, "path": "effects/#1/shape", "value": "radialRamp" })).unwrap();
         assert!(!codes(&doc.inspect().unwrap()["design"]).contains(&"design.flat-background".to_string()));
     }
 
@@ -780,7 +780,7 @@ mod tests {
         let mut doc = MotionDocument::create("designed.kmotion", 1920, 1080).unwrap();
         let back = doc.execute("layer.newSolid", json!({ "name": "Back", "color": "#101828" })).unwrap()["layer"].clone();
         doc.execute("effect.apply", json!({ "effect": "Gradient Ramp", "layers": [back] })).unwrap();
-        doc.execute("prop.set", json!({ "layer": back, "path": "effects/#1/shape", "value": 1 })).unwrap();
+        doc.execute("prop.set", json!({ "layer": back, "path": "effects/#1/shape", "value": "radialRamp" })).unwrap();
         let title = doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 120, "fill": "#ffffff", "style": "Bold" })).unwrap();
         assert!(codes(&title["design"]).is_empty(), "{title}");
         let title = title["layer"].clone();

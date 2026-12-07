@@ -53,7 +53,7 @@ fn find_puppet(s: &Session, cid: ItemId, lid: LayerId) -> Option<Uid> {
 
 fn snapped(s: &Session, cid: ItemId, p: &Value) -> Result<Tick> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    Ok(comp.frame_rate.snap_nearest(super::time_p(s, p, Some(comp))))
+    Ok(comp.frame_rate.snap_nearest(super::time_p(s, p, Some(comp), "puppet")?))
 }
 
 fn layer_time(s: &Session, cid: ItemId, lid: LayerId, t: Tick) -> Result<Tick> {
@@ -409,24 +409,30 @@ fn mesh_opts(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-/// Parse recorded samples `[[t, x, y]…]` (t = seconds since the drag began, effect space).
-fn samples(p: &Value, cmd: &str) -> Result<Vec<(f64, [f64; 2])>> {
+/// Parse recorded samples `[[t, x, y]…]` (t = the time since the drag began, ticks or
+/// `{"seconds": x}`; x, y in effect space).
+fn samples(p: &Value, cmd: &str) -> Result<Vec<(Tick, [f64; 2])>> {
     let arr = p
         .get("samples")
         .and_then(Value::as_array)
-        .ok_or_else(|| bad(cmd, "missing `samples`: [[t, x, y]…] (t = seconds since the drag began, effect space)"))?;
+        .ok_or_else(|| bad(cmd, "missing `samples`: [[t, x, y]…] (t = ticks since the drag began, effect space)"))?;
     let mut rec = Vec::with_capacity(arr.len());
     for (i, v) in arr.iter().enumerate() {
-        let a: Vec<f64> = v.as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
-        if a.len() < 3 || a.iter().any(|x| !x.is_finite()) {
+        let parts = v.as_array().map(Vec::as_slice).unwrap_or_default();
+        let t = parts.first().and_then(|t| super::tick_of(t).ok());
+        let xy: Vec<f64> = parts.iter().skip(1).filter_map(Value::as_f64).collect();
+        let (Some(t), [x, y, ..]) = (t, xy.as_slice()) else {
+            return Err(bad(cmd, format!("sample {i}: expected [t, x, y] with t in ticks or {{\"seconds\": x}}")));
+        };
+        if !x.is_finite() || !y.is_finite() {
             return Err(bad(cmd, format!("sample {i}: expected [t, x, y]")));
         }
-        rec.push((a[0], [a[1], a[2]]));
+        rec.push((t, [*x, *y]));
     }
     if rec.is_empty() {
         return Err(bad(cmd, "need at least one sample"));
     }
-    rec.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rec.sort_by_key(|r| r.0);
     Ok(rec)
 }
 
@@ -440,16 +446,14 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, cmd)?;
     let key = p.get("pin").cloned().ok_or_else(|| bad(cmd, "missing `pin` (uid or name)"))?;
     let uid = pin_uid(s, cid, lid, &key, cmd)?;
-    let rec = samples(p, cmd)?;
+    let ticked = samples(p, cmd)?;
+    let rec: Vec<(f64, [f64; 2])> = ticked.iter().map(|(t, q)| (t.seconds(), *q)).collect();
     // Several selected pins dragged together (`pins`): each follows the drag's displacement from
     // where it is when recording begins; one undo step.
     if let Some(Value::Array(others)) = p.get("pins")
         && !others.is_empty()
     {
-        let start = match p.get("start").and_then(Value::as_f64) {
-            Some(t) => Tick::from_seconds_f64(t),
-            None => s.time_of(cid),
-        };
+        let start = super::tick_p(p, "start", cmd)?.unwrap_or_else(|| s.time_of(cid));
         let lt = layer_time(s, cid, lid, start)?;
         let mut pins = vec![(uid, rec[0].1)];
         for k in others {
@@ -465,7 +469,7 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
         return super::app_more::grouped(s, "Record Puppet Pins", |s| {
             let mut last = Value::Null;
             for (u, base) in &pins {
-                let moved: Vec<Value> = rec.iter().map(|(t, q)| json!([t, base[0] + q[0] - o[0], base[1] + q[1] - o[1]])).collect();
+                let moved: Vec<Value> = ticked.iter().map(|(t, q)| json!([t.0, base[0] + q[0] - o[0], base[1] + q[1] - o[1]])).collect();
                 let mut one = p.clone();
                 if let Some(m) = one.as_object_mut() {
                     m.remove("pins");
@@ -485,8 +489,8 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let fr = comp.frame_rate;
     let fd = fr.frame_duration().seconds();
-    let start = match p.get("start").and_then(Value::as_f64) {
-        Some(t) => fr.snap_nearest(Tick::from_seconds_f64(t)),
+    let start = match super::tick_p(p, "start", cmd)? {
+        Some(t) => fr.snap_nearest(t),
         None => s.time_of(cid),
     };
     let f0 = fr.frame_at(start);
@@ -541,7 +545,7 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
     // The current time returns to where recording began.
     s.state.times.insert(cid, start);
     let end = fr.tick_of((f0 + nframes).min(end_frame));
-    Ok(json!({"keys": n, "start": start.seconds(), "end": end.seconds(), "frames": nframes + 1}))
+    Ok(json!({"keys": n, "start": start.0, "end": end.0, "frames": nframes + 1}))
 }
 
 /// Follow-Through (hair, cloth, tails, overlapping action): each follower pin trails the leader
@@ -569,7 +573,7 @@ fn follow(s: &mut Session, p: &Value) -> Result<Value> {
     if followers.is_empty() {
         return Err(bad(cmd, "select the leader pin first, then the pins that follow it (or pass `leader` and `pins`)"));
     }
-    let delay = f_p(p, "delay").unwrap_or(0.1).clamp(0.0, 10.0);
+    let delay = super::tick_p(p, "delay", cmd)?.map_or(0.1, Tick::seconds).clamp(0.0, 10.0);
     let amount = f_p(p, "amount").unwrap_or(100.0) / 100.0;
     let cascade = super::b_p(p, "cascade").unwrap_or(true);
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
@@ -599,7 +603,7 @@ fn follow(s: &mut Session, p: &Value) -> Result<Value> {
                 lead_rest[1]
             );
             s.execute("prop.setExpression", json!({"comp": cid.0, "layer": lid.0, "prop": pos, "expression": e}))?;
-            out.push(json!({"pin": pin, "delay": d}));
+            out.push(json!({"pin": pin, "delay": Tick::from_seconds_f64(d).0}));
         }
         Ok(out)
     })?;
@@ -655,7 +659,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Puppet Pin",
             [],
             None,
-            "{layer?, kind?: position|advanced|bend|starch|overlap, position: [x,y] (effect space), time? (s) | frame?, mesh?: uid, newMesh?, density?, expansion?, triangles?}",
+            "{layer?, kind?: position|advanced|bend|starch|overlap, position: [x,y] (effect space), frame? | time?: ticks|{seconds} (comp time), mesh?: uid, newMesh?, density?, expansion?, triangles?}",
             has_comp,
             add_pin
         ),
@@ -702,7 +706,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Record Puppet Pin",
             [],
             None,
-            "{layer?, pin: uid | name, samples: [[t, x, y]…] (t = seconds since the drag began, effect space), pins?: [uid | name…] (more pins that move by the same displacement), start? (s, default current time), speed? (%, Record Options), smoothing? (Record Options)}",
+            "{layer?, pin: uid | name, samples: [[t, x, y]…] (t = ticks|{seconds} since the drag began, effect space), pins?: [uid | name…] (more pins that move by the same displacement), start?: ticks|{seconds} (comp time, default current time), speed? (%, Record Options), smoothing? (Record Options)}",
             has_comp,
             record_pin
         ),
@@ -711,7 +715,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Follow-Through...",
             [],
             None,
-            "{layer?, leader?: uid | name (default: the first selected pin), pins?: [uid | name…] (default: the other selected pins), delay? (s, 0.1), amount? (%, 100), cascade? (true: the k-th nearest pin trails k × delay)}",
+            "{layer?, leader?: uid | name (default: the first selected pin), pins?: [uid | name…] (default: the other selected pins), delay?: ticks|{seconds} (0.1 s), amount? (%, 100), cascade? (true: the k-th nearest pin trails k × delay)}",
             has_comp,
             follow
         ),

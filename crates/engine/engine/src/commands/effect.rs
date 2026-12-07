@@ -246,7 +246,7 @@ fn warning(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let layer = comp.layer(lid).ok_or(EngineError::NoComp)?;
     let g = layer.effects().and_then(|fx| fx.groups().find(|g| g.uid == uid)).ok_or_else(|| bad(cmd, "no such effect"))?;
-    let t = super::time_p(s, p, Some(comp));
+    let t = super::time_p(s, p, Some(comp), cmd)?;
     let ctx = kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time: t, expr: s.expr.as_deref(), footage: None };
     Ok(json!({"effect": uid, "warning": kition_motion_effects::warning(g, &mut |pr| ctx.value(layer, pr))}))
 }
@@ -270,7 +270,7 @@ fn pick_color(s: &mut Session, p: &Value) -> Result<Value> {
     }
     .filter(|pr| pr.ui == kition_motion_project::ParamUi::Color)
     .ok_or_else(|| bad(cmd, "not a colour parameter of this effect"))?;
-    let t = super::time_p(s, p, Some(comp));
+    let t = super::time_p(s, p, Some(comp), cmd)?;
     let ctx = kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time: t, expr: s.expr.as_deref(), footage: None };
     let mut r = kition_motion_render::Renderer::new(&s.project, &*s.footage, kition_motion_render::RenderOpts::default());
     r.expr = s.expr.as_deref();
@@ -618,7 +618,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Pick Effect Colour",
             [],
             None,
-            "{layer?, effect?: index|uid|name, param: id (e.g. screenColour) | prop: uid, x, y (effect space), average?: bool (5×5), time?} — the colour of the effect's input there",
+            "{layer?, effect?: index|uid|name, param: id (e.g. screenColour) | prop: uid, x, y (effect space), average?: bool (5×5), time?: ticks|{seconds} (comp time)} — the colour of the effect's input there",
             has_layers,
             pick_color
         ),
@@ -642,13 +642,13 @@ pub fn specs() -> Vec<CommandSpec> {
         crate::query!(
             "effect.list",
             "List Effects",
-            "{filter?} → [{params: [{id, name, type, default, unit?, options?, min?, max?, sliderMin?, sliderMax?, decimals?}]}]; popup indices are zero-based (JSX uses one-based values); point defaults (unit `px`) are pixels of a comp-sized layer of the active comp, as prop.set takes them (unit `layer`: fractions of the layer size, when no comp is open)",
+            "{filter?} → [{params: [{id, name, kind, default, unit?, options?, min?, max?, sliderMin?, sliderMax?, decimals?}]}]; a drop-down's options are {value: word, label}, its default and prop.set take the word; point defaults (unit `px`) are pixels of a comp-sized layer of the active comp, as prop.set takes them (unit `layer`: fractions of the layer size, when no comp is open)",
             list
         ),
         crate::query!(
             "effect.warning",
             "Effect Warning",
-            "{layer?, effect?: index|uid|name (default: the selected effect), time?} → {effect, warning: string|null} — what Effect Controls warns about (an OCIO config it can't read, transforms it passes through)",
+            "{layer?, effect?: index|uid|name (default: the selected effect), time?: ticks|{seconds} (comp time)} → {effect, warning: string|null} — what Effect Controls warns about (an OCIO config it can't read, transforms it passes through)",
             warning
         ),
         crate::query!(
@@ -716,7 +716,8 @@ mod list_point_unit_tests {
     #[test]
     fn effect_list_point_defaults_are_pixels_of_the_active_comp() {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "Ramp", "width": 1080, "height": 1920, "frameRate": 30, "duration": 2, "open": true})).unwrap();
+        s.execute("comp.new", json!({"name": "Ramp", "width": 1080, "height": 1920, "frameRate": 30, "duration": {"seconds": 2}, "open": true}))
+            .unwrap();
         let listed = start_of_ramp(&mut s);
         assert_eq!(listed["unit"], "px");
         assert_eq!(listed["default"], json!([540.0, 0.0]));

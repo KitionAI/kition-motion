@@ -30,7 +30,7 @@ fn names(group: &Value, holder: &str) -> Vec<String> {
 #[test]
 fn a_selector_or_a_property_of_an_animator_is_removed_alone() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "T", "width": 320, "height": 180, "frameRate": 30, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "T", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let layer = s.execute("layer.newText", json!({"text": "Hello"})).unwrap()["layer"].as_u64().unwrap();
     let uid = s.execute("layer.addTextAnimator", json!({"layer": layer, "properties": ["position"]})).unwrap()["animator"].as_u64().unwrap();
     s.execute("layer.addTextAnimatorProperty", json!({"layer": layer, "animator": uid, "property": "scale"})).unwrap();

@@ -9,7 +9,7 @@ use kition_motion_track::roto::rle::base64_encode;
 use serde_json::{Value, json};
 
 use super::montage::{ONSET_LAG, RATE, beats_in, onset_rate, onsets_of, round3};
-use super::{CommandSpec, bad, f_p, str_p};
+use super::{CommandSpec, bad, f_p, str_p, tick_json, tick_of, tick_p};
 use crate::{Result, Session, query};
 
 const PROBE: &str = "media.probe";
@@ -48,13 +48,19 @@ fn integer(p: &Value, key: &str, default: u32, min: u32, max: u32, cmd: &str) ->
         .ok_or_else(|| bad(cmd, format!("Give `{key}` as an integer from {min} to {max}.")))
 }
 
-fn range(p: &Value, duration: f64, cmd: &str) -> Result<(f64, f64)> {
-    let from = f_p(p, "from").unwrap_or(0.);
-    let to = f_p(p, "to").unwrap_or(duration);
-    if from < 0. || from >= to || to > duration {
-        return Err(bad(cmd, format!("Choose a range inside 0 to {duration} seconds, with `to` after `from`.")));
+/// A time in source seconds as answers give it: ticks (`kdm.Tick`).
+fn in_ticks(seconds: f64) -> Value {
+    tick_json(Tick::from_seconds_f64(seconds))
+}
+
+/// The source range `start`..`end` (ticks or `{"seconds": x}`; default the whole file), in seconds.
+fn range(p: &Value, duration: Tick, cmd: &str) -> Result<(f64, f64)> {
+    let from = tick_p(p, "start", cmd)?.unwrap_or(Tick::ZERO);
+    let to = tick_p(p, "end", cmd)?.unwrap_or(duration);
+    if from < Tick::ZERO || from >= to || to > duration {
+        return Err(bad(cmd, format!("Choose a range inside 0 to {} ticks, with `end` after `start`.", duration.0)));
     }
-    Ok((from, to))
+    Ok((from.seconds(), to.seconds()))
 }
 
 fn contact_sheet(s: &mut Session, p: &Value) -> Result<Value> {
@@ -62,22 +68,24 @@ fn contact_sheet(s: &mut Session, p: &Value) -> Result<Value> {
     if !footage.has_video {
         return Err(bad(SHEET, format!("{} has no picture", footage.path)));
     }
-    let duration = footage.duration.seconds();
-    let times: Vec<f64> = if let Some(times) = p.get("times") {
+    let duration = footage.duration;
+    let ticks: Vec<Tick> = if let Some(times) = p.get("times") {
         let times = times.as_array().filter(|v| (1..=64).contains(&v.len())).ok_or_else(|| bad(SHEET, "Give 1 to 64 source times."))?;
         times
             .iter()
             .map(|v| {
-                v.as_f64()
-                    .filter(|t| *t >= 0. && *t < duration)
-                    .ok_or_else(|| bad(SHEET, format!("Each source time must be in [0, {duration}) seconds.")))
+                tick_of(v)
+                    .ok()
+                    .filter(|t| *t >= Tick::ZERO && *t < duration)
+                    .ok_or_else(|| bad(SHEET, format!("Each source time must be ticks (or {{\"seconds\": x}}) in [0, {}).", duration.0)))
             })
             .collect::<Result<_>>()?
     } else {
         let count = integer(p, "count", 12, 1, 64, SHEET)?;
         let (from, to) = range(p, duration, SHEET)?;
-        (0..count).map(|i| from + (to - from) * (i as f64 + 0.5) / count as f64).collect()
+        (0..count).map(|i| Tick::from_seconds_f64(from + (to - from) * (i as f64 + 0.5) / count as f64)).collect()
     };
+    let times: Vec<Value> = ticks.iter().map(|t| tick_json(*t)).collect();
     let columns = integer(p, "columns", 4, 1, 16, SHEET)?.min(times.len() as u32);
     let rows = (times.len() as u32).div_ceil(columns);
     let cell_w = integer(p, "width", 270, 16, 1920, SHEET)?;
@@ -89,7 +97,6 @@ fn contact_sheet(s: &mut Session, p: &Value) -> Result<Value> {
         .filter(|h| u64::from(*h) * u64::from(sw) <= 4_194_304)
         .ok_or_else(|| bad(SHEET, "The grid exceeds 4 megapixels. Reduce width or choose fewer frames."))?;
     let sheet = Mutex::new((image::RgbaImage::from_pixel(sw, sh, image::Rgba([0, 0, 0, 255])), vec![false; times.len()]));
-    let ticks: Vec<Tick> = times.iter().map(|t| Tick::from_seconds_f64(*t)).collect();
     s.footage.scan(ItemId(u64::MAX), &footage, &ticks, cell_w, cell_h, &|i, frame| {
         let Some(img) = frame.filter(|f| !f.is_empty()) else { return };
         let rgba = if (img.width, img.height) == (cell_w, cell_h) {
@@ -106,8 +113,8 @@ fn contact_sheet(s: &mut Session, p: &Value) -> Result<Value> {
         }
     });
     let (sheet, read) = sheet.into_inner().unwrap_or_else(|e| e.into_inner());
-    if let Some((_, t)) = read.iter().zip(&times).find(|(ok, _)| !**ok) {
-        return Err(bad(SHEET, format!("Could not decode the frame at {t} seconds.")));
+    if let Some((_, t)) = read.iter().zip(&ticks).find(|(ok, _)| !**ok) {
+        return Err(bad(SHEET, format!("Could not decode the frame at {} ticks.", t.0)));
     }
     let mut png = Vec::new();
     sheet
@@ -149,21 +156,21 @@ fn decode_audio(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let rate = integer(p, "sampleRate", RATE, 8000, 192000, DECODE)?;
     let channels = integer(p, "channels", 1, 1, 2, DECODE)?;
-    let (from, to) = range(p, footage.duration.seconds(), DECODE)?;
+    let (from, to) = range(p, footage.duration, DECODE)?;
     let start = (from * rate as f64).round() as i64;
     let frames = (to * rate as f64).round() as i64 - start;
     if frames < 1 || frames > 4_194_304 / i64::from(channels) {
-        return Err(bad(DECODE, "Choose a range of at least one frame and at most 4194304 output samples using `from` and `to`."));
+        return Err(bad(DECODE, "Choose a range of at least one frame and at most 4194304 output samples using `start` and `end`."));
     }
     let audio = samples(s, &footage, start, frames as usize, rate, channels, DECODE)?;
     let exporter = s.exporter.as_ref().ok_or_else(|| bad(DECODE, "WAVE encoding is unavailable"))?;
     let wav = exporter.wav16(&audio, channels as u16, rate).map_err(|e| bad(DECODE, e))?;
     Ok(json!({"file": footage.path, "format": "wav", "sampleRate": rate, "channels": channels, "frames": frames,
-        "from": start as f64 / rate as f64, "duration": frames as f64 / rate as f64, "data": base64_encode(&wav)}))
+        "start": tick_json(Tick::from_units(start, rate.into())), "duration": tick_json(Tick::from_units(frames, rate.into())), "data": base64_encode(&wav)}))
 }
 
-/// Quiet stretches in 50 ms RMS windows, in source seconds.
-fn silences(stereo: &[f32], threshold: f64, least: f64) -> Vec<[f64; 2]> {
+/// Quiet stretches in 50 ms RMS windows, `[start, end]` in source ticks.
+fn silences(stereo: &[f32], threshold: f64, least: f64) -> Vec<[Value; 2]> {
     let window = (RATE as usize / 20).max(1);
     let mut out = vec![];
     let mut start = None;
@@ -179,7 +186,7 @@ fn silences(stereo: &[f32], threshold: f64, least: f64) -> Vec<[f64; 2]> {
                 let from = (a * window) as f64 / RATE as f64;
                 let to = (k * window).min(stereo.len() / 2) as f64 / RATE as f64;
                 if to - from >= least {
-                    out.push([round2(from), round2(to)]);
+                    out.push([in_ticks(from), in_ticks(to)]);
                 }
                 start = None;
             }
@@ -199,7 +206,7 @@ fn sound(s: &Session, footage: &Footage, p: &Value, cmd: &str) -> Result<Value> 
         return Err(bad(cmd, "Analyze positive durations up to ten minutes."));
     }
     let threshold = f_p(p, "silenceDb").unwrap_or(-40.);
-    let least = f_p(p, "minSilence").unwrap_or(0.25);
+    let least = tick_p(p, "minSilence", cmd)?.map_or(0.25, Tick::seconds);
     if threshold > 0. || least < 0. {
         return Err(bad(cmd, "Use a nonpositive silenceDb and a nonnegative minSilence."));
     }
@@ -222,7 +229,7 @@ fn sound(s: &Session, footage: &Footage, p: &Value, cmd: &str) -> Result<Value> 
         "silences": quiet,
         "bpm": beat.as_ref().map(|b| b.1),
         "clarity": beat.as_ref().map(|b| round2(b.2)),
-        "beats": beat.map(|b| b.0).unwrap_or_default(),
+        "beats": beat.map(|b| b.0.into_iter().map(in_ticks).collect::<Vec<_>>()).unwrap_or_default(),
     });
     if cmd == AUDIO {
         report["onset"] = json!(env);
@@ -234,9 +241,9 @@ fn audio_report(s: &mut Session, p: &Value) -> Result<Value> {
     let footage = file(s, p, AUDIO)?;
     let mut answer = sound(s, &footage, p, AUDIO)?;
     answer["file"] = json!(footage.path);
-    answer["duration"] = json!((footage.duration.seconds() * 1000.).round() / 1000.);
+    answer["duration"] = tick_json(footage.duration);
     answer["onsetRate"] = json!(onset_rate());
-    answer["onsetLag"] = json!(ONSET_LAG);
+    answer["onsetLag"] = in_ticks(ONSET_LAG);
     answer["analysisRate"] = json!(RATE);
     Ok(answer)
 }
@@ -252,9 +259,9 @@ fn cuts_on_beat(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // Every frame, small: a cut is the frame where the picture changes.
     let fps = footage.frame_rate.as_f64();
-    let tolerance = f_p(p, "tolerance").unwrap_or(1. / fps);
+    let tolerance = tick_p(p, "tolerance", ON_BEAT)?.map_or(1. / fps, Tick::seconds);
     if tolerance < 0. {
-        return Err(bad(ON_BEAT, "Use a nonnegative tolerance in seconds."));
+        return Err(bad(ON_BEAT, "Use a nonnegative tolerance."));
     }
     let frames = (duration * fps).round() as usize;
     if !(1..=72_000).contains(&frames) {
@@ -294,19 +301,20 @@ fn cuts_on_beat(s: &mut Session, p: &Value) -> Result<Value> {
             } else if let Some(a) = dark_start.take()
                 && k - a >= 2
             {
-                black.push([round2(a as f64 / fps), round2(k as f64 / fps)]);
+                black.push([in_ticks(a as f64 / fps), in_ticks(k as f64 / fps)]);
             }
         }
     }
     if let Some(a) = dark_start
         && frames - a >= 2
     {
-        black.push([round2(a as f64 / fps), round2(duration)]);
+        black.push([in_ticks(a as f64 / fps), tick_json(footage.duration)]);
     }
     let opts = CutOpts { threshold: 0.15, peak_ratio: 2.5, window: 4, min_shot: 3 };
     let cut_times: Vec<f64> = cuts::detect(&change, &opts).into_iter().map(|k| (k as f64 / fps * 1000.).round() / 1000.).collect();
     let audio = sound(s, &footage, p, ON_BEAT)?;
-    let beats: Vec<f64> = audio["beats"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+    let beats: Vec<f64> = audio["beats"].as_array().into_iter().flatten().filter_map(|b| Tick::from_value(b).ok()).map(Tick::seconds).collect();
+    // Offsets in whole milliseconds, as measured; answered in ticks.
     let offsets: Vec<f64> = cut_times
         .iter()
         .filter_map(|c| beats.iter().map(|b| c - b).min_by(|x, y| x.abs().total_cmp(&y.abs())))
@@ -315,17 +323,18 @@ fn cuts_on_beat(s: &mut Session, p: &Value) -> Result<Value> {
     let mut sorted: Vec<f64> = offsets.iter().map(|d| d.abs()).collect();
     sorted.sort_by(f64::total_cmp);
     let on_beat = sorted.iter().filter(|d| **d <= tolerance * 1000. + 0.5).count();
+    let ms = |d: f64| in_ticks(d / 1000.);
     Ok(json!({
         "file": footage.path,
-        "duration": round2(duration),
+        "duration": tick_json(footage.duration),
         "frameRate": round2(fps),
-        "cuts": cut_times,
+        "cuts": cut_times.iter().map(|c| in_ticks(*c)).collect::<Vec<_>>(),
         "bpm": audio["bpm"],
-        "beats": beats,
-        "offsetsMs": offsets,
-        "medianOffsetMs": sorted.get(sorted.len() / 2).map(|hi| (hi + sorted[(sorted.len() - 1) / 2]) / 2.),
+        "beats": audio["beats"],
+        "offsets": offsets.iter().map(|d| ms(*d)).collect::<Vec<_>>(),
+        "medianOffset": sorted.get(sorted.len() / 2).map(|hi| ms((hi + sorted[(sorted.len() - 1) / 2]) / 2.)),
         "onBeat": if sorted.is_empty() { Value::Null } else { json!(round3(on_beat as f32 / sorted.len() as f32)) },
-        "toleranceMs": (tolerance * 1000.).round(),
+        "tolerance": ms((tolerance * 1000.).round()),
         "blackSpans": black,
         "silences": audio["silences"],
         "hasAudio": audio["hasAudio"],
@@ -338,17 +347,27 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "media.contactSheet",
             "Media Contact Sheet",
-            "{file: path, count?: 1-64 (12), times?: [seconds], from?: seconds, to?: seconds, columns?: (4), width?: pixels per frame (270)}",
+            "{file: path, count?: 1-64 (12), times?: [ticks|{seconds}] (source time), start?: ticks|{seconds}, end?: ticks|{seconds}, columns?: (4), width?: pixels per frame (270)}",
             contact_sheet
         ),
         query!(
             "media.decodeAudio",
             "Decode Media Audio",
-            "{file: path, sampleRate?: Hz, channels?: 1 or 2, from?: seconds, to?: seconds}",
+            "{file: path, sampleRate?: Hz, channels?: 1 or 2, start?: ticks|{seconds}, end?: ticks|{seconds}}",
             decode_audio
         ),
-        query!("media.audioReport", "Media Audio Report", "{file: path, silenceDb?: dBFS (-40), minSilence?: seconds (0.25)}", audio_report),
-        query!("media.cutsOnBeat", "Check Cuts On Beat", "{file: path, tolerance?: seconds (one frame), silenceDb?, minSilence?}", cuts_on_beat),
+        query!(
+            "media.audioReport",
+            "Media Audio Report",
+            "{file: path, silenceDb?: dBFS (-40), minSilence?: ticks|{seconds} (0.25 s)}",
+            audio_report
+        ),
+        query!(
+            "media.cutsOnBeat",
+            "Check Cuts On Beat",
+            "{file: path, tolerance?: ticks|{seconds} (one frame), silenceDb?, minSilence?: ticks|{seconds}}",
+            cuts_on_beat
+        ),
     ]
 }
 
@@ -364,6 +383,7 @@ mod tests {
         stereo.extend(vec![0.5; rate * 2]);
         let quiet = silences(&stereo, -40., 0.25);
         assert_eq!(quiet.len(), 1);
-        assert!((quiet[0][0] - 1.0).abs() < 0.06 && (quiet[0][1] - 1.5).abs() < 0.06, "{quiet:?}");
+        let at = |v: &Value| Tick::from_value(v).map(Tick::seconds).unwrap_or(f64::NAN);
+        assert!((at(&quiet[0][0]) - 1.0).abs() < 0.06 && (at(&quiet[0][1]) - 1.5).abs() < 0.06, "{quiet:?}");
     }
 }

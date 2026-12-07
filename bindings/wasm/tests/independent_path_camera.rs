@@ -26,9 +26,9 @@ fn first_vertex_keeps_the_explicit_composition() {
 fn free_transform_uses_the_addressed_compositions_time() {
     let (mut session, comp, layer, mask, path) = masked();
     for time in [0, 4] {
-        session.execute("prop.addKey", json!({"layer":layer.0,"prop":path,"time":time})).unwrap();
+        session.execute("prop.addKey", json!({"layer":layer.0,"prop":path,"time":{"seconds":time}})).unwrap();
     }
-    session.execute("time.set", json!({"time":3})).unwrap();
+    session.execute("time.set", json!({"time":{"seconds":3}})).unwrap();
     session.execute("comp.new", json!({"name":"Other"})).unwrap();
     session.execute("path.freeTransform", json!({"comp":comp.0,"layer":layer.0,"mask":mask,"offset":[10,0]})).unwrap();
     let property = session.project.comp(comp).unwrap().layer(layer).unwrap().props.find(path).unwrap();
@@ -45,13 +45,13 @@ fn look_at_converts_comp_time_to_layer_time_once() {
         let target = session.execute("layer.newSolid", json!({})).unwrap()["layer"].as_u64().unwrap();
         let camera =
             LayerId(session.execute("layer.newCamera", json!({"position":[32,32,-1000],"poi":[32,32,0]})).unwrap()["layer"].as_u64().unwrap());
-        session.execute("layer.timing", json!({"layers":[camera.0],"start":1})).unwrap();
+        session.execute("layer.timing", json!({"layers":[camera.0],"startTime":{"seconds":1}})).unwrap();
         for path in ["transform/position", "transform/poi"] {
             for time in [1, 5] {
-                session.execute("prop.addKey", json!({"layer":camera.0,"path":path,"time":time,"timeBase":"comp"})).unwrap();
+                session.execute("prop.addKey", json!({"layer":camera.0,"path":path,"time":{"seconds":time},"timeBase":"comp"})).unwrap();
             }
         }
-        session.execute("time.set", json!({"time":3})).unwrap();
+        session.execute("time.set", json!({"time":{"seconds":3}})).unwrap();
         session.execute(command, json!({"layers":[target]})).unwrap();
         let layer = session.project.comp(comp).unwrap().layer(camera).unwrap();
         for path in ["transform/position", "transform/poi"] {

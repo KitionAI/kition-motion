@@ -169,7 +169,7 @@ function MaskSettings({ node, mask }: { node: TreeNode; mask: { mode: string; in
 export function PropertyChildren({ node, scope, depth, effect }: { node: TreeNode; scope: string; depth: number; effect?: EffectEntry }) {
   const { layer } = usePanel()
   // A shape layer's contents (or a shape group's): every group in it is a shape item, ordered.
-  const items = layer.type === 'Shape' && node.match === 'contents' && node.path.startsWith('contents') ? (node.children ?? []).filter((child) => child.children) : null
+  const items = layer.kind === 'shape' && node.match === 'contents' && node.path.startsWith('contents') ? (node.children ?? []).filter((child) => child.children) : null
   return (
     <div className="motion-props">
       {(node.children ?? [])

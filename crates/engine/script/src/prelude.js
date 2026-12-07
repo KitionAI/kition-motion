@@ -21,6 +21,14 @@ function __num(v, what) {
   if (typeof v === "boolean" || isNaN(n)) throw __err((what || "value") + " must be a number");
   return n;
 }
+// Commands take a time as ticks or `{seconds: x}` and answer ticks; scripts work in seconds.
+var __TICKS_PER_SECOND = 254016000000;
+function __sec(v, what) {
+  return { seconds: __num(v, what) };
+}
+function __secOf(ticks) {
+  return ticks === undefined || ticks === null ? ticks : ticks / __TICKS_PER_SECOND;
+}
 function __str(v) {
   if (v === undefined || v === null) return "";
   if (v instanceof File || v instanceof Folder) return v.fsName;
@@ -812,7 +820,7 @@ Property.prototype.property = function () { return null; };
   P.setValueAtTime = function (t, v) {
     var info = this.__info();
     t = __num(t, "time");
-    __call("prop.addKey", this.__ref({ time: this.__layer.__layerTime(t), value: this.__toEngine(v, info, t) }));
+    __call("prop.addKey", this.__ref({ time: __sec(this.__layer.__layerTime(t)), value: this.__toEngine(v, info, t) }));
   };
   P.setValuesAtTimes = function (ts, vs) {
     if (!(ts instanceof Array) || !(vs instanceof Array) || ts.length !== vs.length) throw __err("setValuesAtTimes: times and values must be arrays of the same length");
@@ -820,11 +828,11 @@ Property.prototype.property = function () { return null; };
   };
   P.setValueAtKey = function (i, v) {
     var k = this.__key(i), info = this.__info();
-    __call("keyframe.set", this.__ref({ time: k.layerTime, value: this.__toEngine(v, info, k.time) }));
+    __call("keyframe.set", this.__ref({ time: __sec(k.layerTime), value: this.__toEngine(v, info, k.time) }));
   };
   P.addKey = function (t) {
     t = __num(t, "time");
-    __call("prop.addKey", this.__ref({ time: this.__layer.__layerTime(t) }));
+    __call("prop.addKey", this.__ref({ time: __sec(this.__layer.__layerTime(t)) }));
     return this.nearestKeyIndex(t);
   };
   P.nearestKeyIndex = function (t) {
@@ -884,7 +892,7 @@ Property.prototype.property = function () { return null; };
   P.keySpatialAutoBezier = function (i) { return !!this.__key(i).spatialAutoBezier; };
   P.setSpatialTangentsAtKey = function (i, inT, outT) {
     var k = this.__key(i);
-    __call("keyframe.setSpatialTangents", this.__ref({ time: k.layerTime, "in": inT, out: outT === undefined ? inT : outT }));
+    __call("keyframe.setSpatialTangents", this.__ref({ time: __sec(k.layerTime), "in": inT, out: outT === undefined ? inT : outT }));
   };
   P.setSpatialContinuousAtKey = function (i, b) { this.__keyCmd(i, "keyframe.interpolation", { spatial: b ? "continuousBezier" : "bezier" }); };
   P.setSpatialAutoBezierAtKey = function (i, b) { this.__keyCmd(i, "keyframe.interpolation", { spatial: b ? "autoBezier" : "bezier" }); };
@@ -892,10 +900,10 @@ Property.prototype.property = function () { return null; };
   P.setSelectedAtKey = function (i, b) {
     var k = this.__key(i);
     if (b) {
-      __call("keyframe.select", { comp: this.__layer.__comp, add: true, keys: [{ layer: this.__layer.__id, prop: this.__uid, time: k.layerTime }] });
+      __call("keyframe.select", { comp: this.__layer.__comp, add: true, keys: [{ layer: this.__layer.__id, prop: this.__uid, time: __sec(k.layerTime) }] });
     } else {
       var keep = [], all = this.__keys();
-      for (var j = 0; j < all.length; j++) if (all[j].selected && j !== i - 1) keep.push({ layer: this.__layer.__id, prop: this.__uid, time: all[j].layerTime });
+      for (var j = 0; j < all.length; j++) if (all[j].selected && j !== i - 1) keep.push({ layer: this.__layer.__id, prop: this.__uid, time: __sec(all[j].layerTime) });
       __call("keyframe.select", { comp: this.__layer.__comp, keys: keep });
     }
   };
@@ -953,7 +961,7 @@ MarkerProperty.prototype = {
   setValueAtTime: function (t, mv) {
     t = __num(t, "time");
     if (!(mv instanceof MarkerValue)) throw __err("value must be a MarkerValue");
-    var p = this.__p({ time: t, duration: mv.duration || 0, comment: mv.comment, chapter: mv.chapter, url: mv.url, frameTarget: mv.frameTarget, protected: !!mv.protectedRegion, label: mv.label || 0 });
+    var p = this.__p({ time: __sec(t), duration: __sec(mv.duration || 0), comment: mv.comment, chapter: mv.chapter, url: mv.url, frameTarget: mv.frameTarget, protected: !!mv.protectedRegion, label: mv.label || 0 });
     p.cuePoint = mv.cuePointName ? { name: mv.cuePointName, navigation: !mv.eventCuePoint, params: mv.__params } : null;
     var l = this.__list(), at = -1;
     for (var i = 0; i < l.length; i++) if (Math.abs(l[i].time - t) < 1e-6) at = i;
@@ -1039,11 +1047,11 @@ Layer.prototype = {
   get nullLayer() { return this.__info().nullLayer; },
   get isNameSet() { return true; },
   get inPoint() { return this.__info().inPoint; },
-  set inPoint(v) { __call("layer.timing", this.__p({ "in": __num(v, "inPoint") })); },
+  set inPoint(v) { __call("layer.timing", this.__p({ inPoint: __sec(v, "inPoint") })); },
   get outPoint() { return this.__info().outPoint; },
-  set outPoint(v) { __call("layer.timing", this.__p({ out: __num(v, "outPoint") })); },
+  set outPoint(v) { __call("layer.timing", this.__p({ outPoint: __sec(v, "outPoint") })); },
   get startTime() { return this.__info().startTime; },
-  set startTime(v) { __call("layer.timing", this.__p({ start: __num(v, "startTime") })); },
+  set startTime(v) { __call("layer.timing", this.__p({ startTime: __sec(v, "startTime") })); },
   get stretch() { return this.__info().stretch; },
   set stretch(v) { __call("layer.timeStretch", this.__p({ percent: __num(v, "stretch") })); },
   get time() { return this.__info().time; },
@@ -1209,7 +1217,7 @@ Object.defineProperty(LightLayer.prototype, "lightType", {
   set: function (v) {
     var k = __enumKey(LightType, v);
     if (!k) throw __err("Bad LightType value " + v);
-    __call("layer.lightSettings", this.__p1({ kind: k.charAt(0) + k.substring(1).toLowerCase() }));
+    __call("layer.lightSettings", this.__p1({ kind: k.toLowerCase() }));
   },
 });
 
@@ -1228,7 +1236,7 @@ LayerCollection.prototype = {
   __dur: function (layer, duration) {
     if (duration !== undefined && duration !== null) {
       var i = layer.__info();
-      __call("layer.timing", { comp: this.__comp, layers: [layer.__id], out: i.inPoint + __num(duration, "duration") });
+      __call("layer.timing", { comp: this.__comp, layers: [layer.__id], outPoint: __sec(i.inPoint + __num(duration, "duration")) });
     }
     return layer;
   },
@@ -1310,7 +1318,7 @@ ItemCollection.prototype = {
   addComp: function (name, width, height, pixelAspect, duration, frameRate) {
     var r = __call("comp.new", {
       name: String(name), width: Math.round(__num(width, "width")), height: Math.round(__num(height, "height")),
-      pixelAspect: __num(pixelAspect, "pixelAspect"), duration: __num(duration, "duration"), frameRate: __num(frameRate, "frameRate"), open: false,
+      pixelAspect: __num(pixelAspect, "pixelAspect"), duration: __sec(duration, "duration"), frameRate: __num(frameRate, "frameRate"), open: false,
     });
     return this.__place(r.comp);
   },
@@ -1373,7 +1381,7 @@ AVItem.prototype = Object.create(Item.prototype);
   def("width", function () { return this.__info().width; }, function (v) { this.__settings({ width: Math.round(__num(v, "width")) }); });
   def("height", function () { return this.__info().height; }, function (v) { this.__settings({ height: Math.round(__num(v, "height")) }); });
   def("pixelAspect", function () { return this.__info().pixelAspect; }, function (v) { this.__settings({ pixelAspect: __num(v) }); });
-  def("duration", function () { return this.__info().duration; }, function (v) { this.__settings({ duration: __num(v, "duration") }); });
+  def("duration", function () { return this.__info().duration; }, function (v) { this.__settings({ duration: __sec(v, "duration") }); });
   def("frameRate", function () { return this.__info().frameRate; }, function (v) { this.__settings({ frameRate: __num(v, "frameRate") }); });
   def("frameDuration", function () { var f = this.__info().frameRate; return f ? 1 / f : 0; }, function (v) { this.__settings({ frameRate: 1 / __num(v) }); });
   def("hasVideo", function () { return this.__info().hasVideo; });
@@ -1416,17 +1424,17 @@ CompItem.prototype.constructor = CompItem;
     }
     return null;
   });
-  def("time", function () { return this.__info().time; }, function (v) { __call("time.set", { comp: this.__id, time: __num(v, "time") }); });
+  def("time", function () { return this.__info().time; }, function (v) { __call("time.set", { comp: this.__id, time: __sec(v, "time") }); });
   def("workAreaStart", function () { return this.__info().workAreaStart; }, function (v) {
     var i = this.__info();
-    __call("comp.workArea", { comp: this.__id, start: __num(v), end: __num(v) + i.workAreaDuration });
+    __call("comp.workArea", { comp: this.__id, start: __sec(v), end: __sec(__num(v) + i.workAreaDuration) });
   });
   def("workAreaDuration", function () { return this.__info().workAreaDuration; }, function (v) {
     var i = this.__info();
-    __call("comp.workArea", { comp: this.__id, start: i.workAreaStart, end: i.workAreaStart + __num(v) });
+    __call("comp.workArea", { comp: this.__id, start: __sec(i.workAreaStart), end: __sec(i.workAreaStart + __num(v)) });
   });
   def("bgColor", function () { return this.__info().bgColor; }, function (v) { this.__settings({ background: [v[0], v[1], v[2]] }); });
-  def("displayStartTime", function () { return this.__info().displayStartTime; }, function (v) { this.__settings({ startTime: __num(v) }); });
+  def("displayStartTime", function () { return this.__info().displayStartTime; }, function (v) { this.__settings({ displayStart: __sec(v) }); });
   def("hideShyLayers", function () { return this.__info().hideShyLayers; }, function (v) { __call("comp.setSwitch", { comp: this.__id, "switch": "hideShy", value: !!v }); });
   def("motionBlur", function () { return this.__info().motionBlur; }, function (v) { __call("comp.setSwitch", { comp: this.__id, "switch": "motionBlur", value: !!v }); });
   def("frameBlending", function () { return this.__info().frameBlending; }, function (v) { __call("comp.setSwitch", { comp: this.__id, "switch": "frameBlending", value: !!v }); });
@@ -1607,10 +1615,10 @@ RenderQueueItem.prototype = {
     if (i < 1 || i > this.numOutputModules) throw __err("output module index " + i + " is out of range");
     return new OutputModule(this, i);
   },
-  get timeSpanStart() { var s = this.__info().settings; return s.start !== undefined ? s.start : 0; },
-  set timeSpanStart(v) { __call("renderQueue.setRenderSettings", { item: this.__id, timeSpan: "custom", start: __num(v), end: __num(v) + this.timeSpanDuration }); },
-  get timeSpanDuration() { var s = this.__info().settings; return s.end !== undefined && s.start !== undefined ? s.end - s.start : this.comp.duration; },
-  set timeSpanDuration(v) { var s = this.timeSpanStart; __call("renderQueue.setRenderSettings", { item: this.__id, timeSpan: "custom", start: s, end: s + __num(v) }); },
+  get timeSpanStart() { var s = this.__info().settings; return s.start !== undefined ? __secOf(s.start) : 0; },
+  set timeSpanStart(v) { __call("renderQueue.setRenderSettings", { item: this.__id, timeSpan: "custom", start: __sec(v), end: __sec(__num(v) + this.timeSpanDuration) }); },
+  get timeSpanDuration() { var s = this.__info().settings; return s.end !== undefined && s.start !== undefined ? __secOf(s.end - s.start) : this.comp.duration; },
+  set timeSpanDuration(v) { var s = this.timeSpanStart; __call("renderQueue.setRenderSettings", { item: this.__id, timeSpan: "custom", start: __sec(s), end: __sec(s + __num(v)) }); },
   get elapsedSeconds() { return this.__info().renderTime || 0; },
   get startTime() { var s = this.__info().started; return s ? new Date(s * 1000) : null; },
   get logType() { return LogType.ERRORS_ONLY; },
@@ -1740,7 +1748,7 @@ Project.prototype = {
   },
   importFileWithDialog: function () { return null; },
   importPlaceholder: function (name, w, h, rate, dur) {
-    var r = __call("file.importPlaceholder", { name: String(name), width: w, height: h, frameRate: rate, duration: dur });
+    var r = __call("file.importPlaceholder", { name: String(name), width: w, height: h, frameRate: rate, duration: dur === undefined || dur === null ? dur : __sec(dur, "duration") });
     var id = r && typeof r === "object" ? (r.item || r.id) : r;
     return __item(id);
   },

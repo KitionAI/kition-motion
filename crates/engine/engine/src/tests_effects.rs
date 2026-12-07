@@ -9,7 +9,7 @@ use crate::Session;
 
 fn comp_with_two_solids() -> (Session, u64, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 640, "height": 360, "frameRate": 30, "duration": 10})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
     let a = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 200, "height": 100})).unwrap()["layer"].as_u64().unwrap();
     let b = s.execute("layer.newSolid", json!({"color": "#00ff00", "width": 400, "height": 300})).unwrap()["layer"].as_u64().unwrap();
     (s, a, b)
@@ -140,7 +140,7 @@ fn reset_keys_animated_params_at_the_cti() {
     let uid = layer(&s, a).effects().unwrap().groups().next().unwrap().get("blurriness").unwrap().uid;
     s.execute("prop.toggleAnimation", json!({"layer": a, "prop": uid})).unwrap();
     s.execute("prop.set", json!({"layer": a, "prop": uid, "value": 30.0})).unwrap();
-    s.execute("time.set", json!({"time": 2.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
     s.execute("effect.reset", json!({"layer": a, "effect": blur})).unwrap();
     let pr = layer(&s, a).effects().unwrap().groups().next().unwrap().get("blurriness").unwrap().clone();
     assert_eq!(pr.keys.len(), 2, "a key at the CTI with the default value");
@@ -182,7 +182,7 @@ fn layer_params_get_a_source_companion() {
 #[test]
 fn project_files_are_format_version_1_and_later_versions_are_refused() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 200, "height": 100, "frameRate": 30, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 200, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let text = s.project.to_file_json().unwrap();
     assert!(text.contains("\"schema\": 1,"), "{}", &text[..text.len().min(200)]);
     assert_eq!(kition_motion_project::SCHEMA_VERSION, 1);
@@ -199,7 +199,7 @@ fn project_files_are_format_version_1_and_later_versions_are_refused() {
 fn a_project_file_holds_no_machine_render_state() {
     use kition_motion_project::render_queue::RenderStatus;
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 200, "height": 100, "frameRate": 30, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 200, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let item = s.execute("renderQueue.add", json!({})).unwrap()["item"].as_u64().unwrap();
     assert!(s.project.items.keys().all(|id| id.0 != item), "an id of its own");
     s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();

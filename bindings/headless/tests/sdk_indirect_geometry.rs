@@ -29,7 +29,7 @@ async fn applied_track_holds_the_stored_targets_parent_matrix() {
     let project: Value = kdm_model::file::project_json(&d.save(None).unwrap()).unwrap();
     let attach = prop(&project, "attachPoint").unwrap();
     for (time, value) in [(0, [8, 8]), (1, [10, 10])] {
-        d.execute("prop.addKey", json!({"layer":source,"prop":attach,"time":time,"value":value})).unwrap();
+        d.execute("prop.addKey", json!({"layer":source,"prop":attach,"time":{"seconds": time},"value":value})).unwrap();
     }
     let bytes = d.save(None).unwrap();
     for matrix in [true, false] {
@@ -55,7 +55,7 @@ async fn applied_track_holds_the_stored_targets_parent_matrix() {
 async fn auto_trace_holds_nested_pixels_but_ignores_a_nested_comment() {
     let mut d = MotionDocument::open(FILE, &project(0)).unwrap();
     let outer = d.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    let inner = d.execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":2})).unwrap()["comp"].as_u64().unwrap();
+    let inner = d.execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":{"seconds": 2}})).unwrap()["comp"].as_u64().unwrap();
     let child = d.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":"#ff0000"})).unwrap()["layer"].as_u64().unwrap();
     d.execute("comp.open", json!({"comp":outer})).unwrap();
     let layer = d.execute("layer.addItem", json!({"item":inner})).unwrap()["layer"].as_u64().unwrap();

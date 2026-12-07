@@ -106,7 +106,7 @@ const CAMERA_LIGHT_SWITCHES: ReadonlySet<SwitchId> = new Set(['video', 'lock', '
 
 /** Whether `layer` is a camera or a light: no pixels of its own, so no blending, effects, styles or matte. */
 export function cameraOrLight(layer: MotionLayer) {
-  return layer.type === 'Camera' || layer.type === 'Light'
+  return layer.kind === 'camera' || layer.kind === 'light'
 }
 
 /** One layer's switch in one column: a press toggles it (and starts a drag down the column); Enter or Space toggles it from the keyboard. */

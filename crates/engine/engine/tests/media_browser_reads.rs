@@ -29,11 +29,11 @@ impl Importer for Probe {
 fn session(selected: &str, time: f64) -> Session {
     let mut s = Session { importer: Some(Arc::new(Probe)), ..Default::default() };
     s.prefs.general.create_layers_at_comp_start = false;
-    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": 4})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Bottom"})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Top"})).unwrap();
     s.execute("layer.select", json!({"layers": [selected]})).unwrap();
-    s.execute("time.set", json!({"time": time})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": time}})).unwrap();
     s
 }
 
@@ -57,7 +57,7 @@ fn a_media_browser_drop_lands_above_the_selected_layer_at_the_current_time() {
     // Given an index and a time, neither is read.
     let mut given = drop;
     given["index"] = json!(3);
-    given["time"] = json!(0.5);
+    given["time"] = json!({"seconds": 0.5});
     for (selected, time) in [("Bottom", 2.0), ("Top", 1.0)] {
         let mut s = session(selected, time);
         s.execute("mediaBrowser.import", given.clone()).unwrap();

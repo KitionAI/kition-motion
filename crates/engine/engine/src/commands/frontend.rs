@@ -57,7 +57,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Scrub Audio",
             [],
             None,
-            "{time? (s, default the current time)} — plays one frame of the comp's audio there (Ctrl/Cmd-drag the current time)",
+            "{time?: ticks|{seconds} (comp time, default the current time)} — plays one frame of the comp's audio there (Ctrl/Cmd-drag the current time)",
             has_comp
         ),
         // Viewer.

@@ -4,14 +4,14 @@ use kition_motion_project::{Comp, TimeDisplayStyle};
 use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, f_p, has_comp, str_p};
+use super::{CommandSpec, has_comp, str_p};
 use crate::{EngineError, Result, Session, cmd};
 
 fn report(s: &Session) -> Value {
     let t = s.time();
     let frame = s.active_comp().map(|c| c.frame_rate.frame_at(t)).unwrap_or(0);
     let display = s.active_comp().map(|c| display_time(s, c, t));
-    json!({"time": t.seconds(), "frame": frame, "display": display})
+    json!({"time": t.0, "frame": frame, "display": display})
 }
 
 /// A comp time as the project's Time Display Style shows it: timecode (`0:00:02:15`, `;` for
@@ -69,7 +69,8 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         let f = parse_display_time(s, comp, tc, cur).map_err(|e| super::bad("time.set", e))?;
         comp.frame_rate.tick_of(f)
     } else {
-        Tick::from_seconds_f64(f_p(p, "time").ok_or_else(|| super::bad("time.set", "need `time`, `frame` or `timecode`"))?)
+        super::tick_p(p, "time", "time.set")?
+            .ok_or_else(|| super::bad("time.set", "need `time` (ticks or {\"seconds\": x}), `frame` or `timecode`"))?
     };
     s.set_time(t);
     Ok(report(s))
@@ -169,7 +170,7 @@ fn with_to(p: &Value, to: &str) -> Value {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!("time.set", "Go to Time...", ["View"], Some("Alt+Shift+J"), "{time? (s) | frame? | timecode?}", has_comp, set),
+        cmd!("time.set", "Go to Time...", ["View"], Some("Alt+Shift+J"), "{frame? | timecode? | time?: ticks|{seconds} (comp time)}", has_comp, set),
         cmd!("time.nextFrame", "Next Frame", [], Some("PageDown"), "{}", has_comp, |s, _| step(s, &json!({"frames": 1}))),
         cmd!("time.previousFrame", "Previous Frame", [], Some("PageUp"), "{}", has_comp, |s, _| step(s, &json!({"frames": -1}))),
         cmd!("time.forward10", "Forward 10 Frames", [], Some("Shift+PageDown"), "{}", has_comp, |s, _| step(s, &json!({"frames": 10}))),

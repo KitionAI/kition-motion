@@ -77,7 +77,7 @@ async fn handheld_holds_the_duration_only_for_its_default_end() {
         let saved = std::fs::read(f.file()).unwrap();
         let mut params = json!({"layer":layer});
         if end {
-            params["end"] = json!(3);
+            params["end"] = json!({"seconds": 3});
         }
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.handheld","params":params}]})).await;
         if duration && !end {

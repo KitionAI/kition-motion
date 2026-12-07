@@ -15,7 +15,7 @@ async fn structural(form: &str) -> Vec<Value> {
     let mut d = MotionDocument::open(FILE, &project(2)).unwrap();
     let layers = layer_ids(&d.inspect().unwrap()["info"]);
     for t in [1, 4, 6, 8] {
-        d.execute("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":t,"value":t*10})).unwrap();
+        d.execute("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":{"seconds": t},"value":t*10})).unwrap();
     }
     let bytes = d.save(None).unwrap();
     let mut receipts = Vec::new();
@@ -26,19 +26,21 @@ async fn structural(form: &str) -> Vec<Value> {
         let p = property(&f, layers[0]).await;
         let owner = p["id"].as_str().unwrap();
         let loaded = f.ok("query", json!({"objects":[p["fields"]["keys"][1]]})).await;
-        let fields =
-            json!({"time":(254_016_000_000_i64*9/2).to_string(),"value":{"kind":"scalar","value":77},"data":loaded["objects"][0]["fields"]["data"]});
+        let fields = json!({"time":254_016_000_000_i64*9/2,"value":{"kind":"scalar","value":77},"data":loaded["objects"][0]["fields"]["data"]});
         let (_, _, basis) = f.inspect().await;
         if change != "none" {
             f.colleague(&[match change {
-                "same" => ("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":4,"value":43})),
-                "before" => ("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":0.5,"value":5})),
-                "deleted" => ("keyframe.select", json!({"keys":[{"layer":layers[0],"path":OPACITY,"time":4}]})),
+                "same" => ("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":{"seconds": 4},"value":43})),
+                "before" => ("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":{"seconds": 0.5},"value":5})),
+                "deleted" => ("keyframe.select", json!({"keys":[{"layer":layers[0],"path":OPACITY,"time":{"seconds": 4}}]})),
                 "precomp" => ("layer.precompose", json!({"layers":[layers[0]],"name":"Moved","mode":"move"})),
                 _ => opacity(layers[1], 23.0),
             }]);
             if change == "deleted" {
-                f.colleague(&[("keyframe.select", json!({"keys":[{"layer":layers[0],"path":OPACITY,"time":4}]})), ("keyframe.delete", json!({}))]);
+                f.colleague(&[
+                    ("keyframe.select", json!({"keys":[{"layer":layers[0],"path":OPACITY,"time":{"seconds": 4}}]})),
+                    ("keyframe.delete", json!({})),
+                ]);
             }
         }
         let ops = match form {

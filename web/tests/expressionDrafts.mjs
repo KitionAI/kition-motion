@@ -195,7 +195,7 @@ try {
   // 7. Convert Expression to Keyframes on Position (keyframes, no expression): nothing happens.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 2, value: [700, 400] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 2 }, value: [700, 400] } },
   ])
   await page.keyboard.press('KeyP')
   const keyed = await keysOf(SHAPE, 'transform/position')

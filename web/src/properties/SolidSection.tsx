@@ -16,7 +16,7 @@ export function SolidSection() {
   if (settings?.solid == null || !item) return null
   const set = (params: Record<string, unknown>) => void run('layer.settings', { layer: layer.id, ...params })
   return (
-    <Section scope={layer.type} id="solid" title={t('solid.title')} testId="motion-section-solid">
+    <Section scope={layer.kind} id="solid" title={t('solid.title')} testId="motion-section-solid">
       <div className="motion-props">
         <div className="motion-prop">
           <span className="motion-key-spacer" />

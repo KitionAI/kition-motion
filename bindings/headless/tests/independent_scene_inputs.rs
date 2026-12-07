@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 fn scene() -> (Vec<u8>, u64, u64) {
     let mut document = MotionDocument::create(FILE, 32, 32).unwrap();
-    document.execute("comp.settings", json!({"duration":0.2})).unwrap();
+    document.execute("comp.settings", json!({"duration":{"seconds": 0.2}})).unwrap();
     let layer = document.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
     let bytes = document.save(None).unwrap();
     let project: Value = kdm_model::file::project_json(&bytes).unwrap();

@@ -472,7 +472,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
         None => [src.width as f64 / 2.0, src.height as f64 / 2.0, 0.0],
     };
     let fps = src.frame_rate.as_f64();
-    let dur = src.duration.seconds();
+    let dur = src.duration.0;
     let r = grouped(s, "Create VR Environment", |s| {
         let mut faces = vec![];
         for (fname, fw, r, u) in FACES {
@@ -495,7 +495,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             // seen through the face camera and edits to the scene show in every face. Lights
             // inside a collapsed precomp do not light it (the containing comp's do), so the
             // scene's lights are copied next to it.
-            let pre = id_of(&s.execute("layer.addItem", json!({"comp": fc, "item": cid.0, "time": 0.0}))?, "layer")?;
+            let pre = id_of(&s.execute("layer.addItem", json!({"comp": fc, "item": cid.0, "time": 0}))?, "layer")?;
             let mid = [src.width as f64 / 2.0, src.height as f64 / 2.0, 0.0];
             s.execute("layer.setSwitch", json!({"comp": fc, "layers": [pre], "switch": "threeD", "value": true}))?;
             s.execute("layer.setSwitch", json!({"comp": fc, "layers": [pre], "switch": "collapse", "value": true}))?;
@@ -535,7 +535,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             "comp",
         )?;
         for (i, fc) in faces.iter().enumerate() {
-            let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "item": fc, "time": 0.0}))?, "layer")?;
+            let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "item": fc, "time": 0}))?, "layer")?;
             let (c, rr) = CELLS_3X2[i];
             let pos = [(c as f64 + 0.5) * size as f64, (rr as f64 + 0.5) * size as f64];
             s.execute("prop.set", json!({"comp": cube, "layer": l, "path": "transform/position", "value": pos}))?;
@@ -547,7 +547,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             )?,
             "comp",
         )?;
-        let l = id_of(&s.execute("layer.addItem", json!({"comp": out, "item": cube, "time": 0.0}))?, "layer")?;
+        let l = id_of(&s.execute("layer.addItem", json!({"comp": out, "item": cube, "time": 0}))?, "layer")?;
         s.execute("prop.set", json!({"comp": out, "layer": l, "path": "transform/scale", "value": [200.0 / 3.0, 50.0, 100.0]}))?;
         s.execute("effect.apply", json!({"comp": out, "layers": [l], "effect": "ec.vr.converter"}))?;
         s.execute("prop.set", json!({"comp": out, "layer": l, "path": "effects/#1/sourceProjection", "value": 2}))?;
@@ -570,11 +570,11 @@ fn extract_cubemap(s: &mut Session, p: &Value) -> Result<Value> {
         let cube = id_of(
             &s.execute(
                 "comp.new",
-                json!({"name": format!("{name} Cubemap"), "width": w, "height": h, "frameRate": src.frame_rate.as_f64(), "duration": src.duration.seconds(), "open": false}),
+                json!({"name": format!("{name} Cubemap"), "width": w, "height": h, "frameRate": src.frame_rate.as_f64(), "duration": src.duration.0, "open": false}),
             )?,
             "comp",
         )?;
-        let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "item": cid.0, "time": 0.0}))?, "layer")?;
+        let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "item": cid.0, "time": 0}))?, "layer")?;
         let scale = [w as f64 / src.width.max(1) as f64 * 100.0, h as f64 / src.height.max(1) as f64 * 100.0, 100.0];
         s.execute("prop.set", json!({"comp": cube, "layer": l, "path": "transform/scale", "value": scale}))?;
         s.execute("effect.apply", json!({"comp": cube, "layers": [l], "effect": "ec.vr.converter"}))?;

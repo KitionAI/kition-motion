@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn a_queue_job_renders_the_project_as_it_was_when_render_was_pressed() {
         let mut doc = doc();
-        doc.execute("renderQueue.add", json!({ "format": "gif", "timeSpan": "custom", "start": 0, "end": 0.2 })).unwrap();
+        doc.execute("renderQueue.add", json!({ "format": "gif", "timeSpan": "custom", "start": 0, "end": { "seconds": 0.2 } })).unwrap();
         let ids = doc.render_snapshot();
         let id = ids[0].as_u64().unwrap();
         // Deleted after Render was pressed: the job still renders from the copy.
@@ -287,10 +287,14 @@ mod tests {
         let mut doc = doc();
         doc.execute(
             "renderQueue.add",
-            json!({ "format": "png", "channels": "rgba", "timeSpan": "custom", "start": 0, "end": 0.1, "output": "seq/Shot_[#####].png" }),
+            json!({ "format": "png", "channels": "rgba", "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }, "output": "seq/Shot_[#####].png" }),
         )
         .unwrap();
-        doc.execute("renderQueue.add", json!({ "format": "wav", "timeSpan": "custom", "start": 0, "end": 0.5, "output": "Sound.wav" })).unwrap();
+        doc.execute(
+            "renderQueue.add",
+            json!({ "format": "wav", "timeSpan": "custom", "start": 0, "end": { "seconds": 0.5 }, "output": "Sound.wav" }),
+        )
+        .unwrap();
         let ids = doc.render_snapshot();
         let (png, wav) = (ids[0].as_u64().unwrap(), ids[1].as_u64().unwrap());
         let job = doc.export_start(&json!({ "queueItem": png, "path": "Shot_[#####].png" }).to_string()).unwrap();
@@ -316,7 +320,7 @@ mod tests {
     #[test]
     fn frames_cached_ahead_fill_the_work_area_and_an_edit_starts_again() {
         let mut doc = doc();
-        doc.execute("comp.settings", json!({ "duration": 1.0, "frameRate": 10 })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": { "seconds": 1.0 }, "frameRate": 10 })).unwrap();
         let first = doc.cache_ahead(0.0);
         assert_eq!(first["total"], json!(10));
         // Enough time for every frame: the work area is all held, none was shown.

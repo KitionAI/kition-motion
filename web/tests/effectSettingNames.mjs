@@ -7,7 +7,7 @@
 // and a full cache says exactly what it holds and can loop only that. Results are read from the
 // engine (`prop.get`, `renderQueue.list`, the inspected state) and the elements' own attributes.
 // Prints PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -118,9 +118,9 @@ try {
   // 5. The graph editor's own layer picker: choosing a layer selects it and shows its animated properties.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 1, value: [700, 400] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 1 }, value: [700, 400] } },
     { command: 'prop.addKey', params: { layer: NIGHT, path: 'transform/opacity', time: 0, value: 100 } },
-    { command: 'prop.addKey', params: { layer: NIGHT, path: 'transform/opacity', time: 1, value: 20 } },
+    { command: 'prop.addKey', params: { layer: NIGHT, path: 'transform/opacity', time: { seconds: 1 }, value: 20 } },
   ])
   await selectOnly(SHAPE)
   await kit.getByTestId('motion-graph-toggle').click()
@@ -223,7 +223,7 @@ try {
   await cacheMenu()
   h.step('in its ▾: 只循环已缓存的部分 (off)', (await loopCached.count()) === 1 && (await loopCached.textContent()) === '只循环已缓存的部分' && (await loopCached.getAttribute('aria-checked')) === 'false', await loopCached.textContent().catch(() => '(none)'))
   const end = held / 30
-  const timeNow = async () => (await h.details()).time
+  const timeNow = async () => secs((await h.details()).time)
   const play = () => kit.getByTestId('motion-play').click()
   const stopped = () => h.until(async () => (await kit.getByTestId('motion-play').getAttribute('aria-label')) === '播放')
   // On: looping playback goes round the cached frames, from 0 to where the cache ends.
@@ -231,7 +231,7 @@ try {
   await h.until(async () => (await loopRow.getAttribute('data-area')) !== null)
   const area = (await loopRow.getAttribute('data-area')) ?? ''
   h.step('on: the loop is the cached frames', (await loopCached.getAttribute('aria-checked')) === 'true' && area === `0.000 ${end.toFixed(3)}`, area)
-  await h.setUp([{ command: 'time.set', params: { time: Math.max(0, end - 0.3) } }])
+  await h.setUp([{ command: 'time.set', params: { time: { seconds: Math.max(0, end - 0.3) } } }])
   await play()
   const times = []
   for (let i = 0; i < 50; i += 1) {
@@ -246,7 +246,7 @@ try {
   await cacheMenu()
   await loopCached.click()
   await h.until(async () => (await loopCached.getAttribute('aria-checked')) === 'false' && (await loopRow.getAttribute('data-area')) === null)
-  await h.setUp([{ command: 'time.set', params: { time: Math.max(0, end - 0.3) } }])
+  await h.setUp([{ command: 'time.set', params: { time: { seconds: Math.max(0, end - 0.3) } } }])
   await play()
   const past = await h.until(async () => (await timeNow()) > end + 0.05, 600)
   await play()

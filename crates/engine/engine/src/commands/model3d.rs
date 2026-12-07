@@ -147,7 +147,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let name = str_p(p, "name").unwrap_or(&it.name).to_string();
     let fr = comp.frame_rate;
-    let start = fr.snap_nearest(f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(Tick::ZERO));
+    let start = fr.snap_nearest(super::tick_p(p, "time", "layer.newModel")?.unwrap_or(Tick::ZERO));
     let index = index_p(p, "layer.newModel")?;
     let position = position_p(p, "layer.newModel")?;
     let (id, switched) = s.edit("New 3D Model Layer", None, |proj, st| {
@@ -237,7 +237,7 @@ fn new_primitive(s: &mut Session, p: &Value) -> Result<Value> {
     let kind = kind_p(p, "layer.newPrimitive")?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| kind.label().to_string());
-    let t = super::time_p(s, p, Some(&comp));
+    let t = super::time_p(s, p, Some(&comp), "layer.newPrimitive")?;
     let (id, switched) = s.edit(&format!("New {}", kind.label()), None, |proj, st| {
         let mut l = build::layer(proj, &comp, &name, LayerSource::Primitive { kind }, (comp.width, comp.height), None);
         for k in ["width", "height", "depth", "radius", "tubeRadius", "segments", "rings"] {
@@ -296,7 +296,7 @@ fn material_set(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("material.set", "no `layers` given and no layer selected"));
     }
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let t = super::time_p(s, p, Some(&comp));
+    let t = super::time_p(s, p, Some(&comp), "material.set")?;
     let n = s.edit("Material Options", None, |proj, _| {
         let mut n = 0;
         // Options named that none of the layers has.
@@ -415,7 +415,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "3D Model Layer",
             [],
             None,
-            "{item?: id or name of a 3D model footage item, path?: file (a .gltf, .glb or .obj file to import), name?, time? (s), index? (1-based stack position), position? ([x, y] comp px)}; switches a Classic 3D comp to Advanced 3D",
+            "{item?: id or name of a 3D model footage item, path?: file (a .gltf, .glb or .obj file to import), name?, time?: ticks|{seconds} (comp time), index? (1-based stack position), position? ([x, y] comp px)}; switches a Classic 3D comp to Advanced 3D",
             has_comp,
             new_model
         ),

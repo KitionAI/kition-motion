@@ -18,7 +18,7 @@ try {
   // Opacity animated too: two curves in the graph.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 100, time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 20, time: 2 } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 20, time: { seconds: 2 } } },
   ])
   await kit.getByTestId(`motion-layer-${SHAPE}`).locator('.motion-row-name').click()
   await h.until(async () => (await h.layer(SHAPE))?.selected)
@@ -73,8 +73,8 @@ try {
   // 4. Smoother from the keyframe menu: keys on a straight stretch go.
   const at = async (time) => (await h.query('prop.get', { layer: SHAPE, path: POSITION, time })).value
   await h.setUp([
-    { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1), time: 1 } },
-    { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1.5), time: 1.5 } },
+    { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1), time: { seconds: 1 } } },
+    { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1.5), time: { seconds: 1.5 } } },
   ])
   await mark(1500).waitFor()
   await mark(0).click()

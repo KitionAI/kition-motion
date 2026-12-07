@@ -21,7 +21,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Track Mask",
             ["Animation"],
             None,
-            "{layer?, mask?: uid|index|name, method?: position|positionScale|positionScaleRotation|positionScaleRotationSkew|perspective|faceOutline|faceDetailed, direction?: forward|backward|frameForward|frameBackward, start? (s), end? (s), wait?: block until done}",
+            "{layer?, mask?: uid|index|name, method?: position|positionScale|positionScaleRotation|positionScaleRotationSkew|perspective|faceOutline|faceDetailed, direction?: forward|backward|frameForward|frameBackward, start?: ticks|{seconds} (comp time), end?: ticks|{seconds} (comp time), wait?: block until done}",
             has_mask,
             track_mask
         ),
@@ -48,7 +48,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Mask Interpolation",
             [],
             None,
-            "{layer?, mask?, times?: [from, to] (s; default the selected Mask Path keys), keyframeRate?: n|auto, keyframeFields?, linearVertexPaths?, bendingResistance? (0-100), quality? (0-100), addVertices?: n|false, addVerticesUnit?: pixels|total|percent, matchingMethod?: auto|curve|polyline, oneToOne?, firstVerticesMatch?}",
+            "{layer?, mask?, times?: [start, end] (comp time, ticks|{seconds}; default the selected Mask Path keys), keyframeRate?: n|auto, keyframeFields?, linearVertexPaths?, bendingResistance? (0-100), quality? (0-100), addVertices?: n|false, addVerticesUnit?: pixels|total|percent, matchingMethod?: auto|curve|polyline, oneToOne?, firstVerticesMatch?}",
             has_comp,
             interpolate
         ),
@@ -164,8 +164,8 @@ fn track_mask(s: &mut Session, p: &Value) -> Result<Value> {
         None => Direction::Forward,
     };
     let now = comp.frame_rate.snap_nearest(if s.state.active_comp == Some(cid) { s.time() } else { Tick::ZERO });
-    let start = f_p(p, "start").map(|v| comp.frame_rate.snap_nearest(Tick::from_seconds_f64(v)));
-    let end = f_p(p, "end").map(|v| comp.frame_rate.snap_nearest(Tick::from_seconds_f64(v)));
+    let start = super::tick_p(p, "start", CMD)?.map(|v| comp.frame_rate.snap_nearest(v));
+    let end = super::tick_p(p, "end", CMD)?.map(|v| comp.frame_rate.snap_nearest(v));
     let times = super::track::analysis_times(comp, layer, dir, now, start, end);
     if times.len() < 2 {
         return Err(bad(CMD, "nothing to track in that direction (at the layer's end)"));
@@ -199,8 +199,8 @@ fn track_mask(s: &mut Session, p: &Value) -> Result<Value> {
         // The engine face tracking tries first (the classic one when the model finds no face).
         "faceModel": method.is_face().then(|| s.models.face().map_or(kition_motion_segment::CLASSICAL, |m| m.info().id)),
         "frames": times.len() - 1,
-        "start": times[0].seconds(),
-        "end": times.last().map(|t| t.seconds()),
+        "start": super::tick_json(times[0]),
+        "end": times.last().map(|t| super::tick_json(*t)),
         "running": s.is_mask_tracking(),
         "progress": prog,
     }))
@@ -310,7 +310,7 @@ fn extract_face(s: &mut Session, p: &Value) -> Result<Value> {
         }
         text.push('\n');
         let obj: serde_json::Map<String, Value> = MEASUREMENTS.iter().zip(m).map(|((id, _), v)| (id.to_string(), json!(v))).collect();
-        table.push(json!({"time": ct.seconds(), "frame": frame, "values": obj}));
+        table.push(json!({"time": super::tick_json(*ct), "frame": frame, "values": obj}));
     }
     s.bump();
     Ok(json!({"layer": lid.0, "effect": uid, "frames": rows.len(), "measurements": table, "clipboard": text}))
@@ -470,8 +470,12 @@ fn interpolate(s: &mut Session, p: &Value) -> Result<Value> {
     // Key times (layer time): explicit, else selected keys on this Mask Path.
     let mut times: Vec<Tick> = match p.get("times").and_then(Value::as_array) {
         Some(a) => {
-            let ts: Vec<Tick> =
-                a.iter().filter_map(Value::as_f64).map(|t| layer.layer_time(comp.frame_rate.snap_nearest(Tick::from_seconds_f64(t)))).collect();
+            let ts: Vec<Tick> = a
+                .iter()
+                .map(|t| {
+                    super::tick_of(t).map(|t| layer.layer_time(comp.frame_rate.snap_nearest(t))).map_err(|why| bad(CMD, format!("`times`: {why}")))
+                })
+                .collect::<Result<_>>()?;
             ts.into_iter()
                 .filter_map(|t| path_prop.keys.iter().find(|k| (k.time.0 - t.0).abs() <= comp.frame_duration().0 / 2).map(|k| k.time))
                 .collect()

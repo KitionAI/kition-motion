@@ -25,14 +25,17 @@ fn workspace(name: &str) -> (std::path::PathBuf, HostFolder) {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": 2 })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": {"seconds": 2} })).unwrap();
     for (color, from) in [("#ff0000", 0), ("#0000ff", 1)] {
         let layer = doc.execute("layer.newSolid", json!({ "color": color })).unwrap()["layer"].clone();
-        doc.execute("layer.timing", json!({ "layers": [layer], "in": from, "out": from + 1 })).unwrap();
+        doc.execute("layer.timing", json!({ "layers": [layer], "inPoint": {"seconds": from}, "outPoint": {"seconds": from + 1}})).unwrap();
         if from == 1 {
             for (time, value) in [(1.0, 0.0), (1.5, 100.0)] {
-                doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": time, "value": value, "timeBase": "comp" }))
-                    .unwrap();
+                doc.execute(
+                    "prop.addKey",
+                    json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": time}, "value": value, "timeBase": "comp" }),
+                )
+                .unwrap();
             }
         }
     }
@@ -64,7 +67,9 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("Motion.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let described = kit.describe(&id).unwrap().state;
-    let done = kit.execute(&id, "file.render", params(json!({ "target": { "time": 1.5 }, "scale": 1, "maxSize": 1024 })), Origin::Agent).unwrap();
+    let done = kit
+        .execute(&id, "file.render", params(json!({ "target": { "time": {"seconds": 1.5} }, "scale": 1, "maxSize": 1024 })), Origin::Agent)
+        .unwrap();
     assert!(!done.changed, "rendering is no edit");
     let answer = done.result.unwrap();
     assert!(answer["png"].as_str().is_some_and(|png| !png.is_empty()), "{answer}");
@@ -72,9 +77,12 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     assert!(!kit.document(&id).unwrap().dirty, "rendering leaves the document clean");
     assert_eq!(kit.describe(&id).unwrap().state, described);
     // Out of range, the agent is told the range, as invalid parameters.
-    let error = kit.execute(&id, "file.render", params(json!({ "target": { "time": 9 } })), Origin::Agent).unwrap_err();
+    let error = kit.execute(&id, "file.render", params(json!({ "target": { "time": {"seconds": 9} } })), Origin::Agent).unwrap_err();
     let shown = format!("{error:?}");
-    assert!(shown.contains("invalid_params") && shown.contains("/target/time") && shown.contains("from 0 to 2 s"), "{shown}");
+    assert!(
+        shown.contains("invalid_params") && shown.contains("/target/time") && shown.contains("runs from 0 to 508032000000 ticks (2 s)"),
+        "{shown}"
+    );
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -89,8 +97,12 @@ fn the_current_time_and_the_selection_are_no_part_of_the_description() {
     // The keyframe times are the document's: the session keys kition-headless leaves out
     // (`time`, `selection`, `playhead`) take none of them away.
     let animated = &before["info"]["layers"][0]["animated"][0];
-    assert_eq!((animated["name"].as_str(), animated["times"].clone()), (Some("Opacity"), json!([1.0, 1.5])), "{before:?}");
-    run(&mut kit, &id, "time.set", json!({ "time": 1.25 }), Origin::User);
+    assert_eq!(
+        (animated["name"].as_str(), animated["times"].clone()),
+        (Some("Opacity"), json!([254_016_000_000_i64, 381_024_000_000_i64])),
+        "{before:?}"
+    );
+    run(&mut kit, &id, "time.set", json!({ "time": {"seconds": 1.25} }), Origin::User);
     run(&mut kit, &id, "layer.select", json!({ "layers": [blue] }), Origin::User);
     let after = kit.describe(&id).unwrap().state;
     assert_eq!(after, before, "the editor's current time and selection changed what the agent reads of the document");

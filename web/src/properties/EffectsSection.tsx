@@ -93,7 +93,7 @@ export function EffectsSection({ layer, group, onAdd }: { layer: MotionLayer; gr
   const { run, t } = useKitEditor()
   const { readOnly } = usePanel()
   const applied = group?.children ?? []
-  const scope = layer.type
+  const scope = layer.kind
   const [selected, setSelected] = useState<number | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)

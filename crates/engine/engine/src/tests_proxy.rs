@@ -107,7 +107,7 @@ fn blue(p: [f32; 4]) -> bool {
 fn footage_proxy_follows_use_proxy_and_proxy_use() {
     let mut s = session();
     let full = import(&mut s, "/m/red16.png");
-    s.execute("comp.new", json!({"name": "C", "width": 16, "height": 16, "frameRate": 10, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 16, "height": 16, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"item": full.0})).unwrap();
     let o = RenderOpts::default();
@@ -141,10 +141,10 @@ fn footage_proxy_follows_use_proxy_and_proxy_use() {
 #[test]
 fn comp_proxy_and_create_proxy() {
     let mut s = session();
-    s.execute("comp.new", json!({"name": "Inner", "width": 16, "height": 16, "frameRate": 10, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Inner", "width": 16, "height": 16, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let inner = s.active_comp_id().unwrap();
     s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
-    s.execute("comp.new", json!({"name": "Outer", "width": 16, "height": 16, "frameRate": 10, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Outer", "width": 16, "height": 16, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let outer = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"item": inner.0})).unwrap();
     let o = RenderOpts::default();
@@ -193,7 +193,7 @@ fn interpret_proxy_settings_apply_to_the_proxy() {
 fn separate_fields_make_frames_from_fields() {
     let mut s = session();
     let mov = import(&mut s, "/m/lines.mov");
-    s.execute("comp.new", json!({"name": "C", "width": 4, "height": 4, "frameRate": 20, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 4, "height": 4, "frameRate": 20, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"item": mov.0})).unwrap();
     let o = RenderOpts::default();
@@ -217,7 +217,7 @@ fn separate_fields_make_frames_from_fields() {
 fn pixel_aspect_stretches_footage_in_the_comp() {
     let mut s = session();
     let w = import(&mut s, "/m/wide.png");
-    s.execute("comp.new", json!({"name": "C", "width": 40, "height": 20, "frameRate": 10, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 40, "height": 20, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"item": w.0})).unwrap();
     let o = RenderOpts::default();
@@ -258,7 +258,7 @@ fn guess_alpha_invert_and_linear_light() {
     assert!((foot(&s, b).premul_color[0] - 128.0 / 255.0).abs() < 1e-3);
     // Invert Alpha: 25 % → 75 %.
     s.execute("file.interpretFootage", json!({"item": h.0, "alphaChannel": "straight", "invertAlpha": true})).unwrap();
-    s.execute("comp.new", json!({"name": "C", "width": 4, "height": 4, "frameRate": 10, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 4, "height": 4, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"item": h.0})).unwrap();
     let p = px(&s, c, 0.0, RenderOpts::default(), 1, 1);

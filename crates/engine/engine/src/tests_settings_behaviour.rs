@@ -23,7 +23,7 @@ fn tmp(name: &str) -> PathBuf {
 
 fn session() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 48, "duration": 2, "frameRate": 10})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 48, "duration": {"seconds": 2}, "frameRate": 10})).unwrap();
     s
 }
 
@@ -41,7 +41,7 @@ fn layer(s: &Session, id: u64) -> kition_motion_project::Layer {
 fn split_layers_go_above_or_below_the_original() {
     let mut s = session();
     let a = solid(&mut s, "#ff0000");
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     let below = s.execute("edit.splitLayer", json!({"layers": [a]})).unwrap()[0].as_u64().unwrap();
     let order: Vec<u64> = s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect();
     assert_eq!(order, vec![a, below], "off (default): the new part goes below");
@@ -89,7 +89,7 @@ fn preserve_constant_vertex_count_edits_every_mask_key() {
         .unwrap();
     let path_uid = layer(&s, a).props.sub("masks").unwrap().groups().next().unwrap().get("path").unwrap().uid;
     s.execute("prop.toggleAnimation", json!({"layer": a, "prop": path_uid})).unwrap();
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("mask.setVertex", json!({"layer": a, "mask": m, "index": 0, "point": [1, 1]})).unwrap();
     let counts = |s: &Session| -> Vec<usize> {
         layer(s, a)
@@ -122,12 +122,14 @@ fn preserve_constant_vertex_count_edits_every_mask_key() {
 #[test]
 fn switches_affect_nested_comps_passes_quality_down() {
     let mut s = Session::default();
-    let inner = s.execute("comp.new", json!({"name": "Inner", "width": 40, "height": 40, "duration": 1})).unwrap()["comp"].as_u64().unwrap();
+    let inner =
+        s.execute("comp.new", json!({"name": "Inner", "width": 40, "height": 40, "duration": {"seconds": 1}})).unwrap()["comp"].as_u64().unwrap();
     let a = solid(&mut s, "#ff8040");
     // A rotated, scaled layer: bilinear (Best) and nearest (Draft) sampling differ.
     s.execute("prop.set", json!({"layer": a, "path": "transform/rotation", "value": 17})).unwrap();
     s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [131, 131]})).unwrap();
-    let outer = s.execute("comp.new", json!({"name": "Outer", "width": 40, "height": 40, "duration": 1})).unwrap()["comp"].as_u64().unwrap();
+    let outer =
+        s.execute("comp.new", json!({"name": "Outer", "width": 40, "height": 40, "duration": {"seconds": 1}})).unwrap()["comp"].as_u64().unwrap();
     let pre = s.execute("layer.addItem", json!({"item": inner})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.quality", json!({"layers": [pre], "quality": "draft"})).unwrap();
     let draw = |s: &Session| s.render(ItemId(outer), Tick::ZERO, RenderOpts::default());
@@ -146,8 +148,8 @@ fn switches_affect_nested_comps_passes_quality_down() {
 #[test]
 fn related_comps_share_the_current_time() {
     let mut s = Session::default();
-    let inner = s.execute("comp.new", json!({"name": "Inner", "duration": 10, "frameRate": 10})).unwrap()["comp"].as_u64().unwrap();
-    let outer = s.execute("comp.new", json!({"name": "Outer", "duration": 10, "frameRate": 10})).unwrap()["comp"].as_u64().unwrap();
+    let inner = s.execute("comp.new", json!({"name": "Inner", "duration": {"seconds": 10}, "frameRate": 10})).unwrap()["comp"].as_u64().unwrap();
+    let outer = s.execute("comp.new", json!({"name": "Outer", "duration": {"seconds": 10}, "frameRate": 10})).unwrap()["comp"].as_u64().unwrap();
     let l = s.execute("layer.addItem", json!({"item": inner})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setTiming", json!({"layer": l, "startTime": 2.0})).ok();
     s.edit("t", None, |p, _| {
@@ -235,7 +237,7 @@ fn motion_path_span_follows_the_composition_setting() {
     p.composition.motion_path = "none".into();
     assert_eq!(p.motion_path_span(&keys, s(5.0)), None);
     p.composition.motion_path = "seconds".into();
-    p.composition.motion_path_seconds = 4.0;
+    p.composition.motion_path_duration = s(4.0);
     assert_eq!(p.motion_path_span(&keys, s(10.0)), Some((s(8.0), s(12.0))));
 }
 
@@ -532,7 +534,8 @@ fn create_vr_environment_and_extract_cubemap() {
     s.execute("edit.undo", json!({})).unwrap();
     assert!(s.project.comp(ItemId(faces[0])).is_none());
     // Extract Cubemap of a 2:1 comp.
-    let eq = s.execute("comp.new", json!({"name": "Equi", "width": 128, "height": 64, "duration": 1})).unwrap()["comp"].as_u64().unwrap();
+    let eq =
+        s.execute("comp.new", json!({"name": "Equi", "width": 128, "height": 64, "duration": {"seconds": 1}})).unwrap()["comp"].as_u64().unwrap();
     let r = s.execute("comp.vr.extractCubemap", json!({"comp": eq})).unwrap();
     let c = s.project.comp(ItemId(r["cubeMap"].as_u64().unwrap())).unwrap();
     assert_eq!((c.width, c.height), (96, 64));
@@ -553,7 +556,7 @@ fn vr_environment_faces_look_the_right_way() {
     ];
     for (name, pos, rot, (fx, fy)) in walls {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "Room", "width": 200, "height": 200, "duration": 1, "frameRate": 10})).unwrap();
+        s.execute("comp.new", json!({"name": "Room", "width": 200, "height": 200, "duration": {"seconds": 1}, "frameRate": 10})).unwrap();
         let l = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 200, "height": 200})).unwrap()["layer"].as_u64().unwrap();
         s.execute("layer.setSwitch", json!({"layers": [l], "switch": "threeD", "value": true})).unwrap();
         s.execute("prop.set", json!({"layer": l, "path": "transform/position", "value": pos})).unwrap();
@@ -594,7 +597,7 @@ fn keyframe_labels_and_label_groups() {
     let mut s = session();
     let a = solid(&mut s, "#ff0000");
     for t in [0.0, 0.5, 1.0] {
-        s.execute("prop.addKey", json!({"layer": a, "path": "transform/opacity", "time": t, "value": 50})).unwrap();
+        s.execute("prop.addKey", json!({"layer": a, "path": "transform/opacity", "time": {"seconds": t}, "value": 50})).unwrap();
     }
     let uid = layer(&s, a).props.prop("transform/opacity").unwrap().uid;
     let k = |t: f64| KeyRef { layer: LayerId(a), prop: uid, time: Tick::from_seconds_f64(t) };
@@ -614,7 +617,7 @@ fn keyframe_labels_and_label_groups() {
         blue
     );
     // Moving a labelled key's value keeps the label.
-    s.execute("time.set", json!({"time": 1.0})).unwrap();
+    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
     s.execute("prop.set", json!({"layer": a, "path": "transform/opacity", "value": 80})).unwrap();
     assert_eq!(layer(&s, a).props.prop("transform/opacity").unwrap().keys[2].label, blue);
     // Select Keyframe Label Group.

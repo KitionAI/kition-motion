@@ -59,7 +59,7 @@ pub struct TemplateInfo {
     pub width: u32,
     pub height: u32,
     pub frame_rate: f64,
-    pub duration: f64,
+    pub duration: Tick,
     /// Graphics Templates controls of the main composition (names).
     pub controls: Vec<String>,
 }
@@ -142,7 +142,7 @@ fn layer_of(v: &Value) -> Result<LayerId> {
 }
 
 fn comp(s: &mut Session, name: &str, w: u32, h: u32, secs: f64, bg: &str) -> Result<ItemId> {
-    ex(s, "comp.new", json!({"name": name, "width": w, "height": h, "frameRate": 30, "duration": secs, "background": bg}))?;
+    ex(s, "comp.new", json!({"name": name, "width": w, "height": h, "frameRate": 30, "duration": {"seconds": secs}, "background": bg}))?;
     s.active_comp_id().ok_or(EngineError::NoComp)
 }
 
@@ -437,7 +437,7 @@ fn info_from(id: String, name: String, description: String, category: String, bu
         width: c.map(|c| c.width).unwrap_or(0),
         height: c.map(|c| c.height).unwrap_or(0),
         frame_rate: c.map(|c| c.frame_rate.as_f64()).unwrap_or(0.0),
-        duration: c.map(|c| c.duration.seconds()).unwrap_or(0.0),
+        duration: c.map(|c| c.duration).unwrap_or(Tick::ZERO),
         controls: controls_of(p, cid),
     }
 }
@@ -848,7 +848,7 @@ fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
         "width": comp.width,
         "height": comp.height,
         "frameRate": comp.frame_rate.as_f64(),
-        "duration": comp.duration.seconds(),
+        "duration": comp.duration.0,
         "controls": controls_of(&proj, Some(cid)),
         "poster": "poster.png",
         "thumbnail": "thumb.txt",
@@ -971,7 +971,7 @@ mod tests {
         assert!(l.len() >= 8);
         for t in &l {
             assert!(t.builtin && !t.controls.is_empty(), "{t:?}");
-            assert!(t.width > 0 && t.duration > 0.0, "{t:?}");
+            assert!(t.width > 0 && t.duration > Tick::ZERO, "{t:?}");
             let th = decode_thumb(&thumbnail(&s, &t.id).unwrap()).unwrap();
             // Not a blank frame: some variety in the pixels.
             let distinct: std::collections::BTreeSet<[u8; 3]> = th.as_chunks::<3>().0.iter().map(|c| [c[0] / 16, c[1] / 16, c[2] / 16]).collect();

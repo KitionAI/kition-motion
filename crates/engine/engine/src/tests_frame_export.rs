@@ -14,7 +14,7 @@ fn out_dir(name: &str) -> std::path::PathBuf {
 /// A 32×32 comp: a red full-frame solid under a 16×16 blue Multiply solid at 50%.
 fn frame() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Frame", "width": 32, "height": 32, "frameRate": 24, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Frame", "width": 32, "height": 32, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Red", "color": "#ff0000"})).unwrap();
     let blue =
         s.execute("layer.newSolid", json!({"name": "Blue.Box", "color": "#0000ff", "width": 16, "height": 16})).unwrap()["layer"].as_u64().unwrap();
@@ -83,7 +83,7 @@ fn proexr_writes_layer_prefixed_channels_and_the_composite() {
 fn proexr_centre(color: [f64; 3], bit_depth: u64) -> ([f32; 3], [f32; 3]) {
     use exr::prelude::*;
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Bright", "width": 32, "height": 32, "frameRate": 24, "duration": 1})).unwrap();
+    s.execute("comp.new", json!({"name": "Bright", "width": 32, "height": 32, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
     s.execute("file.projectSettings", json!({"bitDepth": bit_depth})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Bright", "color": color})).unwrap();
     let dir = out_dir(&format!("frame-exr-over-{}", color[0]));

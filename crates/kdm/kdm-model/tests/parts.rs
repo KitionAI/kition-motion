@@ -28,7 +28,7 @@ fn marker(time: f64, comment: &str) -> Marker {
 }
 
 fn note(id: u64, text: &str) -> EgControl {
-    EgControl { id, name: format!("Note {id}"), kind: EgKind::Comment { text: text.into() }, as_type: None }
+    EgControl { id, name: format!("Note {id}"), kind: EgKind::Comment { text: text.into() }, control_kind: None }
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn guides_added_by_a_draft_and_the_document_are_both_kept() {
 #[test]
 fn template_controls_added_and_renamed_by_a_draft_and_the_document_are_all_kept() {
     let mut d = demo();
-    let group = EgControl { id: 9100, name: "Group".into(), kind: EgKind::Group { children: vec![note(9101, "inside")] }, as_type: None };
+    let group = EgControl { id: 9100, name: "Group".into(), kind: EgKind::Group { children: vec![note(9101, "inside")] }, control_kind: None };
     comp_mut(&mut d.project, d.main).graphics_template =
         Some(GraphicsTemplate { name: "Lower third".into(), controls: vec![note(9001, "first"), group] });
     let mut a = first(&d.project);

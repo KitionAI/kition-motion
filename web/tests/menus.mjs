@@ -13,7 +13,7 @@
 import { writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
-import { clock, launchBrowser } from './harness.mjs'
+import { clock, launchBrowser, secs } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const WORKERS = Number(process.env.MENUS_WORKERS ?? 4)
@@ -249,7 +249,7 @@ async function finishDialog(ctx, leaf, state) {
   if (await field('motion-time-dialog').count()) {
     await field('motion-time-field').fill('0:00:02:00')
     await confirm()
-    const time = (await details()).time
+    const time = secs((await details()).time)
     if (Math.abs(time - 2) > 1e-3) throw new Error(`time is ${time}, not 2 s`)
     return 'went to 0:00:02:00'
   }
@@ -329,11 +329,11 @@ async function finishDialog(ctx, leaf, state) {
     if (!(await field('motion-stretch-duration').inputValue())) throw new Error('the duration does not follow the factor')
     await confirm()
     const stretched = (await details()).info.layers.find((each) => each.id === layer.id)
-    const [was, now] = [layer.out - layer.in, stretched.out - stretched.in]
-    if (Math.abs(now - was * 2) > 0.1 || Math.abs(stretched.in - layer.in) > 1e-3) throw new Error(`200 % did not double the layer from its in point: ${was} → ${now}`)
+    const [was, now] = [secs(layer.outPoint) - secs(layer.inPoint), secs(stretched.outPoint) - secs(stretched.inPoint)]
+    if (Math.abs(now - was * 2) > 0.1 || Math.abs(secs(stretched.inPoint) - secs(layer.inPoint)) > 1e-3) throw new Error(`200 % did not double the layer from its in point: ${was} → ${now}`)
     await undo(ctx)
     const back = (await details()).info.layers.find((each) => each.id === layer.id)
-    if (Math.abs(back.out - layer.out) > 1e-3) throw new Error('undo did not restore the length')
+    if (Math.abs(secs(back.outPoint) - secs(layer.outPoint)) > 1e-3) throw new Error('undo did not restore the length')
     return `stretched to 200 % (${was.toFixed(2)} s → ${now.toFixed(2)} s) holding the in point; undo restored it`
   }
   if (await field('motion-properties').count()) {

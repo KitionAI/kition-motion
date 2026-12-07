@@ -15,7 +15,7 @@ fn recent_preset_key_placement_uses_the_call_time_and_restoring_preserves_the_ed
     let mut document = MotionDocument::create("Recent.kmotion", 8, 8).unwrap();
     let source = document.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].clone();
     for (time, value) in [(0, 0), (1, 100)] {
-        document.execute("prop.addKey", json!({"layer":source,"path":"transform/opacity","time":time,"value":value})).unwrap();
+        document.execute("prop.addKey", json!({"layer":source,"path":"transform/opacity","time":{"seconds":time},"value":value})).unwrap();
     }
     document.execute("prop.select", json!({"layer":source,"path":"transform/opacity"})).unwrap();
     document.execute("animation.savePreset", json!({"path":"fade.ecpreset"})).unwrap();
@@ -27,6 +27,6 @@ fn recent_preset_key_placement_uses_the_call_time_and_restoring_preserves_the_ed
     document.restore_editor_state(&saved).unwrap();
     assert_eq!(document.editor_state(), saved);
     let property = document.execute("prop.get", json!({"layer":target,"path":"transform/opacity","time":0})).unwrap();
-    let times: Vec<_> = property["keys"].as_array().unwrap().iter().map(|key| key["compTime"].as_f64().unwrap()).collect();
-    assert_eq!(times, [3.0, 4.0]);
+    let times: Vec<_> = property["keys"].as_array().unwrap().iter().map(|key| key["compTime"].as_i64().unwrap()).collect();
+    assert_eq!(times, [3 * 254_016_000_000, 4 * 254_016_000_000]);
 }

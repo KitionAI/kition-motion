@@ -597,15 +597,42 @@ pub(crate) fn visible_p(p: &Value) -> Option<Vec<(LayerId, kition_motion_project
     Some(a.iter().filter_map(|v| Some((LayerId(v.get("layer")?.as_u64()?), v.get("prop")?.as_u64()?))).collect())
 }
 
-/// `time` (seconds) or `frame` param, else the CTI.
-pub(crate) fn time_p(s: &Session, p: &Value, comp: Option<&Comp>) -> Tick {
-    if let Some(t) = f_p(p, "time") {
-        return Tick::from_seconds_f64(t);
+/// The `time` param (`kdm.Tick`: ticks or `{"seconds": x}`), else the `frame` param, else the
+/// current time. A `time` in any other form is an error.
+pub(crate) fn time_p(s: &Session, p: &Value, comp: Option<&Comp>, cmd: &str) -> Result<Tick> {
+    if let Some(t) = tick_p(p, "time", cmd)? {
+        return Ok(t);
     }
     if let (Some(f), Some(c)) = (p.get("frame").and_then(Value::as_i64), comp) {
-        return c.frame_rate.tick_of(f);
+        return Ok(c.frame_rate.tick_of(f));
     }
-    s.time()
+    Ok(s.time())
+}
+
+/// A time or duration param `k` (`kdm.Tick`): a whole number of ticks (254,016,000,000 a second)
+/// within ±2^53, or `{"seconds": x}`, the nearest tick. Absent or null: `None`. Any other form,
+/// a plain number of seconds included, is an error naming the forms.
+pub(crate) fn tick_p(p: &Value, k: &str, cmd: &str) -> Result<Option<Tick>> {
+    match p.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => tick_of(v).map(Some).map_err(|why| bad(cmd, format!("`{k}`: {why}"))),
+    }
+}
+
+/// A time or duration param `k` that must be given ([`tick_p`]).
+pub(crate) fn tick_req(p: &Value, k: &str, cmd: &str) -> Result<Tick> {
+    tick_p(p, k, cmd)?.ok_or_else(|| bad(cmd, format!("missing `{k}` (ticks, or {{\"seconds\": x}})")))
+}
+
+/// One time value as a command gives it, inside a list or an object (`kdm.Tick`: ticks or
+/// `{"seconds": x}`).
+pub(crate) fn tick_of(v: &Value) -> std::result::Result<Tick, String> {
+    Tick::from_param(v).map_err(|why| format!("{why} (a time is ticks, 254016000000 a second, or {{\"seconds\": x}})"))
+}
+
+/// A time or duration as reads answer it: ticks (`kdm.Tick`).
+pub(crate) fn tick_json(t: Tick) -> Value {
+    Value::from(t.0)
 }
 
 pub(crate) fn layer_mut(p: &mut kition_motion_project::Project, cid: ItemId, lid: LayerId) -> Result<&mut Layer> {

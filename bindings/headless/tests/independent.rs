@@ -130,7 +130,7 @@ async fn work_area_holds_frame_rate_used_by_its_clamp() {
     pair(
         &project(2),
         "comp.workArea",
-        json!({"start":9.99}),
+        json!({"start":{"seconds": 9.99}}),
         ("comp.settings", json!({"frameRate":15})),
         ("comp.settings", json!({"background":"#123456"})),
     )

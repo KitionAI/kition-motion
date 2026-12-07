@@ -20,7 +20,7 @@ async fn waiting_for_sdk_key_value_checkpoint_after_an_earlier_key_deletion() {
     let mut d = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&d.inspect().unwrap()["info"])[0];
     for t in [1, 4, 6, 8] {
-        d.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":t,"value":t*10})).unwrap();
+        d.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": t},"value":t*10})).unwrap();
     }
     let f = Fixture::from_bytes(&d.save(None).unwrap(), Default::default());
     f.inspect().await;
@@ -37,7 +37,7 @@ async fn waiting_for_sdk_key_value_checkpoint_after_an_earlier_key_deletion() {
     let current = f.ok("query", json!({"objects":[key]})).await;
     assert_eq!(
         current["objects"][0]["fields"]["time"],
-        json!((4_i64 * 254_016_000_000).to_string()),
+        json!(4_i64 * 254_016_000_000),
         "the retained id must still name the observed key: {current}"
     );
     assert_eq!(current["objects"][0]["fields"]["value"]["value"], 40, "{current}");

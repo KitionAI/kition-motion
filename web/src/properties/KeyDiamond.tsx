@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DiamondIcon as Diamond } from '@kition/tessera/icons/react'
 import { ContextMenu, IconButton, MenuItem, useKitEditor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ticks } from '../ticks'
 
 /** Whether `times` (composition seconds) has a keyframe at `time`, within half a frame. */
 export function keyAt(times: readonly number[], time: number, frame: number) {
@@ -50,7 +51,7 @@ export function KeyDiamond({ layer, path, name, times, time, frame, testId, read
             if (expression !== undefined) void run('prop.setExpression', expression ? { layer, path, expression: '' } : { layer, path, enabled: true })
             return
           }
-          void (here ? run('prop.toggleKey', { layer, path }) : run('prop.addKey', { layer, path, time, timeBase: 'comp' }))
+          void (here ? run('prop.toggleKey', { layer, path }) : run('prop.addKey', { layer, path, time: ticks(time), timeBase: 'comp' }))
         }}
         onContextMenu={(event) => {
           if (readOnly) return
@@ -61,7 +62,7 @@ export function KeyDiamond({ layer, path, name, times, time, frame, testId, read
         data-testid={testId}
       />
       <ContextMenu at={menu} onClose={() => setMenu(null)} label={name} testId={`${testId}-menu`}>
-        <MenuItem label={label} onSelect={() => void (here ? run('prop.toggleKey', { layer, path }) : run('prop.addKey', { layer, path, time, timeBase: 'comp' }))} testId={`${testId}-menu-key`} />
+        <MenuItem label={label} onSelect={() => void (here ? run('prop.toggleKey', { layer, path }) : run('prop.addKey', { layer, path, time: ticks(time), timeBase: 'comp' }))} testId={`${testId}-menu-key`} />
         <MenuItem label={t('clearAnimation')} disabled={!animated} onSelect={clear} testId={`${testId}-menu-clear`} />
         {expression === undefined ? null : expression ? (
           <MenuItem label={t('expr.remove')} onSelect={() => void run('prop.setExpression', { layer, path, expression: '' })} testId={`${testId}-menu-expression`} />

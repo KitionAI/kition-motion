@@ -59,9 +59,9 @@ try {
   ]) {
     await reopen(locale)
     await h.setUp([
-      { command: 'prop.set', params: { layer: SHAPE, path: 'transform/position', value: [500, 300], time: 1 } },
+      { command: 'prop.set', params: { layer: SHAPE, path: 'transform/position', value: [500, 300], time: { seconds: 1 } } },
       { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 100, time: 0 } },
-      { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 40, time: 1 } },
+      { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 40, time: { seconds: 1 } } },
     ])
     await selectShape()
     await h.focusEditor()

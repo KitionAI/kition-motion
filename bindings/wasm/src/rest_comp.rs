@@ -197,7 +197,7 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
                 ("height", "comp.attrs.height"),
                 ("frameRate", "comp.attrs.frameRate"),
                 ("fps", "comp.attrs.frameRate"),
-                ("startTime", "comp.attrs.displayStart"),
+                ("displayStart", "comp.attrs.displayStart"),
                 ("pixelAspect", "comp.attrs.pixelAspect"),
                 ("background", "comp.attrs.background"),
                 ("shutterAngle", "comp.attrs.shutterAngle"),
@@ -211,11 +211,11 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
                     reads.field(id.0, field);
                 }
             }
-            if params.get("startTime").and_then(Value::as_f64).is_none() && params.get("startTimecode").and_then(Value::as_str).is_some() {
+            if params.get("displayStart").is_none_or(Value::is_null) && params.get("startTimecode").and_then(Value::as_str).is_some() {
                 reads.field(id.0, "comp.attrs.frameRate");
                 reads.field(id.0, "comp.attrs.displayStart");
             }
-            if params.get("duration").and_then(Value::as_f64).is_some() {
+            if params.get("duration").is_some_and(|value| !value.is_null()) {
                 for field in ["duration", "frameRate", "workArea"] {
                     reads.field(id.0, format!("comp.attrs.{field}"));
                 }

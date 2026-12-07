@@ -15,7 +15,7 @@ fn tmp(name: &str) -> String {
 #[test]
 fn export_and_reimport_timeline_commands() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 25, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 25, "duration": {"seconds": 2}})).unwrap();
     let full = s.execute("layer.newSolid", json!({"color": "#ff8000"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": full, "path": "transform/opacity", "value": 40})).unwrap();
     s.execute("layer.newSolid", json!({"color": "#0080ff", "width": 50, "height": 50})).unwrap();

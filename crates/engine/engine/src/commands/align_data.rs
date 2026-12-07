@@ -22,7 +22,7 @@ use kition_motion_project::{FootageKind, ItemId, ItemKind};
 use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, f_p, has_layers, layer_p, str_p};
+use super::{CommandSpec, bad, has_layers, layer_p, str_p};
 use crate::{EngineError, Result, Session, cmd};
 
 /// A parsed timestamp: seconds, and whether it carries a date (absolute) or is a time of day /
@@ -190,9 +190,9 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     };
     // Compare like with like: times of day when the data has no dates.
     let v0 = if video.dated && !first.dated { video.secs.rem_euclid(86_400.0) } else { video.secs };
-    let data_start = f_p(p, "dataStart").unwrap_or(0.0);
+    let data_start = super::tick_p(p, "dataStart", c)?.unwrap_or(Tick::ZERO);
     let fr = comp.frame_rate;
-    let start = fr.snap_nearest(Tick::from_seconds_f64(data_start + v0 - first.secs));
+    let start = fr.snap_nearest(data_start + Tick::from_seconds_f64(v0 - first.secs));
     let shift = start - layer.start_time;
     s.edit("Align Video to Data", None, |proj, _| {
         let l = super::layer_mut(proj, cid, lid)?;
@@ -203,13 +203,13 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     Ok(json!({
         "layer": lid.0,
-        "startTime": start.seconds(),
-        "shift": shift.seconds(),
+        "startTime": start.0,
+        "shift": shift.0,
         "key": key,
         "samples": stamps.len(),
         "firstSample": first.secs,
         "videoStart": v0,
-        "dataStart": data_start,
+        "dataStart": data_start.0,
     }))
 }
 
@@ -219,7 +219,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Align Video to Data",
         ["Layer", "Time"],
         None,
-        "{layer?, data?: data footage id|name, key?: time field, videoStart?: ISO date-time | hh:mm:ss | timecode | seconds (default: file creation time), dataStart? (comp s of the first sample, 0)}",
+        "{layer?, data?: data footage id|name, key?: time field, videoStart?: ISO date-time | hh:mm:ss | timecode | seconds (default: file creation time), dataStart?: ticks|{seconds} (comp time of the first sample, 0)} → startTime, shift and dataStart in ticks; firstSample and videoStart in the data's own seconds",
         has_layers,
         run
     )]

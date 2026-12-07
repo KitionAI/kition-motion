@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 /// The person, in the document the server holds, moves the current time.
 async fn person_moves_time(fixture: &Fixture) {
     let view = fixture.kits.open(Caller::User, FILE).await.unwrap();
-    let params: Map<String, Value> = json!({"time": 2}).as_object().cloned().unwrap();
+    let params: Map<String, Value> = json!({"time": {"seconds": 2}}).as_object().cloned().unwrap();
     fixture.kits.execute(Caller::User, view.kit_id, &view.document_id, "time.set", params).await.unwrap();
 }
 

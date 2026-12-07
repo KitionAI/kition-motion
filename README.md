@@ -151,20 +151,20 @@ A real session on a copy of the logo reveal above, trimmed:
 ```text
 > motion_inspect {"path":"ident.kmotion"}
 Opened `ident.kmotion`: 1280 × 720
-{"details":{"comp":{"duration":5.0,"frameRate":30.0,"height":720,"id":1,"name":"Lumen Ident","width":1280},"design":[],
-  "info":{…,"layers":[…,{"animated":[{"name":"Scale","path":"transform/scale","times":[1.0,1.5]}],…,"id":131,"kind":"shape",…,"name":"Prism",…},
-  {"animated":[{"name":"End","path":"contents/trim/end","times":[0.2,1.3]},…],…,"id":35,…,"name":"Ring",…},…]},…},"revision":"hym0",…}
+{"details":{"comp":{"duration":1270080000000,"frameRate":30.0,"height":720,"id":1,"name":"Lumen Ident","width":1280},"design":[],
+  "info":{…,"layers":[…,{"animated":[{"name":"Scale","path":"transform/scale","times":[254016000000,381024000000]}],…,"id":131,"kind":"shape",…,"name":"Prism",…},
+  {"animated":[{"name":"End","path":"contents/trim/end","times":[50803200000,330220800000]},…],…,"id":35,…,"name":"Ring",…},…]},…},"revision":"hym0",…}
 
 > motion_run {"path":"ident.kmotion","basis":"hym0","steps":[
-    {"command":"prop.addKey","params":{"layer":131,"path":"transform/rotation","time":1,"value":-90}},
-    {"command":"prop.addKey","params":{"layer":131,"path":"transform/rotation","time":1.5,"value":0}},
-    {"command":"keyframe.select","params":{"keys":[{"layer":131,"prop":"transform/rotation","time":1},
-                                                {"layer":131,"prop":"transform/rotation","time":1.5}]}},
+    {"command":"prop.addKey","params":{"layer":131,"path":"transform/rotation","time":{"seconds":1},"value":-90}},
+    {"command":"prop.addKey","params":{"layer":131,"path":"transform/rotation","time":{"seconds":1.5},"value":0}},
+    {"command":"keyframe.select","params":{"keys":[{"layer":131,"prop":"transform/rotation","time":{"seconds":1}},
+                                                {"layer":131,"prop":"transform/rotation","time":{"seconds":1.5}}]}},
     {"command":"keyframe.easyEase","params":{}}]}
 Ran 4 commands on `ident.kmotion` (saved): 1280 × 720 Changes: objects 1 changed.
 {"changes":{"changed":[{"edits":[{"after":{"data":{…,"inEase":[{"influence":0.3333333333333333,"speed":0}],"inInterp":"bezier",…},
-  "time":"254016000000","value":{"kind":"scalar","value":-90}},"before":null,…,"named":"transform/rotation.keys.0"},
-  {"after":{…,"time":"381024000000","value":{"kind":"scalar","value":0}},"before":null,…,"named":"transform/rotation.keys.1"}],"id":131,"type":"Layer"}],…},
+  "time":254016000000,"value":{"kind":"scalar","value":-90}},"before":null,…,"named":"transform/rotation.keys.0"},
+  {"after":{…,"time":381024000000,"value":{"kind":"scalar","value":0}},"before":null,…,"named":"transform/rotation.keys.1"}],"id":131,"type":"Layer"}],…},
   "completed":[{"command":"prop.addKey","result":1},{"command":"prop.addKey","result":2},
     {"changed":false,"command":"keyframe.select","result":2},{"command":"keyframe.easyEase","result":2}],
   "diagnostics":{"new":[],"resolved":[]},"revision":"hym1","saved":true}

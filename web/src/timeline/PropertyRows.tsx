@@ -10,12 +10,13 @@ import { PARAMETRIC_SHAPES, ShapeAddMenu, ShapeItemMenu } from '../properties/Sh
 import type { ContextMenuPoint } from '@kition/sdk/editor'
 import { useTimeline } from './context'
 import { KeyMark } from './KeyMark'
-import { sideOf, type PropRead } from './interp'
+import { keysInSeconds, sideOf, type PropRead } from './interp'
 import { keyTimes } from './keys'
 import { effectOf, isThreeD, parentsOf, propertyRows, type TreeNode, type Twirl } from './tree'
 import { ExpressionRow, errorLine, explainError, type ExprError } from './ExpressionRow'
 import { leftOf } from './view'
 import { useWaveformReader, type Waveform } from './samples'
+import { ticks } from '../ticks'
 
 /** How many peaks a waveform is drawn with. */
 const PEAKS = 800
@@ -64,7 +65,7 @@ function WaveformTrack({ layer, version }: { layer: MotionLayer; version: unknow
 /** An animated property's keyframes on its track, each shaped by its interpolation (`prop.get`). */
 function PropertyKeys({ layer, path, times, selected, name, row }: { layer: number; path: string; times: number[]; selected: ReadonlySet<string>; name: string; row: string }) {
   const read = useEngineQuery<PropRead>('prop.get', { layer, path })
-  const interps = new Map((read?.keys ?? []).map((key) => [Math.round(key.compTime * 1e6), { in: sideOf(key.in), out: sideOf(key.out) }]))
+  const interps = new Map(keysInSeconds(read).map((key) => [Math.round(key.compTime * 1e6), { in: sideOf(key.in), out: sideOf(key.out) }]))
   return (
     <>
       {times.map((time) => (
@@ -89,9 +90,9 @@ export function PropertyRows({ layer, twirl, toggled, onToggle, selected }: { la
   const { phrase, t, run } = useKitEditor()
   const { info, view, readOnly } = useTimeline()
   // Expressions that fail now (the engine evaluates them at the current time).
-  const failing = useEngineQuery<{ errors?: ExprError[] }>('expr.errors', { time: info.time })
+  const failing = useEngineQuery<{ errors?: ExprError[] }>('expr.errors', { time: ticks(info.time) })
   const catalogEffect = useEffectOf()
-  const tree = useEngineQuery<{ properties?: TreeNode }>('layer.tree', { layer: layer.id, depth: TREE_DEPTH, time: info.time })
+  const tree = useEngineQuery<{ properties?: TreeNode }>('layer.tree', { layer: layer.id, depth: TREE_DEPTH, time: ticks(info.time) })
   const parents = useMemo(() => (tree?.properties ? parentsOf(tree.properties) : new Map<string, TreeNode>()), [tree])
   // A Rectangle, Ellipse or Polystar Path row's right-click menu (Convert to Bezier Path).
   const [shapeMenu, setShapeMenu] = useState<{ uid: number; name: string; id: string; at: ContextMenuPoint } | null>(null)
@@ -127,7 +128,7 @@ export function PropertyRows({ layer, twirl, toggled, onToggle, selected }: { la
               className="motion-row motion-prop-row"
               data-testid={`motion-group-${id}`}
               onContextMenu={
-                layer.type === 'Shape' && node.uid != null && PARAMETRIC_SHAPES.has(node.match ?? '') && !readOnly
+                layer.kind === 'shape' && node.uid != null && PARAMETRIC_SHAPES.has(node.match ?? '') && !readOnly
                   ? (event) => {
                       event.preventDefault()
                       event.stopPropagation()
@@ -142,7 +143,7 @@ export function PropertyRows({ layer, twirl, toggled, onToggle, selected }: { la
                 </button>
                 <span className="motion-row-name">{name}</span>
                 {/* A shape layer's Contents (and each shape group's): Add puts a shape, paint or operator at its end. */}
-                {layer.type === 'Shape' && node.uid != null && (node.path === 'contents' || node.match === 'group') ? (
+                {layer.kind === 'shape' && node.uid != null && (node.path === 'contents' || node.match === 'group') ? (
                   <ShapeAddMenu layer={layer.id} group={node.path === 'contents' ? undefined : node.uid} items={node.path === 'contents' ? node.children : node.children?.find((child) => child.match === 'contents')?.children} testId={`motion-row-shape-add-${id}`} readOnly={readOnly} compact />
                 ) : null}
               </div>

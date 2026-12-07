@@ -30,7 +30,7 @@ fn titled() -> MotionDocument {
     run(&mut doc, "layer.newText", json!({ "text": "Subtitle here" }));
     run(&mut doc, "layer.newSolid", json!({ "color": "#336699" }));
     run(&mut doc, "layer.newText", json!({ "text": "Main Title" }));
-    run(&mut doc, "comp.new", json!({ "name": "Lower third", "width": 640, "height": 360, "duration": 5, "open": true }));
+    run(&mut doc, "comp.new", json!({ "name": "Lower third", "width": 640, "height": 360, "duration": {"seconds": 5}, "open": true }));
     run(&mut doc, "layer.newText", json!({ "text": "Ana Lima\rDirector" }));
     doc
 }
@@ -107,9 +107,9 @@ fn a_hidden_layer_is_left_out() {
 fn keyframed_source_text_gives_each_keyframe_once() {
     let mut doc = effect();
     let title = layer(&run(&mut doc, "layer.newText", json!({ "text": "First" })));
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "text/sourceText", "time": 0.0 }));
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "text/sourceText", "time": 1.0, "value": "Second" }));
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "text/sourceText", "time": 2.0, "value": "Second" }));
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "text/sourceText", "time": {"seconds": 0.0} }));
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "text/sourceText", "time": {"seconds": 1.0}, "value": "Second" }));
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "text/sourceText", "time": {"seconds": 2.0}, "value": "Second" }));
     assert_eq!(check_text(&doc).unwrap().text, "First\nSecond");
 }
 

@@ -11,7 +11,7 @@
 //    nothing; English says “Remove All Styles” in both places; a bare undefined name in an
 //    expression says its line. Results are read from the engine (read-only queries), the elements
 //    and their text. Prints PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -72,8 +72,8 @@ try {
   await h.focusEditor()
 
   // 2. A keyframe move undone, then a click on that keyframe: it is selected once.
-  await h.setUp([{ command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: [500, 300], time: 1 } }])
-  const keyTimes = async () => ((await h.query('prop.get', { layer: SHAPE, path: POSITION })).keys ?? []).map((key) => Math.round((key.compTime ?? key.time) * 1000) / 1000)
+  await h.setUp([{ command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: [500, 300], time: { seconds: 1 } } }])
+  const keyTimes = async () => ((await h.query('prop.get', { layer: SHAPE, path: POSITION })).keys ?? []).map((key) => Math.round(secs(key.compTime ?? key.time) * 1000) / 1000)
   await h.until(async () => (await keyTimes()).includes(1))
   await kit.getByTestId(`motion-layer-${SHAPE}`).locator('.motion-row-name').first().click()
   await h.until(async () => (await h.layer(SHAPE))?.selected)

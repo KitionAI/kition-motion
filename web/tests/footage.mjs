@@ -10,7 +10,7 @@ import { deflateSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
-import { openExportDialog, toggleProjectPanel } from './harness.mjs'
+import { openExportDialog, toggleProjectPanel, secs } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.argv[3] === 'shots' ? new URL('../../target/shots/', import.meta.url).pathname : null
@@ -173,10 +173,10 @@ async function focusEditor() {
 }
 /** A click on the ruler at `x` pixels in, and the time once the engine has moved there (it seeks asynchronously). */
 async function seekRuler(x) {
-  const was = (await details()).time
+  const was = secs((await details()).time)
   await kit.getByTestId('motion-ruler').click({ position: { x, y: 10 } })
-  await until(async () => (await details()).time !== was)
-  return (await details()).time
+  await until(async () => secs((await details()).time) !== was)
+  return secs((await details()).time)
 }
 async function undo() {
   await focusEditor()
@@ -205,7 +205,7 @@ try {
   await page.keyboard.press(`${primary}+KeyI`)
   await until(async () => (await items()).some((item) => item.name === 'red.png'))
   const red = (await items()).find((item) => item.name === 'red.png')
-  step('Cmd+I imports the picture the host picks', red?.type === 'Image' && red.size?.[0] === 64 && red.size?.[1] === 48, JSON.stringify(red))
+  step('Cmd+I imports the picture the host picks', red?.kind === 'still' && red.size?.[0] === 64 && red.size?.[1] === 48, JSON.stringify(red))
   step('and says so in Chinese', (await kit.locator('.kui-toast').allTextContents()).some((text) => text.includes('已导入 red.png')))
   await undo()
   await until(async () => !(await items()).some((item) => item.name === 'red.png'))
@@ -217,7 +217,7 @@ try {
   await importRow.click()
   await until(async () => (await items()).some((item) => item.name === 'red.png'))
   const image = (await items()).find((item) => item.name === 'red.png')
-  step('File ▸ Import imports it again', image?.type === 'Image')
+  step('File ▸ Import imports it again', image?.kind === 'still')
 
   // 2. The Project panel: shown from View ▸ Project Panel, listing the project with sizes.
   step('the Project panel starts hidden', (await kit.getByTestId('motion-project-panel').count()) === 0)
@@ -232,7 +232,7 @@ try {
   await row.dblclick()
   await until(async () => (await layers()).length === before.length + 1)
   let placed = await newest(before)
-  step('a double-click on the picture adds it as a layer', placed?.type === 'Footage' && placed.name === 'red.png', JSON.stringify(placed))
+  step('a double-click on the picture adds it as a layer', placed?.kind === 'footage' && placed.name === 'red.png', JSON.stringify(placed))
   // Inside the picture (608–672 × 336–384), clear of the selection's anchor mark at its centre.
   await until(async () => isRed(await rgb(652, 374)))
   step('the canvas draws it at the composition centre', isRed(await rgb(652, 374)) && isRed(await rgb(615, 342)) && !isRed(await rgb(600, 330)), JSON.stringify(await rgb(652, 374)))
@@ -259,7 +259,7 @@ try {
   await until(async () => (await layers()).length === before.length + 1)
   placed = await newest(before)
   const dropped = placed ? await position(placed.id) : null
-  step('dragging it onto the composition places it where it was dropped', placed?.type === 'Footage' && dropped && near(dropped[0], 300, 3) && near(dropped[1], 200, 3), JSON.stringify(dropped))
+  step('dragging it onto the composition places it where it was dropped', placed?.kind === 'footage' && dropped && near(dropped[0], 300, 3) && near(dropped[1], 200, 3), JSON.stringify(dropped))
   await undo()
   await until(async () => (await layers()).length === before.length)
   step('undo removes it', (await layers()).length === before.length)
@@ -278,7 +278,7 @@ try {
   await drag(centre(await row.boundingBox()), target)
   await until(async () => (await layers()).length === before.length + 1)
   placed = await newest(before)
-  step('dragging it onto the timeline starts it at the time under the pointer', placed && Math.abs(under - now) > 0.2 && near(placed.in, under, 1.01 / fps), JSON.stringify({ in: placed?.in, under, now }))
+  step('dragging it onto the timeline starts it at the time under the pointer', placed && Math.abs(under - now) > 0.2 && near(secs(placed.inPoint), under, 1.01 / fps), JSON.stringify({ inPoint: placed?.inPoint, under, now }))
   await undo()
   await until(async () => (await layers()).length === before.length)
 
@@ -288,7 +288,7 @@ try {
   await kit.getByTestId('motion-project-import').click()
   await until(async () => (await items()).some((item) => item.name === 'green.png'))
   const green = (await items()).find((item) => item.name === 'green.png')
-  step("the panel's Import button imports through the host", green?.type === 'Image')
+  step("the panel's Import button imports through the host", green?.kind === 'still')
 
   // 7. Rename with F2 and Enter; undo.
   await kit.getByTestId(`motion-item-${green.id}`).click()
@@ -354,18 +354,18 @@ try {
   step('its right edge drags it wider', near(wider, width + 60, 3), `${width} → ${wider}`)
 
   // 11. Pre-compose from the layer menu, go in by double-clicking its bar, and back by the breadcrumb.
-  const shape = (await layers()).find((layer) => layer.type === 'Shape')
+  const shape = (await layers()).find((layer) => layer.kind === 'shape')
   await kit.getByTestId(`motion-layer-${shape.id}`).click({ button: 'right' })
   await kit.getByTestId('motion-layer-menu-precompose').click()
-  await until(async () => (await layers()).some((layer) => layer.type === 'Composition'))
-  const precomp = (await layers()).find((layer) => layer.type === 'Composition')
+  await until(async () => (await layers()).some((layer) => layer.kind === 'comp'))
+  const precomp = (await layers()).find((layer) => layer.kind === 'comp')
   step('Pre-compose replaces the layer with a precomp layer', precomp && !(await layers()).some((layer) => layer.id === shape.id))
   step('the new composition is named in Chinese (预合成 1)', (await items()).some((item) => item.name === '预合成 1') && precomp?.name === '预合成 1', JSON.stringify({ layer: precomp?.name, items: (await items()).map((item) => item.name) }))
   step('and says how to go into it', (await kit.locator('.kui-toast').allTextContents()).some((text) => text.includes('双击')))
   await kit.getByTestId(`motion-bar-${precomp.id}`).dblclick()
   await until(async () => (await activeComp()) !== comp1)
   const nested = await activeComp()
-  step('a double-click on its bar opens its composition', nested !== comp1 && (await layers()).some((layer) => layer.type === 'Shape'))
+  step('a double-click on its bar opens its composition', nested !== comp1 && (await layers()).some((layer) => layer.kind === 'shape'))
   await kit.getByTestId('motion-comp-path').waitFor()
   step('the breadcrumb names the composition to go back to', (await kit.getByTestId(`motion-comp-crumb-${comp1}`).textContent()).includes('Comp 1'))
   if (shots) await page.screenshot({ path: `${shots}phase4-precomp-breadcrumb.png` })
@@ -381,7 +381,7 @@ try {
   step('the breadcrumb goes back', (await activeComp()) === comp1)
   await undo()
   await until(async () => (await layers()).some((layer) => layer.id === shape.id))
-  step('undo takes the pre-compose back', (await layers()).some((layer) => layer.id === shape.id) && !(await layers()).some((layer) => layer.type === 'Composition'))
+  step('undo takes the pre-compose back', (await layers()).some((layer) => layer.id === shape.id) && !(await layers()).some((layer) => layer.kind === 'comp'))
 
   // 12. Markers: * adds one at the current time; drag, double-click to name, Delete; undo each.
   const markAt = await seekRuler(150)
@@ -391,17 +391,17 @@ try {
   await focusEditor()
   await page.keyboard.press('Shift+Digit8')
   await until(async () => (await compMarkers()).length === 1)
-  step('* adds a composition marker at the current time', near((await compMarkers())[0]?.time ?? -1, markAt, 1e-3), JSON.stringify(await compMarkers()))
+  step('* adds a composition marker at the current time', near(secs((await compMarkers())[0]?.time) ?? -1, markAt, 1e-3), JSON.stringify(await compMarkers()))
   const flag = kit.getByTestId('motion-marker-comp-0')
   await flag.waitFor()
   const ruler = await kit.getByTestId('motion-ruler').boundingBox()
   await drag(centre(await flag.boundingBox()), { x: centre(await flag.boundingBox()).x + ruler.width * 0.2, y: centre(await flag.boundingBox()).y })
-  await until(async () => (await compMarkers())[0]?.time > markAt + 0.3)
-  const movedTo = (await compMarkers())[0]?.time
+  await until(async () => secs((await compMarkers())[0]?.time) > markAt + 0.3)
+  const movedTo = secs((await compMarkers())[0]?.time)
   step('dragging the marker moves it in time', movedTo > markAt + 0.3, `${markAt} → ${movedTo}`)
   await undo()
-  await until(async () => near((await compMarkers())[0]?.time ?? -1, markAt, 1e-3))
-  step('undo moves it back', near((await compMarkers())[0]?.time ?? -1, markAt, 1e-3))
+  await until(async () => near(secs((await compMarkers())[0]?.time) ?? -1, markAt, 1e-3))
+  step('undo moves it back', near(secs((await compMarkers())[0]?.time) ?? -1, markAt, 1e-3))
   await flag.dblclick()
   await kit.getByTestId('motion-marker-dialog').waitFor()
   await kit.getByTestId('motion-marker-name').fill('开场')
@@ -420,7 +420,7 @@ try {
   await until(async () => (await compMarkers()).length === 1)
   step('undo brings it back', (await compMarkers()).length === 1)
   // A layer marker: * with a layer selected.
-  const text = (await layers()).find((layer) => layer.type === 'Text')
+  const text = (await layers()).find((layer) => layer.kind === 'text')
   await kit.getByTestId(`motion-layer-${text.id}`).click()
   // * goes to the layers the timeline shows selected: press it once the row shows the click's
   // selection, as a person would (the engine answers the click asynchronously).
@@ -433,7 +433,7 @@ try {
   await undo()
 
   // 13. Export (the shared export dialog): the work area at half size to an MP4 beside the project.
-  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.workArea', params: { start: 1, end: 2 } }], false))
+  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.workArea', params: { start: { seconds: 1 }, end: { seconds: 2 } } }], false))
   await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog').waitFor()
   step('the top-bar button opens the Export dialog', (await kit.getByTestId('motion-export-dialog').textContent()).includes('工作区域'))

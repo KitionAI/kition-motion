@@ -8,7 +8,7 @@ use crate::Session;
 
 fn session() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": 2})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 2}})).unwrap();
     s
 }
 

@@ -790,8 +790,8 @@ impl Writer<'_, '_> {
                         self.delete(&stale)?;
                     }
                     let mut values = parts;
-                    if values.get("asType").is_some_and(Value::is_null) {
-                        values.remove("asType");
+                    if values.get("controlKind").is_some_and(Value::is_null) {
+                        values.remove("controlKind");
                     }
                     nodes.insert(f.key, self.tx.create("Control", values)?);
                     created.insert(f.key);

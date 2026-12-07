@@ -13,7 +13,7 @@ fn animated() -> (Vec<u8>, u64, u64, u64) {
     let ids = layer_ids(&doc.inspect().unwrap()["info"]);
     let source = ids[0];
     for (time, value) in [(0, [70, 80, 90]), (1, [100, 120, 140]), (2, [130, 170, 210])] {
-        doc.execute("prop.addKey", json!({"layer":source,"path":"transform/scale","time":time,"value":value})).unwrap();
+        doc.execute("prop.addKey", json!({"layer":source,"path":"transform/scale","time":{"seconds": time},"value":value})).unwrap();
     }
     let uid = doc.execute("prop.get", json!({"layer":source,"path":"transform/scale"})).unwrap()["uid"].as_u64().unwrap();
     (doc.save(None).unwrap(), source, ids[1], uid)
@@ -42,7 +42,7 @@ fn property<'a>(project: &'a mut Value, layer: u64, name: &str) -> &'a mut Value
 }
 
 fn key_edit(layer: u64, uid: u64, address: &str, new_time: Option<f64>) -> Value {
-    let mut params = json!({"layer":layer,"time":1,"value":[105,125,145]});
+    let mut params = json!({"layer":layer,"time":{"seconds": 1},"value":[105,125,145]});
     match address {
         "prop" => params["prop"] = json!(uid),
         "uid" => params["path"] = json!(format!("@{uid}")),
@@ -50,7 +50,7 @@ fn key_edit(layer: u64, uid: u64, address: &str, new_time: Option<f64>) -> Value
         _ => panic!("unknown fixture address {address}"),
     }
     if let Some(time) = new_time {
-        params["newTime"] = json!(time);
+        params["newTime"] = json!({"seconds": time});
     }
     params
 }
@@ -193,7 +193,7 @@ async fn outgoing_linear_ease_holds_next_value_without_previous_value() {
         let answer = f
             .call(
                 "run",
-                json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":source,"prop":uid,"time":1,"side":"out","dim":0,"speed":12}}]}),
+                json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":source,"prop":uid,"time":{"seconds": 1},"side":"out","dim":0,"speed":12}}]}),
             )
             .await;
         if relevant {

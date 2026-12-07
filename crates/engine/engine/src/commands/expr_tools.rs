@@ -8,7 +8,7 @@ use kition_motion_time::Tick;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, comp_id, f_p};
+use super::{CommandSpec, comp_id};
 use crate::{EngineError, Result, Session, query};
 
 /// One failing expression.
@@ -84,11 +84,11 @@ fn error_of(cid: ItemId, i: usize, l: &Layer, p: &Property, message: String, dis
 
 fn errors_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let t = f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or_else(|| s.time_of(cid));
+    let t = super::tick_p(p, "time", "expr.errors")?.unwrap_or_else(|| s.time_of(cid));
     let name = s.project.item(cid).map(|i| i.name.clone()).ok_or(EngineError::NoComp)?;
     let list = errors(s, cid, t);
     let text: Vec<String> = list.iter().map(|e| e.describe(&name)).collect();
-    Ok(json!({"comp": cid.0, "time": t.seconds(), "count": list.len(), "errors": list, "text": text}))
+    Ok(json!({"comp": cid.0, "time": t.0, "count": list.len(), "errors": list, "text": text}))
 }
 
 /// The Expression Language menu: (category, [(label, inserted text)]). Submenus are nested
@@ -374,7 +374,12 @@ fn menu_cmd(_s: &mut Session, _p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!("expr.errors", "Expression errors (the error bar)", "{comp?, time? (s)}", errors_cmd),
+        query!(
+            "expr.errors",
+            "Expression errors (the error bar)",
+            "{comp?, time?: ticks|{seconds} (comp time)} → {comp, time (ticks), count, errors, text}",
+            errors_cmd
+        ),
         query!("expr.languageMenu", "Expression Language menu", "{}", menu_cmd),
     ]
 }

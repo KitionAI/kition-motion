@@ -257,7 +257,8 @@
     "type": "array"
    },
    "duration": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "frameRate": {
     "type": "number"
@@ -293,8 +294,9 @@
       "id": {
        "type": "integer"
       },
-      "in": {
-       "type": "number"
+      "inPoint": {
+       "type": "integer",
+       "unit": "tick"
       },
       "index": {
        "type": "integer"
@@ -305,14 +307,16 @@
       "name": {
        "type": "string"
       },
-      "out": {
-       "type": "number"
+      "outPoint": {
+       "type": "integer",
+       "unit": "tick"
       },
       "parent": {
        "type": "json"
       },
-      "start": {
-       "type": "number"
+      "startTime": {
+       "type": "integer",
+       "unit": "tick"
       },
       "stretch": {
        "type": "number"
@@ -408,7 +412,8 @@
    },
    "workArea": {
     "items": {
-     "type": "number"
+     "type": "integer",
+     "unit": "tick"
     },
     "type": "array"
    }
@@ -1059,7 +1064,7 @@
   "type": "json"
  },
  "templateProps.canAdd": {
-  "description": "{ok, type?, reason?}",
+  "description": "{ok, controlKind?, reason?}",
   "type": "json"
  },
  "templateProps.instance": {
@@ -1119,7 +1124,8 @@
     "type": "array"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -1224,7 +1230,8 @@
     "type": "string"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "warnings": {
     "items": {
@@ -1531,7 +1538,8 @@
       "type": "string"
      },
      "duration": {
-      "type": "number"
+      "type": "integer",
+      "unit": "tick"
      },
      "frameRate": {
       "type": "number"
@@ -1562,7 +1570,8 @@
      },
      "workArea": {
       "items": {
-       "type": "number"
+       "type": "integer",
+       "unit": "tick"
       },
       "type": "array"
      }
@@ -1800,8 +1809,9 @@
    "id": {
     "type": "integer"
    },
-   "in": {
-    "type": "number"
+   "inPoint": {
+    "type": "integer",
+    "unit": "tick"
    },
    "index": {
     "type": "integer"
@@ -1815,8 +1825,9 @@
    "name": {
     "type": "string"
    },
-   "out": {
-    "type": "number"
+   "outPoint": {
+    "type": "integer",
+    "unit": "tick"
    },
    "parent": {
     "type": "json"
@@ -1872,8 +1883,9 @@
     },
     "type": "object"
    },
-   "start": {
-    "type": "number"
+   "startTime": {
+    "type": "integer",
+    "unit": "tick"
    },
    "stretch": {
     "type": "number"
@@ -1927,7 +1939,8 @@
     "type": "object"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "trackMatte": {
     "type": "json"
@@ -2452,8 +2465,9 @@
      "motionPathKeyframes": {
       "type": "integer"
      },
-     "motionPathSeconds": {
-      "type": "number"
+     "motionPathDuration": {
+      "type": "integer",
+      "unit": "tick"
      },
      "showRenderingProgress": {
       "type": "boolean"
@@ -2656,8 +2670,9 @@
      "stillFootage": {
       "type": "string"
      },
-     "stillSeconds": {
-      "type": "number"
+     "stillDuration": {
+      "type": "integer",
+      "unit": "tick"
      },
      "unlabeledAlpha": {
       "type": "string"
@@ -3271,7 +3286,8 @@
      "additionalProperties": true,
      "properties": {
       "duration": {
-       "type": "number"
+       "type": "integer",
+       "unit": "tick"
       },
       "footage": {
        "type": "json"
@@ -3348,7 +3364,8 @@
     "type": "array"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "undo": {
     "items": {
@@ -4034,7 +4051,8 @@
      "type": "string"
     },
     "duration": {
-     "type": "number"
+     "type": "integer",
+     "unit": "tick"
     },
     "frameRate": {
      "type": "number"
@@ -4136,7 +4154,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4151,7 +4170,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4166,7 +4186,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4181,7 +4202,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4196,7 +4218,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4211,7 +4234,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4226,7 +4250,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4241,7 +4266,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4256,7 +4282,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4271,7 +4298,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4290,7 +4318,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4305,7 +4334,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -4877,7 +4907,8 @@
     "type": "integer"
    },
    "time": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "width": {
     "type": "integer"
@@ -5053,7 +5084,8 @@
     "type": "string"
    },
    "duration": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "footage": {
     "type": "string"
@@ -5182,7 +5214,8 @@
     "type": "json"
    },
    "duration": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "file": {
     "type": "string"
@@ -5219,7 +5252,8 @@
    },
    "times": {
     "items": {
-     "type": "number"
+     "type": "integer",
+     "unit": "tick"
     },
     "type": "array"
    },
@@ -5245,7 +5279,8 @@
     "type": "json"
    },
    "duration": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "file": {
     "type": "string"
@@ -5308,7 +5343,8 @@
     "type": "array"
    },
    "duration": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
    "file": {
     "type": "string"
@@ -5322,9 +5358,10 @@
    "medianOffsetMs": {
     "type": "json"
    },
-   "offsetsMs": {
+   "offsets": {
     "items": {
-     "type": "number"
+     "type": "integer",
+     "unit": "tick"
     },
     "type": "array"
    },
@@ -5334,8 +5371,9 @@
    "silences": {
     "type": "json"
    },
-   "toleranceMs": {
-    "type": "number"
+   "tolerance": {
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"
@@ -5363,10 +5401,12 @@
     "type": "integer"
    },
    "duration": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick"
    },
-   "from": {
-    "type": "number"
+   "start": {
+    "type": "integer",
+    "unit": "tick"
    }
   }
  }

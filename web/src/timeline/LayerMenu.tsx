@@ -5,7 +5,7 @@ import { LabelMenu } from '../labels'
 export type LayerMenuTarget = { at: ContextMenuPoint; layer: number; layers: number[]; precomp?: boolean; source?: boolean; /** The colour label every layer it acts on has (none when they differ). */ label?: string }
 
 /** The layer types made from a project item (footage, a composition, a solid): Reveal Layer Source in Project finds it. */
-export const HAS_SOURCE: ReadonlySet<string> = new Set(['Footage', 'Composition', 'Solid'])
+export const HAS_SOURCE: ReadonlySet<string> = new Set(['footage', 'comp', 'solid'])
 
 /**
  * A layer row's right-click menu: Rename, Duplicate, Split at the current time, Pre-compose, and

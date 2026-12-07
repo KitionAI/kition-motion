@@ -15,8 +15,13 @@ use crate::{ExportJob, Result, Session, query};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!("media.transcode", "Transcode Media", "{file: path, format: mp4|webm|mov|wav, start?: seconds, end?: seconds}", transcode),
-        query!("media.trim", "Trim Media", "{file: path, start: seconds, end: seconds, format?: mp4|webm|mov|wav}", trim),
+        query!(
+            "media.transcode",
+            "Transcode Media",
+            "{file: path, format: mp4|webm|mov|wav, start?: ticks|{seconds}, end?: ticks|{seconds}}",
+            transcode
+        ),
+        query!("media.trim", "Trim Media", "{file: path, start: ticks|{seconds}, end: ticks|{seconds}, format?: mp4|webm|mov|wav}", trim),
         query!("media.concat", "Concatenate Media", "{files: [path], format?: mp4|webm|mov|wav}", concat),
         query!("media.remux", "Remux Media", "{file: path, format: mp4|mov}", remux),
     ]
@@ -64,22 +69,22 @@ struct Clip {
     to: Tick,
 }
 
-fn seconds(cmd: &str, p: &Value, key: &str, default: Option<Tick>) -> Result<Tick> {
-    match p.get(key) {
-        Some(v) => v.as_f64().filter(|t| t.is_finite() && *t >= 0.).map(Tick::from_seconds_f64),
-        None => default,
-    }
-    .ok_or_else(|| bad(cmd, format!("{key} must be a nonnegative time in seconds")))
+/// A source time `key` (ticks or `{"seconds": x}`, 0 or later), else `default`.
+fn time(cmd: &str, p: &Value, key: &str, default: Option<Tick>) -> Result<Tick> {
+    super::tick_p(p, key, cmd)?
+        .or(default)
+        .filter(|t| *t >= Tick::ZERO)
+        .ok_or_else(|| bad(cmd, format!("`{key}` must be a source time 0 or later (ticks or {{\"seconds\": x}})")))
 }
 
 fn clip(s: &Session, cmd: &str, path: &str, p: &Value) -> Result<Clip> {
     let importer = s.importer.as_ref().ok_or_else(|| bad(cmd, "media import unavailable"))?;
     let footage = importer.probe(path).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
     let required = cmd == "media.trim";
-    let from = seconds(cmd, p, "start", (!required).then_some(Tick::ZERO))?;
-    let to = seconds(cmd, p, "end", (!required).then_some(footage.duration))?;
+    let from = time(cmd, p, "start", (!required).then_some(Tick::ZERO))?;
+    let to = time(cmd, p, "end", (!required).then_some(footage.duration))?;
     if from >= to || to > footage.duration {
-        return Err(bad(cmd, format!("{path}: require 0 <= start < end <= {} seconds", footage.duration.seconds())));
+        return Err(bad(cmd, format!("{path}: require 0 <= start < end <= {} ticks", footage.duration.0)));
     }
     Ok(Clip { footage, from, to })
 }

@@ -4,7 +4,7 @@
 // kept composition opened, the camera and the time put back); a kept composition that is gone
 // leaves the first one.
 // node tests/viewState.mjs [chromium|webkit]
-import { start } from './harness.mjs'
+import { start, secs } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -32,8 +32,8 @@ try {
   h.step('the kept view has the composition, the camera and the time', rested?.v === 1 && rested.page === `comp:${first}` && Math.abs(rested.camera.zoom - zoomed[0]) < 1e-9 && rested.time > 0, JSON.stringify(rested))
 
   // 2. Another composition shown: kept at once.
-  await h.setUp([{ command: 'comp.new', params: { name: 'Second', width: 640, height: 360, frameRate: 30, duration: 4 } }])
-  const second = (await h.items()).find((item) => item.type === 'Composition' && item.name === 'Second')?.id
+  await h.setUp([{ command: 'comp.new', params: { name: 'Second', width: 640, height: 360, frameRate: 30, duration: { seconds: 4 } } }])
+  const second = (await h.items()).find((item) => item.kind === 'comp' && item.name === 'Second')?.id
   await kit.getByTestId('motion-comp-switcher').selectOption(String(second))
   await h.until(async () => (await h.details()).comp.id === second, 40)
   h.step('a second composition opened', second !== undefined && second !== first && (await h.details()).comp.id === second)
@@ -55,7 +55,7 @@ try {
   await kit.getByTestId('motion-timeline').waitFor()
   h.step('the kept composition opens', await h.until(async () => (await h.details())?.comp?.id === second, 60), String((await h.details())?.comp?.id))
   h.step('its camera comes back', await h.until(async () => Math.abs((await view())[0] - keptSecond.camera.zoom) < 1e-6 && Math.abs((await view())[1] - keptSecond.camera.x) < 1 && Math.abs((await view())[2] - keptSecond.camera.y) < 1, 60), `${await view()} vs ${JSON.stringify(keptSecond.camera)}`)
-  h.step('and its time', await h.until(async () => Math.abs((await h.details()).time - keptSecond.time) < 0.05, 40), `${(await h.details()).time} vs ${keptSecond.time}`)
+  h.step('and its time', await h.until(async () => Math.abs(secs((await h.details()).time) - keptSecond.time) < 0.05, 40), `${secs((await h.details()).time)} vs ${keptSecond.time}`)
 
   // 5. A kept composition that is gone leaves the first one, at its own (fitted) view.
   await page.evaluate((name) => window.devHost.history.views.set(name, { state: { v: 1, page: 'comp:987654', camera: { x: 1, y: 2, zoom: 7 } } }), NAME)

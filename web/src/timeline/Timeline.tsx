@@ -12,7 +12,7 @@ import { HAS_SOURCE, LayerMenu, type LayerMenuTarget } from './LayerMenu'
 import { GraphEditor, type GraphTarget } from './GraphEditor'
 import { KeyMark } from './KeyMark'
 import { KeyMenu } from './KeyMenu'
-import { keyId, keysOf, layerKeyMarks, type SelectedKey } from './keys'
+import { keyId, keyParams, keysOf, layerKeyMarks, type SelectedKey } from './keys'
 import { LayerNames } from './LayerNames'
 import { MarkerFlags, markerParams, type MarkerRef } from './Markers'
 import { PropertyRows } from './PropertyRows'
@@ -24,6 +24,7 @@ import { useRowDrag } from './useRowDrag'
 import { useTimeView } from './useTimeView'
 import { TIMELINE_KEYS, pressed } from '../keys'
 import { leftOf } from './view'
+import { secondsOf, ticks } from '../ticks'
 
 /** A key handler the editor asks first; true when the timeline took the key. */
 export type TimelineKeys = MutableRefObject<((event: KeyboardEvent<HTMLDivElement>) => boolean) | null>
@@ -84,7 +85,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
   const noPaths = useMemo(() => new Set<string>(), [])
   // The person's selected keyframes, asked again after every change.
   const selection = useEngineQuery<SelectedKey[]>('keyframe.info', {})
-  const selectedKeys = useMemo(() => new Set((Array.isArray(selection) ? selection : []).map((key) => keyId({ layer: key.layer, path: key.path, time: key.compTime }))), [selection])
+  const selectedKeys = useMemo(() => new Set((Array.isArray(selection) ? selection : []).map((key) => keyId({ layer: key.layer, path: key.path, time: secondsOf(key.compTime) }))), [selection])
   const gestures = useKeyGestures(rows, frame, selectedKeys)
   /** Whether Cmd+V pastes keyframes: the last Cmd+C copied some. */
   const copiedKeys = useRef(false)
@@ -179,7 +180,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
       return true
     }
     if (pressed(K.pasteKeys, event) && copiedKeys.current && !readOnly) {
-      void run('keyframe.paste', { time: info.time })
+      void run('keyframe.paste', { time: ticks(info.time) })
       return true
     }
     // J and K: the previous and next keyframe (F9, Easy Ease, is the engine's shortcut, run by the frame).
@@ -246,7 +247,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
     const layers = layer.selected ? selected : [layer.id]
     // The colour the menu ticks: the one every layer it acts on has (none when they differ).
     const labels = new Set(info.layers.filter((each) => layers.includes(each.id)).map((each) => each.label))
-    setMenu({ at, layer: layer.id, layers, precomp: layer.type === 'Composition', source: HAS_SOURCE.has(layer.type), label: labels.size === 1 ? [...labels][0] : undefined })
+    setMenu({ at, layer: layer.id, layers, precomp: layer.kind === 'comp', source: HAS_SOURCE.has(layer.kind), label: labels.size === 1 ? [...labels][0] : undefined })
   }
 
   // The split between the names (with their columns) and the tracks drags; kept in the browser.
@@ -288,7 +289,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
             if (readOnly || !mark || keysOf(mark).length !== 1) return
             event.stopPropagation()
             const marked = keysOf(mark)
-            void run('keyframe.select', { keys: marked, timeBase: 'comp', selectProperties: true }).then((done) => done !== null && onCommand('kit:edit-key'))
+            void run('keyframe.select', { keys: keyParams(marked), timeBase: 'comp', selectProperties: true }).then((done) => done !== null && onCommand('kit:edit-key'))
           }}
           onContextMenu={(event) => {
             const mark = event.target instanceof Element ? event.target.closest<HTMLElement>('.motion-key') : null
@@ -297,7 +298,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
             // A read-only document has no keyframe menu: its rows change the keyframes.
             if (readOnly) return
             const marked = keysOf(mark)
-            if (!marked.every((key) => selectedKeys.has(keyId(key)))) void run('keyframe.select', { keys: marked, timeBase: 'comp', selectProperties: true })
+            if (!marked.every((key) => selectedKeys.has(keyId(key)))) void run('keyframe.select', { keys: keyParams(marked), timeBase: 'comp', selectProperties: true })
             setKeyMenu({ x: event.clientX, y: event.clientY })
           }}
           data-testid="motion-timeline-rows"
@@ -359,7 +360,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
               <ColumnHeads info={info} side="switches" shown={columns.shown} readOnly={readOnly} text={columns.text} />
               <ColumnHeads info={info} side="modes" shown={columns.shown} readOnly={readOnly} />
             </div>
-            <Ruler onSeek={onSeek} rulerRef={rulerRef} onWorkArea={(start, end) => void run('comp.workArea', { start, end })}>
+            <Ruler onSeek={onSeek} rulerRef={rulerRef} onWorkArea={(start, end) => void run('comp.workArea', { start: ticks(start), end: ticks(end) })}>
               {markerFlags(null)}
               <CacheBar frames={cached} />
             </Ruler>
@@ -397,7 +398,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
                     className="motion-row-track"
                     // A double-click on a precomp layer's bar opens its composition.
                     onDoubleClick={(event) => {
-                      if (!readOnly && layer.type === 'Composition' && (event.target as HTMLElement).closest('.motion-bar')) onOpenPrecomp(layer.id)
+                      if (!readOnly && layer.kind === 'comp' && (event.target as HTMLElement).closest('.motion-bar')) onOpenPrecomp(layer.id)
                     }}
                     onContextMenu={(event) => {
                       if (!(event.target as HTMLElement).closest('.motion-bar')) return

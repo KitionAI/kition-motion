@@ -180,10 +180,7 @@ impl Ctx {
         if !matches!(layer.source, LayerSource::Text) {
             return Err(bad(C, "not a text layer"));
         }
-        let start = match p.get("start") {
-            None | Some(Value::Null) => s.time_of(cid),
-            Some(v) => Tick::from_seconds_f64(v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(C, "`start` must be comp seconds"))?),
-        };
+        let start = super::tick_p(p, "start", C)?.unwrap_or_else(|| s.time_of(cid));
         let doc = source_doc(&layer, layer.layer_time(start)).ok_or_else(|| bad(C, "not a text layer"))?;
         let lay = kition_motion_text::layout_doc(&doc);
         let fps = pe::fps(&comp);
@@ -249,7 +246,7 @@ fn blur_slide(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Value> 
         Ok(uid)
     })?;
     Ok(
-        json!({"preset": "blurSlide", "animators": [uid], "units": unit_name(based), "end": x.start.seconds() + x.secs(frames + stagger * units(&x.lay, based).saturating_sub(1) as f64)}),
+        json!({"preset": "blurSlide", "animators": [uid], "units": unit_name(based), "end": Tick::from_seconds_f64(x.start.seconds() + x.secs(frames + stagger * units(&x.lay, based).saturating_sub(1) as f64)).0}),
     )
 }
 
@@ -302,7 +299,7 @@ fn letterpress(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Value>
         Ok(uid)
     })?;
     Ok(
-        json!({"preset": "letterpress", "animators": [uid], "units": unit_name(based), "end": x.start.seconds() + x.secs(frames + stagger * units(&x.lay, based).saturating_sub(1) as f64)}),
+        json!({"preset": "letterpress", "animators": [uid], "units": unit_name(based), "end": Tick::from_seconds_f64(x.start.seconds() + x.secs(frames + stagger * units(&x.lay, based).saturating_sub(1) as f64)).0}),
     )
 }
 
@@ -377,7 +374,7 @@ fn lead_word_zoom(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Val
         Ok(uids)
     })?;
     Ok(
-        json!({"preset": "leadWordZoom", "animators": uids, "units": unit_name(based), "end": x.start.seconds() + x.secs(t2.max(t1 + follow + stagger * units(&x.lay, based).saturating_sub(2) as f64))}),
+        json!({"preset": "leadWordZoom", "animators": uids, "units": unit_name(based), "end": Tick::from_seconds_f64(x.start.seconds() + x.secs(t2.max(t1 + follow + stagger * units(&x.lay, based).saturating_sub(2) as f64))).0}),
     )
 }
 
@@ -444,7 +441,7 @@ a.slice(0, n).join(\"\") + (on ? {} : \"\");",
         pr.expr = Some(Expression { text: expr.clone(), enabled: true });
         Ok(())
     })?;
-    Ok(json!({"preset": "typewriterFast", "expression": "text/sourceText", "end": x.start.seconds() + cpf * n as f64}))
+    Ok(json!({"preset": "typewriterFast", "expression": "text/sourceText", "end": Tick::from_seconds_f64(x.start.seconds() + cpf * n as f64).0}))
 }
 
 /// The first number written in `text`: (byte range, value, decimals).
@@ -482,7 +479,7 @@ fn count_up(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Value> {
         None => written.ok_or_else(|| bad(C, "the text has no number; give `to`"))?,
     };
     let from = p.get("from").and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(0.0);
-    let duration = num(p, "duration", 1.2)?.max(1e-3);
+    let duration = super::tick_p(p, "duration", C)?.map_or(1.2, Tick::seconds).max(1e-3);
     let decimals = p.get("decimals").and_then(Value::as_u64).map(|d| d.min(6) as u32).unwrap_or(dec0);
     let sep = match p.get("separator") {
         None | Some(Value::Null) => ",".to_string(),
@@ -518,7 +515,9 @@ out = ip + out + (parts.length > 1 ? \".\" + parts[1] : \"\");\n\
         pr.expr = Some(Expression { text: expr.clone(), enabled: true });
         Ok(())
     })?;
-    Ok(json!({"preset": "countUp", "expression": "text/sourceText", "from": from, "to": to, "end": x.start.seconds() + duration}))
+    Ok(
+        json!({"preset": "countUp", "expression": "text/sourceText", "from": from, "to": to, "end": Tick::from_seconds_f64(x.start.seconds() + duration).0}),
+    )
 }
 
 fn digit_roll(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Value> {
@@ -643,5 +642,5 @@ fn digit_roll(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Value> 
         Ok(made)
     })?;
     let last = digits.len().saturating_sub(1) as f64;
-    Ok(json!({"preset": "digitRoll", "layers": made, "end": x.start.seconds() + x.secs(last * stagger + frames)}))
+    Ok(json!({"preset": "digitRoll", "layers": made, "end": Tick::from_seconds_f64(x.start.seconds() + x.secs(last * stagger + frames)).0}))
 }

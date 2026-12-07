@@ -63,7 +63,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = time_p(s, p, Some(comp));
+    let t = time_p(s, p, Some(comp), "keyframe.paste")?;
     let (_, mut targets) = layers_p(s, p)?;
     if targets.is_empty() {
         targets = clip.iter().map(|c| c.layer).collect();
@@ -266,7 +266,7 @@ fn nearest_key(keys: &[Keyframe], t: Tick) -> Option<usize> {
 /// Set one side's temporal ease of a key (Graph Editor handle drags, scripting).
 fn set_ease(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid, uid) = prop_ref(s, p, "keyframe.setEase")?;
-    let t = Tick::from_seconds_f64(f_p(p, "time").ok_or_else(|| bad("keyframe.setEase", "missing `time`"))?);
+    let t = super::tick_req(p, "time", "keyframe.setEase")?;
     let out = match str_p(p, "side") {
         Some("in") => false,
         Some("out") => true,
@@ -353,13 +353,19 @@ fn interp_name(i: Interp) -> &'static str {
 fn info(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.active_comp().ok_or(EngineError::NoComp)?;
     let refs: Vec<KeyRef> = match p.get("keys") {
-        Some(Value::Array(a)) => a
-            .iter()
-            .filter_map(|k| {
-                let l = super::resolve_layer(comp, k.get("layer")?)?;
-                Some(KeyRef { layer: l, prop: k.get("prop")?.as_u64()?, time: Tick::from_seconds_f64(k.get("time")?.as_f64()?) })
-            })
-            .collect(),
+        Some(Value::Array(a)) => {
+            let mut refs = Vec::with_capacity(a.len());
+            for k in a {
+                let time =
+                    super::tick_of(k.get("time").unwrap_or(&Value::Null)).map_err(|why| bad("keyframe.info", format!("`keys[].time`: {why}")))?;
+                let (Some(l), Some(prop)) = (k.get("layer").and_then(|l| super::resolve_layer(comp, l)), k.get("prop").and_then(Value::as_u64))
+                else {
+                    continue;
+                };
+                refs.push(KeyRef { layer: l, prop, time });
+            }
+            refs
+        }
         // The selection is a set of keys: each once, and only keys that are there.
         _ => crate::live_keys(Some(comp), &s.state.selected_keys),
     };
@@ -402,7 +408,7 @@ fn info(s: &mut Session, p: &Value) -> Result<Value> {
         };
         out.push(json!({
             "layer": l.id.0, "prop": pr.uid, "name": pr.name, "path": l.props.match_path_of(pr.uid),
-            "time": k.time.seconds(), "compTime": l.comp_time(k.time).seconds(), "value": pr.ui.read_value(&k.value),
+            "time": k.time.0, "compTime": l.comp_time(k.time).0, "value": pr.ui.read_value(&k.value),
             "in": interp_name(k.in_interp), "out": interp_name(k.out_interp), "temporal": temporal,
             "autoBezier": k.auto_bezier, "continuous": k.continuous, "roving": k.roving, "spatial": spatial_kind,
             "dims": dims, "units": units(pr), "inEase": side(false), "outEase": side(true),
@@ -447,7 +453,7 @@ fn keys_or_layers(s: &Session) -> std::result::Result<(), String> {
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!("keyframe.copy", "Copy Keyframes", [], None, "{}", has_keys, copy),
-        cmd!("keyframe.paste", "Paste Keyframes", [], None, "{layers?, prop?|path?, time?}", has_key_clip, paste),
+        cmd!("keyframe.paste", "Paste Keyframes", [], None, "{layers?, prop?|path?, time?: ticks|{seconds} (comp time)}", has_key_clip, paste),
         cmd!(
             "keyframe.selectAll",
             "Select All Keyframes",
@@ -479,7 +485,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Keyframe",
             [],
             None,
-            "{layer?, path|prop, time (layer s by default), newTime? (same base), timeBase?: layer|comp, value?, merge?}",
+            "{layer?, path|prop, time: ticks|{seconds} (layer time by default), newTime?: ticks|{seconds} (same base), timeBase?: layer|comp, value?, merge?}",
             has_comp,
             set_key
         ),
@@ -491,11 +497,16 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe Ease",
             [],
             None,
-            "{layer?, path|prop, time (layer s), side: in|out, dim?, speed?, influence?: 0..1 (a fraction of the segment), merge?}",
+            "{layer?, path|prop, time: ticks|{seconds} (layer time), side: in|out, dim?, speed?, influence?: 0..1 (a fraction of the segment), merge?}",
             has_comp,
             set_ease
         ),
         cmd!("keyframe.timeReverse", "Time-Reverse Keyframes", ["Animation", "Keyframe Assistant"], None, "{}", has_keys, time_reverse),
-        query!("keyframe.info", "Keyframe Info", "{keys?: [{layer, prop, time}]}", info),
+        query!(
+            "keyframe.info",
+            "Keyframe Info",
+            "{keys?: [{layer, prop, time: ticks|{seconds} (layer time)}]} → each key with time and compTime in ticks",
+            info
+        ),
     ]
 }

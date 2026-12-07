@@ -22,7 +22,7 @@ fn time_stretch(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let reverse = str_p(p, "op") == Some("reverse");
     let pct = f_p(p, "percent");
-    let dur = f_p(p, "duration");
+    let dur = super::tick_p(p, "duration", "layer.timeStretch")?.map(Tick::seconds);
     let hold = str_p(p, "hold").unwrap_or("in").to_string();
     let cti = s.time();
     let comp_rate = s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_rate;
@@ -227,7 +227,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Time Stretch...",
             ["Layer", "Time"],
             None,
-            "{layers?, percent?|duration? (s), hold?: in|current|out, op?: reverse}",
+            "{layers?, percent?|duration?: ticks|{seconds} (the new length), hold?: in|current|out, op?: reverse}",
             has_layers,
             time_stretch
         ),
