@@ -15,8 +15,8 @@ fn has_guides(s: &Session) -> std::result::Result<(), String> {
 fn add_guide(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let vertical = match str_p(p, "orientation").unwrap_or("vertical") {
-        "vertical" | "v" => true,
-        "horizontal" | "h" => false,
+        "vertical" => true,
+        "horizontal" => false,
         o => return Err(bad("view.addGuide", format!("orientation must be vertical or horizontal, not `{o}`"))),
     };
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
@@ -26,7 +26,8 @@ fn add_guide(s: &mut Session, p: &Value) -> Result<Value> {
         c.guides.push(Guide { vertical, position });
         Ok(c.guides.len())
     })?;
-    Ok(json!({"guides": n}))
+    // The new guide's place in `comp.info`'s `guides` (from 0).
+    Ok(json!({"index": n - 1}))
 }
 
 fn clear_guides(s: &mut Session, p: &Value) -> Result<Value> {
@@ -98,7 +99,15 @@ fn extended_viewer(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!("view.addGuide", "Add Guide...", ["View"], None, "{orientation?: vertical|horizontal, position? (comp px)}", has_comp, add_guide),
+        cmd!(
+            "view.addGuide",
+            "Add Guide...",
+            ["View"],
+            None,
+            "{orientation?: vertical|horizontal, position? (comp px)} → {index} (in comp.info's guides, from 0)",
+            has_comp,
+            add_guide
+        ),
         cmd!("view.clearGuides", "Clear Guides", ["View"], None, "{comp?}", has_guides, clear_guides),
         cmd!("view.importGuides", "Import Guides...", ["View"], None, "{path}", has_comp, import_guides),
         cmd!("view.exportGuides", "Export Guides...", ["View"], None, "{path}", has_guides, export_guides),

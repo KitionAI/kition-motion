@@ -186,6 +186,12 @@ fn apply_options(o: &mut PaintOptions, p: &Value, cmd: &str) -> Result<()> {
     if let Some(c) = color_p(p, "background", cmd)? {
         o.background = c;
     }
+    for k in ["opacity", "flow", "roundness", "hardness", "minSize", "overlayOpacity"] {
+        if let Some(v) = f_p(p, k).filter(|v| !(0.0..=1.0).contains(v)) {
+            let hint = if (0.0..=1.0).contains(&(v / 100.0)) { format!("; {v} % is {}", v / 100.0) } else { String::new() };
+            return Err(bad(cmd, format!("`{k}` is {v}: it is a ratio 0 to 1 (1 is 100 %){hint}")));
+        }
+    }
     for (k, f) in [
         ("opacity", &mut o.opacity as &mut f64),
         ("flow", &mut o.flow),

@@ -626,9 +626,24 @@ pub(crate) fn tick_req(p: &Value, k: &str, cmd: &str) -> Result<Tick> {
 
 /// One time value as a command gives it, inside a list or an object (`kdm.Tick`: ticks or
 /// `{"seconds": x}`).
+///
+/// A whole number below [`SECONDS_LIKE_TICKS`] other than 0 (under half a microsecond) is refused as a
+/// count of seconds written without `{"seconds": x}`: no time a project holds is that short.
 pub(crate) fn tick_of(v: &Value) -> std::result::Result<Tick, String> {
+    if let Some(n) = v.as_i64()
+        && n != 0
+        && n.unsigned_abs() < SECONDS_LIKE_TICKS
+    {
+        return Err(format!(
+            "{n} is {n} ticks, a fraction of a microsecond; a time is ticks (254016000000 a second) or {{\"seconds\": x}}, so {n} seconds is {{\"seconds\": {n}}}"
+        ));
+    }
     Tick::from_param(v).map_err(|why| format!("{why} (a time is ticks, 254016000000 a second, or {{\"seconds\": x}})"))
 }
+
+/// Ticks below which a whole number given as a time reads as seconds written bare (100,000 ticks
+/// is about 0.4 microseconds).
+pub(crate) const SECONDS_LIKE_TICKS: u64 = 100_000;
 
 /// A time or duration as reads answer it: ticks (`kdm.Tick`).
 pub(crate) fn tick_json(t: Tick) -> Value {

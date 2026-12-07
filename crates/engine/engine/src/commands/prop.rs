@@ -402,6 +402,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let out = with_prop(s, "Change Property", merge_p(p), cid, lid, uid, |pr, lt| {
         let cur = pr.value_at(lt);
         let mut nv = pr.ui.value_from_input(&cur, &crate::assets::input_for(&cur, &v)).ok_or_else(|| bad("prop.set", cant_use(&v, pr, &cur)))?;
+        ratio_in_range(pr, &nv, "prop.set")?;
         // Clamp to slider ranges.
         if let kition_motion_keyframe::Value::Scalar(x) = nv {
             nv = kition_motion_keyframe::Value::Scalar(pr.ui.keep_in_range(x));
@@ -491,10 +492,30 @@ fn toggle_anim(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Why `v` is not a value of `pr`: what was given, and what the property takes.
+/// A ratio with a range (Opacity 0 to 1) refuses a value outside it, naming the form it takes: a
+/// percent given as a number (50 for 50 %) would otherwise be clamped to the top of the range.
+pub(crate) fn ratio_in_range(pr: &kition_motion_project::Property, v: &kition_motion_keyframe::Value, cmd: &str) -> Result<()> {
+    let kition_motion_project::ParamUi::RatioSlider { min, max, .. } = pr.ui else { return Ok(()) };
+    let kition_motion_keyframe::Value::Scalar(x) = *v else { return Ok(()) };
+    if min > max || (min..=max).contains(&x) {
+        return Ok(());
+    }
+    let hint = if (min..=max).contains(&(x / 100.0)) { format!("; {x} % is {}", x / 100.0) } else { String::new() };
+    Err(bad(cmd, format!("`value` {x} is outside {}: it is a ratio {min} to {max} (1 is 100 %){hint}", pr.name)))
+}
+
 pub(crate) fn cant_use(v: &Value, pr: &kition_motion_project::Property, cur: &kition_motion_keyframe::Value) -> String {
     match pr.ui.option_words() {
         Some(words) => format!("`value` {v} is not an option of {}; one of {}", pr.name, words.join(", ")),
-        None => format!("`value` {v} is not a {} value for {}; it reads {}", cur.kind_name(), pr.name, cur.to_json()),
+        None => {
+            let form = match cur {
+                kition_motion_keyframe::Value::Color(_) => "; a colour is a kdm.Color, {\"rgb\": \"#RRGGBB\"} (or {\"rgbFloat\": [r, g, b]})",
+                kition_motion_keyframe::Value::Time(_) => "; a time is ticks (254016000000 a second) or {\"seconds\": x}",
+                _ if pr.ui.is_ratio() => "; it is a ratio (1 is 100 %)",
+                _ => "",
+            };
+            format!("`value` {v} is not a {} value for {}; it reads {}{form}", cur.kind_name(), pr.name, cur.to_json())
+        }
     }
 }
 
@@ -509,6 +530,7 @@ fn add_key(s: &mut Session, p: &Value) -> Result<Value> {
             Some(j) => pr.ui.value_from_input(&cur, &crate::assets::input_for(&cur, j)).ok_or_else(|| bad("prop.addKey", cant_use(j, pr, &cur)))?,
             None => cur,
         };
+        ratio_in_range(pr, &v, "prop.addKey")?;
         let mut k = Keyframe::new(t, v);
         if pr.hold_only {
             k = k.hold();

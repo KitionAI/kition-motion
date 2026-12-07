@@ -47,6 +47,15 @@ fn every_command_is_described_and_reading_commands_answer_their_output_schema() 
     assert!(checked > 100, "only {checked} reading commands answered with no parameters");
 }
 
+/// With `KITION_COMMANDS_DUMP` set to a file, writes the command catalogue there (each command's
+/// parameters and answer as JSON schemas), what the vocabulary check reads.
+#[test]
+fn dump_commands() {
+    if let Ok(path) = std::env::var("KITION_COMMANDS_DUMP") {
+        std::fs::write(path, serde_json::to_string(&project().commands()).unwrap()).unwrap();
+    }
+}
+
 #[test]
 fn file_open_says_it_opens_the_project_at_path() {
     let description = kition_motion_kit::descriptions::description("file.open");

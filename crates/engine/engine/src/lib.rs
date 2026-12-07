@@ -1300,6 +1300,8 @@ mod tests_proxy;
 #[cfg(test)]
 mod tests_rig3d;
 #[cfg(test)]
+mod tests_round_trip;
+#[cfg(test)]
 mod tests_sequence;
 #[cfg(test)]
 mod tests_settings;
