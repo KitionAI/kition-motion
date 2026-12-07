@@ -345,7 +345,7 @@ pub(crate) fn num(v: &Value) -> Json {
 }
 
 /// A time value (Time Remap's `tm`) in seconds, as Lottie gives it.
-pub(crate) fn secs(v: &Value) -> Json {
+pub(crate) fn time_secs(v: &Value) -> Json {
     json!(r6(v.as_time().map_or_else(|| v.as_f64(), |t| t.seconds())))
 }
 
