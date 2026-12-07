@@ -50,7 +50,7 @@ fn editing_one_keyframe_writes_only_that_key() {
     layer_mut(&mut later, d.main, d.red).props.prop_mut("transform/opacity").unwrap().keys[1].time = common::seconds(1.5);
     let changed = write(&mut replica, &after, &later, &mut ids);
     assert_eq!(changed, BTreeSet::from([key_objects[1].clone()]), "a key moved in time is the same object, written once");
-    assert_eq!(replica.get(&key_objects[1], "time").unwrap(), serde_json::json!(common::seconds(1.5).0.to_string()));
+    assert_eq!(replica.get(&key_objects[1], "time").unwrap(), serde_json::json!(common::seconds(1.5).0));
 }
 
 #[test]

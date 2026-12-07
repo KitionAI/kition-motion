@@ -45,12 +45,11 @@
 //! property; they have no ids in the engine, so a write aligns the old and new key lists (by
 //! content, then time, then value) and only a real insert or delete creates or deletes an object.
 //!
-//! **Tick range.** A layer's start, in and out points, every keyframe's time and every marker's
-//! time and duration are decimal-string registers, exact at any `Tick`. Ticks inside a map or
-//! `json` register (a composition's duration and work area, a footage item's duration, a render's
-//! custom time span) are JSON integers up to ±2^53 (about 9.85 hours at
-//! `kition_motion_time::TICKS_PER_SECOND`) and their decimal strings beyond (`big`), as Kition
-//! Film stores them, so a value of any length reads back exactly.
+//! **Ticks.** Every stored time and duration (a layer's start, in and out points, every keyframe's
+//! and marker's time, a composition's duration and work area, a footage item's duration, a
+//! render's custom time span) is kition-sdk's `kdm.Tick`: a JSON integer within ±2^53 ticks
+//! (about 9.85 hours at `kition_motion_time::TICKS_PER_SECOND`). A project with a time beyond
+//! that is not written.
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 

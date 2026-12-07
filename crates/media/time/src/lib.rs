@@ -6,6 +6,10 @@
 //! family), so edits, frame math and audio alignment never drift.
 //!
 //! Timecode (SMPTE drop/non-drop, frames, feet+frames, samples) is only a *display* of ticks.
+//!
+//! A [`Tick`] is stored, read and written as kition-sdk's shared `kdm.Tick` (`KitModel` M29): a JSON
+//! integer within ±2^53 ticks (about 9.85 hours), nothing else; a command's time parameter also
+//! takes `{"seconds": x}` ([`Tick::from_param`]).
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -17,14 +21,41 @@ use std::ops::{Add, AddAssign, Neg, Sub, SubAssign};
 pub const TICKS_PER_SECOND: i64 = 254_016_000_000;
 
 /// A point or duration in time, in ticks.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+/// Serialized as `kdm.Tick`: a JSON integer within ±2^53; a tick outside that range is refused,
+/// on writing as on reading.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Tick(pub i64);
+
+impl Serialize for Tick {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        kition_kdm::tick::Tick::new(self.0).map_err(serde::ser::Error::custom)?.serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Tick {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Tick, D::Error> {
+        kition_kdm::tick::Tick::deserialize(d).map(|t| Tick(t.ticks()))
+    }
+}
 
 impl Tick {
     pub const ZERO: Tick = Tick(0);
-    pub const MAX: Tick = Tick(i64::MAX / 4);
-    pub const MIN: Tick = Tick(i64::MIN / 4);
+    /// The latest time a project holds: 2^53 ticks (about 9.85 hours), the most `kdm.Tick` stores.
+    pub const MAX: Tick = Tick(kition_kdm::tick::MAX_TICKS);
+    /// The earliest time a project holds: -2^53 ticks.
+    pub const MIN: Tick = Tick(-kition_kdm::tick::MAX_TICKS);
+
+    /// A time as a command parameter gives it (`kdm.Tick`): a whole number of ticks within
+    /// ±2^53, or `{"seconds": x}`, the nearest tick to `x` seconds. Anything else, a plain number
+    /// of seconds included, is refused with the reason.
+    pub fn from_param(value: &serde_json::Value) -> Result<Tick, String> {
+        kition_kdm::tick::Tick::from_param(value).map(|t| Tick(t.ticks()))
+    }
+
+    /// A time as a stored value gives it: a whole number of ticks within ±2^53.
+    pub fn from_value(value: &serde_json::Value) -> Result<Tick, String> {
+        kition_kdm::tick::Tick::from_value(value).map(|t| Tick(t.ticks()))
+    }
 
     /// Seconds to ticks, clamped to [`Tick::MIN`]..=[`Tick::MAX`] (NaN is zero), so times from
     /// files, users and agents can't overflow later arithmetic.
@@ -533,6 +564,20 @@ pub const SAMPLE_RATES: [i64; 6] = [32_000, 44_100, 48_000, 88_200, 96_000, 192_
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tick_is_the_shared_kdm_tick() {
+        use serde_json::json;
+        assert_eq!(serde_json::to_value(Tick(TICKS_PER_SECOND)).ok(), Some(json!(254_016_000_000_i64)));
+        assert_eq!(serde_json::from_value::<Tick>(json!(42)).ok(), Some(Tick(42)));
+        assert!(serde_json::to_value(Tick(Tick::MAX.0 + 1)).is_err(), "a tick beyond 2^53 is not written");
+        for refused in [json!("42"), json!(1.5), json!({ "seconds": 1 }), json!(Tick::MAX.0 + 1)] {
+            assert!(serde_json::from_value::<Tick>(refused.clone()).is_err(), "{refused}");
+        }
+        assert_eq!(Tick::from_param(&json!({ "seconds": 1.5 })), Ok(Tick(381_024_000_000)));
+        assert_eq!(Tick::from_param(&json!(7)), Ok(Tick(7)));
+        assert!(Tick::from_param(&json!(1.5)).is_err(), "a plain number of seconds is not a time");
+    }
 
     #[test]
     fn frame_rate_constructors_accept_extreme_numbers() {

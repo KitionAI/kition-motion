@@ -71,10 +71,10 @@
             "height": { "kind": "integer", "unit": "px" },
             "pixelAspect": { "kind": "number", "description": "A pixel's width over its height." },
             "frameRate": { "type": "FrameRate" },
-            "duration": { "type": "Ticks", "description": "The length." },
-            "displayStart": { "type": "Ticks", "description": "The time the composition's timecode starts at." },
+            "duration": { "type": "kdm.Tick", "description": "The length." },
+            "displayStart": { "type": "kdm.Tick", "description": "The time the composition's timecode starts at." },
             "background": { "type": "Rgb" },
-            "workArea": { "tuple": [{ "type": "Ticks" }, { "type": "Ticks" }], "description": "The work area, `[start, end]`." },
+            "workArea": { "tuple": [{ "type": "kdm.Tick" }, { "type": "kdm.Tick" }], "description": "The work area, `[start, end]`." },
             "shutterAngle": { "kind": "number", "unit": "deg", "description": "Motion blur shutter angle." },
             "shutterPhase": { "kind": "number", "unit": "deg", "description": "Motion blur shutter phase." },
             "motionBlurSamples": { "kind": "integer", "description": "Samples per frame." },
@@ -86,7 +86,7 @@
             "draft3d": { "kind": "boolean" },
             "preserveFrameRate": { "kind": "boolean", "description": "Nested: keeps its own frame rate." },
             "preserveResolution": { "kind": "boolean", "description": "Nested: keeps its own resolution." },
-            "posterTime": { "type": "Ticks", "description": "The frame shown for the composition." },
+            "posterTime": { "type": "kdm.Tick", "description": "The frame shown for the composition." },
             "globalLight": {
               "members": { "angle": { "type": "Property", "description": "In degrees." }, "altitude": { "type": "Property", "description": "In degrees." } },
               "description": "The Global Light every layer's layer styles can follow."
@@ -141,9 +141,9 @@
       "fields": {
         "id": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "startTime": { "kind": "string", "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
-        "inPoint": { "kind": "string", "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
-        "outPoint": { "kind": "string", "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "startTime": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "inPoint": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "outPoint": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
         "attrs": {
           "kind": "map",
           "entries": {
@@ -317,7 +317,7 @@
       },
       "batchIndependent": true,
       "fields": {
-        "time": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
+        "time": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
         "text": {
           "kind": "text",
           "sample": false,
@@ -332,8 +332,8 @@
       "batchIndependent": true,
       "text": "comment",
       "fields": {
-        "time": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
-        "duration": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
+        "time": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
+        "duration": { "kind": "integer", "type": "kdm.Tick", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
         "comment": { "kind": "text" },
         "label": {
           "kind": "enum",
@@ -443,7 +443,7 @@
         "anchor": {
           "kind": "json",
           "type": "kdm.CommentAnchor",
-          "members": { "time": { "type": "Ticks", "optional": true, "description": "The frame the comment is about, in composition time." } },
+          "members": { "time": { "type": "kdm.Tick", "optional": true, "description": "The frame the comment is about, in composition time." } },
           "description": "Where the thread is: layers (`ids`, their composition as `page`, `point` relative to the first layer's top-left corner in composition pixels) or a point of a composition (`page`, `point` in composition pixels), at a `time` of the composition."
         },
         "resolved": { "kind": "boolean", "optional": true },
@@ -456,16 +456,6 @@
     }
   },
   "definitions": {
-    "Ticks": {
-      "oneOf": [
-        { "kind": "integer", "description": "A whole number of ticks within ±2^53." },
-        {
-          "kind": "string",
-          "description": "The decimal digits of a tick count beyond ±2^53 (about 9.85 hours), which a JSON number does not hold exactly in every reader."
-        }
-      ],
-      "description": "A time or a duration in ticks, 254,016,000,000 per second."
-    },
     "FrameRate": {
       "members": {
         "num": { "kind": "integer", "minimum": 1, "description": "Frames per `den` seconds." },
@@ -554,7 +544,7 @@
     },
     "Keyframe": {
       "members": {
-        "time": { "type": "Ticks", "description": "The key's time in layer time, in ticks." },
+        "time": { "type": "kdm.Tick", "description": "The key's time in layer time, in ticks." },
         "value": { "type": "PropValue", "description": "The property's value at the key." },
         "inInterp": { "values": ["linear", "bezier", "hold"] },
         "outInterp": { "values": ["linear", "bezier", "hold"] },
@@ -961,7 +951,7 @@
         "pixelAspect": { "kind": "number", "minimum": 0, "description": "A pixel's width over its height." },
         "frameRate": { "type": "FrameRate", "description": "The frame rate it is interpreted at." },
         "nativeRate": { "type": "FrameRate", "optional": true, "description": "The frame rate the file gives, when the interpretation overrides it." },
-        "duration": { "type": "Ticks" },
+        "duration": { "type": "kdm.Tick" },
         "hasVideo": { "kind": "boolean" },
         "hasAudio": { "kind": "boolean" },
         "alphaChannel": { "values": ["straight", "premultiplied", "ignore"], "description": "How the alpha channel is read." },
@@ -1015,7 +1005,7 @@
             "pixelAspect": { "kind": "number", "minimum": 0, "description": "A pixel's width over its height." },
             "frameRate": { "type": "FrameRate", "description": "The frame rate it is interpreted at." },
             "nativeRate": { "type": "FrameRate", "optional": true, "description": "The frame rate the file gives, when the interpretation overrides it." },
-            "duration": { "type": "Ticks" },
+            "duration": { "type": "kdm.Tick" },
             "hasVideo": { "kind": "boolean" },
             "hasAudio": { "kind": "boolean" },
             "alphaChannel": { "values": ["straight", "premultiplied", "ignore"], "description": "How the alpha channel is read." },
@@ -1079,7 +1069,7 @@
       "variants": {
         "workArea": {},
         "lengthOfComp": {},
-        "custom": { "members": { "start": { "type": "Ticks" }, "end": { "type": "Ticks", "description": "The end, not rendered." } } }
+        "custom": { "members": { "start": { "type": "kdm.Tick" }, "end": { "type": "kdm.Tick", "description": "The end, not rendered." } } }
       },
       "description": "The part of the composition a render covers, in composition time."
     },

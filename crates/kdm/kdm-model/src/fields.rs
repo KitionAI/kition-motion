@@ -230,8 +230,8 @@ pub(crate) fn comp_from(attrs: Fields) -> KdmResult<Comp> {
 pub(crate) fn marker_parts(m: &Marker) -> KdmResult<(Fields, String)> {
     let Marker { time, duration, comment, label, chapter, url, protected, frame_target, cue_point } = m;
     let mut fields = Fields::new();
-    fields.insert("time".into(), crate::tick::to_value(*time));
-    fields.insert("duration".into(), crate::tick::to_value(*duration));
+    fields.insert("time".into(), crate::tick::to_value(*time)?);
+    fields.insert("duration".into(), crate::tick::to_value(*duration)?);
     fields.insert("label".into(), serde_json::to_value(label).map_err(kdm_err)?);
     fields.insert("chapter".into(), json!(chapter));
     fields.insert("url".into(), json!(url));
@@ -506,7 +506,7 @@ pub(crate) fn key_parts(ui: &ParamUi, k: &Keyframe) -> KdmResult<(Value, Value, 
         label: *label,
     };
     let data = Value::Object(without(object_of(&rest)?, &["time", "value"]));
-    Ok((crate::tick::to_value(*time), ui.stored_value(value), data))
+    Ok((crate::tick::to_value(*time)?, ui.stored_value(value), data))
 }
 
 pub(crate) fn key_from(ui: &ParamUi, time: Tick, value: Value, data: Value) -> KdmResult<Keyframe> {

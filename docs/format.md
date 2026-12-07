@@ -75,7 +75,7 @@ Shape of `Radial Ramp` is `{ "kind": "enum", "value": "radialRamp" }`), `path` (
 `string`. Source Text keeps its characters in the node's `text` field, so two people typing in one
 text both keep their characters, and its character and paragraph settings in `value`.
 
-A **key** is a `Key` object: its `time` (ticks, a decimal string), its `value`, and the rest in
+A **key** is a `Key` object: its `time` (ticks, a JSON integer), its `value`, and the rest in
 `data`; a key with a colour label holds it as the label's word (`"label": "blue"`):
 
 ```json
@@ -129,7 +129,7 @@ one whose domain is pixels use them. Kition Motion's are:
 
 | Value | Unit |
 | --- | --- |
-| A time or a duration: a layer's `startTime`, `inPoint` and `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `displayStart`, `workArea` and `posterTime`, a footage item's `duration`, a render's custom `timeSpan`, a comment anchor's `time` | ticks, 254,016,000,000 per second (`kition_motion_time::TICKS_PER_SECOND`), exact for every frame rate and sample rate. A `string` field holds them as decimal strings (`"254016000000"`); inside a `json` or `map` value a tick count is a whole number up to ±2^53 and its decimal string beyond (about 9.85 hours), which a JSON number does not hold exactly in every reader (`Ticks`) |
+| A time or a duration: a layer's `startTime`, `inPoint` and `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `displayStart`, `workArea` and `posterTime`, a footage item's `duration`, a render's custom `timeSpan`, a comment anchor's `time` | ticks, 254,016,000,000 per second, exact for every frame rate and sample rate: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours) and nothing else. A project with a time beyond that is not written. Commands also take a time as `{"seconds": x}` (the nearest tick) and always answer ticks |
 | A frame rate | a fraction, `{"num": 30000, "den": 1001}` |
 | A composition's, a solid's and a footage item's size, a guide's position, a mask's vertices and feather, a text's size, leading, baseline shift, indents and box, an output's crop and resize | pixels (of the composition, or of the layer for a path) |
 | A pixel aspect ratio | a pixel's width over its height |
@@ -223,7 +223,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `time` | [`Ticks`](#ticks) |  |  | The frame the comment is about, in composition time. |
+| `time` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  | The frame the comment is about, in composition time. |
 
 ### `Comp`
 
@@ -243,10 +243,10 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `height` | integer | pixels | required |  |
 | `pixelAspect` | number |  | required | A pixel's width over its height. |
 | `frameRate` | [`FrameRate`](#framerate) |  | required |  |
-| `duration` | [`Ticks`](#ticks) |  | required | The length. |
-| `displayStart` | [`Ticks`](#ticks) |  | required | The time the composition's timecode starts at. |
+| `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The length. |
+| `displayStart` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The time the composition's timecode starts at. |
 | `background` | [`Rgb`](#rgb) |  | required |  |
-| `workArea` | [[`Ticks`](#ticks), [`Ticks`](#ticks)] |  | required | The work area, `[start, end]`. |
+| `workArea` | [[`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick), [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)] |  | required | The work area, `[start, end]`. |
 | `shutterAngle` | number | degrees | required | Motion blur shutter angle. |
 | `shutterPhase` | number | degrees | required | Motion blur shutter phase. |
 | `motionBlurSamples` | integer |  | required | Samples per frame. |
@@ -258,7 +258,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `draft3d` | boolean |  | required |  |
 | `preserveFrameRate` | boolean |  | required | Nested: keeps its own frame rate. |
 | `preserveResolution` | boolean |  | required | Nested: keeps its own resolution. |
-| `posterTime` | [`Ticks`](#ticks) |  | required | The frame shown for the composition. |
+| `posterTime` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The frame shown for the composition. |
 | `globalLight` | object: `angle`, `altitude` |  | required | The Global Light every layer's layer styles can follow. |
 | `graphicsTemplate` | object: `name` |  |  | A Graphics Templates definition: its name; its controls are `controls`. Left out: none. |
 
@@ -343,7 +343,7 @@ tool id `` + `id`.
 | --- | --- | --- | --- |
 | `data` | json | [`KeyData`](#keydata) |  |
 | `text` | text | rich text (marks below) |  |
-| `time` | string |  |  |
+| `time` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 | `value` | json | [`PropValue`](#propvalue) | The property's value at the key. |
 
 `Key.text` marks:
@@ -360,16 +360,16 @@ tool id `` + `id`.
 | --- | --- | --- | --- |
 | `attrs` | map | entries `source`, `label`, `comment`, `stretch`, `blendMode`, `preserveTransparency`, `markersLocked`, `autoOrient` and 4 more | The layer's own settings; its name, times, switches, markers and references are fields of their own. |
 | `id` | integer |  | optional, read-only |
-| `inPoint` | string |  | position |
+| `inPoint` | integer | `tick` | position, ≥ -9007199254740992, ≤ 9007199254740992 |
 | `markers` | list | `Marker` |  |
 | `matte` | json | one of `alpha`, `alphaInverted`, `luma`, `lumaInverted` | optional, How `matteLayer` mattes this layer. |
 | `matteLayer` | ref | `Layer` | optional |
 | `name` | string |  |  |
-| `outPoint` | string |  | position |
+| `outPoint` | integer | `tick` | position, ≥ -9007199254740992, ≤ 9007199254740992 |
 | `parent` | ref | `Layer` | optional |
 | `props` | ref | `Node` | owns |
 | `sourceItem` | ref | `Item` | optional |
-| `startTime` | string |  | position |
+| `startTime` | integer | `tick` | position, ≥ -9007199254740992, ≤ 9007199254740992 |
 | `switches` | map | entries `video`, `audio`, `solo`, `locked`, `shy`, `collapse`, `quality`, `sampling` and 6 more | The layer's switches, one entry each. |
 
 `Layer.attrs` entries:
@@ -415,11 +415,11 @@ tool id `` + `id`.
 | `chapter` | string |  |  |
 | `comment` | text | plain text |  |
 | `cuePoint` | json | members `name`, `navigation`, `params` | optional, The marker's cue point. |
-| `duration` | string |  |  |
+| `duration` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 | `frameTarget` | string |  | optional |
 | `label` | enum | one of `none`, `red`, `yellow`, `aqua`, `pink`, `lavender`, `peach`, `seaFoam`, `blue`, `green`, `purple`, `orange` and 5 more |  |
 | `protected` | boolean |  |  |
-| `time` | string |  |  |
+| `time` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 | `url` | string |  |  |
 
 `Marker.cuePoint` members:
@@ -566,7 +566,7 @@ A footage item's file and how it is interpreted.
 | `pixelAspect` | number (≥ 0) |  | required | A pixel's width over its height. |
 | `frameRate` | [`FrameRate`](#framerate) |  | required | The frame rate it is interpreted at. |
 | `nativeRate` | [`FrameRate`](#framerate) |  |  | The frame rate the file gives, when the interpretation overrides it. |
-| `duration` | [`Ticks`](#ticks) |  | required |  |
+| `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `hasVideo` | boolean |  | required |  |
 | `hasAudio` | boolean |  | required |  |
 | `alphaChannel` | one of `straight`, `premultiplied`, `ignore` |  | required | How the alpha channel is read. |
@@ -642,7 +642,7 @@ Value: object that is one of `color`, `kind`.
 Told apart by the one member it holds:
 
 - `color`: `color`: [`Rgb`](#rgb); `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0)
-- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`Ticks`](#ticks); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `premulColor`: [`Rgb`](#rgb); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
+- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `premulColor`: [`Rgb`](#rgb); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
 - none of them: `{}`
 
 ### `Kerning`
@@ -682,7 +682,7 @@ A key of a property written whole (a composition's Global Light): its time and v
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `time` | [`Ticks`](#ticks) |  | required | The key's time in layer time, in ticks. |
+| `time` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The key's time in layer time, in ticks. |
 | `value` | [`PropValue`](#propvalue) |  | required | The property's value at the key. |
 | `inInterp` | one of `linear`, `bezier`, `hold` |  | required |  |
 | `outInterp` | one of `linear`, `bezier`, `hold` |  | required |  |
@@ -1066,12 +1066,6 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `len` | integer (≥ 0) |  | required | The number of characters the run covers. |
 | `style` | [`CharStyle`](#charstyle) |  | required |  |
 
-### `Ticks`
-
-A time or a duration in ticks, 254,016,000,000 per second.
-
-Value: integer, or string.
-
 ### `TimeSpan`
 
 The part of the composition a render covers, in composition time.
@@ -1082,7 +1076,7 @@ Told apart by `kind`:
 
 - `workArea`: no further members
 - `lengthOfComp`: no further members
-- `custom`: `start`: [`Ticks`](#ticks); `end`: [`Ticks`](#ticks)
+- `custom`: `start`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `end`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
 
 ### `TrackMatte`
 
@@ -1126,6 +1120,7 @@ The shared types this format stores, defined in kition-sdk:
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
+- [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
 
 ## Not yet described
 

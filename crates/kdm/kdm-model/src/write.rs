@@ -538,9 +538,9 @@ impl Writer<'_, '_> {
             obj(json!({
                 "id": layer.id.0,
                 "name": layer.name,
-                "startTime": tick::to_value(layer.start_time),
-                "inPoint": tick::to_value(layer.in_point),
-                "outPoint": tick::to_value(layer.out_point),
+                "startTime": tick::to_value(layer.start_time)?,
+                "inPoint": tick::to_value(layer.in_point)?,
+                "outPoint": tick::to_value(layer.out_point)?,
                 "props": root.as_str(),
             })),
         )?;
@@ -568,7 +568,7 @@ impl Writer<'_, '_> {
             ("outPoint", before.out_point, after.out_point),
         ] {
             if b != a {
-                self.tx.set(&object, field, tick::to_value(a))?;
+                self.tx.set(&object, field, tick::to_value(a)?)?;
                 wrote = true;
             }
         }
