@@ -1,4 +1,5 @@
 import type { MotionLayer } from '../motion'
+import { secondsOf } from '../ticks'
 
 /** A group or a property of `layer.tree`: groups have `children`, properties a `kind` and a `value`. */
 export type TreeNode = {
@@ -126,9 +127,10 @@ export function propertyRows(root: TreeNode, layer: MotionLayer, twirl: Twirl, t
   return rows
 }
 
-/** The numbers of a property the timeline edits: a 2D layer shows x and y of a 3D value. */
+/** The numbers of a property the timeline edits: a 2D layer shows x and y of a 3D value; a time (ticks) in seconds. */
 export function editableNumbers(node: TreeNode, layer: MotionLayer): number[] | null {
   if (node.kind === 'scalar' && typeof node.value === 'number') return [node.value]
+  if (node.kind === 'time' && typeof node.value === 'number') return [secondsOf(node.value)]
   if ((node.kind === 'vec2' || node.kind === 'vec3') && Array.isArray(node.value) && node.value.every((part) => typeof part === 'number')) {
     const parts = node.value as number[]
     return isThreeD(layer) ? parts : parts.slice(0, 2)

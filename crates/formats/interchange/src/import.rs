@@ -514,12 +514,9 @@ impl Importer<'_> {
             return;
         };
         let mut ids = Ids(&mut self.project.next_id);
-        let mut p = ids.prop("timeRemap", "Time Remap", Value::Scalar(tick_in(h).seconds())).with_ui(ParamUi::Number);
+        let mut p = ids.prop("timeRemap", "Time Remap", Value::Time(tick_in(h))).with_ui(ParamUi::Number);
         let (a, b) = (l.layer_time(l.in_point), l.layer_time(l.out_point));
-        p.keys = vec![
-            Keyframe::new(a.min(b), Value::Scalar(tick_in(h).seconds())).hold(),
-            Keyframe::new(a.max(b), Value::Scalar(tick_in(h).seconds())).hold(),
-        ];
+        p.keys = vec![Keyframe::new(a.min(b), Value::Time(tick_in(h))).hold(), Keyframe::new(a.max(b), Value::Time(tick_in(h))).hold()];
         l.props.children.insert(0, Node::Prop(p));
     }
 

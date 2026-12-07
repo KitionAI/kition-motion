@@ -10,6 +10,34 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+/// Serde for a wall-clock span (how long a job has run) the engine keeps in seconds: its JSON is a
+/// whole number of milliseconds, as every wall-clock duration a command answers.
+pub(crate) mod wall_millis {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(seconds: &f64, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_u64(if seconds.is_finite() && *seconds > 0.0 { (seconds * 1000.0).round() as u64 } else { 0 })
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+        Ok(u64::deserialize(d)? as f64 / 1000.0)
+    }
+}
+
+/// [`wall_millis`] for an optional span.
+pub(crate) mod wall_millis_opt {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(seconds: &Option<f64>, s: S) -> Result<S::Ok, S::Error> {
+        match seconds {
+            Some(x) => super::wall_millis::serialize(x, s),
+            None => s.serialize_none(),
+        }
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
+        Ok(Option::<u64>::deserialize(d)?.map(|ms| ms as f64 / 1000.0))
+    }
+}
+
 pub mod assets;
 pub mod autosave;
 pub mod camera_track;

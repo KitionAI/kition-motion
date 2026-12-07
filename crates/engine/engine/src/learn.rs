@@ -14,6 +14,9 @@ use serde_json::{Value, json};
 use crate::commands::{CommandSpec, always, bad, str_p};
 use crate::{Result, Session, cmd, query};
 
+/// A minute in milliseconds, for a tutorial's rough length.
+const MINUTE: u64 = 60_000;
+
 /// One step of a tutorial.
 #[derive(Clone, Debug, Serialize)]
 pub struct Step {
@@ -36,8 +39,8 @@ pub struct Tutorial {
     pub id: String,
     pub title: String,
     pub summary: String,
-    /// Rough length in minutes.
-    pub minutes: u32,
+    /// Rough length (whole milliseconds).
+    pub duration: u64,
     pub steps: Vec<Step>,
 }
 
@@ -77,7 +80,7 @@ pub fn tutorials() -> Vec<Tutorial> {
             id: "animate-title".into(),
             title: "Animate a title".into(),
             summary: "Make a composition, type a title and fly it in with two position keyframes and an easy ease.".into(),
-            minutes: 4,
+            duration: 4 * MINUTE,
             steps: vec![
                 step(S {
                     title: "Make a composition",
@@ -144,7 +147,7 @@ pub fn tutorials() -> Vec<Tutorial> {
             id: "track-attach".into(),
             title: "Track and attach".into(),
             summary: "Follow a moving element with the point tracker, then hang a null on the track and parent a layer to it.".into(),
-            minutes: 5,
+            duration: 5 * MINUTE,
             steps: vec![
                 step(S {
                     title: "Open the demo",
@@ -216,7 +219,7 @@ pub fn tutorials() -> Vec<Tutorial> {
             id: "3d-scene".into(),
             title: "Make a 3D scene".into(),
             summary: "Turn flat layers into 3D, light them, add a camera and look at the scene from outside the frame.".into(),
-            minutes: 5,
+            duration: 5 * MINUTE,
             steps: vec![
                 step(S {
                     title: "Make a composition",
@@ -398,7 +401,7 @@ fn list(_: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!(
         tutorials()
             .iter()
-            .map(|t| json!({"id": t.id, "title": t.title, "summary": t.summary, "minutes": t.minutes, "steps": t.steps.iter().map(|s| s.title.clone()).collect::<Vec<_>>()}))
+            .map(|t| json!({"id": t.id, "title": t.title, "summary": t.summary, "duration": t.duration, "steps": t.steps.iter().map(|s| s.title.clone()).collect::<Vec<_>>()}))
             .collect::<Vec<_>>()
     ))
 }
@@ -441,7 +444,7 @@ fn stop(s: &mut Session, _: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!("learn.list", "Learn Tutorials", "{} → [{id, title, summary, minutes, steps}]", list),
+        query!("learn.list", "Learn Tutorials", "{} → [{id, title, summary, duration (ms), steps}]", list),
         query!("learn.state", "Tutorial State", "{} → {tutorial, step, steps, done, current: {title, text, target, accepts}} | null", |s, _| Ok(
             state_json(s)
         )),

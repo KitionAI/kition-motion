@@ -101,7 +101,8 @@ impl<'a> EvalCtx<'a> {
     /// (stretch-aware) layer time.
     pub fn source_time(&self, layer: &Layer) -> Tick {
         if let Some(tr) = layer.props.get("timeRemap") {
-            return Tick::from_seconds_f64(self.value(layer, tr).as_f64());
+            let v = self.value(layer, tr);
+            return v.as_time().unwrap_or_else(|| Tick((v.as_f64().round() as i64).clamp(Tick::MIN.0, Tick::MAX.0)));
         }
         // Responsive Design — Time: a time-stretched precomp keeps its protected regions at
         // their original speed.

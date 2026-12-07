@@ -27,7 +27,7 @@
 //! Stroke Only").
 
 use kition_motion_color::{BlendMode, blend_pixel, luminance};
-use kition_motion_keyframe::{ShapePath, Value};
+use kition_motion_keyframe::{ShapePath, Tick, Value};
 use kition_motion_project::build::Ids;
 use kition_motion_project::{GroupKind, Node, ParamUi, PropGroup, Property};
 use kition_motion_raster::{Image, Px};
@@ -68,8 +68,8 @@ pub const CHANNELS: [&str; 3] = ["RGBA", "RGB", "Alpha"];
 pub const DURATIONS: [&str; 4] = ["Constant", "Write On", "Single Frame", "Custom"];
 pub const ERASE_MODES: [&str; 3] = ["Layer Source & Paint", "Paint Only", "Last Stroke Only"];
 
-/// "Forever" for a stroke's out time (layer seconds).
-pub const FOREVER: f64 = 1.0e9;
+/// "Forever" for a stroke's out time: the latest time a project holds.
+pub const FOREVER: Tick = Tick::MAX;
 
 /// What a stroke does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -191,14 +191,14 @@ pub struct StrokeSpec {
     pub clone_source: Option<u64>,
     /// Layer-space point copied to the stroke's first point.
     pub clone_position: [f64; 2],
-    /// Seconds added to the current time when sampling the source.
-    pub clone_time_shift: f64,
-    /// Lock Source Time: always sample the source at `clone_time` (layer seconds).
+    /// Added to the current time when sampling the source.
+    pub clone_time_shift: Tick,
+    /// Lock Source Time: always sample the source at `clone_time` (layer time).
     pub lock_time: bool,
-    pub clone_time: f64,
-    /// Visible span in layer seconds `[in, out)`.
-    pub in_time: f64,
-    pub out_time: f64,
+    pub clone_time: Tick,
+    /// Visible span in layer time `[in, out)`.
+    pub in_time: Tick,
+    pub out_time: Tick,
     /// Index into [`DURATIONS`] (informational: the span and End keys encode it).
     pub duration: u32,
 }
@@ -227,10 +227,10 @@ impl Default for StrokeSpec {
             target: None,
             clone_source: None,
             clone_position: [0.0; 2],
-            clone_time_shift: 0.0,
+            clone_time_shift: Tick::ZERO,
             lock_time: false,
-            clone_time: 0.0,
-            in_time: 0.0,
+            clone_time: Tick::ZERO,
+            in_time: Tick::ZERO,
             out_time: FOREVER,
             duration: 0,
         }
@@ -266,8 +266,8 @@ pub fn stroke_group(ids: &mut Ids, name: &str, s: &StrokeSpec) -> PropGroup {
     let path = ShapePath::polygon(&s.points, false);
     g.children.push(ids.prop("path", "Path", Value::Path(path)).with_ui(ParamUi::Path).into());
     g.children.push(hidden_choice(ids, "mode", s.mode, &mode_labels()).into());
-    g.children.push(hidden(ids, "in", Value::Scalar(s.in_time)).into());
-    g.children.push(hidden(ids, "out", Value::Scalar(s.out_time)).into());
+    g.children.push(hidden(ids, "in", Value::Time(s.in_time)).into());
+    g.children.push(hidden(ids, "out", Value::Time(s.out_time)).into());
     g.children.push(hidden_choice(ids, "duration", s.duration, &DURATIONS).into());
     let pr: Vec<String> = s.pressure.iter().map(|p| format!("{:.3}", p.clamp(0.0, 1.0))).collect();
     g.children.push(hidden(ids, "pressure", Value::Str(pr.join(","))).into());
@@ -300,9 +300,9 @@ pub fn stroke_group(ids: &mut Ids, name: &str, s: &StrokeSpec) -> PropGroup {
         o.children.push(src.into());
         o.children.push(ids.prop("clone_position", "Clone Position", Value::Vec2(s.clone_position)).with_ui(ParamUi::Point).spatial().into());
         if s.lock_time {
-            o.children.push(ids.prop("clone_time", "Clone Time", Value::Scalar(s.clone_time)).into());
+            o.children.push(ids.prop("clone_time", "Clone Time", Value::Time(s.clone_time)).into());
         } else {
-            o.children.push(ids.prop("clone_time_shift", "Clone Time Shift", Value::Scalar(s.clone_time_shift)).into());
+            o.children.push(ids.prop("clone_time_shift", "Clone Time Shift", Value::Time(s.clone_time_shift)).into());
         }
         o.children.push(hidden(ids, "lock_time", Value::Bool(s.lock_time)).into());
     }
@@ -327,8 +327,9 @@ pub fn strokes(fx: &PropGroup) -> impl Iterator<Item = &PropGroup> {
     fx.groups().filter(|g| matches!(g.match_id.as_str(), "brush" | "clone" | "eraser"))
 }
 
-fn static_f(g: &PropGroup, m: &str, d: f64) -> f64 {
-    g.get(m).map(|p| p.value.as_f64()).unwrap_or(d)
+/// A stroke's static time `m` (its span's in or out) in seconds.
+fn static_secs(g: &PropGroup, m: &str, d: Tick) -> f64 {
+    g.get(m).and_then(|p| p.value.as_time()).unwrap_or(d).seconds()
 }
 
 /// What the layer cache must know about a Paint effect at layer time `t` (seconds): which
@@ -338,12 +339,12 @@ pub fn cache_key(fx: &PropGroup, t: f64) -> (Vec<bool>, bool) {
     let mut vis = vec![];
     let mut reads_other = false;
     for s in strokes(fx) {
-        vis.push(s.enabled && visible(static_f(s, "in", 0.0), static_f(s, "out", FOREVER), t));
+        vis.push(s.enabled && visible(static_secs(s, "in", Tick::ZERO), static_secs(s, "out", FOREVER), t));
         if s.match_id == "clone"
             && let Some(o) = s.sub("stroke_options")
         {
             let other = o.get("clone_source").is_some_and(|p| p.value.as_layer().is_some() || !p.keys.is_empty());
-            let shift = o.get("clone_time_shift").is_some_and(|p| p.value.as_f64() != 0.0 || !p.keys.is_empty());
+            let shift = o.get("clone_time_shift").is_some_and(|p| p.value.as_time().is_some_and(|t| t != Tick::ZERO) || !p.keys.is_empty());
             let lock = o.get("lock_time").is_some_and(|p| p.value.as_bool());
             reads_other |= other || shift || lock;
         }
@@ -400,6 +401,11 @@ fn fd(p: &Params, k: &str, d: f64) -> f64 {
     p.get(k).map(Value::as_f64).unwrap_or(d)
 }
 
+/// A time parameter in seconds (the evaluated strokes measure time as the effect's clock does).
+fn ft(p: &Params, k: &str, d: Tick) -> f64 {
+    p.get(k).and_then(Value::as_time).unwrap_or(d).seconds()
+}
+
 /// Parse the strokes out of flattened Paint parameters (enabled ones, in order).
 pub fn parse(params: &Params) -> Vec<Stroke> {
     let mut out = vec![];
@@ -428,8 +434,8 @@ pub fn parse(params: &Params) -> Vec<Stroke> {
             uid: fd(params, &k("@uid"), 0.0) as u64,
             pressure,
             mode,
-            in_time: fd(params, &k("in"), 0.0),
-            out_time: fd(params, &k("out"), FOREVER),
+            in_time: ft(params, &k("in"), Tick::ZERO),
+            out_time: ft(params, &k("out"), FOREVER),
             start: fd(params, &ok("start"), 0.0),
             end: fd(params, &ok("end"), 100.0),
             color: params.get(&ok("color")).map(Value::as_color).unwrap_or([1.0; 4]),
@@ -449,9 +455,9 @@ pub fn parse(params: &Params) -> Vec<Stroke> {
             target: fd(params, &k("target"), 0.0) as u64,
             clone_source: params.get(&ok("clone_source")).and_then(Value::as_layer),
             clone_position: params.get(&ok("clone_position")).map(Value::as_vec2).unwrap_or(first),
-            clone_time_shift: fd(params, &ok("clone_time_shift"), 0.0),
+            clone_time_shift: ft(params, &ok("clone_time_shift"), Tick::ZERO),
             lock_time: params.get(&ok("lock_time")).is_some_and(Value::as_bool),
-            clone_time: fd(params, &ok("clone_time"), 0.0),
+            clone_time: ft(params, &ok("clone_time"), Tick::ZERO),
             anchor: params.get(&tk("anchor")).map(Value::as_vec2).unwrap_or(first),
             position: params.get(&tk("position")).map(Value::as_vec2).unwrap_or(first),
             scale: [sc[0] / 100.0, sc[1] / 100.0],

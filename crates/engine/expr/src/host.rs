@@ -181,7 +181,7 @@ pub fn prop_dims(layer: &Layer, prop: &Property) -> usize {
 /// JS-facing kind of a property's value.
 pub fn kind_name(v: &Value) -> &'static str {
     match v {
-        Value::Scalar(_) => "number",
+        Value::Scalar(_) | Value::Time(_) => "number",
         Value::Vec2(_) | Value::Vec3(_) => "array",
         Value::Color(_) => "color",
         Value::Bool(_) => "bool",
@@ -197,6 +197,8 @@ pub fn kind_name(v: &Value) -> &'static str {
 pub fn value_resp(v: &Value, dims: usize) -> Resp {
     match v {
         Value::Scalar(x) => Resp::Num(*x),
+        // Expressions measure time in seconds.
+        Value::Time(t) => Resp::Num(t.seconds()),
         Value::Vec2(_) | Value::Vec3(_) | Value::Color(_) => Resp::nums(v.components().into_iter().take(dims.max(1))),
         Value::Bool(b) => Resp::Num(if *b { 1.0 } else { 0.0 }),
         // Popups are 1-based in expressions.

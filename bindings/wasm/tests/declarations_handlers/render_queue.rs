@@ -126,7 +126,7 @@ pub(super) const ROWS: &[Row] = &[
         "renderQueue.duplicate",
         "copy after source",
         &["whole source queue item copied", "queue max id", "gap immediately after source"],
-        &["copy id=max+1, render=true,status=Queued,started/render_time/last_output=None"],
+        &["copy id=max+1, render=true,status=Queued,started/render_duration/last_output=None"],
         "crates/engine/engine/src/commands/renderQueue.rs:654"
     ),
     Row {
@@ -186,7 +186,7 @@ pub(super) const ROWS: &[Row] = &[
         ],
         checks: &["not already rendering", "exporter exists and supports format", "comp/output path resolve", "at least one valid queued item"],
         writes: &[
-            "queue status/started/render_time/last_output now or during polling",
+            "queue status/started/render_duration/last_output now or during polling",
             "host render outputs",
             "post-render may add footage, replace comp source refs or set proxy",
             "optional autosave outside kit",

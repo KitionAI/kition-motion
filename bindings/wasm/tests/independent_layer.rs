@@ -63,7 +63,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "renderQueue.list",
-        "path=poll-writes; resolves=pending render update item ids; reads=live queue membership/postRender action,notify preference,full comp/settings/modules for returned facts; holds=render job/updates/hosts; checks=completed statuses and postrender conditions; writes=queue status/start/renderTime/lastOutput,postrender proxy/import/source replacement,events; source=commands/render_queue.rs:list; Session::poll_render_apply,post_render_action",
+        "path=poll-writes; resolves=pending render update item ids; reads=live queue membership/postRender action,notify preference,full comp/settings/modules for returned facts; holds=render job/updates/hosts; checks=completed statuses and postrender conditions; writes=queue status/start/renderDuration/lastOutput,postrender proxy/import/source replacement,events; source=commands/render_queue.rs:list; Session::poll_render_apply,post_render_action",
     ),
     (
         "renderQueue.saveTemplate",

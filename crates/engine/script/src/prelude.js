@@ -792,6 +792,8 @@ Property.prototype.property = function () { return null; };
       return info.optionWords[i];
     }
     if (info.type === "bool") return typeof v === "boolean" ? v : __num(v) !== 0;
+    // A time property (Time Remap) is in seconds in scripts.
+    if (info.type === "time") return __sec(v);
     if (info.type === "color") {
       if (!(v instanceof Array) || v.length < 3) throw __err("value must be an array of 3 or 4 numbers");
       return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1];

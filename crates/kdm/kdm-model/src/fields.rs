@@ -77,7 +77,7 @@ pub(crate) fn render_item(r: &RenderQueueItem) -> KdmResult<Value> {
         settings,
         output,
         started: _,
-        render_time: _,
+        render_duration: _,
         last_output: _,
         extra_outputs,
         post_render,
@@ -91,13 +91,13 @@ pub(crate) fn render_item(r: &RenderQueueItem) -> KdmResult<Value> {
         settings: settings.clone(),
         output: output.clone(),
         started: None,
-        render_time: None,
+        render_duration: None,
         last_output: None,
         extra_outputs: extra_outputs.clone(),
         post_render: *post_render,
         log: *log,
     };
-    Ok(Value::Object(without(object_of(&definition)?, &["status", "started", "renderTime", "lastOutput"])))
+    Ok(Value::Object(without(object_of(&definition)?, &["status", "started", "renderDuration", "lastOutput"])))
 }
 
 /// A Render Queue item from its `item` register, with the status a machine that has not rendered

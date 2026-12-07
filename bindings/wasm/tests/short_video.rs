@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 use kition_kit::KitDocument;
 use kition_motion_kit::MotionDocument;
+use kition_motion_time::Tick;
 use serde_json::json;
 
 /// Ticks in a second (`kdm.Tick`): the times the commands answer.
@@ -130,7 +131,7 @@ fn short_video_goldens() {
     }
     let times = (0..12).map(|i| (i as f64 + 0.5) * 15. / 12.).collect::<Vec<_>>();
     check("storyboard", sheet(&mut doc, &times, 4));
-    let mix = doc.mix_audio(0., 1., 24000).unwrap();
+    let mix = doc.mix_audio(Tick::ZERO, Tick::from_seconds_f64(1.0), 24000).unwrap();
     let peak = mix.iter().copied().map(f32::abs).fold(0., f32::max);
     assert!((0.05..0.6).contains(&peak), "score peak {peak}");
     let movie = doc.render_movie("storyboard.mp4", &json!({"format":"mp4"})).unwrap();
@@ -178,7 +179,7 @@ fn manga_and_warm_themes_keep_moving_and_score_in_their_style() {
             still = if moved < 40 { still + 0.2 } else { 0. };
             assert!(still <= 1.2 + 1e-9, "a hold longer than 1.2 s");
         }
-        let mix = doc.mix_audio(0., 4., 24000).unwrap();
+        let mix = doc.mix_audio(Tick::ZERO, Tick::from_seconds_f64(4.0), 24000).unwrap();
         peaks.push(mix.iter().copied().map(f32::abs).fold(0., f32::max));
     }
     for peak in peaks {

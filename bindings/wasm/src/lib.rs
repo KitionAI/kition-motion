@@ -879,10 +879,11 @@ impl MotionDocument {
     }
 
     /// The keyframed values of one property of a layer in the active composition (`path` as
-    /// `prop.*` take it) at `count` evenly spaced composition times from `from` to `to` seconds,
-    /// as JSON (an array of values): the curves a graph editor draws, without an expression.
-    /// `count` is capped at [`MAX_SAMPLES`]; an unknown layer or path answers an error.
-    pub fn curve_samples(&self, layer: u64, path: &str, from: f64, to: f64, count: u32) -> Result<String, String> {
+    /// `prop.*` take it) at `count` evenly spaced composition times from `from` to `to` (ticks),
+    /// as JSON (an array of values, as reads answer them): the curves a graph editor draws, without
+    /// an expression. `count` is capped at [`MAX_SAMPLES`]; an unknown layer or path answers an
+    /// error.
+    pub fn curve_samples(&self, layer: u64, path: &str, from: Tick, to: Tick, count: u32) -> Result<String, String> {
         let comp = self.session.active_comp().ok_or("no composition is open")?;
         let layer = comp.layers.iter().find(|candidate| candidate.id.0 == layer).ok_or("no such layer")?;
         let mut found = None;
@@ -892,29 +893,26 @@ impl MotionDocument {
             }
         });
         let prop = found.ok_or("no such property")?;
-        if !from.is_finite() || !to.is_finite() {
-            return Err("the times must be numbers".to_owned());
-        }
         let count = count.clamp(2, MAX_SAMPLES);
-        let step = (to - from) / f64::from(count - 1);
+        let step = (to.0 - from.0) as f64 / f64::from(count - 1);
         let values: Vec<Value> =
-            (0..count).map(|index| prop.value_at(layer.layer_time(Tick::from_seconds_f64(from + step * f64::from(index)))).to_json()).collect();
+            (0..count).map(|index| prop.value_at(layer.layer_time(Tick(from.0 + (step * f64::from(index)).round() as i64))).to_json()).collect();
         serde_json::to_string(&values).map_err(|error| error.to_string())
     }
 
-    /// The active composition's sound from `from` seconds for `seconds` (at most
-    /// [`MAX_AUDIO_SECONDS`]) at `rate` Hz, stereo and interleaved (L R L R …): what preview
-    /// playback plays. Empty when the composition has nothing audible.
-    pub fn mix_audio(&self, from: f64, seconds: f64, rate: u32) -> Result<Vec<f32>, String> {
+    /// The active composition's sound from `from` for `duration` (ticks; at most
+    /// [`MAX_AUDIO_SPAN`]) at `rate` Hz, stereo and interleaved (L R L R …): what preview playback
+    /// plays. Empty when the composition has nothing audible.
+    pub fn mix_audio(&self, from: Tick, duration: Tick, rate: u32) -> Result<Vec<f32>, String> {
         let comp = self.session.active_comp_id().ok_or("no composition is open")?;
-        if !from.is_finite() || !seconds.is_finite() || seconds <= 0.0 || !(8_000..=192_000).contains(&rate) {
-            return Err("from and seconds must be numbers, seconds above 0, and the rate 8000 to 192000 Hz".to_owned());
+        if duration <= Tick::ZERO || !(8_000..=192_000).contains(&rate) {
+            return Err("the duration must be above 0 and the rate 8000 to 192000 Hz".to_owned());
         }
         if !kition_motion_engine::render::audio::comp_has_audio(&self.session.project, comp) {
             return Ok(Vec::new());
         }
-        let frames = (seconds.min(MAX_AUDIO_SECONDS) * f64::from(rate)).round() as usize;
-        let start = Tick::from_seconds_f64(from.max(0.0));
+        let frames = duration.min(MAX_AUDIO_SPAN).to_units_floor(i64::from(rate)) as usize;
+        let start = from.max(Tick::ZERO);
         Ok(kition_motion_engine::render::audio::mix_comp(
             &self.session.project,
             &*self.session.footage,
@@ -992,8 +990,8 @@ pub const TRIED_COMMANDS: &[&str] = &[
     "keyframe.interpolation",
 ];
 
-/// The longest stretch of sound [`MotionDocument::mix_audio`] mixes per call, in seconds.
-pub const MAX_AUDIO_SECONDS: f64 = 10.0;
+/// The longest stretch of sound [`MotionDocument::mix_audio`] mixes per call.
+pub const MAX_AUDIO_SPAN: Tick = Tick(10 * kition_motion_time::TICKS_PER_SECOND);
 
 /// The one export command (KitCommon CM-F1), which the agent's `<prefix>_export` runs too (KHP
 /// A41): without `path` the files come back in the answer (base64 `data`), so it may run headless;
@@ -1821,6 +1819,16 @@ pub mod web {
 
     use crate::__kition_kit_export::WebDocument;
 
+    /// A time the editor passes (ticks, a whole number within ±2^53), or an error naming it.
+    fn tick_arg(value: f64, what: &str) -> Result<kition_motion_time::Tick, JsError> {
+        let limit = kition_motion_time::Tick::MAX.0 as f64;
+        if value.is_finite() && value.fract() == 0.0 && value.abs() <= limit {
+            Ok(kition_motion_time::Tick(value as i64))
+        } else {
+            Err(JsError::new(&format!("`{what}` must be a whole number of ticks")))
+        }
+    }
+
     /// Adds a font file's faces for text the bundled faces do not cover; returns how many.
     #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
     pub fn add_font(bytes: &[u8]) -> u32 {
@@ -1841,6 +1849,7 @@ pub mod web {
             if !(layer >= 0.0 && layer.fract() == 0.0 && layer < 9.0e15) {
                 return Err(JsError::new("the layer must be a layer id"));
             }
+            let (from, to) = (tick_arg(from, "from")?, tick_arg(to, "to")?);
             self.0.curve_samples(layer as u64, path, from, to, count).map_err(|message| JsError::new(&message))
         }
 
@@ -1852,8 +1861,9 @@ pub mod web {
 
         /// The active composition's sound over a stretch of time (see [`MotionDocument::mix_audio`]).
         #[wasm_bindgen(js_name = mixAudio)]
-        pub fn mix_audio(&self, from: f64, seconds: f64, rate: u32) -> Result<Vec<f32>, JsError> {
-            self.0.mix_audio(from, seconds, rate).map_err(|message| JsError::new(&message))
+        pub fn mix_audio(&self, from: f64, duration: f64, rate: u32) -> Result<Vec<f32>, JsError> {
+            let (from, duration) = (tick_arg(from, "from")?, tick_arg(duration, "duration")?);
+            self.0.mix_audio(from, duration, rate).map_err(|message| JsError::new(&message))
         }
 
         /// Starts an export job (see [`MotionDocument::export_start`]): `settings` is

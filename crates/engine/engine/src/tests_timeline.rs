@@ -727,17 +727,17 @@ fn time_remap_enable_freeze_and_disable() {
     let after = |s: &Session| {
         let p = prop(s, l, "timeRemap");
         assert_eq!(p.keys.len(), 2);
-        assert_eq!(p.keys[1].value, KV::Scalar(4.0));
+        assert_eq!(p.keys[1].value, KV::Time(kition_motion_time::Tick::from_seconds_f64(4.0)));
         // Remapping at identity shows the same frames.
         assert!((square_x(s, 1.0) - 30.0).abs() < 1.5);
     };
     undo_redo_roundtrip(&mut s, after, |s| assert!(s.active_comp().unwrap().layers[0].props.get("timeRemap").is_none()));
     // Remap the first key to show source time 3 s at comp time 0.
-    s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": 3.0})).unwrap();
+    s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": {"seconds": 3.0}})).unwrap();
     assert!((square_x(&s, 0.0) - 70.0).abs() < 1.5, "{}", square_x(&s, 0.0));
     // Freeze Frame at 2 s: one hold key; every frame shows source time 2 s.
     s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
-    s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": 0.0})).unwrap();
+    s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": 0})).unwrap();
     s.execute("layer.freezeFrame", json!({})).unwrap();
     let p = prop(&s, l, "timeRemap");
     assert_eq!(p.keys.len(), 1);
@@ -787,7 +787,8 @@ fn time_remap_on_an_extended_layer_ends_at_the_source_end() {
     s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
     let p = prop(&s, l, "timeRemap");
     let keys: Vec<(f64, KV)> = p.keys.iter().map(|k| (k.time.seconds(), k.value.clone())).collect();
-    assert_eq!(keys, vec![(0.0, KV::Scalar(0.0)), (2.0, KV::Scalar(2.0))]);
+    let at = kition_motion_time::Tick::from_seconds_f64;
+    assert_eq!(keys, vec![(0.0, KV::Time(at(0.0))), (2.0, KV::Time(at(2.0)))]);
     assert_eq!(s.active_comp().unwrap().layers[0].out_point.seconds(), 4.0, "the layer stays extended");
 }
 

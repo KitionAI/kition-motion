@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { LevelMeter, useKitEditor, type LevelMeterHandle } from '@kition/sdk/editor'
+import { ticks } from './ticks'
 
 /** How much sound (seconds) preview playback asks the engine for at a time, and how far ahead it keeps. */
 const AUDIO_CHUNK = 0.5
@@ -68,7 +69,7 @@ export function usePreviewAudio(doc: Doc | null, playing: boolean, from: number 
           continue
         }
         const length = Math.min(AUDIO_CHUNK, duration - (from + mixed))
-        const samples = await doc.invoke<Float32Array>('mixAudio', from + mixed, length, context.sampleRate).catch(() => null)
+        const samples = await doc.invoke<Float32Array>('mixAudio', ticks(from + mixed), ticks(length), context.sampleRate).catch(() => null)
         if (stopped || version !== edits.current) continue
         if (!samples?.length) return
         const frames = Math.floor(samples.length / 2)

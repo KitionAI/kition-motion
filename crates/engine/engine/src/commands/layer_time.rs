@@ -2,7 +2,7 @@
 //! Freeze on Last Frame.
 //!
 //! Time Remap is a `timeRemap` property at the top of the layer's tree whose value is the
-//! source time (seconds) to show; its keys live in layer time like every other property.
+//! source time to show (ticks, `kdm.Tick`); its keys live in layer time like every other property.
 
 use kition_motion_keyframe::{Keyframe, Value as KV};
 use kition_motion_project::build::Ids;
@@ -68,14 +68,7 @@ fn time_stretch(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn remap_prop(ids: &mut Ids) -> Property {
-    let mut p = ids.prop("timeRemap", "Time Remap", KV::Scalar(0.0)).with_ui(ParamUi::Number);
-    p.ui = ParamUi::Number;
-    p
-}
-
-/// Source time (seconds) a layer shows at comp time `t` without remapping.
-fn source_secs(l: &Layer, t: Tick) -> f64 {
-    l.layer_time(t).seconds()
+    ids.prop("timeRemap", "Time Remap", KV::Time(Tick::ZERO)).with_ui(ParamUi::Number)
 }
 
 fn enable_time_remap(s: &mut Session, p: &Value) -> Result<Value> {
@@ -112,12 +105,12 @@ fn enable_time_remap(s: &mut Session, p: &Value) -> Result<Value> {
                 {
                     b = b.min(*end);
                 }
-                pr.value = KV::Scalar(source_secs(l, l.in_point));
-                pr.keys = vec![Keyframe::new(a, KV::Scalar(a.seconds())), Keyframe::new(b, KV::Scalar(b.seconds()))];
+                pr.value = KV::Time(l.layer_time(l.in_point));
+                pr.keys = vec![Keyframe::new(a, KV::Time(a)), Keyframe::new(b, KV::Time(b))];
                 if lin > lout {
                     // Reversed layers keep showing what they showed.
-                    pr.keys[0].value = KV::Scalar(source_secs(l, l.out_point - fd));
-                    pr.keys[1].value = KV::Scalar(source_secs(l, l.in_point));
+                    pr.keys[0].value = KV::Time(l.layer_time(l.out_point - fd));
+                    pr.keys[1].value = KV::Time(l.layer_time(l.in_point));
                 }
                 l.props.children.insert(0, Node::Prop(pr));
             } else if !target && has {
@@ -182,13 +175,13 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
         expr: s.expr.as_deref(),
         footage: Some(s.footage.as_ref()),
     };
-    let now: Vec<(kition_motion_project::LayerId, f64)> = comp
+    let now: Vec<(kition_motion_project::LayerId, Tick)> = comp
         .layers
         .iter()
         .filter(|l| ids.contains(&l.id) && remappable(l))
         .map(|l| {
             let at = if last { ectx.at(l.out_point - fd) } else { ectx };
-            (l.id, at.source_time(l).seconds())
+            (l.id, at.source_time(l))
         })
         .collect();
     s.edit(if last { "Freeze On Last Frame" } else { "Freeze Frame" }, None, |proj, _| {
@@ -202,16 +195,16 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
             let lt = if last { l.layer_time(l.out_point - fd) } else { l.layer_time(cti) };
             let lin = l.layer_time(l.in_point);
             let pr = l.props.get_mut("timeRemap").ok_or(EngineError::NoComp)?;
-            pr.value = KV::Scalar(*src);
+            pr.value = KV::Time(*src);
             if last {
                 // Play normally up to the last frame, then hold it to the end of the comp.
-                let mut end = Keyframe::new(lt.max(lin), KV::Scalar(*src));
+                let mut end = Keyframe::new(lt.max(lin), KV::Time(*src));
                 end.out_interp = kition_motion_keyframe::Interp::Hold;
-                pr.keys = vec![Keyframe::new(lin.min(lt), KV::Scalar(lin.min(lt).seconds())), end];
+                pr.keys = vec![Keyframe::new(lin.min(lt), KV::Time(lin.min(lt))), end];
                 pr.keys.dedup_by_key(|k| k.time);
                 l.out_point = cdur;
             } else {
-                pr.keys = vec![Keyframe::new(lt, KV::Scalar(*src)).hold()];
+                pr.keys = vec![Keyframe::new(lt, KV::Time(*src)).hold()];
             }
         }
         proj.next_id = next;

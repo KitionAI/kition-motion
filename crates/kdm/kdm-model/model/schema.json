@@ -785,6 +785,11 @@
         "layer": { "members": { "value": { "kind": "integer", "minimum": 0, "optional": true, "description": "The layer, by its `id`; left out: none." } } },
         "gradient": { "members": { "value": { "type": "Gradient" } } },
         "string": { "members": { "value": { "kind": "string", "description": "Text." } } },
+        "time": {
+          "members": {
+            "value": { "type": "kdm.Tick", "description": "A time in the work (Time Remap, a paint stroke's span, a clone stroke's source time); expressions and scripts see it in seconds." }
+          }
+        },
         "file": {
           "members": {
             "value": {

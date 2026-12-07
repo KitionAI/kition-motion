@@ -360,11 +360,11 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
     if layer.effects().is_none() || !layer.source.is_av() {
         return Err(bad(cmd, "this layer can't be painted on"));
     }
-    let in_t = lt.seconds();
+    let in_t = lt;
     let (out_t, write_on) = match o.duration_mode {
         1 => (paint::FOREVER, true),
-        2 => ((lt + fd).seconds(), false),
-        3 => ((lt + Tick(fd.0 * o.custom_frames.max(1) as i64)).seconds(), false),
+        2 => (lt + fd, false),
+        3 => (lt + Tick(fd.0 * o.custom_frames.max(1) as i64), false),
         _ => (paint::FOREVER, false),
     };
     // Write On: End animates 0 → 100 % over the time the stroke took to draw.
@@ -408,9 +408,9 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         target: None,
         clone_source,
         clone_position: clone_position.unwrap_or(first),
-        clone_time_shift: o.clone_time_shift.seconds(),
+        clone_time_shift: o.clone_time_shift,
         lock_time: o.lock_source_time,
-        clone_time: o.clone_time.seconds(),
+        clone_time: o.clone_time,
         in_time: in_t,
         out_time: out_t,
         duration: o.duration_mode,

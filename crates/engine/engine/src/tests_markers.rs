@@ -186,7 +186,7 @@ fn nested_comp_markers_follow_the_precomp_layers_timing() {
     s.execute("layer.timing", json!({"layers": [l], "outPoint": {"seconds": 6.0}})).unwrap();
     // Time remapping at half speed: nested 1 s is reached 2 s into the layer.
     s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "timeRemap", "time": {"seconds": 4.0}, "value": 2.0})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "timeRemap", "time": {"seconds": 4.0}, "value": {"seconds": 2.0}})).unwrap();
     let t = times(&mut s);
     assert_eq!(t.first(), Some(&(4.0, "beat".to_string())), "{t:?}");
     // Not a precomp layer.

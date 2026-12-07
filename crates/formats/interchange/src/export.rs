@@ -468,7 +468,7 @@ impl Exporter<'_> {
                         let mut ti = self.track_item(item, &l.name, fp::TrackKind::Video, &tm, rate)?;
                         self.motion(&mut ti, l, &comp, &tm);
                         if let Some(h) = l.props.get("timeRemap").filter(|p| !p.is_animated()) {
-                            ti.frame_hold = Some(tick_out(Tick::from_seconds_f64(h.value.as_f64())));
+                            ti.frame_hold = Some(tick_out(h.value.as_time().unwrap_or(Tick::ZERO)));
                         }
                         Some(ti)
                     })

@@ -24,7 +24,8 @@ type KeyInfo = { time: number; inEase?: Ease[]; outEase?: Ease[] }
 type GraphKey = { compTime: number; layerTime: number; value: number[]; in: Side; out: Side; inEase: Ease[]; outEase: Ease[] }
 
 /** A property's curves: one per dimension, sampled over the stretch in view. */
-type Curve = { target: GraphTarget; uid: number; dims: number; keys: GraphKey[]; samples: number[][]; from: number; to: number; spatial: boolean }
+/** `time`: a time property (Time Remap), whose values the engine answers in ticks and the graph draws in seconds. */
+type Curve = { target: GraphTarget; uid: number; dims: number; keys: GraphKey[]; samples: number[][]; from: number; to: number; spatial: boolean; time: boolean }
 
 /**
  * One line the graph draws for a curve: a dimension's values, a dimension's speed, or (for
@@ -47,15 +48,15 @@ const PAD = 18
 const CLICK_SLOP = 3
 
 /** The numbers of a value the graph draws: a number, or the first `dims` of an array of numbers. */
-function numbersOf(value: unknown, dims: number): number[] | null {
-  if (typeof value === 'number') return [value]
+function numbersOf(value: unknown, dims: number, time = false): number[] | null {
+  if (typeof value === 'number') return [time ? secondsOf(value) : value]
   if (Array.isArray(value) && value.length >= dims && value.slice(0, dims).every((part) => typeof part === 'number')) return value.slice(0, dims) as number[]
   return null
 }
 
 /** How many dimensions of a property the graph draws (a 2D layer's x and y of a 3D value), or 0 for a value it cannot draw. */
 function dimsOf(type: string | undefined, layer: MotionLayer) {
-  if (type === 'scalar') return 1
+  if (type === 'scalar' || type === 'time') return 1
   if (type === 'vec2') return 2
   if (type === 'vec3') return isThreeD(layer) ? 3 : 2
   return 0
@@ -75,20 +76,21 @@ function useCurves(targets: readonly GraphTarget[], from: number, to: number, co
         const prop = await query<PropRead>('prop.get', { layer: target.layer.id, path: target.path }).catch(() => null)
         const dims = dimsOf(prop?.kind, target.layer)
         if (!prop || prop.uid == null || !dims || !prop.keys?.length) continue
+        const time = prop.kind === 'time'
         // Key times: the engine answers and takes ticks; the graph works in seconds.
         const info = await query<KeyInfo[]>('keyframe.info', { keys: prop.keys.map((key) => ({ layer: target.layer.id, prop: prop.uid, time: key.layerTime })) }).catch(() => null)
         const eases = new Map((Array.isArray(info) ? info : []).map((key) => [Math.round(secondsOf(key.time) * 1e6), key]))
         const keys = keysInSeconds(prop).flatMap((key): GraphKey[] => {
-          const value = numbersOf(key.value, dims)
+          const value = numbersOf(key.value, dims, time)
           if (!value) return []
           const ease = eases.get(Math.round(key.layerTime * 1e6))
           return [{ compTime: key.compTime, layerTime: key.layerTime, value, in: sideOf(key.in), out: sideOf(key.out), inEase: ease?.inEase ?? [], outEase: ease?.outEase ?? [] }]
         })
         const values = (await sample(target.layer.id, target.path, from, to, count).catch(() => null)) ?? []
-        const samples = values.map((value) => numbersOf(value, dims)).filter((value): value is number[] => value !== null)
+        const samples = values.map((value) => numbersOf(value, dims, time)).filter((value): value is number[] => value !== null)
         // A spatial property (Position, Anchor Point) eases its speed along its path: one ease for all its dimensions.
         const spatial = dims > 1 && keys.some((key) => key.outEase.length === 1 || key.inEase.length === 1)
-        read.push({ target, uid: prop.uid, dims, keys, samples, from, to, spatial })
+        read.push({ target, uid: prop.uid, dims, keys, samples, from, to, spatial, time })
       }
       if (ask === asked.current) setCurves({ curves: read, of: targets })
     })()
@@ -414,7 +416,7 @@ export function GraphEditor({
       const params: Record<string, unknown> = { layer: layer.id, path, time: ticks(key.compTime), timeBase: 'comp' }
       if (mode === 'value') {
         const value = key.value.map((part, index) => (index === dim ? drag.value : part))
-        params.value = curve.dims === 1 ? value[0] : value
+        params.value = curve.time ? { seconds: value[0] } : curve.dims === 1 ? value[0] : value
       }
       if (Math.abs(drag.time - key.compTime) > 1e-9) params.newTime = ticks(drag.time)
       if (params.value !== undefined || params.newTime !== undefined) void selecting.current.then(() => run('keyframe.set', params))

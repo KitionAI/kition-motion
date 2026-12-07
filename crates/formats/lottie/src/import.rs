@@ -421,8 +421,8 @@ fn build_layers(cx: &mut Ctx, project: &mut Project, comp: &mut Comp, layers: &[
             }
             LayerSource::Comp { .. } => {
                 if let Some(tm) = j.get("tm") {
-                    let mut pr = ids.prop("timeRemap", "Time Remap", Value::Scalar(0.0)).with_ui(ParamUi::Number);
-                    import_prop(&cx.im, tm, &mut pr, &anim::to_scalar);
+                    let mut pr = ids.prop("timeRemap", "Time Remap", Value::Time(kition_motion_time::Tick::ZERO)).with_ui(ParamUi::Number);
+                    import_prop(&cx.im, tm, &mut pr, &anim::to_time);
                     l.props.children.insert(0, Node::Prop(pr));
                 }
             }

@@ -497,8 +497,8 @@ fn precomp_with_time_remap() {
     let c = comp(&p, cid);
     let mut pre = build::layer(&mut p, &c, "Inner", LayerSource::Comp { item: inner }, (100, 100), None);
     let mut next = p.next_id;
-    let mut tr = Ids(&mut next).prop("timeRemap", "Time Remap", Value::Scalar(0.0));
-    tr.keys = vec![Keyframe::new(s(0.0), Value::Scalar(1.5)), Keyframe::new(s(2.0), Value::Scalar(0.0))];
+    let mut tr = Ids(&mut next).prop("timeRemap", "Time Remap", Value::Time(s(0.0)));
+    tr.keys = vec![Keyframe::new(s(0.0), Value::Time(s(1.5))), Keyframe::new(s(2.0), Value::Time(s(0.0)))];
     p.next_id = next;
     pre.props.children.insert(0, Node::Prop(tr));
     push(&mut p, cid, pre);

@@ -344,6 +344,16 @@ pub(crate) fn num(v: &Value) -> Json {
     json!(r6(v.as_f64()))
 }
 
+/// A time value (Time Remap's `tm`) in seconds, as Lottie gives it.
+pub(crate) fn secs(v: &Value) -> Json {
+    json!(r6(v.as_time().map_or_else(|| v.as_f64(), |t| t.seconds())))
+}
+
+/// A Lottie time in seconds (Time Remap's `tm`) as a time value.
+pub(crate) fn to_time(j: &Json) -> Option<Value> {
+    nums(j).and_then(|v| v.first().copied()).map(|s| Value::Time(kition_motion_time::Tick::from_seconds_f64(s)))
+}
+
 pub(crate) fn arr(v: &Value) -> Json {
     match v {
         Value::Scalar(x) => json!([r6(*x)]),

@@ -243,7 +243,7 @@ fn a_render_on_one_machine_stays_there() {
     let version = a.version();
     let mut after = a.model().project.clone();
     after.render_queue[0].status = RenderStatus::Done;
-    after.render_queue[0].started = Some(1_700_000_000);
+    after.render_queue[0].started = Some("2023-11-14T22:13:20Z".into());
     after.render_queue[0].last_output = Some("/tmp/out.mov".into());
     after.render_prefs.notify = true;
     record(&mut a, &person("a"), &after);

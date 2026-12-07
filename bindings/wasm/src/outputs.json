@@ -1942,11 +1942,11 @@
   "items": {
    "additionalProperties": true,
    "properties": {
+    "duration": {
+     "type": "integer"
+    },
     "id": {
      "type": "string"
-    },
-    "minutes": {
-     "type": "integer"
     },
     "steps": {
      "items": {

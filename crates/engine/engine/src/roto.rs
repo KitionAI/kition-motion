@@ -99,6 +99,8 @@ pub struct RotoProgress {
     pub task: Option<RotoTask>,
     pub done: u64,
     pub total: u64,
+    /// How long it has run (seconds; milliseconds in the JSON).
+    #[serde(with = "crate::wall_millis")]
     pub elapsed: f64,
     pub fps: f64,
     pub finished: bool,

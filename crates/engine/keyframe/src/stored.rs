@@ -6,13 +6,15 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use kition_motion_time::Tick;
+
 use crate::file::FileRef;
 use crate::value::{Gradient, ShapePath, TextDoc, Value};
 
 /// [`Value`] as written: `{"kind":"scalar","value":30}`, `{"kind":"vec3","value":[160,90,0]}`,
 /// `{"kind":"layer"}` for a layer reference that names no layer, `{"kind":"file","value":…}` for a
 /// file parameter (an asset reference or a `media` link, [`crate::file`]; `{"kind":"file"}` names
-/// no file).
+/// no file), `{"kind":"time","value":254016000000}` for a time in ticks.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum ValueRef<'a> {
@@ -54,6 +56,9 @@ enum ValueRef<'a> {
     File {
         #[serde(skip_serializing_if = "Option::is_none")]
         value: Option<&'a FileRef>,
+    },
+    Time {
+        value: Tick,
     },
 }
 
@@ -100,6 +105,9 @@ enum ValueForm {
         #[serde(default)]
         value: Option<FileRef>,
     },
+    Time {
+        value: Tick,
+    },
 }
 
 impl Serialize for Value {
@@ -117,6 +125,7 @@ impl Serialize for Value {
             Value::Gradient(value) => ValueRef::Gradient { value },
             Value::Str(value) => ValueRef::Str { value },
             Value::File(value) => ValueRef::File { value: value.as_ref() },
+            Value::Time(value) => ValueRef::Time { value: *value },
         }
         .serialize(s)
     }
@@ -137,6 +146,7 @@ impl<'de> Deserialize<'de> for Value {
             ValueForm::Gradient { value } => Value::Gradient(value),
             ValueForm::Str { value } => Value::Str(value),
             ValueForm::File { value } => Value::File(value),
+            ValueForm::Time { value } => Value::Time(value),
         })
     }
 }

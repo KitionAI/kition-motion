@@ -1003,11 +1003,19 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The graph editor's curves: a property's values over time, sampled by the engine.
   const doc = session.doc
   const sampler = useCallback<CurveSampler>(
-    async (layer, path, from, to, count) => (doc ? (JSON.parse(await doc.invoke<string>('curveSamples', layer, path, from, to, count)) as unknown[]) : null),
+    async (layer, path, from, to, count) => (doc ? (JSON.parse(await doc.invoke<string>('curveSamples', layer, path, ticks(from), ticks(to), count)) as unknown[]) : null),
     [doc],
   )
   // The timeline's waveform rows: a layer's sound as peaks (the engine's `layerWaveform`).
-  const waveform = useCallback<WaveformReader>(async (layer, count) => (doc ? (JSON.parse(await doc.invoke<string>('layerWaveform', layer, count)) as Waveform) : null), [doc])
+  const waveform = useCallback<WaveformReader>(
+    async (layer, count) => {
+      if (!doc) return null
+      // The engine answers ticks; the timeline draws in seconds.
+      const wave = JSON.parse(await doc.invoke<string>('layerWaveform', layer, count)) as Waveform
+      return { ...wave, from: secondsOf(wave.from), to: secondsOf(wave.to) }
+    },
+    [doc],
+  )
   // The status bar's readout: the composition pixel under the pointer and its colour (the
   // engine's `pixelAt`, one question at a time, the latest point next), in 0-255 or percent.
   const [pointer, setPointer] = useState<{ x: number; y: number; rgba: number[] | null } | null>(null)

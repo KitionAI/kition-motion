@@ -257,7 +257,7 @@ fn value_type(p: &kition_motion_project::Property) -> &'static str {
         return "MASK_INDEX";
     }
     match &p.value {
-        KV::Scalar(_) | KV::Bool(_) | KV::Enum(_) => "OneD",
+        KV::Scalar(_) | KV::Bool(_) | KV::Enum(_) | KV::Time(_) => "OneD",
         KV::Vec2(_) => {
             if p.spatial {
                 "TwoD_SPATIAL"
@@ -436,7 +436,8 @@ fn child(s: &Session, a: &J) -> R {
 }
 
 /// A value as the object model shows it: popups 1-based, checkboxes 0/1, layer references as
-/// layer indices, paths as `{vertices, inTangents, outTangents, closed}`, text as the document.
+/// layer indices, paths as `{vertices, inTangents, outTangents, closed}`, text as the document,
+/// a time in seconds.
 fn js_value(c: &Comp, v: &KV) -> J {
     match v {
         KV::Bool(b) => json!(if *b { 1 } else { 0 }),
@@ -444,6 +445,8 @@ fn js_value(c: &Comp, v: &KV) -> J {
         KV::Layer(l) => json!(l.and_then(|id| c.index_of(LayerId(id))).unwrap_or(0)),
         KV::Path(p) => json!({"vertices": p.vertices, "inTangents": p.in_tangents, "outTangents": p.out_tangents, "closed": p.closed}),
         KV::Text(d) => text_json(d),
+        // Scripts measure time in seconds.
+        KV::Time(t) => json!(t.seconds()),
         v => v.to_json(),
     }
 }

@@ -1,5 +1,6 @@
 import { Button, toast, useKitEditor } from '@kition/sdk/editor'
 import { timecode } from '../motion'
+import { secondsOf } from '../ticks'
 import type { MotionLayer } from '../motion'
 import type { TreeNode } from '../timeline/tree'
 import { PropertyRow, usePanel } from './PropertyTree'
@@ -21,7 +22,7 @@ export function TimeSection({ layer, remap }: { layer: MotionLayer; remap: TreeN
   const layers = [layer.id]
   const fps = frame > 0 ? 1 / frame : 30
   // The source time the remapping shows now, in seconds (the field) and as a timecode under it.
-  const shown = typeof remap?.value === 'number' ? remap.value : null
+  const shown = typeof remap?.value === 'number' ? secondsOf(remap.value) : null
   /** Runs a Time button and says what it did (the picture alone may not change at this time). */
   const act = async (command: string, done: string) => {
     if ((await run(command, { layers })) !== null) toast.success(done)

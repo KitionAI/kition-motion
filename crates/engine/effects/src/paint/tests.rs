@@ -127,8 +127,8 @@ fn write_on_end_reveals_progressively() {
 fn brush_paints_colour_and_respects_span() {
     let mut s = brush(&[[20.5, 20.5]]);
     s.color = [1.0, 0.0, 0.0, 1.0];
-    s.in_time = 1.0;
-    s.out_time = 2.0;
+    s.in_time = kition_motion_keyframe::Tick::from_seconds_f64(1.0);
+    s.out_time = kition_motion_keyframe::Tick::from_seconds_f64(2.0);
     let g = fx_with(&[s], |_| {});
     let src = Image::filled(64, 64, [0.0, 0.0, 1.0, 1.0]);
     assert_eq!(run(&g, src.clone(), 0.5).img.get(20, 20), [0.0, 0.0, 1.0, 1.0]);

@@ -369,7 +369,7 @@ impl Doc<'_> {
                     o.insert("w".into(), json!(w));
                     o.insert("h".into(), json!(h));
                     if let Some(tm) = l.props.get("timeRemap") {
-                        let v = export_prop(&mut self.ex, tm, &anim::num, &format!("{name} ▸ Time Remap"));
+                        let v = export_prop(&mut self.ex, tm, &anim::secs, &format!("{name} ▸ Time Remap"));
                         o.insert("tm".into(), v);
                     }
                 }

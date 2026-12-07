@@ -687,14 +687,10 @@ impl Prefs {
         label_index(l).and_then(|i| self.labels.get(i)).and_then(|p| parse_hex(&p.color)).unwrap_or(l.rgb())
     }
 
-    /// A label by its word (`seaFoam`), as a project stores it, or by the name the Labels
-    /// settings gave it (the user's own name for a slot, as the Label menu shows it).
+    /// A label by its word (`seaFoam`), as a project stores it and commands take it. A name the
+    /// Labels settings give a slot is only what the Label menu shows.
     pub fn label_from_word(&self, s: &str) -> Option<Label> {
-        Label::from_word(s).or_else(|| {
-            Label::ALL.iter().skip(1).copied().find(|l| {
-                self.labels.get(label_index(*l).unwrap_or(usize::MAX)).is_some_and(|p| p.name.eq_ignore_ascii_case(s) && p.name != l.name())
-            })
-        })
+        Label::from_word(s)
     }
 
     /// Remember a project in File ▸ Open Recent.

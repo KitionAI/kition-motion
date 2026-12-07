@@ -128,6 +128,8 @@ pub fn attach_points(kind: TrackKind, rot_scale: bool, ref_c: &[[f64; 2]], ref_a
 pub struct TrackProgress {
     pub done: u64,
     pub total: u64,
+    /// How long it has run (seconds; milliseconds in the JSON).
+    #[serde(with = "crate::wall_millis")]
     pub elapsed: f64,
     /// Analysed frames per second.
     pub fps: f64,

@@ -25,8 +25,8 @@ pub(crate) fn keep(from: &Project, into: &mut Project) {
         // A status this machine set for an item whose Render box someone else changed since
         // follows the box, as checking it does here.
         item.status = if old.render == item.render { old.status.clone() } else { unrendered(item.render) };
-        item.started = old.started;
-        item.render_time = old.render_time;
+        item.started = old.started.clone();
+        item.render_duration = old.render_duration;
         item.last_output = old.last_output.clone();
     }
 }

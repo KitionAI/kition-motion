@@ -259,7 +259,7 @@ fn everything_file() -> Vec<u8> {
         settings: RenderSettings::default(),
         output: OutputModule { format: OutputFormat::ProRes, output: "renders/shot.mov".into(), ..OutputModule::default() },
         started: None,
-        render_time: None,
+        render_duration: None,
         last_output: None,
         extra_outputs: Vec::new(),
         post_render: Default::default(),

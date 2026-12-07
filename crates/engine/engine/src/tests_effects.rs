@@ -172,7 +172,8 @@ fn layer_params_get_a_source_companion() {
     for id in layer_params {
         let src = g.get(&kition_motion_effects::layer_source_id(&id)).expect("companion");
         assert_eq!(src.value, KV::Enum(2), "Effects & Masks by default");
-        assert!(matches!(src.ui, kition_motion_project::ParamUi::Hidden));
+        assert!(src.ui.is_hidden());
+        assert_eq!(src.ui.option_words().as_deref(), Some(&["source".to_owned(), "masks".to_owned(), "effectsMasks".to_owned()][..]));
     }
 }
 
@@ -205,15 +206,15 @@ fn a_project_file_holds_no_machine_render_state() {
     s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
     let mut p = (*s.project).clone();
     p.render_queue[0].status = RenderStatus::Done;
-    p.render_queue[0].started = Some(1_700_000_000);
-    p.render_queue[0].render_time = Some(2.5);
+    p.render_queue[0].started = Some("2023-11-14T22:13:20Z".into());
+    p.render_queue[0].render_duration = Some(2500);
     p.render_queue[0].last_output = Some("/tmp/out.mov".into());
     let text = p.to_file_json().unwrap();
     let file: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert!(file.get("renderPrefs").is_none(), "the preferences in the file");
     let entry = &file["renderQueue"][0];
     assert_eq!(entry["id"], json!(item), "the queue's definition stays");
-    for key in ["status", "started", "renderTime", "lastOutput"] {
+    for key in ["status", "started", "renderDuration", "lastOutput"] {
         assert!(entry.get(key).is_none(), "{key} in the file: {entry}");
     }
     let back = kition_motion_project::Project::from_file_json(&text).unwrap();

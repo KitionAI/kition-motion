@@ -726,7 +726,7 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
         it.render = true;
         it.status = RenderStatus::Queued;
         it.started = None;
-        it.render_time = None;
+        it.render_duration = None;
         it.last_output = None;
         let id = it.id;
         proj.render_queue.insert(i + 1, it);

@@ -44,8 +44,8 @@ fn stroke_spans_are_part_of_the_cache_key() {
     let s = StrokeSpec {
         points: vec![[10.5, 10.5]],
         color: [1.0, 0.0, 0.0, 1.0],
-        in_time: 1.0,
-        out_time: 2.0,
+        in_time: Tick::from_seconds_f64(1.0),
+        out_time: Tick::from_seconds_f64(2.0),
         size_pressure: false,
         ..Default::default()
     };

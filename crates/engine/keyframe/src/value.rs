@@ -1,5 +1,6 @@
 //! Property values.
 
+use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 
 use crate::file::FileRef;
@@ -269,6 +270,9 @@ pub enum Value {
     /// A file an effect parameter names ([`crate::file`]): bytes the project owns (an asset
     /// reference) or a file of the workspace (a `media` link); `None` names no file.
     File(Option<FileRef>),
+    /// A time in the work (Time Remap, a paint stroke's span, Clone Source Time): ticks, as every
+    /// time a project stores. It interpolates as a number of ticks; expressions see it in seconds.
+    Time(Tick),
 }
 
 impl Value {
@@ -281,12 +285,13 @@ impl Value {
             Value::Color(v) => v.to_vec(),
             Value::Bool(b) => vec![if *b { 1.0 } else { 0.0 }],
             Value::Enum(i) => vec![*i as f64],
+            Value::Time(t) => vec![t.0 as f64],
             _ => vec![],
         }
     }
     pub fn dims(&self) -> usize {
         match self {
-            Value::Scalar(_) | Value::Bool(_) | Value::Enum(_) => 1,
+            Value::Scalar(_) | Value::Bool(_) | Value::Enum(_) | Value::Time(_) => 1,
             Value::Vec2(_) => 2,
             Value::Vec3(_) => 3,
             Value::Color(_) => 4,
@@ -303,12 +308,13 @@ impl Value {
             Value::Color(_) => Value::Color([g(0), g(1), g(2), g(3)]),
             Value::Bool(_) => Value::Bool(g(0) >= 0.5),
             Value::Enum(_) => Value::Enum(g(0).round().max(0.0) as u32),
+            Value::Time(_) => Value::Time(Tick((g(0).round() as i64).clamp(Tick::MIN.0, Tick::MAX.0))),
             v => v.clone(),
         }
     }
     /// Can be interpolated (otherwise keyframes behave as hold).
     pub fn interpolates(&self) -> bool {
-        matches!(self, Value::Scalar(_) | Value::Vec2(_) | Value::Vec3(_) | Value::Color(_) | Value::Path(_) | Value::Gradient(_))
+        matches!(self, Value::Scalar(_) | Value::Vec2(_) | Value::Vec3(_) | Value::Color(_) | Value::Path(_) | Value::Gradient(_) | Value::Time(_))
     }
     pub fn lerp(&self, o: &Value, t: f64) -> Value {
         match (self, o) {
@@ -380,6 +386,10 @@ impl Value {
     pub fn as_layer(&self) -> Option<u64> {
         if let Value::Layer(l) = self { *l } else { None }
     }
+    /// A time value's ticks, `None` for another kind.
+    pub fn as_time(&self) -> Option<Tick> {
+        if let Value::Time(t) = self { Some(*t) } else { None }
+    }
     /// The file a file parameter names, `None` when it names none or is of another kind.
     pub fn as_file(&self) -> Option<&FileRef> {
         if let Value::File(f) = self { f.as_ref() } else { None }
@@ -398,6 +408,7 @@ impl Value {
             Value::Gradient(_) => "gradient",
             Value::Str(_) => "string",
             Value::File(_) => "file",
+            Value::Time(_) => "time",
         }
     }
     /// Lenient conversion from JSON (numbers, arrays, booleans, strings) to a value shaped like `self`.
@@ -431,6 +442,9 @@ impl Value {
                 Some(self.with_components(&c))
             }
             Value::Bool(_) => j.as_bool().or_else(|| j.as_f64().map(|v| v != 0.0)).map(Value::Bool),
+            // Ticks or `{"seconds": x}` (`kdm.Tick`'s parameter forms); a plain number of seconds
+            // is not a time.
+            Value::Time(_) => Tick::from_param(j).ok().map(Value::Time),
             Value::Str(_) => j.as_str().map(|s| Value::Str(s.to_string())),
             // No file (`null`), an asset reference, a `media` link, or the stored form
             // (`{"kind":"file","value":…}`). A path or a file's text as a string is neither.
@@ -478,6 +492,7 @@ impl Value {
             Value::Layer(l) => json!(l),
             Value::File(f) => f.as_ref().and_then(|f| serde_json::to_value(f).ok()).unwrap_or_default(),
             Value::Text(t) => json!(t.text),
+            Value::Time(t) => json!(t.0),
             v => serde_json::to_value(v).unwrap_or_default(),
         }
     }

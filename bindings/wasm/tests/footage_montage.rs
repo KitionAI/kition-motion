@@ -5,6 +5,7 @@
 
 use kition_kit::KitDocument;
 use kition_motion_kit::MotionDocument;
+use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 /// Seconds of each generated shot, and which shots are the black one and the card.
@@ -122,8 +123,16 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
         }
     }
     // Levels are read once per mixed block, so mix in short blocks as playback and export do.
-    let peaks: Vec<f32> =
-        (0..12).map(|k| doc.mix_audio(k as f64 * 0.5, 0.5, 24000).unwrap().iter().copied().map(f32::abs).fold(0., f32::max)).collect();
+    let peaks: Vec<f32> = (0..12)
+        .map(|k| {
+            doc.mix_audio(Tick::from_seconds_f64(k as f64 * 0.5), Tick::from_seconds_f64(0.5), 24000)
+                .unwrap()
+                .iter()
+                .copied()
+                .map(f32::abs)
+                .fold(0., f32::max)
+        })
+        .collect();
     assert!(peaks.iter().all(|p| *p > 0.02), "a silent half second in the soundtrack: {peaks:?}");
 
     // Captions and the title are editable text; a second call replaces the edit, faster.

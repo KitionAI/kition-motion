@@ -86,7 +86,7 @@ fn add_configure_render() {
     );
     let q = &s.project.render_queue;
     assert_eq!(q[0].status.label(), "Done");
-    assert!(q[0].started.is_some() && q[0].render_time.is_some());
+    assert!(q[0].started.is_some() && q[0].render_duration.is_some());
     assert_eq!(std::path::Path::new(q[0].last_output.as_deref().unwrap()), std::path::absolute("/tmp/rq/out.mov").unwrap());
     assert_eq!(q[1].status, RenderStatus::Failed("boom".into()));
     assert_eq!(q[2].status.label(), "Unqueued");

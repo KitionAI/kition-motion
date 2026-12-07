@@ -12,8 +12,8 @@ use crate::{MotionDocument, movie};
 
 /// The most buckets a waveform is drawn with.
 pub const MAX_WAVEFORM_BUCKETS: u32 = 4096;
-/// How much of a layer a waveform reads, in seconds (the rest of a longer layer is drawn flat).
-pub const MAX_WAVEFORM_SECONDS: f64 = 600.0;
+/// How much of a layer a waveform reads (ten minutes; the rest of a longer layer is drawn flat).
+pub const MAX_WAVEFORM_SPAN: Tick = Tick(600 * kition_motion_time::TICKS_PER_SECOND);
 /// The rate a waveform is read at: enough for its peaks, cheap to mix.
 const WAVEFORM_RATE: u32 = 2000;
 
@@ -116,15 +116,15 @@ impl MotionDocument {
     /// Layer `layer`'s sound in the active composition as `count` peaks (0 to 1, the loudest
     /// sample of either channel in each stretch) from its in point to its out point, heard on its
     /// own with its Audio Levels and audio effects, whether or not it is muted: what the timeline
-    /// draws on an audio layer's bar. `{from, to, peaks}`, seconds of composition time; `peaks`
-    /// is empty for a layer with no sound.
+    /// draws on an audio layer's bar. `{from, to, peaks}`, composition times in ticks; `peaks` is
+    /// empty for a layer with no sound.
     pub fn layer_waveform(&self, layer: u64, count: u32) -> Result<Value, String> {
         let comp_id = self.session.active_comp_id().ok_or("no composition is open")?;
         let comp = self.session.project.comp(comp_id).ok_or("no composition is open")?;
         let found = comp.layers.iter().find(|each| each.id.0 == layer).ok_or_else(|| format!("no layer {layer} in the composition"))?;
         let from = found.in_point.max(Tick::ZERO);
         let to = found.out_point.min(comp.duration);
-        let span = (to.seconds() - from.seconds()).min(MAX_WAVEFORM_SECONDS);
+        let span = (to.seconds() - from.seconds()).min(MAX_WAVEFORM_SPAN.seconds());
         let count = count.clamp(1, MAX_WAVEFORM_BUCKETS) as usize;
         let mut alone = (*self.session.project).clone();
         if let Some(copy) = alone.comp_mut(comp_id) {
@@ -135,7 +135,7 @@ impl MotionDocument {
             }
         }
         if span.is_nan() || span <= 0.0 || !kition_motion_engine::render::audio::comp_has_audio(&alone, comp_id) {
-            return Ok(json!({ "from": from.seconds(), "to": to.seconds(), "peaks": [] }));
+            return Ok(json!({ "from": from.0, "to": to.0, "peaks": [] }));
         }
         let frames = (span * f64::from(WAVEFORM_RATE)).ceil() as usize;
         let samples = kition_motion_engine::render::audio::mix_comp(
@@ -155,7 +155,7 @@ impl MotionDocument {
             })
             .map(|peak| (peak * 1000.0).round() / 1000.0)
             .collect();
-        Ok(json!({ "from": from.seconds(), "to": from.seconds() + span, "peaks": peaks }))
+        Ok(json!({ "from": from.0, "to": (from + Tick::from_seconds_f64(span)).0, "peaks": peaks }))
     }
 }
 

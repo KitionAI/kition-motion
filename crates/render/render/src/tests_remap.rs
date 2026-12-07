@@ -53,10 +53,10 @@ fn time_remap_picks_the_source_frame() {
     let mut pre = build::layer(&mut p, &outer, "Inner", LayerSource::Comp { item: iid }, (100, 100), None);
     let mut next = p.next_id;
     // Freeze on source time 2 s.
-    let tr = Ids(&mut next).prop("timeRemap", "Time Remap", Value::Scalar(2.0));
+    let tr = Ids(&mut next).prop("timeRemap", "Time Remap", Value::Time(Tick::from_seconds_f64(2.0)));
     p.next_id = next;
     let mut tr = tr;
-    tr.keys = vec![Keyframe::new(Tick::ZERO, Value::Scalar(2.0)).hold()];
+    tr.keys = vec![Keyframe::new(Tick::ZERO, Value::Time(Tick::from_seconds_f64(2.0))).hold()];
     pre.props.children.push(Node::Prop(tr));
     p.comp_mut(cid).unwrap().layers.push(pre);
     let img = render_frame(&p, cid, Tick::ZERO, 1.0);

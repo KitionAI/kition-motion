@@ -43,7 +43,9 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
     const decimals = meta?.decimals ?? 2
     const parts = Array.isArray(node.value) ? (node.value as number[]) : null
     const linkable = !!parts && LINKABLE.has(node.match ?? '')
-    const valueAt = (index: number, next: number) => {
+    const valueAt = (index: number, next: number): unknown => {
+      // A time is edited in seconds and set as `{seconds}` (the engine keeps ticks).
+      if (node.kind === 'time') return { seconds: next }
       if (!parts) return next
       const old = parts[index] ?? 0
       if (linkable && linked && old !== 0) return parts.map((part, at) => (at === index ? next : (part * next) / old))

@@ -1294,12 +1294,12 @@ pub struct RenderQueueItem {
     pub settings: RenderSettings,
     #[serde(default)]
     pub output: OutputModule,
-    /// Unix seconds when the last render of this item started.
+    /// When the last render of this item started (ISO 8601, UTC).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub started: Option<u64>,
-    /// Seconds the last render took.
+    pub started: Option<String>,
+    /// How long the last render took (whole milliseconds).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub render_time: Option<f64>,
+    pub render_duration: Option<u64>,
     /// Resolved path of the last render (first file for sequences).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_output: Option<String>,
@@ -1467,7 +1467,7 @@ impl RenderQueueItem {
             settings: RenderSettings::default(),
             output: OutputModule::default(),
             started: None,
-            render_time: None,
+            render_duration: None,
             last_output: None,
             extra_outputs: vec![],
             post_render: PostRenderAction::None,
@@ -1485,7 +1485,7 @@ impl RenderQueueItem {
     pub fn forget_render(&mut self) {
         self.status = if self.render { RenderStatus::Queued } else { RenderStatus::Unqueued };
         self.started = None;
-        self.render_time = None;
+        self.render_duration = None;
         self.last_output = None;
     }
     /// Will be rendered by the next Render.

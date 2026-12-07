@@ -245,7 +245,7 @@ fn undo_levels_are_honoured() {
 }
 
 #[test]
-fn renamed_labels_show_in_the_label_menu_and_apply_by_name() {
+fn renamed_labels_show_in_the_label_menu_and_apply_by_word() {
     let mut s = session_with_comp();
     s.execute("layer.newNull", json!({})).unwrap();
     s.execute("prefs.set", json!({"key": "labels.0.name", "value": "Hot Sauce"})).unwrap();
@@ -254,7 +254,11 @@ fn renamed_labels_show_in_the_label_menu_and_apply_by_name() {
     assert_eq!(crate::menus::entry_label(&s, red), "Hot Sauce");
     assert_eq!(s.prefs.label_rgb(kition_motion_color::Label::Red), [0x10, 0x20, 0x30]);
     s.execute("edit.label", json!({"label": "yellow"})).unwrap();
-    s.execute("edit.label", json!({"label": "hot sauce"})).unwrap();
+    // The renamed name is only shown: a command takes the label's word.
+    let refused = s.execute("edit.label", json!({"label": "Hot Sauce"})).unwrap_err().to_string();
+    assert!(refused.contains("unknown label `Hot Sauce`") && refused.contains("red"), "{refused}");
+    assert_eq!(s.active_comp().unwrap().layers[0].label, kition_motion_color::Label::Yellow);
+    s.execute("edit.label", json!({"label": "red"})).unwrap();
     let l = &s.active_comp().unwrap().layers[0];
     assert_eq!(l.label, kition_motion_color::Label::Red);
 }

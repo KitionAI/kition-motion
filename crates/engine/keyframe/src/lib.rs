@@ -16,7 +16,7 @@ pub mod text_doc;
 pub mod value;
 
 pub use file::{AssetRef, FileRef};
-use kition_motion_time::{TICKS_PER_SECOND, Tick};
+pub use kition_motion_time::{TICKS_PER_SECOND, Tick};
 use serde::{Deserialize, Serialize};
 pub use text_doc::{BaselineOption, CharStyle, Composer, Direction, FigureStyle, FigureWidth, Kerning, OpenType, ParaStyle, StyleRun};
 pub use value::{FeatherPoint, Gradient, Justify, ShapePath, TextDoc, Value};

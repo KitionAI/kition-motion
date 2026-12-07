@@ -102,10 +102,14 @@ pub struct JobState {
     /// Frames done / total of the current item.
     pub done: u64,
     pub total: u64,
-    /// Seconds since the job started / since the current item started.
+    /// Time since the job started / since the current item started (seconds; milliseconds in
+    /// the JSON).
+    #[serde(with = "crate::wall_millis")]
     pub elapsed: f64,
+    #[serde(with = "crate::wall_millis")]
     pub item_elapsed: f64,
-    /// Estimated seconds left for the current item.
+    /// Estimated time left for the current item (seconds; milliseconds in the JSON).
+    #[serde(default, with = "crate::wall_millis_opt", skip_serializing_if = "Option::is_none")]
     pub remaining: Option<f64>,
     /// Items rendered so far / items in this job.
     pub items_done: usize,
@@ -730,14 +734,14 @@ impl Session {
                     ItemUpdate::Started { id, unix } => {
                         if let Some(i) = p.render_queue.iter_mut().find(|i| i.id == *id) {
                             i.status = RenderStatus::Rendering;
-                            i.started = Some(*unix);
-                            i.render_time = None;
+                            i.started = Some(crate::media_browser::iso_date(*unix));
+                            i.render_duration = None;
                         }
                     }
                     ItemUpdate::Finished { id, status, seconds, output } => {
                         if let Some(i) = p.render_queue.iter_mut().find(|i| i.id == *id) {
                             i.status = status.clone();
-                            i.render_time = Some(*seconds);
+                            i.render_duration = Some(if seconds.is_finite() && *seconds > 0.0 { (seconds * 1000.0).round() as u64 } else { 0 });
                             if output.is_some() {
                                 i.last_output = output.clone();
                             }
