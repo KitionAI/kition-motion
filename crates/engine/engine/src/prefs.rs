@@ -163,8 +163,8 @@ page!(CompositionPrefs {
 });
 
 page!(Previews {
-    /// Largest downsampling while playing back: `1/2`, `1/4`, `1/8`.
-    adaptive_resolution_limit: String = "1/8".into(),
+    /// Largest downsampling while playing back: `half`, `quarter`, `eighth`.
+    adaptive_resolution_limit: String = "eighth".into(),
     show_internal_wireframes: bool = false,
     cache_frames_when_idle: bool = false,
     fast_previews: bool = false,
@@ -531,6 +531,9 @@ impl Prefs {
         if !is_choice(DRAG_IMPORT_AS, &self.import.drag_import_as) {
             self.import.drag_import_as = Import::default().drag_import_as;
         }
+        if !is_choice(ADAPTIVE_LIMITS, &self.previews.adaptive_resolution_limit) {
+            self.previews.adaptive_resolution_limit = Previews::default().adaptive_resolution_limit;
+        }
         if !is_choice(DISPLAY_PROFILES, &self.previews.display_profile) {
             self.previews.display_profile = Previews::default().display_profile;
         }
@@ -654,11 +657,11 @@ impl Prefs {
         (self.memory.preview_cache_size as usize) << 20
     }
 
-    /// The adaptive resolution limit as a render-scale floor (1/2 → 0.5).
+    /// The adaptive resolution limit as a render-scale floor (`half` → 0.5).
     pub fn adaptive_limit(&self) -> f64 {
         match self.previews.adaptive_resolution_limit.as_str() {
-            "1/2" => 0.5,
-            "1/4" => 0.25,
+            "half" => 0.5,
+            "quarter" => 0.25,
             _ => 0.125,
         }
     }
@@ -1015,7 +1018,8 @@ const fn s(key: &'static str, label: &'static str, kind: Kind, live: bool) -> It
 }
 
 const B: Kind = Kind::Bool;
-const ON_OFF_RES: &[(&str, &str)] = &[("1/2", "1/2"), ("1/4", "1/4"), ("1/8", "1/8")];
+/// Settings ▸ Previews ▸ Adaptive Resolution Limit: (label, `previews.adaptiveResolutionLimit` value).
+const ADAPTIVE_LIMITS: &[(&str, &str)] = &[("1/2", "half"), ("1/4", "quarter"), ("1/8", "eighth")];
 const STYLES: &[(&str, &str)] = &[("Lines", "lines"), ("Dashed Lines", "dashed"), ("Dots", "dots")];
 
 /// The Settings pages, in order.
@@ -1110,7 +1114,7 @@ pub fn pages() -> Vec<Page> {
             id: "previews",
             title: "Previews",
             items: vec![
-                s("previews.adaptiveResolutionLimit", "Adaptive Resolution Limit", Kind::Choice(ON_OFF_RES), true),
+                s("previews.adaptiveResolutionLimit", "Adaptive Resolution Limit", Kind::Choice(ADAPTIVE_LIMITS), true),
                 s("previews.showInternalWireframes", "Show Internal Wireframes", B, true),
                 s("previews.cacheFramesWhenIdle", "Cache Frames When Idle", B, true),
                 s("previews.fastPreviews", "Fast Previews (Draft 3D, Faster Effects)", B, true),

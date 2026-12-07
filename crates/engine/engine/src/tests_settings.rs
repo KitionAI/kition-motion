@@ -653,6 +653,26 @@ fn window_graphics_is_validated() {
     assert_eq!(Prefs::from_json(r#"{"startup":{"windowGraphics":"dx9"}}"#).startup.window_graphics, "auto");
 }
 
+/// Settings ▸ Previews ▸ Adaptive Resolution Limit takes the words `half`, `quarter`, `eighth`;
+/// a fraction is refused with the words, and a settings file holding one takes the default.
+#[test]
+fn adaptive_resolution_limit_takes_words() {
+    let mut s = Session::default();
+    assert_eq!(s.prefs.previews.adaptive_resolution_limit, "eighth");
+    assert_eq!(s.prefs.adaptive_limit(), 0.125);
+    s.execute("prefs.set", json!({"key": "previews.adaptiveResolutionLimit", "value": "quarter"})).unwrap();
+    assert_eq!(s.prefs.adaptive_limit(), 0.25);
+    let read = s.prefs.get("previews.adaptiveResolutionLimit").unwrap();
+    assert_eq!(read, json!("quarter"));
+    s.execute("prefs.set", json!({"key": "previews.adaptiveResolutionLimit", "value": read})).unwrap();
+    assert_eq!(s.prefs.previews.adaptive_resolution_limit, "quarter");
+    let e = s.execute("prefs.set", json!({"key": "previews.adaptiveResolutionLimit", "value": "1/2"})).unwrap_err().to_string();
+    assert!(e.contains("half, quarter, eighth"), "{e}");
+    assert_eq!(s.prefs.previews.adaptive_resolution_limit, "quarter");
+    let p = Prefs::from_json(r#"{"previews":{"adaptiveResolutionLimit":"1/2"}}"#);
+    assert_eq!(p.previews.adaptive_resolution_limit, "eighth");
+}
+
 #[test]
 fn interface_language_is_validated_persisted_and_backward_compatible() {
     let store = Arc::new(MemoryConfig::default());
