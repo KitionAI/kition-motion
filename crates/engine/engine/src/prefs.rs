@@ -1444,7 +1444,7 @@ pub fn pages_json() -> Value {
                         json!({"button": label, "command": command, "params": serde_json::from_str::<Value>(params).unwrap_or_default()})
                     }
                     Item::Labels => json!({"labels": "labels.N.name / labels.N.color (N = 0..15)"}),
-                    Item::AudioDevices { key } => json!({"type": "device", "key": key, "label": "Default Output"}),
+                    Item::AudioDevices { key } => json!({"kind": "device", "key": key, "label": "Default Output"}),
                     Item::Note(t) => json!({"note": t}),
                     Item::BrowserStorage => json!({"browserStorage": "storage.info / storage.persist / storage.clear (web app)"}),
                     Item::Models(task) => {
