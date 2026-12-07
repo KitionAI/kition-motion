@@ -25,7 +25,7 @@ expected:
   - actual: out:draft
     compare: values
     value:
-      details.info.layers: { any: { name: Title, out: { approx: 3, tol: 0.034 } } }
+      details.info.layers: { any: { name: Title, outPoint: { approx: 762048000000, tol: 8636544000 } } }
   - actual: out:after
     compare: values
     collateral: true
@@ -33,8 +33,8 @@ expected:
       details.info.layers: { count: 2 }
 solution:
   - tool: motion_run
-    args: { path: motion.kmotion, draft: true, steps: [{ command: layer.newSolid, params: { name: Title, color: "#ffffff" } }] }
+    args: { path: motion.kmotion, draft: true, steps: [{ command: layer.newSolid, params: { name: Title, color: { rgb: "#FFFFFF" } } }] }
   - tool: motion_run
-    args: { path: motion.kmotion, draft: true, steps: [{ command: layer.timing, params: { out: 3 } }] }
+    args: { path: motion.kmotion, draft: true, steps: [{ command: layer.timing, params: { outPoint: { seconds: 3 } } }] }
 since: "2026-11-17"
 timeout_s: 600
