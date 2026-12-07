@@ -459,6 +459,22 @@ pub(crate) fn selected_leaf_props(s: &Session) -> Vec<(LayerId, kition_motion_pr
 pub(crate) fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
 }
+/// A `frame` parameter `{x, y, width, height}` as `[x, y, width, height]`; absent or null: None.
+pub(crate) fn frame_p(p: &Value, cmd: &str) -> Result<Option<[f64; 4]>> {
+    match p.get("frame") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => kition_motion_keyframe::text_doc::frame_json(v).map(Some).ok_or_else(|| bad(cmd, "`frame`: {x, y, width, height}")),
+    }
+}
+
+/// The word a project stores for an enum value (its serde name: `spot`, `colorBurn`).
+pub(crate) fn word_of<T: serde::Serialize>(v: &T) -> String {
+    serde_json::to_value(v).ok().and_then(|w| w.as_str().map(str::to_owned)).unwrap_or_default()
+}
+/// The enum value a word names, exactly as the project stores it.
+pub(crate) fn from_word<T: serde::de::DeserializeOwned>(word: &str) -> Option<T> {
+    serde_json::from_value(Value::String(word.to_owned())).ok()
+}
 pub(crate) fn str_p<'a>(p: &'a Value, k: &str) -> Option<&'a str> {
     p.get(k).and_then(Value::as_str)
 }

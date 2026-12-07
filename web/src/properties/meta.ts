@@ -4,9 +4,10 @@ import type { TreeNode } from '../timeline/tree'
 export type EffectParam = {
   id: string
   name: string
-  type: string
+  kind: string
   default?: unknown
-  options?: Array<{ label: string; value: number }>
+  /** A drop-down's options: each label and the word a project stores for it (`radialRamp`). */
+  options?: Array<{ label: string; value: string }>
   min?: number
   max?: number
   sliderMin?: number
@@ -29,7 +30,7 @@ export type PropMeta = {
    * A drop-down's options (English, translated by the caller); `key`, when set, is the editor's
    * own string for an option whose words read differently here (a wave's Square is 方波, not 正方形).
    */
-  options?: Array<{ label: string; value: number; key?: string }>
+  options?: Array<{ label: string; value: string | number; key?: string }>
   /** A default to go back to. */
   fallback?: unknown
   /** A layer setting's source companion: the layer setting it belongs to (its name reads "<setting> Source"). */
@@ -98,19 +99,39 @@ export function propMeta(node: TreeNode, parent: TreeNode | undefined, effect: E
   if (effect) {
     const params = effect.params ?? []
     const id = effectParamId(node.path)
-    const source = node.type === 'enum' ? layerSourceMeta(id, params) : null
+    const source = node.kind === 'enum' ? layerSourceMeta(id, params) : null
     if (source) return source
     const meta = inEffect(effect.id, id, effectMeta(params.find((param) => param.id === id)))
-    if (meta?.options || node.type !== 'enum') return meta ?? treeMeta(node, parent)
+    if (meta?.options || node.kind !== 'enum') return meta ?? treeMeta(node, parent)
     const hidden = HIDDEN_CHOICES[`${effect.id}/${id}`]
     return hidden ? { ...meta, options: hidden.map((label, value) => ({ label, value })) } : (meta ?? treeMeta(node, parent))
   }
   return treeMeta(node, parent)
 }
 
+/**
+ * The words a project stores for a drop-down's options, as the engine makes them: each label in
+ * lower camelCase (`Radial Ramp` is `radialRamp`); an empty word or one an earlier option has is
+ * `option<n>`, n from 1.
+ */
+export function optionWords(labels: readonly string[]): string[] {
+  const words: string[] = []
+  labels.forEach((label, at) => {
+    const parts = label.split(/[^A-Za-z0-9]+/).filter((part) => part.length > 0)
+    const word = parts.map((part, i) => (i === 0 ? part.toLowerCase() : part.charAt(0).toUpperCase() + part.slice(1))).join('')
+    words.push(word === '' || words.includes(word) ? `option${at + 1}` : word)
+  })
+  return words
+}
+
 /** What the engine's tree declares about a property outside an effect's list. */
 function treeMeta(node: TreeNode, parent: TreeNode | undefined): PropMeta | null {
-  if (node.type === 'enum') return node.options ? { options: node.options.map((label, value) => ({ label, value })) } : null
+  if (node.kind === 'enum') {
+    if (!node.options) return null
+    // A drop-down's value is its option's word; a choice of the layer's masks is its index.
+    const words = typeof node.value === 'string' ? optionWords(node.options) : null
+    return { options: node.options.map((label, at) => ({ label, value: words ? words[at] : at })) }
+  }
   const known = KNOWN[`${parent?.match ?? ''}/${node.match ?? ''}`] ?? (node.path.startsWith('masks/') ? KNOWN[`masks/${node.match}`] : undefined)
   const range = node.range
   if (!range) return known ?? null
@@ -146,7 +167,7 @@ export const LAYER_SOURCE_OPTIONS = [
 
 /** The layer setting whose source companion has id `id` (inside its effect), if it is one. */
 export function layerSettingOf(id: string, params: readonly EffectParam[]): EffectParam | undefined {
-  return params.find((param) => param.type === 'layer' && `${param.id}Source` === id)
+  return params.find((param) => param.kind === 'layer' && `${param.id}Source` === id)
 }
 
 /** The meta of a layer setting's source companion (`id` inside its effect), or null for any other setting. */

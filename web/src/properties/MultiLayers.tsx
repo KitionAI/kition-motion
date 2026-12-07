@@ -2,7 +2,7 @@ import { withMotionRecipients } from '../collaboration'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DiamondIcon as Diamond } from '@kition/tessera/icons/react'
 import { Field, IconButton, Select, useKitEditor } from '@kition/sdk/editor'
-import type { MotionInfo, MotionLayer } from '../motion'
+import { wordLabel, type MotionInfo, type MotionLayer } from '../motion'
 import { editableNumbers, type TreeNode } from '../timeline/tree'
 import { cameraOrLight } from '../timeline/SwitchCells'
 import { ValueField } from '../ValueField'
@@ -118,7 +118,7 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
                   {mode === '' ? <option value="">{t('props.mixed')}</option> : null}
                   {modes.map((each) => (
                     <option key={each} value={each}>
-                      {phrase(each)}
+                      {phrase(wordLabel(each))}
                     </option>
                   ))}
                 </Select>

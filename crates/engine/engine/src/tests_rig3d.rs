@@ -182,7 +182,7 @@ fn control_light_with_camera_follows_and_releases() {
     let mut s = session();
     let cam = camera(&mut s);
     let light =
-        s.execute("layer.newLight", json!({"kind": "Spot", "position": [0, 0, -500], "poi": [100, 100, 0]})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.newLight", json!({"kind": "spot", "position": [0, 0, -500], "poi": [100, 100, 0]})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [light]})).unwrap();
     let r = s.execute("light.controlWithCamera", json!({})).unwrap();
     assert_eq!(r["controlled"], true);
@@ -321,7 +321,7 @@ fn environment_background_draws_the_sky_through_the_camera() {
     s.execute("layer.environment", json!({"layers": [src], "on": true})).unwrap();
     // No environment light yet.
     assert!(s.execute("light.environmentBackground", json!({})).is_err());
-    let env = s.execute("layer.newLight", json!({"kind": "Environment"})).unwrap()["layer"].as_u64().unwrap();
+    let env = s.execute("layer.newLight", json!({"kind": "environment"})).unwrap()["layer"].as_u64().unwrap();
     let r = s.execute("light.environmentBackground", json!({})).unwrap();
     assert_eq!(r["light"].as_u64(), Some(env));
     assert_eq!(r["source"].as_u64(), Some(src));

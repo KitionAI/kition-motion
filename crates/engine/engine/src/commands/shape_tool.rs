@@ -126,7 +126,7 @@ pub(crate) fn paint_p(p: &Value, base: &ShapeTool, cmd: &str) -> Result<ShapeToo
         }
         if let Some(v) = p.get(format!("{key}Blend").as_str()) {
             paint.blend =
-                v.as_str().and_then(BlendMode::from_name).ok_or_else(|| bad(cmd, format!("`{key}Blend`: a blend mode name (normal, multiply…)")))?;
+                v.as_str().and_then(BlendMode::from_word).ok_or_else(|| bad(cmd, format!("`{key}Blend`: a blending mode (normal, multiply…)")))?;
         }
         if let Some(v) = p.get(format!("{key}Gradient").as_str()) {
             let stops = KV::Gradient(Gradient::default()).coerce_json(v);

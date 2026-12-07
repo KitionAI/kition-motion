@@ -684,7 +684,7 @@ pub fn description(id: &str) -> &'static str {
             "Transform the selected keys: times scale about `timeAnchor` (comp seconds, default the first selected key) by `timeScale` and move by `timeOffset`; values scale about `valueAnchor` by `valueScale` and move by `valueOffset` (every dimension, or only `dim`). Times land on frames."
         }
         "keyframe.velocity" => {
-            "Sets the speed and influence of the selected keyframes: `inSpeed`, `inInfluence` %, `outSpeed`, `outInfluence` % (numbers, or arrays per dimension), `continuous` to tie both sides. Use for custom eases; keyframe.easyEase for the standard one."
+            "Sets the speed and influence of the selected keyframes: `inSpeed`, `inInfluence` (a fraction 0 to 1 of the segment), `outSpeed`, `outInfluence` (numbers, or arrays per dimension), `continuous` to tie both sides. Use for custom eases; keyframe.easyEase for the standard one."
         }
         "keyframe.wiggle" => {
             "Wiggler: adds random keyframes between two selected keys on a property: `frequency` keys per second (5), `magnitude` in property units, `noise` smooth or jagged, `dimensions` one/same/independent, `seed` for repeatability."
@@ -1664,7 +1664,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets the eye [x,y,z], poi [x,y,z] and zoom of a non-camera 3D view (default, orthographic or custom1-3). For the Active Camera view, edit the camera layer's transform instead."
         }
         "view.setRegionOfInterest" => {
-            "Limits viewer previews to `rect` [x, y, w, h] in comp pixels (width and height positive); pass null or omit it to clear. Renders are unaffected. Returns the rect or null."
+            "Limits viewer previews to `frame` {x, y, width, height} in comp pixels (width and height positive); pass null or omit it to clear. Renders are unaffected. Returns the frame or null."
         }
         "view.shareViewOptions" => {
             "Sets (`value`) or toggles whether all viewers share the same view options. Viewer state only. Returns the new value."

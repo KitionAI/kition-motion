@@ -1160,7 +1160,13 @@
   }
  },
  "file.interpretProxy": {
-  "alpha": {
+  "alphaChannel": {
+   "enum": [
+    "straight",
+    "premultiplied",
+    "ignore",
+    "guess"
+   ],
    "type": "string"
   },
   "colorProfile": {
@@ -1709,6 +1715,13 @@
   "focusDistance": {
    "type": "number"
   },
+  "kind": {
+   "enum": [
+    "oneNode",
+    "twoNode"
+   ],
+   "type": "string"
+  },
   "poi": {
    "description": "[x, y, z]",
    "items": {
@@ -1722,9 +1735,6 @@
     "type": "number"
    },
    "type": "array"
-  },
-  "type": {
-   "type": "string"
   },
   "zoom": {
    "type": "number"
@@ -1936,7 +1946,13 @@
    "type": "number"
   },
   "falloff": {
-   "type": "number"
+   "description": "the light's Falloff",
+   "enum": [
+    "none",
+    "smooth",
+    "inverseSquareClamped"
+   ],
+   "type": "string"
   },
   "falloffDistance": {
    "type": "number"
@@ -2008,13 +2024,13 @@
   "mode": {
    "description": "the mask's mode, in the order the menu lists them",
    "enum": [
-    "None",
-    "Add",
-    "Subtract",
-    "Intersect",
-    "Lighten",
-    "Darken",
-    "Difference"
+    "none",
+    "add",
+    "subtract",
+    "intersect",
+    "lighten",
+    "darken",
+    "difference"
    ],
    "type": "string"
   }
@@ -2169,8 +2185,13 @@
    "type": "number"
   },
   "falloff": {
-   "description": "None|Smooth|Inverse Square Clamped",
-   "type": "number"
+   "description": "the light's Falloff",
+   "enum": [
+    "none",
+    "smooth",
+    "inverseSquareClamped"
+   ],
+   "type": "string"
   },
   "falloffDistance": {
    "type": "number"
@@ -2418,6 +2439,37 @@
    ],
    "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1)"
   },
+  "fontFamily": {
+   "type": "string",
+   "description": "the font family"
+  },
+  "fontSize": {
+   "type": "number",
+   "description": "the font size, in pixels"
+  },
+  "frame": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "type": "number",
+     "description": "left edge, in pixels"
+    },
+    "y": {
+     "type": "number",
+     "description": "top edge, in pixels"
+    },
+    "width": {
+     "type": "number",
+     "description": "width, in pixels"
+    },
+    "height": {
+     "type": "number",
+     "description": "height, in pixels"
+    }
+   },
+   "description": "the paragraph box {x, y, width, height} in comp space; null: point text",
+   "additionalProperties": false
+  },
   "hScale": {
    "type": "number"
   },
@@ -2561,44 +2613,44 @@
   "mode": {
    "description": "the blending mode's name, in the order the menu lists them",
    "enum": [
-    "Normal",
-    "Dissolve",
-    "Dancing Dissolve",
-    "Darken",
-    "Multiply",
-    "Color Burn",
-    "Classic Color Burn",
-    "Linear Burn",
-    "Darker Color",
-    "Add",
-    "Lighten",
-    "Screen",
-    "Color Dodge",
-    "Classic Color Dodge",
-    "Linear Dodge",
-    "Lighter Color",
-    "Overlay",
-    "Soft Light",
-    "Hard Light",
-    "Linear Light",
-    "Vivid Light",
-    "Pin Light",
-    "Hard Mix",
-    "Difference",
-    "Classic Difference",
-    "Exclusion",
-    "Subtract",
-    "Divide",
-    "Hue",
-    "Saturation",
-    "Color",
-    "Luminosity",
-    "Stencil Alpha",
-    "Stencil Luma",
-    "Silhouette Alpha",
-    "Silhouette Luma",
-    "Alpha Add",
-    "Luminescent Premul"
+    "normal",
+    "dissolve",
+    "dancingDissolve",
+    "darken",
+    "multiply",
+    "colorBurn",
+    "classicColorBurn",
+    "linearBurn",
+    "darkerColor",
+    "add",
+    "lighten",
+    "screen",
+    "colorDodge",
+    "classicColorDodge",
+    "linearDodge",
+    "lighterColor",
+    "overlay",
+    "softLight",
+    "hardLight",
+    "linearLight",
+    "vividLight",
+    "pinLight",
+    "hardMix",
+    "difference",
+    "classicDifference",
+    "exclusion",
+    "subtract",
+    "divide",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
+    "stencilAlpha",
+    "stencilLuma",
+    "silhouetteAlpha",
+    "silhouetteLuma",
+    "alphaAdd",
+    "luminescentPremul"
    ],
    "type": "string"
   },
@@ -2660,13 +2712,6 @@
   "applyStroke": {
    "type": "boolean"
   },
-  "box": {
-   "description": "[x,y,w,h]|null (layer space); layer space",
-   "items": {
-    "type": "json"
-   },
-   "type": "array"
-  },
   "contextualAlternates": {
    "type": "boolean"
   },
@@ -2696,8 +2741,39 @@
    ],
    "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1)"
   },
+  "fontFamily": {
+   "type": "string",
+   "description": "the font family"
+  },
+  "fontSize": {
+   "type": "number",
+   "description": "the font size, in pixels"
+  },
   "fractions": {
    "type": "boolean"
+  },
+  "frame": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "type": "number",
+     "description": "left edge, in pixels"
+    },
+    "y": {
+     "type": "number",
+     "description": "top edge, in pixels"
+    },
+    "width": {
+     "type": "number",
+     "description": "width, in pixels"
+    },
+    "height": {
+     "type": "number",
+     "description": "height, in pixels"
+    }
+   },
+   "description": "the paragraph box {x, y, width, height} in layer space; null: point text",
+   "additionalProperties": false
   },
   "hangingPunctuation": {
    "type": "boolean"
@@ -5869,12 +5945,28 @@
   }
  },
  "view.setRegionOfInterest": {
-  "rect": {
-   "description": "[x, y, w, h] | null",
-   "items": {
-    "type": "json"
+  "frame": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "type": "number",
+     "description": "left edge, in pixels"
+    },
+    "y": {
+     "type": "number",
+     "description": "top edge, in pixels"
+    },
+    "width": {
+     "type": "number",
+     "description": "width, in pixels"
+    },
+    "height": {
+     "type": "number",
+     "description": "height, in pixels"
+    }
    },
-   "type": "array"
+   "description": "the region in comp pixels; null: none",
+   "additionalProperties": false
   }
  },
  "view.shareViewOptions": {

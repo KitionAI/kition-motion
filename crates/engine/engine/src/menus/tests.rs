@@ -133,9 +133,9 @@ fn checked_reflects_layer_state() {
     let mut s = crate::Session::default();
     s.execute("comp.new", serde_json::json!({"width": 320, "height": 180})).unwrap();
     s.execute("layer.newSolid", serde_json::json!({})).unwrap();
-    s.execute("layer.setBlendMode", serde_json::json!({"mode": "Screen"})).unwrap();
-    assert_eq!(checked(&s, "layer.setBlendMode", &serde_json::json!({"mode": "Screen"})), Some(true));
-    assert_eq!(checked(&s, "layer.setBlendMode", &serde_json::json!({"mode": "Normal"})), Some(false));
+    s.execute("layer.setBlendMode", serde_json::json!({"mode": "screen"})).unwrap();
+    assert_eq!(checked(&s, "layer.setBlendMode", &serde_json::json!({"mode": "screen"})), Some(true));
+    assert_eq!(checked(&s, "layer.setBlendMode", &serde_json::json!({"mode": "normal"})), Some(false));
     assert_eq!(checked(&s, "layer.quality", &serde_json::json!({"quality": "best"})), Some(true));
     assert_eq!(checked(&s, "file.save", &serde_json::json!({})), None);
 }

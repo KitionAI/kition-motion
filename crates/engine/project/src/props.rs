@@ -47,7 +47,85 @@ pub enum ParamUi {
     Hidden,
 }
 
+/// The word a drop-down's option is stored as: its label in lower camelCase (`Inverse Square
+/// Clamped` is `inverseSquareClamped`, `Rec. 709` is `rec709`).
+pub fn option_word(label: &str) -> String {
+    let mut out = String::new();
+    for (i, part) in label.split(|c: char| !c.is_ascii_alphanumeric()).filter(|part| !part.is_empty()).enumerate() {
+        if i == 0 {
+            out.push_str(&part.to_ascii_lowercase());
+        } else {
+            let mut chars = part.chars();
+            out.extend(chars.next().map(|c| c.to_ascii_uppercase()));
+            out.push_str(chars.as_str());
+        }
+    }
+    out
+}
+
 impl ParamUi {
+    /// A drop-down's options as the words a project stores and commands take: [`option_word`] of
+    /// each label; an option whose word is empty or already taken gets `option<n>` (n from 1).
+    pub fn option_words(&self) -> Option<Vec<String>> {
+        let ParamUi::Popup { options } = self else { return None };
+        let mut words: Vec<String> = Vec::with_capacity(options.len());
+        for (i, label) in options.iter().enumerate() {
+            let word = option_word(label);
+            words.push(if word.is_empty() || words.contains(&word) { format!("option{}", i + 1) } else { word });
+        }
+        Some(words)
+    }
+
+    /// A value's JSON as a project stores it ([`Value`]'s form, `{"kind": …, "value": …}`): a
+    /// drop-down's choice is its option's word; an index beyond the options stays a number.
+    pub fn stored_value(&self, v: &Value) -> serde_json::Value {
+        let mut json = serde_json::to_value(v).unwrap_or_default();
+        if let (Value::Enum(i), Some(words)) = (v, self.option_words())
+            && let Some(word) = words.get(*i as usize)
+        {
+            json["value"] = serde_json::Value::String(word.clone());
+        }
+        json
+    }
+
+    /// The value a stored JSON gives ([`ParamUi::stored_value`]'s inverse): a drop-down's choice
+    /// by its option's word. An unknown word is an error naming the words.
+    pub fn value_from_stored(&self, mut json: serde_json::Value) -> Result<Value, String> {
+        if json["kind"] == "enum"
+            && let Some(word) = json["value"].as_str()
+        {
+            let words = self.option_words().unwrap_or_default();
+            let index = words.iter().position(|w| w == word).ok_or_else(|| format!("`{word}` is not an option here; one of {}", words.join(", ")))?;
+            json["value"] = serde_json::json!(index);
+        }
+        serde_json::from_value(json).map_err(|e| e.to_string())
+    }
+
+    /// A value as reads answer it ([`Value::to_json`]): a drop-down's choice as its option's word,
+    /// as the project stores it and `prop.set` takes it.
+    pub fn read_value(&self, v: &Value) -> serde_json::Value {
+        match (v, self.option_words()) {
+            (Value::Enum(i), Some(words)) if (*i as usize) < words.len() => serde_json::Value::String(words[*i as usize].clone()),
+            _ => v.to_json(),
+        }
+    }
+
+    /// A value shaped like `current` from what a command was given: the stored form a project
+    /// holds and `motion_query` reads (`{"kind": "enum", "value": "radial"}`), a drop-down
+    /// option's word (`"radial"`), or a plain value (a number, an array, `"#rrggbb"`).
+    pub fn value_from_input(&self, current: &Value, j: &serde_json::Value) -> Option<Value> {
+        if let Some(kind) = j.get("kind").and_then(serde_json::Value::as_str)
+            && j.get("value").is_some()
+            && j.as_object().is_some_and(|o| o.len() == 2)
+        {
+            return self.value_from_stored(j.clone()).ok().filter(|v| v.kind_name() == kind && v.kind_name() == current.kind_name());
+        }
+        if let (Value::Enum(_), Some(word)) = (current, j.as_str()) {
+            return self.option_words()?.iter().position(|w| w == word).map(|i| Value::Enum(i as u32));
+        }
+        current.coerce_json(j)
+    }
+
     /// `x` kept in a slider's valid range (Opacity 0 to 100). Other kinds leave it as it is, and so
     /// does a range that is not one (its minimum above its maximum, or either bound NaN, as a
     /// malformed project or effect definition can carry): `f64::clamp` would panic on those.
@@ -67,40 +145,108 @@ pub struct Expression {
     pub enabled: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// Written with its value and keys' values in their stored form ([`ParamUi::stored_value`]).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Property {
     pub uid: Uid,
     /// Stable id within its parent kind (`position`, `blurriness`…).
-    #[serde(rename = "match")]
     pub match_id: String,
     pub name: String,
     /// Static value (used when there are no keyframes).
     pub value: Value,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keys: Vec<Keyframe>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expr: Option<Expression>,
-    #[serde(default)]
     pub ui: ParamUi,
     /// Motion-path semantics (Position, Anchor Point, points).
-    #[serde(default)]
     pub spatial: bool,
     /// Only hold keyframes (Source Text, checkboxes, popups).
-    #[serde(default)]
     pub hold_only: bool,
     /// Valid only on 3D layers (Orientation, X/Y Rotation…).
-    #[serde(default)]
     pub three_d_only: bool,
     /// Valid only on 2D layers.
-    #[serde(default)]
     pub two_d_only: bool,
     /// Dimensions shown/edited (2 for 2D position etc.); 0 = all.
-    #[serde(default)]
     pub shown_dims: u8,
     /// Can't be keyframed (header-like values, e.g. Mask Mode). Shown without a stopwatch.
-    #[serde(default)]
     pub static_only: bool,
+}
+
+/// [`Property`] as a project stores it: its value and its keys' values as their option's word
+/// for a drop-down.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PropertyForm {
+    uid: Uid,
+    #[serde(rename = "match")]
+    match_id: String,
+    name: String,
+    value: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    keys: Vec<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    expr: Option<Expression>,
+    #[serde(default)]
+    ui: ParamUi,
+    #[serde(default)]
+    spatial: bool,
+    #[serde(default)]
+    hold_only: bool,
+    #[serde(default)]
+    three_d_only: bool,
+    #[serde(default)]
+    two_d_only: bool,
+    #[serde(default)]
+    shown_dims: u8,
+    #[serde(default)]
+    static_only: bool,
+}
+
+/// A key's JSON as a project stores it, its value in the property's stored form.
+pub fn stored_key(ui: &ParamUi, k: &Keyframe) -> serde_json::Value {
+    let mut json = serde_json::to_value(k).unwrap_or_default();
+    json["value"] = ui.stored_value(&k.value);
+    json
+}
+
+/// A key from its stored JSON ([`stored_key`]'s inverse).
+pub fn key_from_stored(ui: &ParamUi, mut json: serde_json::Value) -> Result<Keyframe, String> {
+    let value = ui.value_from_stored(json["value"].take())?;
+    json["value"] = serde_json::to_value(value).map_err(|e| e.to_string())?;
+    serde_json::from_value(json).map_err(|e| e.to_string())
+}
+
+impl Serialize for Property {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let Property { uid, match_id, name, value, keys, expr, ui, spatial, hold_only, three_d_only, two_d_only, shown_dims, static_only } = self;
+        PropertyForm {
+            uid: *uid,
+            match_id: match_id.clone(),
+            name: name.clone(),
+            value: ui.stored_value(value),
+            keys: keys.iter().map(|k| stored_key(ui, k)).collect(),
+            expr: expr.clone(),
+            ui: ui.clone(),
+            spatial: *spatial,
+            hold_only: *hold_only,
+            three_d_only: *three_d_only,
+            two_d_only: *two_d_only,
+            shown_dims: *shown_dims,
+            static_only: *static_only,
+        }
+        .serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Property {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Property, D::Error> {
+        use serde::de::Error;
+        let PropertyForm { uid, match_id, name, value, keys, expr, ui, spatial, hold_only, three_d_only, two_d_only, shown_dims, static_only } =
+            PropertyForm::deserialize(d)?;
+        let value = ui.value_from_stored(value).map_err(|e| D::Error::custom(format!("{name}: {e}")))?;
+        let keys =
+            keys.into_iter().map(|k| key_from_stored(&ui, k)).collect::<Result<Vec<_>, _>>().map_err(|e| D::Error::custom(format!("{name}: {e}")))?;
+        Ok(Property { uid, match_id, name, value, keys, expr, ui, spatial, hold_only, three_d_only, two_d_only, shown_dims, static_only })
+    }
 }
 
 impl Property {
@@ -255,6 +401,22 @@ impl MaskMode {
             MaskMode::Darken => "Darken",
             MaskMode::Difference => "Difference",
         }
+    }
+    /// The mode's word, as a project stores it and commands take and answer it (`subtract`).
+    pub fn word(self) -> &'static str {
+        match self {
+            MaskMode::None => "none",
+            MaskMode::Add => "add",
+            MaskMode::Subtract => "subtract",
+            MaskMode::Intersect => "intersect",
+            MaskMode::Lighten => "lighten",
+            MaskMode::Darken => "darken",
+            MaskMode::Difference => "difference",
+        }
+    }
+    /// The mode a word names, exactly as [`MaskMode::word`] spells it.
+    pub fn from_word(s: &str) -> Option<MaskMode> {
+        MaskMode::ALL.into_iter().find(|m| m.word() == s)
     }
     pub fn from_name(s: &str) -> Option<MaskMode> {
         MaskMode::ALL.into_iter().find(|m| m.label().eq_ignore_ascii_case(s))

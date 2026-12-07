@@ -286,7 +286,7 @@
           },
           "description": "What the node is: a property's settings (it holds `ui`) or a group's (it holds `groupKind`), as `node` says."
         },
-        "body": {
+        "text": {
           "kind": "text",
           "sample": false,
           "marks": {
@@ -318,10 +318,10 @@
       "batchIndependent": true,
       "fields": {
         "time": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
-        "body": {
+        "text": {
           "kind": "text",
           "sample": false,
-          "marks": { "baseOffset": { "expand": "none", "kind": "integer", "multipleOf": 1, "description": "As a `Node` body's." } }
+          "marks": { "baseOffset": { "expand": "none", "kind": "integer", "multipleOf": 1, "description": "As a `Node` text's." } }
         },
         "value": { "kind": "json", "type": "PropValue", "description": "The property's value at the key." },
         "data": { "kind": "json", "type": "KeyData" }
@@ -652,9 +652,9 @@
     },
     "CharStyle": {
       "members": {
-        "font": { "kind": "string", "description": "The font family." },
+        "fontFamily": { "kind": "string", "description": "The font family." },
         "style": { "kind": "string", "description": "The font style (`Bold`)." },
-        "size": { "kind": "number", "unit": "px", "minimum": 0, "description": "The font size." },
+        "fontSize": { "kind": "number", "unit": "px", "minimum": 0, "description": "The font size." },
         "fill": { "type": "Rgba" },
         "stroke": { "type": "Rgba" },
         "strokeWidth": { "kind": "number", "unit": "px", "minimum": 0 },
@@ -708,11 +708,11 @@
         "text": {
           "kind": "string",
           "optional": true,
-          "description": "The characters, when they are kept here rather than in the node's or key's `body` text field; the kit's writer leaves them out."
+          "description": "The characters, when they are kept here rather than in the node's or key's `text` field; the kit's writer leaves them out."
         },
-        "font": { "kind": "string" },
+        "fontFamily": { "kind": "string" },
         "style": { "kind": "string" },
-        "size": { "kind": "number", "unit": "px", "minimum": 0 },
+        "fontSize": { "kind": "number", "unit": "px", "minimum": 0 },
         "fill": { "type": "Rgba" },
         "stroke": { "type": "Rgba" },
         "strokeWidth": { "kind": "number", "unit": "px", "minimum": 0 },
@@ -771,7 +771,7 @@
           "description": "Paragraph settings by paragraph, in order; left out: the document's for every paragraph."
         }
       },
-      "description": "A text layer's Source Text: its character and paragraph settings; the characters are the `body` text field beside it."
+      "description": "A text layer's Source Text: its character and paragraph settings; the characters are the `text` field beside it."
     },
     "PropValue": {
       "tag": "kind",
@@ -782,7 +782,18 @@
         "color": { "members": { "value": { "type": "Rgba" } } },
         "bool": { "members": { "value": { "kind": "boolean" } } },
         "enum": {
-          "members": { "value": { "kind": "integer", "minimum": 0, "description": "The chosen option, by its index in the parameter's `ui.options`." } }
+          "members": {
+            "value": {
+              "oneOf": [
+                {
+                  "kind": "string",
+                  "description": "The chosen option's word: its label in `ui.options` in lower camelCase (`Radial Ramp` is `radialRamp`); a label with no letters or digits, or whose word an earlier option has, is `option<n>`, n counted from 1."
+                },
+                { "kind": "integer", "minimum": 0, "description": "An index the property's `ui` names no option for (no `ui.options`, or past them)." }
+              ],
+              "description": "The chosen option of a drop-down."
+            }
+          }
         },
         "path": { "members": { "value": { "type": "ShapePath" } } },
         "text": { "members": { "value": { "type": "TextDocument" } } },
@@ -953,7 +964,7 @@
         "duration": { "type": "Ticks" },
         "hasVideo": { "kind": "boolean" },
         "hasAudio": { "kind": "boolean" },
-        "alpha": { "values": ["straight", "premultiplied", "ignore"] },
+        "alphaChannel": { "values": ["straight", "premultiplied", "ignore"], "description": "How the alpha channel is read." },
         "premulColor": { "type": "Rgb", "description": "The colour premultiplied alpha was matted with." },
         "loopCount": { "kind": "integer", "minimum": 1, "description": "How many times it plays." },
         "codec": { "kind": "string", "description": "The codec the file names; empty: not known." },
@@ -1007,7 +1018,7 @@
             "duration": { "type": "Ticks" },
             "hasVideo": { "kind": "boolean" },
             "hasAudio": { "kind": "boolean" },
-            "alpha": { "values": ["straight", "premultiplied", "ignore"] },
+            "alphaChannel": { "values": ["straight", "premultiplied", "ignore"], "description": "How the alpha channel is read." },
             "premulColor": { "type": "Rgb", "description": "The colour premultiplied alpha was matted with." },
             "loopCount": { "kind": "integer", "minimum": 1, "description": "How many times it plays." },
             "codec": { "kind": "string", "description": "The codec the file names; empty: not known." },

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Checkbox, Disclosure, Select, useKitEditor } from '@kition/sdk/editor'
-import type { MotionLayer } from '../motion'
+import { wordLabel, type MotionLayer } from '../motion'
 import { keyTimes } from '../timeline/keys'
 import { isThreeD, shown, type TreeNode } from '../timeline/tree'
 import { pathId } from '../timeline/PropertyRows'
@@ -50,7 +50,7 @@ export function PropertyRow({ node, parent, effect, label, idPrefix = '' }: { no
   const id = `${idPrefix}${propId(node.path)}`
   const chosen = layer.selectedProps.includes(node.path)
   // Text keeps its own field below its name; the rest sit beside it.
-  const wide = node.type === 'text' || node.type === 'gradient' || (node.type === 'scalar' && !!meta?.slider)
+  const wide = node.kind === 'text' || node.kind === 'gradient' || (node.kind === 'scalar' && !!meta?.slider)
   return (
     <div className="motion-prop" data-wide={wide || undefined} data-testid={`motion-prop-${id}`}>
       <KeyDiamond layer={layer.id} path={node.path} name={name} times={keyTimes(layer, node.path)} time={time} frame={frame} testId={`motion-add-key-${id}`} readOnly={readOnly} expression={node.expression !== undefined} />
@@ -156,7 +156,7 @@ function MaskSettings({ node, mask }: { node: TreeNode; mask: { mode: string; in
       >
         {maskModes(byId.get('layer.mask.mode')?.schema).map((mode) => (
           <option key={mode} value={mode}>
-            {phrase(mode)}
+            {phrase(wordLabel(mode))}
           </option>
         ))}
       </Select>

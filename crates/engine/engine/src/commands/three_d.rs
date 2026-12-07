@@ -35,15 +35,12 @@ fn get_at(l: &Layer, path: &str, t: Tick) -> Option<KV> {
 
 // ---------------------------------------------------------------- cameras
 
-/// Parse a camera type: `oneNode`/`twoNode` (or "One-Node Camera"…). Some(true) = two-node.
+/// Parse a camera kind: `oneNode`/`twoNode`. Some(true) = two-node.
 fn two_node_p(p: &Value) -> Option<bool> {
-    let t = str_p(p, "type")?.to_ascii_lowercase().replace(['-', ' ', '_'], "");
-    if t.starts_with("one") {
-        Some(false)
-    } else if t.starts_with("two") {
-        Some(true)
-    } else {
-        None
+    match str_p(p, "kind")? {
+        "oneNode" => Some(false),
+        "twoNode" => Some(true),
+        _ => None,
     }
 }
 
@@ -124,8 +121,8 @@ fn apply_camera(l: &mut Layer, comp: &Comp, p: &Value, t: Tick, cmd: &str) -> Re
                 l.auto_orient = AutoOrient::Off;
             }
         }
-    } else if p.get("type").is_some() {
-        return Err(bad(cmd, "type: oneNode|twoNode"));
+    } else if p.get("kind").is_some() {
+        return Err(bad(cmd, "`kind`: oneNode|twoNode"));
     }
     Ok(())
 }
@@ -171,10 +168,14 @@ fn camera_settings(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------------------------------------------------------------- lights
 
+const LIGHT_KINDS: &str = "`kind`: parallel|spot|point|ambient|environment";
+
 fn light_kind_p(p: &Value, k: &str) -> Option<LightKind> {
-    let v = str_p(p, k)?;
-    LightKind::ALL.into_iter().find(|l| l.label().eq_ignore_ascii_case(v.trim()))
+    super::from_word(str_p(p, k)?)
 }
+
+/// The words of a light's Falloff, in the order of its values.
+const FALLOFFS: [&str; 3] = ["none", "smooth", "inverseSquareClamped"];
 
 fn apply_light(l: &mut Layer, p: &Value, t: Tick, cmd: &str) -> Result<()> {
     if let Some(c) = color_p(p, "color") {
@@ -189,24 +190,11 @@ fn apply_light(l: &mut Layer, p: &Value, t: Tick, cmd: &str) -> Result<()> {
         set_at(l, "lightOptions/castsShadows", t, KV::Bool(v));
     }
     if let Some(f) = p.get("falloff") {
-        let i = match f {
-            Value::Number(n) => n.as_u64().map(|v| v as u32),
-            Value::String(s) => {
-                let k = s.to_ascii_lowercase();
-                if k.starts_with("none") {
-                    Some(0)
-                } else if k.starts_with("smooth") {
-                    Some(1)
-                } else if k.starts_with("inverse") {
-                    Some(2)
-                } else {
-                    None
-                }
-            }
-            _ => None,
-        }
-        .filter(|i| *i <= 2)
-        .ok_or_else(|| bad(cmd, "falloff: None|Smooth|Inverse Square Clamped"))?;
+        let i = f
+            .as_str()
+            .and_then(|word| FALLOFFS.iter().position(|w| *w == word))
+            .map(|i| i as u32)
+            .ok_or_else(|| bad(cmd, "`falloff`: none|smooth|inverseSquareClamped"))?;
         set_at(l, "lightOptions/falloff", t, KV::Enum(i));
     }
     if let Some(pos) = v3_p(p, "position") {
@@ -221,10 +209,8 @@ fn apply_light(l: &mut Layer, p: &Value, t: Tick, cmd: &str) -> Result<()> {
 fn new_light(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let kind = match p.get("kind").or_else(|| p.get("type")) {
-        Some(_) => light_kind_p(p, "kind")
-            .or_else(|| light_kind_p(p, "type"))
-            .ok_or_else(|| bad("layer.newLight", "kind: Parallel|Spot|Point|Ambient|Environment"))?,
+    let kind = match p.get("kind") {
+        Some(_) => light_kind_p(p, "kind").ok_or_else(|| bad("layer.newLight", LIGHT_KINDS))?,
         None => LightKind::Spot,
     };
     let name = str_p(p, "name").unwrap_or("Light 1").to_string();
@@ -242,12 +228,8 @@ fn light_settings(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let t = time_p(s, p, Some(&comp));
     let name = str_p(p, "name").map(str::to_string);
-    let kind = match p.get("kind").or_else(|| p.get("type")) {
-        Some(_) => Some(
-            light_kind_p(p, "kind")
-                .or_else(|| light_kind_p(p, "type"))
-                .ok_or_else(|| bad("layer.lightSettings", "kind: Parallel|Spot|Point|Ambient|Environment"))?,
-        ),
+    let kind = match p.get("kind") {
+        Some(_) => Some(light_kind_p(p, "kind").ok_or_else(|| bad("layer.lightSettings", LIGHT_KINDS))?),
         None => None,
     };
     s.edit("Light Settings", None, |proj, _| {
@@ -408,7 +390,7 @@ fn get_3d(s: &mut Session, p: &Value) -> Result<Value> {
         .layers
         .iter()
         .filter_map(|l| match l.source {
-            LayerSource::Light { kind } => Some(json!({"id": l.id.0, "name": l.name, "kind": kind.label()})),
+            LayerSource::Light { kind } => Some(json!({"id": l.id.0, "name": l.name, "kind": super::word_of(&kind)})),
             _ => None,
         })
         .collect();
@@ -669,7 +651,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Light...",
             ["Layer", "New"],
             Some("Cmd+Alt+Shift+L"),
-            "{kind?: Parallel|Spot|Point|Ambient|Environment (default Spot; Environment lights and reflects from an equirectangular image layer: prop.set its lightOptions/source to that layer's id, or leave it empty for the comp's Environment Layer, see layer.environment), name?, color?, intensity?, coneAngle?, coneFeather?, falloff?: None|Smooth|Inverse Square Clamped, radius?, falloffDistance?, castsShadows?, shadowDarkness?, shadowDiffusion?, position?: [x,y,z], poi?: [x,y,z]}",
+            "{kind?: parallel|spot|point|ambient|environment (default spot; Environment lights and reflects from an equirectangular image layer: prop.set its lightOptions/source to that layer's id, or leave it empty for the comp's Environment Layer, see layer.environment), name?, color?, intensity?, coneAngle?, coneFeather?, falloff?: none|smooth|inverseSquareClamped, radius?, falloffDistance?, castsShadows?, shadowDarkness?, shadowDiffusion?, position?: [x,y,z], poi?: [x,y,z]}",
             has_comp,
             new_light
         ),
@@ -678,7 +660,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Camera...",
             ["Layer", "New"],
             Some("Cmd+Alt+Shift+C"),
-            "{name?, type?: oneNode|twoNode (default twoNode), preset?: 15mm|20mm|24mm|28mm|35mm|50mm|80mm|135mm|200mm, zoom?, focalLength?: mm, angleOfView?: deg, dof?, focusDistance?, aperture?, fStop?, blurLevel?, lockToZoom?, position?: [x,y,z], poi?: [x,y,z]}",
+            "{name?, kind?: oneNode|twoNode (default twoNode), preset?: 15mm|20mm|24mm|28mm|35mm|50mm|80mm|135mm|200mm, zoom?, focalLength?: mm, angleOfView?: deg, dof?, focusDistance?, aperture?, fStop?, blurLevel?, lockToZoom?, position?: [x,y,z], poi?: [x,y,z]}",
             has_comp,
             new_camera
         ),
@@ -687,7 +669,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Camera Settings...",
             ["Layer", "Camera"],
             None,
-            "{layer?, name?, type?, preset?, zoom?, focalLength?, angleOfView?, dof?, focusDistance?, aperture?, fStop?, blurLevel?, position?, poi?}",
+            "{layer?, name?, kind?: oneNode|twoNode, preset?, zoom?, focalLength?, angleOfView?, dof?, focusDistance?, aperture?, fStop?, blurLevel?, position?, poi?}",
             has_comp,
             camera_settings
         ),
@@ -696,7 +678,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Light Settings...",
             [],
             None,
-            "{layer?, name?, kind?: Parallel|Spot|Point|Ambient|Environment, color?, intensity?, coneAngle?, coneFeather?, falloff?, radius?, falloffDistance?, castsShadows?, shadowDarkness?, shadowDiffusion?, position?, poi?}",
+            "{layer?, name?, kind?: parallel|spot|point|ambient|environment, color?, intensity?, coneAngle?, coneFeather?, falloff?: none|smooth|inverseSquareClamped, radius?, falloffDistance?, castsShadows?, shadowDarkness?, shadowDiffusion?, position?, poi?}",
             has_comp,
             light_settings
         ),

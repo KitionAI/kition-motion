@@ -22,7 +22,7 @@ export type FootageInfo = {
   missing: boolean
   hasVideo: boolean
   hasAudio: boolean
-  alpha: 'straight' | 'premultiplied' | 'ignore'
+  alphaChannel: 'straight' | 'premultiplied' | 'ignore'
   loop: number
   pixelAspect: number
   /** The file's own frame rate. */
@@ -32,7 +32,7 @@ export type FootageInfo = {
 }
 
 /** A project item as `project.summary` lists it; `uses` counts the layers (in every composition) using it. */
-export type ProjectItem = { id: number; name: string; type: string; parent: number | null; /** Its colour label by the engine's name. */ label?: string; size?: [number, number]; duration?: number; frameRate?: number; layers?: number; uses?: number; footage?: FootageInfo }
+export type ProjectItem = { id: number; name: string; /** `folder`, `comp`, `solid`, or a footage item's kind (`video`, `still`, `sequence`, `audio`, `model`, `data`). */ kind: string; parent: number | null; /** Its colour label by the engine's name. */ label?: string; size?: [number, number]; duration?: number; frameRate?: number; layers?: number; uses?: number; footage?: FootageInfo }
 
 /** `selection`: the Project panel's selected items (the engine's, `project.select`). */
 export type ProjectSummary = { activeComp?: number | null; items?: ProjectItem[]; selection?: number[] }
@@ -41,7 +41,7 @@ export type ProjectSummary = { activeComp?: number | null; items?: ProjectItem[]
 export const ITEMS_MIME = 'application/x-kition-motion-items'
 
 /** Items a composition can hold as layers (the rest are folders). */
-export const isLayerSource = (item: ProjectItem) => item.type !== 'Folder'
+export const isLayerSource = (item: ProjectItem) => item.kind !== 'folder'
 
 /** `to` named from `folder` (both workspace paths): `footage/a.png`, `../b.mov`. */
 export function relativePath(folder: string, to: string) {

@@ -33,7 +33,7 @@ try {
   await until(async () => (await h.layer(TEXT))?.selected)
   await kit.getByTestId('motion-text-controls').waitFor()
   const start = await text()
-  step('the Text section reads the whole text’s settings back', (await kit.getByTestId('motion-text-size').inputValue()) === String(Math.round(start.character.size * 10) / 10) && start.range === null, JSON.stringify(start.character).slice(0, 160))
+  step('the Text section reads the whole text’s settings back', (await kit.getByTestId('motion-text-size').inputValue()) === String(Math.round(start.character.fontSize * 10) / 10) && start.range === null, JSON.stringify(start.character).slice(0, 160))
 
   // The font search matches the start of a word of the family's name: “Ser” finds Noto Serif alone.
   await kit.getByTestId('motion-text-font').locator('[role=combobox]').click()
@@ -82,13 +82,13 @@ try {
   step('first-line indent and space after take typed values', near((await text()).paragraph.indentFirst, 24) && near((await text()).paragraph.spaceAfter, 6), JSON.stringify((await text()).paragraph))
 
   // 3. Mixed: two sizes in the text show as mixed; a typed size sets them all.
-  await h.setUp([{ command: 'layer.setText', params: { layer: TEXT, range: [0, 3], size: 30 } }])
-  await until(async () => (await text()).mixed.includes('size'))
+  await h.setUp([{ command: 'layer.setText', params: { layer: TEXT, range: [0, 3], fontSize: 30 } }])
+  await until(async () => (await text()).mixed.includes('fontSize'))
   await until(async () => (await kit.getByTestId('motion-text-size').getAttribute('data-mixed')) === 'true')
   step('a size that differs across the text shows as mixed (empty, with a dash)', (await kit.getByTestId('motion-text-size').inputValue()) === '' && (await kit.getByTestId('motion-text-size').getAttribute('placeholder')) === '—')
   await typeNumber('motion-text-size', 64)
-  await until(async () => near((await text()).character.size, 64))
-  step('typing a size there sets every character’s', near((await text()).character.size, 64) && !(await text()).mixed.includes('size'))
+  await until(async () => near((await text()).character.fontSize, 64))
+  step('typing a size there sets every character’s', near((await text()).character.fontSize, 64) && !(await text()).mixed.includes('fontSize'))
 
   // 4. While editing on the canvas, the panel reads and changes the selected characters only.
   await kit.getByTestId('motion-tool-text').click()

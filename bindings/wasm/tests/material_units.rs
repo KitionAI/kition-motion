@@ -21,7 +21,7 @@ fn sphere(roughness: f64) -> Vec<u8> {
         "layer.new3dPrimitive",
         json!({ "kind": "sphere", "radius": 90, "position": [160, 120, 0], "baseColor": "#d98a4e", "roughness": roughness }),
     );
-    let key = run(&mut doc, "layer.newLight", json!({ "kind": "Parallel", "intensity": 130 }))["layer"].clone();
+    let key = run(&mut doc, "layer.newLight", json!({ "kind": "parallel", "intensity": 130 }))["layer"].clone();
     run(&mut doc, "layer.lightSettings", json!({ "layer": key, "position": [20, 30, -420], "poi": [160, 120, 0] }));
     doc.render(0.0, 0.0, 1.0, 320, 240).unwrap()
 }

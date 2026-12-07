@@ -317,11 +317,11 @@ pub fn footage_metadata(f: &Footage, disk: bool) -> Value {
         "frames": if f.has_video && f.kind != FootageKind::Still { Some(f.frame_rate.frame_at(f.duration)) } else { None },
         "hasVideo": f.has_video,
         "hasAudio": f.has_audio,
-        "alpha": format!("{:?}", f.alpha),
+        "alphaChannel": crate::commands::word_of(&f.alpha),
         "colorProfile": f.color_profile.map(|c| format!("{c:?}")).unwrap_or_else(|| "sRGB (default)".into()),
         "linearLight": f.linear_light,
         "preserveRgb": f.preserve_rgb,
-        "fields": format!("{:?}", f.fields),
+        "fields": crate::commands::word_of(&f.fields),
         "sequenceFiles": f.sequence.len(),
         "dataRows": f.data_text().map(|d| d.lines().count().saturating_sub(1)),
         "created": created.map(iso_date),
@@ -336,9 +336,9 @@ pub fn item_metadata(p: &Project, it: &Item, disk: bool) -> Value {
     let mut v = json!({
         "id": it.id.0,
         "name": it.name,
-        "type": it.type_name(),
+        "kind": it.kind_word(),
         "comment": it.comment,
-        "label": format!("{:?}", it.label),
+        "label": it.label.name(),
     });
     let extra = match &it.kind {
         ItemKind::Footage(f) => footage_metadata(f, disk),

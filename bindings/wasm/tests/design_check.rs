@@ -26,10 +26,13 @@ fn design_check_without_false_positives() {
     run(&mut doc, "layer.newSolid", json!({ "name": "Background", "color": "#0b1020" }));
     // A white card with dark text on it: readable, though the background is dark too.
     run(&mut doc, "shape.newShape", json!({ "name": "Card", "kind": "rect", "size": [600, 300], "position": [640, 360], "fill": "#ffffff" }));
-    let on_card =
-        run(&mut doc, "layer.newText", json!({ "text": "Revenue", "position": [640, 360], "size": 80, "fill": "#111111", "style": "Bold" }))["layer"]
-            .as_u64()
-            .unwrap();
+    let on_card = run(
+        &mut doc,
+        "layer.newText",
+        json!({ "text": "Revenue", "position": [640, 360], "fontSize": 80, "fill": "#111111", "style": "Bold" }),
+    )["layer"]
+        .as_u64()
+        .unwrap();
     // Dark text straight on the dark background: hard to read.
     let on_back = run(
         &mut doc,
@@ -44,7 +47,7 @@ fn design_check_without_false_positives() {
 
     // A count-up is an expression: it moves.
     let count =
-        run(&mut doc, "layer.newText", json!({ "text": "0", "position": [640, 200], "size": 72, "fill": "#ffffff", "style": "Bold" }))["layer"]
+        run(&mut doc, "layer.newText", json!({ "text": "0", "position": [640, 200], "fontSize": 72, "fill": "#ffffff", "style": "Bold" }))["layer"]
             .as_u64()
             .unwrap();
     run(&mut doc, "layer.applyTextPreset", json!({ "layer": count, "preset": "countUp", "from": 0, "to": 42, "start": 0.2, "duration": 1 }));
@@ -52,8 +55,10 @@ fn design_check_without_false_positives() {
 
     // Two titles of the same size, one after the other: never on screen together.
     let mut seq = MotionDocument::create("sequence.kmotion", 1280, 720).unwrap();
-    let a = run(&mut seq, "layer.newText", json!({ "text": "Chapter one", "position": [640, 360], "size": 96, "style": "Bold" }))["layer"].clone();
-    let b = run(&mut seq, "layer.newText", json!({ "text": "Chapter two", "position": [640, 360], "size": 90, "style": "Bold" }))["layer"].clone();
+    let a =
+        run(&mut seq, "layer.newText", json!({ "text": "Chapter one", "position": [640, 360], "fontSize": 96, "style": "Bold" }))["layer"].clone();
+    let b =
+        run(&mut seq, "layer.newText", json!({ "text": "Chapter two", "position": [640, 360], "fontSize": 90, "style": "Bold" }))["layer"].clone();
     run(&mut seq, "layer.timing", json!({ "layers": [a], "in": 0, "out": 3 }));
     run(&mut seq, "layer.timing", json!({ "layers": [b], "in": 3, "out": 6 }));
     assert!(on(&seq, "motion.weak-hierarchy").is_empty(), "{:?}", seq.check());
@@ -108,14 +113,14 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     )["layer"]
         .clone();
     assert!(badge.is_u64());
-    let live =
-        run(&mut doc, "layer.newText", json!({ "text": "LIVE", "position": [1000, 380], "size": 72, "fill": "#ffffff", "style": "Bold" }))["layer"]
-            .as_u64()
-            .unwrap();
-    let small =
-        run(&mut doc, "layer.newText", json!({ "text": "now", "position": [1000, 300], "size": 16, "fill": "#ffffff", "style": "Bold" }))["layer"]
-            .as_u64()
-            .unwrap();
+    let live = run(&mut doc, "layer.newText", json!({ "text": "LIVE", "position": [1000, 380], "fontSize": 72, "fill": "#ffffff", "style": "Bold" }))
+        ["layer"]
+        .as_u64()
+        .unwrap();
+    let small = run(&mut doc, "layer.newText", json!({ "text": "now", "position": [1000, 300], "fontSize": 16, "fill": "#ffffff", "style": "Bold" }))
+        ["layer"]
+        .as_u64()
+        .unwrap();
     let low = on(&doc, "motion.low-contrast");
     assert!(!low.contains(&live) && low.contains(&small), "{low:?}");
 }

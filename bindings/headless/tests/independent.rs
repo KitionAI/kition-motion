@@ -83,7 +83,7 @@ async fn field_assignments_accept_other_changes_to_the_same_layer() {
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
     for (command, mine, theirs) in [
         ("layer.setComment", json!({"comment":"mine"}), json!({"comment":"theirs"})),
-        ("layer.setBlendMode", json!({"mode":"Multiply"}), json!({"mode":"Screen"})),
+        ("layer.setBlendMode", json!({"mode":"multiply"}), json!({"mode":"screen"})),
         ("layer.quality", json!({"quality":"draft"}), json!({"quality":"wireframe"})),
         ("layer.sampling", json!({"sampling":"bilinear"}), json!({"sampling":"bicubic"})),
         ("layer.frameBlending", json!({"mode":"frameMix"}), json!({"mode":"pixelMotion"})),

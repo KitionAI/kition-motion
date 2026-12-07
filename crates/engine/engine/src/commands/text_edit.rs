@@ -574,11 +574,11 @@ pub(crate) fn sanitize(s: &mut Session) {
     }
 }
 
-/// The OpenType features of a font (`font` / `style`, else the target text layer's style at the
+/// The OpenType features of a font (`fontFamily` / `style`, else the target text layer's style at the
 /// caret or its first character), and which Character panel options it sets with its own glyphs
 /// (the others are synthesized or have no effect).
 pub fn font_features(s: &mut Session, p: &Value) -> Result<Value> {
-    let (family, style) = match p.get("font").and_then(Value::as_str) {
+    let (family, style) = match p.get("fontFamily").and_then(Value::as_str) {
         Some(f) => (f.to_string(), p.get("style").and_then(Value::as_str).unwrap_or("Regular").to_string()),
         None => {
             let lid = target(s, p, "text.fontFeatures")?;
@@ -594,7 +594,7 @@ pub fn font_features(s: &mut Session, p: &Value) -> Result<Value> {
     let has = |t: &str| feats.iter().any(|f| f == t);
     let sets: Vec<u32> = (1..=20u32).filter(|n| has(&format!("ss{n:02}"))).collect();
     Ok(json!({
-        "family": face.info.family, "style": face.info.style, "missing": r.missing,
+        "fontFamily": face.info.family, "style": face.info.style, "missing": r.missing,
         "features": feats,
         "options": {
             "kerning": has("kern"), "ligatures": has("liga") || has("clig"), "discretionaryLigatures": has("dlig"),
@@ -623,7 +623,7 @@ pub fn fonts(_s: &mut Session, p: &Value) -> Result<Value> {
         .into_iter()
         .filter(|(f, _)| query.is_empty() || f.to_lowercase().contains(&query) || native.get(f).is_some_and(|n| n.to_lowercase().contains(&query)))
         .map(|(f, styles)| {
-            let mut v = json!({"family": f, "styles": styles, "origin": origin.get(&f).copied().unwrap_or("system")});
+            let mut v = json!({"fontFamily": f, "styles": styles, "origin": origin.get(&f).copied().unwrap_or("system")});
             if let Some(n) = native.get(&f) {
                 v["nativeName"] = json!(n);
             }
@@ -658,7 +658,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "OpenType Features",
             [],
             None,
-            "{layer?, font?, style?} → {family, style, features: [tags], options: {smallCaps, superscript, stylisticSets: [n], fractions, …}} (what the font sets with its own glyphs)",
+            "{layer?, fontFamily?: string, style?} → {fontFamily, style, features: [tags], options: {smallCaps, superscript, stylisticSets: [n], fractions, …}} (what the font sets with its own glyphs)",
             always_ok,
             font_features
         ),

@@ -93,7 +93,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("menu.Layer"),
                     accepts: &["layer.newText"],
                     when: Value::Null,
-                    show: vec![("layer.newText", json!({"text": "Hello, motion", "size": 120}))],
+                    show: vec![("layer.newText", json!({"text": "Hello, motion", "fontSize": 120}))],
                 }),
                 step(S {
                     title: "Start the animation",
@@ -259,7 +259,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("menu.Layer"),
                     accepts: &["layer.newLight"],
                     when: Value::Null,
-                    show: vec![("layer.newLight", json!({"kind": "Spot", "name": "Key Light"}))],
+                    show: vec![("layer.newLight", json!({"kind": "spot", "name": "Key Light"}))],
                 }),
                 step(S {
                     title: "Add a camera",

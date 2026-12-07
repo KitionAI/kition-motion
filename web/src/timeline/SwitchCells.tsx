@@ -17,7 +17,7 @@ import {
 } from '@kition/tessera/icons/react'
 import { reserveMotionLayers } from '../collaboration'
 import { Select, useKitEditor } from '@kition/sdk/editor'
-import type { MotionInfo, MotionLayer, MotionMatte } from '../motion'
+import { wordLabel, type MotionInfo, type MotionLayer, type MotionMatte } from '../motion'
 import { SWITCH_COLUMNS, type ColumnId, type SwitchColumn, type SwitchId } from './columns'
 
 type Icon = typeof EyeIcon
@@ -194,7 +194,7 @@ export function ModeCells({ info, layer, shown, modes, readOnly }: { info: Motio
       ) : null
     return (
       <span className="motion-mode-cells" onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-        {cell('mode', cameraOrLight(layer) ? null : phrase(layer.blendMode), t('column.mode'))}
+        {cell('mode', cameraOrLight(layer) ? null : phrase(wordLabel(layer.blendMode)), t('column.mode'))}
         {cell('matte', cameraOrLight(layer) ? null : layer.matte ? matteLabel(layer.matte.kind, matteOf ?? layer) : t('matte.none'), t('column.matte'))}
         {cell('parent', parent ? `${parent.index}. ${parent.name}` : t('props.noParent'), t('props.parent'))}
       </span>
@@ -209,13 +209,13 @@ export function ModeCells({ info, layer, shown, modes, readOnly }: { info: Motio
           value={layer.blendMode}
           disabled={readOnly}
           aria-label={t('column.mode')}
-          title={`${t('column.mode')}: ${phrase(layer.blendMode)}`}
+          title={`${t('column.mode')}: ${phrase(wordLabel(layer.blendMode))}`}
           onChange={(event) => void run('layer.setBlendMode', { layers: [layer.id], mode: event.target.value })}
           data-testid={`motion-cell-mode-${layer.id}`}
         >
           {modes.map((mode) => (
             <option key={mode} value={mode}>
-              {phrase(mode)}
+              {phrase(wordLabel(mode))}
             </option>
           ))}
         </Select>

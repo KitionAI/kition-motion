@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use kition_kit::kdm::{ObjectId, Tx};
 use kition_motion_keyframe::Keyframe;
-use kition_motion_project::props::PropGroup;
+use kition_motion_project::props::{ParamUi, PropGroup};
 use kition_motion_project::render_queue::RenderQueueItem;
 use kition_motion_project::template_props::EgControl;
 use kition_motion_project::{Comp, Guide, Item, ItemId, ItemKind, Layer, LayerId, Marker, Project};
@@ -868,7 +868,7 @@ impl Writer<'_, '_> {
                     wrote |= self.diff_node(&object, b.node, f.node)?;
                     if let (NodeRef::Prop(bp), NodeRef::Prop(ap)) = (b.node, f.node) {
                         let before_objects = old_keys.remove(&f.key).unwrap_or_default();
-                        let (keys_wrote, objects) = self.diff_keys(&object, &bp.keys, &before_objects, &ap.keys)?;
+                        let (keys_wrote, objects) = self.diff_keys(&object, (&bp.ui, &bp.keys), &before_objects, (&ap.ui, &ap.keys))?;
                         wrote |= keys_wrote;
                         if !objects.is_empty() {
                             keys.insert(f.key, objects);
@@ -881,7 +881,7 @@ impl Writer<'_, '_> {
                     if let NodeRef::Prop(p) = f.node {
                         let mut objects = Vec::with_capacity(p.keys.len());
                         for (index, k) in p.keys.iter().enumerate() {
-                            let key_object = self.create_key(k)?;
+                            let key_object = self.create_key(&p.ui, k)?;
                             self.tx.list_insert(&object, "keys", index, &key_object)?;
                             objects.push(key_object);
                         }
@@ -931,7 +931,7 @@ impl Writer<'_, '_> {
         if let Some(body) = body
             && !body.is_empty()
         {
-            self.tx.text_insert(&object, "body", 0, &body)?;
+            self.tx.text_insert(&object, "text", 0, &body)?;
         }
         Ok(object)
     }
@@ -943,8 +943,8 @@ impl Writer<'_, '_> {
             crate::inline_text::edit(self.tx, object, base, next)?;
             value["value"]["text"] = json!(base);
         } else {
-            let before = self.tx.text(object, "body")?;
-            splice_text(self.tx, object, "body", &before, body.as_deref().unwrap_or(""))?;
+            let before = self.tx.text(object, "text")?;
+            splice_text(self.tx, object, "text", &before, body.as_deref().unwrap_or(""))?;
         }
         if stored != value {
             self.tx.set(object, "value", value)?;
@@ -954,7 +954,9 @@ impl Writer<'_, '_> {
 
     fn create_node(&mut self, node: NodeRef<'_>) -> KdmResult<ObjectId> {
         let mut fields = match node {
-            NodeRef::Prop(p) => obj(json!({ "uid": p.uid, "node": "prop", "meta": fields::prop_meta(p)?, "value": fields::value_json(&p.value)? })),
+            NodeRef::Prop(p) => {
+                obj(json!({ "uid": p.uid, "node": "prop", "meta": fields::prop_meta(p)?, "value": fields::value_json(&p.ui, &p.value)? }))
+            }
             NodeRef::Group(g) => obj(json!({ "uid": g.uid, "node": "group", "meta": fields::group_meta(g)?, "enabled": g.enabled })),
         };
         if let NodeRef::Prop(p) = node
@@ -976,8 +978,8 @@ impl Writer<'_, '_> {
                     self.tx.set(object, "uid", json!(a.uid))?;
                     wrote = true;
                 }
-                if b.value != a.value {
-                    self.write_value(object, fields::value_json(&a.value)?)?;
+                if b.value != a.value || b.ui != a.ui {
+                    self.write_value(object, fields::value_json(&a.ui, &a.value)?)?;
                     wrote = true;
                 }
                 if b.expr != a.expr {
@@ -1010,8 +1012,8 @@ impl Writer<'_, '_> {
 
     // --- keyframes ------------------------------------------------------------------------
 
-    fn create_key(&mut self, k: &Keyframe) -> KdmResult<ObjectId> {
-        let (time, value, data) = fields::key_parts(k)?;
+    fn create_key(&mut self, ui: &ParamUi, k: &Keyframe) -> KdmResult<ObjectId> {
+        let (time, value, data) = fields::key_parts(ui, k)?;
         self.create_value("Key", obj(json!({ "time": time, "value": value, "data": data })))
     }
 
@@ -1021,8 +1023,14 @@ impl Writer<'_, '_> {
     /// same time (an edited key); then keys with the same content (a key moved in time); then,
     /// when exactly as many are left on both sides, the rest in order (keys moved and edited
     /// together). Answers whether it wrote anything, and the objects in `after`'s order.
-    fn diff_keys(&mut self, owner: &ObjectId, before: &[Keyframe], objects: &[ObjectId], after: &[Keyframe]) -> KdmResult<(bool, Vec<ObjectId>)> {
-        if before == after && objects.len() == before.len() {
+    fn diff_keys(
+        &mut self,
+        owner: &ObjectId,
+        (before_ui, before): (&ParamUi, &[Keyframe]),
+        objects: &[ObjectId],
+        (after_ui, after): (&ParamUi, &[Keyframe]),
+    ) -> KdmResult<(bool, Vec<ObjectId>)> {
+        if before == after && before_ui == after_ui && objects.len() == before.len() {
             return Ok((false, objects.to_vec()));
         }
         if objects.len() != before.len() {
@@ -1032,14 +1040,14 @@ impl Writer<'_, '_> {
             }
             let mut created = Vec::with_capacity(after.len());
             for k in after {
-                created.push(self.create_key(k)?);
+                created.push(self.create_key(after_ui, k)?);
             }
             list::align(self.tx, owner, "keys", &created)?;
             return Ok((true, created));
         }
-        let parts = |keys: &[Keyframe]| keys.iter().map(fields::key_parts).collect::<KdmResult<Vec<_>>>();
-        let bp = parts(before)?;
-        let ap = parts(after)?;
+        let parts = |ui: &ParamUi, keys: &[Keyframe]| keys.iter().map(|k| fields::key_parts(ui, k)).collect::<KdmResult<Vec<_>>>();
+        let bp = parts(before_ui, before)?;
+        let ap = parts(after_ui, after)?;
         let mut match_b: Vec<Option<usize>> = vec![None; bp.len()];
         let mut match_a: Vec<Option<usize>> = vec![None; ap.len()];
         for (i, j) in list::lcs(&bp, &ap, |x, y| x == y) {

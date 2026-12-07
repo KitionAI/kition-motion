@@ -84,6 +84,11 @@ function __blendLabel(v) {
   for (var k in __blendNames) if (__blendNames[k] === v) return k;
   throw __err("Bad blendingMode value " + v);
 }
+// A label's word, as commands take it ("Color Burn" is "colorBurn").
+function __word(label) {
+  var parts = String(label).split(/[^A-Za-z0-9]+/).filter(function (part) { return part.length > 0; });
+  return parts.map(function (part, i) { return i === 0 ? part.toLowerCase() : part.charAt(0).toUpperCase() + part.slice(1); }).join("");
+}
 
 var __interpKey = { 6612: "linear", 6613: "bezier", 6614: "hold" };
 var __matteKind = { 5013: "alpha", 5014: "alphaInverted", 5015: "luma", 5016: "lumaInverted" };
@@ -397,7 +402,7 @@ MarkerValue.prototype.setParameters = function (o) {
 
 // `layer.setText` keys of each TextDocument attribute.
 var __textKeys = {
-  font: "font", fontStyle: "style", fontSize: "size", fillColor: "fill", strokeColor: "stroke", strokeWidth: "strokeWidth",
+  font: "fontFamily", fontStyle: "style", fontSize: "fontSize", fillColor: "fill", strokeColor: "stroke", strokeWidth: "strokeWidth",
   applyFill: "applyFill", applyStroke: "applyStroke", strokeOverFill: "strokeOverFill", tracking: "tracking",
   baselineShift: "baselineShift", horizontalScale: "hScale", verticalScale: "vScale", fauxBold: "fauxBold",
   fauxItalic: "fauxItalic", allCaps: "allCaps", smallCaps: "smallCaps", tsume: "tsume", superscript: "superscript",
@@ -430,13 +435,13 @@ TextDocument.prototype = {
     return d;
   },
   __set: function (k, v) { this.__changed[k] = v; },
-  get font() { return this.__style("font", "Inter"); },
-  set font(v) { this.__set("font", String(v)); },
+  get font() { return this.__style("fontFamily", "Inter"); },
+  set font(v) { this.__set("fontFamily", String(v)); },
   get fontFamily() { return this.font; },
   get fontStyle() { return this.__style("style", "Regular"); },
   set fontStyle(v) { this.__set("style", String(v)); },
-  get fontSize() { return this.__style("size", 72); },
-  set fontSize(v) { this.__set("size", __num(v, "fontSize")); },
+  get fontSize() { return this.__style("fontSize", 72); },
+  set fontSize(v) { this.__set("fontSize", __num(v, "fontSize")); },
   get fillColor() { var c = this.__style("fill", [1, 1, 1, 1]); return [c[0], c[1], c[2]]; },
   set fillColor(v) { this.__set("fill", [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]); },
   get strokeColor() { var c = this.__style("stroke", [0, 0, 0, 1]); return [c[0], c[1], c[2]]; },
@@ -497,7 +502,7 @@ TextDocument.prototype = {
   get boxTextSize() { return this.__base && this.__base.boxSize ? this.__base.boxSize.slice() : undefined; },
   set boxTextSize(v) {
     var p = this.boxTextPos || [0, 0];
-    this.__set("box", [p[0], p[1], v[0], v[1]]);
+    this.__set("frame", { x: p[0], y: p[1], width: v[0], height: v[1] });
   },
   get boxTextPos() { return this.__base && this.__base.boxSize ? this.__base.boxPos.slice() : undefined; },
   get startIndent() { return this.__style("indentLeft", 0); },
@@ -511,7 +516,7 @@ TextDocument.prototype = {
   get spaceAfter() { return this.__style("spaceAfter", 0); },
   set spaceAfter(v) { this.__set("spaceAfter", __num(v)); },
   resetCharStyle: function () {
-    var d = { font: "Inter", style: "Regular", size: 72, fill: [1, 1, 1, 1], stroke: [0, 0, 0, 1], strokeWidth: 0, applyFill: true,
+    var d = { fontFamily: "Inter", style: "Regular", fontSize: 72, fill: [1, 1, 1, 1], stroke: [0, 0, 0, 1], strokeWidth: 0, applyFill: true,
       applyStroke: false, tracking: 0, leading: "auto", baselineShift: 0, hScale: 100, vScale: 100, tsume: 0, fauxBold: false,
       fauxItalic: false, allCaps: false, smallCaps: false };
     for (var k in d) this.__changed[k] = d[k];
@@ -658,7 +663,7 @@ MaskPropertyGroup.prototype.constructor = MaskPropertyGroup;
     get: function () { return modes[this.__info().maskMode]; },
     set: function (v) {
       var p = mask(this);
-      for (var k in modes) if (modes[k] === v) p.mode = k;
+      for (var k in modes) if (modes[k] === v) p.mode = __word(k);
       if (!p.mode) throw __err("Bad MaskMode value " + v);
       __call("layer.mask.mode", p);
     },
@@ -862,7 +867,7 @@ Property.prototype.property = function () { return null; };
       return a.map(function (e) {
         var x = __num(e.influence, "influence");
         if (x < 0.1 || x > 100) throw __err("influence must be between 0.1 and 100");
-        return x;
+        return x / 100;
       });
     }
     this.__keyCmd(i, "keyframe.velocity", { inSpeed: sp(inEase), inInfluence: inf(inEase), outSpeed: sp(outEase), outInfluence: inf(outEase) });
@@ -1143,7 +1148,7 @@ AVLayer.prototype.constructor = AVLayer;
   });
   def("frameBlending", function () { return this.__info().frameBlending !== "Off"; });
   def("blendingMode", function () { return __blendNames[this.__info().blendingMode]; }, function (v) {
-    __call("layer.setBlendMode", this.__p({ mode: __blendLabel(v) }));
+    __call("layer.setBlendMode", this.__p({ mode: __word(__blendLabel(v)) }));
   });
   def("trackMatteType", function () {
     var m = this.__info().trackMatte;
@@ -1255,7 +1260,7 @@ LayerCollection.prototype = {
     var p = t.__attrs();
     p.comp = this.__comp;
     if (p.text === undefined) p.text = t.text;
-    p.box = [(c.width - w) / 2, (c.height - h) / 2, w, h];
+    p.frame = { x: (c.width - w) / 2, y: (c.height - h) / 2, width: w, height: h };
     return this.__new(__call("layer.newText", p));
   },
   addShape: function () { return this.__new(__call("layer.newShape", { comp: this.__comp, kind: "none" })); },
@@ -1265,7 +1270,7 @@ LayerCollection.prototype = {
     return this.__new(__call("layer.newCamera", p));
   },
   addLight: function (name, center) {
-    var p = { comp: this.__comp, name: String(name), kind: "Point" };
+    var p = { comp: this.__comp, name: String(name), kind: "point" };
     if (center) p.poi = [center[0], center[1], 0];
     return this.__new(__call("layer.newLight", p));
   },

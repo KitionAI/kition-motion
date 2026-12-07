@@ -74,11 +74,11 @@ fn verify_movie(path: &str, bytes: Arc<[u8]>, duration: f64, colours: &[(f64, us
 #[test]
 fn trim_and_transcode_decode_at_the_requested_source_times() {
     let mut doc = workspace();
-    let trimmed = bytes(&mut doc, "media.trim", json!({"file":"shots.mp4","from":0.75,"to":1.5}), "mp4", "video/mp4");
+    let trimmed = bytes(&mut doc, "media.trim", json!({"file":"shots.mp4","start":0.75,"end":1.5}), "mp4", "video/mp4");
     verify_movie("trim.mp4", trimmed, 0.75, &[(0.1, 0), (0.4, 2)], true);
-    let transcoded = bytes(&mut doc, "media.transcode", json!({"file":"shots.mp4","from":0.5,"to":1.5,"format":"webm"}), "webm", "video/webm");
+    let transcoded = bytes(&mut doc, "media.transcode", json!({"file":"shots.mp4","start":0.5,"end":1.5,"format":"webm"}), "webm", "video/webm");
     verify_movie("converted.webm", transcoded, 1., &[(0.25, 0), (0.75, 2)], true);
-    let wav = bytes(&mut doc, "media.transcode", json!({"file":"shots.mp4","from":0.25,"to":0.75,"format":"wav"}), "wav", "audio/wav");
+    let wav = bytes(&mut doc, "media.transcode", json!({"file":"shots.mp4","start":0.25,"end":0.75,"format":"wav"}), "wav", "audio/wav");
     let audio = probe_bytes("sound.wav", wav.clone()).unwrap();
     assert!(audio.has_audio && !audio.has_video);
     assert!((audio.duration.seconds() - 0.5).abs() < 1e-4);
@@ -105,13 +105,13 @@ fn bad_inputs_fail_without_changing_the_project() {
     for (command, params) in [
         ("media.remux", json!({"file":"../escape.mp4","format":"mov"})),
         ("media.remux", json!({"file":"shots.mp4","format":"webm"})),
-        ("media.trim", json!({"file":"shots.mp4","from":1,"to":0})),
-        ("media.trim", json!({"file":"shots.mp4","from":0,"to":12})),
-        ("media.trim", json!({"file":"shots.mp4","to":1})),
+        ("media.trim", json!({"file":"shots.mp4","start":1,"end":0})),
+        ("media.trim", json!({"file":"shots.mp4","start":0,"end":12})),
+        ("media.trim", json!({"file":"shots.mp4","end":1})),
         ("media.concat", json!({"files":["green.mp4"]})),
         ("media.concat", json!({"files":["green.mp4","missing.mp4"]})),
         ("media.transcode", json!({"file":"green.mp4","format":"wav"})),
-        ("media.transcode", json!({"file":"green.mp4","format":"mp4","from":"0.5"})),
+        ("media.transcode", json!({"file":"green.mp4","format":"mp4","start":"0.5"})),
     ] {
         assert!(doc.execute(command, params.clone()).is_err(), "{command} {params}");
     }

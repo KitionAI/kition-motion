@@ -63,17 +63,11 @@ fn import_guides(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn region_of_interest(s: &mut Session, p: &Value) -> Result<Value> {
-    s.state.region_of_interest = match p.get("rect") {
-        Some(Value::Array(a)) if a.len() == 4 => {
-            let r = [0, 1, 2, 3].map(|i| a[i].as_f64().unwrap_or(0.0));
-            if r[2] <= 0.0 || r[3] <= 0.0 {
-                return Err(bad("view.setRegionOfInterest", "width and height must be positive"));
-            }
-            Some(r)
-        }
-        _ => None,
+    s.state.region_of_interest = match super::frame_p(p, "view.setRegionOfInterest")? {
+        Some(r) if r[2] <= 0.0 || r[3] <= 0.0 => return Err(bad("view.setRegionOfInterest", "width and height must be positive")),
+        r => r,
     };
-    Ok(json!(s.state.region_of_interest))
+    Ok(json!(s.state.region_of_interest.map(|[x, y, width, height]| json!({"x": x, "y": y, "width": width, "height": height}))))
 }
 
 fn view_layout(s: &mut Session, p: &Value) -> Result<Value> {
@@ -111,6 +105,6 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("view.layout", "Switch View Layout", [], None, "{views: 1|2|4}", has_comp, view_layout),
         cmd!("view.shareViewOptions", "Share View Options", ["View", "Switch View Layout"], None, "{value?}", has_comp, share_view_options),
         cmd!("view.extendedViewer", "Extended Viewer", [], None, "{value?}", always, extended_viewer),
-        cmd!("view.setRegionOfInterest", "Region of Interest", [], None, "{rect?: [x, y, w, h] | null}", always, region_of_interest),
+        cmd!("view.setRegionOfInterest", "Region of Interest", [], None, "{frame?: {x, y, width, height} | null}", always, region_of_interest),
     ]
 }

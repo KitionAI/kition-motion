@@ -1,6 +1,6 @@
 //! The menu bar, laid out like the target app's (same menus, order, submenus, separators and
 //! labels). Every entry runs a registered command (`commands::find`), optionally with bound
-//! parameters (e.g. `layer.setBlendMode {"mode":"Multiply"}`). Frontends render this tree; agents
+//! parameters (e.g. `layer.setBlendMode {"mode":"multiply"}`). Frontends render this tree; agents
 //! read it through `ui.menu.list` / the command registry.
 //!
 //! The tree is written in a small indented text format (two spaces per level):
@@ -8,7 +8,7 @@
 //! ```text
 //! Layer                                       top-level menu
 //!   Blending Mode                             submenu (has deeper lines below it)
-//!     Multiply | layer.setBlendMode {"mode":"Multiply"}
+//!     Multiply | layer.setBlendMode {"mode":"multiply"}
 //!   Next Blending Mode | layer.setBlendMode {"step":1} | Shift+=
 //!   ---                                       separator
 //!   @effects                                  the effect categories (Effect menu)
@@ -288,7 +288,7 @@ pub fn checked(s: &Session, command: &str, params: &Value) -> Option<bool> {
     let pstr = |k: &str| params.get(k).and_then(Value::as_str);
     match command {
         "layer.setBlendMode" => {
-            let want = kition_motion_color::BlendMode::from_name(pstr("mode")?)?;
+            let want = kition_motion_color::BlendMode::from_word(pstr("mode")?)?;
             Some(layer?.blend_mode == want)
         }
         "layer.setSwitch" => {
@@ -762,13 +762,13 @@ Layer
     Remove All Masks | layer.mask.removeAll
     Track Mask | track.mask
     Mode
-      None | layer.mask.mode {"mode":"None"}
-      Add | layer.mask.mode {"mode":"Add"}
-      Subtract | layer.mask.mode {"mode":"Subtract"}
-      Intersect | layer.mask.mode {"mode":"Intersect"}
-      Lighten | layer.mask.mode {"mode":"Lighten"}
-      Darken | layer.mask.mode {"mode":"Darken"}
-      Difference | layer.mask.mode {"mode":"Difference"}
+      None | layer.mask.mode {"mode":"none"}
+      Add | layer.mask.mode {"mode":"add"}
+      Subtract | layer.mask.mode {"mode":"subtract"}
+      Intersect | layer.mask.mode {"mode":"intersect"}
+      Lighten | layer.mask.mode {"mode":"lighten"}
+      Darken | layer.mask.mode {"mode":"darken"}
+      Difference | layer.mask.mode {"mode":"difference"}
     Inverted | layer.mask.invert
     Locked | layer.mask.lock
     Motion Blur
@@ -850,51 +850,51 @@ Layer
   ---
   Preserve Transparency | layer.setSwitch {"switch":"preserveTransparency"}
   Blending Mode
-    Normal | layer.setBlendMode {"mode":"Normal"}
-    Dissolve | layer.setBlendMode {"mode":"Dissolve"}
-    Dancing Dissolve | layer.setBlendMode {"mode":"Dancing Dissolve"}
+    Normal | layer.setBlendMode {"mode":"normal"}
+    Dissolve | layer.setBlendMode {"mode":"dissolve"}
+    Dancing Dissolve | layer.setBlendMode {"mode":"dancingDissolve"}
     ---
-    Darken | layer.setBlendMode {"mode":"Darken"}
-    Multiply | layer.setBlendMode {"mode":"Multiply"}
-    Color Burn | layer.setBlendMode {"mode":"Color Burn"}
-    Classic Color Burn | layer.setBlendMode {"mode":"Classic Color Burn"}
-    Linear Burn | layer.setBlendMode {"mode":"Linear Burn"}
-    Darker Color | layer.setBlendMode {"mode":"Darker Color"}
+    Darken | layer.setBlendMode {"mode":"darken"}
+    Multiply | layer.setBlendMode {"mode":"multiply"}
+    Color Burn | layer.setBlendMode {"mode":"colorBurn"}
+    Classic Color Burn | layer.setBlendMode {"mode":"classicColorBurn"}
+    Linear Burn | layer.setBlendMode {"mode":"linearBurn"}
+    Darker Color | layer.setBlendMode {"mode":"darkerColor"}
     ---
-    Add | layer.setBlendMode {"mode":"Add"}
-    Lighten | layer.setBlendMode {"mode":"Lighten"}
-    Screen | layer.setBlendMode {"mode":"Screen"}
-    Color Dodge | layer.setBlendMode {"mode":"Color Dodge"}
-    Classic Color Dodge | layer.setBlendMode {"mode":"Classic Color Dodge"}
-    Linear Dodge | layer.setBlendMode {"mode":"Linear Dodge"}
-    Lighter Color | layer.setBlendMode {"mode":"Lighter Color"}
+    Add | layer.setBlendMode {"mode":"add"}
+    Lighten | layer.setBlendMode {"mode":"lighten"}
+    Screen | layer.setBlendMode {"mode":"screen"}
+    Color Dodge | layer.setBlendMode {"mode":"colorDodge"}
+    Classic Color Dodge | layer.setBlendMode {"mode":"classicColorDodge"}
+    Linear Dodge | layer.setBlendMode {"mode":"linearDodge"}
+    Lighter Color | layer.setBlendMode {"mode":"lighterColor"}
     ---
-    Overlay | layer.setBlendMode {"mode":"Overlay"}
-    Soft Light | layer.setBlendMode {"mode":"Soft Light"}
-    Hard Light | layer.setBlendMode {"mode":"Hard Light"}
-    Linear Light | layer.setBlendMode {"mode":"Linear Light"}
-    Vivid Light | layer.setBlendMode {"mode":"Vivid Light"}
-    Pin Light | layer.setBlendMode {"mode":"Pin Light"}
-    Hard Mix | layer.setBlendMode {"mode":"Hard Mix"}
+    Overlay | layer.setBlendMode {"mode":"overlay"}
+    Soft Light | layer.setBlendMode {"mode":"softLight"}
+    Hard Light | layer.setBlendMode {"mode":"hardLight"}
+    Linear Light | layer.setBlendMode {"mode":"linearLight"}
+    Vivid Light | layer.setBlendMode {"mode":"vividLight"}
+    Pin Light | layer.setBlendMode {"mode":"pinLight"}
+    Hard Mix | layer.setBlendMode {"mode":"hardMix"}
     ---
-    Difference | layer.setBlendMode {"mode":"Difference"}
-    Classic Difference | layer.setBlendMode {"mode":"Classic Difference"}
-    Exclusion | layer.setBlendMode {"mode":"Exclusion"}
-    Subtract | layer.setBlendMode {"mode":"Subtract"}
-    Divide | layer.setBlendMode {"mode":"Divide"}
+    Difference | layer.setBlendMode {"mode":"difference"}
+    Classic Difference | layer.setBlendMode {"mode":"classicDifference"}
+    Exclusion | layer.setBlendMode {"mode":"exclusion"}
+    Subtract | layer.setBlendMode {"mode":"subtract"}
+    Divide | layer.setBlendMode {"mode":"divide"}
     ---
-    Hue | layer.setBlendMode {"mode":"Hue"}
-    Saturation | layer.setBlendMode {"mode":"Saturation"}
-    Color | layer.setBlendMode {"mode":"Color"}
-    Luminosity | layer.setBlendMode {"mode":"Luminosity"}
+    Hue | layer.setBlendMode {"mode":"hue"}
+    Saturation | layer.setBlendMode {"mode":"saturation"}
+    Color | layer.setBlendMode {"mode":"color"}
+    Luminosity | layer.setBlendMode {"mode":"luminosity"}
     ---
-    Stencil Alpha | layer.setBlendMode {"mode":"Stencil Alpha"}
-    Stencil Luma | layer.setBlendMode {"mode":"Stencil Luma"}
-    Silhouette Alpha | layer.setBlendMode {"mode":"Silhouette Alpha"}
-    Silhouette Luma | layer.setBlendMode {"mode":"Silhouette Luma"}
+    Stencil Alpha | layer.setBlendMode {"mode":"stencilAlpha"}
+    Stencil Luma | layer.setBlendMode {"mode":"stencilLuma"}
+    Silhouette Alpha | layer.setBlendMode {"mode":"silhouetteAlpha"}
+    Silhouette Luma | layer.setBlendMode {"mode":"silhouetteLuma"}
     ---
-    Alpha Add | layer.setBlendMode {"mode":"Alpha Add"}
-    Luminescent Premul | layer.setBlendMode {"mode":"Luminescent Premul"}
+    Alpha Add | layer.setBlendMode {"mode":"alphaAdd"}
+    Luminescent Premul | layer.setBlendMode {"mode":"luminescentPremul"}
   Next Blending Mode | layer.setBlendMode {"step":1} | Shift+=
   Previous Blending Mode | layer.setBlendMode {"step":-1} | Shift+-
   Track Matte

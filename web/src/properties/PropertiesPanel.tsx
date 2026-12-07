@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Panel, Select, useEngineQuery, useKitEditor, useReadOnly } from '@kition/sdk/editor'
-import type { MotionInfo, MotionLayer } from '../motion'
+import { wordLabel, type MotionInfo, type MotionLayer } from '../motion'
 import type { TreeNode } from '../timeline/tree'
 import type { AlignTo } from '../menus'
 import { AlignSection } from './AlignSection'
@@ -29,7 +29,7 @@ const TEXT_MORE = new Set(['text/pathOptions', 'text/moreOptions'])
 
 /** The layer type's own section (Text, Contents, Camera Options…) from its top-level group. */
 /** The light types `layer.lightSettings` takes, in the order the Light Type menu lists them. */
-const LIGHT_KINDS = ['Parallel', 'Spot', 'Point', 'Ambient'] as const
+const LIGHT_KINDS = ['parallel', 'spot', 'point', 'ambient'] as const
 
 /** A light's type above its options: a change rebuilds its options and keeps the shared values (one undo step). */
 function LightType({ layer, kind }: { layer: number; kind: string }) {
@@ -43,7 +43,7 @@ function LightType({ layer, kind }: { layer: number; kind: string }) {
         <Select value={kind} aria-label={t('light.type')} disabled={readOnly} onChange={(event) => void run('layer.lightSettings', { layer, kind: event.target.value })} data-testid="motion-light-type">
           {kinds.map((each) => (
             <option key={each} value={each}>
-              {t(`light.kind.${each}`)}
+              {t(`light.kind.${wordLabel(each)}`)}
             </option>
           ))}
         </Select>

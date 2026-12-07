@@ -280,8 +280,10 @@ impl OpenType {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct CharStyle {
+    #[serde(rename = "fontFamily")]
     pub font: String,
     pub style: String,
+    #[serde(rename = "fontSize")]
     pub size: f64,
     pub fill: [f32; 4],
     pub stroke: [f32; 4],
@@ -369,8 +371,10 @@ impl Default for ParaStyle {
 #[serde(default, rename_all = "camelCase")]
 pub struct TextDoc {
     pub text: String,
+    #[serde(rename = "fontFamily")]
     pub font: String,
     pub style: String,
+    #[serde(rename = "fontSize")]
     pub size: f64,
     pub fill: [f32; 4],
     pub stroke: [f32; 4],
@@ -875,15 +879,14 @@ impl TextDoc {
                 self.vertical = v.as_bool().ok_or("vertical: expected a boolean")?;
                 return Ok(true);
             }
-            "box" => {
+            "frame" => {
                 match v {
                     J::Null => self.box_size = None,
-                    J::Array(a) if a.len() >= 4 => {
-                        let g = |i: usize| a[i].as_f64().unwrap_or(0.0);
-                        self.box_pos = [g(0), g(1)];
-                        self.box_size = Some([g(2).max(1.0), g(3).max(1.0)]);
+                    v => {
+                        let [x, y, w, h] = frame_json(v).ok_or("frame: expected {x, y, width, height} or null")?;
+                        self.box_pos = [x, y];
+                        self.box_size = Some([w.max(1.0), h.max(1.0)]);
                     }
-                    _ => return Err("box: expected [x, y, width, height] or null".into()),
                 }
                 return Ok(true);
             }
@@ -940,11 +943,21 @@ fn flag(key: &str, v: &J) -> Result<bool, String> {
     v.as_bool().or_else(|| v.as_f64().map(|x| x != 0.0)).ok_or_else(|| format!("{key}: expected a boolean"))
 }
 
+/// A paragraph box `{x, y, width, height}` as `[x, y, width, height]`.
+pub fn frame_json(v: &J) -> Option<[f64; 4]> {
+    let o = v.as_object()?;
+    let g = |k: &str| o.get(k).and_then(J::as_f64);
+    if o.keys().any(|k| !["x", "y", "width", "height"].contains(&k.as_str())) {
+        return None;
+    }
+    Some([g("x")?, g("y")?, g("width")?, g("height")?])
+}
+
 /// Character attribute keys of `layer.setText` (also used by the expression style API).
 pub const CHAR_ATTRS: &[&str] = &[
-    "font",
+    "fontFamily",
     "style",
-    "size",
+    "fontSize",
     "fill",
     "stroke",
     "strokeWidth",
@@ -989,9 +1002,9 @@ pub const PARA_ATTRS: &[&str] =
 /// Set one character attribute; Ok(false) for keys that aren't character attributes.
 pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, String> {
     match key {
-        "font" => s.font = v.as_str().ok_or("font: expected a string")?.to_string(),
+        "fontFamily" => s.font = v.as_str().ok_or("fontFamily: expected a string")?.to_string(),
         "style" => s.style = v.as_str().ok_or("style: expected a string")?.to_string(),
-        "size" => s.size = num(key, v)?.clamp(0.1, 10_000.0),
+        "fontSize" => s.size = num(key, v)?.clamp(0.1, 10_000.0),
         "fill" => s.fill = color_json(v).ok_or("fill: expected #rrggbb or [r, g, b]")?,
         "stroke" => {
             s.stroke = color_json(v).ok_or("stroke: expected #rrggbb or [r, g, b]")?;
@@ -1164,7 +1177,7 @@ pub fn apply_para_attr(p: &mut ParaStyle, key: &str, v: &J) -> Result<bool, Stri
 pub fn char_style_json(s: &CharStyle) -> J {
     let c = |c: [f32; 4]| J::from(vec![c[0] as f64, c[1] as f64, c[2] as f64, c[3] as f64]);
     serde_json::json!({
-        "font": s.font, "style": s.style, "size": s.size, "fill": c(s.fill), "stroke": c(s.stroke),
+        "fontFamily": s.font, "style": s.style, "fontSize": s.size, "fill": c(s.fill), "stroke": c(s.stroke),
         "strokeWidth": s.stroke_width, "applyFill": s.apply_fill, "applyStroke": s.apply_stroke,
         "tracking": s.tracking, "leading": s.leading.map_or(J::from("auto"), J::from), "baselineShift": s.baseline_shift,
         "hScale": s.h_scale, "vScale": s.v_scale, "tsume": s.tsume, "fauxBold": s.faux_bold, "fauxItalic": s.faux_italic,
@@ -1326,7 +1339,7 @@ mod tests {
         let j = serde_json::to_value(&d).unwrap();
         assert!(j.get("runs").is_none() && j.get("paragraphs").is_none());
         // A document saved before style runs existed (no new fields).
-        let old = r#"{"text":"Old","font":"Inter","style":"Bold","size":50.0,"fill":[1,0,0,1],"stroke":[0,0,0,1],
+        let old = r#"{"text":"Old","fontFamily":"Inter","style":"Bold","fontSize":50.0,"fill":[1,0,0,1],"stroke":[0,0,0,1],
             "strokeWidth":0.0,"applyFill":true,"applyStroke":false,"strokeOverFill":true,"tracking":10.0,
             "justify":"center","baselineShift":0.0,"hScale":100.0,"vScale":100.0,"fauxBold":false,
             "fauxItalic":false,"allCaps":false,"smallCaps":false,"boxSize":[300.0,200.0],"boxPos":[0.0,0.0]}"#;
@@ -1361,12 +1374,12 @@ mod tests {
     #[test]
     fn attrs_by_key() {
         let mut d = TextDoc::plain("abc\ndef");
-        assert!(d.set_attr("size", &J::from(20), Some(0..2)).unwrap());
+        assert!(d.set_attr("fontSize", &J::from(20), Some(0..2)).unwrap());
         assert!(d.set_attr("kerning", &J::from("optical"), None).unwrap());
         assert!(d.set_attr("justify", &J::from("justifyAll"), Some(5..5)).unwrap());
         assert!(d.set_attr("superscript", &J::from(true), Some(2..3)).unwrap());
         assert!(!d.set_attr("nope", &J::from(1), None).unwrap());
-        assert!(d.set_attr("size", &J::from("big"), None).is_err());
+        assert!(d.set_attr("fontSize", &J::from("big"), None).is_err());
         assert_eq!(d.style_at(1).size, 20.0);
         assert_eq!(d.style_at(2).baseline, BaselineOption::Superscript);
         assert_eq!(d.style_at(6).kerning, Kerning::Optical);

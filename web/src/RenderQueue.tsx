@@ -833,4 +833,4 @@ function JobDialog({ item, comp, queued, onClose }: { item: QueueItem | null; co
 }
 
 /** The compositions of a project summary. */
-export const compsOf = (summary: ProjectSummary | null) => (summary?.items ?? []).filter((item) => item.type === 'Composition')
+export const compsOf = (summary: ProjectSummary | null) => (summary?.items ?? []).filter((item) => item.kind === 'comp')

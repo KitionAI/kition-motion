@@ -44,13 +44,13 @@ pub(crate) fn read(base: &str, runs: &[TextRun]) -> String {
 }
 
 pub(crate) fn edit(tx: &mut Tx<'_>, object: &ObjectId, base: &str, next: &str) -> KdmResult<()> {
-    let chars = characters(base, &tx.text_delta(object, "body")?);
+    let chars = characters(base, &tx.text_delta(object, "text")?);
     let next: Vec<_> = next.chars().collect();
     let prefix = chars.iter().zip(&next).take_while(|(a, b)| a.ch == **b).count();
     let suffix = chars[prefix..].iter().rev().zip(next[prefix..].iter().rev()).take_while(|(a, b)| a.ch == **b).count();
     let end = chars.len() - suffix;
     let gap = chars.get(prefix).map_or_else(|| base.chars().count(), |c| c.gap);
-    let mut at = chars[end..].iter().take_while(|c| c.gap == gap).find_map(|c| c.stored).unwrap_or(tx.text_len(object, "body")?);
+    let mut at = chars[end..].iter().take_while(|c| c.gap == gap).find_map(|c| c.stored).unwrap_or(tx.text_len(object, "text")?);
     let mut physical = Vec::new();
     let mut removed = Vec::new();
     for c in &chars[prefix..end] {
@@ -62,20 +62,20 @@ pub(crate) fn edit(tx: &mut Tx<'_>, object: &ObjectId, base: &str, next: &str) -
     }
     physical.sort_unstable();
     for i in physical.into_iter().rev() {
-        tx.text_delete(object, "body", i, 1)?;
+        tx.text_delete(object, "text", i, 1)?;
         if i < at {
             at -= 1;
         }
     }
     let add: String = next[prefix..next.len() - suffix].iter().collect();
     if !add.is_empty() {
-        tx.text_insert(object, "body", at, &add)?;
-        tx.text_mark(object, "body", at, at + add.chars().count(), "baseOffset", json!(gap))?;
+        tx.text_insert(object, "text", at, &add)?;
+        tx.text_mark(object, "text", at, at + add.chars().count(), "baseOffset", json!(gap))?;
     }
     for i in removed {
-        let last = tx.text_len(object, "body")?;
-        tx.text_insert(object, "body", last, "\u{fffc}")?;
-        tx.text_mark(object, "body", last, last + 1, "baseOffset", json!(!(i as i64)))?;
+        let last = tx.text_len(object, "text")?;
+        tx.text_insert(object, "text", last, "\u{fffc}")?;
+        tx.text_mark(object, "text", last, last + 1, "baseOffset", json!(!(i as i64)))?;
     }
     Ok(())
 }

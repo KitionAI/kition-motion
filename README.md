@@ -152,7 +152,7 @@ A real session on a copy of the logo reveal above, trimmed:
 > motion_inspect {"path":"ident.kmotion"}
 Opened `ident.kmotion`: 1280 × 720
 {"details":{"comp":{"duration":5.0,"frameRate":30.0,"height":720,"id":1,"name":"Lumen Ident","width":1280},"design":[],
-  "info":{…,"layers":[…,{"animated":[{"name":"Scale","path":"transform/scale","times":[1.0,1.5]}],…,"id":131,…,"name":"Prism",…,"type":"Shape"},
+  "info":{…,"layers":[…,{"animated":[{"name":"Scale","path":"transform/scale","times":[1.0,1.5]}],…,"id":131,"kind":"shape",…,"name":"Prism",…},
   {"animated":[{"name":"End","path":"contents/trim/end","times":[0.2,1.3]},…],…,"id":35,…,"name":"Ring",…},…]},…},"revision":"hym0",…}
 
 > motion_run {"path":"ident.kmotion","basis":"hym0","steps":[

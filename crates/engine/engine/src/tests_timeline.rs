@@ -151,7 +151,7 @@ fn velocity_dialog_values_per_dimension_and_continuous() {
     assert_eq!(info[0]["dims"], 2);
     // Linear sides present the segment slope: +100 %/s in X on the incoming side.
     assert!((info[0]["inEase"][0]["speed"].as_f64().unwrap() - 100.0).abs() < 1e-6, "{info}");
-    s.execute("keyframe.velocity", json!({"inSpeed": [10, -20], "inInfluence": 50, "continuous": true})).unwrap();
+    s.execute("keyframe.velocity", json!({"inSpeed": [10, -20], "inInfluence": 0.5, "continuous": true})).unwrap();
     let after = |s: &Session| {
         let k = &prop(s, l, "transform/scale").keys[1];
         assert_eq!(k.in_ease[0].speed, 10.0);
@@ -237,7 +237,7 @@ fn graph_editor_key_and_handle_edits() {
     let p = prop(&s, l, "transform/opacity");
     assert!(p.keys[1].time > p.keys[0].time);
     // Handle drag: out side of key 0 → speed 200 %/s, 60 % influence.
-    s.execute("keyframe.setEase", json!({"layer": l, "path": "transform/opacity", "time": 0.0, "side": "out", "speed": 200, "influence": 60}))
+    s.execute("keyframe.setEase", json!({"layer": l, "path": "transform/opacity", "time": 0.0, "side": "out", "speed": 200, "influence": 0.6}))
         .unwrap();
     let k = &prop(&s, l, "transform/opacity").keys[0];
     assert_eq!(k.out_interp, Interp::Bezier);
@@ -341,7 +341,7 @@ fn pen_tool_draws_edits_and_closes_a_mask() {
     s.execute("mask.setVertex", json!({"layer": l, "mask": 1, "index": 0, "point": [0, 0]})).unwrap();
     assert_eq!(prop(&s, l, "masks/#1/path").keys.len(), 2);
     // Mode / feather / opacity / expansion through the timeline commands.
-    s.execute("layer.setMask", json!({"layer": l, "mask": m, "mode": "Subtract", "inverted": true})).unwrap();
+    s.execute("layer.setMask", json!({"layer": l, "mask": m, "mode": "subtract", "inverted": true})).unwrap();
     s.execute("prop.set", json!({"layer": l, "path": "masks/#1/feather", "value": [4, 4]})).unwrap();
     s.execute("prop.set", json!({"layer": l, "path": "masks/#1/expansion", "value": 3})).unwrap();
     s.execute("prop.set", json!({"layer": l, "path": "masks/#1/opacity", "value": 50})).unwrap();

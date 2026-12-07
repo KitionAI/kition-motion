@@ -55,9 +55,9 @@ async fn a_spotlight_holds_the_frame_it_builds_its_solid_from() {
 
 #[tokio::test]
 async fn a_light_kind_change_holds_the_frame_size_but_a_setting_does_not() {
-    let (bytes, made) = with(&[("layer.newLight", json!({"kind":"Spot","name":"Key"}))]);
+    let (bytes, made) = with(&[("layer.newLight", json!({"kind":"spot","name":"Key"}))]);
     let light = made[0]["layer"].as_u64().unwrap();
-    refuses_and_applies(&bytes, ("width", json!(640)), red(), json!([{"command":"layer.lightSettings","params":{"layer":light,"kind":"Point"}}]))
+    refuses_and_applies(&bytes, ("width", json!(640)), red(), json!([{"command":"layer.lightSettings","params":{"layer":light,"kind":"point"}}]))
         .await;
     let setting = stale(&bytes, "width", json!(640), json!([{"command":"layer.lightSettings","params":{"layer":light,"intensity":80}}])).await;
     assert!(setting.is_ok(), "{setting:?}");

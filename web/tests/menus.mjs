@@ -73,7 +73,7 @@ async function open(state) {
   const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
   const shape = (await details()).info.layers.find((layer) => layer.name.startsWith('Shape'))
   if (state === 'layer') await kit.getByTestId(`motion-layer-${shape.id}`).click()
-  if (state === 'solid') await kit.getByTestId(`motion-layer-${(await details()).info.layers.find((layer) => layer.type === 'Solid').id}`).click()
+  if (state === 'solid') await kit.getByTestId(`motion-layer-${(await details()).info.layers.find((layer) => layer.kind === 'solid').id}`).click()
   await page.waitForTimeout(400)
   return Object.assign(ctx, { context, page, kit, errors, primary, details, shape })
 }
@@ -241,7 +241,7 @@ async function finishDialog(ctx, leaf, state) {
     await confirm()
     const after = await details()
     if (newSolid ? after.info.layers.length !== before.info.layers.length + 1 : (await revision()) === startRevision) throw new Error(newSolid ? 'no new solid' : 'the solid did not change')
-    if (newSolid && !after.info.layers.some((layer) => layer.type === 'Solid' && layer.selected)) throw new Error('the new solid is not selected')
+    if (newSolid && !after.info.layers.some((layer) => layer.kind === 'solid' && layer.selected)) throw new Error('the new solid is not selected')
     await undo(ctx)
     if (newSolid && (await details()).info.layers.length !== before.info.layers.length) throw new Error('undo did not remove the solid')
     return newSolid ? 'red solid 400 px wide added; undo removed it' : 'solid settings applied'

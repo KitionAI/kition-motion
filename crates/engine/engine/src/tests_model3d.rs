@@ -167,7 +167,7 @@ fn environment_layer_toggle() {
     let cam = s.execute("layer.newCamera", json!({})).unwrap()["layer"].as_u64().unwrap();
     assert!(s.execute("layer.environment", json!({"layer": cam})).is_err());
     // An Environment light sources a layer.
-    let li = s.execute("layer.newLight", json!({"kind": "Environment"})).unwrap()["layer"].as_u64().unwrap();
+    let li = s.execute("layer.newLight", json!({"kind": "environment"})).unwrap()["layer"].as_u64().unwrap();
     assert!(layer(&s, li).props.prop("lightOptions/source").is_some());
 }
 

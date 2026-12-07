@@ -65,7 +65,7 @@ fn camera_settings_one_node_keeps_view() {
         kition_motion_render::three_d::active_camera(&ctx).forward()
     };
     let before = fwd(&s);
-    s.execute("layer.cameraSettings", json!({"layer": id, "type": "oneNode", "dof": true, "aperture": 30})).unwrap();
+    s.execute("layer.cameraSettings", json!({"layer": id, "kind": "oneNode", "dof": true, "aperture": 30})).unwrap();
     let l = s.active_comp().unwrap().layers[0].clone();
     assert_eq!(l.auto_orient, AutoOrient::Off);
     assert!((fwd(&s) - before).length() < 1e-9, "one-node camera keeps looking the same way");
@@ -86,7 +86,7 @@ fn new_light_and_change_type() {
     let id = s
         .execute(
             "layer.newLight",
-            json!({"kind": "Spot", "intensity": 150, "color": [1, 0.5, 0.25], "coneAngle": 60, "castsShadows": true, "falloff": "Smooth"}),
+            json!({"kind": "spot", "intensity": 150, "color": [1, 0.5, 0.25], "coneAngle": 60, "castsShadows": true, "falloff": "smooth"}),
         )
         .unwrap()["layer"]
         .as_u64()
@@ -95,7 +95,7 @@ fn new_light_and_change_type() {
     assert_eq!(prop(&s, id, "lightOptions/coneAngle").as_f64(), 60.0);
     assert_eq!(prop(&s, id, "lightOptions/falloff").as_enum(), 1);
     assert!(prop(&s, id, "lightOptions/castsShadows").as_bool());
-    s.execute("layer.lightSettings", json!({"layer": id, "kind": "Point"})).unwrap();
+    s.execute("layer.lightSettings", json!({"layer": id, "kind": "point"})).unwrap();
     let l = s.active_comp().unwrap().layers[0].clone();
     assert_eq!(l.source, LayerSource::Light { kind: LightKind::Point });
     assert!(l.props.prop("lightOptions/coneAngle").is_none());
@@ -114,14 +114,16 @@ fn environment_light_is_listed_and_takes_a_source_layer() {
     let spec = crate::command_specs().iter().find(|c| c.id == "layer.newLight").unwrap();
     assert!(spec.params.contains("lightOptions/source"), "{}", spec.params);
     let e = s.execute("layer.newLight", json!({"kind": "Laser"})).unwrap_err().to_string();
-    let point = s.execute("layer.newLight", json!({"kind": "Point"})).unwrap()["layer"].as_u64().unwrap();
+    let point = s.execute("layer.newLight", json!({"kind": "point"})).unwrap()["layer"].as_u64().unwrap();
     let e2 = s.execute("layer.lightSettings", json!({"layer": point, "kind": "Laser"})).unwrap_err().to_string();
     for k in LightKind::ALL {
-        assert!(spec.params.contains(k.label()), "help lists {}: {}", k.label(), spec.params);
-        assert!(e.contains(k.label()) && e2.contains(k.label()), "{e} / {e2}");
+        let word = serde_json::to_value(k).unwrap();
+        let word = word.as_str().unwrap();
+        assert!(spec.params.contains(word), "help lists {word}: {}", spec.params);
+        assert!(e.contains(word) && e2.contains(word), "{e} / {e2}");
     }
     let sky = s.execute("layer.newSolid", json!({"width": 256, "height": 128, "name": "Sky"})).unwrap()["layer"].as_u64().unwrap();
-    let env = s.execute("layer.newLight", json!({"kind": "Environment", "name": "Env"})).unwrap()["layer"].as_u64().unwrap();
+    let env = s.execute("layer.newLight", json!({"kind": "environment", "name": "Env"})).unwrap()["layer"].as_u64().unwrap();
     let source = s.active_comp().unwrap().layer(kition_motion_project::LayerId(env)).unwrap().source.clone();
     assert_eq!(source, LayerSource::Light { kind: LightKind::Environment });
     assert_eq!(prop(&s, env, "lightOptions/source").as_layer(), None, "empty: the comp's Environment Layer");
@@ -157,7 +159,7 @@ fn draft_3d_turns_off_lighting() {
     let cid = s.active_comp_id().unwrap();
     let id = s.execute("layer.newSolid", json!({"width": 640, "height": 360, "color": [1, 1, 1]})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setSwitch", json!({"layer": id, "switch": "threeD", "value": true})).unwrap();
-    s.execute("layer.newLight", json!({"kind": "Point", "intensity": 50, "position": [320, 180, -400]})).unwrap();
+    s.execute("layer.newLight", json!({"kind": "point", "intensity": 50, "position": [320, 180, -400]})).unwrap();
     let px = |s: &Session| s.render(cid, s.time(), kition_motion_render::RenderOpts::default()).get(320, 180)[0];
     assert!(px(&s) < 0.5);
     s.execute("comp.setSwitch", json!({"switch": "draft3d", "value": true})).unwrap();
@@ -222,7 +224,7 @@ fn camera_tools_edit_active_camera_with_undo() {
     s.undo();
     assert_eq!(prop(&s, id, "transform/position").as_vec3(), p0);
     // One-node cameras orbit by re-orienting.
-    s.execute("layer.cameraSettings", json!({"layer": id, "type": "oneNode"})).unwrap();
+    s.execute("layer.cameraSettings", json!({"layer": id, "kind": "oneNode"})).unwrap();
     s.execute("camera.orbit", json!({"yaw": 30})).unwrap();
     let o = prop(&s, id, "transform/orientation").as_vec3();
     assert!(o[1].abs() > 1.0, "{o:?}");

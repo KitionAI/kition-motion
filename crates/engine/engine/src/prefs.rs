@@ -1392,14 +1392,14 @@ pub fn todo_keys() -> Vec<&'static str> {
 pub fn pages_json() -> Value {
     let kind = |k: &Kind| -> Value {
         match k {
-            Kind::Bool => json!({"type": "bool"}),
-            Kind::Int(a, b, u) => json!({"type": "int", "min": a, "max": b, "unit": u}),
-            Kind::Float(a, b, u) => json!({"type": "number", "min": a, "max": b, "unit": u}),
-            Kind::Choice(o) => json!({"type": "choice", "options": o.iter().map(|(l, v)| json!({"label": l, "value": v})).collect::<Vec<_>>()}),
-            Kind::Text => json!({"type": "text"}),
-            Kind::Path => json!({"type": "path"}),
-            Kind::Color => json!({"type": "color"}),
-            Kind::Slider(a, b) => json!({"type": "slider", "min": a, "max": b}),
+            Kind::Bool => json!({"kind": "bool"}),
+            Kind::Int(a, b, u) => json!({"kind": "int", "min": a, "max": b, "unit": u}),
+            Kind::Float(a, b, u) => json!({"kind": "number", "min": a, "max": b, "unit": u}),
+            Kind::Choice(o) => json!({"kind": "choice", "options": o.iter().map(|(l, v)| json!({"label": l, "value": v})).collect::<Vec<_>>()}),
+            Kind::Text => json!({"kind": "text"}),
+            Kind::Path => json!({"kind": "path"}),
+            Kind::Color => json!({"kind": "color"}),
+            Kind::Slider(a, b) => json!({"kind": "slider", "min": a, "max": b}),
         }
     };
     let pages: Vec<Value> = pages()

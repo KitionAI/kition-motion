@@ -18,7 +18,7 @@ fn frame() -> Session {
     s.execute("layer.newSolid", json!({"name": "Red", "color": "#ff0000"})).unwrap();
     let blue =
         s.execute("layer.newSolid", json!({"name": "Blue.Box", "color": "#0000ff", "width": 16, "height": 16})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.setBlendMode", json!({"layers": [blue], "mode": "Multiply"})).unwrap();
+    s.execute("layer.setBlendMode", json!({"layers": [blue], "mode": "multiply"})).unwrap();
     s.execute("prop.set", json!({"layer": blue, "path": "transform/opacity", "value": 50})).unwrap();
     s
 }

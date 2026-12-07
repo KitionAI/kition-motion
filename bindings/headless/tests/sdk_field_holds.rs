@@ -123,7 +123,7 @@ async fn a_named_layer_is_held_by_the_fields_a_step_reads_and_assigns() {
             "mask.removeAll",
             top,
             step("mask.removeAll", json!({"layer":top})),
-            vec![("layer.mask.mode", json!({"layer":top,"mask":mask,"mode":"Subtract"}))],
+            vec![("layer.mask.mode", json!({"layer":top,"mask":mask,"mode":"subtract"}))],
         ),
         (
             "layer.mask.removeAll",
@@ -134,8 +134,8 @@ async fn a_named_layer_is_held_by_the_fields_a_step_reads_and_assigns() {
         (
             "layer.mask.mode",
             top,
-            step("layer.mask.mode", json!({"layer":top,"mask":mask,"mode":"Subtract"})),
-            vec![("layer.mask.mode", json!({"layer":top,"mask":mask,"mode":"Difference"}))],
+            step("layer.mask.mode", json!({"layer":top,"mask":mask,"mode":"subtract"})),
+            vec![("layer.mask.mode", json!({"layer":top,"mask":mask,"mode":"difference"}))],
         ),
         (
             "layer.mask.invert",
@@ -166,7 +166,7 @@ async fn a_named_layer_is_held_by_the_fields_a_step_reads_and_assigns() {
             "prop.deselect",
             top,
             step("prop.deselect", json!({"layer":top,"prop":mask})),
-            vec![("layer.mask.shape", json!({"layer":top,"mask":mask,"rect":[5,5,20,20]}))],
+            vec![("layer.mask.shape", json!({"layer":top,"mask":mask,"frame":{"x":5,"y":5,"width":20,"height":20}}))],
         ),
         (
             "text.removeAllAnimators",

@@ -44,7 +44,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
         .items
         .values()
         .map(|i| {
-            let mut o = json!({"id": i.id.0, "name": i.name, "type": i.type_name(), "label": i.label.name(), "parent": i.parent.map(|p| p.0)});
+            let mut o = json!({"id": i.id.0, "name": i.name, "kind": i.kind_word(), "label": i.label.name(), "parent": i.parent.map(|p| p.0)});
             if let Some((w, h)) = i.dimensions() {
                 o["size"] = json!([w, h]);
             }
@@ -69,7 +69,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
                         "missing": f.missing,
                         "hasVideo": f.has_video,
                         "hasAudio": f.has_audio,
-                        "alpha": match f.alpha {
+                        "alphaChannel": match f.alpha {
                             kition_motion_project::AlphaMode::Straight => "straight",
                             kition_motion_project::AlphaMode::Premultiplied => "premultiplied",
                             kition_motion_project::AlphaMode::Ignore => "ignore",
@@ -102,10 +102,10 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
 
 fn layer_json(l: &Layer, idx: usize) -> Value {
     json!({
-        "id": l.id.0, "index": idx, "name": l.name, "type": l.source.type_name(), "label": l.label.name(),
+        "id": l.id.0, "index": idx, "name": l.name, "kind": l.source.kind_word(), "label": l.label.name(),
         "in": l.in_point.seconds(), "out": l.out_point.seconds(), "start": l.start_time.seconds(), "stretch": l.stretch,
-        "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
-        "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
+        "blendMode": l.blend_mode.word(), "parent": l.parent.map(|p| p.0),
+        "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.word()})),
         "switches": serde_json::to_value(&l.switches).unwrap_or_default(),
     })
 }
@@ -163,12 +163,12 @@ pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_motion_
                 let cpath = if path.is_empty() { seg } else { format!("{path}/{seg}") };
                 match c {
                     Node::Prop(p) => {
-                        let mut o = json!({"path": cpath, "uid": p.uid, "match": p.match_id, "name": p.name, "type": p.value.kind_name(), "value": p.value_at(l.layer_time(t)).to_json()});
+                        let mut o = json!({"path": cpath, "uid": p.uid, "match": p.match_id, "name": p.name, "kind": p.value.kind_name(), "value": p.ui.read_value(&p.value_at(l.layer_time(t)))});
                         if !p.keys.is_empty() {
                             o["keys"] = json!(
                                 p.keys
                                     .iter()
-                                    .map(|k| json!({"time": k.time.seconds(), "value": k.value.to_json(), "in": k.in_interp.label(), "out": k.out_interp.label()}))
+                                    .map(|k| json!({"time": k.time.seconds(), "value": p.ui.read_value(&k.value), "in": k.in_interp.label(), "out": k.out_interp.label()}))
                                     .collect::<Vec<_>>()
                             );
                         }
@@ -176,7 +176,7 @@ pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_motion_
                             o["expression"] = json!(e.text);
                             o["expressionEnabled"] = json!(e.enabled);
                         }
-                        if let Some(options) = popup_options(&p.ui, &cpath, l) {
+                        if let Some(options) = popup_options(&p.ui, l) {
                             o["options"] = json!(options);
                         }
                         if let ParamUi::Slider { min, max, slider_min, slider_max, decimals } = p.ui {
@@ -199,7 +199,7 @@ pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_motion_
     }
     match &g.kind {
         GroupKind::Mask { mode, inverted, .. } => {
-            o["mask"] = json!({"mode": mode.label(), "inverted": inverted});
+            o["mask"] = json!({"mode": mode.word(), "inverted": inverted});
         }
         GroupKind::Effect { effect } => {
             o["effect"] = json!(effect);
@@ -212,11 +212,10 @@ pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_motion_
 /// The labels of a drop-down property, in the order of its values: the ones it was built with,
 /// or, for a choice of the layer's masks (a text layer's Path, an effect's mask popup), None and
 /// the masks' names.
-fn popup_options(ui: &ParamUi, path: &str, l: &Layer) -> Option<Vec<String>> {
+fn popup_options(ui: &ParamUi, l: &Layer) -> Option<Vec<String>> {
     let names = l.masks().map(|masks| masks.children.iter().map(|mask| mask.name().to_owned()).collect::<Vec<_>>()).unwrap_or_default();
     let masks = || std::iter::once("None".to_owned()).chain(names.iter().cloned()).collect();
     match ui {
-        ParamUi::Popup { .. } if path == "text/pathOptions/path" => Some(masks()),
         ParamUi::Popup { options } => Some(options.clone()),
         ParamUi::Mask => Some(masks()),
         _ => None,
@@ -235,7 +234,7 @@ fn text_style(doc: &kition_motion_project::keyframe::TextDoc) -> Value {
     };
     let rgb = |c: [f32; 4]| [c[0], c[1], c[2]];
     json!({
-        "family": doc.font, "style": doc.style, "size": doc.size, "fill": rgb(doc.fill), "stroke": rgb(doc.stroke),
+        "fontFamily": doc.font, "style": doc.style, "fontSize": doc.size, "fill": rgb(doc.fill), "stroke": rgb(doc.stroke),
         "strokeWidth": doc.stroke_width, "applyFill": doc.apply_fill, "applyStroke": doc.apply_stroke, "tracking": doc.tracking,
         "leading": doc.leading.unwrap_or(doc.size * 1.2), "autoLeading": doc.leading.is_none(), "justify": justify,
     })
@@ -253,7 +252,7 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     o["properties"] = group_json(&l.props, "", l, t, 0, depth);
     // A light's type (Parallel, Spot, Point, Ambient, Environment): its settings depend on it.
     if let kition_motion_project::LayerSource::Light { kind } = l.source {
-        o["lightKind"] = json!(kind.label());
+        o["lightKind"] = json!(super::word_of(&kind));
     }
     if let Some(kition_motion_project::Value::Text(doc)) = l.props.prop("text/sourceText").map(|p| p.value_at(l.layer_time(t))) {
         let edit = s.state.text_edit.as_ref().filter(|e| e.layer == lid);
@@ -370,7 +369,35 @@ fn inspect(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 fn state(s: &mut Session, _: &Value) -> Result<Value> {
-    Ok(serde_json::to_value(&s.state).unwrap_or_default())
+    Ok(camel_keys(serde_json::to_value(&s.state).unwrap_or_default()))
+}
+
+/// `v` with every object key in lower camelCase (`selected_layers` is `selectedLayers`), as reads
+/// name their members.
+fn camel_keys(v: Value) -> Value {
+    match v {
+        Value::Object(o) => Value::Object(
+            o.into_iter()
+                .map(|(k, v)| {
+                    let mut key = String::with_capacity(k.len());
+                    let mut upper = false;
+                    for c in k.chars() {
+                        if c == '_' {
+                            upper = !key.is_empty();
+                        } else if upper {
+                            key.extend(c.to_uppercase());
+                            upper = false;
+                        } else {
+                            key.push(c);
+                        }
+                    }
+                    (key, camel_keys(v))
+                })
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.into_iter().map(camel_keys).collect()),
+        v => v,
+    }
 }
 
 pub fn specs() -> Vec<CommandSpec> {

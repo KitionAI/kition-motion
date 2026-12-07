@@ -69,7 +69,8 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> KdmResult<()> {
                 }
             }
             let before = tx.get(&object, "value")?;
-            if before == Value::Null {
+            // A drop-down's choice is its option's word, which only the property's `ui` reads.
+            if before == Value::Null || (before["kind"] == "enum" && before["value"].is_string()) {
                 continue;
             }
             let value: PropertyValue = serde_json::from_value(before.clone()).map_err(kdm_err)?;

@@ -1,7 +1,7 @@
 import { Select, useEngineQuery, useKitEditor, useReadOnly } from '@kition/sdk/editor'
 import type { MotionInfo } from './motion'
 
-type Summary = { activeComp?: number | null; items?: Array<{ id: number; name: string; type: string }> }
+type Summary = { activeComp?: number | null; items?: Array<{ id: number; name: string; kind: string }> }
 
 /**
  * The active composition's name as a drop-down of every composition in the project; choosing one
@@ -12,7 +12,7 @@ export function CompSwitcher({ info }: { info: MotionInfo }) {
   const { run, t } = useKitEditor()
   const readOnly = useReadOnly()
   const summary = useEngineQuery<Summary>('project.summary', {})
-  const comps = (summary?.items ?? []).filter((item) => item.type === 'Composition')
+  const comps = (summary?.items ?? []).filter((item) => item.kind === 'comp')
   const active = info.comp?.id
   if (!info.comp) return null
   if (readOnly) {

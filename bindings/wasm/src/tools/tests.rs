@@ -395,7 +395,7 @@ fn tools_the_pen_with_no_layer_selected_draws_a_new_shape_layer_in_one_undo_step
     let info = doc.execute("comp.info", json!({})).unwrap();
     let layers = info["layers"].as_array().unwrap();
     assert_eq!(layers.len(), before + 1, "a new layer: {layers:?}");
-    assert_eq!(layers[0]["type"], "Shape", "{:?}", layers[0]);
+    assert_eq!(layers[0]["kind"], "shape", "{:?}", layers[0]);
     assert!(masks_of(&mut doc, below).is_empty(), "no mask on the solid under the pointer");
     let made = layers[0]["id"].as_u64().unwrap();
     assert_eq!(selected(&doc), vec![made], "the new shape layer is selected");
@@ -653,7 +653,7 @@ fn tools_a_3d_view_shows_the_ground_the_3d_layers_and_the_camera_and_light() {
     let card = solid(&mut doc, "Card");
     doc.execute("layer.setSwitch", json!({ "layers": [card], "switch": "threeD", "value": true })).unwrap();
     doc.execute("layer.newCamera", json!({})).unwrap();
-    doc.execute("layer.newLight", json!({ "kind": "Spot" })).unwrap();
+    doc.execute("layer.newLight", json!({ "kind": "spot" })).unwrap();
     let lines = |doc: &mut MotionDocument, color: [u8; 4]| {
         doc.state(0.0, 0.0, ToolMods::default(), 1.0)
             .overlays

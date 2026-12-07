@@ -368,7 +368,9 @@ function VelocityDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { ki
       testId="motion-velocity-dialog"
       onSubmit={() => {
         if (!valid) return
-        void run('keyframe.velocity', { ...numbers, ...(continuous ? { continuous: true } : {}) })
+        // The dialog shows influence in percent; the command takes a fraction of the segment.
+        const fraction = (value: number | null) => (value === null ? value : value / 100)
+        void run('keyframe.velocity', { ...numbers, inInfluence: fraction(numbers.inInfluence), outInfluence: fraction(numbers.outInfluence), ...(continuous ? { continuous: true } : {}) })
         onDone()
       }}
       onClose={onDone}
@@ -609,7 +611,7 @@ function InterpretDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { k
   const pictures = footage?.hasVideo ?? false
   const [conform, setConform] = useState(footage?.conformed ?? false)
   const [rate, setRate] = useState(String(Math.round((item.frameRate ?? 30) * 1000) / 1000))
-  const [alpha, setAlpha] = useState<string>(footage?.alpha ?? 'straight')
+  const [alpha, setAlpha] = useState<string>(footage?.alphaChannel ?? 'straight')
   const [loop, setLoop] = useState(String(footage?.loop ?? 1))
   const start = footage?.pixelAspect ?? 1
   const known = PIXEL_ASPECTS.find(([, ratio]) => Math.abs(ratio - start) < 1e-3)
@@ -626,7 +628,7 @@ function InterpretDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { k
         void run('file.interpretFootage', {
           items: [item.id],
           ...(moving ? { frameRate: conform && fps !== null ? fps : 'file' } : {}),
-          ...(pictures ? { alpha, pixelAspect: Number(aspect) } : {}),
+          ...(pictures ? { alphaChannel: alpha, pixelAspect: Number(aspect) } : {}),
           loop: loops,
         })
         onDone()

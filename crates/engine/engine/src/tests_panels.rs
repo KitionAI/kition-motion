@@ -145,7 +145,7 @@ fn media_browser_and_metadata() {
     let r = s.execute("mediaBrowser.import", json!({"paths": [dir.join("data.csv").to_string_lossy()]})).unwrap();
     let id = r["items"][0].as_u64().unwrap();
     let m = s.execute("item.metadata", json!({"item": id})).unwrap();
-    assert_eq!(m["item"]["type"], json!("Data"));
+    assert_eq!(m["item"]["kind"], json!("data"));
     assert_eq!(m["item"]["codec"], json!("CSV"));
     assert_eq!(m["item"]["dataRows"], json!(1));
     assert!(m["item"]["modified"].as_str().unwrap().ends_with('Z'));
@@ -263,7 +263,7 @@ fn caf_frame(f: u32, with_object: bool) -> Image {
 fn content_aware_fill_removes_an_object() {
     let (mut s, cid, clip, _) = setup(96, 64, 0.48, |f| caf_frame(f, true));
     // Cut the object out with a Subtract mask; fill the work area (12 frames).
-    s.execute("layer.addMask", json!({"rect": [36.0, 22.0, 20.0, 18.0], "mode": "subtract"})).unwrap();
+    s.execute("layer.addMask", json!({"frame": {"x": 36.0, "y": 22.0, "width": 20.0, "height": 18.0}, "mode": "subtract"})).unwrap();
     let out = tmp("caf");
     s.execute("contentFill.set", json!({"method": "object", "range": "workArea", "alphaExpansion": 1})).unwrap();
     let r = s.execute("contentFill.generate", json!({"outputDir": out.to_string_lossy(), "wait": true})).unwrap();
@@ -326,7 +326,7 @@ fn content_aware_fill_runs_in_the_background() {
         }
         img
     });
-    s.execute("layer.addMask", json!({"rect": [20.0, 10.0, 8.0, 8.0], "mode": "subtract"})).unwrap();
+    s.execute("layer.addMask", json!({"frame": {"x": 20.0, "y": 10.0, "width": 8.0, "height": 8.0}, "mode": "subtract"})).unwrap();
     let out = tmp("cafbg");
     let r = s.execute("contentFill.generate", json!({"method": "edgeBlend", "outputDir": out.to_string_lossy()})).unwrap();
     assert!(r["job"].as_str().unwrap().starts_with("task:"));
@@ -363,7 +363,7 @@ fn content_aware_fill_runs_in_a_job_worker() {
     });
     let off = Arc::new(Manual::default());
     s.offload = Some(off.clone());
-    s.execute("layer.addMask", json!({"rect": [20.0, 10.0, 8.0, 8.0], "mode": "subtract"})).unwrap();
+    s.execute("layer.addMask", json!({"frame": {"x": 20.0, "y": 10.0, "width": 8.0, "height": 8.0}, "mode": "subtract"})).unwrap();
     let out = tmp("cafworker");
     let r = s.execute("contentFill.generate", json!({"method": "edgeBlend", "outputDir": out.to_string_lossy()})).unwrap();
     assert_eq!((r["job"].as_str(), r["worker"].as_bool()), (Some("contentFill"), Some(true)), "{r}");
@@ -496,7 +496,7 @@ fn deferred_content_fill_refuses_changed_input() {
             }
             image
         });
-        s.execute("layer.addMask", json!({"rect": [20.0, 10.0, 8.0, 8.0], "mode": "subtract"})).unwrap();
+        s.execute("layer.addMask", json!({"frame": {"x": 20.0, "y": 10.0, "width": 8.0, "height": 8.0}, "mode": "subtract"})).unwrap();
         let out = tmp(if change_input { "caf-stale" } else { "caf-fresh" });
         s.execute("contentFill.generate", json!({"method": "edgeBlend", "outputDir": out.to_string_lossy(), "wait": false})).unwrap();
         if change_input {

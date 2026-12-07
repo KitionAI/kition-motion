@@ -33,7 +33,7 @@ fn grouped_effect_params_camera_light_and_paths() {
 
     let camera = run(&mut doc, "layer.newCamera", json!({ "name": "Cam", "position": [640, 360, -1200], "poi": [640, 360, 0] }))["layer"].clone();
     assert_eq!(value(&mut doc, &camera, "transform/position"), json!([640.0, 360.0, -1200.0]));
-    let light = run(&mut doc, "layer.newLight", json!({ "kind": "Point", "position": [100, 200, -300] }))["layer"].clone();
+    let light = run(&mut doc, "layer.newLight", json!({ "kind": "point", "position": [100, 200, -300] }))["layer"].clone();
     assert_eq!(value(&mut doc, &light, "transform/position"), json!([100.0, 200.0, -300.0]));
 
     // With a shape layer selected, a new path without `layer` is a new layer, named.

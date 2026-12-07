@@ -40,7 +40,7 @@ fn font_and_scale_controls_override_per_instance() {
     let l = s.execute("templateProps.list", json!({})).unwrap();
     let types: Vec<&str> = l["controls"].as_array().unwrap().iter().map(|c| c["type"].as_str().unwrap()).collect();
     assert_eq!(types, ["text", "font", "scale"]);
-    assert!(l["controls"][1]["value"]["size"].as_f64().unwrap() > 0.0);
+    assert!(l["controls"][1]["value"]["fontSize"].as_f64().unwrap() > 0.0);
     let eg = s.project.comp(title).unwrap().graphics_template.clone().unwrap();
     assert_eq!(eg.find(f).unwrap().as_type, Some(ControlType::Font));
     // Survives save / load (serde).
@@ -52,11 +52,11 @@ fn font_and_scale_controls_override_per_instance() {
     let inst = s.execute("layer.addItem", json!({"item": title.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [inst]})).unwrap();
     s.execute("templateProps.set", json!({"layer": inst, "control": t, "value": "Bye"})).unwrap();
-    s.execute("templateProps.set", json!({"layer": inst, "control": f, "value": {"font": "Serif Test", "size": 40}})).unwrap();
+    s.execute("templateProps.set", json!({"layer": inst, "control": f, "value": {"fontFamily": "Serif Test", "fontSize": 40}})).unwrap();
     s.execute("templateProps.set", json!({"layer": inst, "control": sc, "value": 50})).unwrap();
     let i = s.execute("templateProps.instance", json!({"layer": inst})).unwrap();
-    assert_eq!(i["controls"][1]["value"]["font"], "Serif Test");
-    assert_eq!(i["controls"][1]["value"]["size"], 40.0);
+    assert_eq!(i["controls"][1]["value"]["fontFamily"], "Serif Test");
+    assert_eq!(i["controls"][1]["value"]["fontSize"], 40.0);
     assert_eq!(i["controls"][1]["overridden"], true);
     assert_eq!(i["controls"][2]["type"], "scale");
     assert_eq!(i["controls"][2]["value"][0], 50.0);

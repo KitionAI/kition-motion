@@ -372,7 +372,7 @@ fn find_missing(s: &mut Session, p: &Value) -> Result<Value> {
                         && let Some(doc) = pr.value.as_text()
                         && !families.iter().any(|f| f.eq_ignore_ascii_case(&doc.font))
                     {
-                        found.push(json!({"comp": cid.0, "layer": l.id.0, "font": doc.font}));
+                        found.push(json!({"comp": cid.0, "layer": l.id.0, "fontFamily": doc.font}));
                     }
                 }
             }
@@ -612,12 +612,12 @@ impl Interpretation {
         if str_p(p, "frameRate") == Some("file") {
             it.native = true;
         }
-        match str_p(p, "alpha") {
+        match str_p(p, "alphaChannel") {
             Some("straight") => it.alpha = Some(AlphaMode::Straight),
             Some("premultiplied") => it.alpha = Some(AlphaMode::Premultiplied),
             Some("ignore") => it.alpha = Some(AlphaMode::Ignore),
             Some("guess") => it.guess = true,
-            Some(a) => return Err(bad(cmd, format!("alpha: straight|premultiplied|ignore|guess, not `{a}`"))),
+            Some(a) => return Err(bad(cmd, format!("`alphaChannel`: straight|premultiplied|ignore|guess, not `{a}`"))),
             None => {}
         }
         it.guess |= super::b_p(p, "guessAlpha").unwrap_or(false);
@@ -637,7 +637,7 @@ impl Interpretation {
         it.loops = p.get("loop").and_then(Value::as_u64).map(|v| v.clamp(1, 9999) as u32);
         it.par = f_p(p, "pixelAspect").filter(|x| *x > 0.0);
         it.fields = match str_p(p, "fields") {
-            Some(f) => Some(kition_motion_project::FieldOrder::parse(f).ok_or_else(|| bad(cmd, "fields: off|upper|lower"))?),
+            Some(f) => Some(super::from_word::<kition_motion_project::FieldOrder>(f).ok_or_else(|| bad(cmd, "`fields`: off|upperFirst|lowerFirst"))?),
             None => None,
         };
         // Color ▸ Assign Profile: a colour space id, or "auto"/"none" for the file's own (sRGB).
@@ -809,8 +809,8 @@ fn interpret(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .filter_map(|i| match s.project.item(*i).map(|x| &x.kind) {
             Some(ItemKind::Footage(f)) => Some(json!({
-                "item": i.0, "alpha": super::render_queue::word(&f.alpha), "matteColor": f.premul_color, "invertAlpha": f.invert_alpha,
-                "fields": f.fields.label(), "pixelAspect": f.pixel_aspect, "loop": f.loop_count, "frameRate": f.frame_rate.as_f64(),
+                "item": i.0, "alphaChannel": super::render_queue::word(&f.alpha), "matteColor": f.premul_color, "invertAlpha": f.invert_alpha,
+                "fields": super::render_queue::word(&f.fields), "pixelAspect": f.pixel_aspect, "loop": f.loop_count, "frameRate": f.frame_rate.as_f64(),
                 "linearLight": f.linear_light, "preserveRgb": f.preserve_rgb, "startTimecode": f.timecode(0), "overrideStart": f.start_timecode.is_some(),
                 "frames": f.sequence_frames(),
             })),
@@ -1042,7 +1042,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Main...",
             ["File", "Interpret Footage"],
             Some("Cmd+Alt+G"),
-            "{items?, frameRate?: fps|\"file\", alpha?: straight|premultiplied|ignore|guess, guessAlpha?, matteColor?, invertAlpha?, loop?, pixelAspect?, fields?: off|upper|lower, colorProfile?: srgb|rec709|rec2020|p3|auto, linearLight?, preserveRgb? (the file's values unconverted), overrideStart?: bool (false: Use Source File Timecode), startTimecode?: timecode|frame (Override Start)}",
+            "{items?, frameRate?: fps|\"file\", alphaChannel?: straight|premultiplied|ignore|guess, guessAlpha?, matteColor?, invertAlpha?, loop?, pixelAspect?, fields?: off|upperFirst|lowerFirst, colorProfile?: srgb|rec709|rec2020|p3|auto, linearLight?, preserveRgb? (the file's values unconverted), overrideStart?: bool (false: Use Source File Timecode), startTimecode?: timecode|frame (Override Start)}",
             has_footage_selection,
             interpret
         ),

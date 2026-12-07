@@ -214,7 +214,7 @@ fn rpf_camera_import(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let name = std::path::Path::new(path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "RPF Camera".into());
     grouped(s, "RPF Camera Import", |s| {
-        let cam = s.execute("layer.newCamera", json!({"comp": cid.0, "name": name, "type": "oneNode"}))?["layer"].as_u64().unwrap_or(0);
+        let cam = s.execute("layer.newCamera", json!({"comp": cid.0, "name": name, "kind": "oneNode"}))?["layer"].as_u64().unwrap_or(0);
         let lid = LayerId(cam);
         s.edit("RPF Camera Import", None, |proj, _| {
             let l = layer_mut(proj, cid, lid)?;

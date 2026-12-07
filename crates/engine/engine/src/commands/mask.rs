@@ -164,7 +164,10 @@ fn new_mask(s: &mut Session, p: &Value) -> Result<Value> {
     ins.resize(n, [0.0; 2]);
     outs.resize(n, [0.0; 2]);
     let path = ShapePath { vertices: v, in_tangents: ins, out_tangents: outs, closed: b_p(p, "closed").unwrap_or(false), feather: Vec::new() };
-    let mode = str_p(p, "mode").and_then(MaskMode::from_name).unwrap_or(MaskMode::Add);
+    let mode = match str_p(p, "mode") {
+        None => MaskMode::Add,
+        Some(word) => MaskMode::from_word(word).ok_or_else(|| bad("mask.new", "`mode`: none|add|subtract|intersect|lighten|darken|difference"))?,
+    };
     let cycle = s.prefs.appearance.cycle_mask_colors;
     let uid = s.edit("New Mask", None, |proj, st| {
         let mut next = proj.next_id;
@@ -652,7 +655,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Mask from Points",
             [],
             None,
-            "{layer?, vertices: [[x,y]…], inTangents?, outTangents?, closed?, mode?}",
+            "{layer?, vertices: [[x,y]…], inTangents?, outTangents?, closed?, mode?: none|add|subtract|intersect|lighten|darken|difference}",
             has_layers,
             new_mask
         ),

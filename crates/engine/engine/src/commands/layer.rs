@@ -167,10 +167,16 @@ fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let mut doc = TextDoc { text: "Text".into(), justify: Justify::Center, ..Default::default() };
     // A paragraph box given in comp space: the layer sits at its centre.
-    let bx = p.get("box").and_then(Value::as_array).map(|a| [0, 1, 2, 3].map(|i| a.get(i).and_then(Value::as_f64).unwrap_or(0.0)));
+    let bx = match p.get("frame") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(
+            kition_motion_keyframe::text_doc::frame_json(v)
+                .ok_or_else(|| bad("layer.newText", "`frame`: {x, y, width, height} of the paragraph box in comp space"))?,
+        ),
+    };
     let mut q = p.clone();
     if let Some(o) = q.as_object_mut() {
-        o.remove("box");
+        o.remove("frame");
         o.remove("name");
     }
     let layer_name = str_p(p, "name").map(str::to_string);
@@ -491,10 +497,16 @@ fn set_comment(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn blend(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
-    let mode = str_p(p, "mode").and_then(BlendMode::from_name);
+    let mode = match str_p(p, "mode") {
+        Some(word) => Some(BlendMode::from_word(word).ok_or_else(|| {
+            let words: Vec<String> = BlendMode::ALL.iter().map(|m| m.word()).collect();
+            bad("layer.setBlendMode", format!("`mode` {word:?} is not a blending mode; one of {}", words.join(", ")))
+        })?),
+        None => None,
+    };
     let step = p.get("step").and_then(Value::as_i64).unwrap_or(0);
     if mode.is_none() && step == 0 {
-        return Err(bad("layer.setBlendMode", "need `mode` (e.g. Multiply) or `step` ±1"));
+        return Err(bad("layer.setBlendMode", "need `mode` (e.g. multiply) or `step` ±1"));
     }
     s.edit("Blending Mode", None, |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
@@ -517,14 +529,13 @@ fn track_matte(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(v) => Some(resolve_layer(comp, v).ok_or_else(|| bad("layer.setTrackMatte", "no such matte layer"))?),
     };
-    let kind = str_p(p, "kind")
-        .map(|k| match k.to_ascii_lowercase().replace([' ', '_', '-'], "").as_str() {
-            "alphainverted" | "alphainv" => MatteKind::AlphaInverted,
-            "luma" => MatteKind::Luma,
-            "lumainverted" | "lumainv" => MatteKind::LumaInverted,
-            _ => MatteKind::Alpha,
-        })
-        .unwrap_or(MatteKind::Alpha);
+    let kind = match str_p(p, "kind") {
+        None => MatteKind::Alpha,
+        Some(word) => MatteKind::from_word(word).ok_or_else(|| {
+            let words: Vec<&str> = MatteKind::ALL.iter().map(|k| k.word()).collect();
+            bad("layer.setTrackMatte", format!("`kind` {word:?} is not a track matte kind; one of {}", words.join(", ")))
+        })?,
+    };
     s.edit("Track Matte", None, |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         if let Some(m) = matte {
@@ -1138,7 +1149,7 @@ fn add_mask(s: &mut Session, p: &Value) -> Result<Value> {
     let (w, h) = kition_motion_render::source_size(&s.project, &layer);
     let (w, h) = if w == 0 { (400.0, 300.0) } else { (w as f64, h as f64) };
     let shape = str_p(p, "shape").unwrap_or("rect");
-    let r = p.get("rect").and_then(Value::as_array).map(|a| [0, 1, 2, 3].map(|i| a.get(i).and_then(Value::as_f64).unwrap_or(0.0)));
+    let r = super::frame_p(p, "layer.addMask")?;
     let (cx, cy, rw, rh) = match r {
         Some([x, y, rw, rh]) => (x + rw / 2.0, y + rh / 2.0, rw, rh),
         None => (if w > 0.0 { w / 2.0 } else { 0.0 }, h / 2.0, w * 0.6, h * 0.6),
@@ -1146,7 +1157,10 @@ fn add_mask(s: &mut Session, p: &Value) -> Result<Value> {
     // The shape tools' masks: rectangle, ellipse, rounded rectangle, polygon or star.
     let path = super::shape_tool::mask_path(shape, [cx, cy], [rw, rh])
         .ok_or_else(|| bad("layer.addMask", format!("unknown shape `{shape}`; one of rect, ellipse, rounded, polygon, star")))?;
-    let mode = str_p(p, "mode").and_then(MaskMode::from_name).unwrap_or(MaskMode::Add);
+    let mode = match str_p(p, "mode") {
+        None => MaskMode::Add,
+        Some(word) => MaskMode::from_word(word).ok_or_else(|| bad("layer.addMask", MASK_MODES))?,
+    };
     let cycle = s.prefs.appearance.cycle_mask_colors;
     let uid = s.edit("New Mask", None, |proj, _| {
         let mut next = proj.next_id;
@@ -1162,10 +1176,15 @@ fn add_mask(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"mask": uid}))
 }
 
+const MASK_MODES: &str = "`mode`: none|add|subtract|intersect|lighten|darken|difference";
+
 fn mask_props(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, "layer.setMask")?;
     let target = p.get("mask").cloned().unwrap_or(json!(1));
-    let mode = str_p(p, "mode").and_then(MaskMode::from_name);
+    let mode = match str_p(p, "mode") {
+        None => None,
+        Some(word) => Some(MaskMode::from_word(word).ok_or_else(|| bad("layer.setMask", MASK_MODES))?),
+    };
     let inverted = b_p(p, "inverted");
     s.edit("Mask Settings", None, |proj, _| {
         let l = layer_mut(proj, cid, lid)?;
@@ -1258,7 +1277,7 @@ fn add_shape_item(s: &mut Session, p: &Value) -> Result<Value> {
 fn set_text(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, "layer.setText")?;
     // The Character panel's recent fonts (Settings ▸ Type ▸ Number of Recent Fonts to Display).
-    if let Some(f) = str_p(p, "font") {
+    if let Some(f) = str_p(p, "fontFamily") {
         s.prefs.push_recent_font(f);
         s.save_prefs();
     }
@@ -1508,7 +1527,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Text",
             ["Layer", "New"],
             Some("Cmd+Alt+Shift+T"),
-            "{text?, name? (layer name; default the text), position?: [x,y], box?: [x,y,w,h] (paragraph text, comp space), vertical?, edit? (start editing), font?, style?, size?, fill?, stroke?, applyFill?, applyStroke?, strokeWidth?, tracking?, leading?, baselineShift?, hScale?, vScale?, tsume?, fauxBold?, fauxItalic?, allCaps?, smallCaps?, baseline?, superscript?, subscript?, kerning?, ligatures?, justify?, indentLeft?, indentRight?, indentFirst?, spaceBefore?, spaceAfter?, direction?, composer?, hangingPunctuation?, strokeOverFill?} (attributes as layer.setText)",
+            "{text?, name? (layer name; default the text), position?: [x,y], frame?: {x, y, width, height} (paragraph text, comp space), vertical?, edit? (start editing), fontFamily?: string, style?, fontSize?: px, fill?, stroke?, applyFill?, applyStroke?, strokeWidth?, tracking?, leading?, baselineShift?, hScale?, vScale?, tsume?, fauxBold?, fauxItalic?, allCaps?, smallCaps?, baseline?, superscript?, subscript?, kerning?, ligatures?, justify?, indentLeft?, indentRight?, indentFirst?, spaceBefore?, spaceAfter?, direction?, composer?, hangingPunctuation?, strokeOverFill?} (attributes as layer.setText)",
             has_comp,
             new_text
         ),
@@ -1564,7 +1583,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!("layer.rename", "Rename", [], Some("Enter"), "{layer?, name}", has_layers, rename),
         cmd!("layer.setComment", "Layer Comment", [], None, "{layers?, comment}", has_layers, set_comment),
-        cmd!("layer.setBlendMode", "Blending Mode", [], None, "{layers?, mode?: Normal|Multiply|Screen|…, step?: ±1}", has_layers, blend),
+        cmd!("layer.setBlendMode", "Blending Mode", [], None, "{layers?, mode?: normal|multiply|screen|…, step?: ±1}", has_layers, blend),
         cmd!(
             "layer.setTrackMatte",
             "Track Matte",
@@ -1618,11 +1637,19 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Mask",
             ["Layer", "Mask"],
             Some("Cmd+Shift+N"),
-            "{layer?, shape?: rect|ellipse|rounded|polygon|star, rect?: [x,y,w,h] (layer space; a polygon or star fits its width), mode?}",
+            "{layer?, shape?: rect|ellipse|rounded|polygon|star, frame?: {x, y, width, height} (layer space; a polygon or star fits its width), mode?: none|add|subtract|intersect|lighten|darken|difference}",
             has_mask_layer,
             add_mask
         ),
-        cmd!("layer.setMask", "Mask Mode", [], None, "{layer?, mask: index|uid|name, mode?, inverted?}", has_layers, mask_props),
+        cmd!(
+            "layer.setMask",
+            "Mask Mode",
+            [],
+            None,
+            "{layer?, mask: index|uid|name, mode?: none|add|subtract|intersect|lighten|darken|difference, inverted?}",
+            has_layers,
+            mask_props
+        ),
         cmd!(
             "layer.addShapeItem",
             "Add (Shape)",
@@ -1637,7 +1664,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Text",
             [],
             None,
-            "{layer?, range?: [start, end] (characters; default all), text?, font?, style?, size?, fill?, stroke?, applyFill?, applyStroke?, strokeWidth?, tracking?, leading?: px|\"auto\", baselineShift?: px, hScale?: %, vScale?: %, tsume?: %, fauxBold?, fauxItalic?, allCaps?, smallCaps?, baseline?: normal|superscript|subscript, superscript?, subscript?, kerning?: metrics|optical|number, ligatures?, discretionaryLigatures? (OpenType), contextualAlternates?, stylisticAlternates?, stylisticSets?: [1–20], ss01?, ss02?, ss03?, ss04?, ss05?, ss06?, ss07?, ss08?, ss09?, ss10?, ss11?, ss12?, ss13?, ss14?, ss15?, ss16?, ss17?, ss18?, ss19?, ss20?, swash?, titling?, ordinals?, fractions?, allSmallCaps?, figureStyle?: default|lining|oldStyle, figureWidth?: default|proportional|tabular, figures?, variations?: {tag: value} (variable font axes; null resets), justify?: left|center|right|justifyLeft|justifyCenter|justifyRight|justifyAll, indentLeft?, indentRight?, indentFirst?, spaceBefore?, spaceAfter?, direction?: ltr|rtl, composer?: everyLine|singleLine, hangingPunctuation?, strokeOverFill?, box?: [x,y,w,h]|null (layer space), vertical?}",
+            "{layer?, range?: [start, end] (characters; default all), text?, fontFamily?: string, style?, fontSize?: px, fill?, stroke?, applyFill?, applyStroke?, strokeWidth?, tracking?, leading?: px|\"auto\", baselineShift?: px, hScale?: %, vScale?: %, tsume?: %, fauxBold?, fauxItalic?, allCaps?, smallCaps?, baseline?: normal|superscript|subscript, superscript?, subscript?, kerning?: metrics|optical|number, ligatures?, discretionaryLigatures? (OpenType), contextualAlternates?, stylisticAlternates?, stylisticSets?: [1–20], ss01?, ss02?, ss03?, ss04?, ss05?, ss06?, ss07?, ss08?, ss09?, ss10?, ss11?, ss12?, ss13?, ss14?, ss15?, ss16?, ss17?, ss18?, ss19?, ss20?, swash?, titling?, ordinals?, fractions?, allSmallCaps?, figureStyle?: default|lining|oldStyle, figureWidth?: default|proportional|tabular, figures?, variations?: {tag: value} (variable font axes; null resets), justify?: left|center|right|justifyLeft|justifyCenter|justifyRight|justifyAll, indentLeft?, indentRight?, indentFirst?, spaceBefore?, spaceAfter?, direction?: ltr|rtl, composer?: everyLine|singleLine, hangingPunctuation?, strokeOverFill?, frame?: {x, y, width, height}|null (the paragraph box, layer space), vertical?}",
             has_layers,
             set_text
         ),

@@ -27,7 +27,7 @@ export type MotionSwitches = {
 /** A layer's track matte: the layer whose alpha or luma it shows through, inverted or not. */
 export type MotionMatte = { layer: number; kind: 'alpha' | 'alphaInverted' | 'luma' | 'lumaInverted' }
 
-/** The engine's matte labels (`Alpha Inverted Matte`) as `layer.setTrackMatte` takes them. */
+/** The engine's matte kinds (`alphaInverted`) as `layer.setTrackMatte` takes them. */
 function matteKind(label: string | undefined): MotionMatte['kind'] {
   const plain = (label ?? '').toLowerCase()
   const inverted = plain.includes('invert')
@@ -46,7 +46,7 @@ export type MotionLayer = {
   selected: boolean
   switches: MotionSwitches
   animated: Animated[]
-  /** Its blending mode by name (`Normal`, `Screen`), as `layer.setBlendMode` takes it. */
+  /** Its blending mode's word (`normal`, `colorBurn`), as `layer.setBlendMode` takes it. */
   blendMode: string
   /** Its colour label by the engine's name (`Red`, `Sea Foam`, `None`). */
   label: string
@@ -59,7 +59,7 @@ export type MotionLayer = {
 }
 
 /** One transform property of the selected layer at the current time. */
-export type MotionProperty = { path: string; name: string; type: 'scalar' | 'vec2' | 'vec3' | string; value: number | number[]; animated: boolean }
+export type MotionProperty = { path: string; name: string; kind: 'scalar' | 'vec2' | 'vec3' | string; value: number | number[]; animated: boolean }
 
 /** What the editor reads from the engine's `inspect()`. */
 export type MotionInfo = {
@@ -93,7 +93,7 @@ type Inspected = {
       id?: number
       index?: number
       name?: string
-      type?: string
+      kind?: string
       in?: number
       out?: number
       start?: number
@@ -124,6 +124,26 @@ type Inspected = {
   time?: number
 }
 
+/** The English name of a layer's kind (`solid` is Solid), as the editor shows and translates it. */
+const LAYER_TYPES: Record<string, string> = {
+  footage: 'Footage',
+  comp: 'Composition',
+  solid: 'Solid',
+  text: 'Text',
+  shape: 'Shape',
+  null: 'Null',
+  camera: 'Camera',
+  light: 'Light',
+  model: '3D Model',
+  primitive: '3D Primitive',
+}
+
+/** The English words of an engine word (`colorBurn` is Color Burn), as the editor shows and translates them. */
+export function wordLabel(word: string): string {
+  const spaced = word.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
 export function describe(info: KitEngineInfo): MotionInfo {
   const inspected = info.inspected as Inspected
   const comp = inspected.comp
@@ -152,7 +172,7 @@ export function describe(info: KitEngineInfo): MotionInfo {
       id: layer.id ?? 0,
       index: layer.index ?? 0,
       name: layer.name ?? '',
-      type: layer.type ?? '',
+      type: LAYER_TYPES[layer.kind ?? ''] ?? '',
       in: layer.in ?? 0,
       out: layer.out ?? 0,
       start: layer.start ?? 0,
@@ -173,7 +193,7 @@ export function describe(info: KitEngineInfo): MotionInfo {
       },
       matte: layer.trackMatte?.layer != null ? { layer: layer.trackMatte.layer, kind: matteKind(layer.trackMatte.kind) } : null,
       animated: layer.animated ?? [],
-      blendMode: layer.blendMode ?? 'Normal',
+      blendMode: layer.blendMode ?? 'normal',
       label: layer.label ?? 'None',
       parent: layer.parent ?? null,
       selectedProps: layer.selectedProps ?? [],

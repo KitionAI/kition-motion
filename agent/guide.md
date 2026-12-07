@@ -115,7 +115,7 @@ writes the grid. Within a project, use the following steps through `motion_run`.
 | Read loudness, silence intervals, tempo and beats | `media.audioReport` with `file` |
 | Decode an audio interval to WAV at a chosen sample rate | `media.decodeAudio` with `file`, `sampleRate`, `channels`, `from` and `to` |
 | Transcode to MP4, WebM, MOV or WAV | `media.transcode` with `file` and `format` |
-| Export an interval | `media.trim` with `file`, `from` and `to` in source seconds |
+| Export an interval | `media.trim` with `file`, `start` and `end` in source seconds |
 | Join clips in the order supplied | `media.concat` with `files` and `format` |
 | Repackage compatible tracks without encoding | `media.remux` with `file` and target `format` |
 | Measure the distance from each picture cut to the nearest soundtrack beat | `media.cutsOnBeat` with `file` and optional `tolerance` in seconds |
@@ -169,8 +169,15 @@ your draft of the project and leave the file as it is; only the person merges or
   `transform/rotation`. `prop` is a property's uid, not its name. Each entry of
   `details.info.layers[].animated` (`{path, name, times}`) names its property by such a path
   (`effects/#2/blurriness`): pass it unchanged as the `path` of `prop.*` commands on that layer.
+- **Drop-down values are words:** a menu property takes its option's label in lower camelCase
+  (Gradient Ramp's Ramp Shape: `"linearRamp"` or `"radialRamp"`), as the project stores it and
+  `prop.get`, `layer.tree` and `effect.list` read it.
+  `prop.set`, `prop.addKey`, `keyframe.set` and `effect.apply`'s `params` also take a value as
+  the project stores it and `motion_query` reads it (`{"kind": "enum", "value": "radialRamp"}`).
+  Blending modes, mask modes, track matte kinds and light kinds are words too (`colorBurn`,
+  `subtract`, `lumaInverted`, `spot`).
 - **Positions** are pixels in the comp, with `(0, 0)` at its top-left corner and `y` growing down.
-  Text `size` is in pixels. Rotations are in degrees; opacity runs from 0 to 100.
+  Text `fontSize` is in pixels. Rotations are in degrees; opacity runs from 0 to 100.
 - **Time is in seconds.** Comp time runs from 0 at the comp's first frame; a layer's own time
   (layer time) runs from 0 at the layer's start, which is `start` seconds into the comp (`in` and
   `start` differ for a trimmed layer). How each time is meant:
@@ -282,7 +289,7 @@ nothing with a glow or a shadow. Each of these takes one step:
   the active comp, each with commands to `try`. A command written `id {json}` runs as written, with
   the comp's own layer ids and colours.
 - **Background depth.** A radial Gradient Ramp of the background's own colour, lighter behind the
-  subject and darker at the edges (`shape: 1` is radial; points are comp pixels), or
+  subject and darker at the edges (`shape: "radialRamp"`; points are comp pixels), or
   `CC Vignette`. A linear ramp alone still reads flat.
 - **Depth on elements.** [`layer.style.add`](/kits/motion/commands/layer.style.add/)
   `{style, layers, params}` adds the style with its settings: `outerGlow` `size` 30–40 at 1080p
@@ -473,8 +480,8 @@ A new project is 1920 × 1080 at 30 fps. Make the background, the title and the 
 motion_run {"path": "Title.kmotion", "steps": [
   {"command": "comp.settings", "params": {"duration": 4}},
   {"command": "layer.newSolid", "params": {"name": "Background", "color": "#141b2d"}},
-  {"command": "layer.newText", "params": {"text": "Kition", "position": [960, 500], "size": 150, "style": "Bold", "fill": "#ffffff"}},
-  {"command": "layer.newText", "params": {"text": "Documents your agent can edit", "position": [960, 640], "size": 52, "style": "Medium", "fill": "#c7d2fe"}}
+  {"command": "layer.newText", "params": {"text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": "#ffffff"}},
+  {"command": "layer.newText", "params": {"text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": "#c7d2fe"}}
 ]}
 ```
 
@@ -486,7 +493,7 @@ and motion, by the new layers' ids:
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
   {"command": "effect.apply", "params": {"effect": "Gradient Ramp", "layers": [4],
-    "params": {"shape": 1, "start": [960, 430], "startColor": "#3a4566", "end": [2208, 430], "endColor": "#090c14"}}},
+    "params": {"shape": "radialRamp", "start": [960, 430], "startColor": "#3a4566", "end": [2208, 430], "endColor": "#090c14"}}},
   {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 60, "color": "#a5b4fc"}}},
   {"command": "layer.style.add", "params": {"style": "dropShadow", "layers": [66], "params": {"distance": 8, "size": 24, "opacity": 50}}},
   {"command": "layer.applyTextPreset", "params": {"layer": 27, "preset": "blurSlide", "start": 0.2}},
@@ -531,8 +538,8 @@ them in the next call:
 ```json
 motion_run {"path": "Promo.kmotion", "steps": [
   {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": 6, "background": "#0b0b10"}},
-  {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "size": 150, "fill": "#ffffff"}},
-  {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "size": 120, "fill": "#ffd34d"}}
+  {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "fontSize": 150, "fill": "#ffffff"}},
+  {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "fontSize": 120, "fill": "#ffd34d"}}
 ]}
 motion_run {"path": "Promo.kmotion", "steps": [
   {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": 0.2}},
@@ -648,9 +655,10 @@ structural operations refuse before execution unless their contracts have been v
 
 A `motion_run` answers `changes`, named by the same ids. A change inside a layer (a property's
 value, a keyframe added, moved or changed, an effect or a mask) is told as a change of the layer:
-`field` is the path in the object model (`props.children.2.children.7.value.v`), and `named` the
-same place in the words `prop.*` commands take (`transform/opacity.value.v`; the part before the
-first `.` is the property's `path`; `effects/#2/blurriness` for the second effect). One exception:
+`field` is the path in the object model (`props.children.2.children.7.value.value`: a property's
+`value` is `{kind, value}`), and `named` the same place in the words `prop.*` commands take
+(`transform/opacity.value.value`; the part before the first `.` is the property's `path`;
+`effects/#2/blurriness` for the second effect). One exception:
 in a shape layer where a group's display name is the match id of a sibling (a group renamed
 `rect` before two rectangles), `named` counts siblings by match id only and the commands also by
 display name, so check with `prop.get` before you write by such a path. A layer's own timing is

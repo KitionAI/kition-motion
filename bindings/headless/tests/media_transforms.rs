@@ -25,7 +25,7 @@ fn agent_runs_all_four_transforms_in_a_read_only_document() {
     let commands = kit.commands(Some(&id)).unwrap();
     for (cmd, p) in [
         ("media.transcode", json!({"file":"source.mp4","format":"mov"})),
-        ("media.trim", json!({"file":"source.mp4","from":0.1,"to":0.3})),
+        ("media.trim", json!({"file":"source.mp4","start":0.1,"end":0.3})),
         ("media.remux", json!({"file":"source.mp4","format":"mov"})),
         ("media.concat", json!({"files":["source.mp4","source.mp4"]})),
     ] {

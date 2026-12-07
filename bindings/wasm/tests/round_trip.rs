@@ -72,7 +72,7 @@ fn layers_and_their_settings_survive_save_and_reopen() {
     let rig = layer(&run(&mut doc, "layer.newNull", json!({})));
     run(&mut doc, "layer.rename", json!({ "layer": sky, "name": "Sky" }));
     run(&mut doc, "layer.rename", json!({ "layer": rig, "name": "Rig" }));
-    run(&mut doc, "layer.setBlendMode", json!({ "layers": [badge], "mode": "Screen" }));
+    run(&mut doc, "layer.setBlendMode", json!({ "layers": [badge], "mode": "screen" }));
     run(&mut doc, "layer.setParent", json!({ "layers": [title], "parent": rig }));
     run(&mut doc, "layer.timing", json!({ "layers": [badge], "in": 0.5, "out": 3.5 }));
     run(&mut doc, "prop.set", json!({ "layer": title, "path": "text/sourceText", "value": "Spring fair \u{6625}\u{5b63} \u{1f338}" }));
@@ -90,7 +90,7 @@ fn layers_and_their_settings_survive_save_and_reopen() {
 #[test]
 fn keyframes_eases_and_expressions_survive_save_and_reopen() {
     let mut doc = new_comp();
-    let title = layer(&run(&mut doc, "layer.newText", json!({ "text": "Kition", "position": [320, 180], "size": 40, "fill": "#ffffff" })));
+    let title = layer(&run(&mut doc, "layer.newText", json!({ "text": "Kition", "position": [320, 180], "fontSize": 40, "fill": "#ffffff" })));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 0, "value": 0 }));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 1, "value": 100 }));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": 0, "value": [320, 240] }));
@@ -121,7 +121,7 @@ fn effects_and_masks_survive_save_and_reopen() {
     run(&mut doc, "effect.apply", json!({ "layer": sky, "effect": "Fill" }));
     run(&mut doc, "prop.set", json!({ "layer": sky, "path": "effects/#1/blurriness", "value": 12 }));
     run(&mut doc, "effect.reorder", json!({ "layer": sky, "effect": "Fill", "index": 1 }));
-    run(&mut doc, "mask.new", json!({ "layer": sky, "vertices": [[100, 60], [540, 60], [540, 300], [100, 300]], "mode": "Subtract" }));
+    run(&mut doc, "mask.new", json!({ "layer": sky, "vertices": [[100, 60], [540, 60], [540, 300], [100, 300]], "mode": "subtract" }));
     run(&mut doc, "mask.setClosed", json!({ "layer": sky, "mask": 1 }));
     run(&mut doc, "prop.set", json!({ "layer": sky, "path": "masks/#1/feather", "value": [8, 8] }));
 

@@ -122,9 +122,9 @@ pub(crate) fn set_params(g: &mut PropGroup, params: &serde_json::Map<String, Val
             return Err(format!("{what} `{key}` is a group: set what is in it by path with prop.set"));
         };
         let mut value = pr
-            .value
-            .coerce_json(&crate::assets::input_for(&pr.value, v))
-            .ok_or_else(|| format!("{what} `{key}`: can't use {v} for a {} property", pr.value.kind_name()))?;
+            .ui
+            .value_from_input(&pr.value, &crate::assets::input_for(&pr.value, v))
+            .ok_or_else(|| format!("{what} `{key}`: {}", super::prop::cant_use(v, pr, &pr.value)))?;
         if let KV::Scalar(x) = value {
             value = KV::Scalar(pr.ui.keep_in_range(x));
         }
@@ -541,7 +541,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
         })
         .map(|e| {
             json!({"id": e.id, "name": e.name, "category": e.category, "gpu": e.gpu, "float": e.float, "params": e.params.iter().map(|p| {
-                let mut out = json!({"id": p.id, "name": p.name, "type": p.default.kind_name(), "default": p.default.to_json()});
+                let mut out = json!({"id": p.id, "name": p.name, "kind": p.default.kind_name(), "default": p.ui.read_value(&p.default)});
                 if matches!(p.ui, kition_motion_project::ParamUi::Point) {
                     match frame {
                         Some(size) => {
@@ -553,8 +553,9 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 match &p.ui {
                     kition_motion_project::ParamUi::Popup { options } => {
-                        // Engine/MCP popup values are zero-based; JSX exposes one-based values.
-                        out["options"] = json!(options.iter().enumerate().map(|(value, label)| json!({"value": value, "label": label})).collect::<Vec<_>>());
+                        // Each option's value is the word a project stores and `prop.set` takes.
+                        let words = p.ui.option_words().unwrap_or_default();
+                        out["options"] = json!(options.iter().zip(words).map(|(label, value)| json!({"value": value, "label": label})).collect::<Vec<_>>());
                     }
                     kition_motion_project::ParamUi::Slider { min, max, slider_min, slider_max, decimals } => {
                         out["min"] = json!(min);
@@ -678,20 +679,20 @@ mod list_metadata_tests {
         let menus = s.execute("effect.list", json!({"filter": "ec.control.dropdown"})).unwrap();
         assert_eq!(menus.as_array().map(Vec::len), Some(1));
         let menu = &menus[0]["params"][0];
-        assert_eq!(menu["type"], "enum");
-        assert_eq!(menu["default"], 0);
+        assert_eq!(menu["kind"], "enum");
+        assert_eq!(menu["default"], "item1");
         assert_eq!(
             menu["options"],
             json!([
-                {"value": 0, "label": "Item 1"},
-                {"value": 1, "label": "Item 2"},
-                {"value": 2, "label": "Item 3"}
+                {"value": "item1", "label": "Item 1"},
+                {"value": "item2", "label": "Item 2"},
+                {"value": "item3", "label": "Item 3"}
             ])
         );
         let sliders = s.execute("effect.list", json!({"filter": "ec.control.slider"})).unwrap();
         assert_eq!(sliders.as_array().map(Vec::len), Some(1));
         let slider = &sliders[0]["params"][0];
-        assert_eq!(slider["type"], "scalar");
+        assert_eq!(slider["kind"], "scalar");
         assert_eq!(slider["min"], -1_000_000.0);
         assert_eq!(slider["max"], 1_000_000.0);
         assert_eq!(slider["sliderMin"], 0.0);

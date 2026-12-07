@@ -176,7 +176,7 @@ fn interpret_proxy_settings_apply_to_the_proxy() {
     let mut s = session();
     let full = import(&mut s, "/m/red16.png");
     s.execute("file.setProxy", json!({"item": full.0, "path": "/m/half.png"})).unwrap();
-    s.execute("file.interpretProxy", json!({"item": full.0, "alpha": "ignore", "invertAlpha": true})).unwrap();
+    s.execute("file.interpretProxy", json!({"item": full.0, "alphaChannel": "ignore", "invertAlpha": true})).unwrap();
     let px = s.project.item(full).unwrap().proxy.clone().unwrap();
     assert_eq!(px.footage.alpha, AlphaMode::Ignore);
     assert!(px.footage.invert_alpha);
@@ -199,17 +199,17 @@ fn separate_fields_make_frames_from_fields() {
     let o = RenderOpts::default();
     // Progressive: alternating rows.
     assert!(red(px(&s, c, 0.0, o, 1, 0)) && blue(px(&s, c, 0.0, o, 1, 1)));
-    s.execute("file.interpretFootage", json!({"item": mov.0, "fields": "upper"})).unwrap();
+    s.execute("file.interpretFootage", json!({"item": mov.0, "fields": "upperFirst"})).unwrap();
     // Field 1 (upper = even rows, red) then field 2 (odd rows, blue), each 1/20 s.
     for y in 0..3 {
         assert!(red(px(&s, c, 0.0, o, 1, y)), "upper field at row {y}");
         assert!(blue(px(&s, c, 0.05, o, 1, y + 1)), "lower field at row {}", y + 1);
     }
-    s.execute("file.interpretFootage", json!({"item": mov.0, "fields": "lower"})).unwrap();
+    s.execute("file.interpretFootage", json!({"item": mov.0, "fields": "lowerFirst"})).unwrap();
     assert!(blue(px(&s, c, 0.0, o, 1, 2)));
     assert!(red(px(&s, c, 0.05, o, 1, 1)));
     let r = s.execute("file.interpretFootage", json!({"item": mov.0, "fields": "off"})).unwrap();
-    assert_eq!(r["items"][0]["fields"], "Off");
+    assert_eq!(r["items"][0]["fields"], "off");
 }
 
 /// Non-square pixels: a 10×10 footage with pixel aspect 2 covers 20×10 comp pixels.
@@ -245,7 +245,7 @@ fn guess_alpha_invert_and_linear_light() {
         ItemKind::Footage(f) => f.clone(),
         _ => panic!("not footage"),
     };
-    s.execute("file.interpretFootage", json!({"items": [b.0, w.0, h.0], "alpha": "guess"})).unwrap();
+    s.execute("file.interpretFootage", json!({"items": [b.0, w.0, h.0], "alphaChannel": "guess"})).unwrap();
     assert_eq!(foot(&s, b).alpha, AlphaMode::Premultiplied);
     assert_eq!(foot(&s, b).premul_color, [0.0; 3]);
     assert_eq!(foot(&s, w).alpha, AlphaMode::Premultiplied);
@@ -254,10 +254,10 @@ fn guess_alpha_invert_and_linear_light() {
     // the guess is consistent with the pixels.
     assert!(matches!(foot(&s, h).alpha, AlphaMode::Straight | AlphaMode::Premultiplied));
     // An explicit matte colour.
-    s.execute("file.interpretFootage", json!({"item": b.0, "alpha": "premultiplied", "matteColor": "#808080"})).unwrap();
+    s.execute("file.interpretFootage", json!({"item": b.0, "alphaChannel": "premultiplied", "matteColor": "#808080"})).unwrap();
     assert!((foot(&s, b).premul_color[0] - 128.0 / 255.0).abs() < 1e-3);
     // Invert Alpha: 25 % → 75 %.
-    s.execute("file.interpretFootage", json!({"item": h.0, "alpha": "straight", "invertAlpha": true})).unwrap();
+    s.execute("file.interpretFootage", json!({"item": h.0, "alphaChannel": "straight", "invertAlpha": true})).unwrap();
     s.execute("comp.new", json!({"name": "C", "width": 4, "height": 4, "frameRate": 10, "duration": 1})).unwrap();
     let c = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"item": h.0})).unwrap();

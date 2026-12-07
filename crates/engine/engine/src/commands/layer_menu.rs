@@ -397,8 +397,7 @@ fn mask_set(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn mask_shape(s: &mut Session, p: &Value) -> Result<Value> {
-    let r = p.get("rect").and_then(Value::as_array).filter(|a| a.len() == 4).map(|a| [0, 1, 2, 3].map(|i| a[i].as_f64().unwrap_or(0.0)));
-    let r = r.ok_or_else(|| bad("layer.mask.shape", "missing `rect` [left, top, width, height] (layer px)"))?;
+    let r = super::frame_p(p, "layer.mask.shape")?.ok_or_else(|| bad("layer.mask.shape", "missing `frame` {x, y, width, height} (layer px)"))?;
     let ellipse = str_p(p, "shape") == Some("ellipse");
     edit_masks(s, p, "Mask Shape", |g, _, lt| {
         let (cx, cy) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
@@ -478,8 +477,8 @@ fn mask_remove_all(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn mask_mode(s: &mut Session, p: &Value) -> Result<Value> {
     let m = str_p(p, "mode")
-        .and_then(MaskMode::from_name)
-        .ok_or_else(|| bad("layer.mask.mode", "mode: None|Add|Subtract|Intersect|Lighten|Darken|Difference"))?;
+        .and_then(MaskMode::from_word)
+        .ok_or_else(|| bad("layer.mask.mode", "`mode`: none|add|subtract|intersect|lighten|darken|difference"))?;
     edit_masks(s, p, "Mask Mode", |g, _, _| {
         if let Some((mode, ..)) = mask_kind(g) {
             *mode = m;
@@ -826,7 +825,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Mask Shape...",
             ["Layer", "Mask"],
             Some("Cmd+Shift+M"),
-            "{layer?, mask?, rect: [x, y, w, h], shape?: rect|ellipse}",
+            "{layer?, mask?, frame: {x, y, width, height}, shape?: rect|ellipse}",
             has_masks,
             mask_shape
         ),
@@ -839,7 +838,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Mask Mode",
             [],
             None,
-            "{layer?, mask?, mode: None|Add|Subtract|Intersect|Lighten|Darken|Difference}",
+            "{layer?, mask?, mode: none|add|subtract|intersect|lighten|darken|difference}",
             has_masks,
             mask_mode
         ),

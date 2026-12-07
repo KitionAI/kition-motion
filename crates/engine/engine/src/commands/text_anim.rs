@@ -457,7 +457,7 @@ fn font_axes(s: &mut Session, p: &Value) -> Result<Value> {
     let axes = kition_motion_text::variable::font_axes(face);
     let list =
         || json!(axes.iter().map(|a| json!({"tag": a.tag, "name": a.name, "min": a.min, "default": a.default, "max": a.max})).collect::<Vec<_>>());
-    let Some(want) = str_p(p, "axis") else { return Ok(json!({"font": doc.font, "axes": list()})) };
+    let Some(want) = str_p(p, "axis") else { return Ok(json!({"fontFamily": doc.font, "axes": list()})) };
     if axes.is_empty() {
         return Err(bad(C, format!("{} {} has no variation axes (not a variable font)", doc.font, doc.style)));
     }

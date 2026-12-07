@@ -485,7 +485,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             )?;
             let o = orientation_for_axes(vr_to_comp(r), vr_to_comp([-u[0], -u[1], -u[2]]), vr_to_comp(fw));
             let cam = id_of(
-                &s.execute("layer.newCamera", json!({"comp": fc, "name": format!("{fname} Camera"), "angleOfView": 90.0, "type": "oneNode"}))?,
+                &s.execute("layer.newCamera", json!({"comp": fc, "name": format!("{fname} Camera"), "angleOfView": 90.0, "kind": "oneNode"}))?,
                 "layer",
             )?;
             s.execute("prop.set", json!({"comp": fc, "layer": cam, "path": "transform/position", "value": center}))?;

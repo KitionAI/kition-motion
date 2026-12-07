@@ -878,8 +878,8 @@ __TextStyle.prototype = {
     }
     return t;
   },
-  get font() { return this.__get('font'); },
-  get fontSize() { return this.__get('size'); },
+  get font() { return this.__get('fontFamily'); },
+  get fontSize() { return this.__get('fontSize'); },
   get isFauxBold() { return this.__get('fauxBold'); },
   get isFauxItalic() { return this.__get('fauxItalic'); },
   get isAllCaps() { return this.__get('allCaps'); },
@@ -913,8 +913,8 @@ __TextStyle.prototype = {
   get isHangingRoman() { return this.__get('hangingPunctuation', true); },
   setText: __styleSetter('text', function (v) { return String(v); }),
   replaceText: __styleSetter('text', function (v) { return String(v); }),
-  setFont: __styleSetter('font', function (v) { return String(v); }),
-  setFontSize: __styleSetter('size'),
+  setFont: __styleSetter('fontFamily', function (v) { return String(v); }),
+  setFontSize: __styleSetter('fontSize'),
   setFauxBold: __styleSetter('fauxBold', Boolean),
   setFauxItalic: __styleSetter('fauxItalic', Boolean),
   setAllCaps: __styleSetter('allCaps', Boolean),

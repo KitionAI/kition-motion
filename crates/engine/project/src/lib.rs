@@ -566,6 +566,21 @@ impl LayerSource {
             _ => None,
         }
     }
+    /// The source's kind, as a project stores it (`footage`, `comp`, `text`).
+    pub fn kind_word(&self) -> &'static str {
+        match self {
+            LayerSource::Footage { .. } => "footage",
+            LayerSource::Comp { .. } => "comp",
+            LayerSource::Solid { .. } => "solid",
+            LayerSource::Text => "text",
+            LayerSource::Shape => "shape",
+            LayerSource::Null => "null",
+            LayerSource::Camera => "camera",
+            LayerSource::Light { .. } => "light",
+            LayerSource::Model { .. } => "model",
+            LayerSource::Primitive { .. } => "primitive",
+        }
+    }
     pub fn type_name(&self) -> &'static str {
         match self {
             LayerSource::Footage { .. } => "Footage",
@@ -802,6 +817,19 @@ pub enum MatteKind {
 
 impl MatteKind {
     pub const ALL: [MatteKind; 4] = [MatteKind::Alpha, MatteKind::AlphaInverted, MatteKind::Luma, MatteKind::LumaInverted];
+    /// The kind's word, as a project stores it and commands take and answer it.
+    pub fn word(self) -> &'static str {
+        match self {
+            MatteKind::Alpha => "alpha",
+            MatteKind::AlphaInverted => "alphaInverted",
+            MatteKind::Luma => "luma",
+            MatteKind::LumaInverted => "lumaInverted",
+        }
+    }
+    /// The kind a word names, exactly as [`MatteKind::word`] spells it.
+    pub fn from_word(word: &str) -> Option<MatteKind> {
+        MatteKind::ALL.into_iter().find(|k| k.word() == word)
+    }
     pub fn label(self) -> &'static str {
         match self {
             MatteKind::Alpha => "Alpha Matte",
@@ -993,6 +1021,7 @@ pub struct Footage {
     pub duration: Tick,
     pub has_video: bool,
     pub has_audio: bool,
+    #[serde(rename = "alphaChannel")]
     pub alpha: AlphaMode,
     #[serde(default)]
     pub premul_color: [f32; 3],
@@ -1191,6 +1220,23 @@ pub struct Item {
 }
 
 impl Item {
+    /// The item's kind as reads answer it: `folder`, `comp`, `solid`, or a footage item's kind
+    /// as its data stores it (`video`, `still`, `sequence`, `audio`, `model`, `data`).
+    pub fn kind_word(&self) -> &'static str {
+        match &self.kind {
+            ItemKind::Folder => "folder",
+            ItemKind::Comp(_) => "comp",
+            ItemKind::Footage(f) => match f.kind {
+                FootageKind::Video => "video",
+                FootageKind::Still => "still",
+                FootageKind::Sequence => "sequence",
+                FootageKind::Audio => "audio",
+                FootageKind::Model => "model",
+                FootageKind::Data => "data",
+            },
+            ItemKind::Solid(_) => "solid",
+        }
+    }
     pub fn type_name(&self) -> &'static str {
         match &self.kind {
             ItemKind::Folder => "Folder",

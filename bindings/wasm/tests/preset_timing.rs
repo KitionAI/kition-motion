@@ -20,11 +20,11 @@ fn key_times(doc: &mut MotionDocument, layer: &Value, path: &str) -> Vec<f64> {
 #[test]
 fn text_presets_start_at_start_and_take_frames() {
     let mut doc = MotionDocument::create("titles.kmotion", 1280, 720).unwrap();
-    let head = run(&mut doc, "layer.newText", json!({ "text": "Hello there", "position": [640, 360], "size": 72 }))["layer"].clone();
+    let head = run(&mut doc, "layer.newText", json!({ "text": "Hello there", "position": [640, 360], "fontSize": 72 }))["layer"].clone();
     run(&mut doc, "layer.applyTextPreset", json!({ "layer": head, "preset": "trackingIn", "start": 2.0 }));
     let tracking = key_times(&mut doc, &head, "text/animators/#1/properties/tracking");
     assert!((tracking[0] - 2.0).abs() < 1e-6, "tracking keys start at 2 s: {tracking:?}");
-    let line = run(&mut doc, "layer.newText", json!({ "text": "Typing", "position": [640, 500], "size": 48 }))["layer"].clone();
+    let line = run(&mut doc, "layer.newText", json!({ "text": "Typing", "position": [640, 500], "fontSize": 48 }))["layer"].clone();
     // 3 frames a character, six characters: 18 frames from 1 s.
     run(&mut doc, "layer.applyTextPreset", json!({ "layer": line, "preset": "typewriter", "start": 1.0, "frames": 3 }));
     let typed = key_times(&mut doc, &line, "text/animators/#1/selectors/#1/start");

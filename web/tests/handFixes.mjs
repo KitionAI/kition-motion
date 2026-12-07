@@ -100,9 +100,9 @@ try {
   const unlit = await h.rgb(...centre)
   await kit.getByTestId('motion-new-layer').click()
   await kit.getByTestId('motion-new-light').click()
-  await until(async () => (await h.layers()).some((layer) => layer.type === 'Light'))
-  const light = (await h.layers()).find((layer) => layer.type === 'Light')
-  step('a new light is named 灯光 1 and is a point light', light.name === '灯光 1' && (await tree(light.id))?.lightKind === 'Point', `${light.name} ${(await tree(light.id))?.lightKind}`)
+  await until(async () => (await h.layers()).some((layer) => layer.kind === 'light'))
+  const light = (await h.layers()).find((layer) => layer.kind === 'light')
+  step('a new light is named 灯光 1 and is a point light', light.name === '灯光 1' && (await tree(light.id))?.lightKind === 'point', `${light.name} ${(await tree(light.id))?.lightKind}`)
   await page.waitForTimeout(800)
   const lit = await h.rgb(...centre)
   const sum = (rgb) => rgb[0] + rgb[1] + rgb[2]
@@ -110,10 +110,10 @@ try {
   await pick(light.id)
   const type = kit.getByTestId('motion-light-type')
   await type.waitFor({ timeout: 5000 })
-  step('the light’s panel has its type, with no blending mode, effects or layer styles', (await type.inputValue()) === 'Point' && (await kit.getByTestId('motion-blend-mode').count()) === 0 && (await kit.getByTestId('motion-section-layerStyles').count()) === 0)
-  await type.selectOption('Spot')
-  await until(async () => (await tree(light.id))?.lightKind === 'Spot')
-  step('Light Type ▸ 聚光 makes it a spot light', (await tree(light.id))?.lightKind === 'Spot')
+  step('the light’s panel has its type, with no blending mode, effects or layer styles', (await type.inputValue()) === 'point' && (await kit.getByTestId('motion-blend-mode').count()) === 0 && (await kit.getByTestId('motion-section-layerStyles').count()) === 0)
+  await type.selectOption('spot')
+  await until(async () => (await tree(light.id))?.lightKind === 'spot')
+  step('Light Type ▸ 聚光 makes it a spot light', (await tree(light.id))?.lightKind === 'spot')
 
   // 4. A 3D view other than the camera's leaves the 2D layers out; Alt+Shift+1 picks Front.
   const corner = [20, 20]
@@ -151,7 +151,7 @@ try {
   step('a group’s name over its quick settings reads in Chinese', !/Rectangle/.test(groupName), groupName)
 
   // 6. A property added to a text animator takes the focus; the next step is said.
-  const text = (await h.layers()).find((layer) => layer.type === 'Text').id
+  const text = (await h.layers()).find((layer) => layer.kind === 'text').id
   await pick(text)
   await kit.getByTestId('motion-text-animate').click()
   await kit.getByTestId('motion-text-animate-position').click()

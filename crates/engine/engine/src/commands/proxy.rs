@@ -123,7 +123,7 @@ fn interpret_proxy(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .map(|i| {
             let px = s.project.item(*i).and_then(|x| x.proxy.as_ref());
-            match (p.get("alpha").and_then(Value::as_str) == Some("guess") || b_p(p, "guessAlpha") == Some(true), px) {
+            match (p.get("alphaChannel").and_then(Value::as_str) == Some("guess") || b_p(p, "guessAlpha") == Some(true), px) {
                 (true, Some(px)) => super::file_more::guess_alpha(s, *i, &px.footage),
                 _ => None,
             }
@@ -231,7 +231,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Proxy...",
             ["File", "Interpret Footage"],
             None,
-            "{items?|item?, alpha?, matteColor?, invertAlpha?, frameRate?, loop?, pixelAspect?, fields?, colorProfile?, linearLight?}",
+            "{items?|item?, alphaChannel?: straight|premultiplied|ignore|guess, matteColor?, invertAlpha?, frameRate?, loop?, pixelAspect?, fields?, colorProfile?, linearLight?}",
             has_proxy,
             interpret_proxy
         ),

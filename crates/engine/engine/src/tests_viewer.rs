@@ -266,7 +266,7 @@ fn guides_move_and_remove_with_undo() {
 fn region_of_interest_renders_and_crops() {
     let mut s = comp();
     s.execute("layer.newSolid", json!({"color": "#ff8000", "width": 200, "height": 100})).unwrap();
-    s.execute("view.setRegionOfInterest", json!({"rect": [200, 100, 240, 160]})).unwrap();
+    s.execute("view.setRegionOfInterest", json!({"frame": {"x": 200, "y": 100, "width": 240, "height": 160}})).unwrap();
     let cid = s.active_comp_id().unwrap();
     let full = s.render(cid, Tick::ZERO, Default::default());
     let roi = s.render(cid, Tick::ZERO, kition_motion_render::RenderOpts { roi: s.state.region_of_interest, ..Default::default() });
@@ -431,7 +431,7 @@ fn masks_of_every_shape_tool_kind() {
     let mut s = comp();
     let sol = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
     for (kind, n) in [("rect", 4), ("ellipse", 4), ("rounded", 8), ("polygon", 6), ("star", 10)] {
-        let m = s.execute("layer.addMask", json!({"layer": sol, "shape": kind, "rect": [100, 100, 80, 80]})).unwrap()["mask"].as_u64().unwrap();
+        let m = s.execute("layer.addMask", json!({"layer": sol, "shape": kind, "frame": {"x": 100, "y": 100, "width": 80, "height": 80}})).unwrap()["mask"].as_u64().unwrap();
         let path = layer(&s, sol).props.find_group(m).unwrap().get("path").unwrap().value.as_path().unwrap().clone();
         assert!(path.closed, "{kind}");
         assert!(if kind == "rounded" { path.vertices.len() >= n } else { path.vertices.len() == n }, "{kind}: {}", path.vertices.len());

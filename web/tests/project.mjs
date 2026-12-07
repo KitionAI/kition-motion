@@ -60,7 +60,7 @@ try {
   // 1. New Folder from the panel's header: named for renaming at once; Enter keeps the name typed.
   const was = await h.items()
   const before = was.length
-  const isNew = (each) => each.type === 'Folder' && !was.some((old) => old.id === each.id)
+  const isNew = (each) => each.kind === 'folder' && !was.some((old) => old.id === each.id)
   await kit.getByTestId('motion-project-new-folder').click()
   await h.until(async () => (await h.items()).some(isNew))
   const folder = (await h.items()).find(isNew)
@@ -161,12 +161,12 @@ try {
   await kit.getByTestId('motion-interpret-dialog-ok').click()
   await h.until(async () => (await item(green))?.footage?.loop === 3)
   const interpreted = (await item(green))?.footage
-  step('it loops three times, read as premultiplied', interpreted?.loop === 3 && interpreted?.alpha === 'premultiplied', JSON.stringify(interpreted))
+  step('it loops three times, read as premultiplied', interpreted?.loop === 3 && interpreted?.alphaChannel === 'premultiplied', JSON.stringify(interpreted))
   await h.until(async () => (await kit.getByTestId('motion-project-info').textContent()).includes('3 次'))
   step('the details show the loop', (await kit.getByTestId('motion-project-info').textContent()).includes('3 次'))
   await h.undo()
   await h.until(async () => (await item(green))?.footage?.loop === 1)
-  step('undo interprets it as before', (await item(green))?.footage?.loop === 1 && (await item(green))?.footage?.alpha === original?.alpha, JSON.stringify((await item(green))?.footage))
+  step('undo interprets it as before', (await item(green))?.footage?.loop === 1 && (await item(green))?.footage?.alphaChannel === original?.alphaChannel, JSON.stringify((await item(green))?.footage))
 
   // 7. Replace Footage: the host's picker; the layer keeps its place, now showing the new file.
   // The development host's picker answers the first picture in the workspace: only blue.png is there while it picks.
@@ -197,7 +197,7 @@ try {
   await h.until(async () => (await item(green))?.parent == null)
 
   // 9. New Composition from Selection: one composition holding both pictures; undo.
-  const comps = async () => (await h.items()).filter((each) => each.type === 'Composition').length
+  const comps = async () => (await h.items()).filter((each) => each.kind === 'comp').length
   const compsBefore = await comps()
   const active = (await h.details()).comp.id
   await row(green).click()

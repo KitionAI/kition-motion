@@ -15,8 +15,8 @@ use crate::{ExportJob, Result, Session, query};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!("media.transcode", "Transcode Media", "{file: path, format: mp4|webm|mov|wav, from?: seconds, to?: seconds}", transcode),
-        query!("media.trim", "Trim Media", "{file: path, from: seconds, to: seconds, format?: mp4|webm|mov|wav}", trim),
+        query!("media.transcode", "Transcode Media", "{file: path, format: mp4|webm|mov|wav, start?: seconds, end?: seconds}", transcode),
+        query!("media.trim", "Trim Media", "{file: path, start: seconds, end: seconds, format?: mp4|webm|mov|wav}", trim),
         query!("media.concat", "Concatenate Media", "{files: [path], format?: mp4|webm|mov|wav}", concat),
         query!("media.remux", "Remux Media", "{file: path, format: mp4|mov}", remux),
     ]
@@ -76,10 +76,10 @@ fn clip(s: &Session, cmd: &str, path: &str, p: &Value) -> Result<Clip> {
     let importer = s.importer.as_ref().ok_or_else(|| bad(cmd, "media import unavailable"))?;
     let footage = importer.probe(path).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
     let required = cmd == "media.trim";
-    let from = seconds(cmd, p, "from", (!required).then_some(Tick::ZERO))?;
-    let to = seconds(cmd, p, "to", (!required).then_some(footage.duration))?;
+    let from = seconds(cmd, p, "start", (!required).then_some(Tick::ZERO))?;
+    let to = seconds(cmd, p, "end", (!required).then_some(footage.duration))?;
     if from >= to || to > footage.duration {
-        return Err(bad(cmd, format!("{path}: require 0 <= from < to <= {} seconds", footage.duration.seconds())));
+        return Err(bad(cmd, format!("{path}: require 0 <= start < end <= {} seconds", footage.duration.seconds())));
     }
     Ok(Clip { footage, from, to })
 }

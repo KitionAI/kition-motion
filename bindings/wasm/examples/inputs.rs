@@ -74,7 +74,7 @@ pub fn promo() -> Result<Vec<u8>, String> {
     let mut doc = MotionDocument::create("promo.kmotion", 320, 180)?;
     run(&mut doc, "comp.settings", json!({ "name": "Intro", "duration": 4 }))?;
     let background = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Background", "color": "#141b2d" }))?)?;
-    let title = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Title", "size": 32 }))?)?;
+    let title = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Title", "fontSize": 32 }))?)?;
     run(&mut doc, "layer.timing", json!({ "layers": [title], "start": 1, "out": 4 }))?;
     let outro = run(&mut doc, "comp.new", json!({ "name": "Outro", "width": 320, "height": 180, "frameRate": 30, "duration": 3, "open": true }))?;
     let outro = outro["comp"].as_u64().ok_or(format!("no composition in {outro}"))?;

@@ -134,6 +134,20 @@ impl BlendMode {
         }
     }
 
+    /// The mode's word, as a project stores it and commands take and answer it (`colorBurn`).
+    pub fn word(self) -> String {
+        let label = self.label();
+        let mut parts = label.split(' ');
+        let mut out = parts.next().unwrap_or_default().to_ascii_lowercase();
+        out.extend(parts);
+        out
+    }
+
+    /// The mode a word names, exactly as [`BlendMode::word`] spells it.
+    pub fn from_word(s: &str) -> Option<BlendMode> {
+        BlendMode::ALL.into_iter().find(|m| m.word() == s)
+    }
+
     pub fn from_name(s: &str) -> Option<BlendMode> {
         let k: String = s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_ascii_lowercase();
         BlendMode::ALL.into_iter().find(|m| m.label().chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_ascii_lowercase() == k)
@@ -535,5 +549,10 @@ mod tests {
             assert_eq!(BlendMode::from_name(m.label()), Some(m));
         }
         assert_eq!(BlendMode::from_name("soft-light"), Some(BlendMode::SoftLight));
+        for m in BlendMode::ALL {
+            assert_eq!(serde_json::to_value(m).unwrap(), serde_json::json!(m.word()));
+            assert_eq!(BlendMode::from_word(&m.word()), Some(m));
+        }
+        assert_eq!(BlendMode::from_word("Color Burn"), None);
     }
 }

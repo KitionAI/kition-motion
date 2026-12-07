@@ -1,12 +1,12 @@
 import type { MotionLayer } from '../motion'
 
-/** A group or a property of `layer.tree`: groups have `children`, properties a `type` and a `value`. */
+/** A group or a property of `layer.tree`: groups have `children`, properties a `kind` and a `value`. */
 export type TreeNode = {
   name: string
   path: string
   uid?: number
   match?: string
-  type?: string
+  kind?: string
   value?: unknown
   keys?: Array<{ time: number }>
   children?: TreeNode[]
@@ -29,9 +29,9 @@ export type TreeNode = {
 
 /** A text layer's character and paragraph settings, as `layer.tree` reports them on its Source Text. */
 export type TextStyle = {
-  family: string
+  fontFamily: string
   style: string
-  size: number
+  fontSize: number
   fill: number[]
   stroke: number[]
   strokeWidth: number
@@ -128,8 +128,8 @@ export function propertyRows(root: TreeNode, layer: MotionLayer, twirl: Twirl, t
 
 /** The numbers of a property the timeline edits: a 2D layer shows x and y of a 3D value. */
 export function editableNumbers(node: TreeNode, layer: MotionLayer): number[] | null {
-  if (node.type === 'scalar' && typeof node.value === 'number') return [node.value]
-  if ((node.type === 'vec2' || node.type === 'vec3') && Array.isArray(node.value) && node.value.every((part) => typeof part === 'number')) {
+  if (node.kind === 'scalar' && typeof node.value === 'number') return [node.value]
+  if ((node.kind === 'vec2' || node.kind === 'vec3') && Array.isArray(node.value) && node.value.every((part) => typeof part === 'number')) {
     const parts = node.value as number[]
     return isThreeD(layer) ? parts : parts.slice(0, 2)
   }

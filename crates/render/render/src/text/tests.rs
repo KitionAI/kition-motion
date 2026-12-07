@@ -280,7 +280,7 @@ fn path_text_follows_a_mask() {
     let mut l = text_layer(&mut p, &comp, doc("PATH", 30.0));
     // A vertical path going down at x = 100.
     mask(&mut p, &mut l, &[[100.0, 20.0], [100.0, 380.0]], false);
-    set(&mut l, "text/pathOptions/path", Value::Enum(1));
+    set(&mut l, "text/pathOptions/path", Value::Scalar(1.0));
     set(&mut l, "text/pathOptions/firstMargin", Value::Scalar(40.0));
     p.comp_mut(cid).unwrap().layers.push(l);
     let g = glyph_paths(&ctx(&p, cid, 0.0), &p.comp(cid).unwrap().layers[0]);
@@ -481,7 +481,7 @@ fn caret_follows_animators_and_path_text() {
     let (mut p, cid, comp) = setup(400, 400);
     let mut l = text_layer(&mut p, &comp, doc("PATH", 30.0));
     mask(&mut p, &mut l, &[[100.0, 20.0], [100.0, 380.0]], false);
-    set(&mut l, "text/pathOptions/path", Value::Enum(1));
+    set(&mut l, "text/pathOptions/path", Value::Scalar(1.0));
     p.comp_mut(cid).unwrap().layers.push(l);
     let c = ctx(&p, cid, 0.0);
     let ly = &p.comp(cid).unwrap().layers[0];

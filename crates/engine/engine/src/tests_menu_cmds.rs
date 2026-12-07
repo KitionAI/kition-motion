@@ -162,7 +162,7 @@ fn separated_position_follows_canvas_resize_and_crop() {
     assert_eq!(opaque_bounds(&combined, Tick::ZERO), opaque_bounds(&separated, Tick::ZERO));
 
     let (mut separated, b) = square(true);
-    separated.execute("view.setRegionOfInterest", json!({"rect": [10, 20, 70, 70]})).unwrap();
+    separated.execute("view.setRegionOfInterest", json!({"frame": {"x": 10, "y": 20, "width": 70, "height": 70}})).unwrap();
     separated.execute("comp.cropToRegionOfInterest", json!({})).unwrap();
     placed(&separated, b, 0.0, 30.0, 30.0);
     assert_eq!(opaque_bounds(&separated, Tick::ZERO), (70, 70, 25, 25, 34, 34, 100));
@@ -191,7 +191,7 @@ fn separated_position_follows_canvas_resize_and_crop() {
     separated.execute("prop.addKey", json!({"layer": b, "path": "transform/position", "time": 0, "value": [40, 50]})).unwrap();
     separated.execute("prop.addKey", json!({"layer": b, "path": "transform/position", "time": 1, "value": [60, 50]})).unwrap();
     separated.execute("prop.separateDimensions", json!({"layer": b, "value": true})).unwrap();
-    separated.execute("view.setRegionOfInterest", json!({"rect": [10, 20, 70, 70]})).unwrap();
+    separated.execute("view.setRegionOfInterest", json!({"frame": {"x": 10, "y": 20, "width": 70, "height": 70}})).unwrap();
     separated.execute("comp.cropToRegionOfInterest", json!({})).unwrap();
     placed(&separated, b, 0.0, 30.0, 30.0);
     placed(&separated, b, 1.0, 50.0, 30.0);
@@ -265,7 +265,7 @@ fn mask_menu_on_existing_masks() {
     s.execute("layer.mask.set", json!({"field": "opacity", "value": 40})).unwrap();
     assert!(masks(&s).iter().all(|m| m.get("opacity").unwrap().value.as_f64() == 40.0));
     s.execute("layer.mask.invert", json!({"mask": 2})).unwrap();
-    s.execute("layer.mask.mode", json!({"mode": "Subtract", "mask": 2})).unwrap();
+    s.execute("layer.mask.mode", json!({"mode": "subtract", "mask": 2})).unwrap();
     s.execute("layer.mask.lock", json!({"mask": 1})).unwrap();
     let kinds: Vec<_> = masks(&s).iter().map(|m| m.kind.clone()).collect();
     assert!(matches!(kinds[1], kition_motion_project::GroupKind::Mask { inverted: true, mode: kition_motion_project::MaskMode::Subtract, .. }));
@@ -276,7 +276,7 @@ fn mask_menu_on_existing_masks() {
     assert!(matches!(masks(&s)[1].kind, kition_motion_project::GroupKind::Mask { locked: true, .. }));
     s.execute("layer.mask.reset", json!({"mask": 1})).unwrap();
     assert_eq!(masks(&s)[0].get("opacity").unwrap().value.as_f64(), 100.0);
-    s.execute("layer.mask.shape", json!({"mask": 1, "rect": [10, 10, 50, 40], "shape": "ellipse"})).unwrap();
+    s.execute("layer.mask.shape", json!({"mask": 1, "frame": {"x": 10, "y": 10, "width": 50, "height": 40}, "shape": "ellipse"})).unwrap();
     s.execute("layer.mask.remove", json!({"mask": 2})).unwrap();
     assert_eq!(masks(&s).len(), 1);
     s.execute("layer.mask.removeAll", json!({})).unwrap();
@@ -666,7 +666,7 @@ fn file_menu_project_ops() {
     assert!(s.execute("file.findMissing", json!({"what": "fonts"})).is_ok());
     // Interpretation.
     s.state.project_selection = vec![kition_motion_project::ItemId(p1)];
-    s.execute("file.interpretFootage", json!({"frameRate": 24, "alpha": "premultiplied", "loop": 3})).unwrap();
+    s.execute("file.interpretFootage", json!({"frameRate": 24, "alphaChannel": "premultiplied", "loop": 3})).unwrap();
     s.execute("file.rememberInterpretation", json!({})).unwrap();
     s.state.project_selection = vec![kition_motion_project::ItemId(p2)];
     s.execute("file.applyInterpretation", json!({})).unwrap();
@@ -735,7 +735,7 @@ fn crop_comp_and_save_frame() {
     let a = solid(&mut s, "#ff0000");
     // ROI crop moves layers so nothing shifts on screen.
     assert!(!s.is_enabled("comp.cropToRegionOfInterest"));
-    s.execute("view.setRegionOfInterest", json!({"rect": [100, 50, 200, 100]})).unwrap();
+    s.execute("view.setRegionOfInterest", json!({"frame": {"x": 100, "y": 50, "width": 200, "height": 100}})).unwrap();
     s.execute("comp.cropToRegionOfInterest", json!({})).unwrap();
     let c = s.active_comp().unwrap();
     assert_eq!((c.width, c.height), (200, 100));

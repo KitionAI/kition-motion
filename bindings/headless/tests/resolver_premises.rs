@@ -194,7 +194,7 @@ async fn a_layer_control_value_holds_its_referenced_layer() {
         let f = Fixture::new(2);
         let (info, _, _) = f.inspect().await;
         let layers = layer_ids(&info);
-        f.ok("run", json!({"steps": [{"command": "layer.newLight", "params": {"kind": "Environment", "name": "Environment"}}]})).await;
+        f.ok("run", json!({"steps": [{"command": "layer.newLight", "params": {"kind": "environment", "name": "Environment"}}]})).await;
         let (info, _, basis) = f.inspect().await;
         let light = layer_ids(&info)[0];
         f.colleague(&[("layer.rename", json!({"layer": if changed {layers[0]} else {layers[1]}, "name": "Theirs"}))]);

@@ -12,7 +12,7 @@ use kition_motion_project::LayerId;
 fn session(text: &str) -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": 4})).unwrap();
-    let t = s.execute("layer.newText", json!({"text": text, "size": 60, "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
+    let t = s.execute("layer.newText", json!({"text": text, "fontSize": 60, "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     (s, t)
 }
 
@@ -28,7 +28,7 @@ fn sel(s: &Session) -> (usize, usize) {
 #[test]
 fn set_text_with_a_range_creates_runs_and_undoes() {
     let (mut s, t) = session("Hello World");
-    s.execute("layer.setText", json!({"layer": t, "range": [6, 11], "size": 30, "fill": "#ff0000", "kerning": "optical"})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [6, 11], "fontSize": 30, "fill": "#ff0000", "kerning": "optical"})).unwrap();
     let d = doc(&s, t);
     assert_eq!(d.runs().len(), 2);
     assert_eq!(d.style_at(0).size, 60.0);
@@ -42,7 +42,7 @@ fn set_text_with_a_range_creates_runs_and_undoes() {
     assert_eq!((d.justify, d.indent_first, d.space_after), (Justify::JustifyAll, 20.0, 6.0));
     // Unknown attributes and bad values are errors (nothing changes).
     assert!(s.execute("layer.setText", json!({"layer": t, "sizee": 3})).is_err());
-    assert!(s.execute("layer.setText", json!({"layer": t, "size": "big"})).is_err());
+    assert!(s.execute("layer.setText", json!({"layer": t, "fontSize": "big"})).is_err());
     assert!(s.execute("edit.undo", json!({})).is_ok());
     assert_eq!(doc(&s, t).justify, Justify::Left);
     assert!(s.execute("edit.undo", json!({})).is_ok());
@@ -50,7 +50,7 @@ fn set_text_with_a_range_creates_runs_and_undoes() {
     s.execute("edit.redo", json!({})).unwrap();
     assert_eq!(doc(&s, t).runs().len(), 2);
     // Without a range everything changes and the runs collapse again.
-    s.execute("layer.setText", json!({"layer": t, "size": 44, "superscript": true})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "fontSize": 44, "superscript": true})).unwrap();
     let d = doc(&s, t);
     assert!(d.runs().iter().all(|r| r.style.size == 44.0 && r.style.baseline == BaselineOption::Superscript));
     // Replacing a range's text keeps the formatting around it.
@@ -113,7 +113,7 @@ fn typing_deleting_and_caret_movement() {
 fn caret_style_applies_to_the_next_typed_text() {
     let (mut s, t) = session("ab");
     s.execute("text.edit", json!({"layer": t, "caret": 1})).unwrap();
-    s.execute("layer.setText", json!({"layer": t, "range": [1, 1], "size": 12, "fill": [0, 1, 0]})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [1, 1], "fontSize": 12, "fill": [0, 1, 0]})).unwrap();
     assert!(doc(&s, t).is_uniform(), "a caret-only change doesn't touch the text");
     s.execute("text.insert", json!({"text": "Q"})).unwrap();
     let d = doc(&s, t);
@@ -129,7 +129,7 @@ fn caret_style_applies_to_the_next_typed_text() {
 #[test]
 fn clipboard_and_paste_formatting() {
     let (mut s, t) = session("red plain");
-    s.execute("layer.setText", json!({"layer": t, "range": [0, 3], "fill": "#ff0000", "size": 20})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [0, 3], "fill": "#ff0000", "fontSize": 20})).unwrap();
     s.execute("text.edit", json!({"layer": t, "select": [0, 3]})).unwrap();
     let r = s.execute("edit.copy", json!({})).unwrap();
     assert_eq!(r["text"], "red");
@@ -179,7 +179,9 @@ fn type_tool_layers_point_box_and_empty_cleanup() {
     // Leaving an untouched Type-tool layer deletes it.
     s.execute("text.endEdit", json!({})).unwrap();
     assert!(s.active_comp().unwrap().layers.is_empty());
-    let b = s.execute("layer.newText", json!({"text": "", "box": [40, 50, 300, 120], "edit": true})).unwrap()["layer"].as_u64().unwrap();
+    let b = s.execute("layer.newText", json!({"text": "", "frame": {"x": 40, "y": 50, "width": 300, "height": 120}, "edit": true})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     s.execute("text.insert", json!({"text": "Boxed"})).unwrap();
     let d = doc(&s, b);
     assert_eq!(d.box_size, Some([300.0, 120.0]));
@@ -191,7 +193,7 @@ fn type_tool_layers_point_box_and_empty_cleanup() {
     s.execute("text.endEdit", json!({})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 1);
     // Resizing the box (layer space) is an attribute too.
-    s.execute("layer.setText", json!({"layer": b, "box": [-100, -60, 200, 120]})).unwrap();
+    s.execute("layer.setText", json!({"layer": b, "frame": {"x": -100, "y": -60, "width": 200, "height": 120}})).unwrap();
     assert_eq!(doc(&s, b).box_size, Some([200.0, 120.0]));
     s.execute("layer.setText", json!({"layer": b, "vertical": true})).unwrap();
     assert!(doc(&s, b).vertical);
@@ -303,11 +305,11 @@ fn opentype_features_per_range_render_and_query() {
     s.execute("edit.undo", json!({})).unwrap();
     assert!(doc(&s, t).is_uniform());
     // Font feature query (font by name, or the layer's).
-    let f = s.execute("text.fontFeatures", json!({"font": "Noto Serif"})).unwrap();
+    let f = s.execute("text.fontFeatures", json!({"fontFamily": "Noto Serif"})).unwrap();
     assert_eq!(f["options"]["smallCaps"], true);
     assert!(f["features"].as_array().unwrap().iter().any(|t| t == "onum"));
     let f = s.execute("text.fontFeatures", json!({"layer": t})).unwrap();
-    assert_eq!(f["family"], "Inter");
+    assert_eq!(f["fontFamily"], "Inter");
     assert!(f["options"]["stylisticSets"].as_array().unwrap().contains(&json!(1)));
     assert_eq!(f["options"]["smallCaps"], false);
 }
@@ -318,18 +320,18 @@ fn fonts_lists_bundled_and_installed_families() {
     let r = s.execute("text.fonts", json!({})).unwrap();
     let fams = r["families"].as_array().unwrap();
     assert_eq!(r["count"].as_u64().unwrap() as usize, fams.len());
-    let inter = fams.iter().find(|f| f["family"] == "Inter").unwrap();
+    let inter = fams.iter().find(|f| f["fontFamily"] == "Inter").unwrap();
     assert_eq!(inter["origin"], "bundled");
     assert!(inter["styles"].as_array().unwrap().contains(&json!("Bold")));
     // Installed fonts are listed without any layer having asked for one.
     use kition_motion_text::fonts::FontSource as _;
     let installed = kition_motion_text::fonts::DirectorySource::system().faces();
     for face in &installed {
-        assert!(fams.iter().any(|f| f["family"].as_str().unwrap().eq_ignore_ascii_case(&face.family)), "{} not listed", face.family);
+        assert!(fams.iter().any(|f| f["fontFamily"].as_str().unwrap().eq_ignore_ascii_case(&face.family)), "{} not listed", face.family);
     }
     // Filtered by name; rescanning keeps what was there.
     let r = s.execute("text.fonts", json!({"query": "noto ser", "rescan": true})).unwrap();
-    assert_eq!(r["families"][0]["family"], "Noto Serif");
+    assert_eq!(r["families"][0]["fontFamily"], "Noto Serif");
     // The bundled face is Regular; the OS can also provide Bold, Italic, or other faces.
     // Compare against the independent directory inventory rather than assuming an empty OS.
     let mut expected_styles = std::collections::BTreeSet::from(["Regular".to_string()]);
@@ -337,7 +339,7 @@ fn fonts_lists_bundled_and_installed_families() {
     let styles: Vec<String> = r["families"][0]["styles"].as_array().unwrap().iter().map(|style| style.as_str().unwrap().to_string()).collect();
     assert_eq!(styles.iter().cloned().collect::<std::collections::BTreeSet<_>>(), expected_styles);
     assert_eq!(styles.len(), expected_styles.len(), "style menu has no duplicates");
-    assert!(r["families"].as_array().unwrap().iter().all(|f| f["family"].as_str().unwrap().to_lowercase().contains("noto ser")));
+    assert!(r["families"].as_array().unwrap().iter().all(|f| f["fontFamily"].as_str().unwrap().to_lowercase().contains("noto ser")));
     // The style menus offer a family's own styles.
     assert_eq!(crate::font_styles("noto serif"), styles);
     assert_eq!(crate::font_styles("NOTO SERIF"), styles);
@@ -366,28 +368,28 @@ fn set_text_schema_accepts_every_opentype_key_and_requires_none() {
 #[test]
 fn layer_tree_reads_back_the_edited_selections_style_and_marks_mixed_settings() {
     let (mut s, t) = session("Hello World\nSecond line");
-    s.execute("layer.setText", json!({"layer": t, "range": [6, 11], "size": 30, "fauxBold": true})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [6, 11], "fontSize": 30, "fauxBold": true})).unwrap();
     s.execute("layer.setText", json!({"layer": t, "range": [13, 14], "justify": "center"})).unwrap();
     let text = s.execute("layer.tree", json!({"layer": t})).unwrap()["text"].clone();
-    assert_eq!(text["character"]["size"], json!(null), "{text}");
-    assert_eq!(text["character"]["font"], json!("Inter"), "{text}");
+    assert_eq!(text["character"]["fontSize"], json!(null), "{text}");
+    assert_eq!(text["character"]["fontFamily"], json!("Inter"), "{text}");
     let mixed: Vec<&str> = text["mixed"].as_array().unwrap().iter().filter_map(|v| v.as_str()).collect();
-    assert!(mixed.contains(&"size") && mixed.contains(&"fauxBold") && mixed.contains(&"justify"), "{mixed:?}");
+    assert!(mixed.contains(&"fontSize") && mixed.contains(&"fauxBold") && mixed.contains(&"justify"), "{mixed:?}");
     assert_eq!(text["range"], json!(null));
     assert_eq!(text["editing"], json!(false));
     // Editing with "World" selected: its own style, no mix, and its range.
     s.execute("text.edit", json!({"layer": t})).unwrap();
     s.execute("text.setSelection", json!({"start": 6, "end": 11})).unwrap();
     let text = s.execute("layer.tree", json!({"layer": t})).unwrap()["text"].clone();
-    assert_eq!((text["character"]["size"].as_f64(), text["character"]["fauxBold"].as_bool()), (Some(30.0), Some(true)), "{text}");
+    assert_eq!((text["character"]["fontSize"].as_f64(), text["character"]["fauxBold"].as_bool()), (Some(30.0), Some(true)), "{text}");
     assert_eq!(text["paragraph"]["justify"], json!("left"), "{text}");
     assert_eq!(text["range"], json!([6, 11]));
     assert!(text["mixed"].as_array().unwrap().is_empty(), "{text}");
     // At a caret after "Hello": the style typed text takes, changed by a size set at the caret.
     s.execute("text.setSelection", json!({"start": 5, "end": 5})).unwrap();
-    s.execute("layer.setText", json!({"layer": t, "range": [5, 5], "size": 12})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [5, 5], "fontSize": 12})).unwrap();
     let text = s.execute("layer.tree", json!({"layer": t})).unwrap()["text"].clone();
-    assert_eq!(text["character"]["size"].as_f64(), Some(12.0), "{text}");
+    assert_eq!(text["character"]["fontSize"].as_f64(), Some(12.0), "{text}");
     assert_eq!(text["range"], json!([5, 5]));
 }
 

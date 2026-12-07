@@ -10,7 +10,7 @@ use crate::Session;
 fn session() -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": 4})).unwrap();
-    let t = s.execute("layer.newText", json!({"text": "Hello World", "size": 60})).unwrap()["layer"].as_u64().unwrap();
+    let t = s.execute("layer.newText", json!({"text": "Hello World", "fontSize": 60})).unwrap()["layer"].as_u64().unwrap();
     (s, t)
 }
 
@@ -130,7 +130,7 @@ fn promo_presets_apply_render_and_undo() {
         // Digits for digitRoll and countUp, words for the rest.
         let mut s = Session::default();
         s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": 4})).unwrap();
-        let t = s.execute("layer.newText", json!({"text": "Users 12480", "size": 60})).unwrap()["layer"].as_u64().unwrap();
+        let t = s.execute("layer.newText", json!({"text": "Users 12480", "fontSize": 60})).unwrap()["layer"].as_u64().unwrap();
         let before = s.active_comp().unwrap().layers.clone();
         s.execute("layer.applyTextPreset", json!({"layer": t, "preset": id})).unwrap_or_else(|e| panic!("{id}: {e}"));
         let cid = s.active_comp_id().unwrap();

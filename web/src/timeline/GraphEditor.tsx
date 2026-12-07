@@ -633,14 +633,14 @@ function handlesOf(curve: Curve, index: number, line: Line, mode: GraphMode, mar
       handles.push({ side, from: mode === 'value' ? mark : drag.value, time: drag.time, value: drag.value, span })
       continue
     }
-    const reach = (ease.influence / 100) * span
+    const reach = ease.influence * span
     handles.push({ side, from, time: key.compTime + sign * reach, value: mode === 'value' ? mark + sign * ease.speed * reach : ease.speed, span })
   }
   return handles
 }
 
 /**
- * The influence (%) and speed a handle dragged to (`time`, `value`) gives its side of the key:
+ * The influence (a fraction of the segment) and speed a handle dragged to (`time`, `value`) gives its side of the key:
  * the influence from how far along the segment it is; the speed from the slope back to the key
  * (value graph) or its height (speed graph).
  */
@@ -649,7 +649,7 @@ function handleEase(drag: Extract<Drag, { kind: 'handle' }>, key: GraphKey, mode
   const reach = sign * (drag.time - key.compTime)
   if (!(drag.span > 0)) return null
   const clamped = Math.min(drag.span, Math.max(drag.span * 0.001, reach))
-  const influence = Math.min(100, Math.max(0.1, (clamped / drag.span) * 100))
+  const influence = Math.min(1, Math.max(0.001, clamped / drag.span))
   const speed = mode === 'value' ? (sign * (drag.value - (key.value[drag.dim] ?? 0))) / clamped : drag.value
   return Number.isFinite(speed) ? { influence, speed } : null
 }

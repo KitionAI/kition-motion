@@ -407,9 +407,10 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let at = snapped_key_time(s, cid, lid, p, "prop.set")?;
     let out = with_prop(s, "Change Property", merge_p(p), cid, lid, uid, |pr, lt| {
         let cur = pr.value_at(lt);
-        let mut nv = cur
-            .coerce_json(&crate::assets::input_for(&cur, &v))
-            .ok_or_else(|| bad("prop.set", format!("can't use {v} for a {} property", cur.kind_name())))?;
+        let mut nv = pr
+            .ui
+            .value_from_input(&cur, &crate::assets::input_for(&cur, &v))
+            .ok_or_else(|| bad("prop.set", cant_use(&v, pr, &cur)))?;
         // Clamp to slider ranges.
         if let kition_motion_keyframe::Value::Scalar(x) = nv {
             nv = kition_motion_keyframe::Value::Scalar(pr.ui.keep_in_range(x));
@@ -448,7 +449,7 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .map(|k| {
             let mut info = key_timing(l, k.time);
-            info["value"] = k.value.to_json();
+            info["value"] = pr.ui.read_value(&k.value);
             info["in"] = json!(k.in_interp.label());
             info["out"] = json!(k.out_interp.label());
             info
@@ -456,15 +457,15 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
         .collect();
     let raw = pr.value_at(l.layer_time(t));
     let mut out = json!({
-        "layer": lid.0, "uid": pr.uid, "match": pr.match_id, "name": pr.name, "type": pr.value.kind_name(),
-        "time": t.seconds(), "value": raw.to_json(), "animated": !pr.keys.is_empty(),
+        "layer": lid.0, "uid": pr.uid, "match": pr.match_id, "name": pr.name, "kind": pr.value.kind_name(),
+        "time": t.seconds(), "value": pr.ui.read_value(&raw), "animated": !pr.keys.is_empty(),
         "keys": keys, "expression": pr.expr.as_ref().map(|e| e.text.clone()),
     });
     // With an expression, `value` is the keyframed (pre-expression) value; also report what the
     // expression makes of it (what renders), or why it fails. A disabled one renders `value`; one
     // disabled by its syntax error (prop.setExpression) reports that error.
     if let Some(e) = pr.expr.as_ref().filter(|e| !e.enabled && !e.text.trim().is_empty()) {
-        out["evaluated"] = raw.to_json();
+        out["evaluated"] = pr.ui.read_value(&raw);
         if let Some(err) = s.expr_check.and_then(|check| check(&e.text).err()) {
             out["expressionError"] = json!(err);
         }
@@ -474,7 +475,7 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
         let mut ctx = crate::render::EvalCtx::new(&s.project, cid, comp, t);
         ctx.expr = Some(h);
         match h.eval(&ctx, l, pr, &raw) {
-            Ok(v) => out["evaluated"] = v.to_json(),
+            Ok(v) => out["evaluated"] = pr.ui.read_value(&v),
             Err(e) => {
                 out["evaluated"] = raw.to_json();
                 out["expressionError"] = json!(e);
@@ -497,6 +498,14 @@ fn toggle_anim(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
+/// Why `v` is not a value of `pr`: what was given, and what the property takes.
+pub(crate) fn cant_use(v: &Value, pr: &kition_motion_project::Property, cur: &kition_motion_keyframe::Value) -> String {
+    match pr.ui.option_words() {
+        Some(words) => format!("`value` {v} is not an option of {}; one of {}", pr.name, words.join(", ")),
+        None => format!("`value` {v} is not a {} value for {}; it reads {}", cur.kind_name(), pr.name, cur.to_json()),
+    }
+}
+
 fn add_key(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid, uid) = prop_ref(s, p, "prop.addKey")?;
     let at = snapped_key_time(s, cid, lid, p, "prop.addKey")?;
@@ -505,7 +514,10 @@ fn add_key(s: &mut Session, p: &Value) -> Result<Value> {
         let t = at.unwrap_or(lt);
         let cur = pr.value_at(t);
         let v = match &value {
-            Some(j) => cur.coerce_json(&crate::assets::input_for(&cur, j)).ok_or_else(|| bad("prop.addKey", "bad value"))?,
+            Some(j) => pr
+                .ui
+                .value_from_input(&cur, &crate::assets::input_for(&cur, j))
+                .ok_or_else(|| bad("prop.addKey", cant_use(j, pr, &cur)))?,
             None => cur,
         };
         let mut k = Keyframe::new(t, v);
@@ -1159,9 +1171,9 @@ fn nums_p(p: &Value, k: &str, scale: f64) -> Option<Vec<f64>> {
 
 fn velocity(s: &mut Session, p: &Value) -> Result<Value> {
     let mut in_speed = nums_p(p, "inSpeed", 1.0);
-    let mut in_inf = nums_p(p, "inInfluence", 0.01);
+    let mut in_inf = nums_p(p, "inInfluence", 1.0);
     let mut out_speed = nums_p(p, "outSpeed", 1.0);
-    let mut out_inf = nums_p(p, "outInfluence", 0.01);
+    let mut out_inf = nums_p(p, "outInfluence", 1.0);
     // "Continuous" in the dialog: outgoing velocity follows incoming.
     let continuous = b_p(p, "continuous");
     if continuous == Some(true) {
@@ -1357,7 +1369,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Keyframe Velocity...",
             ["Animation"],
             Some("Cmd+Shift+K"),
-            "{inSpeed?, inInfluence?: %, outSpeed?, outInfluence?: % (numbers or per-dimension arrays), continuous?}",
+            "{inSpeed?, inInfluence?: 0..1, outSpeed?, outInfluence?: 0..1 (fractions of the segment; numbers or per-dimension arrays), continuous?}",
             has_keys,
             velocity
         ),

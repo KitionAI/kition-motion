@@ -393,7 +393,7 @@
    "time": 1.0,
    "side": "in",
    "speed": 0,
-   "influence": 50
+   "influence": 0.5
   },
   "target": "fields",
   "comp": "none",
@@ -609,12 +609,12 @@
    [
     "view.setRegionOfInterest",
     {
-     "rect": [
-      40,
-      20,
-      200,
-      120
-     ]
+     "frame": {
+      "x": 40,
+      "y": 20,
+      "width": 200,
+      "height": 120
+     }
     }
    ]
   ],
@@ -1105,7 +1105,7 @@
    "layers": [
     "{A}"
    ],
-   "mode": "Multiply"
+   "mode": "multiply"
   },
   "target": "fields",
   "comp": "none",
@@ -6399,12 +6399,12 @@
   "params": {
    "layer": "{A}",
    "mask": "{mask}",
-   "rect": [
-    10,
-    10,
-    100,
-    50
-   ]
+   "frame": {
+    "x": 10,
+    "y": 10,
+    "width": 100,
+    "height": 50
+   }
   },
   "target": "fields",
   "comp": "none",
@@ -6503,7 +6503,7 @@
   "params": {
    "layer": "{A}",
    "mask": "{mask}",
-   "mode": "Subtract"
+   "mode": "subtract"
   },
   "target": "fields",
   "comp": "none",
@@ -9288,7 +9288,7 @@
   "path": "one-node to two-node or inverse conversion",
   "params": {
    "layer": "{K}",
-   "type": "oneNode"
+   "kind": "oneNode"
   },
   "target": "fields",
   "comp": "none",
@@ -9308,7 +9308,7 @@
   "command": "layer.newLight",
   "path": "build selected light kind then settings",
   "params": {
-   "kind": "Point"
+   "kind": "point"
   },
   "target": "none",
   "comp": "fields",
@@ -9347,7 +9347,7 @@
   "path": "kind changed; rebuild then carry shared values",
   "params": {
    "layer": "{G}",
-   "kind": "Point"
+   "kind": "point"
   },
   "target": "whole",
   "comp": "fields",
@@ -12175,7 +12175,7 @@
   "path": "selected key temporal speed/influence",
   "params": {
    "inSpeed": 0,
-   "inInfluence": 50
+   "inInfluence": 0.5
   },
   "setup": [
    [
@@ -13635,7 +13635,7 @@
      "layer": "{P}",
      "control": "Font",
      "value": {
-      "font": "Arial"
+      "fontFamily": "Arial"
      }
     }
    ]
@@ -14845,7 +14845,7 @@
   "path": "alpha guess",
   "params": {
    "item": "{comp2}",
-   "alpha": "guess"
+   "alphaChannel": "guess"
   },
   "setup": [
    [

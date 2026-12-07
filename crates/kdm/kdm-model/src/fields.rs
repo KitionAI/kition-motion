@@ -7,7 +7,7 @@
 //! of the replica.
 
 use kition_motion_keyframe::{Keyframe, Value as PropValue};
-use kition_motion_project::props::{PropGroup, Property};
+use kition_motion_project::props::{ParamUi, PropGroup, Property};
 use kition_motion_project::render_queue::{RenderQueueItem, RenderStatus};
 use kition_motion_project::template_props::{EgControl, EgKind, GraphicsTemplate};
 use kition_motion_project::{Comp, Guide, Item, ItemKind, Layer, Marker, Project, Switches};
@@ -472,7 +472,7 @@ pub(crate) fn group_from(uid: u64, meta: Value, enabled: bool) -> KdmResult<Prop
 
 /// A keyframe as its three registers: its time, its value, and everything else (interpolation,
 /// eases, tangents, flags, label).
-pub(crate) fn key_parts(k: &Keyframe) -> KdmResult<(Value, Value, Value)> {
+pub(crate) fn key_parts(ui: &ParamUi, k: &Keyframe) -> KdmResult<(Value, Value, Value)> {
     let Keyframe {
         time,
         value,
@@ -506,15 +506,17 @@ pub(crate) fn key_parts(k: &Keyframe) -> KdmResult<(Value, Value, Value)> {
         label: *label,
     };
     let data = Value::Object(without(object_of(&rest)?, &["time", "value"]));
-    Ok((crate::tick::to_value(*time), serde_json::to_value(value).map_err(kdm_err)?, data))
+    Ok((crate::tick::to_value(*time), ui.stored_value(value), data))
 }
 
-pub(crate) fn key_from(time: Tick, value: Value, data: Value) -> KdmResult<Keyframe> {
-    let Value::Object(data) = data else { return Err(kdm_err("a keyframe's data is not an object")) };
-    rebuild(data, vec![("time", json!(time.0)), ("value", value)])
+pub(crate) fn key_from(ui: &ParamUi, time: Tick, value: Value, data: Value) -> KdmResult<Keyframe> {
+    let Value::Object(mut data) = data else { return Err(kdm_err("a keyframe's data is not an object")) };
+    data.insert("time".into(), json!(time.0));
+    data.insert("value".into(), value);
+    kition_motion_project::props::key_from_stored(ui, Value::Object(data)).map_err(kdm_err)
 }
 
-/// A property value as its `value` register.
-pub(crate) fn value_json(v: &PropValue) -> KdmResult<Value> {
-    serde_json::to_value(v).map_err(kdm_err)
+/// A property value as its `value` register (a drop-down's choice as its option's word).
+pub(crate) fn value_json(ui: &ParamUi, v: &PropValue) -> KdmResult<Value> {
+    Ok(ui.stored_value(v))
 }

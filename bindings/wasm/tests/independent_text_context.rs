@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 fn text_fixture() -> (MotionDocument, Value) {
     let mut document = MotionDocument::create("Typing.kmotion", 64, 64).unwrap();
-    let layer = document.execute("layer.newText", json!({"text":"abcdef","size":60})).unwrap()["layer"].clone();
+    let layer = document.execute("layer.newText", json!({"text":"abcdef","fontSize":60})).unwrap()["layer"].clone();
     (document, layer)
 }
 
@@ -70,8 +70,8 @@ fn named_agent_text_edit_caret_motion_and_pending_style_survive_until_typing() {
     let (mut document, layer) = text_fixture();
     agent(&mut document, "text.edit", json!({"layer":layer,"caret":1}));
     agent(&mut document, "text.moveCaret", json!({"layer":layer,"to":"right"}));
-    agent(&mut document, "layer.setText", json!({"layer":layer,"range":[2,2],"size":12}));
-    assert_eq!(document.editor_state()["textEdit"]["pending"]["size"], 12.0);
+    agent(&mut document, "layer.setText", json!({"layer":layer,"range":[2,2],"fontSize":12}));
+    assert_eq!(document.editor_state()["textEdit"]["pending"]["fontSize"], 12.0);
     agent(&mut document, "text.insert", json!({"layer":layer,"text":"Q"}));
     assert_eq!(text(&mut document, &layer), "abQcdef");
 }

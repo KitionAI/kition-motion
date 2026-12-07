@@ -77,7 +77,7 @@ export function ShapeControls({ contents, scope }: { contents: TreeNode; scope: 
         {groups.map(([group, parts]) => (
           <div key={group.path} className="motion-shape-quick" data-testid={`motion-shape-quick-${group.uid}`}>
             <span className="motion-shape-quick-name kui-muted">{phrase(group.name)}</span>
-            <div className="motion-props">{quickRows(parts, t).map(([node, parent, label]) => (node ? <PropertyRow key={node.path} node={node} parent={parent} label={label} idPrefix={node.type === 'gradient' ? 'quick.' : ''} /> : null))}</div>
+            <div className="motion-props">{quickRows(parts, t).map(([node, parent, label]) => (node ? <PropertyRow key={node.path} node={node} parent={parent} label={label} idPrefix={node.kind === 'gradient' ? 'quick.' : ''} /> : null))}</div>
           </div>
         ))}
         <div className="motion-shape-add">
@@ -91,7 +91,7 @@ export function ShapeControls({ contents, scope }: { contents: TreeNode; scope: 
   const add = (kind: 'fill' | 'stroke') => void run('layer.addShapeItem', { layer: layer.id, kind, group: group.uid })
   return (
     <div className="motion-shape" data-testid="motion-shape-controls">
-      <div className="motion-props">{quickRows(simple, t).map(([node, parent, label]) => (node ? <PropertyRow key={node.path} node={node} parent={parent} label={label} idPrefix={node.type === 'gradient' ? 'quick.' : ''} /> : null))}</div>
+      <div className="motion-props">{quickRows(simple, t).map(([node, parent, label]) => (node ? <PropertyRow key={node.path} node={node} parent={parent} label={label} idPrefix={node.kind === 'gradient' ? 'quick.' : ''} /> : null))}</div>
       <div className="motion-shape-add">
         {/* Into the shape's group, so an operator added here changes the shape. */}
         <ShapeAddMenu layer={layer.id} group={group.uid} items={itemsOf(group)} testId="motion-shape-add" readOnly={readOnly} />

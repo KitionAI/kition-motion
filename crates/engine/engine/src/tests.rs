@@ -231,21 +231,76 @@ fn layer_workflow_with_undo() {
 fn text_shape_mask_matte_parent() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"width": 800, "height": 450, "duration": 3})).unwrap();
-    let t = s.execute("layer.newText", json!({"text": "Hello", "size": 90})).unwrap()["layer"].as_u64().unwrap();
+    let t = s.execute("layer.newText", json!({"text": "Hello", "fontSize": 90})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.addTextAnimator", json!({"layer": t, "properties": ["position", "opacity"]})).unwrap();
     let sh = s.execute("layer.newShape", json!({"kind": "star", "fill": "#ffcc00"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.addShapeItem", json!({"layer": sh, "kind": "trim"})).unwrap();
     s.execute("layer.addMask", json!({"layer": sh, "shape": "ellipse"})).unwrap();
-    s.execute("layer.setMask", json!({"layer": sh, "mask": 1, "mode": "Subtract", "inverted": true})).unwrap();
+    s.execute("layer.setMask", json!({"layer": sh, "mask": 1, "mode": "subtract", "inverted": true})).unwrap();
     s.execute("layer.setTrackMatte", json!({"layer": sh, "matte": t, "kind": "luma"})).unwrap();
     s.execute("layer.setParent", json!({"layers": [sh], "parent": t})).unwrap();
     assert!(s.execute("layer.setParent", json!({"layers": [t], "parent": sh})).is_err());
-    s.execute("layer.setBlendMode", json!({"layers": [sh], "mode": "Screen"})).unwrap();
+    s.execute("layer.setBlendMode", json!({"layers": [sh], "mode": "screen"})).unwrap();
     s.execute("layer.setSwitch", json!({"layers": [sh], "switch": "threeD"})).unwrap();
     let cid = s.active_comp_id().unwrap();
     let _ = s.render(cid, s.time(), Default::default());
     let info = s.execute("comp.info", json!({})).unwrap();
     assert_eq!(info["layers"].as_array().unwrap().len(), 2);
+}
+
+/// A layer's blending mode and track matte read back as the words the commands take, and a word
+/// read back writes the same thing again; a word the command does not know is refused, naming the
+/// words, never taken as another kind.
+#[test]
+fn blend_mode_and_track_matte_read_back_as_they_are_written() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"width": 200, "height": 100, "duration": 1})).unwrap();
+    let matte = s.execute("layer.newSolid", json!({"name": "Matte"})).unwrap()["layer"].as_u64().unwrap();
+    let fill = s.execute("layer.newSolid", json!({"name": "Fill"})).unwrap()["layer"].as_u64().unwrap();
+    let row = |s: &mut Session| {
+        let info = s.execute("comp.info", json!({})).unwrap();
+        info["layers"].as_array().unwrap().iter().find(|l| l["id"] == json!(fill)).unwrap().clone()
+    };
+    for kind in ["alpha", "alphaInverted", "luma", "lumaInverted"] {
+        s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": kind})).unwrap();
+        let read = row(&mut s)["trackMatte"]["kind"].clone();
+        assert_eq!(read, json!(kind));
+        s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": read})).unwrap();
+        assert_eq!(row(&mut s)["trackMatte"]["kind"], json!(kind), "the read word writes the same kind");
+    }
+    for wrong in ["Luma Matte", "luma inverted", "lumainv", "nope"] {
+        let error = s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": wrong})).unwrap_err().to_string();
+        assert!(error.contains("lumaInverted"), "{wrong}: {error}");
+        assert_eq!(row(&mut s)["trackMatte"]["kind"], json!("lumaInverted"), "{wrong} changed nothing");
+    }
+    s.execute("layer.setBlendMode", json!({"layers": [fill], "mode": "colorBurn"})).unwrap();
+    let mode = row(&mut s)["blendMode"].clone();
+    assert_eq!(mode, json!("colorBurn"));
+    s.execute("layer.setBlendMode", json!({"layers": [fill], "mode": mode})).unwrap();
+    assert!(s.execute("layer.setBlendMode", json!({"layers": [fill], "mode": "Color Burn"})).is_err());
+}
+
+/// A drop-down property reads back as its option's word (`prop.get`), and `prop.set` takes that
+/// word, the stored form `{kind, value}` and the option's index alike.
+#[test]
+fn a_drop_down_reads_and_writes_its_option_word() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"width": 200, "height": 100, "duration": 1})).unwrap();
+    let l = s.execute("layer.newSolid", json!({"name": "Ramp"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("effect.apply", json!({"layer": l, "effect": "Gradient Ramp", "params": {"shape": "radialRamp"}})).unwrap();
+    let get = |s: &mut Session| s.execute("prop.get", json!({"layer": l, "path": "effects/#1/shape"})).unwrap()["value"].clone();
+    assert_eq!(get(&mut s), json!("radialRamp"));
+    s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": "linearRamp"})).unwrap();
+    assert_eq!(get(&mut s), json!("linearRamp"));
+    s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": {"kind": "enum", "value": "radialRamp"}})).unwrap();
+    assert_eq!(get(&mut s), json!("radialRamp"));
+    s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": 0})).unwrap();
+    let read = get(&mut s);
+    assert_eq!(read, json!("linearRamp"));
+    s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": read})).unwrap();
+    assert_eq!(get(&mut s), json!("linearRamp"), "the read value writes the same option");
+    let error = s.execute("prop.set", json!({"layer": l, "path": "effects/#1/shape", "value": "Radial Ramp"})).unwrap_err().to_string();
+    assert!(error.contains("radialRamp"), "{error}");
 }
 
 /// The toolbar's Fill / Stroke change a selected shape layer's paint: a shape drawn

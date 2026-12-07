@@ -224,10 +224,11 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
         let i = nearest_key(&pr.keys, t).ok_or_else(|| bad("keyframe.set", "the property has no keyframes"))?;
         let old_t = pr.keys[i].time;
         if let Some(v) = &value {
-            let mut nv = pr.keys[i]
-                .value
-                .coerce_json(&crate::assets::input_for(&pr.keys[i].value, v))
-                .ok_or_else(|| bad("keyframe.set", format!("can't use {v} here")))?;
+            let cur = pr.keys[i].value.clone();
+            let mut nv = pr
+                .ui
+                .value_from_input(&cur, &crate::assets::input_for(&cur, v))
+                .ok_or_else(|| bad("keyframe.set", super::prop::cant_use(v, pr, &cur)))?;
             // A value the property declares a range for stays in it (Opacity 0–100), as prop.set keeps it.
             if let kition_motion_keyframe::Value::Scalar(x) = nv {
                 nv = kition_motion_keyframe::Value::Scalar(pr.ui.keep_in_range(x));
@@ -273,7 +274,7 @@ fn set_ease(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let dim = p.get("dim").and_then(Value::as_u64).map(|d| d as usize);
     let speed = f_p(p, "speed");
-    let influence = f_p(p, "influence").map(|v| (v / 100.0).clamp(0.001, 1.0));
+    let influence = f_p(p, "influence").map(|v| v.clamp(0.001, 1.0));
     s.edit("Keyframe Velocity", merge_p(p), |proj, _| {
         let l = super::layer_mut(proj, cid, lid)?;
         let pr = l.props.find_mut(uid).ok_or_else(|| bad("keyframe.setEase", "no property"))?;
@@ -374,7 +375,7 @@ fn info(s: &mut Session, p: &Value) -> Result<Value> {
             json!(
                 (0..dims)
                     .map(|d| side_ease(&pr.keys, i, d, pr.spatial, out)
-                        .map(|e| json!({"speed": e.speed, "influence": e.influence * 100.0}))
+                        .map(|e| json!({"speed": e.speed, "influence": e.influence}))
                         .unwrap_or(Value::Null))
                     .collect::<Vec<_>>()
             )
@@ -490,7 +491,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe Ease",
             [],
             None,
-            "{layer?, path|prop, time (layer s), side: in|out, dim?, speed?, influence?: %, merge?}",
+            "{layer?, path|prop, time (layer s), side: in|out, dim?, speed?, influence?: 0..1 (a fraction of the segment), merge?}",
             has_comp,
             set_ease
         ),

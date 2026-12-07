@@ -482,7 +482,7 @@ fn requeue(it: &mut RenderQueueItem) {
 
 /// The word a value of a fixed set is stored as (its serde form), for answers that name one.
 pub(crate) fn word<T: serde::Serialize>(value: &T) -> String {
-    serde_json::to_value(value).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
+    super::word_of(value)
 }
 
 fn item_json(s: &Session, it: &RenderQueueItem, index: usize) -> Value {
@@ -769,7 +769,7 @@ fn formats(s: &mut Session, _: &Value) -> Result<Value> {
                 "label": f.label(),
                 "extension": f.extension(),
                 "sequence": f.is_sequence(),
-                "alpha": f.supports_alpha(),
+                "alphaChannel": f.supports_alpha(),
                 "audio": f.supports_audio(),
                 "available": avail.contains(f),
             })

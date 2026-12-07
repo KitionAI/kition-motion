@@ -159,11 +159,11 @@ try {
   await kit.getByTestId('motion-velocity-out-influence').fill('75')
   await kit.getByTestId('motion-velocity-out-speed').fill('0')
   await kit.getByTestId('motion-velocity-dialog-ok').click()
-  await until(async () => near((await ease())?.influence ?? 0, 75, 1e-3))
-  step('Keyframe Velocity sets the outgoing influence', near((await ease())?.influence ?? 0, 75, 1e-3), JSON.stringify(await ease()))
+  await until(async () => near((await ease())?.influence ?? 0, 0.75, 1e-5))
+  step('Keyframe Velocity sets the outgoing influence', near((await ease())?.influence ?? 0, 0.75, 1e-5), JSON.stringify(await ease()))
   await undo()
-  await until(async () => !near((await ease())?.influence ?? 0, 75, 1e-3))
-  step('one undo puts the velocity back', !near((await ease())?.influence ?? 0, 75, 1e-3), JSON.stringify(await ease()))
+  await until(async () => !near((await ease())?.influence ?? 0, 0.75, 1e-5))
+  step('one undo puts the velocity back', !near((await ease())?.influence ?? 0, 0.75, 1e-5), JSON.stringify(await ease()))
 
   // 2. The graph editor: its button and Shift+F3, the curves, dragging a key and a handle.
   await kit.getByTestId('motion-graph-toggle').click()
@@ -207,12 +207,12 @@ try {
     const at = await centre(handle)
     await drag(at, { x: at.x + 80, y: at.y + 25 })
   }
-  await until(async () => !near((await opacityEase())?.influence ?? 0, before?.influence ?? 0, 1e-3))
+  await until(async () => !near((await opacityEase())?.influence ?? 0, before?.influence ?? 0, 1e-5))
   const after = await opacityEase()
-  step('dragging the handle changes the influence and the speed', after && !near(after.influence, before.influence, 1) && !near(after.speed, before.speed, 1e-3), `${JSON.stringify(before)} → ${JSON.stringify(after)}`)
+  step('dragging the handle changes the influence and the speed', after && !near(after.influence, before.influence, 0.01) && !near(after.speed, before.speed, 1e-3), `${JSON.stringify(before)} → ${JSON.stringify(after)}`)
   await undo()
-  await until(async () => near((await opacityEase())?.influence ?? 0, before?.influence ?? 0, 1e-3))
-  step('one undo puts the handle back', near((await opacityEase())?.influence ?? 0, before.influence, 1e-3), JSON.stringify(await opacityEase()))
+  await until(async () => near((await opacityEase())?.influence ?? 0, before?.influence ?? 0, 1e-5))
+  step('one undo puts the handle back', near((await opacityEase())?.influence ?? 0, before.influence, 1e-5), JSON.stringify(await opacityEase()))
 
   // Each property on its own scale: Opacity (0 to 100) fills the height as Position (hundreds of pixels) does.
   const spanOf = async (testId) => {
@@ -323,12 +323,12 @@ try {
     const at = await centre(positionHandle)
     await drag(at, { x: at.x - 60, y: at.y - 30 })
   }
-  await until(async () => !near((await positionEase())?.influence ?? 0, easeBefore?.influence ?? 0, 1e-3))
+  await until(async () => !near((await positionEase())?.influence ?? 0, easeBefore?.influence ?? 0, 1e-5))
   const easeAfter = await positionEase()
-  step('dragging it changes Position’s influence and speed along its path', easeAfter && easeBefore && !near(easeAfter.influence, easeBefore.influence, 1) && !near(easeAfter.speed, easeBefore.speed, 1e-3), `${JSON.stringify(easeBefore)} → ${JSON.stringify(easeAfter)}`)
+  step('dragging it changes Position’s influence and speed along its path', easeAfter && easeBefore && !near(easeAfter.influence, easeBefore.influence, 0.01) && !near(easeAfter.speed, easeBefore.speed, 1e-3), `${JSON.stringify(easeBefore)} → ${JSON.stringify(easeAfter)}`)
   await undo()
-  await until(async () => near((await positionEase())?.influence ?? 0, easeBefore?.influence ?? 0, 1e-3))
-  step('one undo puts it back', near((await positionEase())?.influence ?? 0, easeBefore?.influence ?? 0, 1e-3))
+  await until(async () => near((await positionEase())?.influence ?? 0, easeBefore?.influence ?? 0, 1e-5))
+  step('one undo puts it back', near((await positionEase())?.influence ?? 0, easeBefore?.influence ?? 0, 1e-5))
   await undo()
   await kit.getByTestId('motion-graph-mode-value').click()
   await kit.getByTestId('motion-graph-toggle').click()

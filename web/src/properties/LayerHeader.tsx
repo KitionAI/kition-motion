@@ -1,14 +1,14 @@
 import { cameraOrLight } from '../timeline/SwitchCells'
 import { useEffect, useRef, useState } from 'react'
 import { Field, Select, TextInput, useKitEditor } from '@kition/sdk/editor'
-import type { MotionInfo, MotionLayer } from '../motion'
+import { wordLabel, type MotionInfo, type MotionLayer } from '../motion'
 
 /**
  * The top of the Properties panel: the layer's name (typed in place), its type, its blending
  * mode, and the layer it follows (its parent), each change one undo step.
  */
 /** Where the blending-mode menu starts a new group (the modes themselves come from the engine). */
-const GROUP_STARTS = new Set(['Darken', 'Add', 'Overlay', 'Difference', 'Hue', 'Stencil Alpha'])
+const GROUP_STARTS = new Set(['darken', 'add', 'overlay', 'difference', 'hue', 'stencilAlpha'])
 
 /** The blending modes `layer.setBlendMode` takes, from its parameter schema, in the engine's order. */
 export function blendModes(schema: Record<string, unknown> | null | undefined): string[] {
@@ -85,7 +85,7 @@ export function LayerHeader({ info, layer, readOnly, count }: { info: MotionInfo
                       ]
                     : []),
                   <option key={mode} value={mode}>
-                    {phrase(mode)}
+                    {phrase(wordLabel(mode))}
                   </option>,
                 ])}
               </Select>

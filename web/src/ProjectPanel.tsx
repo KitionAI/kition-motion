@@ -69,12 +69,12 @@ export function useProjectPanel() {
 }
 
 const ICONS: Record<string, ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' }>> = {
-  Composition: CompIcon,
-  Folder: FolderIcon,
-  Solid: SolidIcon,
-  Image: ImageIcon,
-  Video: VideoIcon,
-  Audio: AudioIcon,
+  comp: CompIcon,
+  folder: FolderIcon,
+  solid: SolidIcon,
+  still: ImageIcon,
+  video: VideoIcon,
+  audio: AudioIcon,
 }
 
 /** Footage (a file), as Interpret Footage and Replace Footage take it. */
@@ -116,7 +116,7 @@ function treeOrder(items: readonly ProjectItem[], open: ReadonlySet<number>, sea
       if (seen.has(item.id) || (needle && !wanted.has(item.id))) continue
       seen.add(item.id)
       out.push({ item, depth })
-      if (item.type === 'Folder' && (needle || open.has(item.id))) walk(item.id, depth + 1)
+      if (item.kind === 'folder' && (needle || open.has(item.id))) walk(item.id, depth + 1)
     }
   }
   walk(null, 0)
@@ -269,18 +269,18 @@ export function ProjectPanel({
     })
   }, [reveal, items]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const typeName = (item: ProjectItem) => t(`project.type.${item.type}`)
+  const typeName = (item: ProjectItem) => t(`project.type.${item.kind}`)
   const detail = (item: ProjectItem) => {
     const size = item.size ? `${item.size[0]} × ${item.size[1]}` : ''
-    const seconds = item.duration != null && item.type !== 'Image' && item.type !== 'Solid' ? t('project.seconds', { value: round(item.duration) }) : ''
+    const seconds = item.duration != null && item.kind !== 'still' && item.kind !== 'solid' ? t('project.seconds', { value: round(item.duration) }) : ''
     return [size, seconds].filter(Boolean).join(' · ')
   }
   /** A double-click: a composition opens, footage and solids become a layer, a folder opens or closes. */
   const activate = (item: ProjectItem) => {
-    if (item.type === 'Composition') {
+    if (item.kind === 'comp') {
       if (!readOnly) void run('comp.open', { comp: item.id })
     }
-    else if (item.type === 'Folder') toggleFolder(item.id)
+    else if (item.kind === 'folder') toggleFolder(item.id)
     else if (isLayerSource(item) && !readOnly) onPlace(item.id)
   }
   const toggleFolder = (id: number, to?: boolean) =>
@@ -318,7 +318,7 @@ export function ProjectPanel({
   }
   /** New Composition from Selection: one composition holding every selected item (or one per item, when it is one). */
   const newCompFromSelection = async (from: ProjectItem[]) => {
-    const ids = from.filter((item) => item.type !== 'Folder').map((item) => item.id)
+    const ids = from.filter((item) => item.kind !== 'folder').map((item) => item.id)
     if (!ids.length || readOnly) return
     if ((await run('project.select', { items: ids })) === null) return
     sent.current = ids.join()
@@ -363,7 +363,7 @@ export function ProjectPanel({
   const dropTarget = (key: string | null): string | null => {
     const item = key == null ? null : byId(Number(key))
     if (item == null) return null
-    if (item.type === 'Folder') return String(item.id)
+    if (item.kind === 'folder') return String(item.id)
     const parent = parentOf(items, item)
     return parent == null ? null : String(parent)
   }
@@ -371,8 +371,8 @@ export function ProjectPanel({
   const menuItems = menu?.item ? (selected.includes(menu.item.id) ? chosen : [menu.item]) : []
   const menuFirst = menuItems.length === 1 ? menuItems[0] : null
   const sources = menuItems.filter((item) => isLayerSource(item) && item.id !== info.comp?.id)
-  const comps = menuItems.filter((item) => item.type === 'Composition')
-  const folderFor = (item: ProjectItem | null) => (item == null ? null : item.type === 'Folder' ? item.id : parentOf(items, item))
+  const comps = menuItems.filter((item) => item.kind === 'comp')
+  const folderFor = (item: ProjectItem | null) => (item == null ? null : item.kind === 'folder' ? item.id : parentOf(items, item))
   /** Where a row's menu opens: at the pointer, or (the Context Menu key) under the row. */
   const menuPoint = (key: string, event: { clientX?: number; clientY?: number }): ContextMenuPoint => {
     if (event.clientX || event.clientY) return { x: event.clientX ?? 0, y: event.clientY ?? 0 }
@@ -381,8 +381,8 @@ export function ProjectPanel({
   }
 
   const treeRows: ListRow[] = rows.map(({ item, depth }) => {
-    const Icon = ICONS[item.type] ?? ImageIcon
-    const folder = item.type === 'Folder'
+    const Icon = ICONS[item.kind] ?? ImageIcon
+    const folder = item.kind === 'folder'
     const hex = labelHex(item.label)
     return {
       key: String(item.id),
@@ -399,11 +399,11 @@ export function ProjectPanel({
       ),
       trailing: <span className="motion-project-detail kui-muted">{detail(item)}</span>,
       // The active composition's name in bold.
-      current: (item.type === 'Composition' && item.id === info.comp?.id) || undefined,
+      current: (item.kind === 'comp' && item.id === info.comp?.id) || undefined,
       draggable: !readOnly && renaming !== item.id,
       title: item.name,
       className: 'motion-project-row',
-      data: { type: item.type, missing: item.footage?.missing || undefined },
+      data: { kind: item.kind, missing: item.footage?.missing || undefined },
       testId: `motion-item-${item.id}`,
       toggleTestId: `motion-item-twirl-${item.id}`,
     }
@@ -474,9 +474,9 @@ export function ProjectPanel({
             data-testid="motion-project-edge"
           />
           <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(null)} label={t('project.title')} testId="motion-item-menu">
-            {menuFirst?.type === 'Composition' ? <MenuItem label={t('project.open')} onSelect={() => activate(menuFirst)} testId="motion-item-menu-open" /> : null}
+            {menuFirst?.kind === 'comp' ? <MenuItem label={t('project.open')} onSelect={() => activate(menuFirst)} testId="motion-item-menu-open" /> : null}
             {sources.length ? <MenuItem label={t('project.addToComp')} disabled={readOnly || !info.comp} onSelect={() => sources.forEach((item) => onPlace(item.id))} testId="motion-item-menu-add" /> : null}
-            {menuItems.some((item) => item.type !== 'Folder') ? (
+            {menuItems.some((item) => item.kind !== 'folder') ? (
               <MenuItem label={t('project.newCompFrom')} disabled={readOnly} onSelect={() => void newCompFromSelection(menuItems)} testId="motion-item-menu-new-comp" />
             ) : null}
             {comps.length ? <MenuItem label={t('project.addToQueue')} disabled={readOnly} onSelect={() => onQueue(comps.map((item) => item.id))} testId="motion-item-menu-queue" /> : null}
@@ -506,7 +506,7 @@ export function ProjectPanel({
             {menuFirst ? <MenuItem label={t('project.rename')} shortcut="Enter" disabled={readOnly} onSelect={() => rename(menuFirst)} testId="motion-item-menu-rename" /> : null}
             {menuItems.length ? <MenuItem label={t('project.delete')} shortcut="Delete" disabled={readOnly} onSelect={() => void remove(menuItems)} testId="motion-item-menu-delete" /> : null}
             <MenuSeparator />
-            <MenuItem label={t('project.removeUnused')} disabled={readOnly || !items.some((item) => (item.type === 'Image' || item.type === 'Video' || item.type === 'Audio' || item.type === 'Solid') && (item.uses ?? 0) === 0)} onSelect={() => void removeUnused()} testId="motion-item-menu-remove-unused" />
+            <MenuItem label={t('project.removeUnused')} disabled={readOnly || !items.some((item) => (item.kind === 'still' || item.kind === 'video' || item.kind === 'audio' || item.kind === 'solid') && (item.uses ?? 0) === 0)} onSelect={() => void removeUnused()} testId="motion-item-menu-remove-unused" />
           </ContextMenu>
           {deleting ? (
             <Dialog
@@ -633,10 +633,10 @@ function ProjectDetails({ items, typeName }: { items: ProjectItem[]; typeName: (
   const footage = item.footage
   const rows: Array<[string, string, string]> = [['type', t('project.info.type'), typeName(item)]]
   if (item.size) rows.push(['size', t('project.info.size'), `${item.size[0]} × ${item.size[1]}`])
-  if (item.duration != null && item.type !== 'Image' && item.type !== 'Solid' && item.type !== 'Folder') rows.push(['duration', t('project.info.duration'), t('project.seconds', { value: round(item.duration) })])
+  if (item.duration != null && item.kind !== 'still' && item.kind !== 'solid' && item.kind !== 'folder') rows.push(['duration', t('project.info.duration'), t('project.seconds', { value: round(item.duration) })])
   if (item.frameRate != null) rows.push(['frameRate', t('project.info.frameRate'), footage?.conformed ? t('project.info.conformed', { fps: round(item.frameRate), native: round(footage.nativeFrameRate) }) : t('project.info.fps', { fps: round(item.frameRate) })])
   if (footage) {
-    if (footage.hasVideo) rows.push(['alpha', t('project.info.alpha'), t(`interpret.alpha.${footage.alpha}`)])
+    if (footage.hasVideo) rows.push(['alpha', t('project.info.alpha'), t(`interpret.alpha.${footage.alphaChannel}`)])
     if (footage.loop > 1) rows.push(['loop', t('project.info.loop'), t('project.info.times', { count: footage.loop })])
     if (footage.hasVideo && Math.abs(footage.pixelAspect - 1) > 1e-6) rows.push(['pixelAspect', t('project.info.pixelAspect'), String(round(footage.pixelAspect))])
     if (footage.missing) rows.push(['missing', t('project.info.file'), t('project.info.missing')])

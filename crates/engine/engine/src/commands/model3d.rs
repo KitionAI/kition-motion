@@ -168,7 +168,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn kind_p(p: &Value, cmd: &str) -> Result<PrimitiveKind> {
-    let k = str_p(p, "kind").or_else(|| str_p(p, "type")).ok_or_else(|| bad(cmd, "missing `kind` (cube|sphere|plane|torus|cone|cylinder)"))?;
+    let k = str_p(p, "kind").ok_or_else(|| bad(cmd, "missing `kind` (cube|sphere|plane|torus|cone|cylinder)"))?;
     PrimitiveKind::parse(k).ok_or_else(|| bad(cmd, format!("kind: cube|sphere|plane|torus|cone|cylinder, not `{k}`")))
 }
 
@@ -257,7 +257,7 @@ fn new_primitive(s: &mut Session, p: &Value) -> Result<Value> {
         Ok((id, use_advanced_3d(proj, cid)?))
     })?;
     report_switch(s, cid, switched);
-    Ok(json!({"layer": id.0, "kind": kind.label(), "advanced3d": true}))
+    Ok(json!({"layer": id.0, "kind": super::word_of(&kind), "advanced3d": true}))
 }
 
 // ---------------------------------------------------------------- environment layer

@@ -368,7 +368,7 @@
       "trackMatte": {
        "type": "json"
       },
-      "type": {
+      "kind": {
        "type": "string"
       }
      },
@@ -524,16 +524,16 @@
  "editor.state": {
   "additionalProperties": true,
   "properties": {
-   "active_comp": {
+   "activeComp": {
     "type": "integer"
    },
-   "camera_points": {
+   "cameraPoints": {
     "items": {
      "type": "json"
     },
     "type": "array"
    },
-   "content_fill": {
+   "contentFill": {
     "additionalProperties": true,
     "properties": {
      "alphaExpansion": {
@@ -557,28 +557,28 @@
     },
     "type": "object"
    },
-   "current_track": {
+   "currentTrack": {
     "type": "json"
    },
-   "template_props_primary": {
+   "templatePropsPrimary": {
     "type": "json"
    },
-   "template_props_solo": {
+   "templatePropsSolo": {
     "type": "boolean"
    },
-   "footage_panel": {
+   "footagePanel": {
     "type": "json"
    },
-   "hide_locked_masks": {
+   "hideLockedMasks": {
     "type": "boolean"
    },
-   "last_effect": {
+   "lastEffect": {
     "type": "json"
    },
-   "locked_viewer": {
+   "lockedViewer": {
     "type": "json"
    },
-   "mask_interp": {
+   "maskInterp": {
     "additionalProperties": true,
     "properties": {
      "addVertices": {
@@ -614,10 +614,10 @@
     },
     "type": "object"
    },
-   "mask_track_method": {
+   "maskTrackMethod": {
     "type": "string"
    },
-   "media_browser": {
+   "mediaBrowser": {
     "additionalProperties": true,
     "properties": {
      "favorites": {
@@ -635,7 +635,7 @@
     },
     "type": "object"
    },
-   "open_comps": {
+   "openComps": {
     "items": {
      "type": "integer"
     },
@@ -743,7 +743,7 @@
     },
     "type": "object"
    },
-   "project_selection": {
+   "projectSelection": {
     "items": {
      "type": "integer"
     },
@@ -779,7 +779,7 @@
     },
     "type": "object"
    },
-   "region_of_interest": {
+   "regionOfInterest": {
     "type": "json"
    },
    "roto": {
@@ -815,31 +815,31 @@
     },
     "type": "object"
    },
-   "selected_keys": {
+   "selectedKeys": {
     "items": {
      "type": "json"
     },
     "type": "array"
    },
-   "selected_layers": {
+   "selectedLayers": {
     "items": {
      "type": "integer"
     },
     "type": "array"
    },
-   "selected_props": {
+   "selectedProps": {
     "items": {
      "type": "json"
     },
     "type": "array"
    },
-   "selected_vertices": {
+   "selectedVertices": {
     "items": {
      "type": "json"
     },
     "type": "array"
    },
-   "shape_tool": {
+   "shapeTool": {
     "additionalProperties": true,
     "properties": {
      "createsMask": {
@@ -893,10 +893,10 @@
     },
     "type": "object"
    },
-   "share_view_options": {
+   "shareViewOptions": {
     "type": "boolean"
    },
-   "snap_features": {
+   "snapFeatures": {
     "additionalProperties": true,
     "properties": {
      "collapsedFeatures": {
@@ -911,7 +911,7 @@
    "snapping": {
     "type": "boolean"
    },
-   "text_edit": {
+   "textEdit": {
     "type": "json"
    },
    "times": {
@@ -919,7 +919,7 @@
     "properties": {},
     "type": "object"
    },
-   "view_layout": {
+   "viewLayout": {
     "type": "integer"
    },
    "viewer": {
@@ -931,10 +931,10 @@
      "colorized": {
       "type": "boolean"
      },
-     "custom_simulation": {
+     "customSimulation": {
       "additionalProperties": true,
       "properties": {
-       "preserve_rgb": {
+       "preserveRgb": {
         "type": "boolean"
        },
        "profile": {
@@ -943,22 +943,22 @@
       },
       "type": "object"
      },
-     "display_color_management": {
+     "displayColorManagement": {
       "type": "boolean"
      },
      "exposure": {
       "type": "number"
      },
-     "fast_previews": {
+     "fastPreviews": {
       "type": "string"
      },
-     "show_snapshot": {
+     "showSnapshot": {
       "type": "boolean"
      },
      "simulation": {
       "additionalProperties": true,
       "properties": {
-       "preserve_rgb": {
+       "preserveRgb": {
         "type": "boolean"
        },
        "profile": {
@@ -975,7 +975,7 @@
     "properties": {},
     "type": "object"
    },
-   "watch_folder": {
+   "watchFolder": {
     "type": "json"
    }
   },
@@ -1019,7 +1019,7 @@
         },
         "type": "array"
        },
-       "type": {
+       "kind": {
         "type": "string"
        }
       },
@@ -1554,7 +1554,7 @@
      "pixelAspect": {
       "type": "number"
      },
-     "type": {
+     "kind": {
       "type": "string"
      },
      "width": {
@@ -1932,7 +1932,7 @@
    "trackMatte": {
     "type": "json"
    },
-   "type": {
+   "kind": {
     "type": "string"
    }
   },
@@ -3219,7 +3219,7 @@
         },
         "type": "array"
        },
-       "type": {
+       "kind": {
         "type": "string"
        }
       },
@@ -3300,7 +3300,7 @@
        },
        "type": "array"
       },
-      "type": {
+      "kind": {
        "type": "string"
       },
       "uses": {
@@ -3409,7 +3409,7 @@
     "items": {
      "additionalProperties": true,
      "properties": {
-      "alpha": {
+      "alphaChannel": {
        "type": "boolean"
       },
       "audio": {
@@ -3489,19 +3489,19 @@
      "outputModules": {
       "additionalProperties": true,
       "properties": {
-       "Movie": {
+       "movie": {
         "type": "string"
        },
-       "MovieProxy": {
+       "movieProxy": {
         "type": "string"
        },
-       "PreRender": {
+       "preRender": {
         "type": "string"
        },
-       "Still": {
+       "still": {
         "type": "string"
        },
-       "StillProxy": {
+       "stillProxy": {
         "type": "string"
        }
       },
@@ -3510,19 +3510,19 @@
      "renderSettings": {
       "additionalProperties": true,
       "properties": {
-       "Movie": {
+       "movie": {
         "type": "string"
        },
-       "MovieProxy": {
+       "movieProxy": {
         "type": "string"
        },
-       "PreRender": {
+       "preRender": {
         "type": "string"
        },
-       "Still": {
+       "still": {
         "type": "string"
        },
-       "StillProxy": {
+       "stillProxy": {
         "type": "string"
        }
       },
@@ -4088,7 +4088,7 @@
     "items": {
      "additionalProperties": true,
      "properties": {
-      "family": {
+      "fontFamily": {
        "type": "string"
       },
       "origin": {
@@ -5069,7 +5069,9 @@
    },
    "visualCues": {
     "type": "array",
-    "items": { "type": "json" }
+    "items": {
+     "type": "json"
+    }
    },
    "letteringDetected": {
     "type": "boolean"

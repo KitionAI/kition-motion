@@ -141,8 +141,8 @@ fn reads_source_size(command: &str, params: &Value) -> bool {
         "prop.reset" => params.get("default").is_none_or(Value::is_null),
         // layer/37, layer/39: reset and fit size the layer from its source.
         "layer.transform" => matches!(params.get("op").and_then(Value::as_str), Some("reset" | "fit")),
-        // layer/32: a mask with no `rect` covers the source.
-        "layer.addMask" => params.get("rect").is_none_or(Value::is_null),
+        // layer/32: a mask with no `frame` covers the source.
+        "layer.addMask" => params.get("frame").is_none_or(Value::is_null),
         _ => false,
     }
 }

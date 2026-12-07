@@ -1133,9 +1133,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const keys = await query<SelectedKeyInfo[]>('keyframe.info', {})
     const first = Array.isArray(keys) ? keys[0] : undefined
     if (!first) return
-    const side = (ease: SelectedKeyInfo['inEase']) => ease?.find((one) => one != null) ?? { speed: 0, influence: 33.33 }
+    const side = (ease: SelectedKeyInfo['inEase']) => ease?.find((one) => one != null) ?? { speed: 0, influence: 0.3333 }
     const [inside, outside] = [side(first.inEase), side(first.outEase)]
-    setDialog({ kind: 'velocity', units: first.units ?? '', values: { inSpeed: inside.speed, inInfluence: inside.influence, outSpeed: outside.speed, outInfluence: outside.influence } })
+    setDialog({ kind: 'velocity', units: first.units ?? '', values: { inSpeed: inside.speed, inInfluence: inside.influence * 100, outSpeed: outside.speed, outInfluence: outside.influence * 100 } })
   }
   /** The keyframe value dialog, on the one selected keyframe (a double-click on it, or its menu's Edit Value…). */
   const openKeyValue = async () => {
@@ -1240,7 +1240,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const [drawingRegion, setDrawingRegion] = useState(false)
   const setRegionOfInterest = (rect: Region | null) => {
     setDrawingRegion(false)
-    void run('view.setRegionOfInterest', { rect }).then((done) => {
+    const frame = rect ? { x: rect[0], y: rect[1], width: rect[2], height: rect[3] } : null
+    void run('view.setRegionOfInterest', { frame }).then((done) => {
       if (done !== null) setRegion(rect)
     })
   }
@@ -1473,7 +1474,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     'layer.newLight': () => {
       const comp = state?.comp
       if (!comp) return
-      void run('layer.newLight', { kind: 'Point', name: unusedLayerName(t('layerName.light')), position: [comp.width / 2, comp.height * 0.3, -comp.width * 2] })
+      void run('layer.newLight', { kind: 'point', name: unusedLayerName(t('layerName.light')), position: [comp.width / 2, comp.height * 0.3, -comp.width * 2] })
     },
     'layer.newShape': () => void run('layer.newShape', { kind: 'rect', name: unusedLayerName(t('layerName.shape')) }),
     // A new text layer says “Text” in the editor's language (its name follows its text).

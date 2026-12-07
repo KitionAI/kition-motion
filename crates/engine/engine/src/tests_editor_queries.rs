@@ -23,17 +23,17 @@ fn node<'a>(tree: &'a Value, path: &str) -> Option<&'a Value> {
 fn the_tree_gives_drop_down_labels_and_the_text_style() {
     let mut s = comp();
     let text = s.execute("layer.newText", json!({"text": "Hello"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.setText", json!({"layer": text, "size": 72, "fill": "#ff0000", "justify": "center", "tracking": 25})).unwrap();
+    s.execute("layer.setText", json!({"layer": text, "fontSize": 72, "fill": "#ff0000", "justify": "center", "tracking": 25})).unwrap();
     let tree = s.execute("layer.tree", json!({"layer": text})).unwrap();
     let source = node(&tree["properties"], "text/sourceText").expect("source text");
     let style = &source["style"];
-    assert_eq!(style["size"], 72.0, "{style}");
+    assert_eq!(style["fontSize"], 72.0, "{style}");
     assert_eq!(style["justify"], "center");
     assert_eq!(style["tracking"], 25.0);
     assert_eq!(style["fill"], json!([1.0, 0.0, 0.0]));
     assert_eq!(style["autoLeading"], true);
     assert!((style["leading"].as_f64().unwrap() - 86.4).abs() < 1e-6);
-    assert!(style["family"].as_str().is_some_and(|family| !family.is_empty()));
+    assert!(style["fontFamily"].as_str().is_some_and(|family| !family.is_empty()));
     let path = node(&tree["properties"], "text/pathOptions/path").expect("path option");
     assert_eq!(path["options"], json!(["None"]));
     s.execute("mask.new", json!({"layer": text, "vertices": [[0, 0], [100, 0], [100, 100]]})).unwrap();

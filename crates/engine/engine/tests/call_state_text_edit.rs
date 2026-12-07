@@ -5,7 +5,7 @@ use serde_json::json;
 fn fixture() -> (Session, LayerId) {
     let mut session = Session::default();
     session.execute("comp.new", json!({"name":"Text","width":64,"height":64,"duration":4})).unwrap();
-    let layer = session.execute("layer.newText", json!({"text":"abcdef","size":60})).unwrap()["layer"].as_u64().unwrap();
+    let layer = session.execute("layer.newText", json!({"text":"abcdef","fontSize":60})).unwrap()["layer"].as_u64().unwrap();
     (session, LayerId(layer))
 }
 
@@ -24,7 +24,7 @@ fn restored_text_mode_replaces_the_saved_range() {
 fn restored_text_mode_preserves_pending_character_style() {
     let (mut session, layer) = fixture();
     session.execute("text.edit", json!({"layer":layer.0,"caret":2})).unwrap();
-    session.execute("layer.setText", json!({"layer":layer.0,"range":[2,2],"size":12,"fill":"#00ff00"})).unwrap();
+    session.execute("layer.setText", json!({"layer":layer.0,"range":[2,2],"fontSize":12,"fill":"#00ff00"})).unwrap();
     let saved = session.call_state();
     session.execute("text.moveCaret", json!({"to":"end"})).unwrap();
     session.restore_call_state(&saved);

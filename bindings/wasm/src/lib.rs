@@ -553,7 +553,7 @@ impl MotionDocument {
             let transform: Vec<Value> = TRANSFORM
                 .iter()
                 .filter_map(|path| scratch.execute("prop.get", json!({ "layer": layer.0, "path": path, "time": time, "timeBase": "comp" })).ok())
-                .map(|prop| json!({ "path": format!("transform/{}", prop["match"].as_str().unwrap_or_default()), "name": prop["name"], "type": prop["type"], "value": prop["value"], "animated": prop["animated"] }))
+                .map(|prop| json!({ "path": format!("transform/{}", prop["match"].as_str().unwrap_or_default()), "name": prop["name"], "kind": prop["kind"], "value": prop["value"], "animated": prop["animated"] }))
                 .collect();
             info["transform"] = json!({ "layer": layer.0, "properties": transform });
         }
@@ -2242,7 +2242,7 @@ mod tests {
         let modes: Vec<String> =
             param_types()["layer.setBlendMode"]["mode"]["enum"].as_array().unwrap().iter().map(|mode| mode.as_str().unwrap().to_owned()).collect();
         assert_eq!(modes.len(), kition_motion_engine::color::BlendMode::ALL.len());
-        let labels: Vec<&str> = kition_motion_engine::color::BlendMode::ALL.iter().map(|mode| mode.label()).collect();
+        let labels: Vec<String> = kition_motion_engine::color::BlendMode::ALL.iter().map(|mode| mode.word()).collect();
         assert_eq!(modes, labels, "the schema's order is the engine's");
         let doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         let command = doc.commands().into_iter().find(|command| command.id == "layer.setBlendMode").unwrap();
@@ -2320,7 +2320,7 @@ mod tests {
     fn the_mask_mode_schema_lists_every_mode_the_engine_takes() {
         let modes: Vec<String> =
             param_types()["layer.mask.mode"]["mode"]["enum"].as_array().unwrap().iter().map(|mode| mode.as_str().unwrap().to_owned()).collect();
-        let labels: Vec<&str> = kition_motion_engine::project::MaskMode::ALL.iter().map(|mode| mode.label()).collect();
+        let labels: Vec<&str> = kition_motion_engine::project::MaskMode::ALL.iter().map(|mode| mode.word()).collect();
         assert_eq!(modes, labels, "the schema's order is the engine's");
     }
 

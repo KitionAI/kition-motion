@@ -325,8 +325,8 @@ fn stored_value(r: &Replica, object: &ObjectId) -> KdmResult<Value> {
     let mut value = r.get(object, "value")?;
     if value["kind"] == "text" {
         value["value"]["text"] = match value["value"]["text"].as_str() {
-            Some(base) => json!(crate::inline_text::read(base, &r.text_delta(object, "body")?)),
-            None => json!(r.text(object, "body")?),
+            Some(base) => json!(crate::inline_text::read(base, &r.text_delta(object, "text")?)),
+            None => json!(r.text(object, "text")?),
         };
     }
     Ok(value)
@@ -345,6 +345,7 @@ impl Tree<'_> {
         let meta = r.get(object, "meta")?;
         match r.get(object, "node")?.as_str() {
             Some("prop") => {
+                let ui: kition_motion_project::ParamUi = serde_json::from_value(meta["ui"].clone()).unwrap_or_default();
                 let mut prop = fields::prop_from(uid, meta, stored_value(r, object)?, r.get(object, "expr")?)?;
                 let mut keyed: Vec<(Keyframe, ObjectId)> = Vec::new();
                 for key in r.list(object, "keys")? {
@@ -352,7 +353,7 @@ impl Tree<'_> {
                         continue;
                     }
                     let time = tick::from_value(&r.get(&key, "time")?)?;
-                    keyed.push((fields::key_from(time, stored_value(r, &key)?, r.get(&key, "data")?)?, key));
+                    keyed.push((fields::key_from(&ui, time, stored_value(r, &key)?, r.get(&key, "data")?)?, key));
                 }
                 // The engine keeps keys in time order; a merge can leave them otherwise until
                 // the repair sorts them.

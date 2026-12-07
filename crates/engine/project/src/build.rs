@@ -122,9 +122,9 @@ fn fixed(mut p: Property) -> Property {
     p
 }
 
-/// Path Options group (Path popup: 0 = None, k = mask k).
+/// Path Options group (Path: a mask of the layer, 0 = None, k = mask k).
 pub fn path_options(ids: &mut Ids) -> PropGroup {
-    let mut path = ids.prop("path", "Path", Value::Enum(0)).with_ui(popup(&["None"]));
+    let mut path = ids.prop("path", "Path", Value::Scalar(0.0)).with_ui(ParamUi::Mask);
     path.static_only = true;
     ids.group("pathOptions", "Path Options")
         .with(path)

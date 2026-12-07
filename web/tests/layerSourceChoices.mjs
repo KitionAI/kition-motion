@@ -166,7 +166,7 @@ try {
             else seen.set(`${locale}:${group}:${bare}`, { name, path })
           }
           for (const option of meta?.options ?? []) out.names[`${effect.id}/${child.path.replace(/^effects\/[^/]+\//, '')}=${option.label}`] = option.key ? tZh(option.key) : named(option.label)
-          if (child.type !== 'enum') continue
+          if (child.kind !== 'enum') continue
           out.enums += 1
           // What the drop-down would list: its options, else the digits PropertyValue falls back to.
           if (!meta?.options?.length) out.digits.push(`${effect.id}/${child.path}`)

@@ -266,7 +266,7 @@ fn keyframe_label_groups() {
 #[test]
 fn tate_chu_yoko_via_set_text_with_undo_and_serde() {
     let mut s = comp(400, 400);
-    let t = s.execute("layer.newText", json!({"text": "A12B", "size": 40})).unwrap()["layer"].as_u64().unwrap();
+    let t = s.execute("layer.newText", json!({"text": "A12B", "fontSize": 40})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setText", json!({"layer": t, "vertical": true})).unwrap();
     s.execute("layer.setText", json!({"layer": t, "range": [1, 3], "tateChuYoko": true})).unwrap();
     let doc = crate::commands::text_edit::layer_doc(&s, LayerId(t)).unwrap();
@@ -289,7 +289,7 @@ fn tate_chu_yoko_via_set_text_with_undo_and_serde() {
 #[test]
 fn variable_font_axes_animator() {
     let mut s = comp(400, 200);
-    let t = s.execute("layer.newText", json!({"text": "HH", "size": 60})).unwrap()["layer"].as_u64().unwrap();
+    let t = s.execute("layer.newText", json!({"text": "HH", "fontSize": 60})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [t]})).unwrap();
     assert!(s.is_enabled("text.animatorFontAxes"));
     // Inter (bundled) is static.
@@ -300,7 +300,7 @@ fn variable_font_axes_animator() {
         return;
     };
     let info = kition_motion_text::fonts::face(face).info.clone();
-    s.execute("layer.setText", json!({"layer": t, "font": info.family, "style": info.style})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "fontFamily": info.family, "style": info.style})).unwrap();
     let axis = axes.iter().find(|a| a.max > a.min).unwrap().clone();
     let listed = s.execute("text.animatorFontAxes", json!({})).unwrap();
     if listed["axes"].as_array().is_none_or(|a| a.is_empty()) {
@@ -353,7 +353,7 @@ fn variable_font_axes_animator() {
 #[test]
 fn variable_font_axes_in_the_character_style() {
     let mut s = comp(600, 200);
-    let t = s.execute("layer.newText", json!({"text": "Hamburg", "size": 60})).unwrap()["layer"].as_u64().unwrap();
+    let t = s.execute("layer.newText", json!({"text": "Hamburg", "fontSize": 60})).unwrap()["layer"].as_u64().unwrap();
     // The attribute round-trips and is undoable even for static fonts (it is kept, unused).
     s.execute("layer.setText", json!({"layer": t, "variations": {"wght": 650}})).unwrap();
     let d = crate::commands::text_edit::layer_doc(&s, LayerId(t)).unwrap();
@@ -375,7 +375,7 @@ fn variable_font_axes_in_the_character_style() {
         eprintln!("variable face not reachable by family/style: skipped");
         return;
     }
-    s.execute("layer.setText", json!({"layer": t, "font": info.family, "style": info.style})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "fontFamily": info.family, "style": info.style})).unwrap();
     let a = axes.iter().find(|a| a.tag == "wght" && a.max > a.min).or_else(|| axes.iter().find(|a| a.max > a.min)).unwrap().clone();
     let geom = |s: &Session| {
         let cid = s.active_comp_id().unwrap();

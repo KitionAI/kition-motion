@@ -69,10 +69,11 @@ has no keys, its expression in `expr` and its keys in `keys`. A group is a `Node
 ```
 
 A property's **value** names its shape by `kind`: `scalar`, `vec2`, `vec3`, `color` (`[r, g, b,
-a]`), `bool`, `enum` (an option's index), `path` (a Bezier path), `text` (a Source Text's
-settings), `layer` (a layer's `id`, left out for none), `gradient` and `string`. Source Text keeps
-its characters in the node's `body` text field, so two people typing in one text both keep their
-characters, and its character and paragraph settings in `value`.
+a]`), `bool`, `enum` (the chosen option's word: its label in `ui.options` in lower camelCase, so a Ramp
+Shape of `Radial Ramp` is `{ "kind": "enum", "value": "radialRamp" }`), `path` (a Bezier path),
+`text` (a Source Text's settings), `layer` (a layer's `id`, left out for none), `gradient` and
+`string`. Source Text keeps its characters in the node's `text` field, so two people typing in one
+text both keep their characters, and its character and paragraph settings in `value`.
 
 A **key** is a `Key` object: its `time` (ticks, a decimal string), its `value`, and the rest in
 `data`; a key with a colour label holds it as the label's word (`"label": "blue"`):
@@ -103,7 +104,7 @@ its colour and size:
 ```json
 { "file": { "kind": "media", "target": { "path": "clips/shot.mov" } }, "kind": "video",
   "width": 320, "height": 180, "pixelAspect": 1, "frameRate": { "num": 24, "den": 1 },
-  "duration": 2540160000000, "hasVideo": true, "hasAudio": true, "alpha": "straight",
+  "duration": 2540160000000, "hasVideo": true, "hasAudio": true, "alphaChannel": "straight",
   "premulColor": [0, 0, 0], "loopCount": 1, "codec": "H.264", "missing": false }
 { "color": [0.2, 0.4, 0.6], "width": 640, "height": 360, "pixelAspect": 1 }
 ```
@@ -340,12 +341,12 @@ tool id `` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `body` | text | rich text (marks below) |  |
 | `data` | json | [`KeyData`](#keydata) |  |
+| `text` | text | rich text (marks below) |  |
 | `time` | string |  |  |
 | `value` | json | [`PropValue`](#propvalue) | The property's value at the key. |
 
-`Key.body` marks:
+`Key.text` marks:
 
 | Mark | Grows | Value | Unit |
 | --- | --- | --- | --- |
@@ -440,27 +441,27 @@ tool id `` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `body` | text | rich text (marks below) |  |
 | `children` | list | `Node` |  |
 | `enabled` | boolean |  | optional |
 | `expr` | json | [`Expression`](#expression) | optional |
 | `keys` | list | `Key` |  |
 | `meta` | json | object that is one of `ui`, `groupKind` | What the node is: a property's settings (it holds `ui`) or a group's (it holds `groupKind`), as `node` says. |
 | `node` | enum | one of `prop`, `group` |  |
+| `text` | text | rich text (marks below) |  |
 | `uid` | integer |  |  |
 | `value` | json | [`PropValue`](#propvalue) | optional, A property's value when it has no keys. |
-
-`Node.body` marks:
-
-| Mark | Grows | Value | Unit |
-| --- | --- | --- | --- |
-| `baseOffset` | none | integer (multiple of 1) |  |
 
 `Node.meta` variants:
 
 Told apart by the one member it holds:
 - `ui`: `match`: string; `name`: string; `ui`: [`ParamUi`](#paramui); `spatial`: boolean; `holdOnly`: boolean; `threeDOnly`: boolean; `twoDOnly`: boolean; `shownDims`: integer (≥ 0, ≤ 3); `staticOnly`: boolean
 - `groupKind`: `match`: string; `name`: string; `groupKind`: [`GroupKind`](#groupkind)
+
+`Node.text` marks:
+
+| Mark | Grows | Value | Unit |
+| --- | --- | --- | --- |
+| `baseOffset` | none | integer (multiple of 1) |  |
 
 ### `RenderItem`
 
@@ -495,9 +496,9 @@ The character settings of a run of text.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `font` | string |  | required | The font family. |
+| `fontFamily` | string |  | required | The font family. |
 | `style` | string |  | required | The font style (`Bold`). |
-| `size` | number (≥ 0) | pixels | required | The font size. |
+| `fontSize` | number (≥ 0) | pixels | required | The font size. |
 | `fill` | [`Rgba`](#rgba) |  | required |  |
 | `stroke` | [`Rgba`](#rgba) |  | required |  |
 | `strokeWidth` | number (≥ 0) | pixels | required |  |
@@ -568,7 +569,7 @@ A footage item's file and how it is interpreted.
 | `duration` | [`Ticks`](#ticks) |  | required |  |
 | `hasVideo` | boolean |  | required |  |
 | `hasAudio` | boolean |  | required |  |
-| `alpha` | one of `straight`, `premultiplied`, `ignore` |  | required |  |
+| `alphaChannel` | one of `straight`, `premultiplied`, `ignore` |  | required | How the alpha channel is read. |
 | `premulColor` | [`Rgb`](#rgb) |  | required | The colour premultiplied alpha was matted with. |
 | `loopCount` | integer (≥ 1) |  | required | How many times it plays. |
 | `codec` | string |  | required | The codec the file names; empty: not known. |
@@ -641,7 +642,7 @@ Value: object that is one of `color`, `kind`.
 Told apart by the one member it holds:
 
 - `color`: `color`: [`Rgb`](#rgb); `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0)
-- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`Ticks`](#ticks); `hasVideo`: boolean; `hasAudio`: boolean; `alpha`: one of `straight`, `premultiplied`, `ignore`; `premulColor`: [`Rgb`](#rgb); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
+- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`Ticks`](#ticks); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `premulColor`: [`Rgb`](#rgb); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
 - none of them: `{}`
 
 ### `Kerning`
@@ -874,7 +875,7 @@ Told apart by `kind`:
 - `vec3`: `value`: [number, number, number]
 - `color`: `value`: [`Rgba`](#rgba)
 - `bool`: `value`: boolean
-- `enum`: `value`: integer (≥ 0)
+- `enum`: `value`: string, or integer (≥ 0)
 - `path`: `value`: [`ShapePath`](#shapepath)
 - `text`: `value`: [`TextDocument`](#textdocument)
 - `layer`: `value`: integer (≥ 0) (optional)
@@ -1005,14 +1006,14 @@ One layer of a layered still (a PSD document, a PDF page) used as footage.
 
 ### `TextDocument`
 
-A text layer's Source Text: its character and paragraph settings; the characters are the `body` text field beside it.
+A text layer's Source Text: its character and paragraph settings; the characters are the `text` field beside it.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `text` | string |  |  | The characters, when they are kept here rather than in the node's or key's `body` text field; the kit's writer leaves them out. |
-| `font` | string |  | required |  |
+| `text` | string |  |  | The characters, when they are kept here rather than in the node's or key's `text` field; the kit's writer leaves them out. |
+| `fontFamily` | string |  | required |  |
 | `style` | string |  | required |  |
-| `size` | number (≥ 0) | pixels | required |  |
+| `fontSize` | number (≥ 0) | pixels | required |  |
 | `fill` | [`Rgba`](#rgba) |  | required |  |
 | `stroke` | [`Rgba`](#rgba) |  | required |  |
 | `strokeWidth` | number (≥ 0) | pixels | required |  |

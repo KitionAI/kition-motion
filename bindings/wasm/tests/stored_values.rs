@@ -131,14 +131,14 @@ fn everything_file() -> Vec<u8> {
     let mut doc = MotionDocument::create("Stored.kmotion", 320, 180).unwrap();
     let comp = run(&mut doc, "comp.info", json!({}))["id"].as_u64().unwrap();
     let plate = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Plate", "color": "#336699" })));
-    let title = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Title", "size": 40 })));
-    let notes = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Line one\nLine two", "size": 20 })));
+    let title = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Title", "fontSize": 40 })));
+    let notes = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Line one\nLine two", "fontSize": 20 })));
     run(&mut doc, "layer.newShape", json!({ "kind": "star", "fillGradient": ["#ff0000", "#0000ff"], "stroke": "#ffffff", "strokeWidth": 4 }));
     run(&mut doc, "layer.newShape", json!({ "kind": "rounded", "fill": "#00ff00" }));
     let null_layer = layer_of(&run(&mut doc, "layer.newNull", json!({})));
-    run(&mut doc, "layer.newCamera", json!({ "name": "Camera", "type": "twoNode" }));
-    run(&mut doc, "layer.newLight", json!({ "kind": "Spot", "name": "Key" }));
-    run(&mut doc, "layer.newLight", json!({ "kind": "Ambient", "name": "Fill" }));
+    run(&mut doc, "layer.newCamera", json!({ "name": "Camera", "kind": "twoNode" }));
+    run(&mut doc, "layer.newLight", json!({ "kind": "spot", "name": "Key" }));
+    run(&mut doc, "layer.newLight", json!({ "kind": "ambient", "name": "Fill" }));
     run(&mut doc, "layer.newAdjustment", json!({}));
     run(&mut doc, "layer.newPrimitive", json!({ "kind": "torus" }));
     for effect in one_effect_per_parameter_kind() {
@@ -286,7 +286,22 @@ fn everything() -> Value {
 /// expressions, paths), or the ids of the kit's catalogues (an effect's id, a property's match
 /// id): not words of a fixed set, so not checked for capitals.
 const FREE_TEXT: [&str; 17] = [
-    "name", "font", "style", "text", "comment", "body", "author", "codec", "chapter", "url", "match", "effect", "path", "label", "data", "created",
+    "name",
+    "fontFamily",
+    "style",
+    "text",
+    "comment",
+    "body",
+    "author",
+    "codec",
+    "chapter",
+    "url",
+    "match",
+    "effect",
+    "path",
+    "label",
+    "data",
+    "created",
     "options",
 ];
 
@@ -515,15 +530,15 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
 
     let title = named(&content, "Layer", "Title");
     let source_text = node(&content, title["props"].as_str().unwrap(), "text/sourceText");
-    assert_eq!(source_text["body"], "Title", "the text itself is the node's text field");
+    assert_eq!(source_text["text"], "Title", "the text itself is the node's text field");
     assert_eq!(
         source_text["value"],
         json!({
             "kind": "text",
             "value": {
-                "font": "Inter",
+                "fontFamily": "Inter",
                 "style": "Bold",
-                "size": 40,
+                "fontSize": 40,
                 "fill": [1, 1, 1, 1],
                 "stroke": [0, 0, 0, 1],
                 "strokeWidth": 2,
@@ -581,7 +596,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "duration": 10 * SECOND,
                 "hasVideo": true,
                 "hasAudio": true,
-                "alpha": "straight",
+                "alphaChannel": "straight",
                 "premulColor": [0, 0, 0],
                 "loopCount": 1,
                 "codec": "H.264",

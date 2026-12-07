@@ -254,7 +254,7 @@ fn control_type(pr: &kition_motion_project::Property) -> Option<ControlType> {
 }
 
 /// A Font control's value for `prop.set`: `cur` (a Source Text value) with the font family,
-/// style and size from `v` (`{font?, style?, size?}` or a family name). `None` when `cur` is
+/// style and size from `v` (`{fontFamily?, style?, fontSize?}` or a family name). `None` when `cur` is
 /// not text.
 pub fn font_value(cur: &KV, v: &Value) -> Option<Value> {
     let KV::Text(doc) = cur else { return None };
@@ -262,13 +262,13 @@ pub fn font_value(cur: &KV, v: &Value) -> Option<Value> {
     match v {
         Value::String(f) => d.font = f.clone(),
         Value::Object(o) => {
-            if let Some(f) = o.get("font").and_then(Value::as_str) {
+            if let Some(f) = o.get("fontFamily").and_then(Value::as_str) {
                 d.font = f.to_string();
             }
             if let Some(st) = o.get("style").and_then(Value::as_str) {
                 d.style = st.to_string();
             }
-            if let Some(z) = o.get("size").and_then(Value::as_f64) {
+            if let Some(z) = o.get("fontSize").and_then(Value::as_f64) {
                 d.size = z.max(0.1);
             }
         }
@@ -277,11 +277,11 @@ pub fn font_value(cur: &KV, v: &Value) -> Option<Value> {
     serde_json::to_value(&d).ok()
 }
 
-/// A control's value for agents: Font controls show `{font, style, size}`, the rest the
+/// A control's value for agents: Font controls show `{fontFamily, style, fontSize}`, the rest the
 /// property's value.
 fn value_json(ty: Option<ControlType>, v: &KV) -> Value {
     match (ty, v) {
-        (Some(ControlType::Font), KV::Text(d)) => json!({"font": d.font, "style": d.style, "size": d.size}),
+        (Some(ControlType::Font), KV::Text(d)) => json!({"fontFamily": d.font, "style": d.style, "fontSize": d.size}),
         _ => v.to_json(),
     }
 }

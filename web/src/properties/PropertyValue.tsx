@@ -49,7 +49,7 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
       if (linkable && linked && old !== 0) return parts.map((part, at) => (at === index ? next : (part * next) / old))
       return parts.map((part, at) => (at === index ? next : part))
     }
-    const slider = !compact && node.type === 'scalar' ? meta?.slider : undefined
+    const slider = !compact && node.kind === 'scalar' ? meta?.slider : undefined
     return (
       <span className="motion-prop-values" data-kind={slider ? 'slider' : undefined} data-count={numbers.length}>
         {numbers.map((value, index) => (
@@ -101,26 +101,37 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
       </span>
     )
   }
-  if (node.type === 'gradient') {
+  if (node.kind === 'gradient') {
     // The timeline's rows are too narrow for the stops: the Properties panel edits them.
     if (compact) return null
     return <GradientEditor value={node.value} name={name} testId={testId} readOnly={readOnly} set={set} />
   }
-  if (node.type === 'color') {
+  if (node.kind === 'color') {
     return (
       <span className="motion-prop-values">
         <ColorSwatch value={hexOf(node.value)} label={name} onChange={(hex, final) => set(hex, final ? undefined : `color-${node.path}`)} testId={testId} readOnly={readOnly} />
       </span>
     )
   }
-  if (node.type === 'enum') {
-    const stored = typeof node.value === 'number' ? node.value : 0
-    const options: NonNullable<PropMeta['options']> = meta?.options ?? Array.from({ length: Math.max(stored + 1, 10) }, (_, at) => ({ label: String(at), value: at }))
+  if (node.kind === 'enum') {
+    // A drop-down's value is its option's word; a choice without options (a layer source) its index.
+    const stored: string | number = typeof node.value === 'number' || typeof node.value === 'string' ? node.value : 0
+    const options: NonNullable<PropMeta['options']> =
+      meta?.options ?? (typeof stored === 'number' ? Array.from({ length: Math.max(stored + 1, 10) }, (_, at) => ({ label: String(at), value: at })) : [{ label: stored, value: stored }])
     // A layer source's values from 2 up all mean Effects & Masks.
-    const value = options === LAYER_SOURCE_OPTIONS ? Math.min(stored, 2) : stored
+    const value = options === LAYER_SOURCE_OPTIONS && typeof stored === 'number' ? Math.min(stored, 2) : stored
     return (
       <span className="motion-prop-values">
-        <Select value={String(value)} aria-label={name} disabled={readOnly} onChange={(event) => set(Number(event.target.value))} data-testid={testId}>
+        <Select
+          value={String(value)}
+          aria-label={name}
+          disabled={readOnly}
+          onChange={(event) => {
+            const chosen = options.find((option) => String(option.value) === event.target.value)
+            if (chosen) set(chosen.value)
+          }}
+          data-testid={testId}
+        >
           {options.map((option) => (
             <option key={option.value} value={String(option.value)}>
               {option.key ? t(option.key) : phrase(option.label)}
@@ -130,14 +141,14 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
       </span>
     )
   }
-  if (node.type === 'bool') {
+  if (node.kind === 'bool') {
     return (
       <span className="motion-prop-values">
         <Checkbox label={<span className="motion-hidden-label">{name}</span>} checked={node.value === true} disabled={readOnly} onChange={(checked) => set(checked)} testId={testId} />
       </span>
     )
   }
-  if (node.type === 'file') {
+  if (node.kind === 'file') {
     // The timeline's rows are too narrow for the file's name and its buttons: the Properties panel chooses it.
     if (compact) return <ValueText node={node} meta={meta} numbers={null} name={name} testId={testId} compact={compact} />
     return (
@@ -146,7 +157,7 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
       </span>
     )
   }
-  if (node.type === 'text' || node.type === 'string') {
+  if (node.kind === 'text' || node.kind === 'string') {
     return (
       <span className="motion-prop-values">
         <TextField value={typeof node.value === 'string' ? node.value : ''} label={name} onCommit={(text) => set(text)} testId={testId} readOnly={readOnly} />
@@ -169,21 +180,21 @@ function ValueText({ node, meta, numbers, name, testId, compact }: { node: TreeN
     const scale = 10 ** (meta?.decimals ?? 2)
     const unit = compact || numbers.length > 1 ? '' : (meta?.unit ?? '')
     text = numbers.map((value) => String(Math.round(value * scale) / scale)).join(', ') + (unit === 'px' ? ` ${unit}` : unit)
-  } else if (node.type === 'color') {
+  } else if (node.kind === 'color') {
     swatch = hexOf(node.value)
     text = swatch
-  } else if (node.type === 'enum') {
-    const stored = typeof node.value === 'number' ? node.value : 0
+  } else if (node.kind === 'enum') {
+    const stored: string | number = typeof node.value === 'number' || typeof node.value === 'string' ? node.value : 0
     const options = meta?.options
     // A layer source's values from 2 up all mean Effects & Masks.
-    const value = options === LAYER_SOURCE_OPTIONS ? Math.min(stored, 2) : stored
+    const value = options === LAYER_SOURCE_OPTIONS && typeof stored === 'number' ? Math.min(stored, 2) : stored
     const option = options?.find((each) => each.value === value)
     text = option ? (option.key ? t(option.key) : phrase(option.label)) : String(value)
-  } else if (node.type === 'bool') {
+  } else if (node.kind === 'bool') {
     text = t(node.value === true ? 'value.on' : 'value.off')
-  } else if (node.type === 'text' || node.type === 'string') {
+  } else if (node.kind === 'text' || node.kind === 'string') {
     text = typeof node.value === 'string' ? node.value : ''
-  } else if (node.type === 'file') {
+  } else if (node.kind === 'file') {
     text = fileName(node.value, t('prop.file.kept')) ?? t('prop.file.none')
   } else {
     return null

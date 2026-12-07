@@ -60,7 +60,7 @@ frame numbers when a sequence imports.
 **File ▸ Interpret Footage ▸ Remember Interpretation / Apply Interpretation** copy the alpha,
 fields, pixel aspect, loop and colour settings (Preserve RGB too) to other footage.
 
-Agents: `file.interpretFootage {"items": [id], "frameRate": 24, "alpha": "premultiplied",
+Agents: `file.interpretFootage {"items": [id], "frameRate": 24, "alphaChannel": "premultiplied",
 "startTimecode": 1001, "preserveRgb": true}` (timecode or a frame number; `"overrideStart":
 false` goes back to Use Source File Timecode).
 

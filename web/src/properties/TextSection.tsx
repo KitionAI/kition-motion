@@ -24,13 +24,13 @@ import { KeyDiamond } from './KeyDiamond'
 import { usePanel } from './PropertyTree'
 import { useSender } from './useSetProp'
 
-type Fonts = { families?: Array<{ family: string; styles: string[] }> }
+type Fonts = { families?: Array<{ fontFamily: string; styles: string[] }> }
 
 /**
  * The families a font search shows: those whose name, or a word of it, starts with the query
  * (case aside), the names starting with it first; every family for an empty query.
  */
-export function fontMatches<F extends { family: string }>(families: readonly F[], query: string): F[] {
+export function fontMatches<F extends { fontFamily: string }>(families: readonly F[], query: string): F[] {
   const wanted = query.trim().toLowerCase()
   if (!wanted) return [...families]
   const rank = (family: string) => {
@@ -38,7 +38,7 @@ export function fontMatches<F extends { family: string }>(families: readonly F[]
     if (name.startsWith(wanted)) return 0
     return name.split(/[\s\-_]+/).some((word) => word.startsWith(wanted)) ? 1 : 2
   }
-  return families.filter((each) => rank(each.family) < 2).sort((a, b) => rank(a.family) - rank(b.family))
+  return families.filter((each) => rank(each.fontFamily) < 2).sort((a, b) => rank(a.fontFamily) - rank(b.fontFamily))
 }
 
 /** One replacement, in Unicode scalar offsets used by the engine. */
@@ -285,16 +285,16 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
   const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
   const range = selection.range ? { range: selection.range } : {}
   const set = (params: Record<string, unknown>, gesture?: string) => (gesture ? sendScrub : send)({ layer: layer.id, ...range, ...params }, gesture)
-  const family = typeof c.font === 'string' ? c.font : ''
+  const family = typeof c.fontFamily === 'string' ? c.fontFamily : ''
   const style = typeof c.style === 'string' ? c.style : ''
-  const styles = families.find((each) => each.family === family)?.styles ?? (style ? [style] : [])
-  const size = num(c.size, 72)
+  const styles = families.find((each) => each.fontFamily === family)?.styles ?? (style ? [style] : [])
+  const size = num(c.fontSize, 72)
   const autoLeading = c.leading === 'auto'
   const leading = autoLeading ? size * 1.2 : num(c.leading, size * 1.2)
   const kerning = c.kerning === 'optical' ? 'optical' : c.kerning === 'metrics' ? 'metrics' : mixed.has('kerning') ? '' : 'manual'
   const flag = (key: string): boolean | 'mixed' => (mixed.has(key) ? 'mixed' : c[key] === true)
   const baseline = typeof c.baseline === 'string' ? c.baseline : 'normal'
-  const field = (key: string, label: string, value: number, options: { min?: number; max?: number; decimals?: number; unit?: string; speed?: number } = {}) => (
+  const field = (key: string, label: string, value: number, options: { min?: number; max?: number; decimals?: number; unit?: string; speed?: number; testId?: string } = {}) => (
     <Item label={label}>
       <ValueField
         value={value}
@@ -308,7 +308,7 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
         readOnly={readOnly}
         onCommit={(next) => set({ [key]: next })}
         onScrub={(next, _final, gesture) => set({ [key]: next }, gesture)}
-        testId={`motion-text-${key}`}
+        testId={options.testId ?? `motion-text-${key}`}
       />
     </Item>
   )
@@ -324,22 +324,22 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
       <div className="motion-text-grid">
         <Item label={t('text.font')} wide>
           <Combobox
-            value={mixed.has('font') ? '' : family}
+            value={mixed.has('fontFamily') ? '' : family}
             label={t('text.font')}
-            options={fontMatches(families, fontQuery).map((each) => ({ value: each.family, label: each.family, text: each.family }))}
+            options={fontMatches(families, fontQuery).map((each) => ({ value: each.fontFamily, label: each.fontFamily, text: each.fontFamily }))}
             onSearch={setFontQuery}
             disabled={readOnly}
             onChange={(next) => {
               if (!next) return
-              const nextStyles = families.find((entry) => entry.family === next)?.styles ?? []
-              set({ font: next, style: nextStyles.includes(style) ? style : (nextStyles[0] ?? 'Regular') })
+              const nextStyles = families.find((entry) => entry.fontFamily === next)?.styles ?? []
+              set({ fontFamily: next, style: nextStyles.includes(style) ? style : (nextStyles[0] ?? 'Regular') })
             }}
             className="motion-text-font"
             testId="motion-text-font"
           />
         </Item>
         <Item label={t('text.style')}>
-          <Select value={mixed.has('style') ? '' : style} disabled={readOnly} onChange={(event) => set({ font: family, style: event.target.value })} data-testid="motion-text-style">
+          <Select value={mixed.has('style') ? '' : style} disabled={readOnly} onChange={(event) => set({ fontFamily: family, style: event.target.value })} data-testid="motion-text-style">
             {mixed.has('style') ? <option value="">{t('text.mixed')}</option> : null}
             {styles.map((name) => (
               <option key={name} value={name}>
@@ -348,7 +348,7 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
             ))}
           </Select>
         </Item>
-        {field('size', t('text.size'), size, { min: 1, max: 5000, unit: 'px' })}
+        {field('fontSize', t('text.size'), size, { min: 1, max: 5000, unit: 'px', testId: 'motion-text-size' })}
         <Item label={t('text.leading')}>
           <span className="motion-text-pair">
             <ValueField
