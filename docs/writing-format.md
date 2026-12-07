@@ -30,7 +30,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `acceptsShadows` | `off`, `on`, `only` | `material.set` |
 | `action` | `next`, `back`, `showMe`, `goto` | `learn.step` |
 | `action` | `continue`, `stop`, `extrapolate`, `adapt` | `track.options` |
-| `alpha` | `straight`, `premultiplied`, `ignore`, `guess` | `file.interpretFootage` |
+| `alphaChannel` | `straight`, `premultiplied`, `ignore`, `guess` | `file.interpretFootage`, `file.interpretProxy` |
 | `apply` | `spatial`, `temporal` | `keyframe.wiggle` |
 | `audio` | `auto`, `on`, `off` | `renderQueue.add`, `renderQueue.setOutputModule` |
 | `audioChannels` | `mono`, `stereo` | `renderQueue.setOutputModule` |
@@ -43,15 +43,15 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `channel` | `alpha`, `red`, `green`, `blue`, `luminance` | `layer.autoTrace` |
 | `channel` | `rgb`, `luminance`, `saturation` | `track.options` |
 | `channel` | `rgb`, `red`, `green`, `blue`, `alpha`, `rgbStraight` | `view.channel` |
-| `channels` | `RGBA`, `RGB`, `Alpha` | `paint.stroke` |
+| `channels` | `rgba`, `rgb`, `alpha` | `paint.stroke` |
 | `channels` | `rgb`, `rgba`, `alpha` | `renderQueue.add`, `renderQueue.setOutputModule` |
 | `color` | `straight`, `premultiplied` | `renderQueue.setOutputModule` |
-| `colorDepth` | `current`, `8`, `16`, `32` | `renderQueue.setRenderSettings` |
 | `colorEngine` | `adobe`, `ocio` | `file.projectSettings` |
-| `colorProfile` | `srgb`, `rec709`, `rec2020`, `p3`, `auto` | `file.interpretFootage` |
+| `component` | `hook`, `title`, `list`, `stat`, `quote`, `cta`, `outro`, `burst`, `panels` | `video.scene` |
 | `composer` | `everyLine`, `singleLine` | `layer.setText` |
 | `configuration` | `stereoPair`, `centerRight`, `centerLeft` | `camera.stereoRig` |
 | `convergenceOf` | `poi`, `zoom` | `camera.stereoRig` |
+| `cue` | `riser`, `stinger` | `video.scene` |
 | `dimensions` | `one`, `same`, `independent` | `keyframe.wiggle` |
 | `direction` | `ltr`, `rtl` | `layer.setText` |
 | `direction` | `forward`, `backward`, `both` | `roto.propagate` |
@@ -60,16 +60,19 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `durationMode` | `constant`, `writeOn`, `singleFrame`, `custom` | `paint.stroke` |
 | `edge` | `left`, `hcenter`, `right`, `top`, `vcenter`, `bottom` | `layer.align` |
 | `effects` | `current`, `allOn`, `allOff` | `renderQueue.setRenderSettings` |
-| `eraseMode` | `layerSourceAndPaint`, `paintOnly`, `lastStrokeOnly` | `paint.stroke` |
+| `eraseMode` | `layerSourcePaint`, `paintOnly`, `lastStrokeOnly` | `paint.stroke` |
+| `falloff` | `none`, `smooth`, `inverseSquareClamped` | `layer.newLight`, `layer.lightSettings` |
 | `field` | `feather`, `opacity`, `expansion` | `layer.mask.set` |
 | `fieldRender` | `off`, `upper`, `lower` | `renderQueue.setRenderSettings` |
-| `fields` | `off`, `upper`, `lower` | `file.interpretFootage` |
+| `fields` | `off`, `upperFirst`, `lowerFirst` | `file.interpretFootage` |
 | `figureStyle` | `default`, `lining`, `oldStyle` | `layer.setText` |
 | `figureWidth` | `default`, `proportional`, `tabular` | `layer.setText` |
 | `fillType` | `none`, `solid`, `linear`, `radial` | `layer.newShape`, `shape.newPath`, `shape.newShape`, `shape.toolOptions` |
 | `format` | `mp4`, `webm`, `gif`, `png`, `jpg`, `wav`, `json`, `lottie` | `file.export` |
 | `format` | `xml`, `fcpxml`, `otio`, `edl`, `aaf`, `omf` | `file.exportTimeline` |
 | `format` | `auto`, `xml`, `fcpxml`, `otio`, `edl`, `aaf`, `omf` | `file.importTimeline` |
+| `format` | `mp4`, `mov` | `media.remux` |
+| `format` | `mp4`, `webm`, `mov`, `wav` | `media.transcode`, `media.trim`, `media.concat` |
 | `format` | `h264`, `hevc`, `av1`, `prores`, `webm`, `png`, `jpeg`, `tiff`, `exr`, `gif`, `wav`, `aiff` | `renderQueue.add`, `renderQueue.setOutputModule` |
 | `frameBlending` | `current`, `onForChecked`, `offForAll` | `renderQueue.setRenderSettings` |
 | `guideLayers` | `current`, `allOff` | `renderQueue.setRenderSettings` |
@@ -85,7 +88,8 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `kind` | `still`, `movie` | `file.addProxy` |
 | `kind` | `range`, `wiggly`, `expression` | `layer.addTextSelector`, `text.addSelector` |
 | `kind` | `cube`, `sphere`, `plane`, `torus`, `cone`, `cylinder` | `layer.new3dPrimitive`, `layer.newPrimitive` |
-| `kind` | `Parallel`, `Spot`, `Point`, `Ambient`, `Environment` | `layer.newLight`, `layer.lightSettings` |
+| `kind` | `oneNode`, `twoNode` | `layer.newCamera`, `layer.cameraSettings` |
+| `kind` | `parallel`, `spot`, `point`, `ambient`, `environment` | `layer.newLight`, `layer.lightSettings` |
 | `kind` | `rect`, `rounded`, `ellipse`, `star`, `polygon`, `none` | `layer.newShape` |
 | `kind` | `alpha`, `alphaInverted`, `luma`, `lumaInverted` | `layer.setTrackMatte` |
 | `kind` | `brush`, `clone`, `eraser` | `paint.stroke` |
@@ -98,15 +102,15 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `log` | `errorsOnly`, `plusSettings`, `plusPerFrameInfo` | `renderQueue.add`, `renderQueue.setLog` |
 | `matchingMethod` | `auto`, `curve`, `polyline` | `mask.interpolate`, `mask.interpolationOptions` |
 | `method` | `position`, `positionScale`, `positionScaleRotation`, `positionScaleRotationSkew`, `perspective`, `faceOutline`, `faceDetailed` | `track.mask`, `track.maskMethod` |
+| `mode` | `none`, `add`, `subtract`, `intersect`, `lighten`, `darken`, `difference` | `layer.addMask`, `layer.setMask`, `mask.new`, `layer.mask.mode` |
 | `mode` | `off`, `alongPath`, `towardsCamera`, `towardsPointOfInterest` | `layer.autoOrient` |
 | `mode` | `left`, `hcenter`, `right`, `top`, `vcenter`, `bottom` | `layer.distribute` |
 | `mode` | `off`, `frameMix`, `pixelMotion` | `layer.frameBlending` |
 | `mode` | `smooth`, `linear` | `layer.mask.featherFalloff` |
-| `mode` | `None`, `Add`, `Subtract`, `Intersect`, `Lighten`, `Darken`, `Difference` | `layer.mask.mode` |
 | `mode` | `sameAsLayer`, `on`, `off` | `layer.mask.motionBlur` |
 | `mode` | `move`, `leave` | `layer.precompose` |
 | `mode` | `markers`, `split`, `splitPrecompose` | `layer.sceneEditDetection` |
-| `mode` | `Normal`, `Dissolve`, `Dancing Dissolve`, `Darken`, `Multiply`, `Color Burn`, `Classic Color Burn`, `Linear Burn`, `Darker Color`, `Add`, `Lighten`, `Screen`, `Color Dodge`, `Classic Color Dodge`, `Linear Dodge`, `Lighter Color`, `Overlay`, `Soft Light`, `Hard Light`, `Linear Light`, `Vivid Light`, `Pin Light`, `Hard Mix`, `Difference`, `Classic Difference`, `Exclusion`, `Subtract`, `Divide`, `Hue`, `Saturation`, `Color`, `Luminosity`, `Stencil Alpha`, `Stencil Luma`, `Silhouette Alpha`, `Silhouette Luma`, `Alpha Add`, `Luminescent Premul` | `layer.setBlendMode` |
+| `mode` | `normal`, `dissolve`, `dancingDissolve`, `darken`, `multiply`, `colorBurn`, `classicColorBurn`, `linearBurn`, `darkerColor`, `add`, `lighten`, `screen`, `colorDodge`, `classicColorDodge`, `linearDodge`, `lighterColor`, `overlay`, `softLight`, `hardLight`, `linearLight`, `vividLight`, `pinLight`, `hardMix`, `difference`, `classicDifference`, `exclusion`, `subtract`, `divide`, `hue`, `saturation`, `color`, `luminosity`, `stencilAlpha`, `stencilLuma`, `silhouetteAlpha`, `silhouetteLuma`, `alphaAdd`, `luminescentPremultiplied` | `layer.setBlendMode` |
 | `mode` | `off`, `adaptive`, `draft`, `fastDraft`, `wireframe` | `view.fastPreviewMode` |
 | `noise` | `smooth`, `jagged` | `keyframe.wiggle` |
 | `op` | `intro`, `outro`, `workArea` | `comp.responsiveTime` |
@@ -118,7 +122,8 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `opusApplication` | `audio`, `voice` | `renderQueue.setOutputModule` |
 | `orientation` | `vertical`, `horizontal` | `view.addGuide` |
 | `out` | `linear`, `bezier`, `hold` | `keyframe.interpolation` |
-| `outputSpace` | `srgb`, `rec709`, `rec2020`, `p3`, `rec2100pq`, `rec2100hlg` | `file.projectSettings` |
+| `pace` | `slow`, `medium`, `fast` | `video.montage` |
+| `page` | `general`, `startup`, `project`, `composition`, `previews`, `appearance`, `grids`, `labels`, `type`, `import`, `export`, `audio`, `disk`, `memory`, `video`, `threeD`, `scripting`, `roto`, `face` | `app.settings` |
 | `page` | `help`, `expressions`, `effects` | `help.docs` |
 | `panel` | `project`, `effectControls`, `composition`, `layer`, `timeline`, `info`, `audio`, `preview`, `effectsPresets`, `properties`, `character`, `paragraph`, `align`, `tracker`, `wiggler`, `smoother`, `motionSketch`, `paint`, `brushes`, `renderQueue`, `flowchart`, `history`, `markers`, `tools`, `scopes`, `footage`, `mediaBrowser`, `metadata`, `progress`, `contentAwareFill`, `createNullsFromPaths`, `vrCompEditor` | `window.panel` |
 | `playFrom` | `rangeStart`, `currentTime` | `playback.settings.set` |
@@ -128,7 +133,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `preset` | `pushHover`, `craneRise`, `orbit`, `parallax` | `camera.move` |
 | `preset` | `snappy`, `out`, `smooth`, `swift`, `settle`, `pop`, `reseat`, `fly`, `linear`, `crisp`, `lively`, `noBounce`, `cardFlip`, `spring` | `keyframe.applyEase` |
 | `preset` | `typewriter`, `fadeUpCharacters`, `bounceInWords`, `trackingIn`, `scramble`, `blurIn`, `jitter`, `dropInLines`, `blurSlide`, `letterpress`, `leadWordZoom`, `typewriterFast`, `digitRoll`, `countUp` | `layer.applyTextPreset` |
-| `preset` | `15mm`, `20mm`, `24mm`, `28mm`, `35mm`, `50mm`, `80mm`, `135mm`, `200mm` | `layer.newCamera` |
+| `preset` | `lens15mm`, `lens20mm`, `lens24mm`, `lens28mm`, `lens35mm`, `lens50mm`, `lens80mm`, `lens135mm`, `lens200mm` | `layer.newCamera`, `layer.cameraSettings` |
 | `profile` | `main`, `main10` | `renderQueue.setOutputModule` |
 | `profile` | `none`, `rec709`, `ntsc`, `pal`, `mac18`, `srgb`, `rec2020`, `p3`, `linear`, `myCustom`, `custom` | `view.simulateOutput` |
 | `proxyUse` | `current`, `all`, `comp`, `none` | `renderQueue.setRenderSettings` |
@@ -163,6 +168,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `style` | `dropShadow`, `innerShadow`, `outerGlow`, `innerGlow`, `bevelEmboss`, `satin`, `colorOverlay`, `gradientOverlay`, `stroke` | `layer.style.add` |
 | `switch` | `hideShy`, `motionBlur`, `frameBlending`, `draft3d` | `comp.setSwitch` |
 | `switch` | `video`, `audio`, `solo`, `lock`, `shy`, `collapse`, `quality`, `fx`, `frameBlend`, `motionBlur`, `adjustment`, `threeD`, `guide`, `preserveTransparency` | `layer.setSwitch` |
+| `theme` | `midnight`, `paper`, `signal`, `anime`, `warm` | `video.scene`, `video.storyboard` |
 | `timeBase` | `layer`, `comp` | `prop.set`, `prop.addKey`, `keyframe.select`, `keyframe.set` |
 | `timeSpan` | `currentFrame`, `workArea` | `layer.autoTrace` |
 | `timeSpan` | `workArea`, `comp`, `custom` | `renderQueue.add`, `renderQueue.setRenderSettings` |
@@ -172,7 +178,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `to` | `start`, `end`, `workStart`, `workEnd`, `layerIn`, `layerOut`, `nextKey`, `prevKey` | `time.go` |
 | `tool` | `warp`, `turbulence`, `twirlClockwise`, `twirlCounterclockwise`, `pucker`, `bloat`, `shiftPixels`, `reflection`, `clone`, `reconstruction`, `freeze`, `thaw` | `liquify.stroke` |
 | `transition` | `off`, `dissolveFront`, `crossDissolve` | `layer.sequence`, `comp.newFromSelection` |
-| `type` | `oneNode`, `twoNode` | `layer.newCamera` |
 | `units` | `pixels`, `percent` | `shape.stroke.taper` |
 | `units` | `pixels`, `cycles` | `shape.stroke.wave` |
 | `variant` | `default`, `subtitle` | `layer.applyTextPreset` |
@@ -183,7 +188,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `what` | `footage`, `effects`, `fonts` | `file.findMissing` |
 | `what` | `diskCache`, `media`, `projects`, `autoSaves`, `all` | `storage.clear` |
 | `which` | `both`, `in`, `out` | `keyframe.easyEase` |
-| `workingSpace` | `none`, `srgb`, `rec709`, `rec2020`, `p3`, `acescg`, `aces2065` | `file.projectSettings` |
 
 ## Defaults
 
@@ -201,12 +205,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ## Commands
 
-682 commands, by menu.
+702 commands, by menu.
 
 ### File > New
 
 - `file.newProject` (writes): Replaces the open project with a new empty one (or the template set in Settings › Project), discarding unsaved changes. Not undoable; save first. No parameters.
-- `project.newFolder` (writes): Creates a folder in the project panel (`name`, inside folder `parent`) and selects it. Returns {item}; move items into it with project item commands.
+- `project.newFolder` (writes): Creates a folder in the project panel (`name`, inside folder `parent`) and selects it. Returns {id}; move items into it with project item commands.
   - `name` string
   - `parent` integer or string
 - `file.newFromTemplate` (writes): Editor window only: opens the Home screen's Templates tab to start a project from a template. Headless sessions accept it and change nothing. No parameters.
@@ -229,7 +233,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` file
 - `file.save` (writes): Saves the project to its file, or to `path` when given (the project then continues in that file). Fails when the project has no path yet: use file.saveAs.
   - `path` file
-- `file.incrementAndSave` (writes): Saves the project as a new numbered file next to the current one (Intro.aep → Intro 2.aep) and continues in it. Fails if the project was never saved. No parameters.
+- `file.incrementAndSave` (writes): Saves the project as a new numbered file next to the current one (Intro.kmotion → Intro 2.kmotion) and continues in it. Fails if the project was never saved. No parameters.
 - `file.revert` (writes): Reloads the project from its saved file, discarding every change since the last save. Fails if the project was never saved. No parameters.
 - `file.projectSettings` (writes): Changes project settings: `bitDepth` 8|16|32, colour engine and `workingSpace`, `linearize`, `blendLinear`, HDR handling, `outputSpace`, renderer gpu|software and `timeDisplay` (timecode or frames). Affects every comp's rendering.
   - `bitDepth` integer, one of `8` | `16` | `32`
@@ -237,36 +241,34 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `colorEngine` string, one of `adobe` | `ocio`
   - `hdr` string, one of `clip` | `compand` | `toneMap`
   - `linearize` boolean
-  - `outputSpace` string, one of `srgb` | `rec709` | `rec2020` | `p3` | `rec2100pq` | `rec2100hlg`
+  - `outputSpace` json, srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (left out); left out
   - `renderer` string, one of `gpu` | `software`
   - `timeDisplay` string, timecode|frames|feet35|feet16
   - `workingGamma` number, default `2.2`, with no working space
-  - `workingSpace` string, one of `none` | `srgb` | `rec709` | `rec2020` | `p3` | `acescg` | `aces2065`
-- `layer.addItem` (writes): Places a project item (`item` id or name: footage, comp or solid) in the active comp as a new layer: starting at `time` (seconds), at stack `index` (1-based, default above the selected layer), at `position` [x, y]; `duration` for stills.
+  - `workingSpace` json, srgb|rec709|rec2020|displayP3|acesCg|aces2065|null (none); none
+- `layer.addItem` (writes): Places a project item (`source`, id or name: footage, comp or solid) in the active comp as a new layer: starting at `time` (comp time, ticks or {"seconds": x}), at stack `index` (1-based, default above the selected layer), at `position` [x, y]; `duration` for stills.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `duration` number, s, for a still
+  - `duration` integer or object, ticks|{seconds} (for a still); for a still
   - `index` integer, a position counted from 0 (the first is 0); 1-based stack position; default above the selected layer
-  - `item` integer, id|name
   - `position` number, [x, y] comp px; default the centre
-  - `time` number, s, the In point
+  - `source` integer, id|name
+  - `time` integer or object, ticks|{seconds} (comp time the layer starts at); comp time the layer starts at
 - `file.close` (writes): File ▸ Close: closes the active composition's tab (or `comp`). The comp stays in the project.
   - `comp` integer or string
 - `file.closeProject` (writes): Closes the project and starts an empty one in its place, discarding unsaved changes; save first with the host's save. Not undoable. No parameters.
 - `comp.newFromSelection` (writes): File ▸ New Comp from Selection.
   - `addToRenderQueue` boolean
   - `dimensionsFrom` integer, a position counted from 0 (the first is 0)
-  - `duration` number, s, for stills
+  - `duration` integer or object, ticks|{seconds} (for stills); for stills
   - `overlap` boolean
-  - `overlapDuration` number, s
+  - `overlapDuration` integer or object
   - `sequence` boolean
   - `single` boolean, one comp for all
   - `transition` string, one of `off` | `dissolveFront` | `crossDissolve`
 - `file.reloadFootage` (writes): Reload items `ids`. `undoable` makes it an edit; otherwise it records the disk without modifying the project, and an item whose file can't be read now (another app is still writing it) is left as it was. Returns the number reloaded and the files that couldn't be read (only without `undoable`).
-  - `item` integer, read by the command beside its listed parameters
-  - `items` integer[]
-- `file.revealInFinder` (writes): Opens the folder holding footage `item`'s file in the system file browser. Returns {url}; fails for items that are not files.
-  - `item` integer
-  - `items` array, read by the command beside its listed parameters
+  - `ids` integer[], default: selected footage
+- `file.revealInFinder` (writes): Opens the folder holding footage `id`'s file in the system file browser. Returns {url}; fails for items that are not files.
+  - `id` integer or string, an id
 - `file.watchFolder` (writes): Watches `folder` for .kmotion projects with queued renders, renders them and writes `<project>.status.json` beside each; renders what is there now and returns it. `stop: true` stops watching.
   - `folder` file
   - `path` file, read by the command beside its listed parameters
@@ -294,8 +296,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File > Import
 
-- `file.import` (writes): File ▸ Import; with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`]).
-  - `addToComp` boolean, also add them to the active comp, at time?, index?, position?: as in layer.addItem
+- `file.import` (writes): File ▸ Import; with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`]). Returns the new items' `ids`, the `comps` made, `errors` and `warnings`.
+  - `addToComp` boolean, also add them to the active comp, at time?: ticks|{seconds}, index?, position?: as in layer.addItem
   - `alphabetical` boolean, Force Alphabetical Order: every image of that type in the folder, by name
   - `background` boolean, probe the files in a background job, job.list / job.wait; returns {job}
   - `drag` boolean, dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence
@@ -308,14 +310,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `file.importMultiple` (writes): Imports several files at once (`paths`), exactly as file.import with that list: footage, image sequences or projects become project items.
   - `comp` integer or string, read by the command beside its listed parameters
   - `paths` file[]
-- `file.importPlaceholder` (writes): Adds a placeholder footage item (`name`, `width`, `height`, `frameRate`, `duration` seconds) that stands in for media you will replace later. Returns {item}.
-  - `duration` number, s
+- `file.importPlaceholder` (writes): Adds a placeholder footage item (`name`, `width`, `height`, `frameRate`, `duration`, ticks or {"seconds": x}) that stands in for media you will replace later. Returns {id}.
+  - `duration` integer or object, ticks|{seconds} (30 s); 30 s
   - `frameRate` number
   - `height` number
   - `name` string
   - `width` number
-- `file.importSolid` (writes): Adds a solid footage item (`name`, `color`, `width`, `height`) to the project's Solids folder without placing it in a comp; use layer.newSolid to add a solid layer to a comp. Returns {item}.
-  - `color` string
+- `file.importSolid` (writes): Adds a solid footage item (`name`, `color`, `width`, `height`) to the project's Solids folder without placing it in a comp; use layer.newSolid to add a solid layer to a comp. Returns {id}.
+  - `color` json
   - `height` number
   - `name` string
   - `width` number
@@ -333,7 +335,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### (no menu)
 
-- `file.cycleBitDepth` (writes): Steps the project colour depth 8 → 16 → 32 bits per channel and back. Returns the new label; set a specific depth with file.projectSettings `bitDepth`. No parameters.
+- `file.cycleBitDepth` (writes): Steps the project colour depth 8 → 16 → 32 bits per channel and back. Returns the new depth (8, 16 or 32), as `bitDepth` reads; set a specific depth with file.projectSettings `bitDepth`. No parameters.
 - `render.backend` (writes): Video Rendering and Effects: report or set the renderer (Mercury GPU Acceleration when a GPU adapter exists, else Mercury Software Only).
   - `backend` string, one of `gpu` | `cpu`
   - `renderer` string, read by the command beside its listed parameters
@@ -374,23 +376,109 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `steps` json, negative = back along the line; one of several alternative parameters
 - `comp.open` (writes): Opens the composition `comp` (id or name) in a viewer tab and makes it the active comp.
   - `comp` integer or string, id|name
-  - `item` integer, read by the command beside its listed parameters
 - `comp.close` (reads): Closes a composition's viewer tab (`comp`, default the active one). The comp stays in the project.
   - `comp` integer or string
-- `comp.workArea` (writes): Sets the work area: `start`/`end` in comp seconds, or `set: begin|end` at the current time; the area stays at least one frame and inside the comp. It bounds previews, renders and comp.trimToWorkArea.
+- `comp.workArea` (writes): Sets the work area: `start`/`end` in comp time (ticks or {"seconds": x}), or `set: begin|end` at the current time; the area stays at least one frame and inside the comp. It bounds previews, renders and comp.trimToWorkArea.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `end` number
+  - `end` integer or object, ticks|{seconds}
   - `merge` string, read by the command beside its listed parameters
   - `set` string, one of `begin` | `end`, at CTI
-  - `start` number
+  - `start` integer or object, ticks|{seconds}
 - `comp.setSwitch` (writes): Sets or toggles a composition switch: `switch` hideShy, motionBlur, frameBlending or draft3d; `value` true/false, omitted to toggle. Returns the new value. The layer switches themselves are set per layer.
   - `comp` integer or string, read by the command beside its listed parameters
   - `switch` string, one of `hideShy` | `motionBlur` | `frameBlending` | `draft3d`
   - `value` boolean
-- `comp.addMarker` (writes): Adds a marker at `time` (comp seconds, default the current time) with `comment` to the selected layers, replacing any marker at that time; layers with locked markers are skipped. For comp-level markers use the markers commands.
+- `comp.addMarker` (writes): Adds a marker at `time` (comp time, ticks or {"seconds": x}; default the current time) with `comment` to the selected layers, replacing any marker at that time; layers with locked markers are skipped. For comp-level markers use the markers commands.
   - `comment` string
   - `comp` integer or string, read by the command beside its listed parameters
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
+- `video.scene` (writes): Compose one editable hook, title, list, stat, quote, cta, outro, burst or panels scene at `start` (comp time, ticks or {"seconds": x}). Supply text, optional subtitle, items and theme (midnight, paper, signal, anime or warm).
+  - `accent` string
+  - `bpm` number
+  - `comp` json
+  - `component` string, one of `hook` | `title` | `list` | `stat` | `quote` | `cta` | `outro` | `burst` | `panels`
+  - `cue` string, one of `riser` | `stinger`
+  - `duration` integer or object, ticks|{seconds}
+  - `from` number
+  - `items` string[]
+  - `start` integer or object, ticks|{seconds} (comp time); comp time
+  - `subtitle` json
+  - `text` json
+  - `theme` string, one of `midnight` | `paper` | `signal` | `anime` | `warm`
+- `video.storyboard` (writes): Create a beat-timed short video with a generated soundtrack from scenes [{component,text,subtitle?,items?,accent?,duration?}], theme (midnight, paper, signal, anime or warm), bpm, total `duration` (ticks or {"seconds": x}) and an optional corner tag. Scene timing is fitted to the reading time and the total; `warnings` lists each change. Returns editable headline ids. Set replace to rebuild generated scenes.
+  - `bpm` number
+  - `comp` json
+  - `duration` integer or object, ticks|{seconds}
+  - `replace` boolean
+  - `scenes` json[]
+  - `start` integer or object, ticks|{seconds} (comp time); comp time
+  - `tag` string
+  - `theme` string, one of `midnight` | `paper` | `signal` | `anime` | `warm`
+- `footage.analyze` (reads): Reads a movie in the workspace (`footage`: its path or a footage item id, or `file` for a path) without changing the project: its shots (with the usable part of each, a score, whether people are in frame and whether text is burned into the picture), the black frames and plain title cards it skips, and the stretch of its soundtrack with the clearest beat. Timed visualCues describe the measured palette and likely subject. `compact: true` supplies a shot count and cues. `full: true` adds the whole analysis, which footage.analyze and video.montage can reuse as `analysis` for matching source bytes and interpretation. With `full`, `montageDuration` (3 to 60 s, ticks or {"seconds": x}) also measures stable takes for a montage of that length framed for `comp` (default the active composition), which video.montage reuses instead of decoding the frames again.
+  - `analysis` json
+  - `comp` json
+  - `compact` boolean
+  - `file` file
+  - `footage` json, path | item id
+  - `full` boolean
+  - `montageDuration` integer or object, ticks|{seconds}
+- `video.montage` (writes): Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (or `file` for a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom`, a source time in ticks or {"seconds": x}, to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` (ticks or {"seconds": x}, default 15 s), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[from, to]] source seconds. Rebuilds its own layers on each call; answers the cuts, captions and music stretch.
+  - `analysis` json
+  - `avoid` array[]
+  - `beatsPerCut` json, 1-8
+  - `captions` json[], [string | {text, at?: ticks|{seconds}, duration?: ticks|{seconds}}]
+  - `comp` json
+  - `duration` integer or object, ticks|{seconds} (15 s); 15 s
+  - `end` string
+  - `file` file
+  - `footage` json, path | item id
+  - `musicFrom` integer or object, ticks|{seconds} (source time); source time
+  - `pace` string, one of `slow` | `medium` | `fast`
+  - `push` boolean
+  - `ranges` array[], source time, ticks|{seconds}
+  - `replace` boolean
+  - `title` string
+- `media.probe` (reads): Probes a media file in the workspace (`file`) with the kit's own decoders, without changing the project: container, duration, file size, the video stream (codec, size, frame rate, estimated frame count, pixel format, alpha, bitrate) and every audio stream (codec, sample rate, channels). Reads H.264, HEVC, VP9, AV1, ProRes and AAC, Opus, MP3, FLAC, PCM in MP4, MOV, Matroska and WebM.
+  - `file` file
+- `media.contactSheet` (reads): Draws frames of a movie in the workspace (`file`) into one PNG grid, returned base64 in `png`: `count` frames spread over the movie (or `start`..`end`), or exact `times` (source times, ticks or {"seconds": x}), `columns` per row and `width` pixels per frame. Changes nothing in the project.
+  - `columns` integer
+  - `count` integer
+  - `end` integer or object
+  - `file` file
+  - `start` integer or object
+  - `times` array
+  - `width` integer
+- `media.decodeAudio` (reads): Decodes the primary audio stream of a workspace file to PCM16 WAV, returned as base64 in data. Set sampleRate (8000–192000 Hz, default 22050), channels (1 or 2, default mono) and optional `start` and `end` (ticks or {"seconds": x}). Choose a range for results exceeding 4194304 samples.
+  - `channels` integer
+  - `end` integer or object
+  - `file` file
+  - `sampleRate` integer
+  - `start` integer or object
+- `media.audioReport` (reads): Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceDb`, default -40, for at least `minSilence`, ticks or {"seconds": x}) and its beat: tempo, clarity and every beat time. The onset array gives normalized attack strengths. Bin i is at i/onsetRate + onsetLag seconds. Changes nothing in the project.
+  - `file` file
+  - `minSilence` integer or object
+  - `silenceDb` number
+- `media.cutsOnBeat` (reads): Checks a finished edit (`file`, a movie in the workspace): finds every cut frame by frame and the beat of its own soundtrack, and answers each cut's offset from the nearest beat (ms), the median offset, the share of cuts within `tolerance` (default one frame), black stretches and silences. Changes nothing in the project.
+  - `file` file
+  - `minSilence` integer or object
+  - `silenceDb` number
+  - `tolerance` integer or object
+- `media.transcode` (reads): Encode a workspace file using Kition codecs. Choose mp4 (H.264/AAC), mov (ProRes/PCM), webm (VP9/Opus) or wav (48 kHz stereo PCM). Optional `start` and `end` select source times (ticks or {"seconds": x}). Returns the encoded file as base64 data with its MIME type and byte count.
+  - `end` integer or object, ticks|{seconds}
+  - `file` file
+  - `format` string, one of `mp4` | `webm` | `mov` | `wav`
+  - `start` integer or object, ticks|{seconds}
+- `media.trim` (reads): Extract the interval starting at `start` and ending just before `end` (source times, ticks or {"seconds": x}). Encodes the workspace file to mp4 (default), mov, webm or wav and returns base64 data.
+  - `end` integer or object, ticks|{seconds}
+  - `file` file
+  - `format` string, one of `mp4` | `webm` | `mov` | `wav`
+  - `start` integer or object, ticks|{seconds}
+- `media.concat` (reads): Join at least two workspace files in the supplied order. Choose mp4 (default), mov, webm or wav. Movie output fits each clip within the first clip's dimensions at its frame rate. Returns base64 data.
+  - `files` file[]
+  - `format` string, one of `mp4` | `webm` | `mov` | `wav`
+- `media.remux` (reads): Copy encoded audio and video packets from an MP4 or QuickTime file into an mp4 or mov container while preserving packet timing. Returns the file as base64 data.
+  - `file` file
+  - `format` string, one of `mp4` | `mov`
 - `layer.select` (reads): Selects layers in the active comp by id, name or #index (`layers`); `add` adds to the selection, `toggle` flips each. Commands without explicit `layers` act on this selection.
   - `add` boolean
   - `comp` integer or string, read by the command beside its listed parameters
@@ -422,7 +510,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
-  - `mode` string, one of `Normal` | `Dissolve` | `Dancing Dissolve` | `Darken` | `Multiply` | `Color Burn` | `Classic Color Burn` | `Linear Burn` | `Darker Color` | `Add` | `Lighten` | `Screen` | `Color Dodge` | `Classic Color Dodge` | `Linear Dodge` | `Lighter Color` | `Overlay` | `Soft Light` | `Hard Light` | `Linear Light` | `Vivid Light` | `Pin Light` | `Hard Mix` | `Difference` | `Classic Difference` | `Exclusion` | `Subtract` | `Divide` | `Hue` | `Saturation` | `Color` | `Luminosity` | `Stencil Alpha` | `Stencil Luma` | `Silhouette Alpha` | `Silhouette Luma` | `Alpha Add` | `Luminescent Premul`, the blending mode's name, in the order the menu lists them
+  - `mode` string, one of `normal` | `dissolve` | `dancingDissolve` | `darken` | `multiply` | `colorBurn` | `classicColorBurn` | `linearBurn` | `darkerColor` | `add` | `lighten` | `screen` | `colorDodge` | `classicColorDodge` | `linearDodge` | `lighterColor` | `overlay` | `softLight` | `hardLight` | `linearLight` | `vividLight` | `pinLight` | `hardMix` | `difference` | `classicDifference` | `exclusion` | `subtract` | `divide` | `hue` | `saturation` | `color` | `luminosity` | `stencilAlpha` | `stencilLuma` | `silhouetteAlpha` | `silhouetteLuma` | `alphaAdd` | `luminescentPremultiplied`, the blending mode's name, in the order the menu lists them
   - `step` integer, ±1
 - `layer.setTrackMatte` (writes): Uses `matte` (a layer, or null to remove) as `layer`'s track matte: `kind` alpha (default), alphaInverted, luma or lumaInverted. The matte layer's video is hidden and it shapes the layer's visibility.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -435,20 +523,19 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
   - `parent` integer or string, layer|null
-- `layer.timing` (writes): Moves or trims `layers` in time: `op` moveInToTime, moveOutToTime, trimInToTime, trimOutToTime (at the current time), or set `start`, `in`, `out` (seconds), or shift by `delta`. Times snap to frames.
+- `layer.timing` (writes): Moves or trims `layers` in time: `op` moveInToTime, moveOutToTime, trimInToTime, trimOutToTime (at the current time), or set `startTime`, `inPoint`, `outPoint` (comp times, ticks or {"seconds": x}), or shift by `delta` (a duration). Times snap to frames.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `delta` number
-  - `in` number
+  - `delta` integer or object
+  - `inPoint` integer or object
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
   - `merge` string
   - `op` string, one of `moveInToTime` | `moveOutToTime` | `trimInToTime` | `trimOutToTime`
-  - `out` number
-  - `start` number
-- `layer.slip` (writes): Slip edit: move a layer's source (footage or precomp) under its fixed in and out points, like dragging the source-duration bar. `delta` in seconds or `frames`; positive moves the source later. Clamped so the source still covers the in–out span.
+  - `outPoint` integer or object
+  - `startTime` integer or object, ticks|{seconds}
+- `layer.slip` (writes): Slip edit: move a layer's source (footage or precomp) under its fixed in and out points, like dragging the source-duration bar. `delta` (ticks or {"seconds": x}) or `frames`; positive moves the source later. Clamped so the source still covers the in–out span.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `delta` number, (seconds) | frames?
-  - `frames` json, one of several alternative parameters
+  - `delta` integer or object, or frames?
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
   - `merge` string
@@ -461,7 +548,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `inverted` boolean
   - `layer` integer or string
   - `mask` integer, index|uid|name
-  - `mode` string
+  - `mode` string, one of `none` | `add` | `subtract` | `intersect` | `lighten` | `darken` | `difference`
 - `layer.addShapeItem` (writes): Adds an item to a shape layer's contents: `kind` group, rect, ellipse, star, polygon, path, fill, stroke, gradient fill/stroke, trim, repeater, round corners, offset, pucker, twist, zig zag, wiggle or merge; `group` to nest; `index` (1-based) to place it in the group (by default last: a paint added above the existing paints shows in front of them). Returns {uid, path}.
   - `comp` integer or string, read by the command beside its listed parameters
   - `group` integer, uid|path
@@ -475,7 +562,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `applyStroke` boolean
   - `baseline` string, one of `normal` | `superscript` | `subscript`
   - `baselineShift` number, pixels
-  - `box` json[], [x,y,w,h]|null (layer space); layer space
   - `comp` integer or string, read by the command beside its listed parameters
   - `composer` string, one of `everyLine` | `singleLine`
   - `contextualAlternates` boolean
@@ -486,10 +572,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `figureStyle` string, one of `default` | `lining` | `oldStyle`
   - `figureWidth` string, one of `default` | `proportional` | `tabular`
   - `figures` json
-  - `fill` string or array, a colour, "#rrggbb" or [r, g, b] (0 to 1)
-  - `font` string
+  - `fill` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
+  - `fontFamily` string, the font family
+  - `fontSize` number, the font size, in pixels
   - `fractions` boolean
-  - `hScale` number, percent
+  - `frame` object, the paragraph box {x, y, width, height} in layer space; null: point text
+  - `hScale` number, 1 = 100 %
   - `hangingPunctuation` boolean
   - `indentFirst` number
   - `indentLeft` number
@@ -502,7 +590,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `merge` string, read by the command beside its listed parameters
   - `ordinals` boolean
   - `range` number[], [start, end]; characters; default all
-  - `size` number
   - `smallCaps` boolean
   - `spaceAfter` number
   - `spaceBefore` number
@@ -526,7 +613,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `ss18` boolean, OpenType stylistic set 18
   - `ss19` boolean, OpenType stylistic set 19
   - `ss20` boolean, OpenType stylistic set 20
-  - `stroke` string or array, a colour, "#rrggbb" or [r, g, b] (0 to 1)
+  - `stroke` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `strokeOverFill` boolean
   - `strokeWidth` number
   - `style` string
@@ -535,11 +622,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `subscript` boolean
   - `superscript` boolean
   - `swash` boolean
-  - `text` string
+  - `text` json
   - `titling` boolean
   - `tracking` number
-  - `tsume` number, percent
-  - `vScale` number, percent
+  - `tsume` number, 0 to 1
+  - `vScale` number
   - `variations` object, variable font axes; null resets
   - `vertical` boolean
 - `layer.style.add` (writes): Adds a layer style to `layers` (default selected): `style` dropShadow, innerShadow, outerGlow, innerGlow, bevelEmboss, satin, colorOverlay, gradientOverlay or stroke (display names work too). `params` sets its settings in the same step (`{"size": 36, "opacity": 60, "color": "#a5b4fc"}`); a wrong name changes nothing and the error lists the right ones. At 1080p a glow or shadow needs a size of about 30, not the default 5.
@@ -563,27 +650,27 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string
   - `layer` integer or string, read by the command beside its listed parameters
   - `merge` string, read by the command beside its listed parameters
-  - `time` number, s
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
   - `tracker` integer or string, read by the command beside its listed parameters
 - `layer.style.list` (reads): Returns `layer`'s layer styles: the Layer Styles group uid and whether it is on, each style (id, name, uid, enabled), and the styles that can be added.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
 - `layer.lightSettings` (writes): Changes a light layer: `name`, `kind` (Parallel, Spot, Point, Ambient, Environment; changing it rebuilds the light), `color`, `intensity`, cone angle and feather, falloff, `castsShadows`, shadow darkness and diffusion, `position`, `poi`.
   - `castsShadows` boolean
-  - `color` string
+  - `color` json
   - `comp` integer or string, read by the command beside its listed parameters
   - `coneAngle` number
-  - `coneFeather` number
-  - `falloff` number
+  - `coneFeather` number, a ratio, 0 to 1 (1 = 100 %)
+  - `falloff` string, one of `none` | `smooth` | `inverseSquareClamped`
   - `falloffDistance` number
-  - `intensity` number
-  - `kind` string, one of `Parallel` | `Spot` | `Point` | `Ambient` | `Environment`
+  - `intensity` number, a ratio, 0 to 1 (1 = 100 %)
+  - `kind` string, one of `parallel` | `spot` | `point` | `ambient` | `environment`
   - `layer` integer or string
   - `name` string
   - `poi` number[], [x, y, z]
   - `position` number[], [x, y, z]
   - `radius` number
-  - `shadowDarkness` number
+  - `shadowDarkness` number, a ratio, 0 to 1 (1 = 100 %)
   - `shadowDiffusion` number
   - `type` string, read by the command beside its listed parameters
 - `view.set3DView` (reads): Switches which view a comp's viewer looks through: activeCamera, default, front, left, top, back, right, bottom or custom1-3. Viewer state only; does not move camera layers.
@@ -617,77 +704,75 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string
   - `layer` integer or string, read by the command beside its listed parameters
   - `tracker` integer or string, read by the command beside its listed parameters
-- `layer.newModel` (writes): New 3D model layer from a model footage item (`shape`) or a file (`path`, imported first).
+- `layer.newModel` (writes): New 3D model layer from a model footage item (`source`) or a file (`path`, imported first).
   - `comp` integer or string, read by the command beside its listed parameters
   - `index` integer, a position counted from 0 (the first is 0); 1-based stack position
-  - `item` integer, id or name of a 3D model footage item
   - `name` string
   - `path` file, a .gltf, .glb or .obj file to import
   - `position` number, [x, y] comp px
-  - `time` number, s
-- `layer.new3dPrimitive` (writes): Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as percents 0 to 100, `emissive`, shadows). Switches the comp to Advanced 3D.
+  - `source` integer, id or name of a 3D model footage item
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
+- `layer.new3dPrimitive` (writes): Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as ratios 0 to 1, `emissive`, shadows). Switches the comp to Advanced 3D.
   - `acceptsLights` boolean
   - `acceptsShadows` number
-  - `baseColor` string or array
+  - `baseColor` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1
   - `castsShadows` boolean
   - `comp` integer or string, read by the command beside its listed parameters
   - `depth` integer
-  - `emissive` string or array
+  - `emissive` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1
   - `height` number
   - `kind` string, one of `cube` | `sphere` | `plane` | `torus` | `cone` | `cylinder`
-  - `metallic` number
+  - `metallic` number, a ratio, 0 to 1 (1 = 100 %)
   - `name` string
   - `position` array, [x,y,z]
   - `radius` number
   - `rings` json
-  - `roughness` number
+  - `roughness` number, a ratio, 0 to 1 (1 = 100 %)
   - `segments` number
   - `tubeRadius` json
-  - `type` string, read by the command beside its listed parameters
   - `width` number
-- `layer.newPrimitive` (writes): Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as percents 0 to 100, `emissive`, shadows). Switches the comp to Advanced 3D.
+- `layer.newPrimitive` (writes): Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as ratios 0 to 1, `emissive`, shadows). Switches the comp to Advanced 3D.
   - `acceptsLights` boolean
   - `acceptsShadows` number
-  - `baseColor` string or array
+  - `baseColor` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1
   - `castsShadows` boolean
   - `comp` integer or string, read by the command beside its listed parameters
   - `depth` integer
-  - `emissive` string or array
+  - `emissive` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1
   - `height` number
   - `kind` string, one of `cube` | `sphere` | `plane` | `torus` | `cone` | `cylinder`
-  - `metallic` number
+  - `metallic` number, a ratio, 0 to 1 (1 = 100 %)
   - `name` string
   - `position` array, [x,y,z]
   - `radius` number
   - `rings` json
-  - `roughness` number
+  - `roughness` number, a ratio, 0 to 1 (1 = 100 %)
   - `segments` number
   - `tubeRadius` json
-  - `type` string, read by the command beside its listed parameters
   - `width` number
 - `comp.renderer` (writes): Reads (no arguments) or sets the comp's 3D renderer: `renderer` advanced3d (draws 3D model layers, extrusions) or classic3d. Returns {renderer}.
   - `comp` integer or string, read by the command beside its listed parameters
   - `renderer` string, one of `advanced3d` | `classic3d`, omit to read
   - `value` string
-- `material.set` (writes): Sets material options on 3D `layers` at `time`: `castsShadows` and `acceptsShadows` (off, on, only), `acceptsLights`, reflections, `baseColor`, `metallic` and `roughness` (percents 0 to 100, a primitive's), `emissive`, and a card's specular and light transmission. Fails when no given layer has an option named.
+- `material.set` (writes): Sets material options on 3D `layers` at `time`: `castsShadows` and `acceptsShadows` (off, on, only), `acceptsLights`, reflections, `baseColor`, `metallic` and `roughness` (ratios 0 to 1, a primitive's), `emissive`, and a card's specular and light transmission. Fails when no given layer has an option named.
   - `acceptsLights` boolean
   - `acceptsShadows` string, one of `off` | `on` | `only`
-  - `ambient` number
+  - `ambient` number, a ratio, 0 to 1 (1 = 100 %)
   - `appearsInReflections` boolean
-  - `baseColor` string or array
+  - `baseColor` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1
   - `castsShadows` string, one of `off` | `on` | `only`
   - `comp` integer or string, read by the command beside its listed parameters
-  - `diffuse` number
-  - `emissive` string or array
+  - `diffuse` number, a ratio, 0 to 1 (1 = 100 %)
+  - `emissive` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
-  - `lightTransmission` number
-  - `metal` number
-  - `metallic` number
-  - `roughness` number
-  - `specularIntensity` number
-  - `specularShininess` number
-  - `time` number
+  - `lightTransmission` number, a ratio, 0 to 1 (1 = 100 %)
+  - `metal` number, a ratio, 0 to 1 (1 = 100 %)
+  - `metallic` number, a ratio, 0 to 1 (1 = 100 %)
+  - `roughness` number, a ratio, 0 to 1 (1 = 100 %)
+  - `specularIntensity` number, a ratio, 0 to 1 (1 = 100 %)
+  - `specularShininess` number, a ratio, 0 to 1 (1 = 100 %)
+  - `time` json
 - `layer.addTextAnimator` (writes): Adds a text animator with the given `properties` (position, scale, rotation, opacity, fillColor, tracking, blur, characterOffset…) and a range selector to a text layer; animate the selector to reveal per character. `perChar3d` enables 3D.
   - `comp` integer or string, read by the command beside its listed parameters
   - `enabled` boolean, read by the command beside its listed parameters
@@ -717,7 +802,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `cursor` string
   - `cycles` integer, extra full turns of a digit roll
   - `decimals` integer
-  - `duration` number, seconds
+  - `duration` integer or object, ticks|{seconds}
   - `dy` number, pixels
   - `ease` string or array, a curve name (snappy, out, smooth, swift, settle, pop, reseat, fly, linear) or [x1, y1, x2, y2]
   - `frames` number, frames per word, character or digit; typewriterFast: per character
@@ -730,7 +815,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `scale` number, start scale, 1 = 100%
   - `separator` string
   - `stagger` number, frames between units
-  - `start` number, seconds; comp time; default the current time
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
   - `to` number
   - `variant` string, one of `default` | `subtitle`
 - `text.presets` (reads): Lists the built-in text animation presets (id, name, description) layer.applyTextPreset accepts, the promo presets included.
@@ -747,7 +832,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `text.endEdit` (writes): stop editing (a Type-tool layer left empty is deleted). No parameters.
 - `text.fontFeatures` (writes): The OpenType features of a font (`font` / `style`, else the target text layer's style at the caret or its first character), and which Character panel options it sets with its own glyphs (the others are synthesized or have no effect).
   - `comp` integer or string, read by the command beside its listed parameters
-  - `font` string
+  - `fontFamily` string
   - `layer` integer or string
   - `style` string
 - `text.fonts` (reads): The installed font families (bundled and system), with their styles, where each comes from and its name in the font's own language. `query` keeps the families whose English or native name contains it (case-insensitive); `rescan` first looks for fonts installed since the app started.
@@ -757,10 +842,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `anchor` json, in one of several forms of the parameters
   - `caret` json, in one of several forms of the parameters
   - `comp` integer or string, read by the command beside its listed parameters
-  - `end` number, in one of several forms of the parameters
+  - `end` json, in one of several forms of the parameters
   - `layer` integer or string, in one of several forms of the parameters
   - `select` string, like all; in one of several forms of the parameters
-  - `start` number, in one of several forms of the parameters
+  - `start` json, in one of several forms of the parameters
 - `text.moveCaret` (writes): Moves the text cursor in the text being edited: `to` left, right, wordLeft/Right, lineStart/End, up, down, paraStart/End, start or end; `extend` grows the selection. Needs text.edit first.
   - `comp` integer or string, read by the command beside its listed parameters
   - `extend` boolean
@@ -771,7 +856,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string
   - `merge` string
   - `range` number[], [start, end]
-  - `text` string
+  - `text` json
 - `text.delete` (writes): Delete the selection, or one character / word before (backward) or after the caret.
   - `comp` integer or string, read by the command beside its listed parameters
   - `direction` string, one of `backward` | `forward`
@@ -779,13 +864,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `merge` string
   - `range` number[], [start, end]
   - `word` boolean
-- `prop.get` (reads): Reads one property (`layer` plus `path` like transform/position or effects/Glow/radius, or `prop` uid): its value at `time` (comp seconds, default now), type, keyframes with times and interpolation, and expression.
+- `prop.get` (reads): Reads one property (`layer` plus `path` like transform/position or effects/Glow/radius, or `prop` uid): its value at `time` (comp time, ticks or {"seconds": x}; default now), kind, keyframes with times (ticks) and interpolation, and expression.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
-  - `time` number, comp s
-- `prop.set` (writes): Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as "#rrggbb"). On an animated property it adds or changes the keyframe at `time` (layer seconds, or comp seconds with `timeBase: comp`; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one).
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
+- `prop.set` (writes): Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as a kdm.Color, `{"rgb": "#RRGGBB"}` or `{"rgbFloat": [r, g, b]}` with `alpha` 0 to 1; a file parameter takes a file's text as `{"text": …, "name": "look.cube"}`, kept by the project, a workspace file as `{"kind": "media", "target": {"path": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer seconds, or comp seconds with `timeBase: comp`; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one).
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `merge` string
@@ -793,9 +878,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
   - `selected` boolean, also the other selected layers
-  - `time` number, layer s by default
+  - `time` integer or object, ticks|{seconds} (layer time by default); layer time by default
   - `timeBase` string, one of `layer` | `comp`
-  - `value` number or array or string or object or boolean, the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, or an object for shapes and paths
+  - `value` number or array or string or object or boolean, the property's value: a number (opacity a ratio 0 to 1, rotation in degrees), a vector [x, y] or [x, y, z], a colour as a kdm.Color ({"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1), true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none
 - `prop.toggleAnimation` (writes): Turns animation (the stopwatch) of a property (`path` or `prop` of `layer`) on, keying its current value, or off, removing its keyframes. With `selected`, the other selected layers' same property follows.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
@@ -804,14 +889,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `prop` json, one of several alternative parameters
   - `selected` boolean
   - `value` boolean
-- `prop.addKey` (writes): Adds a keyframe to one property (`layer` plus `path` such as transform/position, or `prop` uid) at `time` (layer seconds, or comp seconds with `timeBase: comp`; default now), with `value` or the current value. Turns animation on if needed.
+- `prop.addKey` (writes): Adds a keyframe to one property (`layer` plus `path` such as transform/position, or `prop` uid) at `time` (layer time, or comp time with `timeBase: comp`; ticks or {"seconds": x}; default now), with `value` or the current value. Turns animation on if needed.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
-  - `time` number, layer s by default
+  - `time` integer or object, ticks|{seconds} (layer time by default); layer time by default
   - `timeBase` string, one of `layer` | `comp`
-  - `value` number or array or string or object or boolean, the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, or an object for shapes and paths
+  - `value` number or array or string or object or boolean, the property's value: a number (opacity a ratio 0 to 1, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none
 - `prop.toggleKey` (writes): Adds a keyframe at the current time to a property (`path` or `prop` of `layer`), or removes the one there. With `selected`, the other selected layers' same property gets (or loses) its keyframe too.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
@@ -824,7 +909,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layers` array
   - `path` string, read by the command beside its listed parameters
   - `prop` string, anchor|position|scale|rotation|opacity
-  - `time` number, read by the command beside its listed parameters
+  - `time` integer or object, read by the command beside its listed parameters
 - `prop.reset` (writes): Resets a property (`path` or `prop`) of `layer`: removes its keyframes and expression; the value becomes `default`, else the property's own default.
   - `comp` integer or string, read by the command beside its listed parameters
   - `default` json
@@ -843,14 +928,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
-- `keyframe.select` (reads): Selects keyframes: `keys` [{layer, prop uid or path such as transform/position, time}], times in layer seconds unless `timeBase: comp`; `add`/`toggle` extend the selection. Fails on keys that don't exist. Most keys.* commands act on this selection.
+- `keyframe.select` (reads): Selects keyframes: `keys` [{layer, prop uid or path such as transform/position, time}], times in layer time (ticks or {"seconds": x}) unless `timeBase: comp`; `add`/`toggle` extend the selection. Fails on keys that don't exist. Most keys.* commands act on this selection.
   - `add` boolean
-  - `keys` object[], [{layer, prop: uid | path (or `path`), time (layer s by default)}]; or `path`; layer s by default
+  - `keys` object[], [{layer, prop: uid | path (or `path`), time: ticks|{seconds} (layer time by default)}]; or `path`; layer time by default
   - `selectProperties` boolean, their properties and layers too, as a Timeline click does
   - `timeBase` string, one of `layer` | `comp`
   - `toggle` boolean, Shift+click: in or out of the selection
-- `keyframe.move` (writes): Shifts the selected keyframes in time by `delta` seconds (negative = earlier), keeping their spacing; `merge` makes repeated calls one undo step. Use keyframe.nudgeForward/Backward to move by frames.
-  - `delta` number, s
+- `keyframe.move` (writes): Shifts the selected keyframes in time by `delta` (a duration, ticks or {"seconds": x}; negative = earlier), keeping their spacing; `merge` makes repeated calls one undo step. Use keyframe.nudgeForward/Backward to move by frames.
+  - `delta` integer or object
   - `merge` string
 - `keyframe.delete` (writes): Deletes the selected keyframes; a property left with no keys keeps the deleted key's value as its static value. Select keys with keyframe.select first. Returns how many were deleted. No parameters.
 - `prop.renameGroup` (writes): Renames a property group (`prop` uid: an effect, mask, shape group or text animator) on `layer` to `name`. Expressions referring to the old name aren't updated.
@@ -876,31 +961,27 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `index` integer, a position counted from 0 (the first is 0); 1-based among its siblings
   - `layer` integer or string
   - `prop` integer, uid
-- `project.select` (reads): Selects project items by id or name (`items`); `add` adds to the selection. Returns the selected ids; item commands without `items` act on it.
+- `project.select` (reads): Selects project items by id or name (`ids`); `add` adds to the selection. Returns the selected ids; item commands without `ids` act on it.
   - `add` boolean
-  - `items` array, [id|name]
-- `project.rename` (writes): Renames a project item (`item` id or name, default the selected one) to `name`. Layer names using it are unchanged.
-  - `item` integer, id|name (default: selected); default: selected
+  - `ids` array, [id|name]
+- `project.rename` (writes): Renames a project item (`id`, id or name, default the selected one) to `name`. Layer names using it are unchanged.
+  - `id` integer, id|name (default: selected); default: selected
   - `name` string
-- `project.move` (writes): Move items into `folder` (id/name; `null` = the project root).
+- `project.move` (writes): Move items `ids` (default selected) into `folder` (id/name; `null` = the project root).
   - `folder` integer or string, id|name|null (root)
-  - `item` integer, read by the command beside its listed parameters
-  - `items` array, [id|name] (default: selected); default: selected
-- `project.setLabel` (writes): Sets the label colour of project `items` (default selected): `label` a colour name or index 0–16.
-  - `item` integer, read by the command beside its listed parameters
-  - `items` integer[]
+  - `ids` array, [id|name] (default: selected); default: selected
+- `project.setLabel` (writes): Sets the label colour of project `ids` (default selected): `label` a colour word.
+  - `ids` array, [id|name] (default: selected); default: selected
   - `label` string, name|index
-- `project.setComment` (writes): Sets the Comment column text of project `items` (default selected). A note only.
+- `project.setComment` (writes): Sets the Comment column text of project `ids` (default selected). A note only.
   - `comment` string
-  - `item` integer, read by the command beside its listed parameters
-  - `items` integer[]
-- `project.delete` (writes): Delete project items (folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel.
-  - `items` array, [id|name] (default: selected); default: selected
-- `project.usage` (reads): Returns what deleting `items` (default selected) would remove: the item count including folder contents, and the layers and compositions that use them. Changes nothing.
-  - `item` integer, read by the command beside its listed parameters
-  - `items` array, [id|name] (default: selected); default: selected
-- `project.duplicate` (writes): Duplicate project items (Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and a numbered name; the copies are selected.
-  - `items` array, [id|name] (default: selected); default: selected
+  - `ids` array, [id|name] (default: selected); default: selected
+- `project.delete` (writes): Delete project items `ids` (default selected; folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel.
+  - `ids` array, [id|name] (default: selected); default: selected
+- `project.usage` (reads): Returns what deleting `ids` (default selected) would remove: the item count including folder contents, and the layers and compositions that use them. Changes nothing.
+  - `ids` array, [id|name] (default: selected); default: selected
+- `project.duplicate` (writes): Duplicate project items `ids` (default selected; Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and a numbered name; the copies are selected.
+  - `ids` array, [id|name] (default: selected); default: selected
 - `keyframe.copy` (writes): Copy the selected keyframes (Edit ▸ Copy with keys selected). No parameters.
 - `keyframe.paste` (writes): Paste copied keyframes at the current time into the target layers' properties.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -909,19 +990,19 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `merge` string, read by the command beside its listed parameters
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `keyframe.selectAll` (reads): Select every keyframe of the selected properties, or of the given / selected layers.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
   - `prop` string, read by the command beside its listed parameters
-  - `visible` object[], [{layer, prop}] (every key of these properties); every key of these properties
+  - `shownProperties` object[], [{layer, prop}] (every key of these properties); every key of these properties
 - `keyframe.nudge` (writes): Move the selected keys by whole frames (Alt+→ / Alt+←, Shift for 10 frames).
   - `frames` integer
   - `merge` string
-- `keyframe.nudgeForward` (writes): Moves the selected keyframes one frame later. keyframe.move shifts by any number of seconds.
+- `keyframe.nudgeForward` (writes): Moves the selected keyframes one frame later. keyframe.move shifts by any time.
   - `frames` number, read by the command beside its listed parameters
-- `keyframe.nudgeBackward` (writes): Moves the selected keyframes one frame earlier. keyframe.move shifts by any number of seconds.
+- `keyframe.nudgeBackward` (writes): Moves the selected keyframes one frame earlier. keyframe.move shifts by any time.
   - `frames` number, read by the command beside its listed parameters
 - `keyframe.nudgeForward10` (writes): Moves the selected keyframes ten frames later.
   - `frames` number, read by the command beside its listed parameters
@@ -931,28 +1012,28 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `merge` string
-  - `newTime` json, same base
+  - `newTime` integer or object, ticks|{seconds} (same base); same base
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
-  - `time` number, layer s by default
+  - `time` integer or object, ticks|{seconds} (layer time by default); layer time by default
   - `timeBase` string, one of `layer` | `comp`
-  - `value` number or array or string or object or boolean, the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, or an object for shapes and paths
+  - `value` number or array or string or object or boolean, the property's value: a number (opacity a ratio 0 to 1, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none
 - `keyframe.selectEqual` (writes): Adds to the selection every keyframe, on the same properties, whose value equals a selected keyframe's value. No parameters.
 - `keyframe.selectPrevious` (writes): Adds to the selection every keyframe before the first selected one on the same properties. No parameters.
 - `keyframe.selectFollowing` (writes): Adds to the selection every keyframe after the last selected one on the same properties. No parameters.
 - `keyframe.setEase` (writes): Set one side's temporal ease of a key (Graph Editor handle drags, scripting).
   - `comp` integer or string, read by the command beside its listed parameters
   - `dim` integer
-  - `influence` number, percent
+  - `influence` number, 0 to 1; a fraction of the segment
   - `layer` integer or string
   - `merge` string
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
   - `side` string, one of `in` | `out`
   - `speed` number
-  - `time` number, layer s
+  - `time` integer or object, ticks|{seconds} (layer time); layer time
 - `keyframe.info` (reads): Returns details of the selected keyframes, or `keys` [{layer, prop, time}]: value, interpolation in and out, ease speed and influence per side and dimension, spatial tangents and roving, with units.
-  - `keys` object[], [{layer, prop, time}]
+  - `keys` object[], [{layer, prop, time: ticks|{seconds} (layer time)}]; layer time
 - `keyframe.wiggle` (writes): Wiggler: adds random keyframes between two selected keys on a property: `frequency` keys per second (5), `magnitude` in property units, `noise` smooth or jagged, `dimensions` one/same/independent, `seed` for repeatability.
   - `apply` string, one of `spatial` | `temporal`
   - `dimension` integer, index for `one`
@@ -965,12 +1046,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `tolerance` number, read by the command beside its listed parameters
 - `keyframe.smooth` (writes): Smoother: removes keyframes from the selected run (three or more keys on a property) where the curve stays within `tolerance` of the original (property units, default 1), simplifying hand-drawn or tracked motion.
   - `tolerance` number, property units, 1
-- `motion.sketch` (writes): Motion Sketch: `points` are `[t, x, y]` (t = capture seconds from the start) or `[x, y]` (one per frame); recorded from `start` (default the current time).
+- `motion.sketch` (writes): Motion Sketch: `points` are `[t, x, y]` (t = capture time from the start, in ticks) or `[x, y]` (one per frame); recorded from `start` (default the current time).
   - `captureSpeed` number, %, 100
   - `layer` integer or string
-  - `points` json[], [[t, x, y]…] (t = capture seconds) | [[x, y]…] (one per frame); t = capture seconds; one per frame
+  - `points` json[], [[t, x, y]…] (t = capture time in ticks) | [[x, y]…] (one per frame); t = capture time in ticks; one per frame
   - `smoothing` number, px, 1
-  - `start` number, s, default current time
+  - `start` integer or object, ticks|{seconds} (comp time, default the current time); comp time, default the current time
 - `prop.pickWhip` (writes): Links one property to another with an expression, as the pick whip does: `target` {layer, path or prop, dimension} sets e.g. thisComp.layer("A").transform.position[0]; `expression` with `range` inserts the reference into existing text.
   - `comp` integer or string, read by the command beside its listed parameters
   - `expression` string
@@ -979,19 +1060,19 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `prop` json, one of several alternative parameters
   - `range` number[], [start, end]
   - `target` object, {layer, path|prop, dimension?}
-- `marker.list` (reads): Lists markers: the comp's markers, or `layer`'s (layer markers): index, time, duration, comment, chapter, URL, cue point and label, with times in comp seconds.
+- `marker.list` (reads): Lists markers: the comp's markers, or `layer`'s (layer markers): index, time, duration, comment, chapter, URL, cue point and label, with times and durations in ticks.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, omit for composition markers
 - `marker.nested` (reads): Lists the markers of a precomp `layer`'s nested composition at the times they fall in this comp, as the layer bar shows them: time, nested time, duration, comment and label.
   - `comp` integer or string
   - `layer` integer or string, a precomp layer
 - `marker.set` (writes): Edit (or with `new: true`, add) a marker. Returns its new index.
-  - `at` json, comp s; one of several alternative parameters
+  - `at` json, comp time: ticks|{seconds}; one of several alternative parameters
   - `chapter` string
   - `comment` string
   - `comp` integer or string, read by the command beside its listed parameters
   - `cuePoint` string, {name, navigation?, params?: [[name, value]…]} | null
-  - `duration` number, s
+  - `duration` integer or object, ticks|{seconds}
   - `frameTarget` string
   - `index` integer, (0-based) | at? (comp s) | new?: true
   - `kind` string, read by the command beside its listed parameters
@@ -1001,12 +1082,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string, read by the command beside its listed parameters
   - `new` boolean, default `true`, one of several alternative parameters
   - `protected` boolean
-  - `time` number, comp s
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
   - `url` string
-- `marker.delete` (writes): Deletes a marker: by `index` (from 0) or the one at `at` (comp seconds), of `layer`, or of the comp when no `layer` is given.
-  - `at` number, comp s; one of several alternative parameters
+- `marker.delete` (writes): Deletes a marker: by `index` (from 0) or the one at `at` (comp time, ticks or {"seconds": x}), of `layer`, or of the comp when no `layer` is given.
+  - `at` integer or object, comp time; one of several alternative parameters
   - `comp` integer or string, read by the command beside its listed parameters
-  - `index` integer, a position counted from 0 (the first is 0); comp s; one of several alternative parameters
+  - `index` integer, a position counted from 0 (the first is 0)
   - `layer` integer or string
 - `marker.convert` (writes): Layer marker → comp marker (when `layer` is given), or comp marker → layer marker on `toLayer` (default: the selected layers).
   - `at` json, one of several alternative parameters
@@ -1019,7 +1100,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `inTangents` array[], [[x, y], …]
   - `layer` integer or string
-  - `mode` string
+  - `mode` string, one of `none` | `add` | `subtract` | `intersect` | `lighten` | `darken` | `difference`
   - `outTangents` array[], [[x, y], …]
   - `vertices` array
 - `mask.addVertex` (writes): Adds a vertex at `point` [x, y] (layer pixels) to `mask` on `layer`, at `index` (default the end), with optional tangents `in`/`out`. Returns the new vertex index and selects it.
@@ -1112,7 +1193,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `mask` integer or string, read by the command beside its listed parameters
   - `mode` string, one of `smooth` | `linear`
   - `tolerance` number, read by the command beside its listed parameters
-- `effect.apply` (writes): Applies an effect (`effect`: id or name, e.g. "Gaussian Blur", "Gradient Ramp", "Glow") to `layers` (default selected). `params` sets its settings in the same step, by name or match id (`{"Blurriness": 30}`, `{"Start Color": "#1d4ed8"}`); a wrong name changes nothing and the error lists the right ones. Settings start at the usual defaults (blurs, Sharpen and Noise at 0, where they change nothing). Answers each instance's path (`effects/#2`) and the parameters with their paths and values, to change or animate with prop.set and prop.addKey.
+- `effect.apply` (writes): Applies an effect (`effect`: id or name, e.g. "Gaussian Blur", "Gradient Ramp", "Glow") to `layers` (default selected). `params` sets its settings in the same step, by name or match id (`{"Blurriness": 30}`, `{"Start Color": "#1d4ed8"}`, a file as prop.set takes one); a wrong name changes nothing and the error lists the right ones. Settings start at the usual defaults (blurs, Sharpen and Noise at 0, where they change nothing). Answers each instance's path (`effects/#2`) and the parameters with their paths and values, to change or animate with prop.set and prop.addKey.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` string, id|name (e.g. Gaussian Blur); e.g. Gaussian Blur
   - `layer` integer or string, read by the command beside its listed parameters
@@ -1131,7 +1212,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string
   - `param` string, id (e.g. screenColour) | prop: uid; e.g. screenColour
   - `prop` json, uid; one of several alternative parameters
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
   - `x` number
   - `y` number, effect space
 - `effect.remove` (writes): Removes the effect `effect` (index from 1, uid or name) from `layer` (default the selected layer).
@@ -1166,13 +1247,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string
   - `layer` integer or string
-- `effect.list` (reads): Lists the effects effect.apply accepts (`filter` matches names or ids) with each parameter's id, name, type, default, popup options, ranges and decimals; popup values are zero-based. Point defaults are in pixels of a comp-sized layer of the active comp (`unit` px, as prop.set takes them), or fractions of the layer size when no comp is open (`unit` layer). Read before effect.apply or setting effect properties.
+- `effect.list` (reads): Lists the effects effect.apply accepts (`filter` matches names or ids) with each parameter's id, name, type, default, popup options, ranges and decimals, and a `file` parameter's extensions (`filters`); popup values are zero-based. Point defaults are in pixels of a comp-sized layer of the active comp (`unit` px, as prop.set takes them), or fractions of the layer size when no comp is open (`unit` layer). Read before effect.apply or setting effect properties.
   - `filter` string
 - `effect.warning` (reads): Returns what Effect Controls warns about one effect (`effect` by index, uid or name, default the selected one) at `time`: e.g. an unreadable OCIO config or transforms it passes through; `warning` is null when it renders as asked.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string, index|uid|name (default: the selected effect)
   - `layer` integer or string
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `effect.plugins.list` (reads): Lists the registered plug-in effects (WebAssembly or Rust): id, name, category, version, author, description, source and parameter ids, plus the plug-in API version and whether WebAssembly plug-ins can load.
   - `filter` string, read by the command beside its listed parameters
 - `effect.plugins.load` (writes): load WebAssembly effect plug-ins (a file, or every `.wasm` in a folder) through the host's loader ([`Session::plugin_loader`]).
@@ -1192,58 +1273,58 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `time.start` (reads): Moves the current time to the first frame of the composition.
   - `layer` integer or string, read by the command beside its listed parameters
   - `prop` string, read by the command beside its listed parameters
+  - `shownProperties` array, read by the command beside its listed parameters
   - `to` string, read by the command beside its listed parameters
-  - `visible` array, read by the command beside its listed parameters
 - `time.end` (reads): Moves the current time to the last frame of the composition.
   - `layer` integer or string, read by the command beside its listed parameters
   - `prop` string, read by the command beside its listed parameters
+  - `shownProperties` array, read by the command beside its listed parameters
   - `to` string, read by the command beside its listed parameters
-  - `visible` array, read by the command beside its listed parameters
 - `time.layerIn` (reads): Moves the current time to the selected layer's In point.
   - `layer` integer or string, read by the command beside its listed parameters
   - `prop` string, read by the command beside its listed parameters
+  - `shownProperties` array, read by the command beside its listed parameters
   - `to` string, read by the command beside its listed parameters
-  - `visible` array, read by the command beside its listed parameters
 - `time.layerOut` (reads): Moves the current time to the selected layer's last frame (its Out point).
   - `layer` integer or string, read by the command beside its listed parameters
   - `prop` string, read by the command beside its listed parameters
+  - `shownProperties` array, read by the command beside its listed parameters
   - `to` string, read by the command beside its listed parameters
-  - `visible` array, read by the command beside its listed parameters
 - `time.nextKey` (reads): Moves the current time to the next keyframe or marker visible in the timeline.
   - `layer` integer or string, read by the command beside its listed parameters
   - `prop` string, read by the command beside its listed parameters
+  - `shownProperties` object[], [{layer, prop}] (only these properties' keys, as the Timeline shows them); only these properties' keys, as the Timeline shows them
   - `to` string, read by the command beside its listed parameters
-  - `visible` object[], [{layer, prop}] (only these properties' keys, as the Timeline shows them); only these properties' keys, as the Timeline shows them
 - `time.previousKey` (reads): Moves the current time to the previous keyframe or marker visible in the timeline.
   - `layer` integer or string, read by the command beside its listed parameters
   - `prop` string, read by the command beside its listed parameters
+  - `shownProperties` object[], [{layer, prop}]
   - `to` string, read by the command beside its listed parameters
-  - `visible` object[], [{layer, prop}]
 - `time.go` (reads): Moves the current time `to` start, end, workStart, workEnd, layerIn/layerOut (the selected layer), or nextKey/prevKey (keyframes of `prop` or the visible properties, markers and the work area).
   - `layer` integer or string, read by the command beside its listed parameters
   - `prop` integer, uid
+  - `shownProperties` object[], [{layer, prop}]
   - `to` string, one of `start` | `end` | `workStart` | `workEnd` | `layerIn` | `layerOut` | `nextKey` | `prevKey`
-  - `visible` object[], [{layer, prop}]
-- `renderQueue.remove` (writes): Removes an item from the render queue: `item` (id) or `index`.
+- `renderQueue.remove` (writes): Removes an item from the render queue: `id` or `index`.
+  - `id` integer or string, an id
   - `index` integer
-  - `item` integer, an id
 - `renderQueue.setRender` (writes): Ticks or unticks an item's Render checkbox (`render`, default toggles): only ticked (queued) items render. Returns {render}.
+  - `id` integer or string, an id; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `item` integer, one of several alternative parameters
   - `render` boolean, toggles
   - `wait` boolean, read by the command beside its listed parameters
-- `renderQueue.setRenderSettings` (writes): Changes a Render Queue item's render settings: `quality`, `resolution`, proxies, effects and solo overrides, `colorDepth`, frame blending, motion blur, `timeSpan` (workArea, comp or custom with `start`/`end` seconds), `frameRate`, or a `template`.
-  - `colorDepth` string, one of `current` | `8` | `16` | `32`, current|8|16|32
+- `renderQueue.setRenderSettings` (writes): Changes a Render Queue item's render settings: `quality`, `resolution`, proxies, effects and solo overrides, `colorDepth`, frame blending, motion blur, `timeSpan` (workArea, comp or custom with `start`/`end`, ticks or {"seconds": x}), `frameRate`, or a `template`.
+  - `colorDepth` integer or null, bits per channel, 8, 16 or 32; null: the project's depth
   - `comp` integer or string, read by the command beside its listed parameters
-  - `duration` number, s
+  - `duration` integer or object
   - `effects` string, one of `current` | `allOn` | `allOff`
-  - `end` number, s
+  - `end` integer or object
   - `fieldRender` string, one of `off` | `upper` | `lower`
   - `frameBlending` string, one of `current` | `onForChecked` | `offForAll`
   - `frameRate` json, fps|null
   - `guideLayers` string, one of `current` | `allOff`
+  - `id` integer or string, an id; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `item` integer, one of several alternative parameters
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array, read by the command beside its listed parameters
   - `motionBlur` boolean, bool|current|onForChecked|offForAll
@@ -1253,7 +1334,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `resolution` number, full|half|third|quarter|scale
   - `skipExisting` boolean
   - `solo` string, one of `current` | `allOff`
-  - `start` number, s
+  - `start` integer or object
   - `storageOverflow` boolean
   - `template` string
   - `timeSpan` string, one of `workArea` | `comp` | `custom`
@@ -1272,9 +1353,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `cropRight` json
   - `cropTop` json
   - `format` string, one of `h264` | `hevc` | `av1` | `prores` | `webm` | `png` | `jpeg` | `tiff` | `exr` | `gif` | `wav` | `aiff`
+  - `id` integer or string, an id; one of several alternative parameters
   - `includeProjectLink` boolean
   - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `item` integer, one of several alternative parameters
   - `keyframeInterval` integer, frames; 0 = auto
   - `level` number, auto|4.1
   - `loop` boolean
@@ -1294,27 +1375,27 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `webmBitrate` boolean
   - `webmCodec` string, one of `vp9` | `av1`
 - `renderQueue.setOutput` (writes): Sets where a Render Queue item's output module (`module`, default the first) writes: `path` a file path or a template such as [compName].[fileExtension]. Re-queues a finished item. Returns the item.
+  - `id` integer or string, an id; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `item` integer, one of several alternative parameters
   - `module` integer
   - `output` string, read by the command beside its listed parameters
   - `path` file, file path or template like [compName].[fileExtension]
-- `renderQueue.move` (writes): Moves a Render Queue item (`item` or `index`) to position `to` (1-based); items render in queue order.
+- `renderQueue.move` (writes): Moves a Render Queue item (`id` or `index`) to position `to` (1-based); items render in queue order.
+  - `id` integer or string, an id; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `item` integer, one of several alternative parameters
   - `to` integer, 1-based
-- `renderQueue.duplicate` (writes): Duplicates a render queue item (`item` id or `index`) with its render settings and output module.
+- `renderQueue.duplicate` (writes): Duplicates a render queue item (`id` or `index`) with its render settings and output module.
+  - `id` integer or string, an id; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `item` integer, one of several alternative parameters
 - `renderQueue.render` (writes): Render a comp frame with the session's footage + expression hosts.
   - `wait` boolean, default true; the UI renders in the background
 - `renderQueue.stop` (writes): Stops the render in progress; finished items keep their output. Returns {stopped}. No parameters.
 - `renderQueue.list` (writes): Returns the Render Queue: each item's index, comp, status, render checkbox, settings, output modules and paths, plus whether rendering is running and its progress. No parameters.
 - `renderQueue.templates` (reads): Lists the render settings and output module templates with their settings and which ones are the defaults per slot. No parameters.
-- `renderQueue.saveTemplate` (writes): Save a template: from an item's settings (`item`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule).
+- `renderQueue.saveTemplate` (writes): Save a template: from an item's settings (`id`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule).
   - `from` string, template to copy
+  - `id` integer or string, an id; save from this item; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); save from this item; one of several alternative parameters
-  - `item` integer, save from this item; one of several alternative parameters
   - `kind` string, one of `renderSettings` | `outputModule`
   - `module` integer
   - `name` string
@@ -1327,14 +1408,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string
   - `slot` string, one of `movie` | `still` | `preRender` | `movieProxy` | `stillProxy`
 - `renderQueue.applyTemplate` (writes): Apply templates to an item: `renderSettings` and/or `outputModule` (to `module`).
+  - `id` integer or string, an id; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `item` integer, one of several alternative parameters
   - `module` integer
   - `outputModule` string, template name
   - `renderSettings` string, template name
 - `renderQueue.setLog` (writes): Sets a Render Queue item's log level: `log` errorsOnly, plusSettings or plusPerFrameInfo. Returns the item.
+  - `id` integer or string, an id; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `item` integer, one of several alternative parameters
   - `log` string, one of `errorsOnly` | `plusSettings` | `plusPerFrameInfo`
 - `renderQueue.setNotify` (writes): Turns the notification when the queue finishes on or off (`notify`, default toggles).
   - `notify` boolean, toggles
@@ -1358,13 +1439,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `app.capabilities` (reads): Returns what this build can do: version, command count, effect counts (total, GPU, float), export formats, whether import, expressions, scripting and GPU are available. No parameters.
 - `project.summary` (reads): Returns every project item: id, name, type (composition, footage, solid, folder), label, parent folder, size, duration, and for comps their layer count and frame rate. Start here to find comp and item ids. No parameters.
 - `file.inspect` (reads): Reads the whole project's structure: every item (`project`, as project.summary lists them), every composition with its layers (`comps`, as comp.info answers it) and the active composition's id (`active`). Changes nothing. No parameters.
-- `comp.info` (reads): Returns a composition's settings and layers: id, name, size, frame rate, duration (seconds), work area, background, preserve flags, and each layer's index, name, type, in/out points and switches. `comp` defaults to the active one.
+- `comp.info` (reads): Returns a composition's settings and layers: id, name, size, frame rate, duration, work area (ticks), background, preserve flags, and each layer's index, name, kind, `inPoint`/`outPoint`/`startTime` (ticks) and switches. `comp` defaults to the active one.
   - `comp` integer or string
-- `layer.tree` (reads): Returns `layer`'s property tree at `time` (comp seconds): every group and property with its path (as prop.set takes, e.g. transform/position), value, keyframes and expression, `depth` levels deep. Read before setting properties.
+- `layer.tree` (reads): Returns `layer`'s property tree at `time` (comp time, ticks or {"seconds": x}): every group and property with its path (as prop.set takes, e.g. transform/position), value, keyframes and expression, `depth` levels deep. Read before setting properties.
   - `comp` integer or string
   - `depth` integer
   - `layer` integer or string
-  - `time` number, comp s
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `editor.state` (reads): Returns the editor's session state: active comp, current time, selected layers, properties, keyframes and mask vertices, open panels and viewer settings. Use it to see what selection-based commands will act on. No parameters.
 - `engine.batch` (writes): Runs several commands in one call and one undo step: `steps` [{command, params}]; a string "$N" or "$N.key" in params is step N's result (1-based), e.g. {"layer": "$1.layer"}. `atomic` (default true) rolls all back if a step fails.
   - `atomic` boolean, default true: a failing step rolls the whole batch back
@@ -1397,8 +1478,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layers` array
   - `merge` string, read by the command beside its listed parameters
   - `prop` string, anchor|position|scale|orientation|rotation|opacity
-  - `value` number or array or string or object or boolean, the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, or an object for shapes and paths
-- `layer.mask.set` (writes): Sets a mask property at the current time: `field` feather (pixels, one number or [x, y]), opacity (%) or expansion (pixels), `value`. Keys it if the property is animated.
+  - `value` number or array or string or object or boolean, the property's value: a number (opacity a ratio 0 to 1, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none
+- `layer.mask.set` (writes): Sets a mask property at the current time: `field` feather (pixels, one number or [x, y]), opacity (a ratio, 0 to 1) or expansion (pixels), `value`. Keys it if the property is animated.
   - `field` string, one of `feather` | `opacity` | `expansion`
   - `layer` integer or string
   - `mask` integer
@@ -1406,7 +1487,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `layer.mask.mode` (writes): Sets how a mask combines with the masks above it: `mode` None, Add, Subtract, Intersect, Lighten, Darken or Difference, for `mask` (default selected) on `layer`.
   - `layer` integer or string
   - `mask` integer
-  - `mode` string, one of `None` | `Add` | `Subtract` | `Intersect` | `Lighten` | `Darken` | `Difference`
+  - `mode` string, one of `none` | `add` | `subtract` | `intersect` | `lighten` | `darken` | `difference`
 - `layer.trackMatte` (writes): Sets `layers`' track matte in one step: `op` alpha, alphaInverted, luma or lumaInverted uses the layer above as the matte; above or below picks that layer; none removes it.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
@@ -1428,8 +1509,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `views` integer, one of `1` | `2` | `4`
 - `view.extendedViewer` (reads): Settings ▸ 3D ▸ Extended Viewer: 3D views (custom views, or Draft 3D) show the pasteboard around the comp frame with the layers that reach onto it.
   - `value` boolean
-- `view.setRegionOfInterest` (reads): Limits viewer previews to `rect` [x, y, w, h] in comp pixels (width and height positive); pass null or omit it to clear. Renders are unaffected. Returns the rect or null.
-  - `rect` json[], [x, y, w, h] | null
+- `view.setRegionOfInterest` (reads): Limits viewer previews to `frame` {x, y, width, height} in comp pixels (width and height positive); pass null or omit it to clear. Renders are unaffected. Returns the frame or null.
+  - `frame` object, the region in comp pixels; null: none
 - `view.snappingOptions` (reads): Tools bar ▸ Snapping options: sets the options passed (`toggle` flips one by key).
   - `collapsedFeatures` json, (Snap to Features in Collapsed Compositions and Text Layers): bool
   - `edgesExtended` json, Snap Edges Extended
@@ -1462,7 +1543,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `delta` json, one of several alternative parameters
   - `stops` json, one of several alternative parameters
 - `view.resetExposure` (reads): Sets the viewer's preview exposure back to 0 stops. Returns 0. No parameters.
-- `view.takeSnapshot` (reads): Renders the active comp at its current time (with `scale` 0.05-1, default 1) and keeps it as the viewer snapshot for view.showSnapshot. Returns {width, height, time in seconds}.
+- `view.takeSnapshot` (reads): Renders the active comp at its current time (with `scale` 0.05-1, default 1) and keeps it as the viewer snapshot for view.showSnapshot. Returns {width, height, time in ticks}.
   - `comp` integer or string
   - `scale` number, 0.05 to 1
 - `view.showSnapshot` (reads): Sets (`value`) or toggles showing the last viewer snapshot instead of the live frame. Viewer state only. Returns the new value.
@@ -1480,22 +1561,22 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `shape.newPath` (writes): Pen tool on a shape layer: a new Shape group ("Shape n" with Path 1 and the Tools bar's Stroke and Fill unless given) on the given / selected shape layer, or on a new shape layer when none is given. Vertices are in the layer's space, or comp space (`space: "comp"`, the default for a new layer).
   - `closed` boolean
   - `comp` integer or string, read by the command beside its listed parameters
-  - `fill` string or array or boolean, a colour, "#rrggbb" or [r, g, b] (0 to 1), or false for none
+  - `fill` object or boolean, a colour (kdm.Color), or false for none
   - `fillAngle` json, deg
   - `fillBlend` string, a blend mode name (normal, multiply, …)
   - `fillGradient` array
-  - `fillOpacity` number, percent, 0 to 100
+  - `fillOpacity` number, a ratio, 0 to 1
   - `fillType` string, one of `none` | `solid` | `linear` | `radial`
   - `inTangents` array[], [[x, y], …]
   - `layer` integer or string
   - `name` string, without layer: a new shape layer of that name
   - `outTangents` array[], [[x, y], …]
   - `space` string, one of `comp` | `layer`
-  - `stroke` string or array or boolean, a colour, "#rrggbb" or [r, g, b] (0 to 1), or false for none
+  - `stroke` object or boolean, a colour (kdm.Color), or false for none
   - `strokeAngle` json
   - `strokeBlend` string, a blend mode name (normal, multiply, …)
   - `strokeGradient` json
-  - `strokeOpacity` number, percent, 0 to 100
+  - `strokeOpacity` number, a ratio, 0 to 1
   - `strokeType` string, one of `none` | `solid` | `linear` | `radial`
   - `strokeWidth` number, default the Tools bar's, shape.toolOptions
   - `vertices` array
@@ -1515,7 +1596,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `prop` integer, stroke uid
-- `shape.stroke.taper` (writes): Sets a shape stroke's taper (`prop` = stroke uid): `startLength`/`endLength` (in `units` pixels or percent), `startWidth`/`endWidth` %, and `startEase`/`endEase` %, so the line thins toward its ends.
+- `shape.stroke.taper` (writes): Sets a shape stroke's taper (`prop` = stroke uid): `startLength`/`endLength` (pixels with `units` pixels, ratios of the path's length, 1 = 100 %, with `units` percent), `startWidth`/`endWidth` and `startEase`/`endEase` as ratios (1 = 100 %), so the line thins toward its ends.
   - `comp` integer or string, read by the command beside its listed parameters
   - `endEase` number, (%)
   - `endLength` number
@@ -1527,7 +1608,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `startLength` number
   - `startWidth` number, (%)
   - `units` string, one of `pixels` | `percent`, pixels|percent
-- `shape.stroke.wave` (writes): Makes a shape stroke wavy (`prop` = stroke uid): `amount` %, `wavelength` (pixels) or `cycles` per `units`, and `phase` degrees.
+- `shape.stroke.wave` (writes): Makes a shape stroke wavy (`prop` = stroke uid): `amount` (a ratio, 1 = 100 %), `wavelength` (pixels) or `cycles` per `units`, and `phase` degrees.
   - `amount` number, %
   - `comp` integer or string, read by the command beside its listed parameters
   - `cycles` number
@@ -1539,11 +1620,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `wavelength` number
 - `shape.newShape` (writes): Draws a shape as the shape tools do: `kind` of `size` at `position` goes into the selected shape layer's contents (or `layer`'s) as a new group, else into a new shape layer, painted with the Tools bar's Fill and Stroke (shape.toolOptions) unless given here, gradients included (`fillGradient`, `fillAngle`). Returns {layer, group}.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `fill` string or array or boolean, a colour, "#rrggbb" or [r, g, b] (0 to 1), or false for none
+  - `fill` object or boolean, a colour (kdm.Color), or false for none
   - `fillAngle` json, deg
   - `fillBlend` string, a blend mode name (normal, multiply, …)
   - `fillGradient` array
-  - `fillOpacity` number, percent, 0 to 100
+  - `fillOpacity` number, a ratio, 0 to 1
   - `fillType` string, one of `none` | `solid` | `linear` | `radial`
   - `kind` string, one of `rect` | `rounded` | `ellipse` | `polygon` | `star`
   - `layer` integer or string
@@ -1551,41 +1632,41 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `position` number[], the centre
   - `size` array or number, pixels: [w, h], or one number for both
   - `space` string, one of `comp` | `layer`
-  - `stroke` string or array or boolean, a colour, "#rrggbb" or [r, g, b] (0 to 1), or false for none
+  - `stroke` object or boolean, a colour (kdm.Color), or false for none
   - `strokeAngle` json
   - `strokeBlend` string, a blend mode name (normal, multiply, …)
   - `strokeGradient` json
-  - `strokeOpacity` number, percent, 0 to 100
+  - `strokeOpacity` number, a ratio, 0 to 1
   - `strokeType` string, one of `none` | `solid` | `linear` | `radial`
   - `strokeWidth` number, default the Tools bar's, shape.toolOptions
 - `shape.toolOptions` (writes): The Tools bar's options for the shape tools and the Pen: Tool Creates Shape / Tool Creates Mask (`createsMask`) and the Fill and Stroke new shapes get (the keys of [`paint_p`]); `reset` restores the defaults first. Reports the options.
   - `createsMask` boolean, Tool Creates Mask with a shape layer selected
-  - `fill` string or array or boolean, a colour, "#rrggbb" or [r, g, b] (0 to 1), or false for none
+  - `fill` object or boolean, a colour (kdm.Color), or false for none
   - `fillAngle` json, deg
   - `fillBlend` string, blend mode
   - `fillGradient` array
-  - `fillOpacity` number, percent
+  - `fillOpacity` number, 0 to 1
   - `fillType` string, one of `none` | `solid` | `linear` | `radial`
   - `reset` boolean
-  - `stroke` string or array or boolean, a colour, "#rrggbb" or [r, g, b] (0 to 1), or false for none
+  - `stroke` object or boolean, a colour (kdm.Color), or false for none
   - `strokeAngle` json
   - `strokeBlend` string, a blend mode name (normal, multiply, …)
   - `strokeGradient` json
-  - `strokeOpacity` number, percent, 0 to 100
+  - `strokeOpacity` number, a ratio, 0 to 1
   - `strokeType` string, one of `none` | `solid` | `linear` | `radial`
   - `strokeWidth` number, pixels
 - `keyframe.setLabel` (writes): Sets the label colour of the selected keyframes: `label` a colour name, 0–16, or none. Returns the label and how many keys changed; it only marks keys, motion is unchanged.
   - `label` string, name|none|0–16
-- `keyframe.selectLabelGroup` (writes): Select every keyframe that shares a label with a selected keyframe, on the selected or all layers. `visible` (property uids revealed in the Timeline) limits the "Visible Keyframes" scopes; without it every property counts as visible.
+- `keyframe.selectLabelGroup` (writes): Select every keyframe that shares a label with a selected keyframe, on the selected or all layers. `shownProperties` (property uids revealed in the Timeline) limits the "Visible Keyframes" scopes; without it every property counts as visible.
   - `scope` string, one of `selected` | `all` | `visibleSelected` | `visibleAll`
-  - `visible` json[], [prop uid]
-- `keyframe.transform` (writes): Transform the selected keys: times scale about `timeAnchor` (comp seconds, default the first selected key) by `timeScale` and move by `timeOffset`; values scale about `valueAnchor` by `valueScale` and move by `valueOffset` (every dimension, or only `dim`). Times land on frames.
+  - `shownProperties` json[], [prop uid]
+- `keyframe.transform` (writes): Transform the selected keys: times scale about `timeAnchor` (comp time, ticks or {"seconds": x}; default the first selected key) by `timeScale` and move by `timeOffset` (a duration, ticks or {"seconds": x}); values scale about `valueAnchor` by `valueScale` and move by `valueOffset` (every dimension, or only `dim`). Times land on frames.
   - `dim` array, one of several alternative parameters
   - `dims` array, one of several alternative parameters
   - `fromStart` boolean, with merge: values are the whole transform since the drag started
   - `merge` string
-  - `timeAnchor` number, comp s
-  - `timeOffset` number, s
+  - `timeAnchor` integer or object, comp time
+  - `timeOffset` integer or object
   - `timeScale` number
   - `valueAnchor` number
   - `valueOffset` number
@@ -1599,17 +1680,15 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `out` number
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
-  - `time` number, layer s
+  - `time` integer or object, ticks|{seconds} (layer time); layer time
 - `file.findMissing` (writes): Finds what the project lacks: `what` footage (missing files, also selected in the project), effects (unknown effect ids per layer) or fonts. Returns the list; changes nothing.
   - `query` string, read by the command beside its listed parameters
   - `rescan` boolean, read by the command beside its listed parameters
   - `what` string, one of `footage` | `effects` | `fonts`
-- `footage.check` (writes): Looks for the file of every footage item (or of `items`) and flags the ones that are missing; runs in the background unless `wait`.
-  - `items` integer[]
+- `footage.check` (writes): Looks for the file of every footage item (or of `ids`) and flags the ones that are missing; runs in the background unless `wait`.
+  - `ids` integer[]
   - `wait` boolean
-- `footage.reloadChanged` (writes): Reloads the footage whose file changed on disk since it was last seen (size or modification time); files seen for the first time are only remembered. Answers {files, reloaded}.
-  - `item` integer, read by the command beside its listed parameters
-  - `items` array, read by the command beside its listed parameters
+- `footage.reloadChanged` (writes): Reloads the footage whose file changed on disk since it was last seen (size or modification time); files seen for the first time are only remembered. Answers {files, reloaded}. No parameters.
 - `script.run` (writes): run JavaScript (the scripting object model: `app.project`, comps, layers, properties…) and report `{ok, result, output, error}`; script errors are reported in `error` (with line and column), not as a command failure.
   - `code` string, JavaScript: app, app.project, CompItem, Layer, Property… as in the usual scripting object model
   - `console` boolean, Script Console context
@@ -1648,8 +1727,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `roll` json
   - `tilt` number
 - `app.about` (reads): Editor window only: shows the About box. Headless sessions accept it and change nothing. No parameters.
-- `app.settings` (reads): Editor window only: opens Settings at `page` (general, previews, import, export, audio, disk, memory, 3d, scripting…). Headless sessions accept it and change nothing.
-  - `page` string, general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|3d|scripting
+- `app.settings` (reads): Editor window only: opens Settings at `page` (general, previews, import, export, audio, disk, memory, threeD, scripting…; the ids prefs.pages lists). Headless sessions accept it and change nothing.
+  - `page` string, one of `general` | `startup` | `project` | `composition` | `previews` | `appearance` | `grids` | `labels` | `type` | `import` | `export` | `audio` | `disk` | `memory` | `video` | `threeD` | `scripting` | `roto` | `face`
 - `app.gpuInfo` (reads): Editor window only: shows the GPU information dialog. Headless sessions accept it and change nothing; app.capabilities reports whether GPU rendering is on. No parameters.
 - `app.hide` (reads): Editor window only: hides the application (macOS). Headless sessions accept it and change nothing. No parameters.
 - `app.hideOthers` (reads): Editor window only: hides other applications (macOS). Headless sessions accept it and change nothing. No parameters.
@@ -1660,7 +1739,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `playback.scrubAudio` (reads): Editor window only: turns audio while scrubbing on or off. Headless sessions accept it and change nothing.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
-  - `time` number, s, default the current time
+  - `time` integer or object, ticks|{seconds} (comp time, default the current time); comp time, default the current time
   - `tracker` integer or string, read by the command beside its listed parameters
 - `view.zoomToFit` (reads): Frontend-only: fits the composition in the viewer. Headless sessions accept it and do nothing. No parameters.
 - `view.zoomToActual` (reads): Frontend-only: shows the composition at 100%, a composition pixel to a screen pixel. Headless sessions accept it and do nothing. No parameters.
@@ -1674,34 +1753,34 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `redo` integer, read by the command beside its listed parameters
   - `steps` integer, read by the command beside its listed parameters
 - `window.workspace` (reads): Frontend-only: switches the editor to a named workspace layout. Headless sessions accept it and do nothing.
-  - `name` string, Default|Standard|Small Screen|Animation|Effects|Motion Tracking|Paint|Text|Minimal|All Panels
+  - `name` string, a built-in workspace's word (default, review, learn, smallScreen, standard, allPanels, animation, color, effects, graphicsTemplates, minimal, motionTracking, paint, text, undockedPanels), or the name of a workspace the user saved
 - `project.deleteWithoutConfirmation` (writes): Editor window only: deletes the selected project items without the confirmation dialog. Headless sessions accept it and change nothing; check project.usage first. No parameters.
-- `track.new` (writes): Adds a tracker to `layer`: `kind` transform, stabilize, affine, perspective or raw, tracking `position`, `rotation` and `scale` as set, applied to `target`. Returns the tracker.
+- `track.new` (writes): Adds a tracker to `layer`: `kind` transform, stabilize, affine, perspective or raw, tracking position, rotation and scale as `trackPosition`, `trackRotation` and `trackScale` say, applied to `targetLayer`. Returns the tracker.
   - `comp` integer or string, read by the command beside its listed parameters
   - `kind` string, one of `transform` | `stabilize` | `affine` | `perspective` | `raw`
   - `layer` integer or string
-  - `position` number
-  - `rotation` number
-  - `scale` number
-  - `target` integer or string, layer
+  - `targetLayer` integer or string, layer
+  - `trackPosition` json
+  - `trackRotation` json
+  - `trackScale` json
 - `track.select` (writes): Makes a tracker current (`tracker` uid, name or #n on `layer`); track.* commands without `tracker` act on it.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `tracker` integer or string, uid|name|#n
-- `track.setType` (writes): Changes the current tracker's type (`kind` transform, stabilize, affine, perspective, raw) and which of `position`, `rotation`, `scale` it tracks, adding or removing track points as needed.
+- `track.setType` (writes): Changes the current tracker's type (`kind` transform, stabilize, affine, perspective, raw) and which of `trackPosition`, `trackRotation`, `trackScale` it tracks, adding or removing track points as needed.
   - `comp` integer or string, read by the command beside its listed parameters
   - `kind` string, one of `transform` | `stabilize` | `affine` | `perspective` | `raw`
   - `layer` integer or string
-  - `position` number
-  - `rotation` number
-  - `scale` number
+  - `trackPosition` json
+  - `trackRotation` json
+  - `trackScale` json
   - `tracker` integer or string
-- `track.setTarget` (writes): Sets the layer the tracker's result is applied to (`target`, or null); a stabilize tracker can only apply to the tracked layer.
+- `track.setTarget` (writes): Sets the layer the tracker's result is applied to (`targetLayer`, or null); a stabilize tracker can only apply to the tracked layer.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
-  - `target` integer or string, layer|null
+  - `targetLayer` integer or string, layer|null
   - `tracker` integer or string
-- `track.options` (writes): Sets the current tracker's options: `channel` rgb, luminance or saturation, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, confidence `threshold` % and the low-confidence `action` (continue, stop, extrapolate, adapt).
+- `track.options` (writes): Sets the current tracker's options: `channel` rgb, luminance or saturation, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, confidence `threshold` (0 to 1) and the low-confidence `action` (continue, stop, extrapolate, adapt).
   - `action` string, one of `continue` | `stop` | `extrapolate` | `adapt`
   - `adaptEveryFrame` boolean
   - `blur` number, px, 0 = off
@@ -1712,7 +1791,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string
   - `name` string
   - `subpixel` boolean
-  - `threshold` number, %
+  - `threshold` number, 0 to 1
   - `toggle` string, read by the command beside its listed parameters
   - `trackShape` boolean
   - `tracker` integer or string
@@ -1727,14 +1806,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `point` integer, 1-based
   - `searchOffset` number[]
   - `searchSize` number[]
-  - `time` number, s
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
   - `tracker` integer or string
-- `track.analyze` (writes): Tracks the current tracker's track points through the footage: `direction` forward (default), backward or one frame either way, between `start` and `end` seconds; runs in the background, `wait` blocks. Then track.apply writes the result.
+- `track.analyze` (writes): Tracks the current tracker's track points through the footage: `direction` forward (default), backward or one frame either way, between `start` and `end` (comp times, ticks or {"seconds": x}); runs in the background, `wait` blocks. Then track.apply writes the result.
   - `comp` integer or string, read by the command beside its listed parameters
   - `direction` string, one of `forward` | `backward` | `frameForward` | `frameBackward`
-  - `end` number, s
+  - `end` integer or object, ticks|{seconds} (comp time); comp time
   - `layer` integer or string
-  - `start` number, s
+  - `start` integer or object, ticks|{seconds} (comp time); comp time
   - `tracker` integer or string
   - `wait` boolean, block until done
 - `track.stop` (writes): Stops the motion tracking, mask tracking or warp stabilizer analysis that is running; results so far are kept. Returns {stopped}. No parameters.
@@ -1763,10 +1842,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `wait` boolean, read by the command beside its listed parameters
-- `mask.interpolate` (writes): Fills the time between two Mask Path keyframes (`times` [from, to] seconds, default the selected keys) with in-between keys that morph the shape smoothly; options set the key rate, vertex matching and bending resistance.
+- `mask.interpolate` (writes): Fills the time between two Mask Path keyframes (`times` [start, end], ticks or {"seconds": x}, default the selected keys) with in-between keys that morph the shape smoothly; options set the key rate, vertex matching and bending resistance.
   - `addVertices` boolean or number or string, n|false
   - `addVerticesUnit` string, pixels|total|percent
-  - `bendingResistance` number, 0-100
+  - `bendingResistance` number, 0 to 1
   - `comp` integer or string, read by the command beside its listed parameters
   - `firstVerticesMatch` json
   - `keyframeFields` json
@@ -1777,12 +1856,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `mask` integer
   - `matchingMethod` string, one of `auto` | `curve` | `polyline`
   - `oneToOne` json
-  - `quality` number, 0-100
-  - `times` number[], [from, to]; s; default the selected Mask Path keys
+  - `quality` number, 0 to 1
+  - `times` number[], [start, end]; comp time, ticks|{seconds}; default the selected Mask Path keys
 - `mask.interpolationOptions` (writes): Sets the default options mask.interpolate uses (keyframe rate, linear vertex paths, bending resistance, quality, added vertices, matching method). Returns the options; changes no masks.
   - `addVertices` boolean or number or string, n|false
   - `addVerticesUnit` string, pixels|total|percent
-  - `bendingResistance` number
+  - `bendingResistance` number, 0 to 1
   - `comp` integer or string, read by the command beside its listed parameters
   - `firstVerticesMatch` json
   - `keyframeFields` json
@@ -1792,7 +1871,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `linearVertexPaths` json
   - `matchingMethod` string, one of `auto` | `curve` | `polyline`
   - `oneToOne` json
-  - `quality` number
+  - `quality` number, 0 to 1
 - `warp.analyze` (writes): Starts Warp Stabilizer analysis for a layer's Warp Stabilizer effect (`layer`, `effect` uid, name or index; default: first found). `wait` blocks until done and includes warp.status. Returns {layer, effect, frames, running, progress}.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string, uid|name|index
@@ -1813,18 +1892,18 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string
   - `layer` integer or string
-- `camera.points` (reads): Returns the solved 3D Camera Tracker points visible at `time` (comp seconds, default now): id, comp and layer position, depth, world position, error, colour, selected. Fails before a solve.
+- `camera.points` (reads): Returns the solved 3D Camera Tracker points visible at `time` (comp time, ticks or {"seconds": x}; default now): id, comp and layer position, depth, world position, error, colour, selected. Fails before a solve.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string
   - `layer` integer or string
-  - `time` number, comp seconds
+  - `time` integer or object, comp time
 - `camera.selectPoints` (reads): Selects 3D Camera Tracker points by id (`points`); `add` adds to the selection, `toggle` flips each. Use before camera.setGroundPlane or camera.addFromSolve.
   - `add` boolean
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
   - `points` integer[]
-  - `time` number, read by the command beside its listed parameters
+  - `time` integer or object, read by the command beside its listed parameters
   - `toggle` boolean
 - `camera.addFromSolve` (writes): Create Text / Solid / Null / Shadow Catcher (and Light) on the target, plus the 3D Tracker Camera when the tracker has none yet — one undo step.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -1834,7 +1913,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `multiple` boolean
   - `points` integer[], default: selected
   - `target` object, {center, normal, size?} (comp world); comp world
-  - `time` number, read by the command beside its listed parameters
+  - `time` integer or object, read by the command beside its listed parameters
 - `camera.add` (writes): Creates the 3D Tracker Camera layer from a solved 3D Camera Tracker on `layer` (`effect` picks the tracker), as camera.addFromSolve does for the camera alone. Needs a finished solve.
   - `effect` integer or string
   - `layer` integer or string
@@ -1843,18 +1922,18 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `effect` integer or string
   - `layer` integer or string
   - `points` integer[], default: selected
-  - `time` number, read by the command beside its listed parameters
+  - `time` integer or object, read by the command beside its listed parameters
 - `camera.deletePoints` (writes): Delete points (and, with Auto-delete Points Across Time, the points of other tracks on the same 3D feature), then re-solve.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string
   - `layer` integer or string
   - `points` integer[], default: selected
-  - `time` number, read by the command beside its listed parameters
+  - `time` integer or object, read by the command beside its listed parameters
   - `wait` boolean
 - `roto.stroke` (writes): Paints a Rotoscope Brush stroke on `layer` at layer `frame` (default now): `kind` fg (foreground, default), bg, refine or refineErase, `points` [[x, y]] in layer pixels, `radius`. Adds the Rotoscope Brush effect if needed, then segments the frame.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer
-  - `frame` integer, layer frame; default current
+  - `frame` json, layer frame; default current
   - `kind` string, one of `fg` | `bg` | `refine` | `refineErase`
   - `layer` integer or string
   - `points` array[], layer pixels
@@ -1872,9 +1951,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `roto.span` (writes): Sets the frames the Rotoscope Brush segmentation covers: `start` and `end` in layer frames, kept around the stroked frames. Fails when there are no strokes or the Rotoscope Brush is frozen.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string
-  - `end` number, layer frames
+  - `end` json, layer frames
   - `layer` integer or string
-  - `start` number
+  - `start` json
 - `roto.freeze` (writes): Freeze Frame: time remapping holding the current source frame for the whole layer.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string
@@ -1887,15 +1966,15 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `roto.clearStrokes` (writes): Removes Rotoscope Brush strokes from `layer`'s Rotoscope Brush effect: all, only those on layer `frame`, or only one `kind`. Fails while the Rotoscope Brush is frozen.
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer or string
-  - `frame` integer, only this layer frame
+  - `frame` json, only this layer frame
   - `kind` string
   - `layer` integer or string
 - `roto.cancel` (writes): Stops the Rotoscope Brush propagation running in the background; frames done so far are kept. No parameters.
-- `roto.options` (writes): Sets Rotoscope Brush tool options: brush `diameter` and `refineDiameter` (px), the viewer `view` (alphaBoundary, alpha, alphaOverlay, none), overlay and boundary colours and opacity, and `autoPropagate`. Returns them; the project is unchanged.
+- `roto.options` (writes): Sets Rotoscope Brush tool options: brush `diameter` and `refineDiameter` (px), the viewer `view` (alphaBoundary, alpha, alphaOverlay, none), overlay and boundary colours, `overlayOpacity` (a ratio 0 to 1) and `autoPropagate`. Returns them; the project is unchanged.
   - `autoPropagate` boolean
-  - `boundaryColor` number[], [r, g, b]
+  - `boundaryColor` json, kdm.Color
   - `diameter` number
-  - `overlayColor` number[], [r, g, b]
+  - `overlayColor` json, kdm.Color
   - `overlayOpacity` number
   - `refineDiameter` number
   - `view` string, one of `alphaBoundary` | `alpha` | `alphaOverlay` | `none`
@@ -1904,25 +1983,25 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `compareTo` string, RLE matte to report the IoU against
   - `compute` boolean, compute the frame if needed
   - `effect` integer or string
-  - `frame` integer, layer frame: also report its matte
+  - `frame` json, layer frame: also report its matte
   - `layer` integer or string
   - `matte` boolean, include the matte (RLE, base64); RLE, base64
 - `paint.stroke` (writes): Paints one stroke on a layer (adds a Paint effect if needed): `kind` brush, clone or eraser, `points` [[x, y, pressure]] in effect space, at `time`, with colour, size and opacity options; `durationMode` writeOn animates it.
   - `angle` number
-  - `channels` string, one of `RGBA` | `RGB` | `Alpha`
+  - `channels` string, one of `rgba` | `rgb` | `alpha`
   - `clonePosition` number[]
   - `cloneSource` integer or string, layer id
-  - `cloneTime` number, s
-  - `cloneTimeShift` number, (s)
-  - `color` number[], [r, g, b, a]
+  - `cloneTime` integer or object
+  - `cloneTimeShift` integer or object, (s)
+  - `color` json, kdm.Color
   - `customFrames` integer
   - `diameter` number
-  - `duration` number, s, drawing time for Write On
+  - `duration` integer or object, ticks|{seconds} (drawing time for Write On); drawing time for Write On
   - `durationMode` string, one of `constant` | `writeOn` | `singleFrame` | `custom`
-  - `eraseMode` string, one of `layerSourceAndPaint` | `paintOnly` | `lastStrokeOnly`
+  - `eraseMode` string, one of `layerSourcePaint` | `paintOnly` | `lastStrokeOnly`
   - `flow` number
   - `flowPressure` boolean
-  - `frame` integer, one of several alternative parameters
+  - `frame` json
   - `hardness` number
   - `kind` string, one of `brush` | `clone` | `eraser`
   - `layer` integer or string
@@ -1935,11 +2014,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `roundness` number
   - `sizePressure` boolean
   - `spacing` number
-  - `time` number, (s) | frame?
-- `paint.options` (writes): Sets the paint tool options later paint.stroke calls use: colour, opacity, flow, mode, channels, duration mode, brush tip (diameter, angle, roundness, hardness, spacing), pressure, clone source and offset; `reset` restores defaults. Returns them.
+  - `time` integer or object, or frame?
+- `paint.options` (writes): Sets the paint tool options later paint.stroke calls use: `color` and `background` (kdm.Color, {"rgb": "#RRGGBB"} with `alpha` 0 to 1), opacity and flow (ratios 0 to 1), mode, channels, duration mode, brush tip (diameter px, angle, roundness and hardness as ratios 0 to 1, spacing a ratio of the diameter), pressure (`minSize` a ratio), clone source and offset; `reset` restores defaults. Returns them, a choice (mode, channels, durationMode, eraseMode) as its word and the preset by its name.
   - `aligned` boolean
   - `angle` number
-  - `background` string or array
+  - `background` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1
   - `channels` string
   - `cloneOffset` json[]
   - `clonePoint` json
@@ -1947,7 +2026,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `cloneSource` number
   - `cloneTime` number
   - `cloneTimeShift` number
-  - `color` string
+  - `color` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, with alpha 0 to 1
   - `customFrames` integer
   - `diameter` number
   - `durationMode` json
@@ -1969,9 +2048,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `showOverlay` boolean
   - `sizePressure` boolean
   - `spacing` number
-- `paint.brushPreset` (writes): Chooses a brush preset for later paint strokes by index or name (`preset`); without `preset` returns the preset names. Paint tool state only; the project is unchanged.
+- `paint.brushPreset` (writes): Chooses a brush preset for later paint strokes by its name (`preset`, as paint.presets lists them); without `preset` returns the preset names. Paint tool state only; the project is unchanged.
   - `name` string, read by the command beside its listed parameters
-  - `preset` number or string, index | name
+  - `preset` string, name, as paint.presets lists them
 - `paint.setCloneSource` (writes): Sets the clone stamp source to `point` [x, y] (effect space) on `layer` for later paint.stroke calls with kind clone. Paint tool state only.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
@@ -1979,38 +2058,38 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `paint.removeStroke` (writes): Find a stroke group by uid or name across the layer's Paint effects.
   - `layer` integer or string
   - `stroke` integer or string, uid | name
-- `paint.presets` (reads): Lists the brush presets with index, name, diameter, angle, roundness, hardness and spacing. No parameters.
+- `paint.presets` (reads): Lists the brush presets with name, diameter, angle, roundness, hardness and spacing. No parameters.
 - `puppet.addPin` (writes): Adds a puppet pin to `layer` at `position` [x, y] (effect space): `kind` position (default), advanced, bend, starch or overlap; creates a mesh (Puppet effect) where none covers that point. Returns the pin.
   - `comp` integer or string, read by the command beside its listed parameters
   - `density` number
   - `expansion` number
-  - `frame` integer, one of several alternative parameters
+  - `frame` json
   - `kind` string, one of `position` | `advanced` | `bend` | `starch` | `overlap`
   - `layer` integer or string
   - `mesh` integer, uid
   - `newMesh` boolean
   - `position` number[], effect space
-  - `time` number, (s) | frame?
+  - `time` integer or object, or frame?
   - `triangles` number
 - `puppet.movePin` (writes): Moves a puppet `pin` (uid or name) to `position` [x, y] at `time`, keying it, which deforms the mesh; starch and overlap pins move their region instead. Bend pins have no position (use puppet.setPin).
-  - `frame` integer, one of several alternative parameters
+  - `frame` json, one of several alternative parameters
   - `layer` integer or string
   - `merge` string
   - `pin` integer, uid | name
   - `position` number[]
-  - `time` number, one of several alternative parameters
+  - `time` json, one of several alternative parameters
 - `puppet.setPin` (writes): Sets a puppet pin's values at `time`: `position`, `scale` %, `rotation` °, `amount` %, `extent` px, `inFront`, keyed when animated. Which apply depends on the pin kind.
   - `amount` number, %
   - `extent` number, (px)
-  - `frame` integer, one of several alternative parameters
+  - `frame` json, one of several alternative parameters
   - `inFront` json
   - `layer` integer or string
   - `merge` string
   - `pin` integer, uid | name
   - `position` number
   - `rotation` number, °
-  - `scale` number, %
-  - `time` number, one of several alternative parameters
+  - `scale` number, ratio, 1 = 100%
+  - `time` json, one of several alternative parameters
 - `puppet.removePin` (writes): Deletes puppet pins: `pin` or `pins` by uid or name, default the selected pins. Returns how many were removed.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
@@ -2031,48 +2110,47 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `merge` string
   - `mesh` integer, uid
   - `showMesh` boolean
-  - `time` number
+  - `time` json
   - `triangles` number
 - `puppet.info` (reads): Returns a layer's puppet meshes at `time`: each mesh's outline, triangle and vertex counts, rest and deformed mesh, and its pins with kind, rest and current position. Empty without a Puppet effect.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `frame` integer, one of several alternative parameters
+  - `frame` json, one of several alternative parameters
   - `layer` integer or string
-  - `time` number, one of several alternative parameters
+  - `time` json, one of several alternative parameters
 - `puppet.recordPin` (writes): Puppet tool Record mode (⌘/Ctrl-drag a pin): the pin's drag, sampled in real time, becomes Position keyframes at the comp frame rate from the current time on, replacing the keys in the recorded span.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `pin` integer, uid | name
   - `pins` array, more pins that move by the same displacement
-  - `samples` array, t = seconds since the drag began, effect space
-  - `smoothing` number, Record Options
-  - `speed` number, %, Record Options
-  - `start` number, s, default current time
+  - `samples` array, t = ticks|{seconds} since the drag began, effect space
+  - `smoothing` number, 0 to 1, Record Options
+  - `speed` number, a ratio, Record Options
+  - `start` integer or object, ticks|{seconds} (comp time, default current time); comp time, default current time
   - `tracker` integer or string, read by the command beside its listed parameters
 - `puppet.follow` (writes): Follow-Through (hair, cloth, tails, overlapping action): each follower pin trails the leader pin's motion by a delay, through an expression on its Position. The followers nearest the leader trail least; with `cascade` the k-th nearest trails k × `delay`, otherwise all trail by `delay`.
   - `amount` number, %, 100
   - `cascade` boolean, true: the k-th nearest pin trails k × delay
   - `comp` integer or string, read by the command beside its listed parameters
-  - `delay` number, s, 0.1
+  - `delay` integer or object, 0.1 s
   - `layer` integer or string
   - `leader` integer or string, uid | name (default: the first selected pin)
   - `pin` integer, read by the command beside its listed parameters
   - `pins` array, default: the other selected pins
-- `puppet.recordOptions` (writes): Record Options (the Puppet tool's Record Options… dialog): `speed`, `smoothing`, `useDraftDeformation`, `showMesh`. Returns the options.
+- `puppet.recordOptions` (writes): Record Options (the Puppet tool's Record Options… dialog): `speed` (a ratio: 1 plays back at the drag's speed, 2 twice as slow), `smoothing` (0 to 1), `useDraftDeformation`, `showMesh`. Returns the options.
   - `showMesh` boolean
-  - `smoothing` number, 0-100
-  - `speed` number, %, 100
+  - `smoothing` number, 0 to 1, 0.1
+  - `speed` number, a ratio, 1: the speed of the drag, 2: twice as slow
   - `useDraftDeformation` boolean
-- `liquify.stroke` (writes): Paints one Liquify stroke on a layer's Liquify effect: `tool` warp, twirl, pucker, bloat, turbulence, reconstruction and others, `points` [[x, y]] in effect space, `size`, `pressure`, `jitter`, at `time`. Add the Liquify effect first.
+- `liquify.stroke` (writes): Paints one Liquify stroke on a layer's Liquify effect: `tool` warp, twirl, pucker, bloat, turbulence, reconstruction and others, `points` [[x, y]] in effect space, `size`, `pressure` and `jitter` (ratios, 1 = 100 %), at `time`. Add the Liquify effect first.
   - `cloneOffset` number[], [dx, dy]
   - `comp` integer or string, read by the command beside its listed parameters
   - `effect` integer, uid
-  - `frame` integer, one of several alternative parameters
   - `jitter` number, 1-100
   - `layer` integer or string
   - `points` array[], effect space
   - `pressure` number, 1-100
-  - `size` number
-  - `time` number, (s) | frame?
+  - `size` json
+  - `time` integer or object, or frame?
   - `tool` string, one of `warp` | `turbulence` | `twirlClockwise` | `twirlCounterclockwise` | `pucker` | `bloat` | `shiftPixels` | `reflection` | `clone` | `reconstruction` | `freeze` | `thaw`
 - `liquify.clear` (writes): Clears the mesh of a Liquify effect (`effect` uid, default the first) on `layer`, removing all its distortion.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -2082,12 +2160,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `key` string, e.g. general.undoLevels (omit for all settings); omit for all settings
 - `prefs.set` (reads): Changes settings: `key` and `value` (e.g. general.undoLevels), or several at once as `values` {key: value}. Saved to the preferences; scripts can't change scripting permissions. Affects the app, not the project file.
   - `key` string
-  - `value` string
+  - `value` boolean or number or string or array or object, the setting's own type: true|false, a number, a text, a list or an object (prefs.pages)
   - `values` object
 - `prefs.reset` (reads): Resets the settings on `page` (general, labels, project…) or all settings to their defaults; script permissions stay as the user set them when a script calls it.
   - `page` string, general|labels|project|…
 - `prefs.open` (reads): Editor window only: opens Settings at `page`. Headless sessions accept it and change nothing; use prefs.get and prefs.set.
-  - `page` string, general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|3d|scripting
+  - `page` string, general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|threeD|scripting|roto|face
 - `prefs.pages` (reads): Lists the settings pages and the setting keys on each, for prefs.get and prefs.set. No parameters.
 - `shortcut.list` (reads): Lists commands with their keyboard shortcuts; `query` filters by words in label, command or keys, `keys` finds what a key combination does, `assigned: true` only bound commands.
   - `assigned` boolean
@@ -2139,21 +2217,21 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `slot` string, Shift+F10|Shift+F11|Shift+F12
   - `workspace` string
 - `help.systemInfo` (reads): Returns the system report: app name, version and build, OS, CPU architecture and core count, GPU, whether expressions, media import and the disk cache are available, and the plug-in count. Changes nothing. No parameters.
-- `keyframe.applyEase` (writes): Eases every segment between consecutive keyframes of one property (`path` or `prop`; `from`/`to` in layer seconds limit the keys) with a named curve: snappy, out, smooth, swift, linear, or the overshoot landings settle, pop, reseat, fly (`bezier: [x1,y1,x2,y2]` for any CSS cubic-bezier). Curves become exact temporal ease (speed and influence); on a motion path an overshoot inserts a key at each turning point. Spring presets (crisp, lively, noBounce, cardFlip, or spring with damping/stiffness/mass) attach an expression that springs the motion into the last key. One undo step.
+- `keyframe.applyEase` (writes): Eases every segment between consecutive keyframes of one property (`path` or `prop`; `start`/`end` in layer time (ticks or {"seconds": x}) limit the keys) with a named curve: snappy, out, smooth, swift, linear, or the overshoot landings settle, pop, reseat, fly (`bezier: [x1,y1,x2,y2]` for any CSS cubic-bezier). Curves become exact temporal ease (speed and influence); on a motion path an overshoot inserts a key at each turning point. Spring presets (crisp, lively, noBounce, cardFlip, or spring with damping/stiffness/mass) attach an expression that springs the motion into the last key. One undo step.
   - `bezier` number[], [x1, y1, x2, y2]
   - `comp` integer or string, read by the command beside its listed parameters
   - `damping` number
-  - `from` number, seconds; layer time
+  - `end` integer or object, ticks|{seconds} (layer time); layer time
   - `layer` integer or string, default the first selected layer
   - `mass` number
   - `merge` string
   - `path` string
   - `preset` string, one of `snappy` | `out` | `smooth` | `swift` | `settle` | `pop` | `reseat` | `fly` | `linear` | `crisp` | `lively` | `noBounce` | `cardFlip` | `spring`
   - `prop` integer
+  - `start` integer or object, ticks|{seconds} (layer time); layer time
   - `stiffness` number
-  - `to` number, seconds; layer time
 - `keyframe.easePresets` (reads): Lists the ease presets keyframe.applyEase takes: curves (id, CSS bezier, when to use) and springs (id, damping, stiffness, mass, when to use). Read-only. No parameters.
-- `camera.move` (writes): Adds a promo camera move from `start`: pushHover (the view pushes from 0.8x to 2.6x onto `target` in 18 frames while the rig turns 34 degrees Y and 8 X, hovers, then returns), craneRise (3x to 1x over 102 frames after a 1.5% anticipation push, rising), orbit (the rig turns `degrees` with continuous, monotone velocity through its keys) on a new camera parented to a 3D null at the target (target layers made 3D); or parallax: `layers` far to near pan at `speeds` 0.35/0.7/1.4 with blur 5 + 70% desaturation on the far one and blur 7 on the near one. One undo step; answers the camera and rig.
+- `camera.move` (writes): Adds a promo camera move from `start`: pushHover (the view pushes from 0.8x to 2.6x onto `targetLayer` in 18 frames while the rig turns 34 degrees Y and 8 X, hovers, then returns), craneRise (3x to 1x over 102 frames after a 1.5% anticipation push, rising), orbit (the rig turns `degrees` with continuous, monotone velocity through its keys) on a new camera parented to a 3D null at the target (target layers made 3D); or parallax: `layers` far to near pan at `speeds` 0.35/0.7/1.4 with blur 5 + 70% desaturation on the far one and blur 7 on the near one. One undo step; answers the camera and rig.
   - `comp` integer or string
   - `degrees` number, degrees; orbit sweep, 30
   - `direction` number[], parallax, default [-1, 0]
@@ -2170,15 +2248,15 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `motionBlur` boolean, moving layers get motion blur, shutter 180, 10 samples; default true
   - `name` string
   - `nearBlur` number, pixels; 7
-  - `point` number[], comp px, instead of target
+  - `point` number[], comp px, instead of targetLayer
   - `preset` string, one of `pushHover` | `craneRise` | `orbit` | `parallax`
   - `pushFrames` number, pushHover in and out, 18
   - `rotX` number, degrees; pushHover 8, craneRise -8, orbit 0
   - `rotY` number, degrees; pushHover 34
   - `scale` number, pushHover 2.6, craneRise 1, orbit 1
   - `speeds` number[], parallax, default 0.35, 0.7, 1.4
-  - `start` number, seconds; comp time; default the current time
-  - `target` integer or string, the layer the camera works around
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
+  - `targetLayer` integer or string, the layer the camera works around
   - `tracker` integer or string, read by the command beside its listed parameters
 - `transition.iris` (writes): Iris carry: a circular mask on the incoming `layer` opens from `center` (a comp point, or the middle of a layer it follows) over `frames` (14) until it reaches the farthest corner, so the next scene opens out of a subject; an Iris slider keyed 0 to 1 with `ease` drives the mask path expression; `ring` adds a shape layer stroking the iris edge. One undo step.
   - `center` array or integer or string, [x, y] comp px, or a layer whose middle the iris follows
@@ -2189,7 +2267,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string, the incoming layer or precomp
   - `mask` integer, read by the command beside its listed parameters
   - `ring` object or boolean, a stroke on the iris edge: {color?, width?} or true
-  - `start` number, seconds; comp time; default the current time
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
 - `transition.morphRect` (writes): Container-transform carry: the `from` layer's on-screen rectangle (with its corner radius) morphs into the `to` layer's rectangle over `frames` (18, smooth): both layers get a rounded-rectangle mask that follows the container and a cover scale and position keyed every frame, so the outgoing content scales and crops into the incoming one, which fades in inside the container over the last third. One undo step.
   - `comp` integer or string
   - `ease` string or array, a curve name (snappy, out, smooth, swift, settle, pop, reseat, fly, linear) or [x1, y1, x2, y2]
@@ -2197,9 +2275,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `from` integer or string, the outgoing layer (its on-screen rectangle at start)
   - `motionBlur` boolean, default true
   - `radius` number or array, corner radius px: a number or [from, to]
-  - `start` number, seconds; comp time; default the current time
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
   - `to` integer or string, the incoming layer (its rectangle at the end)
-- `transition.zoomThrough` (writes): Zoom-through carry: the outgoing `layer` pushes into `target` with its scale keyed every frame in log space (ease-in) until the area of `size` px around the point fills the frame, then crosses over `blend` frames (the upper layer fades, the lower cuts) into `toLayer`, which continues from `overshoot` (1.25x) and settles to its own scale over `settleFrames`; motion blur on. One undo step.
+- `transition.zoomThrough` (writes): Zoom-through carry: the outgoing `layer` pushes into `point` with its scale keyed every frame in log space (ease-in) until the area of `size` px around the point fills the frame, then crosses over `blend` frames (the upper layer fades, the lower cuts) into `toLayer`, which continues from `overshoot` (1.25x) and settles to its own scale over `settleFrames`; motion blur on. One undo step.
   - `blend` number, frames the upper layer fades over once the frame is filled, default 2
   - `comp` integer or string
   - `ease` string or array, a curve name (snappy, out, smooth, swift, settle, pop, reseat, fly, linear) or [x1, y1, x2, y2]
@@ -2207,36 +2285,36 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string, the outgoing layer
   - `motionBlur` boolean, default true
   - `overshoot` number, incoming start scale, default 1.25
+  - `point` number[], [x, y] comp px: the point pushed into
   - `settleEase` string or array, a curve name (snappy, out, smooth, swift, settle, pop, reseat, fly, linear) or [x1, y1, x2, y2]
   - `settleFrames` number, default 16
-  - `size` number, pixels; the area around the target that fills the frame at the end of the push, default 48
-  - `start` number, seconds; comp time; default the current time
-  - `target` number[], [x, y] comp px: the point pushed into
+  - `size` number, pixels; the area around the point that fills the frame at the end of the push, default 48
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
   - `toLayer` integer or string, the incoming layer
-- `layer.shake` (writes): Adds a deterministic decaying shake from `frame` (comp seconds) to a layer's position and rotation, or a camera's position, point of interest and Z rotation: `amplitude` px and `rotation` degrees falling off by exp(-decay t) at `frequency` Hz with phases from `seed`; zero before `frame`; written as an expression on top of the existing keys or expression. One undo step.
+- `layer.shake` (writes): Adds a deterministic decaying shake from `frame` (comp time, ticks or {"seconds": x}) to a layer's position and rotation, or a camera's position, point of interest and Z rotation: `amplitude` px and `rotation` degrees falling off by exp(-decay t) at `frequency` Hz with phases from `seed`; zero before `frame`; written as an expression on top of the existing keys or expression. One undo step.
   - `amplitude` number, pixels; default 14
   - `camera` integer or string or boolean, a camera layer, or true for the comp's top camera
   - `comp` integer or string
   - `decay` number, per second: falls off as exp(-decay t), default 6
-  - `frame` number, seconds; comp time of the hit; zero before it; default the current time
   - `frequency` json, Hz (default 12); default 12
   - `layer` integer or string, the layer (or camera layer) to shake
   - `quality` string, read by the command beside its listed parameters
   - `rotation` number, degrees; default 1.5
   - `seed` integer, default 1
+  - `time` integer or object, ticks|{seconds} (comp time of the hit; zero before it; default the current time); comp time of the hit; zero before it; default the current time
   - `tracker` integer or string, read by the command beside its listed parameters
-- `layer.handheld` (writes): Adds a slow handheld float (two sines per axis) to a layer's or camera's position and rotation between `start` and `end`, `amount` px, easing in and out over `ramp` seconds and exactly zero inside every `holds` range; written as an expression on top of the existing keys or expression. One undo step.
+- `layer.handheld` (writes): Adds a slow handheld float (two sines per axis) to a layer's or camera's position and rotation between `start` and `end`, `amount` px, easing in and out over `ramp` (a duration, ticks or {"seconds": x}) and exactly zero inside every `holds` range; written as an expression on top of the existing keys or expression. One undo step.
   - `amount` number, pixels; default 6
   - `camera` integer or string or boolean, a camera layer, or true for the comp's top camera
   - `comp` integer or string
-  - `end` number, seconds; default the comp's end
-  - `holds` array[], [[from, to]] comp seconds where the float is exactly zero
+  - `end` integer or object, ticks|{seconds} (default the comp's end); default the comp's end
+  - `holds` array[], [[start, end]] comp times where the float is exactly zero
   - `layer` integer or string, the layer (or camera layer) that floats
   - `quality` string, read by the command beside its listed parameters
-  - `ramp` number, seconds; ease in and out of the float and of each hold, default 0.4
+  - `ramp` integer or object, ticks|{seconds} (ease in and out of the float and of each hold, default 0.4 s); ease in and out of the float and of each hold, default 0.4 s
   - `rotation` number, degrees; default 0.4
   - `seed` integer, default 1
-  - `start` number, seconds; comp time, default 0
+  - `start` integer or object, ticks|{seconds} (comp time, default 0); comp time, default 0
 - `layer.hop` (writes): Hops a layer along a 2D ballistic arc from where it is at `start` to `to`, `height` px above the start, over `frames`; stretches along the flight, lands with a squash of `squash` (the bottom stays on the ground) and rings out damped over `ringFrames`. Position and Scale keyed every frame. One undo step.
   - `comp` integer or string
   - `frames` number, the flight, default 18
@@ -2245,7 +2323,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `motionBlur` boolean, default true
   - `ringFrames` number, damped ring-out after landing, default 16
   - `squash` number, landing squash, 0.25 = 125 % wide / 75 % tall
-  - `start` number, seconds; comp time; default the current time
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
   - `stretch` number, stretch along the flight, default 0.4 × squash
   - `to` number[], [x, y] landing position (comp px)
 - `layer.gather` (writes): Gathers `layers` into a ring of `radius` around `center`: each flies along a spiral arc that sweeps about `arc` degrees into its slot, `stagger` frames after the one before, over `frames` with `ease`; Position keyed every frame, motion blur on. One undo step.
@@ -2258,8 +2336,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `motionBlur` boolean, default true
   - `radius` number, pixels; default 120
   - `stagger` number, frames between layers, default 2
-  - `start` number, seconds; comp time; default the current time
-- `light.spotlight` (writes): Darkens the comp (or `layers` and what is under them) except a soft hole that follows `target`: a black solid at `dim` (0.92) opacity whose Circle effects cut a core hole (softness 22 px) and a 15% spill (60 px); the radius goes from 400 to 300 px over `frames` (24) from `start` and then breathes +6% (`pulse`, `period`). One undo step; answers the new layer.
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
+- `light.spotlight` (writes): Darkens the comp (or `layers` and what is under them) except a soft hole that follows `targetLayer`: a black solid at `dim` (0.92) opacity whose Circle effects cut a core hole (softness 22 px) and a 15% spill (60 px); the radius goes from 400 to 300 px over `frames` (24) from `start` and then breathes +6% (`pulse`, `period`). One undo step; answers the new layer.
   - `color` string, a colour such as #rrggbb
   - `comp` integer or string
   - `dim` number, 0..1 darkness outside the light, default 0.92
@@ -2267,14 +2345,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `frames` number, frames from the first radius to the second, default 24
   - `layers` array, layer ids, names or #n
   - `name` string
-  - `period` number, seconds; breath length, default 2
+  - `period` integer or object, ticks|{seconds} (breath length, default 2 s); breath length, default 2 s
   - `pulse` number, fraction the light breathes once settled, default 0.06
   - `radius` number or array, px: a number, or [from, to]
   - `softness` number, pixels; edge blur sigma, default 22
   - `spill` number, 0..1 light that leaks past the edge, default 0.15
   - `spillSoftness` number, pixels; default 60
-  - `start` number, seconds; comp time; default the current time
-  - `target` integer or string, the layer the light follows
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
+  - `targetLayer` integer or string, the layer the light follows
 - `light.sheen` (writes): Sweeps one specular band across a `layer` once: two CC Light Sweep effects (soft 0.14 and core 0.5 intensity, warm white, 115 degree CSS angle) clipped to the layer's alpha, driven by a Sheen Progress slider keyed 0 to 1 over `frames` (32) from `start` with the swift curve. One undo step.
   - `angle` number, degrees; CSS gradient angle, default 115
   - `color` string, a colour such as #rrggbb
@@ -2284,7 +2362,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `frames` number, sweep length, default 32
   - `layer` integer or string, default the first selected layer
   - `soft` number, wide light intensity, default 0.14
-  - `start` number, seconds; comp time; default the current time
+  - `start` integer or object, ticks|{seconds} (comp time; default the current time); comp time; default the current time
   - `width` number, band width in layer widths, default 2
 - `layer.liftShadow` (writes): Gives a `layer` a lift shadow driven by an Elevation slider (px): a tight contact Drop Shadow (opacity 12%/(1+e/24)) and a wide ambient one (opacity 8%+22%*min(e,64)/64), distance and softness growing with elevation. `elevation` static, or `to` reached `frames` after `start`, or `keys` [[comp s, elevation]]. One undo step; answers the effects added.
   - `color` string, a colour such as #rrggbb
@@ -2293,9 +2371,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `ease` string or array, a curve name (snappy, out, smooth, swift, settle, pop, reseat, fly, linear) or [x1, y1, x2, y2]
   - `elevation` number, px, default 3
   - `frames` number, default 18
-  - `keys` array[], [[comp seconds, elevation], …]
+  - `keys` array[], [[comp time (ticks or {"seconds": x}), elevation], …]
   - `layer` integer or string, default the first selected layer
-  - `start` number, seconds; comp time
+  - `start` integer or object, ticks|{seconds} (comp time); comp time
   - `to` number, elevation reached `frames` after `start`
 - `templateProps.setPrimary` (writes): Makes `comp` the primary composition whose Graphics Templates controls the panel and templateProps.* commands edit by default. Changes no content.
   - `comp` integer or string
@@ -2332,7 +2410,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `templateProps.addComment` (writes): Adds a comment entry with `text` to the Graphics Templates panel of `comp`, optionally inside group `group`. Returns {control}. Comments only label the panel; they drive nothing.
   - `comp` integer or string
   - `group` integer
-  - `text` string
+  - `text` json
 - `templateProps.rename` (writes): Renames a Graphics Templates control (`control` id) in `comp` to `name`. The name is what instances of the comp show for that property.
   - `comp` integer or string
   - `control` integer
@@ -2348,12 +2426,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `index` integer, a position counted from 0 (the first is 0)
 - `templateProps.soloSupported` (writes): Shows only the properties that can be added to Graphics Templates in the timeline (`on`, default toggles). Returns {on}; changes no content.
   - `on` boolean
-- `templateProps.set` (writes): Set an instance's value for a control (`value`, or `item` for Media Replacement).
+- `templateProps.set` (writes): Set an instance's value for a control (`value`, or `source`, an item id or name, for Media Replacement).
   - `comp` integer or string, read by the command beside its listed parameters
   - `control` integer, id|name
-  - `item` integer, media; one of several alternative parameters
   - `layer` integer or string
   - `merge` string, read by the command beside its listed parameters
+  - `source` integer, id|name of the replacement media item
   - `value` string, media; one of several alternative parameters
 - `templateProps.pushToComp` (writes): Push to Comp: write the instance's override values into the source comp's properties (and replaced media into the source layer), then drop the overrides.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -2374,8 +2452,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string
   - `supported` boolean
 - `templateProps.canAdd` (reads): Checks whether a property (`layer` plus `path` or `prop`) can be added to Graphics Templates, optionally `as` a given control type. Returns {ok, type, reason}; changes nothing.
-  - `as` string
   - `comp` integer or string, read by the command beside its listed parameters
+  - `controlKind` json
   - `layer` integer or string
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
@@ -2384,13 +2462,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string
 - `templateProps.templateInfo` (reads): Reads an .ectemplate file's manifest at `path` without importing it: its name, the template comp and the controls it exposes.
   - `path` file
-- `expr.errors` (reads): Lists the expression errors in `comp` at `time` (seconds, default now): each failing property with layer, path and message, plus text lines like the error bar shows. Use after setting expressions with prop.setExpression.
+- `expr.errors` (reads): Lists the expression errors in `comp` at `time` (comp time, ticks or {"seconds": x}; default now): each failing property with layer, path and message, plus text lines like the error bar shows. Use after setting expressions with prop.setExpression.
   - `comp` integer or string
-  - `time` number, s
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `expr.languageMenu` (reads): Returns the expression language menu: categories with each entry's label and the snippet it inserts. Use it to look up expression functions; changes nothing. No parameters.
 - `file.addProxy` (writes): File ▸ Create Proxy ▸ Still / Movie: queue a half-resolution render of the composition whose post-render action sets the result as its proxy.
-  - `comp` json, one of several alternative parameters
-  - `item` integer, one of several alternative parameters
+  - `comp` json
   - `kind` string, one of `still` | `movie`
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array, read by the command beside its listed parameters
@@ -2400,8 +2477,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `resolution` number, default 0.5
   - `tracker` integer or string, read by the command beside its listed parameters
 - `file.useProxy` (writes): The Project panel's proxy switch: use the proxy (filled box) or the full-resolution source.
-  - `item` integer, one of several alternative parameters
-  - `items` integer[], one of several alternative parameters
+  - `ids` array, [id|name] (default: selected); default: selected
   - `on` boolean
 - `file.uninstallScript` (writes): Deletes the installed script or script panel `name` (file name with .jsx/.js) from the Scripts and Script Panels folders. Fails if it isn't installed.
   - `name` string
@@ -2452,50 +2528,47 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `paths` file
   - `position` number, where the layers go, as in layer.addItem
   - `sequence` boolean, default true: a numbered still brings its image sequence
-  - `time` number
+  - `time` json
 - `mediaBrowser.action` (writes): A browser-specific toolbar action (web: Open Folder…, Add Files…).
   - `action` string
 - `mediaBrowser.fileInfo` (reads): Returns a file's info without importing it: kind, size, created and modified dates and, for video, image, audio or 3D files, its footage metadata (size, duration, frame rate, codec).
   - `path` file
-- `item.metadata` (reads): Returns metadata for the project (name, path, item and comp counts, bit depth, working space, time display) and, when `item` (id or name) is given, for that item (type, size, label, comment and its own fields).
-  - `item` integer, id|name
+- `item.metadata` (reads): Returns metadata for the project (name, path, item and comp counts, bit depth, working space, time display) and, when `id` (an item id or name) is given, for that item (type, size, label, comment and its own fields).
+  - `id` integer, id|name
 - `scope.analyze` (reads): Analyses the comp's frame at `time`: `scope` waveform (RGB, luma, YC), vectorscope, histogram or parade, with `standard` rec601/709/2020; returns the scope data plus mean RGB and min, max and mean luma. Use to check exposure and colour.
   - `clamp` boolean
   - `comp` integer or string
   - `float` boolean
-  - `frame` integer, one of several alternative parameters
+  - `frame` json, one of several alternative parameters
   - `scope` string, one of `waveformRgb` | `waveformLuma` | `waveformYc` | `vectorscopeYuv` | `vectorscopeHls` | `histogram` | `paradeRgb` | `paradeYuv`
-  - `size` number
+  - `size` json
   - `standard` string, one of `rec601` | `rec709` | `rec2020`
-  - `time` number, one of several alternative parameters
-- `footage.open` (writes): Opens the footage item `item` (id or name) in the Footage panel, at its first frame.
-  - `item` integer, id|name
-- `footage.info` (reads): Returns the Footage panel state: the open item, its name, the panel time (seconds, frame, timecode), the In and Out points, duration and frame rate; null when no footage is open. No parameters.
-- `footage.setTime` (writes): Moves the Footage panel's time to `time` (source seconds) or `frame`, clamped to the footage. Returns the time in seconds; changes no composition.
-  - `frame` integer, one of several alternative parameters
-  - `time` number, (s, source) | frame?
-- `footage.setIn` (writes): Sets the Footage panel's In point for the open footage at `time` (source seconds) or `frame`, default the panel time; the range overlay and insert edits use.
-  - `frame` integer, default: the panel's time; one of several alternative parameters
-  - `time` number, default: the panel's time; one of several alternative parameters
-- `footage.setOut` (writes): Sets the Footage panel's Out point for the open footage at `time` (source seconds) or `frame`, default the panel time; the range overlay and insert edits use.
-  - `frame` integer, default: the panel's time; one of several alternative parameters
-  - `time` number, default: the panel's time; one of several alternative parameters
+  - `time` json, one of several alternative parameters
+- `footage.open` (writes): Opens the footage item `id` (id or name) in the Footage panel, at its first frame.
+  - `id` integer, id|name
+- `footage.info` (reads): Returns the Footage panel state: the open item, its name, the panel time (ticks, frame, timecode), the In and Out points, duration and frame rate; null when no footage is open. No parameters.
+- `footage.setTime` (writes): Moves the Footage panel's time to `time` (source time, ticks or {"seconds": x}) or `frame`, clamped to the footage. Returns the time in ticks; changes no composition.
+  - `time` integer or object, source time | frame?
+- `footage.setIn` (writes): Sets the Footage panel's In point for the open footage at `time` (source time, ticks or {"seconds": x}) or `frame`, default the panel time; the range overlay and insert edits use.
+  - `time` integer or object, ticks|{seconds} (source time) | frame? (default: the panel's time); source time; default: the panel's time
+- `footage.setOut` (writes): Sets the Footage panel's Out point for the open footage at `time` (source time, ticks or {"seconds": x}) or `frame`, default the panel time; the range overlay and insert edits use.
+  - `time` integer or object, ticks|{seconds} (source time) | frame? (default: the panel's time); source time; default: the panel's time
 - `footage.clearInOut` (writes): Clears the In and Out points set in the Footage panel for the open footage item. Changes no composition. No parameters.
-- `footage.overlayEdit` (writes): Places footage `item` (its In–Out range from the Footage panel or `in`/`out` seconds) as a new layer in `comp` at `at` (default now), on top, overlapping what's there. Use footage.rippleInsertEdit to push later layers instead.
-  - `at` number, comp s; default the current time
+- `footage.overlayEdit` (writes): Places footage `id` (its In–Out range from the Footage panel or `inPoint`/`outPoint`, source times in ticks or {"seconds": x}) as a new layer in `comp` at `at` (comp time; default now), on top, overlapping what's there. Use footage.rippleInsertEdit to push later layers instead.
+  - `at` integer or object, comp time; default the current time
   - `comp` integer or string
-  - `in` number, (s)
-  - `item` integer
+  - `id` integer or string, an id
+  - `inPoint` integer or object, source time
   - `layer` integer or string, read by the command beside its listed parameters
-  - `out` number, (s)
+  - `outPoint` integer or object, source time
   - `tracker` integer or string, read by the command beside its listed parameters
-- `footage.rippleInsertEdit` (writes): Inserts footage `item`'s In–Out range (or `in`/`out` seconds) into `comp` at `at` (default now) and splits and pushes every later layer later by its length. Use footage.overlayEdit to overlap instead.
-  - `at` number, comp s; default the current time
+- `footage.rippleInsertEdit` (writes): Inserts footage `id`'s In–Out range (or `inPoint`/`outPoint`, source times in ticks or {"seconds": x}) into `comp` at `at` (comp time; default now) and splits and pushes every later layer later by its length. Use footage.overlayEdit to overlap instead.
+  - `at` integer or object, comp time; default the current time
   - `comp` integer or string
-  - `in` number, (s)
-  - `item` integer
+  - `id` integer or string, an id
+  - `inPoint` integer or object, source time
   - `layer` integer or string, read by the command beside its listed parameters
-  - `out` number, (s)
+  - `outPoint` integer or object, source time
   - `tracker` integer or string, read by the command beside its listed parameters
 - `layer.nudge` (writes): The arrow keys in the Composition panel: move the selected (unlocked) layers by `x`, `y` comp pixels; the arrow keys nudge 1 pixel at the panel's magnification, 10 with Shift. Each call is one undo step.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -2522,7 +2595,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `method` string, object|surface|edgeBlend
   - `range` string, one of `workArea` | `entire`
   - `referenceLayer` integer or string, layer|null
-  - `referenceTime` number, s
+  - `referenceTime` integer or object
 - `contentFill.generate` (writes): Generates a Content-Aware Fill layer for `layer` from its masks, using the Content-Aware Fill panel settings (parameters override them): fills the masked area from surrounding frames. Needs a mask on the layer.
   - `alphaExpansion` number, (px)
   - `layer` integer or string
@@ -2531,7 +2604,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `outputDir` string
   - `range` string, one of `workArea` | `entire`
   - `referenceLayer` string
-  - `referenceTime` number, s
+  - `referenceTime` integer or object
   - `wait` boolean
 - `storage.info` (reads): Returns the browser storage the web app uses: availability, backend, usage and quota, whether storage is persistent, stored files by kind and the disk cache statistics. {available: false} on desktop. No parameters.
 - `storage.persist` (writes): Asks the browser to make the web app's storage persistent so it isn't evicted. Returns {requested, persisted}. No parameters.
@@ -2579,8 +2652,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `moveTimeToPreviewTime` boolean
   - `playCachedFrames` boolean
   - `playFrom` string, one of `rangeStart` | `currentTime`
-  - `postRoll` number, seconds
-  - `preRoll` number, seconds
+  - `postRoll` integer, ticks (254016000000 per second)
+  - `preRoll` integer or object
   - `range` string, one of `workArea` | `workAreaExtended` | `entireDuration` | `aroundCurrentTime`
   - `reset` boolean
   - `resolution` string, one of `auto` | `full` | `half` | `third` | `quarter` | `custom`
@@ -2588,10 +2661,40 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `skip` integer, frames skipped between previewed frames, 0 to 99
   - `tracker` integer or string, read by the command beside its listed parameters
   - `values` object
-- `file.render` (reads): Renders what the Composition viewer shows of a composition at a time, as a PNG, without moving the current time or opening the comp: `target.time` (seconds from the start of the comp, comp time) for one frame, or `target.range` [from, to] with `target.frames` (2 to 12) for a contact sheet of frames laid out in a grid, each labelled with its time. `target.comp` names the comp by its item id; without it, the project's main comp (the only one no other comp uses as a layer). Without a target it answers a contact sheet of the whole comp. Changes nothing.
+- `file.render` (reads): Renders what the Composition viewer shows of a composition at a time, as a PNG, without moving the current time or opening the comp: `target.time` (comp time: ticks, 254016000000 a second, or {"seconds": x}) for one frame, or `target.range` [start, end] (comp times) with `target.frames` (2 to 12) for a contact sheet of frames laid out in a grid, each labelled with its time. `target.comp` names the comp by its item id; without it, the project's main comp (the only one no other comp uses as a layer). Without a target it answers a contact sheet of the whole comp. Changes nothing.
   - `maxSize` integer, The most pixels on the picture's longer side, 16 to 4096 (default 1024).
   - `scale` number, Picture pixels per comp pixel, above 0 and at most 2 (default 1). A contact sheet's frames are each drawn at this scale. Reduced so the picture fits `maxSize`.
   - `target` object, What to show. `time` alone shows one frame; `range` with `frames` a contact sheet; neither, the whole comp as a contact sheet.
+- `comment.list` (reads): Lists the comment threads: each with its anchor (layers or a point of a composition, at a time), its comments, and where it is now (comp, layer, time in ticks, at); `orphaned` when its place is gone.
+  - `author` string
+  - `comp` string
+  - `resolved` boolean
+- `comment.add` (writes): Starts a comment thread: `anchor` is {ids: [layer ids], page?, point?, time?, label?} on layers of one composition, or {page: composition, point: [x, y], time?, label?} at a point of one; `time` is composition time, ticks (254016000000 a second) or {"seconds": x}. Not an undo step.
+  - `anchor` json
+  - `author` string
+  - `body` string
+  - `created` string
+  - `name` string
+- `comment.reply` (writes): Adds a comment to thread `id`. Not an undo step.
+  - `author` string
+  - `body` string
+  - `created` string
+  - `id` string
+  - `name` string
+- `comment.edit` (writes): Changes the text of comment `comment` of thread `id`; only its author may. Not an undo step.
+  - `author` string
+  - `body` string
+  - `comment` string
+  - `id` string
+- `comment.resolve` (writes): Marks thread `id` resolved (or open again with resolved: false). Not an undo step.
+  - `id` string
+  - `resolved` boolean
+- `comment.move` (writes): Anchors thread `id` somewhere else (`anchor` as comment.add takes it). Not an undo step.
+  - `anchor` json
+  - `id` string
+- `comment.delete` (writes): Deletes thread `id`, or one comment of it (`comment`, the author's own). Not an undo step.
+  - `comment` string
+  - `id` string
 
 ### Edit
 
@@ -2627,7 +2730,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layers` array
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `edit.delete` (writes): Deletes `layers`: the command that deletes layers. Without `layers` it deletes the selection (keyframes, effects, masks or shape items when selected, else the selected layers), or, while text is being edited, the character before the caret.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
@@ -2652,7 +2755,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `edit.deselectAll` (reads): Clears the selection of layers, properties, keyframes and mask vertices. Changes no content. No parameters.
 - `edit.editOriginal` (writes): Opens the source file of the selected footage item or layer in its default application (emits an open-URL request). Returns {url}; changes nothing in the project. No parameters.
 - `edit.pasteTextMatchFormatting` (writes): Edit ▸ Paste Text and Match Formatting: the clipboard's plain text in the style at the caret.
-  - `text` string
+  - `text` json
 - `edit.pasteTextFormattingOnly` (writes): Edit ▸ Paste Text Formatting Only: the copied text's character style (its first character) and paragraph settings on the selected text, or on the whole of the selected text layers.
   - `caret` integer, read by the command beside its listed parameters
   - `comp` integer or string, read by the command beside its listed parameters
@@ -2673,13 +2776,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### Edit > Label
 
-- `edit.label` (writes): Sets the label colour (`label`: Red, Yellow, Aqua, …) of the selected or given `layers`, or of the selected keyframes (`keys`).
+- `edit.label` (writes): Sets the label colour (`label`, a word: red, yellow, aqua, …) of the given `layers`, else of the given or selected keyframes (`keys`), else of the selected layers.
   - `comp` integer or string, read by the command beside its listed parameters
   - `keys` string
-  - `label` string, Red|Yellow|Aqua|…
+  - `label` string, word (red, yellow, aqua, …)
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
-  - `target` string, layers
 - `edit.selectLabelGroup` (reads): Selects every layer of the active comp whose label colour matches a selected layer's; with no layer selected, every project item whose label matches a selected item's. No parameters.
 
 ### Edit > Purge
@@ -2688,11 +2790,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### Composition
 
-- `comp.new` (writes): Creates a composition (default 1920×1080, 29.97 fps, 10 s) and makes it active: set `name`, `width`, `height`, `frameRate`, `duration` (s), `background` and `renderer`. Returns its id; add layers to it afterwards.
+- `comp.new` (writes): Creates a composition (default 1920×1080, 29.97 fps, 10 s) and makes it active: set `name`, `width`, `height`, `frameRate`, `duration` (ticks or {"seconds": x}), `background` (an opaque kdm.Color, {"rgb": "#RRGGBB"}) and `renderer`. Returns its id; add layers to it afterwards.
   - `adaptiveSampleLimit` integer, 16–256
   - `anchor` integer
-  - `background` json, [r,g,b]|#hex
-  - `duration` number, s
+  - `background` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
+  - `displayStart` integer or object
+  - `duration` integer or object, ticks|{seconds}
   - `frameRate` number
   - `height` number
   - `motionBlurSamples` integer
@@ -2704,15 +2807,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `renderer` string, one of `classic3D` | `advanced3D`
   - `shutterAngle` number
   - `shutterPhase` number
-  - `startTime` number, (s) | startTimecode?
-  - `startTimecode` json, one of several alternative parameters
   - `width` number
-- `comp.settings` (writes): Changes a composition's settings: `name`, `width`/`height` (with `anchor` 0–8 for where content stays), `frameRate`, `duration`, `startTime`, `background`, shutter angle and phase, motion blur samples, renderer. `comp` defaults to the active one.
+- `comp.settings` (writes): Changes a composition's settings: `name`, `width`/`height` (with `anchor` 0–8 for where content stays), `frameRate`, `duration`, `startTime`, `background` (an opaque kdm.Color, {"rgb": "#RRGGBB"}), shutter angle and phase, motion blur samples, renderer. `comp` defaults to the active one.
   - `adaptiveSampleLimit` integer, 16–256
   - `anchor` integer, 0 to 8; resize anchor, 4 = center
-  - `background` json
+  - `background` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `comp` integer or string
-  - `duration` number
+  - `displayStart` integer or object
+  - `duration` integer or object, ticks|{seconds}
   - `frameRate` number
   - `height` number
   - `motionBlurSamples` integer
@@ -2723,8 +2825,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `renderer` string, one of `classic3D` | `advanced3D`
   - `shutterAngle` number
   - `shutterPhase` number
-  - `startTime` number, (s) | startTimecode?
-  - `startTimecode` json, one of several alternative parameters
   - `width` number
 - `comp.setPosterTime` (writes): Sets the composition's poster frame (its thumbnail in the project) to the current time. Changes no layers.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -2737,13 +2837,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `audioFormat` string
   - `bitrate` number, kbps
   - `channels` string, one of `rgb` | `rgba` | `alpha`
-  - `color` string
+  - `color` json
   - `colorDepth` json
   - `comp` integer or string, id|name
   - `crop` boolean
-  - `duration` number, s
+  - `duration` integer or object
   - `effects` json
-  - `end` number, s
+  - `end` integer or object
   - `export` object, file.export's parameters (format, range, scale, width, height, fps, quality, background, sequence) for a movie, the sound or an image sequence, in place of format, timeSpan, start, end, duration, resolution, resize, frameRate, channels and quality
   - `fieldRender` json
   - `format` string, one of `h264` | `hevc` | `av1` | `prores` | `webm` | `png` | `jpeg` | `tiff` | `exr` | `gif` | `wav` | `aiff`
@@ -2751,7 +2851,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `frameRate` json, fps|null
   - `guideLayers` json
   - `includeProjectLink` boolean
-  - `item` integer, read by the command beside its listed parameters
   - `keyframeInterval` integer
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array, read by the command beside its listed parameters
@@ -2772,7 +2871,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `sampleRate` integer
   - `skipExisting` boolean
   - `solo` json
-  - `start` number, s
+  - `start` integer or object
   - `storageOverflow` boolean
   - `template` string, Render Settings template
   - `timeSpan` string, one of `workArea` | `comp` | `custom`
@@ -2783,8 +2882,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `bitrate` number
   - `channels` string
   - `format` string
+  - `id` integer or string, an id; default: the last item; one of several alternative parameters
   - `index` integer, a position counted from 0 (the first is 0); default: the last item; one of several alternative parameters
-  - `item` integer, default: the last item; one of several alternative parameters
   - `output` string
   - `proresProfile` string
   - `quality` json
@@ -2815,16 +2914,17 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `applyStroke` boolean
   - `baseline` string
   - `baselineShift` number
-  - `box` number[], paragraph text, comp space
   - `comp` integer or string, read by the command beside its listed parameters
   - `composer` string
   - `direction` string
   - `edit` boolean, start editing
   - `fauxBold` boolean
   - `fauxItalic` boolean
-  - `fill` string or array, a colour, "#rrggbb" or [r, g, b] (0 to 1)
-  - `font` string
-  - `hScale` number
+  - `fill` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
+  - `fontFamily` string, the font family
+  - `fontSize` number, the font size, in pixels
+  - `frame` object, the paragraph box {x, y, width, height} in comp space; null: point text
+  - `hScale` number, ratio (1 = 100 %)
   - `hangingPunctuation` boolean
   - `indentFirst` number
   - `indentLeft` number
@@ -2835,23 +2935,22 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `ligatures` boolean
   - `name` string, layer name; default the text
   - `position` number[]
-  - `size` number
   - `smallCaps` boolean
   - `spaceAfter` number
   - `spaceBefore` number
-  - `stroke` string or array, a colour, "#rrggbb" or [r, g, b] (0 to 1)
+  - `stroke` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `strokeOverFill` boolean
   - `strokeWidth` number
   - `style` string
   - `subscript` boolean
   - `superscript` boolean
-  - `text` string
+  - `text` json
   - `tracking` number
-  - `tsume` number
-  - `vScale` number
+  - `tsume` number, 0..1
+  - `vScale` number, ratio (1 = 100 %)
   - `vertical` boolean
-- `layer.newSolid` (writes): Adds a solid colour layer (`color` #hex or [r, g, b], default comp-sized `width`/`height`) at the top of the comp. Use for backgrounds or as a base for effects; use a shape layer for vector shapes. Returns the layer.
-  - `color` string or array, a colour, "#rrggbb" or [r, g, b] (0 to 1)
+- `layer.newSolid` (writes): Adds a solid colour layer (`color` a kdm.Color, `{"rgb": "#RRGGBB"}`, default comp-sized `width`/`height`) at the top of the comp. Use for backgrounds or as a base for effects; use a shape layer for vector shapes. Returns the layer.
+  - `color` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `comp` integer or string, read by the command beside its listed parameters
   - `height` number
   - `name` string
@@ -2862,54 +2961,54 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string
 - `layer.newShape` (writes): Adds a new shape layer with one shape: `kind` rect, rounded, ellipse, polygon or star (none for an empty layer) of `size` [w, h] (default 300 × 300), centred at `position`. Paint: `fill` (default blue) or `fillGradient` (two or more colours, `fillAngle` in degrees, `fillType: radial` for a radial one), and `stroke` with `strokeWidth`; the Tools bar's paint is not used. Returns the layer.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `fill` string or array or boolean, a colour, "#rrggbb" or [r, g, b] (0 to 1), or false for none
+  - `fill` object or boolean, a colour (kdm.Color), or false for none
   - `fillAngle` json, deg
   - `fillBlend` string, a blend mode name (normal, multiply, …)
   - `fillGradient` array
-  - `fillOpacity` number, percent, 0 to 100
+  - `fillOpacity` number, a ratio, 0 to 1
   - `fillType` string, one of `none` | `solid` | `linear` | `radial`
   - `kind` string, one of `rect` | `rounded` | `ellipse` | `star` | `polygon` | `none`
   - `name` string
   - `position` json[]
   - `size` array or number, pixels: [w, h], or one number for both
-  - `stroke` string or array or boolean, a colour, "#rrggbb" or [r, g, b] (0 to 1), or false for none
+  - `stroke` object or boolean, a colour (kdm.Color), or false for none
   - `strokeAngle` json
   - `strokeBlend` string, a blend mode name (normal, multiply, …)
   - `strokeGradient` json
-  - `strokeOpacity` number, percent, 0 to 100
+  - `strokeOpacity` number, a ratio, 0 to 1
   - `strokeType` string, one of `none` | `solid` | `linear` | `radial`
   - `strokeWidth` number
 - `layer.newAdjustment` (writes): Adds an adjustment layer the size of the comp: effects on it apply to every layer below it. Same options as layer.newSolid (`name`, `width`, `height`).
   - `name` string
 - `layer.newLight` (writes): Adds a light layer: `kind` Parallel, Spot (default), Point, Ambient or Environment, with color, intensity, cone, falloff and shadow options. Lights affect 3D layers; Environment lights from an equirectangular image layer.
   - `castsShadows` boolean
-  - `color` string
+  - `color` json
   - `coneAngle` number
-  - `coneFeather` number
-  - `falloff` number, None|Smooth|Inverse Square Clamped
+  - `coneFeather` number, a ratio, 0 to 1 (1 = 100 %)
+  - `falloff` string, one of `none` | `smooth` | `inverseSquareClamped`
   - `falloffDistance` number
-  - `intensity` number
-  - `kind` string, one of `Parallel` | `Spot` | `Point` | `Ambient` | `Environment`, default Spot; Environment lights and reflects from an equirectangular image layer: prop.set its lightOptions/source to that layer's id, or leave it empty for the comp's Environment Layer, see layer.environment
+  - `intensity` number, a ratio, 0 to 1 (1 = 100 %)
+  - `kind` string, one of `parallel` | `spot` | `point` | `ambient` | `environment`, default spot; Environment lights and reflects from an equirectangular image layer: prop.set its lightOptions/source to that layer's id, or leave it empty for the comp's Environment Layer, see layer.environment
   - `name` string
   - `poi` array, [x,y,z]
   - `position` array, [x,y,z]
   - `radius` number
-  - `shadowDarkness` number
+  - `shadowDarkness` number, a ratio, 0 to 1 (1 = 100 %)
   - `shadowDiffusion` number
 - `layer.newCamera` (writes): Adds a camera layer: `type` oneNode or twoNode (default, with a point of interest), lens `preset` (15–200mm) or `zoom`/`focalLength`/`angleOfView`, depth of field options, `position` and `poi` [x, y, z]. Only 3D layers see it.
   - `angleOfView` number, degrees
   - `aperture` number
-  - `blurLevel` number
+  - `blurLevel` number, a ratio, 0 to 1 (1 = 100 %)
   - `dof` boolean
   - `fStop` number
   - `focalLength` json, mm
   - `focusDistance` number
+  - `kind` string, one of `oneNode` | `twoNode`, default twoNode
   - `lockToZoom` boolean
   - `name` string
   - `poi` array, [x,y,z]
   - `position` array, [x,y,z]
-  - `preset` string, one of `15mm` | `20mm` | `24mm` | `28mm` | `35mm` | `50mm` | `80mm` | `135mm` | `200mm`, 15mm|20mm|24mm|28mm|35mm|50mm|80mm|135mm|200mm
-  - `type` string, one of `oneNode` | `twoNode`, default twoNode
+  - `preset` string, one of `lens15mm` | `lens20mm` | `lens24mm` | `lens28mm` | `lens35mm` | `lens50mm` | `lens80mm` | `lens135mm` | `lens200mm`
   - `zoom` number
 - `layer.newContentAwareFill` (writes): Content-Aware Fill: renders a fill layer that removes the masked area of `layer` over the work area or the whole comp, with the options of contentFill.set (or given here); writes the frames to `outputDir`.
   - `alphaExpansion` number, (px)
@@ -2920,7 +3019,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `outputDir` string
   - `range` string, one of `workArea` | `entire`
   - `referenceLayer` string
-  - `referenceTime` number, s
+  - `referenceTime` integer or object
   - `wait` boolean
 
 ### Layer
@@ -2931,7 +3030,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `aperture` number, read by the command beside its listed parameters
   - `blurLevel` number, read by the command beside its listed parameters
   - `castsShadows` boolean, read by the command beside its listed parameters
-  - `color` string
+  - `color` json
   - `comp` integer or string, read by the command beside its listed parameters
   - `coneAngle` number, read by the command beside its listed parameters
   - `coneFeather` number, read by the command beside its listed parameters
@@ -2967,14 +3066,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
   - `on` boolean
-- `path.groupShapes` (writes): Puts the selected shape items (in one group of a shape layer's contents) into a new group, so they share a transform. Fails when they are in different groups.
+- `path.groupShapes` (writes): Puts the shape items `props` (default the selected ones; in one group of a shape layer's contents) into a new group, so they share a transform. Fails when they are in different groups.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `items` json[], [uid]
   - `layer` integer or string
+  - `props` json[], [uid]
 - `path.ungroupShapes` (writes): Dissolves the selected shape groups, moving their items into the parent group; a static group transform is baked into the items.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `items` json[], [group uid]
   - `layer` integer or string
+  - `props` json[], [group uid]
 - `layer.openSource` (writes): Opens a layer's source: a precomp layer's composition becomes the active comp (returns {comp}); footage opens in the Footage panel in the editor.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
@@ -3015,16 +3114,16 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `layer.addMask` (writes): Adds a mask to `layer`: `shape` rect, ellipse, rounded, polygon or star; `rect` [x, y, w, h] in layer pixels (default the whole layer); `mode` add, subtract and so on. Use mask commands to edit its path, feather and opacity.
   - `comp` integer or string, read by the command beside its listed parameters
+  - `frame` object, layer space; a polygon or star fits its width
   - `layer` integer or string
-  - `mode` string
-  - `rect` number[], layer space; a polygon or star fits its width
+  - `mode` string, one of `none` | `add` | `subtract` | `intersect` | `lighten` | `darken` | `difference`
   - `shape` string, one of `rect` | `ellipse` | `rounded` | `polygon` | `star`
 - `layer.mask.hideLocked` (writes): Hides or shows locked masks in the viewer (`value`, default toggles). Display only; masks still apply.
   - `value` boolean
 - `layer.mask.shape` (writes): Sets a mask's path to a `shape` rect or ellipse filling `rect` [x, y, w, h] in layer pixels, for `mask` (default selected) on `layer`.
+  - `frame` object
   - `layer` integer or string
   - `mask` integer
-  - `rect` number[]
   - `shape` string, one of `rect` | `ellipse`
 - `layer.mask.reset` (writes): Resets the target masks to a full-layer rectangle with no feather, 100% opacity, no expansion, mode Add and not inverted, removing their keyframes and expressions.
   - `layer` integer or string
@@ -3121,18 +3220,18 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `layer.cameraSettings` (writes): Changes a camera layer: `name`, `type` (one- or two-node), `preset` or `zoom`/`focalLength`/`angleOfView`, depth of field (`dof`, `focusDistance`, `aperture`/`fStop`, `blurLevel`), `position` and point of interest `poi`, keyed at the current time.
   - `angleOfView` number
   - `aperture` number
-  - `blurLevel` number
+  - `blurLevel` number, a ratio, 0 to 1 (1 = 100 %)
   - `comp` integer or string, read by the command beside its listed parameters
   - `dof` boolean
   - `fStop` number
   - `focalLength` number
   - `focusDistance` number
+  - `kind` string, one of `oneNode` | `twoNode`
   - `layer` integer or string
   - `name` string
   - `poi` number[], [x, y, z]
   - `position` number[], [x, y, z]
-  - `preset` string
-  - `type` string
+  - `preset` string, one of `lens15mm` | `lens20mm` | `lens24mm` | `lens28mm` | `lens35mm` | `lens50mm` | `lens80mm` | `lens135mm` | `lens200mm`
   - `zoom` number
 - `camera.fromView` (writes): Layer ▸ Camera ▸ Create Camera from 3D View: a two-node camera matching the current 3D view.
   - `comp` integer or string
@@ -3203,10 +3302,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layers` array, read by the command beside its listed parameters
 - `view.reset3DView` (writes): Resets the current 3D view. For a custom or orthographic view it drops the stored view camera; for Active Camera it moves the camera layer back to default framing of the comp centre (undoable; fails without a camera layer).
   - `comp` integer or string
-- `time.set` (reads): Moves the current time (CTI) of the active comp to `time` (seconds), `frame` or `timecode`. Commands that act at the current time, such as keying and previews, use it.
-  - `frame` integer, one of several alternative parameters
-  - `time` number, (s) | frame? | timecode?
-  - `timecode` json, one of several alternative parameters
+- `time.set` (reads): Moves the current time (CTI) of the active comp to `time` (ticks or {"seconds": x}), `frame` or `timecode`. Commands that act at the current time, such as keying and previews, use it.
+  - `frame` json
+  - `time` integer or object, or frame? | timecode?
+  - `timecode` json
 - `view.addGuide` (writes): Adds a guide to `comp`: `orientation` vertical (default) or horizontal at `position` in comp pixels (default the centre). Guides are saved with the comp but don't render.
   - `comp` integer or string, read by the command beside its listed parameters
   - `orientation` string, one of `vertical` | `horizontal`
@@ -3249,7 +3348,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### Layer > Material
 
-- `material.revealSource` (writes): Selects the 3D model file a model `layer`'s material comes from in the project panel. Returns {item}; fails when the material is the layer's own.
+- `material.revealSource` (writes): Selects the 3D model file a model `layer`'s material comes from in the project panel. Returns {id}; fails when the material is the layer's own.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
 - `material.reset` (writes): Resets the material of `layers` (default selected) to its defaults (for model layers, the model file's own materials). Returns the layers.
@@ -3289,16 +3388,16 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### Layer > Time
 
-- `layer.timeStretch` (writes): Changes the playback speed of `layers` by `percent` (200 = half speed) or to a new `duration` in seconds, keeping the In point, current time or Out point fixed (`hold` in, current, out); `op: reverse` reverses.
+- `layer.timeStretch` (writes): Changes the playback speed of `layers` by `stretch` (a ratio: 1 = normal speed, 2 = half speed) or to a new `duration` (ticks or {"seconds": x}), keeping the In point, current time or Out point fixed (`hold` in, current, out); `op: reverse` reverses.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `duration` number, s; one of several alternative parameters
+  - `duration` integer or object, ticks|{seconds} (the new length, instead of stretch); the new length, instead of stretch
   - `hold` string, one of `in` | `current` | `out`
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
   - `op` string, reverse
-  - `percent` number, s; one of several alternative parameters
+  - `stretch` number, ratio: 1 = normal speed, 2 = half speed; one of several alternative parameters
   - `tracker` integer or string, read by the command beside its listed parameters
-- `layer.timeReverse` (writes): Plays footage or comp `layers` (default selected) backwards over the same In and Out points (time stretch −100%). Run again to restore.
+- `layer.timeReverse` (writes): Plays footage or comp `layers` (default selected) backwards over the same In and Out points (time stretch −1). Run again to restore.
   - `layers` array
 - `layer.enableTimeRemap` (writes): Turns time remapping on or off (`value`, default toggles) for footage or comp `layers`: adds a Time Remap property keyed at the layer's start and end, which you then key to speed up, slow down, reverse or hold.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -3313,10 +3412,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
-- `layer.alignVideoToData` (writes): Lines a video layer up in time with a data footage item (`data`, with `key` its time field): the video's start `videoStart` (default the file's creation time) is matched against the data's samples, whose first sample sits at `dataStart` (comp seconds, default 0), and the layer is moved so both share one clock.
+- `layer.alignVideoToData` (writes): Lines a video layer up in time with a data footage item (`data`, with `key` its time field): the video's start `videoStart` (default the file's creation time) is matched against the data's samples, whose first sample sits at `dataStart` (comp time, ticks or {"seconds": x}; default 0), and the layer is moved so both share one clock.
   - `comp` integer or string, read by the command beside its listed parameters
   - `data` string, data footage id|name
-  - `dataStart` number, comp s of the first sample, 0
+  - `dataStart` integer or object, comp time of the first sample, 0
   - `key` string, time field
   - `layer` integer or string
   - `videoStart` string, ISO date-time | hh:mm:ss | timecode | seconds (default: file creation time); default: file creation time
@@ -3331,7 +3430,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `merge` string, read by the command beside its listed parameters
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
-  - `time` number, read by the command beside its listed parameters
+  - `time` integer or object, read by the command beside its listed parameters
 - `keyframe.toggleHold` (writes): Toggles Hold interpolation on the selected keyframes' outgoing side: the value jumps at the next key instead of moving; toggling off restores Bezier (eased keys) or Linear. No parameters.
 - `keyframe.interpolation` (writes): Sets the selected keyframes' interpolation: `interpolation` (linear, bezier, continuousBezier, autoBezier, hold) or `in`/`out` per side, `spatial` for paths, and roving. Changes how values move between keys, not the key values.
   - `autoBezier` boolean
@@ -3341,12 +3440,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `out` string, one of `linear` | `bezier` | `hold`
   - `roving` boolean
   - `spatial` string, one of `linear` | `bezier` | `continuousBezier` | `autoBezier`
-- `keyframe.velocity` (writes): Sets the speed and influence of the selected keyframes: `inSpeed`, `inInfluence` %, `outSpeed`, `outInfluence` % (numbers, or arrays per dimension), `continuous` to tie both sides. Use for custom eases; keyframe.easyEase for the standard one.
+- `keyframe.velocity` (writes): Sets the speed and influence of the selected keyframes: `inSpeed`, `inInfluence` (a fraction 0 to 1 of the segment), `outSpeed`, `outInfluence` (numbers, or arrays per dimension), `continuous` to tie both sides. Use for custom eases; keyframe.easyEase for the standard one.
   - `continuous` boolean
-  - `inInfluence` number or array, percent: a number, or one per dimension
+  - `inInfluence` number or array, a fraction 0 to 1 of the segment: a number, or one per dimension
   - `inSpeed` number or array, a number, or one per dimension
   - `merge` string, read by the command beside its listed parameters
-  - `outInfluence` number or array, percent: a number, or one per dimension
+  - `outInfluence` number or array, a fraction 0 to 1 of the segment: a number, or one per dimension
   - `outSpeed` number or array, a number, or one per dimension
 - `prop.separateDimensions` (writes): Splits a layer's Position into separate X, Y (and Z) properties so each can be keyed on its own (`value` true), or joins them back (false); default toggles. Keyframes are split or merged accordingly.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -3376,11 +3475,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `track.mask` (writes): Tracks a mask (`mask`, default selected) on `layer` so its path follows the footage: `method` position, positionScale, positionScaleRotation, …Skew, perspective, faceOutline or faceDetailed; `direction`, `start`/`end`; `wait` blocks.
   - `comp` integer or string, read by the command beside its listed parameters
   - `direction` string, one of `forward` | `backward` | `frameForward` | `frameBackward`
-  - `end` number, s
+  - `end` integer or object, ticks|{seconds} (comp time); comp time
   - `layer` integer or string
   - `mask` integer, uid|index|name
   - `method` string, one of `position` | `positionScale` | `positionScaleRotation` | `positionScaleRotationSkew` | `perspective` | `faceOutline` | `faceDetailed`
-  - `start` number, s
+  - `start` integer or object, ticks|{seconds} (comp time); comp time
   - `wait` boolean, block until done
 - `track.warpStabilizer` (writes): Animation ▸ Warp Stabilizer VFX / the Tracker panel button: apply the effect to the selected layer and start analysing it.
   - `comp` integer or string, read by the command beside its listed parameters
@@ -3398,9 +3497,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `undistort` boolean, render undistorted
   - `wait` boolean
 - `templateProps.addProperty` (writes): Add Property to Graphics Templates: `{layer, path|prop}` or the selected properties.
-  - `as` string, font (Source Text font family/style/size) | scale (uniform Scale); Source Text font family/style/size; uniform Scale
   - `comp` integer or string
   - `control` integer, read by the command beside its listed parameters
+  - `controlKind` json, font (Source Text font family/style/size) | scale (uniform Scale); Source Text font family/style/size; uniform Scale
   - `group` integer, control id
   - `index` integer, a position counted from 0 (the first is 0)
   - `layer` integer or string
@@ -3424,9 +3523,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `keyframe.easyEaseOut` (writes): Eases only the outgoing side of the selected keyframes (Bezier, zero speed, 33% influence), so motion starts slowly from each key; the incoming side is unchanged.
   - `which` string, read by the command beside its listed parameters
 - `keyframe.timeReverse` (writes): Keyframe Assistant ▸ Time-Reverse Keyframes: mirror the selected keys of each property. No parameters.
-- `layer.sequence` (writes): Places two or more `layers` (in selection order) one after another in time; `overlap` with `duration` seconds overlaps them, `transition` dissolveFront or crossDissolve adds opacity fades.
+- `layer.sequence` (writes): Places two or more `layers` (in selection order) one after another in time; `overlap` with `duration` (ticks or {"seconds": x}) overlaps them, `transition` dissolveFront or crossDissolve adds opacity fades.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `duration` number, s
+  - `duration` integer or object, ticks|{seconds} (the overlap, 1 s); the overlap, 1 s
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array, in order
   - `overlap` boolean
@@ -3444,12 +3543,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
-- `layer.addMarker` (writes): Adds a marker with `comment` at `time` (comp seconds, default now) to `layers` (default selected), replacing a marker at that time; layers with locked markers are skipped. Returns `time` and `markers`: each added marker's `layer`, `index` (as marker.list shows it) and `time`.
+- `layer.addMarker` (writes): Adds a marker with `comment` at `time` (comp time, ticks or {"seconds": x}; default now) to `layers` (default selected), replacing a marker at that time; layers with locked markers are skipped. Returns `time` and `markers`: each added marker's `layer`, `index` (as marker.list shows it) and `time`.
   - `comment` string
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `layer.markersLock` (writes): Locks or unlocks the markers of `layers` (`value`, default toggles): locked markers can't be added, moved or deleted. Returns the new state.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
@@ -3519,10 +3618,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### Layer > Reveal
 
-- `layer.revealSource` (writes): Selects `layer`'s source item in the project panel and shows the panel. Returns {item}.
+- `layer.revealSource` (writes): Selects `layer`'s source item in the project panel and shows the panel. Returns {id}.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
-- `comp.revealInProject` (reads): Selects `comp` in the project panel and shows the panel. Returns {item}; changes no content.
+- `comp.revealInProject` (reads): Selects `comp` in the project panel and shows the panel. Returns {id}; changes no content.
   - `comp` integer or string
 - `layer.revealExpressionErrors` (reads): Finds the properties whose expressions fail in `comp` at the current time, reveals them in the timeline and returns them with their errors.
   - `comp` integer or string
@@ -3558,69 +3657,63 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File > Interpret Footage
 
-- `file.interpretFootage` (writes): Sets how footage `items` (default selected) is read: `frameRate`, `alpha` (straight, premultiplied, ignore, guess), `invertAlpha`, `loop`, `pixelAspect`, `fields`, `colorProfile`, `linearLight`, start timecode. Layers using it change accordingly.
-  - `alpha` string, one of `straight` | `premultiplied` | `ignore` | `guess`
-  - `colorProfile` string, one of `srgb` | `rec709` | `rec2020` | `p3` | `auto`
-  - `fields` string, one of `off` | `upper` | `lower`
+- `file.interpretFootage` (writes): Sets how footage `ids` (default selected) is read: `frameRate`, `alphaChannel` (straight, premultiplied, ignore, guess) with `matteColor` (an opaque kdm.Color) for premultiplied, `invertAlpha`, `loop`, `pixelAspect`, `fields`, `colorProfile`, `linearLight`, start timecode. Layers using it change accordingly.
+  - `alphaChannel` string, one of `straight` | `premultiplied` | `ignore` | `guess`
+  - `colorProfile` json, srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (the file's own); the file's own
+  - `fields` string, one of `off` | `upperFirst` | `lowerFirst`
   - `frameRate` json, fps|"file"
   - `guessAlpha` boolean
+  - `ids` integer[], default: selected footage
   - `invertAlpha` boolean
-  - `item` integer, read by the command beside its listed parameters
-  - `items` integer[]
   - `linearLight` boolean
   - `loop` json
-  - `matteColor` json
+  - `matteColor` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `overrideStart` boolean, false: Use Source File Timecode
   - `pixelAspect` number
   - `preserveRgb` boolean, the file's values unconverted
   - `startTimecode` string, timecode|frame (Override Start); Override Start
-- `file.rememberInterpretation` (writes): Remembers the interpretation (alpha, frame rate, fields, colour) of footage `item` (default the selected one) so file.applyInterpretation can copy it to other footage. Changes nothing itself.
-  - `item` integer
-  - `items` array, read by the command beside its listed parameters
-- `file.applyInterpretation` (writes): Applies the remembered footage interpretation (alpha, frame rate, fields, colour; remembered with Remember Interpretation) to `items` (default the selected footage). Fails if none is remembered.
-  - `item` integer, read by the command beside its listed parameters
-  - `items` integer[]
+- `file.rememberInterpretation` (writes): Remembers the interpretation (alpha, frame rate, fields, colour) of footage `id` (default the selected one) so file.applyInterpretation can copy it to other footage. Changes nothing itself.
+  - `id` integer or string, an id
+- `file.applyInterpretation` (writes): Applies the remembered footage interpretation (alpha, frame rate, fields, colour; remembered with Remember Interpretation) to `ids` (default the selected footage). Fails if none is remembered.
+  - `ids` integer[], default: selected footage
 - `file.interpretProxy` (writes): File ▸ Interpret Footage ▸ Proxy: Interpret Footage settings for the proxy file.
-  - `alpha` string
+  - `alphaChannel` string, one of `straight` | `premultiplied` | `ignore` | `guess`
   - `colorProfile` string
   - `fields` string
   - `frameRate` json
   - `guessAlpha` boolean, read by the command beside its listed parameters
+  - `ids` array, [id|name] (default: selected); default: selected
   - `invertAlpha` boolean
-  - `item` integer, one of several alternative parameters
-  - `items` integer[], one of several alternative parameters
   - `linearLight` boolean
   - `loop` json
-  - `matteColor` json
+  - `matteColor` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `pixelAspect` number
 
 ### File > Replace Footage
 
-- `file.replaceFootage` (writes): Points footage `item` (default selected) at the file at `path`, keeping every layer that uses it; a numbered still brings its image sequence unless `sequence: false`. Use for swapping media without rebuilding layers.
+- `file.replaceFootage` (writes): Points footage `id` (default selected) at the file at `path`, keeping every layer that uses it; a numbered still brings its image sequence unless `sequence: false`. Use for swapping media without rebuilding layers.
   - `alphabetical` boolean
-  - `item` integer
+  - `id` integer or string, an id
   - `path` file
   - `sequence` boolean, default true: a numbered still brings its image sequence
-- `file.replaceWithPlaceholder` (writes): Turns footage `item` into a placeholder with its size, frame rate and duration (override with `width`, `height`, `frameRate`, `duration`), keeping the layers that use it.
-  - `duration` number
+- `file.replaceWithPlaceholder` (writes): Turns footage `id` into a placeholder with its size, frame rate and duration (override with `width`, `height`, `frameRate`, `duration`), keeping the layers that use it.
+  - `duration` integer or object, ticks|{seconds}
   - `frameRate` number
   - `height` number
-  - `item` integer
-  - `items` array, read by the command beside its listed parameters
+  - `id` integer or string, an id
   - `width` number
-- `file.replaceWithSolid` (writes): Turns footage `item` into a solid of `color` (size defaults to the footage's), keeping every layer that uses it.
-  - `color` string
+- `file.replaceWithSolid` (writes): Turns footage `id` into a solid of `color` (size defaults to the footage's), keeping every layer that uses it.
+  - `color` json
   - `height` number
-  - `item` integer
-  - `items` array, read by the command beside its listed parameters
+  - `id` integer or string, an id
   - `width` number
 - `file.replaceWithLayeredComp` (writes): File ▸ Replace Footage ▸ With Layered Comp: a layered (PSD) footage item becomes a composition of its layers; every layer using the footage now uses the comp, and the footage item goes. One undo step.
-  - `item` integer
+  - `id` integer or string, an id
 
 ### File > Export
 
 - `file.export` (reads): Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or one per frame of `timeSpan`, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence), or with `path` writes the file there.
-  - `background` string, Formats: png. "transparent" keeps the alpha channel, or a colour #rrggbb the picture is flattened onto; absent: the composition's background colour.
+  - `background` string or object, Formats: png. "transparent" keeps the alpha channel, or an opaque colour (kdm.Color) the picture is flattened onto; absent: the composition's background colour.
   - `comp` integer or string, The composition, an item id or a name; absent: the active composition.
   - `format` string, required, one of `mp4` | `webm` | `gif` | `png` | `jpg` | `wav` | `json` | `lottie`, The format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (one per frame with `timeSpan`), wav sound, json (Lottie) and lottie (dotLottie).
   - `fps` number, Formats: mp4, webm, gif, png, jpg. Frames per second of a movie or an image sequence (png and jpg with `timeSpan`); absent: the composition's rate.
@@ -3630,8 +3723,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `quality` integer, default `90`, Formats: jpg. The JPEG quality, 1 to 100.
   - `scale` number, default `1`, Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`.
   - `textAsShapes` boolean, default `false`, Formats: json, lottie. Write text layers as shapes.
-  - `time` number, Formats: png, jpg. One picture at this time in seconds; absent: the current time. Not with `timeSpan`.
-  - `timeSpan` string or object, Formats: mp4, webm, gif, wav, png, jpg. The stretch written: "comp" (the whole composition, the default), "workArea", or {start, end} in seconds; for png and jpg, a numbered picture per frame of it (an image sequence).
+  - `time` integer or object, Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks, or {"seconds": x}); absent: the current time. Not with `timeSpan`.
+  - `timeSpan` string or object, Formats: mp4, webm, gif, wav, png, jpg. The stretch written: "comp" (the whole composition, the default), "workArea", or {start, end} in composition time (kdm.Tick: ticks, or {"seconds": x}); for png and jpg, a numbered picture per frame of it (an image sequence).
   - `width` integer, Formats: mp4, webm, gif, png, jpg. The picture's width in pixels, with `height` (not with `scale`).
 - `file.exportTimeline` (reads): Exports `comp` as an editing timeline to `path`: Final Cut Pro XML for editing apps (default), .fcpxml, .otio, .edl, .aaf or .omf (`format`). `prerender` renders layers the format can't express; `precomps` nest or prerender.
   - `comp` integer or string
@@ -3651,17 +3744,17 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` file, .png; with queue: an output path or template
   - `queue` boolean, add a Render Queue item from the Frame Default templates instead of writing now
   - `scale` number
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `comp.saveFrameAsPsd` (writes): Writes the frame at `time` as a layered PSD file to `path` (.psd): one layer per visible comp layer with its blend mode and opacity, plus the merged frame. Returns path, layer count and size.
   - `comp` integer or string
   - `path` file, .psd
   - `scale` number
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `comp.saveFrameAsExr` (writes): Writes the frame at `time` as a multi-layer OpenEXR to `path` (.exr): the composite plus R,G,B,A per visible layer, linear and premultiplied. Returns path, channels, width, height and time.
   - `comp` integer or string
   - `path` file, .exr
   - `scale` number
-  - `time` number
+  - `time` integer or object, ticks|{seconds} (comp time); comp time
 
 ### Composition > Preview
 
@@ -3716,13 +3809,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File > Set Proxy
 
-- `file.setProxy` (writes): Sets the file at `path` as the proxy for footage or compositions `items` (default selected); with proxies on, layers render the proxy instead. Returns the items and the proxy's size.
-  - `item` integer, one of several alternative parameters
-  - `items` integer[], one of several alternative parameters
+- `file.setProxy` (writes): Sets the file at `path` as the proxy for footage or compositions `ids` (default selected); with proxies on, layers render the proxy instead. Returns their `ids` and the proxy's size.
+  - `ids` array, [id|name] (default: selected); default: selected
   - `path` file
-- `file.setProxyNone` (writes): Removes the proxy from `items` (default selected), so layers render the original again. Returns the items.
-  - `item` integer, one of several alternative parameters
-  - `items` integer[], one of several alternative parameters
+- `file.setProxyNone` (writes): Removes the proxy from `ids` (default selected), so layers render the original again. Returns their `ids`.
+  - `ids` array, [id|name] (default: selected); default: selected
 
 ## Examples
 
@@ -3734,14 +3825,14 @@ A new project is 1920 × 1080 at 30 fps. Make the background, the title and the 
 
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"duration": 4}},
-  {"command": "layer.newSolid", "params": {"name": "Background", "color": "#141b2d"}},
-  {"command": "layer.newText", "params": {"text": "Kition", "position": [960, 500], "size": 150, "style": "Bold", "fill": "#ffffff"}},
-  {"command": "layer.newText", "params": {"text": "Documents your agent can edit", "position": [960, 640], "size": 52, "style": "Medium", "fill": "#c7d2fe"}}
+  {"command": "comp.settings", "params": {"duration": {"seconds": 4}}},
+  {"command": "layer.newSolid", "params": {"name": "Background", "color": {"rgb": "#141b2d"}}},
+  {"command": "layer.newText", "params": {"text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": {"rgb": "#ffffff"}}},
+  {"command": "layer.newText", "params": {"text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": {"rgb": "#c7d2fe"}}}
 ]}
 ```
 
-Answer: `completed: [{command: "comp.settings", result: {duration: 4, frameRate: 30, width: 1920,
+Answer: `completed: [{command: "comp.settings", result: {duration: 1016064000000, frameRate: 30, width: 1920,
 height: 1080}}, {command: "layer.newSolid", result: {layer: 4}}, {command: "layer.newText",
 result: {layer: 27}}, {command: "layer.newText", result: {layer: 66}}]`. Then give the frame depth
 and motion, by the new layers' ids:
@@ -3749,11 +3840,11 @@ and motion, by the new layers' ids:
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
   {"command": "effect.apply", "params": {"effect": "Gradient Ramp", "layers": [4],
-    "params": {"shape": 1, "start": [960, 430], "startColor": "#3a4566", "end": [2208, 430], "endColor": "#090c14"}}},
-  {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 60, "color": "#a5b4fc"}}},
-  {"command": "layer.style.add", "params": {"style": "dropShadow", "layers": [66], "params": {"distance": 8, "size": 24, "opacity": 50}}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 27, "preset": "blurSlide", "start": 0.2}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 66, "preset": "blurSlide", "variant": "subtitle", "start": 0.8}}
+    "params": {"shape": "radialRamp", "start": [960, 430], "startColor": {"rgb": "#3a4566"}, "end": [2208, 430], "endColor": {"rgb": "#090c14"}}}},
+  {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 0.6, "color": {"rgb": "#a5b4fc"}}}},
+  {"command": "layer.style.add", "params": {"style": "dropShadow", "layers": [66], "params": {"distance": 8, "size": 24, "opacity": 0.5}}},
+  {"command": "layer.applyTextPreset", "params": {"layer": 27, "preset": "blurSlide", "start": {"seconds": 0.2}}},
+  {"command": "layer.applyTextPreset", "params": {"layer": 66, "preset": "blurSlide", "variant": "subtitle", "start": {"seconds": 0.8}}}
 ]}
 motion_check {"path": "Title.kmotion"}
 → {"diagnostics": []}
@@ -3793,16 +3884,16 @@ them in the next call:
 
 ```json
 motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": 6, "background": "#0b0b10"}},
-  {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "size": 150, "fill": "#ffffff"}},
-  {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "size": 120, "fill": "#ffd34d"}}
+  {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": {"seconds": 6}, "background": {"rgb":"#0b0b10"}}},
+  {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "fontSize": 150, "fill": {"rgb": "#ffffff"}}},
+  {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "fontSize": 120, "fill": {"rgb": "#ffd34d"}}}
 ]}
 motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": 0.2}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 52, "preset": "digitRoll", "start": 1.2}},
-  {"command": "light.sheen", "params": {"layer": 51, "start": 2.4}},
-  {"command": "light.spotlight", "params": {"target": 52, "start": 3.2}},
-  {"command": "camera.move", "params": {"preset": "pushHover", "target": 52, "start": 4.0, "frames": 54}}
+  {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": {"seconds": 0.2}}},
+  {"command": "layer.applyTextPreset", "params": {"layer": 52, "preset": "digitRoll", "start": {"seconds": 1.2}}},
+  {"command": "light.sheen", "params": {"layer": 51, "start": {"seconds": 2.4}}},
+  {"command": "light.spotlight", "params": {"target": 52, "start": {"seconds": 3.2}}},
+  {"command": "camera.move", "params": {"preset": "pushHover", "target": 52, "start": {"seconds": 4}, "frames": 54}}
 ]}
 ```
 
@@ -3818,9 +3909,9 @@ motion_run {"path": "Promo.kmotion", "steps": [
 ```
 
 The key is at 2 s of comp time (1 s of the layer's own time), and the current time is where the
-person left it. `"params": {"layer": 27, "path": "transform/opacity", "time": 2, "timeBase":
-"comp", "value": 0}` does the same; `"time": 2` without `timeBase` would be 2 s of the layer's
-time, 3 s of the comp's.
+person left it. `"params": {"layer": 27, "path": "transform/opacity", "time": {"seconds": 2}, "timeBase":
+"comp", "value": 0}` does the same (`"time": 508032000000` in ticks); without `timeBase` it would
+be 2 s of the layer's time, 3 s of the comp's. A plain `"time": 2` is two ticks, not two seconds.
 
 ### Example 5: change layers in two comps in one run
 
@@ -3830,7 +3921,7 @@ time, 3 s of the comp's.
 ```json
 motion_run {"path": "Promo.kmotion", "steps": [
   {"command": "prop.addKey", "on": [27], "at": {"part": {"comp": 1}, "time": 2}, "params": {"path": "transform/opacity", "value": 0}},
-  {"command": "prop.set", "on": [68], "at": {"part": {"comp": 66}}, "params": {"path": "transform/opacity", "value": 50}}
+  {"command": "prop.set", "on": [68], "at": {"part": {"comp": 66}}, "params": {"path": "transform/opacity", "value": 0.5}}
 ]}
 ```
 
