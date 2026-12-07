@@ -1522,14 +1522,14 @@ impl KitDocument for MotionDocument {
         // file_more.rs:430): each literal step's own inputs, as it would hold them alone. A step
         // that refers to an earlier step's result (`$1.layer`) names an object made in the run.
         // learn.step showMe runs the current tutorial step's commands (learn.rs:422-426).
-        let shown: Vec<Value> = if command == "learn.step" && matches!(params.get("action").and_then(Value::as_str), Some("showMe" | "show")) {
+        let shown: Vec<Value> = if command == "learn.step" && params.get("action").and_then(Value::as_str) == Some("showMe") {
             self.session
                 .learn_current()
                 .and_then(|(tutorial, index)| {
                     tutorial
                         .steps
                         .get(index)
-                        .map(|step| step.show.iter().map(|(command, params)| json!({"command":command,"params":params})).collect())
+                        .map(|step| step.show.iter().map(|shown| json!({"command": shown.command, "params": shown.params})).collect())
                 })
                 .unwrap_or_default()
         } else {

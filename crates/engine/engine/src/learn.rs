@@ -29,8 +29,15 @@ pub struct Step {
     pub accepts: Vec<String>,
     /// Parameters the completing command must carry (a subset match; `null` = any).
     pub when: Value,
-    /// What "Show me" runs: (command, params), in order.
-    pub show: Vec<(String, Value)>,
+    /// What "Show me" runs, in order: each `{command, params}`, as an `engine.batch` step.
+    pub show: Vec<ShowStep>,
+}
+
+/// A command "Show me" runs.
+#[derive(Clone, Debug, Serialize)]
+pub struct ShowStep {
+    pub command: String,
+    pub params: Value,
 }
 
 /// An interactive tutorial.
@@ -69,7 +76,7 @@ fn step(s: S) -> Step {
         target: s.target.map(str::to_string),
         accepts: s.accepts.iter().map(|a| a.to_string()).collect(),
         when: s.when,
-        show: s.show.into_iter().map(|(c, p)| (c.to_string(), p)).collect(),
+        show: s.show.into_iter().map(|(c, p)| ShowStep { command: c.to_string(), params: p }).collect(),
     }
 }
 
@@ -417,15 +424,15 @@ fn step_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let (t, i) = s.learn_current().ok_or_else(|| bad("learn.step", "no tutorial is running (learn.start)"))?;
     match str_p(p, "action").unwrap_or("next") {
         "next" => s.learn_goto(&t, i + 1),
-        "back" | "prev" | "previous" => s.learn_goto(&t, i.saturating_sub(1)),
+        "back" => s.learn_goto(&t, i.saturating_sub(1)),
         "goto" => {
             let n = p.get("index").and_then(Value::as_u64).ok_or_else(|| bad("learn.step", "goto needs `index`"))?;
             s.learn_goto(&t, n as usize);
         }
-        "showMe" | "show" => {
+        "showMe" => {
             let st = t.steps.get(i).ok_or_else(|| bad("learn.step", "the tutorial is finished"))?;
-            for (c, params) in &st.show {
-                s.execute(c, params.clone()).map_err(|e| bad("learn.step", format!("Show me: {c}: {e}")))?;
+            for ShowStep { command, params } in &st.show {
+                s.execute(command, params.clone()).map_err(|e| bad("learn.step", format!("Show me: {command}: {e}")))?;
             }
             // Steps whose commands don't complete them (or reading steps) still move on.
             if s.learn.as_ref().is_some_and(|p| p.step == i) {
