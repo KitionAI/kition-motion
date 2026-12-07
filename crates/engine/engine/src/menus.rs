@@ -178,7 +178,7 @@ pub fn submenu_label(s: &Session, label: &str, cx: &DynCtx) -> String {
 /// The Window ▸ Workspace label of a built-in workspace's word (`smallScreen` → "Small Screen");
 /// a workspace the user saved is shown by its own name.
 pub fn workspace_label(name: &str) -> &str {
-    WORKSPACES.iter().find(|(word, _)| *word == name).map_or(name, |(_, label)| label)
+    WORKSPACES.iter().find(|(word, _)| *word == name).map_or(name, |(_, label)| *label)
 }
 
 /// The built-in workspaces: (the word `window.workspace` takes, the menu's label).
