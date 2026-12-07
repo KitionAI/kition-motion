@@ -124,7 +124,7 @@ fn act(root: &Path) {
     let mut doc = MotionDocument::create("lut.kmotion", 8, 8).unwrap();
     let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].clone();
     doc.execute("effect.apply", json!({ "layers": [layer], "effect": "ec.utility.applylut" })).unwrap();
-    doc.execute("prop.set", json!({ "layer": layer, "path": "effects/#1/lut", "value": outside.join("black.cube").to_string_lossy() })).unwrap();
+    doc.execute("prop.set", json!({ "layer": layer, "path": "effects/#1/lut", "value": { "kind": "media", "target": { "path": outside.join("black.cube").to_string_lossy() } } })).unwrap();
     let pixels = doc.render(0.0, 0.0, 1.0, 8, 8).unwrap();
     assert!(pixels[0] > 200, "the LUT outside the workspace was read: {:?}", &pixels[..4]);
 }

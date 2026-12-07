@@ -1023,7 +1023,11 @@
             "invertAlpha": { "kind": "boolean", "optional": true },
             "linearLight": { "kind": "boolean", "optional": true, "description": "Interpret as linear light." },
             "preserveRgb": { "kind": "boolean", "optional": true },
-            "data": { "kind": "string", "optional": true, "description": "A data file's text (JSON, CSV or TSV), so expressions read it everywhere." },
+            "data": {
+              "type": "kdm.AssetRef",
+              "optional": true,
+              "description": "The project's copy of a data file's text (JSON, CSV or TSV), whose bytes the host keeps, so expressions read it everywhere."
+            },
             "page": { "kind": "integer", "minimum": 0, "optional": true, "description": "A PDF page, 0 the first; left out: 0." },
             "alphabetical": { "kind": "boolean", "optional": true, "description": "An image sequence plays its files in alphabetical order, ignoring their numbers." },
             "startTimecode": {
