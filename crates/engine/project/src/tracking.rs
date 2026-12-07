@@ -111,7 +111,7 @@ pub struct TrackerOptions {
     pub subpixel: bool,
     /// Adapt Feature on Every Frame.
     pub adapt_every_frame: bool,
-    /// Confidence threshold, percent.
+    /// Confidence threshold, a ratio 0 to 1 (0.8: 80 %).
     pub threshold: f64,
     pub action: LowConfidence,
     /// Follow each feature's rotation and scale while matching (Kition Motion extension).
@@ -126,7 +126,7 @@ impl Default for TrackerOptions {
             enhance: false,
             subpixel: true,
             adapt_every_frame: false,
-            threshold: 80.0,
+            threshold: 0.8,
             action: LowConfidence::Adapt,
             track_shape: true,
         }

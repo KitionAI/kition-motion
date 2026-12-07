@@ -872,7 +872,7 @@
             "enhance": { "kind": "boolean" },
             "subpixel": { "kind": "boolean" },
             "adaptEveryFrame": { "kind": "boolean" },
-            "threshold": { "kind": "number", "minimum": 0, "maximum": 100, "description": "The lowest confidence kept, in percent." },
+            "threshold": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The lowest confidence kept, 0 to 1." },
             "action": { "values": ["continue", "stop", "extrapolate", "adapt"], "description": "What a frame below the threshold does." },
             "trackShape": { "kind": "boolean" }
           }

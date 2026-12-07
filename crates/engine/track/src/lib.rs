@@ -87,7 +87,7 @@ pub struct TrackOptions {
     pub subpixel: bool,
     /// Re-sample the feature on every frame.
     pub adapt_every_frame: bool,
-    /// Confidence threshold in percent for `action`.
+    /// Confidence threshold for `action`, a ratio 0 to 1 (0.8: 80 %).
     pub threshold: f64,
     pub action: ConfidenceAction,
     /// Also estimate each feature's rotation and scale while matching (follows rotating or
@@ -103,7 +103,7 @@ impl Default for TrackOptions {
             enhance: false,
             subpixel: true,
             adapt_every_frame: false,
-            threshold: 80.0,
+            threshold: 0.8,
             action: ConfidenceAction::Adapt,
             track_shape: true,
         }
@@ -462,7 +462,7 @@ impl PointState {
         }
         let confidence = (conf.max(0.0) * 100.0).min(100.0);
         let found = crop.level_to_image(c, 0);
-        let low = confidence < opts.threshold;
+        let low = confidence < opts.threshold * 100.0;
         let mut status = Status::Tracked;
         if low {
             match opts.action {

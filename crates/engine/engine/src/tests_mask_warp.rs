@@ -182,7 +182,7 @@ fn mask_interpolation_creates_matching_keys() {
     let r = s
         .execute_checked(
             "mask.interpolate",
-            json!({"keyframeRate": "auto", "bendingResistance": 50, "quality": 50, "addVertices": 10, "addVerticesUnit": "pixels", "matchingMethod": "auto", "firstVerticesMatch": false}),
+            json!({"keyframeRate": "auto", "bendingResistance": 0.5, "quality": 0.5, "addVertices": 10, "addVerticesUnit": "pixels", "matchingMethod": "auto", "firstVerticesMatch": false}),
         )
         .unwrap();
     // 19 in-betweens at the comp rate (frames 1…19).

@@ -47,7 +47,7 @@ const HANDLED: &[&str] = &[
     "template_props.rs: prop: Uid",
     "template_props.rs: Media { layer: LayerId }",
     "props.rs: overridden: Vec<Uid>",
-    "tracking.rs: target: Option<LayerId>",
+    "tracking.rs: target_layer: Option<LayerId>",
     "value.rs: Layer(Option<u64>)",
     // Not model fields: parameters of functions written over several lines.
     "template_props.rs: comp: ItemId",

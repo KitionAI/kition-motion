@@ -52,7 +52,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Motion Tracker Options",
             [],
             None,
-            "{layer?, tracker?, name?, channel?: rgb|luminance|saturation, blur? (px, 0 = off), enhance?, subpixel?, adaptEveryFrame?, threshold? (%), action?: continue|stop|extrapolate|adapt, trackShape?}",
+            "{layer?, tracker?, name?, channel?: rgb|luminance|saturation, blur? (px, 0 = off), enhance?, subpixel?, adaptEveryFrame?, threshold? (0 to 1), action?: continue|stop|extrapolate|adapt, trackShape?}",
             has_track,
             options
         ),
@@ -376,7 +376,7 @@ fn options(s: &mut Session, p: &V) -> Result<V> {
             o.adapt_every_frame = v;
         }
         if let Some(v) = f_p(p, "threshold") {
-            o.threshold = v.clamp(0.0, 100.0);
+            o.threshold = v.clamp(0.0, 1.0);
         }
         if let Some(a) = action {
             o.action = a;

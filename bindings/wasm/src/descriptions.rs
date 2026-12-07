@@ -1284,7 +1284,7 @@ pub fn description(id: &str) -> &'static str {
             "Moves a puppet `pin` (uid or name) to `position` [x, y] at `time`, keying it, which deforms the mesh; starch and overlap pins move their region instead. Bend pins have no position (use puppet.setPin)."
         }
         "puppet.recordOptions" => {
-            "Record Options (the Puppet tool's Record Options… dialog): `speed`, `smoothing`, `useDraftDeformation`, `showMesh`. Returns the options."
+            "Record Options (the Puppet tool's Record Options… dialog): `speed` (a ratio: 1 plays back at the drag's speed, 2 twice as slow), `smoothing` (0 to 1), `useDraftDeformation`, `showMesh`. Returns the options."
         }
         "puppet.recordPin" => {
             "Puppet tool Record mode (⌘/Ctrl-drag a pin): the pin's drag, sampled in real time, becomes Position keyframes at the comp frame rate from the current time on, replacing the keys in the recorded span."
@@ -1541,7 +1541,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a tracker to `layer`: `kind` transform, stabilize, affine, perspective or raw, tracking `position`, `rotation` and `scale` as set, applied to `targetLayer`. Returns the tracker."
         }
         "track.options" => {
-            "Sets the current tracker's options: `channel` rgb, luminance or saturation, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, confidence `threshold` % and the low-confidence `action` (continue, stop, extrapolate, adapt)."
+            "Sets the current tracker's options: `channel` rgb, luminance or saturation, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, confidence `threshold` (0 to 1) and the low-confidence `action` (continue, stop, extrapolate, adapt)."
         }
         "track.optionsDialog" => {
             "Editor window only: opens the Motion Tracker Options dialog. Headless sessions accept it and change nothing; use track.options."

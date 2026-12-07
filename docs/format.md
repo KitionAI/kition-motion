@@ -1111,7 +1111,7 @@ A motion tracker's settings.
 | `enhance` | boolean |  | required |  |
 | `subpixel` | boolean |  | required |  |
 | `adaptEveryFrame` | boolean |  | required |  |
-| `threshold` | number (≥ 0, ≤ 100) |  | required | The lowest confidence kept, in percent. |
+| `threshold` | number (≥ 0, ≤ 1) | fraction | required | The lowest confidence kept, 0 to 1. |
 | `action` | one of `continue`, `stop`, `extrapolate`, `adapt` |  | required | What a frame below the threshold does. |
 | `trackShape` | boolean |  | required |  |
 

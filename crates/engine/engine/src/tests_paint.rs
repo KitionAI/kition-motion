@@ -459,7 +459,7 @@ fn puppet_pin_recording_makes_keys_at_the_frame_rate() {
     assert!(px(&s, 1.0, 55, 50)[3] < 0.5);
     // Speed 200 %: the same drag plays back over twice the frames; recording again replaces
     // the keys in the span.
-    let r = s.execute("puppet.recordPin", json!({"layer": id, "pin": pin, "samples": samples, "speed": 200, "smoothing": 0})).unwrap();
+    let r = s.execute("puppet.recordPin", json!({"layer": id, "pin": pin, "samples": samples, "speed": 2, "smoothing": 0})).unwrap();
     assert_eq!(r["frames"], 31);
     let keys = pin_keys(&s, id, pin);
     assert_eq!(keys.len(), 32);
@@ -472,8 +472,8 @@ fn puppet_pin_recording_makes_keys_at_the_frame_rate() {
     s.undo();
     assert_eq!(pin_keys(&s, id, pin).len(), 32);
     // Record Options are tool state (serde for agents).
-    let o = s.execute("puppet.recordOptions", json!({"speed": 50, "smoothing": 0, "useDraftDeformation": true, "showMesh": true})).unwrap();
-    assert_eq!(o["speed"], 50.0);
+    let o = s.execute("puppet.recordOptions", json!({"speed": 0.5, "smoothing": 0, "useDraftDeformation": true, "showMesh": true})).unwrap();
+    assert_eq!(o["speed"], 0.5);
     assert!(s.state.puppet.record_draft && s.state.puppet.record_show_mesh);
     let r = s.execute("puppet.recordPin", json!({"layer": id, "pin": pin, "samples": samples})).unwrap();
     assert_eq!(r["frames"], 9, "50 %: half the frames");

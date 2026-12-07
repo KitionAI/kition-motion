@@ -340,7 +340,17 @@ const ALLOWED_IDS: &[(&str, &str)] = &[
     ("template.thumbnail", "id"),
     ("template.add", "id"),
     // A render queue entry: an item of the project's `renderQueue` with no tool id, no object to hold.
-    ("renderQueue.remove", "item"),
+    ("renderQueue.remove", "id"),
+    ("renderQueue.setRender", "id"),
+    ("renderQueue.setRenderSettings", "id"),
+    ("renderQueue.setOutputModule", "id"),
+    ("renderQueue.setOutput", "id"),
+    ("render.addOutputModule", "id"),
+    ("renderQueue.move", "id"),
+    ("renderQueue.duplicate", "id"),
+    ("renderQueue.saveTemplate", "id"),
+    ("renderQueue.applyTemplate", "id"),
+    ("renderQueue.setLog", "id"),
 ];
 
 /// The object model's schema gives kition-sdk's kit-env (and any reader) the kit's words: a layer's times and a key's time are shown as times (`"display": {

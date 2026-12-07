@@ -41,9 +41,9 @@ pub enum AddVertices {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InterpOpts {
     pub linear: bool,
-    /// Bending Resistance, 0–100.
+    /// Bending Resistance, 0 to 1.
     pub bending_resistance: f64,
-    /// Quality, 0–100.
+    /// Quality, 0 to 1.
     pub quality: f64,
     pub add_vertices: Option<AddVertices>,
     pub matching: Matching,
@@ -55,8 +55,8 @@ impl Default for InterpOpts {
     fn default() -> Self {
         InterpOpts {
             linear: false,
-            bending_resistance: 50.0,
-            quality: 50.0,
+            bending_resistance: 0.5,
+            quality: 0.5,
             add_vertices: Some(AddVertices::Pixels(15.0)),
             matching: Matching::Auto,
             one_to_one: false,
@@ -415,7 +415,7 @@ pub fn correspond(a: &ShapePath, b: &ShapePath, o: &InterpOpts) -> (ShapePath, S
             let use_sc = o.quality > 0.0;
             let (sa, sb) = if use_sc { (Some(shape_contexts(&ra.vertices)), Some(shape_contexts(&rb.vertices))) } else { (None, None) };
             // Quality limits the offsets examined exhaustively (coarse step), then refines.
-            let step = if o.quality >= 50.0 { 1 } else { ((n as f64 / 24.0).ceil() as usize).max(1) };
+            let step = if o.quality >= 0.5 { 1 } else { ((n as f64 / 24.0).ceil() as usize).max(1) };
             let mut best = (f64::MAX, 0usize);
             let mut k = 0;
             while k < n {
@@ -476,7 +476,7 @@ pub fn interpolate(a: &ShapePath, b: &ShapePath, u: f64, o: &InterpOpts) -> Shap
     };
     let (th_u, s_u) = (theta * u, s.max(1e-9).powf(u));
     let c_u = lerp(ca, cb, u);
-    let w = (o.bending_resistance / 100.0).clamp(0.0, 1.0);
+    let w = o.bending_resistance.clamp(0.0, 1.0);
     let mut out = ShapePath { vertices: vec![], in_tangents: vec![], out_tangents: vec![], closed: a.closed, feather: a.feather.clone() };
     for i in 0..n {
         // Rigid path: a's vertex carried by the interpolated similarity, plus the residual
@@ -585,7 +585,7 @@ mod tests {
         let a = ShapePath::polygon(&[[-50.0, -10.0], [50.0, -10.0], [50.0, 10.0], [-50.0, 10.0]], true);
         // The same bar turned 90°.
         let b = ShapePath::polygon(&[[10.0, -50.0], [10.0, 50.0], [-10.0, 50.0], [-10.0, -50.0]], true);
-        let o = InterpOpts { bending_resistance: 100.0, ..Default::default() };
+        let o = InterpOpts { bending_resistance: 1.0, ..Default::default() };
         let m = interpolate(&a, &b, 0.5, &o);
         let len = (m.vertices[1][0] - m.vertices[0][0]).hypot(m.vertices[1][1] - m.vertices[0][1]);
         assert!((len - 100.0).abs() < 1e-6, "{len}");

@@ -438,9 +438,9 @@ fn samples(p: &Value, cmd: &str) -> Result<Vec<(Tick, [f64; 2])>> {
 
 /// Puppet tool Record mode (⌘/Ctrl-drag a pin): the pin's drag, sampled in real time, becomes
 /// Position keyframes at the comp frame rate from the current time on, replacing the keys in
-/// the recorded span. Record Options: `speed` (%: 100 plays back at the speed of the drag,
-/// 200 twice as slow) and `smoothing` (removes extraneous keys like the Smoother; 0 = a key
-/// on every frame). The current time stays where recording began.
+/// the recorded span. Record Options: `speed` (a ratio: 1 plays back at the speed of the drag,
+/// 2 twice as slow) and `smoothing` (0 to 1, removes extraneous keys like the Smoother; 0 = a
+/// key on every frame). The current time stays where recording began.
 fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "puppet.recordPin";
     let (cid, lid) = layer_p(s, p, cmd)?;
@@ -483,9 +483,9 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
         });
     }
     let opts = &s.state.puppet;
-    let speed = f_p(p, "speed").unwrap_or(opts.record_speed).clamp(1.0, 10_000.0) / 100.0;
-    // Smoothing 10 (the default) keeps the path within 1 layer pixel of the drag.
-    let smoothing = f_p(p, "smoothing").unwrap_or(opts.record_smoothing).max(0.0) / 10.0;
+    let speed = f_p(p, "speed").unwrap_or(opts.record_speed).clamp(0.01, 100.0);
+    // Smoothing 0.1 (the default) keeps the path within 1 layer pixel of the drag.
+    let smoothing = f_p(p, "smoothing").unwrap_or(opts.record_smoothing).clamp(0.0, 1.0) * 10.0;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let fr = comp.frame_rate;
     let fd = fr.frame_duration().seconds();
@@ -615,10 +615,10 @@ fn follow(s: &mut Session, p: &Value) -> Result<Value> {
 fn record_options(s: &mut Session, p: &Value) -> Result<Value> {
     let o = &mut s.state.puppet;
     if let Some(v) = f_p(p, "speed") {
-        o.record_speed = v.clamp(1.0, 10_000.0);
+        o.record_speed = v.clamp(0.01, 100.0);
     }
     if let Some(v) = f_p(p, "smoothing") {
-        o.record_smoothing = v.clamp(0.0, 100.0);
+        o.record_smoothing = v.clamp(0.0, 1.0);
     }
     if let Some(v) = p.get("useDraftDeformation").and_then(Value::as_bool) {
         o.record_draft = v;
@@ -706,7 +706,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Record Puppet Pin",
             [],
             None,
-            "{layer?, pin: uid | name, samples: [[t, x, y]…] (t = ticks|{seconds} since the drag began, effect space), pins?: [uid | name…] (more pins that move by the same displacement), start?: ticks|{seconds} (comp time, default current time), speed? (%, Record Options), smoothing? (Record Options)}",
+            "{layer?, pin: uid | name, samples: [[t, x, y]…] (t = ticks|{seconds} since the drag began, effect space), pins?: [uid | name…] (more pins that move by the same displacement), start?: ticks|{seconds} (comp time, default current time), speed? (ratio, Record Options), smoothing? (0 to 1, Record Options)}",
             has_comp,
             record_pin
         ),
@@ -724,7 +724,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Record Options...",
             [],
             None,
-            "{speed? (%, 100), smoothing? (0-100), useDraftDeformation?, showMesh?}",
+            "{speed? (ratio, 1), smoothing? (0 to 1, 0.1), useDraftDeformation?, showMesh?}",
             super::always,
             record_options
         ),
@@ -740,10 +740,11 @@ pub struct PuppetOptions {
     pub triangles: f64,
     /// Show the mesh in the viewer.
     pub show_mesh: bool,
-    /// Record Options ▸ Speed (%): 100 plays a recording back at the speed of the drag.
+    /// Record Options ▸ Speed, a ratio: 1 plays a recording back at the speed of the drag, 2 twice
+    /// as slow.
     pub record_speed: f64,
-    /// Record Options ▸ Smoothing: removes extraneous keys from recorded motion (0 = a key per
-    /// frame).
+    /// Record Options ▸ Smoothing, 0 to 1: removes extraneous keys from recorded motion (0 = a
+    /// key per frame).
     pub record_smoothing: f64,
     /// Record Options ▸ Use Draft Deformation: the viewer shows the draft (unexpanded) mesh
     /// while recording.
@@ -760,8 +761,8 @@ impl Default for PuppetOptions {
             expansion: d.expansion,
             triangles: d.triangles,
             show_mesh: false,
-            record_speed: 100.0,
-            record_smoothing: 10.0,
+            record_speed: 1.0,
+            record_smoothing: 0.1,
             record_draft: false,
             record_show_mesh: false,
         }

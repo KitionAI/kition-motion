@@ -2576,7 +2576,7 @@
   "command": "puppet.recordOptions",
   "path": "tool state only",
   "params": {
-   "speed": 50
+   "speed": 0.5
   },
   "target": "none",
   "comp": "none",

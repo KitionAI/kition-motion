@@ -46,7 +46,7 @@ pub enum BlendMode {
     SilhouetteAlpha,
     SilhouetteLuma,
     AlphaAdd,
-    LuminescentPremul,
+    LuminescentPremultiplied,
 }
 
 impl BlendMode {
@@ -88,7 +88,7 @@ impl BlendMode {
         BlendMode::SilhouetteAlpha,
         BlendMode::SilhouetteLuma,
         BlendMode::AlphaAdd,
-        BlendMode::LuminescentPremul,
+        BlendMode::LuminescentPremultiplied,
     ];
 
     pub fn label(self) -> &'static str {
@@ -130,7 +130,7 @@ impl BlendMode {
             BlendMode::SilhouetteAlpha => "Silhouette Alpha",
             BlendMode::SilhouetteLuma => "Silhouette Luma",
             BlendMode::AlphaAdd => "Alpha Add",
-            BlendMode::LuminescentPremul => "Luminescent Premultiplied",
+            BlendMode::LuminescentPremultiplied => "Luminescent Premultiplied",
         }
     }
 
@@ -205,7 +205,7 @@ impl BlendMode {
                 | BlendMode::SilhouetteAlpha
                 | BlendMode::SilhouetteLuma
                 | BlendMode::AlphaAdd
-                | BlendMode::LuminescentPremul
+                | BlendMode::LuminescentPremultiplied
         )
     }
 
@@ -413,7 +413,7 @@ pub fn blend_pixel(mode: BlendMode, dst: [f32; 4], src: [f32; 4], noise: f32) ->
         BlendMode::AlphaAdd => {
             return [src[0] + dst[0] * (1.0 - sa), src[1] + dst[1] * (1.0 - sa), src[2] + dst[2] * (1.0 - sa), (sa + da).min(1.0)];
         }
-        BlendMode::LuminescentPremul => {
+        BlendMode::LuminescentPremultiplied => {
             return [src[0] + dst[0] * (1.0 - sa), src[1] + dst[1] * (1.0 - sa), src[2] + dst[2] * (1.0 - sa), sa + da - sa * da];
         }
         _ => {}

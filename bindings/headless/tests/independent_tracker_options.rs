@@ -17,7 +17,7 @@ async fn tracker_option_assignment_preserves_other_edits_and_refuses_the_assigne
     let (bytes, layer, tracker) = tracked();
     for (change, conflict) in [
         (("prop.set", json!({"layer":layer,"path":"transform/opacity","value":23})), false),
-        (("track.options", json!({"layer":layer,"tracker":tracker,"threshold":21})), false),
+        (("track.options", json!({"layer":layer,"tracker":tracker,"threshold":0.21})), false),
         (("track.options", json!({"layer":layer,"tracker":tracker,"blur":3})), true),
     ] {
         let fixture = Fixture::from_bytes(&bytes, Default::default());
@@ -37,7 +37,7 @@ async fn tracker_option_assignment_preserves_other_edits_and_refuses_the_assigne
                 assert_eq!(opacity_on_disk(&fixture.file(), layer), 23.0);
             }
             if change.0 == "track.options" {
-                assert_eq!(info["tracker"]["settings"]["options"]["threshold"], 21.0);
+                assert_eq!(info["tracker"]["settings"]["options"]["threshold"], 0.21);
             }
         }
         fixture.shutdown().await;

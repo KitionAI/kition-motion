@@ -361,7 +361,7 @@ fn backward_frame_steps_options_and_reset() {
     s.execute("track.motion", json!({})).unwrap();
     s.execute("time.set", json!({"time": {"seconds": 10.0 / FPS as f64}})).unwrap();
     s.execute("track.setPoint", json!({"point": 1, "center": translate_pose(10).0, "featureSize": [36, 36], "searchSize": [80, 80]})).unwrap();
-    s.execute("track.options", json!({"channel": "rgb", "blur": 2, "threshold": 70, "action": "extrapolate", "name": "Patch"})).unwrap();
+    s.execute("track.options", json!({"channel": "rgb", "blur": 2, "threshold": 0.7, "action": "extrapolate", "name": "Patch"})).unwrap();
     let st = s.execute("track.status", json!({})).unwrap();
     assert_eq!(st["tracker"]["name"], "Patch");
     assert_eq!(st["tracker"]["settings"]["options"]["channel"], "rgb");

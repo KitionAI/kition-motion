@@ -48,7 +48,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Mask Interpolation",
             [],
             None,
-            "{layer?, mask?, times?: [start, end] (comp time, ticks|{seconds}; default the selected Mask Path keys), keyframeRate?: n|auto, keyframeFields?, linearVertexPaths?, bendingResistance? (0-100), quality? (0-100), addVertices?: n|false, addVerticesUnit?: pixels|total|percent, matchingMethod?: auto|curve|polyline, oneToOne?, firstVerticesMatch?}",
+            "{layer?, mask?, times?: [start, end] (comp time, ticks|{seconds}; default the selected Mask Path keys), keyframeRate?: n|auto, keyframeFields?, linearVertexPaths?, bendingResistance? (0 to 1), quality? (0 to 1), addVertices?: n|false, addVerticesUnit?: pixels|total|percent, matchingMethod?: auto|curve|polyline, oneToOne?, firstVerticesMatch?}",
             has_comp,
             interpolate
         ),
@@ -57,7 +57,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Mask Interpolation Options",
             [],
             None,
-            "{keyframeRate?: n|auto, keyframeFields?, linearVertexPaths?, bendingResistance?, quality?, addVertices?: n|false, addVerticesUnit?: pixels|total|percent, matchingMethod?: auto|curve|polyline, oneToOne?, firstVerticesMatch?}",
+            "{keyframeRate?: n|auto, keyframeFields?, linearVertexPaths?, bendingResistance? (0 to 1), quality? (0 to 1), addVertices?: n|false, addVerticesUnit?: pixels|total|percent, matchingMethod?: auto|curve|polyline, oneToOne?, firstVerticesMatch?}",
             super::always,
             interp_options
         ),
@@ -327,7 +327,9 @@ pub struct MaskInterpOptions {
     /// Keyframe Fields (doubles the rate).
     pub keyframe_fields: bool,
     pub linear_vertex_paths: bool,
+    /// Bending Resistance, 0 to 1.
     pub bending_resistance: f64,
+    /// Quality, 0 to 1.
     pub quality: f64,
     /// Add Mask Shape Vertices (value, unit: pixels | total | percent).
     pub add_vertices: Option<f64>,
@@ -343,8 +345,8 @@ impl Default for MaskInterpOptions {
             keyframe_rate: None,
             keyframe_fields: false,
             linear_vertex_paths: false,
-            bending_resistance: 50.0,
-            quality: 50.0,
+            bending_resistance: 0.5,
+            quality: 0.5,
             add_vertices: Some(5.0),
             add_vertices_unit: "pixels".into(),
             matching_method: "auto".into(),
@@ -358,8 +360,8 @@ impl MaskInterpOptions {
     pub fn interp(&self) -> InterpOpts {
         InterpOpts {
             linear: self.linear_vertex_paths,
-            bending_resistance: self.bending_resistance.clamp(0.0, 100.0),
-            quality: self.quality.clamp(0.0, 100.0),
+            bending_resistance: self.bending_resistance.clamp(0.0, 1.0),
+            quality: self.quality.clamp(0.0, 1.0),
             add_vertices: self.add_vertices.map(|v| match self.add_vertices_unit.as_str() {
                 "total" => AddVertices::Total(v.round().max(2.0) as usize),
                 "percent" => AddVertices::Percent(v),
@@ -398,10 +400,10 @@ fn apply_options(o: &mut MaskInterpOptions, p: &Value, cmd: &str) -> Result<()> 
         }
     }
     if let Some(v) = f_p(p, "bendingResistance") {
-        o.bending_resistance = v.clamp(0.0, 100.0);
+        o.bending_resistance = v.clamp(0.0, 1.0);
     }
     if let Some(v) = f_p(p, "quality") {
-        o.quality = v.clamp(0.0, 100.0);
+        o.quality = v.clamp(0.0, 1.0);
     }
     match p.get("addVertices") {
         Some(Value::Bool(false)) | Some(Value::Null) => o.add_vertices = None,

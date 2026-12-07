@@ -3913,8 +3913,10 @@
    "type": "string"
   },
   "bendingResistance": {
-   "description": "0-100",
-   "type": "number"
+   "description": "0 to 1",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
   },
   "keyframeRate": {
    "description": "n|auto",
@@ -3931,8 +3933,10 @@
    "type": "integer"
   },
   "quality": {
-   "description": "0-100",
-   "type": "number"
+   "description": "0 to 1",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
   }
  },
  "mask.interpolationOptions": {
@@ -3955,7 +3959,10 @@
    "type": "string"
   },
   "bendingResistance": {
-   "type": "number"
+   "description": "0 to 1",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
   },
   "keyframeRate": {
    "description": "n|auto",
@@ -3969,7 +3976,10 @@
    ]
   },
   "quality": {
-   "type": "number"
+   "description": "0 to 1",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
   }
  },
  "mask.moveVertices": {
@@ -4743,11 +4753,13 @@
  },
  "puppet.recordOptions": {
   "smoothing": {
-   "description": "0-100",
-   "type": "number"
+   "description": "0 to 1, 0.1",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
   },
   "speed": {
-   "description": "%, 100",
+   "description": "a ratio, 1: the speed of the drag, 2: twice as slow",
    "type": "number"
   }
  },
@@ -4757,11 +4769,13 @@
    "type": "integer"
   },
   "smoothing": {
-   "description": "Record Options",
-   "type": "number"
+   "description": "0 to 1, Record Options",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
   },
   "speed": {
-   "description": "%, Record Options",
+   "description": "a ratio, Record Options",
    "type": "number"
   }
  },
@@ -5944,8 +5958,10 @@
    "type": "boolean"
   },
   "threshold": {
-   "description": "%",
-   "type": "number"
+   "description": "0 to 1",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
   },
   "trackShape": {
    "type": "boolean"
