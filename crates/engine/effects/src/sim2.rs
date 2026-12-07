@@ -14,7 +14,7 @@ use crate::card3d::{Lighting, Proj};
 use crate::generate::value_noise;
 use crate::sim::{Acc, Post, Shape, Sprite, SpritePlan, h, hs, pct, pt, raster, spec, splat};
 use crate::util::{Plane, SimCache, gauss_plane, layer_or_self, params_key, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 // ------------------------------------------------------------------ 3D pieces
 
@@ -384,8 +384,8 @@ fn pixel_polly_plan(ctx: &EffectCtx, b: &Buf) -> Option<PiecePlan> {
     let gravity = pr.f("gravity");
     let spin = pr.f("spinning").to_radians();
     let fc = pr.v2("forceCenter");
-    let dir_rand = pr.f("directionRandomness") / 100.0;
-    let spd_rand = pr.f("speedRandomness") / 100.0;
+    let dir_rand = pr.f("directionRandomness");
+    let spd_rand = pr.f("speedRandomness");
     let g = pr.f("gridSpacing").max(1.0);
     let object = pr.e("object");
     let depth_sort = pr.b("enableDepthSort");
@@ -761,7 +761,7 @@ fn shatter_impl(ctx: &EffectCtx, b: &Buf) -> ShatterPlan {
     let tumble = pr.e("physics/tumbleAxis");
     let randomness = pr.f("physics/randomness");
     let k = pr.f("physics/viscosity").max(0.0) * 5.0;
-    let mass_var = pr.f("physics/massVariance") / 100.0;
+    let mass_var = pr.f("physics/massVariance");
     let gravity = pr.f("physics/gravity");
     let gdir = pr.f("physics/gravityDirection").to_radians();
     let ginc = pr.f("physics/gravityInclination").to_radians();
@@ -778,7 +778,7 @@ fn shatter_impl(ctx: &EffectCtx, b: &Buf) -> ShatterPlan {
     // Gradient: with a gradient layer only pieces at least as bright as 1 − Shatter Threshold
     // (Invert Gradient: as dark) break.
     let gradient = ctx.layer_param("gradient/gradientLayer", true).map(|o| crate::util::fit_layer(ctx, b, &o, true));
-    let threshold = pr.get("gradient/shatterThreshold").map(Value::as_f64).unwrap_or(0.0) / 100.0;
+    let threshold = pr.get("gradient/shatterThreshold").map(Value::as_f64).unwrap_or(0.0);
     let invert_gradient = pr.b("gradient/invertGradient");
     // Textures.
     let tex_color = pr.get("textures/color").map(|v| v.as_color()).unwrap_or([1.0; 4]);
@@ -2052,8 +2052,8 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("gravity", "Gravity", num(1.0), slider(-20.0, 20.0, -5.0, 5.0, 2)),
                 p("spinning", "Spinning", num(0.0), ParamUi::Angle),
                 p("forceCenter", "Force Center", pt(0.5, 0.5), ParamUi::Point),
-                p("directionRandomness", "Direction Randomness", num(10.0), pct()),
-                p("speedRandomness", "Speed Randomness", num(10.0), pct()),
+                p("directionRandomness", "Direction Randomness", num(0.1), pct()),
+                p("speedRandomness", "Speed Randomness", num(0.1), pct()),
                 p("gridSpacing", "Grid Spacing", num(10.0), slider(1.0, 500.0, 2.0, 100.0, 0)),
                 p("object", "Object", Value::Enum(0), popup(&["Polygon", "Textured Polygon", "Square", "Textured Square"])),
                 p("enableDepthSort", "Enable Depth Sort", Value::Bool(true), ParamUi::Checkbox),
@@ -2169,11 +2169,11 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("physics/tumbleAxis", "Tumble Axis", Value::Enum(0), popup(&["Free", "None", "X", "Y", "Z", "XY", "XZ", "YZ"])),
                 p("physics/randomness", "Randomness", num(0.1), slider(0.0, 1.0, 0.0, 1.0, 3)),
                 p("physics/viscosity", "Viscosity", num(0.1), slider(0.0, 1.0, 0.0, 1.0, 3)),
-                p("physics/massVariance", "Mass Variance", num(30.0), pct()),
+                p("physics/massVariance", "Mass Variance", num(0.3), pct()),
                 p("physics/gravity", "Gravity", num(3.0), slider(0.0, 100.0, 0.0, 10.0, 2)),
                 p("physics/gravityDirection", "Gravity Direction", num(180.0), ParamUi::Angle),
                 p("physics/gravityInclination", "Gravity Inclination", num(0.0), slider(-90.0, 90.0, -90.0, 90.0, 1)),
-                p("gradient/shatterThreshold", "Shatter Threshold", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("gradient/shatterThreshold", "Shatter Threshold", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("gradient/gradientLayer", "Gradient Layer", Value::Layer(None), ParamUi::Layer),
                 p("gradient/invertGradient", "Invert Gradient", Value::Bool(false), ParamUi::Checkbox),
                 p("textures/color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
@@ -2638,12 +2638,12 @@ mod tests {
         assert!(sum_diff_region(&broke, &src, 20..32) > 5.0, "black group moved");
         // Gradient: a black gradient layer with threshold 50 % keeps everything together.
         let black = Scene { camera: None, light: None, layer: Some(Image::filled(32, 32, [0.0, 0.0, 0.0, 1.0])) };
-        let g = with(&[("gradient/gradientLayer", Value::Layer(Some(1))), ("gradient/shatterThreshold", num(50.0))], 1.0, Some(&black));
+        let g = with(&[("gradient/gradientLayer", Value::Layer(Some(1))), ("gradient/shatterThreshold", num(0.5))], 1.0, Some(&black));
         assert!(max_diff(&g, &src) < 0.05);
         let gi = with(
             &[
                 ("gradient/gradientLayer", Value::Layer(Some(1))),
-                ("gradient/shatterThreshold", num(50.0)),
+                ("gradient/shatterThreshold", num(0.5)),
                 ("gradient/invertGradient", Value::Bool(true)),
             ],
             1.0,

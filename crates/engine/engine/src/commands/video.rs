@@ -367,7 +367,7 @@ impl Frame<'_> {
             let mut fx = kition_motion_effects::instantiate(spec, &mut build::Ids(&mut self.project.next_id), spec.name, [0., 0.]);
             for (key, value) in [
                 ("color", Kv::Color(color(shadow))),
-                ("opacity", Kv::Scalar(100.)),
+                ("opacity", Kv::Scalar(1.0)),
                 ("distance", Kv::Scalar(size * 0.08)),
                 ("softness", Kv::Scalar(0.)),
             ] {

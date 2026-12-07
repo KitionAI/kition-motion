@@ -8,14 +8,14 @@ use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, layer_rect, lerp, premul, smoothstep, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Color Correction", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 fn bipolar() -> ParamUi {
@@ -73,8 +73,8 @@ fn change_color(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let ds = (ctx.params.f("saturationTransform") / 100.0) as f32;
     let k = ctx.params.color("colorToChange");
     let key = [k[0], k[1], k[2]];
-    let tol = (ctx.params.f("matchingTolerance") / 100.0) as f32;
-    let soft = (ctx.params.f("matchingSoftness") / 100.0) as f32;
+    let tol = ctx.params.f("matchingTolerance") as f32;
+    let soft = ctx.params.f("matchingSoftness") as f32;
     let using = ctx.params.e("matchColors");
     let invert = ctx.params.b("invertColorCorrectionMask");
     if !view_mask && dh == 0.0 && dl == 0.0 && ds == 0.0 {
@@ -165,8 +165,8 @@ fn color_neutralizer(ctx: &EffectCtx, mut b: Buf) -> Buf {
             [v[0] - u[0], v[1] - u[1], v[2] - u[2]]
         })
         .collect();
-    let pin = (ctx.params.f("pinning") / 100.0) as f32;
-    let orig = (ctx.params.f("blendWOriginal") / 100.0) as f32;
+    let pin = ctx.params.f("pinning") as f32;
+    let orig = ctx.params.f("blendWOriginal") as f32;
     let contrast = (ctx.params.f("contrast") / 100.0) as f32;
     let darks = (ctx.params.f("darks") / 100.0) as f32;
     let brights = (ctx.params.f("brights") / 100.0) as f32;
@@ -376,7 +376,7 @@ impl HslKey {
         let pr = ctx.params;
         let k = |id: &str| pr.f(&format!("hslSecondary/key/{id}")) as f32;
         let on = |id: &str| pr.get(&format!("hslSecondary/key/{id}")).is_none_or(|v| v.as_bool());
-        let band = |lo: &str, hi: &str, soft: &str| (k(lo) / 100.0, k(hi) / 100.0, k(soft) / 100.0);
+        let band = |lo: &str, hi: &str, soft: &str| (k(lo), k(hi), k(soft));
         HslKey {
             hue: on("hueEnabled").then(|| (k("hueCenter"), k("hueRange"), k("hueSoftness"))),
             sat: on("saturationEnabled").then(|| band("saturationLow", "saturationHigh", "saturationSoftness")),
@@ -447,11 +447,11 @@ fn color_grade(ctx: &EffectCtx, mut b: Buf) -> Buf {
         (pr.f("basicCorrection/tone/whites") / 100.0) as f32,
         (pr.f("basicCorrection/tone/blacks") / 100.0) as f32,
     );
-    let sat = (pr.f("basicCorrection/saturation") / 100.0) as f32;
-    let intensity = (pr.f("creative/lookIntensity") / 100.0) as f32;
-    let faded = (pr.f("creative/adjustments/fadedFilm") / 100.0) as f32;
+    let sat = pr.f("basicCorrection/saturation") as f32;
+    let intensity = pr.f("creative/lookIntensity") as f32;
+    let faded = pr.f("creative/adjustments/fadedFilm") as f32;
     let vib = (pr.f("creative/adjustments/vibrance") / 100.0) as f32;
-    let csat = (pr.f("creative/adjustments/creativeSaturation") / 100.0) as f32;
+    let csat = pr.f("creative/adjustments/creativeSaturation") as f32;
     let st = tint_offset(pr.color("creative/adjustments/shadowTint"));
     let ht = tint_offset(pr.color("creative/adjustments/highlightTint"));
     let tbal = (pr.f("creative/adjustments/tintBalance") / 100.0) as f32;
@@ -473,9 +473,9 @@ fn color_grade(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let wm = tint_offset(pr.color("colorWheels/midtonesWheel"));
     let wh_ = tint_offset(pr.color("colorWheels/highlightsWheel"));
     let vig = pr.f("vignette/vignetteAmount") as f32;
-    let vmid = (pr.f("vignette/vignetteMidpoint") / 100.0) as f32;
+    let vmid = pr.f("vignette/vignetteMidpoint") as f32;
     let vround = (pr.f("vignette/vignetteRoundness") / 100.0) as f32;
-    let vfeather = (pr.f("vignette/vignetteFeather") / 100.0) as f32;
+    let vfeather = pr.f("vignette/vignetteFeather") as f32;
     let sharpen = (pr.f("creative/adjustments/sharpen") / 100.0) as f32;
     // HSL Secondary.
     let sec = |id: &str, d: f64| pr.get(&format!("hslSecondary/{id}")).map(Value::as_f64).unwrap_or(d) as f32;
@@ -616,7 +616,7 @@ fn color_grade(ctx: &EffectCtx, mut b: Buf) -> Buf {
             let (h, s, l) = rgb_to_hsl(c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0), c[2].clamp(0.0, 1.0));
             key.weight(h, s, l)
         });
-        let denoise = sec("refine/denoise", 0.0) / 100.0;
+        let denoise = sec("refine/denoise", 0.0);
         if denoise > 0.0 {
             // Smooth speckle, then restore the matte's edge contrast.
             let s = (denoise * 3.0) as f64 * b.scale;
@@ -624,7 +624,7 @@ fn color_grade(ctx: &EffectCtx, mut b: Buf) -> Buf {
             let k = 1.0 + denoise * 2.0;
             m.data.iter_mut().for_each(|v| *v = ((*v - 0.5) * k + 0.5).clamp(0.0, 1.0));
         }
-        let blur = sec("refine/blur", 0.0) / 100.0;
+        let blur = sec("refine/blur", 0.0);
         if blur > 0.0 {
             let s = (blur * 10.0) as f64 * b.scale;
             m = gauss_plane(&m, s, s);
@@ -719,14 +719,14 @@ pub fn specs() -> Vec<EffectSpec> {
         p("basicCorrection/tone/blacks", "Blacks", num(0.0), bipolar()),
         p("basicCorrection/tone/hdrWhite", "HDR White", num(100.0), slider(100.0, 10000.0, 100.0, 4000.0, 0)),
         p("basicCorrection/tone/hdrSpecular", "HDR Specular", num(0.0), bipolar()),
-        p("basicCorrection/saturation", "Saturation", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
+        p("basicCorrection/saturation", "Saturation", num(1.0), ratio(0.0, 2.0, 0.0, 2.0, 1)),
         p("creative/look", "Look", Value::Enum(0), popup(&COLOR_LOOKS)),
         p("creative/lookFile", "Look File", Value::File(None), crate::file_ui(&["cube"])),
-        p("creative/lookIntensity", "Intensity", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
+        p("creative/lookIntensity", "Intensity", num(1.0), ratio(0.0, 2.0, 0.0, 2.0, 1)),
         p("creative/adjustments/fadedFilm", "Faded Film", num(0.0), pct()),
         p("creative/adjustments/sharpen", "Sharpen", num(0.0), bipolar()),
         p("creative/adjustments/vibrance", "Vibrance", num(0.0), bipolar()),
-        p("creative/adjustments/creativeSaturation", "Saturation", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
+        p("creative/adjustments/creativeSaturation", "Saturation", num(1.0), ratio(0.0, 2.0, 0.0, 2.0, 1)),
         p("creative/adjustments/shadowTint", "Shadow Tint", grey(), ParamUi::Color),
         p("creative/adjustments/highlightTint", "Highlight Tint", grey(), ParamUi::Color),
         p("creative/adjustments/tintBalance", "Tint Balance", num(0.0), bipolar()),
@@ -775,11 +775,11 @@ pub fn specs() -> Vec<EffectSpec> {
         p("hslSecondary/key/hueSoftness", "Hue Softness", num(0.0), slider(0.0, 180.0, 0.0, 90.0, 1)),
         p("hslSecondary/key/saturationEnabled", "S", Value::Bool(true), ParamUi::Checkbox),
         p("hslSecondary/key/saturationLow", "Saturation Low", num(0.0), pct()),
-        p("hslSecondary/key/saturationHigh", "Saturation High", num(100.0), pct()),
+        p("hslSecondary/key/saturationHigh", "Saturation High", num(1.0), pct()),
         p("hslSecondary/key/saturationSoftness", "Saturation Softness", num(0.0), pct()),
         p("hslSecondary/key/lightnessEnabled", "L", Value::Bool(true), ParamUi::Checkbox),
         p("hslSecondary/key/lightnessLow", "Lightness Low", num(0.0), pct()),
-        p("hslSecondary/key/lightnessHigh", "Lightness High", num(100.0), pct()),
+        p("hslSecondary/key/lightnessHigh", "Lightness High", num(1.0), pct()),
         p("hslSecondary/key/lightnessSoftness", "Lightness Softness", num(0.0), pct()),
         p("hslSecondary/key/showMask", "Show Mask", Value::Bool(false), ParamUi::Checkbox),
         p("hslSecondary/key/maskStyle", "Mask Style", Value::Enum(0), popup(&HSL_MASK_STYLES)),
@@ -793,9 +793,9 @@ pub fn specs() -> Vec<EffectSpec> {
         p("hslSecondary/correction/sharpen", "Sharpen", num(0.0), bipolar()),
         p("hslSecondary/correction/saturation", "Saturation", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
         p("vignette/vignetteAmount", "Amount", num(0.0), slider(-5.0, 5.0, -5.0, 5.0, 2)),
-        p("vignette/vignetteMidpoint", "Midpoint", num(50.0), pct()),
+        p("vignette/vignetteMidpoint", "Midpoint", num(0.5), pct()),
         p("vignette/vignetteRoundness", "Roundness", num(0.0), bipolar()),
-        p("vignette/vignetteFeather", "Feather", num(50.0), pct()),
+        p("vignette/vignetteFeather", "Feather", num(0.5), pct()),
     ]);
     vec![
         spec(
@@ -807,7 +807,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("lightnessTransform", "Lightness Transform", num(0.0), bipolar()),
                 p("saturationTransform", "Saturation Transform", num(0.0), bipolar()),
                 p("colorToChange", "Color To Change", col(0.8, 0.2, 0.2), ParamUi::Color),
-                p("matchingTolerance", "Matching Tolerance", num(15.0), pct()),
+                p("matchingTolerance", "Matching Tolerance", num(0.15), pct()),
                 p("matchingSoftness", "Matching Softness", num(0.0), pct()),
                 p("matchColors", "Match Colors", Value::Enum(1), popup(&["Using RGB", "Using Hue", "Using Chroma"])),
                 p("invertColorCorrectionMask", "Invert Color Correction Mask", Value::Bool(false), ParamUi::Checkbox),
@@ -1019,8 +1019,8 @@ mod tests {
         assert_eq!([m.get(0, 0)[0], m.get(1, 0)[0], m.get(2, 0)[0]], [0.0, 1.0, 1.0]);
         // Lightness band keys only the bright grey; Blur softens the matte across pixels.
         let vals = [
-            ("hslSecondary/key/lightnessLow", num(40.0)),
-            ("hslSecondary/key/lightnessHigh", num(60.0)),
+            ("hslSecondary/key/lightnessLow", num(0.4)),
+            ("hslSecondary/key/lightnessHigh", num(0.6)),
             ("hslSecondary/key/showMask", Value::Bool(true)),
             ("hslSecondary/key/maskStyle", Value::Enum(2)),
         ];
@@ -1034,7 +1034,7 @@ mod tests {
         vals.extend([
             ("hslSecondary/key/showMask", Value::Bool(true)),
             ("hslSecondary/key/maskStyle", Value::Enum(2)),
-            ("hslSecondary/refine/blur", num(50.0)),
+            ("hslSecondary/refine/blur", num(0.5)),
         ]);
         let m = run("ec.color.grade", &vals, wide);
         let v = m.get(16, 0)[0];

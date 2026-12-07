@@ -19,7 +19,7 @@ use kition_motion_raster::{AuxChannels, Image, Px, gaussian_blur};
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, hash1, premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "3D Channel", params, render, gpu: false, float: true }
@@ -209,10 +209,10 @@ fn fog_3d(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pr = ctx.params;
     let fc = pr.color("fogColor");
     let (start, end) = (pr.f("fogStartDepth") as f32, pr.f("fogEndDepth") as f32);
-    let opacity = (pr.f("fogOpacity") / 100.0) as f32;
-    let density = (pr.f("scatteringDensity") / 100.0) as f32;
+    let opacity = pr.f("fogOpacity") as f32;
+    let density = pr.f("scatteringDensity") as f32;
     let foggy_bg = pr.b("foggyBackground");
-    let contrib = (pr.f("layerContribution") / 100.0) as f32;
+    let contrib = pr.f("layerContribution") as f32;
     let grad = if contrib > 0.0 { ctx.layer_param("gradientLayer", true).map(|o| crate::util::fit_layer(ctx, &b, &o, true)) } else { None };
     let idx = index_map(&b, &a);
     let zp = plane_of(&b, &idx, z, BACKGROUND_DEPTH);
@@ -529,11 +529,11 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("fogColor", "Fog Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("fogStartDepth", "Fog Start Depth", num(0.0), slider(-1.0e6, 1.0e6, 0.0, 10000.0, 2)),
                 p("fogEndDepth", "Fog End Depth", num(3000.0), slider(-1.0e6, 1.0e6, 0.0, 10000.0, 2)),
-                p("fogOpacity", "Fog Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("scatteringDensity", "Scattering Density", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("fogOpacity", "Fog Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("scatteringDensity", "Scattering Density", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("foggyBackground", "Foggy Background", Value::Bool(true), ParamUi::Checkbox),
                 p("gradientLayer", "Gradient Layer", Value::Layer(None), ParamUi::Layer),
-                p("layerContribution", "Layer Contribution", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("layerContribution", "Layer Contribution", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             fog_3d,
         ),

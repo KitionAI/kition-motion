@@ -16,7 +16,7 @@ use rayon::prelude::*;
 use crate::util::{
     Plane, dist_to_poly, gauss_plane, layer_or_self, pick, point_in_poly, poly_length, poly_point_at, premul, remap, src_at, unpremul,
 };
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Distort", params, render, gpu: false, float: true }
@@ -117,7 +117,7 @@ fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 fn cc_blobbylize(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let soft = ctx.params.f("softness").max(0.0) * b.scale;
-    let cut = (ctx.params.f("cutAway") / 100.0).clamp(0.0, 0.99) as f32;
+    let cut = ctx.params.f("cutAway").clamp(0.0, 0.99) as f32;
     let blob = layer_or_self(ctx, &b, "blobLayer", true, false);
     let prop = src_at(ctx.params.e("property"));
     let raw = Plane::from_image(&blob, |px| {
@@ -135,7 +135,7 @@ fn cc_blobbylize(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let diffuse = ctx.params.f("diffuse") / 100.0;
     let specular = ctx.params.f("specular") / 100.0;
     let rough = ctx.params.f("roughness").clamp(0.001, 1.0);
-    let metal = (ctx.params.f("metal") / 100.0) as f32;
+    let metal = ctx.params.f("metal") as f32;
     let shininess = (1.0 / rough).min(500.0);
     let depth = (soft * 0.5).max(1.0);
     let src = b.img.clone();
@@ -200,7 +200,7 @@ fn cc_power_pin(ctx: &EffectCtx, mut b: Buf) -> Buf {
         let p = b.to_px(c);
         vec2(p.0, p.1)
     });
-    let persp = (ctx.params.f("perspective") / 100.0).clamp(0.0, 1.0);
+    let persp = ctx.params.f("perspective").clamp(0.0, 1.0);
     let fwd = Mat3::square_to_quad(q);
     let Some(inv) = fwd.inverse() else { return b };
     let src = b.img.clone();
@@ -438,7 +438,7 @@ pub struct SmearSetup {
 /// `None` when Smear leaves the buffer as it is (a mask missing, Percent 0).
 pub fn smear_setup(ctx: &EffectCtx, b: &Buf) -> Option<SmearSetup> {
     let (Some((src_m, _)), Some((bound, _))) = (mask_px(ctx, b, "sourceMask"), mask_px(ctx, b, "boundaryMask")) else { return None };
-    let pct = ctx.params.f("percent") / 100.0;
+    let pct = ctx.params.f("percent");
     let off = ctx.params.v2("maskOffset");
     let (ox, oy) = (off[0] * b.scale, off[1] * b.scale);
     let rot = ctx.params.f("maskRotation").to_radians();
@@ -541,7 +541,7 @@ pub struct ReshapeSetup {
 /// `None` when Reshape leaves the buffer as it is (a mask missing, Percent 0).
 pub fn reshape_setup(ctx: &EffectCtx, b: &Buf) -> Option<ReshapeSetup> {
     let (Some((sm, sc)), Some((dm, dc))) = (mask_px(ctx, b, "sourceMask"), mask_px(ctx, b, "destinationMask")) else { return None };
-    let pct = ctx.params.f("percent") / 100.0;
+    let pct = ctx.params.f("percent");
     if pct == 0.0 {
         return None;
     }
@@ -820,8 +820,8 @@ fn upscale(ctx: &EffectCtx, mut b: Buf) -> Buf {
     if (k - 1.0).abs() < 1e-9 {
         return b;
     }
-    let detail = (ctx.params.f("detail") / 100.0) as f32;
-    let noise = ctx.params.f("reduceNoise") / 100.0;
+    let detail = ctx.params.f("detail") as f32;
+    let noise = ctx.params.f("reduceNoise");
     let src = if noise > 0.0 { kition_motion_raster::gaussian_blur(&b.img, noise * 1.5, noise * 1.5, true) } else { b.img.clone() };
     let lc = [ctx.layer_size[0] * 0.5, ctx.layer_size[1] * 0.5];
     // Alpha: Bilinear (index 0) resamples the alpha channel bilinearly, Bicubic like the colour.
@@ -878,7 +878,7 @@ fn upscale(ctx: &EffectCtx, mut b: Buf) -> Buf {
 // ---------------------------------------------------------------- registry
 
 pub fn specs() -> Vec<EffectSpec> {
-    let pct = || slider(0.0, 100.0, 0.0, 100.0, 1);
+    let pct = || ratio(0.0, 1.0, 0.0, 1.0, 1);
     vec![
         spec(
             "ec.distort.ccbender",
@@ -910,7 +910,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("diffuse", "Diffuse", num(70.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
                 p("specular", "Specular", num(40.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
                 p("roughness", "Roughness", num(0.05), slider(0.001, 0.5, 0.001, 0.5, 3)),
-                p("metal", "Metal", num(100.0), pct()),
+                p("metal", "Metal", num(1.0), pct()),
             ],
             cc_blobbylize,
         ),
@@ -922,7 +922,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("topRight", "Top Right", pt(1.0, 0.0), ParamUi::Point),
                 p("bottomLeft", "Bottom Left", pt(0.0, 1.0), ParamUi::Point),
                 p("bottomRight", "Bottom Right", pt(1.0, 1.0), ParamUi::Point),
-                p("perspective", "Perspective", num(100.0), pct()),
+                p("perspective", "Perspective", num(1.0), pct()),
                 p("unstretch", "Unstretch", Value::Bool(false), ParamUi::Checkbox),
                 p("expandTop", "Top", num(0.0), slider(-100.0, 1000.0, 0.0, 100.0, 1)),
                 p("expandLeft", "Left", num(0.0), slider(-100.0, 1000.0, 0.0, 100.0, 1)),
@@ -995,7 +995,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("maskOffset", "Mask Offset", pt(0.0, 0.0), ParamUi::Point),
                 p("maskRotation", "Mask Rotation", num(0.0), ParamUi::Angle),
                 p("maskScale", "Mask Scale", num(100.0), slider(1.0, 1000.0, 1.0, 400.0, 1)),
-                p("percent", "Percent", num(100.0), pct()),
+                p("percent", "Percent", num(1.0), pct()),
                 p("elasticity", "Elasticity", Value::Enum(3), popup(&ELASTICITY)),
                 p("interpolation", "Interpolation Method", Value::Enum(1), popup(&["Discrete", "Linear", "Smooth"])),
             ],
@@ -1008,7 +1008,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("sourceMask", "Source Mask", Value::Enum(0), popup(&MASK_CHOICES)),
                 p("destinationMask", "Destination Mask", Value::Enum(0), popup(&MASK_CHOICES)),
                 p("boundaryMask", "Boundary Mask", Value::Enum(0), popup(&MASK_CHOICES)),
-                p("percent", "Percent", num(100.0), pct()),
+                p("percent", "Percent", num(1.0), pct()),
                 p("elasticity", "Elasticity", Value::Enum(0), popup(&ELASTICITY)),
                 p("interpolation", "Interpolation Method", Value::Enum(1), popup(&["Discrete", "Linear", "Smooth"])),
                 // Correspondence points: "source,destination" outline fractions (0..1) per point.
@@ -1044,7 +1044,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("scale", "Scale", num(100.0), slider(100.0, 1000.0, 100.0, 400.0, 1)),
                 p("reduceNoise", "Reduce Noise", num(0.0), pct()),
-                p("detail", "Detail", num(20.0), pct()),
+                p("detail", "Detail", num(0.2), pct()),
                 p("alpha", "Alpha", Value::Enum(1), popup(&["Bilinear", "Bicubic"])),
             ],
             upscale,
@@ -1123,7 +1123,7 @@ mod tests {
         let cases: &[(&str, Vec<(&str, Value)>)] = &[
             ("ec.distort.ccbender", vec![("amount", num(40.0)), ("style", Value::Enum(3))]),
             ("ec.distort.ccblobbylize", vec![]),
-            ("ec.distort.ccpowerpin", vec![("topLeft", pt(5.0, 3.0)), ("perspective", num(40.0))]),
+            ("ec.distort.ccpowerpin", vec![("topLeft", pt(5.0, 3.0)), ("perspective", num(0.4))]),
             ("ec.distort.ccripplepulse", vec![("pulseLevel", num(80.0))]),
             ("ec.distort.ccslant", vec![("slant", num(30.0)), ("stretching", Value::Bool(true))]),
             ("ec.distort.ccsmear", vec![]),

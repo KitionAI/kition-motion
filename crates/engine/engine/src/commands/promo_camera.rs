@@ -99,7 +99,7 @@ fn depth_fx(ids: &mut Ids, fx: &mut PropGroup, size: [f64; 2], blur: f64, desatu
         add(ids, fx, "ec.blur.gaussian", "Depth Blur", &[("blurriness", KV::Scalar(blur * 2.0))])?;
     }
     if desaturate > 0.0 {
-        add(ids, fx, "ec.color.huesaturation", "Depth Desaturate", &[("saturation", KV::Scalar(-desaturate * 100.0))])?;
+        add(ids, fx, "ec.color.huesaturation", "Depth Desaturate", &[("saturation", KV::Scalar(-desaturate))])?;
     }
     Ok(())
 }

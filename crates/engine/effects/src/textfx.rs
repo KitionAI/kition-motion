@@ -15,14 +15,14 @@ use rayon::prelude::*;
 
 use crate::generate3::{Seg, mask_px, poly_segs, raster_segs};
 use crate::util::{Plane, gauss_plane, hash1, poly_length, poly_point_at};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, category: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category, params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 // ---------------------------------------------------------------- stroke font
@@ -510,7 +510,7 @@ fn timecode_plan(ctx: &EffectCtx, b: &Buf) -> TextPlan {
     let size = (pr.f("textSize") * b.scale).max(0.5);
     let pos = b.to_px(pr.v2("textPosition"));
     let wdt = line_width(&text, size, 0.0, false);
-    let op = (pr.f("opacity") / 100.0) as f32;
+    let op = pr.f("opacity") as f32;
     let boxed = pr.b("showBox").then(|| {
         let bc = pr.color("boxColor");
         let pad = size * 0.25;
@@ -539,7 +539,7 @@ fn basic_text_pass(ctx: &EffectCtx, b: &Buf) -> TextPass {
     let pr = ctx.params;
     let size = (pr.f("size") * b.scale).max(0.5);
     let tracking = pr.f("tracking") * b.scale;
-    let lead = size * pr.f("lineSpacing") / 100.0 * 1.2;
+    let lead = size * pr.f("lineSpacing") * 1.2;
     let pos = b.to_px(pr.v2("position"));
     let align = pr.e("alignment");
     let lines: Vec<&str> = pr.s("text").split(['\n', '\r']).collect();
@@ -631,8 +631,8 @@ fn path_text_passes(ctx: &EffectCtx, b: &Buf) -> Vec<TextPass> {
     let rot = g("character/orientation", "characterRotation").as_f64().to_radians();
     let shear = pr.f("character/orientation/characterShear").to_radians().tan();
     let hshear = pr.f("character/horizontalShear").to_radians().tan();
-    let sx = pr.get("character/horizontalScale").map(Value::as_f64).unwrap_or(100.0) / 100.0;
-    let sy = pr.get("character/verticalScale").map(Value::as_f64).unwrap_or(100.0) / 100.0;
+    let sx = pr.get("character/horizontalScale").map(Value::as_f64).unwrap_or(1.0);
+    let sy = pr.get("character/verticalScale").map(Value::as_f64).unwrap_or(1.0);
     // Kerning: "index:value …" — the gap after character `index` (0-based) in 1/1000 em.
     let kerning: Vec<(usize, f64)> = pr
         .s("character/kerning")
@@ -650,7 +650,7 @@ fn path_text_passes(ctx: &EffectCtx, b: &Buf) -> Vec<TextPass> {
     let frame = (ctx.time * ctx.fps()).floor() as i64 as u32;
     let rnd = |i: usize, k: u32| hash1(i as u32, k.wrapping_add(frame.wrapping_mul(7919)), 0x7e17) as f64 * 2.0 - 1.0;
     // Fade Time: characters fade in over this share of the visible characters.
-    let fade = pr.f("advanced/fadeTime").clamp(0.0, 100.0) / 100.0 * n_all.max(1) as f64;
+    let fade = pr.f("advanced/fadeTime").clamp(0.0, 1.0) * n_all.max(1) as f64;
     let char_alpha = |i: usize| -> f32 {
         if fade <= 0.0 { if (i as f64) < visible.floor() { 1.0 } else { 0.0 } } else { ((visible - i as f64) / fade).clamp(0.0, 1.0) as f32 }
     };
@@ -839,7 +839,7 @@ pub fn bolt_plan(ctx: &EffectCtx, b: &Buf) -> BoltPlan {
     let seed = (pr.f("randomSeed") as i64 as u32) ^ ctx.seed ^ if rerun { (frame as i64 as u32).wrapping_mul(2_654_435_761) } else { 0 };
     let phase = if rerun { 0.0 } else { ctx.time * speed * 0.25 };
     let pd = (pr.f("pullDirection") - 90.0).to_radians();
-    let pf = pr.f("pullForce") / 100.0;
+    let pf = pr.f("pullForce");
     let width = (pr.f("width") * sc).max(0.2);
     let wvar = pr.f("widthVariation").clamp(0.0, 1.0);
     let core = pr.f("coreWidth").clamp(0.0, 1.0);
@@ -964,7 +964,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("textColor", "Text Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 check("showBox", "Show Box", true),
                 p("boxColor", "Box Color", col(0.0, 0.0, 0.0), ParamUi::Color),
-                p("opacity", "Opacity", num(100.0), pct()),
+                p("opacity", "Opacity", num(1.0), pct()),
                 check("renderOnOriginal", "Composite on Original", true),
             ],
             timecode_fx,
@@ -983,7 +983,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("fillAndStroke/strokeWidth", "Stroke Width", num(2.0), slider(0.0, 50.0, 0.0, 50.0, 1)),
                 p("size", "Size", num(36.0), size()),
                 p("tracking", "Tracking", num(0.0), slider(-100.0, 100.0, -20.0, 50.0, 1)),
-                p("lineSpacing", "Line Spacing", num(100.0), slider(0.0, 1000.0, 0.0, 300.0, 1)),
+                p("lineSpacing", "Line Spacing", num(1.0), ratio(0.0, 10.0, 0.0, 3.0, 1)),
                 check("compositeOnOriginal", "Composite On Original", true),
             ],
             basic_text,
@@ -1012,15 +1012,15 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("character/orientation/characterRotation", "Character Rotation", num(0.0), ang()),
                 p("character/orientation/characterShear", "Character Shear", num(0.0), slider(-70.0, 70.0, -70.0, 70.0, 1)),
                 p("character/horizontalShear", "Horizontal Shear", num(0.0), slider(-70.0, 70.0, -70.0, 70.0, 1)),
-                p("character/horizontalScale", "Horizontal Scale", num(100.0), slider(1.0, 1000.0, 10.0, 400.0, 1)),
-                p("character/verticalScale", "Vertical Scale", num(100.0), slider(1.0, 1000.0, 10.0, 400.0, 1)),
+                p("character/horizontalScale", "Horizontal Scale", num(1.0), ratio(0.01, 10.0, 0.1, 4.0, 1)),
+                p("character/verticalScale", "Vertical Scale", num(1.0), ratio(0.01, 10.0, 0.1, 4.0, 1)),
                 p("paragraph/alignment", "Alignment", Value::Enum(0), popup(&["Left", "Right", "Center", "Force"])),
                 p("paragraph/leftMargin", "Left Margin", num(0.0), slider(-10000.0, 10000.0, -500.0, 500.0, 1)),
                 p("paragraph/rightMargin", "Right Margin", num(0.0), slider(-10000.0, 10000.0, -500.0, 500.0, 1)),
                 p("paragraph/lineSpacing", "Line Spacing", num(43.0), slider(-1000.0, 1000.0, 0.0, 200.0, 1)),
                 p("paragraph/baselineShift", "Baseline Shift", num(0.0), slider(-1000.0, 1000.0, -100.0, 100.0, 1)),
                 p("advanced/visibleCharacters", "Visible Characters", num(1024.0), slider(0.0, 1024.0, 0.0, 1024.0, 0)),
-                p("advanced/fadeTime", "Fade Time", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("advanced/fadeTime", "Fade Time", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("advanced/jitterSettings/baselineJitterMax", "Baseline Jitter Max", num(0.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
                 p("advanced/jitterSettings/kerningJitterMax", "Kerning Jitter Max", num(0.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
                 p("advanced/jitterSettings/rotationJitterMax", "Rotation Jitter Max", num(0.0), slider(0.0, 360.0, 0.0, 360.0, 1)),
@@ -1054,7 +1054,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("coreWidth", "Core Width", num(0.4), slider(0.0, 1.0, 0.0, 1.0, 3)),
                 p("outsideColor", "Outside Color", col(0.36, 0.25, 0.9), ParamUi::Color),
                 p("insideColor", "Inside Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("pullForce", "Pull Force", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
+                p("pullForce", "Pull Force", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
                 p("pullDirection", "Pull Direction", num(0.0), ang()),
                 p("randomSeed", "Random Seed", num(1.0), slider(0.0, 10000.0, 0.0, 100.0, 0)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&["Normal", "Add", "Screen"])),
@@ -1224,14 +1224,14 @@ mod tests {
         // Kerning after the first character pushes the second one along.
         assert!(right_edge(&with(&[("character/kerning", Value::Str("0:500".into()))], 0.0)) >= right_edge(&base) + 8);
         // Horizontal Scale widens, shear changes the shapes.
-        assert!(right_edge(&with(&[("character/horizontalScale", num(200.0))], 0.0)) > right_edge(&base) + 5);
+        assert!(right_edge(&with(&[("character/horizontalScale", num(2.0))], 0.0)) > right_edge(&base) + 5);
         assert_ne!(with(&[("character/horizontalShear", num(30.0))], 0.0), base);
         // A second line sits Line Spacing below the first.
         let two = with(&[("text", Value::Str("AB\rCD".into())), ("paragraph/lineSpacing", num(30.0))], 0.0);
         let ink_rows = |i: &Image, y0: i64, y1: i64| (y0..y1).flat_map(|y| (0..160).map(move |x| (x, y))).map(|(x, y)| i.get(x, y)[3]).sum::<f32>();
         assert!(ink_rows(&two, 52, 72) > 5.0 && ink_rows(&base, 52, 72) < 0.5);
         // Fade Time: the character being revealed is partly transparent.
-        let fading = with(&[("advanced/visibleCharacters", num(1.5)), ("advanced/fadeTime", num(50.0))], 0.0);
+        let fading = with(&[("advanced/visibleCharacters", num(1.5)), ("advanced/fadeTime", num(0.5))], 0.0);
         let total = |i: &Image| i.data.iter().map(|p| p[3]).sum::<f32>();
         let (one, both) = (with(&[("advanced/visibleCharacters", num(1.0))], 0.0), with(&[("advanced/visibleCharacters", num(2.0))], 0.0));
         assert!(total(&fading) > total(&one) + 1.0 && total(&fading) < total(&both) - 1.0, "{} {} {}", total(&one), total(&fading), total(&both));

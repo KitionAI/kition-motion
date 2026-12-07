@@ -38,7 +38,7 @@ fn source_movie() -> Vec<u8> {
             let cell = 10. + 6. * i as f64;
             doc.execute(
                 "effect.apply",
-                json!({"layers": [layer], "effect": "ec.generate.checkerboard", "params": {"width": cell, "height": cell, "color": {"rgb": "#ffe6c8"}, "opacity": 55, "blendingMode": "normal"}}),
+                json!({"layers": [layer], "effect": "ec.generate.checkerboard", "params": {"width": cell, "height": cell, "color": {"rgb": "#ffe6c8"}, "opacity": 0.55, "blendingMode": "normal"}}),
             )
             .unwrap();
         }

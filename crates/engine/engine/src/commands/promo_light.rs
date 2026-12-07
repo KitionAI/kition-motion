@@ -164,7 +164,7 @@ fn spotlight(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let mut c = effect(&mut ids, &fx, "ec.generate.circle", hole, size)?;
             set(&mut c, "blendingMode", KV::Enum(19));
-            set(&mut c, "opacity", KV::Scalar(op * 100.0));
+            set(&mut c, "opacity", KV::Scalar(op));
             expr(&mut c, "center", center.clone());
             expr(&mut c, "radius", radius_expr.clone());
             fx.children.push(c.into());

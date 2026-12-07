@@ -6,7 +6,7 @@ use kition_motion_project::ParamUi;
 use kition_motion_raster::Px;
 use rayon::prelude::*;
 
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 /// Checkerboard / Grid "Size From" options.
 pub(crate) const SIZE_FROM: [&str; 3] = ["Corner Point", "Width Slider", "Width & Height Sliders"];
@@ -30,7 +30,7 @@ fn gradient_ramp(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let c0 = ctx.params.color("startColor");
     let c1 = ctx.params.color("endColor");
     let radial = ctx.params.e("shape") == 1;
-    let blend = ctx.params.f("blend") as f32 / 100.0;
+    let blend = ctx.params.f("blend") as f32;
     let scatter = ctx.params.f("scatter") as f32 / 512.0;
     let (dx, dy) = (e.0 - s.0, e.1 - s.1);
     let len2 = (dx * dx + dy * dy).max(1e-9);
@@ -115,8 +115,8 @@ fn four_color(ctx: &EffectCtx, mut b: Buf) -> Buf {
         .map(|i| (b.to_px(ctx.params.v2(&format!("positionsColors/point{i}"))), ctx.params.color(&format!("positionsColors/color{i}"))))
         .collect();
     let blend = ctx.params.f("blend").max(1.0);
-    let jitter = (ctx.params.f("jitter") / 100.0).clamp(0.0, 1.0) as f32;
-    let op = ctx.params.f("opacity") as f32 / 100.0;
+    let jitter = ctx.params.f("jitter").clamp(0.0, 1.0) as f32;
+    let op = ctx.params.f("opacity") as f32;
     let mode = ctx.params.e("blendingMode");
     let seed = ctx.seed;
     b.img.rows_mut().for_each(|(y, row)| {
@@ -164,7 +164,7 @@ fn checkerboard(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let fw = (ctx.params.f("feather/featherWidth") * b.scale).max(1.0);
     let fh = (ctx.params.f("feather/featherHeight") * b.scale).max(1.0);
     let c = ctx.params.color("color");
-    let op = ctx.params.f("opacity") as f32 / 100.0;
+    let op = ctx.params.f("opacity") as f32;
     let mode = ctx.params.e("blendingMode");
     // Signed distance (in feather units) to the nearest cell edge, positive in even cells.
     let axis = |p: f64, size: f64, f: f64| -> f64 {
@@ -193,7 +193,7 @@ fn grid(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let fh = (ctx.params.f("feather/featherHeight") * b.scale).max(1.0);
     let invert = ctx.params.b("invertGrid");
     let c = ctx.params.color("color");
-    let op = ctx.params.f("opacity") as f32 / 100.0;
+    let op = ctx.params.f("opacity") as f32;
     let mode = ctx.params.e("blendingMode");
     b.img.rows_mut().for_each(|(y, row)| {
         for (x, px) in row.iter_mut().enumerate() {
@@ -240,7 +240,7 @@ fn circle(ctx: &EffectCtx, mut b: Buf) -> Buf {
     };
     let (f_out, f_in) = (f_out.max(0.5), f_in.max(0.5));
     let color = ctx.params.color("color");
-    let op = ctx.params.f("opacity") as f32 / 100.0;
+    let op = ctx.params.f("opacity") as f32;
     let invert = ctx.params.b("invert");
     let mode = ctx.params.e("blendingMode");
     b.img.rows_mut().for_each(|(y, row)| {
@@ -309,7 +309,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("endColor", "End Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("shape", "Ramp Shape", Value::Enum(0), popup(&["Linear Ramp", "Radial Ramp"])),
                 p("scatter", "Ramp Scatter", num(0.0), slider(0.0, 512.0, 0.0, 512.0, 1)),
-                p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             gradient_ramp,
         ),
@@ -327,8 +327,8 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("positionsColors/point4", "Point 4", pt(0.9, 0.9), ParamUi::Point),
                 p("positionsColors/color4", "Color 4", col(0.0, 0.0, 1.0), ParamUi::Color),
                 p("blend", "Blend", num(100.0), slider(1.0, 1000.0, 1.0, 1000.0, 1)),
-                p("jitter", "Jitter", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("jitter", "Jitter", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&GEN_BLEND_MODES[..18])),
             ],
             four_color,
@@ -346,7 +346,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("feather/featherWidth", "Width", num(0.0), slider(0.0, 1000.0, 0.0, 50.0, 1)),
                 p("feather/featherHeight", "Height", num(0.0), slider(0.0, 1000.0, 0.0, 50.0, 1)),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&GEN_BLEND_MODES)),
             ],
             checkerboard,
@@ -366,7 +366,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("feather/featherHeight", "Height", num(0.0), slider(0.0, 1000.0, 0.0, 50.0, 1)),
                 p("invertGrid", "Invert Grid", Value::Bool(false), ParamUi::Checkbox),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&GEN_BLEND_MODES)),
             ],
             grid,
@@ -385,7 +385,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("feather/featherInner", "Feather Inner Edge", num(0.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
                 p("invert", "Invert Circle", Value::Bool(false), ParamUi::Checkbox),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&GEN_BLEND_MODES)),
             ],
             circle,
@@ -479,7 +479,7 @@ mod generator_tests {
             })
             .collect();
         let mut half = pts.clone();
-        half.push(("opacity", num(50.0)));
+        half.push(("opacity", num(0.5)));
         // None: the gradient alone at half opacity.
         let o = run_fx("ec.generate.fourcolor", &half, red(), 0.0, EffectEnv::default());
         assert!((o.img.get(16, 16)[3] - 0.5).abs() < 1e-3);

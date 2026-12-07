@@ -6,7 +6,7 @@ use kition_motion_project::ParamUi;
 use kition_motion_raster::{Image, gaussian_blur, hash_noise};
 use rayon::prelude::*;
 
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, category: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category, params, render, gpu: false, float: true }
@@ -26,7 +26,7 @@ fn dims_xy(dim: u32) -> (f64, f64) {
 }
 
 fn gaussian(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let s = blur_sigma(ctx.params.f("blurriness")) * b.scale;
+    let s = blur_sigmactx.params.f("blurriness") * b.scale;
     if s <= 0.0 {
         return b;
     }
@@ -95,7 +95,7 @@ fn sharpen(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn unsharp(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let a = ctx.params.f("amount") as f32 / 100.0;
+    let a = ctx.params.f("amount") as f32;
     b.img = unsharp_core(&b.img, a, (ctx.params.f("radius") * b.scale).max(0.1), ctx.params.f("threshold") as f32);
     b
 }
@@ -155,7 +155,7 @@ fn glow_map(s: &str) -> Vec<Option<crate::Curve>> {
 }
 
 fn glow(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let thr = ctx.params.f("threshold") as f32 / 100.0;
+    let thr = ctx.params.f("threshold") as f32;
     let radius = ctx.params.f("radius") * b.scale;
     let intensity = ctx.params.f("intensity") as f32;
     let alpha_based = ctx.params.e("based") == 0;
@@ -165,7 +165,7 @@ fn glow(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let looping = ctx.params.e("colorLooping");
     let loops = ctx.params.f("colorLoops") as f32;
     let phase = (ctx.params.f("colorPhase") / 360.0) as f32;
-    let mid = ctx.params.f("abMidpoint") as f32 / 100.0;
+    let mid = ctx.params.f("abMidpoint") as f32;
     let ca = ctx.params.color("colorA");
     let cb = ctx.params.color("colorB");
     let (kx, ky) = dims_xy(ctx.params.e("glowDimensions"));
@@ -227,7 +227,7 @@ fn glow(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 fn drop_shadow(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let color = ctx.params.color("color");
-    let opacity = ctx.params.f("opacity") as f32 / 100.0;
+    let opacity = ctx.params.f("opacity") as f32;
     let dir = ctx.params.f("direction").to_radians();
     let dist = ctx.params.f("distance") * b.scale;
     let soft = ctx.params.f("softness") * b.scale;
@@ -329,7 +329,7 @@ fn invert_color(ch: u32, s: [f32; 3]) -> [f32; 3] {
 
 fn invert(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let ch = ctx.params.e("channel");
-    let blend = 1.0 - ctx.params.f("blend") as f32 / 100.0;
+    let blend = 1.0 - ctx.params.f("blend") as f32;
     b.img.data.par_iter_mut().for_each(|px| {
         let a = px[3];
         if ch == INVERT_ALPHA {
@@ -414,7 +414,7 @@ fn threshold(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 fn find_edges(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let inv = ctx.params.b("invert");
-    let blend = ctx.params.f("blend") as f32 / 100.0;
+    let blend = ctx.params.f("blend") as f32;
     let src = b.img.clone();
     b.img.rows_mut().for_each(|(y, row)| {
         for (x, px) in row.iter_mut().enumerate() {
@@ -441,8 +441,8 @@ fn blend_with(orig: [f32; 4], fx: [f32; 4], k: f32) -> [f32; 4] {
 fn emboss(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let ang = ctx.params.f("direction").to_radians();
     let relief = ctx.params.f("relief") * b.scale;
-    let contrast = ctx.params.f("contrast") as f32 / 100.0;
-    let blend = ctx.params.f("blend") as f32 / 100.0;
+    let contrast = ctx.params.f("contrast") as f32;
+    let blend = ctx.params.f("blend") as f32;
     let (dx, dy) = (ang.cos() * relief, -ang.sin() * relief);
     let src = b.img.clone();
     b.img.rows_mut().for_each(|(y, row)| {
@@ -459,7 +459,7 @@ fn emboss(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn noise(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let amt = ctx.params.f("amount") as f32 / 100.0;
+    let amt = ctx.params.f("amount") as f32;
     let color = ctx.params.b("color");
     // Old saves lack the switch: clipping was always on.
     let clip = ctx.params.get("clip").is_none_or(|v| v.as_bool());
@@ -494,7 +494,7 @@ fn noise(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn linear_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let done = ctx.params.f("completion") / 100.0;
+    let done = ctx.params.f("completion");
     let ang = ctx.params.f("angle").to_radians();
     let feather = (ctx.params.f("feather") * b.scale).max(0.001);
     let (w, h) = (b.img.width as f64, b.img.height as f64);
@@ -517,11 +517,11 @@ fn linear_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn radial_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let done = ctx.params.f("completion") / 100.0;
+    let done = ctx.params.f("completion");
     let start = ctx.params.f("startAngle");
     let c = b.to_px(ctx.params.v2("center"));
     let dir = ctx.params.e("wipe");
-    let feather = (ctx.params.f("feather")).max(0.01);
+    let feather = ctx.params.f("feather").max(0.01);
     b.img.rows_mut().for_each(|(y, row)| {
         for (x, px) in row.iter_mut().enumerate() {
             let a = ((x as f64 + 0.5 - c.0).atan2(-(y as f64 + 0.5 - c.1)).to_degrees() - start).rem_euclid(360.0);
@@ -541,7 +541,7 @@ fn radial_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn venetian(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let done = ctx.params.f("completion") / 100.0;
+    let done = ctx.params.f("completion");
     let ang = ctx.params.f("direction").to_radians();
     let width = (ctx.params.f("width") * b.scale).max(1.0);
     let feather = (ctx.params.f("feather") * b.scale).max(0.001);
@@ -619,7 +619,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Unsharp Mask",
             "Blur & Sharpen",
             vec![
-                p("amount", "Amount", num(50.0), slider(0.0, 500.0, 0.0, 500.0, 0)),
+                p("amount", "Amount", num(0.5), ratio(0.0, 5.0, 0.0, 5.0, 0)),
                 p("radius", "Radius", num(1.0), slider(0.1, 500.0, 0.1, 50.0, 1)),
                 p("threshold", "Threshold", num(0.0), slider(0.0, 255.0, 0.0, 255.0, 0)),
             ],
@@ -631,7 +631,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Stylize",
             vec![
                 p("based", "Glow Based On", Value::Enum(1), popup(&["Alpha Channel", "Color Channels"])),
-                p("threshold", "Glow Threshold", num(60.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("threshold", "Glow Threshold", num(0.6), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("radius", "Glow Radius", num(10.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
                 p("intensity", "Glow Intensity", num(1.0), slider(0.0, 255.0, 0.0, 4.0, 1)),
                 p("operation", "Composite Original", Value::Enum(0), popup(&["On Top", "Behind", "None"])),
@@ -642,7 +642,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("colorLooping", "Color Looping", Value::Enum(2), popup(&["Sawtooth A>B", "Sawtooth B>A", "Triangle A>B>A", "Triangle B>A>B"])),
                 p("colorLoops", "Color Loops", num(1.0), slider(1.0, 127.0, 1.0, 10.0, 1)),
                 p("colorPhase", "Color Phase", num(0.0), ParamUi::Angle),
-                p("abMidpoint", "A & B Midpoint", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("abMidpoint", "A & B Midpoint", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("colorA", "Color A", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("colorB", "Color B", col(0.0, 0.0, 0.0), ParamUi::Color),
                 p("glowDimensions", "Glow Dimensions", Value::Enum(0), dims()),
@@ -668,7 +668,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Stylize",
             vec![
                 p("invert", "Invert", Value::Bool(false), ParamUi::Checkbox),
-                p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             ],
             find_edges,
         ),
@@ -679,8 +679,8 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("direction", "Direction", num(45.0), ParamUi::Angle),
                 p("relief", "Relief", num(1.5), slider(0.0, 10.0, 0.0, 10.0, 2)),
-                p("contrast", "Contrast", num(100.0), slider(0.0, 500.0, 0.0, 500.0, 0)),
-                p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("contrast", "Contrast", num(1.0), ratio(0.0, 5.0, 0.0, 5.0, 0)),
+                p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             ],
             emboss,
         ),
@@ -690,7 +690,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Perspective",
             vec![
                 p("color", "Shadow Color", col(0.0, 0.0, 0.0), ParamUi::Color),
-                p("opacity", "Opacity", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("opacity", "Opacity", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("direction", "Direction", num(135.0), ParamUi::Angle),
                 p("distance", "Distance", num(5.0), slider(0.0, 32000.0, 0.0, 120.0, 1)),
                 p("softness", "Softness", num(0.0), slider(0.0, 1000.0, 0.0, 250.0, 1)),
@@ -704,7 +704,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Channel",
             vec![
                 p("channel", "Channel", Value::Enum(0), popup(&INVERT_CHANNELS)),
-                p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             ],
             invert,
         ),
@@ -713,7 +713,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Noise",
             "Noise & Grain",
             vec![
-                p("amount", "Amount of Noise", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("amount", "Amount of Noise", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("color", "Use Color Noise", Value::Bool(true), ParamUi::Checkbox),
                 p("clip", "Clip Result Values", Value::Bool(true), ParamUi::Checkbox),
             ],
@@ -724,7 +724,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Linear Wipe",
             "Transition",
             vec![
-                p("completion", "Transition Completion", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("completion", "Transition Completion", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("angle", "Wipe Angle", num(90.0), ParamUi::Angle),
                 p("feather", "Feather", num(0.0), slider(0.0, 32000.0, 0.0, 500.0, 1)),
             ],
@@ -735,7 +735,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Radial Wipe",
             "Transition",
             vec![
-                p("completion", "Transition Completion", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("completion", "Transition Completion", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("startAngle", "Start Angle", num(0.0), ParamUi::Angle),
                 p("center", "Wipe Center", Value::Vec2([0.5, 0.5]), ParamUi::Point),
                 p("wipe", "Wipe", Value::Enum(0), popup(&["Clockwise", "Counterclockwise", "Both"])),
@@ -748,7 +748,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Venetian Blinds",
             "Transition",
             vec![
-                p("completion", "Transition Completion", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("completion", "Transition Completion", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("direction", "Direction", num(90.0), ParamUi::Angle),
                 p("width", "Width", num(30.0), slider(2.0, 1000.0, 2.0, 200.0, 0)),
                 p("feather", "Feather", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),

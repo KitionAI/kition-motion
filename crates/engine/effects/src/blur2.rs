@@ -9,7 +9,7 @@ use kition_motion_raster::{Image, Px, gaussian_blur};
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Blur & Sharpen", params, render, gpu: false, float: true }
@@ -73,7 +73,7 @@ fn bilateral(ctx: &EffectCtx, mut b: Buf) -> Buf {
     if r < 0.5 {
         return b;
     }
-    let range = ctx.params.f("threshold") as f32 / 100.0;
+    let range = ctx.params.f("threshold") as f32;
     b.img = edge_preserving(&b.img, r, range, false);
     if !ctx.params.b("colorize") {
         b.img.map_straight(|c| {
@@ -106,7 +106,7 @@ fn sobel(img: &Image) -> Plane {
 
 fn smart_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let r = ctx.params.f("radius") * b.scale;
-    let thr = ctx.params.f("threshold") as f32 / 100.0;
+    let thr = ctx.params.f("threshold") as f32;
     let mode = ctx.params.e("mode");
     let blurred = if r >= 0.5 { edge_preserving(&b.img, r, thr, true) } else { b.img.clone() };
     if mode == 0 {
@@ -282,7 +282,7 @@ fn iris_spans(r: f64, sides: u32, rotation_deg: f64, roundness: f64) -> Vec<(i64
 pub fn camera_lens_spans(ctx: &EffectCtx, r: f64) -> (Vec<(i64, i64, i64)>, f64) {
     let shape = ctx.params.e("irisProperties/irisShape");
     let sides = if shape >= 8 { 0 } else { shape + 3 };
-    let roundness = ctx.params.f("irisProperties/irisRoundness").clamp(0.0, 100.0) / 100.0;
+    let roundness = ctx.params.f("irisProperties/irisRoundness").clamp(0.0, 1.0);
     // Aspect Ratio stretches the iris horizontally (> 1) or squeezes it (< 1).
     let aspect = ctx.params.f("irisProperties/irisAspectRatio");
     let mut spans = iris_spans(r, sides, ctx.params.f("irisProperties/irisRotation"), roundness);
@@ -308,7 +308,7 @@ fn camera_lens_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
     }
     let shape = ctx.params.e("irisProperties/irisShape");
     let sides = if shape >= 8 { 0 } else { shape + 3 };
-    let roundness = ctx.params.f("irisProperties/irisRoundness").clamp(0.0, 100.0) / 100.0;
+    let roundness = ctx.params.f("irisProperties/irisRoundness").clamp(0.0, 1.0);
     // Aspect Ratio stretches the iris horizontally (> 1) or squeezes it (< 1).
     let aspect = ctx.params.f("irisProperties/irisAspectRatio");
     let reach = r * aspect.max(1.0);
@@ -324,8 +324,8 @@ fn camera_lens_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
     // Highlights: boost bright pixels before the blur so they bloom into bokeh shapes; Saturation
     // keeps their colour (100) or pushes the added energy towards white (0).
     let thr = ctx.params.f("highlight/specularThreshold") as f32 / 255.0;
-    let boost = 1.0 + ctx.params.f("highlight/specularBrightness").max(0.0) as f32 / 100.0 * 4.0;
-    let sat = (ctx.params.f("highlight/highlightSaturation") / 100.0).clamp(0.0, 1.0) as f32;
+    let boost = 1.0 + ctx.params.f("highlight/specularBrightness").max(0.0) as f32 * 4.0;
+    let sat = ctx.params.f("highlight/highlightSaturation").clamp(0.0, 1.0) as f32;
     let mut src = b.img.clone();
     if linear {
         src.data.par_iter_mut().for_each(to_lin);
@@ -510,7 +510,7 @@ fn camera_lens_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
 // CC Radial Fast Blur
 
 fn radial_fast_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let s = (ctx.params.f("amount") / 100.0).clamp(0.0, 1.0) * 0.5;
+    let s = ctx.params.f("amount").clamp(0.0, 1.0) * 0.5;
     if s <= 0.0 {
         return b;
     }
@@ -653,7 +653,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Bilateral Blur",
             vec![
                 p("radius", "Radius", num(5.0), slider(0.0, 200.0, 0.0, 50.0, 1)),
-                p("threshold", "Threshold", num(10.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("threshold", "Threshold", num(0.1), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("colorize", "Colorize", Value::Bool(true), ParamUi::Checkbox),
             ],
             bilateral,
@@ -663,7 +663,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Smart Blur",
             vec![
                 p("radius", "Radius", num(3.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
-                p("threshold", "Threshold", num(25.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("threshold", "Threshold", num(0.25), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("mode", "Mode", Value::Enum(0), popup(&["Normal", "Edge Only", "Overlay Edge"])),
             ],
             smart_blur,
@@ -703,7 +703,7 @@ pub fn specs() -> Vec<EffectSpec> {
                     Value::Enum(3),
                     popup(&["Triangle", "Square", "Pentagon", "Hexagon", "Heptagon", "Octagon", "Nonagon", "Decagon", "Circle"]),
                 ),
-                p("irisProperties/irisRoundness", "Roundness", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("irisProperties/irisRoundness", "Roundness", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("irisProperties/irisAspectRatio", "Aspect Ratio", num(1.0), slider(0.01, 100.0, 0.25, 4.0, 2)),
                 p("irisProperties/irisRotation", "Rotation", num(0.0), ParamUi::Angle),
                 p("irisProperties/diffractionFringe", "Diffraction Fringe", num(0.0), slider(0.0, 500.0, 0.0, 500.0, 1)),
@@ -712,9 +712,9 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("blurMap/placement", "Placement", Value::Enum(1), popup(&["Center", "Stretch"])),
                 p("blurMap/blurFocalDistance", "Blur Focal Distance", num(0.0), slider(0.0, 255.0, 0.0, 255.0, 0)),
                 p("blurMap/invertBlurMap", "Invert Blur Map", Value::Bool(false), ParamUi::Checkbox),
-                p("highlight/specularBrightness", "Gain", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("highlight/specularBrightness", "Gain", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("highlight/specularThreshold", "Threshold", num(255.0), slider(0.0, 255.0, 0.0, 255.0, 0)),
-                p("highlight/highlightSaturation", "Saturation", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("highlight/highlightSaturation", "Saturation", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("repeatEdge", "Repeat Edge Pixels", Value::Bool(false), ParamUi::Checkbox),
                 p("useLinear", "Use Linear Working Space", Value::Bool(false), ParamUi::Checkbox),
             ],
@@ -725,7 +725,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "CC Radial Fast Blur",
             vec![
                 p("center", "Center", Value::Vec2([0.5, 0.5]), ParamUi::Point),
-                p("amount", "Amount", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("amount", "Amount", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("zoom", "Zoom", Value::Enum(0), popup(&["Standard", "Brightest", "Darkest"])),
             ],
             radial_fast_blur,
@@ -854,12 +854,12 @@ mod tests {
         let over = |s: f64| {
             [
                 ("blurRadius", num(3.0)),
-                ("highlight/specularBrightness", num(100.0)),
+                ("highlight/specularBrightness", num(1.0)),
                 ("highlight/specularThreshold", num(0.0)),
                 ("highlight/highlightSaturation", num(s)),
             ]
         };
-        let keep = run("ec.blur.cameralens", &img, &over(100.0));
+        let keep = run("ec.blur.cameralens", &img, &over(1.0));
         let white = run("ec.blur.cameralens", &img, &over(0.0));
         let c = |b: &Buf| b.img.get(10 + b.offset[0] as i64, 10 + b.offset[1] as i64);
         // Same red energy, more green with Saturation 0.

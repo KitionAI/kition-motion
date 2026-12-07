@@ -43,18 +43,18 @@ pub(crate) struct FxMap {
 /// The effects Lottie players implement.
 const EFFECTS: &[FxMap] = &[
     FxMap { id: "ec.blur.gaussian", ty: 29, params: &[("blurriness", 0, 1.0, 0.0), ("dimensions", 7, 1.0, 0.0), ("repeatEdge", 4, 1.0, 0.0)] },
-    FxMap { id: "ec.color.tint", ty: 20, params: &[("black", 2, 1.0, 0.0), ("white", 2, 1.0, 0.0), ("amount", 0, 1.0, 0.0)] },
+    FxMap { id: "ec.color.tint", ty: 20, params: &[("black", 2, 1.0, 0.0), ("white", 2, 1.0, 0.0), ("amount", 0, 100.0, 0.0)] },
     FxMap {
         id: "ec.color.tritone",
         ty: 23,
-        params: &[("highlights", 2, 1.0, 0.0), ("midtones", 2, 1.0, 0.0), ("shadows", 2, 1.0, 0.0), ("blend", 0, 1.0, 0.0)],
+        params: &[("highlights", 2, 1.0, 0.0), ("midtones", 2, 1.0, 0.0), ("shadows", 2, 1.0, 0.0), ("blend", 0, 100.0, 0.0)],
     },
     FxMap {
         id: "ec.perspective.dropshadow",
         ty: 25,
         params: &[
             ("color", 2, 1.0, 0.0),
-            ("opacity", 0, 2.55, 0.0),
+            ("opacity", 0, 255.0, 0.0),
             ("direction", 1, 1.0, 0.0),
             ("distance", 0, 1.0, 0.0),
             ("softness", 0, 1.0, 0.0),
@@ -71,7 +71,7 @@ const EFFECTS: &[FxMap] = &[
             ("invert", 4, 1.0, 0.0),
             ("", 0, 1.0, 0.0),
             ("", 0, 1.0, 0.0),
-            ("opacity", 0, 0.01, 0.0),
+            ("opacity", 0, 1.0, 0.0),
         ],
     },
     FxMap { id: "ec.control.slider", ty: 5, params: &[("slider", 0, 1.0, 0.0)] },

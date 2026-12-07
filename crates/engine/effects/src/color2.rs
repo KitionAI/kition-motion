@@ -9,14 +9,14 @@ use kition_motion_raster::Image;
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, lerp3, premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Color Correction", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(-100.0, 100.0, -100.0, 100.0, 1)
+    ratio(-1.0, 1.0, -1.0, 1.0, 1)
 }
 
 /// Map straight colour + alpha of every pixel (row-parallel).
@@ -333,7 +333,7 @@ fn stretch(v: f32, lo: f32, hi: f32) -> f32 {
 
 /// 0 = Auto Levels (per channel), 1 = Auto Contrast (shared), 2 = Auto Color (per channel + neutral mids).
 fn auto_correct(ctx: &EffectCtx, mut b: Buf, kind: u32) -> Buf {
-    let blend = (ctx.params.f("blend") / 100.0).clamp(0.0, 1.0) as f32;
+    let blend = ctx.params.f("blend").clamp(0.0, 1.0) as f32;
     let (ranges, gam) = auto_correct_settings(ctx, &b.img, kind);
     map_ca(&mut b.img, |c, a| {
         let o = [0, 1, 2].map(|k| stretch(c[k], ranges[k].0, ranges[k].1).powf(gam[k]));
@@ -345,8 +345,8 @@ fn auto_correct(ctx: &EffectCtx, mut b: Buf, kind: u32) -> Buf {
 /// What Auto Levels (`kind` 0), Auto Contrast (1) and Auto Color (2) measure on `img`: each
 /// channel's input range (low, high) and gamma. (The GPU effects apply them.)
 pub fn auto_correct_settings(ctx: &EffectCtx, img: &Image, kind: u32) -> ([(f32, f32); 3], [f32; 3]) {
-    let black = ctx.params.f("blackClip").clamp(0.0, 49.0) / 100.0;
-    let white = ctx.params.f("whiteClip").clamp(0.0, 49.0) / 100.0;
+    let black = ctx.params.f("blackClip").clamp(0.0, 0.49);
+    let white = ctx.params.f("whiteClip").clamp(0.0, 0.49);
     let h = smoothed_histograms(ctx, img);
     let ranges: [(f32, f32); 3] = if kind == 1 {
         let mut combined = vec![0.0; BINS];
@@ -427,7 +427,7 @@ pub fn equalize_tables(img: &Image, style: u32) -> Vec<Vec<f32>> {
 }
 
 fn equalize(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let amt = (ctx.params.f("amount") / 100.0).clamp(0.0, 1.0) as f32;
+    let amt = ctx.params.f("amount").clamp(0.0, 1.0) as f32;
     if amt <= 0.0 {
         return b;
     }
@@ -458,7 +458,7 @@ fn equalize(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 /// Shadow/Highlight's shadow and highlight amounts for `img` (Auto Amounts measures them).
 pub fn shadow_highlight_amounts(ctx: &EffectCtx, img: &Image) -> (f32, f32) {
-    let (mut s_amt, mut h_amt) = (ctx.params.f("shadowAmount") as f32 / 100.0, ctx.params.f("highlightAmount") as f32 / 100.0);
+    let (mut s_amt, mut h_amt) = (ctx.params.f("shadowAmount") as f32, ctx.params.f("highlightAmount") as f32);
     if ctx.params.b("autoAmounts") {
         // Temporal Smoothing / Scene Detect average the analysis over neighbouring frames.
         let mean = if ctx.params.f("temporalSmoothing") > 0.0 { hist_mean(&smoothed_histograms(ctx, img)[3]) } else { hist_mean(&histograms(img)[3]) }
@@ -478,15 +478,15 @@ pub fn luma_clip_points(img: &Image, black: f64, white: f64) -> (f32, f32) {
 fn shadow_highlight(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let (s_amt, h_amt) = shadow_highlight_amounts(ctx, &b.img);
     let luma = Plane::luma(&b.img);
-    let (bc, wc) = (ctx.params.f("moreOptions/blackClip").clamp(0.0, 49.0) / 100.0, ctx.params.f("moreOptions/whiteClip").clamp(0.0, 49.0) / 100.0);
+    let (bc, wc) = (ctx.params.f("moreOptions/blackClip").clamp(0.0, 0.49), ctx.params.f("moreOptions/whiteClip").clamp(0.0, 0.49));
     let clip0 = (bc > 0.0 || wc > 0.0).then(|| luma_clip_points(&b.img, bc, wc));
-    let s_tw = (ctx.params.f("moreOptions/shadowTonalWidth") as f32 / 100.0).max(0.01);
-    let h_tw = (ctx.params.f("moreOptions/highlightTonalWidth") as f32 / 100.0).max(0.01);
+    let s_tw = (ctx.params.f("moreOptions/shadowTonalWidth") as f32).max(0.01);
+    let h_tw = (ctx.params.f("moreOptions/highlightTonalWidth") as f32).max(0.01);
     let s_r = ctx.params.f("moreOptions/shadowRadius").max(0.0) * b.scale / 2.0;
     let h_r = ctx.params.f("moreOptions/highlightRadius").max(0.0) * b.scale / 2.0;
-    let cc = ctx.params.f("moreOptions/colorCorrection") as f32 / 100.0;
-    let mc = ctx.params.f("moreOptions/midtoneContrast") as f32 / 100.0;
-    let blend = (ctx.params.f("blend") / 100.0).clamp(0.0, 1.0) as f32;
+    let cc = ctx.params.f("moreOptions/colorCorrection") as f32;
+    let mc = ctx.params.f("moreOptions/midtoneContrast") as f32;
+    let blend = ctx.params.f("blend").clamp(0.0, 1.0) as f32;
     let base_s = gauss_plane(&luma, s_r, s_r);
     let base_h = if (h_r - s_r).abs() < 1e-9 { base_s.clone() } else { gauss_plane(&luma, h_r, h_r) };
     b.img.data.par_iter_mut().enumerate().for_each(|(i, px)| {
@@ -575,7 +575,7 @@ fn sc_weights(c: [f32; 3]) -> [f32; 9] {
 }
 
 fn selective_color(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let adj: [[f32; 4]; 9] = std::array::from_fn(|r| SC_IDS[r].map(|id| ctx.params.f(&sc_param_id(r, id)) as f32 / 100.0));
+    let adj: [[f32; 4]; 9] = std::array::from_fn(|r| SC_IDS[r].map(|id| ctx.params.f(&sc_param_id(r, id)) as f32));
     if adj.iter().all(|r| r.iter().all(|v| *v == 0.0)) {
         return b;
     }
@@ -605,8 +605,8 @@ fn selective_color(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 fn color_balance_hls(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let dh = (ctx.params.f("hue") / 360.0) as f32;
-    let dl = (ctx.params.f("lightness") / 100.0) as f32;
-    let ds = (ctx.params.f("saturation") / 100.0) as f32;
+    let dl = ctx.params.f("lightness") as f32;
+    let ds = ctx.params.f("saturation") as f32;
     if dh == 0.0 && dl == 0.0 && ds == 0.0 {
         return b;
     }
@@ -725,7 +725,7 @@ fn sample_color(img: &Image, how: u32, clip: f64) -> ([f32; 3], f32) {
 /// `None` when the own pixels are needed but not given.
 pub fn color_link_sample(ctx: &EffectCtx, img: Option<&Image>) -> Option<([f32; 3], f32)> {
     let how = ctx.params.e("sampleSource");
-    let clip = ctx.params.f("clip") / 100.0;
+    let clip = ctx.params.f("clip");
     Some(match ctx.layer_param("sourceLayer", false) {
         Some(lp) => sample_color(&lp.buf.img, how, clip),
         None => sample_color(img?, how, clip),
@@ -740,7 +740,7 @@ pub fn color_link_mode(ctx: &EffectCtx) -> BlendMode {
 fn color_link(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let how = ctx.params.e("sampleSource");
     let Some((c, sa)) = color_link_sample(ctx, Some(&b.img)) else { return b };
-    let op = (ctx.params.f("opacity") / 100.0).clamp(0.0, 1.0) as f32;
+    let op = ctx.params.f("opacity").clamp(0.0, 1.0) as f32;
     let stencil = ctx.params.b("stencilOriginalAlpha");
     if how >= 6 {
         // Alpha samples set the layer's alpha (blending modes don't apply).
@@ -840,7 +840,7 @@ fn cc_toner(ctx: &EffectCtx, mut b: Buf) -> Buf {
         2 => vec![g("shadows"), g("darktones"), g("midtones"), g("brights"), g("highlights")],
         _ => vec![g("shadows"), g("midtones"), g("highlights")],
     };
-    let blend = (ctx.params.f("blend") / 100.0).clamp(0.0, 1.0) as f32;
+    let blend = ctx.params.f("blend").clamp(0.0, 1.0) as f32;
     let n = stops.len() - 1;
     b.img.map_straight(|c| {
         let t = luminance(c[0], c[1], c[2]).clamp(0.0, 1.0) * n as f32;
@@ -949,9 +949,9 @@ pub fn specs() -> Vec<EffectSpec> {
         let mut v = vec![
             p("temporalSmoothing", "Temporal Smoothing (seconds)", num(0.0), slider(0.0, 4.0, 0.0, 4.0, 2)),
             p("sceneDetect", "Scene Detect", Value::Bool(false), ParamUi::Checkbox),
-            p("blackClip", "Black Clip", num(0.1), slider(0.0, 49.0, 0.0, 10.0, 2)),
-            p("whiteClip", "White Clip", num(0.1), slider(0.0, 49.0, 0.0, 10.0, 2)),
-            p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+            p("blackClip", "Black Clip", num(0.001), ratio(0.0, 0.49, 0.0, 0.1, 2)),
+            p("whiteClip", "White Clip", num(0.001), ratio(0.0, 0.49, 0.0, 0.1, 2)),
+            p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
         ];
         if extra {
             v.insert(4, p("snapNeutralMidtones", "Snap Neutral Midtones", Value::Bool(true), ParamUi::Checkbox));
@@ -991,7 +991,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Equalize",
             vec![
                 p("style", "Equalize", Value::Enum(0), popup(&["RGB", "Brightness", "Image Editor Style"])),
-                p("amount", "Amount to Equalize", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("amount", "Amount to Equalize", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             equalize,
         ),
@@ -1000,19 +1000,19 @@ pub fn specs() -> Vec<EffectSpec> {
             "Shadow/Highlight",
             vec![
                 p("autoAmounts", "Auto Amounts", Value::Bool(true), ParamUi::Checkbox),
-                p("shadowAmount", "Shadow Amount", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
-                p("highlightAmount", "Highlight Amount", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("shadowAmount", "Shadow Amount", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 0)),
+                p("highlightAmount", "Highlight Amount", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("temporalSmoothing", "Temporal Smoothing (seconds)", num(0.0), slider(0.0, 4.0, 0.0, 4.0, 2)),
                 p("sceneDetect", "Scene Detect", Value::Bool(false), ParamUi::Checkbox),
-                p("moreOptions/shadowTonalWidth", "Shadow Tonal Width", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("moreOptions/shadowTonalWidth", "Shadow Tonal Width", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("moreOptions/shadowRadius", "Shadow Radius", num(30.0), slider(0.0, 2500.0, 0.0, 100.0, 0)),
-                p("moreOptions/highlightTonalWidth", "Highlight Tonal Width", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("moreOptions/highlightTonalWidth", "Highlight Tonal Width", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("moreOptions/highlightRadius", "Highlight Radius", num(30.0), slider(0.0, 2500.0, 0.0, 100.0, 0)),
-                p("moreOptions/colorCorrection", "Color Correction", num(20.0), slider(-100.0, 100.0, -100.0, 100.0, 0)),
+                p("moreOptions/colorCorrection", "Color Correction", num(0.2), ratio(-1.0, 1.0, -1.0, 1.0, 0)),
                 p("moreOptions/midtoneContrast", "Midtone Contrast", num(0.0), pct()),
-                p("moreOptions/blackClip", "Black Clip", num(0.01), slider(0.0, 49.0, 0.0, 10.0, 2)),
-                p("moreOptions/whiteClip", "White Clip", num(0.01), slider(0.0, 49.0, 0.0, 10.0, 2)),
-                p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("moreOptions/blackClip", "Black Clip", num(0.0001), ratio(0.0, 0.49, 0.0, 0.1, 2)),
+                p("moreOptions/whiteClip", "White Clip", num(0.0001), ratio(0.0, 0.49, 0.0, 0.1, 2)),
+                p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             shadow_highlight,
         ),
@@ -1035,9 +1035,9 @@ pub fn specs() -> Vec<EffectSpec> {
                 // A chosen source layer is sampled without its masks and effects.
                 p("sourceLayerSource", "Source Layer Source", Value::Enum(0), ParamUi::hidden_popup(&crate::LAYER_SOURCE_OPTIONS)),
                 p("sampleSource", "Sample", Value::Enum(0), popup(&LINK_SAMPLES)),
-                p("clip", "Clip", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("clip", "Clip", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("stencilOriginalAlpha", "Stencil Original Alpha", Value::Bool(true), ParamUi::Checkbox),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&LINK_MODES.map(|m| m.0))),
             ],
             color_link,
@@ -1067,7 +1067,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("midtones", "Midtones", col(0.55, 0.43, 0.28), ParamUi::Color),
                 p("darktones", "Darktones", col(0.26, 0.18, 0.1), ParamUi::Color),
                 p("shadows", "Shadows", col(0.0, 0.0, 0.0), ParamUi::Color),
-                p("blend", "Blend w. Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("blend", "Blend w. Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             cc_toner,
         ),
@@ -1216,10 +1216,10 @@ mod tests {
         let img = ramp();
         assert_eq!(run("ec.color.selectivecolor", &img, &[]), img);
         let red = Image::filled(2, 2, [1.0, 0.1, 0.1, 1.0]);
-        let out = run("ec.color.selectivecolor", &red, &[("details/reds/redsCyan", num(100.0)), ("method", Value::Enum(1))]);
+        let out = run("ec.color.selectivecolor", &red, &[("details/reds/redsCyan", num(1.0)), ("method", Value::Enum(1))]);
         assert!(out.data[0][0] < 0.3, "{:?}", out.data[0]);
         let blue = Image::filled(2, 2, [0.1, 0.1, 1.0, 1.0]);
-        assert_eq!(run("ec.color.selectivecolor", &blue, &[("details/reds/redsCyan", num(100.0))]), blue);
+        assert_eq!(run("ec.color.selectivecolor", &blue, &[("details/reds/redsCyan", num(1.0))]), blue);
     }
 
     #[test]
@@ -1316,7 +1316,7 @@ mod tests {
         let med = run("ec.color.colorlink", &img, &[("sampleSource", Value::Enum(1))]);
         assert!((med.data[0][0] - 0.2).abs() < 1e-5);
         // Brightest with 20 % clip skips the brightest pixel.
-        let br = run("ec.color.colorlink", &img, &[("sampleSource", Value::Enum(2)), ("clip", num(20.0))]);
+        let br = run("ec.color.colorlink", &img, &[("sampleSource", Value::Enum(2)), ("clip", num(0.2))]);
         assert!((br.data[0][0] - 0.3).abs() < 1e-5);
         // Min Alpha of a half-transparent source layer sets the alpha.
         let host = ImgHost(Image::filled(2, 2, [0.25, 0.25, 0.25, 0.5]));
@@ -1346,13 +1346,13 @@ mod tests {
     #[test]
     fn shadow_highlight_clip_keeps_the_tonal_range() {
         let img = ramp();
-        let lift = [("autoAmounts", Value::Bool(false)), ("shadowAmount", num(80.0))];
+        let lift = [("autoAmounts", Value::Bool(false)), ("shadowAmount", num(0.8))];
         let unclipped = run(
             "ec.color.shadowhighlight",
             &img,
             &[lift[0].clone(), lift[1].clone(), ("moreOptions/blackClip", num(0.0)), ("moreOptions/whiteClip", num(0.0))],
         );
-        let clipped = run("ec.color.shadowhighlight", &img, &[lift[0].clone(), lift[1].clone(), ("moreOptions/blackClip", num(1.0))]);
+        let clipped = run("ec.color.shadowhighlight", &img, &[lift[0].clone(), lift[1].clone(), ("moreOptions/blackClip", num(0.01))]);
         let min = |im: &Image| im.data.iter().filter(|p| p[3] > 0.99).map(|p| luminance(p[0], p[1], p[2])).fold(f32::MAX, f32::min);
         assert!(min(&clipped) < min(&unclipped));
     }

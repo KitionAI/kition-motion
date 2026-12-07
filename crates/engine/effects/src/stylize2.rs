@@ -9,14 +9,14 @@ use rayon::prelude::*;
 
 use crate::noise::fbm;
 use crate::util::{Plane, gauss_plane, guided_filter, hash1, join, layer_rect, lerp3, lerp4, morph_frac, premul, smoothstep, split, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Stylize", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 // ---- Cartoon ----
@@ -37,13 +37,13 @@ fn sobel(pl: &Plane) -> Plane {
 fn cartoon(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let render = ctx.params.e("render");
     let r = (ctx.params.f("detailRadius") * b.scale).round().max(0.0) as usize;
-    let thr = ctx.params.f("detailThreshold") as f32 / 100.0;
+    let thr = ctx.params.f("detailThreshold") as f32;
     let steps = ctx.params.f("fill/shadingSteps").max(1.0) as f32;
-    let smooth = ctx.params.f("fill/shadingSmoothness") as f32 / 100.0;
+    let smooth = ctx.params.f("fill/shadingSmoothness") as f32;
     let et = ctx.params.f("edge/edgeThreshold") as f32;
     let ew = ctx.params.f("edge/edgeWidth") * b.scale;
-    let es = ctx.params.f("edge/edgeSoftness") as f32 / 100.0;
-    let eo = ctx.params.f("edge/edgeOpacity") as f32 / 100.0;
+    let es = ctx.params.f("edge/edgeSoftness") as f32;
+    let eo = ctx.params.f("edge/edgeOpacity") as f32;
     // Advanced: Edge Black Level shifts the grey representation of the edges towards white
     // strokes on black; Edge Contrast (0.5 = neutral) steepens or flattens it.
     let black = (ctx.params.f("advanced/edgeBlackLevel") as f32 / 100.0).clamp(0.0, 1.0);
@@ -234,12 +234,11 @@ pub fn strobe_on(time: f64, duration: f64, period: f64, prob: f64, seed: u32) ->
 }
 
 fn strobe(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let on =
-        strobe_on(ctx.time, ctx.params.f("strobeDuration"), ctx.params.f("strobePeriod"), ctx.params.f("randomStrobeProbability") / 100.0, ctx.seed);
+    let on = strobe_on(ctx.time, ctx.params.f("strobeDuration"), ctx.params.f("strobePeriod"), ctx.params.f("randomStrobeProbability"), ctx.seed);
     if !on {
         return b;
     }
-    let blend = (ctx.params.f("blendWithOriginal") as f32 / 100.0).clamp(0.0, 1.0);
+    let blend = (ctx.params.f("blendWithOriginal") as f32).clamp(0.0, 1.0);
     if ctx.params.e("strobe") == 1 {
         b.img.scale_alpha(blend);
         return b;
@@ -300,7 +299,7 @@ fn brush_strokes(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let density = ctx.params.f("strokeDensity") as f32;
     let rnd = ctx.params.f("strokeRandomness");
     let surface = ctx.params.e("paintSurface");
-    let blend = ctx.params.f("blendWithOriginal") as f32 / 100.0;
+    let blend = ctx.params.f("blendWithOriginal") as f32;
     let seed = ctx.seed ^ 0xb705;
     let cell = (size * 2.0).max(1.0);
     let src = b.img.clone();
@@ -476,7 +475,7 @@ fn color_emboss(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let ang = ctx.params.f("direction").to_radians();
     let relief = ctx.params.f("relief") * b.scale;
     let contrast = ctx.params.f("contrast") as f32 / 100.0;
-    let blend = ctx.params.f("blend") as f32 / 100.0;
+    let blend = ctx.params.f("blend") as f32;
     let (dx, dy) = (ang.cos() * relief, -ang.sin() * relief);
     let src = b.img.clone();
     b.img.rows_mut().for_each(|(y, row)| {
@@ -503,7 +502,7 @@ fn vignette(ctx: &EffectCtx, mut b: Buf) -> Buf {
         return b;
     }
     let c = b.to_px(ctx.params.v2("center"));
-    let pin = ctx.params.f("pinHighlights") as f32 / 100.0;
+    let pin = ctx.params.f("pinHighlights") as f32;
     let (lw, lh) = (ctx.layer_size[0] * b.scale, ctx.layer_size[1] * b.scale);
     let half_diag = (lw * lw + lh * lh).sqrt() * 0.5;
     let dist = half_diag.max(1.0) / (fov * 0.5).tan();
@@ -532,7 +531,7 @@ fn cc_threshold(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let t = ctx.params.f("threshold") as f32 / 255.0;
     let ch = ctx.params.e("channel");
     let inv = ctx.params.b("invert");
-    let blend = ctx.params.f("blend") as f32 / 100.0;
+    let blend = ctx.params.f("blend") as f32;
     let bin = |v: f32| if (v >= t) != inv { 1.0 } else { 0.0 };
     b.img.data.par_iter_mut().for_each(|px| {
         let (c, a) = unpremul(*px);
@@ -555,7 +554,7 @@ fn cc_threshold(ctx: &EffectCtx, mut b: Buf) -> Buf {
 fn cc_threshold_rgb(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let t = [ctx.params.f("redThreshold"), ctx.params.f("greenThreshold"), ctx.params.f("blueThreshold")].map(|v| v as f32 / 255.0);
     let inv = [ctx.params.b("invertRed"), ctx.params.b("invertGreen"), ctx.params.b("invertBlue")];
-    let blend = ctx.params.f("blend") as f32 / 100.0;
+    let blend = ctx.params.f("blend") as f32;
     b.img.map_straight(|c| {
         let o = [0, 1, 2].map(|i| if (c[i] >= t[i]) != inv[i] { 1.0 } else { 0.0 });
         lerp3(o, c, blend)
@@ -573,13 +572,13 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("render", "Render", Value::Enum(2), popup(&["Fill", "Edges", "Fill & Edges"])),
                 p("detailRadius", "Detail Radius", num(8.0), slider(0.0, 50.0, 0.0, 50.0, 1)),
-                p("detailThreshold", "Detail Threshold", num(10.0), pct()),
+                p("detailThreshold", "Detail Threshold", num(0.1), pct()),
                 p("fill/shadingSteps", "Shading Steps", num(8.0), slider(1.0, 64.0, 1.0, 64.0, 1)),
-                p("fill/shadingSmoothness", "Shading Smoothness", num(70.0), pct()),
+                p("fill/shadingSmoothness", "Shading Smoothness", num(0.7), pct()),
                 p("edge/edgeThreshold", "Threshold", num(1.5), slider(0.0, 5.0, 0.0, 5.0, 2)),
                 p("edge/edgeWidth", "Width", num(1.5), slider(0.0, 10.0, 0.0, 5.0, 2)),
-                p("edge/edgeSoftness", "Softness", num(60.0), pct()),
-                p("edge/edgeOpacity", "Opacity", num(100.0), pct()),
+                p("edge/edgeSoftness", "Softness", num(0.6), pct()),
+                p("edge/edgeOpacity", "Opacity", num(1.0), pct()),
                 p("advanced/edgeEnhancement", "Edge Enhancement", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
                 p("advanced/edgeBlackLevel", "Edge Black Level", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
                 p("advanced/edgeContrast", "Edge Contrast", num(0.5), slider(0.0, 1.0, 0.0, 1.0, 2)),
@@ -967,10 +966,10 @@ mod tests {
     fn find_edges_and_emboss_blend_with_original() {
         let img = ramp(12, 12);
         for id in ["ec.stylize.findedges", "ec.stylize.emboss"] {
-            let full = run_at(id, &[("blend", num(100.0))], img.clone(), 0.0);
+            let full = run_at(id, &[("blend", num(1.0))], img.clone(), 0.0);
             assert!(full.img.data.iter().zip(&img.data).all(|(a, b)| (0..4).all(|c| (a[c] - b[c]).abs() < 1e-6)), "{id}");
             let fx = run_at(id, &[], img.clone(), 0.0);
-            let half = run_at(id, &[("blend", num(50.0))], img.clone(), 0.0);
+            let half = run_at(id, &[("blend", num(0.5))], img.clone(), 0.0);
             let (a, b, h) = (fx.img.get(6, 6)[1], img.get(6, 6)[1], half.img.get(6, 6)[1]);
             assert!((h - (a + b) * 0.5).abs() < 1e-5, "{id}: {a} {b} {h}");
         }
@@ -1055,7 +1054,7 @@ mod tests {
                 ("render", Value::Enum(0)),
                 ("detailRadius", num(0.0)),
                 ("fill/shadingSteps", num(64.0)),
-                ("fill/shadingSmoothness", num(100.0)),
+                ("fill/shadingSmoothness", num(1.0)),
                 ("advanced/edgeEnhancement", num(e)),
             ];
             run_at("ec.stylize.cartoon", &v, img.clone(), 0.0).img

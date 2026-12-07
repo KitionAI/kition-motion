@@ -8,14 +8,14 @@ use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
 use crate::util::{layer_or_self, lerp4, premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Channel", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 fn layer_param(id: &'static str, name: &'static str) -> crate::ParamSpec {
@@ -28,7 +28,7 @@ const SIZE_DIFF: [&str; 2] = ["Center", "Stretch to Fit"];
 
 fn blend(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let mode = ctx.params.e("mode");
-    let orig = (ctx.params.f("blendWithOriginal") as f32 / 100.0).clamp(0.0, 1.0);
+    let orig = (ctx.params.f("blendWithOriginal") as f32).clamp(0.0, 1.0);
     if orig >= 1.0 {
         return b;
     }
@@ -128,7 +128,7 @@ fn calculations(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let in_inv = ctx.params.b("invertInput");
     let second = ctx.params.get("secondLayer").and_then(Value::as_layer).is_some();
     let sec_ch = ctx.params.e("secondLayerChannel");
-    let sec_op = (ctx.params.f("secondLayerOpacity") as f32 / 100.0).clamp(0.0, 1.0);
+    let sec_op = (ctx.params.f("secondLayerOpacity") as f32).clamp(0.0, 1.0);
     let sec_inv = ctx.params.b("invertSecondLayer");
     let mode = CALC_MODES[(ctx.params.e("blendingMode") as usize).min(CALC_MODES.len() - 1)];
     let keep_alpha = ctx.params.b("preserveTransparency");
@@ -173,7 +173,7 @@ const CC_COMPOSITE_MODES: [&str; 16] = [
 
 /// Composites the original stack input over/under/with the result of preceding effects.
 fn cc_composite(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let op = (ctx.params.f("opacity") as f32 / 100.0).clamp(0.0, 1.0);
+    let op = (ctx.params.f("opacity") as f32).clamp(0.0, 1.0);
     let m = ctx.params.e("compositeOriginal");
     let rgb_only = ctx.params.b("rgbOnly");
     let mode = match m {
@@ -279,7 +279,7 @@ fn compound_arithmetic(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let op = ctx.params.e("operator");
     let chans = ctx.params.e("operateOnChannels");
     let how = ctx.params.e("overflowBehavior");
-    let orig = (ctx.params.f("blendWithOriginal") as f32 / 100.0).clamp(0.0, 1.0);
+    let orig = (ctx.params.f("blendWithOriginal") as f32).clamp(0.0, 1.0);
     if orig >= 1.0 {
         return b;
     }
@@ -326,7 +326,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("invertInput", "Invert Input", Value::Bool(false), ParamUi::Checkbox),
                 layer_param("secondLayer", "Second Layer"),
                 p("secondLayerChannel", "Second Layer Channel", Value::Enum(0), popup(&CHANNELS)),
-                p("secondLayerOpacity", "Second Layer Opacity", num(100.0), pct()),
+                p("secondLayerOpacity", "Second Layer Opacity", num(1.0), pct()),
                 p("invertSecondLayer", "Invert Second Layer", Value::Bool(false), ParamUi::Checkbox),
                 p("stretchSecondLayerToFit", "Stretch Second Layer to Fit", Value::Bool(true), ParamUi::Checkbox),
                 p("blendingMode", "Blending Mode", Value::Enum(0), ParamUi::Popup { options: calc_modes.iter().map(|s| s.to_string()).collect() }),
@@ -338,7 +338,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.channel.cccomposite",
             "CC Composite",
             vec![
-                p("opacity", "Opacity", num(100.0), pct()),
+                p("opacity", "Opacity", num(1.0), pct()),
                 p("compositeOriginal", "Composite Original", Value::Enum(0), popup(&CC_COMPOSITE_MODES)),
                 p("rgbOnly", "RGB Only", Value::Bool(false), ParamUi::Checkbox),
             ],
@@ -407,12 +407,12 @@ pub(crate) mod tests {
         assert!(close(&out.img, &img, 1e-6));
         let red = Image::filled(8, 6, [1.0, 0.0, 0.0, 1.0]);
         let out = with_host(red, |env| {
-            run_fx("ec.channel.blend", &[("blendWithLayer", Value::Layer(Some(7))), ("blendWithOriginal", num(50.0))], img.clone(), 0.0, env)
+            run_fx("ec.channel.blend", &[("blendWithLayer", Value::Layer(Some(7))), ("blendWithOriginal", num(0.5))], img.clone(), 0.0, env)
         });
         let p = out.img.get(0, 0);
         assert!((p[0] - 0.5).abs() < 1e-5 && (p[3] - 1.0).abs() < 1e-5);
         let again = with_host(Image::filled(8, 6, [1.0, 0.0, 0.0, 1.0]), |env| {
-            run_fx("ec.channel.blend", &[("blendWithLayer", Value::Layer(Some(7))), ("blendWithOriginal", num(50.0))], img.clone(), 0.0, env)
+            run_fx("ec.channel.blend", &[("blendWithLayer", Value::Layer(Some(7))), ("blendWithOriginal", num(0.5))], img.clone(), 0.0, env)
         });
         assert_eq!(out.img.data, again.img.data);
     }
@@ -487,10 +487,10 @@ mod original_tests {
         let mut params = crate::Params { values: spec.params.iter().map(|p| (p.id.to_string(), p.default.clone())).collect() };
         let host = Original(Buf { img: Image::filled(1, 1, [0.5, 0.0, 0.0, 0.5]), offset: [0.0; 2], scale: 1.0 });
         for (mode, opacity, rgb, want) in [
-            (0, 100.0, false, [0.5, 0.0, 0.125, 0.625]),
-            (1, 100.0, false, [0.375, 0.0, 0.25, 0.625]),
-            (0, 50.0, false, [0.25, 0.0, 0.1875, 0.4375]),
-            (0, 100.0, true, [0.2, 0.0, 0.05, 0.25]),
+            (0, 1.0, false, [0.5, 0.0, 0.125, 0.625]),
+            (1, 1.0, false, [0.375, 0.0, 0.25, 0.625]),
+            (0, 0.5, false, [0.25, 0.0, 0.1875, 0.4375]),
+            (0, 1.0, true, [0.2, 0.0, 0.05, 0.25]),
         ] {
             params.values.insert("compositeOriginal".into(), Value::Enum(mode));
             params.values.insert("opacity".into(), num(opacity));

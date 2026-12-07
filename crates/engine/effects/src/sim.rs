@@ -16,7 +16,7 @@ use rayon::prelude::*;
 
 use crate::generate::value_noise;
 use crate::util::{SimCache, hash1, params_key, params_key_except, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 pub(crate) fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Simulation", params, render, gpu: false, float: true }
@@ -27,7 +27,7 @@ pub(crate) fn pt(x: f64, y: f64) -> Value {
 }
 
 pub(crate) fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 /// Deterministic hash → [0, 1).
@@ -436,10 +436,10 @@ fn rainfall_plan(ctx: &EffectCtx, b: &Buf) -> SpritePlan {
     let depth = pr.f("sceneDepth").max(0.0) as f32;
     let speed = pr.f("speed") as f32;
     let wind = pr.f("wind") as f32;
-    let wvar = pr.f("windVariation") as f32 / 100.0;
+    let wvar = pr.f("windVariation") as f32;
     let spread = pr.f("spread") as f32;
     let color = pr.color("color");
-    let opacity = pr.f("opacity") as f32 / 100.0;
+    let opacity = pr.f("opacity") as f32;
     let mode = pr.e("transferMode");
     let with_orig = pr.b("compositeWithOriginal");
     let refract = pr.e("extras/appearance") == 0;
@@ -484,19 +484,19 @@ fn snowfall_plan(ctx: &EffectCtx, b: &Buf) -> SpritePlan {
     let pr = ctx.params;
     let n = pr.f("flakes").clamp(0.0, 200_000.0) as u32;
     let size = pr.f("size").max(0.0) as f32;
-    let svar = pr.f("sizeVariation") as f32 / 100.0;
+    let svar = pr.f("sizeVariation") as f32;
     let depth = pr.f("sceneDepth").max(0.0) as f32;
     let speed = pr.f("speed") as f32;
-    let spvar = pr.f("speedVariation") as f32 / 100.0;
+    let spvar = pr.f("speedVariation") as f32;
     let wind = pr.f("wind") as f32;
-    let wvar = pr.f("windVariation") as f32 / 100.0;
+    let wvar = pr.f("windVariation") as f32;
     let spread = pr.f("spread") as f32;
     let wig = pr.f("wiggle/wiggleAmount") as f32;
-    let wigvar = pr.f("wiggle/wiggleAmountVariation") as f32 / 100.0;
+    let wigvar = pr.f("wiggle/wiggleAmountVariation") as f32;
     let wfreq = pr.f("wiggle/wiggleFrequency") as f32;
-    let wfvar = pr.f("wiggle/wiggleFrequencyVariation") as f32 / 100.0;
+    let wfvar = pr.f("wiggle/wiggleFrequencyVariation") as f32;
     let color = pr.color("color");
-    let opacity = pr.f("opacity") as f32 / 100.0;
+    let opacity = pr.f("opacity") as f32;
     let mode = pr.e("transferMode");
     let with_orig = pr.b("compositeWithOriginal");
     let off = pr.v2("extras/offset");
@@ -620,7 +620,7 @@ pub fn drizzle_drops(ctx: &EffectCtx, b: &Buf) -> Option<Vec<[f32; 4]>> {
     let rate = pr.f("dripRate").max(0.0);
     let life = pr.f("longevity").max(0.01);
     let spreading = pr.f("spreading") as f32;
-    let height = pr.f("rippleHeight") as f32 / 100.0;
+    let height = pr.f("rippleHeight") as f32;
     let seed = ctx.seed.wrapping_mul(0x165667b1);
     let t = ctx.time;
     let (lw, lh) = (ctx.layer_size[0] as f32, ctx.layer_size[1] as f32);
@@ -651,13 +651,13 @@ fn drizzle(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let Some(drops) = drizzle_drops(ctx, &b) else { return b };
     let rippling = (pr.f("rippling") / 360.0).max(0.05) as f32;
     let disp = pr.f("displacement") as f32;
-    let li = pr.f("light/lightIntensity") as f32 / 100.0;
+    let li = pr.f("light/lightIntensity") as f32;
     let lc = pr.color("light/lightColor");
-    let lheight = pr.f("light/lightHeight") as f32 / 100.0;
+    let lheight = pr.f("light/lightHeight") as f32;
     let ldir = (pr.f("light/lightDirection") as f32).to_radians();
-    let ambient = pr.f("shading/ambient") as f32 / 100.0;
-    let diffuse = pr.f("shading/diffuse") as f32 / 100.0;
-    let specular = pr.f("shading/specular") as f32 / 100.0;
+    let ambient = pr.f("shading/ambient") as f32;
+    let diffuse = pr.f("shading/diffuse") as f32;
+    let specular = pr.f("shading/specular") as f32;
     let rough = pr.f("shading/roughness").max(0.001) as f32;
     let lh = ctx.layer_size[1] as f32;
     let s = b.scale as f32;
@@ -726,8 +726,8 @@ fn star_burst_plan(ctx: &EffectCtx, b: &Buf) -> SpritePlan {
     let speed = pr.f("speed") as f32;
     let phase = pr.f("phase") as f32 / 360.0;
     let spacing = pr.f("gridSpacing").max(1.0) as f32;
-    let size = pr.f("size") as f32 / 100.0;
-    let blend = pr.f("blendWithOriginal") as f32 / 100.0;
+    let size = pr.f("size") as f32;
+    let blend = pr.f("blendWithOriginal") as f32;
     let seed = ctx.seed.wrapping_mul(0x3c6e);
     let (lw, lh) = (ctx.layer_size[0] as f32, ctx.layer_size[1] as f32);
     let s = b.scale as f32;
@@ -1177,8 +1177,8 @@ fn particle_world_plan(ctx: &EffectCtx, b: &Buf) -> Option<SpritePlan> {
     let birth = pr.color("particle/birthColor");
     let death = pr.color("particle/deathColor");
     let (bs, ds) = (pr.f("particle/birthSize") as f32, pr.f("particle/deathSize") as f32);
-    let svar = pr.f("particle/sizeVariation") as f32 / 100.0;
-    let max_op = pr.f("particle/maxOpacity") as f32 / 100.0;
+    let svar = pr.f("particle/sizeVariation") as f32;
+    let max_op = pr.f("particle/maxOpacity") as f32;
     let s = b.scale as f32;
     let cam = PwCamera::new(ctx, b);
     let mut list: Vec<(f32, Sprite)> = st
@@ -1260,8 +1260,8 @@ fn particle_systems2_plan(ctx: &EffectCtx, b: &Buf) -> SpritePlan {
     let birth = pr.color("particle/birthColor");
     let death = pr.color("particle/deathColor");
     let (bs, ds) = (pr.f("particle/birthSize") as f32, pr.f("particle/deathSize") as f32);
-    let svar = pr.f("particle/sizeVariation") as f32 / 100.0;
-    let max_op = pr.f("particle/maxOpacity") as f32 / 100.0;
+    let svar = pr.f("particle/sizeVariation") as f32;
+    let max_op = pr.f("particle/maxOpacity") as f32;
     let s = b.scale as f32;
     let sprites: Vec<Sprite> = st
         .parts
@@ -1329,7 +1329,7 @@ pub fn mercury_blobs(ctx: &EffectCtx, b: &Buf) -> Vec<Blob> {
 fn mr_mercury(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pr = ctx.params;
     let blobs = mercury_blobs(ctx, &b);
-    let influence = pr.f("blobInfluence") as f32 / 100.0;
+    let influence = pr.f("blobInfluence") as f32;
     let s = b.scale as f32;
     let (w, hh) = (b.img.width, b.img.height);
     // Field and gradient accumulate additively: [f, gx, gy, _].
@@ -1357,15 +1357,15 @@ fn mr_mercury(ctx: &EffectCtx, mut b: Buf) -> Buf {
         Acc::Add,
     );
     let thr = 0.35f32;
-    let ambient = pr.f("shading/ambient") as f32 / 100.0;
-    let diffuse = pr.f("shading/diffuse") as f32 / 100.0;
-    let specular = pr.f("shading/specular") as f32 / 100.0;
+    let ambient = pr.f("shading/ambient") as f32;
+    let diffuse = pr.f("shading/diffuse") as f32;
+    let specular = pr.f("shading/specular") as f32;
     let rough = pr.f("shading/roughness").max(0.001) as f32;
-    let metal = pr.f("shading/metal") as f32 / 100.0;
-    let li = pr.f("light/lightIntensity") as f32 / 100.0;
+    let metal = pr.f("shading/metal") as f32;
+    let li = pr.f("light/lightIntensity") as f32;
     let lc = pr.color("light/lightColor");
     let ldir = (pr.f("light/lightDirection") as f32).to_radians();
-    let lheight = pr.f("light/lightHeight") as f32 / 100.0;
+    let lheight = pr.f("light/lightHeight") as f32;
     let l = norm3([ldir.sin(), -ldir.cos(), lheight.max(0.05)]);
     let src = b.img.clone();
     let mut out = Image::new(w, hh);
@@ -1411,7 +1411,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("windVariation", "Variation % (Wind)", num(0.0), pct()),
                 p("spread", "Spread", num(0.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
                 p("color", "Color", col(0.8, 0.8, 0.8), ParamUi::Color),
-                p("opacity", "Opacity", num(25.0), pct()),
+                p("opacity", "Opacity", num(0.25), pct()),
                 p("transferMode", "Transfer Mode", Value::Enum(1), transfer()),
                 p("compositeWithOriginal", "Composite With Original", Value::Bool(true), ParamUi::Checkbox),
                 p("extras/appearance", "Appearance", Value::Enum(0), popup(&["Refracting", "Soft Solid"])),
@@ -1426,19 +1426,19 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("flakes", "Flakes", num(10_000.0), slider(0.0, 200_000.0, 0.0, 50_000.0, 0)),
                 p("size", "Size", num(3.0), slider(0.0, 50.0, 0.0, 20.0, 2)),
-                p("sizeVariation", "Variation % (Size)", num(50.0), pct()),
+                p("sizeVariation", "Variation % (Size)", num(0.5), pct()),
                 p("sceneDepth", "Scene Depth", num(5000.0), slider(0.0, 20_000.0, 0.0, 10_000.0, 0)),
                 p("speed", "Speed", num(100.0), slider(0.0, 5000.0, 0.0, 1000.0, 1)),
-                p("speedVariation", "Variation % (Speed)", num(50.0), pct()),
+                p("speedVariation", "Variation % (Speed)", num(0.5), pct()),
                 p("wind", "Wind", num(25.0), slider(-5000.0, 5000.0, -500.0, 500.0, 1)),
-                p("windVariation", "Variation % (Wind)", num(50.0), pct()),
+                p("windVariation", "Variation % (Wind)", num(0.5), pct()),
                 p("spread", "Spread", num(0.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
                 p("wiggle/wiggleAmount", "Amount", num(2.0), slider(0.0, 100.0, 0.0, 20.0, 2)),
-                p("wiggle/wiggleAmountVariation", "Variation % (Amount)", num(50.0), pct()),
+                p("wiggle/wiggleAmountVariation", "Variation % (Amount)", num(0.5), pct()),
                 p("wiggle/wiggleFrequency", "Frequency", num(1.0), slider(0.0, 20.0, 0.0, 5.0, 2)),
-                p("wiggle/wiggleFrequencyVariation", "Variation % (Frequency)", num(50.0), pct()),
+                p("wiggle/wiggleFrequencyVariation", "Variation % (Frequency)", num(0.5), pct()),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("opacity", "Opacity", num(100.0), pct()),
+                p("opacity", "Opacity", num(1.0), pct()),
                 p("transferMode", "Transfer Mode", Value::Enum(0), transfer()),
                 p("compositeWithOriginal", "Composite With Original", Value::Bool(true), ParamUi::Checkbox),
                 p("extras/offset", "Offset", pt(0.5, 0.5), ParamUi::Point),
@@ -1468,15 +1468,15 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("longevity", "Longevity (sec)", num(1.0), slider(0.0, 30.0, 0.0, 5.0, 2)),
                 p("rippling", "Rippling", num(360.0), ParamUi::Angle),
                 p("displacement", "Displacement", num(5.0), slider(0.0, 100.0, 0.0, 30.0, 2)),
-                p("rippleHeight", "Ripple Height", num(30.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
+                p("rippleHeight", "Ripple Height", num(0.3), ratio(0.0, 2.0, 0.0, 1.0, 1)),
                 p("spreading", "Spreading", num(100.0), slider(0.0, 1000.0, 0.0, 300.0, 1)),
-                p("light/lightIntensity", "Light Intensity", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+                p("light/lightIntensity", "Light Intensity", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("light/lightColor", "Light Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("light/lightHeight", "Light Height", num(25.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
+                p("light/lightHeight", "Light Height", num(0.25), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
                 p("light/lightDirection", "Light Direction", num(-45.0), ParamUi::Angle),
-                p("shading/ambient", "Ambient", num(0.0), slider(-200.0, 200.0, -100.0, 100.0, 1)),
-                p("shading/diffuse", "Diffuse", num(0.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
-                p("shading/specular", "Specular", num(20.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
+                p("shading/ambient", "Ambient", num(0.0), ratio(-2.0, 2.0, -1.0, 1.0, 1)),
+                p("shading/diffuse", "Diffuse", num(0.0), ratio(0.0, 2.0, 0.0, 1.0, 1)),
+                p("shading/specular", "Specular", num(0.2), ratio(0.0, 2.0, 0.0, 1.0, 1)),
                 p("shading/roughness", "Roughness", num(0.05), slider(0.001, 1.0, 0.001, 0.5, 3)),
             ],
             drizzle,
@@ -1489,7 +1489,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("speed", "Speed", num(1.0), slider(-10.0, 10.0, -4.0, 4.0, 2)),
                 p("phase", "Phase", num(0.0), ParamUi::Angle),
                 p("gridSpacing", "Grid Spacing", num(2.0), slider(1.0, 100.0, 1.0, 20.0, 0)),
-                p("size", "Size", num(100.0), slider(0.0, 1000.0, 0.0, 300.0, 1)),
+                p("size", "Size", num(1.0), ratio(0.0, 10.0, 0.0, 3.0, 1)),
                 p("blendWithOriginal", "Blend w. Original", num(0.0), pct()),
             ],
             star_burst,
@@ -1523,7 +1523,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("particle/birthSize", "Birth Size", num(0.2), slider(0.0, 10.0, 0.0, 1.0, 3)),
                 p("particle/deathSize", "Death Size", num(0.2), slider(0.0, 10.0, 0.0, 1.0, 3)),
                 p("particle/sizeVariation", "Size Variation", num(0.0), pct()),
-                p("particle/maxOpacity", "Max Opacity", num(75.0), pct()),
+                p("particle/maxOpacity", "Max Opacity", num(0.75), pct()),
                 p("particle/birthColor", "Birth Color", col(1.0, 1.0, 0.0), ParamUi::Color),
                 p("particle/deathColor", "Death Color", col(0.6, 0.0, 0.0), ParamUi::Color),
                 p("particle/transferMode", "Transfer Mode", Value::Enum(0), popup(&["Composite", "Screen", "Add", "Black Matte"])),
@@ -1556,7 +1556,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("particle/birthSize", "Birth Size", num(0.5), slider(0.0, 20.0, 0.0, 5.0, 2)),
                 p("particle/deathSize", "Death Size", num(1.5), slider(0.0, 20.0, 0.0, 5.0, 2)),
                 p("particle/sizeVariation", "Size Variation", num(0.0), pct()),
-                p("particle/maxOpacity", "Max Opacity", num(75.0), pct()),
+                p("particle/maxOpacity", "Max Opacity", num(0.75), pct()),
                 p("particle/birthColor", "Birth Color", col(1.0, 1.0, 0.0), ParamUi::Color),
                 p("particle/deathColor", "Death Color", col(0.6, 0.0, 0.0), ParamUi::Color),
                 p("particle/transferMode", "Transfer Mode", Value::Enum(0), popup(&["Composite", "Screen", "Add", "Black Matte"])),
@@ -1579,18 +1579,18 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("resistance", "Resistance", num(0.0), slider(0.0, 20.0, 0.0, 5.0, 2)),
                 p("extra", "Extra", num(1.0), slider(0.0, 10.0, 0.0, 2.0, 2)),
                 p("animation", "Animation", Value::Enum(0), popup(PW_ANIMS)),
-                p("blobInfluence", "Blob Influence", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+                p("blobInfluence", "Blob Influence", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("blobBirthSize", "Blob Birth Size", num(0.5), slider(0.0, 10.0, 0.0, 2.0, 2)),
                 p("blobDeathSize", "Blob Death Size", num(0.25), slider(0.0, 10.0, 0.0, 2.0, 2)),
-                p("light/lightIntensity", "Light Intensity", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+                p("light/lightIntensity", "Light Intensity", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("light/lightColor", "Light Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("light/lightHeight", "Light Height", num(50.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
+                p("light/lightHeight", "Light Height", num(0.5), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
                 p("light/lightDirection", "Light Direction", num(-45.0), ParamUi::Angle),
-                p("shading/ambient", "Ambient", num(0.0), slider(-200.0, 200.0, -100.0, 100.0, 1)),
-                p("shading/diffuse", "Diffuse", num(75.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
-                p("shading/specular", "Specular", num(50.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
+                p("shading/ambient", "Ambient", num(0.0), ratio(-2.0, 2.0, -1.0, 1.0, 1)),
+                p("shading/diffuse", "Diffuse", num(0.75), ratio(0.0, 2.0, 0.0, 1.0, 1)),
+                p("shading/specular", "Specular", num(0.5), ratio(0.0, 2.0, 0.0, 1.0, 1)),
                 p("shading/roughness", "Roughness", num(0.05), slider(0.001, 1.0, 0.001, 0.5, 3)),
-                p("shading/metal", "Metal", num(100.0), pct()),
+                p("shading/metal", "Metal", num(1.0), pct()),
             ],
             mr_mercury,
         ),
@@ -1660,7 +1660,7 @@ mod tests {
 
     #[test]
     fn rainfall_deterministic_and_falls() {
-        let vals = [("drops", num(200.0)), ("opacity", num(100.0)), ("extras/appearance", Value::Enum(1)), ("color", col(1.0, 1.0, 1.0))];
+        let vals = [("drops", num(200.0)), ("opacity", num(1.0)), ("extras/appearance", Value::Enum(1)), ("color", col(1.0, 1.0, 1.0))];
         let a = run("ec.sim.ccrainfall", &vals, grey(40, 40), 0.5);
         let b = run("ec.sim.ccrainfall", &vals, grey(40, 40), 0.5);
         assert_eq!(a, b);
@@ -1714,7 +1714,7 @@ mod tests {
         assert!(a.data.iter().any(|p| p[3] > 0.0));
         let b = run("ec.sim.ccstarburst", &[("gridSpacing", num(4.0))], ramp(40, 40), 0.9);
         assert!(diff(&a, &b) > 0.5);
-        let full = run("ec.sim.ccstarburst", &[("blendWithOriginal", num(100.0))], ramp(40, 40), 0.5);
+        let full = run("ec.sim.ccstarburst", &[("blendWithOriginal", num(1.0))], ramp(40, 40), 0.5);
         assert!(diff(&full, &ramp(40, 40)) < 1e-3);
     }
 
@@ -1934,7 +1934,7 @@ mod tests {
         let _ = run("ec.sim.ccmrmercury", &v, ramp(48, 48), 0.7);
         let a = run("ec.sim.ccmrmercury", &v, ramp(48, 48), 1.4);
         let mut v2 = v.clone();
-        v2.push(("shading/metal", num(100.0)));
+        v2.push(("shading/metal", num(1.0)));
         let b = run("ec.sim.ccmrmercury", &v2, ramp(48, 48), 1.4);
         assert_eq!(a, b);
         assert!(a.data.iter().any(|p| p[3] > 0.5), "blobs visible");

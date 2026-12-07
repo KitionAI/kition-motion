@@ -15,7 +15,7 @@ use kition_motion_raster::{Image, Px};
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, hash1, layer_or_self, morph_frac, poly_length, premul, smoothstep, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, Params, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, Params, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Generate", params, render, gpu: false, float: true }
@@ -26,7 +26,7 @@ fn pt(x: f64, y: f64) -> Value {
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 // ---------------------------------------------------------------- shared rasterisation
@@ -699,14 +699,14 @@ fn scribble_plan(ctx: &EffectCtx, b: &Buf) -> Option<PaintPlan> {
     let d = [ang.cos(), ang.sin()];
     let n = [-d[1], d[0]];
     let width = (pr.f("strokeWidth") * sc).max(0.1);
-    let curv = pr.f("strokeOptions/curviness") / 100.0;
-    let curv_var = pr.f("strokeOptions/curvinessVariation") / 100.0;
+    let curv = pr.f("strokeOptions/curviness");
+    let curv_var = pr.f("strokeOptions/curvinessVariation");
     let spacing = (pr.f("strokeOptions/spacing") * sc).max(0.75).max(width * 0.25);
-    let spacing_var = pr.f("strokeOptions/spacingVariation") / 100.0;
+    let spacing_var = pr.f("strokeOptions/spacingVariation");
     let overlap = pr.f("strokeOptions/pathOverlap") / 100.0;
-    let overlap_var = pr.f("strokeOptions/pathOverlapVariation") / 100.0;
-    let start = pr.f("start").clamp(0.0, 100.0) / 100.0;
-    let end = pr.f("end").clamp(0.0, 100.0) / 100.0;
+    let overlap_var = pr.f("strokeOptions/pathOverlapVariation");
+    let start = pr.f("start").clamp(0.0, 1.0);
+    let end = pr.f("end").clamp(0.0, 1.0);
     let sequential = pr.b("fillPathsSequentially");
     let wiggle = pr.e("wiggleType");
     let wps = pr.f("wigglesPerSecond").max(0.0);
@@ -823,7 +823,7 @@ fn scribble_plan(ctx: &EffectCtx, b: &Buf) -> Option<PaintPlan> {
     } else {
         Coverage::Convex(stroke_outline(&parts, r, cap, join, pr.f("edgeOptions/miterLimit").max(1.0)))
     };
-    Some(PaintPlan { cov, color: pr.color("color"), opacity: (pr.f("opacity") / 100.0) as f32, style })
+    Some(PaintPlan { cov, color: pr.color("color"), opacity: pr.f("opacity") as f32, style })
 }
 
 // ---------------------------------------------------------------- Stroke
@@ -841,10 +841,10 @@ fn stroke_plan(ctx: &EffectCtx, b: &Buf) -> PaintPlan {
     let style = pr.e("paintStyle");
     let size = (pr.f("brushSize") * b.scale).max(0.1);
     let r = size * 0.5;
-    let hard = pr.f("brushHardness") / 100.0;
-    let start = pr.f("start").clamp(0.0, 100.0) / 100.0;
-    let end = pr.f("end").clamp(0.0, 100.0) / 100.0;
-    let spacing = pr.f("spacing") / 100.0;
+    let hard = pr.f("brushHardness");
+    let start = pr.f("start").clamp(0.0, 1.0);
+    let end = pr.f("end").clamp(0.0, 1.0);
+    let spacing = pr.f("spacing");
     let sequential = pr.b("strokeSequentially");
     let lens: Vec<f64> = polys.iter().map(|(p, c, _)| poly_length(p, *c)).collect();
     let total: f64 = lens.iter().sum();
@@ -874,7 +874,7 @@ fn stroke_plan(ctx: &EffectCtx, b: &Buf) -> PaintPlan {
             }
         }
     }
-    PaintPlan { cov: Coverage::Segs { segs, hardness: hard }, color: pr.color("color"), opacity: (pr.f("opacity") / 100.0) as f32, style }
+    PaintPlan { cov: Coverage::Segs { segs, hardness: hard }, color: pr.color("color"), opacity: pr.f("opacity") as f32, style }
 }
 
 // ---------------------------------------------------------------- Vegas
@@ -996,7 +996,7 @@ fn vegas_plan(ctx: &EffectCtx, b: &Buf) -> PaintPlan {
         if blur > 0.05 {
             pl = gauss_plane(&pl, blur, blur);
         }
-        let mut cs = contours(&pl, (pr.f("threshold") / 100.0) as f32);
+        let mut cs = contours(&pl, pr.f("threshold") as f32);
         // Simplify by tolerance (drop points closer than tol × size).
         let tol = pr.f("tolerance").max(0.0) * (w.max(h) as f64) * 0.1;
         if tol > 0.0 {
@@ -1096,7 +1096,7 @@ fn write_on_plan(ctx: &EffectCtx, b: &Buf) -> PaintPlan {
     let pr = ctx.params;
     let own_opacity = pr.e("paintTimeProperties") == 1;
     let own_size = matches!(pr.e("brushTimeProperties"), 1 | 3);
-    let opacity = |p: &Params| (p.f("brushOpacity") / 100.0).clamp(0.0, 1.0) as f32;
+    let opacity = |p: &Params| p.f("brushOpacity").clamp(0.0, 1.0) as f32;
     let radius = |p: &Params| (p.f("brushSize") * b.scale * 0.5).max(0.05);
     let dab = |p: &Params| {
         let q = b.to_px(p.v2("brushPosition"));
@@ -1134,7 +1134,7 @@ fn write_on_plan(ctx: &EffectCtx, b: &Buf) -> PaintPlan {
         segs.push(Seg { a: q, b: q, r, v });
     }
     PaintPlan {
-        cov: Coverage::Segs { segs, hardness: pr.f("brushHardness") / 100.0 },
+        cov: Coverage::Segs { segs, hardness: pr.f("brushHardness") },
         color: pr.color("color"),
         opacity: if own_opacity { 1.0 } else { opacity(pr) },
         style: pr.e("paintStyle"),
@@ -1147,7 +1147,7 @@ fn glue_gun(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let rad = (pr.f("strokeWidth") * b.scale * 0.5).max(0.5);
     let density = pr.f("density").max(0.0);
     let refl = pr.f("reflection").to_radians();
-    let strength = (pr.f("strength") / 100.0) as f32;
+    let strength = pr.f("strength") as f32;
     let glue_only = pr.e("style") == 1;
     let src = b.img.clone();
     let light = [refl.cos() * 0.6, -refl.sin() * 0.6, 0.53];
@@ -1290,7 +1290,7 @@ fn paint_bucket(ctx: &EffectCtx, mut b: Buf) -> Buf {
         cov = cov.zip_map(&region, |a, r| if r > 0.0 { a.max(0.5) } else { a });
     }
     let color = pr.color("color");
-    let op = (pr.f("opacity") / 100.0) as f32;
+    let op = pr.f("opacity") as f32;
     let mode = pr.e("blendingMode");
     b.img.data.par_iter_mut().zip(cov.data.par_iter()).for_each(|(px, &c)| {
         let k = (c * op * color[3]).clamp(0.0, 1.0);
@@ -1341,7 +1341,7 @@ fn eyedropper_fill(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pr = ctx.params;
     let fill = eyedropper_color(ctx, &b);
     let keep_alpha = pr.b("maintainOriginalAlpha");
-    let blend = (pr.f("blendWithOriginal") / 100.0) as f32;
+    let blend = pr.f("blendWithOriginal") as f32;
     b.img.data.par_iter_mut().for_each(|px| {
         let a = if keep_alpha { px[3] } else { fill[3] };
         let f = premul([fill[0], fill[1], fill[2]], a);
@@ -1427,9 +1427,9 @@ fn threads(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let ang = pr.f("direction").to_radians();
     let (sn, cs) = ang.sin_cos();
     let c = b.to_px(pr.v2("center"));
-    let coverage = (pr.f("coverage") / 100.0).clamp(0.0, 1.0);
-    let shadow = (pr.f("shadowing") / 100.0) as f32;
-    let texture = (pr.f("texture") / 100.0) as f32;
+    let coverage = pr.f("coverage").clamp(0.0, 1.0);
+    let shadow = pr.f("shadowing") as f32;
+    let texture = pr.f("texture") as f32;
     let src = b.img.clone();
     let to_px = |u: f64, v: f64| (c.0 + u * cs - v * sn, c.1 + u * sn + v * cs);
     b.img.rows_mut().for_each(|(y, row)| {
@@ -1702,7 +1702,7 @@ fn spectrum_plan(ctx: &EffectCtx, b: &Buf) -> Option<MarksPlan> {
 
     let max_h = pr.f("maximumHeight") * b.scale;
     let thick = (pr.f("thickness") * b.scale).max(0.1);
-    let soft = pr.f("softness") / 100.0;
+    let soft = pr.f("softness");
     let disp = pr.e("displayOptions");
     let side = pr.e("sideOptions");
     let base = Baseline::new(ctx, b);
@@ -1750,7 +1750,7 @@ fn waveform_plan(ctx: &EffectCtx, b: &Buf) -> Option<MarksPlan> {
     let count = pr.f("displayedSamples").round().clamp(2.0, 4096.0) as usize;
     let max_h = pr.f("maximumHeight") * b.scale;
     let thick = (pr.f("thickness") * b.scale).max(0.1);
-    let soft = pr.f("softness") / 100.0;
+    let soft = pr.f("softness");
     let disp = pr.e("displayOptions");
     let base = Baseline::new(ctx, b);
     let m = samples.len();
@@ -1842,17 +1842,17 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("edgeOptions/join", "Join", Value::Enum(0), popup(&JOINS)),
                 p("edgeOptions/miterLimit", "Miter Limit", num(4.0), slider(1.0, 100.0, 1.0, 20.0, 1)),
                 p("color", "Color", col(1.0, 0.0, 0.0), ParamUi::Color),
-                p("opacity", "Opacity", num(100.0), pct()),
+                p("opacity", "Opacity", num(1.0), pct()),
                 p("angle", "Angle", num(45.0), ang()),
                 p("strokeWidth", "Stroke Width", num(2.0), slider(0.1, 50.0, 0.1, 50.0, 1)),
-                p("strokeOptions/curviness", "Curviness", num(50.0), pct()),
-                p("strokeOptions/curvinessVariation", "Curviness Variation", num(50.0), pct()),
+                p("strokeOptions/curviness", "Curviness", num(0.5), pct()),
+                p("strokeOptions/curvinessVariation", "Curviness Variation", num(0.5), pct()),
                 p("strokeOptions/spacing", "Spacing", num(5.0), slider(0.1, 100.0, 0.1, 50.0, 1)),
-                p("strokeOptions/spacingVariation", "Spacing Variation", num(50.0), pct()),
+                p("strokeOptions/spacingVariation", "Spacing Variation", num(0.5), pct()),
                 p("strokeOptions/pathOverlap", "Path Overlap", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
-                p("strokeOptions/pathOverlapVariation", "Path Overlap Variation", num(50.0), pct()),
+                p("strokeOptions/pathOverlapVariation", "Path Overlap Variation", num(0.5), pct()),
                 p("start", "Start", num(0.0), pct()),
-                p("end", "End", num(100.0), pct()),
+                p("end", "End", num(1.0), pct()),
                 p("startEndApplyTo", "Start/End Apply To", Value::Enum(0), popup(&["All Strokes", "Each Stroke"])),
                 check("fillPathsSequentially", "Fill Paths Sequentially", true),
                 p("wiggleType", "Wiggle Type", Value::Enum(1), popup(&["Static", "Jumpy", "Smooth"])),
@@ -1871,11 +1871,11 @@ pub fn specs() -> Vec<EffectSpec> {
                 check("strokeSequentially", "Stroke Sequentially", true),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("brushSize", "Brush Size", num(2.0), slider(0.0, 50.0, 0.0, 50.0, 1)),
-                p("brushHardness", "Brush Hardness", num(75.0), pct()),
-                p("opacity", "Opacity", num(100.0), pct()),
+                p("brushHardness", "Brush Hardness", num(0.75), pct()),
+                p("opacity", "Opacity", num(1.0), pct()),
                 p("start", "Start", num(0.0), pct()),
-                p("end", "End", num(100.0), pct()),
-                p("spacing", "Spacing", num(15.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("end", "End", num(1.0), pct()),
+                p("spacing", "Spacing", num(0.15), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("paintStyle", "Paint Style", Value::Enum(0), paint_style()),
             ],
             stroke,
@@ -1889,7 +1889,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 check("invertInput", "Image Contours: Invert Input", false),
                 p("ifLayerSizesDiffer", "Image Contours: If Layer Sizes Differ", Value::Enum(0), popup(&["Center", "Stretch to Fit"])),
                 p("channel", "Image Contours: Channel", Value::Enum(0), popup(&["Intensity", "Red", "Green", "Blue", "Alpha"])),
-                p("threshold", "Image Contours: Threshold", num(50.0), pct()),
+                p("threshold", "Image Contours: Threshold", num(0.5), pct()),
                 p("preBlur", "Image Contours: Pre-Blur", num(1.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
                 p("tolerance", "Image Contours: Tolerance", num(0.01), slider(0.0, 1.0, 0.0, 0.1, 3)),
                 p("renderMode", "Image Contours: Render", Value::Enum(0), popup(&["All Contours", "Selected Contour"])),
@@ -1925,8 +1925,8 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("brushPosition", "Brush Position", pt(0.5, 0.5), ParamUi::Point),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("brushSize", "Brush Size", num(6.0), slider(0.0, 50.0, 0.0, 50.0, 1)),
-                p("brushHardness", "Brush Hardness", num(75.0), pct()),
-                p("brushOpacity", "Brush Opacity", num(100.0), pct()),
+                p("brushHardness", "Brush Hardness", num(0.75), pct()),
+                p("brushOpacity", "Brush Opacity", num(1.0), pct()),
                 p("strokeLength", "Stroke Length (secs)", num(0.0), slider(0.0, 30.0, 0.0, 30.0, 1)),
                 p("brushSpacing", "Brush Spacing (secs)", num(0.001), slider(0.001, 5.0, 0.001, 5.0, 3)),
                 p("paintTimeProperties", "Paint Time Properties", Value::Enum(0), popup(&["None", "Opacity", "Color"])),
@@ -1953,7 +1953,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("spreadRadius", "Spread Radius", num(3.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
                 p("strokeWidth", "Stroke Width", num(2.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
                 p("color", "Color", col(1.0, 0.0, 0.0), ParamUi::Color),
-                p("opacity", "Opacity", num(100.0), pct()),
+                p("opacity", "Opacity", num(1.0), pct()),
                 p(
                     "blendingMode",
                     "Blending Mode",
@@ -1989,7 +1989,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("density", "Density", num(5.0), slider(0.0, 32.0, 0.0, 32.0, 1)),
                 p("timeSpan", "Time Span (sec)", num(1.0), slider(0.0, 60.0, 0.0, 10.0, 2)),
                 p("reflection", "Reflection", num(45.0), ang()),
-                p("strength", "Strength", num(100.0), pct()),
+                p("strength", "Strength", num(1.0), pct()),
                 p("style", "Style", Value::Enum(0), popup(&["Over Layer", "Glue Only"])),
             ],
             glue_gun,
@@ -2003,9 +2003,9 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("overlaps", "Overlaps", num(1.0), slider(1.0, 20.0, 1.0, 10.0, 0)),
                 p("direction", "Direction", num(0.0), ang()),
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
-                p("coverage", "Coverage", num(80.0), pct()),
-                p("shadowing", "Shadowing", num(50.0), pct()),
-                p("texture", "Texture", num(10.0), pct()),
+                p("coverage", "Coverage", num(0.8), pct()),
+                p("shadowing", "Shadowing", num(0.5), pct()),
+                p("texture", "Texture", num(0.1), pct()),
             ],
             threads,
         ),
@@ -2025,7 +2025,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("audioDuration", "Audio Duration (milliseconds)", num(90.0), slider(1.0, 30000.0, 1.0, 1000.0, 1)),
                 p("audioOffset", "Audio Offset (milliseconds)", num(0.0), slider(-30000.0, 30000.0, -1000.0, 1000.0, 1)),
                 p("thickness", "Thickness", num(3.0), slider(0.0, 1000.0, 0.0, 50.0, 2)),
-                p("softness", "Softness", num(50.0), pct()),
+                p("softness", "Softness", num(0.5), pct()),
                 p("insideColor", "Inside Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("outsideColor", "Outside Color", col(0.2, 0.4, 1.0), ParamUi::Color),
                 check("blendOverlappingColors", "Blend Overlapping Colors", true),
@@ -2053,7 +2053,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("audioDuration", "Audio Duration (milliseconds)", num(200.0), slider(1.0, 30000.0, 1.0, 1000.0, 1)),
                 p("audioOffset", "Audio Offset (milliseconds)", num(0.0), slider(-30000.0, 30000.0, -1000.0, 1000.0, 1)),
                 p("thickness", "Thickness", num(2.0), slider(0.0, 1000.0, 0.0, 50.0, 2)),
-                p("softness", "Softness", num(10.0), pct()),
+                p("softness", "Softness", num(0.1), pct()),
                 p("randomSeed", "Random Seed (Analog)", num(1.0), slider(1.0, 10000.0, 1.0, 100.0, 0)),
                 p("insideColor", "Inside Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("outsideColor", "Outside Color", col(0.2, 0.4, 1.0), ParamUi::Color),
@@ -2190,7 +2190,7 @@ mod tests {
         let s = run_env("ec.generate.scribble", &[("wiggleType", Value::Enum(0))], img.clone(), 0.5, env);
         let s2 = run_env("ec.generate.scribble", &[("wiggleType", Value::Enum(0))], img.clone(), 3.5, env);
         assert_eq!(s.img.data, s2.img.data, "static wiggle is constant");
-        let half = run_env("ec.generate.scribble", &[("end", num(50.0))], img, 0.5, env);
+        let half = run_env("ec.generate.scribble", &[("end", num(0.5))], img, 0.5, env);
         assert!(alpha_sum(&half.img, 0, 0, 64, 64) < alpha_sum(&a.img, 0, 0, 64, 64));
     }
 
@@ -2213,9 +2213,9 @@ mod tests {
         let a = run_env("ec.generate.stroke", &[("brushSize", num(4.0)), ("paintStyle", Value::Enum(1))], img.clone(), 0.0, env);
         assert!(a.img.get(32, 16)[3] > 0.9, "on the top edge");
         assert!(a.img.get(32, 32)[3] < 0.01, "centre empty");
-        let b = run_env("ec.generate.stroke", &[("brushSize", num(4.0)), ("end", num(25.0))], img.clone(), 0.0, env);
+        let b = run_env("ec.generate.stroke", &[("brushSize", num(4.0)), ("end", num(0.25))], img.clone(), 0.0, env);
         assert!(b.img.get(32, 16)[3] > 0.9 && b.img.get(48, 32)[3] < 0.01, "first quarter only");
-        let d = run_env("ec.generate.stroke", &[("brushSize", num(4.0)), ("spacing", num(300.0))], img, 0.0, env);
+        let d = run_env("ec.generate.stroke", &[("brushSize", num(4.0)), ("spacing", num(3.0))], img, 0.0, env);
         assert!(alpha_sum(&d.img, 0, 0, 64, 64) < alpha_sum(&a.img, 0, 0, 64, 64), "spaced dabs");
         // No masks: unchanged.
         let src = Image::filled(8, 8, [0.2, 0.3, 0.4, 1.0]);
@@ -2305,7 +2305,7 @@ mod tests {
             }
         }
         let render = |extra: &[(&'static str, Value)], t: f64| {
-            let mut set = vec![("color", col(1.0, 0.0, 0.0)), ("brushSize", num(6.0)), ("brushHardness", num(100.0)), ("brushSpacing", num(0.05))];
+            let mut set = vec![("color", col(1.0, 0.0, 0.0)), ("brushSize", num(6.0)), ("brushHardness", num(1.0)), ("brushSpacing", num(0.05))];
             set.extend(extra.iter().cloned());
             let host = Brush(set);
             let env = EffectEnv { host: Some(&host), ..Default::default() };
@@ -2334,8 +2334,8 @@ mod tests {
             }
             fn params_at(&self, t: f64) -> Option<Params> {
                 let mut p =
-                    Brush(vec![("brushHardness", num(100.0)), ("brushSpacing", num(0.05)), ("paintTimeProperties", Value::Enum(1))]).params_at(t)?;
-                p.values.insert("brushOpacity".into(), num(if t < 0.5 { 100.0 } else { 20.0 }));
+                    Brush(vec![("brushHardness", num(1.0)), ("brushSpacing", num(0.05)), ("paintTimeProperties", Value::Enum(1))]).params_at(t)?;
+                p.values.insert("brushOpacity".into(), num(if t < 0.5 { 1.0 } else { 0.2 }));
                 Some(p)
             }
         }
@@ -2367,15 +2367,15 @@ mod tests {
         img.set(8, 8, [1.0, 0.0, 0.0, 1.0]);
         let out = run("ec.generate.eyedropperfill", &[], img.clone());
         assert!(out.img.data.iter().all(|p| *p == [1.0, 0.0, 0.0, 1.0]));
-        let blended = run("ec.generate.eyedropperfill", &[("blendWithOriginal", num(100.0))], img.clone());
+        let blended = run("ec.generate.eyedropperfill", &[("blendWithOriginal", num(1.0))], img.clone());
         assert_eq!(blended.img.data, img.data);
     }
 
     #[test]
     fn threads_weave_is_deterministic_and_gappy() {
         let src = Image::filled(64, 64, [0.4, 0.6, 0.2, 1.0]);
-        let a = run("ec.generate.ccthreads", &[("width", num(16.0)), ("height", num(16.0)), ("coverage", num(50.0))], src.clone());
-        assert_eq!(a.img.data, run("ec.generate.ccthreads", &[("width", num(16.0)), ("height", num(16.0)), ("coverage", num(50.0))], src).img.data);
+        let a = run("ec.generate.ccthreads", &[("width", num(16.0)), ("height", num(16.0)), ("coverage", num(0.5))], src.clone());
+        assert_eq!(a.img.data, run("ec.generate.ccthreads", &[("width", num(16.0)), ("height", num(16.0)), ("coverage", num(0.5))], src).img.data);
         assert!(a.img.data.iter().any(|p| p[3] == 0.0), "gaps between threads");
         assert!(a.img.data.iter().any(|p| p[3] > 0.99), "threads");
     }
@@ -2474,7 +2474,7 @@ mod tests {
             },
         ];
         let env2 = EffectEnv { masks: &two, ..Default::default() };
-        let seq = [("scribble", Value::Enum(1)), ("end", num(50.0))];
+        let seq = [("scribble", Value::Enum(1)), ("end", num(0.5))];
         let all = run_env("ec.generate.scribble", &[base.as_slice(), &seq].concat(), img.clone(), 0.0, env2);
         let each = run_env("ec.generate.scribble", &[base.as_slice(), &seq, &[("startEndApplyTo", Value::Enum(1))]].concat(), img, 0.0, env2);
         assert_ne!(all.img.data, each.img.data);

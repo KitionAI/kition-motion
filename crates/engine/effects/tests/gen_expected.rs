@@ -130,14 +130,14 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             "ec.generate.advancedlightning",
             vec![
                 vec![],
-                vec![("lightningType", e(4)), ("forking", n(60.0)), ("decayMainCore", b(true)), ("expertSettings/coreDrain", n(40.0))],
+                vec![("lightningType", e(4)), ("forking", n(0.6)), ("decayMainCore", b(true)), ("expertSettings/coreDrain", n(0.4))],
                 vec![
                     ("alphaObstacle", n(6.0)),
                     ("compositeOnOriginal", b(false)),
                     ("expertSettings/fractalType", e(2)),
                     ("glowSettings/glowRadius", n(10.0)),
                 ],
-                vec![("lightningType", e(7)), ("alphaObstacle", n(-4.0)), ("expertSettings/forkVariation", n(50.0))],
+                vec![("lightningType", e(7)), ("alphaObstacle", n(-4.0)), ("expertSettings/forkVariation", n(0.5))],
             ],
         ),
         (
@@ -166,15 +166,15 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             vec![
                 vec![],
                 vec![("stroke", e(1)), ("path", n(3.0)), ("blendMode", e(2)), ("segments", n(12.0)), ("randomPhase", b(true))],
-                vec![("inputLayer", Value::Layer(Some(MAP))), ("blendMode", e(3)), ("shorterContoursHave", e(1)), ("threshold", n(30.0))],
+                vec![("inputLayer", Value::Layer(Some(MAP))), ("blendMode", e(3)), ("shorterContoursHave", e(1)), ("threshold", n(0.3))],
             ],
         ),
         (
             "ec.generate.stroke",
             vec![
                 vec![],
-                vec![("allMasks", b(true)), ("spacing", n(80.0)), ("paintStyle", e(1)), ("end", n(70.0)), ("brushSize", n(6.0))],
-                vec![("path", n(3.0)), ("paintStyle", e(2)), ("start", n(20.0)), ("brushHardness", n(10.0))],
+                vec![("allMasks", b(true)), ("spacing", n(0.8)), ("paintStyle", e(1)), ("end", n(0.7)), ("brushSize", n(6.0))],
+                vec![("path", n(3.0)), ("paintStyle", e(2)), ("start", n(0.2)), ("brushHardness", n(0.1))],
             ],
         ),
         (
@@ -182,7 +182,7 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             vec![
                 vec![],
                 vec![("scribble", e(1)), ("fillType", e(2)), ("edgeOptions/endCap", e(2)), ("edgeOptions/join", e(1)), ("composite", e(0))],
-                vec![("mask", n(2.0)), ("fillType", e(1)), ("edgeOptions/join", e(2)), ("wiggleType", e(2)), ("end", n(60.0)), ("composite", e(2))],
+                vec![("mask", n(2.0)), ("fillType", e(1)), ("edgeOptions/join", e(2)), ("wiggleType", e(2)), ("end", n(0.6)), ("composite", e(2))],
             ],
         ),
         ("ec.generate.writeon", vec![vec![], vec![("brushPosition", pt(20.0, 30.0)), ("brushSize", n(14.0)), ("paintStyle", e(1))]]),
@@ -199,7 +199,7 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             "ec.generate.eyedropperfill",
             vec![
                 vec![],
-                vec![("samplePoint", pt(12.0, 30.0)), ("sampleRadius", n(6.0)), ("averagePixelColors", e(3)), ("blendWithOriginal", n(30.0))],
+                vec![("samplePoint", pt(12.0, 30.0)), ("sampleRadius", n(6.0)), ("averagePixelColors", e(3)), ("blendWithOriginal", n(0.3))],
                 vec![("sampleRadius", n(9.0)), ("averagePixelColors", e(1)), ("maintainOriginalAlpha", b(true))],
             ],
         ),
@@ -234,7 +234,7 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
                 vec![
                     ("pathOptions/shapeType", e(1)),
                     ("advanced/visibleCharacters", n(2.5)),
-                    ("advanced/fadeTime", n(50.0)),
+                    ("advanced/fadeTime", n(0.5)),
                     ("character/size", n(14.0)),
                 ],
                 vec![
@@ -250,16 +250,16 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             vec![
                 vec![("foreground", e(1))],
                 vec![("foreground", e(1)), ("background", e(2)), ("edgeFeather", n(3.0)), ("edgeThin", n(1.5))],
-                vec![("foreground", e(1)), ("singleMaskHighlightRadius", n(4.0)), ("invertExtraction", b(true)), ("blendWithOriginal", n(20.0))],
+                vec![("foreground", e(1)), ("singleMaskHighlightRadius", n(4.0)), ("invertExtraction", b(true)), ("blendWithOriginal", n(0.2))],
             ],
         ),
         (
             "ec.color.colorlink",
             vec![
                 vec![],
-                vec![("sampleSource", e(2)), ("clip", n(10.0)), ("blendingMode", e(3))],
+                vec![("sampleSource", e(2)), ("clip", n(0.1)), ("blendingMode", e(3))],
                 vec![("sourceLayer", Value::Layer(Some(MAP))), ("sampleSource", e(1))],
-                vec![("sampleSource", e(9)), ("opacity", n(70.0))],
+                vec![("sampleSource", e(9)), ("opacity", n(0.7))],
             ],
         ),
     ]

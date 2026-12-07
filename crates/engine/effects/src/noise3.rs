@@ -18,7 +18,7 @@ use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
 use crate::generate::{fade, lattice};
-use crate::{Buf, EffectCtx, EffectSpec, ParamSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, ParamSpec, num, p, popup, ratio, slider};
 
 /// Fractal Type options (shared by both effects).
 pub const FRACTAL_TYPES: [&str; 9] =
@@ -65,14 +65,14 @@ fn spec(id: &'static str, name: &'static str, params: Vec<ParamSpec>, render: cr
 }
 
 fn params(turbulent: bool) -> Vec<ParamSpec> {
-    let pct = || slider(0.0, 100.0, 0.0, 100.0, 1);
+    let pct = || ratio(0.0, 1.0, 0.0, 1.0, 1);
     let scale = || slider(1.0, 10000.0, 20.0, 600.0, 1);
     let mut v = vec![
         p("fractalType", "Fractal Type", Value::Enum(if turbulent { 1 } else { 0 }), popup(&FRACTAL_TYPES)),
         p("noiseType", "Noise Type", Value::Enum(NOISE_SOFT_LINEAR), popup(&NOISE_TYPES)),
         p("invert", "Invert", Value::Bool(false), ParamUi::Checkbox),
-        p("contrast", "Contrast", num(100.0), slider(0.0, 10000.0, 0.0, 400.0, 1)),
-        p("brightness", "Brightness", num(0.0), slider(-10000.0, 10000.0, -200.0, 200.0, 1)),
+        p("contrast", "Contrast", num(1.0), ratio(0.0, 100.0, 0.0, 4.0, 1)),
+        p("brightness", "Brightness", num(0.0), ratio(-100.0, 100.0, -2.0, 2.0, 1)),
         p("overflow", "Overflow", Value::Enum(if turbulent { 0 } else { 3 }), popup(&OVERFLOWS)),
         p("transform/rotation", "Rotation", num(0.0), ParamUi::Angle),
         p("transform/uniformScaling", "Uniform Scaling", Value::Bool(true), ParamUi::Checkbox),
@@ -82,8 +82,8 @@ fn params(turbulent: bool) -> Vec<ParamSpec> {
         p("transform/offset", "Offset Turbulence", Value::Vec2([0.5, 0.5]), ParamUi::Point),
         p("transform/perspectiveOffset", "Perspective Offset", Value::Bool(false), ParamUi::Checkbox),
         p("complexity", "Complexity", num(6.0), slider(1.0, 20.0, 1.0, 10.0, 1)),
-        p("subSettings/subInfluence", "Sub Influence (%)", num(70.0), slider(0.0, 100.0, 25.0, 100.0, 1)),
-        p("subSettings/subScaling", "Sub Scaling", num(56.0), slider(10.0, 100.0, 25.0, 100.0, 1)),
+        p("subSettings/subInfluence", "Sub Influence (%)", num(0.7), ratio(0.0, 1.0, 0.25, 1.0, 1)),
+        p("subSettings/subScaling", "Sub Scaling", num(0.56), ratio(0.1, 1.0, 0.25, 1.0, 1)),
     ];
     if !turbulent {
         v.extend([
@@ -106,7 +106,7 @@ fn params(turbulent: bool) -> Vec<ParamSpec> {
         ]);
     }
     v.extend([
-        p("opacity", "Opacity", num(100.0), pct()),
+        p("opacity", "Opacity", num(1.0), pct()),
         p("blendingMode", "Blending Mode", Value::Enum(BLEND_NORMAL), popup(&BLEND_MODES)),
         // Not in the target app: a mix with the untouched layer (kept for older projects).
         p("blend", "Blend With Original", num(0.0), pct()),
@@ -234,8 +234,8 @@ impl Fractal {
         Fractal {
             kind: pr.e("fractalType"),
             noise_type: pr.get("noiseType").map(Value::as_enum).unwrap_or(NOISE_SOFT_LINEAR),
-            contrast: pr.f("contrast") as f32 / 100.0,
-            brightness: pr.f("brightness") as f32 / 100.0,
+            contrast: pr.f("contrast") as f32,
+            brightness: pr.f("brightness") as f32,
             overflow: pr.e("overflow"),
             invert: pr.b("invert"),
             rot: rot.sin_cos(),
@@ -244,8 +244,8 @@ impl Fractal {
             center: [cx as f32, cy as f32],
             perspective: pr.b("transform/perspectiveOffset"),
             octaves: pr.f("complexity").clamp(1.0, 20.0) as f32,
-            influence: (pr.f("subSettings/subInfluence") as f32 / 100.0).clamp(0.0, 1.0),
-            sub_scaling: (pr.f("subSettings/subScaling") as f32 / 100.0).clamp(0.1, 1.0),
+            influence: (pr.f("subSettings/subInfluence") as f32).clamp(0.0, 1.0),
+            sub_scaling: (pr.f("subSettings/subScaling") as f32).clamp(0.1, 1.0),
             sub_rotation: (pr.f("subSettings/subRotation") as f32).to_radians(),
             sub_offset: [(so[0] * b.scale) as f32, (so[1] * b.scale) as f32],
             center_subscale: pr.b("subSettings/centerSubscale"),
@@ -413,8 +413,8 @@ pub fn fractal_gpu(ctx: &EffectCtx, offset: [f64; 2], scale: f64, turbulent: boo
             BLEND_NONE => None,
             m => Some(BLEND_MODES.get(m as usize).and_then(|l| BlendMode::from_name(l)).unwrap_or(BlendMode::Normal)),
         },
-        opacity: (ctx.params.f("opacity") as f32 / 100.0).clamp(0.0, 1.0),
-        blend: ctx.params.f("blend") as f32 / 100.0,
+        opacity: (ctx.params.f("opacity") as f32).clamp(0.0, 1.0),
+        blend: ctx.params.f("blend") as f32,
     }
 }
 
@@ -448,9 +448,9 @@ pub(crate) fn composite(orig: [f32; 4], val: f32, opacity: f32, mode: u32, blend
 
 fn render(ctx: &EffectCtx, mut b: Buf, turbulent: bool) -> Buf {
     let fr = Fractal::from_params(ctx, &b, turbulent);
-    let opacity = (ctx.params.f("opacity") as f32 / 100.0).clamp(0.0, 1.0);
+    let opacity = (ctx.params.f("opacity") as f32).clamp(0.0, 1.0);
     let mode = ctx.params.get("blendingMode").map(Value::as_enum).unwrap_or(BLEND_NONE);
-    let blend = ctx.params.f("blend") as f32 / 100.0;
+    let blend = ctx.params.f("blend") as f32;
     b.img.rows_mut().for_each(|(y, row)| {
         for (x, px) in row.iter_mut().enumerate() {
             let v = fr.value(x as f32 + 0.5, y as f32 + 0.5);
@@ -516,9 +516,9 @@ mod tests {
 
     #[test]
     fn overflow_hdr_keeps_out_of_range_values() {
-        let hi = run("ec.noise.fractal", &[("contrast", num(400.0)), ("blendingMode", Value::Enum(BLEND_NONE))]);
+        let hi = run("ec.noise.fractal", &[("contrast", num(4.0)), ("blendingMode", Value::Enum(BLEND_NONE))]);
         assert!(hi.data.iter().any(|p| p[0] > 1.0 || p[0] < 0.0));
-        let clip = run("ec.noise.fractal", &[("contrast", num(400.0)), ("overflow", Value::Enum(0)), ("blendingMode", Value::Enum(BLEND_NONE))]);
+        let clip = run("ec.noise.fractal", &[("contrast", num(4.0)), ("overflow", Value::Enum(0)), ("blendingMode", Value::Enum(BLEND_NONE))]);
         assert!(clip.data.iter().all(|p| (0.0..=1.0).contains(&p[0])));
     }
 
@@ -548,8 +548,8 @@ mod tests {
     fn sub_settings_and_fractal_types_change_the_result() {
         let base = run("ec.noise.fractal", &[]);
         for (k, v) in [
-            ("subSettings/subInfluence", num(20.0)),
-            ("subSettings/subScaling", num(80.0)),
+            ("subSettings/subInfluence", num(0.2)),
+            ("subSettings/subScaling", num(0.8)),
             ("subSettings/subRotation", num(45.0)),
             ("subSettings/subOffset", Value::Vec2([7.0, 3.0])),
         ] {
@@ -601,7 +601,7 @@ mod tests {
         assert!(across > 0.5, "slope across lattice lines / average slope: {across}");
         // The issue's settings at a quarter size: gradients run along the lattice axes about as
         // strongly as along the diagonals (with the fade, 1.2× as strongly).
-        let img = turbulent_basic(480, 270, &[("contrast", num(140.0)), ("brightness", num(-35.0)), ("transform/scale", num(105.0))]);
+        let img = turbulent_basic(480, 270, &[("contrast", num(1.4)), ("brightness", num(-0.35)), ("transform/scale", num(105.0))]);
         let (mut axis, mut diag) = (0.0, 0.0);
         for (_, _, gx, gy) in gradients(&img) {
             let a = gy.atan2(gx).to_degrees().rem_euclid(90.0);

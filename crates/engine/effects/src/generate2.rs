@@ -13,7 +13,7 @@ use kition_motion_raster::Px;
 use rayon::prelude::*;
 
 use crate::util::{Plane, Rng, gauss_plane, hash1, layer_rect, lerp3, map_xy, smoothstep, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Generate", params, render, gpu: false, float: true }
@@ -24,7 +24,7 @@ fn pt(x: f64, y: f64) -> Value {
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 /// Premultiplied "over": `src` on top of `dst`.
@@ -182,7 +182,7 @@ fn ellipse(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let rx = (ctx.params.f("width") * b.scale * 0.5).max(0.5);
     let ry = (ctx.params.f("height") * b.scale * 0.5).max(0.5);
     let half = (ctx.params.f("thickness") * b.scale * 0.5).max(0.25);
-    let soft = (ctx.params.f("softness") / 100.0).clamp(0.0, 1.0);
+    let soft = ctx.params.f("softness").clamp(0.0, 1.0);
     let inside = ctx.params.color("insideColor");
     let outside = ctx.params.color("outsideColor");
     let composite = ctx.params.b("compositeOnOriginal");
@@ -244,7 +244,7 @@ fn lens_flare(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let f = b.to_px(ctx.params.v2("flareCenter"));
     let bright = (ctx.params.f("flareBrightness") / 100.0) as f32;
     let lens = ctx.params.e("lensType");
-    let blend = (ctx.params.f("blendWithOriginal") / 100.0) as f32;
+    let blend = ctx.params.f("blendWithOriginal") as f32;
     let (x0, y0, w, h) = layer_rect(ctx, &b);
     let c = (x0 + w * 0.5, y0 + h * 0.5);
     let diag = (w * w + h * h).sqrt().max(1.0);
@@ -291,11 +291,11 @@ fn beam(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let e = b.to_px(ctx.params.v2("endPoint"));
     // A NaN from an expression counts as 0, so `clamp(t0, t1)` below cannot panic.
     let unit = |v: f64| if v.is_nan() { 0.0 } else { v.clamp(0.0, 1.0) };
-    let len = unit(ctx.params.f("length") / 100.0);
-    let time = unit(ctx.params.f("time") / 100.0);
+    let len = unitctx.params.f("length");
+    let time = unitctx.params.f("time");
     let st = ctx.params.f("startThickness") * b.scale;
     let et = ctx.params.f("endThickness") * b.scale;
-    let soft = (ctx.params.f("softness") / 100.0).clamp(0.0, 1.0) as f32;
+    let soft = ctx.params.f("softness").clamp(0.0, 1.0) as f32;
     let inside = ctx.params.color("insideColor");
     let outside = ctx.params.color("outsideColor");
     let composite = ctx.params.b("compositeOnOriginal");
@@ -610,7 +610,7 @@ pub fn radio_plan(ctx: &EffectCtx, b: &Buf) -> Option<RadioPlan> {
                 rotation,
                 fade: (fi * fo) as f32,
                 color: pr.color("waveStroke/color"),
-                opacity: (pr.f("waveStroke/opacity") / 100.0) as f32,
+                opacity: pr.f("waveStroke/opacity") as f32,
                 outline: outline.flatten(),
             })
         })
@@ -747,7 +747,7 @@ pub fn lightning_segments(ctx: &EffectCtx, b: &Buf) -> Vec<Seg> {
     let o = b.to_px(ctx.params.v2("origin"));
     let d = b.to_px(ctx.params.v2("direction"));
     let turb = ctx.params.f("turbulence").max(0.0);
-    let fork = (ctx.params.f("forking") / 100.0).clamp(0.0, 1.0);
+    let fork = ctx.params.f("forking").clamp(0.0, 1.0);
     let decay = ctx.params.f("decay").clamp(0.0, 1.0) as f32;
     let fractal = ctx.params.e("expertSettings/fractalType");
     let depth = ctx.params.f("expertSettings/complexity").round().clamp(1.0, 12.0) as u32 + u32::from(fractal == 2);
@@ -764,14 +764,14 @@ pub fn lightning_segments(ctx: &EffectCtx, b: &Buf) -> Vec<Seg> {
         obstacle,
         main_only: ctx.params.b("expertSettings/mainCoreCollisionOnly"),
         min_fork: g("expertSettings/minForkDistance", 0.0).max(0.0) * b.scale,
-        term: (g("expertSettings/terminationThreshold", 5.0) / 100.0).clamp(0.0, 1.0) as f32,
+        term: g("expertSettings/terminationThreshold", 0.05).clamp(0.0, 1.0) as f32,
         shape: match fractal {
             1 => 0.7,
             2 => 0.45,
             _ => 1.0,
         },
-        fork_strength: (g("expertSettings/forkStrength", 50.0) / 100.0).clamp(0.0, 1.0) as f32,
-        fork_var: (g("expertSettings/forkVariation", 0.0) / 100.0).clamp(0.0, 1.0) as f32,
+        fork_strength: g("expertSettings/forkStrength", 0.5).clamp(0.0, 1.0) as f32,
+        fork_var: g("expertSettings/forkVariation", 0.0).clamp(0.0, 1.0) as f32,
     };
     let mut segs = Vec::new();
     let mut mains = Vec::new();
@@ -822,7 +822,7 @@ pub fn lightning_segments(ctx: &EffectCtx, b: &Buf) -> Vec<Seg> {
         }
     }
     // Core Drain: the main core loses intensity along its length.
-    let drain = (g("expertSettings/coreDrain", 0.0) / 100.0).clamp(0.0, 1.0) as f32;
+    let drain = g("expertSettings/coreDrain", 0.0).clamp(0.0, 1.0) as f32;
     if drain > 0.0 {
         for ((a, _, i), m) in segs.iter_mut().zip(&mains) {
             if *m {
@@ -835,10 +835,10 @@ pub fn lightning_segments(ctx: &EffectCtx, b: &Buf) -> Vec<Seg> {
 
 fn advanced_lightning(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let core_r = (ctx.params.f("coreSettings/coreRadius") * b.scale).max(0.3);
-    let core_op = (ctx.params.f("coreSettings/coreOpacity") / 100.0) as f32;
+    let core_op = ctx.params.f("coreSettings/coreOpacity") as f32;
     let core_c = ctx.params.color("coreSettings/coreColor");
     let glow_r = ctx.params.f("glowSettings/glowRadius") * b.scale;
-    let glow_op = (ctx.params.f("glowSettings/glowOpacity") / 100.0) as f32;
+    let glow_op = ctx.params.f("glowSettings/glowOpacity") as f32;
     let glow_c = ctx.params.color("glowSettings/glowColor");
     let composite = ctx.params.b("compositeOnOriginal");
     let segs = lightning_segments(ctx, &b);
@@ -1095,11 +1095,11 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("startPoint", "Starting Point", pt(0.25, 0.5), ParamUi::Point),
                 p("endPoint", "Ending Point", pt(0.75, 0.5), ParamUi::Point),
-                p("length", "Length", num(25.0), pct()),
+                p("length", "Length", num(0.25), pct()),
                 p("time", "Time", num(0.0), pct()),
                 p("startThickness", "Starting Thickness", num(8.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
                 p("endThickness", "Ending Thickness", num(8.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
-                p("softness", "Softness", num(20.0), pct()),
+                p("softness", "Softness", num(0.2), pct()),
                 p("insideColor", "Inside Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("outsideColor", "Outside Color", col(0.4, 0.4, 1.0), ParamUi::Color),
                 p("perspective3d", "3D Perspective", Value::Bool(true), ParamUi::Checkbox),
@@ -1137,7 +1137,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("waveMotion/reflection", "Reflection", Value::Bool(false), ParamUi::Checkbox),
                 p("waveStroke/profile", "Profile", Value::Enum(0), popup(&RW_PROFILES)),
                 p("waveStroke/color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("waveStroke/opacity", "Opacity", num(100.0), pct()),
+                p("waveStroke/opacity", "Opacity", num(1.0), pct()),
                 p("waveStroke/fadeInTime", "Fade-in Time", num(0.0), slider(0.0, 100.0, 0.0, 5.0, 2)),
                 p("waveStroke/fadeOutTime", "Fade-out Time", num(0.0), slider(0.0, 100.0, 0.0, 5.0, 2)),
                 p("waveStroke/startWidth", "Start Width", num(5.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
@@ -1154,25 +1154,25 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("direction", "Direction", pt(0.75, 0.8), ParamUi::Point),
                 p("conductivityState", "Conductivity State", num(10.0), slider(0.0, 100000.0, 0.0, 100.0, 1)),
                 p("coreSettings/coreRadius", "Core Radius", num(3.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
-                p("coreSettings/coreOpacity", "Core Opacity", num(75.0), pct()),
+                p("coreSettings/coreOpacity", "Core Opacity", num(0.75), pct()),
                 p("coreSettings/coreColor", "Core Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("glowSettings/glowRadius", "Glow Radius", num(50.0), slider(0.0, 1000.0, 0.0, 200.0, 1)),
-                p("glowSettings/glowOpacity", "Glow Opacity", num(50.0), pct()),
+                p("glowSettings/glowOpacity", "Glow Opacity", num(0.5), pct()),
                 p("glowSettings/glowColor", "Glow Color", col(0.25, 0.35, 1.0), ParamUi::Color),
                 p("turbulence", "Turbulence", num(1.0), slider(0.0, 10.0, 0.0, 4.0, 2)),
-                p("forking", "Forking", num(25.0), pct()),
+                p("forking", "Forking", num(0.25), pct()),
                 p("decay", "Decay", num(0.3), slider(0.0, 1.0, 0.0, 1.0, 2)),
                 p("decayMainCore", "Decay Main Core", Value::Bool(false), ParamUi::Checkbox),
                 p("alphaObstacle", "Alpha Obstacle", num(0.0), slider(-10.0, 10.0, -10.0, 10.0, 2)),
                 p("compositeOnOriginal", "Composite On Original", Value::Bool(true), ParamUi::Checkbox),
                 p("expertSettings/complexity", "Complexity", num(6.0), slider(1.0, 12.0, 1.0, 12.0, 0)),
                 p("expertSettings/minForkDistance", "Min Fork Distance", num(0.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
-                p("expertSettings/terminationThreshold", "Termination Threshold", num(5.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("expertSettings/terminationThreshold", "Termination Threshold", num(0.05), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("expertSettings/mainCoreCollisionOnly", "Main Core Collision Only", Value::Bool(false), ParamUi::Checkbox),
                 p("expertSettings/fractalType", "Fractal Type", Value::Enum(0), popup(&FRACTAL_TYPES)),
-                p("expertSettings/coreDrain", "Core Drain", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("expertSettings/forkStrength", "Fork Strength", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("expertSettings/forkVariation", "Fork Variation", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("expertSettings/coreDrain", "Core Drain", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("expertSettings/forkStrength", "Fork Strength", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("expertSettings/forkVariation", "Fork Variation", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             advanced_lightning,
         ),
@@ -1276,7 +1276,7 @@ mod tests {
 
     #[test]
     fn beam_draws_between_points() {
-        let o = run("ec.generate.beam", &[("length", num(100.0)), ("softness", num(0.0))], Image::new(64, 32));
+        let o = run("ec.generate.beam", &[("length", num(1.0)), ("softness", num(0.0))], Image::new(64, 32));
         assert!(o.img.get(32, 16)[3] > 0.99);
         assert!(o.img.get(32, 2)[3] < 1e-3);
         assert!(o.img.get(2, 16)[3] < 1e-3);
@@ -1344,12 +1344,7 @@ mod tests {
             }
         }
         let opts = |o: f64| {
-            vec![
-                ("alphaObstacle", num(o)),
-                ("compositeOnOriginal", Value::Bool(false)),
-                ("glowSettings/glowRadius", num(0.0)),
-                ("forking", num(60.0)),
-            ]
+            vec![("alphaObstacle", num(o)), ("compositeOnOriginal", Value::Bool(false)), ("glowSettings/glowRadius", num(0.0)), ("forking", num(0.6))]
         };
         let free = run("ec.generate.advancedlightning", &opts(0.0), wall.clone());
         let avoid = run("ec.generate.advancedlightning", &opts(10.0), wall.clone());
@@ -1358,16 +1353,16 @@ mod tests {
         let base = run("ec.generate.advancedlightning", &[], Image::new(64, 48));
         for (id, v) in [
             ("expertSettings/fractalType", Value::Enum(2)),
-            ("expertSettings/coreDrain", num(100.0)),
-            ("expertSettings/forkStrength", num(100.0)),
-            ("expertSettings/forkVariation", num(100.0)),
+            ("expertSettings/coreDrain", num(1.0)),
+            ("expertSettings/forkStrength", num(1.0)),
+            ("expertSettings/forkVariation", num(1.0)),
         ] {
             assert_ne!(run("ec.generate.advancedlightning", &[(id, v)], Image::new(64, 48)).img, base.img, "{id}");
         }
-        let drained = run("ec.generate.advancedlightning", &[("expertSettings/coreDrain", num(100.0))], Image::new(64, 48));
+        let drained = run("ec.generate.advancedlightning", &[("expertSettings/coreDrain", num(1.0))], Image::new(64, 48));
         assert!(sum(&drained.img) < sum(&base.img));
         let no_forks = run("ec.generate.advancedlightning", &[("expertSettings/minForkDistance", num(1000.0))], Image::new(64, 48));
-        let term = run("ec.generate.advancedlightning", &[("expertSettings/terminationThreshold", num(100.0))], Image::new(64, 48));
+        let term = run("ec.generate.advancedlightning", &[("expertSettings/terminationThreshold", num(1.0))], Image::new(64, 48));
         assert_eq!(no_forks.img, term.img, "no forks either way");
         assert!(sum(&no_forks.img) < sum(&base.img));
     }
@@ -1393,7 +1388,7 @@ mod tests {
         // (thin, near the start); without, its head takes the full ending thickness.
         let set = |p: bool| {
             vec![
-                ("length", num(20.0)),
+                ("length", num(0.2)),
                 ("time", num(0.0)),
                 ("softness", num(0.0)),
                 ("startThickness", num(2.0)),

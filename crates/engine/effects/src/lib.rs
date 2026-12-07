@@ -437,6 +437,11 @@ pub(crate) fn p(id: &'static str, name: &'static str, default: Value, ui: ParamU
 pub(crate) fn slider(min: f64, max: f64, smin: f64, smax: f64, decimals: u8) -> ParamUi {
     ParamUi::Slider { min, max, slider_min: smin, slider_max: smax, decimals }
 }
+/// A ratio (1 = 100 %) with a valid range and a (narrower) slider range, all as fractions: stored,
+/// taken and answered as a fraction; shown in percent with `decimals` decimals.
+pub(crate) fn ratio(min: f64, max: f64, smin: f64, smax: f64, decimals: u8) -> ParamUi {
+    ParamUi::RatioSlider { min, max, slider_min: smin, slider_max: smax, decimals }
+}
 /// A file parameter offering files with these extensions (Effect Controls' Choose…); its value is
 /// a `Value::File`.
 pub(crate) fn file_ui(exts: &[&str]) -> ParamUi {
@@ -1317,7 +1322,7 @@ mod tests {
                     problems.push(format!("{at}: empty display name"));
                 }
                 match (&p.ui, &p.default) {
-                    (ParamUi::Slider { min, max, slider_min, slider_max, .. }, d) => {
+                    (ParamUi::Slider { min, max, slider_min, slider_max, .. } | ParamUi::RatioSlider { min, max, slider_min, slider_max, .. }, d) => {
                         if !(min <= max && slider_min <= slider_max) {
                             problems.push(format!("{at}: inverted range"));
                         }

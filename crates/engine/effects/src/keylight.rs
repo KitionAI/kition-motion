@@ -28,7 +28,7 @@ use kition_motion_raster::{Image, gaussian_blur};
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, morph_frac, point_in_poly, premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 /// Other names the effect answers to in [`crate::lookup`].
 pub const KEYLIGHT_ALIASES: &[&str] = &["Keylight (1.2)", "Keylight"];
@@ -60,7 +60,7 @@ pub const GROUPS: &[(&str, &str)] = &[
 const REPLACE: [&str; 4] = ["None", "Source", "Hard Colour", "Soft Colour"];
 
 fn pct(d: f64) -> (Value, ParamUi) {
-    (num(d), slider(0.0, 100.0, 0.0, 100.0, 1))
+    (num(d), ratio(0.0, 1.0, 0.0, 1.0, 1))
 }
 
 fn mask_popup() -> ParamUi {
@@ -133,7 +133,7 @@ const CROP_METHODS: [&str; 4] = ["Colour", "Repeat", "Reflect", "Wrap"];
 
 /// (colour, balance 0..1, amount 0..1) of a Colour Suppression setting.
 fn suppression(ctx: &EffectCtx, kind: &str, bal: &str, amt: &str) -> (u32, f32, f32) {
-    (ctx.params.e(kind), (ctx.params.get(bal).map(Value::as_f64).unwrap_or(50.0) / 100.0) as f32, (ctx.params.f(amt) / 100.0) as f32)
+    (ctx.params.e(kind), ctx.params.get(bal).map(Value::as_f64).unwrap_or(0.5) as f32, ctx.params.f(amt) as f32)
 }
 
 /// Colour Suppression: remove the excess of a primary (over a Balance-weighted mix of the other
@@ -167,7 +167,7 @@ fn suppress(mut c: [f32; 3], (kind, bal, amt): (u32, f32, f32)) -> [f32; 3] {
 
 /// (tint offset) of a Colour Balancing wheel: hue (degrees) and saturation (0..1).
 fn balance(ctx: &EffectCtx, hue: &str, sat: &str) -> [f32; 3] {
-    let s = (ctx.params.f(sat) / 100.0) as f32;
+    let s = ctx.params.f(sat) as f32;
     if s <= 0.0 {
         return [0.0; 3];
     }
@@ -188,8 +188,7 @@ fn colour_balance(c: [f32; 3], tint: [f32; 3]) -> [f32; 3] {
 /// (X / Y Method Colour) or the kept picture repeated, reflected or wrapped.
 fn crop_source(ctx: &EffectCtx, b: &Buf) -> Image {
     let pr = ctx.params;
-    let crops =
-        [pr.f("sourceCrops/cropLeft"), pr.f("sourceCrops/cropRight"), pr.f("sourceCrops/cropTop"), pr.f("sourceCrops/cropBottom")].map(|v| v / 100.0);
+    let crops = [pr.f("sourceCrops/cropLeft"), pr.f("sourceCrops/cropRight"), pr.f("sourceCrops/cropTop"), pr.f("sourceCrops/cropBottom")];
     if crops.iter().all(|c| *c <= 0.0) {
         return b.img.clone();
     }
@@ -198,7 +197,7 @@ fn crop_source(ctx: &EffectCtx, b: &Buf) -> Image {
     let (y0, y1) = (b.offset[1] + crops[2] * lh, b.offset[1] + (1.0 - crops[3]) * lh);
     let methods = [pr.e("sourceCrops/xMethod"), pr.e("sourceCrops/yMethod")];
     let ec = pr.color("sourceCrops/edgeColour");
-    let ea = (pr.f("sourceCrops/edgeColourAlpha") / 100.0) as f32;
+    let ea = pr.f("sourceCrops/edgeColourAlpha") as f32;
     if methods == [0, 0] && ea <= 0.0 {
         // Transparent edge colour: the borders are cut from the result instead (keying sees
         // the whole picture).
@@ -239,15 +238,15 @@ fn key_light(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let sc = pr.color("screenColour");
     let screen = [sc[0], sc[1], sc[2]];
     let (pi, o1, o2) = primary(screen);
-    let gain = pr.f("screenGain") as f32 / 100.0;
-    let bal = pr.f("screenBalance") as f32 / 100.0;
+    let gain = pr.f("screenGain") as f32;
+    let bal = pr.f("screenBalance") as f32;
     let dbias = pr.color("despillBias");
     let abias = if pr.b("lockBiasesTogether") { dbias } else { pr.color("alphaBias") };
     let (dbias, abias) = ([dbias[0], dbias[1], dbias[2]], [abias[0], abias[1], abias[2]]);
     let s_alpha = neutralise(screen, abias);
     let sd = screen_diff(s_alpha, pi, o1, o2, bal).max(1e-3);
-    let cb = pr.f("screenMatte/clipBlack") as f32 / 100.0;
-    let cw = pr.f("screenMatte/clipWhite") as f32 / 100.0;
+    let cb = pr.f("screenMatte/clipBlack") as f32;
+    let cw = pr.f("screenMatte/clipWhite") as f32;
     let rollback = pr.f("screenMatte/clipRollback") * b.scale;
     let preblur = pr.f("screenPreblur") * b.scale;
     let sg = pr.f("screenMatte/screenShrinkGrow") * b.scale;
@@ -327,7 +326,7 @@ fn key_light(ctx: &EffectCtx, mut b: Buf) -> Buf {
         .collect();
     let edges: Option<Vec<f32>> = pr.b("edgeColourCorrection/enableEdgeColourCorrection").then(|| {
         let grow = pr.f("edgeColourCorrection/edgeGrow") * b.scale;
-        let hard = (pr.f("edgeColourCorrection/edgeHardness") / 100.0) as f32;
+        let hard = pr.f("edgeColourCorrection/edgeHardness") as f32;
         let esoft = pr.f("edgeColourCorrection/edgeSoftness") * b.scale;
         // Edge band: where the (grown) combined matte is partial.
         let cm = Plane { w: m.w, h: m.h, data: combined.clone() };
@@ -344,18 +343,18 @@ fn key_light(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let in_rc = pr.color("insideMask/insideReplaceColour");
     let fg_cc = pr.b("foregroundColourCorrection/enableColourCorrection");
     let (fs, fc, fbr) = (
-        pr.f("foregroundColourCorrection/saturation") as f32 / 100.0,
-        pr.f("foregroundColourCorrection/contrast") as f32 / 100.0 + 1.0,
-        pr.f("foregroundColourCorrection/brightness") as f32 / 100.0 + 1.0,
+        pr.f("foregroundColourCorrection/saturation") as f32,
+        pr.f("foregroundColourCorrection/contrast") as f32 + 1.0,
+        pr.f("foregroundColourCorrection/brightness") as f32 + 1.0,
     );
     let (es, ec, ebr) = (
-        pr.f("edgeColourCorrection/edgeSaturation") as f32 / 100.0,
-        pr.f("edgeColourCorrection/edgeContrast") as f32 / 100.0 + 1.0,
-        pr.f("edgeColourCorrection/edgeBrightness") as f32 / 100.0 + 1.0,
+        pr.f("edgeColourCorrection/edgeSaturation") as f32,
+        pr.f("edgeColourCorrection/edgeContrast") as f32 + 1.0,
+        pr.f("edgeColourCorrection/edgeBrightness") as f32 + 1.0,
     );
     let unpremultiply = pr.b("unpremultiplyResult");
     let (x_method, y_method) = (pr.e("sourceCrops/xMethod"), pr.e("sourceCrops/yMethod"));
-    let edge_alpha = pr.f("sourceCrops/edgeColourAlpha") as f32 / 100.0;
+    let edge_alpha = pr.f("sourceCrops/edgeColourAlpha") as f32;
     let fg_sup = suppression(
         ctx,
         "foregroundColourCorrection/colourSuppression",
@@ -370,8 +369,7 @@ fn key_light(ctx: &EffectCtx, mut b: Buf) -> Buf {
         "edgeColourCorrection/edgeSuppressionAmount",
     );
     let edge_bal = balance(ctx, "edgeColourCorrection/edgeColourBalanceHue", "edgeColourCorrection/edgeColourBalanceSaturation");
-    let crops =
-        [pr.f("sourceCrops/cropLeft"), pr.f("sourceCrops/cropRight"), pr.f("sourceCrops/cropTop"), pr.f("sourceCrops/cropBottom")].map(|v| v / 100.0);
+    let crops = [pr.f("sourceCrops/cropLeft"), pr.f("sourceCrops/cropRight"), pr.f("sourceCrops/cropTop"), pr.f("sourceCrops/cropBottom")];
     let (lw, lh) = (ctx.layer_size[0], ctx.layer_size[1]);
     let w = b.img.width as usize;
     let (scale, off) = (b.scale, b.offset);
@@ -464,7 +462,7 @@ fn key_light(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 pub fn specs() -> Vec<EffectSpec> {
     let pp = |id: &'static str, name: &'static str, v: (Value, ParamUi)| p(id, name, v.0, v.1);
-    let cc = |id: &'static str, name: &'static str| p(id, name, num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 1));
+    let cc = |id: &'static str, name: &'static str| p(id, name, num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 1));
     vec![EffectSpec {
         id: "ec.keying.keylight",
         name: "Key Light",
@@ -473,15 +471,15 @@ pub fn specs() -> Vec<EffectSpec> {
             p("view", "View", Value::Enum(10), popup(&VIEWS)),
             p("unpremultiplyResult", "Unpremultiply Result", Value::Bool(true), ParamUi::Checkbox),
             p("screenColour", "Screen Colour", col(0.0, 1.0, 0.0), ParamUi::Color),
-            p("screenGain", "Screen Gain", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
-            p("screenBalance", "Screen Balance", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+            p("screenGain", "Screen Gain", num(1.0), ratio(0.0, 2.0, 0.0, 2.0, 1)),
+            p("screenBalance", "Screen Balance", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             p("despillBias", "Despill Bias", col(0.5, 0.5, 0.5), ParamUi::Color),
             p("alphaBias", "Alpha Bias", col(0.5, 0.5, 0.5), ParamUi::Color),
             p("lockBiasesTogether", "Lock Biases Together", Value::Bool(true), ParamUi::Checkbox),
             p("screenPreblur", "Screen Pre-blur", num(0.0), slider(0.0, 100.0, 0.0, 10.0, 1)),
             // Screen Matte
             pp("screenMatte/clipBlack", "Clip Black", pct(0.0)),
-            pp("screenMatte/clipWhite", "Clip White", pct(100.0)),
+            pp("screenMatte/clipWhite", "Clip White", pct(1.0)),
             p("screenMatte/clipRollback", "Clip Rollback", num(0.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
             p("screenMatte/screenShrinkGrow", "Screen Shrink/Grow", num(0.0), slider(-100.0, 100.0, -10.0, 10.0, 1)),
             p("screenMatte/screenSoftness", "Screen Softness", num(0.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
@@ -502,11 +500,11 @@ pub fn specs() -> Vec<EffectSpec> {
             p("outsideMask/invertOutsideMask", "Invert", Value::Bool(false), ParamUi::Checkbox),
             // Foreground Colour Correction
             p("foregroundColourCorrection/enableColourCorrection", "Enable Colour Correction", Value::Bool(false), ParamUi::Checkbox),
-            p("foregroundColourCorrection/saturation", "Saturation", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+            p("foregroundColourCorrection/saturation", "Saturation", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
             cc("foregroundColourCorrection/contrast", "Contrast"),
             cc("foregroundColourCorrection/brightness", "Brightness"),
             p("foregroundColourCorrection/colourSuppression", "Colour Suppression", Value::Enum(0), popup(&SUPPRESS)),
-            pp("foregroundColourCorrection/suppressionBalance", "Suppression Balance", pct(50.0)),
+            pp("foregroundColourCorrection/suppressionBalance", "Suppression Balance", pct(0.5)),
             pp("foregroundColourCorrection/suppressionAmount", "Suppression Amount", pct(0.0)),
             p("foregroundColourCorrection/colourBalanceHue", "Colour Balance Hue", num(0.0), ParamUi::Angle),
             pp("foregroundColourCorrection/colourBalanceSaturation", "Colour Balance Saturation", pct(0.0)),
@@ -515,11 +513,11 @@ pub fn specs() -> Vec<EffectSpec> {
             pp("edgeColourCorrection/edgeHardness", "Edge Hardness", pct(0.0)),
             p("edgeColourCorrection/edgeSoftness", "Edge Softness", num(0.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
             p("edgeColourCorrection/edgeGrow", "Edge Grow", num(1.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
-            p("edgeColourCorrection/edgeSaturation", "Saturation", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+            p("edgeColourCorrection/edgeSaturation", "Saturation", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
             cc("edgeColourCorrection/edgeContrast", "Contrast"),
             cc("edgeColourCorrection/edgeBrightness", "Brightness"),
             p("edgeColourCorrection/edgeColourSuppression", "Colour Suppression", Value::Enum(0), popup(&SUPPRESS)),
-            pp("edgeColourCorrection/edgeSuppressionBalance", "Suppression Balance", pct(50.0)),
+            pp("edgeColourCorrection/edgeSuppressionBalance", "Suppression Balance", pct(0.5)),
             pp("edgeColourCorrection/edgeSuppressionAmount", "Suppression Amount", pct(0.0)),
             p("edgeColourCorrection/edgeColourBalanceHue", "Colour Balance Hue", num(0.0), ParamUi::Angle),
             pp("edgeColourCorrection/edgeColourBalanceSaturation", "Colour Balance Saturation", pct(0.0)),
@@ -582,8 +580,7 @@ mod tests {
     #[test]
     fn clip_gain_views_and_masks() {
         // Clip White 60 %: the half-transparent strip becomes solid.
-        let out =
-            run_fx("ec.keying.keylight", &[("screenColour", green()), ("screenMatte/clipWhite", num(40.0))], plate(), 0.0, EffectEnv::default());
+        let out = run_fx("ec.keying.keylight", &[("screenColour", green()), ("screenMatte/clipWhite", num(0.4))], plate(), 0.0, EffectEnv::default());
         assert!(out.img.get(27, 5)[3] > 0.99);
         // Screen Matte and Status views are grey-scale and opaque.
         let sm = run_fx("ec.keying.keylight", &[("screenColour", green()), ("view", Value::Enum(4))], plate(), 0.0, EffectEnv::default());
@@ -612,7 +609,7 @@ mod tests {
         assert!(m.img.get(2, 2)[3] > 0.99, "{:?}", m.img.get(2, 2));
         assert!(m.img.get(15, 15)[3] < 0.01);
         // Screen gain above 100 % keys more of the strip.
-        let g = run_fx("ec.keying.keylight", &[("screenColour", green()), ("screenGain", num(150.0))], plate(), 0.0, EffectEnv::default());
+        let g = run_fx("ec.keying.keylight", &[("screenColour", green()), ("screenGain", num(1.5))], plate(), 0.0, EffectEnv::default());
         assert!(g.img.get(27, 5)[3] < out.img.get(27, 5)[3]);
         assert_eq!(crate::lookup("Keylight (1.2)").map(|s| s.id), Some("ec.keying.keylight"));
         // Searches find it by the target app's name as well as its own.
@@ -636,16 +633,16 @@ mod tests {
         };
         let plain = run(&[]);
         let sup =
-            run(&[("foregroundColourCorrection/colourSuppression", Value::Enum(1)), ("foregroundColourCorrection/suppressionAmount", num(100.0))]);
+            run(&[("foregroundColourCorrection/colourSuppression", Value::Enum(1)), ("foregroundColourCorrection/suppressionAmount", num(1.0))]);
         assert!(sup[0] < plain[0] - 0.1, "{sup:?} vs {plain:?}");
         let bal =
-            run(&[("foregroundColourCorrection/colourBalanceHue", num(240.0)), ("foregroundColourCorrection/colourBalanceSaturation", num(100.0))]);
+            run(&[("foregroundColourCorrection/colourBalanceHue", num(240.0)), ("foregroundColourCorrection/colourBalanceSaturation", num(1.0))]);
         assert!(bal[2] > plain[2] + 0.05);
         // Source Crops: Colour fills the cropped border; Repeat copies the kept edge.
-        let crop = [("screenColour", green()), ("sourceCrops/cropLeft", num(10.0)), ("view", Value::Enum(1))];
+        let crop = [("screenColour", green()), ("sourceCrops/cropLeft", num(0.1)), ("view", Value::Enum(1))];
         let filled = run_fx(
             "ec.keying.keylight",
-            &[crop.as_slice(), &[("sourceCrops/edgeColourAlpha", num(100.0))]].concat(),
+            &[crop.as_slice(), &[("sourceCrops/edgeColourAlpha", num(1.0))]].concat(),
             plate(),
             0.0,
             EffectEnv::default(),
@@ -655,7 +652,7 @@ mod tests {
         let src = crop_source(
             &crate::EffectCtx {
                 params: &crate::Params {
-                    values: [("sourceCrops/cropLeft".to_string(), num(25.0)), ("sourceCrops/xMethod".to_string(), Value::Enum(1))]
+                    values: [("sourceCrops/cropLeft".to_string(), num(0.25)), ("sourceCrops/xMethod".to_string(), Value::Enum(1))]
                         .into_iter()
                         .collect(),
                 },

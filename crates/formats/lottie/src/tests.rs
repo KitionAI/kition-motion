@@ -575,10 +575,10 @@ fn effects_expressions_and_warnings() {
                     b.keys = vec![Keyframe::new(s(0.0), Value::Scalar(0.0)), Keyframe::new(s(1.0), Value::Scalar(8.0))];
                 }
                 if let Some(o) = g.get_mut("opacity") {
-                    o.value = Value::Scalar(40.0);
+                    o.value = Value::Scalar(0.4);
                 }
                 if let Some(a) = g.get_mut("amount") {
-                    a.value = Value::Scalar(60.0);
+                    a.value = Value::Scalar(0.6);
                 }
                 if let Some(sl) = g.get_mut("slider") {
                     sl.value = Value::Scalar(12.5);
@@ -606,13 +606,13 @@ fn effects_expressions_and_warnings() {
     assert_eq!(res.json["layers"][0]["ks"]["r"]["x"], json!("time * 90"));
     let ef = res.json["layers"][0]["ef"].as_array().unwrap();
     assert_eq!(ef.iter().map(|e| e["ty"].as_u64().unwrap()).collect::<Vec<_>>(), vec![29, 20, 25, 5]);
-    assert!((ef[2]["ef"][1]["v"]["k"].as_f64().unwrap() - 40.0 * 2.55).abs() < 1e-9);
+    assert!((ef[2]["ef"][1]["v"]["k"].as_f64().unwrap() - 0.4 * 255.0).abs() < 1e-9);
     let mut q = Project::default();
     let imp = import(&mut q, res.to_string_compact().as_bytes(), "x", "", &mut |_| None).unwrap();
     let lq = &q.comp(imp.comp).unwrap().layers[0];
     let fxq: Vec<&PropGroup> = lq.effects().unwrap().groups().collect();
     assert_eq!(fxq.len(), 4);
-    assert!((fxq[2].get("opacity").unwrap().value.as_f64() - 40.0).abs() < 1e-9);
+    assert!((fxq[2].get("opacity").unwrap().value.as_f64() - 0.4).abs() < 1e-9);
     assert_eq!(fxq[3].get("slider").unwrap().value, Value::Scalar(12.5));
     assert_eq!(lq.props.prop("transform/rotation").unwrap().expr.as_ref().unwrap().text, "time * 90");
     let lp = &p.comp(cid).unwrap().layers[0];

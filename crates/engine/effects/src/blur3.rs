@@ -16,7 +16,7 @@ use kition_motion_raster::{Image, Px};
 use rayon::prelude::*;
 
 use crate::util::Plane;
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Blur & Sharpen", params, render, gpu: false, float: true }
@@ -141,7 +141,7 @@ fn camera_shake_deblur(ctx: &EffectCtx, mut b: Buf) -> Buf {
     // 100 = any sharper neighbour counts, 0 = twice the Threshold).
     let sens = ctx.params.f("shakeSensitivity").clamp(0.0, 100.0);
     let thresh = 1.0 + ctx.params.f("threshold").max(0.0) / 100.0 * (100.0 - sens) / 50.0;
-    let strength = (ctx.params.f("strength") / 100.0).clamp(1.0, 2.0) as f32;
+    let strength = ctx.params.f("strength").clamp(1.0, 2.0) as f32;
     let show = ctx.params.b("showBlurryFrames");
     let fps = ctx.fps();
     let (w, h) = (b.img.width as usize, b.img.height as usize);
@@ -261,7 +261,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("blurDuration", "Blur Duration", num(2.0), slider(1.0, 10.0, 1.0, 10.0, 0)),
                 p("deblurMethod", "Deblur Method", Value::Enum(0), popup(&["High Quality (slower)", "Standard"])),
-                p("strength", "Strength", num(100.0), slider(100.0, 200.0, 100.0, 200.0, 0)),
+                p("strength", "Strength", num(1.0), ratio(1.0, 2.0, 1.0, 2.0, 0)),
                 p("shakeSensitivity", "Shake Sensitivity", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
                 p("searchRange", "Search Range", num(8.0), slider(0.0, 64.0, 0.0, 32.0, 0)),
                 p("patchSize", "Patch Size", num(32.0), slider(8.0, 256.0, 8.0, 128.0, 0)),
@@ -384,7 +384,7 @@ mod tests {
         assert!(dist(&high.img) >= dist(&low.img));
         // Strength 200 % moves further from the blurry frame than 100 %.
         let s1 = run_fx("ec.blur.camerashakedeblur", &[base[0].clone(), base[1].clone()], blurry.clone(), 1.0 / 30.0, env);
-        let s2 = run_fx("ec.blur.camerashakedeblur", &[base[0].clone(), base[1].clone(), ("strength", num(200.0))], blurry.clone(), 1.0 / 30.0, env);
+        let s2 = run_fx("ec.blur.camerashakedeblur", &[base[0].clone(), base[1].clone(), ("strength", num(2.0))], blurry.clone(), 1.0 / 30.0, env);
         assert!(dist(&s2.img) > dist(&s1.img) * 1.05, "{} vs {}", dist(&s2.img), dist(&s1.img));
     }
 }

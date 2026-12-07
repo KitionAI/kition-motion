@@ -4,7 +4,7 @@ use kition_motion_color::{hsl_to_rgb, luminance, rgb_to_hsl};
 use kition_motion_keyframe::Value;
 use kition_motion_project::ParamUi;
 
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Color Correction", params, render, gpu: false, float: true }
@@ -17,7 +17,7 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 fn tint(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let black = ctx.params.color("black");
     let white = ctx.params.color("white");
-    let amt = ctx.params.f("amount") as f32 / 100.0;
+    let amt = ctx.params.f("amount") as f32;
     b.img.map_straight(|c| {
         let l = luminance(c[0], c[1], c[2]).clamp(0.0, 1.0);
         let t = [black[0] + (white[0] - black[0]) * l, black[1] + (white[1] - black[1]) * l, black[2] + (white[2] - black[2]) * l];
@@ -30,7 +30,7 @@ fn tritone(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let hi = ctx.params.color("highlights");
     let mid = ctx.params.color("midtones");
     let sh = ctx.params.color("shadows");
-    let blend = 1.0 - ctx.params.f("blend") as f32 / 100.0;
+    let blend = 1.0 - ctx.params.f("blend") as f32;
     b.img.map_straight(|c| {
         let l = luminance(c[0], c[1], c[2]).clamp(0.0, 1.0);
         let t = if l < 0.5 {
@@ -56,8 +56,8 @@ pub fn bc_modern(v: f32, b: f32, c: f32) -> f32 {
 }
 
 fn brightness_contrast(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let br = ctx.params.f("brightness") as f32 / 100.0;
-    let ct = ctx.params.f("contrast") as f32 / 100.0;
+    let br = ctx.params.f("brightness") as f32;
+    let ct = ctx.params.f("contrast") as f32;
     if br == 0.0 && ct == 0.0 {
         return b;
     }
@@ -124,8 +124,8 @@ fn huesat_ranges(ctx: &EffectCtx) -> Vec<HueRange> {
             fall_start: f(format!("{r}StartFalloff"), 30.0).max(0.0),
             fall_end: f(format!("{r}EndFalloff"), 30.0).max(0.0),
             hue: f(format!("{r}Hue"), 0.0) / 360.0,
-            sat: f(format!("{r}Saturation"), 0.0) / 100.0,
-            light: f(format!("{r}Lightness"), 0.0) / 100.0,
+            sat: f(format!("{r}Saturation"), 0.0),
+            light: f(format!("{r}Lightness"), 0.0),
         })
         .filter(|r| r.hue != 0.0 || r.sat != 0.0 || r.light != 0.0)
         .collect()
@@ -151,12 +151,12 @@ fn adjust_light(l: f32, light: f32) -> f32 {
 /// saturation.
 fn hue_saturation(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let hue = ctx.params.f("hue") as f32 / 360.0;
-    let sat = ctx.params.f("saturation") as f32 / 100.0;
-    let light = ctx.params.f("lightness") as f32 / 100.0;
+    let sat = ctx.params.f("saturation") as f32;
+    let light = ctx.params.f("lightness") as f32;
     let colorize = ctx.params.b("colorize");
     let ch = ctx.params.f("colorizeHue") as f32 / 360.0;
-    let cs = ctx.params.f("colorizeSaturation") as f32 / 100.0;
-    let cl = ctx.params.f("colorizeLightness") as f32 / 100.0;
+    let cs = ctx.params.f("colorizeSaturation") as f32;
+    let cl = ctx.params.f("colorizeLightness") as f32;
     let ranges = huesat_ranges(ctx);
     b.img.map_straight(|c| {
         let (h, s, l) = rgb_to_hsl(c[0], c[1], c[2]);
@@ -325,7 +325,7 @@ fn black_white(ctx: &EffectCtx, mut b: Buf) -> Buf {
         ctx.params.f("blues"),
         ctx.params.f("magentas"),
     ]
-    .map(|v| v as f32 / 100.0);
+    .map(|v| v as f32);
     let tint_on = ctx.params.b("tint");
     let tc = ctx.params.color("tintColor");
     b.img.map_straight(|c| {
@@ -380,7 +380,7 @@ pub(crate) fn polys_coverage(w: usize, h: usize, polys: &[(Vec<[f64; 2]>, bool)]
 fn fill(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let c = ctx.params.color("color");
     let invert = ctx.params.b("invert");
-    let opacity = ctx.params.f("opacity") as f32 / 100.0;
+    let opacity = ctx.params.f("opacity") as f32;
     if fill_uses_masks(ctx) {
         let all = ctx.params.b("allMasks");
         let idx = ctx.params.f("fillMask").round() as usize;
@@ -428,8 +428,8 @@ fn fill(ctx: &EffectCtx, mut b: Buf) -> Buf {
 fn change_to_color(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let from = ctx.params.color("from");
     let to = ctx.params.color("to");
-    let tol = ["toleranceGroup/hue", "toleranceGroup/lightness", "toleranceGroup/saturation"].map(|k| ctx.params.f(k) as f32 / 100.0);
-    let soft = ctx.params.f("softness") as f32 / 100.0;
+    let tol = ["toleranceGroup/hue", "toleranceGroup/lightness", "toleranceGroup/saturation"].map(|k| ctx.params.f(k) as f32);
+    let soft = ctx.params.f("softness") as f32;
     let change = ctx.params.e("change");
     let (ch_l, ch_s) = (matches!(change, 1 | 3), matches!(change, 2 | 3));
     let transform = ctx.params.e("changeBy") == 1;
@@ -470,9 +470,9 @@ fn change_to_color(ctx: &EffectCtx, mut b: Buf) -> Buf {
 /// distance or hue only.
 fn leave_color(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let keep = ctx.params.color("color");
-    let amt = ctx.params.f("amount") as f32 / 100.0;
-    let tol = ctx.params.f("tolerance") as f32 / 100.0;
-    let soft = ctx.params.f("edgeSoftness") as f32 / 100.0;
+    let amt = ctx.params.f("amount") as f32;
+    let tol = ctx.params.f("tolerance") as f32;
+    let soft = ctx.params.f("edgeSoftness") as f32;
     let by_hue = ctx.params.e("matchColors") == 1;
     if amt <= 0.0 {
         return b;
@@ -537,7 +537,7 @@ fn photo_filter(ctx: &EffectCtx, mut b: Buf) -> Buf {
             [c[0], c[1], c[2]]
         }
     };
-    let d = ctx.params.f("density") as f32 / 100.0;
+    let d = ctx.params.f("density") as f32;
     let keep = ctx.params.b("preserveLuminosity");
     b.img.map_straight(|x| {
         let f = [x[0] * c[0], x[1] * c[1], x[2] * c[2]];
@@ -553,8 +553,8 @@ fn photo_filter(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn vibrance(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let vib = ctx.params.f("vibrance") as f32 / 100.0;
-    let sat = ctx.params.f("saturation") as f32 / 100.0;
+    let vib = ctx.params.f("vibrance") as f32;
+    let sat = ctx.params.f("saturation") as f32;
     b.img.map_straight(|c| {
         let (h, s, l) = rgb_to_hsl(c[0], c[1], c[2]);
         let s = (s * (1.0 + sat) + vib * (1.0 - s) * s.min(0.5)).clamp(0.0, 1.0);
@@ -565,7 +565,7 @@ fn vibrance(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn color_balance(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let g = |k: &str| ctx.params.f(k) as f32 / 100.0;
+    let g = |k: &str| ctx.params.f(k) as f32;
     let sh = [g("shadowRed"), g("shadowGreen"), g("shadowBlue")];
     let md = [g("midRed"), g("midGreen"), g("midBlue")];
     let hl = [g("hiRed"), g("hiGreen"), g("hiBlue")];
@@ -590,7 +590,7 @@ fn color_balance(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn channel_mixer(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let g = |k: &str| ctx.params.f(k) as f32 / 100.0;
+    let g = |k: &str| ctx.params.f(k) as f32;
     let m = [[g("rr"), g("rg"), g("rb"), g("rc")], [g("gr"), g("gg"), g("gb"), g("gc")], [g("br"), g("bg"), g("bb"), g("bc")]];
     let mono = ctx.params.b("monochrome");
     b.img.map_straight(|c| {
@@ -755,7 +755,7 @@ fn colorama(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let preset = pr.e("outputCycle/usePresetPalette");
     let palette = if preset as usize == COLORAMA_PRESETS.len() - 1 { ColoramaPalette::parse(pr.s("outputCycle/palette")) } else { None }
         .unwrap_or_else(|| ColoramaPalette::preset(preset));
-    let blend = 1.0 - pr.f("blend") as f32 / 100.0;
+    let blend = 1.0 - pr.f("blend") as f32;
     // Add Phase.
     let add = ctx.layer_param("inputPhase/addPhase", true).map(|o| crate::util::fit_layer(ctx, &b, &o, true));
     let add_from = pr.e("inputPhase/addPhaseFrom");
@@ -767,8 +767,8 @@ fn colorama(ctx: &EffectCtx, mut b: Buf) -> Buf {
     // Pixel Selection.
     let match_mode = pr.e("pixelSelection/matchingMode");
     let key = pr.color("pixelSelection/matchingColor");
-    let tol = (pr.f("pixelSelection/matchingTolerance") / 100.0) as f32;
-    let soft = (pr.f("pixelSelection/matchingSoftness") / 100.0) as f32;
+    let tol = pr.f("pixelSelection/matchingTolerance") as f32;
+    let soft = pr.f("pixelSelection/matchingSoftness") as f32;
     // Masking.
     let mask_mode = pr.e("masking/maskingMode");
     let mask = (mask_mode != 0).then(|| ctx.layer_param("masking/maskLayer", true).map(|o| crate::util::fit_layer(ctx, &b, &o, true))).flatten();
@@ -866,7 +866,7 @@ fn levels_channel_params() -> Vec<crate::ParamSpec> {
 }
 
 pub fn specs() -> Vec<EffectSpec> {
-    let pct = || slider(-100.0, 100.0, -100.0, 100.0, 1);
+    let pct = || ratio(-1.0, 1.0, -1.0, 1.0, 1);
     let mut gpg = vec![p("blackStretch", "Black Stretch", num(0.0), slider(0.0, 4.0, 0.0, 4.0, 2))];
     for (n, label) in [("red", "Red"), ("green", "Green"), ("blue", "Blue")] {
         let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
@@ -881,7 +881,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("black", "Map Black To", col(0.0, 0.0, 0.0), ParamUi::Color),
                 p("white", "Map White To", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("amount", "Amount to Tint", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("amount", "Amount to Tint", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             tint,
         ),
@@ -892,7 +892,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("highlights", "Highlights", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("midtones", "Midtones", col(0.5, 0.4, 0.3), ParamUi::Color),
                 p("shadows", "Shadows", col(0.0, 0.0, 0.0), ParamUi::Color),
-                p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             tritone,
         ),
@@ -900,7 +900,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.color.brightnesscontrast",
             "Brightness & Contrast",
             vec![
-                p("brightness", "Brightness", num(0.0), slider(-150.0, 150.0, -150.0, 150.0, 1)),
+                p("brightness", "Brightness", num(0.0), ratio(-1.5, 1.5, -1.5, 1.5, 1)),
                 p("contrast", "Contrast", num(0.0), pct()),
                 p("useLegacy", "Use Legacy", Value::Bool(false), ParamUi::Checkbox),
             ],
@@ -940,7 +940,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 v.extend([
                     p("colorize", "Colorize", Value::Bool(false), ParamUi::Checkbox),
                     p("colorizeHue", "Colorize Hue", num(0.0), ParamUi::Angle),
-                    p("colorizeSaturation", "Colorize Saturation", num(25.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                    p("colorizeSaturation", "Colorize Saturation", num(0.25), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                     p("colorizeLightness", "Colorize Lightness", num(0.0), pct()),
                 ]);
                 v
@@ -992,12 +992,12 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.color.blackwhite",
             "Black & White",
             vec![
-                p("reds", "Reds", num(40.0), slider(-200.0, 300.0, -200.0, 300.0, 0)),
-                p("yellows", "Yellows", num(60.0), slider(-200.0, 300.0, -200.0, 300.0, 0)),
-                p("greens", "Greens", num(40.0), slider(-200.0, 300.0, -200.0, 300.0, 0)),
-                p("cyans", "Cyans", num(60.0), slider(-200.0, 300.0, -200.0, 300.0, 0)),
-                p("blues", "Blues", num(20.0), slider(-200.0, 300.0, -200.0, 300.0, 0)),
-                p("magentas", "Magentas", num(80.0), slider(-200.0, 300.0, -200.0, 300.0, 0)),
+                p("reds", "Reds", num(0.4), ratio(-2.0, 3.0, -2.0, 3.0, 0)),
+                p("yellows", "Yellows", num(0.6), ratio(-2.0, 3.0, -2.0, 3.0, 0)),
+                p("greens", "Greens", num(0.4), ratio(-2.0, 3.0, -2.0, 3.0, 0)),
+                p("cyans", "Cyans", num(0.6), ratio(-2.0, 3.0, -2.0, 3.0, 0)),
+                p("blues", "Blues", num(0.2), ratio(-2.0, 3.0, -2.0, 3.0, 0)),
+                p("magentas", "Magentas", num(0.8), ratio(-2.0, 3.0, -2.0, 3.0, 0)),
                 p("tint", "Tint", Value::Bool(false), ParamUi::Checkbox),
                 p("tintColor", "Tint Color", col(0.88, 0.76, 0.6), ParamUi::Color),
             ],
@@ -1014,7 +1014,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("invert", "Invert", Value::Bool(false), ParamUi::Checkbox),
                 p("horizontalFeather", "Horizontal Feather", num(0.0), slider(0.0, 5000.0, 0.0, 100.0, 1)),
                 p("verticalFeather", "Vertical Feather", num(0.0), slider(0.0, 5000.0, 0.0, 100.0, 1)),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             render: fill,
             gpu: false,
@@ -1028,10 +1028,10 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("to", "To", col(0.0, 0.0, 1.0), ParamUi::Color),
                 p("change", "Change", Value::Enum(0), popup(&["Hue", "Hue & Lightness", "Hue & Saturation", "Hue, Lightness & Saturation"])),
                 p("changeBy", "Change By", Value::Enum(0), popup(&["Setting To Color", "Transforming To Color"])),
-                p("toleranceGroup/hue", "Hue", num(5.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("toleranceGroup/lightness", "Lightness", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("toleranceGroup/saturation", "Saturation", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("softness", "Softness", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("toleranceGroup/hue", "Hue", num(0.05), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("toleranceGroup/lightness", "Lightness", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("toleranceGroup/saturation", "Saturation", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("softness", "Softness", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("viewCorrectionMatte", "View Correction Matte", Value::Bool(false), ParamUi::Checkbox),
             ],
             change_to_color,
@@ -1040,10 +1040,10 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.color.leavecolor",
             "Leave Color",
             vec![
-                p("amount", "Amount to Decolor", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("amount", "Amount to Decolor", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("color", "Color To Leave", col(1.0, 0.0, 0.0), ParamUi::Color),
-                p("tolerance", "Tolerance", num(15.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("edgeSoftness", "Edge Softness", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("tolerance", "Tolerance", num(0.15), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("edgeSoftness", "Edge Softness", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("matchColors", "Match Colors", Value::Enum(0), popup(&["Using RGB", "Using Hue"])),
             ],
             leave_color,
@@ -1054,7 +1054,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("filter", "Filter", Value::Enum(0), popup(&PHOTO_FILTERS.map(|f| f.0))),
                 p("color", "Color", col(0.93, 0.54, 0.09), ParamUi::Color),
-                p("density", "Density", num(25.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("density", "Density", num(0.25), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("preserveLuminosity", "Preserve Luminosity", Value::Bool(true), ParamUi::Checkbox),
             ],
             photo_filter,
@@ -1108,9 +1108,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 let mut v: Vec<_> = ids
                     .iter()
                     .zip(names)
-                    .map(|(id, n)| {
-                        p(id, n, num(if matches!(*id, "rr" | "gg" | "bb") { 100.0 } else { 0.0 }), slider(-200.0, 200.0, -200.0, 200.0, 0))
-                    })
+                    .map(|(id, n)| p(id, n, num(if matches!(*id, "rr" | "gg" | "bb") { 1.0 } else { 0.0 }), ratio(-2.0, 2.0, -2.0, 2.0, 0)))
                     .collect();
                 v.push(p("monochrome", "Monochrome", Value::Bool(false), ParamUi::Checkbox));
                 v
@@ -1141,8 +1139,8 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("modify/modifyAlpha", "Modify Alpha", Value::Bool(false), ParamUi::Checkbox),
                 p("modify/changeEmptyPixels", "Change Empty Pixels", Value::Bool(false), ParamUi::Checkbox),
                 p("pixelSelection/matchingColor", "Matching Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("pixelSelection/matchingTolerance", "Matching Tolerance", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("pixelSelection/matchingSoftness", "Matching Softness", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("pixelSelection/matchingTolerance", "Matching Tolerance", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("pixelSelection/matchingSoftness", "Matching Softness", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("pixelSelection/matchingMode", "Matching Mode", Value::Enum(0), popup(&["Off", "RGB", "Hue", "Chroma"])),
                 p("masking/maskLayer", "Mask Layer", Value::Layer(None), ParamUi::Layer),
                 p(
@@ -1152,7 +1150,7 @@ pub fn specs() -> Vec<EffectSpec> {
                     popup(&["Off", "Luminance", "Inverted Luminance", "Alpha", "Inverted Alpha"]),
                 ),
                 p("masking/compositeOverLayer", "Composite Over Layer", Value::Bool(true), ParamUi::Checkbox),
-                p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             colorama,
         ),
@@ -1189,11 +1187,11 @@ mod tests {
     #[test]
     fn brightness_contrast_modern_keeps_black_and_white_and_legacy_is_linear() {
         let bc = |vals: &[(&str, Value)], v: f32| px("ec.color.brightnesscontrast", vals, [v, v, v, 1.0])[0];
-        let up = [("brightness", num(50.0)), ("contrast", num(40.0))];
+        let up = [("brightness", num(0.5)), ("contrast", num(0.4))];
         assert_eq!(bc(&up, 0.0), 0.0);
         assert!((bc(&up, 1.0) - 1.0).abs() < 1e-6);
         assert!(bc(&up, 0.4) > 0.4);
-        let legacy = [("brightness", num(50.0)), ("useLegacy", Value::Bool(true))];
+        let legacy = [("brightness", num(0.5)), ("useLegacy", Value::Bool(true))];
         assert!((bc(&legacy, 0.2) - 0.7).abs() < 1e-5);
         assert!((bc(&legacy, 0.0) - 0.5).abs() < 1e-5);
     }
@@ -1261,19 +1259,19 @@ mod tests {
     fn leave_color_tolerance_softness_and_match_mode() {
         let green = [0.1, 0.8, 0.1, 1.0];
         let lc = |vals: &[(&str, Value)]| {
-            let mut v = vec![("amount", num(100.0))];
+            let mut v = vec![("amount", num(1.0))];
             v.extend_from_slice(vals);
             px("ec.color.leavecolor", &v, green)
         };
         let g = luminance(0.1, 0.8, 0.1);
         assert!(close(lc(&[]), [g, g, g, 1.0], 1e-5));
-        assert!(close(lc(&[("tolerance", num(100.0))]), green, 1e-6));
+        assert!(close(lc(&[("tolerance", num(1.0))]), green, 1e-6));
         // Softness keeps part of the colour.
-        let s = lc(&[("tolerance", num(10.0)), ("edgeSoftness", num(100.0))]);
+        let s = lc(&[("tolerance", num(0.1)), ("edgeSoftness", num(1.0))]);
         assert!(s[1] > g + 0.05 && s[1] < 0.8);
         // Using Hue: a dark red still matches pure red.
         let dark =
-            px("ec.color.leavecolor", &[("amount", num(100.0)), ("tolerance", num(5.0)), ("matchColors", Value::Enum(1))], [0.4, 0.0, 0.0, 1.0]);
+            px("ec.color.leavecolor", &[("amount", num(1.0)), ("tolerance", num(0.05)), ("matchColors", Value::Enum(1))], [0.4, 0.0, 0.0, 1.0]);
         assert!(close(dark, [0.4, 0.0, 0.0, 1.0], 1e-6));
     }
 
@@ -1292,7 +1290,7 @@ mod tests {
     #[test]
     fn color_balance_preserve_luminosity_and_black_stretch() {
         let g = [0.5, 0.5, 0.5, 1.0];
-        let o = px("ec.color.colorbalance", &[("midRed", num(60.0)), ("preserveLuminosity", Value::Bool(true))], g);
+        let o = px("ec.color.colorbalance", &[("midRed", num(0.6)), ("preserveLuminosity", Value::Bool(true))], g);
         assert!((luminance(o[0], o[1], o[2]) - 0.5).abs() < 1e-4 && o[0] > o[2]);
         let dark = [0.1, 0.1, 0.1, 1.0];
         assert!(px("ec.color.gammapedestalgain", &[("blackStretch", num(4.0))], dark)[0] > 0.15);
@@ -1321,7 +1319,7 @@ mod tests {
         let red = [0.8, 0.1, 0.1, 1.0];
         let blue = [0.1, 0.1, 0.8, 1.0];
         let grey = [0.5, 0.5, 0.5, 1.0];
-        let v = [("redsSaturation", num(-100.0))];
+        let v = [("redsSaturation", num(-1.0))];
         let r = px("ec.color.huesaturation", &v, red);
         assert!((r[0] - r[1]).abs() < 1e-4, "reds desaturated: {r:?}");
         assert!(close(px("ec.color.huesaturation", &v, blue), blue, 1e-5));
@@ -1334,11 +1332,11 @@ mod tests {
             let (r, g, b) = hsl_to_rgb(30.0 / 360.0, 0.8, 0.5);
             [r, g, b, 1.0]
         };
-        let o = px("ec.color.huesaturation", &[("redsLightness", num(100.0))], orange_ish);
+        let o = px("ec.color.huesaturation", &[("redsLightness", num(1.0))], orange_ish);
         let (_, _, l) = rgb_to_hsl(o[0], o[1], o[2]);
         assert!((l - 0.75).abs() < 0.01, "half weight: {l}");
         // Moving the range changes which hues it takes.
-        let o2 = px("ec.color.huesaturation", &[("redsLightness", num(100.0)), ("redsRangeEnd", num(40.0))], orange_ish);
+        let o2 = px("ec.color.huesaturation", &[("redsLightness", num(1.0)), ("redsRangeEnd", num(40.0))], orange_ish);
         assert!(rgb_to_hsl(o2[0], o2[1], o2[2]).2 > 0.99);
         let params = crate::Params { values: [("redsHue".to_string(), num(10.0))].into_iter().collect() };
         let ctx = EffectCtx { params: &params, time: 0.0, layer_size: [1.0, 1.0], seed: 0, adjustment: false, env: Default::default() };
@@ -1392,7 +1390,7 @@ mod tests {
         let sel = [
             ("pixelSelection/matchingMode", Value::Enum(1)),
             ("pixelSelection/matchingColor", col(1.0, 0.0, 0.0)),
-            ("pixelSelection/matchingTolerance", num(10.0)),
+            ("pixelSelection/matchingTolerance", num(0.1)),
         ];
         assert!(close(px("ec.color.colorama", &sel, grey), grey, 1e-6));
         assert!(!close(px("ec.color.colorama", &sel, red), red, 1e-3));

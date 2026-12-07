@@ -434,7 +434,7 @@ fn edits_invalidate_cached_layers() {
 fn time_dependent_effects_rerender_every_frame() {
     let (mut p, cid, comp) = setup();
     let mut l = solid(&mut p, &comp, [0.5, 0.5, 0.5], 200, 100);
-    add_effect_200(&mut p, &mut l, "ec.noise.noise", &[("amount", Value::Scalar(50.0))]);
+    add_effect_200(&mut p, &mut l, "ec.noise.noise", &[("amount", Value::Scalar(0.5))]);
     p.comp_mut(cid).unwrap().layers.push(l);
     let cache = crate::LayerCache::default();
     let a = render_cached(&p, cid, Tick::from_seconds_f64(0.1), Some(&cache));

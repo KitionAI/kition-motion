@@ -8,14 +8,14 @@ use kition_motion_raster::gaussian_blur;
 use rayon::prelude::*;
 
 use crate::util::{Plane, dist_to_poly, gauss_plane, layer_or_self, lerp4, morph_frac, point_in_poly, premul, smoothstep, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Keying", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 // ---------------------------------------------------------------- Difference Matte
@@ -25,8 +25,8 @@ fn difference_matte(ctx: &EffectCtx, mut b: Buf) -> Buf {
     if view == 1 {
         return b;
     }
-    let tol = (ctx.params.f("matchingTolerance") / 100.0) as f32;
-    let soft = (ctx.params.f("matchingSoftness") / 100.0) as f32;
+    let tol = ctx.params.f("matchingTolerance") as f32;
+    let soft = ctx.params.f("matchingSoftness") as f32;
     let blur = ctx.params.f("blurBeforeDifference") * b.scale;
     let other = layer_or_self(ctx, &b, "differenceLayer", true, ctx.params.e("ifLayerSizesDiffer") == 1);
     let (src, other) = if blur > 0.05 {
@@ -172,7 +172,7 @@ pub fn inner_outer_plan(ctx: &EffectCtx, b: &Buf) -> Option<InnerOuterPlan> {
             let idx = ctx.params.e(&format!("{g}/path"));
             let Some(m) = (idx > 0).then(|| ctx.env.masks.get(idx as usize - 1)).flatten() else { continue };
             let rad = (ctx.params.f(&format!("{g}/brushRadius")) * b.scale).max(0.5);
-            let pressure = (ctx.params.f(&format!("{g}/brushPressure")) / 100.0).clamp(0.0, 1.0) as f32;
+            let pressure = ctx.params.f(&format!("{g}/brushPressure")).clamp(0.0, 1.0) as f32;
             let pts: Vec<[f64; 2]> = m.points.iter().map(|q| [q[0] * b.scale + b.offset[0], q[1] * b.scale + b.offset[1]]).collect();
             let cov: Vec<f32> = (0..w * h)
                 .into_par_iter()
@@ -192,9 +192,9 @@ pub fn inner_outer_plan(ctx: &EffectCtx, b: &Buf) -> Option<InnerOuterPlan> {
         strokes,
         thin: ctx.params.f("edgeThin") * b.scale,
         feather: ctx.params.f("edgeFeather") * b.scale,
-        threshold: (ctx.params.f("edgeThreshold") / 100.0) as f32,
+        threshold: ctx.params.f("edgeThreshold") as f32,
         invert: ctx.params.b("invertExtraction"),
-        original: (ctx.params.f("blendWithOriginal") / 100.0) as f32,
+        original: ctx.params.f("blendWithOriginal") as f32,
     })
 }
 
@@ -290,8 +290,8 @@ fn inner_outer_key(ctx: &EffectCtx, mut b: Buf) -> Buf {
 fn unmult(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pr = ctx.params;
     let white = pr.e("backgroundColor") == 1;
-    let level = if white { pr.f("whiteLevel") } else { pr.f("blackLevel") }.clamp(0.0, 100.0) as f32 / 100.0;
-    let soft = pr.f("softness").clamp(0.0, 100.0) as f32 / 100.0;
+    let level = if white { pr.f("whiteLevel") } else { pr.f("blackLevel") }.clamp(0.0, 1.0) as f32;
+    let soft = pr.f("softness").clamp(0.0, 1.0) as f32;
     let decon = pr.b("removeColorMatting");
     let clip = pr.b("clipHdrResults");
     b.img.data.par_iter_mut().for_each(|px| {
@@ -331,8 +331,8 @@ fn wire_removal(ctx: &EffectCtx, mut b: Buf) -> Buf {
     if half <= 0.0 {
         return b;
     }
-    let slope = (ctx.params.f("slope") / 100.0).clamp(0.0, 1.0) as f32;
-    let mirror = (ctx.params.f("mirrorBlend") / 100.0).clamp(0.0, 1.0) as f32;
+    let slope = ctx.params.f("slope").clamp(0.0, 1.0) as f32;
+    let mirror = ctx.params.f("mirrorBlend").clamp(0.0, 1.0) as f32;
     let (ax, ay) = b.to_px(pa);
     let (bx, by) = b.to_px(pb);
     let (dx, dy) = (bx - ax, by - ay);
@@ -412,7 +412,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("view", "View", Value::Enum(0), popup(&["Final Output", "Source Only", "Matte Only"])),
                 p("differenceLayer", "Difference Layer", Value::Layer(None), ParamUi::Layer),
                 p("ifLayerSizesDiffer", "If Layer Sizes Differ", Value::Enum(0), popup(&["Center", "Stretch to Fit"])),
-                p("matchingTolerance", "Matching Tolerance", num(15.0), pct()),
+                p("matchingTolerance", "Matching Tolerance", num(0.15), pct()),
                 p("matchingSoftness", "Matching Softness", num(0.0), pct()),
                 p("blurBeforeDifference", "Blur Before Difference", num(0.0), slider(0.0, 1000.0, 0.0, 20.0, 1)),
             ],
@@ -436,7 +436,7 @@ pub fn specs() -> Vec<EffectSpec> {
                         let g = format!("cleanup{side}/cleanup{side}{k}");
                         v.push(p(leak(format!("{g}/path")), "Path", Value::Enum(0), mask_options()));
                         v.push(p(leak(format!("{g}/brushRadius")), "Brush Radius", num(10.0), slider(0.0, 1000.0, 0.0, 100.0, 1)));
-                        v.push(p(leak(format!("{g}/brushPressure")), "Brush Pressure", num(80.0), pct()));
+                        v.push(p(leak(format!("{g}/brushPressure")), "Brush Pressure", num(0.8), pct()));
                     }
                 }
                 v.extend([
@@ -457,8 +457,8 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("backgroundColor", "Background Color", Value::Enum(0), popup(&["Black", "White"])),
                 p("blackLevel", "Black Level", num(0.0), pct()),
-                p("whiteLevel", "White Level", num(100.0), pct()),
-                p("softness", "Softness", num(100.0), pct()),
+                p("whiteLevel", "White Level", num(1.0), pct()),
+                p("softness", "Softness", num(1.0), pct()),
                 p("removeColorMatting", "Remove Color Matting", Value::Bool(true), ParamUi::Checkbox),
                 p("clipHdrResults", "Clip HDR Results", Value::Bool(true), ParamUi::Checkbox),
             ],
@@ -561,7 +561,7 @@ mod tests {
         // without Remove Color Matting the colour is untouched.
         let hard = run_fx(
             "ec.key.unmult",
-            &[("blackLevel", num(40.0)), ("softness", num(0.0)), ("removeColorMatting", Value::Bool(false))],
+            &[("blackLevel", num(0.4)), ("softness", num(0.0)), ("removeColorMatting", Value::Bool(false))],
             img,
             0.0,
             EffectEnv::default(),
@@ -671,7 +671,7 @@ mod tests {
         bg.extend([
             ("cleanupBackground/cleanupBackground1/path", Value::Enum(5)),
             ("cleanupBackground/cleanupBackground1/brushRadius", num(1.5)),
-            ("cleanupBackground/cleanupBackground1/brushPressure", num(100.0)),
+            ("cleanupBackground/cleanupBackground1/brushPressure", num(1.0)),
         ]);
         let erased = run_fx("ec.key.innerouter", &bg, img.clone(), 0.0, env).img;
         assert!(erased.get(3, 5)[3] < 0.1 && erased.get(3, 2)[3] > 0.9);
@@ -679,7 +679,7 @@ mod tests {
         fg.extend([
             ("cleanupForeground/cleanupForeground3/path", Value::Enum(5)),
             ("cleanupForeground/cleanupForeground3/brushRadius", num(1.5)),
-            ("cleanupForeground/cleanupForeground3/brushPressure", num(100.0)),
+            ("cleanupForeground/cleanupForeground3/brushPressure", num(1.0)),
         ]);
         let painted = run_fx("ec.key.innerouter", &fg, img, 0.0, env).img;
         assert!(painted.get(27, 5)[3] > 0.9 && painted.get(27, 2)[3] < 0.1);

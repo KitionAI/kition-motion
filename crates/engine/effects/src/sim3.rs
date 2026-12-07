@@ -29,7 +29,7 @@ use rayon::prelude::*;
 
 use crate::sim::{Acc, Post, SPS, Shape, Sprite, SpritePlan, Tint, combine, splat, steps_at};
 use crate::util::{SimCache, hash1, params_key, point_in_poly, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Simulation", params, render, gpu: false, float: true }
@@ -966,19 +966,18 @@ pub(crate) fn hair_plan(ctx: &EffectCtx, b: &Buf) -> Option<SpritePlan> {
     let weight = pr.f("weight") as f32;
     let const_mass = pr.b("constantMass");
     let map = ctx.layer_param("hairfallMap/mapLayer", true).map(|lp| MapImg::from(ctx, lp));
-    let map_strength = (pr.f("hairfallMap/mapStrength") / 100.0) as f32;
+    let map_strength = pr.f("hairfallMap/mapStrength") as f32;
     let map_soft = pr.f("hairfallMap/mapSoftness").max(0.0) as f32;
-    let noise = (pr.f("hairfallMap/addNoise") / 100.0) as f32;
+    let noise = pr.f("hairfallMap/addNoise") as f32;
     let hc = pr.color("hairColor/hairColor");
-    let bright = (pr.f("hairColor/brightness") / 100.0) as f32;
-    let opacity = (pr.f("hairColor/opacity") / 100.0) as f32;
-    let inherit = (pr.f("hairColor/colorInheritance") / 100.0) as f32;
-    let light_i = (pr.f("light/lightIntensity") / 100.0) as f32;
+    let bright = pr.f("hairColor/brightness") as f32;
+    let opacity = pr.f("hairColor/opacity") as f32;
+    let inherit = pr.f("hairColor/colorInheritance") as f32;
+    let light_i = pr.f("light/lightIntensity") as f32;
     let ld = (pr.f("light/lightDirection") as f32).to_radians();
     let light = [ld.sin(), -ld.cos()];
-    let (amb, dif, spe) =
-        ((pr.f("shading/ambient") / 100.0) as f32, (pr.f("shading/diffuse") / 100.0) as f32, (pr.f("shading/specular") / 100.0) as f32);
-    let rough = (pr.f("shading/roughness") / 100.0).clamp(0.01, 1.0) as f32;
+    let (amb, dif, spe) = (pr.f("shading/ambient") as f32, pr.f("shading/diffuse") as f32, pr.f("shading/specular") as f32);
+    let rough = pr.f("shading/roughness").clamp(0.01, 1.0) as f32;
     let seed = ctx.seed ^ (pr.f("randomSeed") as u32).wrapping_mul(0x85eb_ca6b);
     let (lw, lh) = (ctx.layer_size[0] as f32, ctx.layer_size[1] as f32);
     // Roots: a jittered grid over the layer, density per 1 000 px².
@@ -1151,7 +1150,8 @@ pub fn specs() -> Vec<EffectSpec> {
     }
     pg.extend(affects("ephemeralPropertyMapper"));
     pg.push(p("randomSeed", "Random Seed", num(0.0), slider(0.0, 10000.0, 0.0, 1000.0, 0)));
-    let pc = |d: f64| (num(d), slider(0.0, 100.0, 0.0, 100.0, 1));
+    let pc = |d: f64| (num(d), ratio(0.0, 1.0, 0.0, 1.0, 1));
+    let pc_to = |d: f64, max: f64| (num(d), ratio(0.0, max * 10.0, 0.0, max, 1));
     vec![
         spec("ec.sim.particleplayground", "Particle Playground", pg, particle_playground),
         spec(
@@ -1170,17 +1170,17 @@ pub fn specs() -> Vec<EffectSpec> {
                 sp("hairfallMap/addNoise", "Add Noise", pc(0.0)),
                 // Hair Color
                 p("hairColor/hairColor", "Color", col(0.35, 0.25, 0.15), ParamUi::Color),
-                sp("hairColor/brightness", "Brightness", px(100.0, 400.0)),
-                sp("hairColor/opacity", "Opacity", pc(100.0)),
+                sp("hairColor/brightness", "Brightness", pc_to(1.0, 4.0)),
+                sp("hairColor/opacity", "Opacity", pc(1.0)),
                 sp("hairColor/colorInheritance", "Color Inheritance", pc(0.0)),
                 // Light
-                sp("light/lightIntensity", "Light Intensity", px(100.0, 400.0)),
+                sp("light/lightIntensity", "Light Intensity", pc_to(1.0, 4.0)),
                 p("light/lightDirection", "Light Direction", num(-45.0), ParamUi::Angle),
                 // Shading
-                sp("shading/ambient", "Ambient", pc(40.0)),
-                sp("shading/diffuse", "Diffuse", pc(60.0)),
-                sp("shading/specular", "Specular", pc(30.0)),
-                sp("shading/roughness", "Roughness", pc(20.0)),
+                sp("shading/ambient", "Ambient", pc(0.4)),
+                sp("shading/diffuse", "Diffuse", pc(0.6)),
+                sp("shading/specular", "Specular", pc(0.3)),
+                sp("shading/roughness", "Roughness", pc(0.2)),
                 p("randomSeed", "Random Seed", num(0.0), slider(0.0, 10000.0, 0.0, 1000.0, 0)),
             ],
             cc_hair,

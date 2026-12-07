@@ -152,7 +152,7 @@ fn card(p: &mut Project, comp: &Comp, folder: ItemId, name: &str, a: &str, b: &s
             ("width", Value::Scalar(w)),
             ("height", Value::Scalar(h)),
             ("border", Value::Scalar(10.0)),
-            ("opacity", Value::Scalar(35.0)),
+            ("opacity", Value::Scalar(0.35)),
             // Normal: the grid over the gradient.
             ("blendingMode", Value::Enum(1)),
         ],
@@ -182,7 +182,7 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
             ("height", Value::Scalar(100.0)),
             ("border", Value::Scalar(3.0)),
             ("color", Value::Color(hex("#6F7BB8"))),
-            ("opacity", Value::Scalar(45.0)),
+            ("opacity", Value::Scalar(0.45)),
             ("blendingMode", Value::Enum(1)),
         ],
     );
@@ -430,7 +430,7 @@ pub fn demo_project() -> Project {
         &mut title,
         "ec.stylize.glow",
         size,
-        &[("threshold", Value::Scalar(40.0)), ("radius", Value::Scalar(36.0)), ("intensity", Value::Scalar(0.9))],
+        &[("threshold", Value::Scalar(0.4)), ("radius", Value::Scalar(36.0)), ("intensity", Value::Scalar(0.9))],
     );
 
     // Subtitle.

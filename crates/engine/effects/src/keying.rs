@@ -9,14 +9,14 @@ use kition_motion_raster::{Image, gaussian_blur};
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, morph_frac, premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, category: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category, params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 fn view_popup() -> ParamUi {
@@ -93,8 +93,8 @@ fn linear_color_key(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let k = ctx.params.color("keyColor");
     let key = [k[0], k[1], k[2]];
     let mode = ctx.params.e("matchColors");
-    let tol = ctx.params.f("tolerance") as f32 / 100.0;
-    let soft = ctx.params.f("softness") as f32 / 100.0;
+    let tol = ctx.params.f("tolerance") as f32;
+    let soft = ctx.params.f("softness") as f32;
     let keep = ctx.params.e("keyOperation") == 1;
     let kc = chroma(key);
     let m = matte_of(&b.img, |c, _| {
@@ -365,11 +365,11 @@ fn screen_key(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let sc = ctx.params.color("screenColor");
     let screen = [sc[0], sc[1], sc[2]];
     let (pi, o1, o2) = primary(sc);
-    let gain = ctx.params.f("screenGain") as f32 / 100.0;
-    let bal = ctx.params.f("screenBalance") as f32 / 100.0;
-    let despill = ctx.params.f("despill") as f32 / 100.0;
-    let cb = ctx.params.f("clipBlack") as f32 / 100.0;
-    let cw = ctx.params.f("clipWhite") as f32 / 100.0;
+    let gain = ctx.params.f("screenGain") as f32;
+    let bal = ctx.params.f("screenBalance") as f32;
+    let despill = ctx.params.f("despill") as f32;
+    let cb = ctx.params.f("clipBlack") as f32;
+    let cw = ctx.params.f("clipWhite") as f32;
     let preblur = ctx.params.f("screenPreblur") * b.scale;
     let sg = ctx.params.f("screenShrinkGrow") * b.scale;
     let soft = ctx.params.f("screenSoftness") * b.scale;
@@ -435,7 +435,7 @@ fn screen_key(ctx: &EffectCtx, mut b: Buf) -> Buf {
 /// colour, not only primaries).
 fn spill_suppressor(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let k = ctx.params.color("colorToSuppress");
-    let amt = ctx.params.f("suppression") as f32 / 100.0;
+    let amt = ctx.params.f("suppression") as f32;
     if ctx.params.e("colorAccuracy") == 1 {
         let kg = (k[0] + k[1] + k[2]) / 3.0;
         let kc = [k[0] - kg, k[1] - kg, k[2] - kg];
@@ -493,17 +493,17 @@ fn advanced_spill(ctx: &EffectCtx, mut b: Buf) -> Buf {
         1 => (0, 2),
         _ => (0, 1),
     };
-    let amt = ctx.params.f("suppression") as f32 / 100.0;
-    let range = ctx.params.f("ultraSettings/spillRange") as f32 / 100.0;
-    let luma = ctx.params.f("ultraSettings/lumaCorrection") as f32 / 100.0;
+    let amt = ctx.params.f("suppression") as f32;
+    let range = ctx.params.f("ultraSettings/spillRange") as f32;
+    let luma = ctx.params.f("ultraSettings/lumaCorrection") as f32;
     // Ultra: Tolerance limits suppression to hues near the key colour; Desaturate takes the
     // colour out of suppressed pixels; Spill Color Correction puts the removed spill back as
     // neutral light (so suppressed areas keep their brightness without the cast).
     let key = ctx.params.color("ultraSettings/keyColor");
     let key_hue = kition_motion_color::rgb_to_hsl(key[0], key[1], key[2]).0;
-    let tol = if ultra { ctx.params.get("ultraSettings/tolerance").map(Value::as_f64).unwrap_or(100.0) as f32 / 100.0 } else { 1.0 };
-    let desat = if ultra { ctx.params.f("ultraSettings/desaturate") as f32 / 100.0 } else { 0.0 };
-    let neutral = if ultra { ctx.params.f("ultraSettings/spillColorCorrection") as f32 / 100.0 } else { 0.0 };
+    let tol = if ultra { ctx.params.get("ultraSettings/tolerance").map(Value::as_f64).unwrap_or(1.0) as f32 } else { 1.0 };
+    let desat = if ultra { ctx.params.f("ultraSettings/desaturate") as f32 } else { 0.0 };
+    let neutral = if ultra { ctx.params.f("ultraSettings/spillColorCorrection") as f32 } else { 0.0 };
     b.img.map_straight(|mut c| {
         let w = if tol < 1.0 {
             let h = kition_motion_color::rgb_to_hsl(c[0], c[1], c[2]).0;
@@ -534,8 +534,8 @@ fn advanced_spill(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 fn key_cleaner(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let r = (ctx.params.f("additionalEdgeRadius") * b.scale).max(0.0);
-    let contrast = ctx.params.f("alphaContrast") as f32 / 100.0;
-    let strength = ctx.params.f("strength") as f32 / 100.0;
+    let contrast = ctx.params.f("alphaContrast") as f32;
+    let strength = ctx.params.f("strength") as f32;
     let mut a = Plane::alpha(&b.img);
     if ctx.params.b("reduceChatter") {
         a = gauss_plane(&a, 1.0, 1.0).map(|v| ((v - 0.5) * 1.5 + 0.5).clamp(0.0, 1.0));
@@ -574,8 +574,8 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("view", "View", Value::Enum(0), view_popup()),
                 p("keyColor", "Key Color", col(0.0, 0.0, 1.0), ParamUi::Color),
                 p("matchColors", "Match colors", Value::Enum(0), popup(&["Using RGB", "Using Hue", "Using Chroma"])),
-                p("tolerance", "Matching Tolerance", num(10.0), pct()),
-                p("softness", "Matching Softness", num(10.0), pct()),
+                p("tolerance", "Matching Tolerance", num(0.1), pct()),
+                p("softness", "Matching Softness", num(0.1), pct()),
                 p("keyOperation", "Key Operation", Value::Enum(0), popup(&["Key Colors", "Keep Colors"])),
             ],
             linear_color_key,
@@ -666,11 +666,11 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("view", "View", Value::Enum(0), popup(&["Final Result", "Screen Matte", "Status", "Source"])),
                 p("screenColor", "Screen Colour", col(0.15, 0.75, 0.25), ParamUi::Color),
-                p("screenGain", "Screen Gain", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
-                p("screenBalance", "Screen Balance", num(50.0), pct()),
-                p("despill", "Despill", num(100.0), pct()),
+                p("screenGain", "Screen Gain", num(1.0), ratio(0.0, 2.0, 0.0, 2.0, 1)),
+                p("screenBalance", "Screen Balance", num(0.5), pct()),
+                p("despill", "Despill", num(1.0), pct()),
                 p("clipBlack", "Clip Black", num(0.0), pct()),
-                p("clipWhite", "Clip White", num(100.0), pct()),
+                p("clipWhite", "Clip White", num(1.0), pct()),
                 p("screenPreblur", "Screen Pre-blur", num(0.0), slider(0.0, 100.0, 0.0, 10.0, 1)),
                 p("screenShrinkGrow", "Screen Shrink/Grow", num(0.0), slider(-50.0, 50.0, -10.0, 10.0, 1)),
                 p("screenSoftness", "Screen Softness", num(0.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
@@ -685,7 +685,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("colorToSuppress", "Color To Suppress", col(0.0, 0.0, 1.0), ParamUi::Color),
                 p("colorAccuracy", "Color Accuracy", Value::Enum(0), popup(&["Faster", "Better"])),
-                p("suppression", "Suppression", num(100.0), slider(0.0, 200.0, 0.0, 100.0, 0)),
+                p("suppression", "Suppression", num(1.0), ratio(0.0, 2.0, 0.0, 1.0, 0)),
             ],
             spill_suppressor,
         ),
@@ -695,11 +695,11 @@ pub fn specs() -> Vec<EffectSpec> {
             "Keying",
             vec![
                 p("method", "Method", Value::Enum(0), popup(&["Standard", "Ultra"])),
-                p("suppression", "Suppression", num(100.0), slider(0.0, 200.0, 0.0, 100.0, 0)),
+                p("suppression", "Suppression", num(1.0), ratio(0.0, 2.0, 0.0, 1.0, 0)),
                 p("ultraSettings/keyColor", "Key Color", col(0.0, 1.0, 0.0), ParamUi::Color),
-                p("ultraSettings/tolerance", "Tolerance", num(50.0), pct()),
+                p("ultraSettings/tolerance", "Tolerance", num(0.5), pct()),
                 p("ultraSettings/desaturate", "Desaturate", num(0.0), pct()),
-                p("ultraSettings/spillRange", "Spill Range", num(50.0), pct()),
+                p("ultraSettings/spillRange", "Spill Range", num(0.5), pct()),
                 p("ultraSettings/spillColorCorrection", "Spill Color Correction", num(0.0), pct()),
                 p("ultraSettings/lumaCorrection", "Luma Correction", num(0.0), pct()),
             ],
@@ -712,8 +712,8 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("additionalEdgeRadius", "Additional Edge Radius", num(3.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
                 p("reduceChatter", "Reduce Chatter", Value::Bool(false), ParamUi::Checkbox),
-                p("alphaContrast", "Alpha Contrast", num(100.0), slider(100.0, 500.0, 100.0, 300.0, 0)),
-                p("strength", "Strength", num(100.0), pct()),
+                p("alphaContrast", "Alpha Contrast", num(1.0), ratio(1.0, 5.0, 1.0, 3.0, 0)),
+                p("strength", "Strength", num(1.0), pct()),
             ],
             key_cleaner,
         ),
@@ -887,15 +887,15 @@ mod tests {
         };
         // A yellow-green pixel (hue away from the key) is left alone with a narrow tolerance.
         let yg = [0.6, 0.8, 0.1, 1.0];
-        assert!((ultra(&[("ultraSettings/tolerance", num(5.0))], yg)[1] - 0.8).abs() < 1e-5);
-        assert!(ultra(&[("ultraSettings/tolerance", num(100.0))], yg)[1] < 0.79);
+        assert!((ultra(&[("ultraSettings/tolerance", num(0.05))], yg)[1] - 0.8).abs() < 1e-5);
+        assert!(ultra(&[("ultraSettings/tolerance", num(1.0))], yg)[1] < 0.79);
         // Desaturate greys the suppressed pixel.
         let g = [0.3, 0.8, 0.3, 1.0];
-        let d = ultra(&[("ultraSettings/desaturate", num(100.0))], g);
+        let d = ultra(&[("ultraSettings/desaturate", num(1.0))], g);
         assert!((d[0] - d[1]).abs() < 0.05, "{d:?}");
         // Spill Color Correction keeps the brightness the suppression removed.
         let plain = ultra(&[], g);
-        let cc = ultra(&[("ultraSettings/spillColorCorrection", num(100.0))], g);
+        let cc = ultra(&[("ultraSettings/spillColorCorrection", num(1.0))], g);
         let sum = |p: [f32; 4]| p[0] + p[1] + p[2];
         assert!(sum(cc) > sum(plain) + 0.1 && (sum(cc) - sum(g)).abs() < 1e-4, "{plain:?} {cc:?}");
     }

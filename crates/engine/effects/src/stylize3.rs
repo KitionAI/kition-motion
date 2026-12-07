@@ -13,14 +13,14 @@ use rayon::prelude::*;
 
 use crate::noise::fbm;
 use crate::util::{Plane, gauss_plane, layer_or_self, lerp4, premul, smoothstep, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Stylize", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 fn pt(x: f64, y: f64) -> Value {
@@ -77,7 +77,7 @@ fn block_at(g: &(usize, usize, Vec<Px>), s: usize, x: usize, y: usize, bilinear:
 }
 
 fn block_load(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let c = (ctx.params.f("completion") / 100.0).clamp(0.0, 1.0);
+    let c = ctx.params.f("completion").clamp(0.0, 1.0);
     if c >= 1.0 {
         return b;
     }
@@ -138,7 +138,7 @@ fn block_load(ctx: &EffectCtx, mut b: Buf) -> Buf {
 // ------------------------------------------------------------------ CC Burn Film
 
 fn burn_film(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let burn = (ctx.params.f("burn") / 100.0).clamp(0.0, 1.0) as f32;
+    let burn = ctx.params.f("burn").clamp(0.0, 1.0) as f32;
     if burn <= 0.0 {
         return b;
     }
@@ -227,23 +227,23 @@ pub struct BumpLight {
 impl BumpLight {
     pub fn from(ctx: &EffectCtx, b: &Buf) -> BumpLight {
         let pr = &ctx.params;
-        let elev = (pr.f("lightHeight").clamp(-100.0, 100.0) / 100.0 * 90.0).to_radians();
+        let elev = (pr.f("lightHeight").clamp(-1.0, 1.0) * 90.0).to_radians();
         let az = pr.f("lightDirection").to_radians();
         let dir = [(az.sin() * elev.cos()) as f32, (-az.cos() * elev.cos()) as f32, elev.sin() as f32];
         let c = pr.color("lightColor");
         let rough = pr.f("roughness").clamp(0.001, 1.0) as f32;
         BumpLight {
-            intensity: (pr.f("lightIntensity") / 100.0) as f32,
+            intensity: pr.f("lightIntensity") as f32,
             color: [c[0], c[1], c[2]],
             point: pr.e("lightType") == 1,
             pos: b.to_px(pr.v2("lightPosition")),
             dir,
-            height: (pr.f("lightHeight") / 100.0 * ctx.layer_size[0].max(ctx.layer_size[1]) * b.scale * 0.5) as f32,
-            ambient: (pr.f("ambient") / 100.0) as f32,
-            diffuse: (pr.f("diffuse") / 100.0) as f32,
-            specular: (pr.f("specular") / 100.0) as f32,
+            height: (pr.f("lightHeight") * ctx.layer_size[0].max(ctx.layer_size[1]) * b.scale * 0.5) as f32,
+            ambient: pr.f("ambient") as f32,
+            diffuse: pr.f("diffuse") as f32,
+            specular: pr.f("specular") as f32,
             shininess: 1.0 / rough,
-            metal: (pr.f("metal") / 100.0) as f32,
+            metal: pr.f("metal") as f32,
         }
     }
 
@@ -291,7 +291,7 @@ fn normal(h: &Plane, x: usize, y: usize, k: f32) -> [f32; 3] {
 
 fn glass(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let hf = height_field(ctx, &b);
-    let height = ctx.params.f("height") as f32 / 100.0;
+    let height = ctx.params.f("height") as f32;
     let k = height * 25.0;
     let disp = ctx.params.f("displacement") * b.scale * 0.25;
     let light = BumpLight::from(ctx, &b);
@@ -321,12 +321,12 @@ fn glass(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 fn plastic(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let mut hf = height_field(ctx, &b);
-    let lo = (ctx.params.f("cutMin") / 100.0) as f32;
-    let hi = (ctx.params.f("cutMax") / 100.0) as f32;
+    let lo = ctx.params.f("cutMin") as f32;
+    let hi = ctx.params.f("cutMax") as f32;
     if lo > 0.0 || hi < 1.0 {
         hf = hf.map(|v| v.clamp(lo.min(hi), hi.max(lo)));
     }
-    let k = ctx.params.f("height") as f32 / 100.0 * 25.0;
+    let k = ctx.params.f("height") as f32 * 25.0;
     let light = BumpLight::from(ctx, &b);
     b.img.rows_mut().for_each(|(y, row)| {
         for (x, px) in row.iter_mut().enumerate() {
@@ -369,7 +369,7 @@ fn hextile(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let (cx, cy) = b.to_px(ctx.params.v2("center"));
     let rot = ctx.params.f("rotate").to_radians();
     let (sn, cs) = rot.sin_cos();
-    let smear = (ctx.params.f("smearing") / 100.0).clamp(0.0, 1.0);
+    let smear = ctx.params.f("smearing").clamp(0.0, 1.0);
     let mode = ctx.params.e("render");
     let src = b.img.clone();
     b.img.rows_mut().for_each(|(y, row)| {
@@ -454,10 +454,10 @@ fn smoothie(ctx: &EffectCtx, mut b: Buf) -> Buf {
 fn light_params() -> Vec<crate::ParamSpec> {
     vec![
         p("using", "Using", Value::Enum(0), popup(&["Effect Light", "Composition Lights"])),
-        p("lightIntensity", "Light Intensity", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+        p("lightIntensity", "Light Intensity", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
         p("lightColor", "Light Color", col(1.0, 1.0, 1.0), ParamUi::Color),
         p("lightType", "Light Type", Value::Enum(0), popup(&["Distant Light", "Point Light"])),
-        p("lightHeight", "Light Height", num(50.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
+        p("lightHeight", "Light Height", num(0.5), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
         p("lightPosition", "Light Position", pt(0.25, 0.25), ParamUi::Point),
         p("lightDirection", "Light Direction", num(-45.0), ParamUi::Angle),
     ]
@@ -465,9 +465,9 @@ fn light_params() -> Vec<crate::ParamSpec> {
 
 fn shading_params(ambient: f64, diffuse: f64, specular: f64, roughness: f64, metal: f64) -> Vec<crate::ParamSpec> {
     vec![
-        p("ambient", "Ambient", num(ambient), slider(0.0, 200.0, 0.0, 100.0, 1)),
-        p("diffuse", "Diffuse", num(diffuse), slider(0.0, 200.0, 0.0, 100.0, 1)),
-        p("specular", "Specular", num(specular), slider(0.0, 200.0, 0.0, 100.0, 1)),
+        p("ambient", "Ambient", num(ambient), ratio(0.0, 2.0, 0.0, 1.0, 1)),
+        p("diffuse", "Diffuse", num(diffuse), ratio(0.0, 2.0, 0.0, 1.0, 1)),
+        p("specular", "Specular", num(specular), ratio(0.0, 2.0, 0.0, 1.0, 1)),
         p("roughness", "Roughness", num(roughness), slider(0.001, 0.5, 0.001, 0.5, 3)),
         p("metal", "Metal", num(metal), pct()),
     ]
@@ -478,21 +478,21 @@ pub fn specs() -> Vec<EffectSpec> {
         p("bumpMap", "Bump Map", Value::Layer(None), ParamUi::Layer),
         p("property", "Property", Value::Enum(3), popup(&BUMP_PROPS)),
         p("softness", "Softness", num(10.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
-        p("height", "Height", num(50.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
+        p("height", "Height", num(0.5), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
         p("displacement", "Displacement", num(100.0), slider(-500.0, 500.0, -200.0, 200.0, 1)),
     ];
     glass_p.extend(light_params());
-    glass_p.extend(shading_params(75.0, 32.0, 26.0, 0.05, 100.0));
+    glass_p.extend(shading_params(0.75, 0.32, 0.26, 0.05, 1.0));
     let mut plastic_p = vec![
         p("bumpLayer", "Bump Layer", Value::Layer(None), ParamUi::Layer),
         p("property", "Property", Value::Enum(3), popup(&BUMP_PROPS)),
         p("softness", "Softness", num(10.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
-        p("height", "Height", num(25.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
+        p("height", "Height", num(0.25), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
         p("cutMin", "Cut Min", num(0.0), pct()),
-        p("cutMax", "Cut Max", num(100.0), pct()),
+        p("cutMax", "Cut Max", num(1.0), pct()),
     ];
     plastic_p.extend(light_params());
-    plastic_p.extend(shading_params(100.0, 70.0, 50.0, 0.05, 50.0));
+    plastic_p.extend(shading_params(1.0, 0.7, 0.5, 0.05, 0.5));
     vec![
         spec(
             "ec.stylize.ccblockload",
@@ -595,8 +595,8 @@ mod tests {
     fn all_deterministic() {
         for id in ALL {
             let vals: &[(&str, Value)] = match id {
-                "ec.stylize.ccblockload" => &[("completion", num(40.0))],
-                "ec.stylize.ccburnfilm" => &[("burn", num(50.0))],
+                "ec.stylize.ccblockload" => &[("completion", num(0.4))],
+                "ec.stylize.ccburnfilm" => &[("burn", num(0.5))],
                 _ => &[],
             };
             let a = run(id, vals, bumpy(40, 32));
@@ -608,11 +608,11 @@ mod tests {
     #[test]
     fn block_load_complete_is_identity_and_start_cleared() {
         let img = ramp(40, 30);
-        assert_eq!(run("ec.stylize.ccblockload", &[("completion", num(100.0))], img.clone()).img.data, img.data);
+        assert_eq!(run("ec.stylize.ccblockload", &[("completion", num(1.0))], img.clone()).img.data, img.data);
         let o = run("ec.stylize.ccblockload", &[("completion", num(0.0))], img.clone());
         assert!(o.img.data.iter().all(|p| p[3] == 0.0));
         // Midway: blocky (fewer distinct colours than the source).
-        let o = run("ec.stylize.ccblockload", &[("completion", num(50.0)), ("smoothing", Value::Bool(false))], img.clone());
+        let o = run("ec.stylize.ccblockload", &[("completion", num(0.5)), ("smoothing", Value::Bool(false))], img.clone());
         let mut cols: Vec<u32> = o.img.data.iter().map(|p| (p[0] * 1000.0) as u32).collect();
         cols.sort();
         cols.dedup();
@@ -623,7 +623,7 @@ mod tests {
     fn burn_film_zero_identity_full_burns() {
         let img = ramp(40, 30);
         assert_eq!(run("ec.stylize.ccburnfilm", &[], img.clone()).img.data, img.data);
-        let o = run("ec.stylize.ccburnfilm", &[("burn", num(100.0))], img);
+        let o = run("ec.stylize.ccburnfilm", &[("burn", num(1.0))], img);
         assert!(o.img.data.iter().all(|p| p[3] == 0.0));
     }
 
@@ -656,7 +656,7 @@ mod tests {
         let c = (32 * 64 + 32) as usize;
         assert!((0..4).all(|i| (o.img.data[c][i] - img.data[c][i]).abs() < 1e-4));
         // Full smearing restores the source.
-        let o = run("ec.stylize.cchextile", &[("radius", num(8.0)), ("smearing", num(100.0))], img.clone());
+        let o = run("ec.stylize.cchextile", &[("radius", num(8.0)), ("smearing", num(1.0))], img.clone());
         assert!(max_diff(&o.img, &img) < 1e-4);
     }
 

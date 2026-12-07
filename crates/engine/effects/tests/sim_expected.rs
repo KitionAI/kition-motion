@@ -104,7 +104,7 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             vec![
                 vec![],
                 vec![("drops", n(2000.0)), ("size", n(3.0)), ("wind", n(500.0)), ("extras/appearance", e(1)), ("transferMode", e(0))],
-                vec![("compositeWithOriginal", Value::Bool(false)), ("windVariation", n(50.0)), ("spread", n(20.0)), ("extras/randomSeed", n(9.0))],
+                vec![("compositeWithOriginal", Value::Bool(false)), ("windVariation", n(0.5)), ("spread", n(20.0)), ("extras/randomSeed", n(9.0))],
             ],
         ),
         (
@@ -112,16 +112,16 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             vec![
                 vec![],
                 vec![("flakes", n(3000.0)), ("size", n(6.0)), ("transferMode", e(1)), ("wind", n(-100.0))],
-                vec![("compositeWithOriginal", Value::Bool(false)), ("opacity", n(60.0))],
+                vec![("compositeWithOriginal", Value::Bool(false)), ("opacity", n(0.6))],
             ],
         ),
-        ("ec.sim.ccstarburst", vec![vec![], vec![("gridSpacing", n(4.0)), ("blendWithOriginal", n(40.0)), ("speed", n(-2.0)), ("phase", n(30.0))]]),
+        ("ec.sim.ccstarburst", vec![vec![], vec![("gridSpacing", n(4.0)), ("blendWithOriginal", n(0.4)), ("speed", n(-2.0)), ("phase", n(30.0))]]),
         ("ec.sim.ccbubbles", vec![vec![], vec![("bubbleAmount", n(300.0)), ("reflectionType", e(1)), ("shadingType", e(3)), ("bubbleSize", n(2.0))]]),
         (
             "ec.sim.ccdrizzle",
             vec![
                 vec![],
-                vec![("dripRate", n(30.0)), ("longevity", n(2.0)), ("displacement", n(20.0)), ("shading/diffuse", n(50.0)), ("rippling", n(720.0))],
+                vec![("dripRate", n(30.0)), ("longevity", n(2.0)), ("displacement", n(20.0)), ("shading/diffuse", n(0.5)), ("rippling", n(720.0))],
             ],
         ),
         (
@@ -131,16 +131,16 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
                 vec![
                     ("length", n(12.0)),
                     ("density", n(300.0)),
-                    ("hairColor/colorInheritance", n(60.0)),
+                    ("hairColor/colorInheritance", n(0.6)),
                     ("weight", n(1.0)),
                     ("constantMass", Value::Bool(true)),
                 ],
-                vec![("hairfallMap/mapLayer", l(MAP)), ("hairfallMap/mapStrength", n(50.0)), ("hairfallMap/addNoise", n(30.0))],
+                vec![("hairfallMap/mapLayer", l(MAP)), ("hairfallMap/mapStrength", n(0.5)), ("hairfallMap/addNoise", n(0.3))],
             ],
         ),
         (
             "ec.sim.ccmrmercury",
-            vec![vec![], vec![("birthRate", n(5.0)), ("velocity", n(3.0)), ("gravity", n(1.0)), ("animation", e(1)), ("blobInfluence", n(150.0))]],
+            vec![vec![], vec![("birthRate", n(5.0)), ("velocity", n(3.0)), ("gravity", n(1.0)), ("animation", e(1)), ("blobInfluence", n(1.5))]],
         ),
         (
             "ec.sim.caustics",
@@ -194,7 +194,7 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
                     ("textures/backLayer", l(TEX)),
                     ("textures/frontMode", e(2)),
                     ("gradient/gradientLayer", l(MAP)),
-                    ("gradient/shatterThreshold", n(50.0)),
+                    ("gradient/shatterThreshold", n(0.5)),
                 ],
                 vec![("view", e(2))],
                 vec![("view", e(4)), ("force2/force2Radius", n(0.3))],
@@ -217,9 +217,9 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             "ec.transition.cardwipe",
             vec![
                 vec![],
-                vec![("completion", n(40.0))],
+                vec![("completion", n(0.4))],
                 vec![
-                    ("completion", n(60.0)),
+                    ("completion", n(0.6)),
                     ("flipAxis", e(2)),
                     ("flipOrder", e(8)),
                     ("gradientLayer", l(MAP)),
@@ -228,7 +228,7 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
                     ("rotationJitter/xRotJitterAmount", n(20.0)),
                 ],
                 vec![
-                    ("completion", n(50.0)),
+                    ("completion", n(0.5)),
                     ("backSelf", Value::Bool(true)),
                     ("cameraPosition/yRotation", n(20.0)),
                     ("positionJitter/zJitterAmount", n(1.0)),

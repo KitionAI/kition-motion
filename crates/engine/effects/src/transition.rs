@@ -11,14 +11,14 @@ use rayon::prelude::*;
 
 use crate::sim2::{Piece, PiecePlan, PieceTex, rot_axis, sort_far_first};
 use crate::util::{Plane, gauss_plane, hash1, layer_rect, remap, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, ParamSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, ParamSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Transition", params, render, gpu: false, float: true }
 }
 
 fn completion(ctx: &EffectCtx) -> f64 {
-    (ctx.params.f("completion") / 100.0).clamp(0.0, 1.0)
+    ctx.params.f("completion").clamp(0.0, 1.0)
 }
 
 #[inline]
@@ -91,7 +91,7 @@ fn gradient_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
     if done <= 0.0 {
         return b;
     }
-    let soft = (ctx.params.f("softness") / 100.0) as f32;
+    let soft = ctx.params.f("softness") as f32;
     let invert = ctx.params.b("invert");
     // The gradient layer (the layer itself when none is chosen), placed over this one.
     let grad = match ctx.layer_param("gradientLayer", false) {
@@ -210,7 +210,7 @@ pub(crate) fn card_wipe_plan(ctx: &EffectCtx, b: &Buf) -> Option<PiecePlan> {
             return None;
         }
     }
-    let tw = (pr.f("transitionWidth") / 100.0).clamp(0.01, 1.0);
+    let tw = pr.f("transitionWidth").clamp(0.01, 1.0);
     let rows = pr.f("rows").round().clamp(1.0, 1000.0) as i64;
     // Rows & Columns: Independent, or Columns Follows Rows.
     let cols = if pr.e("rowsAndColumns") == 1 { rows } else { pr.f("columns").round().clamp(1.0, 1000.0) as i64 };
@@ -427,7 +427,7 @@ fn light_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
         return b;
     }
     let c = b.to_px(ctx.params.v2("center"));
-    let intensity = ctx.params.f("intensity") as f32 / 100.0;
+    let intensity = ctx.params.f("intensity") as f32;
     let shape = ctx.params.e("shape");
     let a = ctx.params.f("direction").to_radians();
     let (s, co) = a.sin_cos();
@@ -470,9 +470,9 @@ fn light_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 pub fn specs() -> Vec<EffectSpec> {
     let pt = |x, y| Value::Vec2([x, y]);
-    let done = || p("completion", "Transition Completion", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0));
+    let done = || p("completion", "Transition Completion", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0));
     // The CC transitions call it plain "Completion".
-    let cc_done = || p("completion", "Completion", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1));
+    let cc_done = || p("completion", "Completion", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1));
     vec![
         spec(
             "ec.transition.blockdissolve",
@@ -491,7 +491,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Gradient Wipe",
             vec![
                 done(),
-                p("softness", "Transition Softness", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("softness", "Transition Softness", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("gradientLayer", "Gradient Layer", Value::Layer(None), ParamUi::Layer),
                 p("gradientPlacement", "Gradient Placement", Value::Enum(2), popup(&["Tile Gradient", "Center Gradient", "Stretch Gradient to Fit"])),
                 p("invert", "Invert Gradient", Value::Bool(false), ParamUi::Checkbox),
@@ -517,7 +517,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Card Wipe",
             vec![
                 done(),
-                p("transitionWidth", "Transition Width", num(50.0), slider(1.0, 100.0, 1.0, 100.0, 0)),
+                p("transitionWidth", "Transition Width", num(0.5), ratio(0.01, 1.0, 0.01, 1.0, 0)),
                 p("backLayer", "Back Layer", Value::Layer(None), ParamUi::Layer),
                 // Projects saved when Back Layer was a None / Self popup: Self.
                 p("backSelf", "Back Layer Is Self", Value::Bool(false), ParamUi::Hidden),
@@ -604,7 +604,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 cc_done(),
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
-                p("intensity", "Intensity", num(100.0), slider(0.0, 1000.0, 0.0, 200.0, 1)),
+                p("intensity", "Intensity", num(1.0), ratio(0.0, 10.0, 0.0, 2.0, 1)),
                 p("shape", "Shape", Value::Enum(1), popup(&["Doors", "Round", "Square"])),
                 p("direction", "Direction", num(0.0), ParamUi::Angle),
                 p("colorFromSource", "Color from Source", Value::Bool(false), ParamUi::Checkbox),
@@ -672,9 +672,9 @@ mod tests {
             "ec.transition.cclightwipe",
         ] {
             assert_eq!(run(id, &img, &[]), img, "{id} at 0%");
-            let out = run(id, &img, &[("completion", num(100.0))]);
+            let out = run(id, &img, &[("completion", num(1.0))]);
             assert!(alpha_sum(&out) < full * 0.02, "{id} at 100%: {}", alpha_sum(&out));
-            let half = alpha_sum(&run(id, &img, &[("completion", num(50.0))]));
+            let half = alpha_sum(&run(id, &img, &[("completion", num(0.5))]));
             assert!(half > 0.0 && half < full, "{id} at 50%: {half}");
         }
     }
@@ -682,10 +682,10 @@ mod tests {
     #[test]
     fn gradient_wipe_removes_dark_pixels_first() {
         let img = ramp(40, 4);
-        let out = run("ec.transition.gradientwipe", &img, &[("completion", num(50.0))]);
+        let out = run("ec.transition.gradientwipe", &img, &[("completion", num(0.5))]);
         assert_eq!(out.get(5, 1)[3], 0.0);
         assert_eq!(out.get(35, 1)[3], 1.0);
-        let inv = run("ec.transition.gradientwipe", &img, &[("completion", num(50.0)), ("invert", Value::Bool(true))]);
+        let inv = run("ec.transition.gradientwipe", &img, &[("completion", num(0.5)), ("invert", Value::Bool(true))]);
         assert_eq!(inv.get(5, 1)[3], 1.0);
         assert_eq!(inv.get(35, 1)[3], 0.0);
     }
@@ -710,7 +710,7 @@ mod tests {
     #[test]
     fn block_dissolve_is_binary_per_block() {
         let img = Image::filled(40, 40, [1.0, 1.0, 1.0, 1.0]);
-        let out = run("ec.transition.blockdissolve", &img, &[("completion", num(50.0)), ("blockWidth", num(10.0)), ("blockHeight", num(10.0))]);
+        let out = run("ec.transition.blockdissolve", &img, &[("completion", num(0.5)), ("blockWidth", num(10.0)), ("blockHeight", num(10.0))]);
         for by in 0..4 {
             for bx in 0..4 {
                 let a = out.get(bx * 10, by * 10)[3];
@@ -731,7 +731,7 @@ mod tests {
         let out = run(
             "ec.transition.cardwipe",
             &img,
-            &[("completion", num(50.0)), ("rows", num(1.0)), ("columns", num(8.0)), ("transitionWidth", num(10.0))],
+            &[("completion", num(0.5)), ("rows", num(1.0)), ("columns", num(8.0)), ("transitionWidth", num(0.1))],
         );
         // Left cards are gone, right cards untouched.
         assert_eq!(out.get(2, 20)[3], 0.0);
@@ -739,7 +739,7 @@ mod tests {
         let back = run(
             "ec.transition.cardwipe",
             &img,
-            &[("completion", num(50.0)), ("rows", num(1.0)), ("columns", num(8.0)), ("transitionWidth", num(10.0)), ("backSelf", Value::Bool(true))],
+            &[("completion", num(0.5)), ("rows", num(1.0)), ("columns", num(8.0)), ("transitionWidth", num(0.1)), ("backSelf", Value::Bool(true))],
         );
         assert_eq!(back.get(2, 20)[3], 1.0);
     }
@@ -747,10 +747,10 @@ mod tests {
     #[test]
     fn radial_scale_wipe_pushes_content_outward() {
         let img = ramp(41, 41);
-        let out = run("ec.transition.ccradialscalewipe", &img, &[("completion", num(30.0))]);
+        let out = run("ec.transition.ccradialscalewipe", &img, &[("completion", num(0.3))]);
         assert_eq!(out.get(20, 20)[3], 0.0);
         assert!(out.get(0, 0)[3] > 0.0);
-        let rev = run("ec.transition.ccradialscalewipe", &img, &[("completion", num(30.0)), ("reverse", Value::Bool(true))]);
+        let rev = run("ec.transition.ccradialscalewipe", &img, &[("completion", num(0.3)), ("reverse", Value::Bool(true))]);
         assert!(rev.get(20, 20)[3] > 0.0);
         assert_eq!(rev.get(0, 0)[3], 0.0);
     }
@@ -769,14 +769,14 @@ mod tests {
     #[test]
     fn radial_wipe_both_opens_symmetrically() {
         let img = Image::filled(41, 41, [1.0, 1.0, 1.0, 1.0]);
-        let both = run("ec.transition.radialwipe", &img, &[("completion", num(50.0)), ("wipe", Value::Enum(2))]);
+        let both = run("ec.transition.radialwipe", &img, &[("completion", num(0.5)), ("wipe", Value::Enum(2))]);
         // Start angle 0 = up: half done in both directions clears the whole top half…
         assert_eq!(both.get(5, 5)[3], 0.0);
         assert_eq!(both.get(35, 5)[3], 0.0);
         // …and leaves the bottom half.
         assert_eq!(both.get(5, 35)[3], 1.0);
         assert_eq!(both.get(35, 35)[3], 1.0);
-        let cw = run("ec.transition.radialwipe", &img, &[("completion", num(50.0))]);
+        let cw = run("ec.transition.radialwipe", &img, &[("completion", num(0.5))]);
         assert_eq!(cw.get(35, 35)[3], 0.0, "clockwise covers the right half");
         assert_eq!(cw.get(5, 5)[3], 1.0);
     }
@@ -786,7 +786,7 @@ mod tests {
         let img = Image::filled(80, 40, [1.0, 0.0, 0.0, 1.0]);
         // Card Scale 0.5 leaves gaps between untouched cards.
         let out =
-            run("ec.transition.cardwipe", &img, &[("completion", num(1.0)), ("rows", num(1.0)), ("columns", num(4.0)), ("cardScale", num(0.5))]);
+            run("ec.transition.cardwipe", &img, &[("completion", num(0.01)), ("rows", num(1.0)), ("columns", num(4.0)), ("cardScale", num(0.5))]);
         assert_eq!(out.get(1, 20)[3], 0.0);
         assert_eq!(out.get(70, 20)[3], 1.0);
         // Columns Follows Rows: 2 rows → 2 columns, so at 50 % with a narrow transition the left
@@ -795,11 +795,11 @@ mod tests {
             "ec.transition.cardwipe",
             &img,
             &[
-                ("completion", num(50.0)),
+                ("completion", num(0.5)),
                 ("rows", num(2.0)),
                 ("columns", num(40.0)),
                 ("rowsAndColumns", Value::Enum(1)),
-                ("transitionWidth", num(10.0)),
+                ("transitionWidth", num(0.1)),
             ],
         );
         assert_eq!(out.get(30, 10)[3], 0.0);
@@ -809,7 +809,7 @@ mod tests {
         let out = run(
             "ec.transition.cardwipe",
             &ramp,
-            &[("completion", num(50.0)), ("rows", num(1.0)), ("columns", num(8.0)), ("flipOrder", Value::Enum(8)), ("transitionWidth", num(10.0))],
+            &[("completion", num(0.5)), ("rows", num(1.0)), ("columns", num(8.0)), ("flipOrder", Value::Enum(8)), ("transitionWidth", num(0.1))],
         );
         assert_eq!(out.get(2, 2)[3], 0.0);
         assert_eq!(out.get(77, 2)[3], 1.0);
@@ -835,7 +835,7 @@ mod tests {
         let s = find("ec.transition.gradientwipe").unwrap();
         let wipe = |placement: u32| {
             let mut params = Params { values: s.params.iter().map(|p| (p.id.to_string(), p.default.clone())).collect() };
-            params.values.insert("completion".into(), num(50.0));
+            params.values.insert("completion".into(), num(0.5));
             params.values.insert("gradientLayer".into(), Value::Layer(Some(1)));
             params.values.insert("gradientPlacement".into(), Value::Enum(placement));
             let env = crate::EffectEnv { host: Some(&host), ..Default::default() };
@@ -856,7 +856,7 @@ mod tests {
     #[test]
     fn grid_wipe_shrinks_tiles_from_center() {
         let img = Image::filled(100, 100, [1.0, 1.0, 1.0, 1.0]);
-        let out = run("ec.transition.ccgridwipe", &img, &[("completion", num(30.0))]);
+        let out = run("ec.transition.ccgridwipe", &img, &[("completion", num(0.3))]);
         assert_eq!(out.get(50, 50)[3], 0.0, "centre tiles are gone first");
         assert_eq!(out.get(1, 1)[3], 1.0, "corners last");
     }
@@ -888,7 +888,7 @@ mod tests {
             }
         }
         let img = Image::filled(80, 40, [1.0, 0.0, 0.0, 1.0]);
-        let v = [("completion", num(100.0)), ("rows", num(1.0)), ("columns", num(8.0))];
+        let v = [("completion", num(1.0)), ("rows", num(1.0)), ("columns", num(8.0))];
         // Fully flipped cards show the Back Layer.
         let mut b: Vec<(&str, Value)> = v.to_vec();
         b.push(("backLayer", Value::Layer(Some(3))));
@@ -896,8 +896,7 @@ mod tests {
         let p = out.get(45, 20);
         assert!(p[1] > 0.95 && p[0] < 0.05, "{p:?}");
         // Half way, Flip Direction decides which way the cards turn (the views differ).
-        let half =
-            [("completion", num(30.0)), ("rows", num(1.0)), ("columns", num(1.0)), ("transitionWidth", num(100.0)), ("flipAxis", Value::Enum(1))];
+        let half = [("completion", num(0.3)), ("rows", num(1.0)), ("columns", num(1.0)), ("transitionWidth", num(1.0)), ("flipAxis", Value::Enum(1))];
         let pos = run_t(&img, &[half.as_slice(), &[("cameraPosition/xRotation", num(20.0))]].concat(), 0.0, None);
         let neg = run_t(&img, &[half.as_slice(), &[("cameraPosition/xRotation", num(20.0)), ("flipDirection", Value::Enum(1))]].concat(), 0.0, None);
         assert_ne!(pos, neg);
@@ -916,7 +915,7 @@ mod tests {
     #[test]
     fn block_dissolve_soft_edges_antialias_blocks() {
         let img = Image::filled(40, 4, [1.0, 1.0, 1.0, 1.0]);
-        let v = [("completion", num(50.0)), ("blockWidth", num(2.5)), ("blockHeight", num(4.0))];
+        let v = [("completion", num(0.5)), ("blockWidth", num(2.5)), ("blockHeight", num(4.0))];
         let frac = |o: &Image| o.data.iter().filter(|p| p[3] > 0.01 && p[3] < 0.99).count();
         let hard = run("ec.transition.blockdissolve", &img, &[v.as_slice(), &[("softEdges", Value::Bool(false))]].concat());
         let soft = run("ec.transition.blockdissolve", &img, &v);

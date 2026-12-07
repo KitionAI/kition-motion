@@ -7,7 +7,7 @@ use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
 use crate::util::{Plane, SRC_NAMES, Src, join, layer_or_self, morph_plane, pick, premul, src_at, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Channel", params, render, gpu: false, float: true }
@@ -320,9 +320,9 @@ const SOLID_MODE_NAMES: [&str; 12] =
     ["Normal", "Add", "Multiply", "Screen", "Overlay", "Soft Light", "Hard Light", "Darken", "Lighten", "Difference", "Color", "Luminosity"];
 
 fn solid_composite(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let so = ctx.params.f("sourceOpacity") as f32 / 100.0;
+    let so = ctx.params.f("sourceOpacity") as f32;
     let c = ctx.params.color("color");
-    let op = (ctx.params.f("opacity") as f32 / 100.0 * c[3]).clamp(0.0, 1.0);
+    let op = (ctx.params.f("opacity") as f32 * c[3]).clamp(0.0, 1.0);
     let mode = SOLID_MODES[(ctx.params.e("blendingMode") as usize).min(SOLID_MODES.len() - 1)];
     let solid = premul([c[0], c[1], c[2]], op);
     b.img.data.par_iter_mut().for_each(|px| {
@@ -480,9 +480,9 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.channel.solidcomposite",
             "Solid Composite",
             vec![
-                p("sourceOpacity", "Source Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("sourceOpacity", "Source Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&SOLID_MODE_NAMES)),
             ],
             solid_composite,

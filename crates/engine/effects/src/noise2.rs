@@ -9,14 +9,14 @@ use rayon::prelude::*;
 
 use crate::noise::{GrainLook, draw_boxes, fbm, grain_params, median_image, preview_params, sampling_boxes, sampling_params};
 use crate::util::{Plane, gauss_plane, layer_or_self, premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Noise & Grain", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 // ---------------------------------------------------------------- Match Grain
@@ -111,7 +111,7 @@ fn match_grain(ctx: &EffectCtx, mut b: Buf) -> Buf {
         Some(m)
     };
     let src_stats = grain_stats_masked(&source, mask_of(&source, &src_boxes).as_deref());
-    let comp = (ctx.params.f("compensateForExistingNoise") / 100.0) as f32;
+    let comp = ctx.params.f("compensateForExistingNoise") as f32;
     let own = if comp > 0.0 { grain_stats_masked(&b.img, mask_of(&b.img, &own_boxes).as_deref()) } else { GrainStats::default() };
     let orig = b.img.clone();
     let look = GrainLook::from_params(ctx);

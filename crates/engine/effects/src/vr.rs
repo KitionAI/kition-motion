@@ -21,7 +21,7 @@ use rayon::prelude::*;
 
 use crate::generate::value_noise;
 use crate::util::{hash1, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 type V3 = [f64; 3];
 
@@ -774,7 +774,7 @@ fn composite(orig: &Image, layer: &Image, mode: u32, opacity: f32) -> Image {
 fn vr_gradients(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pr = ctx.params;
     let blend = pr.f("blend").max(0.1);
-    let opacity = (pr.f("opacity") / 100.0) as f32;
+    let opacity = pr.f("opacity") as f32;
     let mode = pr.e("blendingMode");
     let (lw, lh) = (ctx.layer_size[0].max(1.0), ctx.layer_size[1].max(1.0));
     let pts: Vec<(V3, [f32; 4])> = (1..=5)
@@ -830,7 +830,7 @@ fn vr_fractal(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let sub = (pr.get("subSettings/subScaling").map(Value::as_f64).unwrap_or(50.0) / 100.0).clamp(0.1, 1.0) as f32;
     let octaves = pr.f("complexity").clamp(1.0, 20.0);
     let evo = (pr.f("evolution") / 360.0) as f32;
-    let opacity = (pr.f("opacity") / 100.0) as f32;
+    let opacity = pr.f("opacity") as f32;
     let mode = pr.e("blendingMode");
     let seed = pr.f("randomSeed") as u32;
     let base = 4.0 / scale;
@@ -969,7 +969,7 @@ fn ang(id: &'static str, name: &'static str) -> crate::ParamSpec {
 }
 
 pub fn specs() -> Vec<EffectSpec> {
-    let pct = |d: f64| (num(d), slider(0.0, 100.0, 0.0, 100.0, 1));
+    let pct = |d: f64| (num(d), ratio(0.0, 1.0, 0.0, 1.0, 1));
     let mut grad = vec![layout_param()];
     let defaults = [
         ([0.25, 0.5], [1.0, 0.0, 0.0]),
@@ -991,7 +991,7 @@ pub fn specs() -> Vec<EffectSpec> {
         grad.push(p(ids[4], ids[5], col(c[0], c[1], c[2]), ParamUi::Color));
     }
     grad.push(p("blend", "Gradient Power", num(2.0), slider(0.1, 10.0, 0.5, 6.0, 2)));
-    let (v, u) = pct(100.0);
+    let (v, u) = pct(1.0);
     grad.push(p("opacity", "Opacity", v, u));
     grad.push(p("blendingMode", "Blending Mode", Value::Enum(0), popup(&BLEND_OPTS)));
     vec![
@@ -1084,7 +1084,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("subSettings/subInfluence", "Sub Influence", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
                 p("subSettings/subScaling", "Sub Scaling", num(50.0), slider(10.0, 100.0, 10.0, 100.0, 1)),
                 p("randomSeed", "Random Seed", num(0.0), slider(0.0, 10000.0, 0.0, 1000.0, 0)),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&BLEND_OPTS)),
             ],
             vr_fractal,

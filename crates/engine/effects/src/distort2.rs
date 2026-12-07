@@ -21,7 +21,7 @@ use rayon::prelude::*;
 
 use crate::generate::value_noise;
 use crate::util::{SRC_NAMES, Src, fit_layer, layer_cover_pad, layer_rect, lerp4, map_xy, pick, premul, remap, smoothstep, src_at, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Distort", params, render, gpu: false, float: true }
@@ -32,7 +32,7 @@ fn pt(x: f64, y: f64) -> Value {
 }
 
 fn pct(max: f64) -> ParamUi {
-    slider(0.0, max, 0.0, max.min(100.0), 1)
+    ratio(0.0, max, 0.0, max.min(1.0), 1)
 }
 
 // ---------------------------------------------------------------- Turbulent Displace
@@ -338,7 +338,7 @@ fn magnify(ctx: &EffectCtx, mut b: Buf) -> Buf {
     if link == 2 {
         feather *= mag;
     }
-    let op = (ctx.params.f("opacity") / 100.0) as f32;
+    let op = ctx.params.f("opacity") as f32;
     let scaling = ctx.params.e("scaling");
     // Blending Mode: index 0 is "None" (only the magnified area, transparent around it).
     let mode = ctx.params.e("blendingMode") as usize;
@@ -662,7 +662,7 @@ fn page_turn(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let r = (ctx.params.f("foldRadius") * b.scale).max(0.5);
     let lam = ctx.params.f("lightDirection").to_radians();
     let render = ctx.params.e("render");
-    let bo = (ctx.params.f("backPageOpacity") / 100.0) as f32;
+    let bo = ctx.params.f("backPageOpacity") as f32;
     let paper = ctx.params.color("paperColor");
     // The fold travels along `fd`; the lifted part lies on the other side (toward `n`).
     let n = (-phi.sin(), phi.cos());
@@ -712,7 +712,7 @@ fn cc_tiler(ctx: &EffectCtx, mut b: Buf) -> Buf {
         b.pad(layer_cover_pad(ctx, [b.img.width, b.img.height], b.offset, b.scale));
     }
     let c = b.to_px(ctx.params.v2("center"));
-    let blend = (ctx.params.f("blendWithOriginal") / 100.0) as f32;
+    let blend = ctx.params.f("blendWithOriginal") as f32;
     let (x0, y0, w, h) = layer_rect(ctx, &b);
     let (w, h) = (w.max(1.0), h.max(1.0));
     let src = b.img.clone();
@@ -814,7 +814,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("link", "Link", Value::Enum(0), popup(&["None", "Size To Magnification", "Size & Feather To Magnification"])),
                 p("size", "Size", num(100.0), slider(0.0, 4000.0, 0.0, 1000.0, 1)),
                 p("feather", "Feather", num(0.0), slider(0.0, 4000.0, 0.0, 200.0, 1)),
-                p("opacity", "Opacity", num(100.0), pct(100.0)),
+                p("opacity", "Opacity", num(1.0), pct(1.0)),
                 p("scaling", "Scaling", Value::Enum(0), popup(&["Standard", "Soft", "Scatter"])),
                 p("blendingMode", "Blending Mode", Value::Enum(1), popup(&MAGNIFY_MODE_NAMES)),
                 p("resizeLayer", "Resize Layer", Value::Bool(false), ParamUi::Checkbox),
@@ -882,7 +882,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("foldRadius", "Fold Radius", num(20.0), slider(0.0, 1000.0, 0.0, 200.0, 1)),
                 p("lightDirection", "Light Direction", num(-45.0), ParamUi::Angle),
                 p("render", "Render", Value::Enum(0), popup(&["Front & Back Page", "Back Page", "Front Page"])),
-                p("backPageOpacity", "Back Opacity", num(75.0), pct(100.0)),
+                p("backPageOpacity", "Back Opacity", num(0.75), pct(1.0)),
                 p("paperColor", "Paper Color", col(1.0, 1.0, 1.0), ParamUi::Color),
             ],
             page_turn,
@@ -893,7 +893,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("scale", "Scale", num(50.0), slider(1.0, 10000.0, 1.0, 200.0, 1)),
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
-                p("blendWithOriginal", "Blend w. Original", num(0.0), pct(100.0)),
+                p("blendWithOriginal", "Blend w. Original", num(0.0), pct(1.0)),
             ],
             cc_tiler,
         ),

@@ -24,7 +24,7 @@ use std::f64::consts::PI;
 use kition_motion_keyframe::Value;
 use kition_motion_project::ParamUi;
 
-use crate::{Buf, EffectCtx, EffectSpec, Params, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, Params, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>) -> EffectSpec {
     EffectSpec { id, name, category: "Audio", params, render: passthrough, gpu: false, float: true }
@@ -35,7 +35,7 @@ fn passthrough(_: &EffectCtx, b: Buf) -> Buf {
 }
 
 fn pct(default: f64) -> (Value, ParamUi) {
-    (num(default), slider(0.0, 100.0, 0.0, 100.0, 2))
+    (num(default), ratio(0.0, 1.0, 0.0, 1.0, 2))
 }
 
 fn pp(id: &'static str, name: &'static str, v: (Value, ParamUi)) -> crate::ParamSpec {
@@ -90,10 +90,7 @@ pub fn specs() -> Vec<EffectSpec> {
         spec(
             "ec.audio.basstreble",
             "Bass & Treble",
-            vec![
-                p("bass", "Bass", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 2)),
-                p("treble", "Treble", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 2)),
-            ],
+            vec![p("bass", "Bass", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 2)), p("treble", "Treble", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 2))],
         ),
         spec(
             "ec.audio.compressor",
@@ -114,10 +111,10 @@ pub fn specs() -> Vec<EffectSpec> {
             "Delay",
             vec![
                 p("delayTime", "Delay Time (milliseconds)", num(500.0), slider(1.0, 10000.0, 1.0, 2000.0, 2)),
-                pp("delayAmount", "Delay Amount", pct(50.0)),
-                pp("feedback", "Feedback", pct(50.0)),
-                pp("dryOut", "Dry Out", pct(75.0)),
-                pp("wetOut", "Wet Out", pct(75.0)),
+                pp("delayAmount", "Delay Amount", pct(0.5)),
+                pp("feedback", "Feedback", pct(0.5)),
+                pp("dryOut", "Dry Out", pct(0.75)),
+                pp("wetOut", "Wet Out", pct(0.75)),
             ],
         ),
         spec(
@@ -125,9 +122,9 @@ pub fn specs() -> Vec<EffectSpec> {
             "Distortion",
             vec![
                 p("distortionType", "Type", Value::Enum(0), popup(&DISTORTION_TYPES)),
-                pp("drive", "Drive", pct(25.0)),
+                pp("drive", "Drive", pct(0.25)),
                 p("gain", "Gain", num(25.0), slider(0.0, 300.0, 0.0, 300.0, 2)),
-                pp("mix", "Mix", pct(100.0)),
+                pp("mix", "Mix", pct(1.0)),
                 p("volume", "Volume", num(11.0), slider(0.0, 100.0, 0.0, 100.0, 2)),
                 p("bitDepth", "Resolution (bit)", num(24.0), slider(1.0, 24.0, 1.0, 24.0, 0)),
                 p("downsample", "Downsample (x)", num(1.0), slider(1.0, 64.0, 1.0, 32.0, 0)),
@@ -140,12 +137,12 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("voiceSeparationTime", "Voice Separation Time (ms)", num(3.0), slider(0.0, 100.0, 0.0, 50.0, 2)),
                 p("voices", "Voices", num(1.0), slider(1.0, 8.0, 1.0, 8.0, 0)),
                 p("modulationRate", "Modulation Rate", num(0.4), slider(0.0, 10.0, 0.0, 5.0, 2)),
-                pp("modulationDepth", "Modulation Depth", pct(50.0)),
+                pp("modulationDepth", "Modulation Depth", pct(0.5)),
                 p("voicePhaseChange", "Voice Phase Change", num(0.0), ParamUi::Angle),
                 p("invertPhase", "Invert Phase", Value::Bool(false), ParamUi::Checkbox),
                 p("stereoVoices", "Stereo Voices", Value::Bool(false), ParamUi::Checkbox),
-                pp("dryOut", "Dry Out", pct(50.0)),
-                pp("wetOut", "Wet Out", pct(50.0)),
+                pp("dryOut", "Dry Out", pct(0.5)),
+                pp("wetOut", "Wet Out", pct(0.5)),
             ],
         ),
         spec(
@@ -165,7 +162,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("filterOptions", "Filter Options", Value::Enum(0), popup(&["High Pass", "Low Pass"])),
                 p("cutoffFrequency", "Cutoff Frequency", num(2000.0), slider(20.0, 20000.0, 20.0, 20000.0, 1)),
                 pp("dryOut", "Dry Out", pct(0.0)),
-                pp("wetOut", "Wet Out", pct(100.0)),
+                pp("wetOut", "Wet Out", pct(1.0)),
             ],
         ),
         spec(
@@ -174,7 +171,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("modulationType", "Modulation Type", Value::Enum(0), popup(&["Sine", "Triangle"])),
                 p("modulationRate", "Modulation Rate", num(10.0), slider(0.0, 100.0, 0.0, 20.0, 2)),
-                pp("modulationDepth", "Modulation Depth", pct(5.0)),
+                pp("modulationDepth", "Modulation Depth", pct(0.05)),
                 pp("amplitudeModulation", "Amplitude Modulation", pct(0.0)),
             ],
         ),
@@ -184,19 +181,19 @@ pub fn specs() -> Vec<EffectSpec> {
             "Reverb",
             vec![
                 p("reverbTime", "Reverb Time (milliseconds)", num(100.0), slider(1.0, 5000.0, 1.0, 1000.0, 2)),
-                pp("diffusion", "Diffusion", pct(75.0)),
-                pp("decay", "Decay", pct(25.0)),
-                pp("brightness", "Brightness", pct(10.0)),
-                pp("dryOut", "Dry Out", pct(90.0)),
-                pp("wetOut", "Wet Out", pct(10.0)),
+                pp("diffusion", "Diffusion", pct(0.75)),
+                pp("decay", "Decay", pct(0.25)),
+                pp("brightness", "Brightness", pct(0.1)),
+                pp("dryOut", "Dry Out", pct(0.9)),
+                pp("wetOut", "Wet Out", pct(0.1)),
             ],
         ),
         spec(
             "ec.audio.stereomixer",
             "Stereo Mixer",
             vec![
-                p("leftLevel", "Left Level", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 2)),
-                p("rightLevel", "Right Level", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 2)),
+                p("leftLevel", "Left Level", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 2)),
+                p("rightLevel", "Right Level", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 2)),
                 p("leftPan", "Left Pan", num(-100.0), slider(-100.0, 100.0, -100.0, 100.0, 2)),
                 p("rightPan", "Right Pan", num(100.0), slider(-100.0, 100.0, -100.0, 100.0, 2)),
                 p("invertPhase", "Invert Phase", Value::Bool(false), ParamUi::Checkbox),
@@ -224,7 +221,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("frequency3", "Frequency 3", num(587.33), slider(0.0, 22000.0, 0.0, 2000.0, 2)),
                 p("frequency4", "Frequency 4", num(659.26), slider(0.0, 22000.0, 0.0, 2000.0, 2)),
                 p("frequency5", "Frequency 5", num(783.99), slider(0.0, 22000.0, 0.0, 2000.0, 2)),
-                pp("level", "Level", pct(20.0)),
+                pp("level", "Level", pct(0.2)),
             ],
         ),
     ]
@@ -262,7 +259,7 @@ pub fn preroll(id: &str, params: &Params) -> f64 {
         }
         "ec.audio.delay" => {
             let d = params.f("delayTime").max(1.0) / 1000.0;
-            let fb = (params.f("feedback") / 100.0).clamp(0.0, 0.99);
+            let fb = params.f("feedback").clamp(0.0, 0.99);
             let taps = if fb > 1e-3 { (1e-3f64.ln() / fb.ln()).ceil() + 1.0 } else { 1.0 };
             (d * taps).min(10.0)
         }
@@ -288,8 +285,8 @@ pub fn process(id: &str, params: &Params, buf: &mut [f32], rate: u32, start: f64
             buf.as_chunks_mut::<2>().0.iter_mut().for_each(|f| f.swap(0, 1));
         }
         "ec.audio.basstreble" => {
-            let bass = params.f("bass") / 100.0 * 12.0;
-            let treble = params.f("treble") / 100.0 * 12.0;
+            let bass = params.f("bass") * 12.0;
+            let treble = params.f("treble") * 12.0;
             if bass != 0.0 {
                 run_biquad(buf, Biquad::low_shelf(sr, 200.0, bass));
             }
@@ -301,8 +298,8 @@ pub fn process(id: &str, params: &Params, buf: &mut [f32], rate: u32, start: f64
             let fc = params.f("cutoffFrequency").min(sr * 0.49).max(1.0);
             let q = std::f64::consts::FRAC_1_SQRT_2;
             let bq = if params.e("filterOptions") == 1 { Biquad::low_pass(sr, fc, q) } else { Biquad::high_pass(sr, fc, q) };
-            let dry = (params.f("dryOut") / 100.0) as f32;
-            let wet = (params.f("wetOut") / 100.0) as f32;
+            let dry = params.f("dryOut") as f32;
+            let wet = params.f("wetOut") as f32;
             let orig = buf.to_vec();
             run_biquad(buf, bq);
             mix_dry_wet(buf, &orig, dry, wet);
@@ -440,10 +437,10 @@ fn read_frac(src: &[f32], i: usize, ch: usize, d: f64) -> f32 {
 
 fn delay(params: &Params, buf: &mut [f32], sr: f64) {
     let d = ((params.f("delayTime").max(0.0) / 1000.0 * sr).round() as usize).max(1);
-    let amount = (params.f("delayAmount") / 100.0) as f32;
-    let fb = (params.f("feedback") / 100.0).clamp(0.0, 0.99) as f32;
-    let dry = (params.f("dryOut") / 100.0) as f32;
-    let wet = (params.f("wetOut") / 100.0) as f32;
+    let amount = params.f("delayAmount") as f32;
+    let fb = params.f("feedback").clamp(0.0, 0.99) as f32;
+    let dry = params.f("dryOut") as f32;
+    let wet = params.f("wetOut") as f32;
     let n = buf.len() / 2;
     // Echo line: e[i] = x[i-d] + fb * e[i-d]; out = dry*x + wet*amount*e.
     let mut e = vec![0.0f32; buf.len()];
@@ -528,7 +525,7 @@ fn compressor(params: &Params, buf: &mut [f32], sr: f64) {
 }
 
 fn gate(params: &Params, buf: &mut [f32], sr: f64) {
-    let th = db_to_lin(params.f("threshold"));
+    let th = db_to_linparams.f("threshold");
     let att = smoothing(params.f("attack"), sr);
     let rel = smoothing(params.f("release").max(0.001), sr);
     let hold = (params.f("hold").max(0.0) / 1000.0 * sr) as usize;
@@ -587,10 +584,10 @@ pub fn distort_sample(kind: u32, x: f32, drive: f32) -> f32 {
 
 fn distortion(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
     let kind = params.e("distortionType");
-    let drive = (params.f("drive") / 100.0) as f32;
+    let drive = params.f("drive") as f32;
     // Gain: pre-distortion amplification (25 = unity); Volume: output level (11 = unity).
     let pre = (params.f("gain").max(0.0) / 25.0) as f32;
-    let mix = (params.f("mix") / 100.0).clamp(0.0, 1.0) as f32;
+    let mix = params.f("mix").clamp(0.0, 1.0) as f32;
     let vol = (params.f("volume").max(0.0) / 11.0) as f32;
     let bits = params.f("bitDepth").round().clamp(1.0, 24.0);
     let q = (bits < 24.0).then(|| 2f32.powf(bits as f32 - 1.0));
@@ -626,12 +623,12 @@ fn flange_chorus(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
     let sep = params.f("voiceSeparationTime").max(0.0) / 1000.0 * sr;
     let voices = params.f("voices").round().clamp(1.0, 8.0) as usize;
     let rate = params.f("modulationRate").max(0.0);
-    let depth = (params.f("modulationDepth") / 100.0).clamp(0.0, 1.0);
+    let depth = params.f("modulationDepth").clamp(0.0, 1.0);
     let vphase = params.f("voicePhaseChange") / 360.0;
     let inv = if params.b("invertPhase") { -1.0 } else { 1.0 };
     let stereo = params.b("stereoVoices");
-    let dry = (params.f("dryOut") / 100.0) as f32;
-    let wet = (params.f("wetOut") / 100.0) as f32;
+    let dry = params.f("dryOut") as f32;
+    let wet = params.f("wetOut") as f32;
     let src = buf.to_vec();
     let n = buf.len() / 2;
     for i in 0..n {
@@ -660,8 +657,8 @@ fn modulator(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
     let kind = params.e("modulationType");
     let rate = params.f("modulationRate").max(0.0);
     // Depth: vibrato as a modulated delay of up to 5 ms; amplitude: tremolo.
-    let depth = (params.f("modulationDepth") / 100.0).clamp(0.0, 1.0) * 0.005 * sr;
-    let am = (params.f("amplitudeModulation") / 100.0).clamp(0.0, 1.0);
+    let depth = params.f("modulationDepth").clamp(0.0, 1.0) * 0.005 * sr;
+    let am = params.f("amplitudeModulation").clamp(0.0, 1.0);
     let src = buf.to_vec();
     let n = buf.len() / 2;
     for i in 0..n {
@@ -678,10 +675,10 @@ fn modulator(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
 
 /// (comb feedback, damping, all-pass gain, pre-delay seconds)
 fn reverb_params(params: &Params) -> (f64, f64, f64, f64) {
-    let decay = (params.f("decay") / 100.0).clamp(0.0, 1.0);
+    let decay = params.f("decay").clamp(0.0, 1.0);
     let fb = 0.7 + decay * 0.28;
-    let damp = (1.0 - params.f("brightness") / 100.0).clamp(0.0, 1.0) * 0.6;
-    let ap = 0.3 + 0.4 * (params.f("diffusion") / 100.0).clamp(0.0, 1.0);
+    let damp = (1.0 - params.f("brightness")).clamp(0.0, 1.0) * 0.6;
+    let ap = 0.3 + 0.4 * params.f("diffusion").clamp(0.0, 1.0);
     let pre = params.f("reverbTime").max(0.0) / 1000.0;
     (fb, damp, ap, pre)
 }
@@ -691,8 +688,8 @@ fn reverb(params: &Params, buf: &mut [f32], sr: f64) {
     const ALLPASS: [usize; 4] = [556, 441, 341, 225];
     const SPREAD: usize = 23;
     let (fb, damp, apg, pre) = reverb_params(params);
-    let dry = (params.f("dryOut") / 100.0) as f32;
-    let wet = (params.f("wetOut") / 100.0) as f32;
+    let dry = params.f("dryOut") as f32;
+    let wet = params.f("wetOut") as f32;
     let k = sr / 44100.0;
     let pre_n = (pre * sr).round() as usize;
     let n = buf.len() / 2;
@@ -725,15 +722,15 @@ fn reverb(params: &Params, buf: &mut [f32], sr: f64) {
 }
 
 fn stereo_mixer(params: &Params, buf: &mut [f32]) {
-    let ll = (params.f("leftLevel") / 100.0) as f32;
-    let rl = (params.f("rightLevel") / 100.0) as f32;
+    let ll = params.f("leftLevel") as f32;
+    let rl = params.f("rightLevel") as f32;
     // Linear pan law: −100 = all left, 0 = both at full, +100 = all right.
     let pan = |p: f64| -> (f32, f32) {
         let p = (p / 100.0).clamp(-1.0, 1.0);
         ((1.0 - p).min(1.0) as f32, (1.0 + p).min(1.0) as f32)
     };
-    let (l_to_l, l_to_r) = pan(params.f("leftPan"));
-    let (r_to_l, r_to_r) = pan(params.f("rightPan"));
+    let (l_to_l, l_to_r) = panparams.f("leftPan");
+    let (r_to_l, r_to_r) = panparams.f("rightPan");
     let inv = if params.b("invertPhase") { -1.0 } else { 1.0 };
     for f in buf.as_chunks_mut::<2>().0.iter_mut() {
         let (l, r) = (f[0] * ll, f[1] * rl);
@@ -898,7 +895,7 @@ fn warm(t: f64, beat: f64) -> (f64, f64) {
 
 fn tone(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
     let kind = params.e("waveformOptions");
-    let level = (params.f("level") / 100.0) as f32;
+    let level = params.f("level") as f32;
     let freqs: Vec<f64> = (1..=5).map(|i| params.f(&format!("frequency{i}"))).filter(|f| *f > 0.0).collect();
     let n = buf.len() / 2;
     for i in 0..n {
@@ -1023,7 +1020,7 @@ mod tests {
         process("ec.audio.stereomixer", &p, &mut b, 48000, 0.0);
         assert_eq!(b, vec![0.0, 1.0]);
         p.values.insert("leftPan".into(), num(0.0));
-        p.values.insert("leftLevel".into(), num(50.0));
+        p.values.insert("leftLevel".into(), num(0.5));
         let mut b = vec![1.0, 0.0];
         process("ec.audio.stereomixer", &p, &mut b, 48000, 0.0);
         assert_eq!(b, vec![0.5, 0.5]);
@@ -1051,8 +1048,8 @@ mod tests {
         let sr = 48000.0;
         // Bass boost raises 60 Hz, treble cut lowers 10 kHz.
         let mut p = defaults("ec.audio.basstreble");
-        p.values.insert("bass".into(), num(100.0));
-        p.values.insert("treble".into(), num(-100.0));
+        p.values.insert("bass".into(), num(1.0));
+        p.values.insert("treble".into(), num(-1.0));
         let mut lo = sine(60.0, sr, 9600);
         process("ec.audio.basstreble", &p, &mut lo, 48000, 0.0);
         assert!(rms(&lo, 4000) > 0.707 * 3.0, "{}", rms(&lo, 4000));
@@ -1076,7 +1073,7 @@ mod tests {
         assert!(b.iter().all(|v| v.is_finite() && v.abs() < 2.0));
         // Modulator with amplitude modulation dips the level; flange keeps it bounded.
         let mut p = defaults("ec.audio.modulator");
-        p.values.insert("amplitudeModulation".into(), num(100.0));
+        p.values.insert("amplitudeModulation".into(), num(1.0));
         let mut b = vec![1.0f32; 9600];
         process("ec.audio.modulator", &p, &mut b, 48000, 0.0);
         assert!(b.iter().any(|v| *v < 0.05) && b.iter().any(|v| *v > 0.95));

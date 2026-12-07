@@ -1562,7 +1562,7 @@ impl Builder<'_> {
             let mut fx = kition_motion_effects::instantiate(spec, &mut build::Ids(&mut self.project.next_id), spec.name, [0., 0.]);
             for (key, value) in [
                 ("color", Kv::Color([0., 0., 0., 1.])),
-                ("opacity", Kv::Scalar(90.)),
+                ("opacity", Kv::Scalar(0.9)),
                 ("distance", Kv::Scalar(doc.size * 0.04)),
                 ("softness", Kv::Scalar(doc.size * 0.3)),
             ] {

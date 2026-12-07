@@ -13,14 +13,14 @@ use kition_motion_raster::{Image, Px};
 use rayon::prelude::*;
 
 use crate::util::{Plane, fit_layer, gauss_plane, layer_or_self, lerp4, smoothstep, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Transition", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 fn pt(x: f64, y: f64) -> Value {
@@ -28,7 +28,7 @@ fn pt(x: f64, y: f64) -> Value {
 }
 
 fn completion(ctx: &EffectCtx) -> f32 {
-    (ctx.params.f("completion") / 100.0).clamp(0.0, 1.0) as f32
+    ctx.params.f("completion").clamp(0.0, 1.0) as f32
 }
 
 /// The layer in layer parameter `id` fitted to `b`, if one is chosen.
@@ -77,8 +77,8 @@ fn glass_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
     }
     let gimg = layer_or_self(ctx, &b, "gradientLayer", true, false);
     let mut g = prop_plane(&gimg, 4);
-    let soft = (ctx.params.f("softness") / 100.0) as f32;
-    let sm = ctx.params.f("softness") * b.scale * 0.2;
+    let soft = ctx.params.f("softness") as f32;
+    let sm = ctx.params.f("softness") * 20.0 * b.scale;
     if sm > 0.05 {
         g = gauss_plane(&g, sm, sm);
     }
@@ -121,7 +121,7 @@ fn image_wipe(ctx: &EffectCtx, mut b: Buf) -> Buf {
     if ctx.params.b("inverseGradient") {
         g = g.map(|v| 1.0 - v);
     }
-    let mut w = (ctx.params.f("borderSoftness") / 100.0) as f32 * 0.5;
+    let mut w = ctx.params.f("borderSoftness") as f32 * 0.5;
     if ctx.params.b("autoSoftness") {
         w = w.max(0.02);
     }
@@ -144,7 +144,7 @@ fn jaws(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let ang = ctx.params.f("direction").to_radians();
     let (sn, cs) = ang.sin_cos();
     let width = (ctx.params.f("width") * s).max(1.0);
-    let amp = ctx.params.f("height") / 100.0 * width * 0.5;
+    let amp = ctx.params.f("height") * width * 0.5;
     let shape = ctx.params.e("shape");
     // Far enough at completion 1 that both halves (teeth included) have left the buffer.
     let (bw, bh) = (b.img.width as f64, b.img.height as f64);
@@ -317,7 +317,7 @@ fn warpomatic(ctx: &EffectCtx, mut b: Buf) -> Buf {
     };
     let amt = (ctx.params.f("warpAmount") * b.scale) as f32 * 20.0;
     let dir = ctx.params.e("warpDirection");
-    let span = (ctx.params.f("blendSpan") / 100.0) as f32 * 0.5;
+    let span = ctx.params.f("blendSpan") as f32 * 0.5;
     let rev = reveal(ctx, &b, "layerToReveal");
     let src = b.img.clone();
     b.img.rows_mut().for_each(|(y, row)| {
@@ -355,7 +355,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 done(),
                 p("layerToReveal", "Layer to Reveal", Value::Layer(None), ParamUi::Layer),
                 p("gradientLayer", "Gradient Layer", Value::Layer(None), ParamUi::Layer),
-                p("softness", "Softness", num(10.0), pct()),
+                p("softness", "Softness", num(0.1), pct()),
                 p("displacementAmount", "Displacement Amount", num(10.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
             ],
             glass_wipe,
@@ -381,7 +381,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 done(),
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
                 p("direction", "Direction", num(0.0), ParamUi::Angle),
-                p("height", "Height", num(50.0), pct()),
+                p("height", "Height", num(0.5), pct()),
                 p("width", "Width", num(50.0), slider(1.0, 1000.0, 1.0, 200.0, 1)),
                 p("shape", "Shape", Value::Enum(0), popup(&["Spikes", "RoboJaw", "Block", "Waves"])),
             ],
@@ -422,7 +422,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("smoothness", "Smoothness", num(10.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
                 p("warpAmount", "Warp Amount", num(50.0), slider(-1000.0, 1000.0, -200.0, 200.0, 1)),
                 p("warpDirection", "Warp Direction", Value::Enum(0), popup(&["Joint", "Opposing", "Twisting"])),
-                p("blendSpan", "Blend Span", num(10.0), pct()),
+                p("blendSpan", "Blend Span", num(0.1), pct()),
             ],
             warpomatic,
         ),
@@ -482,7 +482,7 @@ mod tests {
                 continue;
             }
             let mut v = centre(id);
-            v.push(("completion", num(100.0)));
+            v.push(("completion", num(1.0)));
             let o = run(id, &v, img.clone());
             assert!(o.img.data.iter().all(|p| p[3].abs() < 1e-5), "{id}");
         }
@@ -493,7 +493,7 @@ mod tests {
         let img = ramp(40, 32);
         for id in ALL {
             let mut v = centre(id);
-            v.push(("completion", num(50.0)));
+            v.push(("completion", num(0.5)));
             let a = run(id, &v, img.clone());
             let b = run(id, &v, img.clone());
             assert_eq!(a.img.data, b.img.data, "{id}");
@@ -511,7 +511,7 @@ mod tests {
         let img = ramp(40, 32);
         let o = run(
             "ec.transition.cctwister",
-            &[("completion", num(100.0)), ("shading", Value::Bool(false)), ("axis", num(0.0)), ("center", pt(20.0, 16.0))],
+            &[("completion", num(1.0)), ("shading", Value::Bool(false)), ("axis", num(0.0)), ("center", pt(20.0, 16.0))],
             img.clone(),
         );
         // Axis horizontal through the centre: the back is the source flipped vertically.
@@ -525,8 +525,8 @@ mod tests {
     #[test]
     fn line_sweep_flip_reverses_stagger() {
         let img = ramp(40, 32);
-        let a = run("ec.transition.cclinesweep", &[("completion", num(40.0))], img.clone());
-        let b = run("ec.transition.cclinesweep", &[("completion", num(40.0)), ("flipDirection", Value::Bool(true))], img.clone());
+        let a = run("ec.transition.cclinesweep", &[("completion", num(0.4))], img.clone());
+        let b = run("ec.transition.cclinesweep", &[("completion", num(0.4)), ("flipDirection", Value::Bool(true))], img.clone());
         let cleared = |o: &Buf, y: usize| (0..40).filter(|&x| o.img.data[y * 40 + x][3] < 0.01).count();
         // Unflipped: lower stripes trail; flipped: upper stripes trail.
         assert!(cleared(&a, 2) > cleared(&a, 30));
@@ -536,7 +536,7 @@ mod tests {
     #[test]
     fn image_wipe_follows_gradient() {
         let img = ramp(40, 32);
-        let o = run("ec.transition.ccimagewipe", &[("completion", num(50.0)), ("property", Value::Enum(0))], img.clone());
+        let o = run("ec.transition.ccimagewipe", &[("completion", num(0.5)), ("property", Value::Enum(0))], img.clone());
         // Red ramps left→right: dark (left) side goes first.
         assert!(o.img.data[16 * 40 + 2][3] < 0.01);
         assert!(o.img.data[16 * 40 + 37][3] > 0.99);

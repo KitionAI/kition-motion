@@ -8,14 +8,14 @@ use rayon::prelude::*;
 
 use crate::generate::value_noise;
 use crate::util::{Plane, gauss_plane, guided_filter, hash1, join, lerp, premul, smoothstep, split, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Noise & Grain", params, render, gpu: false, float: true }
 }
 
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    ratio(0.0, 1.0, 0.0, 1.0, 1)
 }
 
 /// Fractional-octave fBm of value noise in 0..1 (octave amplitude 0.5, frequency 2).
@@ -528,7 +528,7 @@ fn remove_grain(ctx: &EffectCtx, mut b: Buf) -> Buf {
         let at =
             |t: f64| host.and_then(|h| h.self_at(t, ctx.env.effect_index)).filter(|o| o.img.width == b.img.width && o.img.height == b.img.height);
         let (prev, next) = (at(ctx.time - 1.0 / fps), at(ctx.time + 1.0 / fps));
-        let k = (pr.get("temporalFiltering/amount").map(Value::as_f64).unwrap_or(100.0) / 100.0).clamp(0.0, 1.0) as f32;
+        let k = pr.get("temporalFiltering/amount").map(Value::as_f64).unwrap_or(1.0).clamp(0.0, 1.0) as f32;
         let sens = pr.get("temporalFiltering/motionSensitivity").map(Value::as_f64).unwrap_or(0.5).clamp(0.0, 1.0) as f32;
         let thr = 0.02 + (1.0 - sens) * 0.2;
         if prev.is_some() || next.is_some() {
@@ -634,7 +634,7 @@ fn phased_cycle(x: u32, y: u32, seed: u32, phase: f32, cycle: i64) -> f32 {
 }
 
 fn noise_alpha(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let k = ctx.params.f("amount") as f32 / 100.0;
+    let k = ctx.params.f("amount") as f32;
     if k <= 0.0 {
         return b;
     }
@@ -686,9 +686,9 @@ fn noise_alpha(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn noise_hls_core(ctx: &EffectCtx, mut b: Buf, phase: f32) -> Buf {
-    let hue = ctx.params.f("hue") as f32 / 100.0;
-    let light = ctx.params.f("lightness") as f32 / 100.0;
-    let satv = ctx.params.f("saturation") as f32 / 100.0;
+    let hue = ctx.params.f("hue") as f32;
+    let light = ctx.params.f("lightness") as f32;
+    let satv = ctx.params.f("saturation") as f32;
     if hue == 0.0 && light == 0.0 && satv == 0.0 {
         return b;
     }
@@ -801,7 +801,7 @@ pub fn specs() -> Vec<EffectSpec> {
                     p("unsharpMask/radius", "Radius", num(1.0), slider(0.1, 100.0, 0.1, 10.0, 1)),
                     p("unsharpMask/threshold", "Threshold", num(0.0), slider(0.0, 255.0, 0.0, 255.0, 0)),
                     p("temporalFiltering/enabled", "Enabled", Value::Bool(false), ParamUi::Checkbox),
-                    p("temporalFiltering/amount", "Amount", num(100.0), pct()),
+                    p("temporalFiltering/amount", "Amount", num(1.0), pct()),
                     p("temporalFiltering/motionSensitivity", "Motion Sensitivity", num(0.5), slider(0.0, 1.0, 0.0, 1.0, 2)),
                 ],
                 sampling_params(),
@@ -929,7 +929,7 @@ mod tests {
                 img.data[4] = [0.1, 0.1, 0.1, 0.2];
                 let out = run(
                     "ec.noise.noisealpha",
-                    &[("amount", num(80.0)), ("originalAlpha", Value::Enum(orig)), ("overflow", Value::Enum(ov))],
+                    &[("amount", num(0.8)), ("originalAlpha", Value::Enum(orig)), ("overflow", Value::Enum(ov))],
                     img,
                     0.3,
                 );
@@ -944,8 +944,8 @@ mod tests {
         for (i, p) in img.data.iter_mut().enumerate() {
             *p = premul([0.6, 0.3, (i % 7) as f32 / 7.0], 1.0);
         }
-        let a = run("ec.noise.noisehlsauto", &[("lightness", num(30.0))], img.clone(), 0.0);
-        let b = run("ec.noise.noisehlsauto", &[("lightness", num(30.0))], img.clone(), 0.55);
+        let a = run("ec.noise.noisehlsauto", &[("lightness", num(0.3))], img.clone(), 0.0);
+        let b = run("ec.noise.noisehlsauto", &[("lightness", num(0.3))], img.clone(), 0.55);
         assert_ne!(a.img, img);
         assert_ne!(a.img, b.img);
         let still = run("ec.noise.noisehls", &[], img.clone(), 0.0);
@@ -1096,7 +1096,7 @@ mod tests {
             run(
                 "ec.noise.noisealpha",
                 &[
-                    ("amount", num(60.0)),
+                    ("amount", num(0.6)),
                     ("noise", Value::Enum(2)),
                     ("noisePhase", num(phase)),
                     ("noiseOptions/cycleNoise", Value::Bool(true)),
