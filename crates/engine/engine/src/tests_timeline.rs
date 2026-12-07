@@ -812,18 +812,18 @@ fn time_reverse_layer_plays_backwards_and_round_trips() {
     s.execute("layer.timeReverse", json!({})).unwrap();
     let after = |s: &Session| {
         let ly = &s.active_comp().unwrap().layers[0];
-        assert_eq!(ly.stretch, -100.0);
+        assert_eq!(ly.stretch, -1.0);
         assert_eq!((ly.in_point, ly.out_point), (before.in_point, before.out_point));
         // First frame shows the last source frame; the end shows the start.
         let last = 10.0 + 20.0 * (4.0 - 1.0 / 30.0);
         assert!((square_x(s, 0.0) - last).abs() < 1.5, "{}", square_x(s, 0.0));
         assert!((square_x(s, 4.0 - 1.0 / 30.0) - 10.0).abs() < 1.5);
     };
-    undo_redo_roundtrip(&mut s, after, |s| assert_eq!(s.active_comp().unwrap().layers[0].stretch, 100.0));
+    undo_redo_roundtrip(&mut s, after, |s| assert_eq!(s.active_comp().unwrap().layers[0].stretch, 1.0));
     // Reversing twice restores normal playback.
     s.execute("layer.timeReverse", json!({"layers": [l]})).unwrap();
     let ly = &s.active_comp().unwrap().layers[0];
-    assert_eq!(ly.stretch, 100.0);
+    assert_eq!(ly.stretch, 1.0);
     assert_eq!(ly.start_time, before.start_time);
     assert!((square_x(&s, 1.0) - 30.0).abs() < 1.5);
 }
@@ -831,9 +831,9 @@ fn time_reverse_layer_plays_backwards_and_round_trips() {
 #[test]
 fn time_stretch_holds_in_current_or_out() {
     let (mut s, l) = precomp_setup();
-    s.execute("layer.timeStretch", json!({"percent": 50})).unwrap();
+    s.execute("layer.timeStretch", json!({"stretch": 0.5})).unwrap();
     let ly = s.active_comp().unwrap().layers[0].clone();
-    assert_eq!(ly.stretch, 50.0);
+    assert_eq!(ly.stretch, 0.5);
     assert!((ly.out_point.seconds() - 2.0).abs() < 1e-6);
     // Twice as fast: comp 1 s shows source 2 s.
     assert!((square_x(&s, 1.0) - 50.0).abs() < 1.5);
@@ -842,15 +842,15 @@ fn time_stretch_holds_in_current_or_out() {
     s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
     s.execute("layer.timeStretch", json!({"layers": [l], "duration": {"seconds": 8.0}, "hold": "current"})).unwrap();
     let ly = s.active_comp().unwrap().layers[0].clone();
-    assert!((ly.stretch - 200.0).abs() < 1e-6);
+    assert!((ly.stretch - 2.0).abs() < 1e-6);
     assert!((ly.in_point.seconds() + 2.0).abs() < 1e-6, "{}", ly.in_point.seconds());
     assert!((square_x(&s, 2.0) - 50.0).abs() < 1.5);
     // Hold the out point.
     s.execute("edit.undo", json!({})).unwrap();
-    s.execute("layer.timeStretch", json!({"layers": [l], "percent": 50, "hold": "out"})).unwrap();
+    s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 0.5, "hold": "out"})).unwrap();
     let ly = s.active_comp().unwrap().layers[0].clone();
     assert!((ly.out_point.seconds() - 4.0).abs() < 1e-6 && (ly.in_point.seconds() - 2.0).abs() < 1e-6);
-    assert!(s.execute("layer.timeStretch", json!({"layers": [l], "percent": 0})).is_err());
+    assert!(s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 0})).is_err());
 }
 
 #[test]

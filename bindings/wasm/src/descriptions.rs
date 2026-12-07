@@ -989,10 +989,10 @@ pub fn description(id: &str) -> &'static str {
         }
         "layer.style.toggle" => "Eye switch of a style (or of the whole Layer Styles group: `style: \"layerStyles\"`).",
         "layer.timeReverse" => {
-            "Plays footage or comp `layers` (default selected) backwards over the same In and Out points (time stretch −100%). Run again to restore."
+            "Plays footage or comp `layers` (default selected) backwards over the same In and Out points (time stretch −1). Run again to restore."
         }
         "layer.timeStretch" => {
-            "Changes the playback speed of `layers` by `percent` (200 = half speed) or to a new `duration` (ticks or {\"seconds\": x}), keeping the In point, current time or Out point fixed (`hold` in, current, out); `op: reverse` reverses."
+            "Changes the playback speed of `layers` by `stretch` (a ratio: 1 = normal speed, 2 = half speed) or to a new `duration` (ticks or {\"seconds\": x}), keeping the In point, current time or Out point fixed (`hold` in, current, out); `op: reverse` reverses."
         }
         "layer.timing" => {
             "Moves or trims `layers` in time: `op` moveInToTime, moveOutToTime, trimInToTime, trimOutToTime (at the current time), or set `startTime`, `inPoint`, `outPoint` (comp times, ticks or {\"seconds\": x}), or shift by `delta` (a duration). Times snap to frames."

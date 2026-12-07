@@ -874,7 +874,7 @@ async fn changes_of_the_target_under_its_place() {
             f.colleague(&[match change {
                 "RotateUnderPlace" => ("prop.set", json!({ "layer": mine, "path": "transform/rotation", "value": 45 })),
                 "KeyBefore" => ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 15 })),
-                _ => ("layer.timeStretch", json!({ "layers": [mine], "percent": 200 })),
+                _ => ("layer.timeStretch", json!({ "layers": [mine], "stretch": 2 })),
             }]);
             let now_sixth = layers_on_disk(&f.file()).get(MINE).copied();
             let (now_key, now_rotation) = (key_on_disk_at(&f.file(), mine, T), rotation(&f.file()));

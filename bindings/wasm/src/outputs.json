@@ -333,6 +333,7 @@
        "type": "integer"
       },
       "stretch": {
+       "description": "ratio: 1 plays at normal speed, 2 at half speed, below 0 reversed",
        "type": "number"
       },
       "switches": {
@@ -2002,6 +2003,7 @@
     "type": "integer"
    },
    "stretch": {
+    "description": "ratio: 1 plays at normal speed, 2 at half speed, below 0 reversed",
     "type": "number"
    },
    "switches": {

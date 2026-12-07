@@ -74,10 +74,10 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
         for ((lid, uid), times) in groups {
             let Some(layer) = comp.layer_mut(lid) else { continue };
             let (start, stretch) = (layer.start_time, layer.stretch);
-            let to_comp = |lt: Tick| if (stretch - 100.0).abs() < 1e-9 { start + lt } else { start + Tick((lt.0 as f64 * stretch / 100.0) as i64) };
+            let to_comp = |lt: Tick| if (stretch - 1.0).abs() < 1e-9 { start + lt } else { start + Tick((lt.0 as f64 * stretch) as i64) };
             let to_layer = |ct: Tick| {
                 let d = ct - start;
-                if (stretch - 100.0).abs() < 1e-9 { d } else { Tick((d.0 as f64 * 100.0 / stretch) as i64) }
+                if (stretch - 1.0).abs() < 1e-9 { d } else { Tick((d.0 as f64 / stretch) as i64) }
             };
             let Some(pr) = layer.props.find_mut(uid) else { continue };
             let (mut moved, mut kept): (Vec<Keyframe>, Vec<Keyframe>) = pr.keys.drain(..).partition(|k| times.contains(&k.time));

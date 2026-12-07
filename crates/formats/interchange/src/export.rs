@@ -295,7 +295,7 @@ fn timing(l: &Layer, comp: &Comp) -> Option<Timing> {
         return None;
     }
     let reverse = l.stretch < 0.0;
-    let speed = if l.stretch.abs() < 1e-9 { 1.0 } else { 100.0 / l.stretch.abs() };
+    let speed = if l.stretch.abs() < 1e-9 { 1.0 } else { 1.0 / l.stretch.abs() };
     let (la, lb) = (l.layer_time(a), l.layer_time(b));
     Some(Timing { start: a, duration: b - a, source_in: la.min(lb), speed, reverse })
 }

@@ -295,10 +295,11 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
   const kerning = c.kerning === 'optical' ? 'optical' : c.kerning === 'metrics' ? 'metrics' : mixed.has('kerning') ? '' : 'manual'
   const flag = (key: string): boolean | 'mixed' => (mixed.has(key) ? 'mixed' : c[key] === true)
   const baseline = typeof c.baseline === 'string' ? c.baseline : 'normal'
-  const field = (key: string, label: string, value: number, options: { min?: number; max?: number; decimals?: number; unit?: string; speed?: number; testId?: string } = {}) => (
+  // `percent`: the value is a ratio (1 = 100 %), shown and typed in percent.
+  const field = (key: string, label: string, value: number, options: { min?: number; max?: number; decimals?: number; unit?: string; speed?: number; testId?: string; percent?: boolean } = {}) => (
     <Item label={label}>
       <ValueField
-        value={value}
+        value={options.percent ? value * 100 : value}
         mixed={mixed.has(key)}
         label={label}
         min={options.min}
@@ -307,8 +308,8 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
         unit={options.unit}
         speed={options.speed}
         readOnly={readOnly}
-        onCommit={(next) => set({ [key]: next })}
-        onScrub={(next, _final, gesture) => set({ [key]: next }, gesture)}
+        onCommit={(next) => set({ [key]: options.percent ? next / 100 : next })}
+        onScrub={(next, _final, gesture) => set({ [key]: options.percent ? next / 100 : next }, gesture)}
         testId={options.testId ?? `motion-text-${key}`}
       />
     </Item>
@@ -424,8 +425,8 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
           </span>
         </Item>
         {field('baselineShift', t('text.baselineShift'), num(c.baselineShift), { min: -5000, max: 5000, unit: 'px' })}
-        {field('hScale', t('text.hScale'), num(c.hScale, 100), { min: 1, max: 1000, unit: '%' })}
-        {field('vScale', t('text.vScale'), num(c.vScale, 100), { min: 1, max: 1000, unit: '%' })}
+        {field('hScale', t('text.hScale'), num(c.hScale, 1), { min: 1, max: 1000, unit: '%', percent: true })}
+        {field('vScale', t('text.vScale'), num(c.vScale, 1), { min: 1, max: 1000, unit: '%', percent: true })}
         <Item label={t('text.styles')} wide>
           <ToggleRow
             label={t('text.styles')}

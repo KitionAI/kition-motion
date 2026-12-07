@@ -111,7 +111,7 @@ pub fn nested_markers<'a>(project: &'a Project, comp_id: ItemId, comp: &Comp, la
         return vec![];
     }
     let shown = |t: Tick| t >= layer.in_point && t < layer.out_point;
-    let stretched_regions = (layer.stretch - 100.0).abs() > 1e-9 && nc.markers.iter().any(|m| m.protected);
+    let stretched_regions = (layer.stretch - 1.0).abs() > 1e-9 && nc.markers.iter().any(|m| m.protected);
     if layer.props.get("timeRemap").is_none() && !stretched_regions {
         return nc.markers.iter().enumerate().map(|(i, m)| (layer.comp_time(m.time), i, m)).filter(|(t, _, _)| shown(*t)).collect();
     }

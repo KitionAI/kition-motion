@@ -2970,6 +2970,7 @@
    "additionalProperties": false
   },
   "hScale": {
+   "description": "ratio (1 = 100 %)",
    "type": "number"
   },
   "hangingPunctuation": {
@@ -3058,9 +3059,11 @@
    "type": "number"
   },
   "tsume": {
+   "description": "0..1",
    "type": "number"
   },
   "vScale": {
+   "description": "ratio (1 = 100 %)",
    "type": "number"
   },
   "vertical": {
@@ -3647,8 +3650,8 @@
    "description": "reverse",
    "type": "string"
   },
-  "percent": {
-   "description": "s; one of several alternative parameters",
+  "stretch": {
+   "description": "ratio: 1 = normal speed, 2 = half speed; one of several alternative parameters",
    "type": "number"
   }
  },

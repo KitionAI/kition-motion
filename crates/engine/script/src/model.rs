@@ -228,7 +228,8 @@ fn layer(s: &Session, a: &J) -> R {
         "inPoint": l.in_point.seconds(),
         "outPoint": l.out_point.seconds(),
         "startTime": l.start_time.seconds(),
-        "stretch": l.stretch,
+        // Scripts give the stretch in percent (100 = normal speed).
+        "stretch": l.stretch * 100.0,
         "time": l.layer_time(t).seconds(),
         "active": l.switches.video && l.is_active_at(t),
         "parent": l.parent.map(|p| p.0),
@@ -470,7 +471,7 @@ fn text_json(d: &TextDoc) -> J {
         o.insert("para".into(), kition_motion_keyframe::text_doc::para_style_json(&d.para(0)));
     }
     // Scripts read a colour as [r, g, b, a].
-    kition_motion_keyframe::text_doc::script_colors_out(&mut doc);
+    kition_motion_keyframe::text_doc::script_values_out(&mut doc);
     doc
 }
 

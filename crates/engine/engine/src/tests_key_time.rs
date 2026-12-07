@@ -30,7 +30,7 @@ fn assert_ticks(value: &Value, seconds: f64) {
 
 #[test]
 fn comp_key_times_on_an_offset_layer_read_at_the_intended_time_and_undo() {
-    let (mut s, layer) = offset_layer(10.5, 100.0);
+    let (mut s, layer) = offset_layer(10.5, 1.0);
     for (time, value) in [(15.3, 0), (16.0, 100)] {
         let reply = s
             .execute(
@@ -58,7 +58,7 @@ fn comp_key_times_on_an_offset_layer_read_at_the_intended_time_and_undo() {
 
 #[test]
 fn default_layer_times_are_preserved_and_outside_keys_warn() {
-    let (mut s, layer) = offset_layer(10.5, 100.0);
+    let (mut s, layer) = offset_layer(10.5, 1.0);
     let legacy = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 4.8}, "value": 0})).unwrap();
     assert_eq!(legacy, json!(1), "ordinary legacy replies stay scalar");
     let outside = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "value": 100})).unwrap();
@@ -84,10 +84,10 @@ fn default_layer_times_are_preserved_and_outside_keys_warn() {
 
 #[test]
 fn stretched_and_reversed_keys_use_the_comp_frame_grid_for_both_bases() {
-    for (start, stretch) in [(10.5, 200.0), (18.0, -200.0)] {
+    for (start, stretch) in [(10.5, 2.0), (18.0, -2.0)] {
         let (mut s, layer) = offset_layer(start, stretch);
         for time in [15.3, 16.0] {
-            let layer_time = (time - start) * 100.0 / stretch;
+            let layer_time = (time - start) / stretch;
             let comp_reply = s
                 .execute(
                     "prop.addKey",
@@ -119,7 +119,7 @@ fn stretched_and_reversed_keys_use_the_comp_frame_grid_for_both_bases() {
         assert_ticks(&moved["compTime"], 15.4);
         let ly = s.active_comp().unwrap().layer(LayerId(layer)).unwrap();
         assert_eq!(ly.comp_time(s.state.selected_keys[0].time), Tick::from_seconds_f64(15.4));
-        let layer_reply = s.execute("keyframe.set", json!({"layer": layer, "path": "transform/rotation", "time": {"seconds": (15.3 - start) * 100.0 / stretch}, "newTime": {"seconds": (15.41 - start) * 100.0 / stretch}, "timeBase": "layer"})).unwrap();
+        let layer_reply = s.execute("keyframe.set", json!({"layer": layer, "path": "transform/rotation", "time": {"seconds": (15.3 - start) / stretch}, "newTime": {"seconds": (15.41 - start) / stretch}, "timeBase": "layer"})).unwrap();
         assert_ticks(&layer_reply["compTime"], 15.4);
         s.execute("edit.undo", json!({})).unwrap();
         s.execute("edit.undo", json!({})).unwrap();
@@ -131,7 +131,7 @@ fn stretched_and_reversed_keys_use_the_comp_frame_grid_for_both_bases() {
 
 #[test]
 fn invalid_key_time_arguments_leave_properties_and_history_unchanged() {
-    let (mut s, layer) = offset_layer(10.5, 100.0);
+    let (mut s, layer) = offset_layer(10.5, 1.0);
     let before = prop(&s, layer, "transform/opacity");
     let history_len = s.history.undo.len();
     for cmd in ["prop.addKey", "prop.set", "keyframe.set"] {
@@ -148,7 +148,7 @@ fn invalid_key_time_arguments_leave_properties_and_history_unchanged() {
 
 #[test]
 fn omitted_key_times_and_reads_use_the_target_comps_cti() {
-    let (mut s, layer) = offset_layer(10.5, 100.0);
+    let (mut s, layer) = offset_layer(10.5, 1.0);
     let target = s.active_comp_id().unwrap().0;
     s.execute("time.set", json!({"time": {"seconds": 15.3}})).unwrap();
     s.execute("comp.new", json!({"name": "Other", "duration": {"seconds": 20}})).unwrap();
@@ -163,8 +163,8 @@ fn omitted_key_times_and_reads_use_the_target_comps_cti() {
 
 #[test]
 fn excessive_stretch_or_start_conversions_fail_without_clamping_keys() {
-    for (start, stretch, base, time) in [(10.5, 1e300, "layer", 1.0), (10.5, 1e-300, "comp", 15.3), (Tick::MAX.seconds(), 100.0, "layer", 1.0)] {
-        let (mut s, layer) = offset_layer(10.5, 100.0);
+    for (start, stretch, base, time) in [(10.5, 1e298, "layer", 1.0), (10.5, 1e-302, "comp", 15.3), (Tick::MAX.seconds(), 1.0, "layer", 1.0)] {
+        let (mut s, layer) = offset_layer(10.5, 1.0);
         let cid = s.active_comp_id().unwrap();
         let ly = std::sync::Arc::make_mut(&mut s.project).comp_mut(cid).unwrap().layer_mut(LayerId(layer)).unwrap();
         ly.start_time = Tick::from_seconds_f64(start);
@@ -180,7 +180,7 @@ fn excessive_stretch_or_start_conversions_fail_without_clamping_keys() {
 
 #[test]
 fn explicit_base_on_static_property_reports_timing_without_enabling_animation() {
-    let (mut s, layer) = offset_layer(10.5, 100.0);
+    let (mut s, layer) = offset_layer(10.5, 1.0);
     let reply = s
         .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "timeBase": "comp", "value": 25}))
         .unwrap();

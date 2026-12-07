@@ -173,10 +173,10 @@ pub(crate) fn key_time(
         }
         Ok(Tick(ticks))
     };
-    let normal = (layer.stretch - 100.0).abs() < 1e-9;
+    let normal = (layer.stretch - 1.0).abs() < 1e-9;
     let ct = match base {
         KeyTimeBase::Layer => {
-            let offset = if normal { t } else { scaled_tick(t.0 as f64 * layer.stretch / 100.0)? };
+            let offset = if normal { t } else { scaled_tick(t.0 as f64 * layer.stretch)? };
             Tick(layer.start_time.0.checked_add(offset.0).filter(|t| in_range(*t)).ok_or_else(conversion_error)?)
         }
         KeyTimeBase::Comp => t,
@@ -186,7 +186,7 @@ pub(crate) fn key_time(
         return Err(conversion_error());
     }
     let offset = ct.0.checked_sub(layer.start_time.0).filter(|t| in_range(*t)).ok_or_else(conversion_error)?;
-    let lt = if normal { Tick(offset) } else { scaled_tick(offset as f64 * 100.0 / layer.stretch)? };
+    let lt = if normal { Tick(offset) } else { scaled_tick(offset as f64 / layer.stretch)? };
     // Unsnapped legacy layer times remain exact, rather than making a float round-trip.
     Ok(Some(if !snap && matches!(base, KeyTimeBase::Layer) { t } else { lt }))
 }

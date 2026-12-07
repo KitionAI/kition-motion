@@ -346,7 +346,7 @@ fn protected_regions_keep_speed_under_time_stretch() {
     let outer = s.active_comp_id().unwrap();
     let l = s.execute("layer.addItem", json!({"source": inner.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [l]})).unwrap();
-    s.execute("layer.timeStretch", json!({"percent": 200})).unwrap();
+    s.execute("layer.timeStretch", json!({"stretch": 2})).unwrap();
     let st = |s: &Session, t: f64| {
         let c = s.project.comp(outer).unwrap();
         let layer = c.layer(LayerId(l)).unwrap();
@@ -364,7 +364,7 @@ fn protected_regions_keep_speed_under_time_stretch() {
     assert!(near(st(&s, 7.9) - st(&s, 7.4), 0.5));
     assert!(near(st(&s, 5.0) - st(&s, 4.0), 1.0 / 3.0), "the middle is slowed down 3×");
     // Compressing to 75 %: the middle plays faster.
-    s.execute("layer.timeStretch", json!({"percent": 75})).unwrap();
+    s.execute("layer.timeStretch", json!({"stretch": 0.75})).unwrap();
     assert!(near(st(&s, 0.5), 0.5));
     assert!(near(st(&s, 1.0 + 0.5), 1.0 + 0.5 / 0.5), "{}", st(&s, 1.5));
     // Without protected regions the plain stretch applies.

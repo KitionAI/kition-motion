@@ -97,7 +97,7 @@ async fn a_key_at_a_time_after_a_time_stretch_of_its_layer_is_refused() {
     let mine = layer_ids(&info)[2];
     f.ok("run", json!({ "steps": keys(mine) })).await;
     let (_, _, basis) = f.inspect().await;
-    f.colleague(&[("layer.timeStretch", json!({ "layers": [mine], "percent": 200 }))]);
+    f.colleague(&[("layer.timeStretch", json!({ "layers": [mine], "stretch": 2 }))]);
     let refused = f.refused("run", json!({ "basis": basis, "steps": [key_at_2(mine)] })).await;
     assert_eq!(refused["error"]["code"], "conflict", "{refused}");
     assert!(refused["conflicts"].as_array().unwrap().iter().any(|c| c["id"] == json!(mine)), "{refused}");

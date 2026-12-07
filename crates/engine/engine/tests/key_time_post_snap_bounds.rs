@@ -23,7 +23,7 @@ fn check_bound(upper: bool) {
     s.execute("layer.timing", json!({"layer": layer, "startTime": {"seconds": start}})).unwrap();
     let owner = s.active_comp().unwrap().layer(LayerId(layer)).unwrap();
     assert_eq!(owner.start_time, Tick::from_seconds_f64(start), "ordinary frame-aligned start");
-    assert_eq!(owner.stretch, 100.0);
+    assert_eq!(owner.stretch, 1.0);
 
     let bound = if upper { Tick::MAX } else { Tick::MIN };
     let nearby = if upper { bound - Tick(TICKS_PER_SECOND) } else { bound + Tick(TICKS_PER_SECOND) };

@@ -416,7 +416,7 @@ impl Importer<'_> {
         let reverse = ti.reverse || ti.speed < 0.0;
         let src_in = tick_in(ti.source_in);
         let span = Tick((dur.0 as f64 * speed).round() as i64);
-        l.stretch = if reverse { -100.0 / speed } else { 100.0 / speed };
+        l.stretch = if reverse { -1.0 / speed } else { 1.0 / speed };
         l.start_time = if reverse {
             start + Tick(((src_in + span).0 as f64 / speed).round() as i64)
         } else {
@@ -429,7 +429,7 @@ impl Importer<'_> {
             let want = if reverse { src_in + span } else { src_in };
             let got = l.layer_time(start);
             if got != want {
-                l.start_time += Tick(((got - want).0 as f64 * l.stretch / 100.0).round() as i64);
+                l.start_time += Tick(((got - want).0 as f64 * l.stretch).round() as i64);
             }
         }
         // Transitions extend the layer over their handles.

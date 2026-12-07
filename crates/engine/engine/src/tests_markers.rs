@@ -177,9 +177,9 @@ fn nested_comp_markers_follow_the_precomp_layers_timing() {
     };
     assert_eq!(times(&mut s), vec![(3.0, "beat".to_string()), (5.0, "drop".to_string())]);
     // Stretched to 200 %: twice as far from the start.
-    s.execute("layer.timeStretch", json!({"layers": [l], "percent": 200})).unwrap();
+    s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 2})).unwrap();
     assert_eq!(times(&mut s), vec![(4.0, "beat".to_string()), (8.0, "drop".to_string())]);
-    s.execute("layer.timeStretch", json!({"layers": [l], "percent": 100})).unwrap();
+    s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 1})).unwrap();
     // Trimmed: markers outside the In–Out range are not on the bar.
     s.execute("layer.timing", json!({"layers": [l], "outPoint": {"seconds": 4.0}})).unwrap();
     assert_eq!(times(&mut s), vec![(3.0, "beat".to_string())]);

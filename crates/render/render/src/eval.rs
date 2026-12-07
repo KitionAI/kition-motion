@@ -107,9 +107,9 @@ impl<'a> EvalCtx<'a> {
         // Responsive Design — Time: a time-stretched precomp keeps its protected regions at
         // their original speed.
         if let LayerSource::Comp { item } = layer.source
-            && (layer.stretch - 100.0).abs() > 1e-9
+            && (layer.stretch - 1.0).abs() > 1e-9
             && let Some(nc) = self.project.comp(item)
-            && let Some(t) = responsive_source_time(nc, layer.stretch / 100.0, (self.time - layer.start_time).seconds())
+            && let Some(t) = responsive_source_time(nc, layer.stretch, (self.time - layer.start_time).seconds())
         {
             return t;
         }

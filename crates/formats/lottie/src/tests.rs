@@ -422,7 +422,7 @@ fn layers_parenting_timing_mattes_masks_and_blend_modes() {
     child.in_point = s(0.2);
     child.out_point = s(1.8);
     child.start_time = s(0.1);
-    child.stretch = 200.0;
+    child.stretch = 2.0;
     child.props.prop_mut("transform/opacity").unwrap().keys =
         vec![Keyframe::new(s(0.0), Value::Scalar(20.0)), Keyframe::new(s(0.8), Value::Scalar(100.0))];
     // Matte (ellipse shape) over a solid with masks and a blend mode.

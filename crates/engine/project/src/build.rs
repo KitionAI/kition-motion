@@ -856,7 +856,7 @@ pub fn layer(project: &mut Project, comp: &Comp, name: &str, source: LayerSource
         start_time: Tick::ZERO,
         in_point: Tick::ZERO,
         out_point: out,
-        stretch: 100.0,
+        stretch: 1.0,
         switches,
         blend_mode: BlendMode::Normal,
         preserve_transparency: false,

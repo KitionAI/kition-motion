@@ -1193,8 +1193,8 @@ fn keys_of_a_stretched_layer_move_with_the_pointer() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
     opacity_keys(&mut s, a, &[0.0, 1.0]);
-    s.execute_checked("layer.timeStretch", json!({"layers": [a], "percent": 200})).unwrap();
-    assert_eq!(layer(&s, a).stretch, 200.0);
+    s.execute_checked("layer.timeStretch", json!({"layers": [a], "stretch": 2})).unwrap();
+    assert_eq!(layer(&s, a).stretch, 2.0);
     let comp_time = |s: &Session, i: usize| {
         let l = layer(s, a);
         l.comp_time(l.props.prop("transform/opacity").unwrap().keys[i].time).seconds()
@@ -1296,7 +1296,7 @@ fn keys_from_several_layers_paste_in_order_and_paste_reversed_respects_stretch()
     assert_eq!(key_times(&s, d), vec![2.0], "B's one key");
     // Paste Reversed onto a layer stretched to 200 %: the reversed keys land 2 s apart there too.
     let e = solid(&mut s, "#808080");
-    s.execute_checked("layer.timeStretch", json!({"layers": [e], "percent": 200})).unwrap();
+    s.execute_checked("layer.timeStretch", json!({"layers": [e], "stretch": 2})).unwrap();
     s.execute("keyframe.selectAll", json!({"layers": [a]})).unwrap();
     s.execute("keyframe.copy", json!({})).unwrap();
     s.execute("time.set", json!({"time": 0})).unwrap();

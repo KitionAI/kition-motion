@@ -1159,13 +1159,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const flat = layer != null && !isThreeD(layer) && /^transform\/(position|anchor|scale)$/.test(key.path) && Array.isArray(key.value) && key.value.length === 3
     setDialog({ kind: 'keyValue', layer: key.layer, path: key.path, name: phrase(key.name ?? key.path), time: key.compTime, value: key.value, fps: state.comp.fps, duration: state.comp.duration, ...(flat ? { shown: 2 } : {}) })
   }
-  /** Time Stretch, from the first selected layer's stretch and length. */
+  /** Time Stretch, from the first selected layer's stretch (a ratio, shown in percent) and length. */
   const openStretch = async () => {
     const selected = state?.layers.filter((layer) => layer.selected) ?? []
     const first = selected[0]
     if (!first || !state?.comp) return
     const row = (await query<{ layers?: Array<{ id: number; stretch?: number }> }>('comp.info', {}))?.layers?.find((layer) => layer.id === first.id)
-    setDialog({ kind: 'stretch', layers: selected.map((layer) => layer.id), stretch: row?.stretch ?? 100, span: Math.max(0, first.out - first.in), fps: state.comp.fps })
+    setDialog({ kind: 'stretch', layers: selected.map((layer) => layer.id), stretch: (row?.stretch ?? 1) * 100, span: Math.max(0, first.out - first.in), fps: state.comp.fps })
   }
   /**
    * Animation presets go through the host: Save writes the selected properties' and effects'

@@ -282,7 +282,7 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
                 return;
             }
             "stretch" => {
-                l["stretch"] = json!(200);
+                l["stretch"] = json!(2);
                 l["outPoint"] = json!(20 * SECOND);
                 return;
             }

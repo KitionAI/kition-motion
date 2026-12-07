@@ -153,7 +153,7 @@ fn time_stretched_precomp_frame_mixes() {
     let outer = Comp::new(400, 20, FrameRate::FPS_30, Tick::from_seconds_f64(4.0));
     let cid = p.add_item("Outer", Label::Sandstone, None, ItemKind::Comp(outer.clone().into()));
     let mut pre = build::layer(&mut p, &outer, "Inner", LayerSource::Comp { item: iid }, (400, 20), None);
-    pre.stretch = 200.0;
+    pre.stretch = 2.0;
     pre.out_point = Tick::from_seconds_f64(4.0);
     pre.switches.frame_blend = FrameBlend::FrameMix;
     p.comp_mut(cid).unwrap().layers.push(pre);

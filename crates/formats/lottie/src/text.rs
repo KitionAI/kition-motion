@@ -172,7 +172,7 @@ pub(crate) fn export_text(ex: &mut Ex, layer: &Layer, fonts: &mut Vec<Json>) -> 
             ex.warn(format!("{label} ▸ Source Text: expressions on Source Text are not exported"));
         }
         if let Value::Text(d) = &st.value
-            && ((d.h_scale - 100.0).abs() > 1e-9 || (d.v_scale - 100.0).abs() > 1e-9 || d.faux_bold || d.faux_italic)
+            && ((d.h_scale - 1.0).abs() > 1e-9 || (d.v_scale - 1.0).abs() > 1e-9 || d.faux_bold || d.faux_italic)
         {
             ex.warn(format!("{label}: horizontal/vertical scale and faux styles are not part of Lottie text"));
         }

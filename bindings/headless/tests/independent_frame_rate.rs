@@ -50,7 +50,7 @@ async fn moves_to_the_current_time_do_not_read_the_frame_rate() {
 
 #[tokio::test]
 async fn frame_based_layer_edits_hold_the_frame_rate() {
-    for (command, params) in [("layer.timeStretch", json!({"percent":200})), ("layer.timeReverse", json!({})), ("layer.hop", json!({"to":[40,40]}))] {
+    for (command, params) in [("layer.timeStretch", json!({"stretch":2})), ("layer.timeReverse", json!({})), ("layer.hop", json!({"to":[40,40]}))] {
         check_command(command, params.clone(), ("comp.settings", json!({"frameRate":24})), true).await;
         check_command(command, params, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }

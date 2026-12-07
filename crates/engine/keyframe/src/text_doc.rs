@@ -300,9 +300,11 @@ pub struct CharStyle {
     pub leading: Option<f64>,
     /// Pixels, positive = up.
     pub baseline_shift: f64,
+    /// Horizontal scale, a ratio (1: none).
     pub h_scale: f64,
+    /// Vertical scale, a ratio (1: none).
     pub v_scale: f64,
-    /// Tsume: percent (0–100) of the space around each character removed.
+    /// Tsume: the fraction (0–1) of the space around each character removed.
     pub tsume: f64,
     pub faux_bold: bool,
     pub faux_italic: bool,
@@ -455,8 +457,8 @@ impl Default for TextDoc {
             leading: None,
             justify: Justify::Left,
             baseline_shift: 0.0,
-            h_scale: 100.0,
-            v_scale: 100.0,
+            h_scale: 1.0,
+            v_scale: 1.0,
             faux_bold: false,
             faux_italic: false,
             all_caps: false,
@@ -933,18 +935,27 @@ fn color_json(v: &J) -> Result<[f32; 4], String> {
 /// Attribute keys whose value is a colour.
 const COLOR_ATTRS: &[&str] = &["fill", "stroke"];
 
+/// Attribute keys whose value is a ratio (1 = 100 %), which expressions and scripts give in percent.
+const PERCENT_ATTRS: &[&str] = &["hScale", "vScale", "tsume"];
+
 /// An attribute value as an expression or a script writes it: a colour `[r, g, b, a]` becomes the
-/// `kdm.Color` [`TextDoc::set_attr`] takes; any other value is unchanged.
+/// `kdm.Color` [`TextDoc::set_attr`] takes, a percent the ratio it takes; any other value is
+/// unchanged.
 pub fn script_attr_in(key: &str, v: &J) -> J {
     if COLOR_ATTRS.contains(&key) {
         return kition_motion_color::kdm::json_from_array(v).unwrap_or_else(|| v.clone());
+    }
+    if PERCENT_ATTRS.contains(&key)
+        && let Some(x) = v.as_f64()
+    {
+        return J::from(x / 100.0);
     }
     v.clone()
 }
 
 /// A style or document as expressions and scripts read it: every colour attribute (at any depth)
-/// as `[r, g, b, a]` instead of a `kdm.Color`.
-pub fn script_colors_out(j: &mut J) {
+/// as `[r, g, b, a]` instead of a `kdm.Color`, and every ratio attribute in percent.
+pub fn script_values_out(j: &mut J) {
     match j {
         J::Object(o) => {
             for (k, v) in o.iter_mut() {
@@ -952,12 +963,16 @@ pub fn script_colors_out(j: &mut J) {
                     && let Some(a) = kition_motion_color::kdm::array_from_json(v)
                 {
                     *v = a;
+                } else if PERCENT_ATTRS.contains(&k.as_str())
+                    && let Some(x) = v.as_f64()
+                {
+                    *v = J::from(x * 100.0);
                 } else {
-                    script_colors_out(v);
+                    script_values_out(v);
                 }
             }
         }
-        J::Array(a) => a.iter_mut().for_each(script_colors_out),
+        J::Array(a) => a.iter_mut().for_each(script_values_out),
         _ => {}
     }
 }
@@ -1055,9 +1070,9 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
             }
         }
         "baselineShift" => s.baseline_shift = num(key, v)?,
-        "hScale" => s.h_scale = num(key, v)?.clamp(1.0, 1000.0),
-        "vScale" => s.v_scale = num(key, v)?.clamp(1.0, 1000.0),
-        "tsume" => s.tsume = num(key, v)?.clamp(0.0, 100.0),
+        "hScale" => s.h_scale = num(key, v)?.clamp(0.01, 10.0),
+        "vScale" => s.v_scale = num(key, v)?.clamp(0.01, 10.0),
+        "tsume" => s.tsume = num(key, v)?.clamp(0.0, 1.0),
         "fauxBold" => s.faux_bold = flag(key, v)?,
         "fauxItalic" => s.faux_italic = flag(key, v)?,
         "allCaps" => {
@@ -1370,7 +1385,7 @@ mod tests {
         // A document saved before style runs existed (no new fields).
         let old = r##"{"text":"Old","fontFamily":"Inter","style":"Bold","fontSize":50.0,"fill":{"rgb":"#FF0000"},"stroke":{"rgb":"#000000"},
             "strokeWidth":0.0,"applyFill":true,"applyStroke":false,"strokeOverFill":true,"tracking":10.0,
-            "justify":"center","baselineShift":0.0,"hScale":100.0,"vScale":100.0,"fauxBold":false,
+            "justify":"center","baselineShift":0.0,"hScale":1.0,"vScale":1.0,"fauxBold":false,
             "fauxItalic":false,"allCaps":false,"smallCaps":false,"boxSize":[300.0,200.0],"boxPos":[0.0,0.0]}"##;
         let d: TextDoc = serde_json::from_str(old).unwrap();
         assert!(d.is_uniform());

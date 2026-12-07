@@ -234,7 +234,7 @@ pub(super) const ROWS: &[Row] = &[
         writes: &[
             "supplied Footage alpha/matte_color/invert_alpha/loop_count/pixel_aspect/fields/color_profile/linear_light/preserve_rgb/start_timecode",
             "frame_rate/native_rate/duration for rate change; sequence duration always recomputed",
-            "all matching source-user layer.out_point if stretch100 and previous out==start+old duration",
+            "all matching source-user layer.out_point if stretch 1 and previous out==start+old duration",
         ],
         state: &["project_selection; else active_comp/selected_layers if no numeric targets"],
         source: "crates/engine/engine/src/commands/file_more.rs:34; crates/engine/engine/src/commands/file_more.rs:596; crates/engine/engine/src/commands/file_more.rs:758",

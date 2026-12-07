@@ -199,7 +199,7 @@ async fn receipt_sizes_of_edits_in_time() {
         let stretched = receipt(
             &f,
             &format!("layer time-stretched 200 %, {n} keys"),
-            json!([{ "command": "layer.timeStretch", "params": { "layers": [layer], "percent": 200 } }]),
+            json!([{ "command": "layer.timeStretch", "params": { "layers": [layer], "stretch": 2 } }]),
         )
         .await;
         assert_eq!(ids(&stretched["changed"]), std::slice::from_ref(&id));

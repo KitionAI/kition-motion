@@ -6,7 +6,7 @@ pub(super) const ROWS: &[Row] = &[
         path: "percent/duration, hold in/out/current",
         resolves: &["layers_p: ids before numeric indices/#n/names else selection, comp explicit else active"],
         reads: &["comp.frame_rate", "target.stretch/start_time/in_point/out_point", "duration-derived factor uses old visible span"],
-        checks: &["new stretch magnitude >=1%; no source or lock filtering"],
+        checks: &["new stretch magnitude >=0.01; no source or lock filtering"],
         writes: &["target.stretch", "target.start_time", "target.in_point", "target.out_point"],
         state: &["time only hold=current", "selected_layers if omitted", "active_comp if omitted"],
         source: "crates/engine/engine/src/commands/layer_time.rs:21; crates/engine/project/src/lib.rs:857",

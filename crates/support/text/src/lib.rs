@@ -158,9 +158,9 @@ pub fn text_style(s: &CharStyle) -> TextStyle {
             Caps::Normal
         },
         underline: false,
-        h_scale: (s.h_scale / 100.0) as f32,
-        v_scale: (s.v_scale / 100.0) as f32,
-        tsume: (s.tsume / 100.0) as f32,
+        h_scale: s.h_scale as f32,
+        v_scale: s.v_scale as f32,
+        tsume: s.tsume as f32,
         script: match s.baseline {
             BaselineOption::Normal => Script::Normal,
             BaselineOption::Superscript => Script::Super,

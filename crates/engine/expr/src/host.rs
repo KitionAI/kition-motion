@@ -150,7 +150,7 @@ pub fn doc_json(d: &kition_motion_keyframe::TextDoc) -> String {
     use kition_motion_keyframe::text_doc::{char_style_json, para_style_json};
     // Expressions read a run's colours as [r, g, b, a]; `doc` goes back to the engine as it is.
     let mut runs: Vec<serde_json::Value> = d.runs().iter().map(|r| serde_json::json!({"len": r.len, "style": char_style_json(&r.style)})).collect();
-    runs.iter_mut().for_each(kition_motion_keyframe::text_doc::script_colors_out);
+    runs.iter_mut().for_each(kition_motion_keyframe::text_doc::script_values_out);
     let paras: Vec<serde_json::Value> = d.paras().iter().map(para_style_json).collect();
     serde_json::json!({"doc": d, "text": d.text, "runs": runs, "paras": paras}).to_string()
 }

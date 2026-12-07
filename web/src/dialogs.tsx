@@ -22,7 +22,7 @@ export type MotionDialog =
   | { kind: 'rename'; layer: number; name: string }
   | { kind: 'interpolation'; spatial: boolean }
   | { kind: 'velocity'; values: VelocityValues; units: string }
-  | { kind: 'stretch'; layers: number[]; stretch: number; span: number; fps: number }
+  | { kind: 'stretch'; layers: number[]; /** The stretch in percent, as the dialog shows it. */ stretch: number; span: number; fps: number }
   | { kind: 'savePreset'; name: string; folder: string; onSave: (name: string, folder: string) => void }
   | { kind: 'sequence'; fps: number }
   | { kind: 'grid'; spacing: number; onSave: (spacing: number) => void }
@@ -419,7 +419,7 @@ function StretchDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { kin
       testId="motion-stretch-dialog"
       onSubmit={() => {
         if (!validFactor) return
-        void run('layer.timeStretch', { layers: dialog.layers, percent, hold })
+        void run('layer.timeStretch', { layers: dialog.layers, stretch: percent / 100, hold })
         onDone()
       }}
       onClose={onDone}

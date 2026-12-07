@@ -1082,7 +1082,7 @@ Layer.prototype = {
   get startTime() { return this.__info().startTime; },
   set startTime(v) { __call("layer.timing", this.__p({ startTime: __sec(v, "startTime") })); },
   get stretch() { return this.__info().stretch; },
-  set stretch(v) { __call("layer.timeStretch", this.__p({ percent: __num(v, "stretch") })); },
+  set stretch(v) { __call("layer.timeStretch", this.__p({ stretch: __num(v, "stretch") / 100 })); },
   get time() { return this.__info().time; },
   get label() { return this.__info().label; },
   set label(v) {

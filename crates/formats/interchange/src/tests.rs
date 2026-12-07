@@ -171,13 +171,13 @@ fn check_structure(p: &Project, r: &ImportResult, motion: bool) {
     let nested = layer(c, "Nested");
     assert!(matches!(nested.source, LayerSource::Comp { .. }));
     assert!(near(nested.in_point, t(4.0)) && near(nested.out_point, t(6.0)));
-    // The faster clip: 200 % speed → 50 % stretch, source 2 s at its in point.
-    let fast = c.layers.iter().find(|l| (l.stretch - 50.0).abs() < 1e-6).expect("stretched layer");
+    // The faster clip: 200 % speed → a stretch of 0.5, source 2 s at its in point.
+    let fast = c.layers.iter().find(|l| (l.stretch - 0.5).abs() < 1e-6).expect("stretched layer");
     assert!(near(fast.in_point, t(1.0)) && near(fast.out_point, t(3.0)));
     assert!(near(fast.layer_time(t(1.0)), t(2.0)), "{}", fast.layer_time(t(1.0)).seconds());
     // V1: b above a, overlapping over the dissolve; b fades in.
     let v1: Vec<&Layer> =
-        c.layers.iter().filter(|l| (l.stretch - 100.0).abs() < 1e-6 && matches!(l.source, LayerSource::Footage { .. }) && l.switches.video).collect();
+        c.layers.iter().filter(|l| (l.stretch - 1.0).abs() < 1e-6 && matches!(l.source, LayerSource::Footage { .. }) && l.switches.video).collect();
     assert_eq!(v1.len(), 2, "{names:?}");
     let (lb, la) = (v1[0], v1[1]);
     assert!(near(la.in_point, t(0.0)) && near(la.out_point, t(2.4)), "{:?}", la.out_point.seconds());
@@ -402,7 +402,7 @@ fn stretched_project() -> (Project, ItemId) {
     let inner_id = comp_item(&mut p, "Inner", inner);
     let mut c = Comp::new(W, H, FrameRate::new(25, 1), t(5.0));
     let mut la = kition_motion_project::build::layer(&mut p, &c, "clip a", LayerSource::Footage { item: a }, (W, H), None);
-    la.stretch = 200.0; // half speed
+    la.stretch = 2.0; // half speed
     la.start_time = t(-1.0); // layer time 1 s at comp 3 s… source 1 s at comp 1 s
     la.in_point = t(1.0);
     la.out_point = t(4.0);
@@ -470,7 +470,7 @@ fn export_then_reimport_keeps_the_timeline() {
         assert!(matches!(m.layers[1].source, LayerSource::Comp { .. }), "{format:?}");
         assert!(near(m.layers[1].in_point, t(2.0)) && near(m.layers[1].layer_time(t(2.0)), Tick::ZERO));
         let la = &m.layers[2];
-        assert!((la.stretch - 200.0).abs() < 1e-6, "{format:?} stretch {}", la.stretch);
+        assert!((la.stretch - 2.0).abs() < 1e-6, "{format:?} stretch {}", la.stretch);
         assert!(near(la.in_point, t(1.0)) && near(la.out_point, t(4.0)));
         let orig = layer(c, "clip a");
         assert!(near(la.layer_time(t(1.0)), orig.layer_time(t(1.0))), "{format:?} {}", la.layer_time(t(1.0)).seconds());

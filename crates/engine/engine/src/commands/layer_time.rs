@@ -21,7 +21,7 @@ fn remappable(l: &Layer) -> bool {
 fn time_stretch(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let reverse = str_p(p, "op") == Some("reverse");
-    let pct = f_p(p, "percent");
+    let factor = f_p(p, "stretch");
     let dur = super::tick_p(p, "duration", "layer.timeStretch")?.map(Tick::seconds);
     let hold = str_p(p, "hold").unwrap_or("in").to_string();
     let cti = s.time();
@@ -35,17 +35,17 @@ fn time_stretch(s: &mut Session, p: &Value) -> Result<Value> {
                 // Keep the in/out points; play the visible span backwards.
                 let last = l.layer_time(l.out_point - fd);
                 l.stretch = -old;
-                l.start_time = l.in_point - Tick((last.0 as f64 * l.stretch / 100.0).round() as i64);
+                l.start_time = l.in_point - Tick((last.0 as f64 * l.stretch).round() as i64);
                 continue;
             }
             let span = (l.out_point - l.in_point).seconds();
-            let new = match (pct, dur) {
+            let new = match (factor, dur) {
                 (Some(v), _) => v,
                 (None, Some(d)) if span > 0.0 => old * d / span,
                 _ => old,
             };
-            if new.abs() < 1.0 {
-                return Err(bad("layer.timeStretch", "the stretch factor must be at least 1 %"));
+            if new.abs() < 0.01 {
+                return Err(bad("layer.timeStretch", "the stretch must be at least 0.01 (1 %)"));
             }
             // The hold point keeps showing the same layer time.
             let h = match hold.as_str() {
@@ -56,7 +56,7 @@ fn time_stretch(s: &mut Session, p: &Value) -> Result<Value> {
             let lt_h = l.layer_time(h);
             let (lin, lout) = (l.layer_time(l.in_point), l.layer_time(l.out_point));
             l.stretch = new;
-            l.start_time = h - Tick((lt_h.0 as f64 * new / 100.0).round() as i64);
+            l.start_time = h - Tick((lt_h.0 as f64 * new).round() as i64);
             let (a, b) = (l.comp_time(lin), l.comp_time(lout));
             let fr = comp_rate;
             l.in_point = fr.snap_nearest(a.min(b));
@@ -220,7 +220,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Time Stretch...",
             ["Layer", "Time"],
             None,
-            "{layers?, percent?, duration?: ticks|{seconds} (the new length, instead of percent), hold?: in|current|out, op?: reverse}",
+            "{layers?, stretch?: ratio (1 = normal speed, 2 = half speed), duration?: ticks|{seconds} (the new length, instead of stretch), hold?: in|current|out, op?: reverse}",
             has_layers,
             time_stretch
         ),

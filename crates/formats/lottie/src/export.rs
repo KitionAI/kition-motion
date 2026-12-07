@@ -409,7 +409,7 @@ impl Doc<'_> {
         if let Some(p) = l.parent.and_then(|p| comp.index_of(p)) {
             o.insert("parent".into(), json!(p));
         }
-        o.insert("sr".into(), json!(l.stretch / 100.0));
+        o.insert("sr".into(), json!(l.stretch));
         if l.stretch < 0.0 {
             self.ex.warn(format!("{name}: reversed time stretch is not supported by most Lottie players"));
         }

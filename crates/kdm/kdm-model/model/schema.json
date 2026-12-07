@@ -150,7 +150,7 @@
             "source": { "type": "LayerSource" },
             "label": { "type": "Label" },
             "comment": { "kind": "string", "description": "The layer's comment; empty: none." },
-            "stretch": { "kind": "number", "description": "Time stretch, in percent: 100 plays at normal speed, below 0 reversed." },
+            "stretch": { "kind": "number", "unit": "ratio", "description": "Time stretch as a ratio: 1 plays at normal speed, 2 at half speed, below 0 reversed." },
             "blendMode": {
               "values": [
                 "normal",
@@ -646,9 +646,9 @@
           "description": "The distance from baseline to baseline; left out: automatic (120% of the size)."
         },
         "baselineShift": { "kind": "number", "unit": "px", "description": "Above 0 moves the text up." },
-        "hScale": { "kind": "number", "description": "Horizontal scale, in percent (100: none)." },
-        "vScale": { "kind": "number", "description": "Vertical scale, in percent (100: none)." },
-        "tsume": { "kind": "number", "minimum": 0, "maximum": 100, "description": "The percent of the space around each character removed." },
+        "hScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "Horizontal scale (1: none)." },
+        "vScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "Vertical scale (1: none)." },
+        "tsume": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The fraction of the space around each character removed." },
         "fauxBold": { "kind": "boolean" },
         "fauxItalic": { "kind": "boolean" },
         "allCaps": { "kind": "boolean" },
@@ -701,8 +701,8 @@
         "leading": { "kind": "number", "unit": "px", "optional": true, "description": "Left out: automatic." },
         "justify": { "values": ["left", "center", "right", "justifyLastLeft", "justifyLastCenter", "justifyLastRight", "justifyAll"] },
         "baselineShift": { "kind": "number", "unit": "px" },
-        "hScale": { "kind": "number", "description": "In percent (100: none)." },
-        "vScale": { "kind": "number", "description": "In percent (100: none)." },
+        "hScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "1: none." },
+        "vScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "1: none." },
         "fauxBold": { "kind": "boolean" },
         "fauxItalic": { "kind": "boolean" },
         "allCaps": { "kind": "boolean" },
@@ -716,7 +716,7 @@
           "tuple": [{ "kind": "number", "unit": "px" }, { "kind": "number", "unit": "px" }],
           "description": "The box's top-left corner, relative to the layer's anchor."
         },
-        "tsume": { "kind": "number", "minimum": 0, "maximum": 100, "description": "In percent." },
+        "tsume": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The fraction of the space around each character removed." },
         "baseline": { "values": ["normal", "superscript", "subscript"] },
         "kerning": { "type": "Kerning" },
         "ligatures": { "kind": "boolean" },
