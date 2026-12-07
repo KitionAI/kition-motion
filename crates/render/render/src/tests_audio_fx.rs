@@ -192,7 +192,7 @@ fn blocks_match_one_long_mix() {
         "ec.audio.distortion",
     ] {
         let vals: Vec<(&str, Value)> = match id {
-            "ec.audio.basstreble" => vec![("bass", Value::Scalar(50.0))],
+            "ec.audio.basstreble" => vec![("bass", Value::Scalar(0.5))],
             "ec.audio.parametriceq" => vec![("band1BoostCut", Value::Scalar(9.0))],
             _ => vec![],
         };

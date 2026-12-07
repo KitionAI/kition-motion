@@ -106,8 +106,8 @@ fn selector_modes_and_randomize() {
     let a = animator(&mut p, &mut l, &["opacity"], &["range", "range"]);
     let s1 = "text/animators/#1/selectors/#1";
     let s2 = "text/animators/#1/selectors/#2";
-    set(&mut l, &format!("{s1}/end"), Value::Scalar(50.0));
-    set(&mut l, &format!("{s2}/end"), Value::Scalar(25.0));
+    set(&mut l, &format!("{s1}/end"), Value::Scalar(0.5));
+    set(&mut l, &format!("{s2}/end"), Value::Scalar(0.25));
     set(&mut l, &format!("{s2}/advanced/mode"), Value::Enum(1)); // subtract
     p.comp_mut(cid).unwrap().layers.push(l);
     assert_eq!(selection(&p, cid, 0.0, a), vec![0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]);

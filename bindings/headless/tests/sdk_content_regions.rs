@@ -59,7 +59,7 @@ async fn removing_an_effect_by_uid_holds_that_effect_only() {
         let other = stale_with(&[("effect.remove", json!({"layer":layer,"effect":sibling}))], remove).await;
         assert!(other.is_ok(), "deleting effect #{sibling}: {other:?}");
     }
-    let changed = stale_with(&[("prop.set", json!({"layer":layer,"path":"effects/#2/opacity","value":50}))], remove).await;
+    let changed = stale_with(&[("prop.set", json!({"layer":layer,"path":"effects/#2/opacity","value":0.5}))], remove).await;
     assert_eq!(changed.expect_err("the named effect changed")["error"]["code"], "conflict");
 }
 

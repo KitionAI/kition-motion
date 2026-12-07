@@ -207,9 +207,9 @@ fn head_on_point_light_scales_by_diffuse() {
 fn ambient_light_uses_ambient_coefficient() {
     let (mut p, cid, comp) = setup();
     let mut s = solid3(&mut p, &comp, [0.8, 0.8, 0.8], 200, 100, [100.0, 50.0, 0.0]);
-    set(&mut s, "materialOptions/ambient", Value::Scalar(50.0));
+    set(&mut s, "materialOptions/ambient", Value::Scalar(0.5));
     let mut l = light(&mut p, &comp, LightKind::Ambient, [0.0; 3]);
-    set(&mut l, "lightOptions/intensity", Value::Scalar(50.0));
+    set(&mut l, "lightOptions/intensity", Value::Scalar(0.5));
     push(&mut p, cid, l);
     push(&mut p, cid, s);
     let c = render(&p, cid).get(10, 10);
@@ -333,7 +333,7 @@ fn shadow_darkness_and_accepts_off() {
     let mut l = light(&mut p, &comp, LightKind::Parallel, [100.0, 50.0, -500.0]);
     set(&mut l, "transform/poi", Value::Vec3([100.0, 50.0, 0.0]));
     set(&mut l, "lightOptions/castsShadows", Value::Bool(true));
-    set(&mut l, "lightOptions/shadowDarkness", Value::Scalar(50.0));
+    set(&mut l, "lightOptions/shadowDarkness", Value::Scalar(0.5));
     push(&mut p, cid, l);
     push(&mut p, cid, caster);
     push(&mut p, cid, recv);

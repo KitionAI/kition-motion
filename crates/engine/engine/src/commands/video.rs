@@ -837,7 +837,7 @@ impl Frame<'_> {
                 shape.value = Kv::Enum(1);
             }
             if let Some(start) = animator.group_mut("selectors/#1").and_then(|sel| sel.get_mut("start")) {
-                start.keys = vec![Keyframe::new(tick(lead), Kv::Scalar(0.)), Keyframe::new(tick(lead + pop), Kv::Scalar(100.)).eased()];
+                start.keys = vec![Keyframe::new(tick(lead), Kv::Scalar(0.)), Keyframe::new(tick(lead + pop), Kv::Scalar(1.)).eased()];
             }
             let layer = self.layers.iter_mut().find(|l| l.id.0 == headline).ok_or(EngineError::NoComp)?;
             if let Some(animators) = layer.props.group_mut("text/animators") {
