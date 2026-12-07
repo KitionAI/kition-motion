@@ -93,8 +93,9 @@ pub type LocalFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output =
 /// The error string an [`Exporter`] returns when cancelled.
 pub const CANCELLED: &str = "cancelled";
 
-/// Live progress of a render job (serde for agents).
+/// Live progress of a render job (serde for agents; members in lower camelCase).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct JobState {
     /// Item being rendered.
     pub current: Option<u64>,
