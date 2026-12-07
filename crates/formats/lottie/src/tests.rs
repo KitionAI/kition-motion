@@ -382,9 +382,9 @@ fn path_operators_roundtrip() {
         }
         // Trim paths (animated) and a repeater.
         let ell = build::shape_ellipse(ids, [50.0, 50.0], [100.0, 60.0]);
-        let mut trim = build::shape_trim(ids, 0.0, 100.0, 0.0);
+        let mut trim = build::shape_trim(ids, 0.0, 1.0, 0.0);
         trim.get_mut("end").unwrap().keys =
-            vec![Keyframe::new(s(0.0), Value::Scalar(0.0)).eased(), Keyframe::new(s(1.5), Value::Scalar(100.0)).eased()];
+            vec![Keyframe::new(s(0.0), Value::Scalar(0.0)).eased(), Keyframe::new(s(1.5), Value::Scalar(1.0)).eased()];
         trim.get_mut("mode").unwrap().value = Value::Enum(1);
         let st = build::shape_stroke(ids, [1.0, 1.0, 1.0, 1.0], 4.0);
         out.push(build::shape_group(ids, "Trim", vec![ell, trim, st]));

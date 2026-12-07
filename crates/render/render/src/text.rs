@@ -142,21 +142,22 @@ fn layer_seed(layer: &Layer, seed: f64) -> u64 {
     (seed as i64 as u64) ^ layer.id.0.wrapping_mul(0x9E37_79B9)
 }
 
-/// Range Selector parameters at the context time (fractions of `n` units).
+/// Range Selector parameters at the context time (fractions of `n` units). Start, End and Offset
+/// are ratios with Units "Percentage" and unit indices with "Index".
 fn range_params(ctx: &EvalCtx, layer: &Layer, sel: &PropGroup, n: usize) -> Range {
     let adv = sel.sub("advanced");
     let af = |m: &str, d: f64| adv.map(|a| ctx.f(layer, a, m, d)).unwrap_or(d);
     let units_index = adv.map(|a| ctx.e(layer, a, "units") == 1).unwrap_or(false);
-    let div = if units_index { n.max(1) as f64 } else { 100.0 };
+    let div = if units_index { n.max(1) as f64 } else { 1.0 };
     Range {
         start: ctx.f(layer, sel, "start", 0.0) / div,
-        end: ctx.f(layer, sel, "end", if units_index { n as f64 } else { 100.0 }) / div,
+        end: ctx.f(layer, sel, "end", if units_index { n as f64 } else { 1.0 }) / div,
         offset: ctx.f(layer, sel, "offset", 0.0) / div,
-        amount: af("amount", 100.0) / 100.0,
+        amount: af("amount", 1.0),
         shape: Shape::from_index(adv.map(|a| ctx.e(layer, a, "shape")).unwrap_or(0)),
-        smoothness: af("smoothness", 100.0) / 100.0,
-        ease_high: af("easeHigh", 0.0) / 100.0,
-        ease_low: af("easeLow", 0.0) / 100.0,
+        smoothness: af("smoothness", 1.0),
+        ease_high: af("easeHigh", 0.0),
+        ease_low: af("easeLow", 0.0),
     }
 }
 
@@ -195,10 +196,10 @@ pub fn animator_selection(ctx: &EvalCtx, layer: &Layer, anim: &PropGroup, lay: &
             }
             "wigglySelector" => {
                 let w = Wiggly {
-                    max: ctx.f(layer, sel, "maxAmount", 100.0) / 100.0,
-                    min: ctx.f(layer, sel, "minAmount", -100.0) / 100.0,
+                    max: ctx.f(layer, sel, "maxAmount", 1.0),
+                    min: ctx.f(layer, sel, "minAmount", -1.0),
                     wiggles_per_second: ctx.f(layer, sel, "wigglesPerSecond", 2.0),
-                    correlation: ctx.f(layer, sel, "correlation", 50.0) / 100.0,
+                    correlation: ctx.f(layer, sel, "correlation", 0.5),
                     temporal_phase: ctx.f(layer, sel, "temporalPhase", 0.0),
                     spatial_phase: ctx.f(layer, sel, "spatialPhase", 0.0),
                     lock_dimensions: ctx.b(layer, sel, "lockDimensions"),
@@ -486,8 +487,8 @@ fn adjust_color(base: [f32; 4], rgb: Option<[f32; 4]>, k: f32, hsb: [f64; 3], op
     if hsb != [0.0; 3] {
         let (h, s, v) = kition_motion_color::rgb_to_hsv(c[0], c[1], c[2]);
         let h = h + (hsb[0] / 360.0) as f32;
-        let s = (s + (hsb[1] / 100.0) as f32).clamp(0.0, 1.0);
-        let v = (v + (hsb[2] / 100.0) as f32).clamp(0.0, 1.0);
+        let s = (s + hsb[1] as f32).clamp(0.0, 1.0);
+        let v = (v + hsb[2] as f32).clamp(0.0, 1.0);
         let (r, g, b) = kition_motion_color::hsv_to_rgb(h, s, v);
         c = [r, g, b, c[3]];
     }

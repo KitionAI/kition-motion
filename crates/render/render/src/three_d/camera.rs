@@ -315,12 +315,12 @@ pub fn layer_camera(ctx: &EvalCtx, cam: &Layer) -> CameraState {
             rotation: ctx.f(cam, g, "irisRotation", 0.0),
             roundness: ctx.f(cam, g, "irisRoundness", 0.0),
             aspect: ctx.f(cam, g, "irisAspectRatio", 1.0).max(0.01),
-            fringe: ctx.f(cam, g, "irisDiffractionFringe", 0.0).max(0.0) / 100.0,
+            fringe: ctx.f(cam, g, "irisDiffractionFringe", 0.0).max(0.0),
         },
         highlight: super::bokeh::Highlight {
-            gain: ctx.f(cam, g, "highlightGain", 0.0).clamp(0.0, 100.0) / 100.0,
+            gain: ctx.f(cam, g, "highlightGain", 0.0).clamp(0.0, 1.0),
             threshold: ctx.f(cam, g, "highlightThreshold", 255.0).clamp(0.0, 255.0) / 255.0,
-            saturation: ctx.f(cam, g, "highlightSaturation", 0.0).clamp(0.0, 100.0) / 100.0,
+            saturation: ctx.f(cam, g, "highlightSaturation", 0.0).clamp(0.0, 1.0),
         },
     });
     CameraState { view: basis_view(eye, fwd, down), eye, zoom, ortho: false, dof }

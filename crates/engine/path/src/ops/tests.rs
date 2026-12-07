@@ -26,15 +26,15 @@ fn on_curve(p: &BezPath) -> Vec<Point> {
 #[test]
 fn trim_half_square() {
     let s = sq(0.0, 0.0, 100.0);
-    let t = trim(std::slice::from_ref(&s), 0.0, 50.0, 0.0);
+    let t = trim(std::slice::from_ref(&s), 0.0, 0.5, 0.0);
     assert!(close(len(&t), 200.0, 0.5), "{}", len(&t));
-    let t2 = trim(&[s], 0.0, 50.0, 270.0);
+    let t2 = trim(&[s], 0.0, 0.5, 270.0);
     assert!(close(len(&t2), 200.0, 0.5));
 }
 
 #[test]
 fn trim_empty_keeps_slot() {
-    let t = trim(&[sq(0.0, 0.0, 10.0)], 30.0, 30.0, 0.0);
+    let t = trim(&[sq(0.0, 0.0, 10.0)], 0.3, 0.3, 0.0);
     assert_eq!(t.len(), 1);
     assert!(t[0].elements().is_empty());
 }
@@ -42,7 +42,7 @@ fn trim_empty_keeps_slot() {
 #[test]
 fn trim_across_start_point_is_one_piece() {
     // 75 %..125 % (via the offset) crosses the start of the closed path: one continuous subpath.
-    let t = trim(&[sq(0.0, 0.0, 100.0)], 0.0, 50.0, 270.0);
+    let t = trim(&[sq(0.0, 0.0, 100.0)], 0.0, 0.5, 270.0);
     let moves = t[0].elements().iter().filter(|e| matches!(e, PathEl::MoveTo(_))).count();
     assert_eq!(moves, 1, "{:?}", t[0]);
 }
@@ -50,7 +50,7 @@ fn trim_across_start_point_is_one_piece() {
 #[test]
 fn trim_simultaneously_trims_each_path() {
     let paths = [sq(0.0, 0.0, 100.0), sq(200.0, 0.0, 50.0)];
-    let t = trim(&paths, 0.0, 50.0, 0.0);
+    let t = trim(&paths, 0.0, 0.5, 0.0);
     assert!(close(length(&t[0]), 200.0, 0.5));
     assert!(close(length(&t[1]), 100.0, 0.5));
 }
@@ -58,15 +58,15 @@ fn trim_simultaneously_trims_each_path() {
 #[test]
 fn trim_individually_is_sequential() {
     let paths = [sq(0.0, 0.0, 100.0), sq(200.0, 0.0, 100.0)];
-    let t = trim_individually(&paths, 0.0, 50.0, 0.0);
+    let t = trim_individually(&paths, 0.0, 0.5, 0.0);
     assert!(close(length(&t[0]), 400.0, 0.5), "{}", length(&t[0]));
     assert!(length(&t[1]) < 1e-6);
-    let t = trim_individually(&paths, 25.0, 75.0, 0.0);
+    let t = trim_individually(&paths, 0.25, 0.75, 0.0);
     assert!(close(length(&t[0]), 200.0, 0.5));
     assert!(close(length(&t[1]), 200.0, 0.5));
     // Unequal lengths: the kept length is the fraction of the total.
     let paths = [sq(0.0, 0.0, 100.0), sq(200.0, 0.0, 25.0)];
-    let t = trim_individually(&paths, 10.0, 90.0, 45.0);
+    let t = trim_individually(&paths, 0.1, 0.9, 45.0);
     assert!(close(len(&t), 0.8 * 500.0, 0.5), "{}", len(&t));
 }
 

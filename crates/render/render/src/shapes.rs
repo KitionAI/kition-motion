@@ -123,13 +123,13 @@ fn stroke_style(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> StrokeStyle {
         percent: ctx.e(layer, t, "units") == 1,
         start_len: ctx.f(layer, t, "startLength", 0.0) / if ctx.e(layer, t, "units") == 1 { 100.0 } else { 1.0 },
         end_len: ctx.f(layer, t, "endLength", 0.0) / if ctx.e(layer, t, "units") == 1 { 100.0 } else { 1.0 },
-        start_width: ctx.f(layer, t, "startWidth", 100.0) / 100.0,
-        end_width: ctx.f(layer, t, "endWidth", 100.0) / 100.0,
-        start_ease: ctx.f(layer, t, "startEase", 0.0) / 100.0,
-        end_ease: ctx.f(layer, t, "endEase", 0.0) / 100.0,
+        start_width: ctx.f(layer, t, "startWidth", 1.0),
+        end_width: ctx.f(layer, t, "endWidth", 1.0),
+        start_ease: ctx.f(layer, t, "startEase", 0.0),
+        end_ease: ctx.f(layer, t, "endEase", 0.0),
     });
     let wave = g.sub("wave").map(|w| varstroke::Wave {
-        amount: ctx.f(layer, w, "amount", 0.0) / 100.0,
+        amount: ctx.f(layer, w, "amount", 0.0),
         cycles: (ctx.e(layer, w, "units") == 1).then(|| ctx.f(layer, w, "cycles", 10.0)),
         wavelength: ctx.f(layer, w, "wavelength", 20.0),
         phase: ctx.f(layer, w, "phase", 0.0),
@@ -261,7 +261,7 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
                 });
             }
             "trim" => {
-                let (s, e, o) = (ctx.f(layer, g, "start", 0.0), ctx.f(layer, g, "end", 100.0), ctx.f(layer, g, "offset", 0.0));
+                let (s, e, o) = (ctx.f(layer, g, "start", 0.0), ctx.f(layer, g, "end", 1.0), ctx.f(layer, g, "offset", 0.0));
                 // Trim Multiple Shapes: 0 = Simultaneously (each path by the same fractions),
                 // 1 = Individually (one after another, as one continuous length).
                 if ctx.e(layer, g, "mode") == 1 {

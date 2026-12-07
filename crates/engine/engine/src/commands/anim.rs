@@ -338,8 +338,7 @@ fn units(pr: &Property) -> &'static str {
     match pr.ui {
         ParamUi::Angle => "degrees/sec",
         // A ratio's speed is in fractions per second (the Keyframe Velocity dialog shows percent).
-        ParamUi::Percent => "%/sec",
-        ParamUi::Ratio | ParamUi::RatioSlider { .. } => "ratio/sec",
+        ParamUi::Ratio | ParamUi::RatioSlider { .. } | ParamUi::SelectorBound { index: false } => "ratio/sec",
         ParamUi::Pixels => "pixels/sec",
         _ => "units/sec",
     }

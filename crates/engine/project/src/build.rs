@@ -35,6 +35,10 @@ pub fn opacity_ui() -> ParamUi {
 pub fn ratio_slider(decimals: u8) -> ParamUi {
     ParamUi::RatioSlider { min: 0.0, max: 1.0, slider_min: 0.0, slider_max: 1.0, decimals }
 }
+/// A ratio from `min` to `max` (the slider spans the same range), shown in percent.
+fn ratio_range(min: f64, max: f64, decimals: u8) -> ParamUi {
+    ParamUi::RatioSlider { min, max, slider_min: min, slider_max: max, decimals }
+}
 fn popup(opts: &[&str]) -> ParamUi {
     ParamUi::Popup { options: opts.iter().map(|s| s.to_string()).collect() }
 }
@@ -199,17 +203,75 @@ pub fn range_selector(ids: &mut Ids, name: &str) -> PropGroup {
         .with(fixed(ids.prop("units", "Units", Value::Enum(0)).with_ui(popup(&["Percentage", "Index"]))))
         .with(fixed(ids.prop("basedOn", "Based On", Value::Enum(0)).with_ui(popup(BASED_ON))))
         .with(fixed(ids.prop("mode", "Mode", Value::Enum(0)).with_ui(popup(SEL_MODES))))
-        .with(ids.prop("amount", "Amount", Value::Scalar(100.0)).with_ui(slider(-100.0, 100.0, -100.0, 100.0, 0)))
+        .with(ids.prop("amount", "Amount", Value::Scalar(1.0)).with_ui(ratio_range(-1.0, 1.0, 0)))
         .with(fixed(ids.prop("shape", "Shape", Value::Enum(0)).with_ui(popup(&["Square", "Ramp Up", "Ramp Down", "Triangle", "Round", "Smooth"]))))
-        .with(ids.prop("smoothness", "Smoothness", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
-        .with(ids.prop("easeHigh", "Ease High", Value::Scalar(0.0)).with_ui(slider(-100.0, 100.0, -100.0, 100.0, 0)))
-        .with(ids.prop("easeLow", "Ease Low", Value::Scalar(0.0)).with_ui(slider(-100.0, 100.0, -100.0, 100.0, 0)))
+        .with(ids.prop("smoothness", "Smoothness", Value::Scalar(1.0)).with_ui(ratio_slider(0)))
+        .with(ids.prop("easeHigh", "Ease High", Value::Scalar(0.0)).with_ui(ratio_range(-1.0, 1.0, 0)))
+        .with(ids.prop("easeLow", "Ease Low", Value::Scalar(0.0)).with_ui(ratio_range(-1.0, 1.0, 0)))
         .with(fixed(ids.prop("randomize", "Randomize Order", Value::Bool(false)).with_ui(ParamUi::Checkbox)))
         .with(ids.prop("randomSeed", "Random Seed", Value::Scalar(0.0)));
-    g.with(ids.prop("start", "Start", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
-        .with(ids.prop("end", "End", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
-        .with(ids.prop("offset", "Offset", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
+    g.with(ids.prop("start", "Start", Value::Scalar(0.0)).with_ui(ParamUi::SelectorBound { index: false }))
+        .with(ids.prop("end", "End", Value::Scalar(1.0)).with_ui(ParamUi::SelectorBound { index: false }))
+        .with(ids.prop("offset", "Offset", Value::Scalar(0.0)).with_ui(ParamUi::SelectorBound { index: false }))
         .with(adv)
+}
+
+/// Range Selectors' Start, End and Offset follow their Units ([`ParamUi::SelectorBound`]'s
+/// `index`) in every comp `after` changed from `before`: ratios with "Percentage", unit indices
+/// with "Index".
+pub fn sync_selector_units(before: &Project, after: &mut Project) {
+    let ids: Vec<_> = after
+        .items
+        .iter()
+        .filter_map(|(id, it)| match (&it.kind, before.items.get(id).map(|b| &b.kind)) {
+            (crate::ItemKind::Comp(a), Some(crate::ItemKind::Comp(b))) if std::sync::Arc::ptr_eq(a, b) => None,
+            (crate::ItemKind::Comp(_), _) => Some(*id),
+            _ => None,
+        })
+        .collect();
+    for id in ids {
+        let stale = after.comp(id).is_some_and(|c| c.layers.iter().any(|l| selectors_stale(&l.props)));
+        if stale && let Some(c) = after.comp_mut(id) {
+            for l in &mut c.layers {
+                sync_selectors_in(&mut l.props);
+            }
+        }
+    }
+}
+
+/// A Range Selector's Units: true for "Index".
+fn selector_index(sel: &PropGroup) -> bool {
+    sel.sub("advanced").and_then(|a| a.get("units")).is_some_and(|p| p.value.as_enum() == 1)
+}
+
+fn selectors_stale(g: &PropGroup) -> bool {
+    g.groups().any(|sub| {
+        if sub.match_id == "rangeSelector" {
+            let index = selector_index(sub);
+            ["start", "end", "offset"].iter().any(|m| sub.get(m).is_some_and(|p| matches!(p.ui, ParamUi::SelectorBound { index: i } if i != index)))
+        } else {
+            selectors_stale(sub)
+        }
+    })
+}
+
+/// Set the Start/End/Offset of every Range Selector under `g` to follow its Units.
+pub fn sync_selectors_in(g: &mut PropGroup) {
+    for c in &mut g.children {
+        let crate::props::Node::Group(sub) = c else { continue };
+        if sub.match_id == "rangeSelector" {
+            let index = selector_index(sub);
+            for m in ["start", "end", "offset"] {
+                if let Some(p) = sub.get_mut(m)
+                    && matches!(p.ui, ParamUi::SelectorBound { .. })
+                {
+                    p.ui = ParamUi::SelectorBound { index };
+                }
+            }
+        } else {
+            sync_selectors_in(sub);
+        }
+    }
 }
 
 /// Wiggly Selector (Mode defaults to Intersect, so it varies the selectors above it).
@@ -217,11 +279,11 @@ pub fn wiggly_selector(ids: &mut Ids, name: &str) -> PropGroup {
     let mut g = ids.group("wigglySelector", name);
     g.kind = GroupKind::Indexed;
     g.with(fixed(ids.prop("mode", "Mode", Value::Enum(2)).with_ui(popup(SEL_MODES))))
-        .with(ids.prop("maxAmount", "Max Amount", Value::Scalar(100.0)).with_ui(slider(-100.0, 100.0, -100.0, 100.0, 0)))
-        .with(ids.prop("minAmount", "Min Amount", Value::Scalar(-100.0)).with_ui(slider(-100.0, 100.0, -100.0, 100.0, 0)))
+        .with(ids.prop("maxAmount", "Max Amount", Value::Scalar(1.0)).with_ui(ratio_range(-1.0, 1.0, 0)))
+        .with(ids.prop("minAmount", "Min Amount", Value::Scalar(-1.0)).with_ui(ratio_range(-1.0, 1.0, 0)))
         .with(fixed(ids.prop("basedOn", "Based On", Value::Enum(0)).with_ui(popup(BASED_ON))))
         .with(ids.prop("wigglesPerSecond", "Wiggles/Second", Value::Scalar(2.0)).with_ui(slider(0.0, 1000.0, 0.0, 10.0, 1)))
-        .with(ids.prop("correlation", "Correlation", Value::Scalar(50.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
+        .with(ids.prop("correlation", "Correlation", Value::Scalar(0.5)).with_ui(ratio_slider(0)))
         .with(ids.prop("temporalPhase", "Temporal Phase", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
         .with(ids.prop("spatialPhase", "Spatial Phase", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
         .with(ids.prop("lockDimensions", "Lock Dimensions", Value::Bool(false)).with_ui(ParamUi::Checkbox))
@@ -289,8 +351,9 @@ fn vec3_prop(ids: &mut Ids, m: &str, name: &str, v: [f64; 3], ui: ParamUi, three
     p
 }
 
-fn pct_slider(ids: &mut Ids, m: &str, name: &str, v: f64, min: f64) -> Property {
-    ids.prop(m, name, Value::Scalar(v)).with_ui(slider(min, 100.0, min, 100.0, 0))
+/// A Fill/Stroke Saturation or Brightness change: a ratio from −1 to 1 (−100 % to 100 %).
+fn hsb_ratio(ids: &mut Ids, m: &str, name: &str) -> Property {
+    ids.prop(m, name, Value::Scalar(0.0)).with_ui(ratio_range(-1.0, 1.0, 0))
 }
 
 /// The properties one Animate / Add ▸ Property entry adds (the usual companions are added: Skew Axis with
@@ -327,13 +390,13 @@ pub fn text_anim_props(ids: &mut Ids, kind: &str, three_d: bool) -> Vec<Property
         "blur" => vec![ids.prop("blur", "Blur", Value::Vec2([0.0, 0.0]))],
         "fillColor" => vec![ids.prop("fillColor", "Fill Color", Value::Color([1.0, 0.0, 0.0, 1.0])).with_ui(ParamUi::Color)],
         "fillHue" => vec![ids.prop("fillHue", "Fill Hue", Value::Scalar(0.0)).with_ui(ParamUi::Angle)],
-        "fillSaturation" => vec![pct_slider(ids, "fillSaturation", "Fill Saturation", 0.0, -100.0)],
-        "fillBrightness" => vec![pct_slider(ids, "fillBrightness", "Fill Brightness", 0.0, -100.0)],
+        "fillSaturation" => vec![hsb_ratio(ids, "fillSaturation", "Fill Saturation")],
+        "fillBrightness" => vec![hsb_ratio(ids, "fillBrightness", "Fill Brightness")],
         "fillOpacity" => vec![ids.prop("fillOpacity", "Fill Opacity", Value::Scalar(1.0)).with_ui(opacity_ui())],
         "strokeColor" => vec![ids.prop("strokeColor", "Stroke Color", Value::Color([1.0, 0.0, 0.0, 1.0])).with_ui(ParamUi::Color)],
         "strokeHue" => vec![ids.prop("strokeHue", "Stroke Hue", Value::Scalar(0.0)).with_ui(ParamUi::Angle)],
-        "strokeSaturation" => vec![pct_slider(ids, "strokeSaturation", "Stroke Saturation", 0.0, -100.0)],
-        "strokeBrightness" => vec![pct_slider(ids, "strokeBrightness", "Stroke Brightness", 0.0, -100.0)],
+        "strokeSaturation" => vec![hsb_ratio(ids, "strokeSaturation", "Stroke Saturation")],
+        "strokeBrightness" => vec![hsb_ratio(ids, "strokeBrightness", "Stroke Brightness")],
         "strokeOpacity" => vec![ids.prop("strokeOpacity", "Stroke Opacity", Value::Scalar(1.0)).with_ui(opacity_ui())],
         "strokeWidth" => vec![ids.prop("strokeWidth", "Stroke Width", Value::Scalar(0.0)).with_ui(ParamUi::Pixels)],
         "tracking" => {
@@ -471,16 +534,16 @@ pub fn stroke_taper(ids: &mut Ids) -> PropGroup {
         .with(ids.prop("units", "Length Units", Value::Enum(0)).with_ui(popup(&["Pixels", "Percent"])))
         .with(ids.prop("startLength", "Start Length", Value::Scalar(0.0)).with_ui(ParamUi::Pixels))
         .with(ids.prop("endLength", "End Length", Value::Scalar(0.0)).with_ui(ParamUi::Pixels))
-        .with(ids.prop("startWidth", "Start Width", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
-        .with(ids.prop("endWidth", "End Width", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
-        .with(ids.prop("startEase", "Start Ease", Value::Scalar(0.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
-        .with(ids.prop("endEase", "End Ease", Value::Scalar(0.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
+        .with(ids.prop("startWidth", "Start Width", Value::Scalar(1.0)).with_ui(ratio_slider(1)))
+        .with(ids.prop("endWidth", "End Width", Value::Scalar(1.0)).with_ui(ratio_slider(1)))
+        .with(ids.prop("startEase", "Start Ease", Value::Scalar(0.0)).with_ui(ratio_slider(1)))
+        .with(ids.prop("endEase", "End Ease", Value::Scalar(0.0)).with_ui(ratio_slider(1)))
 }
 
 /// Stroke ▸ Wave: the width oscillates along the path.
 pub fn stroke_wave(ids: &mut Ids) -> PropGroup {
     ids.group("wave", "Wave")
-        .with(ids.prop("amount", "Amount", Value::Scalar(0.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
+        .with(ids.prop("amount", "Amount", Value::Scalar(0.0)).with_ui(ratio_slider(1)))
         .with(ids.prop("units", "Units", Value::Enum(0)).with_ui(popup(&["Pixels", "Cycles"])))
         .with(ids.prop("wavelength", "Wavelength", Value::Scalar(20.0)).with_ui(ParamUi::Pixels))
         .with(ids.prop("cycles", "Cycles", Value::Scalar(10.0)).with_ui(slider(0.0, 1000.0, 0.0, 50.0, 1)))
@@ -531,8 +594,8 @@ pub fn shape_gradient_stroke(ids: &mut Ids, radial: bool, start: [f64; 2], end: 
 
 pub fn shape_trim(ids: &mut Ids, start: f64, end: f64, offset: f64) -> PropGroup {
     indexed(ids.group("trim", "Trim Paths 1"))
-        .with(ids.prop("start", "Start", Value::Scalar(start)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
-        .with(ids.prop("end", "End", Value::Scalar(end)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
+        .with(ids.prop("start", "Start", Value::Scalar(start)).with_ui(ratio_slider(1)))
+        .with(ids.prop("end", "End", Value::Scalar(end)).with_ui(ratio_slider(1)))
         .with(ids.prop("offset", "Offset", Value::Scalar(offset)).with_ui(ParamUi::Angle))
         .with(ids.prop("mode", "Trim Multiple Shapes", Value::Enum(0)).with_ui(popup(&["Simultaneously", "Individually"])))
 }
@@ -620,10 +683,16 @@ pub fn camera_options_for(ids: &mut Ids, zoom: f64, comp_w: f64) -> PropGroup {
         .with(ids.prop("irisRotation", "Iris Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
         .with(ids.prop("irisRoundness", "Iris Roundness", Value::Scalar(0.0)).with_ui(ParamUi::Ratio))
         .with(ids.prop("irisAspectRatio", "Iris Aspect Ratio", Value::Scalar(1.0)).with_ui(slider(0.01, 100.0, 0.01, 4.0, 2)))
-        .with(ids.prop("irisDiffractionFringe", "Iris Diffraction Fringe", Value::Scalar(0.0)).with_ui(slider(0.0, 1000.0, 0.0, 100.0, 1)))
-        .with(ids.prop("highlightGain", "Highlight Gain", Value::Scalar(0.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
+        .with(ids.prop("irisDiffractionFringe", "Iris Diffraction Fringe", Value::Scalar(0.0)).with_ui(ParamUi::RatioSlider {
+            min: 0.0,
+            max: 10.0,
+            slider_min: 0.0,
+            slider_max: 1.0,
+            decimals: 1,
+        }))
+        .with(ids.prop("highlightGain", "Highlight Gain", Value::Scalar(0.0)).with_ui(ratio_slider(1)))
         .with(ids.prop("highlightThreshold", "Highlight Threshold", Value::Scalar(255.0)).with_ui(slider(0.0, 255.0, 0.0, 255.0, 0)))
-        .with(ids.prop("highlightSaturation", "Highlight Saturation", Value::Scalar(0.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
+        .with(ids.prop("highlightSaturation", "Highlight Saturation", Value::Scalar(0.0)).with_ui(ratio_slider(1)))
 }
 
 pub fn light_options(ids: &mut Ids, kind: LightKind) -> PropGroup {
@@ -730,7 +799,7 @@ pub fn extrusion_geometry_options(ids: &mut Ids) -> PropGroup {
     ids.group("geometryOptions", "Geometry Options")
         .with(ids.prop("bevelStyle", "Bevel Style", Value::Enum(0)).with_ui(popup(&["None", "Angular", "Concave", "Convex"])))
         .with(ids.prop("bevelDepth", "Bevel Depth", Value::Scalar(2.0)).with_ui(slider(0.0, 1000.0, 0.0, 100.0, 1)))
-        .with(ids.prop("holeBevelDepth", "Hole Bevel Depth", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
+        .with(ids.prop("holeBevelDepth", "Hole Bevel Depth", Value::Scalar(1.0)).with_ui(ratio_slider(1)))
         .with(ids.prop("extrusionDepth", "Extrusion Depth", Value::Scalar(0.0)).with_ui(slider(0.0, 10_000.0, 0.0, 1000.0, 1)))
 }
 

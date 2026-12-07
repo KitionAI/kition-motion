@@ -363,8 +363,13 @@ pub(crate) fn import_text(im: &mut Im, ids: &mut Ids, t: &Json, tg: &mut PropGro
         if let Some(s) = a.get("s")
             && let Some(sel) = g.sub_mut("selectors").and_then(|s| s.groups_mut_first())
         {
+            // Units 2 (Index): Start/End/Offset are unit indices; else percentages (ratios here).
+            let index =
+                s.get("r").and_then(|v| if v.is_object() { v.get("k") } else { Some(v) }).and_then(anim::nums).and_then(|n| n.first().copied())
+                    == Some(2.0);
             for (k, m) in [("s", "start"), ("e", "end"), ("o", "offset")] {
                 if let (Some(j), Some(p)) = (s.get(k), sel.get_mut(m)) {
+                    p.ui = kition_motion_project::ParamUi::SelectorBound { index };
                     import_prop(im, j, p, &anim::to_scalar);
                 }
             }

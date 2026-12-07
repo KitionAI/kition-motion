@@ -536,7 +536,7 @@ pub fn extrusion_params(ctx: &EvalCtx, layer: &Layer) -> Option<model::extrude::
     (depth > 0.0).then(|| model::extrude::ExtrudeParams {
         bevel: model::extrude::BevelStyle::from_index(ctx.e(layer, g, "bevelStyle")),
         bevel_depth: ctx.f(layer, g, "bevelDepth", 2.0).max(0.0),
-        hole_bevel: (ctx.f(layer, g, "holeBevelDepth", 100.0) / 100.0).clamp(0.0, 1.0),
+        hole_bevel: ctx.f(layer, g, "holeBevelDepth", 1.0).clamp(0.0, 1.0),
         depth,
     })
 }

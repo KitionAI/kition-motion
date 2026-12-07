@@ -363,7 +363,7 @@ fn node_json(c: &Comp, l: &Layer, uid: u64) -> R {
                 o["options"] = json!(options);
             }
             o["ui"] = json!(match &p.ui {
-                ParamUi::Percent | ParamUi::Ratio | ParamUi::RatioSlider { .. } => "%",
+                ParamUi::Ratio | ParamUi::RatioSlider { .. } | ParamUi::SelectorBound { index: false } => "%",
                 ParamUi::Angle => "degrees",
                 ParamUi::Pixels | ParamUi::Point | ParamUi::Point3 => "pixels",
                 _ => "",

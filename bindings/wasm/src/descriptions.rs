@@ -1036,7 +1036,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "liquify.clear" => "Clears the mesh of a Liquify effect (`effect` uid, default the first) on `layer`, removing all its distortion.",
         "liquify.stroke" => {
-            "Paints one Liquify stroke on a layer's Liquify effect: `tool` warp, twirl, pucker, bloat, turbulence, reconstruction and others, `points` [[x, y]] in effect space, `size`, `pressure`, `jitter`, at `time`. Add the Liquify effect first."
+            "Paints one Liquify stroke on a layer's Liquify effect: `tool` warp, twirl, pucker, bloat, turbulence, reconstruction and others, `points` [[x, y]] in effect space, `size`, `pressure` and `jitter` (ratios, 1 = 100 %), at `time`. Add the Liquify effect first."
         }
         "marker.convert" => {
             "Layer marker → comp marker (when `layer` is given), or comp marker → layer marker on `toLayer` (default: the selected layers)."
@@ -1421,10 +1421,10 @@ pub fn description(id: &str) -> &'static str {
             "Draws a shape as the shape tools do: `kind` of `size` at `position` goes into the selected shape layer's contents (or `layer`'s) as a new group, else into a new shape layer, painted with the Tools bar's Fill and Stroke (shape.toolOptions) unless given here, gradients included (`fillGradient`, `fillAngle`). Returns {layer, group}."
         }
         "shape.stroke.taper" => {
-            "Sets a shape stroke's taper (`prop` = stroke uid): `startLength`/`endLength` (in `units` pixels or percent), `startWidth`/`endWidth` %, and `startEase`/`endEase` %, so the line thins toward its ends."
+            "Sets a shape stroke's taper (`prop` = stroke uid): `startLength`/`endLength` (in `units` pixels or percent), `startWidth`/`endWidth` and `startEase`/`endEase` as ratios (1 = 100 %), so the line thins toward its ends."
         }
         "shape.stroke.wave" => {
-            "Makes a shape stroke wavy (`prop` = stroke uid): `amount` %, `wavelength` (pixels) or `cycles` per `units`, and `phase` degrees."
+            "Makes a shape stroke wavy (`prop` = stroke uid): `amount` (a ratio, 1 = 100 %), `wavelength` (pixels) or `cycles` per `units`, and `phase` degrees."
         }
         "shape.toolOptions" => {
             "The Tools bar's options for the shape tools and the Pen: Tool Creates Shape / Tool Creates Mask (`createsMask`) and the Fill and Stroke new shapes get (the keys of [`paint_p`]); `reset` restores the defaults first. Reports the options."

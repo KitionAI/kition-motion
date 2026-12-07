@@ -551,7 +551,8 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
 /// Follow-Through (hair, cloth, tails, overlapping action): each follower pin trails the leader
 /// pin's motion by a delay, through an expression on its Position. The followers nearest the
 /// leader trail least; with `cascade` the k-th nearest trails k × `delay`, otherwise all trail by
-/// `delay`. `amount` (%) scales the motion they inherit; their own keyframes still add on top.
+/// `delay`. `amount` (a ratio, 1 = 100 %) scales the motion they inherit; their own keyframes
+/// still add on top.
 /// The leader is `leader`, else the first selected pin; the followers are `pins`, else the other
 /// selected pins of the leader's layer. One undo step.
 fn follow(s: &mut Session, p: &Value) -> Result<Value> {
@@ -574,7 +575,7 @@ fn follow(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "select the leader pin first, then the pins that follow it (or pass `leader` and `pins`)"));
     }
     let delay = super::tick_p(p, "delay", cmd)?.map_or(0.1, Tick::seconds).clamp(0.0, 10.0);
-    let amount = f_p(p, "amount").unwrap_or(100.0) / 100.0;
+    let amount = f_p(p, "amount").unwrap_or(1.0);
     let cascade = super::b_p(p, "cascade").unwrap_or(true);
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let layer = comp.layer(lid).ok_or(EngineError::NoComp)?;
@@ -715,7 +716,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Follow-Through...",
             [],
             None,
-            "{layer?, leader?: uid | name (default: the first selected pin), pins?: [uid | name…] (default: the other selected pins), delay?: ticks|{seconds} (0.1 s), amount? (%, 100), cascade? (true: the k-th nearest pin trails k × delay)}",
+            "{layer?, leader?: uid | name (default: the first selected pin), pins?: [uid | name…] (default: the other selected pins), delay?: ticks|{seconds} (0.1 s), amount? (ratio, 1 = 100%; default 1), cascade? (true: the k-th nearest pin trails k × delay)}",
             has_comp,
             follow
         ),

@@ -1063,10 +1063,10 @@ fn text_expression_selector_values() {
         l.props.prop_mut("text/animators/#1/selectors/#2/amount").unwrap().expr = Some(Expression { text: text.into(), enabled: true });
     };
     // Range selector covering the first half → selectorValue 0 for the second half.
-    p.comp_mut(cid).unwrap().layer_mut(lid).unwrap().props.prop_mut("text/animators/#1/selectors/#1/end").unwrap().value = Value::Scalar(50.0);
+    p.comp_mut(cid).unwrap().layer_mut(lid).unwrap().props.prop_mut("text/animators/#1/selectors/#1/end").unwrap().value = Value::Scalar(0.5);
     assert_eq!(sel_of(&p), vec![0.25, 0.5, 0.0, 0.0]);
     // Plain numbers, conditionals on textIndex (1-based) and arrays all work.
-    p.comp_mut(cid).unwrap().layer_mut(lid).unwrap().props.prop_mut("text/animators/#1/selectors/#1/end").unwrap().value = Value::Scalar(100.0);
+    p.comp_mut(cid).unwrap().layer_mut(lid).unwrap().props.prop_mut("text/animators/#1/selectors/#1/end").unwrap().value = Value::Scalar(1.0);
     set_expr(&mut p, "textIndex % 2 == 0 ? 100 : 0");
     assert_eq!(sel_of(&p), vec![0.0, 1.0, 0.0, 1.0]);
     set_expr(&mut p, "[50, 0, 0]");

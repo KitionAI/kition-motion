@@ -509,7 +509,7 @@ pub(crate) fn import_items(im: &mut Im, ids: &mut Ids, items: &[Json]) -> Vec<Pr
                 g
             }
             "tm" => {
-                let mut g = build::shape_trim(ids, 0.0, 100.0, 0.0);
+                let mut g = build::shape_trim(ids, 0.0, 1.0, 0.0);
                 set(im, &mut g, "start", j.get("s"), &anim::to_scalar);
                 set(im, &mut g, "end", j.get("e"), &anim::to_scalar);
                 set(im, &mut g, "offset", j.get("o"), &anim::to_scalar);

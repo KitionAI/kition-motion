@@ -302,7 +302,7 @@ fn cache_scene() -> (Project, ItemId) {
     }
     p.next_id = next;
     shape.props.prop_mut("contents/group#1/contents/trim/end").unwrap().keys =
-        vec![Keyframe::new(Tick::ZERO, Value::Scalar(10.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(100.0))];
+        vec![Keyframe::new(Tick::ZERO, Value::Scalar(0.1)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(1.0))];
     let mut text = build::layer(&mut p, &comp, "Text", LayerSource::Text, (200, 100), None);
     text.props.prop_mut("text/sourceText").unwrap().value = Value::Text(Box::new(TextDoc { text: "AB".into(), size: 40.0, ..Default::default() }));
     text.props.prop_mut("transform/position").unwrap().keys =

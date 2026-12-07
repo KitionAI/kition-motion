@@ -476,7 +476,7 @@ fn iris_shape_and_highlights_shape_the_bokeh() {
     let y_extent = (0..H as i64).filter(|&y| rect.get(100, y)[3] > 1e-4).count() as i64;
     assert!(((x1 - x0 + 1) - y_extent).abs() <= 2, "square box {} vs {}", x1 - x0 + 1, y_extent);
     // Highlight Gain brightens the blurred highlight.
-    let lit = spot(8, 100.0);
+    let lit = spot(8, 1.0);
     let sum = |img: &kition_motion_raster::Image| img.data.iter().map(|q| q[0]).sum::<f32>();
     assert!(sum(&lit) > sum(&dec) * 1.5, "{} vs {}", sum(&lit), sum(&dec));
 }

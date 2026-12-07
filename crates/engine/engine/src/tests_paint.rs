@@ -383,7 +383,7 @@ fn puppet_follow_through_trails_the_leader_by_cascading_delays() {
     // Without cascade every follower trails by the same delay; `amount` scales the motion.
     s.execute(
         "puppet.follow",
-        json!({"layer": id, "leader": "Puppet Pin 1", "pins": [far, near], "delay": {"seconds": 0.25}, "amount": 50, "cascade": false}),
+        json!({"layer": id, "leader": "Puppet Pin 1", "pins": [far, near], "delay": {"seconds": 0.25}, "amount": 0.5, "cascade": false}),
     )
     .unwrap();
     assert!(expr_of(&s, id, pos_uid(&s, &far)).contains("valueAtTime(time - 0.25)") && expr_of(&s, id, pos_uid(&s, &far)).contains("* 0.5"));

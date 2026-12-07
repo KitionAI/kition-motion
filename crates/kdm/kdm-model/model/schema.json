@@ -790,7 +790,7 @@
           }
         }
       },
-      "description": "A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, a fraction for a ratio (opacity 0 to 1, scale 1 for 100 %), percent for a percent, pixels for pixels and points; a slider's own range otherwise."
+      "description": "A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, a fraction for a ratio (opacity 0 to 1, scale 1 for 100 %), pixels for pixels and points; a slider's own range otherwise."
     },
     "ParamUi": {
       "tag": "kind",
@@ -805,7 +805,12 @@
             "decimals": { "kind": "integer", "minimum": 0, "description": "The decimals shown." }
           }
         },
-        "percent": { "description": "Percent: the value is the percent itself (100 = 100 %)." },
+        "selectorBound": {
+          "members": {
+            "index": { "kind": "boolean", "description": "The Range Selector's Units are Index: the value is a unit index; otherwise a ratio (1 = 100 %), shown in percent." }
+          },
+          "description": "A Range Selector's Start, End or Offset: a ratio with Units Percentage, a unit index with Units Index."
+        },
         "ratio": { "description": "A ratio, 1 = 100 % (Scale): stored and answered as a fraction, shown in percent." },
         "ratioSlider": {
           "members": {

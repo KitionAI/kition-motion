@@ -168,8 +168,8 @@ fn trim_below_stroke_trims_it() {
         });
         coverage(&frame(&p, cid))
     };
-    let full = run(100.0);
-    let half = run(50.0);
+    let full = run(1.0);
+    let half = run(0.5);
     assert!(full > 900.0);
     assert!((half / full - 0.5).abs() < 0.05, "{half} / {full}");
 }
@@ -182,7 +182,7 @@ fn trim_individually_vs_simultaneously() {
             let a = build::shape_group(ids, "A", items);
             let items = vec![build::shape_rect(ids, [40.0, 40.0], [40.0, 0.0], 0.0), build::shape_stroke(ids, [1.0; 4], 2.0)];
             let b = build::shape_group(ids, "B", items);
-            let mut t = build::shape_trim(ids, 0.0, 50.0, 0.0);
+            let mut t = build::shape_trim(ids, 0.0, 0.5, 0.0);
             set(&mut t, "mode", Value::Enum(mode));
             vec![a, b, t]
         });
@@ -373,7 +373,7 @@ fn stroke_taper_narrows_the_ends() {
         set(&mut st, "taper/startLength", Value::Scalar(40.0));
         set(&mut st, "taper/endLength", Value::Scalar(40.0));
         set(&mut st, "taper/startWidth", Value::Scalar(0.0));
-        set(&mut st, "taper/endWidth", Value::Scalar(50.0));
+        set(&mut st, "taper/endWidth", Value::Scalar(0.5));
         vec![line_path(ids, [-80.0, 0.0], [80.0, 0.0]), st]
     });
     let img = frame(&p, cid);
@@ -389,7 +389,7 @@ fn stroke_taper_narrows_the_ends() {
 fn stroke_wave_and_multi_dashes() {
     let (p, cid) = shape_comp(|ids| {
         let mut st = build::shape_stroke(ids, RED, 10.0);
-        set(&mut st, "wave/amount", Value::Scalar(100.0));
+        set(&mut st, "wave/amount", Value::Scalar(1.0));
         set(&mut st, "wave/wavelength", Value::Scalar(40.0));
         vec![line_path(ids, [-80.0, 0.0], [80.0, 0.0]), st]
     });

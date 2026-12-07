@@ -135,7 +135,7 @@ impl Measured {
 
 /// Fractional intervals kept by a trim, or `None` when nothing is trimmed.
 fn trim_intervals(start: f64, end: f64, offset_deg: f64) -> Option<Vec<(f64, f64)>> {
-    let (mut s, mut e) = (start / 100.0, end / 100.0);
+    let (mut s, mut e) = (start, end);
     if s > e {
         std::mem::swap(&mut s, &mut e);
     }
@@ -158,7 +158,7 @@ fn trim_intervals(start: f64, end: f64, offset_deg: f64) -> Option<Vec<(f64, f64
 }
 
 /// Trim Paths, "Trim Multiple Shapes: Simultaneously": every path is trimmed by the same
-/// fractions of its own length at the same time. `start`/`end` in percent, `offset` in degrees.
+/// fractions of its own length at the same time. `start`/`end` as ratios (0 to 1), `offset` in degrees.
 /// Paths trimmed away entirely come back empty (the list keeps its length).
 pub fn trim(paths: &[BezPath], start: f64, end: f64, offset_deg: f64) -> Vec<BezPath> {
     let Some(iv) = trim_intervals(start, end, offset_deg) else { return paths.to_vec() };

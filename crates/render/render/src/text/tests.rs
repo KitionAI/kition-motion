@@ -71,7 +71,7 @@ fn range_based_on_words_and_lines() {
     let a = animator(&mut p, &mut l, &["opacity"], &["range"]);
     set(&mut l, "text/animators/#1/selectors/#1/advanced/basedOn", Value::Enum(2));
     set(&mut l, "text/animators/#1/selectors/#1/advanced/smoothness", Value::Scalar(0.0));
-    set(&mut l, "text/animators/#1/selectors/#1/end", Value::Scalar(34.0));
+    set(&mut l, "text/animators/#1/selectors/#1/end", Value::Scalar(0.34));
     p.comp_mut(cid).unwrap().layers.push(l);
     // Glyphs: A B ␠ C D E F (the newline has no glyph). Word 1 only.
     let s = selection(&p, cid, 0.0, a);
@@ -79,7 +79,7 @@ fn range_based_on_words_and_lines() {
     // Lines: the first half = line 1.
     let l = &mut p.comp_mut(cid).unwrap().layers[0];
     set(l, "text/animators/#1/selectors/#1/advanced/basedOn", Value::Enum(3));
-    set(l, "text/animators/#1/selectors/#1/end", Value::Scalar(50.0));
+    set(l, "text/animators/#1/selectors/#1/end", Value::Scalar(0.5));
     let s = selection(&p, cid, 0.0, a);
     assert_eq!(s, vec![1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0], "{s:?}");
     // Characters excluding spaces: 6 units, first half = A B C.
@@ -452,7 +452,7 @@ fn keyframed_selector_animates() {
     let mut l = text_layer(&mut p, &comp, doc("ABCD", 40.0));
     animator(&mut p, &mut l, &["opacity"], &["range"]);
     l.props.prop_mut("text/animators/#1/selectors/#1/start").unwrap().keys =
-        vec![Keyframe::new(Tick::ZERO, Value::Scalar(0.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(100.0))];
+        vec![Keyframe::new(Tick::ZERO, Value::Scalar(0.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(1.0))];
     p.comp_mut(cid).unwrap().layers.push(l);
     assert_eq!(selection(&p, cid, 0.0, 1), vec![1.0; 4]);
     assert_eq!(selection(&p, cid, 0.5, 1), vec![0.0, 0.0, 1.0, 1.0]);

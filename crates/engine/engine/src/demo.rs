@@ -333,8 +333,8 @@ pub fn demo_project() -> Project {
     p.next_id = next;
     set(&mut rings, "transform/position", Value::Vec3([50.0, 50.0, 0.0]));
     rings.parent = Some(null_id);
-    anim(&mut rings, "contents/group#1/contents/trim/end", keys(&[(0.2, Value::Scalar(0.0)), (1.8, Value::Scalar(100.0))]));
-    anim(&mut rings, "contents/group#2/contents/trim/end", keys(&[(0.5, Value::Scalar(0.0)), (2.3, Value::Scalar(100.0))]));
+    anim(&mut rings, "contents/group#1/contents/trim/end", keys(&[(0.2, Value::Scalar(0.0)), (1.8, Value::Scalar(1.0))]));
+    anim(&mut rings, "contents/group#2/contents/trim/end", keys(&[(0.5, Value::Scalar(0.0)), (2.3, Value::Scalar(1.0))]));
     anim(
         &mut rings,
         "contents/group#2/contents/trim/offset",
@@ -424,7 +424,7 @@ pub fn demo_project() -> Project {
         }
     }
     p.next_id = next;
-    anim(&mut title, "text/animators/#1/selectors/#1/start", keys(&[(0.6, Value::Scalar(0.0)), (2.2, Value::Scalar(100.0))]));
+    anim(&mut title, "text/animators/#1/selectors/#1/start", keys(&[(0.6, Value::Scalar(0.0)), (2.2, Value::Scalar(1.0))]));
     effect(
         &mut p,
         &mut title,

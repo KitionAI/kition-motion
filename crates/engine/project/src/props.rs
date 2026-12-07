@@ -20,9 +20,13 @@ pub enum ParamUi {
         slider_max: f64,
         decimals: u8,
     },
-    /// A number shown with a percent sign, stored as the percent itself (100 = 100 %). Being
-    /// replaced by [`ParamUi::Ratio`] property by property (vocabulary: ratios are 0 to 1).
-    Percent,
+    /// A Range Selector's Start, End or Offset. With Units "Percentage" (`index` false) a ratio
+    /// (1 = 100 %), shown and read and written by expressions and scripts in percent; with Units
+    /// "Index" (`index` true) a unit index, taken and shown as it is. `index` follows the
+    /// selector's Units ([`crate::build::sync_selector_units`]).
+    SelectorBound {
+        index: bool,
+    },
     /// A ratio (1 = 100 %, Scale): stored, taken and answered as a fraction; shown, typed and read
     /// and written by expressions and scripts in percent ([`ParamUi::percent_factor`]).
     Ratio,
@@ -170,9 +174,10 @@ impl ParamUi {
         }
     }
 
-    /// A ratio shown in percent: [`ParamUi::Ratio`] and [`ParamUi::RatioSlider`].
+    /// A ratio shown in percent: [`ParamUi::Ratio`], [`ParamUi::RatioSlider`] and a
+    /// [`ParamUi::SelectorBound`] in Percentage units.
     pub fn is_ratio(&self) -> bool {
-        matches!(self, ParamUi::Ratio | ParamUi::RatioSlider { .. })
+        matches!(self, ParamUi::Ratio | ParamUi::RatioSlider { .. } | ParamUi::SelectorBound { index: false })
     }
 
     /// How many units expressions, scripts and the editor's fields see for one stored unit: 100 for

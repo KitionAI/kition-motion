@@ -157,7 +157,11 @@ fn set_group(s: &mut Session, p: &Value, c: &str, group: &str, fields: &[(&str, 
                 KV::Enum(i as u32)
             } else {
                 let x = v.as_f64().ok_or_else(|| bad(c, format!("`{param}` must be a number")))?;
-                let x = if matches!(pr.ui, kition_motion_project::ParamUi::Slider { .. }) { pr.ui.keep_in_range(x) } else { x.max(0.0) };
+                let x = if matches!(pr.ui, kition_motion_project::ParamUi::Slider { .. } | kition_motion_project::ParamUi::RatioSlider { .. }) {
+                    pr.ui.keep_in_range(x)
+                } else {
+                    x.max(0.0)
+                };
                 KV::Scalar(x)
             };
             pr.set_value_at(lt, nv.clone());
@@ -332,7 +336,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Stroke Taper",
             [],
             None,
-            "{layer?, prop?: stroke uid, units?: pixels|percent, startLength?, endLength?, startWidth? (%), endWidth? (%), startEase? (%), endEase? (%)}",
+            "{layer?, prop?: stroke uid, units?: pixels|percent, startLength?, endLength?, startWidth? (ratio 0-1), endWidth? (ratio 0-1), startEase? (ratio 0-1), endEase? (ratio 0-1)}",
             has_layers,
             taper
         ),
@@ -341,7 +345,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Stroke Wave",
             [],
             None,
-            "{layer?, prop?: stroke uid, amount? (%), units?: pixels|cycles, wavelength?, cycles?, phase? (°)}",
+            "{layer?, prop?: stroke uid, amount? (ratio 0-1), units?: pixels|cycles, wavelength?, cycles?, phase? (°)}",
             has_layers,
             wave
         ),

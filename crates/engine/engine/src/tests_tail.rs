@@ -50,7 +50,7 @@ fn stroke_taper_wave_commands_render_undo_and_serde() {
     s.execute("edit.redo", json!({})).unwrap();
     assert!((column(&s, 30) - 2.5).abs() < 0.8);
     // Wave in cycles.
-    s.execute("shape.stroke.wave", json!({"layer": lid, "amount": 100, "units": "cycles", "cycles": 4})).unwrap();
+    s.execute("shape.stroke.wave", json!({"layer": lid, "amount": 1, "units": "cycles", "cycles": 4})).unwrap();
     assert!(column(&s, 120) < 0.6, "trough at 100 px (2.5 cycles): {}", column(&s, 120));
     // Values are ordinary animatable properties that survive save/load.
     let back = roundtrip(&s);
