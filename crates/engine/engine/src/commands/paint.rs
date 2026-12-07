@@ -263,15 +263,19 @@ fn apply_options(o: &mut PaintOptions, p: &Value, cmd: &str) -> Result<()> {
     if let Some(v) = p.get("cloneOffset") {
         o.clone_offset = pt(Some(v));
     }
-    if let Some(v) = p.get("preset") {
-        set_preset(o, preset_index(v, cmd)?, cmd)?;
+    // A preset's name selects it (and its tip); null, as a read gives it, selects none.
+    match p.get("preset") {
+        None => {}
+        Some(Value::Null) => o.preset = None,
+        Some(v) => set_preset(o, preset_index(v, cmd)?, cmd)?,
     }
     Ok(())
 }
 
 /// The brush preset a `preset` parameter names, by its name as `paint.presets` lists it.
 fn preset_index(v: &Value, cmd: &str) -> Result<usize> {
-    let name = v.as_str().ok_or_else(|| bad(cmd, "`preset` is a preset's name, as `paint.presets` lists them"))?;
+    let name =
+        v.as_str().ok_or_else(|| bad(cmd, format!("`preset` is a preset's name, as `paint.presets` lists them, or null for none; got {v}")))?;
     BRUSH_PRESETS.iter().position(|t| t.name == name).ok_or_else(|| bad(cmd, format!("no brush preset `{name}`; `paint.presets` lists them")))
 }
 
@@ -290,7 +294,7 @@ fn options(s: &mut Session, p: &Value) -> Result<Value> {
     let mut o = s.state.paint.clone();
     apply_options(&mut o, p, "paint.options")?;
     // Editing the tip by hand deselects the preset.
-    if p.get("preset").is_none() && ["diameter", "angle", "roundness", "hardness", "spacing"].iter().any(|k| p.get(k).is_some()) {
+    if p.get("preset").is_none_or(Value::is_null) && ["diameter", "angle", "roundness", "hardness", "spacing"].iter().any(|k| p.get(k).is_some()) {
         o.preset = None;
     }
     if b_p(p, "reset") == Some(true) {

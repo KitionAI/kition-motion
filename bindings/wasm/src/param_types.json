@@ -4750,7 +4750,24 @@
    "type": "string"
   },
   "value": {
-   "type": "string"
+   "description": "the setting's own type: true|false, a number, a text, a list or an object (prefs.pages)",
+   "oneOf": [
+    {
+     "type": "boolean"
+    },
+    {
+     "type": "number"
+    },
+    {
+     "type": "string"
+    },
+    {
+     "type": "array"
+    },
+    {
+     "type": "object"
+    }
+   ]
   }
  },
  "project.move": {

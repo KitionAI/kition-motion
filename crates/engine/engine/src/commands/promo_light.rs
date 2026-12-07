@@ -268,9 +268,14 @@ fn lift_shadow(s: &mut Session, p: &Value) -> Result<Value> {
     let mut keys: Vec<(Tick, f64)> = vec![];
     if let Some(Value::Array(a)) = p.get("keys") {
         for k in a {
-            match (k.get(0).and_then(|t| super::tick_of(t).ok()), k.get(1).and_then(Value::as_f64)) {
+            let time = match k.get(0).map(super::tick_of) {
+                Some(Ok(t)) => Some(t),
+                Some(Err(why)) => return Err(bad(C, format!("`keys`: a key's time {why}"))),
+                None => None,
+            };
+            match (time, k.get(1).and_then(Value::as_f64)) {
                 (Some(t), Some(e)) if e.is_finite() && e >= 0.0 => keys.push((layer.layer_time(t), e)),
-                _ => return Err(bad(C, "`keys`: [[comp time (ticks or {\"seconds\": x}), elevation ≥ 0], …]")),
+                _ => return Err(bad(C, format!("`keys`: [[comp time (ticks or {{\"seconds\": x}}), elevation ≥ 0], …]; got {k}"))),
             }
         }
     } else if let Some(to) = f_p(p, "to") {

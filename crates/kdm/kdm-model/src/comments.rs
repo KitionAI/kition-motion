@@ -189,7 +189,9 @@ fn new_comment(params: &Value, caller: &Caller<'_>) -> Result<NewComment> {
         Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
         _ => None,
     };
-    let created = opt_string(params, "created")?.unwrap_or(caller.now).to_owned();
+    // The time the comment was made: the one given, else the caller's clock; left out when neither
+    // knows it.
+    let created = opt_string(params, "created")?.or(Some(caller.now)).filter(|time| !time.is_empty()).map(str::to_owned);
     Ok(NewComment { author, name, body, created })
 }
 
@@ -353,9 +355,15 @@ pub fn list(model: &MotionModel, replica: &Replica, params: &Value) -> Result<Va
                 .comments
                 .iter()
                 .map(|comment| {
-                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body, "created": comment.created });
-                    if let (Some(name), Some(fields)) = (&comment.name, out.as_object_mut()) {
-                        fields.insert("name".into(), json!(name));
+                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
+                    if let Some(fields) = out.as_object_mut() {
+                        // A comment whose time is not known leaves `created` out.
+                        if let Some(created) = &comment.created {
+                            fields.insert("created".into(), json!(created));
+                        }
+                        if let Some(name) = &comment.name {
+                            fields.insert("name".into(), json!(name));
+                        }
                     }
                     out
                 })

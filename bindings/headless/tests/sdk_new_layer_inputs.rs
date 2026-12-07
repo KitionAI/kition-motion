@@ -69,7 +69,7 @@ async fn a_lift_shadow_ramp_holds_the_frame_rate_but_explicit_keys_do_not() {
     let layer = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
     let ramp = json!([{"command":"layer.liftShadow","params":{"layer":layer,"elevation":6,"to":12,"frames":18,"start":0}}]);
     refuses_and_applies(&bytes, ("frameRate", json!({"num":24,"den":1})), red(), ramp).await;
-    let keys = json!([{"command":"layer.liftShadow","params":{"layer":layer,"keys":[[0,6],[1,12]]}}]);
+    let keys = json!([{"command":"layer.liftShadow","params":{"layer":layer,"keys":[[0,6],[{"seconds":1},12]]}}]);
     let applied = stale(&bytes, "frameRate", json!({"num":24,"den":1}), keys).await;
     assert!(applied.is_ok(), "{applied:?}");
 }

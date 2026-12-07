@@ -110,7 +110,7 @@ fn camera_analysis_does_not_reuse_tracks_after_preceding_effect_edit() {
     let (mut s, clip, _) = setup(scene_frame);
     s.execute("effect.apply", json!({"layer": clip.0, "effect": "Brightness & Contrast"})).unwrap();
     s.execute("track.camera", json!({"layer": clip.0, "wait": true})).unwrap();
-    s.execute("prop.set", json!({"layer": clip.0, "path": "effects/#1/brightness", "value": 80})).unwrap();
+    s.execute("prop.set", json!({"layer": clip.0, "path": "effects/#1/brightness", "value": 0.8})).unwrap();
     s.execute("camera.analyze", json!({"layer": clip.0, "wait": false})).unwrap();
     assert!(!s.camera_job.as_ref().unwrap().progress().solve_only, "stored tracks do not prove the preceding effect's current pixels");
     s.stop_camera();
@@ -130,7 +130,7 @@ fn stored_camera_solve_invalidates_after_preceding_effect_edit() {
     assert_eq!(status(&mut s)["solved"], true);
     s.execute("layer.rename", json!({"layer": solid.0, "name": "Unrelated"})).unwrap();
     assert_eq!(status(&mut s)["solved"], true, "unrelated ordinary footage layers do not alter the analysis");
-    s.execute("prop.set", json!({"layer": clip.0, "path": "effects/#1/brightness", "value": 80})).unwrap();
+    s.execute("prop.set", json!({"layer": clip.0, "path": "effects/#1/brightness", "value": 0.8})).unwrap();
     let st = status(&mut s);
     assert_eq!(st["solved"], false, "preceding effects change the pixels used by the solve");
     assert_eq!(st["analyzed"], false);
@@ -172,7 +172,7 @@ fn stored_camera_solve_refuses_replaced_snapshot_input() {
     let cid = s.active_comp_id().unwrap();
     let mut replacement = (*s.project).clone();
     replacement.comp_mut(cid).unwrap().layer_mut(clip).unwrap().props.prop_mut("effects/#1/brightness").unwrap().value =
-        kition_motion_keyframe::Value::Scalar(80.0);
+        kition_motion_keyframe::Value::Scalar(0.8);
     s.project = std::sync::Arc::new(replacement);
     let st = status(&mut s);
     assert_eq!(st["solved"], false, "replacement snapshots must not use a solve made from different input pixels");

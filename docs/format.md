@@ -206,7 +206,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | --- | --- | --- | --- |
 | `author` | string |  |  |
 | `body` | text | plain text |  |
-| `created` | string |  |  |
+| `created` | string |  | optional |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -818,13 +818,13 @@ The paragraph settings of one paragraph.
 
 How a property is shown and edited.
 
-Value: object tagged by `kind`: `number`, `slider`, `percent`, `ratio`, `ratioSlider`, `angle`, `pixels`, `point`, `point3`, `color`, `checkbox`, `popup` and 8 more.
+Value: object tagged by `kind`: `number`, `slider`, `ratioByUnits`, `ratio`, `ratioSlider`, `angle`, `pixels`, `point`, `point3`, `color`, `checkbox`, `popup` and 8 more.
 
 Told apart by `kind`:
 
 - `number`: no further members
 - `slider`: `min`: number; `max`: number; `sliderMin`: number; `sliderMax`: number; `decimals`: integer (≥ 0)
-- `percent`: no further members
+- `ratioByUnits`: `units`: string; `ratioOption`: integer (≥ 0); `ratio`: boolean
 - `ratio`: no further members
 - `ratioSlider`: `min`: number; `max`: number; `sliderMin`: number; `sliderMax`: number; `decimals`: integer (≥ 0)
 - `angle`: no further members
@@ -849,7 +849,7 @@ The project settings.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `bitDepth` | one of `bpc8`, `bpc16`, `bpc32` |  | required | Bits per channel. |
+| `bitDepth` | integer (≥ 8, ≤ 32) |  | required | Bits per channel: 8, 16 or 32. |
 | `linearize` | boolean |  | required | The working space is linear light. |
 | `workingSpace` | [`ColorSpace`](#colorspace) |  |  | The working space; left out: no colour management. |
 | `blendLinear` | boolean |  | required | Layers blend in linear light. |
@@ -865,7 +865,7 @@ The project settings.
 
 ### `PropValue`
 
-A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, a fraction for a ratio (opacity 0 to 1, scale 1 for 100 %), percent for a percent, pixels for pixels and points; a slider's own range otherwise.
+A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, a fraction for a ratio (opacity 0 to 1, scale 1 for 100 %), pixels for pixels and points; a slider's own range otherwise.
 
 Value: object tagged by `kind`: `scalar`, `vec2`, `vec3`, `color`, `bool`, `enum`, `path`, `text`, `layer`, `gradient`, `string`, `time` and 1 more.
 
@@ -930,7 +930,7 @@ A render's settings.
 | `effects` | one of `current`, `allOn`, `allOff` |  | required |  |
 | `solo` | one of `current`, `allOff` |  | required |  |
 | `guideLayers` | one of `current`, `allOff` |  | required |  |
-| `colorDepth` | one of `current`, `bpc8`, `bpc16`, `bpc32` |  | required |  |
+| `colorDepth` | integer (≥ 8, ≤ 32) |  |  | The bits per channel frames render at: 8, 16 or 32; left out: the project's depth. |
 | `skipExisting` | boolean |  | required |  |
 | `proxyUse` | one of `currentSettings`, `useAll`, `useCompOnly`, `useNone` |  | required |  |
 | `storageOverflow` | boolean |  | required |  |
@@ -1084,9 +1084,9 @@ A motion tracker's settings.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `kind` | one of `stabilize`, `transform`, `affine`, `perspective`, `raw` |  | required | What the track drives. |
-| `position` | boolean |  | required |  |
-| `rotation` | boolean |  | required |  |
-| `scale` | boolean |  | required |  |
+| `trackPosition` | boolean |  | required | Tracks position. |
+| `trackRotation` | boolean |  | required | Tracks rotation. |
+| `trackScale` | boolean |  | required | Tracks scale. |
 | `targetLayer` | integer (≥ 0) |  |  | The layer the track is applied to, by its `id`; left out: none. |
 | `options` | object: `channel`, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, `threshold`, `action`, `trackShape` |  | required |  |
 
@@ -1203,7 +1203,7 @@ project.
         "schema": 1,
         "settings": {
           "audioSampleRate": 48000,
-          "bitDepth": "bpc8",
+          "bitDepth": 8,
           "blendLinear": false,
           "colorEngine": "adobe",
           "frameStart": 0,
