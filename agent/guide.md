@@ -436,9 +436,9 @@ camera can dive into (`zoomThrough`).
   scales and crops into the incoming one; `to` fades in inside the container over the last third
   (and `from` fades out, when `to` sits below it). For a card that becomes the next full-frame
   scene, `to` is a full-frame layer. It works on unparented, unrotated 2D layers.
-- [`transition.zoomThrough`](/kits/motion/commands/transition.zoomThrough/) `{layer, target?:
+- [`transition.zoomThrough`](/kits/motion/commands/transition.zoomThrough/) `{layer, point?:
   [x, y], toLayer, start?, frames?: 12, size?: 48, overshoot?: 1.25, settleFrames?: 16, blend?: 2}`:
-  a 2D push into `target` (comp pixels at `start`, default the layer's middle). The outgoing
+  a 2D push into `point` (comp pixels at `start`, default the layer's middle). The outgoing
   layer's scale grows in log space (constant apparent speed per octave, ease-in) until the `size`
   px around the point fill the frame while the point slides to the centre; once the frame is filled
   the upper of the two layers fades over `blend` frames (the lower one cuts underneath, so nothing

@@ -6663,7 +6663,7 @@
     }
    ]
   },
-  "target": {
+  "point": {
    "description": "[x, y] comp px: the point pushed into",
    "items": {
     "type": "number"
