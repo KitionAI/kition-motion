@@ -140,9 +140,9 @@ fn create(session: &Session, command: &str, params: &Value) -> Option<Under> {
         }
         reads.window(id.0, "props.children", 0, layer.props.children.len().saturating_add(1));
     }
-    if let Some(value) = params.get("target").filter(|value| !value.is_null()) {
+    if let Some(value) = params.get("targetLayer").filter(|value| !value.is_null()) {
         address(&mut reads, cid, comp, value)?;
-    } else if params.get("target").is_none()
+    } else if params.get("targetLayer").is_none()
         && command != "track.stabilize"
         && (command != "track.new" || params.get("kind").and_then(Value::as_str).and_then(TrackKind::from_name) != Some(TrackKind::Stabilize))
     {

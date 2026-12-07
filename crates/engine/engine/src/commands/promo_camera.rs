@@ -188,8 +188,8 @@ fn camera_move(s: &mut Session, p: &Value) -> Result<Value> {
     if preset == "parallax" {
         return parallax(s, p, cid, comp, start);
     }
-    // The point the camera works around: `point`, else the middle of `target`.
-    let target = match p.get("target") {
+    // The point the camera works around: `point`, else the middle of `targetLayer`.
+    let target = match p.get("targetLayer") {
         None | Some(Value::Null) => None,
         Some(v) => Some(resolve_layer(&comp, v).ok_or_else(|| bad(C, format!("no layer {v}")))?),
     };
@@ -324,7 +324,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Camera Move",
         [],
         None,
-        "{comp?, preset: pushHover|craneRise|orbit|parallax, target?: json (layer id, name or #n the camera works around), point?: [x, y] (comp px, instead of target), start?: ticks|{seconds} (comp time; default the current time), frames?: number (pushHover total 66, craneRise 102, orbit 90, parallax 90), layers?: [integer] (made 3D, default the target; parallax: the layers far to near), from?: number (start scale: pushHover 0.8, craneRise 3), scale?: number (pushHover 2.6, craneRise 1, orbit 1), rotY?: degrees (pushHover 34), rotX?: degrees (pushHover 8, craneRise -8, orbit 0), pushFrames?: number (pushHover in and out, 18), degrees?: degrees (orbit sweep, 30), ease?: json (curve name or [x1, y1, x2, y2] for the main move), speeds?: [number] (parallax, default 0.35, 0.7, 1.4), distance?: px (parallax travel of a speed-1 layer, 600), direction?: [x, y] (parallax, default [-1, 0]), farBlur?: px (5), farDesaturate?: number (0.7), nearBlur?: px (7), name?: string, motionBlur?: boolean (moving layers get motion blur, shutter 180, 10 samples; default true)}",
+        "{comp?, preset: pushHover|craneRise|orbit|parallax, targetLayer?: json (layer id, name or #n the camera works around), point?: [x, y] (comp px, instead of targetLayer), start?: ticks|{seconds} (comp time; default the current time), frames?: number (pushHover total 66, craneRise 102, orbit 90, parallax 90), layers?: [integer] (made 3D, default the targetLayer; parallax: the layers far to near), from?: number (start scale: pushHover 0.8, craneRise 3), scale?: number (pushHover 2.6, craneRise 1, orbit 1), rotY?: degrees (pushHover 34), rotX?: degrees (pushHover 8, craneRise -8, orbit 0), pushFrames?: number (pushHover in and out, 18), degrees?: degrees (orbit sweep, 30), ease?: json (curve name or [x1, y1, x2, y2] for the main move), speeds?: [number] (parallax, default 0.35, 0.7, 1.4), distance?: px (parallax travel of a speed-1 layer, 600), direction?: [x, y] (parallax, default [-1, 0]), farBlur?: px (5), farDesaturate?: number (0.7), nearBlur?: px (7), name?: string, motionBlur?: boolean (moving layers get motion blur, shutter 180, 10 samples; default true)}",
         has_comp,
         camera_move
     )]

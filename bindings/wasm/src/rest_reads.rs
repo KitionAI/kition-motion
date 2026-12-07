@@ -1109,7 +1109,7 @@ fn source_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
     };
     match command {
         "camera.move" => {
-            let mut targets = named(&["target"]);
+            let mut targets = named(&["targetLayer"]);
             if targets.is_empty() {
                 targets = layers_of(session, comp, params);
             }

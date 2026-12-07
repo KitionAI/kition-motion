@@ -15,7 +15,7 @@ fn tracked() -> (Vec<u8>, Vec<u64>) {
     let mut document = MotionDocument::open(FILE, &project(2)).unwrap();
     let layers = layer_ids(&document.inspect().unwrap()["info"]);
     for layer in &layers {
-        document.execute("track.new", json!({"layer":layer,"kind":"raw","target":null})).unwrap();
+        document.execute("track.new", json!({"layer":layer,"kind":"raw","targetLayer":null})).unwrap();
     }
     (document.save(None).unwrap(), layers)
 }

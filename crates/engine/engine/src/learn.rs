@@ -202,7 +202,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("tracker.editTarget"),
                     accepts: &["track.setTarget"],
                     when: Value::Null,
-                    show: vec![("track.setTarget", json!({"layer": "Lower Third", "target": "Track Null"}))],
+                    show: vec![("track.setTarget", json!({"layer": "Lower Third", "targetLayer": "Track Null"}))],
                 }),
                 step(S {
                     title: "Apply",

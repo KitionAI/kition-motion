@@ -864,7 +864,7 @@
         "position": { "kind": "boolean" },
         "rotation": { "kind": "boolean" },
         "scale": { "kind": "boolean" },
-        "target": { "kind": "integer", "minimum": 0, "optional": true, "description": "The layer the track is applied to, by its `id`; left out: none." },
+        "targetLayer": { "kind": "integer", "minimum": 0, "optional": true, "description": "The layer the track is applied to, by its `id`; left out: none." },
         "options": {
           "members": {
             "channel": { "values": ["rgb", "luminance", "saturation"] },

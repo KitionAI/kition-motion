@@ -520,7 +520,7 @@ pub fn apply(p: &mut Project, cid: ItemId, src: LayerId, tracker: Uid, dims: Dim
     let target_id = match settings.kind {
         TrackKind::Stabilize => src,
         TrackKind::Raw => return Err("a Raw track has nothing to apply".into()),
-        _ => settings.target.ok_or("set a Motion Target first (Edit Target…)")?,
+        _ => settings.target_layer.ok_or("set a Motion Target first (Edit Target…)")?,
     };
     let target = comp.layer(target_id).ok_or("the motion target layer is gone")?.clone();
     let ctx0 = EvalCtx::new(p, cid, &comp, Tick::ZERO);

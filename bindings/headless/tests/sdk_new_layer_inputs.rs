@@ -48,7 +48,7 @@ async fn a_camera_from_the_view_holds_frame_size_and_duration() {
 async fn a_spotlight_holds_the_frame_it_builds_its_solid_from() {
     let bytes = project(1);
     let layer = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
-    let steps = json!([{"command":"light.spotlight","params":{"target":layer}}]);
+    let steps = json!([{"command":"light.spotlight","params":{"targetLayer":layer}}]);
     refuses_and_applies(&bytes, ("height", json!(90)), red(), steps.clone()).await;
     refuses_and_applies(&bytes, ("frameRate", json!({"num":24,"den":1})), red(), steps).await;
 }

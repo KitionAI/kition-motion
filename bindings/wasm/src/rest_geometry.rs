@@ -278,7 +278,7 @@ pub(crate) fn extend(session: &Session, command: &str, params: &Value, under: &m
                 .or_else(|| source.trackers().next()),
         };
         if let Some((_, settings)) = tracker {
-            let target = if settings.kind == kition_motion_project::tracking::TrackKind::Stabilize { Some(source.id) } else { settings.target };
+            let target = if settings.kind == kition_motion_project::tracking::TrackKind::Stabilize { Some(source.id) } else { settings.target_layer };
             if let Some(target) = target {
                 matrix(session, cid, comp, target, answer);
             }

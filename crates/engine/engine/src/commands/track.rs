@@ -31,7 +31,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Tracker",
             [],
             None,
-            "{layer?, kind?: transform|stabilize|affine|perspective|raw, position?, rotation?, scale?, target?: layer}",
+            "{layer?, kind?: transform|stabilize|affine|perspective|raw, position?, rotation?, scale?, targetLayer?: layer}",
             can_track,
             new_tracker
         ),
@@ -46,7 +46,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_track,
             set_type
         ),
-        cmd!("track.setTarget", "Edit Target", [], None, "{layer?, tracker?, target: layer|null}", has_track, set_target),
+        cmd!("track.setTarget", "Edit Target", [], None, "{layer?, tracker?, targetLayer: layer|null}", has_track, set_target),
         cmd!(
             "track.options",
             "Motion Tracker Options",
@@ -207,7 +207,7 @@ fn create(s: &mut Session, p: &V, cmd: &str) -> Result<V> {
     st.rotation = b_p(p, "rotation").unwrap_or(false);
     st.scale = b_p(p, "scale").unwrap_or(false);
     // Motion Target: the layer above the tracked layer (Stabilize applies to the layer itself).
-    st.target = match p.get("target") {
+    st.target_layer = match p.get("targetLayer") {
         Some(V::Null) => None,
         Some(v) => Some(resolve_layer(comp, v).ok_or_else(|| bad(cmd, format!("no target layer {v}")))?),
         None if kind == TrackKind::Stabilize => Some(lid),
@@ -254,7 +254,7 @@ fn track_property(s: &mut Session, p: &V) -> Result<V> {
                 .ok_or_else(|| bad("track.property", "no layer to track"))?
         }
     };
-    create(s, &json!({"layer": source.0, "kind": "transform", "target": target.0, "comp": cid.0}), "track.property")
+    create(s, &json!({"layer": source.0, "kind": "transform", "targetLayer": target.0, "comp": cid.0}), "track.property")
 }
 
 // ---------- settings ----------
@@ -279,9 +279,9 @@ fn set_type(s: &mut Session, p: &V) -> Result<V> {
         let st = g.tracker_settings_mut().ok_or_else(|| bad("track.setType", "not a tracker"))?;
         if let Some(k) = kind {
             if k == TrackKind::Stabilize {
-                st.target = Some(lid);
-            } else if st.kind == TrackKind::Stabilize && st.target == Some(lid) {
-                st.target = above;
+                st.target_layer = Some(lid);
+            } else if st.kind == TrackKind::Stabilize && st.target_layer == Some(lid) {
+                st.target_layer = above;
             }
             st.kind = k;
         }
@@ -318,7 +318,7 @@ fn set_type(s: &mut Session, p: &V) -> Result<V> {
 fn set_target(s: &mut Session, p: &V) -> Result<V> {
     let (cid, lid, uid) = current(s, p, "track.setTarget")?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let target = match p.get("target") {
+    let target = match p.get("targetLayer") {
         None | Some(V::Null) => None,
         Some(v) => Some(resolve_layer(comp, v).ok_or_else(|| bad("track.setTarget", format!("no layer {v}")))?),
     };
@@ -327,10 +327,10 @@ fn set_target(s: &mut Session, p: &V) -> Result<V> {
         if st.kind == TrackKind::Stabilize && target.is_some_and(|t| t != lid) {
             return Err(bad("track.setTarget", "Stabilize applies to the tracked layer"));
         }
-        st.target = target;
+        st.target_layer = target;
         Ok(())
     })?;
-    Ok(json!({"target": target.map(|t| t.0)}))
+    Ok(json!({"targetLayer": target.map(|t| t.0)}))
 }
 
 fn options(s: &mut Session, p: &V) -> Result<V> {

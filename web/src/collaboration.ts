@@ -134,7 +134,7 @@ async function heldScopes(doc: KitEngine, command: string, params: Params, agent
   const comp = params.comp ?? agent?.set?.part?.comp ?? personal?.activeComp
   const selection = agent?.set?.on ?? personal?.selectedLayers
   const keyRefs: Params[] = Array.isArray(params.keys) ? params.keys : (keyCommands.test(command) && !params.path ? personal?.selectedKeys ?? [] : [])
-  const targets = [params.layers, params.layer, params.parent, params.matte, params.target, ...keyRefs.map(key => key.layer)].flat().filter(value => value != null)
+  const targets = [params.layers, params.layer, params.parent, params.matte, params.targetLayer, ...keyRefs.map(key => key.layer)].flat().filter(value => value != null)
   const paths = [params.path, params.prop, ...keyRefs.map(key => key.path ?? key.prop)].filter(value => value != null)
   const scene = await sceneOf(doc, { comp, targets: targets.length ? targets : selection, paths })
   const cid = scene.comps.find(c => c.local === Number(comp) || c.id === comp)?.id ?? scene.comp

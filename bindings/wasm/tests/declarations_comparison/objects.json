@@ -4849,7 +4849,7 @@
   "path": "pushHover|craneRise|orbit; explicit point/default center/target center",
   "params": {
    "preset": "pushHover",
-   "target": "{A}"
+   "targetLayer": "{A}"
   },
   "target": "fields",
   "comp": "fields",
@@ -10143,7 +10143,7 @@
   "path": "explicit target or clear",
   "params": {
    "layer": "{A}",
-   "target": "{N}"
+   "targetLayer": "{N}"
   },
   "setup": [
    [
@@ -10339,7 +10339,7 @@
     {
      "layer": "{A}",
      "kind": "transform",
-     "target": "{N}"
+     "targetLayer": "{N}"
     }
    ],
    [
@@ -10379,7 +10379,7 @@
     {
      "layer": "{A}",
      "kind": "affine",
-     "target": "{S}"
+     "targetLayer": "{S}"
     }
    ],
    [
@@ -14989,7 +14989,7 @@
   "command": "light.spotlight",
   "path": "new spotlight above topmost named layers or top",
   "params": {
-   "target": "{B}"
+   "targetLayer": "{B}"
   },
   "target": "fields",
   "comp": "fields",

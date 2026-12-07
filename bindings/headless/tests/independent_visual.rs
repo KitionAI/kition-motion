@@ -8,7 +8,7 @@ use serde_json::json;
 fn tracked() -> (Vec<u8>, u64, u64) {
     let mut doc = MotionDocument::open(FILE, &project(2)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
-    let tracker = doc.execute("track.new", json!({"layer":layer,"kind":"raw","target":null})).unwrap()["tracker"].as_u64().unwrap();
+    let tracker = doc.execute("track.new", json!({"layer":layer,"kind":"raw","targetLayer":null})).unwrap()["tracker"].as_u64().unwrap();
     (doc.save(None).unwrap(), layer, tracker)
 }
 
@@ -24,7 +24,7 @@ async fn tracker_default_regions_hold_source_dimensions_and_allow_source_comment
             } else {
                 ("layer.setComment", json!({"layers":[layer],"comment":"unrelated"}))
             }]);
-            let params = if command == "track.new" { json!({"layer":layer,"target":null}) } else { json!({"layer":layer}) };
+            let params = if command == "track.new" { json!({"layer":layer,"targetLayer":null}) } else { json!({"layer":layer}) };
             let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
             if relevant {
                 let error = answer.unwrap_err();

@@ -92,7 +92,7 @@ pub fn description(id: &str) -> &'static str {
             "Orbits the active 3D view's camera around its point of interest by `yaw` and `pitch` degrees, keying it at the current time; `merge` makes repeated calls one undo step."
         }
         "camera.move" => {
-            "Adds a promo camera move from `start`: pushHover (the view pushes from 0.8x to 2.6x onto `target` in 18 frames while the rig turns 34 degrees Y and 8 X, hovers, then returns), craneRise (3x to 1x over 102 frames after a 1.5% anticipation push, rising), orbit (the rig turns `degrees` with continuous, monotone velocity through its keys) on a new camera parented to a 3D null at the target (target layers made 3D); or parallax: `layers` far to near pan at `speeds` 0.35/0.7/1.4 with blur 5 + 70% desaturation on the far one and blur 7 on the near one. One undo step; answers the camera and rig."
+            "Adds a promo camera move from `start`: pushHover (the view pushes from 0.8x to 2.6x onto `targetLayer` in 18 frames while the rig turns 34 degrees Y and 8 X, hovers, then returns), craneRise (3x to 1x over 102 frames after a 1.5% anticipation push, rising), orbit (the rig turns `degrees` with continuous, monotone velocity through its keys) on a new camera parented to a 3D null at the target (target layers made 3D); or parallax: `layers` far to near pan at `speeds` 0.35/0.7/1.4 with blur 5 + 70% desaturation on the far one and blur 7 on the near one. One undo step; answers the camera and rig."
         }
         "transition.iris" => {
             "Iris carry: a circular mask on the incoming `layer` opens from `center` (a comp point, or the middle of a layer it follows) over `frames` (14) until it reaches the farthest corner, so the next scene opens out of a subject; an Iris slider keyed 0 to 1 with `ease` drives the mask path expression; `ring` adds a shape layer stroking the iris edge. One undo step."
@@ -1023,7 +1023,7 @@ pub fn description(id: &str) -> &'static str {
             "Sweeps one specular band across a `layer` once: two CC Light Sweep effects (soft 0.14 and core 0.5 intensity, warm white, 115 degree CSS angle) clipped to the layer's alpha, driven by a Sheen Progress slider keyed 0 to 1 over `frames` (32) from `start` with the swift curve. One undo step."
         }
         "light.spotlight" => {
-            "Darkens the comp (or `layers` and what is under them) except a soft hole that follows `target`: a black solid at `dim` (0.92) opacity whose Circle effects cut a core hole (softness 22 px) and a 15% spill (60 px); the radius goes from 400 to 300 px over `frames` (24) from `start` and then breathes +6% (`pulse`, `period`). One undo step; answers the new layer."
+            "Darkens the comp (or `layers` and what is under them) except a soft hole that follows `targetLayer`: a black solid at `dim` (0.92) opacity whose Circle effects cut a core hole (softness 22 px) and a 15% spill (60 px); the radius goes from 400 to 300 px over `frames` (24) from `start` and then breathes +6% (`pulse`, `period`). One undo step; answers the new layer."
         }
         "light.controlWithCamera" => {
             "Control Light with Camera: the light rides on the camera (parented at the camera's eye, shining where it looks). Again (or `on: false`) releases it where it is."
@@ -1538,7 +1538,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a transform motion tracker (one track point) to the footage `layer` (default selected) and makes it current; place its point with track.setPoint, then track.analyze and track.apply to a target layer."
         }
         "track.new" => {
-            "Adds a tracker to `layer`: `kind` transform, stabilize, affine, perspective or raw, tracking `position`, `rotation` and `scale` as set, applied to `target`. Returns the tracker."
+            "Adds a tracker to `layer`: `kind` transform, stabilize, affine, perspective or raw, tracking `position`, `rotation` and `scale` as set, applied to `targetLayer`. Returns the tracker."
         }
         "track.options" => {
             "Sets the current tracker's options: `channel` rgb, luminance or saturation, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, confidence `threshold` % and the low-confidence `action` (continue, stop, extrapolate, adapt)."
@@ -1555,7 +1555,7 @@ pub fn description(id: &str) -> &'static str {
             "Moves or resizes track point `point` (1-based) at `time`: feature `center` or `move` [dx, dy], `featureSize`, `searchOffset`, `searchSize` and `attachOffset`, in layer pixels. Place points on high-contrast features before analyzing."
         }
         "track.setTarget" => {
-            "Sets the layer the tracker's result is applied to (`target`, or null); a stabilize tracker can only apply to the tracked layer."
+            "Sets the layer the tracker's result is applied to (`targetLayer`, or null); a stabilize tracker can only apply to the tracked layer."
         }
         "track.setType" => {
             "Changes the current tracker's type (`kind` transform, stabilize, affine, perspective, raw) and which of `position`, `rotation`, `scale` it tracks, adding or removing track points as needed."

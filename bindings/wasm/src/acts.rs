@@ -226,14 +226,13 @@ pub(crate) fn object_type(id: &str, name: &str) -> Option<&'static str> {
         "target.layer" if id == "prop.pickWhip" => "Layer",
         "target.comp" if id == "prop.pickWhip" => "Item",
         "center" if id == "transition.iris" => "Layer",
-        "target" if !matches!(id, "track.new" | "track.setTarget" | "camera.move" | "light.spotlight") => return None,
         "id" | "ids" if PROJECT_ITEM_COMMANDS.contains(&id) => "Item",
         "source" if matches!(id, "layer.addItem" | "layer.newModel" | "templateProps.set") => "Item",
         "comp" | "folder" | "sourceItem" | "footage" | "precomp" => "Item",
         "parent" if id == "project.newFolder" => "Item",
         "layer" if id == "file.import" => return None,
-        "layer" | "layers" | "parent" | "matte" | "matteLayer" | "source" | "target" | "cloneSource" | "above" | "toLayer" | "referenceLayer"
-        | "camera" => "Layer",
+        "layer" | "layers" | "parent" | "matte" | "matteLayer" | "source" | "targetLayer" | "cloneSource" | "above" | "toLayer"
+        | "referenceLayer" | "camera" => "Layer",
         "from" | "to" if id == "transition.morphRect" => "Layer",
         _ => return None,
     })

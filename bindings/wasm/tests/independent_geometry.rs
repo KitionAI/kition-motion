@@ -963,8 +963,8 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("camera.add", "pst", "layer", "comp:Item,layer:Layer"),
     ("camera.setGroundPlane", "pst", "layer", "comp:Item,layer:Layer"),
     ("camera.deletePoints", "pst", "layer", "comp:Item,layer:Layer"),
-    ("camera.move", "pst", "layers", "comp:Item,layers:Layer,target:Layer"),
-    ("light.spotlight", "pst", "layers", "comp:Item,layers:Layer,target:Layer"),
+    ("camera.move", "pst", "layers", "comp:Item,layers:Layer,targetLayer:Layer"),
+    ("light.spotlight", "pst", "layers", "comp:Item,layers:Layer,targetLayer:Layer"),
     ("light.sheen", "pst", "layer", "comp:Item,layer:Layer"),
     ("layer.liftShadow", "pst", "layer", "comp:Item,layer:Layer"),
     ("transition.iris", "pst", "layer", "center:Layer,comp:Item,layer:Layer"),
@@ -996,11 +996,11 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("layer.alignVideoToData", "ps", "layer", "comp:Item,data:Item,layer:Layer"),
     ("track.motion", "ps", "layer", "comp:Item,layer:Layer,target:Layer"),
     ("track.stabilize", "ps", "layer", "comp:Item,layer:Layer,target:Layer"),
-    ("track.new", "ps", "layer", "comp:Item,layer:Layer,target:Layer"),
+    ("track.new", "ps", "layer", "comp:Item,layer:Layer,targetLayer:Layer"),
     ("track.property", "ps", "layer", "comp:Item,layer:Layer,source:Layer"),
     ("track.select", "ps", "layer", "comp:Item,layer:Layer"),
     ("track.setType", "ps", "layer", "comp:Item,layer:Layer"),
-    ("track.setTarget", "ps", "layer", "comp:Item,layer:Layer,target:Layer"),
+    ("track.setTarget", "ps", "layer", "comp:Item,layer:Layer,targetLayer:Layer"),
     ("track.options", "ps", "layer", "comp:Item,layer:Layer"),
     ("track.setPoint", "pst", "layer", "comp:Item,layer:Layer"),
     ("track.analyze", "pst", "layer", "comp:Item,layer:Layer"),
@@ -1419,7 +1419,7 @@ fn geometry_track_apply_requires_stored_target_and_parent_chain() {
     session.execute("layer.setParent", json!({"layers":[target],"parent":parent,"compensate":false})).unwrap();
     session.execute("layer.setParent", json!({"layers":[parent],"parent":ancestor,"compensate":false})).unwrap();
     let tracker = session
-        .execute("track.new", json!({"layer":source,"target":target,"kind":"transform","position":true,"rotation":false,"scale":false}))
+        .execute("track.new", json!({"layer":source,"targetLayer":target,"kind":"transform","position":true,"rotation":false,"scale":false}))
         .unwrap()["tracker"]
         .as_u64()
         .unwrap();

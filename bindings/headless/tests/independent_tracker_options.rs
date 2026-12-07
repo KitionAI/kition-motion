@@ -8,7 +8,7 @@ use serde_json::json;
 fn tracked() -> (Vec<u8>, u64, u64) {
     let mut document = MotionDocument::open(FILE, &project(2)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
-    let tracker = document.execute("track.new", json!({"layer":layer,"kind":"raw","target":null})).unwrap()["tracker"].as_u64().unwrap();
+    let tracker = document.execute("track.new", json!({"layer":layer,"kind":"raw","targetLayer":null})).unwrap()["tracker"].as_u64().unwrap();
     (document.save(None).unwrap(), layer, tracker)
 }
 

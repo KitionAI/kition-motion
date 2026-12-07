@@ -83,7 +83,7 @@ fn spotlight(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "light.spotlight";
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let tv = p.get("target").ok_or_else(|| bad(C, "`target` (the layer the light follows) required"))?;
+    let tv = p.get("targetLayer").ok_or_else(|| bad(C, "`targetLayer` (the layer the light follows) required"))?;
     let target = resolve_layer(&comp, tv).ok_or_else(|| bad(C, format!("no layer {tv}")))?;
     let tl = comp.layer(target).cloned().ok_or(EngineError::NoComp)?;
     // Above the topmost of `layers` (they and everything under them darken), else on top.
@@ -182,7 +182,7 @@ fn spotlight(s: &mut Session, p: &Value) -> Result<Value> {
         super::layer::insert_layer_at(proj, st, cid, l, Some(at))?;
         Ok(lid)
     })?;
-    Ok(json!({"layer": lid.0, "target": target.0, "settle": settle.0}))
+    Ok(json!({"layer": lid.0, "targetLayer": target.0, "settle": settle.0}))
 }
 
 // ---------------------------------------------------------------- sheen
@@ -327,7 +327,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Spotlight",
             [],
             None,
-            "{comp?, target: json (layer id, name or #n the light follows), layers?: [integer] (darken these and what is under them; default the whole comp), start?: ticks|{seconds} (comp time; default the current time), radius?: json (px: a number or [from, to], default [400, 300]), frames?: number (frames from the first radius to the second, default 24), ease?: json (curve name or [x1, y1, x2, y2], default out), dim?: number (0..1 darkness outside the light, default 0.92), pulse?: number (fraction the light breathes once settled, default 0.06), period?: ticks|{seconds} (breath length, default 2 s), softness?: px (edge blur sigma, default 22), spill?: number (0..1 light that leaks past the edge, default 0.15), spillSoftness?: px (default 60), color?: color, name?: string}",
+            "{comp?, targetLayer: json (layer id, name or #n the light follows), layers?: [integer] (darken these and what is under them; default the whole comp), start?: ticks|{seconds} (comp time; default the current time), radius?: json (px: a number or [from, to], default [400, 300]), frames?: number (frames from the first radius to the second, default 24), ease?: json (curve name or [x1, y1, x2, y2], default out), dim?: number (0..1 darkness outside the light, default 0.92), pulse?: number (fraction the light breathes once settled, default 0.06), period?: ticks|{seconds} (breath length, default 2 s), softness?: px (edge blur sigma, default 22), spill?: number (0..1 light that leaks past the edge, default 0.15), spillSoftness?: px (default 60), color?: color, name?: string}",
             has_comp,
             spotlight
         ),

@@ -173,7 +173,7 @@ fn track_motion_analyze_apply_transform_undo_redo() {
     let r = s.execute("track.motion", json!({})).unwrap();
     assert_eq!(r["points"], 1);
     let st = s.execute("track.status", json!({})).unwrap();
-    assert_eq!(st["tracker"]["settings"]["target"], json!(solid.0), "{st}");
+    assert_eq!(st["tracker"]["settings"]["targetLayer"], json!(solid.0), "{st}");
     // Put the track point on the patch and analyze to the end (blocking).
     s.execute("track.setPoint", json!({"point": 1, "center": translate_pose(0).0, "featureSize": [36, 36], "searchSize": [80, 80]})).unwrap();
     let r = s.execute("track.analyze", json!({"direction": "forward", "wait": true})).unwrap();

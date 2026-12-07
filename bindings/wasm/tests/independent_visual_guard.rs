@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 fn tracked() -> (MotionDocument, u64, u64, u64) {
     let mut doc = MotionDocument::create("Track.kmotion", 64, 64).unwrap();
     let layer = doc.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
-    let tracker = doc.execute("track.new", json!({"layer":layer,"kind":"raw","target":null})).unwrap()["tracker"].as_u64().unwrap();
+    let tracker = doc.execute("track.new", json!({"layer":layer,"kind":"raw","targetLayer":null})).unwrap()["tracker"].as_u64().unwrap();
     let project: Value = kdm_model::file::project_json(&doc.save(None).unwrap()).unwrap();
     let source = project["items"]
         .as_object()
@@ -24,7 +24,7 @@ fn tracked() -> (MotionDocument, u64, u64, u64) {
 fn tracker_creation_holds_source_dimensions_used_by_default_points() {
     let (doc, layer, _, source) = tracked();
     for command in ["track.motion", "track.stabilize", "track.new"] {
-        let params = if command == "track.new" { json!({"layer":layer,"target":null}) } else { json!({"layer":layer}) };
+        let params = if command == "track.new" { json!({"layer":layer,"targetLayer":null}) } else { json!({"layer":layer}) };
         let under = doc.under(command, &params).unwrap().unwrap();
         let source = under
             .premises

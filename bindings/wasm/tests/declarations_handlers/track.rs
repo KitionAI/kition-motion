@@ -89,7 +89,7 @@ pub(super) const ROWS: &[Row] = &[
         resolves: &["current tracker", "target:layer ref; omitted or null clears"],
         reads: &["tracker.kind eligibility", "old target for same-field protection"],
         checks: &["has_track default current track", "Stabilize target must be self or none", "target exists"],
-        writes: &["tracker.settings.target"],
+        writes: &["tracker.settings.targetLayer"],
         state: &["part", "current_track and selection defaults"],
         source: "commands/track.rs:308-325",
     },
@@ -182,7 +182,7 @@ pub(super) const ROWS: &[Row] = &[
         path: "Transform or Stabilize",
         resolves: &[
             "current tracker source",
-            "target:source when Stabilize else settings.target layer id",
+            "target:source when Stabilize else settings.targetLayer layer id",
             "per first attachPoint keys:source layer-time to comp-time to target layer-time",
         ],
         reads: &[
@@ -207,7 +207,7 @@ pub(super) const ROWS: &[Row] = &[
     Row {
         command: "track.apply",
         path: "Affine/Perspective adds new Corner Pin",
-        resolves: &["current tracker source and settings.target", "attachPoint times as Transform branch"],
+        resolves: &["current tracker source and settings.targetLayer", "attachPoint times as Transform branch"],
         reads: &[
             "track data/timing",
             "source evaluated layer_to_comp",

@@ -201,7 +201,7 @@
    },
    "type": "array"
   },
-  "target": {
+  "targetLayer": {
    "description": "the layer the camera works around",
    "oneOf": [
     {
@@ -3655,7 +3655,7 @@
     }
    ]
   },
-  "target": {
+  "targetLayer": {
    "description": "the layer the light follows",
    "oneOf": [
     {
@@ -5822,7 +5822,7 @@
   "position": {
    "type": "number"
   },
-  "target": {
+  "targetLayer": {
    "description": "layer",
    "oneOf": [
     {
@@ -5927,7 +5927,7 @@
   }
  },
  "track.setTarget": {
-  "target": {
+  "targetLayer": {
    "description": "layer|null",
    "oneOf": [
     {
