@@ -228,7 +228,7 @@ mod tests {
         doc.execute("edit.undo", json!({})).unwrap();
         assert_eq!(doc.session.active_comp().map(|c| c.layers.len()).unwrap(), before - 1);
         // A label set by hand stays on a duplicate.
-        doc.execute("edit.label", json!({"label": "purple", "layers": [text], "target": "layers"})).unwrap();
+        doc.execute("edit.label", json!({"label": "purple", "layers": [text]})).unwrap();
         let copy = doc.execute("edit.duplicate", json!({"layers": [text]})).unwrap();
         let copy = copy["layers"].as_array().and_then(|a| a.first()).and_then(serde_json::Value::as_u64).or_else(|| copy["layer"].as_u64());
         if let Some(copy) = copy {

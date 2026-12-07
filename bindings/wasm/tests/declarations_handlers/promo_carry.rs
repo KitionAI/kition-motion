@@ -74,7 +74,7 @@ pub(super) const ROWS: &[Row] = &[
     Row {
         command: "transition.zoomThrough",
         path: "explicit/default target; stack-order fade branches",
-        resolves: &["comp", "layer:refs|selected", "toLayer:distinct layer refs", "target:point only (not object)"],
+        resolves: &["comp", "layer:refs|selected", "toLayer:distinct layer refs", "point:point only (not object)"],
         reads: &[
             "comp.width/height/frame_rate",
             "both parent/is_3d/source/switches/rotation eligibility",

@@ -101,7 +101,7 @@ pub fn description(id: &str) -> &'static str {
             "Container-transform carry: the `from` layer's on-screen rectangle (with its corner radius) morphs into the `to` layer's rectangle over `frames` (18, smooth): both layers get a rounded-rectangle mask that follows the container and a cover scale and position keyed every frame, so the outgoing content scales and crops into the incoming one, which fades in inside the container over the last third. One undo step."
         }
         "transition.zoomThrough" => {
-            "Zoom-through carry: the outgoing `layer` pushes into `target` with its scale keyed every frame in log space (ease-in) until the area of `size` px around the point fills the frame, then crosses over `blend` frames (the upper layer fades, the lower cuts) into `toLayer`, which continues from `overshoot` (1.25x) and settles to its own scale over `settleFrames`; motion blur on. One undo step."
+            "Zoom-through carry: the outgoing `layer` pushes into `point` with its scale keyed every frame in log space (ease-in) until the area of `size` px around the point fills the frame, then crosses over `blend` frames (the upper layer fades, the lower cuts) into `toLayer`, which continues from `overshoot` (1.25x) and settles to its own scale over `settleFrames`; motion blur on. One undo step."
         }
         "layer.shake" => {
             "Adds a deterministic decaying shake from `frame` (comp time, ticks or {\"seconds\": x}) to a layer's position and rotation, or a camera's position, point of interest and Z rotation: `amplitude` px and `rotation` degrees falling off by exp(-decay t) at `frequency` Hz with phases from `seed`; zero before `frame`; written as an expression on top of the existing keys or expression. One undo step."
@@ -248,7 +248,7 @@ pub fn description(id: &str) -> &'static str {
             "Returns the branching undo history: every state with index, id, label, parent, depth, whether it is current or in the future, plus the current index and the number of branches."
         }
         "edit.label" => {
-            "Sets the label colour (`label`: Red, Yellow, Aqua, …) of the selected or given `layers`, or of the selected keyframes (`keys`)."
+            "Sets the label colour (`label`, a word: red, yellow, aqua, …) of the given `layers`, else of the given or selected keyframes (`keys`), else of the selected layers."
         }
         "edit.liftWorkArea" => {
             "Removes the work area's time span from `layers` (default selected) and leaves a gap: layers are split at the work area edges and the part inside is deleted, later parts don't move. Use edit.extractWorkArea to close the gap."

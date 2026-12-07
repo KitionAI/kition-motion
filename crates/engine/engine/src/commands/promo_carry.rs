@@ -516,7 +516,7 @@ fn zoom_through(s: &mut Session, p: &Value) -> Result<Value> {
     let landed = boundary + pe::frames(&comp, settle);
     let c0 = ctx_at(s, cid, &comp, start);
     let pf = placement(&c0, &fl, C)?;
-    let target = match point_p(p, "target", C)? {
+    let target = match point_p(p, "point", C)? {
         Some(t) => t,
         None => {
             let r = comp_rect(&c0, &fl);
@@ -594,7 +594,7 @@ fn zoom_through(s: &mut Session, p: &Value) -> Result<Value> {
         st.selected_layers = vec![to];
         Ok(())
     })?;
-    Ok(json!({"layer": from.0, "toLayer": to.0, "target": target, "fill": fill, "boundary": boundary.0, "end": landed.0}))
+    Ok(json!({"layer": from.0, "toLayer": to.0, "point": target, "fill": fill, "boundary": boundary.0, "end": landed.0}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -622,7 +622,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Zoom Through Transition",
             [],
             None,
-            "{comp?, layer: json (the outgoing layer), target?: [x, y] (comp px at start: the point pushed into; default the layer's middle), toLayer: json (the incoming layer), start?: ticks|{seconds} (comp time; default the current time), frames?: number (the push, default 12), size?: px (the area around the target that fills the frame at the end of the push, default 48), ease?: json (push curve in log scale, default ease-in [0.5, 0, 0.75, 0.5]), overshoot?: number (incoming start scale, default 1.25), settleFrames?: number (default 16), settleEase?: json (default snappy), blend?: number (frames the upper layer fades over once the frame is filled, default 2), motionBlur?: boolean (default true)}",
+            "{comp?, layer: json (the outgoing layer), point?: [x, y] (comp px at start: the point pushed into; default the layer's middle), toLayer: json (the incoming layer), start?: ticks|{seconds} (comp time; default the current time), frames?: number (the push, default 12), size?: px (the area around the point that fills the frame at the end of the push, default 48), ease?: json (push curve in log scale, default ease-in [0.5, 0, 0.75, 0.5]), overshoot?: number (incoming start scale, default 1.25), settleFrames?: number (default 16), settleEase?: json (default snappy), blend?: number (frames the upper layer fades over once the frame is filled, default 2), motionBlur?: boolean (default true)}",
             has_comp,
             zoom_through
         ),

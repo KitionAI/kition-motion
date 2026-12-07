@@ -1497,7 +1497,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           const layers = state?.layers.filter((layer) => layer.selected).map((layer) => layer.id) ?? []
           // The label they all have already (its row says “Current”): choosing it says so.
           if (state && currentLabel(state.layers) === word) toast.info(t('label.already', { name: t(`label.${labelKey(word)}`) }))
-          else if (layers.length) void run('edit.label', { label: word, layers, target: 'layers' })
+          else if (layers.length) void run('edit.label', { label: word, layers })
         },
       ]),
     ),

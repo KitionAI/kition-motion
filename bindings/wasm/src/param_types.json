@@ -740,11 +740,7 @@
    "type": "string"
   },
   "label": {
-   "description": "Red|Yellow|Aqua|…",
-   "type": "string"
-  },
-  "target": {
-   "description": "layers",
+   "description": "word (red, yellow, aqua, …)",
    "type": "string"
   }
  },

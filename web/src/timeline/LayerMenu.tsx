@@ -26,7 +26,7 @@ export function LayerMenu({ target, onClose, onRename, onOpen, onPrecompose, onR
       {/* The colour label (shown on the layers' bars); Select Label Group selects every layer with the clicked one's. */}
       <LabelMenu
         current={target?.label}
-        onLabel={(label) => void run('edit.label', { label, layers, target: 'layers' })}
+        onLabel={(label) => void run('edit.label', { label, layers })}
         onSelectGroup={() => target && void run('layer.select', { layers: [target.layer] }).then(() => run('edit.selectLabelGroup', {}))}
         testId="motion-layer-menu"
       />

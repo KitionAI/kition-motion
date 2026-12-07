@@ -281,8 +281,8 @@ try {
   // 5. Layers with different labels selected: neither the right-click menu nor the menu bar ticks a colour.
   const NIGHT = 4
   await h.setUp([
-    { command: 'edit.label', params: { label: 'blue', layers: [SHAPE], target: 'layers' } },
-    { command: 'edit.label', params: { label: 'green', layers: [NIGHT], target: 'layers' } },
+    { command: 'edit.label', params: { label: 'blue', layers: [SHAPE] } },
+    { command: 'edit.label', params: { label: 'green', layers: [NIGHT] } },
   ])
   const rowName = (id) => kit.getByTestId(`motion-layer-${id}`).locator('.motion-row-name').first()
   const menuTicks = async () => {

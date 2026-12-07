@@ -581,7 +581,7 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
 fn label(s: &mut Session, p: &Value) -> Result<Value> {
     // Keyframe colour labels: selected keyframes take the label (unless layers are named).
     let explicit_layers = p.get("layers").is_some() || p.get("layer").is_some();
-    if p.get("keys").is_some() || (!s.state.selected_keys.is_empty() && !explicit_layers && str_p(p, "target") != Some("layers")) {
+    if p.get("keys").is_some() || (!s.state.selected_keys.is_empty() && !explicit_layers) {
         return super::keys_more::label_keys(s, p);
     }
     let name = str_p(p, "label").unwrap_or("red");
@@ -878,7 +878,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Label",
             ["Edit", "Label"],
             None,
-            "{label: Red|Yellow|Aqua|…, layers?, keys?: [{layer, prop, time: ticks|{seconds} (layer time)}], target?: layers}",
+            "{label: word (red, yellow, aqua, …), layers?, keys?: [{layer, prop, time: ticks|{seconds} (layer time)}]}",
             always_ok,
             label
         ),
