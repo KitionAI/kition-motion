@@ -26,7 +26,7 @@ fn dims_xy(dim: u32) -> (f64, f64) {
 }
 
 fn gaussian(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let s = blur_sigmactx.params.f("blurriness") * b.scale;
+    let s = blur_sigma(ctx.params.f("blurriness")) * b.scale;
     if s <= 0.0 {
         return b;
     }

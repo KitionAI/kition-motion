@@ -525,7 +525,7 @@ fn compressor(params: &Params, buf: &mut [f32], sr: f64) {
 }
 
 fn gate(params: &Params, buf: &mut [f32], sr: f64) {
-    let th = db_to_linparams.f("threshold");
+    let th = db_to_lin(params.f("threshold"));
     let att = smoothing(params.f("attack"), sr);
     let rel = smoothing(params.f("release").max(0.001), sr);
     let hold = (params.f("hold").max(0.0) / 1000.0 * sr) as usize;
@@ -729,8 +729,8 @@ fn stereo_mixer(params: &Params, buf: &mut [f32]) {
         let p = (p / 100.0).clamp(-1.0, 1.0);
         ((1.0 - p).min(1.0) as f32, (1.0 + p).min(1.0) as f32)
     };
-    let (l_to_l, l_to_r) = panparams.f("leftPan");
-    let (r_to_l, r_to_r) = panparams.f("rightPan");
+    let (l_to_l, l_to_r) = pan(params.f("leftPan"));
+    let (r_to_l, r_to_r) = pan(params.f("rightPan"));
     let inv = if params.b("invertPhase") { -1.0 } else { 1.0 };
     for f in buf.as_chunks_mut::<2>().0.iter_mut() {
         let (l, r) = (f[0] * ll, f[1] * rl);

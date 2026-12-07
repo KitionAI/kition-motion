@@ -291,8 +291,8 @@ fn beam(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let e = b.to_px(ctx.params.v2("endPoint"));
     // A NaN from an expression counts as 0, so `clamp(t0, t1)` below cannot panic.
     let unit = |v: f64| if v.is_nan() { 0.0 } else { v.clamp(0.0, 1.0) };
-    let len = unitctx.params.f("length");
-    let time = unitctx.params.f("time");
+    let len = unit(ctx.params.f("length"));
+    let time = unit(ctx.params.f("time"));
     let st = ctx.params.f("startThickness") * b.scale;
     let et = ctx.params.f("endThickness") * b.scale;
     let soft = ctx.params.f("softness").clamp(0.0, 1.0) as f32;
