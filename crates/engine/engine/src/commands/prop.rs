@@ -407,16 +407,13 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let at = snapped_key_time(s, cid, lid, p, "prop.set")?;
     let out = with_prop(s, "Change Property", merge_p(p), cid, lid, uid, |pr, lt| {
         let cur = pr.value_at(lt);
-        let mut nv = pr
-            .ui
-            .value_from_input(&cur, &crate::assets::input_for(&cur, &v))
-            .ok_or_else(|| bad("prop.set", cant_use(&v, pr, &cur)))?;
+        let mut nv = pr.ui.value_from_input(&cur, &crate::assets::input_for(&cur, &v)).ok_or_else(|| bad("prop.set", cant_use(&v, pr, &cur)))?;
         // Clamp to slider ranges.
         if let kition_motion_keyframe::Value::Scalar(x) = nv {
             nv = kition_motion_keyframe::Value::Scalar(pr.ui.keep_in_range(x));
         }
         pr.set_value_at(at.unwrap_or(lt), nv.clone());
-        Ok(nv.to_json())
+        Ok(pr.ui.read_value(&nv))
     })?;
     if p.get("timeBase").is_none() {
         return Ok(out);
@@ -477,7 +474,7 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
         match h.eval(&ctx, l, pr, &raw) {
             Ok(v) => out["evaluated"] = pr.ui.read_value(&v),
             Err(e) => {
-                out["evaluated"] = raw.to_json();
+                out["evaluated"] = pr.ui.read_value(&raw);
                 out["expressionError"] = json!(e);
             }
         }
@@ -514,10 +511,7 @@ fn add_key(s: &mut Session, p: &Value) -> Result<Value> {
         let t = at.unwrap_or(lt);
         let cur = pr.value_at(t);
         let v = match &value {
-            Some(j) => pr
-                .ui
-                .value_from_input(&cur, &crate::assets::input_for(&cur, j))
-                .ok_or_else(|| bad("prop.addKey", cant_use(j, pr, &cur)))?,
+            Some(j) => pr.ui.value_from_input(&cur, &crate::assets::input_for(&cur, j)).ok_or_else(|| bad("prop.addKey", cant_use(j, pr, &cur)))?,
             None => cur,
         };
         let mut k = Keyframe::new(t, v);

@@ -148,22 +148,20 @@ fn set_group(s: &mut Session, p: &Value, c: &str, group: &str, fields: &[(&str, 
             let Some(v) = p.get(*param) else { continue };
             let pr = sub.get_mut(m).ok_or_else(|| bad(c, format!("no {m}")))?;
             let nv = if *is_enum {
-                let opts: &[&str] = if *m == "units" && group == "taper" { &["pixels", "percent"] } else { &["pixels", "cycles"] };
-                let i = match v {
-                    Value::String(s) => {
-                        opts.iter().position(|o| o.eq_ignore_ascii_case(s)).ok_or_else(|| bad(c, format!("`{param}` is one of {opts:?}")))? as u32
-                    }
-                    Value::Number(n) => n.as_u64().unwrap_or(0).min(opts.len() as u64 - 1) as u32,
-                    _ => return Err(bad(c, format!("bad `{param}`"))),
-                };
-                KV::Enum(i)
+                // The drop-down's option words (`pixels`, `percent`, `cycles`), as reads answer them.
+                let words = pr.ui.option_words().unwrap_or_default();
+                let i = v
+                    .as_str()
+                    .and_then(|word| words.iter().position(|w| w == word))
+                    .ok_or_else(|| bad(c, format!("`{param}` is one of {}", words.join(", "))))?;
+                KV::Enum(i as u32)
             } else {
                 let x = v.as_f64().ok_or_else(|| bad(c, format!("`{param}` must be a number")))?;
                 let x = if matches!(pr.ui, kition_motion_project::ParamUi::Slider { .. }) { pr.ui.keep_in_range(x) } else { x.max(0.0) };
                 KV::Scalar(x)
             };
             pr.set_value_at(lt, nv.clone());
-            out.insert(param.to_string(), nv.to_json());
+            out.insert(param.to_string(), pr.ui.read_value(&nv));
         }
         Ok(json!({"stroke": uid, group: Value::Object(out)}))
     })

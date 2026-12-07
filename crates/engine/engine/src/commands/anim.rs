@@ -402,7 +402,7 @@ fn info(s: &mut Session, p: &Value) -> Result<Value> {
         };
         out.push(json!({
             "layer": l.id.0, "prop": pr.uid, "name": pr.name, "path": l.props.match_path_of(pr.uid),
-            "time": k.time.seconds(), "compTime": l.comp_time(k.time).seconds(), "value": k.value.to_json(),
+            "time": k.time.seconds(), "compTime": l.comp_time(k.time).seconds(), "value": pr.ui.read_value(&k.value),
             "in": interp_name(k.in_interp), "out": interp_name(k.out_interp), "temporal": temporal,
             "autoBezier": k.auto_bezier, "continuous": k.continuous, "roving": k.roving, "spatial": spatial_kind,
             "dims": dims, "units": units(pr), "inEase": side(false), "outEase": side(true),

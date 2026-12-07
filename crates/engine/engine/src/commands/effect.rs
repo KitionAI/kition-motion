@@ -140,7 +140,7 @@ pub(crate) fn params_json(g: &PropGroup, prefix: &str) -> Vec<Value> {
     for (i, c) in g.children.iter().enumerate() {
         let path = format!("{prefix}/{}", super::query::segment(g, i));
         match c.as_prop() {
-            Some(pr) => out.push(json!({"path": path, "name": pr.name, "value": pr.value.to_json()})),
+            Some(pr) => out.push(json!({"path": path, "name": pr.name, "value": pr.ui.read_value(&pr.value)})),
             None => {
                 if let Some(sub) = c.as_group() {
                     out.extend(params_json(sub, &path));

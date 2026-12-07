@@ -279,10 +279,10 @@ pub fn font_value(cur: &KV, v: &Value) -> Option<Value> {
 
 /// A control's value for agents: Font controls show `{fontFamily, style, fontSize}`, the rest the
 /// property's value.
-fn value_json(ty: Option<ControlType>, v: &KV) -> Value {
+fn value_json(ty: Option<ControlType>, pr: &kition_motion_project::Property, v: &KV) -> Value {
     match (ty, v) {
         (Some(ControlType::Font), KV::Text(d)) => json!({"fontFamily": d.font, "style": d.style, "fontSize": d.size}),
-        _ => v.to_json(),
+        _ => pr.ui.read_value(v),
     }
 }
 
@@ -517,7 +517,7 @@ fn control_json(project: &Project, cid: ItemId, c: &EgControl) -> Value {
                 "layerName": src.map(|(l, _)| l.name.clone()),
                 "path": src.and_then(|(l, _)| super::match_path_of(&l.props, *prop)),
                 "type": src.and_then(|(_, pr)| template_props::effective_type(c, pr)),
-                "value": src.map(|(_, pr)| value_json(template_props::effective_type(c, pr), &pr.value_at(Tick::ZERO))),
+                "value": src.map(|(_, pr)| value_json(template_props::effective_type(c, pr), pr, &pr.value_at(Tick::ZERO))),
                 "missing": src.is_none(),
                 "links": links,
                 "mirrors": project.comp(cid).and_then(|c| c.graphics_template.as_ref()).map(|e| e.mirrors_of(c.id)).unwrap_or_default(),
@@ -535,7 +535,7 @@ fn control_json(project: &Project, cid: ItemId, c: &EgControl) -> Value {
                 "layerName": src.map(|(l, _)| l.name.clone()),
                 "path": src.and_then(|(l, pr)| super::match_path_of(&l.props, pr.uid)),
                 "type": src.and_then(|(_, pr)| ty(pr)),
-                "value": src.map(|(_, pr)| value_json(ty(pr), &pr.value_at(Tick::ZERO))),
+                "value": src.map(|(_, pr)| value_json(ty(pr), pr, &pr.value_at(Tick::ZERO))),
                 "missing": src.is_none(),
             })
         }
@@ -620,7 +620,7 @@ fn instance_json(s: &mut Session, p: &Value) -> Result<Value> {
             "control": c.id, "name": c.name, "kind": kind,
             "uid": pr.as_ref().map(|x| x.uid),
             "path": pr.as_ref().and_then(|x| super::match_path_of(&l.props, x.uid)),
-            "value": pr.as_ref().map(|x| value_json(template_props::effective_type(c, x), &x.value_at(l.layer_time(t)))),
+            "value": pr.as_ref().map(|x| value_json(template_props::effective_type(c, x), x, &x.value_at(l.layer_time(t)))),
             "type": pr.as_ref().and_then(|x| template_props::effective_type(c, x)).or((kind == "media").then_some(ControlType::Media)),
             "overridden": pr.as_ref().is_some_and(|x| over.contains(&x.uid)),
         }));
