@@ -4765,6 +4765,7 @@
      "type": "array"
     },
     {
+     "additionalProperties": true,
      "type": "object"
     }
    ]
