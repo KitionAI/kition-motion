@@ -1153,11 +1153,22 @@ dependencies = [
 name = "kdm-model"
 version = "0.1.0"
 dependencies = [
+ "kition-container",
  "kition-kit",
  "kition-motion-color",
  "kition-motion-keyframe",
  "kition-motion-project",
  "kition-motion-time",
+ "serde",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
+name = "kition-container"
+version = "0.1.0"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=483d813bb0c61fb794e1c002edd2b230fea17a3d#483d813bb0c61fb794e1c002edd2b230fea17a3d"
+dependencies = [
  "serde",
  "serde_json",
  "thiserror",
@@ -1432,7 +1443,7 @@ dependencies = [
 [[package]]
 name = "kition-headless"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=483d813bb0c61fb794e1c002edd2b230fea17a3d#483d813bb0c61fb794e1c002edd2b230fea17a3d"
 dependencies = [
  "kition-kit",
  "kition-kit-host",
@@ -1445,7 +1456,7 @@ dependencies = [
 [[package]]
 name = "kition-kdm"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=483d813bb0c61fb794e1c002edd2b230fea17a3d#483d813bb0c61fb794e1c002edd2b230fea17a3d"
 dependencies = [
  "serde",
  "serde_json",
@@ -1457,7 +1468,7 @@ dependencies = [
 [[package]]
 name = "kition-kit"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=483d813bb0c61fb794e1c002edd2b230fea17a3d#483d813bb0c61fb794e1c002edd2b230fea17a3d"
 dependencies = [
  "js-sys",
  "kition-kdm",
@@ -1471,7 +1482,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-host"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=483d813bb0c61fb794e1c002edd2b230fea17a3d#483d813bb0c61fb794e1c002edd2b230fea17a3d"
 dependencies = [
  "hex",
  "kition-kit-process-protocol",
@@ -1488,7 +1499,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-process-protocol"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=483d813bb0c61fb794e1c002edd2b230fea17a3d#483d813bb0c61fb794e1c002edd2b230fea17a3d"
 dependencies = [
  "serde",
  "serde_json",
@@ -1499,7 +1510,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-server"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=483d813bb0c61fb794e1c002edd2b230fea17a3d#483d813bb0c61fb794e1c002edd2b230fea17a3d"
 dependencies = [
  "kition-kdm",
  "kition-kit-process-protocol",
@@ -1512,7 +1523,7 @@ dependencies = [
 [[package]]
 name = "kition-kits"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=483d813bb0c61fb794e1c002edd2b230fea17a3d#483d813bb0c61fb794e1c002edd2b230fea17a3d"
 dependencies = [
  "base64",
  "hex",
@@ -1523,6 +1534,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",
@@ -1557,7 +1569,9 @@ dependencies = [
 name = "kition-motion-color"
 version = "0.1.0"
 dependencies = [
+ "kition-kdm",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1950,8 +1964,10 @@ dependencies = [
 name = "kition-motion-time"
 version = "0.1.0"
 dependencies = [
+ "kition-kdm",
  "proptest",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
