@@ -840,7 +840,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "layer.mask.unlockAll" => "Unlocks every mask on `layers` (default selected).",
         "layer.new3dPrimitive" => {
-            "Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as percents 0 to 100, `emissive`, shadows). Switches the comp to Advanced 3D."
+            "Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as ratios 0 to 1, `emissive`, shadows). Switches the comp to Advanced 3D."
         }
         "layer.newAdjustment" => {
             "Adds an adjustment layer the size of the comp: effects on it apply to every layer below it. Same options as layer.newSolid (`name`, `width`, `height`)."
@@ -859,7 +859,7 @@ pub fn description(id: &str) -> &'static str {
             "A new null at `at` (comp space) named `name`, made unique in the comp (expressions find layers by name). Returns (layer id, name)."
         }
         "layer.newPrimitive" => {
-            "Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as percents 0 to 100, `emissive`, shadows). Switches the comp to Advanced 3D."
+            "Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as ratios 0 to 1, `emissive`, shadows). Switches the comp to Advanced 3D."
         }
         "layer.newShape" => {
             "Adds a new shape layer with one shape: `kind` rect, rounded, ellipse, polygon or star (none for an empty layer) of `size` [w, h] (default 300 × 300), centred at `position`. Paint: `fill` (default blue) or `fillGradient` (two or more colours, `fillAngle` in degrees, `fillType: radial` for a radial one), and `stroke` with `strokeWidth`; the Tools bar's paint is not used. Returns the layer."
@@ -1106,7 +1106,7 @@ pub fn description(id: &str) -> &'static str {
             "Selects the 3D model file a model `layer`'s material comes from in the project panel. Returns {id}; fails when the material is the layer's own."
         }
         "material.set" => {
-            "Sets material options on 3D `layers` at `time`: `castsShadows` and `acceptsShadows` (off, on, only), `acceptsLights`, reflections, `baseColor`, `metallic` and `roughness` (percents 0 to 100, a primitive's), `emissive`, and a card's specular and light transmission. Fails when no given layer has an option named."
+            "Sets material options on 3D `layers` at `time`: `castsShadows` and `acceptsShadows` (off, on, only), `acceptsLights`, reflections, `baseColor`, `metallic` and `roughness` (ratios 0 to 1, a primitive's), `emissive`, and a card's specular and light transmission. Fails when no given layer has an option named."
         }
         "mediaBrowser.action" => "A browser-specific toolbar action (web: Open Folder…, Add Files…).",
         "mediaBrowser.addFavorite" => {

@@ -235,7 +235,7 @@ var m = (r.width * {} / 2) / c + tn * r.height / 2 + 2;\n\
             set(&mut g, "shape", KV::Enum(1));
             set(&mut g, "sweepIntensity", KV::Scalar(intensity * 100.0));
             set(&mut g, "edgeIntensity", KV::Scalar(0.0));
-            set(&mut g, "lightColor", KV::Color([f64::from(color[0]), f64::from(color[1]), f64::from(color[2]), 1.0]));
+            set(&mut g, "lightColor", KV::Color(kition_motion_color::kdm::stored64([color[0], color[1], color[2], 1.0])));
             set(&mut g, "lightReceptionMode", KV::Enum(0));
             expr(&mut g, "center", center.clone());
             expr(&mut g, "width", format!("sourceRectAtTime(time, false).width * {}", js(w)));
@@ -303,7 +303,7 @@ fn lift_shadow(s: &mut Session, p: &Value) -> Result<Value> {
         ];
         for (name, op, dist, softness) in shadows {
             let mut g = effect(&mut ids, &fx, "ec.perspective.dropshadow", name, size)?;
-            set(&mut g, "color", KV::Color([f64::from(color[0]), f64::from(color[1]), f64::from(color[2]), 1.0]));
+            set(&mut g, "color", KV::Color(kition_motion_color::kdm::stored64([color[0], color[1], color[2], 1.0])));
             set(&mut g, "direction", KV::Scalar(direction));
             expr(&mut g, "opacity", op);
             expr(&mut g, "distance", dist);

@@ -603,7 +603,7 @@ pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
         }
         let mut pen = 0.0;
         let justify = lay.layout.lines.get(line).and_then(|l| paras.get(l.para)).map_or(doc.justify, |p| p.justify);
-        let (mut la, mut la_k) = (50.0 * f64::from(align_index(justify)), 0.0);
+        let (mut la, mut la_k) = (0.5 * f64::from(align_index(justify)), 0.0);
         for gi in li_start..li_end {
             let x = &xfs[gi];
             let em = lay.styles.get(lay.glyphs[gi].run).map_or(doc.size, |s| s.size) / 1000.0;
@@ -615,7 +615,7 @@ pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
                 la_k = x.line_anchor_k;
             }
         }
-        let back = pen * la / 100.0;
+        let back = pen * la;
         for s in &mut shift[li_start..li_end] {
             *s -= back;
         }
@@ -712,8 +712,8 @@ pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
             continue;
         }
         let pivot = match extents.get(&group_key(g)) {
-            Some(e) if grouping != 0 => [(e[0] + e[2]) / 2.0 + galign[0] / 100.0 * (e[2] - e[0]), (e[1] + e[3]) / 2.0 + galign[1] / 100.0 * size],
-            _ => [o[0] + adv / 2.0 + galign[0] / 100.0 * adv, o[1] + galign[1] / 100.0 * size],
+            Some(e) if grouping != 0 => [(e[0] + e[2]) / 2.0 + galign[0] * (e[2] - e[0]), (e[1] + e[3]) / 2.0 + galign[1] * size],
+            _ => [o[0] + adv / 2.0 + galign[0] * adv, o[1] + galign[1] * size],
         };
         // Outline relative to the pivot.
         let local = kurbo::Affine::translate((o[0] - pivot[0], o[1] - pivot[1])) * outline;

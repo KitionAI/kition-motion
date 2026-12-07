@@ -96,9 +96,11 @@ fn compare_tree(a: &PropGroup, b: &PropGroup, times: &[Tick], path: &str) -> usi
         let here = format!("{path}/{}", c.match_id());
         match (c, other) {
             (Node::Prop(x), Node::Prop(y)) => {
+                // 1e-3 in the property's shown unit: a ratio (shown in percent) compares to 1e-5.
+                let tolerance = 1e-3 / x.ui.percent_factor();
                 for t in times {
                     let (va, vb) = (x.value_at(*t), y.value_at(*t));
-                    assert!(close(&va, &vb, 1e-3), "{here} at {:.3}s: {va:?} != {vb:?}", t.seconds());
+                    assert!(close(&va, &vb, tolerance), "{here} at {:.3}s: {va:?} != {vb:?}", t.seconds());
                 }
                 assert_eq!(x.expr.as_ref().map(|e| &e.text), y.expr.as_ref().map(|e| &e.text), "{here}: expression");
                 n += 1;

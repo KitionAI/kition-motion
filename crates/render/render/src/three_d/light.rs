@@ -42,7 +42,7 @@ impl LightState {
     pub fn from_layer(ctx: &EvalCtx, layer: &Layer) -> Option<LightState> {
         let kition_motion_project::LayerSource::Light { kind } = layer.source else { return None };
         let g = layer.props.sub("lightOptions")?;
-        let intensity = ctx.f(layer, g, "intensity", 100.0) / 100.0;
+        let intensity = ctx.f(layer, g, "intensity", 1.0);
         let c = ctx.color(layer, g, "color");
         let color = [(c[0] as f64 * intensity) as f32, (c[1] as f64 * intensity) as f32, (c[2] as f64 * intensity) as f32];
         let (pos, fwd, _) = layer_frame(ctx, layer);
@@ -54,12 +54,12 @@ impl LightState {
             dir,
             color,
             cone_half: (ctx.f(layer, g, "coneAngle", 90.0).clamp(0.0, 180.0) / 2.0).to_radians(),
-            feather: ctx.f(layer, g, "coneFeather", 50.0).clamp(0.0, 100.0) / 100.0,
+            feather: ctx.f(layer, g, "coneFeather", 0.5).clamp(0.0, 1.0),
             falloff: ctx.e(layer, g, "falloff"),
             radius: ctx.f(layer, g, "radius", 500.0).max(0.0),
             falloff_distance: ctx.f(layer, g, "falloffDistance", 500.0).max(0.0),
             casts_shadows: ctx.b(layer, g, "castsShadows"),
-            shadow_darkness: ctx.f(layer, g, "shadowDarkness", 100.0).clamp(0.0, 100.0) / 100.0,
+            shadow_darkness: ctx.f(layer, g, "shadowDarkness", 1.0).clamp(0.0, 1.0),
             shadow_diffusion: ctx.f(layer, g, "shadowDiffusion", 0.0).max(0.0),
         })
     }
@@ -169,7 +169,7 @@ impl Material {
     pub fn of(ctx: &EvalCtx, layer: &Layer) -> Material {
         let Some(g) = layer.props.sub("materialOptions") else { return Material::default() };
         let d = Material::default();
-        let pct = |m: &str, def: f32| (ctx.f(layer, g, m, def as f64 * 100.0) / 100.0) as f32;
+        let pct = |m: &str, def: f32| ctx.f(layer, g, m, f64::from(def)) as f32;
         Material {
             casts_shadows: g.get("castsShadows").map(|p| ctx.value(layer, p).as_enum()).unwrap_or(d.casts_shadows),
             light_transmission: pct("lightTransmission", d.light_transmission).clamp(0.0, 1.0),

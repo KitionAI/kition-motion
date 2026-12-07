@@ -1,5 +1,5 @@
-//! Regression: a 3D primitive's Metallic and Roughness are percents
-//! (0 to 100, as their sliders show) and say so, roughness visibly spreads the highlight, and a
+//! Regression: a 3D primitive's Metallic and Roughness are ratios
+//! (0 to 1; their sliders show percent) and say so, roughness visibly spreads the highlight, and a
 //! material option a layer does not have (Specular Intensity is the Classic material's, not a
 //! primitive's) is refused rather than ignored.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
@@ -21,7 +21,7 @@ fn sphere(roughness: f64) -> Vec<u8> {
         "layer.new3dPrimitive",
         json!({ "kind": "sphere", "radius": 90, "position": [160, 120, 0], "baseColor": {"rgb": "#d98a4e"}, "roughness": roughness }),
     );
-    let key = run(&mut doc, "layer.newLight", json!({ "kind": "parallel", "intensity": 130 }))["layer"].clone();
+    let key = run(&mut doc, "layer.newLight", json!({ "kind": "parallel", "intensity": 1.3 }))["layer"].clone();
     run(&mut doc, "layer.lightSettings", json!({ "layer": key, "position": [20, 30, -420], "poi": [160, 120, 0] }));
     doc.render(0.0, 0.0, 1.0, 320, 240).unwrap()
 }
@@ -33,8 +33,8 @@ fn bright(pixels: &[u8], level: u8) -> usize {
 
 #[test]
 fn roughness_spreads_the_highlight() {
-    let smooth = sphere(25.0);
-    let rough = sphere(100.0);
+    let smooth = sphere(0.25);
+    let rough = sphere(1.0);
     let changed = smooth
         .as_chunks::<4>()
         .0
@@ -52,11 +52,11 @@ fn material_options_say_their_unit_and_must_exist() {
     for command in ["layer.new3dPrimitive", "material.set"] {
         let spec = doc.commands().into_iter().find(|c| c.id == command).unwrap();
         let params = spec.params.unwrap_or_default();
-        assert!(params.contains("roughness?: 0-100") && params.contains("metallic?: 0-100"), "{command} names the unit: {params}");
+        assert!(params.contains("roughness?: ratio 0-1") && params.contains("metallic?: ratio 0-1"), "{command} names the unit: {params}");
     }
-    let planet = run(&mut doc, "layer.new3dPrimitive", json!({ "kind": "sphere", "roughness": 75 }))["layer"].clone();
-    let refused = doc.execute("material.set", json!({ "layers": [planet], "specularIntensity": 10, "roughness": 90 }));
+    let planet = run(&mut doc, "layer.new3dPrimitive", json!({ "kind": "sphere", "roughness": 0.75 }))["layer"].clone();
+    let refused = doc.execute("material.set", json!({ "layers": [planet], "specularIntensity": 0.1, "roughness": 0.9 }));
     let error = format!("{:?}", refused.expect_err("a primitive has no Specular Intensity"));
     assert!(error.contains("specularIntensity"), "{error}");
-    run(&mut doc, "material.set", json!({ "layers": [planet], "roughness": 90 }));
+    run(&mut doc, "material.set", json!({ "layers": [planet], "roughness": 0.9 }));
 }

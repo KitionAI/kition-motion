@@ -86,12 +86,12 @@ fn new_light_and_change_type() {
     let id = s
         .execute(
             "layer.newLight",
-            json!({"kind": "spot", "intensity": 150, "color": {"rgbFloat": [1, 0.5, 0.25]}, "coneAngle": 60, "castsShadows": true, "falloff": "smooth"}),
+            json!({"kind": "spot", "intensity": 1.5, "color": {"rgbFloat": [1, 0.5, 0.25]}, "coneAngle": 60, "castsShadows": true, "falloff": "smooth"}),
         )
         .unwrap()["layer"]
         .as_u64()
         .unwrap();
-    assert_eq!(prop(&s, id, "lightOptions/intensity").as_f64(), 150.0);
+    assert_eq!(prop(&s, id, "lightOptions/intensity").as_f64(), 1.5);
     assert_eq!(prop(&s, id, "lightOptions/coneAngle").as_f64(), 60.0);
     assert_eq!(prop(&s, id, "lightOptions/falloff").as_enum(), 1);
     assert!(prop(&s, id, "lightOptions/castsShadows").as_bool());
@@ -99,7 +99,7 @@ fn new_light_and_change_type() {
     let l = s.active_comp().unwrap().layers[0].clone();
     assert_eq!(l.source, LayerSource::Light { kind: LightKind::Point });
     assert!(l.props.prop("lightOptions/coneAngle").is_none());
-    assert_eq!(prop(&s, id, "lightOptions/intensity").as_f64(), 150.0, "shared values carry over");
+    assert_eq!(prop(&s, id, "lightOptions/intensity").as_f64(), 1.5, "shared values carry over");
     s.undo();
     let l = s.active_comp().unwrap().layers[0].clone();
     assert_eq!(l.source, LayerSource::Light { kind: LightKind::Spot });
@@ -159,7 +159,7 @@ fn draft_3d_turns_off_lighting() {
     let cid = s.active_comp_id().unwrap();
     let id = s.execute("layer.newSolid", json!({"width": 640, "height": 360, "color": {"rgb": "#FFFFFF"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setSwitch", json!({"layer": id, "switch": "threeD", "value": true})).unwrap();
-    s.execute("layer.newLight", json!({"kind": "point", "intensity": 50, "position": [320, 180, -400]})).unwrap();
+    s.execute("layer.newLight", json!({"kind": "point", "intensity": 0.5, "position": [320, 180, -400]})).unwrap();
     let px = |s: &Session| s.render(cid, s.time(), kition_motion_render::RenderOpts::default()).get(320, 180)[0];
     assert!(px(&s) < 0.5);
     s.execute("comp.setSwitch", json!({"switch": "draft3d", "value": true})).unwrap();

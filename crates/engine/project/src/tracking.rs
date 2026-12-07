@@ -183,7 +183,7 @@ pub fn track_point(ids: &mut Ids, name: &str, p: &PointInit) -> PropGroup {
     let fs = vec(ids, "featureSize", "Feature Size", p.feature_size);
     let so = vec(ids, "searchOffset", "Search Offset", p.search_offset);
     let ss = vec(ids, "searchSize", "Search Size", p.search_size);
-    let cf = ids.prop("confidence", "Confidence", Value::Scalar(0.0)).with_ui(ParamUi::Percent);
+    let cf = ids.prop("confidence", "Confidence", Value::Scalar(0.0)).with_ui(ParamUi::Ratio);
     let ap = pt(ids, "attachPoint", "Attach Point", attach);
     let ao = vec(ids, "attachPointOffset", "Attach Point Offset", p.attach_offset);
     let mut g = ids.group(TRACK_POINT, name).with(fc).with(fs).with(so).with(ss).with(cf).with(ap).with(ao);

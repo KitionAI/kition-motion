@@ -285,8 +285,8 @@ fn cameras_and_lights_from_model() {
     let key = ls.iter().find(|l| l.name == "Key Light").unwrap();
     assert_eq!(key.source, LayerSource::Light { kind: LightKind::Spot });
     assert!((key.props.prop("lightOptions/coneAngle").unwrap().value.as_f64() - 1.0f64.to_degrees()).abs() < 1e-6);
-    assert!((key.props.prop("lightOptions/coneFeather").unwrap().value.as_f64() - 50.0).abs() < 1e-6);
-    assert!((key.props.prop("lightOptions/intensity").unwrap().value.as_f64() - 150.0).abs() < 1e-9);
+    assert!((key.props.prop("lightOptions/coneFeather").unwrap().value.as_f64() - 0.5).abs() < 1e-8);
+    assert!((key.props.prop("lightOptions/intensity").unwrap().value.as_f64() - 1.5).abs() < 1e-11);
     // Points down in glTF (−Y) = down on screen in comp space (+Y).
     let (ke, kf) = frame(&s, key.id.0);
     assert!((kf - vec3(0.0, 1.0, 0.0)).length() < 1e-5, "{kf:?}");

@@ -226,7 +226,7 @@ fn no_such_options(cmd: &str, missing: &[&str]) -> EngineError {
     bad(
         cmd,
         format!(
-            "no layer here has {}: a 3D primitive has baseColor, metallic and roughness (0-100), emissive and the shadow switches; the specular, ambient, diffuse and metal options are a 2D or text layer's",
+            "no layer here has {}: a 3D primitive has baseColor, metallic and roughness (ratios 0-1), emissive and the shadow switches; the specular, ambient, diffuse and metal options are a 2D or text layer's",
             missing.join(", ")
         ),
     )
@@ -424,7 +424,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "3D Primitive",
             [],
             None,
-            "{kind: cube|sphere|plane|torus|cone|cylinder, name?, width?, height?, depth?, radius?, tubeRadius?, segments?, rings?, position?: [x,y,z], baseColor?, metallic?: 0-100, roughness?: 0-100, emissive?, castsShadows?, acceptsShadows?, acceptsLights?}; switches a Classic 3D comp to Advanced 3D",
+            "{kind: cube|sphere|plane|torus|cone|cylinder, name?, width?, height?, depth?, radius?, tubeRadius?, segments?, rings?, position?: [x,y,z], baseColor?, metallic?: ratio 0-1, roughness?: ratio 0-1, emissive?, castsShadows?, acceptsShadows?, acceptsLights?}; switches a Classic 3D comp to Advanced 3D",
             has_comp,
             new_primitive
         ),
@@ -433,7 +433,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New 3D Primitive",
             [],
             None,
-            "{kind: cube|sphere|plane|torus|cone|cylinder, name?, width?, height?, depth?, radius?, tubeRadius?, segments?, rings?, position?: [x,y,z], baseColor?, metallic?: 0-100, roughness?: 0-100, emissive?, castsShadows?, acceptsShadows?, acceptsLights?}; switches a Classic 3D comp to Advanced 3D",
+            "{kind: cube|sphere|plane|torus|cone|cylinder, name?, width?, height?, depth?, radius?, tubeRadius?, segments?, rings?, position?: [x,y,z], baseColor?, metallic?: ratio 0-1, roughness?: ratio 0-1, emissive?, castsShadows?, acceptsShadows?, acceptsLights?}; switches a Classic 3D comp to Advanced 3D",
             has_comp,
             new_primitive
         ),
@@ -444,7 +444,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Material Options",
             [],
             None,
-            "{layers?, castsShadows?: off|on|only, acceptsShadows?: off|on|only, acceptsLights?, appearsInReflections?, lightTransmission?, ambient?, diffuse?, specularIntensity?, specularShininess?, metal?, baseColor?, metallic?: 0-100, roughness?: 0-100, emissive?, time?}",
+            "{layers?, castsShadows?: off|on|only, acceptsShadows?: off|on|only, acceptsLights?, appearsInReflections?, lightTransmission?, ambient?, diffuse?, specularIntensity?, specularShininess?, metal?, baseColor?, metallic?: ratio 0-1, roughness?: ratio 0-1, emissive?, time?}",
             has_layers,
             material_set
         ),

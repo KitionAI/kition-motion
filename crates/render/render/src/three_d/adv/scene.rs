@@ -391,8 +391,8 @@ fn model_options(ctx: &EvalCtx, layer: &Layer, lin: bool) -> (Material, Option<m
             let l = |v: f32| if lin { v } else { srgb_to_linear(v) };
             let mut m = model::Material::plain(
                 [l(c[0]), l(c[1]), l(c[2]), 1.0],
-                (ctx.f(layer, g, "metallic", 0.0) / 100.0).clamp(0.0, 1.0) as f32,
-                (ctx.f(layer, g, "roughness", 50.0) / 100.0).clamp(0.0, 1.0) as f32,
+                ctx.f(layer, g, "metallic", 0.0).clamp(0.0, 1.0) as f32,
+                ctx.f(layer, g, "roughness", 0.5).clamp(0.0, 1.0) as f32,
             );
             m.emissive = [l(em[0]), l(em[1]), l(em[2])];
             Some(m)
@@ -448,7 +448,7 @@ fn model_layer(r: &Renderer, ctx: &EvalCtx, layer: &Layer, b: &mut Builder) {
             let unit = geo.map_or(1.0, |g| ctx.f(layer, g, "unitScale", 1.0));
             let clip = geo.map_or(0, |g| ctx.e(layer, g, "animation")) as usize;
             let clip = clip.checked_sub(1).filter(|c| *c < m.animations.len());
-            let speed = geo.map_or(100.0, |g| ctx.f(layer, g, "animationSpeed", 100.0)) / 100.0;
+            let speed = geo.map_or(1.0, |g| ctx.f(layer, g, "animationSpeed", 1.0));
             let mut t = layer.layer_time(ctx.time).seconds() * speed;
             if let Some(c) = clip {
                 let d = m.animations[c].duration();
@@ -666,7 +666,7 @@ fn lights(ctx: &EvalCtx, lin: bool) -> (Vec<Light>, [f32; 3], Option<(Option<u64
     for layer in ctx.comp.layers.iter().filter(|l| l.is_light() && l.switches.video && l.is_active_at(ctx.time)) {
         let LayerSource::Light { kind } = layer.source else { continue };
         let Some(g) = layer.props.sub("lightOptions") else { continue };
-        let k = (ctx.f(layer, g, "intensity", 100.0) / 100.0) as f32;
+        let k = ctx.f(layer, g, "intensity", 1.0) as f32;
         let c = ctx.color(layer, g, "color");
         let color = [l(c[0]) * k, l(c[1]) * k, l(c[2]) * k];
         match kind {

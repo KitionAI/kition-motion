@@ -136,11 +136,11 @@ one whose domain is pixels use them. Kition Motion's are:
 | Every colour: a composition's `background`, a footage item's `matteColor`, a mask's outline colour (`groupKind.color`), a solid's `color`, a text's `fill` and `stroke`, a property's colour value, a gradient's stops | the shared `kdm.Color`: `{"rgb": "#RRGGBB"}` when each channel is on the 8-bit grid, `{"rgbFloat": [r, g, b]}` otherwise (1 is nominal white; a channel may be above 1 or below 0, as a 16 or 32 bpc project keeps), with `alpha` 0 to 1 when not opaque. Expressions and scripts see `[r, g, b, a]` |
 | A key's ease `influence`, a gradient stop's `position` and `opacity`, a feather point's `tension` and `t`, a render's `resolution` (its output scale) | a fraction, 1 for 100% |
 | A key's ease `speed` | the property's own unit per second |
-| An animatable property's value | the unit its `ui` gives, the unit expressions read and commands take: degrees for an angle, pixels for pixels and points, percent for a percent (opacity 0 to 100, scale 100 for 100%), a slider's own range otherwise |
-| A layer's time `stretch` | percent, 100 for normal speed, below 0 reversed |
-| A text's `hScale`, `vScale` and `tsume` | percent |
+| An animatable property's value | the unit its `ui` gives, the unit commands take and reads answer: degrees for an angle, pixels for pixels and points, a fraction for a ratio (`ratio`, `ratioSlider`: opacity 0 to 1, scale 1 for 100%; expressions and scripts read and write a ratio in percent), a slider's own range otherwise |
+| A layer's time `stretch` | a ratio, 1 for normal speed, 2 for half speed, below 0 reversed |
+| A text's `hScale`, `vScale` and `tsume` | a ratio, 1 for 100% (tsume 0 to 1) |
 | A text's `tracking` and a run's manual kerning `amount` | thousandths of an em |
-| A tracker's `threshold` | percent, compared with each track point's confidence |
+| A tracker's `threshold` and a track point's confidence | a fraction 0 to 1 |
 | An output's `quality` and a codec's `quality` | the encoder's scale, 1 to 100 |
 | A bitrate (`bitrateKbps`, `opusBitrateKbps`) | kilobits per second |
 | A sample rate (`audioSampleRate`) | hertz |

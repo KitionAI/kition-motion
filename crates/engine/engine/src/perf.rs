@@ -316,7 +316,7 @@ pub fn ops_bench(spec: &LargeSpec, dir: &std::path::Path, fresh: &dyn Fn() -> Se
     let mut v = 0.0;
     let (ms, _) = time_best(20, || {
         v += 1.0;
-        s.execute("prop.set", json!({"layer": first, "path": "transform/opacity", "value": 50.0 + v})).expect("prop.set")
+        s.execute("prop.set", json!({"layer": first, "path": "transform/opacity", "value": 0.5 + v / 100.0})).expect("prop.set")
     });
     out.push(Measure { name: "smallEdit", ms, note: "prop.set on one layer of Main".into() });
     let (ms, _) = time_best(5, || {

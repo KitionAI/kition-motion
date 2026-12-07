@@ -52,6 +52,11 @@ fn seconds(actual: &Value, expected: f64) {
     assert!((actual.as_f64().unwrap() - expected).abs() < 1e-8, "{actual} != {expected}");
 }
 
+/// A ratio (Opacity, 1 = 100 %) within 1e-10 of `expected`: 1e-8 of a percent.
+fn ratio(actual: &Value, expected: f64) {
+    assert!((actual.as_f64().unwrap() - expected).abs() < 1e-10, "{actual} != {expected}");
+}
+
 /// A time read (ticks) within 1e-8 s of `expected` seconds.
 fn ticks(actual: &Value, expected: f64) {
     let ticks = actual.as_i64().unwrap_or_else(|| panic!("{actual} is not a whole number of ticks"));
@@ -83,7 +88,7 @@ fn legacy_outside_scalar_set_keeps_its_value_and_undo() {
     let history_before = s.history.undo.len();
     let reply = s.execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.4})).unwrap();
     outside_key(&s, layer, "transform/opacity", LAYER_TIME, COMP_TIME);
-    seconds(&read(&mut s, layer, "transform/opacity", COMP_TIME)["value"], 0.4);
+    ratio(&read(&mut s, layer, "transform/opacity", COMP_TIME)["value"], 0.4);
     let after = project(&s);
     undo_redo(&mut s, &before, &after, history_before);
     eprintln!("LEGACY_REPLY scalar set outside: {reply}");
@@ -204,7 +209,7 @@ fn explicit_time_bases_keep_timing_and_existing_object_warnings() {
     let changed = s
         .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": COMP_TIME}, "timeBase": "comp", "value": 0.4}))
         .unwrap();
-    seconds(&changed["value"], 0.4);
+    ratio(&changed["value"], 0.4);
     ticks(&changed["compTime"], COMP_TIME);
     assert!(changed["warning"].as_str().unwrap().contains("outside"));
     let info = read(&mut s, layer, "transform/opacity", COMP_TIME);

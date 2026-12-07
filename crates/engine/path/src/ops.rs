@@ -529,7 +529,7 @@ pub struct WiggleParams {
     pub smooth: bool,
     /// Wiggles per second.
     pub speed: f64,
-    /// 0..100 %: how much neighbouring points move together.
+    /// A ratio 0 to 1: how much neighbouring points move together.
     pub correlation: f64,
     /// Temporal phase in degrees (360° = one wiggle period).
     pub phase_deg: f64,
@@ -538,7 +538,7 @@ pub struct WiggleParams {
 
 impl Default for WiggleParams {
     fn default() -> Self {
-        WiggleParams { size: 10.0, detail: 10.0, smooth: true, speed: 2.0, correlation: 50.0, phase_deg: 0.0, seed: 0.0 }
+        WiggleParams { size: 10.0, detail: 10.0, smooth: true, speed: 2.0, correlation: 0.5, phase_deg: 0.0, seed: 0.0 }
     }
 }
 
@@ -578,7 +578,7 @@ pub fn wiggle(paths: &[BezPath], w: &WiggleParams, time_s: f64) -> Vec<BezPath> 
     let m = w.detail.round().clamp(0.0, 1000.0) as usize + 1;
     let seed = w.seed.round() as i64 as u64;
     let t = time_s * w.speed + w.phase_deg / 360.0;
-    let corr = (w.correlation / 100.0).clamp(0.0, 1.0);
+    let corr = w.correlation.clamp(0.0, 1.0);
     let shared = Vec2::new(noise(seed, u64::MAX, t), noise(seed, u64::MAX - 1, t));
     let mut idx: u64 = 0;
     paths

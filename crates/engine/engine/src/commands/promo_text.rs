@@ -141,7 +141,7 @@ fn anim_prop<'a>(g: &'a mut PropGroup, kind: &str) -> Option<&'a mut kition_moti
     g.sub_mut("properties").and_then(|pg| pg.get_mut(kind))
 }
 
-/// Set More Options: anchor point grouping and grouping alignment (percent).
+/// Set More Options: anchor point grouping and grouping alignment (a ratio of the unit).
 fn grouping(l: &mut Layer, mode: u32, align: [f64; 2]) {
     if let Some(m) = l.props.prop_mut("text/moreOptions/anchorGrouping") {
         m.value = KV::Enum(mode);
@@ -281,7 +281,7 @@ fn letterpress(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Value>
         let l = layer_mut(proj, cid, lid)?;
         let three = per_char_3d(l);
         // Characters scale about their visual centre, not their baseline.
-        grouping(l, 0, [0.0, -35.0]);
+        grouping(l, 0, [0.0, -0.35]);
         let sel = expression_selector(&mut ids, based, expr.clone());
         let sc = scale;
         let g = animator(
@@ -350,7 +350,7 @@ fn lead_word_zoom(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Val
         let mut ids = Ids(&mut next);
         let l = layer_mut(proj, cid, lid)?;
         let three = per_char_3d(l);
-        grouping(l, if based == 2 { 1 } else { 0 }, [0.0, -35.0]);
+        grouping(l, if based == 2 { 1 } else { 0 }, [0.0, -0.35]);
         let mut shift = animator(&mut ids, "Lead Line Shift", three, &[("position", &[dx, 0.0, 0.0])], None);
         if let Some(pr) = anim_prop(&mut shift, "position") {
             let v = |d: f64| pr.value.with_components(&[d, 0.0, 0.0]);

@@ -252,7 +252,7 @@ fn puppet_pin_kinds_and_mesh_options() {
     assert_eq!(names, ["Puppet Pin 1", "Starch 1", "Puppet Pin 2", "Overlap 1", "Puppet Pin 3"]);
     assert!(s.execute("puppet.movePin", json!({"layer": id, "pin": "Puppet Pin 2", "position": [1, 1]})).is_err(), "bend pins have no position");
     s.execute("puppet.setPin", json!({"layer": id, "pin": "Puppet Pin 2", "rotation": 30})).unwrap();
-    s.execute("puppet.setPin", json!({"layer": id, "pin": "Starch 1", "amount": 80, "extent": 25})).unwrap();
+    s.execute("puppet.setPin", json!({"layer": id, "pin": "Starch 1", "amount": 0.8, "extent": 25})).unwrap();
     s.execute("puppet.mesh", json!({"layer": id, "density": 80, "expansion": 5})).unwrap();
     let l = layer(&s, id);
     let fx = l.effects().unwrap().groups().next().unwrap();

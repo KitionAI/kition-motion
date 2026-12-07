@@ -160,7 +160,7 @@ fn shape(s: &mut Session, name: &str, kind: &str, size: [f64; 2], fill: &str, po
 
 fn gradient(s: &mut Session, l: LayerId, start: [f64; 2], end: [f64; 2], a: &str, b: &str, radial: bool) -> Result<()> {
     ex(s, "effect.apply", json!({"layers": [l.0], "effect": "ec.generate.gradientramp"}))?;
-    let hex = |h: &str| kition_motion_color::Rgba::from_hex(h).map(|c| [c.r as f64, c.g as f64, c.b as f64, 1.0]).unwrap_or([1.0; 4]);
+    let hex = |h: &str| kition_motion_color::Rgba::from_hex(h).map(|c| kition_motion_color::kdm::stored64([c.r, c.g, c.b, 1.0])).unwrap_or([1.0; 4]);
     edit_layer(s, l, |ly| {
         let set = |ly: &mut kition_motion_project::Layer, k: &str, v: KV| {
             if let Some(p) = ly.props.prop_mut(&format!("effects/#1/{k}")) {

@@ -309,11 +309,11 @@ pub fn layer_camera(ctx: &EvalCtx, cam: &Layer) -> CameraState {
     let dof = opts.filter(|g| ctx.b(cam, g, "dof")).map(|g| Dof {
         focus: ctx.f(cam, g, "focusDistance", zoom),
         aperture: ctx.f(cam, g, "aperture", default_aperture(w)).max(0.0),
-        blur_level: ctx.f(cam, g, "blurLevel", 100.0).max(0.0) / 100.0,
+        blur_level: ctx.f(cam, g, "blurLevel", 1.0).max(0.0),
         iris: super::bokeh::Iris {
             sides: super::bokeh::Iris::sides_of_shape(ctx.e(cam, g, "irisShape")),
             rotation: ctx.f(cam, g, "irisRotation", 0.0),
-            roundness: ctx.f(cam, g, "irisRoundness", 0.0) / 100.0,
+            roundness: ctx.f(cam, g, "irisRoundness", 0.0),
             aspect: ctx.f(cam, g, "irisAspectRatio", 1.0).max(0.01),
             fringe: ctx.f(cam, g, "irisDiffractionFringe", 0.0).max(0.0) / 100.0,
         },

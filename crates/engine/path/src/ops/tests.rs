@@ -310,7 +310,7 @@ fn wiggle_displacement_is_bounded() {
 #[test]
 fn wiggle_full_correlation_translates() {
     let s = [sq(0.0, 0.0, 100.0)];
-    let w = WiggleParams { correlation: 100.0, smooth: false, ..Default::default() };
+    let w = WiggleParams { correlation: 1.0, smooth: false, ..Default::default() };
     let r = wiggle(&s, &w, 0.4);
     assert!(close(area(&r), 10000.0, 1e-6));
     let zero = wiggle(&s, &WiggleParams { size: 0.0, ..w }, 1.0);

@@ -1687,7 +1687,7 @@
    "type": "string"
   },
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
+   "description": "the property's value: a number (opacity a ratio 0 to 1, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"
@@ -2053,6 +2053,7 @@
    "type": "number"
   },
   "blurLevel": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "dof": {
@@ -2310,6 +2311,7 @@
    "type": "number"
   },
   "coneFeather": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "falloff": {
@@ -2325,6 +2327,7 @@
    "type": "number"
   },
   "intensity": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "poi": {
@@ -2342,6 +2345,7 @@
    "type": "array"
   },
   "shadowDarkness": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "shadowDiffusion": {
@@ -2508,9 +2512,11 @@
    "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "metallic": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "roughness": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "segments": {
@@ -2522,6 +2528,7 @@
    "type": "number"
   },
   "blurLevel": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "dof": {
@@ -2597,6 +2604,7 @@
    "type": "number"
   },
   "coneFeather": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "falloff": {
@@ -2612,9 +2620,11 @@
    "type": "number"
   },
   "intensity": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "shadowDarkness": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "shadowDiffusion": {
@@ -2709,9 +2719,11 @@
    "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "metallic": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "roughness": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "segments": {
@@ -3498,7 +3510,7 @@
    "type": "string"
   },
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
+   "description": "the property's value: a number (opacity a ratio 0 to 1, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"
@@ -4240,6 +4252,7 @@
    "type": "boolean"
   },
   "ambient": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "appearsInReflections": {
@@ -4278,6 +4291,7 @@
    "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "diffuse": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "emissive": {
@@ -4313,21 +4327,27 @@
    "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "lightTransmission": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "metal": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "metallic": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "roughness": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "specularIntensity": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
   "specularShininess": {
+   "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   }
  },
@@ -4775,7 +4795,7 @@
  },
  "prop.addKey": {
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
+   "description": "the property's value: a number (opacity a ratio 0 to 1, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"
@@ -4846,7 +4866,7 @@
    "type": "string"
   },
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour as a kdm.Color ({\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1), true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
+   "description": "the property's value: a number (opacity a ratio 0 to 1, rotation in degrees), a vector [x, y] or [x, y, z], a colour as a kdm.Color ({\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1), true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"

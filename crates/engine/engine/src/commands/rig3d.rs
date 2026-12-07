@@ -500,10 +500,10 @@ fn from_model(s: &mut Session, p: &Value, lights: bool) -> Result<Value> {
                     let col = light.color;
                     set(&mut l, "lightOptions/color", KV::Color([col[0], col[1], col[2], 1.0]));
                     // Intensity: 1 unit of the file (lux / candela) = 100%.
-                    set(&mut l, "lightOptions/intensity", KV::Scalar((light.intensity * 100.0).clamp(0.0, 1000.0)));
+                    set(&mut l, "lightOptions/intensity", KV::Scalar(light.intensity.clamp(0.0, 10.0)));
                     if let kition_motion_model::ModelLightKind::Spot { inner, outer } = light.kind {
                         set(&mut l, "lightOptions/coneAngle", KV::Scalar((outer * 2.0).to_degrees().clamp(0.0, 180.0)));
-                        set(&mut l, "lightOptions/coneFeather", KV::Scalar(((1.0 - inner / outer.max(1e-9)) * 100.0).clamp(0.0, 100.0)));
+                        set(&mut l, "lightOptions/coneFeather", KV::Scalar((1.0 - inner / outer.max(1e-9)).clamp(0.0, 1.0)));
                     }
                     if let Some(r) = light.range {
                         set(&mut l, "lightOptions/falloff", KV::Enum(1));

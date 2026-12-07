@@ -111,7 +111,7 @@ fn rect_mesh(w: f64, h: f64, tris: f64) -> Mesh {
 }
 
 fn pin(kind: PinKind, rest: [f64; 2], pos: [f64; 2]) -> Pin {
-    Pin { kind, uid: 0, rest, position: pos, scale: 1.0, rotation: 0.0, amount: 50.0, extent: 15.0, in_front: 50.0 }
+    Pin { kind, uid: 0, rest, position: pos, scale: 1.0, rotation: 0.0, amount: 0.5, extent: 15.0, in_front: 50.0 }
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn starch_reduces_distortion() {
     let base = vec![pin(PinKind::Position, [0.0, 20.0], [30.0, 20.0]), pin(PinKind::Position, [200.0, 20.0], [160.0, 60.0])];
     let plain = solve(&m, &base, 2);
     let mut st = base.clone();
-    st.push(Pin { amount: 100.0, extent: 30.0, ..pin(PinKind::Starch, [100.0, 20.0], [100.0, 20.0]) });
+    st.push(Pin { amount: 1.0, extent: 30.0, ..pin(PinKind::Starch, [100.0, 20.0], [100.0, 20.0]) });
     let starched = solve(&m, &st, 2);
     let (a, b) = (distortion(&m, &plain, [100.0, 20.0], 25.0), distortion(&m, &starched, [100.0, 20.0], 25.0));
     assert!(b < a * 0.5, "starch {b} vs plain {a}");

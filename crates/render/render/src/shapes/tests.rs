@@ -423,7 +423,7 @@ fn radial_gradient_highlight_moves_the_focal_point() {
         })
     };
     let (p0, c0) = build_with(0.0);
-    let (p1, c1) = build_with(50.0);
+    let (p1, c1) = build_with(0.5);
     let (a, b) = (frame(&p0, c0), frame(&p1, c1));
     // Without a highlight the centre is white; a 50 % highlight at 90° (down the +y axis, 90° from
     // the start→end axis) puts the white focus 40 px below the centre and darkens the centre.

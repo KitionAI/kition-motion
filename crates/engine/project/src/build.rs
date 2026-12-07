@@ -29,7 +29,11 @@ fn slider(min: f64, max: f64, smin: f64, smax: f64, decimals: u8) -> ParamUi {
 }
 /// A ratio 0 to 1 shown in percent with a 0–100 % slider (Opacity).
 pub fn opacity_ui() -> ParamUi {
-    ParamUi::RatioSlider { min: 0.0, max: 1.0, slider_min: 0.0, slider_max: 1.0, decimals: 0 }
+    ratio_slider(0)
+}
+/// A ratio 0 to 1 shown in percent with a 0–100 % slider and `decimals` decimals.
+pub fn ratio_slider(decimals: u8) -> ParamUi {
+    ParamUi::RatioSlider { min: 0.0, max: 1.0, slider_min: 0.0, slider_max: 1.0, decimals }
 }
 fn popup(opts: &[&str]) -> ParamUi {
     ParamUi::Popup { options: opts.iter().map(|s| s.to_string()).collect() }
@@ -151,7 +155,7 @@ pub fn path_options(ids: &mut Ids) -> PropGroup {
 pub fn more_options(ids: &mut Ids) -> PropGroup {
     ids.group("moreOptions", "More Options")
         .with(fixed(ids.prop("anchorGrouping", "Anchor Point Grouping", Value::Enum(0)).with_ui(popup(&["Character", "Word", "Line", "All"]))))
-        .with(ids.prop("groupingAlignment", "Grouping Alignment", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Percent))
+        .with(ids.prop("groupingAlignment", "Grouping Alignment", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Ratio))
         .with(fixed(ids.prop("fillStroke", "Fill & Stroke", Value::Enum(0)).with_ui(popup(&[
             "Per Character Palette",
             "All Fills Over All Strokes",
@@ -316,7 +320,7 @@ pub fn text_anim_props(ids: &mut Ids, kind: &str, three_d: bool) -> Vec<Property
         "transformAll" => {
             ["anchor", "position", "scale", "skew", "rotation", "opacity"].iter().flat_map(|k| text_anim_props(ids, k, three_d)).collect()
         }
-        "lineAnchor" => vec![ids.prop("lineAnchor", "Line Anchor", Value::Scalar(0.0)).with_ui(ParamUi::Percent)],
+        "lineAnchor" => vec![ids.prop("lineAnchor", "Line Anchor", Value::Scalar(0.0)).with_ui(ParamUi::Ratio)],
         "lineSpacing" => vec![ids.prop("lineSpacing", "Line Spacing", Value::Vec2([0.0, 0.0]))],
         "characterOffset" => vec![char_alignment(ids), char_range(ids), ids.prop("characterOffset", "Character Offset", Value::Scalar(0.0))],
         "characterValue" => vec![char_range(ids), ids.prop("characterValue", "Character Value", Value::Scalar(0.0))],
@@ -421,9 +425,9 @@ pub fn shape_star(ids: &mut Ids, star: bool, points: f64, position: [f64; 2], ou
     }
     g = g.with(ids.prop("outerRadius", "Outer Radius", Value::Scalar(outer)).with_ui(ParamUi::Pixels));
     if star {
-        g = g.with(ids.prop("innerRoundness", "Inner Roundness", Value::Scalar(0.0)).with_ui(ParamUi::Percent));
+        g = g.with(ids.prop("innerRoundness", "Inner Roundness", Value::Scalar(0.0)).with_ui(ParamUi::Ratio));
     }
-    g.with(ids.prop("outerRoundness", "Outer Roundness", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
+    g.with(ids.prop("outerRoundness", "Outer Roundness", Value::Scalar(0.0)).with_ui(ParamUi::Ratio))
 }
 
 pub fn shape_path(ids: &mut Ids, path: ShapePath) -> PropGroup {
@@ -493,7 +497,7 @@ pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f
         .with(ids.prop("type", "Type", Value::Enum(radial as u32)).with_ui(popup(&["Linear", "Radial"])))
         .with(ids.prop("start", "Start Point", Value::Vec2(start)).with_ui(ParamUi::Point))
         .with(ids.prop("end", "End Point", Value::Vec2(end)).with_ui(ParamUi::Point))
-        .with(ids.prop("highlightLength", "Highlight Length", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
+        .with(ids.prop("highlightLength", "Highlight Length", Value::Scalar(0.0)).with_ui(ParamUi::Ratio))
         .with(ids.prop("highlightAngle", "Highlight Angle", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
         .with(ids.prop("colors", "Colors", Value::Gradient(g)).with_ui(ParamUi::Gradient))
         .with(ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui()))
@@ -507,7 +511,7 @@ pub fn shape_gradient_stroke(ids: &mut Ids, radial: bool, start: [f64; 2], end: 
         .with(ids.prop("type", "Type", Value::Enum(radial as u32)).with_ui(popup(&["Linear", "Radial"])))
         .with(ids.prop("start", "Start Point", Value::Vec2(start)).with_ui(ParamUi::Point))
         .with(ids.prop("end", "End Point", Value::Vec2(end)).with_ui(ParamUi::Point))
-        .with(ids.prop("highlightLength", "Highlight Length", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
+        .with(ids.prop("highlightLength", "Highlight Length", Value::Scalar(0.0)).with_ui(ParamUi::Ratio))
         .with(ids.prop("highlightAngle", "Highlight Angle", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
         .with(ids.prop("colors", "Colors", Value::Gradient(g)).with_ui(ParamUi::Gradient))
         .with(ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui()))
@@ -572,7 +576,7 @@ pub fn shape_simple_op(ids: &mut Ids, kind: &str) -> Option<PropGroup> {
             .with(ids.prop("detail", "Detail", Value::Scalar(10.0)))
             .with(ids.prop("points", "Points", Value::Enum(1)).with_ui(popup(&["Corner", "Smooth"])))
             .with(ids.prop("speed", "Wiggles/Second", Value::Scalar(2.0)))
-            .with(ids.prop("correlation", "Correlation", Value::Scalar(50.0)).with_ui(ParamUi::Percent))
+            .with(ids.prop("correlation", "Correlation", Value::Scalar(0.5)).with_ui(ParamUi::Ratio))
             .with(ids.prop("phase", "Temporal Phase", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
             .with(ids.prop("seed", "Random Seed", Value::Scalar(0.0))),
         "merge" => indexed(ids.group("merge", "Merge Paths 1")).with(ids.prop("mode", "Mode", Value::Enum(0)).with_ui(popup(&[
@@ -601,7 +605,7 @@ pub fn camera_options_for(ids: &mut Ids, zoom: f64, comp_w: f64) -> PropGroup {
         .with(dof)
         .with(ids.prop("focusDistance", "Focus Distance", Value::Scalar(zoom)).with_ui(ParamUi::Pixels))
         .with(ids.prop("aperture", "Aperture", Value::Scalar(25.3 * comp_w / 1920.0)).with_ui(ParamUi::Pixels))
-        .with(ids.prop("blurLevel", "Blur Level", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
+        .with(ids.prop("blurLevel", "Blur Level", Value::Scalar(1.0)).with_ui(ParamUi::Ratio))
         .with(ids.prop("irisShape", "Iris Shape", Value::Enum(0)).with_ui(popup(&[
             "Fast Rectangle",
             "Triangle",
@@ -614,7 +618,7 @@ pub fn camera_options_for(ids: &mut Ids, zoom: f64, comp_w: f64) -> PropGroup {
             "Decagon",
         ])))
         .with(ids.prop("irisRotation", "Iris Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
-        .with(ids.prop("irisRoundness", "Iris Roundness", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
+        .with(ids.prop("irisRoundness", "Iris Roundness", Value::Scalar(0.0)).with_ui(ParamUi::Ratio))
         .with(ids.prop("irisAspectRatio", "Iris Aspect Ratio", Value::Scalar(1.0)).with_ui(slider(0.01, 100.0, 0.01, 4.0, 2)))
         .with(ids.prop("irisDiffractionFringe", "Iris Diffraction Fringe", Value::Scalar(0.0)).with_ui(slider(0.0, 1000.0, 0.0, 100.0, 1)))
         .with(ids.prop("highlightGain", "Highlight Gain", Value::Scalar(0.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
@@ -625,12 +629,12 @@ pub fn camera_options_for(ids: &mut Ids, zoom: f64, comp_w: f64) -> PropGroup {
 pub fn light_options(ids: &mut Ids, kind: LightKind) -> PropGroup {
     let mut g = ids
         .group("lightOptions", "Light Options")
-        .with(ids.prop("intensity", "Intensity", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
+        .with(ids.prop("intensity", "Intensity", Value::Scalar(1.0)).with_ui(ParamUi::Ratio))
         .with(ids.prop("color", "Color", Value::Color([1.0, 1.0, 1.0, 1.0])).with_ui(ParamUi::Color));
     if kind == LightKind::Spot {
         g = g
             .with(ids.prop("coneAngle", "Cone Angle", Value::Scalar(90.0)).with_ui(ParamUi::Angle))
-            .with(ids.prop("coneFeather", "Cone Feather", Value::Scalar(50.0)).with_ui(ParamUi::Percent));
+            .with(ids.prop("coneFeather", "Cone Feather", Value::Scalar(0.5)).with_ui(ParamUi::Ratio));
     }
     if kind == LightKind::Environment {
         // The environment image: a layer (footage, comp…) mapped as an equirectangular panorama;
@@ -645,7 +649,7 @@ pub fn light_options(ids: &mut Ids, kind: LightKind) -> PropGroup {
             .with(ids.prop("radius", "Radius", Value::Scalar(500.0)).with_ui(ParamUi::Pixels))
             .with(ids.prop("falloffDistance", "Falloff Distance", Value::Scalar(500.0)).with_ui(ParamUi::Pixels))
             .with(ids.prop("castsShadows", "Casts Shadows", Value::Bool(false)).with_ui(ParamUi::Checkbox))
-            .with(ids.prop("shadowDarkness", "Shadow Darkness", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
+            .with(ids.prop("shadowDarkness", "Shadow Darkness", Value::Scalar(1.0)).with_ui(ParamUi::Ratio))
             .with(ids.prop("shadowDiffusion", "Shadow Diffusion", Value::Scalar(0.0)).with_ui(ParamUi::Pixels));
     }
     g
@@ -654,14 +658,14 @@ pub fn light_options(ids: &mut Ids, kind: LightKind) -> PropGroup {
 pub fn material_options(ids: &mut Ids) -> PropGroup {
     ids.group("materialOptions", "Material Options")
         .with(ids.prop("castsShadows", "Casts Shadows", Value::Enum(0)).with_ui(popup(&["Off", "On", "Only"])))
-        .with(ids.prop("lightTransmission", "Light Transmission", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
+        .with(ids.prop("lightTransmission", "Light Transmission", Value::Scalar(0.0)).with_ui(ParamUi::Ratio))
         .with(ids.prop("acceptsShadows", "Accepts Shadows", Value::Enum(1)).with_ui(popup(&["Off", "On", "Only"])))
         .with(ids.prop("acceptsLights", "Accepts Lights", Value::Bool(true)).with_ui(ParamUi::Checkbox))
-        .with(ids.prop("ambient", "Ambient", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
-        .with(ids.prop("diffuse", "Diffuse", Value::Scalar(50.0)).with_ui(ParamUi::Percent))
-        .with(ids.prop("specularIntensity", "Specular Intensity", Value::Scalar(50.0)).with_ui(ParamUi::Percent))
-        .with(ids.prop("specularShininess", "Specular Shininess", Value::Scalar(5.0)).with_ui(ParamUi::Percent))
-        .with(ids.prop("metal", "Metal", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
+        .with(ids.prop("ambient", "Ambient", Value::Scalar(1.0)).with_ui(ParamUi::Ratio))
+        .with(ids.prop("diffuse", "Diffuse", Value::Scalar(0.5)).with_ui(ParamUi::Ratio))
+        .with(ids.prop("specularIntensity", "Specular Intensity", Value::Scalar(0.5)).with_ui(ParamUi::Ratio))
+        .with(ids.prop("specularShininess", "Specular Shininess", Value::Scalar(0.05)).with_ui(ParamUi::Ratio))
+        .with(ids.prop("metal", "Metal", Value::Scalar(1.0)).with_ui(ParamUi::Ratio))
 }
 
 /// Material Options of a 3D model or primitive layer (Advanced 3D): shadows and lights, plus
@@ -676,8 +680,8 @@ pub fn model_material_options(ids: &mut Ids, primitive: bool) -> PropGroup {
     if primitive {
         g = g
             .with(ids.prop("baseColor", "Base Color", Value::Color([0.8, 0.8, 0.8, 1.0])).with_ui(ParamUi::Color))
-            .with(ids.prop("metallic", "Metallic", Value::Scalar(0.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
-            .with(ids.prop("roughness", "Roughness", Value::Scalar(50.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
+            .with(ids.prop("metallic", "Metallic", Value::Scalar(0.0)).with_ui(ratio_slider(1)))
+            .with(ids.prop("roughness", "Roughness", Value::Scalar(0.5)).with_ui(ratio_slider(1)))
             .with(ids.prop("emissive", "Emissive", Value::Color([0.0, 0.0, 0.0, 1.0])).with_ui(ParamUi::Color));
     }
     g
@@ -692,7 +696,7 @@ pub fn model_geometry_options(ids: &mut Ids, unit_scale: f64, clips: &[String]) 
         .with(ids.prop("unitScale", "Model Scale", Value::Scalar(unit_scale)).with_ui(slider(0.0, 1.0e6, 0.0, 1000.0, 2)))
         .with(ids.prop("animation", "Animation", Value::Enum(if clips.is_empty() { 0 } else { 1 })).with_ui(popup(&opts)))
         .with(ids.prop("loopAnimation", "Loop Animation", Value::Bool(true)).with_ui(ParamUi::Checkbox))
-        .with(ids.prop("animationSpeed", "Animation Speed", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
+        .with(ids.prop("animationSpeed", "Animation Speed", Value::Scalar(1.0)).with_ui(ParamUi::Ratio))
 }
 
 /// Geometry Options of a primitive layer (pixels).

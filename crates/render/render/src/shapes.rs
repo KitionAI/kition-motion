@@ -303,7 +303,7 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
                     detail: ctx.f(layer, g, "detail", 10.0),
                     smooth: ctx.e(layer, g, "points") == 1,
                     speed: ctx.f(layer, g, "speed", 2.0),
-                    correlation: ctx.f(layer, g, "correlation", 50.0),
+                    correlation: ctx.f(layer, g, "correlation", 0.5),
                     phase_deg: ctx.f(layer, g, "phase", 0.0),
                     seed: ctx.f(layer, g, "seed", 0.0),
                 };
@@ -410,10 +410,10 @@ impl GradientRamp {
         let d = [end[0] - start[0], end[1] - start[1]];
         let len2 = (d[0] * d[0] + d[1] * d[1]).max(1e-9);
         let (hl, ha) = highlight;
-        let focal = (radial && hl.abs() > 1e-6).then(|| {
+        let focal = (radial && hl.abs() > 1e-8).then(|| {
             let r = len2.sqrt();
             let a = d[1].atan2(d[0]) + ha.to_radians();
-            let dist = r * (hl / 100.0).clamp(-0.99, 0.99);
+            let dist = r * hl.clamp(-0.99, 0.99);
             [start[0] + dist * a.cos(), start[1] + dist * a.sin()]
         });
         GradientRamp { radial, s: start, d, len2, focal }

@@ -21,7 +21,8 @@ fn t(s: f64) -> Tick {
 
 fn hex(h: &str) -> [f64; 4] {
     let c = kition_motion_color::Rgba::from_hex(h).unwrap_or(kition_motion_color::Rgba::WHITE);
-    [c.r as f64, c.g as f64, c.b as f64, 1.0]
+    // As saving and opening give it back: an 8-bit colour as its exact step.
+    kition_motion_color::kdm::stored64([c.r, c.g, c.b, 1.0])
 }
 
 /// Eased keyframes (Easy Ease on every key).
@@ -160,8 +161,8 @@ fn card(p: &mut Project, comp: &Comp, folder: ItemId, name: &str, a: &str, b: &s
     set(&mut l, "transform/position", Value::Vec3(pos));
     set(&mut l, "transform/rotationY", Value::Scalar(rot_y));
     set(&mut l, "materialOptions/castsShadows", Value::Enum(1));
-    set(&mut l, "materialOptions/specularIntensity", Value::Scalar(35.0));
-    set(&mut l, "materialOptions/specularShininess", Value::Scalar(40.0));
+    set(&mut l, "materialOptions/specularIntensity", Value::Scalar(0.35));
+    set(&mut l, "materialOptions/specularShininess", Value::Scalar(0.4));
     l
 }
 
@@ -189,13 +190,13 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
     set(&mut floor, "transform/position", Value::Vec3([960.0, 800.0, 500.0]));
     set(&mut floor, "transform/scale", Value::Vec3([4.0, 4.0, 1.0]));
     set(&mut floor, "transform/rotationX", Value::Scalar(90.0));
-    set(&mut floor, "materialOptions/specularIntensity", Value::Scalar(10.0));
+    set(&mut floor, "materialOptions/specularIntensity", Value::Scalar(0.1));
 
     // Cards at different depths and angles; the centre pair intersects.
     let left = card(p, &c, solids, "Card Blue", "#2E7BF0", "#7A4DFF", (520, 340), [520.0, 560.0, 120.0], 28.0);
     let right = card(p, &c, solids, "Card Coral", "#FF6A5C", "#FFB347", (520, 340), [1420.0, 560.0, 260.0], -32.0);
     let mut x1 = card(p, &c, solids, "Cross A", "#1FD1A5", "#2E7BF0", (460, 460), [960.0, 470.0, 520.0], 40.0);
-    set(&mut x1, "materialOptions/lightTransmission", Value::Scalar(30.0));
+    set(&mut x1, "materialOptions/lightTransmission", Value::Scalar(0.3));
     let x2 = card(p, &c, solids, "Cross B", "#F0E14A", "#FF6A5C", (460, 460), [960.0, 470.0, 520.0], -40.0);
     // Hero title in 3D space, gently turning.
     let mut title = text_layer(
@@ -216,7 +217,7 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
     set(&mut cam, "cameraOptions/zoom", Value::Scalar(zoom));
     set(&mut cam, "cameraOptions/dof", Value::Bool(true));
     set(&mut cam, "cameraOptions/aperture", Value::Scalar(40.0));
-    set(&mut cam, "cameraOptions/blurLevel", Value::Scalar(100.0));
+    set(&mut cam, "cameraOptions/blurLevel", Value::Scalar(1.0));
     set(&mut cam, "transform/poi", Value::Vec3([960.0, 560.0, 150.0]));
     anim(
         &mut cam,
@@ -233,15 +234,15 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
     let mut key = build::layer(p, &c, "Key Light", LayerSource::Light { kind: kition_motion_project::LightKind::Spot }, (1920, 1080), None);
     set(&mut key, "transform/position", Value::Vec3([500.0, -500.0, -700.0]));
     set(&mut key, "transform/poi", Value::Vec3([960.0, 600.0, 300.0]));
-    set(&mut key, "lightOptions/intensity", Value::Scalar(150.0));
+    set(&mut key, "lightOptions/intensity", Value::Scalar(1.5));
     set(&mut key, "lightOptions/color", Value::Color(hex("#FFE6C7")));
     set(&mut key, "lightOptions/coneAngle", Value::Scalar(110.0));
-    set(&mut key, "lightOptions/coneFeather", Value::Scalar(60.0));
+    set(&mut key, "lightOptions/coneFeather", Value::Scalar(0.6));
     set(&mut key, "lightOptions/castsShadows", Value::Bool(true));
-    set(&mut key, "lightOptions/shadowDarkness", Value::Scalar(70.0));
+    set(&mut key, "lightOptions/shadowDarkness", Value::Scalar(0.7));
     set(&mut key, "lightOptions/shadowDiffusion", Value::Scalar(12.0));
     let mut fill = build::layer(p, &c, "Fill Light", LayerSource::Light { kind: kition_motion_project::LightKind::Ambient }, (1920, 1080), None);
-    set(&mut fill, "lightOptions/intensity", Value::Scalar(35.0));
+    set(&mut fill, "lightOptions/intensity", Value::Scalar(0.35));
     set(&mut fill, "lightOptions/color", Value::Color(hex("#B9C8FF")));
 
     // 2D caption on top (2D layers break 3D groups, so it always draws over the 3D scene).
@@ -353,7 +354,7 @@ pub fn demo_project() -> Project {
                 x.value = Value::Scalar(6.0);
             }
             if let Some(x) = tr.get_mut("endOpacity") {
-                x.value = Value::Scalar(8.0);
+                x.value = Value::Scalar(0.08);
             }
         }
         let g = build::shape_group(&mut ids, "Ticks", vec![r, f, rep]);

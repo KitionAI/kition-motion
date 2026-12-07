@@ -3,7 +3,7 @@ use super::Row;
 pub(super) const ROWS: &[Row] = &[
     Row {
         command: "layer.timeStretch",
-        path: "percent/duration, hold in/out/current",
+        path: "stretch/duration, hold in/out/current",
         resolves: &["layers_p: ids before numeric indices/#n/names else selection, comp explicit else active"],
         reads: &["comp.frame_rate", "target.stretch/start_time/in_point/out_point", "duration-derived factor uses old visible span"],
         checks: &["new stretch magnitude >=0.01; no source or lock filtering"],

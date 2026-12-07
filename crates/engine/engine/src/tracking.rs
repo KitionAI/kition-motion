@@ -269,7 +269,7 @@ pub(crate) async fn run_work(w: Work, shared: &TrackShared) {
             .iter()
             .zip(&ref_a)
             .map(|(p, a)| {
-                (p.uid, trk::PointResult { center: p.spec.center, confidence: 100.0, rotation: 0.0, scale: 1.0, status: trk::Status::Tracked }, *a)
+                (p.uid, trk::PointResult { center: p.spec.center, confidence: 1.0, rotation: 0.0, scale: 1.0, status: trk::Status::Tracked }, *a)
             })
             .collect(),
     });

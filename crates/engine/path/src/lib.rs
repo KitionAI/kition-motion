@@ -142,7 +142,7 @@ pub fn ellipse(size: [f64; 2], pos: [f64; 2]) -> BezPath {
     to_kurbo(&ShapePath::ellipse(pos, size[0], size[1]))
 }
 
-/// Polystar: a star (`inner` radius used) or polygon, rotation in degrees, roundness in percent.
+/// Polystar: a star (`inner` radius used) or polygon, rotation in degrees, roundness a ratio (1 = 100 %).
 pub fn polystar(star: bool, points: f64, pos: [f64; 2], rotation: f64, inner: f64, outer: f64, inner_round: f64, outer_round: f64) -> BezPath {
     let n = points.max(3.0).round() as usize;
     let verts = if star { n * 2 } else { n };
@@ -160,7 +160,7 @@ pub fn polystar(star: bool, points: f64, pos: [f64; 2], rotation: f64, inner: f6
             return p;
         }
         // Tangent perpendicular to the radius, length proportional to the arc between vertices.
-        let len = r * step * 0.25 * round / 100.0 * 4.0 / 3.0 * 0.75;
+        let len = r * step * 0.25 * round * 4.0 / 3.0 * 0.75;
         let d = KVec2::new(-a.sin(), a.cos()) * len * sign;
         p + d
     };

@@ -235,11 +235,11 @@ Units:
 | An angle (a rotation, an orientation, a composition's shutter angle and phase, the global light's angle and altitude) | degrees |
 | Every colour (a composition's background, a footage item's matte colour, a mask's outline colour, a solid's colour, a text's fill and stroke, a property's colour value, a gradient's stops) | the shared `kdm.Color`: `{"rgb": "#RRGGBB"}` on the 8-bit grid, `{"rgbFloat": [r, g, b]}` otherwise (over-range in a 16 or 32 bpc project), `alpha` 0 … 1 when not opaque; expressions and scripts see `[r, g, b, a]` as fractions, 1 being nominal white |
 | A keyframe's ease influence, a gradient's stop positions and opacities, a mask feather point's tension, a render's resolution (its output scale) | a fraction 0 … 1, 1 being 100% |
-| An animatable property's value (opacity, scale, an effect's parameter) | the unit its definition declares (`ui`: `percent`, `angle`, `pixels`, a slider's range), the unit expressions read, presets keep and commands take: opacity 0 … 100, scale 100 = 100% |
+| An animatable property's value (opacity, scale, an effect's parameter) | the unit its definition declares (`ui`: `ratio`, `ratioSlider`, `angle`, `pixels`, a slider's range), the unit presets keep and commands take and answer: a ratio (opacity, scale, a light's intensity, a material's options, a star's roundness, a track point's confidence) is a fraction, 1 being 100% (opacity 0 … 1); expressions, scripts and the editor's fields show and take a ratio in percent |
 | A layer's time stretch (`stretch`) | a ratio: 1 = normal speed, 2 = half speed, negative for reversed; the Time Stretch dialog and scripts show it in percent |
 | A text document's horizontal and vertical scale (`hScale`, `vScale`) and `tsume` | a ratio, 1 being 100% (tsume 0 … 1); expressions and scripts read and write a Source Text style's in percent |
 | A text's tracking and manual kerning | thousandths of an em |
-| A tracker's confidence threshold (`threshold`) | a fraction 0 … 1, compared with each track point's Confidence property (percent) |
+| A tracker's confidence threshold (`threshold`) and a track point's Confidence | a fraction 0 … 1 |
 | An Output Module's quality and a codec's constant-quality setting | the encoders' scale 1 … 100 |
 | A bitrate | kilobits per second |
 | A sample rate | hertz |

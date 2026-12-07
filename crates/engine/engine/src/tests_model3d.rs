@@ -112,12 +112,12 @@ fn primitives_commands() {
     let r = s
         .execute(
             "layer.newPrimitive",
-            json!({"kind": "sphere", "radius": 80, "segments": 12, "baseColor": {"rgb": "#FF0000"}, "metallic": 100, "castsShadows": "on"}),
+            json!({"kind": "sphere", "radius": 80, "segments": 12, "baseColor": {"rgb": "#FF0000"}, "metallic": 1, "castsShadows": "on"}),
         )
         .unwrap();
     let l = layer(&s, r["layer"].as_u64().unwrap());
     assert_eq!(l.props.prop("geometryOptions/radius").unwrap().value.as_f64(), 80.0);
-    assert_eq!(l.props.prop("materialOptions/metallic").unwrap().value.as_f64(), 100.0);
+    assert_eq!(l.props.prop("materialOptions/metallic").unwrap().value.as_f64(), 1.0);
     assert_eq!(l.props.prop("materialOptions/castsShadows").unwrap().value, KV::Enum(1));
     assert!(s.execute("layer.newPrimitive", json!({"kind": "teapot"})).is_err());
     let n = s.active_comp().unwrap().layers.len();
@@ -176,16 +176,16 @@ fn material_commands_and_serde() {
     let mut s = session();
     let a = s.execute("layer.newPrimitive", json!({"kind": "cube"})).unwrap()["layer"].as_u64().unwrap();
     let b = s.execute("layer.newPrimitive", json!({"kind": "torus"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("material.set", json!({"layers": [a], "baseColor": {"rgb": "#3366ff"}, "roughness": 20, "acceptsLights": false})).unwrap();
-    assert_eq!(layer(&s, a).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 20.0);
+    s.execute("material.set", json!({"layers": [a], "baseColor": {"rgb": "#3366ff"}, "roughness": 0.2, "acceptsLights": false})).unwrap();
+    assert_eq!(layer(&s, a).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 0.2);
     assert!(s.execute("material.set", json!({"layers": [a], "castsShadows": "sometimes"})).is_err());
     s.execute("material.duplicateAssign", json!({"layers": [a, b]})).unwrap();
-    assert_eq!(layer(&s, b).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 20.0);
+    assert_eq!(layer(&s, b).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 0.2);
     assert_eq!(layer(&s, b).props.prop("materialOptions/acceptsLights").unwrap().value, KV::Bool(false));
     s.execute("material.reset", json!({"layers": [a]})).unwrap();
-    assert_eq!(layer(&s, a).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 50.0);
+    assert_eq!(layer(&s, a).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 0.5);
     s.undo();
-    assert_eq!(layer(&s, a).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 20.0);
+    assert_eq!(layer(&s, a).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 0.2);
     assert!(s.execute("material.revealSource", json!({"layer": a})).is_err());
     // The project (model and primitive sources, environment flag) round-trips through JSON.
     let r = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap();

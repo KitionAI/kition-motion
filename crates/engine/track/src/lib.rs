@@ -155,7 +155,7 @@ pub enum Status {
 pub struct PointResult {
     /// Feature centre (layer pixels).
     pub center: [f64; 2],
-    /// Match confidence, 0–100 %.
+    /// Match confidence, a ratio 0 to 1.
     pub confidence: f64,
     /// Feature rotation (degrees) and scale (1 = start) relative to the start frame (when
     /// `track_shape` is on).
@@ -460,9 +460,9 @@ impl PointState {
         if coarse > conf + 0.02 {
             (c, a, conf) = (c0, shape, coarse);
         }
-        let confidence = (conf.max(0.0) * 100.0).min(100.0);
+        let confidence = conf.max(0.0).min(1.0);
         let found = crop.level_to_image(c, 0);
-        let low = confidence < opts.threshold * 100.0;
+        let low = confidence < opts.threshold;
         let mut status = Status::Tracked;
         if low {
             match opts.action {

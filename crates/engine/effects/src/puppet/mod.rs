@@ -130,11 +130,11 @@ pub fn pin_group(ids: &mut Ids, name: &str, kind: PinKind, rest: [f64; 2]) -> Pr
     }
     match kind {
         PinKind::Advanced | PinKind::Bend => {
-            g.children.push(ids.prop("scale", "Scale", Value::Scalar(100.0)).with_ui(ParamUi::Percent).into());
+            g.children.push(ids.prop("scale", "Scale", Value::Scalar(1.0)).with_ui(ParamUi::Ratio).into());
             g.children.push(ids.prop("rotation", "Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle).into());
         }
         PinKind::Starch => {
-            g.children.push(ids.prop("amount", "Amount", Value::Scalar(50.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)).into());
+            g.children.push(ids.prop("amount", "Amount", Value::Scalar(0.5)).with_ui(kition_motion_project::build::ratio_slider(1)).into());
             g.children.push(ids.prop("extent", "Extent", Value::Scalar(15.0)).with_ui(ParamUi::Pixels).into());
         }
         PinKind::Overlap => {
@@ -218,9 +218,9 @@ pub fn parse(params: &Params) -> Vec<MeshParams> {
                     uid: fd(params, &q("@uid"), 0.0) as u64,
                     rest,
                     position: params.get(&q("position")).map(Value::as_vec2).unwrap_or(rest),
-                    scale: fd(params, &q("scale"), 100.0) / 100.0,
+                    scale: fd(params, &q("scale"), 1.0),
                     rotation: fd(params, &q("rotation"), 0.0),
-                    amount: fd(params, &q("amount"), 50.0),
+                    amount: fd(params, &q("amount"), 0.5),
                     extent: fd(params, &q("extent"), 15.0),
                     in_front: fd(params, &q("in_front"), 50.0),
                 });
@@ -309,7 +309,7 @@ pub fn starch_weights(mesh: &Mesh, pins: &[Pin]) -> Vec<f64> {
                 let d = ((c[0] - p.rest[0]).powi(2) + (c[1] - p.rest[1]).powi(2)).sqrt();
                 let ext = p.extent.max(0.0) + 1e-9;
                 let f = (1.0 - d / (ext * 2.0)).clamp(0.0, 1.0);
-                w += f * p.amount.max(0.0) * 2.0;
+                w += f * p.amount.max(0.0) * 200.0;
             }
             w
         })

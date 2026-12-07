@@ -59,7 +59,7 @@ async fn a_light_kind_change_holds_the_frame_size_but_a_setting_does_not() {
     let light = made[0]["layer"].as_u64().unwrap();
     refuses_and_applies(&bytes, ("width", json!(640)), red(), json!([{"command":"layer.lightSettings","params":{"layer":light,"kind":"point"}}]))
         .await;
-    let setting = stale(&bytes, "width", json!(640), json!([{"command":"layer.lightSettings","params":{"layer":light,"intensity":80}}])).await;
+    let setting = stale(&bytes, "width", json!(640), json!([{"command":"layer.lightSettings","params":{"layer":light,"intensity":0.8}}])).await;
     assert!(setting.is_ok(), "{setting:?}");
 }
 

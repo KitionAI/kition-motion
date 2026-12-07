@@ -494,6 +494,15 @@ impl Rng {
     }
 }
 
+/// A property of `paths`, a time and a value for it: Opacity a ratio 0 to 0.99 (in hundredths),
+/// Rotation 0 to 99 degrees.
+fn random_value(rng: &mut Rng, paths: &[&'static str; 2]) -> (&'static str, f64, serde_json::Value) {
+    let path = paths[rng.below(2) as usize];
+    let time = rng.below(30) as f64 / 10.0;
+    let value = rng.below(100);
+    (path, time, if path == "transform/opacity" { json!(value as f64 / 100.0) } else { json!(value) })
+}
+
 fn random_command(s: &mut Session, rng: &mut Rng) -> String {
     let Some(comp) = s.active_comp() else { return "no comp".into() };
     let ids: Vec<u64> = comp.layers.iter().map(|l| l.id.0).collect();
@@ -501,17 +510,17 @@ fn random_command(s: &mut Session, rng: &mut Rng) -> String {
     let paths = ["transform/opacity", "transform/rotation"];
     let (id, params) = match rng.below(12) {
         0 | 1 => match pick(rng) {
-            Some(l) => (
-                "prop.addKey",
-                json!({"layer": l, "path": paths[rng.below(2) as usize], "time": {"seconds": rng.below(30) as f64 / 10.0}, "value": rng.below(100)}),
-            ),
+            Some(l) => {
+                let (path, time, value) = random_value(rng, &paths);
+                ("prop.addKey", json!({"layer": l, "path": path, "time": {"seconds": time}, "value": value}))
+            }
             None => return "no layer".into(),
         },
         2 | 3 => match pick(rng) {
-            Some(l) => (
-                "prop.set",
-                json!({"layer": l, "path": paths[rng.below(2) as usize], "time": {"seconds": rng.below(30) as f64 / 10.0}, "value": rng.below(100)}),
-            ),
+            Some(l) => {
+                let (path, time, value) = random_value(rng, &paths);
+                ("prop.set", json!({"layer": l, "path": path, "time": {"seconds": time}, "value": value}))
+            }
             None => return "no layer".into(),
         },
         4 => match pick(rng) {

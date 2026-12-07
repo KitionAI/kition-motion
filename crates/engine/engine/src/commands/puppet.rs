@@ -669,7 +669,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Puppet Pin",
             [],
             None,
-            "{layer?, pin: uid | name, position?, scale? (%), rotation? (°), amount? (%), extent? (px), inFront?, time? | frame?, merge?}",
+            "{layer?, pin: uid | name, position?, scale? (ratio, 1 = 100%), rotation? (°), amount? (ratio 0-1), extent? (px), inFront?, time? | frame?, merge?}",
             has_comp,
             set_pin
         ),

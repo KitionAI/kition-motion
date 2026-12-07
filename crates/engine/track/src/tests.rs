@@ -111,7 +111,7 @@ fn recovers_translation_path_subpixel() {
         let r = tr.step(&Frame::new(&img))[0];
         let e = dist(r.center, path(f).c);
         worst = worst.max(e);
-        assert!(r.confidence > 90.0, "frame {f}: confidence {}", r.confidence);
+        assert!(r.confidence > 0.9, "frame {f}: confidence {}", r.confidence);
         assert_eq!(r.status, Status::Tracked);
     }
     eprintln!("worst error {worst:.4} px");
@@ -182,8 +182,8 @@ fn confidence_drops_on_occlusion_and_actions() {
             .collect::<Vec<_>>()
     };
     let r = run(ConfidenceAction::Continue);
-    assert!(r[3].confidence > 95.0, "{}", r[3].confidence);
-    assert!(r[4].confidence < 70.0, "occluded frame confidence {}", r[4].confidence);
+    assert!(r[3].confidence > 0.95, "{}", r[3].confidence);
+    assert!(r[4].confidence < 0.7, "occluded frame confidence {}", r[4].confidence);
     let r = run(ConfidenceAction::Extrapolate);
     assert_eq!(r[4].status, Status::Extrapolated);
     assert!(dist(r[4].center, pose(5).c) < 0.5, "extrapolated {:?}", r[4].center);
@@ -263,7 +263,7 @@ fn featureless_regions_stay_put() {
         for _ in 0..10 {
             let r = tr.step(&Frame::new(&flat))[0];
             assert!(dist(r.center, [100.0, 80.0]) < 1e-9, "{action:?}: drifted to {:?}", r.center);
-            assert!(r.confidence < 1.0);
+            assert!(r.confidence < 0.01);
         }
     }
 }

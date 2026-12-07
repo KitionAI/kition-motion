@@ -188,7 +188,7 @@ fn track_motion_analyze_apply_transform_undo_redo() {
     for f in 0..25 {
         let t = frame_time(f);
         worst = worst.max(dist(fc.value_at(t).as_vec2(), translate_pose(f).0));
-        assert!(conf.value_at(t).as_f64() > 90.0);
+        assert!(conf.value_at(t).as_f64() > 0.9);
     }
     assert!(worst < 0.25, "worst {worst}");
     // CTI moved to the last analysed frame.
