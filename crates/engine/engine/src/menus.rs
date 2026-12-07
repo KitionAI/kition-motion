@@ -537,7 +537,7 @@ pub const TREE: &str = r#"
     Disk... | app.settings {"page":"disk"}
     Memory & CPU... | app.settings {"page":"memory"}
     Video... | app.settings {"page":"video"}
-    3D... | app.settings {"page":"3d"}
+    3D... | app.settings {"page":"threeD"}
     Scripting & Expressions... | app.settings {"page":"scripting"}
   ---
   Hide Kition Motion | app.hide
@@ -717,7 +717,7 @@ Edit
     [!mac] Disk... | app.settings {"page":"disk"}
     [!mac] Memory & CPU... | app.settings {"page":"memory"}
     [!mac] Video... | app.settings {"page":"video"}
-    [!mac] 3D... | app.settings {"page":"3d"}
+    [!mac] 3D... | app.settings {"page":"threeD"}
     [!mac] Scripting & Expressions... | app.settings {"page":"scripting"}
 Composition
   New Composition... | comp.new
@@ -1119,7 +1119,7 @@ View
     Legacy Macintosh RGB (Gamma 1.8) | view.simulateOutput {"profile":"mac18"}
     Internet Standard RGB (sRGB) | view.simulateOutput {"profile":"srgb"}
     UHDTV (Rec. 2020) | view.simulateOutput {"profile":"rec2020"}
-    Display P3 | view.simulateOutput {"profile":"p3"}
+    Display P3 | view.simulateOutput {"profile":"displayP3"}
     Linear (1.0 Gamma) | view.simulateOutput {"profile":"linear"}
     ---
     My Custom RGB... | view.customRgb

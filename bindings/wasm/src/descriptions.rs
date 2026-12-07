@@ -53,7 +53,7 @@ pub fn description(id: &str) -> &'static str {
         "app.keyboardShortcuts" => "Editor window only: opens the keyboard shortcut editor. Headless sessions accept it and change nothing.",
         "app.quit" => "Editor window only: quits the application. Headless sessions accept it and change nothing; the host closes documents.",
         "app.settings" => {
-            "Editor window only: opens Settings at `page` (general, previews, import, export, audio, disk, memory, 3d, scripting…). Headless sessions accept it and change nothing."
+            "Editor window only: opens Settings at `page` (general, previews, import, export, audio, disk, memory, threeD, scripting…; the ids prefs.pages lists). Headless sessions accept it and change nothing."
         }
         "app.showAll" => "Editor window only: shows all hidden applications (macOS). Headless sessions accept it and change nothing.",
         "app.templates" => {

@@ -661,7 +661,7 @@ fn file_menu_project_ops() {
     s.execute("file.importSolid", json!({"name": "Grey"})).unwrap();
     s.state.project_selection = vec![kition_motion_project::ItemId(p1)];
     let r = s.execute("comp.newFromSelection", json!({})).unwrap();
-    let nc = kition_motion_project::ItemId(r["comps"][0].as_u64().unwrap());
+    let nc = kition_motion_project::ItemId(r["ids"][0].as_u64().unwrap());
     assert_eq!((s.project.comp(nc).unwrap().width, s.project.comp(nc).unwrap().layers.len()), (320, 1));
     // Missing footage = the placeholders.
     let miss = s.execute("file.findMissing", json!({"what": "footage"})).unwrap();
@@ -1010,7 +1010,7 @@ fn new_comp_from_selection_is_one_undo_step_with_the_dialog_options() {
     // Multiple compositions (the default): one per item, its size and pixel aspect; one undo step.
     let steps = s.history.undo.len();
     let r = s.execute("comp.newFromSelection", json!({"duration": {"seconds": 4}})).unwrap();
-    let comps: Vec<u64> = r["comps"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
+    let comps: Vec<u64> = r["ids"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
     assert_eq!(comps.len(), 2);
     let cb = s.project.comp(kition_motion_project::ItemId(comps[1])).unwrap();
     assert_eq!((cb.width, cb.pixel_aspect, cb.duration.seconds()), (300, 2.0, 4.0));
@@ -1025,7 +1025,7 @@ fn new_comp_from_selection_is_one_undo_step_with_the_dialog_options() {
             json!({"single": true, "dimensionsFrom": 1, "duration": {"seconds": 3}, "sequence": true, "overlap": true, "overlapDuration": {"seconds": 1}, "addToRenderQueue": true}),
         )
         .unwrap();
-    let c = s.project.comp(kition_motion_project::ItemId(r["comps"][0].as_u64().unwrap())).unwrap();
+    let c = s.project.comp(kition_motion_project::ItemId(r["ids"][0].as_u64().unwrap())).unwrap();
     assert_eq!((c.width, c.pixel_aspect, c.duration.seconds()), (300, 2.0, 5.0));
     let names: Vec<&str> = c.layers.iter().map(|l| l.name.as_str()).collect();
     assert_eq!(names, ["a.png", "b.png"], "first selected on top");
@@ -1144,7 +1144,7 @@ fn new_comp_from_selection_survives_hostile_sequence_numbers() {
                 json!({"single": true, "sequence": true, "overlap": true, "overlapDuration": overlap, "duration": {"seconds": 2}}),
             )
             .unwrap();
-        let c = s.project.comp(kition_motion_project::ItemId(r["comps"][0].as_u64().unwrap())).unwrap();
+        let c = s.project.comp(kition_motion_project::ItemId(r["ids"][0].as_u64().unwrap())).unwrap();
         assert!(c.duration.seconds() <= 6.0 && c.duration > kition_motion_time::Tick::ZERO, "{overlap}: {}", c.duration.seconds());
     }
     // An overlap beyond the time range (±2^53 ticks) is refused, not clamped.

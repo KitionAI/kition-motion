@@ -123,11 +123,21 @@ fn the_sequence_option_off_imports_stills() {
 fn a_folder_imports_its_files_with_runs_as_sequences() {
     let dir = folder(&["a_01.png", "a_02.png", "b.png", "readme.txt"]);
     let mut s = session();
-    let r = s.execute("file.import", json!({"path": [dir], "background": true})).unwrap();
-    s.execute("job.wait", json!({})).unwrap();
+    let r = s.execute("file.import", json!({"path": [dir.clone()], "background": true})).unwrap();
+    let finished = s.execute("job.wait", json!({})).unwrap();
     assert!(r["job"].is_u64() || r["job"].is_string(), "{r}");
     let names: Vec<String> = s.project.items.values().map(|i| i.name.clone()).collect();
     assert_eq!(names, ["a_[01-02].png", "b.png"], "the text file is skipped");
+    // The finished job's result names the new items by id, as a direct import answers.
+    let job = finished["finished"].as_array().unwrap().iter().find(|j| j["id"] == r["job"]).expect("the import's job record");
+    assert_eq!(job["status"], "done", "{job}");
+    let ids: Vec<u64> = s.project.items.keys().map(|i| i.0).collect();
+    assert_eq!(job["result"]["ids"], json!(ids), "{job}");
+    // Import ▸ Multiple Files answers the same way.
+    let mut s = session();
+    let r = s.execute("file.importMultiple", json!({"paths": [dir]})).unwrap();
+    let ids: Vec<u64> = s.project.items.keys().map(|i| i.0).collect();
+    assert_eq!(r["ids"], json!(ids), "{r}");
 }
 
 #[test]

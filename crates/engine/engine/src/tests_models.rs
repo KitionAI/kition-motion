@@ -57,7 +57,8 @@ fn models_are_listed_chosen_and_verified() {
         assert!(crate::prefs::pages().iter().any(|p| p.id == prefix));
     }
     assert!(s.models.face().is_none());
-    assert_eq!(crate::prefs::page_id("Face Tracking"), Some("face"));
+    assert_eq!(crate::prefs::page_id("face"), Some("face"));
+    assert_eq!(crate::prefs::page_id("Face Tracking"), None, "a page's label is not its id");
     // With the real weights (KITION_MOTION_MOBILESAM=path/to/mobile_sam.pt): install, load, use.
     if let Ok(path) = std::env::var("KITION_MOTION_MOBILESAM") {
         s.execute_checked("roto.model.install", json!({"path": path})).unwrap();

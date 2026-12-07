@@ -88,7 +88,7 @@ fn act(root: &Path) {
     let _ = run(&mut kit, "help.enableLogging", json!({}));
     let _ = run(&mut kit, "help.revealLogFile", json!({}));
     // Scripts, once the agent lets them write files: nothing by path.
-    let gate = run(&mut kit, "prefs.set", json!({ "key": "scripting.allowScriptsWriteFiles", "value": "true" }));
+    let gate = run(&mut kit, "prefs.set", json!({ "key": "scripting.allowScriptsWriteFiles", "value": true }));
     assert!(gate.is_ok(), "{gate:?}");
     let _ = run(&mut kit, "script.run", json!({ "code": "new Folder('Script Folder').create()" }));
     let made = outside.join("made by a script").to_string_lossy().into_owned();

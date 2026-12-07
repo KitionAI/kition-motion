@@ -77,7 +77,7 @@ fn display_color_management_and_simulation() {
     assert!(DisplayColor::of(&s).is_none());
     assert_eq!(crate::menus::checked(&s, "view.displayColorManagement", &json!({})), Some(true));
     // A Display P3 monitor: pure sRGB red becomes less saturated P3 numbers.
-    s.execute("prefs.set", json!({"key": "previews.displayProfile", "value": "p3"})).unwrap();
+    s.execute("prefs.set", json!({"key": "previews.displayProfile", "value": "displayP3"})).unwrap();
     let mut p = px(255, 0, 0);
     DisplayColor::of(&s).unwrap().apply(&mut p);
     assert!((p[0][0] as i32 - 234).abs() <= 2 && (p[0][1] as i32 - 51).abs() <= 3 && (p[0][2] as i32 - 35).abs() <= 3, "{p:?}");
@@ -116,8 +116,8 @@ fn display_color_management_and_simulation() {
     DisplayColor::of(&s).unwrap().apply(&mut m);
     assert!(m[0][0] < 120, "gamma 1.8 numbers on an sRGB display look darker: {m:?}");
     // Custom… uses (and sets) the custom profile.
-    let r = s.execute("view.simulateOutput", json!({"profile": "custom", "space": "p3", "preserveRgb": false})).unwrap();
-    assert_eq!(r["profile"], "p3");
+    let r = s.execute("view.simulateOutput", json!({"profile": "custom", "space": "displayP3", "preserveRgb": false})).unwrap();
+    assert_eq!(r["profile"], "displayP3");
     assert_eq!(s.state.viewer.custom_simulation, Simulation { profile: SimProfile::P3, preserve_rgb: false });
     assert_eq!(crate::menus::checked(&s, "view.simulateOutput", &json!({"profile": "custom"})), Some(true));
     s.execute("view.simulateOutput", json!({"profile": "none"})).unwrap();
@@ -143,7 +143,7 @@ fn color_engine_aces_working_spaces_and_hdr() {
     assert_eq!((st.color_engine, st.working_space, st.hdr), (ColorEngine::Ocio, Some(ColorSpace::AcesCg), HdrMode::ToneMap));
     assert!(s.execute("file.projectSettings", json!({"workingSpace": "rec709"})).is_err(), "not in the OCIO config");
     s.execute("file.projectSettings", json!({"workingSpace": "aces2065"})).unwrap();
-    assert!(s.execute("file.projectSettings", json!({"workingSpace": "rec2100pq"})).is_err(), "not a working space");
+    assert!(s.execute("file.projectSettings", json!({"workingSpace": "rec2100Pq"})).is_err(), "not a working space");
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.settings.working_space, Some(ColorSpace::AcesCg));
     s.execute("edit.undo", json!({})).unwrap();
@@ -165,10 +165,10 @@ fn color_engine_aces_working_spaces_and_hdr() {
     let comp = s.render(cid, Tick::ZERO, RenderOpts::default()).data[0];
     assert!(comp[0] > 0.9 && comp[0] < 1.0, "companded: {comp:?}");
     // Rec. 2100 PQ output: HDR, no tone mapping: over-range white encodes above SDR white's 0.58.
-    s.execute("file.projectSettings", json!({"outputSpace": "rec2100pq", "hdr": "toneMap"})).unwrap();
+    s.execute("file.projectSettings", json!({"outputSpace": "rec2100Pq", "hdr": "toneMap"})).unwrap();
     let pq = s.render(cid, Tick::ZERO, RenderOpts::default()).data[0];
     assert!(pq[0] > 0.6 && pq[0] < 0.8, "PQ: {pq:?}");
-    s.execute("file.projectSettings", json!({"outputSpace": "rec2100hlg"})).unwrap();
+    s.execute("file.projectSettings", json!({"outputSpace": "rec2100Hlg"})).unwrap();
     let hlg = s.render(cid, Tick::ZERO, RenderOpts::default()).data[0];
     assert!(hlg[0] > 0.85, "HLG: {hlg:?}");
     assert!(s.execute("file.projectSettings", json!({"hdr": "glow"})).is_err());
@@ -187,7 +187,7 @@ fn color_engine_aces_working_spaces_and_hdr() {
 fn aces_working_space_matches_the_ocio_config() {
     // ACEScg in the colour module and in the OCIO effects' built-in config agree.
     let mut s = session();
-    s.execute("file.projectSettings", json!({"workingSpace": "acescg"})).unwrap();
+    s.execute("file.projectSettings", json!({"workingSpace": "acesCg"})).unwrap();
     red_solid(&mut s, "#808080");
     let cid = s.active_comp_id().unwrap();
     // Authored ACEScg values (0.5 linear AP1 grey) → sRGB display.

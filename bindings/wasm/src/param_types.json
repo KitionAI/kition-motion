@@ -11,7 +11,7 @@
  },
  "app.settings": {
   "page": {
-   "description": "general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|3d|scripting",
+   "description": "general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|threeD|scripting|roto|face",
    "type": "string"
   }
  },
@@ -4735,7 +4735,7 @@
  },
  "prefs.open": {
   "page": {
-   "description": "general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|3d|scripting",
+   "description": "general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|threeD|scripting|roto|face",
    "type": "string"
   }
  },

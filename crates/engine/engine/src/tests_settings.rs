@@ -61,7 +61,7 @@ fn prefs_old_layout_is_not_read_and_unknown_keys_are_kept() {
     assert_eq!(p.appearance, d.appearance, "the flat `theme` is not read");
     assert_eq!(p.labels, d.labels, "the flat `labelNames` is not read");
     assert_eq!(p.labels.len(), 16);
-    // A bad value falls back to that page's defaults; other pages survive.
+    // A bad value falls back to its default; the other values of its page survive.
     assert_eq!(p.memory.layer_cache_mb, 1024);
     // Unknown keys (a newer version's) are kept and written back.
     let again: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
@@ -73,6 +73,21 @@ fn prefs_old_layout_is_not_read_and_unknown_keys_are_kept() {
     assert_eq!(Prefs::from_json("not json"), Prefs::default());
 }
 
+/// A settings file is read leniently: a value in the wrong form (a boolean or a number written as
+/// text) takes its default, and the other values of its page are kept.
+#[test]
+fn a_bad_value_in_the_settings_file_takes_its_default_alone() {
+    let p = Prefs::from_json(
+        r#"{"version": 2, "general": {"showToolTips": "false", "undoLevels": "50", "recentItems": 4}, "memory": {"layerCacheMb": 2048, "mediaCacheMb": "on"}}"#,
+    );
+    let d = Prefs::default();
+    assert_eq!(p.general.show_tool_tips, d.general.show_tool_tips);
+    assert_eq!(p.general.undo_levels, d.general.undo_levels);
+    assert_eq!(p.general.recent_items, 4);
+    assert_eq!(p.memory.layer_cache_mb, 2048);
+    assert_eq!(p.memory.media_cache_mb, d.memory.media_cache_mb);
+}
+
 #[test]
 fn prefs_set_validates_keys_types_and_ranges() {
     let mut p = Prefs::default();
@@ -80,8 +95,21 @@ fn prefs_set_validates_keys_types_and_ranges() {
     assert!(p.set("general.showToolTips", json!([1])).is_err());
     p.set("general.undoLevels", json!(500)).unwrap();
     assert_eq!(p.general.undo_levels, 99);
-    p.set("general.undoLevels", json!("7")).unwrap();
+    // A number written as text is refused with the way to write it, and changes nothing.
+    let e = p.set("general.undoLevels", json!("7")).unwrap_err();
+    assert!(e.contains("`general.undoLevels`") && e.contains("write 7"), "{e}");
+    assert_eq!(p.general.undo_levels, 99);
+    p.set("general.undoLevels", json!(7)).unwrap();
     assert_eq!(p.general.undo_levels, 7);
+    // So is a boolean written as text, or as a number.
+    for v in [json!("true"), json!("on"), json!(1)] {
+        let e = p.set("general.showToolTips", v.clone()).unwrap_err();
+        assert!(e.contains("true or false"), "{v}: {e}");
+    }
+    assert!(p.general.show_tool_tips);
+    // A whole number where the setting counts; a text in quotes.
+    assert!(p.set("general.undoLevels", json!(7.5)).is_err());
+    assert!(p.set("labels.2.name", json!(5)).is_err());
     assert!(p.set("labels.0.color", json!("zzz")).is_err());
     assert_eq!(p.labels[0].color, Prefs::default().labels[0].color);
     p.reset(Some("general")).unwrap();
@@ -95,7 +123,8 @@ fn prefs_set_validates_keys_types_and_ranges() {
 fn ui_scale_is_a_percentage_from_75_to_200() {
     let mut p = Prefs::default();
     assert_eq!(p.appearance.ui_scale, 100);
-    p.set("appearance.uiScale", json!("150")).unwrap();
+    assert!(p.set("appearance.uiScale", json!("150")).is_err(), "a number, not a text");
+    p.set("appearance.uiScale", json!(150)).unwrap();
     assert_eq!(p.appearance.ui_scale, 150);
     assert_eq!(p.get("appearance.uiScale"), Some(json!(150)));
     p.set("appearance.uiScale", json!(500)).unwrap();
@@ -107,6 +136,10 @@ fn ui_scale_is_a_percentage_from_75_to_200() {
         matches!(i, crate::prefs::Item::Setting { key: "appearance.uiScale", kind: crate::prefs::Kind::Choice(c), live: true, .. } if c.contains(&("200%", "200")))
     });
     assert!(listed, "Settings ▸ Appearance offers it");
+    // prefs.pages lists the choices as the numbers prefs.set takes.
+    let pages = crate::prefs::pages_json();
+    let row = pages.as_array().unwrap().iter().flat_map(|pg| pg["items"].as_array().unwrap()).find(|i| i["key"] == "appearance.uiScale").unwrap();
+    assert!(row["options"].as_array().unwrap().iter().any(|o| o["value"] == json!(200)), "{row}");
     // Settings files without it get the default.
     assert_eq!(Prefs::from_json(r#"{"version": 2, "appearance": {"lightTheme": "light"}}"#).appearance.ui_scale, 100);
 }
@@ -221,7 +254,11 @@ fn prefs_commands_get_set_reset_and_persist() {
     s2.execute("prefs.reset", json!({"page": "project"})).unwrap();
     assert_eq!(s2.prefs.auto_save.max_versions, 5);
     assert!(s2.execute("prefs.pages", json!({})).unwrap().as_array().unwrap().len() >= 17);
-    s2.execute("prefs.open", json!({"page": "Auto-Save"})).unwrap();
+    // A page is named by its id only, not by a label.
+    let e = s2.execute("prefs.open", json!({"page": "Auto-Save"})).unwrap_err().to_string();
+    assert!(e.contains("unknown settings page `Auto-Save`") && e.contains("project"), "{e}");
+    assert!(s2.execute("prefs.reset", json!({"page": "autoSave"})).is_err());
+    s2.execute("prefs.open", json!({"page": "project"})).unwrap();
     assert!(
         s2.drain_events()
             .iter()

@@ -1738,7 +1738,7 @@ Project.prototype = {
   get linearizeWorkingSpace() { return this.__info().linearizeWorkingSpace; },
   set linearizeWorkingSpace(v) { __call("file.projectSettings", { linearize: !!v }); },
   get workingSpace() { return this.__info().workingSpace; },
-  set workingSpace(v) { __call("file.projectSettings", { workingSpace: String(v) || "none" }); },
+  set workingSpace(v) { __call("file.projectSettings", { workingSpace: v ? String(v) : null }); },
   get workingGamma() { return this.__info().workingGamma; },
   set workingGamma(v) { __call("file.projectSettings", { workingGamma: __num(v) }); },
   get timeDisplayType() { return this.__info().timeDisplayFrames ? TimeDisplayType.FRAMES : TimeDisplayType.TIMECODE; },

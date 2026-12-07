@@ -81,7 +81,7 @@ fn project(s: &Session) -> J {
         "bitsPerChannel": p.settings.bit_depth.bits(),
         "linearBlending": p.settings.blend_linear,
         "linearizeWorkingSpace": p.settings.linearize,
-        "workingSpace": p.settings.working_space.map(|w| format!("{w:?}")).unwrap_or_default(),
+        "workingSpace": p.settings.working_space.map(|w| w.id()).unwrap_or_default(),
         "workingGamma": if p.settings.working_gamma_24() { 2.4 } else { 2.2 },
         "timeDisplayFrames": p.settings.time_display == kition_motion_project::TimeDisplayStyle::Frames,
         "renderQueue": p.render_queue.len(),

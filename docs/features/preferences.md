@@ -8,11 +8,12 @@ below, which Kition's agent reaches through `bindings/headless`.
 ## Settings
 
 The model is `kition_motion_engine::prefs::Prefs`: serde, versioned (`version`), addressed by dotted
-keys (`general.undoLevels`, `autoSave.intervalMinutes`, `labels.3.name`) and grouped into After
-Effects 2026's pages (General, Startup & Repair, Project, Composition, Previews, Appearance, Grids
-& Guides, Labels, Type, Import, Export, Audio, Disk, Memory & CPU, Video, 3D, Scripting &
-Expressions). Older page names still name the right page (`prefs.open {"page": "Auto-Save"}` is
-Project, `Media & Disk Cache` is Disk, `Memory & Performance` is Memory & CPU).
+keys (`general.undoLevels`, `autoSave.intervalMinutes`, `labels.3.name`) and grouped into pages
+(General, Startup & Repair, Project, Composition, Previews, Appearance, Grids & Guides, Labels,
+Type, Import, Export, Audio, Disk, Memory & CPU, Video, 3D, Scripting & Expressions, Rotoscope Brush,
+Face Tracking). A page is named by its id, the word `prefs.pages` lists (`general`, `project`,
+`threeD`, `face`…); its title is not a name (`prefs.open {"page": "Auto-Save"}` is refused with the
+ids there are). The Project page holds the `project` and `autoSave` settings.
 
 The engine stores settings as `prefs.json` through the session's `ConfigStore` when the session has
 one; loading keeps unknown keys (from newer versions) and falls back to defaults for values that

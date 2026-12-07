@@ -51,6 +51,10 @@ pub const DARK_THEMES: &[(&str, &str)] = &[("Dark", "dark"), ("Darker", "darker"
 /// The light family of themes: (label, `appearance.lightTheme` value).
 pub const LIGHT_THEMES: &[(&str, &str)] = &[("Light", "light")];
 
+/// Settings ▸ Previews ▸ Display Color Space: (label, `previews.displayProfile` value), the
+/// colour spaces' words.
+pub const DISPLAY_PROFILES: &[(&str, &str)] = &[("sRGB", "srgb"), ("Display P3", "displayP3")];
+
 /// The settings whose value must be one of their choices.
 fn choices(key: &str) -> Option<&'static [(&'static str, &'static str)]> {
     match key {
@@ -59,6 +63,7 @@ fn choices(key: &str) -> Option<&'static [(&'static str, &'static str)]> {
         "appearance.appearanceMode" => Some(APPEARANCE_MODES),
         "appearance.darkTheme" => Some(DARK_THEMES),
         "appearance.lightTheme" => Some(LIGHT_THEMES),
+        "previews.displayProfile" => Some(DISPLAY_PROFILES),
         _ => None,
     }
 }
@@ -475,18 +480,11 @@ impl Prefs {
         drop_bad_colors(&mut v);
         let mut p: Prefs = match serde_json::from_value(v.clone()) {
             Ok(p) => p,
-            // One bad value shouldn't lose everything: take each page that parses.
+            // One bad value shouldn't lose everything: take each value that parses; a bad one
+            // (a boolean or a number written as text, a wrong type) keeps its default.
             Err(_) => {
                 let mut base = serde_json::to_value(Prefs::default()).unwrap_or_default();
-                if let (Some(b), Some(o)) = (base.as_object_mut(), v.as_object()) {
-                    for (k, x) in o {
-                        let mut trial = b.clone();
-                        trial.insert(k.clone(), x.clone());
-                        if serde_json::from_value::<Prefs>(Value::Object(trial)).is_ok() {
-                            b.insert(k.clone(), x.clone());
-                        }
-                    }
-                }
+                take_valid(&mut base, &mut vec![], &v);
                 serde_json::from_value(base).unwrap_or_default()
             }
         };
@@ -514,6 +512,9 @@ impl Prefs {
         let a = &mut self.auto_save;
         a.interval_minutes = a.interval_minutes.clamp(1, 240);
         a.max_versions = a.max_versions.clamp(1, 99);
+        if !is_choice(DISPLAY_PROFILES, &self.previews.display_profile) {
+            self.previews.display_profile = Previews::default().display_profile;
+        }
         let ap = &mut self.appearance;
         if !is_choice(APPEARANCE_MODES, &ap.appearance_mode) {
             ap.appearance_mode = Appearance::default().appearance_mode;
@@ -564,7 +565,7 @@ impl Prefs {
         let mut v = serde_json::to_value(&*self).map_err(|e| e.to_string())?;
         let ptr = format!("/{}", key.replace('.', "/"));
         let slot = v.pointer_mut(&ptr).ok_or_else(|| format!("unknown setting `{key}`"))?;
-        let value = coerce(slot, value).ok_or_else(|| format!("`{key}` expects a {}", kind_name(slot)))?;
+        let value = coerce(key, slot, value)?;
         *slot = value;
         let mut next: Prefs = serde_json::from_value(v).map_err(|e| format!("`{key}`: {e}"))?;
         next.normalize();
@@ -572,8 +573,8 @@ impl Prefs {
         Ok(())
     }
 
-    /// Reset one page (`general`, `labels`, `autoSave`…) or everything (`None`). Open Recent is
-    /// kept.
+    /// Reset one page by its id (`general`, `labels`, `project` with auto-save…) or everything
+    /// (`None`). Open Recent is kept.
     pub fn reset(&mut self, page: Option<&str>) -> Result<(), String> {
         let d = Prefs::default();
         let Some(page) = page else {
@@ -587,10 +588,7 @@ impl Prefs {
             };
             return Ok(());
         };
-        let keys: Vec<&str> = match page {
-            "project" => vec!["project", "autoSave"],
-            p => vec![section_key(p).ok_or_else(|| format!("unknown settings page `{p}`"))?],
-        };
+        let keys = page_sections(page_id(page).ok_or_else(|| unknown_page(page))?);
         let dv = serde_json::to_value(&d).map_err(|e| e.to_string())?;
         for k in keys {
             if let Some(x) = dv.get(k) {
@@ -838,60 +836,53 @@ fn label_index(l: Label) -> Option<usize> {
     Label::ALL.iter().position(|x| *x == l).and_then(|i| i.checked_sub(1))
 }
 
-/// Settings key of a page id (`3d` → `threeD`).
-pub fn section_key(page: &str) -> Option<&'static str> {
-    Some(match page {
-        "general" => "general",
-        "startup" => "startup",
-        "project" => "project",
-        "autoSave" | "autosave" => "autoSave",
-        "composition" | "display" => "composition",
-        "previews" => "previews",
-        "appearance" => "appearance",
-        "grids" => "grids",
-        "labels" => "labels",
-        "type" => "type",
-        "import" => "import",
-        "export" => "export",
-        "audio" => "audio",
-        "disk" => "disk",
-        "memory" => "memory",
-        "video" => "video",
-        "3d" | "threeD" => "threeD",
-        "scripting" => "scripting",
-        "roto" => "roto",
-        "face" => "face",
-        _ => return None,
-    })
+/// The page whose id is `name` (`general`, `project`, `threeD`…; the ids `prefs.pages` lists).
+pub fn page_id(name: &str) -> Option<&'static str> {
+    pages().into_iter().map(|p| p.id).find(|id| *id == name)
 }
 
-/// Settings page id for a page name, including older target-app page names
-/// (Auto-Save → Project, Media & Disk Cache → Disk, Memory & Performance → Memory & CPU…).
-pub fn page_id(name: &str) -> Option<&'static str> {
-    let n = name.to_ascii_lowercase().replace([' ', '&', '-', '_'], "");
-    let id = match n.as_str() {
-        "general" => "general",
-        "startup" | "startuprepair" => "startup",
-        "project" | "autosave" | "newproject" => "project",
-        "composition" | "display" => "composition",
-        "previews" | "preview" => "previews",
-        "appearance" => "appearance",
-        "grids" | "gridsguides" => "grids",
-        "labels" => "labels",
-        "type" => "type",
-        "import" => "import",
-        "export" | "output" => "export",
-        "audio" | "audiohardware" | "audiooutputmapping" => "audio",
-        "disk" | "mediadiskcache" | "mediacache" => "disk",
-        "memory" | "memorycpu" | "memoryperformance" => "memory",
-        "video" | "videopreview" => "video",
-        "3d" | "threed" => "3d",
-        "scripting" | "scriptingexpressions" => "scripting",
-        "roto" | "rotoscope" | "models" => "roto",
-        "face" | "facetracking" => "face",
-        _ => return None,
-    };
-    Some(id)
+/// The settings keys a page holds: its id, and for the Project page also `autoSave`.
+fn page_sections(page: &'static str) -> Vec<&'static str> {
+    if page == "project" { vec!["project", "autoSave"] } else { vec![page] }
+}
+
+/// An unknown page, with the ids there are.
+pub fn unknown_page(name: &str) -> String {
+    let ids: Vec<&str> = pages().into_iter().map(|p| p.id).collect();
+    format!("unknown settings page `{name}`; the pages are {}", ids.join(", "))
+}
+
+/// Copy into `base` (at `path`) every member of `given` with which the settings still parse,
+/// going into a page or a group whose whole value does not.
+fn take_valid(base: &mut Value, path: &mut Vec<String>, given: &Value) {
+    let Some(members) = given.as_object() else { return };
+    for (k, x) in members {
+        path.push(k.clone());
+        let pointer: String = path.iter().map(|p| format!("/{}", p.replace('~', "~0").replace('/', "~1"))).collect();
+        let mut trial = base.clone();
+        let placed = match trial.pointer_mut(&pointer) {
+            Some(slot) => {
+                *slot = x.clone();
+                true
+            }
+            None => {
+                let parent = &pointer[..pointer.rfind('/').unwrap_or(0)];
+                match trial.pointer_mut(parent).and_then(Value::as_object_mut) {
+                    Some(o) => {
+                        o.insert(k.clone(), x.clone());
+                        true
+                    }
+                    None => false,
+                }
+            }
+        };
+        if placed && serde_json::from_value::<Prefs>(trial.clone()).is_ok() {
+            *base = trial;
+        } else if x.is_object() && base.pointer(&pointer).is_some_and(Value::is_object) {
+            take_valid(base, path, x);
+        }
+        path.pop();
+    }
 }
 
 fn kind_name(v: &Value) -> &'static str {
@@ -905,26 +896,41 @@ fn kind_name(v: &Value) -> &'static str {
     }
 }
 
-/// `value` converted to the type of `slot` (numbers from strings, booleans from 0/1…).
-fn coerce(slot: &Value, value: Value) -> Option<Value> {
-    Some(match (slot, value) {
-        (Value::Bool(_), Value::Bool(b)) => json!(b),
-        (Value::Bool(_), Value::Number(n)) => json!(n.as_f64()? != 0.0),
-        (Value::Bool(_), Value::String(s)) => json!(matches!(s.as_str(), "true" | "on" | "1" | "yes")),
-        (Value::Number(cur), v) => {
-            let f = match &v {
-                Value::Number(n) => n.as_f64()?,
-                Value::String(s) => s.trim().parse().ok()?,
-                _ => return None,
-            };
-            if cur.is_u64() || cur.is_i64() { json!(f.round().max(0.0) as u64) } else { json!(f) }
+/// `value` checked against the type of the setting at `slot`: a boolean is `true` or `false`, a
+/// number is a JSON number (a whole one where the setting counts), a text is a string. A value in
+/// another form is refused with the form the setting takes.
+fn coerce(key: &str, slot: &Value, value: Value) -> Result<Value, String> {
+    let wrong = |form: &str, v: &Value| -> String {
+        match v {
+            Value::String(t) if !form.starts_with("a text") => format!("`{key}` is {form}, written without quotes; got the text {v}{}", unquoted(t)),
+            _ => format!("`{key}` is {form}; got {v}"),
         }
-        (Value::String(_), Value::String(s)) => json!(s),
-        (Value::String(_), Value::Number(n)) => json!(n.to_string()),
-        (Value::Array(_), v @ Value::Array(_)) => v,
-        (Value::Object(_), v @ Value::Object(_)) => v,
-        _ => return None,
-    })
+    };
+    match (slot, value) {
+        (Value::Bool(_), v @ Value::Bool(_)) => Ok(v),
+        (Value::Bool(_), v) => Err(wrong("true or false", &v)),
+        (Value::Number(cur), Value::Number(n)) if cur.is_u64() || cur.is_i64() => match (n.as_i64(), n.as_u64(), n.as_f64()) {
+            (Some(i), ..) => Ok(json!(i)),
+            (_, Some(u), _) => Ok(json!(u)),
+            (_, _, Some(f)) if f.fract() == 0.0 && f.abs() < 9.0e15 => Ok(json!(f as i64)),
+            _ => Err(format!("`{key}` is a whole number; got {n}")),
+        },
+        (Value::Number(_), v @ Value::Number(_)) => Ok(v),
+        (Value::Number(cur), v) => Err(wrong(if cur.is_f64() { "a number" } else { "a whole number" }, &v)),
+        (Value::String(_), v @ Value::String(_)) => Ok(v),
+        (Value::String(_), v) => Err(wrong("a text, written in quotes", &v)),
+        (Value::Array(_), v @ Value::Array(_)) => Ok(v),
+        (Value::Object(_), v @ Value::Object(_)) => Ok(v),
+        (slot, v) => Err(format!("`{key}` expects a {}; got {v}", kind_name(slot))),
+    }
+}
+
+/// `; write 5` / `; write true` for a text that is a number or a boolean written in quotes.
+fn unquoted(t: &str) -> String {
+    match serde_json::from_str::<Value>(t.trim()) {
+        Ok(v @ (Value::Number(_) | Value::Bool(_))) => format!("; write {v}"),
+        _ => String::new(),
+    }
 }
 
 // ---------------------------------------------------------------- schema (Settings dialog)
@@ -1094,7 +1100,7 @@ pub fn pages() -> Vec<Page> {
                 s("previews.cacheFramesWhenIdle", "Cache Frames When Idle", B, true),
                 s("previews.fastPreviews", "Fast Previews (Draft 3D, Faster Effects)", B, true),
                 s("previews.zoomQuality", "Viewer Zoom Quality", Kind::Choice(&[("Faster", "faster"), ("More Accurate", "moreAccurate")]), true),
-                s("previews.displayProfile", "Display Color Space", Kind::Choice(&[("sRGB", "srgb"), ("Display P3", "p3")]), true),
+                s("previews.displayProfile", "Display Color Space", Kind::Choice(DISPLAY_PROFILES), true),
                 Button { label: "GPU Information...", command: "app.gpuInfo", params: "{}" },
             ],
         },
@@ -1244,7 +1250,7 @@ pub fn pages() -> Vec<Page> {
             ],
         },
         Page {
-            id: "3d",
+            id: "threeD",
             title: "3D",
             items: vec![
                 s("threeD.defaultRenderer", "Default 3D Renderer", Kind::Choice(&[("Classic 3D", "classic"), ("Advanced 3D", "advanced")]), true),
@@ -1326,6 +1332,7 @@ pub fn pages_json() -> Value {
             Kind::Slider(a, b) => json!({"kind": "slider", "min": a, "max": b}),
         }
     };
+    let defaults = Prefs::default();
     let pages: Vec<Value> = pages()
         .iter()
         .map(|p| {
@@ -1336,6 +1343,16 @@ pub fn pages_json() -> Value {
                     Item::Section(t) => json!({"section": t}),
                     Item::Setting { key, label, kind: k, live } => {
                         let mut o = kind(k);
+                        // A choice of a number lists numbers, as `prefs.set` takes and `prefs.get` gives them.
+                        if defaults.get(key).is_some_and(|v| v.is_number())
+                            && let Some(options) = o["options"].as_array_mut()
+                        {
+                            for option in options {
+                                if let Some(n) = option["value"].as_str().and_then(|t| t.parse::<i64>().ok()) {
+                                    option["value"] = json!(n);
+                                }
+                            }
+                        }
                         o["key"] = json!(key);
                         o["label"] = json!(label);
                         o["live"] = json!(live);

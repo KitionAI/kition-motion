@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Settings...",
             [],
             None,
-            "{page?: general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|3d|scripting}",
+            "{page?: general|startup|project|composition|previews|appearance|grids|labels|type|import|export|audio|disk|memory|video|threeD|scripting|roto|face}",
             always
         ),
         fe!("app.gpuInfo", "GPU Information...", [], None, "{}", always),

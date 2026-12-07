@@ -246,7 +246,7 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
             }
             made.push(cid.0);
         }
-        Ok(json!({"comps": made}))
+        Ok(json!({"ids": made}))
     })
 }
 
@@ -635,14 +635,16 @@ impl Interpretation {
             Some(f) => Some(super::from_word::<kition_motion_project::FieldOrder>(f).ok_or_else(|| bad(cmd, "`fields`: off|upperFirst|lowerFirst"))?),
             None => None,
         };
-        // Color ▸ Assign Profile: a colour space id, or "auto"/"none" for the file's own (sRGB).
-        it.profile = match str_p(p, "colorProfile") {
-            Some("auto" | "none" | "") => Some(None),
-            Some(c) => match kition_motion_project::ColorSpace::parse(c) {
-                Some(cs) => Some(Some(cs)),
-                None => return Err(bad(cmd, format!("colorProfile: srgb|rec709|rec2020|p3|auto, not `{c}`"))),
-            },
+        // Color ▸ Assign Profile: a colour space's word, or null for the file's own (sRGB).
+        let ids = || kition_motion_project::ColorSpace::ALL.iter().map(|c| c.id()).collect::<Vec<_>>().join("|");
+        it.profile = match p.get("colorProfile") {
             None => None,
+            Some(Value::Null) => Some(None),
+            Some(Value::String(c)) => match kition_motion_project::ColorSpace::from_id(c) {
+                Some(cs) => Some(Some(cs)),
+                None => return Err(bad(cmd, format!("`colorProfile` is one of {}, or null for the file's own; got `{c}`", ids()))),
+            },
+            Some(other) => return Err(bad(cmd, format!("`colorProfile` is one of {}, or null for the file's own; got {other}", ids()))),
         };
         it.linear = super::b_p(p, "linearLight");
         it.preserve_rgb = super::b_p(p, "preserveRgb");
@@ -1037,7 +1039,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Main...",
             ["File", "Interpret Footage"],
             Some("Cmd+Alt+G"),
-            "{ids?: [id] (default: selected footage), frameRate?: fps|\"file\", alphaChannel?: straight|premultiplied|ignore|guess, guessAlpha?, matteColor?: kdm.Color (opaque), invertAlpha?, loop?, pixelAspect?, fields?: off|upperFirst|lowerFirst, colorProfile?: srgb|rec709|rec2020|p3|auto, linearLight?, preserveRgb? (the file's values unconverted), overrideStart?: bool (false: Use Source File Timecode), startTimecode?: timecode|frame (Override Start)}",
+            "{ids?: [id] (default: selected footage), frameRate?: fps|\"file\", alphaChannel?: straight|premultiplied|ignore|guess, guessAlpha?, matteColor?: kdm.Color (opaque), invertAlpha?, loop?, pixelAspect?, fields?: off|upperFirst|lowerFirst, colorProfile?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (the file's own), linearLight?, preserveRgb? (the file's values unconverted), overrideStart?: bool (false: Use Source File Timecode), startTimecode?: timecode|frame (Override Start)}",
             has_footage_selection,
             interpret
         ),

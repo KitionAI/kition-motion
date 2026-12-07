@@ -161,22 +161,28 @@ impl ColorSpace {
         }
     }
 
-    /// Short identifier used by commands and files (`srgb`, `rec709`, `rec2020`, `p3`, `acescg`,
-    /// `aces2065`, `rec2100pq`, `rec2100hlg`).
+    /// The word a project stores and commands take and give (`srgb`, `rec709`, `rec2020`,
+    /// `displayP3`, `acesCg`, `aces2065`, `rec2100Pq`, `rec2100Hlg`): the serde name.
     pub fn id(self) -> &'static str {
         match self {
             ColorSpace::Srgb => "srgb",
             ColorSpace::Rec709 => "rec709",
             ColorSpace::Rec2020 => "rec2020",
-            ColorSpace::DisplayP3 => "p3",
-            ColorSpace::AcesCg => "acescg",
+            ColorSpace::DisplayP3 => "displayP3",
+            ColorSpace::AcesCg => "acesCg",
             ColorSpace::Aces2065 => "aces2065",
-            ColorSpace::Rec2100Pq => "rec2100pq",
-            ColorSpace::Rec2100Hlg => "rec2100hlg",
+            ColorSpace::Rec2100Pq => "rec2100Pq",
+            ColorSpace::Rec2100Hlg => "rec2100Hlg",
         }
     }
 
-    /// Parse an id or label (case-insensitive, loose).
+    /// The colour space whose word ([`ColorSpace::id`]) is `word`, exactly.
+    pub fn from_id(word: &str) -> Option<ColorSpace> {
+        ColorSpace::ALL.into_iter().find(|c| c.id() == word)
+    }
+
+    /// Parse a name a file or a profile gives (an id or a label, case-insensitive, loose). Commands
+    /// take the exact word ([`ColorSpace::from_id`]).
     pub fn parse(s: &str) -> Option<ColorSpace> {
         let k: String = s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
         match k.as_str() {
@@ -465,6 +471,8 @@ mod tests {
         assert!(Conversion::new(ColorSpace::Rec2020, false, ColorSpace::Rec2100Pq, false).unwrap().matrix.is_none());
         for cs in ColorSpace::ALL {
             assert_eq!(ColorSpace::parse(cs.id()), Some(cs));
+            assert_eq!(ColorSpace::from_id(cs.id()), Some(cs));
+            assert_eq!(serde_json::to_value(cs).unwrap(), serde_json::json!(cs.id()), "the stored word is the id");
             assert_eq!(ColorSpace::parse(cs.label()), Some(cs), "{}", cs.label());
         }
     }

@@ -11,9 +11,9 @@ fn project_colour_settings_are_undoable() {
     s.execute("file.projectSettings", json!({"bitDepth": 32, "workingSpace": "rec2020", "linearize": true, "blendLinear": true})).unwrap();
     let st = &s.project.settings;
     assert_eq!((st.bit_depth, st.working_space, st.linearize, st.blend_linear), (BitDepth::Bpc32, Some(ColorSpace::Rec2020), true, true));
-    s.execute("file.projectSettings", json!({"workingSpace": "Display P3"})).unwrap();
+    s.execute("file.projectSettings", json!({"workingSpace": "displayP3"})).unwrap();
     assert_eq!(s.project.settings.working_space, Some(ColorSpace::DisplayP3));
-    s.execute("file.projectSettings", json!({"workingSpace": "none"})).unwrap();
+    s.execute("file.projectSettings", json!({"workingSpace": null})).unwrap();
     assert_eq!(s.project.settings.working_space, None);
     assert!(s.execute("file.projectSettings", json!({"workingSpace": "acescg-ish"})).is_err());
     assert!(s.undo());
@@ -40,7 +40,7 @@ fn footage_colour_profile_is_interpreted() {
     };
     s.execute("file.interpretFootage", json!({"ids": [item.0], "colorProfile": "rec2020"})).unwrap();
     assert_eq!(profile(&s), Some(ColorSpace::Rec2020));
-    s.execute("file.interpretFootage", json!({"ids": [item.0], "colorProfile": "auto"})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [item.0], "colorProfile": null})).unwrap();
     assert_eq!(profile(&s), None);
     assert!(s.undo());
     assert_eq!(profile(&s), Some(ColorSpace::Rec2020));

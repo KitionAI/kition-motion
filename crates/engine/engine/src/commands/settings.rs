@@ -63,7 +63,7 @@ fn prefs_reset(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn prefs_open(s: &mut Session, p: &Value) -> Result<Value> {
     let page = str_p(p, "page").unwrap_or("general");
-    let id = crate::prefs::page_id(page).ok_or_else(|| bad("prefs.open", format!("unknown settings page `{page}`")))?;
+    let id = crate::prefs::page_id(page).ok_or_else(|| bad("prefs.open", crate::prefs::unknown_page(page)))?;
     super::frontend(s, "app.settings", &json!({"page": id}))
 }
 

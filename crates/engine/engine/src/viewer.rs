@@ -603,7 +603,7 @@ impl SimProfile {
             SimProfile::None => "none",
             SimProfile::Rec709 => "rec709",
             SimProfile::Rec2020 => "rec2020",
-            SimProfile::P3 => "p3",
+            SimProfile::P3 => "displayP3",
             SimProfile::Srgb => "srgb",
             SimProfile::Linear => "linear",
             SimProfile::Ntsc => "ntsc",
@@ -953,7 +953,7 @@ impl DisplayColor {
     /// The conversion a session's viewer uses.
     pub fn of(s: &crate::Session) -> Option<DisplayColor> {
         let st = &s.project.settings;
-        let display = ColorSpace::parse(&s.prefs.previews.display_profile).unwrap_or(ColorSpace::Srgb);
+        let display = ColorSpace::from_id(&s.prefs.previews.display_profile).unwrap_or(ColorSpace::Srgb);
         let v = &s.state.viewer;
         let linear = st.working_space.is_some_and(|w| st.linearize || w.is_linear());
         DisplayColor::new(

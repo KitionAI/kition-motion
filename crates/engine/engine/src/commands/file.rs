@@ -624,13 +624,14 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
         }
         if let Some(w) = p.get("workingSpace") {
             let ids = ColorSpace::WORKING.iter().map(|c| c.id()).collect::<Vec<_>>().join("|");
-            proj.settings.working_space = match w.as_str() {
-                None | Some("none" | "None" | "") => None,
-                Some(n) => Some(
-                    ColorSpace::parse(n)
+            proj.settings.working_space = match w {
+                Value::Null => None,
+                Value::String(n) => Some(
+                    ColorSpace::from_id(n)
                         .filter(|c| ColorSpace::WORKING.contains(c))
-                        .ok_or_else(|| bad(cmd, format!("workingSpace: none|{ids}, not `{n}`")))?,
+                        .ok_or_else(|| bad(cmd, format!("`workingSpace` is one of {ids}, or null for none; got `{n}`")))?,
                 ),
+                other => return Err(bad(cmd, format!("`workingSpace` is one of {ids}, or null for none; got {other}"))),
             };
         }
         if let Some(g) = p.get("workingGamma") {
@@ -642,7 +643,7 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
             };
         }
         if proj.settings.color_engine == ColorEngine::Ocio && !proj.settings.working_space.is_some_and(|w| w.is_linear()) {
-            return Err(bad(cmd, "the OCIO built-in config's working spaces are acescg and aces2065"));
+            return Err(bad(cmd, "the OCIO built-in config's working spaces are acesCg and aces2065"));
         }
         if let Some(h) = str_p(p, "hdr") {
             proj.settings.hdr = match h.to_ascii_lowercase().replace([' ', '-', '_'], "").as_str() {
@@ -653,11 +654,13 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
             };
         }
         if let Some(o) = p.get("outputSpace") {
-            proj.settings.output_space = match o.as_str() {
-                None | Some("none" | "None" | "" | "default") => None,
-                Some(n) => Some(
-                    ColorSpace::parse(n).ok_or_else(|| bad(cmd, format!("outputSpace: srgb|rec709|rec2020|p3|rec2100pq|rec2100hlg, not `{n}`")))?,
+            let ids = ColorSpace::ALL.iter().map(|c| c.id()).collect::<Vec<_>>().join("|");
+            proj.settings.output_space = match o {
+                Value::Null => None,
+                Value::String(n) => Some(
+                    ColorSpace::from_id(n).ok_or_else(|| bad(cmd, format!("`outputSpace` is one of {ids}, or null to leave it out; got `{n}`")))?,
                 ),
+                other => return Err(bad(cmd, format!("`outputSpace` is one of {ids}, or null to leave it out; got {other}"))),
             };
         }
         if let Some(r) = p.get("renderer").or_else(|| p.get("gpuAcceleration")) {
@@ -755,7 +758,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Project Settings...",
             ["File"],
             Some("Cmd+Alt+Shift+K"),
-            "{bitDepth?: 8|16|32, colorEngine?: adobe|ocio, workingSpace?: none|srgb|rec709|rec2020|p3|acescg|aces2065, workingGamma?: 2.2|2.4 (with no working space), linearize?, blendLinear?, hdr?: clip|compand|toneMap, outputSpace?: srgb|rec709|rec2020|p3|rec2100pq|rec2100hlg, renderer?: gpu|software, timeDisplay?: timecode|frames|feet35|feet16}",
+            "{bitDepth?: 8|16|32, colorEngine?: adobe|ocio, workingSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|null (none), workingGamma?: 2.2|2.4 (with no working space), linearize?, blendLinear?, hdr?: clip|compand|toneMap, outputSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (left out), renderer?: gpu|software, timeDisplay?: timecode|frames|feet35|feet16}",
             always,
             project_settings
         ),
