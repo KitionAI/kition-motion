@@ -62,7 +62,7 @@ fn drop_shadow_offset_colour_and_opacity() {
         add(p, c, l, "dropShadow");
         set(l, "dropShadow/size", Value::Scalar(0.0));
         set(l, "dropShadow/distance", Value::Scalar(10.0));
-        set(l, "dropShadow/opacity", Value::Scalar(100.0));
+        set(l, "dropShadow/opacity", Value::Scalar(1.0));
         set(l, "dropShadow/blendMode", Value::Enum(NORMAL));
     });
     let img = render(&p, cid);
@@ -87,7 +87,7 @@ fn drop_shadow_offset_colour_and_opacity() {
         add(p, c, l, "dropShadow");
         set(l, "dropShadow/size", Value::Scalar(0.0));
         set(l, "dropShadow/distance", Value::Scalar(10.0));
-        set(l, "dropShadow/opacity", Value::Scalar(50.0));
+        set(l, "dropShadow/opacity", Value::Scalar(0.5));
         set(l, "dropShadow/blendMode", Value::Enum(NORMAL));
         set(l, "dropShadow/color", Value::Color([0.0, 0.0, 1.0, 1.0]));
     });
@@ -102,7 +102,7 @@ fn soft_shadow_falls_off() {
         add(p, c, l, "dropShadow");
         set(l, "dropShadow/size", Value::Scalar(10.0));
         set(l, "dropShadow/distance", Value::Scalar(0.0));
-        set(l, "dropShadow/opacity", Value::Scalar(100.0));
+        set(l, "dropShadow/opacity", Value::Scalar(1.0));
     });
     let img = render(&p, cid);
     let a1 = img.get(121, 50)[3];
@@ -146,7 +146,7 @@ fn colour_overlay_blend_modes() {
     let (p, cid) = scene([1.0; 3], None, |p, c, l| {
         add(p, c, l, "colorOverlay");
         set(l, "colorOverlay/color", Value::Color([0.0, 0.0, 1.0, 1.0]));
-        set(l, "colorOverlay/opacity", Value::Scalar(50.0));
+        set(l, "colorOverlay/opacity", Value::Scalar(0.5));
     });
     let px = render(&p, cid).get(100, 50);
     assert!(near(px[0], 0.5, 0.01) && near(px[2], 1.0, 0.01), "{px:?}");
@@ -274,7 +274,7 @@ fn global_light_drives_linked_styles() {
             add(p, c, l, "dropShadow");
             set(l, "dropShadow/size", Value::Scalar(0.0));
             set(l, "dropShadow/distance", Value::Scalar(10.0));
-            set(l, "dropShadow/opacity", Value::Scalar(100.0));
+            set(l, "dropShadow/opacity", Value::Scalar(1.0));
             set(l, "dropShadow/useGlobalLight", Value::Bool(use_global));
             set(l, "dropShadow/angle", Value::Scalar(90.0));
             set(l, "blendingOptions/globalLightAngle", Value::Scalar(0.0));
@@ -294,9 +294,9 @@ fn glows_and_inner_shadow() {
     let (p, cid) = scene([0.0, 0.0, 0.0], None, |p, c, l| {
         add(p, c, l, "outerGlow");
         add(p, c, l, "innerGlow");
-        set(l, "outerGlow/opacity", Value::Scalar(100.0));
+        set(l, "outerGlow/opacity", Value::Scalar(1.0));
         set(l, "outerGlow/size", Value::Scalar(8.0));
-        set(l, "innerGlow/opacity", Value::Scalar(100.0));
+        set(l, "innerGlow/opacity", Value::Scalar(1.0));
         set(l, "innerGlow/size", Value::Scalar(8.0));
     });
     let img = render(&p, cid);
@@ -311,7 +311,7 @@ fn glows_and_inner_shadow() {
     let (p, cid) = scene([0.0; 3], None, |p, c, l| {
         add(p, c, l, "innerGlow");
         set(l, "innerGlow/source", Value::Enum(0));
-        set(l, "innerGlow/opacity", Value::Scalar(100.0));
+        set(l, "innerGlow/opacity", Value::Scalar(1.0));
     });
     let img = render(&p, cid);
     assert!(img.get(100, 50)[0] > 0.9 && img.get(119, 50)[0] < 0.6);
@@ -319,7 +319,7 @@ fn glows_and_inner_shadow() {
     let (p, cid) = scene([1.0; 3], None, |p, c, l| {
         add(p, c, l, "innerShadow");
         set(l, "innerShadow/size", Value::Scalar(0.0));
-        set(l, "innerShadow/opacity", Value::Scalar(100.0));
+        set(l, "innerShadow/opacity", Value::Scalar(1.0));
         set(l, "innerShadow/blendMode", Value::Enum(NORMAL));
     });
     let img = render(&p, cid);
@@ -398,7 +398,7 @@ fn styles_respect_render_scale() {
         add(p, c, l, "stroke");
         set(l, "dropShadow/size", Value::Scalar(0.0));
         set(l, "dropShadow/distance", Value::Scalar(20.0));
-        set(l, "dropShadow/opacity", Value::Scalar(100.0));
+        set(l, "dropShadow/opacity", Value::Scalar(1.0));
         set(l, "stroke/size", Value::Scalar(4.0));
     });
     let full = render_frame(&p, cid, Tick::ZERO, 1.0);
@@ -466,7 +466,7 @@ fn gradient_glow_uses_gradient() {
     let (p, cid) = scene([0.0; 3], None, |p, c, l| {
         add(p, c, l, "outerGlow");
         set(l, "outerGlow/colorType", Value::Enum(1));
-        set(l, "outerGlow/opacity", Value::Scalar(100.0));
+        set(l, "outerGlow/opacity", Value::Scalar(1.0));
         set(
             l,
             "outerGlow/colors",

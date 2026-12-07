@@ -507,8 +507,8 @@ and motion, by the new layers' ids:
 motion_run {"path": "Title.kmotion", "steps": [
   {"command": "effect.apply", "params": {"effect": "Gradient Ramp", "layers": [4],
     "params": {"shape": "radialRamp", "start": [960, 430], "startColor": {"rgb": "#3a4566"}, "end": [2208, 430], "endColor": {"rgb": "#090c14"}}}},
-  {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 60, "color": {"rgb": "#a5b4fc"}}}},
-  {"command": "layer.style.add", "params": {"style": "dropShadow", "layers": [66], "params": {"distance": 8, "size": 24, "opacity": 50}}},
+  {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 0.6, "color": {"rgb": "#a5b4fc"}}}},
+  {"command": "layer.style.add", "params": {"style": "dropShadow", "layers": [66], "params": {"distance": 8, "size": 24, "opacity": 0.5}}},
   {"command": "layer.applyTextPreset", "params": {"layer": 27, "preset": "blurSlide", "start": {"seconds": 0.2}}},
   {"command": "layer.applyTextPreset", "params": {"layer": 66, "preset": "blurSlide", "variant": "subtitle", "start": {"seconds": 0.8}}}
 ]}

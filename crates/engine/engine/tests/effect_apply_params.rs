@@ -60,10 +60,10 @@ fn a_layer_style_takes_its_settings_in_the_same_step() {
     s.execute("comp.new", json!({"name": "Glow", "width": 192, "height": 108, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
     let text = s.execute("layer.newText", json!({"text": "3"})).unwrap()["layer"].as_u64().unwrap();
     let r =
-        s.execute("layer.style.outerGlow", json!({"layers": [text], "params": {"size": 40, "color": {"rgb": "#2f7bff"}, "opacity": 90}})).unwrap();
+        s.execute("layer.style.outerGlow", json!({"layers": [text], "params": {"size": 40, "color": {"rgb": "#2f7bff"}, "opacity": 0.9}})).unwrap();
     let get = |name: &str| r["params"].as_array().unwrap().iter().find(|p| p["name"].as_str() == Some(name)).unwrap()["value"].clone();
     assert_eq!(get("Size"), json!(40.0), "{r}");
-    assert_eq!(get("Opacity"), json!(90.0), "{r}");
+    assert_eq!(get("Opacity"), json!(0.9), "{r}");
     let err = s.execute("layer.style.dropShadow", json!({"layers": [text], "params": {"blur": 12}})).unwrap_err().to_string();
     assert!(err.contains("no setting `blur`") && err.contains("Size"), "{err}");
     let styles = s.execute("layer.style.list", json!({"layer": text})).unwrap();
@@ -103,7 +103,7 @@ fn an_effect_and_its_settings_are_one_undo_step() {
         json!({"layers": [layer], "effect": "Gradient Ramp", "params": {"Start Color": {"rgb": "#1D4ED8"}, "shape": "radialRamp"}}),
     )
     .unwrap();
-    s.execute("layer.style.add", json!({"layers": [layer], "style": "outerGlow", "params": {"size": 40, "opacity": 90}})).unwrap();
+    s.execute("layer.style.add", json!({"layers": [layer], "style": "outerGlow", "params": {"size": 40, "opacity": 0.9}})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     let styles = s.execute("layer.style.list", json!({"layer": layer})).unwrap();
     assert!(styles["styles"].as_array().is_none_or(Vec::is_empty), "{styles}");

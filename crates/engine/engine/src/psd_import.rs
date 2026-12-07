@@ -322,7 +322,7 @@ fn build_layer(proj: &mut Project, cx: &mut Ctx, comp: &Comp, n: &Node) -> Optio
             layer.props.children.insert(at, g.into());
         }
         if let Some(p) = layer.props.prop_mut("layerStyles/blendingOptions/advancedBlending/fillOpacity") {
-            p.value = Value::Scalar(pl.fill_opacity as f64 / 255.0 * 100.0);
+            p.value = Value::Scalar(pl.fill_opacity as f64 / 255.0);
         }
     }
     Some(layer)
@@ -521,6 +521,8 @@ fn common(g: &mut PropGroup, d: &Descriptor) {
         [("Opct", "opacity"), ("Nose", "noise"), ("Dstn", "distance"), ("blur", "size"), ("lagl", "angle"), ("ShdN", "jitter"), ("Inpr", "range")]
     {
         if let Some(v) = d.num(k) {
+            // A PSD gives opacity, noise, jitter and range in percent; the style keeps ratios.
+            let v = if matches!(prop, "opacity" | "noise" | "jitter" | "range") { v / 100.0 } else { v };
             set(g, prop, Value::Scalar(v));
         }
     }
@@ -588,7 +590,7 @@ fn apply_effects(proj: &mut Project, layer: &mut Layer, fx: &Descriptor, gl: &st
         match *id {
             "dropShadow" => {
                 if let Some(v) = d.num("Ckmt") {
-                    set(g, "spread", Value::Scalar(v));
+                    set(g, "spread", Value::Scalar(v / 100.0));
                 }
                 if let Some(b) = d.bool("layerConceals") {
                     set(g, "knocksOut", Value::Bool(b));
@@ -596,7 +598,7 @@ fn apply_effects(proj: &mut Project, layer: &mut Layer, fx: &Descriptor, gl: &st
             }
             "innerShadow" | "innerGlow" => {
                 if let Some(v) = d.num("Ckmt") {
-                    set(g, "choke", Value::Scalar(v));
+                    set(g, "choke", Value::Scalar(v / 100.0));
                 }
                 if d.enum_value("glwS") == Some("SrcC") {
                     set(g, "source", Value::Enum(0));
@@ -604,7 +606,7 @@ fn apply_effects(proj: &mut Project, layer: &mut Layer, fx: &Descriptor, gl: &st
             }
             "outerGlow" => {
                 if let Some(v) = d.num("Ckmt") {
-                    set(g, "spread", Value::Scalar(v));
+                    set(g, "spread", Value::Scalar(v / 100.0));
                 }
             }
             "bevelEmboss" => {
@@ -623,7 +625,7 @@ fn apply_effects(proj: &mut Project, layer: &mut Layer, fx: &Descriptor, gl: &st
                 };
                 set(g, "technique", Value::Enum(tech));
                 if let Some(v) = d.num("srgR") {
-                    set(g, "depth", Value::Scalar(v));
+                    set(g, "depth", Value::Scalar(v / 100.0));
                 }
                 set(g, "direction", Value::Enum(u32::from(d.enum_value("bvlD") == Some("Out "))));
                 if let Some(v) = d.num("Sftn") {
@@ -644,7 +646,7 @@ fn apply_effects(proj: &mut Project, layer: &mut Layer, fx: &Descriptor, gl: &st
                 }
                 for (k, p) in [("hglO", "highlightOpacity"), ("sdwO", "shadowOpacity")] {
                     if let Some(v) = d.num(k) {
-                        set(g, p, Value::Scalar(v));
+                        set(g, p, Value::Scalar(v / 100.0));
                     }
                 }
             }
@@ -675,7 +677,7 @@ fn apply_effects(proj: &mut Project, layer: &mut Layer, fx: &Descriptor, gl: &st
                     set(g, "alignWithLayer", Value::Bool(b));
                 }
                 if let Some(v) = d.num("Scl ") {
-                    set(g, "scale", Value::Scalar(v));
+                    set(g, "scale", Value::Scalar(v / 100.0));
                 }
             }
             "stroke" => {

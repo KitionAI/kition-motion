@@ -78,11 +78,11 @@ fn element_depth(comp: &Comp, layers: &[LayerId], accent: [f32; 3]) -> Vec<(&'st
     vec![
         (
             "layer.style.add",
-            json!({ "style": "outerGlow", "layers": ids, "params": { "size": (h * 0.035).round(), "opacity": 60, "color": hex(accent) } }),
+            json!({ "style": "outerGlow", "layers": ids, "params": { "size": (h * 0.035).round(), "opacity": 0.6, "color": hex(accent) } }),
         ),
         (
             "layer.style.add",
-            json!({ "style": "dropShadow", "layers": ids, "params": { "distance": (h * 0.012).round(), "size": (h * 0.03).round(), "opacity": 45 } }),
+            json!({ "style": "dropShadow", "layers": ids, "params": { "distance": (h * 0.012).round(), "size": (h * 0.03).round(), "opacity": 0.45 } }),
         ),
     ]
 }

@@ -82,7 +82,7 @@ pub fn group(layer: &Layer) -> Option<&PropGroup> {
 pub fn blending(ctx: &EvalCtx, layer: &Layer) -> Blending {
     let Some(adv) = group(layer).and_then(|g| g.sub(st::BLENDING)).and_then(|b| b.sub("advancedBlending")) else { return Blending::default() };
     Blending {
-        fill: (ctx.f(layer, adv, "fillOpacity", 100.0) / 100.0).clamp(0.0, 1.0) as f32,
+        fill: ctx.f(layer, adv, "fillOpacity", 1.0).clamp(0.0, 1.0) as f32,
         channels: [ctx.b(layer, adv, "red"), ctx.b(layer, adv, "green"), ctx.b(layer, adv, "blue")],
         knockout: ctx.e(layer, adv, "knockout"),
         interior_group: ctx.b(layer, adv, "blendInteriorAsGroup"),
@@ -217,7 +217,7 @@ fn evaluate(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> Styles {
     let mut s = Styles::default();
     for sg in g.groups().filter(|x| x.enabled) {
         let f = |m: &str, d: f64| ctx.f(layer, sg, m, d);
-        let pct = |m: &str, d: f64| (ctx.f(layer, sg, m, d) / 100.0).clamp(0.0, 1.0);
+        let pct = |m: &str, d: f64| ctx.f(layer, sg, m, d).clamp(0.0, 1.0);
         let mode = |m: &str| style_blend_mode(ctx.e(layer, sg, m));
         let col = |m: &str| rgb(ctx.color(layer, sg, m));
         let ang = || if ctx.b(layer, sg, "useGlobalLight") { ga } else { f("angle", st::DEFAULT_ANGLE) };
@@ -231,7 +231,7 @@ fn evaluate(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> Styles {
                 let sh = Shadow {
                     mode: mode("blendMode"),
                     color: col("color"),
-                    opacity: pct("opacity", 75.0) as f32,
+                    opacity: pct("opacity", 0.75) as f32,
                     offset: offset(ang(), f("distance", 5.0).max(0.0)),
                     spread: pct(if inner { "choke" } else { "spread" }, 0.0),
                     size: f("size", 5.0).clamp(0.0, 250.0),
@@ -248,7 +248,7 @@ fn evaluate(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> Styles {
                 let inner = sg.match_id == "innerGlow";
                 let gl = Glow {
                     mode: mode("blendMode"),
-                    opacity: pct("opacity", 75.0) as f32,
+                    opacity: pct("opacity", 0.75) as f32,
                     noise: pct("noise", 0.0) as f32,
                     gradient: (ctx.e(layer, sg, "colorType") == 1).then(grad),
                     color: col("color"),
@@ -256,7 +256,7 @@ fn evaluate(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> Styles {
                     center: inner && ctx.e(layer, sg, "source") == 0,
                     spread: pct(if inner { "choke" } else { "spread" }, 0.0),
                     size: f("size", 5.0).clamp(0.0, 250.0),
-                    range: pct("range", 50.0).max(0.01),
+                    range: pct("range", 0.5).max(0.01),
                     jitter: pct("jitter", 0.0) as f32,
                 };
                 if inner {
@@ -270,37 +270,37 @@ fn evaluate(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> Styles {
                 s.bevel = Some(Bevel {
                     style: ctx.e(layer, sg, "style"),
                     technique: ctx.e(layer, sg, "technique"),
-                    depth: f("depth", 100.0).clamp(1.0, 1000.0) / 100.0,
+                    depth: f("depth", 1.0).clamp(0.01, 10.0),
                     down: ctx.e(layer, sg, "direction") == 1,
                     size: f("size", 5.0).clamp(0.0, 250.0),
                     soften: f("soften", 0.0).clamp(0.0, 16.0),
                     angle: if gl { ga } else { f("angle", st::DEFAULT_ANGLE) },
                     altitude: if gl { galt } else { f("altitude", st::DEFAULT_ALTITUDE) }.clamp(0.0, 90.0),
-                    hl: (mode("highlightMode"), col("highlightColor"), pct("highlightOpacity", 75.0) as f32),
-                    sh: (mode("shadowMode"), col("shadowColor"), pct("shadowOpacity", 75.0) as f32),
+                    hl: (mode("highlightMode"), col("highlightColor"), pct("highlightOpacity", 0.75) as f32),
+                    sh: (mode("shadowMode"), col("shadowColor"), pct("shadowOpacity", 0.75) as f32),
                 });
             }
             "satin" => {
                 s.satin = Some(Satin {
                     mode: mode("blendMode"),
                     color: col("color"),
-                    opacity: pct("opacity", 50.0) as f32,
+                    opacity: pct("opacity", 0.5) as f32,
                     offset: offset(f("angle", 19.0), f("distance", 11.0).clamp(0.0, 250.0)),
                     size: f("size", 14.0).clamp(0.0, 250.0),
                     invert: ctx.b(layer, sg, "invert"),
                 });
             }
-            "colorOverlay" => s.color = Some(Overlay { mode: mode("blendMode"), color: col("color"), opacity: pct("opacity", 100.0) as f32 }),
+            "colorOverlay" => s.color = Some(Overlay { mode: mode("blendMode"), color: col("color"), opacity: pct("opacity", 1.0) as f32 }),
             "gradientOverlay" => {
                 s.gradient = Some(GradOverlay {
                     mode: mode("blendMode"),
-                    opacity: pct("opacity", 100.0) as f32,
+                    opacity: pct("opacity", 1.0) as f32,
                     gradient: grad(),
                     angle: f("angle", 90.0),
                     style: ctx.e(layer, sg, "style"),
                     reverse: ctx.b(layer, sg, "reverse"),
                     align: ctx.b(layer, sg, "alignWithLayer"),
-                    scale: f("scale", 100.0).clamp(10.0, 150.0) / 100.0,
+                    scale: f("scale", 1.0).clamp(0.1, 1.5),
                     offset: ctx.v2(layer, sg, "offset", [0.0; 2]),
                 });
             }
@@ -309,7 +309,7 @@ fn evaluate(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> Styles {
                     mode: mode("blendMode"),
                     color: col("color"),
                     size: f("size", 3.0).clamp(0.0, 250.0),
-                    opacity: pct("opacity", 100.0) as f32,
+                    opacity: pct("opacity", 1.0) as f32,
                     position: ctx.e(layer, sg, "position"),
                 });
             }

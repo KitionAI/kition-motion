@@ -20,7 +20,7 @@ export const LAYER_STYLES: ReadonlyArray<readonly [id: string, label: string]> =
 ]
 
 /** A new drop shadow's settings: farther, larger and darker than the engine's, so it shows on a dark background. */
-export const DROP_SHADOW = { distance: 20, size: 20, opacity: 100 }
+export const DROP_SHADOW = { distance: 20, size: 20, opacity: 1 }
 
 /** Layers that take styles: the ones that draw pixels of their own (not an adjustment layer: the engine's `can_have_styles`). */
 const NO_STYLES = new Set(['camera', 'light', 'null'])

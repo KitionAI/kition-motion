@@ -135,8 +135,13 @@ fn mode(ids: &mut Ids, m: &str, name: &str, d: BlendMode) -> Property {
 fn color(ids: &mut Ids, m: &str, name: &str, v: Value) -> Property {
     ids.prop(m, name, v).with_ui(ParamUi::Color)
 }
+/// A ratio 0 to 1 shown in percent with a 0–100 % slider.
 fn pct(ids: &mut Ids, m: &str, name: &str, v: f64) -> Property {
-    ids.prop(m, name, Value::Scalar(v)).with_ui(slider(0.0, 100.0, 0))
+    ids.prop(m, name, Value::Scalar(v)).with_ui(ratio(0.0, 1.0))
+}
+/// A ratio from `min` to `max` (fractions) shown in percent.
+fn ratio(min: f64, max: f64) -> ParamUi {
+    ParamUi::RatioSlider { min, max, slider_min: min, slider_max: max, decimals: 0 }
 }
 fn px(ids: &mut Ids, m: &str, name: &str, v: f64, max: f64) -> Property {
     ids.prop(m, name, Value::Scalar(v)).with_ui(slider(0.0, max, 1))
@@ -174,7 +179,7 @@ pub fn blending_options(ids: &mut Ids, gl: &GlobalLight) -> PropGroup {
     let (a, b) = global_props(ids, gl);
     let adv = ids
         .group("advancedBlending", "Advanced Blending")
-        .with(pct(ids, "fillOpacity", "Fill Opacity", 100.0))
+        .with(pct(ids, "fillOpacity", "Fill Opacity", 1.0))
         .with(check(ids, "red", "Red", true))
         .with(check(ids, "green", "Green", true))
         .with(check(ids, "blue", "Blue", true))
@@ -199,7 +204,7 @@ pub fn style(ids: &mut Ids, id: &str) -> Option<PropGroup> {
         "dropShadow" => vec![
             mode(ids, "blendMode", "Blend Mode", BlendMode::Multiply),
             color(ids, "color", "Color", rgb(0, 0, 0)),
-            pct(ids, "opacity", "Opacity", 75.0),
+            pct(ids, "opacity", "Opacity", 0.75),
             check(ids, "useGlobalLight", "Use Global Light", true),
             angle(ids, "angle", "Angle", DEFAULT_ANGLE),
             ids.prop("distance", "Distance", Value::Scalar(5.0)).with_ui(slider2(0.0, 30000.0, 0.0, 100.0, 1)),
@@ -211,7 +216,7 @@ pub fn style(ids: &mut Ids, id: &str) -> Option<PropGroup> {
         "innerShadow" => vec![
             mode(ids, "blendMode", "Blend Mode", BlendMode::Multiply),
             color(ids, "color", "Color", rgb(0, 0, 0)),
-            pct(ids, "opacity", "Opacity", 75.0),
+            pct(ids, "opacity", "Opacity", 0.75),
             check(ids, "useGlobalLight", "Use Global Light", true),
             angle(ids, "angle", "Angle", DEFAULT_ANGLE),
             ids.prop("distance", "Distance", Value::Scalar(5.0)).with_ui(slider2(0.0, 30000.0, 0.0, 100.0, 1)),
@@ -221,37 +226,37 @@ pub fn style(ids: &mut Ids, id: &str) -> Option<PropGroup> {
         ],
         "outerGlow" => vec![
             mode(ids, "blendMode", "Blend Mode", BlendMode::Screen),
-            pct(ids, "opacity", "Opacity", 75.0),
+            pct(ids, "opacity", "Opacity", 0.75),
             pct(ids, "noise", "Noise", 0.0),
             pop(ids, "colorType", "Color Type", 0, COLOR_TYPE),
             color(ids, "color", "Color", rgb(255, 255, 190)),
             gradient(ids, glow_gradient()),
-            pct(ids, "gradientSmoothness", "Gradient Smoothness", 100.0),
+            pct(ids, "gradientSmoothness", "Gradient Smoothness", 1.0),
             pop(ids, "technique", "Technique", 0, GLOW_TECHNIQUE),
             pct(ids, "spread", "Spread", 0.0),
             px(ids, "size", "Size", 5.0, 250.0),
-            ids.prop("range", "Range", Value::Scalar(50.0)).with_ui(slider(1.0, 100.0, 0)),
+            ids.prop("range", "Range", Value::Scalar(0.5)).with_ui(ratio(0.01, 1.0)),
             pct(ids, "jitter", "Jitter", 0.0),
         ],
         "innerGlow" => vec![
             mode(ids, "blendMode", "Blend Mode", BlendMode::Screen),
-            pct(ids, "opacity", "Opacity", 75.0),
+            pct(ids, "opacity", "Opacity", 0.75),
             pct(ids, "noise", "Noise", 0.0),
             pop(ids, "colorType", "Color Type", 0, COLOR_TYPE),
             color(ids, "color", "Color", rgb(255, 255, 190)),
             gradient(ids, glow_gradient()),
-            pct(ids, "gradientSmoothness", "Gradient Smoothness", 100.0),
+            pct(ids, "gradientSmoothness", "Gradient Smoothness", 1.0),
             pop(ids, "technique", "Technique", 0, GLOW_TECHNIQUE),
             pop(ids, "source", "Source", 1, GLOW_SOURCE),
             pct(ids, "choke", "Choke", 0.0),
             px(ids, "size", "Size", 5.0, 250.0),
-            ids.prop("range", "Range", Value::Scalar(50.0)).with_ui(slider(1.0, 100.0, 0)),
+            ids.prop("range", "Range", Value::Scalar(0.5)).with_ui(ratio(0.01, 1.0)),
             pct(ids, "jitter", "Jitter", 0.0),
         ],
         "bevelEmboss" => vec![
             pop(ids, "style", "Style", 1, BEVEL_STYLE),
             pop(ids, "technique", "Technique", 0, BEVEL_TECHNIQUE),
-            ids.prop("depth", "Depth", Value::Scalar(100.0)).with_ui(slider2(1.0, 1000.0, 1.0, 1000.0, 0)),
+            ids.prop("depth", "Depth", Value::Scalar(1.0)).with_ui(ratio(0.01, 10.0)),
             pop(ids, "direction", "Direction", 0, BEVEL_DIRECTION),
             px(ids, "size", "Size", 5.0, 250.0),
             px(ids, "soften", "Soften", 0.0, 16.0),
@@ -260,15 +265,15 @@ pub fn style(ids: &mut Ids, id: &str) -> Option<PropGroup> {
             ids.prop("altitude", "Altitude", Value::Scalar(DEFAULT_ALTITUDE)).with_ui(ParamUi::Angle),
             mode(ids, "highlightMode", "Highlight Mode", BlendMode::Screen),
             color(ids, "highlightColor", "Highlight Color", rgb(255, 255, 255)),
-            pct(ids, "highlightOpacity", "Highlight Opacity", 75.0),
+            pct(ids, "highlightOpacity", "Highlight Opacity", 0.75),
             mode(ids, "shadowMode", "Shadow Mode", BlendMode::Multiply),
             color(ids, "shadowColor", "Shadow Color", rgb(0, 0, 0)),
-            pct(ids, "shadowOpacity", "Shadow Opacity", 75.0),
+            pct(ids, "shadowOpacity", "Shadow Opacity", 0.75),
         ],
         "satin" => vec![
             mode(ids, "blendMode", "Blend Mode", BlendMode::Multiply),
             color(ids, "color", "Color", rgb(0, 0, 0)),
-            pct(ids, "opacity", "Opacity", 50.0),
+            pct(ids, "opacity", "Opacity", 0.5),
             angle(ids, "angle", "Angle", 19.0),
             px(ids, "distance", "Distance", 11.0, 250.0),
             px(ids, "size", "Size", 14.0, 250.0),
@@ -278,29 +283,29 @@ pub fn style(ids: &mut Ids, id: &str) -> Option<PropGroup> {
             vec![
                 mode(ids, "blendMode", "Blend Mode", BlendMode::Normal),
                 color(ids, "color", "Color", rgb(255, 0, 0)),
-                pct(ids, "opacity", "Opacity", 100.0),
+                pct(ids, "opacity", "Opacity", 1.0),
             ]
         }
         "gradientOverlay" => vec![
             mode(ids, "blendMode", "Blend Mode", BlendMode::Normal),
-            pct(ids, "opacity", "Opacity", 100.0),
+            pct(ids, "opacity", "Opacity", 1.0),
             gradient(
                 ids,
                 Gradient { colors: vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [1.0, 1.0, 1.0, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] },
             ),
-            pct(ids, "gradientSmoothness", "Gradient Smoothness", 100.0),
+            pct(ids, "gradientSmoothness", "Gradient Smoothness", 1.0),
             angle(ids, "angle", "Angle", 90.0),
             pop(ids, "style", "Style", 0, GRADIENT_STYLE),
             check(ids, "reverse", "Reverse", false),
             check(ids, "alignWithLayer", "Align with Layer", true),
-            ids.prop("scale", "Scale", Value::Scalar(100.0)).with_ui(slider(10.0, 150.0, 0)),
+            ids.prop("scale", "Scale", Value::Scalar(1.0)).with_ui(ratio(0.1, 1.5)),
             ids.prop("offset", "Offset", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point),
         ],
         "stroke" => vec![
             color(ids, "color", "Color", rgb(255, 0, 0)),
             mode(ids, "blendMode", "Blend Mode", BlendMode::Normal),
             ids.prop("size", "Size", Value::Scalar(3.0)).with_ui(slider(1.0, 250.0, 1)),
-            pct(ids, "opacity", "Opacity", 100.0),
+            pct(ids, "opacity", "Opacity", 1.0),
             pop(ids, "position", "Position", 0, STROKE_POSITION),
         ],
         _ => return None,
@@ -453,7 +458,7 @@ mod tests {
         assert_eq!(top[t + 1], GROUP);
         // The usual defaults.
         let ds = ls.sub("dropShadow").unwrap();
-        assert_eq!(ds.get("opacity").unwrap().value, Value::Scalar(75.0));
+        assert_eq!(ds.get("opacity").unwrap().value, Value::Scalar(0.75));
         assert_eq!(style_blend_mode(ds.get("blendMode").unwrap().value.as_enum()), BlendMode::Multiply);
         assert_eq!(ls.sub(BLENDING).unwrap().get("globalLightAngle").unwrap().value, Value::Scalar(120.0));
     }

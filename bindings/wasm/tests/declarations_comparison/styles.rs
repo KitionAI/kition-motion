@@ -38,7 +38,7 @@ fn style_insertions_compare_fields_after_their_object_classes_match() {
     doc.execute("layer.style.dropShadow", json!({"layers":[layer]})).unwrap();
     let required = premise(json!(layer), &["~styleLayout", "layerStyles/dropShadow"]);
     assert_eq!(
-        facts(doc.under("layer.style.add", &json!({"layers":[layer],"style":"dropShadow","params":{"opacity":50}})).unwrap()),
+        facts(doc.under("layer.style.add", &json!({"layers":[layer],"style":"dropShadow","params":{"opacity":0.5}})).unwrap()),
         required,
         "an existing style returns and can assign its own values; it does not copy global light again"
     );

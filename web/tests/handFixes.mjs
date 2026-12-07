@@ -168,7 +168,7 @@ try {
   await add.click()
   await kit.getByTestId('motion-style-add-dropShadow').click()
   await until(async () => (await h.query('prop.get', { layer: SHAPE, path: 'layerStyles/dropShadow/distance' }))?.value === 20)
-  step('a new drop shadow is 20 px away, 20 px soft and fully dark', (await h.query('prop.get', { layer: SHAPE, path: 'layerStyles/dropShadow/distance' }))?.value === 20 && (await h.query('prop.get', { layer: SHAPE, path: 'layerStyles/dropShadow/opacity' }))?.value === 100)
+  step('a new drop shadow is 20 px away, 20 px soft and fully dark', (await h.query('prop.get', { layer: SHAPE, path: 'layerStyles/dropShadow/distance' }))?.value === 20 && (await h.query('prop.get', { layer: SHAPE, path: 'layerStyles/dropShadow/opacity' }))?.value === 1)
   await kit.getByTestId('motion-menu-Layer').click()
   await kit.locator('[data-kit-ui-id="menu:Layer/Layer Styles"]').hover()
   const row = kit.locator('[role=menu] [data-testid="motion-cmd-layer.style.dropShadow"]').first()
