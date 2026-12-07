@@ -135,7 +135,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `preset` | `typewriter`, `fadeUpCharacters`, `bounceInWords`, `trackingIn`, `scramble`, `blurIn`, `jitter`, `dropInLines`, `blurSlide`, `letterpress`, `leadWordZoom`, `typewriterFast`, `digitRoll`, `countUp` | `layer.applyTextPreset` |
 | `preset` | `lens15mm`, `lens20mm`, `lens24mm`, `lens28mm`, `lens35mm`, `lens50mm`, `lens80mm`, `lens135mm`, `lens200mm` | `layer.newCamera`, `layer.cameraSettings` |
 | `profile` | `main`, `main10` | `renderQueue.setOutputModule` |
-| `profile` | `none`, `rec709`, `ntsc`, `pal`, `mac18`, `srgb`, `rec2020`, `p3`, `linear`, `myCustom`, `custom` | `view.simulateOutput` |
 | `proxyUse` | `current`, `all`, `comp`, `none` | `renderQueue.setRenderSettings` |
 | `pulldown` | `off`, `WSSWW`, `SSWWW`, `SWWWS`, `WWWSS`, `WWSSW` | `renderQueue.setRenderSettings` |
 | `quality` | `best`, `draft`, `wireframe` | `layer.quality` |
@@ -205,7 +204,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ## Commands
 
-702 commands, by menu.
+701 commands, by menu.
 
 ### File > New
 
@@ -276,12 +275,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `file.properties` (writes): Reads the project's facts (`facts`: its items, compositions, footage, solids, folders, Render Queue jobs, colour depth and audio sample rate, as `{label, value}`) and its metadata (`metadata`: `comment`). With `set` (`{comment}`) changes the project's comment, one undo step.
   - `merge` string, read by the command beside its listed parameters
   - `set` object, the metadata to change; absent: only read
-- `template.saveAs` (writes): Saves the current project as a user project template `name` (with `description`, `category`); the active comp becomes its main comp. Footage is embedded up to `embedLimitMB` (256), larger files stay linked.
+- `template.saveAs` (writes): Saves the current project as a user project template `name` (with `description`, `category`); the active comp becomes its main comp. Footage is embedded up to `embedLimit` (MB) (256), larger files stay linked.
   - `category` string
   - `comp` integer or string, read by the command beside its listed parameters
   - `description` string
   - `embedFootage` boolean, default true: the footage files go into the template
-  - `embedLimitMB` number, default 256: footage beyond it stays linked, with a warning
+  - `embedLimit` number, megabytes, default 256: footage beyond it stays linked, with a warning
   - `name` string
   - `overwrite` boolean, default true
 
@@ -296,7 +295,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File > Import
 
-- `file.import` (writes): File ▸ Import; with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`]). Returns the new items' `ids`, the `comps` made, `errors` and `warnings`.
+- `file.import` (writes): File ▸ Import of `paths` (a list of files or folders; one file is a one-item list); with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`]). Returns the `ids` of every item it made (the compositions layered files became first), `errors` and `warnings`.
   - `addToComp` boolean, also add them to the active comp, at time?: ticks|{seconds}, index?, position?: as in layer.addItem
   - `alphabetical` boolean, Force Alphabetical Order: every image of that type in the folder, by name
   - `background` boolean, probe the files in a background job, job.list / job.wait; returns {job}
@@ -305,11 +304,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `importAs` string, one of `footage` | `composition` | `compositionLayerSizes`, PSD, PDF, .ai and EPS files
   - `layer` integer or string, name|index (footage of one PSD layer); footage of one PSD layer
   - `page` string, number from 1 (PDF / .ai page); PDF / .ai page
-  - `path` file[], files or folders: one, or a list
+  - `paths` file[], files or folders; one file is a one-item list
   - `sequence` boolean, the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually
-- `file.importMultiple` (writes): Imports several files at once (`paths`), exactly as file.import with that list: footage, image sequences or projects become project items.
-  - `comp` integer or string, read by the command beside its listed parameters
-  - `paths` file[]
 - `file.importPlaceholder` (writes): Adds a placeholder footage item (`name`, `width`, `height`, `frameRate`, `duration`, ticks or {"seconds": x}) that stands in for media you will replace later. Returns {id}.
   - `duration` integer or object, ticks|{seconds} (30 s); 30 s
   - `frameRate` number
@@ -1515,10 +1511,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `collapsedFeatures` json, (Snap to Features in Collapsed Compositions and Text Layers): bool
   - `edgesExtended` json, Snap Edges Extended
   - `toggle` string, one of those keys
-- `view.simulateOutput` (reads): View ▸ Simulate Output ▸ (profile). `custom` uses (and with `space` sets) the Custom profile.
+- `view.simulateOutput` (reads): View ▸ Simulate Output ▸ (profile): a profile's word, or null for No Output Simulation (the words view.displayColor reads). `custom` uses (and with `space` sets) the Custom profile.
   - `preserveRgb` boolean
-  - `profile` string, one of `none` | `rec709` | `ntsc` | `pal` | `mac18` | `srgb` | `rec2020` | `p3` | `linear` | `myCustom` | `custom`
-  - `space` string, custom
+  - `profile` json, rec709|ntsc|pal|mac18|srgb|rec2020|displayP3|linear|myCustom|custom|null (left out or null: no simulation); left out or null: no simulation
+  - `space` json, rec709|ntsc|pal|mac18|srgb|rec2020|displayP3|linear|myCustom|null (the Custom profile, with custom); the Custom profile, with custom
 - `view.customRgb` (reads): View ▸ Simulate Output ▸ My Custom RGB…: define the custom output device (kept in Settings) and, unless `apply` is false, simulate it.
   - `apply` boolean, default true: simulate it
   - `blue` number[], CIE xy
