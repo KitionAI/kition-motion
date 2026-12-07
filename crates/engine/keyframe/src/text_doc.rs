@@ -1232,7 +1232,8 @@ pub fn char_style_json(s: &CharStyle) -> J {
         "stylisticSets": (1..=20u32).filter(|n| s.opentype.stylistic_set(*n)).collect::<Vec<_>>(),
         "swash": s.opentype.swash, "titling": s.opentype.titling, "ordinals": s.opentype.ordinals, "fractions": s.opentype.fractions,
         "allSmallCaps": s.opentype.all_small_caps,
-        "variations": s.variations.iter().map(|(t, v)| (t.clone(), J::from(*v as f64))).collect::<serde_json::Map<String, J>>(),
+        // A 32-bit axis value as the shortest decimal that reads back as it (300.3, not 300.29998779296875).
+        "variations": s.variations.iter().map(|(t, v)| (t.clone(), J::from(format!("{v}").parse::<f64>().unwrap_or(f64::from(*v))))).collect::<serde_json::Map<String, J>>(),
         "figureStyle": match s.opentype.figure_style { FigureStyle::Default => "default", FigureStyle::Lining => "lining", FigureStyle::OldStyle => "oldStyle" },
         "figureWidth": match s.opentype.figure_width { FigureWidth::Default => "default", FigureWidth::Proportional => "proportional", FigureWidth::Tabular => "tabular" },
     })

@@ -120,3 +120,151 @@ fn values_in_another_form_are_refused_with_the_right_form() {
     // Nothing changed.
     assert_eq!(s.execute("prop.get", json!({"layer": l, "path": "transform/opacity"})).unwrap()["value"], json!(1.0));
 }
+
+/// Every property `layer.tree` lists on a solid with effects and a mask, a text layer, a shape
+/// layer, a camera and a light: its `value`, given back to `prop.set` at its `path`, reads the
+/// same and leaves the project as it was. Animated properties and ones with an expression are
+/// left out (a write there sets a key or the expression's base).
+#[test]
+fn every_layer_tree_value_goes_back_to_prop_set_unchanged() {
+    let mut s = comp();
+    let solid = solid(&mut s);
+    for effect in ["Radial Blur", "Gaussian Blur", "Directional Blur", "Glow", "Fill"] {
+        s.execute("effect.apply", json!({"effect": effect, "layers": [solid]})).unwrap();
+    }
+    s.execute("mask.new", json!({"layer": solid, "vertices": [[1.5, 2.25], [30, 2], [30, 20.75]], "closed": true})).unwrap();
+    s.execute("prop.set", json!({"layer": solid, "path": "effects/#1/center", "value": [20.5, 10.25]})).unwrap();
+    s.execute("prop.set", json!({"layer": solid, "path": "effects/#3/direction", "value": 33.3})).unwrap();
+    s.execute("prop.set", json!({"layer": solid, "path": "transform/rotation", "value": 12.7})).unwrap();
+    let text =
+        s.execute("layer.newText", json!({"text": "Hello", "fontSize": 30.5, "tracking": 25, "hScale": 0.9})).unwrap()["layer"].as_u64().unwrap();
+    let shape =
+        s.execute("layer.newShape", json!({"kind": "star", "size": [40, 30], "fill": {"rgb": "#102030"}})).unwrap()["layer"].as_u64().unwrap();
+    let camera = s.execute("layer.newCamera", json!({"name": "Cam"})).unwrap()["layer"].as_u64().unwrap();
+    let light = s.execute("layer.newLight", json!({"kind": "spot"})).unwrap()["layer"].as_u64().unwrap();
+    let mut failures = vec![];
+    let mut checked = 0;
+    for layer in [solid, text, shape, camera, light] {
+        let tree = s.execute("layer.tree", json!({"layer": layer, "depth": 64})).unwrap();
+        let mut props = vec![];
+        collect_props(&tree["properties"], &mut props);
+        for prop in props {
+            if prop.get("keys").is_some() || prop.get("expression").is_some() || prop.get("value").is_none() {
+                continue;
+            }
+            let path = prop["path"].as_str().unwrap().to_owned();
+            let at = json!({"layer": layer, "path": path});
+            let read = s.execute("prop.get", at.clone()).unwrap()["value"].clone();
+            if read != prop["value"] {
+                failures.push(format!("layer {layer} {path}: layer.tree reads {} but prop.get {read}", prop["value"]));
+                continue;
+            }
+            let before = s.project.to_json();
+            let mut write = at.clone();
+            write["value"] = read.clone();
+            if let Err(e) = s.execute("prop.set", write) {
+                failures.push(format!("layer {layer} {path}: prop.set refuses what it reads ({read}): {e}"));
+                continue;
+            }
+            checked += 1;
+            let again = s.execute("prop.get", at).unwrap()["value"].clone();
+            if again != read {
+                failures.push(format!("layer {layer} {path}: wrote {read}, reads {again}"));
+            }
+            if s.project.to_json() != before {
+                failures.push(format!("layer {layer} {path}: writing back {read} changed the project"));
+                s.execute("edit.undo", json!({})).unwrap();
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} of the properties do not go back unchanged:\n{}", failures.len(), failures.join("\n"));
+    assert!(checked > 100, "only {checked} properties checked");
+}
+
+fn collect_props(node: &Value, out: &mut Vec<Value>) {
+    for child in node["children"].as_array().into_iter().flatten() {
+        if child.get("children").is_some() {
+            collect_props(child, out);
+        } else {
+            out.push(child.clone());
+        }
+    }
+}
+
+/// `keyframe.info` of Bezier keys goes back to `keyframe.set` (time and value) and
+/// `keyframe.setEase` (each side's speed and influence per dimension): the keys read the same
+/// and the project is as it was.
+#[test]
+fn keyframe_info_goes_back_to_keyframe_set_and_set_ease() {
+    let mut s = comp();
+    let l = solid(&mut s);
+    for (path, values) in [("transform/opacity", [json!(0.2), json!(0.85)]), ("transform/scale", [json!([0.5, 0.75, 1.0]), json!([1.25, 1.0, 1.0])])]
+    {
+        s.execute("prop.addKey", json!({"layer": l, "path": path, "time": 0, "value": values[0]})).unwrap();
+        s.execute("prop.addKey", json!({"layer": l, "path": path, "time": {"seconds": 1}, "value": values[1]})).unwrap();
+        s.execute("keyframe.setEase", json!({"layer": l, "path": path, "time": 0, "side": "out", "speed": 0.3, "influence": 0.45})).unwrap();
+        s.execute("keyframe.setEase", json!({"layer": l, "path": path, "time": {"seconds": 1}, "side": "in", "speed": 0.0, "influence": 0.7}))
+            .unwrap();
+    }
+    let tree = s.execute("layer.tree", json!({"layer": l})).unwrap();
+    let mut props = vec![];
+    collect_props(&tree["properties"], &mut props);
+    let keys: Vec<Value> = props
+        .iter()
+        .filter(|p| p.get("keys").is_some())
+        .flat_map(|p| p["keys"].as_array().unwrap().iter().map(|k| json!({"layer": l, "prop": p["uid"], "time": k["time"]})).collect::<Vec<_>>())
+        .collect();
+    assert_eq!(keys.len(), 4);
+    let info = s.execute("keyframe.info", json!({"keys": keys})).unwrap();
+    let before = s.project.to_json();
+    for key in info.as_array().unwrap() {
+        let at = json!({"layer": l, "prop": key["prop"], "time": key["time"]});
+        let mut set = at.clone();
+        set["value"] = key["value"].clone();
+        s.execute("keyframe.set", set).unwrap();
+        for (side, list) in [("in", &key["inEase"]), ("out", &key["outEase"])] {
+            for (dim, ease) in list.as_array().unwrap().iter().enumerate() {
+                if ease.is_null() {
+                    continue;
+                }
+                let mut write = at.clone();
+                write["side"] = json!(side);
+                write["dim"] = json!(dim);
+                write["speed"] = ease["speed"].clone();
+                write["influence"] = ease["influence"].clone();
+                s.execute("keyframe.setEase", write).unwrap();
+            }
+        }
+    }
+    assert_eq!(s.execute("keyframe.info", json!({"keys": keys})).unwrap(), info);
+    assert_eq!(s.project.to_json(), before, "the project is as it was");
+}
+
+/// A text layer's `character` and `paragraph` in `layer.tree` go back to `layer.setText`: the
+/// read is the same and the project is as it was.
+#[test]
+fn text_settings_go_back_to_layer_set_text() {
+    let mut s = comp();
+    let l = s
+        .execute(
+            "layer.newText",
+            json!({"text": "Two\nlines", "fontSize": 30.5, "tracking": 25, "leading": 41.5, "hScale": 0.9, "tsume": 0.3, "fill": {"rgb": "#C04020"}, "baselineShift": 1.5, "justify": "center", "indentLeft": 4.5, "spaceAfter": 2}),
+        )
+        .unwrap()["layer"]
+        .as_u64()
+        .unwrap();
+    let read = |s: &mut Session| s.execute("layer.tree", json!({"layer": l})).unwrap()["text"].clone();
+    let text = read(&mut s);
+    assert_eq!(text["character"]["fontSize"], json!(30.5));
+    assert_eq!(text["character"]["tsume"], json!(0.3));
+    let before = s.project.to_json();
+    let mut write = json!({"layer": l});
+    for part in ["character", "paragraph"] {
+        for (key, value) in text[part].as_object().unwrap() {
+            write[key] = value.clone();
+        }
+    }
+    s.execute("layer.setText", write).unwrap();
+    assert_eq!(read(&mut s), text);
+    assert_eq!(s.project.to_json(), before, "the project is as it was");
+}
