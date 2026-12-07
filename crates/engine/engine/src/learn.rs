@@ -480,7 +480,7 @@ mod tests {
         for t in tutorials() {
             assert!(!t.steps.is_empty(), "{}", t.id);
             for st in &t.steps {
-                for c in st.accepts.iter().chain(st.show.iter().map(|(c, _)| c)) {
+                for c in st.accepts.iter().chain(st.show.iter().map(|shown| &shown.command)) {
                     assert!(crate::commands::find(c).is_some(), "{}: unknown command {c}", t.id);
                 }
                 assert!(!st.show.is_empty(), "{}: `{}` has no Show me", t.id, st.title);
