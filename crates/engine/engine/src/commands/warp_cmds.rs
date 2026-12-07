@@ -138,7 +138,7 @@ fn warp_status(s: &mut Session, p: &Value) -> Result<Value> {
         };
         if let Some((k, plan)) = plan {
             out["frame"] = json!(k);
-            out["autoScale"] = json!(plan.auto_scale * 100.0);
+            out["autoScale"] = json!(plan.auto_scale);
             out["crop"] = json!(plan.crop);
             out["validFraction"] = json!(plan.valid_fraction);
             out["warp"] = json!(plan.warps[k]);

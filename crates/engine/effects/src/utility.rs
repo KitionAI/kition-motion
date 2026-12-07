@@ -10,7 +10,7 @@ use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
 use crate::util::{premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Utility", params, render, gpu: false, float: true }
@@ -65,7 +65,7 @@ fn hdr_compress_value(m: f32, knee: f32) -> f32 {
 }
 
 fn hdr_compression(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let t = (ctx.params.f("amount") / 100.0).clamp(0.0, 1.0) as f32;
+    let t = ctx.params.f("amount").clamp(0.0, 1.0) as f32;
     if t <= 0.0 {
         return b;
     }
@@ -98,7 +98,7 @@ impl Cineon {
         10f32.powf((self.black - self.white) * 0.002 / 0.6)
     }
     fn knee(&self) -> f32 {
-        1.0 - (self.rolloff / 100.0).clamp(0.0, 0.99)
+        1.0 - self.rolloff.clamp(0.0, 0.99)
     }
     /// Normalised code value (code / 1023) → linear.
     pub fn log_to_lin(&self, v: f32) -> f32 {
@@ -368,7 +368,7 @@ pub fn specs() -> Vec<EffectSpec> {
         spec(
             "ec.utility.hdrcompression",
             "HDR Highlight Compression",
-            vec![p("amount", "Amount", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1))],
+            vec![p("amount", "Amount", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1))],
             hdr_compression,
         ),
         spec(
@@ -381,7 +381,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("tenBitWhitePoint", "10 Bit White Point", num(685.0), slider(0.0, 1023.0, 0.0, 1023.0, 0)),
                 p("internalWhitePoint", "Internal White Point", num(1.0), slider(-1.0, 2.0, 0.0, 1.0, 3)),
                 p("gamma", "Gamma", num(1.7), slider(0.1, 5.0, 0.1, 5.0, 2)),
-                p("highlightRolloff", "Highlight Rolloff", num(20.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("highlightRolloff", "Highlight Rolloff", num(0.2), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             ],
             cineon,
         ),
@@ -492,7 +492,7 @@ mod tests {
 
     #[test]
     fn cineon_round_trip() {
-        let c = Cineon { black: 95.0, white: 685.0, ib: 0.0, iw: 1.0, gamma: 1.7, rolloff: 20.0 };
+        let c = Cineon { black: 95.0, white: 685.0, ib: 0.0, iw: 1.0, gamma: 1.7, rolloff: 0.2 };
         for code in [100.0f32, 200.0, 350.0, 500.0, 600.0] {
             let v = code / 1023.0;
             let back = c.lin_to_log(c.log_to_lin(v));

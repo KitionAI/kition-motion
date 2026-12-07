@@ -195,7 +195,7 @@ pub struct SegOpts {
     pub scale: f64,
     /// Search Radius (layer pixels).
     pub search_radius: f64,
-    /// Motion Threshold / Motion Damping, percent.
+    /// Motion Threshold / Motion Damping, ratios (1 = 100 %).
     pub motion_threshold: f64,
     pub motion_damping: f64,
     /// Quality ▸ Best.
@@ -204,7 +204,7 @@ pub struct SegOpts {
 
 impl Default for SegOpts {
     fn default() -> Self {
-        SegOpts { scale: 1.0, search_radius: 15.0, motion_threshold: 10.0, motion_damping: 20.0, best: false }
+        SegOpts { scale: 1.0, search_radius: 15.0, motion_threshold: 0.1, motion_damping: 0.2, best: false }
     }
 }
 
@@ -771,8 +771,8 @@ fn finish(
 pub fn warp_prior(prev_img: &Image, prev: &FrameSeg, next_img: &Image, opts: &SegOpts) -> Prior {
     let (w, h) = (next_img.width as usize, next_img.height as usize);
     let flow = kition_motion_raster::flow::block_flow(next_img, prev_img, 8, 4);
-    let thr = (opts.motion_threshold / 100.0 * opts.search_radius * opts.scale).max(0.0);
-    let damp = (1.0 - opts.motion_damping / 100.0).clamp(0.0, 1.0);
+    let thr = (opts.motion_threshold * opts.search_radius * opts.scale).max(0.0);
+    let damp = (1.0 - opts.motion_damping).clamp(0.0, 1.0);
     let src: Vec<f32> = prev.matte.iter().map(|v| *v as f32).collect();
     let pw = prev.w.min(w);
     let ph = prev.h.min(h);

@@ -6,7 +6,7 @@
 use super::FrameSeg;
 use super::matting::{self, contrast, gauss, guided_filter, shift_soft, signed_distance};
 
-/// The effect's matte parameters (the usual units: pixels and percent).
+/// The effect's matte parameters (the usual units: pixels and ratios, 1 = 100 %).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MatteParams {
     // Rotoscope Brush Matte.
@@ -48,7 +48,7 @@ impl Default for MatteParams {
             shutter_angle: 180.0,
             higher_quality: true,
             decontaminate: true,
-            decontamination: 100.0,
+            decontamination: 1.0,
             extend_where_smoothed: true,
             increase_radius: 0.0,
         }
@@ -79,12 +79,12 @@ pub fn matte_alpha(
     let n = w * h;
     let same = |s: &&FrameSeg| s.w == w && s.h == h;
     let (prev, next) = (prev.filter(same), next.filter(same));
-    // Rotoscope Brush Matte: Shift Edge (100 % = 10 px), Reduce Chatter, Feather, Contrast.
-    let shift_px = p.rb_shift / 100.0 * 10.0 * scale;
+    // Rotoscope Brush Matte: Shift Edge (1 = 10 px), Reduce Chatter, Feather, Contrast.
+    let shift_px = p.rb_shift * 10.0 * scale;
     let mut a = shifted(seg, shift_px);
     let nb: Vec<Vec<f32>> = [prev, next].into_iter().flatten().map(|s| shifted(s, shift_px)).collect();
     if p.rb_chatter > 0.0 && !nb.is_empty() {
-        let k = (p.rb_chatter / 100.0).clamp(0.0, 1.0) as f32 * (nb.len() as f32 / (nb.len() as f32 + 1.0));
+        let k = p.rb_chatter.clamp(0.0, 1.0) as f32 * (nb.len() as f32 / (nb.len() as f32 + 1.0));
         for i in 0..n {
             let m = nb.iter().map(|v| v[i]).sum::<f32>() / nb.len() as f32;
             a[i] += (m - a[i]) * k;
@@ -146,7 +146,7 @@ pub fn matte_alpha(
         }
         // Refine-stage Reduce Chatter: towards the neighbours' mattes inside the band.
         if p.chatter > 0.0 && !nb.is_empty() {
-            let k = (p.chatter / 100.0).clamp(0.0, 1.0) as f32 * 0.5;
+            let k = p.chatter.clamp(0.0, 1.0) as f32 * 0.5;
             let soft: Vec<Vec<f32>> = nb.iter().map(|v| gauss(v, w, h, (r as f64 / 2.0).max(1.0))).collect();
             for i in 0..n {
                 if seg.refine[i] != 0 {
@@ -203,5 +203,5 @@ pub fn decontaminate(
     };
     let region: Vec<bool> = (0..w * h).map(|i| alpha[i] > 0.004 && alpha[i] < 0.996 && (in_band[i] || p.extend_where_smoothed)).collect();
     let radius = (band_radius + grow).max(4.0 * scale).round() as usize;
-    matting::decontaminate(rgb, alpha, &region, w, h, radius, (p.decontamination / 100.0).clamp(0.0, 1.0) as f32)
+    matting::decontaminate(rgb, alpha, &region, w, h, radius, p.decontamination.clamp(0.0, 1.0) as f32)
 }

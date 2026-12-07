@@ -26,7 +26,7 @@ use kition_motion_raster::Image;
 use rayon::prelude::*;
 
 use crate::util::{hash1, point_in_poly};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Distort", params, render, gpu: false, float: true }
@@ -35,7 +35,7 @@ fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, ren
 // ---------------------------------------------------------------- CC Flo Motion
 
 fn flo_motion(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let knots = [(ctx.params.v2("knot1"), ctx.params.f("amount1") / 100.0), (ctx.params.v2("knot2"), ctx.params.f("amount2") / 100.0)];
+    let knots = [(ctx.params.v2("knot1"), ctx.params.f("amount1")), (ctx.params.v2("knot2"), ctx.params.f("amount2"))];
     if knots.iter().all(|k| k.1 == 0.0) {
         return b;
     }
@@ -127,7 +127,7 @@ pub const LIQUIFY_TOOL_LABELS: [&str; 12] = [
 #[derive(Clone, Debug, PartialEq)]
 pub struct LiquifyStroke {
     pub tool: usize,
-    /// Brush size (diameter) and pressure (0–100), turbulent jitter (0–100), layer pixels.
+    /// Brush size (diameter, layer pixels), pressure and turbulent jitter (ratios, 0 to 1).
     pub size: f64,
     pub pressure: f64,
     pub jitter: f64,
@@ -212,7 +212,7 @@ pub fn build_mesh(strokes: &[LiquifyStroke], w: f64, h: f64, frozen: &(dyn Fn(f6
     }
     for (si, s) in strokes.iter().enumerate() {
         let r = (s.size * 0.5).max(1.0);
-        let pr = (s.pressure / 100.0).clamp(0.0, 1.0);
+        let pr = s.pressure.clamp(0.0, 1.0);
         // Dabs every r/4 along the stroke; each dab knows the local motion of the brush.
         let mut dabs: Vec<([f64; 2], [f64; 2])> = vec![];
         if s.points.len() == 1 {
@@ -262,7 +262,7 @@ pub fn build_mesh(strokes: &[LiquifyStroke], w: f64, h: f64, frozen: &(dyn Fn(f6
                             d[1] -= mv[1] * w * 2.0;
                         }
                         "turbulence" => {
-                            let j = s.jitter / 100.0 * r * 0.1;
+                            let j = s.jitter * r * 0.1;
                             let seed = (si as u32).wrapping_mul(7919) ^ di as u32;
                             d[0] += (hash1(gx as u32, gy as u32, seed) as f64 * 2.0 - 1.0) * j * w;
                             d[1] += (hash1(gx as u32, gy as u32, seed ^ 0x55) as f64 * 2.0 - 1.0) * j * w;
@@ -366,7 +366,7 @@ pub fn liquify_mesh(ctx: &EffectCtx) -> Arc<Mesh> {
 }
 
 fn liquify(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let pct = ctx.params.f("distortionPercentage") / 100.0;
+    let pct = ctx.params.f("distortionPercentage");
     let show_freeze = ctx.params.b("viewFreezeAreaMask");
     let show_mesh = ctx.params.b("viewMesh");
     if ctx.params.s("distortionMesh").trim().is_empty() && !show_freeze && !show_mesh {
@@ -514,7 +514,7 @@ fn same_grid(nb: Buf, b: &Buf) -> Image {
 }
 
 fn rolling_shutter(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let rate = ctx.params.f("rollingShutterRate") / 100.0;
+    let rate = ctx.params.f("rollingShutterRate");
     if rate == 0.0 {
         return b;
     }
@@ -533,7 +533,7 @@ fn rolling_shutter(ctx: &EffectCtx, mut b: Buf) -> Buf {
         1.0,
         ctx.params.b("advanced/detailedAnalysis"),
         per_row,
-        ctx.params.f("advanced/pixelMotionDetail") / 100.0,
+        ctx.params.f("advanced/pixelMotionDetail"),
     ) else {
         return b;
     };
@@ -564,9 +564,9 @@ pub fn specs() -> Vec<EffectSpec> {
             "CC Flo Motion",
             vec![
                 p("knot1", "Knot 1", Value::Vec2([0.25, 0.5]), ParamUi::Point),
-                p("amount1", "Amount 1", num(50.0), slider(-400.0, 100.0, -100.0, 100.0, 1)),
+                p("amount1", "Amount 1", num(0.5), ratio(-4.0, 1.0, -1.0, 1.0, 1)),
                 p("knot2", "Knot 2", Value::Vec2([0.75, 0.5]), ParamUi::Point),
-                p("amount2", "Amount 2", num(-50.0), slider(-400.0, 100.0, -100.0, 100.0, 1)),
+                p("amount2", "Amount 2", num(-0.5), ratio(-4.0, 1.0, -1.0, 1.0, 1)),
                 p("tileEdges", "Tile Edges", Value::Bool(false), ParamUi::Checkbox),
                 p("antialiasing", "Antialiasing", Value::Enum(1), popup(&["Low", "Medium", "High"])),
                 p("falloff", "Falloff", num(2.0), slider(0.01, 10.0, 0.1, 5.0, 2)),
@@ -579,9 +579,9 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("tool", "Tool", Value::Enum(0), popup(&LIQUIFY_TOOL_LABELS)),
                 p("brushSize", "Brush Size", num(64.0), slider(1.0, 600.0, 1.0, 600.0, 0)),
-                p("brushPressure", "Brush Pressure", num(50.0), slider(1.0, 100.0, 1.0, 100.0, 0)),
+                p("brushPressure", "Brush Pressure", num(0.5), ratio(0.01, 1.0, 0.01, 1.0, 0)),
                 p("freezeAreaMask", "Freeze Area Mask", num(0.0), ParamUi::Mask),
-                p("turbulentJitter", "Turbulent Jitter", num(70.0), slider(1.0, 100.0, 1.0, 100.0, 0)),
+                p("turbulentJitter", "Turbulent Jitter", num(0.7), ratio(0.01, 1.0, 0.01, 1.0, 0)),
                 p("cloneOffset", "Clone Offset", Value::Vec2([0.0, 0.0]), ParamUi::Hidden),
                 p("reconstructionMode", "Reconstruction Mode", Value::Enum(0), popup(&["Revert", "Displace", "Amplitwist", "Affine"])),
                 p("viewFreezeAreaMask", "View Freeze Area Mask", Value::Bool(false), ParamUi::Checkbox),
@@ -591,7 +591,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 // The strokes (see `LiquifyStroke`); written by the `liquify.stroke` command.
                 p("distortionMesh", "Distortion Mesh", Value::Str(String::new()), ParamUi::Hidden),
                 p("distortionMeshOffset", "Distortion Mesh Offset", Value::Vec2([0.0, 0.0]), ParamUi::Hidden),
-                p("distortionPercentage", "Distortion Percentage", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
+                p("distortionPercentage", "Distortion Percentage", num(1.0), ratio(0.0, 2.0, 0.0, 2.0, 1)),
                 p("distortionDisplayQuality", "Distortion Display Quality", Value::Enum(1), popup(&["Draft", "Smooth"])),
             ],
             liquify,
@@ -600,11 +600,11 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.rollingshutterrepair",
             "Rolling Shutter Repair",
             vec![
-                p("rollingShutterRate", "Rolling Shutter Rate", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("rollingShutterRate", "Rolling Shutter Rate", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("scanDirection", "Scan Direction", Value::Enum(0), popup(&["Top → Bottom", "Bottom → Top", "Left → Right", "Right → Left"])),
                 p("advanced/method", "Method", Value::Enum(0), popup(&["Warp", "Pixel Motion"])),
                 p("advanced/detailedAnalysis", "Detailed Analysis", Value::Bool(false), ParamUi::Checkbox),
-                p("advanced/pixelMotionDetail", "Pixel Motion Detail", num(20.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("advanced/pixelMotionDetail", "Pixel Motion Detail", num(0.2), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             rolling_shutter,
         ),
@@ -628,7 +628,7 @@ mod tests {
         let img = grid_img(64, 64);
         let out = run_fx(
             "ec.distort.ccflomotion",
-            &[("knot1", Value::Vec2([32.0, 32.0])), ("amount1", num(80.0)), ("amount2", num(0.0))],
+            &[("knot1", Value::Vec2([32.0, 32.0])), ("amount1", num(0.8)), ("amount2", num(0.0))],
             img.clone(),
             0.0,
             EffectEnv::default(),
@@ -641,7 +641,7 @@ mod tests {
         assert_eq!(none.img.data, img.data);
         let again = run_fx(
             "ec.distort.ccflomotion",
-            &[("knot1", Value::Vec2([32.0, 32.0])), ("amount1", num(80.0)), ("amount2", num(0.0))],
+            &[("knot1", Value::Vec2([32.0, 32.0])), ("amount1", num(0.8)), ("amount2", num(0.0))],
             img,
             0.0,
             EffectEnv::default(),
@@ -651,8 +651,7 @@ mod tests {
 
     #[test]
     fn liquify_strokes_round_trip_and_warp() {
-        let s =
-            LiquifyStroke { tool: 0, size: 30.0, pressure: 80.0, jitter: 70.0, clone_offset: [0.0, 0.0], points: vec![[20.0, 32.0], [40.0, 32.0]] };
+        let s = LiquifyStroke { tool: 0, size: 30.0, pressure: 0.8, jitter: 0.7, clone_offset: [0.0, 0.0], points: vec![[20.0, 32.0], [40.0, 32.0]] };
         assert_eq!(LiquifyStroke::parse(&s.to_line()), Some(s.clone()));
         assert!(LiquifyStroke::parse("nope 1 2 3 4 5 1,2").is_none());
         let img = grid_img(64, 64);
@@ -677,7 +676,7 @@ mod tests {
         // Reconstruction undoes the warp; freeze protects.
         let mut rec = s.clone();
         rec.tool = 9;
-        rec.pressure = 100.0;
+        rec.pressure = 1.0;
         let lines = format!("{}\n{}\n{}\n{}", s.to_line(), rec.to_line(), rec.to_line(), rec.to_line());
         let m1 = build_mesh(&parse_strokes(&s.to_line()), 64.0, 64.0, &|_, _| false);
         let m2 = build_mesh(&parse_strokes(&lines), 64.0, 64.0, &|_, _| false);
@@ -694,7 +693,7 @@ mod tests {
     }
 
     /// A textured frame panning right at 3 px per frame, captured with a rolling shutter: row
-    /// `y` is exposed `(y / h − ½)` frames late (rate 100 %).
+    /// `y` is exposed `(y / h − ½)` frames late (rate 1).
     fn texture(x: f64, y: f64) -> f32 {
         let a = ((x * 0.31).sin() * (y * 0.23).cos() + (x * 0.07 + y * 0.11).sin()) as f32;
         0.5 + 0.25 * a
@@ -742,7 +741,7 @@ mod tests {
         for method in [0u32, 1] {
             let out = run_fx(
                 "ec.distort.rollingshutterrepair",
-                &[("rollingShutterRate", num(100.0)), ("advanced/method", Value::Enum(method))],
+                &[("rollingShutterRate", num(1.0)), ("advanced/method", Value::Enum(method))],
                 skewed.clone(),
                 t,
                 env,
@@ -750,7 +749,7 @@ mod tests {
             assert!(err(&out.img) < err(&skewed) * 0.4, "method {method}: {} vs {}", err(&out.img), err(&skewed));
             let again = run_fx(
                 "ec.distort.rollingshutterrepair",
-                &[("rollingShutterRate", num(100.0)), ("advanced/method", Value::Enum(method))],
+                &[("rollingShutterRate", num(1.0)), ("advanced/method", Value::Enum(method))],
                 skewed.clone(),
                 t,
                 env,
@@ -761,14 +760,14 @@ mod tests {
         let detail = |d: f64| {
             run_fx(
                 "ec.distort.rollingshutterrepair",
-                &[("rollingShutterRate", num(100.0)), ("advanced/method", Value::Enum(1)), ("advanced/pixelMotionDetail", num(d))],
+                &[("rollingShutterRate", num(1.0)), ("advanced/method", Value::Enum(1)), ("advanced/pixelMotionDetail", num(d))],
                 skewed.clone(),
                 t,
                 env,
             )
             .img
         };
-        let (fine, coarse) = (detail(100.0), detail(0.0));
+        let (fine, coarse) = (detail(1.0), detail(0.0));
         assert_ne!(fine.data, coarse.data);
         assert!(err(&fine) < err(&skewed) * 0.5 && err(&coarse) < err(&skewed) * 0.5);
         let none = run_fx("ec.distort.rollingshutterrepair", &[], skewed.clone(), t, EffectEnv::default());

@@ -25,7 +25,7 @@ use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, point_in_poly};
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MochaShape {
@@ -159,7 +159,7 @@ fn mocha_shape(ctx: &EffectCtx, mut b: Buf) -> Buf {
     }
     let kind = ctx.params.e("renderType");
     let c = ctx.params.color("shapeColour");
-    let op = (ctx.params.f("opacity") / 100.0) as f32;
+    let op = ctx.params.f("opacity") as f32;
     let edge = ctx.params.b("renderEdgeWidth");
     b.img.data.par_iter_mut().zip(m.data.par_iter()).for_each(|(px, &k)| {
         let k = if edge { (1.0 - (2.0 * k - 1.0).abs()).clamp(0.0, 1.0) } else { k.clamp(0.0, 1.0) };
@@ -193,7 +193,7 @@ pub fn specs() -> Vec<EffectSpec> {
             p("renderEdgeWidth", "Render edge width", Value::Bool(false), ParamUi::Checkbox),
             p("renderType", "Render type", Value::Enum(0), popup(&["Shape cutout", "Color composite", "Color shape cutout"])),
             p("shapeColour", "Shape colour", col(1.0, 1.0, 1.0), ParamUi::Color),
-            p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+            p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             // JSON shape data (see the module docs) or a path to a .json file.
             p("shapeData", "Shape data", Value::File(None), ParamUi::Hidden),
         ],

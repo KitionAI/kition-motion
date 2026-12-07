@@ -402,7 +402,7 @@ fn create_from_solve(s: &mut Session, p: &Value) -> Result<Value> {
     let src = comp.layer(lid).ok_or(EngineError::NoComp)?.clone();
     let g = src.props.find_group(uid).ok_or(EngineError::NoComp)?;
     let params = static_params(g);
-    let size_pct = kition_motion_effects::warp_stab::param(&params, "targetSize").map(|v| v.as_f64()).unwrap_or(100.0) / 100.0;
+    let size_ratio = kition_motion_effects::warp_stab::param(&params, "targetSize").map(|v| v.as_f64()).unwrap_or(1.0);
     let existing_cam = params.get(CAMERA).map(|v| v.as_f64() as u64).filter(|id| *id > 0 && comp.layer(LayerId(*id)).is_some_and(Layer::is_camera));
     // Targets: one, or one per selected point (Create Multiple …) sharing the selection's plane.
     let targets: Vec<Target> = if kind == CreateKind::Camera {
@@ -458,7 +458,7 @@ fn create_from_solve(s: &mut Session, p: &Value) -> Result<Value> {
             let center = pl.to_world(t.center);
             let normal = linalg::normalize(linalg::mv(&pl.world.r, t.normal));
             let ori = plane_orientation(normal, right);
-            let size = (t.size * pl.world.s * size_pct).max(1.0);
+            let size = (t.size * pl.world.s * size_ratio).max(1.0);
             let cur = proj.comp(cid).ok_or(EngineError::NoComp)?.clone();
             match kind {
                 CreateKind::Text => {
@@ -522,7 +522,7 @@ fn create_from_solve(s: &mut Session, p: &Value) -> Result<Value> {
         Ok((camera, created))
     })?;
     let t0 = targets.first().map(
-        |t| json!({"center": pl.to_world(t.center), "normal": linalg::normalize(linalg::mv(&pl.world.r, t.normal)), "size": t.size * pl.world.s * size_pct}),
+        |t| json!({"center": pl.to_world(t.center), "normal": linalg::normalize(linalg::mv(&pl.world.r, t.normal)), "size": t.size * pl.world.s * size_ratio}),
     );
     Ok(json!({"camera": camera.0, "layers": created.iter().map(|l| l.0).collect::<Vec<_>>(), "target": t0}))
 }

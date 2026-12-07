@@ -7,7 +7,7 @@ use kition_motion_raster::Image;
 use rayon::prelude::*;
 
 use crate::util::layer_rect;
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Distort", params, render, gpu: false, float: true }
@@ -27,8 +27,8 @@ fn remap(src: &Image, repeat: bool, f: impl Fn(f64, f64) -> (f64, f64) + Sync) -
 
 fn twirl(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let ang = ctx.params.f("angle").to_radians();
-    // Twirl Radius is a percentage of the layer's larger dimension: 50 reaches the edges.
-    let r = (ctx.params.f("radius") / 100.0 * b.layer_w(ctx).max(b.layer_h(ctx)) * b.scale).max(1.0);
+    // Twirl Radius is a ratio of the layer's larger dimension: 0.5 reaches the edges.
+    let r = (ctx.params.f("radius") * b.layer_w(ctx).max(b.layer_h(ctx)) * b.scale).max(1.0);
     let c = b.to_px(ctx.params.v2("center"));
     b.img = remap(&b.img, false, |x, y| {
         let (dx, dy) = (x - c.0, y - c.1);
@@ -66,7 +66,7 @@ fn bulge(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let c = b.to_px(ctx.params.v2("center"));
     let h = ctx.params.f("height");
     // Taper Radius: higher values make the sides of the bulge shallower (a more peaked profile).
-    let taper = 1.0 + ctx.params.f("taperRadius").max(0.0) / 100.0 * 3.0;
+    let taper = 1.0 + ctx.params.f("taperRadius").max(0.0) * 3.0;
     let pin = ctx.params.b("pinAllEdges");
     let (lx, ly, lw, lh) = layer_rect(ctx, &b);
     let edge = (lw.min(lh) * 0.1).max(1.0);
@@ -180,8 +180,8 @@ fn wave_warp(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn ripple(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    // Radius is a percentage of the layer: 100 from the layer centre reaches the edge.
-    let r = (ctx.params.f("radius") / 100.0 * b.layer_w(ctx).max(b.layer_h(ctx)) * 0.5 * b.scale).max(1.0);
+    // Radius is a ratio of half the layer: 1 from the layer centre reaches the edge.
+    let r = (ctx.params.f("radius") * b.layer_w(ctx).max(b.layer_h(ctx)) * 0.5 * b.scale).max(1.0);
     let asymmetric = ctx.params.e("conversion") == 0;
     let c = b.to_px(ctx.params.v2("center"));
     let w = (ctx.params.f("waveWidth") * b.scale).max(1.0);
@@ -218,7 +218,7 @@ fn mirror(ctx: &EffectCtx, mut b: Buf) -> Buf {
 fn offset(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let shift = ctx.params.v2("shift");
     let (w, h) = (b.img.width as f64, b.img.height as f64);
-    let blend = ctx.params.f("blend") as f32 / 100.0;
+    let blend = ctx.params.f("blend") as f32;
     let (cx, cy) = (w / 2.0, h / 2.0);
     let (sx, sy) = b.to_px(shift);
     let orig = b.img.clone();
@@ -235,7 +235,7 @@ fn offset(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn polar(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let amt = ctx.params.f("interpolation") / 100.0;
+    let amt = ctx.params.f("interpolation");
     let to_polar = ctx.params.e("conversion") == 1;
     let (w, h) = (b.img.width as f64, b.img.height as f64);
     let (cx, cy) = (w / 2.0, h / 2.0);
@@ -280,7 +280,7 @@ fn transform_matrix(pr: &crate::Params, b: &Buf) -> Mat3 {
     Mat3::translate(vec2(pos.0, pos.1))
         * Mat3::rotate_deg(pr.f("rotation"))
         * Mat3::skew_deg(pr.f("skew"), pr.f("skewAxis"))
-        * Mat3::scale(vec2(sw / 100.0, sh / 100.0))
+        * Mat3::scale(vec2(sw, sh))
         * Mat3::translate(vec2(-anchor.0, -anchor.1))
 }
 
@@ -293,7 +293,7 @@ fn transform(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let skew = ctx.params.f("skew");
     let skew_axis = ctx.params.f("skewAxis");
     let rot = ctx.params.f("rotation");
-    let opacity = ctx.params.f("opacity") as f32 / 100.0;
+    let opacity = ctx.params.f("opacity") as f32;
     let sampling = if ctx.params.e("sampling") == 1 { kition_motion_raster::Sampling::Bicubic } else { kition_motion_raster::Sampling::Bilinear };
     // Motion blur: the transform at Samples instants across the shutter, averaged (the
     // transform at other times comes from the host; without one the frame renders sharp).
@@ -307,7 +307,7 @@ fn transform(ctx: &EffectCtx, mut b: Buf) -> Buf {
             let t = ctx.time + (phase + angle * k as f64 / (n - 1) as f64) / 360.0 * fd;
             let Some(pr) = host.params_at(t) else { continue };
             let mut one = Image::new(b.img.width, b.img.height);
-            let op = pr.f("opacity") as f32 / 100.0;
+            let op = pr.f("opacity") as f32;
             kition_motion_raster::composite_warp(
                 &mut one,
                 &b.img,
@@ -326,7 +326,7 @@ fn transform(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let m = Mat3::translate(vec2(pos.0, pos.1))
         * Mat3::rotate_deg(rot)
         * Mat3::skew_deg(skew, skew_axis)
-        * Mat3::scale(vec2(sw / 100.0, sh / 100.0))
+        * Mat3::scale(vec2(sw, sh))
         * Mat3::translate(vec2(-anchor.0, -anchor.1));
     let mut out = Image::new(b.img.width, b.img.height);
     kition_motion_raster::composite_warp(&mut out, &b.img, &m, &kition_motion_raster::WarpOpts { opacity, sampling, ..Default::default() });
@@ -366,7 +366,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Twirl",
             vec![
                 p("angle", "Angle", num(0.0), ParamUi::Angle),
-                p("radius", "Twirl Radius", num(30.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("radius", "Twirl Radius", num(0.3), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("center", "Twirl Center", pt(0.5, 0.5), ParamUi::Point),
             ],
             twirl,
@@ -385,7 +385,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("vradius", "Vertical Radius", num(50.0), slider(0.0, 4000.0, 0.0, 1000.0, 1)),
                 p("center", "Bulge Center", pt(0.5, 0.5), ParamUi::Point),
                 p("height", "Bulge Height", num(1.0), slider(-4.0, 4.0, -4.0, 4.0, 2)),
-                p("taperRadius", "Taper Radius", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("taperRadius", "Taper Radius", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("pinAllEdges", "Pin All Edges", Value::Bool(false), ParamUi::Checkbox),
             ],
             bulge,
@@ -408,7 +408,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.ripple",
             "Ripple",
             vec![
-                p("radius", "Radius", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("radius", "Radius", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("center", "Center of Ripple", pt(0.5, 0.5), ParamUi::Point),
                 p("conversion", "Type of Conversion", Value::Enum(0), popup(&["Asymmetric", "Symmetric"])),
                 p("speed", "Wave Speed", num(1.0), slider(-15.0, 15.0, -5.0, 5.0, 1)),
@@ -429,7 +429,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Offset",
             vec![
                 p("shift", "Shift Center To", pt(0.5, 0.5), ParamUi::Point),
-                p("blend", "Blend With Original", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("blend", "Blend With Original", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             offset,
         ),
@@ -437,7 +437,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.polar",
             "Polar Coordinates",
             vec![
-                p("interpolation", "Interpolation", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("interpolation", "Interpolation", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("conversion", "Type of Conversion", Value::Enum(0), popup(&["Rect to Polar", "Polar to Rect"])),
             ],
             polar,
@@ -449,12 +449,12 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("anchor", "Anchor Point", pt(0.5, 0.5), ParamUi::Point),
                 p("position", "Position", pt(0.5, 0.5), ParamUi::Point),
                 p("uniform", "Uniform Scale", Value::Bool(true), ParamUi::Checkbox),
-                p("scaleHeight", "Scale Height", num(100.0), slider(-10000.0, 10000.0, 0.0, 600.0, 1)),
-                p("scaleWidth", "Scale Width", num(100.0), slider(-10000.0, 10000.0, 0.0, 600.0, 1)),
+                p("scaleHeight", "Scale Height", num(1.0), ratio(-100.0, 100.0, 0.0, 6.0, 1)),
+                p("scaleWidth", "Scale Width", num(1.0), ratio(-100.0, 100.0, 0.0, 6.0, 1)),
                 p("skew", "Skew", num(0.0), slider(-70.0, 70.0, -70.0, 70.0, 1)),
                 p("skewAxis", "Skew Axis", num(0.0), ParamUi::Angle),
                 p("rotation", "Rotation", num(0.0), ParamUi::Angle),
-                p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("useCompositionShutterAngle", "Use Composition's Shutter Angle", Value::Bool(true), ParamUi::Checkbox),
                 p("shutterAngle", "Shutter Angle", num(0.0), slider(0.0, 720.0, 0.0, 360.0, 1)),
                 p("sampling", "Sampling", Value::Enum(0), popup(&["Bilinear", "Bicubic"])),
@@ -504,24 +504,24 @@ mod tests {
 
     #[test]
     fn twirl_radius_is_a_percentage_of_the_larger_dimension() {
-        // 60×20 layer, radius 50 → 30 px: a pixel 20 px right of the centre is twirled (the old
+        // 60×20 layer, radius 0.5 → 30 px: a pixel 20 px right of the centre is twirled (the old
         // smaller-dimension rule gave 5 px), corners (> 30 px away) are not.
         let im = img(60, 20);
-        let o = run("ec.distort.twirl", &[("angle", num(90.0)), ("radius", num(50.0))], im.clone());
+        let o = run("ec.distort.twirl", &[("angle", num(90.0)), ("radius", num(0.5))], im.clone());
         assert!(differs(o.img.get(50, 10), im.get(50, 10)));
         assert_eq!(o.img.get(0, 0), im.get(0, 0));
     }
 
     #[test]
-    fn ripple_radius_reaches_the_edge_at_100_and_conversion_matters() {
+    fn ripple_radius_reaches_the_edge_at_1_and_conversion_matters() {
         let im = img(40, 40);
-        let base = [("radius", num(100.0)), ("waveHeight", num(4.0)), ("waveWidth", num(7.0))];
+        let base = [("radius", num(1.0)), ("waveHeight", num(4.0)), ("waveWidth", num(7.0))];
         let asym = run("ec.distort.ripple", &base, im.clone());
         let mut sym_set = base.to_vec();
         sym_set.push(("conversion", Value::Enum(1)));
         let sym = run("ec.distort.ripple", &sym_set, im.clone());
         assert!(asym.img.data.iter().zip(&sym.img.data).any(|(a, b)| differs(*a, *b)));
-        // Corners lie beyond radius 100 % (half the layer) and stay put.
+        // Corners lie beyond radius 1 (half the layer) and stay put.
         assert_eq!(asym.img.get(0, 0), im.get(0, 0));
     }
 
@@ -537,7 +537,7 @@ mod tests {
         assert!(!differs(pinned.img.get(20, 0), im.get(20, 0)));
         assert!(!differs(pinned.img.get(0, 20), im.get(0, 20)));
         let mut taper_set = big.to_vec();
-        taper_set.push(("taperRadius", num(100.0)));
+        taper_set.push(("taperRadius", num(1.0)));
         let tapered = run("ec.distort.bulge", &taper_set, im.clone());
         assert!(differs(tapered.img.get(30, 20), free.img.get(30, 20)));
     }

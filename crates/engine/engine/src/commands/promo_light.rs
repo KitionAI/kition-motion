@@ -233,7 +233,7 @@ var m = (r.width * {} / 2) / c + tn * r.height / 2 + 2;\n\
             let mut g = effect(&mut ids, &fx, "ec.generate.cclightsweep", name, size)?;
             set(&mut g, "direction", KV::Scalar(dir));
             set(&mut g, "shape", KV::Enum(1));
-            set(&mut g, "sweepIntensity", KV::Scalar(intensity * 100.0));
+            set(&mut g, "sweepIntensity", KV::Scalar(intensity));
             set(&mut g, "edgeIntensity", KV::Scalar(0.0));
             set(&mut g, "lightColor", KV::Color(kition_motion_color::kdm::stored64([color[0], color[1], color[2], 1.0])));
             set(&mut g, "lightReceptionMode", KV::Enum(0));

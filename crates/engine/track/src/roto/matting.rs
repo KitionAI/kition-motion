@@ -296,21 +296,21 @@ pub fn closed_form(img: &[[f32; 3]], init: &[f32], known: &[bool], w: usize, h: 
     (0..n).map(|i| if known[i] { init[i] } else { x[i].clamp(0.0, 1.0) }).collect()
 }
 
-/// Contrast (0–100 %) around ½ on a soft alpha.
-pub fn contrast(a: &mut [f32], pc: f64) {
-    if pc <= 0.0 {
+/// Contrast (a ratio, 0 to 1) around ½ on a soft alpha.
+pub fn contrast(a: &mut [f32], amount: f64) {
+    if amount <= 0.0 {
         return;
     }
-    let k = 1.0 / (1.0 - 0.99 * (pc / 100.0).clamp(0.0, 1.0)) as f32;
+    let k = 1.0 / (1.0 - 0.99 * amount.clamp(0.0, 1.0)) as f32;
     a.par_iter_mut().for_each(|v| *v = (0.5 + (*v - 0.5) * k).clamp(0.0, 1.0));
 }
 
-/// Shift Edge (−100–100 %) on a soft alpha: positive values grow the matte (a gamma curve on α).
-pub fn shift_soft(a: &mut [f32], pc: f64) {
-    if pc.abs() < 1e-9 {
+/// Shift Edge (a ratio, −1 to 1) on a soft alpha: positive values grow the matte (a gamma curve on α).
+pub fn shift_soft(a: &mut [f32], shift: f64) {
+    if shift.abs() < 1e-9 {
         return;
     }
-    let g = 2f32.powf((-pc / 50.0) as f32);
+    let g = 2f32.powf((-shift * 2.0) as f32);
     a.par_iter_mut().for_each(|v| *v = v.clamp(0.0, 1.0).powf(g));
 }
 

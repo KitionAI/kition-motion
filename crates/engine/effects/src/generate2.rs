@@ -138,7 +138,7 @@ fn cell_pattern(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pattern = pattern_kind(ctx.params.e("cellPattern"));
     let hq = (6..=10).contains(&ctx.params.e("cellPattern"));
     let invert = ctx.params.b("invert");
-    let contrast = ctx.params.f("contrast") as f32 / 100.0;
+    let contrast = ctx.params.f("contrast") as f32;
     let ov = ctx.params.e("overflow");
     let disperse = ctx.params.f("disperse").clamp(0.0, 1.5);
     let size = (ctx.params.f("size") * b.scale).max(1.0);
@@ -242,7 +242,7 @@ pub fn flare_ghosts(lens: u32) -> Vec<Ghost> {
 
 fn lens_flare(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let f = b.to_px(ctx.params.v2("flareCenter"));
-    let bright = (ctx.params.f("flareBrightness") / 100.0) as f32;
+    let bright = ctx.params.f("flareBrightness") as f32;
     let lens = ctx.params.e("lensType");
     let blend = ctx.params.f("blendWithOriginal") as f32;
     let (x0, y0, w, h) = layer_rect(ctx, &b);
@@ -889,8 +889,8 @@ const RAY_STEPS: usize = 32;
 
 fn light_rays(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let c = b.to_px(ctx.params.v2("center"));
-    let k = (ctx.params.f("intensity") / 100.0 * 0.5).clamp(0.0, 0.95);
-    let gain = (ctx.params.f("intensity") / 100.0 * 2.0) as f32;
+    let k = (ctx.params.f("intensity") * 0.5).clamp(0.0, 0.95);
+    let gain = (ctx.params.f("intensity") * 2.0) as f32;
     let rad = (ctx.params.f("radius") * b.scale).max(0.5);
     let ws = (ctx.params.f("warpSoftness") / 50.0).max(0.0);
     let square = ctx.params.e("shape") == 1;
@@ -940,8 +940,8 @@ fn light_rays(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 fn light_burst(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let c = b.to_px(ctx.params.v2("center"));
-    let inten = (ctx.params.f("intensity") / 100.0) as f32;
-    let k = (ctx.params.f("rayLength") / 100.0).clamp(0.0, 1.0);
+    let inten = ctx.params.f("intensity") as f32;
+    let k = ctx.params.f("rayLength").clamp(0.0, 1.0);
     let mode = ctx.params.e("burst");
     let set_color = ctx.params.b("setColor");
     let color = ctx.params.color("color");
@@ -1000,8 +1000,8 @@ fn light_sweep(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let dir = ctx.params.f("direction").to_radians();
     let shape = ctx.params.e("shape");
     let half = (ctx.params.f("width") * b.scale * 0.5).max(0.5);
-    let sweep = (ctx.params.f("sweepIntensity") / 100.0) as f32;
-    let edge_i = (ctx.params.f("edgeIntensity") / 100.0) as f32;
+    let sweep = ctx.params.f("sweepIntensity") as f32;
+    let edge_i = ctx.params.f("edgeIntensity") as f32;
     let edge_t = ctx.params.f("edgeThickness") * b.scale;
     let lc = ctx.params.color("lightColor");
     let mode = ctx.params.e("lightReceptionMode");
@@ -1048,7 +1048,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("cellPattern", "Cell Pattern", Value::Enum(0), popup(&CELL_PATTERNS)),
                 p("invert", "Invert", Value::Bool(false), ParamUi::Checkbox),
-                p("contrast", "Contrast", num(100.0), slider(0.0, 10000.0, 0.0, 400.0, 1)),
+                p("contrast", "Contrast", num(1.0), ratio(0.0, 100.0, 0.0, 4.0, 1)),
                 p("overflow", "Overflow", Value::Enum(0), popup(&["Clip", "Soft Clamp", "Wrap Back"])),
                 p("disperse", "Disperse", num(1.0), slider(0.0, 1.5, 0.0, 1.5, 2)),
                 p("size", "Size", num(60.0), slider(2.0, 4000.0, 2.0, 400.0, 1)),
@@ -1083,7 +1083,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Lens Flare",
             vec![
                 p("flareCenter", "Flare Center", pt(0.25, 0.25), ParamUi::Point),
-                p("flareBrightness", "Flare Brightness", num(100.0), slider(0.0, 300.0, 10.0, 300.0, 0)),
+                p("flareBrightness", "Flare Brightness", num(1.0), ratio(0.0, 3.0, 0.1, 3.0, 0)),
                 p("lensType", "Lens Type", Value::Enum(0), popup(&["50-300mm Zoom", "35mm Prime", "105mm Prime"])),
                 p("blendWithOriginal", "Blend With Original", num(0.0), pct()),
             ],
@@ -1180,7 +1180,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.generate.cclightrays",
             "CC Light Rays",
             vec![
-                p("intensity", "Intensity", num(100.0), slider(0.0, 600.0, 0.0, 200.0, 1)),
+                p("intensity", "Intensity", num(1.0), ratio(0.0, 6.0, 0.0, 2.0, 1)),
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
                 p("radius", "Radius", num(40.0), slider(0.0, 4000.0, 0.0, 400.0, 1)),
                 p("warpSoftness", "Warp Softness", num(50.0), slider(0.0, 400.0, 0.0, 100.0, 1)),
@@ -1196,8 +1196,8 @@ pub fn specs() -> Vec<EffectSpec> {
             "CC Light Burst 2.5",
             vec![
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
-                p("intensity", "Intensity", num(100.0), slider(0.0, 600.0, 0.0, 200.0, 1)),
-                p("rayLength", "Ray Length", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("intensity", "Intensity", num(1.0), ratio(0.0, 6.0, 0.0, 2.0, 1)),
+                p("rayLength", "Ray Length", num(0.5), pct()),
                 p("burst", "Burst", Value::Enum(0), popup(&["Straight", "Fade", "Center"])),
                 p("setColor", "Set Color", Value::Bool(false), ParamUi::Checkbox),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
@@ -1212,8 +1212,8 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("direction", "Direction", num(-30.0), ang()),
                 p("shape", "Shape", Value::Enum(1), popup(&["Linear", "Smooth", "Sharp"])),
                 p("width", "Width", num(50.0), slider(0.0, 4000.0, 0.0, 400.0, 1)),
-                p("sweepIntensity", "Sweep Intensity", num(50.0), slider(0.0, 500.0, 0.0, 200.0, 1)),
-                p("edgeIntensity", "Edge Intensity", num(100.0), slider(0.0, 500.0, 0.0, 200.0, 1)),
+                p("sweepIntensity", "Sweep Intensity", num(0.5), ratio(0.0, 5.0, 0.0, 2.0, 1)),
+                p("edgeIntensity", "Edge Intensity", num(1.0), ratio(0.0, 5.0, 0.0, 2.0, 1)),
                 p("edgeThickness", "Edge Thickness", num(1.0), slider(0.0, 100.0, 0.0, 10.0, 1)),
                 p("lightColor", "Light Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("lightReceptionMode", "Light Reception", Value::Enum(0), popup(&["Add", "Composite", "Cutout"])),

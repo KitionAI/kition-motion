@@ -271,18 +271,18 @@ pub enum Framing {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StabSettings {
     pub result: StabResult,
-    /// Smoothness, percent (50 = default).
+    /// Smoothness, a ratio (0.5 = default).
     pub smoothness: f64,
     pub method: Method,
     pub preserve_scale: bool,
     pub framing: Framing,
-    /// Maximum Scale, percent.
+    /// Maximum Scale, a ratio (1 = 100 %).
     pub max_scale: f64,
-    /// Action Safe Margin, percent of the frame on each side.
+    /// Action Safe Margin, a ratio of the frame on each side.
     pub action_safe: f64,
-    /// Additional Scale, percent.
+    /// Additional Scale, a ratio (1 = 100 %).
     pub additional_scale: f64,
-    /// Crop Less ↔ Smooth More (−100…100).
+    /// Crop Less ↔ Smooth More (−1…1).
     pub crop_less_smooth_more: f64,
     /// Frames per second (for Smoothness).
     pub fps: f64,
@@ -293,13 +293,13 @@ impl Default for StabSettings {
     fn default() -> Self {
         StabSettings {
             result: StabResult::SmoothMotion,
-            smoothness: 50.0,
+            smoothness: 0.5,
             method: Method::SubspaceWarp,
             preserve_scale: false,
             framing: Framing::StabilizeCropAutoScale,
-            max_scale: 150.0,
+            max_scale: 1.5,
             action_safe: 0.0,
-            additional_scale: 100.0,
+            additional_scale: 1.0,
             crop_less_smooth_more: 0.0,
             fps: 30.0,
             ripple: Ripple::Automatic,
@@ -310,8 +310,8 @@ impl Default for StabSettings {
 impl StabSettings {
     /// Gaussian smoothing sigma in frames.
     pub fn sigma(&self) -> f64 {
-        let base = self.smoothness.max(0.0) / 100.0 * self.fps.max(1.0) * 0.6;
-        base * 2f64.powf(self.crop_less_smooth_more.clamp(-100.0, 100.0) / 100.0)
+        let base = self.smoothness.max(0.0) * self.fps.max(1.0) * 0.6;
+        base * 2f64.powf(self.crop_less_smooth_more.clamp(-1.0, 1.0))
     }
 }
 
@@ -583,14 +583,14 @@ pub fn plan(a: &WarpAnalysis, s: &StabSettings) -> Plan {
     };
     let size = a.size;
     let c = [size[0] / 2.0, size[1] / 2.0];
-    let add = (s.additional_scale / 100.0).max(0.01);
+    let add = s.additional_scale.max(0.01);
     let z_add = Homography::scale_about(add, c);
     let fracs = |b: &[Warp]| b.par_iter().map(|w| w.valid(size)).collect::<Vec<f64>>();
     let mut fr = fracs(&b);
     let mut vmin = fr.iter().copied().fold(1.0, f64::min);
-    let margin = (s.action_safe / 100.0).clamp(0.0, 0.45);
+    let margin = s.action_safe.clamp(0.0, 0.45);
     let need_cover = 1.0 - 2.0 * margin;
-    let max_scale = (s.max_scale / 100.0).max(1.0);
+    let max_scale = s.max_scale.max(1.0);
     if s.framing == Framing::StabilizeCropAutoScale && vmin * max_scale < need_cover && !b.is_empty() {
         // Relax the correction on frames that need more than Maximum Scale.
         let target = need_cover / max_scale;
@@ -747,7 +747,7 @@ mod tests {
             }
         }
         // A tight Maximum Scale relaxes the correction instead of showing borders.
-        let p = plan(&a, &StabSettings { max_scale: 101.0, ..Default::default() });
+        let p = plan(&a, &StabSettings { max_scale: 1.01, ..Default::default() });
         assert!(p.auto_scale <= 1.01 + 1e-9);
         assert!(p.valid_fraction * p.auto_scale >= 0.999 || p.crop.is_some());
         let j = WarpAnalysis::from_json(&a.to_json()).unwrap();

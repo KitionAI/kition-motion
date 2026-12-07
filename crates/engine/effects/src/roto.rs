@@ -35,7 +35,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::warp_stab::param;
-use crate::{Buf, EffectCtx, EffectSpec, Params, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, Params, num, p, popup, ratio, slider};
 
 pub use kition_motion_track::roto::{Stroke, StrokeKind};
 
@@ -70,24 +70,24 @@ pub fn specs() -> Vec<EffectSpec> {
             p("version", "Version", Value::Enum(2), popup(&VERSIONS)),
             p("quality", "Quality", Value::Enum(0), popup(&QUALITIES)),
             p("rotoscopePropagation/searchRadius", "Search Radius", num(15.0), slider(0.0, 100.0, 0.0, 50.0, 1)),
-            p("rotoscopePropagation/motionThreshold", "Motion Threshold", num(10.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
-            p("rotoscopePropagation/motionDamping", "Motion Damping", num(20.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+            p("rotoscopePropagation/motionThreshold", "Motion Threshold", num(0.1), ratio(0.0, 1.0, 0.0, 1.0, 0)),
+            p("rotoscopePropagation/motionDamping", "Motion Damping", num(0.2), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             p("rotoscopePropagation/viewSearchRegion", "View Search Region", Value::Bool(false), ParamUi::Checkbox),
             p("rotoscopeMatte/feather", "Feather", num(0.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
-            p("rotoscopeMatte/contrast", "Contrast", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
-            p("rotoscopeMatte/shiftEdge", "Shift Edge", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 0)),
-            p("rotoscopeMatte/reduceChatter", "Reduce Chatter", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+            p("rotoscopeMatte/contrast", "Contrast", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
+            p("rotoscopeMatte/shiftEdge", "Shift Edge", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 0)),
+            p("rotoscopeMatte/reduceChatter", "Reduce Chatter", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             p("edgeRefineMatte/smooth", "Smooth", num(1.0), slider(0.0, 100.0, 0.0, 10.0, 1)),
             p("edgeRefineMatte/feather", "Feather", num(0.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
-            p("edgeRefineMatte/contrast", "Contrast", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
-            p("edgeRefineMatte/shiftEdge", "Shift Edge", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 0)),
-            p("edgeRefineMatte/reduceChatter", "Reduce Chatter", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+            p("edgeRefineMatte/contrast", "Contrast", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
+            p("edgeRefineMatte/shiftEdge", "Shift Edge", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 0)),
+            p("edgeRefineMatte/reduceChatter", "Reduce Chatter", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             p("edgeRefineMatte/useMotionBlur", "Use Motion Blur", Value::Bool(false), ParamUi::Checkbox),
             p("edgeRefineMatte/motionBlur/motionBlurSamples", "Samples", num(11.0), slider(1.0, 64.0, 1.0, 32.0, 0)),
             p("edgeRefineMatte/motionBlur/shutterAngle", "Shutter Angle", num(180.0), slider(0.0, 720.0, 0.0, 360.0, 0)),
             p("edgeRefineMatte/motionBlur/higherQuality", "Higher Quality", Value::Bool(true), ParamUi::Checkbox),
             p("edgeRefineMatte/decontaminateEdgeColors", "Decontaminate Edge Colors", Value::Bool(true), ParamUi::Checkbox),
-            p("edgeRefineMatte/decontamination/decontaminationAmount", "Decontamination Amount", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+            p("edgeRefineMatte/decontamination/decontaminationAmount", "Decontamination Amount", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             p("edgeRefineMatte/decontamination/extendWhereSmoothed", "Extend Where Smoothed", Value::Bool(true), ParamUi::Checkbox),
             p(
                 "edgeRefineMatte/decontamination/increaseDecontaminationRadius",

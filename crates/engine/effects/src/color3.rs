@@ -432,7 +432,7 @@ impl HslKey {
 fn color_grade(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pr = ctx.params;
     let hdr = pr.b("highDynamicRange");
-    let hdr_white = if hdr { (pr.get("basicCorrection/tone/hdrWhite").map(Value::as_f64).unwrap_or(100.0) / 100.0).max(0.01) as f32 } else { 1.0 };
+    let hdr_white = if hdr { pr.get("basicCorrection/tone/hdrWhite").map(Value::as_f64).unwrap_or(1.0).max(0.01) as f32 } else { 1.0 };
     let hdr_spec = if hdr { (pr.f("basicCorrection/tone/hdrSpecular") / 100.0) as f32 } else { 0.0 };
     let input_lut = if pr.e("basicCorrection/inputLut") == 1 { crate::utility::load_lut(pr.file("basicCorrection/inputLutFile")) } else { None };
     let look = pr.e("creative/look");
@@ -717,7 +717,7 @@ pub fn specs() -> Vec<EffectSpec> {
         p("basicCorrection/tone/shadows", "Shadows", num(0.0), bipolar()),
         p("basicCorrection/tone/whites", "Whites", num(0.0), bipolar()),
         p("basicCorrection/tone/blacks", "Blacks", num(0.0), bipolar()),
-        p("basicCorrection/tone/hdrWhite", "HDR White", num(100.0), slider(100.0, 10000.0, 100.0, 4000.0, 0)),
+        p("basicCorrection/tone/hdrWhite", "HDR White", num(1.0), ratio(1.0, 100.0, 1.0, 40.0, 0)),
         p("basicCorrection/tone/hdrSpecular", "HDR Specular", num(0.0), bipolar()),
         p("basicCorrection/saturation", "Saturation", num(1.0), ratio(0.0, 2.0, 0.0, 2.0, 1)),
         p("creative/look", "Look", Value::Enum(0), popup(&COLOR_LOOKS)),
@@ -1048,11 +1048,7 @@ mod tests {
         let sdr = run("ec.color.grade", &[("basicCorrection/tone/highlights", num(-100.0))], bright.clone()).get(0, 0)[0];
         let hdr = run(
             "ec.color.grade",
-            &[
-                ("highDynamicRange", Value::Bool(true)),
-                ("basicCorrection/tone/hdrWhite", num(200.0)),
-                ("basicCorrection/tone/highlights", num(-100.0)),
-            ],
+            &[("highDynamicRange", Value::Bool(true)), ("basicCorrection/tone/hdrWhite", num(2.0)), ("basicCorrection/tone/highlights", num(-100.0))],
             bright.clone(),
         )
         .get(0, 0)[0];

@@ -36,7 +36,7 @@ use kition_motion_track::Homography;
 use kition_motion_track::stabilize::{Framing, Method, Plan, Ripple, StabResult, StabSettings, WarpAnalysis, plan};
 use rayon::prelude::*;
 
-use crate::{Buf, EffectCtx, EffectSpec, Params, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, Params, num, p, popup, ratio, slider};
 
 /// The effect's id.
 pub const ID: &str = "ec.distort.warpstabilizer";
@@ -65,16 +65,16 @@ pub fn specs() -> Vec<EffectSpec> {
         category: "Distort",
         params: vec![
             p("stabilization/result", "Result", Value::Enum(0), popup(&RESULTS)),
-            p("stabilization/smoothness", "Smoothness", num(50.0), slider(0.0, 1000.0, 0.0, 100.0, 0)),
+            p("stabilization/smoothness", "Smoothness", num(0.5), ratio(0.0, 10.0, 0.0, 1.0, 0)),
             p("stabilization/method", "Method", Value::Enum(3), popup(&METHODS)),
             p("stabilization/preserveScale", "Preserve Scale", Value::Bool(false), ParamUi::Checkbox),
             p("borders/framing", "Framing", Value::Enum(2), popup(&FRAMINGS)),
-            p("borders/autoScale/maximumScale", "Maximum Scale", num(150.0), slider(100.0, 1000.0, 100.0, 200.0, 0)),
-            p("borders/autoScale/actionSafeMargin", "Action-safe Margin", num(0.0), slider(0.0, 45.0, 0.0, 20.0, 0)),
-            p("borders/additionalScale", "Additional Scale", num(100.0), slider(1.0, 1000.0, 50.0, 150.0, 0)),
+            p("borders/autoScale/maximumScale", "Maximum Scale", num(1.5), ratio(1.0, 10.0, 1.0, 2.0, 0)),
+            p("borders/autoScale/actionSafeMargin", "Action-safe Margin", num(0.0), ratio(0.0, 0.45, 0.0, 0.2, 0)),
+            p("borders/additionalScale", "Additional Scale", num(1.0), ratio(0.01, 10.0, 0.5, 1.5, 0)),
             p("advanced/detailedAnalysis", "Detailed Analysis", Value::Bool(false), ParamUi::Checkbox),
             p("advanced/rollingShutterRipple", "Rolling Shutter Ripple", Value::Enum(0), popup(&["Automatic Reduction", "Enhanced Reduction"])),
-            p("advanced/cropLessSmoothMore", "Crop Less <-> Smooth More", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+            p("advanced/cropLessSmoothMore", "Crop Less <-> Smooth More", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 0)),
             p("advanced/synthesizeInputRange", "Synthesis Input Range (seconds)", num(1.0), slider(0.0, 10.0, 0.0, 5.0, 2)),
             p("advanced/synthesizeEdgeFeather", "Synthesis Edge Feather", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
             p("advanced/edgeCropping/left", "Left", num(0.0), slider(0.0, 1000.0, 0.0, 50.0, 0)),
@@ -83,7 +83,7 @@ pub fn specs() -> Vec<EffectSpec> {
             p("advanced/edgeCropping/bottom", "Bottom", num(0.0), slider(0.0, 1000.0, 0.0, 50.0, 0)),
             p("advanced/hideWarningBanner", "Hide Warning Banner", Value::Bool(false), ParamUi::Checkbox),
             p("advanced/showTrackPoints", "Show Track Points", Value::Bool(false), ParamUi::Checkbox),
-            p("advanced/trackPointSize", "Track Point Size", num(100.0), slider(0.0, 1000.0, 0.0, 200.0, 0)),
+            p("advanced/trackPointSize", "Track Point Size", num(1.0), ratio(0.0, 10.0, 0.0, 2.0, 0)),
             p(ANALYSIS, "Analysis", Value::Str(String::new()), ParamUi::Hidden),
             p(ANALYSIS_KEY, "Analysis Key", Value::Str(String::new()), ParamUi::Hidden),
         ],
@@ -145,8 +145,8 @@ pub fn settings(params: &Params, fps: f64) -> StabSettings {
         max_scale: f(params, "borders/autoScale/maximumScale"),
         action_safe: f(params, "borders/autoScale/actionSafeMargin"),
         additional_scale: f(params, "borders/additionalScale"),
-        // The target app's 0…100 slider (50 = balanced) onto the planner's −100…100.
-        crop_less_smooth_more: (f(params, "advanced/cropLessSmoothMore") - 50.0) * 2.0,
+        // The 0…1 slider (0.5 = balanced) onto the planner's −1…1.
+        crop_less_smooth_more: (f(params, "advanced/cropLessSmoothMore") - 0.5) * 2.0,
         fps,
         ripple: if e(params, "advanced/rollingShutterRipple") == 1 { Ripple::Enhanced } else { Ripple::Automatic },
     }
@@ -456,7 +456,7 @@ fn render(ctx: &EffectCtx, buf: Buf) -> Buf {
         synthesize(ctx, &a, k, &src_of, &crop, sc, &mut out, &need);
     }
     if b(ctx.params, "advanced/showTrackPoints") {
-        let r = (2.5 * f(ctx.params, "advanced/trackPointSize") / 100.0 * sc).max(0.5);
+        let r = (2.5 * f(ctx.params, "advanced/trackPointSize") * sc).max(0.5);
         for q in &a.frames[k].points {
             let Some(o) = pl.output_of(k, [q[0] as f64, q[1] as f64]) else { continue };
             dot(&mut out, [o[0] * sc, o[1] * sc], r, [0.25, 0.75, 1.0, 1.0]);
@@ -612,9 +612,9 @@ mod tests {
         p.values.insert("#2/@match".into(), Value::Str("borders".into()));
         p.values.insert("#1/@match".into(), Value::Str("stabilization".into()));
         p.values.insert("#2/#1/@match".into(), Value::Str("autoScale".into()));
-        p.values.insert("#2/#1/maximumScale".into(), num(120.0));
-        p.values.insert("#1/smoothness".into(), num(12.0));
-        assert_eq!(f(&p, "borders/autoScale/maximumScale"), 120.0);
-        assert_eq!(f(&p, "stabilization/smoothness"), 12.0);
+        p.values.insert("#2/#1/maximumScale".into(), num(1.2));
+        p.values.insert("#1/smoothness".into(), num(0.12));
+        assert_eq!(f(&p, "borders/autoScale/maximumScale"), 1.2);
+        assert_eq!(f(&p, "stabilization/smoothness"), 0.12);
     }
 }

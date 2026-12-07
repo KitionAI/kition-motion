@@ -11,7 +11,7 @@ use kition_motion_raster::{Image, Px};
 use rayon::prelude::*;
 
 use crate::util::{Plane, fit_layer, gauss_plane, premul, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, LayerPixels, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, LayerPixels, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Perspective", params, render, gpu: false, float: true }
@@ -59,7 +59,7 @@ fn cc_environment(ctx: &EffectCtx, mut b: Buf) -> Buf {
         env.buf.img.clone()
     };
     let mapping = ctx.params.e("mapping");
-    let height = ctx.params.f("height") / 100.0 * 20.0;
+    let height = ctx.params.f("height") * 20.0;
     // Relief: luminance inside, rounded off by the alpha edge.
     let relief = Plane::from_image(&b.img, |px| {
         let (c, a) = unpremul(px);
@@ -199,7 +199,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("environment", "Environment", Value::Layer(None), ParamUi::Layer),
                 p("mapping", "Mapping", Value::Enum(0), popup(&["Spherical", "Probe", "Vertical Cross"])),
                 p("filterEnvironment", "Filter Environment", Value::Bool(true), ParamUi::Checkbox),
-                p("height", "Height", num(10.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("height", "Height", num(0.1), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             cc_environment,
         ),

@@ -64,7 +64,7 @@ fn elastic_exp(i: u32) -> f64 {
 // ---------------------------------------------------------------- CC Bender
 
 fn cc_bender(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let amount = ctx.params.f("amount") / 100.0;
+    let amount = ctx.params.f("amount");
     if amount == 0.0 {
         return b;
     }
@@ -97,9 +97,9 @@ fn cc_bender(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 // ---------------------------------------------------------------- shading helpers
 
-/// Unit light vector from the usual direction (0° = up, clockwise) and height (0–100 %).
-fn distant_light(dir_deg: f64, height_pct: f64) -> [f64; 3] {
-    let el = (height_pct / 100.0).clamp(0.0, 1.0) * PI * 0.5;
+/// Unit light vector from the usual direction (0° = up, clockwise) and height (a ratio, 0 to 1).
+fn distant_light(dir_deg: f64, height: f64) -> [f64; 3] {
+    let el = height.clamp(0.0, 1.0) * PI * 0.5;
     let d = dir_deg.to_radians();
     [d.sin() * el.cos(), -d.cos() * el.cos(), el.sin()]
 }
@@ -125,15 +125,15 @@ fn cc_blobbylize(ctx: &EffectCtx, mut b: Buf) -> Buf {
         pick(prop, c, a) * if matches!(prop, crate::util::Src::Alpha) { 1.0 } else { a }
     });
     let h = gauss_plane(&raw, soft, soft);
-    let intensity = ctx.params.f("lightIntensity") / 100.0;
+    let intensity = ctx.params.f("lightIntensity");
     let lc = ctx.params.color("lightColor");
     let point = ctx.params.e("lightType") == 1;
     let lpos = b.to_px(ctx.params.v2("lightPosition"));
     let lheight = ctx.params.f("lightHeight");
     let ldir = distant_light(ctx.params.f("lightDirection"), lheight);
-    let ambient = ctx.params.f("ambient") / 100.0;
-    let diffuse = ctx.params.f("diffuse") / 100.0;
-    let specular = ctx.params.f("specular") / 100.0;
+    let ambient = ctx.params.f("ambient");
+    let diffuse = ctx.params.f("diffuse");
+    let specular = ctx.params.f("specular");
     let rough = ctx.params.f("roughness").clamp(0.001, 1.0);
     let metal = ctx.params.f("metal") as f32;
     let shininess = (1.0 / rough).min(500.0);
@@ -159,7 +159,7 @@ fn cc_blobbylize(ctx: &EffectCtx, mut b: Buf) -> Buf {
                 continue;
             }
             let n = norm3([-gx * depth, -gy * depth, 1.0]);
-            let l = if point { norm3([lpos.0 - x as f64, lpos.1 - y as f64, lheight / 100.0 * span]) } else { ldir };
+            let l = if point { norm3([lpos.0 - x as f64, lpos.1 - y as f64, lheight * span]) } else { ldir };
             let ndl = dot3(n, l).max(0.0);
             let hv3 = norm3([l[0], l[1], l[2] + 1.0]);
             let sp = dot3(n, hv3).max(0.0).powf(shininess) * specular;
@@ -180,9 +180,9 @@ fn cc_blobbylize(ctx: &EffectCtx, mut b: Buf) -> Buf {
 fn cc_power_pin(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let (lw, lh) = (ctx.layer_size[0].max(1.0), ctx.layer_size[1].max(1.0));
     let ex = [ctx.params.f("expandTop"), ctx.params.f("expandLeft"), ctx.params.f("expandRight"), ctx.params.f("expandBottom")];
-    // Source rectangle (layer space), grown by the Expand percentages.
-    let (x0, y0) = (-ex[1] / 100.0 * lw, -ex[0] / 100.0 * lh);
-    let (x1, y1) = (lw + ex[2] / 100.0 * lw, lh + ex[3] / 100.0 * lh);
+    // Source rectangle (layer space), grown by the Expand ratios.
+    let (x0, y0) = (-ex[1] * lw, -ex[0] * lh);
+    let (x1, y1) = (lw + ex[2] * lw, lh + ex[3] * lh);
     let corners_layer = [ctx.params.v2("topLeft"), ctx.params.v2("topRight"), ctx.params.v2("bottomRight"), ctx.params.v2("bottomLeft")];
     let unstretch = ctx.params.b("unstretch");
     // Grow the buffer to hold the pinned quad (Unstretch writes inside the layer rectangle, so it needs no room).
@@ -261,8 +261,8 @@ fn cc_power_pin(ctx: &EffectCtx, mut b: Buf) -> Buf {
 // ---------------------------------------------------------------- CC Ripple Pulse
 
 fn cc_ripple_pulse(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let level = ctx.params.f("pulseLevel") / 100.0;
-    let amp = ctx.params.f("amplitude") / 100.0;
+    let level = ctx.params.f("pulseLevel");
+    let amp = ctx.params.f("amplitude");
     if level == 0.0 || amp == 0.0 {
         return b;
     }
@@ -307,8 +307,8 @@ fn cc_ripple_pulse(ctx: &EffectCtx, mut b: Buf) -> Buf {
 // ---------------------------------------------------------------- CC Slant
 
 fn cc_slant(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let k = ctx.params.f("slant") / 100.0;
-    let height = ctx.params.f("height") / 100.0;
+    let k = ctx.params.f("slant");
+    let height = ctx.params.f("height");
     if k == 0.0 && (height - 1.0).abs() < 1e-12 {
         return b;
     }
@@ -332,7 +332,7 @@ fn cc_slant(ctx: &EffectCtx, mut b: Buf) -> Buf {
 // ---------------------------------------------------------------- CC Smear
 
 fn cc_smear(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let reach = ctx.params.f("reach") / 100.0;
+    let reach = ctx.params.f("reach");
     if !ctx.adjustment {
         b.pad(cc_smear_pad(ctx, [b.img.width, b.img.height], b.offset, b.scale));
     }
@@ -361,7 +361,7 @@ fn cc_smear(ctx: &EffectCtx, mut b: Buf) -> Buf {
 /// layer bounds. A text or shape layer's buffer ends at its content while its bounds are
 /// comp-sized, so the smear was cut off at the content's box.
 pub fn cc_smear_pad(ctx: &EffectCtx, size: [u32; 2], offset: [f64; 2], scale: f64) -> u32 {
-    let reach = ctx.params.f("reach") / 100.0;
+    let reach = ctx.params.f("reach");
     let (from, to) = (ctx.params.v2("from"), ctx.params.v2("to"));
     let len = ((to[0] - from[0]).powi(2) + (to[1] - from[1]).powi(2)).sqrt() * scale;
     let moved = (reach.abs() * len).ceil();
@@ -409,12 +409,12 @@ fn split_impl(ctx: &EffectCtx, mut b: Buf, s1: f64, s2: f64) -> Buf {
 }
 
 fn cc_split(ctx: &EffectCtx, b: Buf) -> Buf {
-    let s = ctx.params.f("split") / 100.0;
+    let s = ctx.params.f("split");
     split_impl(ctx, b, s, s)
 }
 
 fn cc_split2(ctx: &EffectCtx, b: Buf) -> Buf {
-    split_impl(ctx, b, ctx.params.f("split1") / 100.0, ctx.params.f("split2") / 100.0)
+    split_impl(ctx, b, ctx.params.f("split1"), ctx.params.f("split2"))
 }
 
 // ---------------------------------------------------------------- Smear (mask based)
@@ -442,7 +442,7 @@ pub fn smear_setup(ctx: &EffectCtx, b: &Buf) -> Option<SmearSetup> {
     let off = ctx.params.v2("maskOffset");
     let (ox, oy) = (off[0] * b.scale, off[1] * b.scale);
     let rot = ctx.params.f("maskRotation").to_radians();
-    let scl = (ctx.params.f("maskScale") / 100.0).max(1e-3);
+    let scl = ctx.params.f("maskScale").max(1e-3);
     let kexp = elastic_exp(ctx.params.e("elasticity"));
     let c = centroid(&src_m);
     let (sn, cs) = rot.sin_cos();
@@ -626,7 +626,7 @@ fn twirl_legacy(ctx: &EffectCtx, mut b: Buf) -> Buf {
         return b;
     }
     let (lw, lh) = (ctx.layer_size[0] * b.scale, ctx.layer_size[1] * b.scale);
-    let r = (ctx.params.f("radius") / 100.0 * lw.min(lh) * 0.5).max(1.0);
+    let r = (ctx.params.f("radius") * lw.min(lh) * 0.5).max(1.0);
     let c = b.to_px(ctx.params.v2("center"));
     b.img = remap(&b.img, false, |x, y| {
         let (dx, dy) = (x - c.0, y - c.1);
@@ -816,7 +816,7 @@ fn bicubic(img: &Image, x: f64, y: f64) -> Px {
 }
 
 fn upscale(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let k = (ctx.params.f("scale") / 100.0).clamp(1.0, 10.0);
+    let k = ctx.params.f("scale").clamp(1.0, 10.0);
     if (k - 1.0).abs() < 1e-9 {
         return b;
     }
@@ -884,7 +884,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.ccbender",
             "CC Bender",
             vec![
-                p("amount", "Amount", num(0.0), slider(-200.0, 200.0, -100.0, 100.0, 1)),
+                p("amount", "Amount", num(0.0), ratio(-2.0, 2.0, -1.0, 1.0, 1)),
                 p("style", "Style", Value::Enum(0), popup(&["Bend", "Marilyn", "Sharp", "Boxer"])),
                 p("adjustToDistance", "Adjust To Distance", Value::Bool(false), ParamUi::Checkbox),
                 p("top", "Top", pt(0.5, 0.0), ParamUi::Point),
@@ -900,15 +900,15 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("property", "Property", Value::Enum(3), popup(&crate::util::SRC_NAMES[..8])),
                 p("softness", "Softness", num(6.0), slider(0.0, 200.0, 0.0, 50.0, 1)),
                 p("cutAway", "Cut Away", num(0.0), pct()),
-                p("lightIntensity", "Light Intensity", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+                p("lightIntensity", "Light Intensity", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("lightColor", "Light Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("lightType", "Light Type", Value::Enum(0), popup(&["Distant Light", "Point Light"])),
-                p("lightHeight", "Light Height", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("lightHeight", "Light Height", num(0.5), pct()),
                 p("lightPosition", "Light Position", pt(0.25, 0.25), ParamUi::Point),
                 p("lightDirection", "Light Direction", num(-45.0), ParamUi::Angle),
-                p("ambient", "Ambient", num(20.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
-                p("diffuse", "Diffuse", num(70.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
-                p("specular", "Specular", num(40.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
+                p("ambient", "Ambient", num(0.2), ratio(0.0, 2.0, 0.0, 1.0, 1)),
+                p("diffuse", "Diffuse", num(0.7), ratio(0.0, 2.0, 0.0, 1.0, 1)),
+                p("specular", "Specular", num(0.4), ratio(0.0, 2.0, 0.0, 1.0, 1)),
                 p("roughness", "Roughness", num(0.05), slider(0.001, 0.5, 0.001, 0.5, 3)),
                 p("metal", "Metal", num(1.0), pct()),
             ],
@@ -924,10 +924,10 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("bottomRight", "Bottom Right", pt(1.0, 1.0), ParamUi::Point),
                 p("perspective", "Perspective", num(1.0), pct()),
                 p("unstretch", "Unstretch", Value::Bool(false), ParamUi::Checkbox),
-                p("expandTop", "Top", num(0.0), slider(-100.0, 1000.0, 0.0, 100.0, 1)),
-                p("expandLeft", "Left", num(0.0), slider(-100.0, 1000.0, 0.0, 100.0, 1)),
-                p("expandRight", "Right", num(0.0), slider(-100.0, 1000.0, 0.0, 100.0, 1)),
-                p("expandBottom", "Bottom", num(0.0), slider(-100.0, 1000.0, 0.0, 100.0, 1)),
+                p("expandTop", "Top", num(0.0), ratio(-1.0, 10.0, 0.0, 1.0, 1)),
+                p("expandLeft", "Left", num(0.0), ratio(-1.0, 10.0, 0.0, 1.0, 1)),
+                p("expandRight", "Right", num(0.0), ratio(-1.0, 10.0, 0.0, 1.0, 1)),
+                p("expandBottom", "Bottom", num(0.0), ratio(-1.0, 10.0, 0.0, 1.0, 1)),
             ],
             cc_power_pin,
         ),
@@ -936,9 +936,9 @@ pub fn specs() -> Vec<EffectSpec> {
             "CC Ripple Pulse",
             vec![
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
-                p("pulseLevel", "Pulse Level (animate)", num(0.0), slider(-1000.0, 1000.0, -100.0, 100.0, 1)),
+                p("pulseLevel", "Pulse Level (animate)", num(0.0), ratio(-10.0, 10.0, -1.0, 1.0, 1)),
                 p("timeSpan", "Time Span (sec)", num(1.0), slider(0.01, 100.0, 0.01, 10.0, 2)),
-                p("amplitude", "Amplitude", num(100.0), slider(-1000.0, 1000.0, -200.0, 200.0, 1)),
+                p("amplitude", "Amplitude", num(1.0), ratio(-10.0, 10.0, -2.0, 2.0, 1)),
                 p("renderBump", "Render Bump As Well", Value::Bool(false), ParamUi::Checkbox),
             ],
             cc_ripple_pulse,
@@ -947,9 +947,9 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.ccslant",
             "CC Slant",
             vec![
-                p("slant", "Slant", num(0.0), slider(-1000.0, 1000.0, -100.0, 100.0, 1)),
+                p("slant", "Slant", num(0.0), ratio(-10.0, 10.0, -1.0, 1.0, 1)),
                 p("stretching", "Stretching", Value::Bool(false), ParamUi::Checkbox),
-                p("height", "Height", num(100.0), slider(-1000.0, 1000.0, 0.0, 200.0, 1)),
+                p("height", "Height", num(1.0), ratio(-10.0, 10.0, 0.0, 2.0, 1)),
                 p("floor", "Floor", pt(0.5, 1.0), ParamUi::Point),
             ],
             cc_slant,
@@ -960,7 +960,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("from", "From", pt(0.35, 0.5), ParamUi::Point),
                 p("to", "To", pt(0.65, 0.5), ParamUi::Point),
-                p("reach", "Reach", num(50.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
+                p("reach", "Reach", num(0.5), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
                 p("radius", "Radius", num(50.0), slider(0.0, 4000.0, 0.0, 400.0, 1)),
             ],
             cc_smear,
@@ -971,7 +971,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("pointA", "Point A", pt(0.25, 0.5), ParamUi::Point),
                 p("pointB", "Point B", pt(0.75, 0.5), ParamUi::Point),
-                p("split", "Split", num(50.0), slider(0.0, 1000.0, 0.0, 200.0, 1)),
+                p("split", "Split", num(0.5), ratio(0.0, 10.0, 0.0, 2.0, 1)),
             ],
             cc_split,
         ),
@@ -981,8 +981,8 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("pointA", "Point A", pt(0.25, 0.5), ParamUi::Point),
                 p("pointB", "Point B", pt(0.75, 0.5), ParamUi::Point),
-                p("split1", "Split 1", num(50.0), slider(0.0, 1000.0, 0.0, 200.0, 1)),
-                p("split2", "Split 2", num(50.0), slider(0.0, 1000.0, 0.0, 200.0, 1)),
+                p("split1", "Split 1", num(0.5), ratio(0.0, 10.0, 0.0, 2.0, 1)),
+                p("split2", "Split 2", num(0.5), ratio(0.0, 10.0, 0.0, 2.0, 1)),
             ],
             cc_split2,
         ),
@@ -994,7 +994,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("boundaryMask", "Boundary Mask", Value::Enum(0), popup(&MASK_CHOICES)),
                 p("maskOffset", "Mask Offset", pt(0.0, 0.0), ParamUi::Point),
                 p("maskRotation", "Mask Rotation", num(0.0), ParamUi::Angle),
-                p("maskScale", "Mask Scale", num(100.0), slider(1.0, 1000.0, 1.0, 400.0, 1)),
+                p("maskScale", "Mask Scale", num(1.0), ratio(0.01, 10.0, 0.01, 4.0, 1)),
                 p("percent", "Percent", num(1.0), pct()),
                 p("elasticity", "Elasticity", Value::Enum(3), popup(&ELASTICITY)),
                 p("interpolation", "Interpolation Method", Value::Enum(1), popup(&["Discrete", "Linear", "Smooth"])),
@@ -1021,7 +1021,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Twirl (Legacy)",
             vec![
                 p("angle", "Angle", num(0.0), ParamUi::Angle),
-                p("radius", "Twirl Radius", num(30.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("radius", "Twirl Radius", num(0.3), pct()),
                 p("center", "Twirl Center", pt(0.5, 0.5), ParamUi::Point),
             ],
             twirl_legacy,
@@ -1042,7 +1042,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.upscale",
             "Detail-preserving Upscale",
             vec![
-                p("scale", "Scale", num(100.0), slider(100.0, 1000.0, 100.0, 400.0, 1)),
+                p("scale", "Scale", num(1.0), ratio(1.0, 10.0, 1.0, 4.0, 1)),
                 p("reduceNoise", "Reduce Noise", num(0.0), pct()),
                 p("detail", "Detail", num(0.2), pct()),
                 p("alpha", "Alpha", Value::Enum(1), popup(&["Bilinear", "Bicubic"])),
@@ -1121,19 +1121,19 @@ mod tests {
         let im = img(36, 28);
         let masks = [rect_mask(8.0, 8.0, 16.0, 16.0), rect_mask(12.0, 10.0, 22.0, 20.0), rect_mask(2.0, 2.0, 34.0, 26.0)];
         let cases: &[(&str, Vec<(&str, Value)>)] = &[
-            ("ec.distort.ccbender", vec![("amount", num(40.0)), ("style", Value::Enum(3))]),
+            ("ec.distort.ccbender", vec![("amount", num(0.4)), ("style", Value::Enum(3))]),
             ("ec.distort.ccblobbylize", vec![]),
             ("ec.distort.ccpowerpin", vec![("topLeft", pt(5.0, 3.0)), ("perspective", num(0.4))]),
-            ("ec.distort.ccripplepulse", vec![("pulseLevel", num(80.0))]),
-            ("ec.distort.ccslant", vec![("slant", num(30.0)), ("stretching", Value::Bool(true))]),
+            ("ec.distort.ccripplepulse", vec![("pulseLevel", num(0.8))]),
+            ("ec.distort.ccslant", vec![("slant", num(0.3)), ("stretching", Value::Bool(true))]),
             ("ec.distort.ccsmear", vec![]),
             ("ec.distort.ccsplit", vec![]),
-            ("ec.distort.ccsplit2", vec![("split2", num(10.0))]),
+            ("ec.distort.ccsplit2", vec![("split2", num(0.1))]),
             ("ec.distort.smear", vec![("sourceMask", Value::Enum(1)), ("boundaryMask", Value::Enum(3)), ("maskOffset", pt(4.0, 2.0))]),
             ("ec.distort.reshape", vec![("sourceMask", Value::Enum(1)), ("destinationMask", Value::Enum(2)), ("boundaryMask", Value::Enum(3))]),
             ("ec.distort.twirllegacy", vec![("angle", num(90.0))]),
             ("ec.distort.warp", vec![("bend", num(50.0)), ("horizontalDistortion", num(20.0))]),
-            ("ec.distort.upscale", vec![("scale", num(200.0))]),
+            ("ec.distort.upscale", vec![("scale", num(2.0))]),
         ];
         for (id, set) in cases {
             let a = run(id, set, im.clone(), &masks);
@@ -1169,11 +1169,10 @@ mod tests {
     /// (comp-sized, as is usual), not cut off where the glyphs end.
     #[test]
     fn effects_on_text_reach_past_its_box() {
-        let smear =
-            on_text("ec.distort.ccsmear", &[("from", pt(100.0, 50.0)), ("to", pt(140.0, 50.0)), ("reach", num(100.0)), ("radius", num(30.0))]);
+        let smear = on_text("ec.distort.ccsmear", &[("from", pt(100.0, 50.0)), ("to", pt(140.0, 50.0)), ("reach", num(1.0)), ("radius", num(30.0))]);
         assert!(alpha_at(&smear, [130.0, 50.0]) > 0.9, "the smear is cut off at the text's box");
         assert!(smear.img.width < 200, "it grows only as far as pixels move");
-        let tiles = on_text("ec.distort.cctiler", &[("scale", num(50.0)), ("center", pt(100.0, 50.0))]);
+        let tiles = on_text("ec.distort.cctiler", &[("scale", num(0.5)), ("center", pt(100.0, 50.0))]);
         assert!(alpha_at(&tiles, [100.0, 50.0]) > 0.9);
         assert!(alpha_at(&tiles, [2.0, 50.0]) > 0.9, "tiles fill the layer bounds");
         assert!(alpha_at(&tiles, [50.0, 50.0]) < 0.1);
@@ -1234,7 +1233,7 @@ mod tests {
     #[test]
     fn split_opens_a_gap() {
         let im = img(40, 30);
-        let o = run("ec.distort.ccsplit", &[("split", num(40.0))], im.clone(), &[]);
+        let o = run("ec.distort.ccsplit", &[("split", num(0.4))], im.clone(), &[]);
         assert_eq!(o.img.get(20, 15)[3], 0.0);
         assert_eq!(o.img.get(2, 2), im.get(2, 2));
     }
@@ -1242,7 +1241,7 @@ mod tests {
     #[test]
     fn slant_shears_from_floor() {
         let im = img(20, 20);
-        let o = run("ec.distort.ccslant", &[("slant", num(50.0))], im.clone(), &[]);
+        let o = run("ec.distort.ccslant", &[("slant", num(0.5))], im.clone(), &[]);
         let pad = o.offset[0] as i64;
         // Bottom row stays put; the top row shifts right by ~10 px.
         assert!((o.img.get(pad + 5, pad + 19)[0] - im.get(5, 19)[0]).abs() < 0.05);
@@ -1284,7 +1283,7 @@ mod tests {
     #[test]
     fn upscale_grows_about_centre() {
         let im = img(20, 10);
-        let o = run("ec.distort.upscale", &[("scale", num(200.0)), ("detail", num(0.0))], im.clone(), &[]);
+        let o = run("ec.distort.upscale", &[("scale", num(2.0)), ("detail", num(0.0))], im.clone(), &[]);
         assert_eq!((o.img.width, o.img.height), (40, 20));
         // Grown about the layer centre: layer point (0,0) now sits at buffer pixel (10,5), so the
         // centre (10,5) lands in the middle of the 40×20 buffer.
@@ -1296,7 +1295,7 @@ mod tests {
     #[test]
     fn twirl_legacy_rotates_inside_radius() {
         let im = img(40, 40);
-        let o = run("ec.distort.twirllegacy", &[("angle", num(180.0)), ("radius", num(100.0))], im.clone(), &[]);
+        let o = run("ec.distort.twirllegacy", &[("angle", num(180.0)), ("radius", num(1.0))], im.clone(), &[]);
         assert!(maxd(&o.img, &im) > 0.1);
         // Corners lie outside the radius.
         assert_eq!(o.img.get(0, 0), im.get(0, 0));
@@ -1307,7 +1306,7 @@ mod tests {
         // Bender at scale 0.5: the buffer is half size, parameters in layer pixels.
         let s = crate::find("ec.distort.ccbender").unwrap();
         let mut params = Params { values: s.params.iter().map(|p| (p.id.to_string(), p.default.clone())).collect() };
-        params.values.insert("amount".into(), num(30.0));
+        params.values.insert("amount".into(), num(0.3));
         params.values.insert("top".into(), pt(20.0, 0.0));
         params.values.insert("base".into(), pt(20.0, 40.0));
         let ctx = EffectCtx { params: &params, time: 0.0, layer_size: [40.0, 40.0], seed: 1, adjustment: false, env: Default::default() };

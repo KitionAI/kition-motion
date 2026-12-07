@@ -81,8 +81,8 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         let st = LiquifyStroke {
             tool,
             size: f_p(p, "size").unwrap_or_else(|| num_of(g, "brushSize", 64.0)).max(1.0),
-            pressure: f_p(p, "pressure").unwrap_or_else(|| num_of(g, "brushPressure", 50.0)).clamp(1.0, 100.0),
-            jitter: f_p(p, "jitter").unwrap_or_else(|| num_of(g, "turbulentJitter", 70.0)).clamp(1.0, 100.0),
+            pressure: f_p(p, "pressure").unwrap_or_else(|| num_of(g, "brushPressure", 0.5)).clamp(0.01, 1.0),
+            jitter: f_p(p, "jitter").unwrap_or_else(|| num_of(g, "turbulentJitter", 0.7)).clamp(0.01, 1.0),
             clone_offset: match p.get("cloneOffset").and_then(Value::as_array) {
                 Some(a) => [a.first().and_then(Value::as_f64).unwrap_or(0.0), a.get(1).and_then(Value::as_f64).unwrap_or(0.0)],
                 None => co,
@@ -150,7 +150,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Liquify Stroke",
             [],
             None,
-            "{layer?, effect?: uid, tool?: warp|turbulence|twirlClockwise|twirlCounterclockwise|pucker|bloat|shiftPixels|reflection|clone|reconstruction|freeze|thaw, points: [[x,y],…] (effect space), size?, pressure? (1-100), jitter? (1-100), cloneOffset?: [dx,dy], time?: ticks|{seconds} (comp time) | frame?}",
+            "{layer?, effect?: uid, tool?: warp|turbulence|twirlClockwise|twirlCounterclockwise|pucker|bloat|shiftPixels|reflection|clone|reconstruction|freeze|thaw, points: [[x,y],…] (effect space), size?, pressure? (ratio 0.01-1), jitter? (ratio 0.01-1), cloneOffset?: [dx,dy], time?: ticks|{seconds} (comp time) | frame?}",
             has_comp,
             stroke
         ),

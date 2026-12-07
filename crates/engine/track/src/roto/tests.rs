@@ -267,7 +267,7 @@ fn reduce_chatter_and_motion_blur_use_the_neighbours() {
     };
     let (a, b, c) = (mk(10), mk(14), mk(18));
     let rgb = vec![[0.5f32; 3]; w * h];
-    let p = MatteParams { rb_chatter: 100.0, ..Default::default() };
+    let p = MatteParams { rb_chatter: 1.0, ..Default::default() };
     let al = matte_alpha(&rgb, &b, Some(&a), Some(&c), &p, 0.0, 1.0);
     // Pixel 12 is only in the previous frame: partially on.
     assert!(al[12] > 0.2 && al[12] < 0.5, "{}", al[12]);

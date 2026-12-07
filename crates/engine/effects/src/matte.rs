@@ -7,7 +7,7 @@ use kition_motion_raster::gaussian_blur;
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, guided_filter, morph_frac, morph_plane, premul, set_alpha, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Matte", params, render, gpu: false, float: true }
@@ -50,10 +50,10 @@ fn choke_stage(a: Plane, geo: f64, choke: f32, gray: f32) -> Plane {
 fn matte_choker(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let g1 = ctx.params.f("geometricSoftness1") * b.scale;
     let c1 = ctx.params.f("choke1") as f32;
-    let s1 = ctx.params.f("grayLevelSoftness1") as f32 / 100.0;
+    let s1 = ctx.params.f("grayLevelSoftness1") as f32;
     let g2 = ctx.params.f("geometricSoftness2") * b.scale;
     let c2 = ctx.params.f("choke2") as f32;
-    let s2 = ctx.params.f("grayLevelSoftness2") as f32 / 100.0;
+    let s2 = ctx.params.f("grayLevelSoftness2") as f32;
     let it = ctx.params.f("iterations").round().clamp(1.0, 100.0) as usize;
     if (c1 < 0.0 || c2 < 0.0 || g1 > 0.0 || g2 > 0.0) && !ctx.adjustment {
         b.pad(((g1 + g2) * 1.5 * it as f64).ceil() as u32 + 1);
@@ -73,18 +73,18 @@ fn refine(ctx: &EffectCtx, mut b: Buf, hard: bool) -> Buf {
     let pr = ctx.params;
     let dk = |id: &str| if hard { id.to_string() } else { format!("decontamination/{id}") };
     let r = (pr.f("radius") * b.scale).round().max(1.0) as usize;
-    let smooth = pr.f("smooth") as f32 / 100.0;
-    let feather = pr.f("feather") / 100.0 * r as f64 * 0.5;
+    let smooth = pr.f("smooth") as f32;
+    let feather = pr.f("feather") * r as f64 * 0.5;
     // Choke (positive shrinks; Refine Hard Matte) and Shift Edge (positive grows; Refine Soft
     // Matte; older soft instances may still carry a hidden Choke).
-    let choke = (pr.f("choke") - if hard { 0.0 } else { pr.f("shiftEdge") }).clamp(-100.0, 100.0) as f32 / 100.0 * 0.5;
+    let choke = (pr.f("choke") - if hard { 0.0 } else { pr.f("shiftEdge") }).clamp(-1.0, 1.0) as f32 * 0.5;
     let decon = pr.b("decontaminate");
-    let decon_amt = pr.f(&dk("decontaminationAmount")) as f32 / 100.0;
+    let decon_amt = pr.f(&dk("decontaminationAmount")) as f32;
     let extend = pr.b(&dk("extendWhereSmoothed"));
     let decon_r = r as f64 + pr.f(&dk("increaseDecontaminationRadius")).max(0.0) * b.scale;
     let view_map = pr.b(&dk("viewDecontaminationMap"));
     let invert = pr.b("invert");
-    let contrast = if hard { pr.f("alphaContrast") as f32 / 100.0 } else { 1.0 + pr.f("contrast").max(0.0) as f32 / 100.0 * 3.0 };
+    let contrast = if hard { pr.f("alphaContrast") as f32 } else { 1.0 + pr.f("contrast").max(0.0) as f32 * 3.0 };
     let edge_details = hard || pr.b("calculateEdgeDetails");
     let view_edges = !hard && pr.b("viewEdgeRegion");
 
@@ -144,7 +144,7 @@ fn refine(ctx: &EffectCtx, mut b: Buf, hard: bool) -> Buf {
     };
     // Reduce Chatter: where the previous and next frames agree but this one differs, the matte
     // is chattering; average the three there. Where they disagree (motion) it is left alone.
-    let chatter = (pr.f("reduceChatter") / 100.0).clamp(0.0, 1.0) as f32;
+    let chatter = pr.f("reduceChatter").clamp(0.0, 1.0) as f32;
     if chatter > 0.0 {
         let prev = frame_at(ctx.time - 1.0 / fps);
         let next = frame_at(ctx.time + 1.0 / fps);
@@ -236,11 +236,11 @@ fn refine_hard(ctx: &EffectCtx, b: Buf) -> Buf {
 }
 
 pub fn specs() -> Vec<EffectSpec> {
-    let pct0 = || slider(0.0, 100.0, 0.0, 100.0, 0);
+    let pct0 = || ratio(0.0, 1.0, 0.0, 1.0, 0);
     let check = |id: &'static str, name: &'static str, on: bool| p(id, name, Value::Bool(on), ParamUi::Checkbox);
     let decon = |pre: &'static [&'static str; 4]| {
         vec![
-            p(pre[0], "Decontamination Amount", num(100.0), pct0()),
+            p(pre[0], "Decontamination Amount", num(1.0), pct0()),
             check(pre[1], "Extend Where Smoothed", true),
             p(pre[2], "Increase Decontamination Radius", num(0.0), slider(0.0, 100.0, 0.0, 20.0, 1)),
             check(pre[3], "View Decontamination Map", false),
@@ -262,9 +262,9 @@ pub fn specs() -> Vec<EffectSpec> {
         radius(10.0),
         check("viewEdgeRegion", "View Edge Region", false),
         p("smooth", "Smooth", num(0.0), pct0()),
-        p("feather", "Feather", num(10.0), pct0()),
+        p("feather", "Feather", num(0.1), pct0()),
         p("contrast", "Contrast", num(0.0), pct0()),
-        p("shiftEdge", "Shift Edge", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 0)),
+        p("shiftEdge", "Shift Edge", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 0)),
     ];
     soft_params.extend(temporal());
     soft_params.push(check("decontaminate", "Decontaminate Edge Colors", true));
@@ -278,20 +278,20 @@ pub fn specs() -> Vec<EffectSpec> {
     // Superseded by Shift Edge (opposite sign); kept so older projects render as before.
     soft_params.push(p("choke", "Choke", num(0.0), ParamUi::Hidden));
     let mut hard_params = vec![
-        p("smooth", "Smooth", num(20.0), pct0()),
+        p("smooth", "Smooth", num(0.2), pct0()),
         p("feather", "Feather", num(0.0), pct0()),
-        p("choke", "Choke", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 0)),
+        p("choke", "Choke", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 0)),
     ];
     hard_params.extend(temporal());
     hard_params.push(check("decontaminate", "Decontaminate Edge Colors", true));
     hard_params.extend(decon(&["decontaminationAmount", "extendWhereSmoothed", "increaseDecontaminationRadius", "viewDecontaminationMap"]));
     // Our extras: the analysed edge band's radius, alpha contrast and inversion.
     hard_params.push(radius(3.0));
-    hard_params.push(p("alphaContrast", "Alpha Contrast", num(300.0), slider(100.0, 1000.0, 100.0, 500.0, 0)));
+    hard_params.push(p("alphaContrast", "Alpha Contrast", num(3.0), ratio(1.0, 10.0, 1.0, 5.0, 0)));
     hard_params.push(check("invert", "Invert", false));
     let soft = || slider(0.0, 1000.0, 0.0, 100.0, 1);
     let ch = || slider(-127.0, 127.0, -127.0, 127.0, 0);
-    let gl = || slider(0.0, 100.0, 0.0, 100.0, 1);
+    let gl = || ratio(0.0, 1.0, 0.0, 1.0, 1);
     vec![
         spec(
             "ec.matte.simplechoker",
@@ -308,10 +308,10 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("geometricSoftness1", "Geometric Softness 1", num(4.0), soft()),
                 p("choke1", "Choke 1", num(75.0), ch()),
-                p("grayLevelSoftness1", "Gray Level Softness 1", num(10.0), gl()),
+                p("grayLevelSoftness1", "Gray Level Softness 1", num(0.1), gl()),
                 p("geometricSoftness2", "Geometric Softness 2", num(0.0), soft()),
                 p("choke2", "Choke 2", num(0.0), ch()),
-                p("grayLevelSoftness2", "Gray Level Softness 2", num(100.0), gl()),
+                p("grayLevelSoftness2", "Gray Level Softness 2", num(1.0), gl()),
                 p("iterations", "Iterations", num(1.0), slider(1.0, 100.0, 1.0, 10.0, 0)),
             ],
             matte_choker,
@@ -387,9 +387,9 @@ mod tests {
             img.set(5, y, [0.4, 0.2, 0.1, 0.5]);
         }
         let base = run("ec.matte.refinesoft", &[("feather", num(0.0))], img.clone());
-        let grown = run("ec.matte.refinesoft", &[("feather", num(0.0)), ("shiftEdge", num(60.0))], img.clone());
+        let grown = run("ec.matte.refinesoft", &[("feather", num(0.0)), ("shiftEdge", num(0.6))], img.clone());
         assert!(alpha_sum(&grown) > alpha_sum(&base) + 0.5, "{} vs {}", alpha_sum(&grown), alpha_sum(&base));
-        let legacy = run("ec.matte.refinesoft", &[("feather", num(0.0)), ("choke", num(-60.0))], img.clone());
+        let legacy = run("ec.matte.refinesoft", &[("feather", num(0.0)), ("choke", num(-0.6))], img.clone());
         assert_eq!(legacy.data, grown.data, "the hidden legacy Choke is Shift Edge negated");
         // Without edge detail calculation (and no smoothing) the matte only goes through the
         // level adjustments: identity at defaults.
@@ -466,7 +466,7 @@ mod tests {
             };
             let diff = |a: &Image, b: &Image| a.data.iter().zip(&b.data).map(|(p, q)| (p[3] - q[3]).abs()).sum::<f32>();
             let (a0, a1) = (with(&[], 1.0, &jitter), with(&[], 1.1, &jitter));
-            let (c0, c1) = (with(&[("reduceChatter", num(100.0))], 1.0, &jitter), with(&[("reduceChatter", num(100.0))], 1.1, &jitter));
+            let (c0, c1) = (with(&[("reduceChatter", num(1.0))], 1.0, &jitter), with(&[("reduceChatter", num(1.0))], 1.1, &jitter));
             assert!(diff(&c0, &c1) < diff(&a0, &a1) * 0.7, "{id}: chatter {} vs {}", diff(&c0, &c1), diff(&a0, &a1));
             // Motion blur smears a moving matte edge along the motion.
             let moving = Edge { jitter: 0, speed: 4 };
@@ -475,7 +475,7 @@ mod tests {
             let partial = |img: &Image| img.data.iter().filter(|p| p[3] > 0.05 && p[3] < 0.95).count();
             assert!(partial(&mb) > partial(&sharp) + 10, "{id}: {} vs {}", partial(&mb), partial(&sharp));
             // Without a host both are inert.
-            assert_eq!(run(id, &[("reduceChatter", num(100.0)), ("useMotionBlur", Value::Bool(true))], edge(10)), run(id, &[], edge(10)));
+            assert_eq!(run(id, &[("reduceChatter", num(1.0)), ("useMotionBlur", Value::Bool(true))], edge(10)), run(id, &[], edge(10)));
         }
     }
 }

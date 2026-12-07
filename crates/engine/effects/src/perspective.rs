@@ -11,7 +11,7 @@ use kition_motion_raster::{Image, Px, gaussian_blur};
 use rayon::prelude::*;
 
 use crate::util::{Plane, gauss_plane, layer_rect, premul, smoothstep, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, ParamSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, ParamSpec, col, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Perspective", params, render, gpu: false, float: true }
@@ -115,13 +115,13 @@ fn bevel_edges(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 fn radial_shadow(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let color = ctx.params.color("color");
-    let opacity = ctx.params.f("opacity") as f32 / 100.0;
+    let opacity = ctx.params.f("opacity") as f32;
     let dist = ctx.params.f("projectionDistance").max(0.0);
     let soft = ctx.params.f("softness").max(0.0) * b.scale;
     let glass = ctx.params.e("render") == 1;
-    let influence = ctx.params.f("colorInfluence") as f32 / 100.0;
+    let influence = ctx.params.f("colorInfluence") as f32;
     let only = ctx.params.b("shadowOnly");
-    let k = 1.0 + dist / 100.0;
+    let k = 1.0 + dist;
     let lp0 = ctx.params.v2("lightSource");
     if ctx.params.b("resizeLayer") && !ctx.adjustment {
         let l = b.to_px(lp0);
@@ -174,10 +174,10 @@ impl Shading {
         Shading {
             l: light_dir(ctx.params.f("lightDirection"), ctx.params.f("lightHeight")),
             color: ctx.params.color("lightColor"),
-            intensity: ctx.params.f("lightIntensity") as f32 / 100.0,
-            ambient: ctx.params.f("ambient") as f32 / 100.0,
-            diffuse: ctx.params.f("diffuse") as f32 / 100.0,
-            specular: ctx.params.f("specular") as f32 / 100.0,
+            intensity: ctx.params.f("lightIntensity") as f32,
+            ambient: ctx.params.f("ambient") as f32,
+            diffuse: ctx.params.f("diffuse") as f32,
+            specular: ctx.params.f("specular") as f32,
             shininess: 1.0 / (ctx.params.f("roughness") as f32).max(0.001),
         }
     }
@@ -217,7 +217,7 @@ fn texel(src: &Image, rect: (f64, f64, f64, f64), u: f64, v: f64) -> Px {
 fn cylinder(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let rect = layer_rect(ctx, &b);
     let (_, _, w, h) = rect;
-    let r = (ctx.params.f("radius") / 100.0 * w / std::f64::consts::TAU).max(0.5);
+    let r = (ctx.params.f("radius") * w / std::f64::consts::TAU).max(0.5);
     let c = b.to_px(ctx.params.v2("position"));
     let spin = ctx.params.f("rotation").to_radians();
     let mode = ctx.params.e("render");
@@ -316,11 +316,11 @@ fn spotlight(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let (_, _, w, h) = layer_rect(ctx, &b);
     let from = b.to_px(ctx.params.v2("from"));
     let to = b.to_px(ctx.params.v2("to"));
-    let height = (ctx.params.f("height") / 100.0 * w.max(h)).max(1e-3);
+    let height = (ctx.params.f("height") * w.max(h)).max(1e-3);
     let cone = ctx.params.f("coneAngle").clamp(0.1, 89.9).to_radians();
-    let soft = (ctx.params.f("edgeSoftness") / 100.0).clamp(0.0, 1.0);
+    let soft = ctx.params.f("edgeSoftness").clamp(0.0, 1.0);
     let color = ctx.params.color("color");
-    let k = ctx.params.f("intensity") as f32 / 100.0;
+    let k = ctx.params.f("intensity") as f32;
     let light_only = ctx.params.e("render") == 1;
     let axis = norm3([to.0 - from.0, to.1 - from.1, -height]);
     let inner = cone * (1.0 - soft);
@@ -347,19 +347,19 @@ pub fn specs() -> Vec<EffectSpec> {
     let pt = |x, y| Value::Vec2([x, y]);
     let shading = || {
         vec![
-            p("lightIntensity", "Light Intensity", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+            p("lightIntensity", "Light Intensity", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
             p("lightColor", "Light Color", col(1.0, 1.0, 1.0), ParamUi::Color),
             p("lightHeight", "Light Height", num(50.0), slider(-90.0, 90.0, -90.0, 90.0, 1)),
             p("lightDirection", "Light Direction", num(-45.0), ParamUi::Angle),
-            p("ambient", "Ambient", num(20.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
-            p("diffuse", "Diffuse", num(80.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
-            p("specular", "Specular", num(20.0), slider(0.0, 200.0, 0.0, 100.0, 1)),
+            p("ambient", "Ambient", num(0.2), ratio(0.0, 2.0, 0.0, 1.0, 1)),
+            p("diffuse", "Diffuse", num(0.8), ratio(0.0, 2.0, 0.0, 1.0, 1)),
+            p("specular", "Specular", num(0.2), ratio(0.0, 2.0, 0.0, 1.0, 1)),
             p("roughness", "Roughness", num(0.05), slider(0.001, 0.5, 0.001, 0.5, 3)),
         ]
     };
     let render = || popup(&["Full", "Outside", "Inside"]);
     let mut cyl = vec![
-        p("radius", "Radius", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+        p("radius", "Radius", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
         p("position", "Position", pt(0.5, 0.5), ParamUi::Point),
         p("rotation", "Rotation", num(0.0), ParamUi::Angle),
         p("render", "Render", Value::Enum(0), render()),
@@ -402,12 +402,12 @@ pub fn specs() -> Vec<EffectSpec> {
             "Radial Shadow",
             vec![
                 p("color", "Shadow Color", col(0.0, 0.0, 0.0), ParamUi::Color),
-                p("opacity", "Opacity", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("opacity", "Opacity", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("lightSource", "Light Source", pt(0.3, 0.2), ParamUi::Point),
-                p("projectionDistance", "Projection Distance", num(10.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
+                p("projectionDistance", "Projection Distance", num(0.1), ratio(0.0, 10.0, 0.0, 1.0, 1)),
                 p("softness", "Softness", num(0.0), slider(0.0, 1000.0, 0.0, 100.0, 1)),
                 p("render", "Render", Value::Enum(0), popup(&["Regular", "Glass Edge"])),
-                p("colorInfluence", "Color Influence", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 0)),
+                p("colorInfluence", "Color Influence", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 0)),
                 p("shadowOnly", "Shadow Only", Value::Bool(false), ParamUi::Checkbox),
                 p("resizeLayer", "Resize Layer", Value::Bool(false), ParamUi::Checkbox),
             ],
@@ -421,11 +421,11 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("from", "From", pt(0.3, 0.2), ParamUi::Point),
                 p("to", "To", pt(0.5, 0.5), ParamUi::Point),
-                p("height", "Height", num(50.0), slider(0.0, 1000.0, 0.0, 200.0, 1)),
+                p("height", "Height", num(0.5), ratio(0.0, 10.0, 0.0, 2.0, 1)),
                 p("coneAngle", "Cone Angle", num(20.0), slider(0.1, 89.9, 1.0, 89.0, 1)),
-                p("edgeSoftness", "Edge Softness", num(25.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("edgeSoftness", "Edge Softness", num(0.25), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("color", "Color", col(1.0, 1.0, 1.0), ParamUi::Color),
-                p("intensity", "Intensity", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+                p("intensity", "Intensity", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("render", "Render", Value::Enum(0), popup(&["Light", "Light Only"])),
             ],
             spotlight,
@@ -501,7 +501,7 @@ mod tests {
         let out = run(
             "ec.perspective.radialshadow",
             &img,
-            &[("lightSource", Value::Vec2([30.0, 30.0])), ("projectionDistance", num(100.0)), ("opacity", num(100.0))],
+            &[("lightSource", Value::Vec2([30.0, 30.0])), ("projectionDistance", num(1.0)), ("opacity", num(1.0))],
         )
         .img;
         // The original stays on top.

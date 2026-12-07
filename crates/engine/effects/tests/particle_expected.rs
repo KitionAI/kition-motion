@@ -202,7 +202,7 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             vec![
                 vec![],
                 vec![("scatter", n(20.0)), ("rotationAxis", e(6)), ("rotation", n(40.0)), ("twistProperty", e(3)), ("twistAngle", n(90.0))],
-                vec![("gridSpacing", n(2.0)), ("ballSize", n(80.0)), ("instabilityState", n(45.0)), ("twistProperty", e(2)), ("twistAngle", n(30.0))],
+                vec![("gridSpacing", n(2.0)), ("ballSize", n(0.8)), ("instabilityState", n(45.0)), ("twistProperty", e(2)), ("twistAngle", n(30.0))],
             ],
         ),
         (

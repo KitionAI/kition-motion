@@ -19,7 +19,7 @@ use rayon::prelude::*;
 use kition_motion_raster::flow::Flow;
 
 use crate::util::{fit_layer, unpremul};
-use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, num, p, popup, ratio, slider};
 
 fn spec(id: &'static str, name: &'static str, params: Vec<crate::ParamSpec>, render: crate::RenderFn) -> EffectSpec {
     EffectSpec { id, name, category: "Time", params, render, gpu: false, float: true }
@@ -56,7 +56,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("targetLayer", "Target", Value::Layer(None), ParamUi::Layer),
                 p("timeOffset", "Time Offset (sec)", num(0.0), slider(-30.0, 30.0, -5.0, 5.0, 3)),
-                p("contrast", "Contrast", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("contrast", "Contrast", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("absoluteDifference", "Absolute Difference", Value::Bool(true), ParamUi::Checkbox),
                 p(
                     "alphaChannel",
@@ -94,16 +94,16 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("method", "Method", Value::Enum(2), popup(&["Whole Frames", "Frame Mix", "Pixel Motion"])),
                 p("adjustTimeBy", "Adjust Time By", Value::Enum(0), popup(&["Speed", "Source Frame"])),
-                p("speed", "Speed", num(50.0), slider(-10000.0, 10000.0, 0.0, 200.0, 1)),
+                p("speed", "Speed", num(0.5), ratio(-100.0, 100.0, 0.0, 2.0, 1)),
                 p("sourceFrame", "Source Frame", num(0.0), slider(-100000.0, 100000.0, 0.0, 300.0, 1)),
-                p("tuning/vectorDetail", "Vector Detail", num(20.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("tuning/vectorDetail", "Vector Detail", num(0.2), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("tuning/smoothing/globalSmoothness", "Global Smoothness", num(0.5), slider(0.0, 1.0, 0.0, 1.0, 2)),
                 p("tuning/smoothing/localSmoothness", "Local Smoothness", num(0.5), slider(0.0, 1.0, 0.0, 1.0, 2)),
                 p("tuning/smoothing/smoothingIterations", "Smoothing Iterations", num(20.0), slider(0.0, 200.0, 0.0, 100.0, 0)),
                 p("tuning/buildFromOneImage", "Build From One Image", Value::Bool(false), ParamUi::Checkbox),
                 p("tuning/correctLuminanceChanges", "Correct Luminance Changes", Value::Bool(false), ParamUi::Checkbox),
                 p("tuning/filtering", "Filtering", Value::Enum(0), popup(&["Normal", "Extreme"])),
-                p("tuning/errorThreshold", "Error Threshold", num(10.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("tuning/errorThreshold", "Error Threshold", num(0.1), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("tuning/blockSize", "Block Size", num(8.0), slider(4.0, 64.0, 4.0, 32.0, 0)),
                 p("tuning/weighting/redWeighting", "Red Weighting", num(0.3), slider(0.0, 1.0, 0.0, 1.0, 2)),
                 p("tuning/weighting/greenWeighting", "Green Weighting", num(0.59), slider(0.0, 1.0, 0.0, 1.0, 2)),
@@ -151,7 +151,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("shutterControl", "Shutter Control", Value::Enum(0), popup(&["Automatic", "Manual"])),
                 p("shutterAngle", "Shutter Angle", num(180.0), slider(0.0, 720.0, 0.0, 360.0, 1)),
                 p("shutterSamples", "Shutter Samples", num(16.0), slider(1.0, 64.0, 1.0, 32.0, 0)),
-                p("vectorDetail", "Vector Detail", num(20.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("vectorDetail", "Vector Detail", num(0.2), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             pixel_motion_blur,
         ),
@@ -355,7 +355,7 @@ fn posterize_time(ctx: &EffectCtx, b: Buf) -> Buf {
 fn time_difference(ctx: &EffectCtx, b: Buf) -> Buf {
     let Some(host) = ctx.env.host else { return b };
     let off = ctx.params.f("timeOffset");
-    let gain = 1.0 + ctx.params.f("contrast") as f32 / 25.0;
+    let gain = 1.0 + ctx.params.f("contrast") as f32 * 4.0;
     let abs = ctx.params.b("absoluteDifference");
     let amode = ctx.params.e("alphaChannel");
     let target_id = ctx.params.get("targetLayer").and_then(Value::as_layer);
@@ -461,7 +461,7 @@ fn time_displacement(ctx: &EffectCtx, b: Buf) -> Buf {
 
 /// Source layer time Timewarp shows at layer time `t`.
 pub fn timewarp_source_time(t: f64, by_frame: bool, speed: f64, source_frame: f64, fps: f64) -> f64 {
-    if by_frame { source_frame / fps } else { t * speed / 100.0 }
+    if by_frame { source_frame / fps } else { t * speed }
 }
 
 /// Timewarp's Pixel Motion settings (the Tuning group and Source Crops).
@@ -489,8 +489,8 @@ impl PixelMotion {
     fn from(ctx: &EffectCtx, scale: f64) -> PixelMotion {
         let pr = ctx.params;
         let g = |id: &str, d: f64| pr.get(id).map(Value::as_f64).unwrap_or(d);
-        let detail = g("tuning/vectorDetail", 20.0).clamp(0.0, 100.0) / 100.0;
-        // Vector Detail 0 → one vector per 32 px, 100 → one per 2 px (exponential).
+        let detail = g("tuning/vectorDetail", 0.2).clamp(0.0, 1.0);
+        // Vector Detail 0 → one vector per 32 px, 1 → one per 2 px (exponential).
         let tile = (32.0 * (1.0f64 / 16.0).powf(detail) * scale).round().max(2.0) as u32;
         let px = |id: &str| (g(id, 0.0).max(0.0) * scale).round() as u32;
         PixelMotion {
@@ -502,7 +502,7 @@ impl PixelMotion {
             build_from_one: pr.b("tuning/buildFromOneImage"),
             correct_luminance: pr.b("tuning/correctLuminanceChanges"),
             extreme: pr.e("tuning/filtering") == 1,
-            error_threshold: (g("tuning/errorThreshold", 10.0) / 100.0).clamp(0.0, 1.0) as f32,
+            error_threshold: g("tuning/errorThreshold", 0.1).clamp(0.0, 1.0) as f32,
             weights: [g("tuning/weighting/redWeighting", 0.3), g("tuning/weighting/greenWeighting", 0.59), g("tuning/weighting/blueWeighting", 0.11)]
                 .map(|v| v.max(0.0) as f32),
             crops: [px("sourceCrops/leftCrop"), px("sourceCrops/rightCrop"), px("sourceCrops/topCrop"), px("sourceCrops/bottomCrop")],
@@ -753,7 +753,7 @@ fn timewarp_instants(ctx: &EffectCtx) -> (Vec<(f64, f32)>, Vec<f64>, f64) {
     if ctx.params.b("motionBlur/enableMotionBlur") {
         let angle = if ctx.params.e("motionBlur/shutterControl") == 1 { ctx.params.f("motionBlur/shutterAngle") } else { 180.0 };
         let n = ctx.params.f("motionBlur/shutterSamples").round().clamp(1.0, 64.0) as usize;
-        let rate = if by_frame { 1.0 } else { speed / 100.0 };
+        let rate = if by_frame { 1.0 } else { speed };
         let span = angle / 360.0 * rate / fps;
         for i in 0..n {
             instants.push((src + if n > 1 { span * i as f64 / (n - 1) as f64 } else { 0.0 }, 1.0 / n as f32));
@@ -1076,24 +1076,24 @@ mod tests {
         // Speed 50 % at layer time 1.1 s: source 0.55 s, halfway between frames 5 and 6 (15 and
         // 18 px), so the true in-between frame is the texture at 16.5 px.
         let want = texture(96, 64, 16.5);
-        let pm = run_moving(&[("method", Value::Enum(2)), ("tuning/vectorDetail", num(60.0))], 1.1);
+        let pm = run_moving(&[("method", Value::Enum(2)), ("tuning/vectorDetail", num(0.6))], 1.1);
         let mix = run_moving(&[("method", Value::Enum(1))], 1.1);
         let (e_pm, e_mix) = (mae(&pm, &want, 8), mae(&mix, &want, 8));
         assert!(e_pm < e_mix * 0.5, "pixel motion {e_pm} vs frame mix {e_mix}");
         // Deterministic and seek-consistent (same time → same pixels).
-        assert_eq!(pm.data, run_moving(&[("method", Value::Enum(2)), ("tuning/vectorDetail", num(60.0))], 1.1).data);
+        assert_eq!(pm.data, run_moving(&[("method", Value::Enum(2)), ("tuning/vectorDetail", num(0.6))], 1.1).data);
         // Build From One Image warps the nearer frame alone: still close to the truth.
-        let one = run_moving(&[("method", Value::Enum(2)), ("tuning/buildFromOneImage", Value::Bool(true)), ("tuning/vectorDetail", num(60.0))], 1.1);
+        let one = run_moving(&[("method", Value::Enum(2)), ("tuning/buildFromOneImage", Value::Bool(true)), ("tuning/vectorDetail", num(0.6))], 1.1);
         assert!(mae(&one, &want, 8) < e_mix * 0.5);
         // A Warp Layer standing still supplies zero motion: the result is a plain mix.
-        let warped = run_moving(&[("method", Value::Enum(2)), ("warpLayer", Value::Layer(Some(7))), ("tuning/errorThreshold", num(100.0))], 1.1);
+        let warped = run_moving(&[("method", Value::Enum(2)), ("warpLayer", Value::Layer(Some(7))), ("tuning/errorThreshold", num(1.0))], 1.1);
         assert!(mae(&warped, &mix, 0) < 1e-3, "{}", mae(&warped, &mix, 0));
         // Show Matte displays the matte layer; Foreground Only keeps the matte's left half.
         let m = run_moving(&[("method", Value::Enum(2)), ("matteLayer", Value::Layer(Some(8))), ("show", Value::Enum(3))], 1.1);
         assert!(m.get(10, 10)[0] > 0.99 && m.get(80, 10)[0] < 0.01);
         let fg = run_moving(&[("method", Value::Enum(2)), ("matteLayer", Value::Layer(Some(8))), ("show", Value::Enum(1))], 1.1);
         assert!(fg.get(10, 30)[3] > 0.99 && fg.get(85, 30)[3] < 0.01);
-        let normal = run_moving(&[("method", Value::Enum(2)), ("matteLayer", Value::Layer(Some(8))), ("tuning/vectorDetail", num(60.0))], 1.1);
+        let normal = run_moving(&[("method", Value::Enum(2)), ("matteLayer", Value::Layer(Some(8))), ("tuning/vectorDetail", num(0.6))], 1.1);
         assert!(mae(&normal, &want, 12) < e_mix, "{} {e_mix}", mae(&normal, &want, 12));
         // Source Crops: a crop replicates the kept edge into the cropped band.
         let c = run_moving(&[("method", Value::Enum(2)), ("sourceCrops/leftCrop", num(10.0))], 1.1);

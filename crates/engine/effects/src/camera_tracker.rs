@@ -26,7 +26,7 @@ use kition_motion_track::camtrack::{CameraSolve, CameraTracks, ShotType, SolveMe
 use rayon::prelude::*;
 
 use crate::warp_stab::param;
-use crate::{Buf, EffectCtx, EffectSpec, Params, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, Params, num, p, popup, ratio, slider};
 
 /// The effect's id.
 pub const ID: &str = "ec.perspective.cameratracker";
@@ -57,8 +57,8 @@ pub fn specs() -> Vec<EffectSpec> {
             p("horizontalAngleOfView", "Horizontal Angle of View", num(40.0), slider(1.0, 170.0, 10.0, 120.0, 1)),
             p("showTrackPoints", "Show Track Points", Value::Enum(1), popup(&SHOW_POINTS)),
             p("renderTrackPoints", "Render Track Points", Value::Bool(false), ParamUi::Checkbox),
-            p("trackPointSize", "Track Point Size", num(100.0), slider(0.0, 1000.0, 0.0, 300.0, 0)),
-            p("targetSize", "Target Size", num(100.0), slider(1.0, 1000.0, 10.0, 300.0, 0)),
+            p("trackPointSize", "Track Point Size", num(1.0), ratio(0.0, 10.0, 0.0, 3.0, 0)),
+            p("targetSize", "Target Size", num(1.0), ratio(0.01, 10.0, 0.1, 3.0, 0)),
             p("advanced/solveMethod", "Solve Method", Value::Enum(0), popup(&SOLVE_METHODS)),
             p(METHOD_USED, "Method Used", Value::Str(String::new()), ParamUi::Hidden),
             p(AVERAGE_ERROR, "Average Error", num(0.0), ParamUi::Hidden),
@@ -169,9 +169,9 @@ pub fn solve(params: &Params) -> Option<Arc<CameraSolve>> {
 }
 
 /// Screen size (layer pixels) of a target drawn for a point at depth `z`, relative to the
-/// median depth of the frame's points.
-pub fn target_radius(size_pct: f64, z: f64, median_z: f64) -> f64 {
-    (6.0 * size_pct / 100.0 * (median_z / z.max(1e-9))).clamp(1.5, 40.0)
+/// median depth of the frame's points (`size`: Track Point Size, a ratio).
+pub fn target_radius(size: f64, z: f64, median_z: f64) -> f64 {
+    (6.0 * size * (median_z / z.max(1e-9))).clamp(1.5, 40.0)
 }
 
 /// The solved points visible on frame `k`: (id, layer pixel position in the footage, camera
@@ -309,7 +309,7 @@ mod tests {
         let mut p = Params::default();
         p.values.insert(SOLVE.into(), Value::Str(solve.to_json()));
         p.values.insert("renderTrackPoints".into(), Value::Bool(render));
-        p.values.insert("trackPointSize".into(), Value::Scalar(100.0));
+        p.values.insert("trackPointSize".into(), Value::Scalar(1.0));
         p
     }
 

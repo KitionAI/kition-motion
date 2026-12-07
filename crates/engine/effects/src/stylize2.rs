@@ -46,7 +46,7 @@ fn cartoon(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let eo = ctx.params.f("edge/edgeOpacity") as f32;
     // Advanced: Edge Black Level shifts the grey representation of the edges towards white
     // strokes on black; Edge Contrast (0.5 = neutral) steepens or flattens it.
-    let black = (ctx.params.f("advanced/edgeBlackLevel") as f32 / 100.0).clamp(0.0, 1.0);
+    let black = (ctx.params.f("advanced/edgeBlackLevel") as f32).clamp(0.0, 1.0);
     let contrast = ((ctx.params.f("advanced/edgeContrast").clamp(0.0, 0.999) * std::f64::consts::FRAC_PI_2).tan() as f32).min(100.0);
     let grey = move |e: f32| (((1.0 - e) - black).abs() - 0.5) * contrast + 0.5;
     // Edge-preserving smoothing: guided filter on each premultiplied channel, guided by luma.
@@ -64,7 +64,7 @@ fn cartoon(ctx: &EffectCtx, mut b: Buf) -> Buf {
     // Advanced ▸ Edge Enhancement: one shock-filter step. Each pixel samples from the side of
     // the nearest edge it belongs to (along the luma gradient, by the sign of the Laplacian):
     // positive values sharpen the transitions, negative ones soften them.
-    let enh = ctx.params.f("advanced/edgeEnhancement") / 100.0;
+    let enh = ctx.params.f("advanced/edgeEnhancement");
     let smoothed = if enh < 0.0 {
         // Softening: blend towards a blur of the picture.
         let s = 1.5 * b.scale;
@@ -347,7 +347,7 @@ fn brush_strokes(ctx: &EffectCtx, mut b: Buf) -> Buf {
 
 fn kaleida(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let c = b.to_px(ctx.params.v2("center"));
-    let size = ctx.params.f("size").max(1.0) / 100.0;
+    let size = ctx.params.f("size").max(0.01);
     let mode = ctx.params.e("mirroring");
     let rot = ctx.params.f("rotation").to_radians();
     let n = [6.0, 8.0, 4.0, 12.0, 3.0][mode.min(4) as usize];
@@ -428,16 +428,16 @@ fn motion_tile(ctx: &EffectCtx, b: Buf) -> Buf {
         return b;
     }
     let tc = ctx.params.v2("tileCenter");
-    let tw = (lw * ctx.params.f("tileWidth") / 100.0).max(0.01);
-    let th = (lh * ctx.params.f("tileHeight") / 100.0).max(0.01);
+    let tw = (lw * ctx.params.f("tileWidth")).max(0.01);
+    let th = (lh * ctx.params.f("tileHeight")).max(0.01);
     let mirror = ctx.params.b("mirrorEdges");
     let phase = ctx.params.f("phase") / 360.0;
     let hshift = ctx.params.b("horizontalPhaseShift");
     let (nw, nh, noff) = if ctx.adjustment {
         (b.img.width, b.img.height, b.offset)
     } else {
-        let ow = (lw * ctx.params.f("outputWidth") / 100.0).max(1.0 / s);
-        let oh = (lh * ctx.params.f("outputHeight") / 100.0).max(1.0 / s);
+        let ow = (lw * ctx.params.f("outputWidth")).max(1.0 / s);
+        let oh = (lh * ctx.params.f("outputHeight")).max(1.0 / s);
         ((ow * s).round().max(1.0) as u32, (oh * s).round().max(1.0) as u32, [(ow - lw) * 0.5 * s, (oh - lh) * 0.5 * s])
     };
     let mut out = Image::new(nw, nh);
@@ -474,7 +474,7 @@ fn motion_tile(ctx: &EffectCtx, b: Buf) -> Buf {
 fn color_emboss(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let ang = ctx.params.f("direction").to_radians();
     let relief = ctx.params.f("relief") * b.scale;
-    let contrast = ctx.params.f("contrast") as f32 / 100.0;
+    let contrast = ctx.params.f("contrast") as f32;
     let blend = ctx.params.f("blend") as f32;
     let (dx, dy) = (ang.cos() * relief, -ang.sin() * relief);
     let src = b.img.clone();
@@ -496,7 +496,7 @@ fn color_emboss(ctx: &EffectCtx, mut b: Buf) -> Buf {
 // ---- CC Vignette ----
 
 fn vignette(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let amt = ctx.params.f("amount") as f32 / 100.0;
+    let amt = ctx.params.f("amount") as f32;
     let fov = ctx.params.f("angleOfView").clamp(0.0, 179.0).to_radians();
     if amt == 0.0 || fov <= 0.0 {
         return b;
@@ -579,8 +579,8 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("edge/edgeWidth", "Width", num(1.5), slider(0.0, 10.0, 0.0, 5.0, 2)),
                 p("edge/edgeSoftness", "Softness", num(0.6), pct()),
                 p("edge/edgeOpacity", "Opacity", num(1.0), pct()),
-                p("advanced/edgeEnhancement", "Edge Enhancement", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
-                p("advanced/edgeBlackLevel", "Edge Black Level", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("advanced/edgeEnhancement", "Edge Enhancement", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
+                p("advanced/edgeBlackLevel", "Edge Black Level", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("advanced/edgeContrast", "Edge Contrast", num(0.5), slider(0.0, 1.0, 0.0, 1.0, 2)),
             ],
             cartoon,
@@ -674,7 +674,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "CC Kaleida",
             vec![
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
-                p("size", "Size", num(100.0), slider(1.0, 1000.0, 1.0, 400.0, 1)),
+                p("size", "Size", num(1.0), ratio(0.01, 10.0, 0.01, 4.0, 1)),
                 p("mirroring", "Mirroring", Value::Enum(0), popup(&["Flower", "Starlish", "Unfold", "Wheel", "Triangles"])),
                 p("rotation", "Rotation", num(0.0), ParamUi::Angle),
             ],
@@ -697,10 +697,10 @@ pub fn specs() -> Vec<EffectSpec> {
             "Motion Tile",
             vec![
                 p("tileCenter", "Tile Center", pt(0.5, 0.5), ParamUi::Point),
-                p("tileWidth", "Tile Width", num(100.0), slider(1.0, 1000.0, 1.0, 200.0, 1)),
-                p("tileHeight", "Tile Height", num(100.0), slider(1.0, 1000.0, 1.0, 200.0, 1)),
-                p("outputWidth", "Output Width", num(100.0), slider(1.0, 1000.0, 1.0, 400.0, 1)),
-                p("outputHeight", "Output Height", num(100.0), slider(1.0, 1000.0, 1.0, 400.0, 1)),
+                p("tileWidth", "Tile Width", num(1.0), ratio(0.01, 10.0, 0.01, 2.0, 1)),
+                p("tileHeight", "Tile Height", num(1.0), ratio(0.01, 10.0, 0.01, 2.0, 1)),
+                p("outputWidth", "Output Width", num(1.0), ratio(0.01, 10.0, 0.01, 4.0, 1)),
+                p("outputHeight", "Output Height", num(1.0), ratio(0.01, 10.0, 0.01, 4.0, 1)),
                 p("mirrorEdges", "Mirror Edges", Value::Bool(false), ParamUi::Checkbox),
                 p("phase", "Phase", num(0.0), ParamUi::Angle),
                 p("horizontalPhaseShift", "Horizontal Phase Shift", Value::Bool(false), ParamUi::Checkbox),
@@ -713,7 +713,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("direction", "Direction", num(45.0), ParamUi::Angle),
                 p("relief", "Relief", num(1.5), slider(0.0, 10.0, 0.0, 10.0, 2)),
-                p("contrast", "Contrast", num(100.0), slider(0.0, 500.0, 0.0, 500.0, 0)),
+                p("contrast", "Contrast", num(1.0), ratio(0.0, 5.0, 0.0, 5.0, 0)),
                 p("blend", "Blend With Original", num(0.0), pct()),
             ],
             color_emboss,
@@ -722,7 +722,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.stylize.ccvignette",
             "CC Vignette",
             vec![
-                p("amount", "Amount", num(50.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
+                p("amount", "Amount", num(0.5), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
                 p("angleOfView", "Angle of View", num(60.0), slider(0.0, 179.0, 0.0, 179.0, 1)),
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
                 p("pinHighlights", "Pin Highlights", num(0.0), pct()),
@@ -807,7 +807,7 @@ mod tests {
     fn motion_tile_output_size() {
         let out = run_at(
             "ec.stylize.motiontile",
-            &[("outputWidth", num(200.0)), ("outputHeight", num(150.0)), ("tileCenter", Value::Vec2([5.0, 4.0]))],
+            &[("outputWidth", num(2.0)), ("outputHeight", num(1.5)), ("tileCenter", Value::Vec2([5.0, 4.0]))],
             ramp(10, 8),
             0.0,
         );
@@ -861,7 +861,7 @@ mod tests {
     #[test]
     fn vignette_darkens_corners_not_center() {
         let img = Image::filled(40, 40, [0.8, 0.8, 0.8, 1.0]);
-        let out = run_at("ec.stylize.ccvignette", &[("amount", num(100.0)), ("center", Value::Vec2([20.0, 20.0]))], img, 0.0);
+        let out = run_at("ec.stylize.ccvignette", &[("amount", num(1.0)), ("center", Value::Vec2([20.0, 20.0]))], img, 0.0);
         assert!(out.img.get(0, 0)[0] < out.img.get(20, 20)[0] - 0.05);
         assert!((out.img.get(20, 20)[0] - 0.8).abs() < 0.01);
     }
@@ -1015,7 +1015,7 @@ mod tests {
         }
         let edges = |bl: f64| run_at("ec.stylize.cartoon", &[("render", Value::Enum(1)), ("advanced/edgeBlackLevel", num(bl))], img.clone(), 0.0);
         let plain = edges(0.0);
-        let inv = edges(100.0);
+        let inv = edges(1.0);
         // Flat areas: white without black level, black at full black level; the edge flips too.
         assert!(plain.img.get(3, 12)[0] > 0.99 && inv.img.get(3, 12)[0] < 0.01);
         assert!(plain.img.get(12, 12)[0] < inv.img.get(12, 12)[0]);
@@ -1060,7 +1060,7 @@ mod tests {
             run_at("ec.stylize.cartoon", &v, img.clone(), 0.0).img
         };
         let steep = |o: &Image| (0..31).map(|x| (o.get(x + 1, 2)[0] - o.get(x, 2)[0]).abs()).fold(0.0f32, f32::max);
-        let (base, sharp, soft) = (fill(0.0), fill(100.0), fill(-100.0));
+        let (base, sharp, soft) = (fill(0.0), fill(1.0), fill(-1.0));
         assert!(steep(&sharp) > steep(&base) + 0.02, "{} vs {}", steep(&sharp), steep(&base));
         assert!(steep(&soft) < steep(&base) + 1e-4, "{} vs {}", steep(&soft), steep(&base));
     }

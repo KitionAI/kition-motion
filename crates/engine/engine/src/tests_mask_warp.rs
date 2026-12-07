@@ -356,7 +356,7 @@ fn warp_stabilizer_analyzes_and_stabilizes() {
     // Stabilize, Crop, Auto-scale (the default) hides the borders; Crop leaves an opaque centre.
     set_param(&mut s, clip, "borders/framing", json!("stabilizeCropAutoScale"));
     let st = s.execute("warp.status", json!({})).unwrap();
-    assert!(st["autoScale"].as_f64().unwrap() > 100.5, "{st}");
+    assert!(st["autoScale"].as_f64().unwrap() > 1.005, "{st}");
     for f in 0..25 {
         assert_eq!(transparent(&render(&s, f)), 0, "frame {f}");
     }
@@ -488,7 +488,7 @@ fn warp_plan_is_solved_in_the_job_not_on_the_page() {
     s.execute("layer.select", json!({"layers": [clip.0]})).unwrap();
     s.execute("effect.apply", json!({"effect": "Warp Stabilizer"})).unwrap();
     // Settings no other test uses: the plans of this test are solved nowhere else.
-    set_param(&mut s, clip, "stabilization/smoothness", json!(41.25));
+    set_param(&mut s, clip, "stabilization/smoothness", json!(0.4125));
     let off = std::sync::Arc::new(Deferred::default());
     s.offload = Some(off.clone());
     s.execute_checked("warp.analyze", json!({"layer": clip.0})).unwrap();
@@ -497,11 +497,11 @@ fn warp_plan_is_solved_in_the_job_not_on_the_page() {
     assert!(s.poll_offload());
     let st = s.execute("warp.status", json!({})).unwrap();
     assert_eq!(st["analyzed"], true, "{st}");
-    assert!(st.get("stabilizing").is_none() && st["autoScale"].as_f64().is_some_and(|a| a > 100.0), "the plan came with the analysis: {st}");
+    assert!(st.get("stabilizing").is_none() && st["autoScale"].as_f64().is_some_and(|a| a > 1.0), "the plan came with the analysis: {st}");
     assert!(off.kinds().is_empty(), "nothing more to solve");
 
     // A settings change: the page doesn't solve the new plan, a job does.
-    set_param(&mut s, clip, "stabilization/smoothness", json!(23.75));
+    set_param(&mut s, clip, "stabilization/smoothness", json!(0.2375));
     let st = s.execute("warp.status", json!({})).unwrap();
     assert_eq!(st["stabilizing"], true, "{st}");
     assert!(st.get("autoScale").is_none() && st["analyzed"] == true, "{st}");

@@ -306,7 +306,7 @@ fn ball_action_plan(ctx: &EffectCtx, b: &Buf) -> SpritePlan {
     let twist_prop = pr.e("twistProperty");
     let twist = pr.f("twistAngle").to_radians();
     let spacing = pr.f("gridSpacing").max(1.0) as f32;
-    let size = pr.f("ballSize") as f32 / 100.0;
+    let size = pr.f("ballSize") as f32;
     let instab = pr.f("instabilityState").to_radians() as f32;
     let seed = ctx.seed.wrapping_mul(0x2545f491);
     let (lw, lh) = (ctx.layer_size[0] as f32, ctx.layer_size[1] as f32);
@@ -2039,7 +2039,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("twistProperty", "Twist Property", Value::Enum(0), popup(&["X Axis", "Y Axis", "Radius", "Brightness"])),
                 p("twistAngle", "Twist Angle", num(0.0), ParamUi::Angle),
                 p("gridSpacing", "Grid Spacing", num(4.0), slider(1.0, 200.0, 1.0, 50.0, 0)),
-                p("ballSize", "Ball Size", num(40.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+                p("ballSize", "Ball Size", num(0.4), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("instabilityState", "Instability State", num(0.0), ParamUi::Angle),
             ],
             ball_action,
@@ -2097,7 +2097,7 @@ pub fn specs() -> Vec<EffectSpec> {
                 p("sky/intensity", "Intensity", num(0.3), slider(0.0, 1.0, 0.0, 1.0, 3)),
                 p("sky/convergence", "Convergence", num(0.5), slider(0.0, 1.0, 0.0, 1.0, 3)),
                 p("lighting/lightType", "Light Type", Value::Enum(0), popup(&crate::card3d::LIGHT_TYPES)),
-                p("lighting/lightIntensity", "Light Intensity", num(1.0), slider(0.0, 4.0, 0.0, 2.0, 2)),
+                p("lighting/lightIntensity", "Light Intensity", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("lighting/lightColor", "Light Color", col(1.0, 1.0, 1.0), ParamUi::Color),
                 p("lighting/lightPosition", "Light Position", pt(0.0, 0.0), ParamUi::Point),
                 p("lighting/lightHeight", "Light Height", num(1.0), slider(0.0, 10.0, 0.0, 4.0, 2)),
@@ -2279,13 +2279,13 @@ mod tests {
 
     #[test]
     fn ball_action_draws_balls() {
-        let v = [("ballSize", num(80.0))];
+        let v = [("ballSize", num(0.8))];
         let a = run("ec.sim.ccballaction", &v, ramp(32, 32), 0.0);
         assert_eq!(a, run("ec.sim.ccballaction", &v, ramp(32, 32), 0.0));
         assert!(a.data.iter().any(|p| p[3] > 0.9) && a.data.iter().any(|p| p[3] == 0.0), "balls with gaps");
         let none = run("ec.sim.ccballaction", &[("ballSize", num(0.0))], ramp(32, 32), 0.0);
         assert!(none.data.iter().all(|p| p[3] == 0.0));
-        let sc = run("ec.sim.ccballaction", &[("ballSize", num(80.0)), ("scatter", num(20.0))], ramp(32, 32), 0.0);
+        let sc = run("ec.sim.ccballaction", &[("ballSize", num(0.8)), ("scatter", num(20.0))], ramp(32, 32), 0.0);
         assert!(sum_diff(&a, &sc) > 1.0);
     }
 

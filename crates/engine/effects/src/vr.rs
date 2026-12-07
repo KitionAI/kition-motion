@@ -493,7 +493,7 @@ fn vr_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn vr_sharpen(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let amt = ctx.params.f("sharpenAmount") as f32 / 100.0;
+    let amt = ctx.params.f("sharpenAmount") as f32;
     if amt == 0.0 {
         return b;
     }
@@ -512,7 +512,7 @@ fn vr_sharpen(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn vr_denoise(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let level = ctx.params.f("noiseLevel").max(0.0) / 100.0;
+    let level = ctx.params.f("noiseLevel").max(0.0);
     if level <= 0.0 {
         return b;
     }
@@ -524,7 +524,7 @@ fn vr_denoise(ctx: &EffectCtx, mut b: Buf) -> Buf {
         return b;
     }
     let eps = (level * level * 0.02) as f32;
-    let detail = (ctx.params.f("detail") / 100.0).clamp(0.0, 1.0) as f32;
+    let detail = ctx.params.f("detail").clamp(0.0, 1.0) as f32;
     b.img = per_eye(&b.img, layout(ctx), |e, _| {
         // Guided filter (self-guided, per channel) on a frame padded with wrapped / pole-continued
         // pixels so the seam and poles are filtered like any other place.
@@ -571,10 +571,10 @@ pub fn wrap_pad(img: &Image, pad: usize) -> Image {
 }
 
 fn vr_glow(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let th = ctx.params.f("luminanceThreshold") as f32 / 100.0;
+    let th = ctx.params.f("luminanceThreshold") as f32;
     let radius = ctx.params.f("glowRadius").max(0.0) * b.scale;
-    let bright = ctx.params.f("glowBrightness") as f32 / 100.0;
-    let sat = ctx.params.f("glowSaturation") as f32 / 100.0;
+    let bright = ctx.params.f("glowBrightness") as f32;
+    let sat = ctx.params.f("glowSaturation") as f32;
     let tint = ctx.params.b("useTintColor");
     let tc = ctx.params.color("tintColor");
     if bright <= 0.0 {
@@ -651,7 +651,7 @@ fn vr_plane_to_sphere(ctx: &EffectCtx, mut b: Buf) -> Buf {
     // The layer is a flat picture placed on the sphere, Scale degrees wide.
     let fov = ctx.params.f("scale").clamp(1.0, 179.0);
     let m = rot_params(ctx);
-    let feather = (ctx.params.f("feather") / 100.0).clamp(0.0, 1.0);
+    let feather = ctx.params.f("feather").clamp(0.0, 1.0);
     let flat = Proj { kind: 5, fov };
     let eq = Proj { kind: 0, fov: 360.0 };
     let src = b.img.clone();
@@ -686,12 +686,12 @@ fn angle(a: V3, b: V3) -> f64 {
 }
 
 fn vr_chromatic(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let k = [ctx.params.f("aberrationRed"), ctx.params.f("aberrationGreen"), ctx.params.f("aberrationBlue")].map(|v| v / 100.0 * 0.1);
+    let k = [ctx.params.f("aberrationRed"), ctx.params.f("aberrationGreen"), ctx.params.f("aberrationBlue")].map(|v| v * 0.1);
     if k.iter().all(|v| *v == 0.0) {
         return b;
     }
     let center = mv(&rotation(ctx.params.f("centerTilt"), ctx.params.f("centerPan"), 0.0), [0.0, 0.0, 1.0]);
-    let falloff = (ctx.params.f("falloff") / 100.0).clamp(0.0, 1.0);
+    let falloff = ctx.params.f("falloff").clamp(0.0, 1.0);
     // Falloff Invert keeps the aberration near the point of interest instead of away from it.
     let invert = ctx.params.b("falloffInvert");
     b.img = per_eye(&b.img, layout(ctx), |e, _| {
@@ -822,12 +822,12 @@ fn vr_fractal(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pr = ctx.params;
     let kind = pr.e("fractalType");
     let invert = pr.b("invert");
-    let contrast = pr.f("contrast") as f32 / 100.0;
-    let brightness = pr.f("brightness") as f32 / 100.0;
-    let scale = (pr.f("transform/scale") / 100.0).max(0.01) as f32;
+    let contrast = pr.f("contrast") as f32;
+    let brightness = pr.f("brightness") as f32;
+    let scale = pr.f("transform/scale").max(0.01) as f32;
     let rot = rotation(pr.f("transform/tilt"), pr.f("transform/pan"), pr.f("transform/roll"));
-    let infl = (pr.get("subSettings/subInfluence").map(Value::as_f64).unwrap_or(50.0) / 100.0).clamp(0.0, 1.0) as f32;
-    let sub = (pr.get("subSettings/subScaling").map(Value::as_f64).unwrap_or(50.0) / 100.0).clamp(0.1, 1.0) as f32;
+    let infl = pr.get("subSettings/subInfluence").map(Value::as_f64).unwrap_or(0.5).clamp(0.0, 1.0) as f32;
+    let sub = pr.get("subSettings/subScaling").map(Value::as_f64).unwrap_or(0.5).clamp(0.1, 1.0) as f32;
     let octaves = pr.f("complexity").clamp(1.0, 20.0);
     let evo = (pr.f("evolution") / 360.0) as f32;
     let opacity = pr.f("opacity") as f32;
@@ -885,18 +885,18 @@ fn vr_fractal(ctx: &EffectCtx, mut b: Buf) -> Buf {
 /// to a region of the sphere (Radius, Feather; radius 0 = everywhere).
 fn vr_glitch(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let pr = ctx.params;
-    let amp = (pr.f("masterAmplitude") / 100.0).max(0.0);
+    let amp = pr.f("masterAmplitude").max(0.0);
     if amp <= 0.0 {
         return b;
     }
     let g = |id: &str, d: f64| pr.get(id).map(Value::as_f64).unwrap_or(d);
     let rate = pr.f("distortionRate").max(0.0);
-    let geo = pr.f("geometricDistortion") / 100.0 * amp;
-    let (hdisp, vdisp) = (g("geometric/horizontalDisplacement", 100.0) / 100.0, g("geometric/verticalDisplacement", 0.0) / 100.0);
+    let geo = pr.f("geometricDistortion") * amp;
+    let (hdisp, vdisp) = (g("geometric/horizontalDisplacement", 1.0), g("geometric/verticalDisplacement", 0.0));
     let complexity = pr.f("distortionComplexity").clamp(1.0, 100.0);
-    let rgb = pr.f("colorDistortion") / 100.0 * amp;
+    let rgb = pr.f("colorDistortion") * amp;
     let offs = [g("color/redOffset", -1.0), g("color/greenOffset", 0.0), g("color/blueOffset", 1.0)];
-    let scan = (pr.f("scanlines") / 100.0 * amp) as f32;
+    let scan = (pr.f("scanlines") * amp) as f32;
     let spacing = g("scanlineSpacing", 2.0).round().max(2.0) as usize;
     let seed = (pr.f("randomSeed") as u32) ^ ctx.seed;
     // Evolution: a fraction of a slot that blends towards the next pattern.
@@ -1003,10 +1003,10 @@ pub fn specs() -> Vec<EffectSpec> {
                 layout_param(),
                 ang("centerTilt", "Center Tilt"),
                 ang("centerPan", "Center Pan"),
-                p("aberrationRed", "Aberration (Red)", num(10.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
-                p("aberrationGreen", "Aberration (Green)", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
-                p("aberrationBlue", "Aberration (Blue)", num(-10.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
-                p("falloff", "Falloff Distance", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("aberrationRed", "Aberration (Red)", num(0.1), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
+                p("aberrationGreen", "Aberration (Green)", num(0.0), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
+                p("aberrationBlue", "Aberration (Blue)", num(-0.1), ratio(-1.0, 1.0, -1.0, 1.0, 1)),
+                p("falloff", "Falloff Distance", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("falloffInvert", "Falloff Invert", Value::Bool(false), ParamUi::Checkbox),
             ],
             vr_chromatic,
@@ -1033,8 +1033,8 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 layout_param(),
                 p("noiseType", "Noise Type", Value::Enum(0), popup(&["Random Valued", "Salt-and-Pepper"])),
-                p("noiseLevel", "Noise Level", num(20.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("detail", "Detail", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("noiseLevel", "Noise Level", num(0.2), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("detail", "Detail", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
             ],
             vr_denoise,
         ),
@@ -1043,20 +1043,20 @@ pub fn specs() -> Vec<EffectSpec> {
             "VR Digital Glitch",
             vec![
                 layout_param(),
-                p("masterAmplitude", "Master Amplitude", num(100.0), slider(0.0, 500.0, 0.0, 200.0, 1)),
+                p("masterAmplitude", "Master Amplitude", num(1.0), ratio(0.0, 5.0, 0.0, 2.0, 1)),
                 p("distortionRate", "Distortion Rate", num(5.0), slider(0.0, 60.0, 0.0, 30.0, 2)),
                 p("distortionComplexity", "Distortion Complexity", num(16.0), slider(1.0, 100.0, 1.0, 64.0, 0)),
                 ang("distortionEvolution", "Distortion Evolution"),
                 p("evolutionOptions/cycleEvolution", "Cycle Evolution", Value::Bool(false), ParamUi::Checkbox),
                 p("evolutionOptions/cycle", "Cycle (in Revolutions)", num(1.0), slider(1.0, 1000.0, 1.0, 20.0, 0)),
-                p("geometricDistortion", "Geometric Distortion", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("geometric/horizontalDisplacement", "Horizontal Displacement", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
-                p("geometric/verticalDisplacement", "Vertical Displacement", num(0.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
-                p("colorDistortion", "Color Distortion", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("geometricDistortion", "Geometric Distortion", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("geometric/horizontalDisplacement", "Horizontal Displacement", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
+                p("geometric/verticalDisplacement", "Vertical Displacement", num(0.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
+                p("colorDistortion", "Color Distortion", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("color/redOffset", "Red Offset", num(-1.0), slider(-10.0, 10.0, -2.0, 2.0, 2)),
                 p("color/greenOffset", "Green Offset", num(0.0), slider(-10.0, 10.0, -2.0, 2.0, 2)),
                 p("color/blueOffset", "Blue Offset", num(1.0), slider(-10.0, 10.0, -2.0, 2.0, 2)),
-                p("scanlines", "Scanlines", num(20.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("scanlines", "Scanlines", num(0.2), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("scanlineSpacing", "Scanline Spacing", num(2.0), slider(2.0, 100.0, 2.0, 20.0, 0)),
                 ang("target/tilt", "Target Tilt"),
                 ang("target/pan", "Target Pan"),
@@ -1072,17 +1072,17 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 layout_param(),
                 p("fractalType", "Fractal Type", Value::Enum(0), popup(&["Basic", "Turbulent Sharp", "Max", "Strings"])),
-                p("contrast", "Contrast", num(100.0), slider(0.0, 10000.0, 0.0, 400.0, 1)),
-                p("brightness", "Brightness", num(0.0), slider(-10000.0, 10000.0, -200.0, 200.0, 1)),
+                p("contrast", "Contrast", num(1.0), ratio(0.0, 100.0, 0.0, 4.0, 1)),
+                p("brightness", "Brightness", num(0.0), ratio(-100.0, 100.0, -2.0, 2.0, 1)),
                 p("invert", "Invert", Value::Bool(false), ParamUi::Checkbox),
                 p("complexity", "Complexity", num(6.0), slider(1.0, 20.0, 1.0, 20.0, 1)),
                 ang("evolution", "Evolution"),
-                p("transform/scale", "Scale", num(100.0), slider(1.0, 10000.0, 10.0, 600.0, 1)),
+                p("transform/scale", "Scale", num(1.0), ratio(0.01, 100.0, 0.1, 6.0, 1)),
                 ang("transform/tilt", "Tilt (X Axis)"),
                 ang("transform/pan", "Pan (Y Axis)"),
                 ang("transform/roll", "Roll (Z Axis)"),
-                p("subSettings/subInfluence", "Sub Influence", num(50.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
-                p("subSettings/subScaling", "Sub Scaling", num(50.0), slider(10.0, 100.0, 10.0, 100.0, 1)),
+                p("subSettings/subInfluence", "Sub Influence", num(0.5), ratio(0.0, 1.0, 0.0, 1.0, 1)),
+                p("subSettings/subScaling", "Sub Scaling", num(0.5), ratio(0.1, 1.0, 0.1, 1.0, 1)),
                 p("randomSeed", "Random Seed", num(0.0), slider(0.0, 10000.0, 0.0, 1000.0, 0)),
                 p("opacity", "Opacity", num(1.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("blendingMode", "Blending Mode", Value::Enum(0), popup(&BLEND_OPTS)),
@@ -1094,10 +1094,10 @@ pub fn specs() -> Vec<EffectSpec> {
             "VR Glow",
             vec![
                 layout_param(),
-                p("luminanceThreshold", "Luma Threshold", num(60.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("luminanceThreshold", "Luma Threshold", num(0.6), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 p("glowRadius", "Glow Radius", num(20.0), slider(0.0, 1000.0, 0.0, 200.0, 1)),
-                p("glowBrightness", "Glow Brightness", num(100.0), slider(0.0, 1000.0, 0.0, 400.0, 1)),
-                p("glowSaturation", "Glow Saturation", num(100.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+                p("glowBrightness", "Glow Brightness", num(1.0), ratio(0.0, 10.0, 0.0, 4.0, 1)),
+                p("glowSaturation", "Glow Saturation", num(1.0), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("useTintColor", "Use Tint Color", Value::Bool(false), ParamUi::Checkbox),
                 p("tintColor", "Tint Color", col(1.0, 0.8, 0.5), ParamUi::Color),
             ],
@@ -1109,7 +1109,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 layout_param(),
                 p("scale", "Scale (Degrees)", num(90.0), slider(1.0, 179.0, 1.0, 179.0, 1)),
-                p("feather", "Feather", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
+                p("feather", "Feather", num(0.0), ratio(0.0, 1.0, 0.0, 1.0, 1)),
                 ang("tilt", "Tilt (X Axis)"),
                 ang("pan", "Pan (Y Axis)"),
                 ang("roll", "Roll (Z Axis)"),
@@ -1131,7 +1131,7 @@ pub fn specs() -> Vec<EffectSpec> {
         spec(
             "ec.vr.sharpen",
             "VR Sharpen",
-            vec![layout_param(), p("sharpenAmount", "Sharpen Amount", num(20.0), slider(0.0, 100.0, 0.0, 100.0, 1))],
+            vec![layout_param(), p("sharpenAmount", "Sharpen Amount", num(0.2), ratio(0.0, 1.0, 0.0, 1.0, 1))],
             vr_sharpen,
         ),
         spec(
@@ -1217,7 +1217,7 @@ mod tests {
         let base = run(&[], 0.0);
         for (id, v) in [
             ("distortionEvolution", num(90.0)),
-            ("geometric/verticalDisplacement", num(100.0)),
+            ("geometric/verticalDisplacement", num(1.0)),
             ("color/redOffset", num(3.0)),
             ("scanlineSpacing", num(5.0)),
         ] {
@@ -1360,7 +1360,7 @@ mod tests {
         for (id, vals) in [
             ("ec.vr.fractalnoise", vec![]),
             ("ec.vr.colorgradients", vec![]),
-            ("ec.vr.glow", vec![("luminanceThreshold", num(50.0))]),
+            ("ec.vr.glow", vec![("luminanceThreshold", num(0.5))]),
             ("ec.vr.sharpen", vec![]),
             ("ec.vr.denoise", vec![]),
             ("ec.vr.chromaticaberrations", vec![]),

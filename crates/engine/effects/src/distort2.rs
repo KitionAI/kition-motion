@@ -328,7 +328,7 @@ fn optics_compensation(ctx: &EffectCtx, mut b: Buf) -> Buf {
 fn magnify(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let square = ctx.params.e("shape") == 1;
     let c = b.to_px(ctx.params.v2("center"));
-    let mag = (ctx.params.f("magnification") / 100.0).max(0.01);
+    let mag = ctx.params.f("magnification").max(0.01);
     let link = ctx.params.e("link");
     let mut size = ctx.params.f("size") * b.scale;
     let mut feather = ctx.params.f("feather") * b.scale;
@@ -636,7 +636,7 @@ fn bend_it(ctx: &EffectCtx, mut b: Buf) -> Buf {
 fn cc_lens(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let c = b.to_px(ctx.params.v2("center"));
     let (_, _, lw, lh) = layer_rect(ctx, &b);
-    let r = (ctx.params.f("size") / 100.0 * lw.max(lh) * 0.5).max(0.5);
+    let r = (ctx.params.f("size") * lw.max(lh) * 0.5).max(0.5);
     let k = 2f64.powf(ctx.params.f("convergence") / 50.0);
     b.img = remap(&b.img, false, |x, y| {
         let (dx, dy) = (x - c.0, y - c.1);
@@ -707,7 +707,7 @@ fn page_turn(ctx: &EffectCtx, mut b: Buf) -> Buf {
 // ---------------------------------------------------------------- CC Tiler / CC Griddler
 
 fn cc_tiler(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let s = (ctx.params.f("scale") / 100.0).max(0.001);
+    let s = ctx.params.f("scale").max(0.001);
     if !ctx.adjustment {
         b.pad(layer_cover_pad(ctx, [b.img.width, b.img.height], b.offset, b.scale));
     }
@@ -728,12 +728,12 @@ fn cc_tiler(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn cc_griddler(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let hs = (ctx.params.f("horizontalScale") / 100.0).max(0.001);
-    let vs = (ctx.params.f("verticalScale") / 100.0).max(0.001);
+    let hs = ctx.params.f("horizontalScale").max(0.001);
+    let vs = ctx.params.f("verticalScale").max(0.001);
     let rot = ctx.params.f("rotation").to_radians();
     let cut = ctx.params.b("cutTiles");
     let (x0, y0, lw, _) = layer_rect(ctx, &b);
-    let t = (ctx.params.f("tileSize") / 100.0 * lw).max(1.0);
+    let t = (ctx.params.f("tileSize") * lw).max(1.0);
     if (hs - 1.0).abs() < 1e-9 && (vs - 1.0).abs() < 1e-9 && rot.abs() < 1e-9 && !cut {
         return b;
     }
@@ -810,7 +810,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("shape", "Shape", Value::Enum(0), popup(&["Circle", "Square"])),
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
-                p("magnification", "Magnification", num(200.0), slider(1.0, 10000.0, 100.0, 600.0, 1)),
+                p("magnification", "Magnification", num(2.0), ratio(0.01, 100.0, 1.0, 6.0, 1)),
                 p("link", "Link", Value::Enum(0), popup(&["None", "Size To Magnification", "Size & Feather To Magnification"])),
                 p("size", "Size", num(100.0), slider(0.0, 4000.0, 0.0, 1000.0, 1)),
                 p("feather", "Feather", num(0.0), slider(0.0, 4000.0, 0.0, 200.0, 1)),
@@ -868,7 +868,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "CC Lens",
             vec![
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
-                p("size", "Size", num(50.0), slider(0.0, 400.0, 0.0, 200.0, 1)),
+                p("size", "Size", num(0.5), ratio(0.0, 4.0, 0.0, 2.0, 1)),
                 p("convergence", "Convergence", num(0.0), slider(-100.0, 100.0, -100.0, 100.0, 1)),
             ],
             cc_lens,
@@ -891,7 +891,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.cctiler",
             "CC Tiler",
             vec![
-                p("scale", "Scale", num(50.0), slider(1.0, 10000.0, 1.0, 200.0, 1)),
+                p("scale", "Scale", num(0.5), ratio(0.01, 100.0, 0.01, 2.0, 1)),
                 p("center", "Center", pt(0.5, 0.5), ParamUi::Point),
                 p("blendWithOriginal", "Blend w. Original", num(0.0), pct(1.0)),
             ],
@@ -901,9 +901,9 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.ccgriddler",
             "CC Griddler",
             vec![
-                p("horizontalScale", "Horizontal Scale", num(100.0), slider(1.0, 1000.0, 1.0, 400.0, 1)),
-                p("verticalScale", "Vertical Scale", num(100.0), slider(1.0, 1000.0, 1.0, 400.0, 1)),
-                p("tileSize", "Tile Size", num(10.0), slider(0.5, 100.0, 0.5, 100.0, 1)),
+                p("horizontalScale", "Horizontal Scale", num(1.0), ratio(0.01, 10.0, 0.01, 4.0, 1)),
+                p("verticalScale", "Vertical Scale", num(1.0), ratio(0.01, 10.0, 0.01, 4.0, 1)),
+                p("tileSize", "Tile Size", num(0.1), ratio(0.005, 1.0, 0.005, 1.0, 1)),
                 p("rotation", "Rotation", num(0.0), ParamUi::Angle),
                 p("cutTiles", "Cut Tiles", Value::Bool(false), ParamUi::Checkbox),
             ],
@@ -1016,9 +1016,9 @@ mod tests {
     }
 
     #[test]
-    fn magnify_100_is_identity() {
+    fn magnify_1_is_identity() {
         let img = test_img(32, 24);
-        assert!(max_diff(&run("ec.distort.magnify", &[("magnification", num(100.0))], img.clone()).img, &img) < 1e-6);
+        assert!(max_diff(&run("ec.distort.magnify", &[("magnification", num(1.0))], img.clone()).img, &img) < 1e-6);
         let o = run("ec.distort.magnify", &[("size", num(8.0))], img.clone());
         // Centre pixel unchanged; slightly off-centre samples move toward the centre.
         assert!(max_diff(&o.img, &img) > 1e-3);
@@ -1026,9 +1026,9 @@ mod tests {
     }
 
     #[test]
-    fn tiler_100_is_identity_and_50_tiles() {
+    fn tiler_1_is_identity_and_half_tiles() {
         let img = test_img(32, 24);
-        assert!(max_diff(&run("ec.distort.cctiler", &[("scale", num(100.0))], img.clone()).img, &img) < 1e-6);
+        assert!(max_diff(&run("ec.distort.cctiler", &[("scale", num(1.0))], img.clone()).img, &img) < 1e-6);
         let o = run("ec.distort.cctiler", &[], img.clone());
         assert!(o.img.data.iter().all(|p| p[3] > 0.99));
     }
@@ -1180,8 +1180,8 @@ mod tests {
         let none = run("ec.distort.magnify", &[("size", num(6.0)), ("blendingMode", Value::Enum(0))], img.clone());
         assert!(none.img.get(0, 0)[3] < 1e-6);
         assert!(none.img.get(16, 16)[3] > 0.99);
-        let std = run("ec.distort.magnify", &[("magnification", num(400.0))], img.clone());
-        let soft = run("ec.distort.magnify", &[("magnification", num(400.0)), ("scaling", Value::Enum(1))], img.clone());
+        let std = run("ec.distort.magnify", &[("magnification", num(4.0))], img.clone());
+        let soft = run("ec.distort.magnify", &[("magnification", num(4.0)), ("scaling", Value::Enum(1))], img.clone());
         assert!(max_diff(&std.img, &soft.img) > 1e-3);
         let add = run("ec.distort.magnify", &[("blendingMode", Value::Enum(2))], img);
         assert!(max_diff(&add.img, &std.img) > 1e-3);
