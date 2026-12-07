@@ -58,7 +58,7 @@ async fn auto_trace_holds_nested_pixels_but_ignores_a_nested_comment() {
     let inner = d.execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":{"seconds": 2}})).unwrap()["comp"].as_u64().unwrap();
     let child = d.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":"#ff0000"})).unwrap()["layer"].as_u64().unwrap();
     d.execute("comp.open", json!({"comp":outer})).unwrap();
-    let layer = d.execute("layer.addItem", json!({"item":inner})).unwrap()["layer"].as_u64().unwrap();
+    let layer = d.execute("layer.addItem", json!({"source":inner})).unwrap()["layer"].as_u64().unwrap();
     let bytes = d.save(None).unwrap();
     for pixels in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());

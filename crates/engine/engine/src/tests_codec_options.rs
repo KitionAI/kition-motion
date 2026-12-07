@@ -29,24 +29,24 @@ fn hevc_and_av1_output_module_options() {
     assert_eq!(om.keyframe_interval, 30);
     assert_eq!(a["output"]["codec"]["profile"], "main10", "{a}");
     let id = a["item"].clone();
-    s.execute("renderQueue.setOutputModule", json!({"item": id, "format": "av1", "level": null, "rateControl": "bitrate", "bitrate": 3000})).unwrap();
+    s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "av1", "level": null, "rateControl": "bitrate", "bitrate": 3000})).unwrap();
     let om = &s.project.render_queue[0].output;
     assert_eq!((om.format, om.codec.level, om.codec.rate_control, om.bitrate_kbps), (OutputFormat::Av1, None, RateControlMode::Bitrate, 3000));
-    assert!(s.execute("renderQueue.setOutputModule", json!({"item": id, "channels": "rgba"})).is_err(), "AV1 MP4 has no alpha");
-    assert!(s.execute("renderQueue.setOutputModule", json!({"item": id, "profile": "high"})).is_err());
-    assert!(s.execute("renderQueue.setOutputModule", json!({"item": id, "level": "0.5"})).is_err());
-    assert!(s.execute("renderQueue.setOutputModule", json!({"item": id, "rateControl": "cbr2"})).is_err());
+    assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "channels": "rgba"})).is_err(), "AV1 MP4 has no alpha");
+    assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "profile": "high"})).is_err());
+    assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "level": "0.5"})).is_err());
+    assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "rateControl": "cbr2"})).is_err());
 
     // WebM: VP9 with alpha, then AV1 (alpha dropped) with voice-tuned Opus.
-    s.execute("renderQueue.setOutputModule", json!({"item": id, "format": "webm", "channels": "rgba"})).unwrap();
+    s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "webm", "channels": "rgba"})).unwrap();
     assert_eq!(s.project.render_queue[0].output.channels, Channels::Rgba);
-    s.execute("renderQueue.setOutputModule", json!({"item": id, "webmCodec": "av1", "audioBitrate": 24, "opusApplication": "voice"})).unwrap();
+    s.execute("renderQueue.setOutputModule", json!({"id": id, "webmCodec": "av1", "audioBitrate": 24, "opusApplication": "voice"})).unwrap();
     let om = &s.project.render_queue[0].output;
     assert_eq!(
         (om.webm_codec, om.channels, om.opus_bitrate_kbps, om.opus_application),
         (WebmVideoCodec::Av1, Channels::Rgb, 24, OpusApplication::Voip)
     );
-    assert!(s.execute("renderQueue.setOutputModule", json!({"item": id, "webmCodec": "theora"})).is_err());
+    assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "webmCodec": "theora"})).is_err());
 
     // The formats query lists the new formats and option values.
     let f = s.execute("renderQueue.formats", json!({})).unwrap();
@@ -102,7 +102,7 @@ fn output_to_keeps_a_format_that_writes_the_extension() {
     ];
     for (format, out, want, path) in cases {
         let a = s.execute("renderQueue.add", json!({"format": format})).unwrap();
-        let r = s.execute("renderQueue.setOutput", json!({"item": a["item"], "path": out})).unwrap();
+        let r = s.execute("renderQueue.setOutput", json!({"id": a["item"], "path": out})).unwrap();
         let om = &s.project.render_queue.last().unwrap().output;
         assert_eq!((om.format, om.output.as_str()), (want, path), "{format} → {out}");
         if OutputFormat::from_name(format) == Some(want) {
@@ -111,7 +111,7 @@ fn output_to_keeps_a_format_that_writes_the_extension() {
     }
     // The module's own default name (HEVC resolves to `Main.mp4`) changes nothing either.
     let a = s.execute("renderQueue.add", json!({"format": "hevc"})).unwrap();
-    let r = s.execute("renderQueue.setOutput", json!({"item": a["item"], "path": a["outputPath"]})).unwrap();
+    let r = s.execute("renderQueue.setOutput", json!({"id": a["item"], "path": a["outputPath"]})).unwrap();
     assert_eq!((&r["output"]["format"], &r["outputModuleSummary"]), (&json!("hevc"), &a["outputModuleSummary"]), "{r}");
 }
 
@@ -130,7 +130,7 @@ fn output_to_ends_in_the_format_extension_once() {
     ];
     for (format, out, want, path) in cases {
         let a = s.execute("renderQueue.add", json!({"format": format})).unwrap();
-        let r = s.execute("renderQueue.setOutput", json!({"item": a["item"], "path": out})).unwrap();
+        let r = s.execute("renderQueue.setOutput", json!({"id": a["item"], "path": out})).unwrap();
         let om = &s.project.render_queue.last().unwrap().output;
         assert_eq!((om.format, om.output.as_str()), (want, path), "{format} → {out}");
         assert!(r["outputPath"].as_str().unwrap().ends_with(&path[5..]), "{r}");
@@ -153,7 +153,7 @@ fn av1_webm_refuses_requested_alpha() {
     assert!(e.contains("AV1 WebM has no alpha channel"), "{e}");
     assert_eq!(s.project.render_queue.len(), n, "nothing queued");
     let a = s.execute("renderQueue.add", json!({"format": "webm", "channels": "rgba"})).unwrap();
-    let e = s.execute("renderQueue.setOutputModule", json!({"item": a["item"], "webmCodec": "av1", "channels": "rgba"})).unwrap_err().to_string();
+    let e = s.execute("renderQueue.setOutputModule", json!({"id": a["item"], "webmCodec": "av1", "channels": "rgba"})).unwrap_err().to_string();
     assert!(e.contains("AV1 WebM has no alpha channel"), "{e}");
     let om = &s.project.render_queue.last().unwrap().output;
     assert_eq!((om.webm_codec, om.channels), (WebmVideoCodec::Vp9, Channels::Rgba), "unchanged");

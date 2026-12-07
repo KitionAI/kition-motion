@@ -118,8 +118,8 @@ async fn an_item_list_is_an_object_reference_despite_an_untyped_schema() {
     pair(
         &doc.save(None).unwrap(),
         "project.delete",
-        json!({"items":[item]}),
-        ("project.rename", json!({"item":item,"name":"Colleague"})),
+        json!({"ids":[item]}),
+        ("project.rename", json!({"id":item,"name":"Colleague"})),
         opacity(layer, 23.0),
     )
     .await;

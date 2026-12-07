@@ -704,7 +704,7 @@ fn precomp_setup() -> (Session, u64) {
     let l = r["layer"].as_u64().unwrap();
     animate(&mut s, l, "transform/position", &[(0.0, json!([10, 50])), (4.0, json!([90, 50]))]);
     s.execute("comp.new", json!({"name": "Outer", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
-    let r = s.execute("layer.addItem", json!({"item": "Inner"})).unwrap();
+    let r = s.execute("layer.addItem", json!({"source": "Inner"})).unwrap();
     let pl = r["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [pl]})).unwrap();
     (s, pl)
@@ -782,7 +782,7 @@ fn time_remap_on_an_extended_layer_ends_at_the_source_end() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Inner", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     s.execute("comp.new", json!({"name": "Outer", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
-    let l = s.execute("layer.addItem", json!({"item": "Inner"})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.addItem", json!({"source": "Inner"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.timing", json!({"layers": [l], "outPoint": {"seconds": 4.0}})).unwrap();
     s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
     let p = prop(&s, l, "timeRemap");

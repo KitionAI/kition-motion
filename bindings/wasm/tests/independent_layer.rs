@@ -1079,22 +1079,22 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("file.collectFiles", "", "", ""),
     ("file.runScript", "pst", "", ""),
     ("script.run", "pst", "", ""),
-    ("file.interpretFootage", "ps", "", "item:Item items:Item"),
-    ("file.rememberInterpretation", "ps", "", "item:Item items:Item"),
-    ("file.applyInterpretation", "ps", "", "item:Item items:Item"),
-    ("file.replaceFootage", "ps", "", "item:Item items:Item"),
-    ("file.replaceWithPlaceholder", "ps", "", "item:Item items:Item"),
-    ("file.replaceWithSolid", "ps", "", "item:Item items:Item"),
-    ("file.reloadFootage", "ps", "", "item:Item items:Item"),
-    ("footage.check", "pst", "", "items:Item"),
+    ("file.interpretFootage", "ps", "", "ids:Item"),
+    ("file.rememberInterpretation", "ps", "", "id:Item"),
+    ("file.applyInterpretation", "ps", "", "ids:Item"),
+    ("file.replaceFootage", "ps", "", "id:Item"),
+    ("file.replaceWithPlaceholder", "ps", "", "id:Item"),
+    ("file.replaceWithSolid", "ps", "", "id:Item"),
+    ("file.reloadFootage", "ps", "", "ids:Item"),
+    ("footage.check", "pst", "", "ids:Item"),
     ("footage.reloadChanged", "pst", "", ""),
-    ("file.revealInFinder", "ps", "", "item:Item items:Item"),
+    ("file.revealInFinder", "ps", "", "id:Item"),
     ("file.relinkFootage", "pst", "", ""),
-    ("file.setProxy", "", "", "item:Item items:Item"),
-    ("file.setProxyNone", "", "", "item:Item items:Item"),
-    ("file.useProxy", "", "", "item:Item items:Item"),
-    ("file.interpretProxy", "", "", "item:Item items:Item"),
-    ("file.addProxy", "pt", "", "comp:Item item:Item"),
+    ("file.setProxy", "", "", "ids:Item"),
+    ("file.setProxyNone", "", "", "ids:Item"),
+    ("file.useProxy", "", "", "ids:Item"),
+    ("file.interpretProxy", "", "", "ids:Item"),
+    ("file.addProxy", "pt", "", "comp:Item"),
     ("layer.sceneEditDetection", "pst", "layer", "comp:Item"),
     ("file.export", "pt", "", "comp:Item"),
     ("file.importLottie", "p", "", ""),
@@ -1134,7 +1134,7 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("edit.history.goto", "pt", "", ""),
     ("comp.new", "p", "", ""),
     ("comp.settings", "p", "", "comp:Item"),
-    ("comp.open", "p", "", "comp:Item item:Item"),
+    ("comp.open", "p", "", "comp:Item"),
     ("comp.close", "p", "", "comp:Item"),
     ("comp.workArea", "pt", "", "comp:Item"),
     ("comp.setSwitch", "p", "", "comp:Item"),
@@ -1146,20 +1146,20 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("comp.saveFrameAs", "pt", "", "comp:Item"),
     ("comp.responsiveTime", "pt", "", "comp:Item"),
     ("layer.add", "pst", "layers", "comp:Item layer:Layer"),
-    ("project.select", "", "", "items:Item"),
-    ("project.rename", "", "", "item:Item"),
-    ("project.move", "", "", "folder:Item item:Item items:Item"),
-    ("project.setLabel", "", "", "item:Item items:Item"),
-    ("project.setComment", "", "", "item:Item items:Item"),
-    ("project.delete", "pt", "", "item:Item items:Item"),
-    ("project.duplicate", "", "", "item:Item items:Item"),
+    ("project.select", "", "", "ids:Item"),
+    ("project.rename", "", "", "id:Item"),
+    ("project.move", "", "", "folder:Item ids:Item"),
+    ("project.setLabel", "", "", "ids:Item"),
+    ("project.setComment", "", "", "ids:Item"),
+    ("project.delete", "pt", "", "ids:Item"),
+    ("project.duplicate", "", "", "ids:Item"),
     ("engine.batch", "pst", "", "comp:Item"),
     ("layer.newSolid", "ps", "", "comp:Item"),
     ("layer.newAdjustment", "ps", "", "comp:Item"),
     ("layer.newNull", "ps", "", "comp:Item"),
     ("layer.newText", "ps", "", "comp:Item"),
     ("layer.newShape", "ps", "", "comp:Item"),
-    ("layer.addItem", "pst", "", "comp:Item item:Item"),
+    ("layer.addItem", "pst", "", "comp:Item source:Item"),
     ("layer.select", "ps", "layers", "comp:Item layer:Layer"),
     ("layer.selectNext", "ps", "", ""),
     ("layer.selectPrevious", "ps", "", ""),
@@ -1343,13 +1343,13 @@ fn project_item_lists_declare_per_item_names_and_types() {
     // project_items.rs:item_ref/items_p reads every list member as an item id or item name.
     for id in ["project.select", "project.move", "project.setLabel", "project.setComment", "project.delete", "project.usage", "project.duplicate"] {
         let command = commands.iter().find(|command| command.id == id).expect("registered command");
-        let array = command.schema.as_ref().and_then(|schema| schema.get("items")).expect("item list schema");
+        let array = command.schema.as_ref().and_then(|schema| schema.get("ids")).expect("item list schema");
         assert_eq!(array["type"], "array", "{id}");
         assert!(array.get("items").is_some_and(scalar_reference_schema), "{id}: each member is a scalar item reference: {array}");
-        assert!(command.objects.contains(&"items"), "{id}: the list remains the logical object parameter");
-        assert!(command.name_params.contains(&("items[]", "name")), "{id}: names belong to list members");
-        assert!(!command.name_params.contains(&("items", "name")), "{id}: a list-level name mark hides numeric references");
-        for path in ["items", "items[]"] {
+        assert!(command.objects.contains(&"ids"), "{id}: the list remains the logical object parameter");
+        assert!(command.name_params.contains(&("ids[]", "name")), "{id}: names belong to list members");
+        assert!(!command.name_params.contains(&("ids", "name")), "{id}: a list-level name mark hides numeric references");
+        for path in ["ids", "ids[]"] {
             assert!(command.object_types.iter().any(|(name, kinds)| *name == path && *kinds == ["Item"]), "{id}: {path} is typed as Item");
         }
     }
@@ -1419,7 +1419,7 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
     let solid = session.execute("layer.newSolid", json!({"name":"Solid"})).expect("solid")["layer"].as_u64().expect("layer id");
     let solid_item =
         session.project.comp(ItemId(main)).and_then(|comp| comp.layer(LayerId(solid))).and_then(|layer| layer.source.item()).expect("source").0;
-    session.execute("layer.addItem", json!({"item":solid_item})).expect("shared solid");
+    session.execute("layer.addItem", json!({"source":solid_item})).expect("shared solid");
     let parent = session.execute("layer.newNull", json!({"name":"Parent"})).expect("parent")["layer"].as_u64().expect("layer id");
     let ancestor = session.execute("layer.newNull", json!({"name":"Ancestor"})).expect("ancestor")["layer"].as_u64().expect("layer id");
     session.execute("layer.setParent", json!({"layers":[parent],"parent":ancestor,"compensate":false})).expect("parent chain");
@@ -1428,7 +1428,7 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
         .expect("footage")["item"]
         .as_u64()
         .expect("item id");
-    let footage_layer = session.execute("layer.addItem", json!({"item":footage})).expect("footage layer")["layer"].as_u64().expect("layer id");
+    let footage_layer = session.execute("layer.addItem", json!({"source":footage})).expect("footage layer")["layer"].as_u64().expect("layer id");
     let empty = session
         .execute("comp.new", json!({"name":"Empty","width":320,"height":180,"frameRate":30,"duration":{"seconds":10},"open":false}))
         .expect("empty")["comp"]
@@ -1562,14 +1562,14 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
         FieldReading {
             case: "replace-solid-users",
             command: "file.replaceWithSolid",
-            params: json!({"item":footage,"color":"#445566"}),
+            params: json!({"id":footage,"color":"#445566"}),
             premises: replace_solid,
             source: "commands/file_more.rs:126 solid_from,862 retarget_layers,898 replace_with_solid",
         },
         FieldReading {
             case: "replace-placeholder-users",
             command: "file.replaceWithPlaceholder",
-            params: json!({"item":footage}),
+            params: json!({"id":footage}),
             premises: replace_placeholder,
             source: "commands/file_more.rs:862 retarget_layers,876 replace_with_placeholder",
         },

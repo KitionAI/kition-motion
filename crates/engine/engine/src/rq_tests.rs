@@ -62,21 +62,21 @@ fn add_configure_render() {
     let r = s
         .execute(
             "renderQueue.setRenderSettings",
-            json!({"item": id, "resolution": "half", "timeSpan": "custom", "start": {"seconds": 1.0}, "end": {"seconds": 2.0}, "frameRate": 10}),
+            json!({"id": id, "resolution": "half", "timeSpan": "custom", "start": {"seconds": 1.0}, "end": {"seconds": 2.0}, "frameRate": 10}),
         )
         .unwrap();
     assert_eq!(r["frames"], 10);
     assert_eq!(r["width"], 960);
-    let r = s.execute("renderQueue.setOutputModule", json!({"item": id, "format": "png", "channels": "rgba"})).unwrap();
+    let r = s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "png", "channels": "rgba"})).unwrap();
     assert!(r["outputPath"].as_str().unwrap().ends_with("_[#####].png"), "{r}");
-    assert!(s.execute("renderQueue.setOutputModule", json!({"item": id, "format": "jpeg", "channels": "rgba"})).is_err());
-    let r = s.execute("renderQueue.setOutput", json!({"item": id, "path": "/tmp/rq/out.mov"})).unwrap();
+    assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "jpeg", "channels": "rgba"})).is_err());
+    let r = s.execute("renderQueue.setOutput", json!({"id": id, "path": "/tmp/rq/out.mov"})).unwrap();
     assert_eq!(r["output"]["format"], "proRes", "Output To with .mov switches to ProRes");
     assert_eq!(std::path::Path::new(r["outputPath"].as_str().unwrap()), std::path::absolute("/tmp/rq/out.mov").unwrap());
     // A second item that fails, a third that is unqueued.
     let b = s.execute("renderQueue.add", json!({"format": "gif", "output": "/tmp/rq/fail.gif"})).unwrap();
     let c = s.execute("renderQueue.add", json!({"output": "/tmp/rq/skip.mp4"})).unwrap();
-    s.execute("renderQueue.setRender", json!({"item": c["item"], "render": false})).unwrap();
+    s.execute("renderQueue.setRender", json!({"id": c["item"], "render": false})).unwrap();
     assert_eq!(s.project.render_queue[2].status.label(), "Unqueued");
     let r = s.execute("renderQueue.render", json!({})).unwrap();
     assert_eq!(r["items"].as_array().unwrap().len(), 2);
@@ -92,7 +92,7 @@ fn add_configure_render() {
     assert_eq!(q[2].status.label(), "Unqueued");
     assert!(s.drain_events().iter().any(|e| matches!(e, Event::Toast { error: true, .. })));
     // Reorder, duplicate, remove, undo.
-    s.execute("renderQueue.move", json!({"item": b["item"], "to": 1})).unwrap();
+    s.execute("renderQueue.move", json!({"id": b["item"], "to": 1})).unwrap();
     assert_eq!(s.project.render_queue[0].id, b["item"].as_u64().unwrap());
     let d = s.execute("renderQueue.duplicate", json!({"index": 2})).unwrap();
     assert_eq!(s.project.render_queue.len(), 4);

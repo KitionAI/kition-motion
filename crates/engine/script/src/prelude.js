@@ -1253,7 +1253,7 @@ LayerCollection.prototype = {
   },
   add: function (item, duration) {
     if (!item || item.id === undefined) throw __err("add(): expected an item");
-    var l = this.__new(__call("layer.addItem", { comp: this.__comp, item: item.id, time: 0 }));
+    var l = this.__new(__call("layer.addItem", { comp: this.__comp, source: item.id, time: 0 }));
     return this.__dur(l, duration);
   },
   addSolid: function (color, name, width, height, pixelAspect, duration) {
@@ -1323,7 +1323,7 @@ ItemCollection.prototype = {
   get length() { return this.__ids().length; },
   __at: function (i) { var ids = this.__ids(); return i >= 1 && i <= ids.length ? __item(ids[i - 1]) : undefined; },
   __place: function (id) {
-    if (this.__folder) __call("project.move", { items: [id], folder: this.__folder });
+    if (this.__folder) __call("project.move", { ids: [id], folder: this.__folder });
     return __item(id);
   },
   addComp: function (name, width, height, pixelAspect, duration, frameRate) {
@@ -1360,29 +1360,29 @@ Item.prototype = {
   toString: function () { return "[object " + this.__kind + "]"; },
   get id() { return this.__id; },
   get name() { return this.__info().name; },
-  set name(v) { __call("project.rename", { item: this.__id, name: String(v) }); },
+  set name(v) { __call("project.rename", { id: this.__id, name: String(v) }); },
   get typeName() { return this.__info().typeName; },
   get comment() { return this.__info().comment; },
-  set comment(v) { __call("project.setComment", { items: [this.__id], comment: String(v) }); },
+  set comment(v) { __call("project.setComment", { ids: [this.__id], comment: String(v) }); },
   get label() { return this.__info().label; },
-  set label(v) { __call("project.setLabel", { items: [this.__id], label: __labelWord(v) }); },
+  set label(v) { __call("project.setLabel", { ids: [this.__id], label: __labelWord(v) }); },
   get parentFolder() { return __item(this.__info().parent); },
-  set parentFolder(f) { __call("project.move", { items: [this.__id], folder: f && f.__id ? f.__id : null }); },
+  set parentFolder(f) { __call("project.move", { ids: [this.__id], folder: f && f.__id ? f.__id : null }); },
   get selected() { return this.__info().selected; },
   set selected(v) {
     var selection = __get("project").selection;
     var selected = selection.indexOf(this.__id) !== -1;
     if (!!v === selected) return;
     if (v) {
-      __call("project.select", { items: [this.__id], add: true });
+      __call("project.select", { ids: [this.__id], add: true });
     } else {
       var id = this.__id;
       // Replace just this item, preserving the other Project panel selections and their order.
-      __call("project.select", { items: selection.filter(function (item) { return item !== id; }) });
+      __call("project.select", { ids: selection.filter(function (item) { return item !== id; }) });
     }
   },
   get usedIn() { return this.__info().usedIn.map(function (c) { return new CompItem(c); }); },
-  remove: function () { __call("project.delete", { items: [this.__id] }); },
+  remove: function () { __call("project.delete", { ids: [this.__id] }); },
 };
 
 function AVItem() {}
@@ -1478,7 +1478,7 @@ CompItem.prototype.constructor = CompItem;
     return new LayerCollection(this.__id).byName(String(a));
   };
   P.openInViewer = function () { __call("comp.open", { comp: this.__id }); return null; };
-  P.duplicate = function () { return __item(__call("project.duplicate", { items: [this.__id] }).items[0]); };
+  P.duplicate = function () { return __item(__call("project.duplicate", { ids: [this.__id] }).items[0]); };
   // Graphics Templates (templates are Kition Motion's open .ectemplate files).
   P.__eg = function () { return __call("templateProps.list", { comp: this.__id }); };
   P.__controllers = function () {
@@ -1538,9 +1538,9 @@ Object.defineProperty(FootageItem.prototype, "mainSource", {
     return { isStill: !!i.isStill, file: i.file ? new File(i.file) : null, missingFootagePath: i.footageMissing ? i.file : "", loop: i.loop, hasAlpha: false, toString: function () { return "[object FileSource]"; } };
   },
 });
-FootageItem.prototype.replace = function (f) { __call("file.replaceFootage", { item: this.__id, path: __str(f) }); };
+FootageItem.prototype.replace = function (f) { __call("file.replaceFootage", { id: this.__id, path: __str(f) }); };
 FootageItem.prototype.replaceWithSolid = function (color, name, w, h) {
-  __call("file.replaceWithSolid", { item: this.__id, color: [color[0], color[1], color[2]], width: w, height: h });
+  __call("file.replaceWithSolid", { id: this.__id, color: [color[0], color[1], color[2]], width: w, height: h });
   if (name !== undefined) this.name = name;
 };
 FootageItem.prototype.openInViewer = function () { return null; };
@@ -1561,7 +1561,7 @@ FolderItem.prototype.constructor = FolderItem;
   Object.defineProperty(P, "numItems", { get: function () { return new ItemCollection(this.__id).length; } });
   Object.defineProperty(P, "parentFolder", {
     get: function () { return this.__id === 0 ? null : __item(this.__info().parent); },
-    set: function (f) { __call("project.move", { items: [this.__id], folder: f && f.__id ? f.__id : null }); },
+    set: function (f) { __call("project.move", { ids: [this.__id], folder: f && f.__id ? f.__id : null }); },
   });
   P.item = function (i) {
     var v = new ItemCollection(this.__id).__at(__num(i, "index"));
@@ -1585,14 +1585,14 @@ OutputModule.prototype = {
     var p = this.__n === 1 ? i.outputPath : i.extraOutputs[this.__n - 2].outputPath;
     return p ? new File(p) : null;
   },
-  set file(f) { __call("renderQueue.setOutput", { item: this.__rq.__id, module: this.__n, path: __str(f) }); },
+  set file(f) { __call("renderQueue.setOutput", { id: this.__rq.__id, module: this.__n, path: __str(f) }); },
   get templates() { return ["H.264", "ProRes", "PNG Sequence", "JPEG Sequence", "TIFF Sequence", "OpenEXR Sequence", "GIF"]; },
   applyTemplate: function (name) {
     var n = String(name).toLowerCase();
     var f = n.indexOf("prores") >= 0 ? "prores" : n.indexOf("png") >= 0 || n.indexOf("lossless") >= 0 ? "png" : n.indexOf("jpeg") >= 0 || n.indexOf("jpg") >= 0 ? "jpeg"
       : n.indexOf("tiff") >= 0 ? "tiff" : n.indexOf("exr") >= 0 ? "exr" : n.indexOf("gif") >= 0 ? "gif" : n.indexOf("264") >= 0 ? "h264" : null;
     if (!f) throw __err("Unknown output module template \"" + name + "\"");
-    __call("renderQueue.setOutputModule", { item: this.__rq.__id, module: this.__n, format: f });
+    __call("renderQueue.setOutputModule", { id: this.__rq.__id, module: this.__n, format: f });
   },
   remove: function () { throw __err("removing output modules is not supported"); },
   toString: function () { return "[object OutputModule]"; },
@@ -1615,7 +1615,7 @@ RenderQueueItem.prototype = {
     return RQItemStatus.QUEUED;
   },
   get render() { return this.__info().render; },
-  set render(v) { __call("renderQueue.setRender", { item: this.__id, render: !!v }); },
+  set render(v) { __call("renderQueue.setRender", { id: this.__id, render: !!v }); },
   get numOutputModules() { return this.__info().outputModules; },
   get outputModules() {
     var n = this.numOutputModules, out = [];
@@ -1627,26 +1627,26 @@ RenderQueueItem.prototype = {
     return new OutputModule(this, i);
   },
   get timeSpanStart() { var s = this.__info().settings; return s.start !== undefined ? __secOf(s.start) : 0; },
-  set timeSpanStart(v) { __call("renderQueue.setRenderSettings", { item: this.__id, timeSpan: "custom", start: __sec(v), end: __sec(__num(v) + this.timeSpanDuration) }); },
+  set timeSpanStart(v) { __call("renderQueue.setRenderSettings", { id: this.__id, timeSpan: "custom", start: __sec(v), end: __sec(__num(v) + this.timeSpanDuration) }); },
   get timeSpanDuration() { var s = this.__info().settings; return s.end !== undefined && s.start !== undefined ? __secOf(s.end - s.start) : this.comp.duration; },
-  set timeSpanDuration(v) { var s = this.timeSpanStart; __call("renderQueue.setRenderSettings", { item: this.__id, timeSpan: "custom", start: __sec(s), end: __sec(s + __num(v)) }); },
+  set timeSpanDuration(v) { var s = this.timeSpanStart; __call("renderQueue.setRenderSettings", { id: this.__id, timeSpan: "custom", start: __sec(s), end: __sec(s + __num(v)) }); },
   get elapsedSeconds() { return this.__info().renderTime || 0; },
   get startTime() { var s = this.__info().started; return s ? new Date(s * 1000) : null; },
   get logType() { return LogType.ERRORS_ONLY; },
   set logType(v) {},
   get skipFrames() { return 0; },
-  outputModuleAdd: function () { __call("render.addOutputModule", { item: this.__id }); },
-  remove: function () { __call("renderQueue.remove", { item: this.__id }); },
+  outputModuleAdd: function () { __call("render.addOutputModule", { id: this.__id }); },
+  remove: function () { __call("renderQueue.remove", { id: this.__id }); },
   duplicate: function () {
     var before = __call("renderQueue.list", {}).items.map(function (i) { return i.id; });
-    __call("renderQueue.duplicate", { item: this.__id });
+    __call("renderQueue.duplicate", { id: this.__id });
     var after = __call("renderQueue.list", {}).items;
     for (var i = 0; i < after.length; i++) if (before.indexOf(after[i].id) < 0) return new RenderQueueItem(after[i].id);
     return null;
   },
   applyTemplate: function () {},
   getSettings: function () { return this.__info().settings; },
-  setSettings: function (o) { __call("renderQueue.setRenderSettings", Object.assign({ item: this.__id }, o)); },
+  setSettings: function (o) { __call("renderQueue.setRenderSettings", Object.assign({ id: this.__id }, o)); },
   toString: function () { return "[object RenderQueueItem]"; },
 };
 
@@ -1766,7 +1766,7 @@ Project.prototype = {
   consolidateFootage: function () { return __call("file.consolidateFootage", {}); },
   removeUnusedFootage: function () { return __call("file.removeUnusedFootage", {}); },
   reduceProject: function (items) {
-    __call("project.select", { items: items.map(function (i) { return i.__id; }) });
+    __call("project.select", { ids: items.map(function (i) { return i.__id; }) });
     return __call("file.reduceProject", {});
   },
   autoFixExpressions: function () {},

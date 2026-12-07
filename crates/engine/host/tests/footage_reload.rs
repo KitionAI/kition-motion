@@ -64,7 +64,7 @@ fn flat_in_comp(path: &str) -> (Session, ItemId, ItemId) {
     let r = s.execute_checked("file.import", json!({"path": [path]})).unwrap();
     let item = ItemId(r["items"][0].as_u64().unwrap());
     s.execute_checked("comp.new", json!({"name": "C", "width": 64, "height": 48, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
-    s.execute_checked("layer.addItem", json!({"item": item.0})).unwrap();
+    s.execute_checked("layer.addItem", json!({"source": item.0})).unwrap();
     let cid = s.active_comp_id().unwrap();
     (s, item, cid)
 }
@@ -77,7 +77,7 @@ fn reload_footage_shows_the_new_pixels() {
     assert!(near(pixel(&s, cid, 32, 24), RED));
     // Same size, new colour: the frames decoded before must not be shown again.
     save(&path, &flat(BLUE, false));
-    let r = s.execute_checked("file.reloadFootage", json!({"items": [item.0]})).unwrap();
+    let r = s.execute_checked("file.reloadFootage", json!({"ids": [item.0]})).unwrap();
     assert_eq!(r["reloaded"], 1);
     assert!(near(pixel(&s, cid, 32, 24), BLUE), "{:?}", pixel(&s, cid, 32, 24));
 }
@@ -104,7 +104,7 @@ fn reload_keeps_a_psd_layer_item_on_its_layer() {
     save(&path, &write(&d));
     let footage_items: Vec<u64> =
         items.iter().filter(|i| matches!(s.project.item(**i).map(|x| &x.kind), Some(ItemKind::Footage(_)))).map(|i| i.0).collect();
-    s.execute_checked("file.reloadFootage", json!({"items": footage_items})).unwrap();
+    s.execute_checked("file.reloadFootage", json!({"ids": footage_items})).unwrap();
     let f = footage(&s, patch);
     let l = f.layer.clone().expect("still one layer of the file");
     assert_eq!((l.name.as_str(), l.index, f.width, f.height), ("Patch", 2, 24, 48));

@@ -42,7 +42,7 @@ fn resolve(session: &Session, value: &Value) -> Option<ItemId> {
 pub(crate) fn check(session: &Session, command: &str, params: &Value) -> Result<(), String> {
     if matches!(command, "project.delete" | "model.itemDelete") {
         limit(session)?;
-        if params.get("items").and_then(Value::as_array).is_some_and(|ids| ids.len() > 65_536) {
+        if params.get("ids").and_then(Value::as_array).is_some_and(|ids| ids.len() > 65_536) {
             return Err("too many item-deletion targets; split the selection".to_owned());
         }
     }
@@ -63,10 +63,8 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Result<
             .filter(|id| session.project.item(*id).is_some())
             .or_else(|| session.kdm()?.ids().items.iter().find(|(_, id)| target.as_str() == Some(id.as_str())).map(|(id, _)| *id));
         vec![id.ok_or("raw item deletion requires a retained item")?]
-    } else if let Some(values) = params.get("items").and_then(Value::as_array) {
+    } else if let Some(values) = params.get("ids").and_then(Value::as_array) {
         values.iter().map(|value| resolve(session, value).ok_or("item deletion target does not resolve")).collect::<Result<_, _>>()?
-    } else if let Some(value) = params.get("item") {
-        vec![resolve(session, value).ok_or("item deletion target does not resolve")?]
     } else {
         session.state.project_selection.clone()
     };

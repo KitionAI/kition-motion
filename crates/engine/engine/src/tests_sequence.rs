@@ -149,23 +149,23 @@ fn interpret_footage_start_timecode_relabels_source_time() {
     let mut s = session();
     let item = s.execute("file.import", json!({"path": [at(&dir, "shot_0001.png")], "sequence": true})).unwrap()["items"][0].clone();
     s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 32, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
-    let layer = s.execute("layer.addItem", json!({"item": item})).unwrap()["layer"].as_u64().unwrap();
+    let layer = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     let out = |s: &Session| s.active_comp().unwrap().layer(kition_motion_project::LayerId(layer)).unwrap().out_point;
     assert_eq!(out(&s), FrameRate::FPS_30.tick_of(5));
     // Override Start changes the timecode the Footage panel shows, not the frames (as is usual).
-    let r = s.execute("file.interpretFootage", json!({"items": [item], "overrideStart": true, "startTimecode": "0:00:01:10"})).unwrap();
+    let r = s.execute("file.interpretFootage", json!({"ids": [item], "overrideStart": true, "startTimecode": "0:00:01:10"})).unwrap();
     assert_eq!((r["items"][0]["startTimecode"].as_str(), r["items"][0]["frames"].as_i64()), (Some("0:00:01:10"), Some(5)));
     assert_eq!((footage(&s, &item).1.start_timecode, out(&s)), (Some(40), FrameRate::FPS_30.tick_of(5)));
-    s.execute("footage.open", json!({"item": item})).unwrap();
+    s.execute("footage.open", json!({"id": item})).unwrap();
     s.execute("footage.setTime", json!({"frame": 2})).unwrap();
     assert_eq!(s.execute("footage.info", json!({})).unwrap()["timecode"], "0:00:01:12");
     // A frame number works too; Use Source File Timecode goes back to 0.
-    s.execute("file.interpretFootage", json!({"items": [item], "startTimecode": 90})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [item], "startTimecode": 90})).unwrap();
     assert_eq!(footage(&s, &item).1.start_timecode, Some(90));
-    let r = s.execute("file.interpretFootage", json!({"items": [item], "overrideStart": false, "startTimecode": "0:00:09:00"})).unwrap();
+    let r = s.execute("file.interpretFootage", json!({"ids": [item], "overrideStart": false, "startTimecode": "0:00:09:00"})).unwrap();
     assert_eq!((r["items"][0]["startTimecode"].as_str(), footage(&s, &item).1.start_timecode), (Some("0:00:00:00"), None));
     // Timecode is read at the footage's frame rate.
-    s.execute("file.interpretFootage", json!({"items": [item], "frameRate": 10, "startTimecode": "0:00:01:05"})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [item], "frameRate": 10, "startTimecode": "0:00:01:05"})).unwrap();
     let f = footage(&s, &item).1;
     assert_eq!((f.duration, f.start_timecode), (Tick::from_seconds_f64(0.5), Some(15)));
     for bad in [json!({"startTimecode": "x"}), json!({"startTimecode": 1e300}), json!({"startTimecode": -5}), json!({"startTimecode": "-1:00"})] {
@@ -188,9 +188,9 @@ fn replace_footage_and_reload_keep_sequences() {
     let (name, f) = footage(&s, &item);
     assert_eq!((name.as_str(), f.sequence.len()), ("shot_[0001-0005].png", 4));
     // Reload finds a new frame and keeps the interpretation.
-    s.execute("file.interpretFootage", json!({"items": [item], "frameRate": 12, "startTimecode": 2})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [item], "frameRate": 12, "startTimecode": 2})).unwrap();
     std::fs::write(at(&dir, "shot_0003.png"), b"").unwrap();
-    s.execute("file.reloadFootage", json!({"items": [item]})).unwrap();
+    s.execute("file.reloadFootage", json!({"ids": [item]})).unwrap();
     let (_, f) = footage(&s, &item);
     assert_eq!((f.sequence.len(), f.frame_rate, f.start_timecode), (5, FrameRate::from_f64(12.0), Some(2)));
     assert_eq!(f.duration, FrameRate::from_f64(12.0).tick_of(5));

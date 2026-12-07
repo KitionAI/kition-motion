@@ -11,7 +11,7 @@ async fn precompose_holds_copied_settings_and_source_label_but_preserves_other_o
         let source = fixture.ok("query", json!({"objects":[layers[0]]})).await["objects"][0]["fields"]["sourceItem"].clone();
         fixture.colleague(&[match change {
             "background" => ("comp.settings", json!({"comp":comp,"background":"#ff0000"})),
-            "label" => ("project.setLabel", json!({"items":[source],"label":2})),
+            "label" => ("project.setLabel", json!({"ids":[source],"label":2})),
             _ => opacity(layers[1], 23.0),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();

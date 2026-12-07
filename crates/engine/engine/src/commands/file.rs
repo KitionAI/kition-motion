@@ -226,7 +226,7 @@ pub(crate) fn add_to_comp(s: &mut Session, r: &Value, target: Option<ItemId>, p:
     let add: Vec<u64> = comps.iter().copied().chain(ids("items").into_iter().filter(|i| !in_comps.contains(i))).collect();
     let mut errors = vec![];
     for (k, item) in add.into_iter().enumerate() {
-        let mut params = json!({"comp": cid.0, "item": item, "time": p.get("time"), "position": p.get("position")});
+        let mut params = json!({"comp": cid.0, "source": item, "time": p.get("time"), "position": p.get("position")});
         if let Some(i) = p.get("index").and_then(Value::as_u64) {
             params["index"] = json!(i.saturating_add(k as u64));
         }
@@ -490,7 +490,8 @@ fn add_footage(s: &mut Session, pending: PendingImport, probed: Vec<std::result:
     }
     // Ask User: the frontend opens Interpret Footage for footage with unlabeled alpha.
     if let Some(first) = asked.first() {
-        s.events.push(crate::Event::Frontend { command: "file.interpretFootage".into(), params: json!({"item": first, "reason": "unlabeledAlpha"}) });
+        s.events
+            .push(crate::Event::Frontend { command: "file.interpretFootage".into(), params: json!({"ids": [first], "reason": "unlabeledAlpha"}) });
     }
     Ok(json!({"items": items, "comps": comps, "errors": errors, "warnings": warnings, "unlabeledAlpha": asked}))
 }

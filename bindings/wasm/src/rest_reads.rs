@@ -296,9 +296,8 @@ fn setting_inputs(session: &Session, command: &str, params: &Value, cid: ItemId,
             }
         }
         "file.replaceWithSolid" => {
-            // items_p (file_more.rs:51-57): `items` or `item` by id, else the selected footage.
-            let item = match params.get("items").or_else(|| params.get("item")) {
-                Some(Value::Array(values)) => values.first().and_then(Value::as_u64).map(ItemId),
+            // item_p (file_more.rs): `id`, else the selected footage.
+            let item = match params.get("id") {
                 Some(value) => value.as_u64().map(ItemId),
                 None => session
                     .state
@@ -368,7 +367,7 @@ fn folder_lookup(session: &Session, name: &str, answer: &mut Under) {
 ///   create.rs:116-118 masks from text, promo_light.rs:138 spotlight).
 /// - layer.openSource / layer.revealSource show the layer's source item (layer_menu.rs:695, 721):
 ///   its kind.
-/// - project.rename names the selected item when `item` is omitted (project_items.rs:68-77): its
+/// - project.rename names the selected item when `id` is omitted (project_items.rs:68-77): its
 ///   name is the field it assigns.
 /// - The Footage panel's time, In and Out clamp to the shown item's duration and frame rate, or
 ///   the active composition's frame rate (footage_panel.rs:42-48, 88-112).
@@ -382,7 +381,7 @@ fn item_inputs(session: &Session, command: &str, params: &Value, comp: &Comp, an
                 answer.premises.push(field(json!(item.0), ["kind"]));
             }
         }
-        "project.rename" if params.get("item").is_none() => {
+        "project.rename" if params.get("id").is_none() => {
             if let Some(item) = session.state.project_selection.first() {
                 answer.premises.push(field(json!(item.0), ["name"]));
             }
@@ -960,9 +959,10 @@ fn source_users(session: &Session, answer: &mut Under) {
     }
 }
 
-/// The footage `items` / `item` names, else the selected footage (file_more.rs:34-57).
+/// The footage `ids` (a command on many) or `id` (a command on one) names, else the selected
+/// footage (file_more.rs items_p, item_p).
 fn footage_targets(session: &Session, comp: &Comp, params: &Value) -> Vec<ItemId> {
-    match params.get("items").or_else(|| params.get("item")) {
+    match params.get("ids").or_else(|| params.get("id")) {
         Some(Value::Array(values)) => values.iter().filter_map(Value::as_u64).map(ItemId).collect(),
         Some(value) => value.as_u64().map(ItemId).into_iter().collect(),
         None => {
@@ -993,7 +993,7 @@ fn footage_targets(session: &Session, comp: &Comp, params: &Value) -> Vec<ItemId
 
 /// Footage and project-wide item commands:
 /// - footage.check / footage.reloadChanged read every footage item's metadata and file
-///   (footage_check.rs:38, footage_reload.rs:34); with no `items`, every footage item, so the
+///   (footage_check.rs:38, footage_reload.rs:34); with no `ids`, every footage item, so the
 ///   item list too.
 /// - file.rememberInterpretation / file.reloadFootage read the target footage whole
 ///   (file_more.rs:807, 916).
@@ -1007,8 +1007,8 @@ fn footage_inputs(session: &Session, command: &str, params: &Value, comp: &Comp,
     let footage = || session.project.items.values().filter(|item| matches!(item.kind, ItemKind::Footage(_))).map(|item| item.id).collect::<Vec<_>>();
     match command {
         "footage.check" | "footage.reloadChanged" => {
-            let targets = if params.get("items").is_some() { footage_targets(session, comp, params) } else { footage() };
-            if params.get("items").is_none() {
+            let targets = if params.get("ids").is_some() { footage_targets(session, comp, params) } else { footage() };
+            if params.get("ids").is_none() {
                 item_window(session, answer);
             }
             for id in targets {

@@ -115,7 +115,7 @@ async fn project_items_a_step_reads_refuse_and_others_apply() {
     conflict(moved, "the Solids folder was renamed");
     let recoloured = stale(&[], recolour, solid).await;
     assert!(recoloured.is_ok(), "{recoloured:?}");
-    // project.rename without `item` renames the selected item: its name is the field it assigns.
+    // project.rename without `id` renames the selected item: its name is the field it assigns.
     // The selection is the agent's own editor state, made in the same run.
     let rename = |at: u64, theirs: Value| async move {
         let f = Fixture::new(2);
@@ -125,7 +125,7 @@ async fn project_items_a_step_reads_refuse_and_others_apply() {
                 project["items"][at.to_string()][key] = value.clone();
             }
         });
-        let steps = json!([{"command":"project.select","params":{"items":[item]}},{"command":"project.rename","params":{"name":"Mine"}}]);
+        let steps = json!([{"command":"project.select","params":{"ids":[item]}},{"command":"project.rename","params":{"name":"Mine"}}]);
         let answer = f.call("run", json!({"basis":basis,"steps":steps})).await;
         f.shutdown().await;
         answer

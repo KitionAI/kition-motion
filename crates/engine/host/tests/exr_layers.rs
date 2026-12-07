@@ -46,7 +46,7 @@ fn extractor_shows_the_chosen_layer_and_channels_of_a_layered_exr() {
     let r = s.execute("file.import", json!({"path": [path]})).unwrap();
     assert_eq!(r["errors"], json!([]), "the file imports: {r}");
     s.execute("comp.new", json!({"name": "EXR", "width": 8, "height": 4, "frameRate": 24, "duration": { "seconds": 1 }})).unwrap();
-    let layer = s.execute("layer.addItem", json!({"item": r["items"][0]})).unwrap()["layer"].clone();
+    let layer = s.execute("layer.addItem", json!({"source": r["items"][0]})).unwrap()["layer"].clone();
     // The picture is the colour layer (diffuse: orange).
     assert!(near(px(&s), [1.0, 0.735, 0.0]), "{:?}", px(&s));
 

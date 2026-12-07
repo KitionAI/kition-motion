@@ -98,7 +98,7 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
         const codec = /cannot be decoded/.test(error) ? /\b(VP8)\b/.exec(error)?.[1] : undefined
         failed(t, t(codec ? 'import.codec' : known ? 'import.unreadable' : 'import.unsupported', { name, codec: codec ?? '' }), error)
       }
-      if (placement) for (const item of items) await run('layer.addItem', { item, ...placementParams(placement) })
+      if (placement) for (const item of items) await run('layer.addItem', { source: item, ...placementParams(placement) })
       if (items.length) toast.success(items.length === 1 ? t('import.done', { name: names[0] }) : t('import.doneMany', { count: items.length }))
       return items
     },
@@ -143,7 +143,7 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
   )
 
   /** A project item as a new layer of the active composition (one undo step). */
-  const place = useCallback((item: number, placement: Placement) => void run('layer.addItem', { item, ...placementParams(placement) }), [run])
+  const place = useCallback((item: number, placement: Placement) => void run('layer.addItem', { source: item, ...placementParams(placement) }), [run])
 
   /**
    * Replace Footage ▸ File…: a file the person picks in the workspace takes footage `item`'s
@@ -163,7 +163,7 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
         return false
       }
       if (!path) return false
-      const done = (await run('file.replaceFootage', { item, path: relativePath(folder, path) })) !== null
+      const done = (await run('file.replaceFootage', { id: item, path: relativePath(folder, path) })) !== null
       if (done) toast.success(t('replace.done', { name, file: path.split('/').pop() ?? path }))
       return done
     },

@@ -194,7 +194,7 @@ fn several_root_comps_need_the_comp_named() {
 
     // Nested in the other comp, the first is part of it: the other is the one the project shows,
     // whichever comp is open.
-    run(&mut doc, "layer.addItem", json!({ "comp": other, "item": first }));
+    run(&mut doc, "layer.addItem", json!({ "comp": other, "source": first }));
     run(&mut doc, "comp.open", json!({ "comp": first }));
     let main = render(&mut doc, json!({ "target": { "time": { "seconds": 0.5 } } }));
     assert_eq!(main["comp"], json!(other), "{}", main["comp"]);

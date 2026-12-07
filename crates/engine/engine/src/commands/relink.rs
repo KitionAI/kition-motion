@@ -254,7 +254,7 @@ mod tests {
         let (mut s, id, old) = setup(&dir, "plate.png");
         let new = dir.file("new/deep/shots/plate.png", b"valid");
         s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 32, "duration": {"seconds": 1}})).unwrap();
-        s.execute("layer.addItem", json!({"item": id.0})).unwrap();
+        s.execute("layer.addItem", json!({"source": id.0})).unwrap();
         let key = |s: &Session| {
             let cid = s.active_comp_id().unwrap();
             let c = s.project.comp(cid).unwrap();
@@ -375,7 +375,7 @@ mod tests {
         s.importer = Some(Arc::new(BlockingProbe { started: started_tx, release: std::sync::Mutex::new(release_rx), calls: Arc::default() }));
         s.execute(COMMAND, json!({"folder": dir.0.join("new")})).unwrap();
         started_rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
-        s.execute("file.interpretFootage", json!({"items": [id.0], "invertAlpha": false})).unwrap();
+        s.execute("file.interpretFootage", json!({"ids": [id.0], "invertAlpha": false})).unwrap();
         release_tx.send(()).unwrap();
         s.execute("job.wait", json!({})).unwrap();
         assert_eq!(get(&s, id).path, old.path);

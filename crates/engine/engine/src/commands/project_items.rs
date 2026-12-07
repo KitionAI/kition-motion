@@ -17,16 +17,15 @@ fn item_ref(s: &Session, v: &Value, cmd: &str) -> Result<ItemId> {
     .ok_or_else(|| bad(cmd, format!("no project item {v}")))
 }
 
-/// `items` (array) / `item`, else the Project panel selection.
+/// `ids` (array of ids or names), else the Project panel selection.
 fn items_p(s: &Session, p: &Value, cmd: &str) -> Result<Vec<ItemId>> {
-    if let Some(Value::Array(a)) = p.get("items") {
-        return a.iter().map(|v| item_ref(s, v, cmd)).collect();
-    }
-    if let Some(v) = p.get("item") {
-        return Ok(vec![item_ref(s, v, cmd)?]);
+    match p.get("ids") {
+        Some(Value::Array(a)) => return a.iter().map(|v| item_ref(s, v, cmd)).collect(),
+        Some(_) => return Err(bad(cmd, "`ids` is a list of project item ids or names")),
+        None => {}
     }
     if s.state.project_selection.is_empty() {
-        return Err(bad(cmd, "no `items` given and nothing selected in the Project panel"));
+        return Err(bad(cmd, "no `ids` given and nothing selected in the Project panel"));
     }
     Ok(s.state.project_selection.clone())
 }
@@ -49,7 +48,7 @@ pub fn is_within(project: &Project, folder: ItemId, item: ItemId) -> bool {
 }
 
 fn select(s: &mut Session, p: &Value) -> Result<Value> {
-    let ids = match p.get("items") {
+    let ids = match p.get("ids") {
         Some(Value::Array(a)) => a.iter().map(|v| item_ref(s, v, "project.select")).collect::<Result<Vec<_>>>()?,
         _ => vec![],
     };
@@ -67,9 +66,9 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn rename(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "project.rename";
-    let id = match p.get("item") {
+    let id = match p.get("id") {
         Some(item) => item_ref(s, item, c)?,
-        None => s.state.project_selection.first().copied().ok_or_else(|| bad(c, "no `item`"))?,
+        None => s.state.project_selection.first().copied().ok_or_else(|| bad(c, "no `id`"))?,
     };
     let name = str_p(p, "name").map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| bad(c, "missing `name`"))?.to_string();
     s.edit("Rename", None, |proj, _| {
@@ -252,26 +251,26 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!("project.select", "Select Project Items", [], None, "{items: [id|name], add?}", always, select),
-        cmd!("project.rename", "Rename Item", [], None, "{item?: id|name (default: selected), name}", always, rename),
-        cmd!("project.move", "Move to Folder", [], None, "{items?: [id|name] (default: selected), folder: id|name|null (root)}", always, move_items),
-        cmd!("project.setLabel", "Item Label", [], None, "{items?, label: name|index}", always, set_label),
-        cmd!("project.setComment", "Item Comment", [], None, "{items?, comment}", always, set_comment),
+        cmd!("project.select", "Select Project Items", [], None, "{ids: [id|name], add?}", always, select),
+        cmd!("project.rename", "Rename Item", [], None, "{id?: id|name (default: selected), name}", always, rename),
+        cmd!("project.move", "Move to Folder", [], None, "{ids?: [id|name] (default: selected), folder: id|name|null (root)}", always, move_items),
+        cmd!("project.setLabel", "Item Label", [], None, "{ids?: [id|name] (default: selected), label: word}", always, set_label),
+        cmd!("project.setComment", "Item Comment", [], None, "{ids?: [id|name] (default: selected), comment}", always, set_comment),
         cmd!(
             "project.delete",
             "Delete Project Items",
             [],
             None,
-            "{items?: [id|name] (default: selected)} (folders with their contents; layers using the items go too)",
+            "{ids?: [id|name] (default: selected)} (folders with their contents; layers using the items go too)",
             always,
             delete
         ),
         query!(
             "project.usage",
             "Project Item Usage",
-            "{items?: [id|name] (default: selected)} → {items, layers, comps} that deleting them removes",
+            "{ids?: [id|name] (default: selected)} → {items, layers, comps} that deleting them removes",
             usage
         ),
-        cmd!("project.duplicate", "Duplicate Project Items", [], None, "{items?: [id|name] (default: selected)} → {items}", always, duplicate),
+        cmd!("project.duplicate", "Duplicate Project Items", [], None, "{ids?: [id|name] (default: selected)} → {items}", always, duplicate),
     ]
 }

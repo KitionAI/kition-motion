@@ -144,18 +144,18 @@ fn media_browser_and_metadata() {
     // Import a data file from the browser; its metadata reads back.
     let r = s.execute("mediaBrowser.import", json!({"paths": [dir.join("data.csv").to_string_lossy()]})).unwrap();
     let id = r["items"][0].as_u64().unwrap();
-    let m = s.execute("item.metadata", json!({"item": id})).unwrap();
+    let m = s.execute("item.metadata", json!({"id": id})).unwrap();
     assert_eq!(m["item"]["kind"], json!("data"));
     assert_eq!(m["item"]["codec"], json!("CSV"));
     assert_eq!(m["item"]["dataRows"], json!(1));
     assert!(m["item"]["modified"].as_str().unwrap().ends_with('Z'));
     assert_eq!(m["project"]["footage"], json!(1));
     // Editable comments: item (undoable) and project.
-    s.execute("project.setComment", json!({"items": [id], "comment": "telemetry"})).unwrap();
+    s.execute("project.setComment", json!({"ids": [id], "comment": "telemetry"})).unwrap();
     let properties = s.execute("file.properties", json!({"set": {"comment": "client cut"}})).unwrap();
     assert_eq!(properties["metadata"]["comment"], json!("client cut"));
     assert!(properties["facts"].as_array().unwrap().iter().any(|fact| fact["label"] == "Footage" && fact["value"] == "1"), "{properties}");
-    let m = s.execute("item.metadata", json!({"item": id})).unwrap();
+    let m = s.execute("item.metadata", json!({"id": id})).unwrap();
     assert_eq!(m["item"]["comment"], json!("telemetry"));
     assert_eq!(m["project"]["comment"], json!("client cut"));
     s.undo();
@@ -190,7 +190,7 @@ fn scopes_read_the_comp_frame() {
 #[test]
 fn footage_panel_overlay_and_ripple_insert() {
     let (mut s, cid, clip, item) = setup(32, 24, 8.0, |_| Image::filled(32, 24, [0.5, 0.5, 0.5, 1.0]));
-    s.execute("footage.open", json!({"item": item.0})).unwrap();
+    s.execute("footage.open", json!({"id": item.0})).unwrap();
     assert!(
         s.drain_events()
             .iter()

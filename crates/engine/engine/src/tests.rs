@@ -61,14 +61,14 @@ fn add_item_at_a_stack_index_and_time() {
         s.execute("layer.newSolid", json!({"name": name})).unwrap();
     }
     let names = |s: &Session| s.active_comp().unwrap().layers.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
-    s.execute("layer.addItem", json!({"item": clip, "index": 2, "time": {"seconds": 1.01}})).unwrap();
+    s.execute("layer.addItem", json!({"source": clip, "index": 2, "time": {"seconds": 1.01}})).unwrap();
     assert_eq!(names(&s), ["A", "Clip", "B", "C"]);
     let l = &s.active_comp().unwrap().layers[1];
     assert_eq!(l.in_point, kition_motion_time::Tick::from_seconds_f64(1.0), "on the nearest frame");
     // Past the bottom: the bottom.
-    s.execute("layer.addItem", json!({"item": clip, "index": 99})).unwrap();
+    s.execute("layer.addItem", json!({"source": clip, "index": 99})).unwrap();
     assert_eq!(names(&s).last().map(String::as_str), Some("Clip 2"));
-    assert!(s.execute("layer.addItem", json!({"item": clip, "index": 0})).is_err(), "1-based");
+    assert!(s.execute("layer.addItem", json!({"source": clip, "index": 0})).is_err(), "1-based");
 }
 
 /// Files dropped on the Timeline or the Composition viewer (`file.import {addToComp}`) become
@@ -96,7 +96,7 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
     // Without `addToComp` they only import.
     s.execute("file.import", json!({"path": ["/drop/c.png"]})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 3);
-    assert!(s.execute("layer.addItem", json!({"item": "a.png", "position": [1.0]})).is_err(), "position needs x and y");
+    assert!(s.execute("layer.addItem", json!({"source": "a.png", "position": [1.0]})).is_err(), "position needs x and y");
 }
 
 /// Files dropped or picked in the Import dialog (`file.import {background}`) are probed in

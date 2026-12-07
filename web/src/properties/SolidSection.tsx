@@ -11,7 +11,7 @@ export function SolidSection() {
   const { run, t } = useKitEditor()
   const { layer, readOnly } = usePanel()
   const settings = useEngineQuery<{ solid?: number }>('layer.settings', { layer: layer.id })
-  const solid = useEngineQuery<Solid>('item.metadata', { item: settings?.solid ?? -1 })
+  const solid = useEngineQuery<Solid>('item.metadata', { id: settings?.solid ?? -1 })
   const item = solid?.item
   if (settings?.solid == null || !item) return null
   const set = (params: Record<string, unknown>) => void run('layer.settings', { layer: layer.id, ...params })

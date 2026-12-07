@@ -44,7 +44,7 @@ try {
   // 2. A sound layer: L shows its Audio Levels, LL its waveform too.
   await h.putFile('tone.wav', toneWav(2))
   const tone = (await h.query('file.import', { path: ['tone.wav'] })).items?.[0]
-  await h.setUp([{ command: 'layer.addItem', params: { item: tone, time: 0 } }])
+  await h.setUp([{ command: 'layer.addItem', params: { source: tone, time: 0 } }])
   await h.until(async () => (await h.layers()).some((layer) => layer.name === 'tone.wav'))
   const sound = (await h.layers()).find((layer) => layer.name === 'tone.wav')
   await kit.getByTestId(`motion-layer-${sound.id}`).locator('.motion-row-name').click()

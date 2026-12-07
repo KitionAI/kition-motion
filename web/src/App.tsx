@@ -1124,7 +1124,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const layer = state?.layers.find((item) => item.selected)
     if (!layer) return
     const solid = await query<{ solid?: number }>('layer.settings', { layer: layer.id })
-    const meta = solid?.solid != null ? await query<{ item?: { name?: string; width?: number; height?: number; color?: Rgb } }>('item.metadata', { item: solid.solid }) : null
+    const meta = solid?.solid != null ? await query<{ item?: { name?: string; width?: number; height?: number; color?: Rgb } }>('item.metadata', { id: solid.solid }) : null
     const item = meta?.item
     setDialog({ kind: 'solid', mode, layer: layer.id, values: { name: item?.name ?? layer.name, width: item?.width ?? comp.width, height: item?.height ?? comp.height, color: toHex(item?.color ?? [0.5, 0.5, 0.5]), comp } })
   }

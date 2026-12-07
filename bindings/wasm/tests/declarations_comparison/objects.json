@@ -933,7 +933,7 @@
   "command": "layer.addItem",
   "path": "ordinary footage/solid/precomp",
   "params": {
-   "item": "{solidItem}"
+   "source": "{solidItem}"
   },
   "target": "fields",
   "comp": "fields",
@@ -1839,7 +1839,7 @@
    [
     "layer.addItem",
     {
-     "item": "{solidItem}"
+     "source": "{solidItem}"
     }
    ]
   ],
@@ -4808,7 +4808,7 @@
   "path": "group same-parent items in first target layer",
   "params": {
    "layer": "{S}",
-   "items": [
+   "props": [
     111,
     116
    ]
@@ -4829,7 +4829,7 @@
   "path": "bake static translation into children",
   "params": {
    "layer": "{S}",
-   "items": [
+   "props": [
     123
    ]
   },
@@ -5993,7 +5993,7 @@
   "command": "footage.open",
   "path": "explicit id/name or panel/project selection; new panel state unless same item",
   "params": {
-   "item": "{solidItem}"
+   "id": "{solidItem}"
   },
   "target": "fields",
   "comp": "none",
@@ -6018,7 +6018,7 @@
    [
     "footage.open",
     {
-     "item": "{solidItem}"
+     "id": "{solidItem}"
     }
    ]
   ],
@@ -6045,7 +6045,7 @@
    [
     "footage.open",
     {
-     "item": "{solidItem}"
+     "id": "{solidItem}"
     }
    ]
   ],
@@ -6072,7 +6072,7 @@
    [
     "footage.open",
     {
-     "item": "{solidItem}"
+     "id": "{solidItem}"
     }
    ]
   ],
@@ -6095,7 +6095,7 @@
    [
     "footage.open",
     {
-     "item": "{solidItem}"
+     "id": "{solidItem}"
     }
    ]
   ],
@@ -6114,7 +6114,7 @@
   "command": "footage.overlayEdit",
   "path": "new source layer at explicit at or comp CTI",
   "params": {
-   "item": "{solidItem}",
+   "id": "{solidItem}",
    "comp": "{comp}",
    "at": {
     "seconds": 1.0
@@ -6135,7 +6135,7 @@
   "command": "footage.rippleInsertEdit",
   "path": "later layers shifted; crossing layers split and copy all content",
   "params": {
-   "item": "{solidItem}",
+   "id": "{solidItem}",
    "comp": "{comp}",
    "at": {
     "seconds": 1.0
@@ -11562,7 +11562,7 @@
   "command": "project.select",
   "path": "replace/add Project selection",
   "params": {
-   "items": [
+   "ids": [
     "{solidItem}"
    ]
   },
@@ -11581,7 +11581,7 @@
   "command": "project.rename",
   "path": "resolved explicit item",
   "params": {
-   "item": "{solidItem}",
+   "id": "{solidItem}",
    "name": "Renamed Solid"
   },
   "target": "fields",
@@ -11605,7 +11605,7 @@
    [
     "project.select",
     {
-     "items": [
+     "ids": [
       "{solidItem}"
      ]
     }
@@ -11626,7 +11626,7 @@
   "command": "project.move",
   "path": "move to folder or root",
   "params": {
-   "items": [
+   "ids": [
     "{comp2}"
    ],
    "folder": "{folder}"
@@ -11646,7 +11646,7 @@
   "command": "project.setLabel",
   "path": "absolute label",
   "params": {
-   "items": [
+   "ids": [
     "{solidItem}"
    ],
    "label": 3
@@ -11666,7 +11666,7 @@
   "command": "project.setComment",
   "path": "absolute comment",
   "params": {
-   "items": [
+   "ids": [
     "{solidItem}"
    ],
    "comment": "Probe"
@@ -11686,7 +11686,7 @@
   "command": "project.delete",
   "path": "items/folder descendants and source users",
   "params": {
-   "items": [
+   "ids": [
     "{solidItem}"
    ]
   },
@@ -11705,7 +11705,7 @@
   "command": "project.duplicate",
   "path": "nonfolder copy including comp remapping",
   "params": {
-   "items": [
+   "ids": [
     "{comp2}"
    ]
   },
@@ -12533,7 +12533,7 @@
   "command": "renderQueue.remove",
   "path": "remove named item",
   "params": {
-   "item": "{render}"
+   "id": "{render}"
   },
   "target": "whole",
   "comp": "none",
@@ -12550,7 +12550,7 @@
   "command": "renderQueue.setRender",
   "path": "absolute render or toggle",
   "params": {
-   "item": "{render}",
+   "id": "{render}",
    "render": false
   },
   "target": "fields",
@@ -12568,7 +12568,7 @@
   "command": "renderQueue.setRenderSettings",
   "path": "template and/or optional settings fields",
   "params": {
-   "item": "{render}",
+   "id": "{render}",
    "quality": "draft"
   },
   "target": "fields",
@@ -12586,7 +12586,7 @@
   "command": "renderQueue.setOutputModule",
   "path": "ordinary module/template/codec/crop/resize/audio settings",
   "params": {
-   "item": "{render}",
+   "id": "{render}",
    "quality": 80
   },
   "target": "fields",
@@ -12604,7 +12604,7 @@
   "command": "renderQueue.setOutputModule",
   "path": "height-only resize while enabled and lock_aspect",
   "params": {
-   "item": "{render}",
+   "id": "{render}",
    "resize": {
     "enabled": true,
     "lockAspect": true,
@@ -12626,7 +12626,7 @@
   "command": "renderQueue.setOutput",
   "path": "path can infer format and normalize module",
   "params": {
-   "item": "{render}",
+   "id": "{render}",
    "path": "/tmp/m2b-probe/out.mov"
   },
   "target": "fields",
@@ -12644,7 +12644,7 @@
   "command": "renderQueue.move",
   "path": "to clamped 1-based queue destination",
   "params": {
-   "item": "{render}",
+   "id": "{render}",
    "to": 2
   },
   "setup": [
@@ -12670,7 +12670,7 @@
   "command": "renderQueue.duplicate",
   "path": "copy after source",
   "params": {
-   "item": "{render}"
+   "id": "{render}"
   },
   "target": "whole",
   "comp": "none",
@@ -12687,7 +12687,7 @@
   "command": "render.addOutputModule",
   "path": "item/index or last item; clone main output unless format supplied",
   "params": {
-   "item": "{render}"
+   "id": "{render}"
   },
   "target": "fields",
   "comp": "none",
@@ -12781,7 +12781,7 @@
   "params": {
    "kind": "renderSettings",
    "name": "Probe RS",
-   "item": "{render}"
+   "id": "{render}"
   },
   "target": "fields",
   "comp": "none",
@@ -12800,7 +12800,7 @@
   "params": {
    "kind": "outputModule",
    "name": "Probe OM",
-   "item": "{render}"
+   "id": "{render}"
   },
   "target": "fields",
   "comp": "none",
@@ -12826,7 +12826,7 @@
     {
      "kind": "renderSettings",
      "name": "Probe RS",
-     "item": "{render}"
+     "id": "{render}"
     }
    ]
   ],
@@ -12864,7 +12864,7 @@
   "command": "renderQueue.applyTemplate",
   "path": "named settings and/or module; module index checked even settings-only",
   "params": {
-   "item": "{render}",
+   "id": "{render}",
    "renderSettings": "Best Settings"
   },
   "target": "fields",
@@ -12882,7 +12882,7 @@
   "command": "renderQueue.setLog",
   "path": "absolute log enum",
   "params": {
-   "item": "{render}",
+   "id": "{render}",
    "log": "plusSettings"
   },
   "target": "fields",
@@ -14242,7 +14242,7 @@
    [
     "project.select",
     {
-     "items": [
+     "ids": [
       "{solidItem}"
      ]
     }
@@ -14297,7 +14297,7 @@
    [
     "project.select",
     {
-     "items": [
+     "ids": [
       "{comp}"
      ]
     }
@@ -14539,7 +14539,7 @@
   "command": "file.applyInterpretation",
   "path": "apply remembered clipboard",
   "params": {
-   "items": [
+   "ids": [
     "{solidItem}"
    ]
   },
@@ -14577,7 +14577,7 @@
   "path": "replace first target from lent file/sequence",
   "params": {
    "path": "/tmp/kition-fixture/clip.png",
-   "item": "{solidItem}",
+   "id": "{solidItem}",
    "sequence": false
   },
   "target": "whole",
@@ -14595,7 +14595,7 @@
   "command": "file.replaceWithPlaceholder",
   "path": "metadata fallback then replacement",
   "params": {
-   "item": "{solidItem}"
+   "id": "{solidItem}"
   },
   "target": "whole",
   "comp": "none",
@@ -14612,7 +14612,7 @@
   "command": "file.replaceWithSolid",
   "path": "width absent overwrites both parsed dimensions from old item",
   "params": {
-   "item": "{solidItem}",
+   "id": "{solidItem}",
    "color": [
     0,
     0,
@@ -15053,7 +15053,7 @@
   "path": "attach probed host footage",
   "params": {
    "path": "/tmp/kition-fixture/proxy.mov",
-   "item": "{comp2}"
+   "ids": ["{comp2}"]
   },
   "target": "fields",
   "comp": "none",
@@ -15070,7 +15070,7 @@
   "command": "file.setProxyNone",
   "path": "clear proxy",
   "params": {
-   "item": "{comp2}"
+   "ids": ["{comp2}"]
   },
   "target": "fields",
   "comp": "none",
@@ -15087,7 +15087,7 @@
   "command": "file.useProxy",
   "path": "on absolute",
   "params": {
-   "item": "{comp2}",
+   "ids": ["{comp2}"],
    "on": true
   },
   "setup": [
@@ -15095,7 +15095,7 @@
     "file.setProxy",
     {
      "path": "/tmp/kition-fixture/proxy.mov",
-     "item": "{comp2}"
+     "ids": ["{comp2}"]
     }
    ]
   ],
@@ -15114,14 +15114,14 @@
   "command": "file.useProxy",
   "path": "toggle first target",
   "params": {
-   "item": "{comp2}"
+   "ids": ["{comp2}"]
   },
   "setup": [
    [
     "file.setProxy",
     {
      "path": "/tmp/kition-fixture/proxy.mov",
-     "item": "{comp2}"
+     "ids": ["{comp2}"]
     }
    ]
   ],
@@ -15140,7 +15140,7 @@
   "command": "file.interpretProxy",
   "path": "interpret supplied fields and conform rate",
   "params": {
-   "item": "{comp2}",
+   "ids": ["{comp2}"],
    "loop": 2,
    "frameRate": 24
   },
@@ -15149,7 +15149,7 @@
     "file.setProxy",
     {
      "path": "/tmp/kition-fixture/proxy.mov",
-     "item": "{comp2}"
+     "ids": ["{comp2}"]
     }
    ]
   ],
@@ -15168,7 +15168,7 @@
   "command": "file.interpretProxy",
   "path": "alpha guess",
   "params": {
-   "item": "{comp2}",
+   "ids": ["{comp2}"],
    "alphaChannel": "guess"
   },
   "setup": [
@@ -15176,7 +15176,7 @@
     "file.setProxy",
     {
      "path": "/tmp/kition-fixture/proxy.mov",
-     "item": "{comp2}"
+     "ids": ["{comp2}"]
     }
    ]
   ],

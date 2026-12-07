@@ -93,7 +93,7 @@ async fn raw_folder_creation_refuses_a_deleted_parent() {
     let (_, _, basis) = fixture.inspect().await;
     let objects = fixture.ok("query", json!({"follow":"items"})).await;
     let parent = objects["objects"].as_array().unwrap().iter().find(|object| object["fields"]["kind"] == "folder").unwrap()["id"].clone();
-    fixture.colleague(&[("project.delete", json!({"items":[parent]}))]);
+    fixture.colleague(&[("project.delete", json!({"ids":[parent]}))]);
     let saved = std::fs::read(fixture.file()).unwrap();
     let answer = fixture
         .call(

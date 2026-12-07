@@ -255,10 +255,10 @@ fn new_null(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let item = match p.get("item") {
+    let item = match p.get("source") {
         Some(Value::Number(n)) => ItemId(n.as_u64().unwrap_or(0)),
         Some(Value::String(name)) => s.project.find_by_name(name).map(|i| i.id).ok_or_else(|| bad("layer.addItem", format!("no item `{name}`")))?,
-        _ => *s.state.project_selection.first().ok_or_else(|| bad("layer.addItem", "missing `item`"))?,
+        _ => *s.state.project_selection.first().ok_or_else(|| bad("layer.addItem", "missing `source`"))?,
     };
     if s.project.comp_contains(item, cid) {
         return Err(bad("layer.addItem", "a composition can't contain itself"));
@@ -281,7 +281,7 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         ItemKind::Footage(f) if f.kind == kition_motion_project::FootageKind::Model => {
             return super::model3d::new_model(
                 s,
-                &serde_json::json!({"comp": cid.0, "item": item.0, "time": p.get("time"), "index": p.get("index"), "position": p.get("position")}),
+                &serde_json::json!({"comp": cid.0, "source": item.0, "time": p.get("time"), "index": p.get("index"), "position": p.get("position")}),
             );
         }
         ItemKind::Footage(f) => (LayerSource::Footage { item }, (f.width, f.height), Some(f.duration)),
@@ -1564,7 +1564,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Footage to Comp",
             ["File"],
             Some("Cmd+/"),
-            "{item: id|name, time?: ticks|{seconds} (comp time the layer starts at), index? (1-based stack position; default above the selected layer), position? ([x, y] comp px; default the centre), duration?: ticks|{seconds} (for a still)}",
+            "{source: id|name, time?: ticks|{seconds} (comp time the layer starts at), index? (1-based stack position; default above the selected layer), position? ([x, y] comp px; default the centre), duration?: ticks|{seconds} (for a still)}",
             has_comp,
             add_item
         ),

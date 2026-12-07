@@ -28,7 +28,7 @@ async fn render_preferences_are_local_and_respect_host_file_policy() {
             let (other, other_params) = if must_refuse {
                 (colleague_command, colleague_params.clone())
             } else {
-                ("renderQueue.setLog", json!({"item": item, "log": "plusSettings"}))
+                ("renderQueue.setLog", json!({"id": item, "log": "plusSettings"}))
             };
             fixture.colleague(&[(other, other_params)]);
             let answer = fixture.call("run", json!({"basis": basis, "steps": [{"command": command, "params": params}]})).await;

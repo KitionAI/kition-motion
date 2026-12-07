@@ -302,7 +302,7 @@ async fn a_comp_marker_edit_needs_the_comp_markers() {
             let (_, _, basis) = f.inspect().await;
             f.colleague(&[match change {
                 "comment" => ("marker.set", json!({ "at": {"seconds": 1.0}, "comment": "theirs" })),
-                _ => ("project.rename", json!({ "item": "L0", "name": "Elsewhere" })),
+                _ => ("project.rename", json!({ "id": "L0", "name": "Elsewhere" })),
             }]);
             let step = match by {
                 "at" => json!({ "command": "marker.set", "params": { "at": {"seconds": 1.0}, "comment": "mine" } }),

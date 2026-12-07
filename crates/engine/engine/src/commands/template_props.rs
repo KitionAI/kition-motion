@@ -541,7 +541,7 @@ fn control_json(project: &Project, cid: ItemId, c: &EgControl) -> Value {
         }
         EgKind::Media { layer } => json!({
             "id": c.id, "name": c.name, "kind": "media", "controlKind": "media", "layer": layer.0,
-            "item": template_props::source_media(project, cid, c).map(|i| i.0),
+            "source": template_props::source_media(project, cid, c).map(|i| i.0),
         }),
         EgKind::Comment { text } => json!({"id": c.id, "name": c.name, "kind": "comment", "text": text}),
         EgKind::Group { children } => json!({
@@ -628,17 +628,17 @@ fn instance_json(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"layer": lid.0, "comp": src.0, "name": eg.name, "controls": out}))
 }
 
-/// Set an instance's value for a control (`value`, or `item` for Media Replacement).
+/// Set an instance's value for a control (`value`, or `source` for Media Replacement).
 fn set_override(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "templateProps.set";
     let (cid, lid, src) = instance(s, p, C)?;
     let control = control_p(s, src, p, C)?;
     let uid = master_uid(s, cid, lid, control).ok_or_else(|| bad(C, format!("no control {control} on this instance")))?;
-    if let Some(item) = p.get("item") {
+    if let Some(item) = p.get("source") {
         let item = match item {
             Value::Number(n) => ItemId(n.as_u64().unwrap_or(0)),
             Value::String(name) => s.project.find_by_name(name).map(|i| i.id).ok_or_else(|| bad(C, format!("no item `{name}`")))?,
-            _ => return Err(bad(C, "`item` is an item id or name")),
+            _ => return Err(bad(C, "`source` is an item id or name")),
         };
         if !matches!(s.project.item(item).map(|i| &i.kind), Some(ItemKind::Footage(f)) if f.has_video) {
             return Err(bad(C, "replacement media must be footage with video"));
@@ -648,7 +648,7 @@ fn set_override(s: &mut Session, p: &Value) -> Result<Value> {
             pr.value = KV::Scalar(item.0 as f64);
             Ok(())
         })?;
-        return Ok(json!({"control": control, "item": item.0}));
+        return Ok(json!({"control": control, "source": item.0}));
     }
     let mut value = p.get("value").cloned().ok_or_else(|| bad(C, "missing `value` (or `item`)"))?;
     let control_kind = s.project.comp(src).and_then(|c| c.graphics_template.as_ref()).and_then(|e| e.find(control)).and_then(|c| c.control_kind);
@@ -988,7 +988,7 @@ fn import_template(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(cid) = target
         && s.project.comp(cid).is_some()
     {
-        let r = s.execute("layer.addItem", json!({"comp": cid.0, "item": new_comp.0, "time": 0}))?;
+        let r = s.execute("layer.addItem", json!({"comp": cid.0, "source": new_comp.0, "time": 0}))?;
         layer = r["layer"].clone();
     }
     s.toast(format!("Imported template “{name}”"));
@@ -1080,7 +1080,15 @@ pub fn specs() -> Vec<CommandSpec> {
             super::always,
             import_template
         ),
-        cmd!("templateProps.set", "Set Template Property", [], None, "{layer, control: id|name, value | item (media)}", has_instance, set_override),
+        cmd!(
+            "templateProps.set",
+            "Set Template Property",
+            [],
+            None,
+            "{layer, control: id|name, value | source (media item)}",
+            has_instance,
+            set_override
+        ),
         cmd!(
             "templateProps.pushToComp",
             "Push Override Values to Source",

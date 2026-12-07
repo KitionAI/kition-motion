@@ -293,10 +293,10 @@ fn new_layers_start_at_the_current_time_when_asked() {
     let mut s = session_with_comp();
     let nested = s.execute("comp.new", json!({"name": "Nested", "open": false})).unwrap()["comp"].as_u64().unwrap();
     s.set_time(kition_motion_time::Tick::from_seconds_f64(2.0));
-    s.execute("layer.addItem", json!({"item": nested})).unwrap();
+    s.execute("layer.addItem", json!({"source": nested})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers[0].start_time, kition_motion_time::Tick::ZERO);
     s.execute("prefs.set", json!({"key": "general.createLayersAtCompStart", "value": false})).unwrap();
-    s.execute("layer.addItem", json!({"item": nested})).unwrap();
+    s.execute("layer.addItem", json!({"source": nested})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers[0].start_time.seconds().round(), 2.0);
 }
 

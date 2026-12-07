@@ -166,6 +166,37 @@ pub fn position_independent(id: &str) -> bool {
 /// object of the object model: a render queue entry (`renderQueue.*`, `render.*`: no tool id), a
 /// layer of a file being imported (`file.import`'s `layer`, a position in that file), and an
 /// `id` (a history step, a model, a template).
+/// The commands whose `id` / `ids` name project items (a render queue entry's `id` names no
+/// object of the object model).
+const PROJECT_ITEM_COMMANDS: &[&str] = &[
+    "file.applyInterpretation",
+    "file.interpretFootage",
+    "file.interpretProxy",
+    "file.reloadFootage",
+    "file.rememberInterpretation",
+    "file.replaceFootage",
+    "file.replaceWithLayeredComp",
+    "file.replaceWithPlaceholder",
+    "file.replaceWithSolid",
+    "file.revealInFinder",
+    "file.setProxy",
+    "file.setProxyNone",
+    "file.useProxy",
+    "footage.check",
+    "footage.open",
+    "footage.overlayEdit",
+    "footage.rippleInsertEdit",
+    "item.metadata",
+    "project.delete",
+    "project.duplicate",
+    "project.move",
+    "project.rename",
+    "project.select",
+    "project.setComment",
+    "project.setLabel",
+    "project.usage",
+];
+
 pub(crate) fn object_type(id: &str, name: &str) -> Option<&'static str> {
     Some(match name {
         "layer"
@@ -188,17 +219,17 @@ pub(crate) fn object_type(id: &str, name: &str) -> Option<&'static str> {
         "comp" if id == "mask.interpolationOptions" => return None,
         "layer" if matches!(id, "renderQueue.add" | "renderQueue.setRenderSettings" | "file.addProxy") => return None,
         "comp" if matches!(id, "renderQueue.setRenderSettings" | "file.importMultiple" | "file.runScript") => return None,
-        "item" if id == "footage.reloadChanged" => return None,
         "data" if id == "layer.alignVideoToData" => "Item",
         "keys[].layer" if matches!(id, "keyframe.select" | "keyframe.info") => "Layer",
-        "visible[].layer" if matches!(id, "keyframe.selectAll" | "time.nextKey" | "time.previousKey" | "time.go") => "Layer",
+        "shownProperties[].layer" if matches!(id, "keyframe.selectAll" | "time.nextKey" | "time.previousKey" | "time.go") => "Layer",
         "vertices[].layer" if matches!(id, "mask.selectVertices" | "mask.moveVertices" | "mask.deleteVertices" | "mask.convertVertex") => "Layer",
         "target.layer" if id == "prop.pickWhip" => "Layer",
         "target.comp" if id == "prop.pickWhip" => "Item",
         "center" if id == "transition.iris" => "Layer",
         "target" if !matches!(id, "track.new" | "track.setTarget" | "camera.move" | "light.spotlight") => return None,
-        "item" | "items" if id.starts_with("renderQueue.") || id.starts_with("render.") => return None,
-        "comp" | "item" | "items" | "folder" | "sourceItem" | "footage" | "precomp" => "Item",
+        "id" | "ids" if PROJECT_ITEM_COMMANDS.contains(&id) => "Item",
+        "source" if matches!(id, "layer.addItem" | "layer.newModel" | "templateProps.set") => "Item",
+        "comp" | "folder" | "sourceItem" | "footage" | "precomp" => "Item",
         "parent" if id == "project.newFolder" => "Item",
         "layer" if id == "file.import" => return None,
         "layer" | "layers" | "parent" | "matte" | "matteLayer" | "source" | "target" | "cloneSource" | "above" | "toLayer" | "referenceLayer"
@@ -227,19 +258,7 @@ fn object_params(id: &str, schema: &Value, prefix: &str, out: &mut Vec<String>) 
             && (takes_integers(node)
                 || (path == "data" && id == "layer.alignVideoToData")
                 || path == "referenceLayer"
-                || (path == "items"
-                    && matches!(
-                        id,
-                        "file.rememberInterpretation"
-                            | "file.replaceWithPlaceholder"
-                            | "file.replaceWithSolid"
-                            | "file.revealInFinder"
-                            | "project.move"
-                            | "project.delete"
-                            | "project.duplicate"
-                            | "project.select"
-                            | "project.usage"
-                    ))
+                || (path == "ids" && PROJECT_ITEM_COMMANDS.contains(&id))
                 || (path == "layers"
                     && matches!(id, "edit.paste" | "layer.mask.remove" | "layer.mask.lockOthers" | "path.rotoBezier" | "path.freeTransform"))
                 || (path == "comp" && id == "file.addProxy")
@@ -316,7 +335,7 @@ pub fn name_params(id: &str, schema: Option<&Value>, targets: Option<&str>, obje
             Some(*name) != targets
                 && *name != "cloneSource"
                 && !(id == "project.newFolder" && *name == "parent")
-                && !(id == "file.replaceWithLayeredComp" && *name == "item")
+                && !(id == "file.replaceWithLayeredComp" && *name == "id")
         })
         .map(|name| {
             // A name mark on the list itself excludes its integer members from object guards.

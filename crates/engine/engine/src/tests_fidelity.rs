@@ -38,9 +38,9 @@ fn footage_colour_profile_is_interpreted() {
         kition_motion_project::ItemKind::Footage(f) => f.color_profile,
         _ => panic!("not footage"),
     };
-    s.execute("file.interpretFootage", json!({"items": [item.0], "colorProfile": "rec2020"})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [item.0], "colorProfile": "rec2020"})).unwrap();
     assert_eq!(profile(&s), Some(ColorSpace::Rec2020));
-    s.execute("file.interpretFootage", json!({"items": [item.0], "colorProfile": "auto"})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [item.0], "colorProfile": "auto"})).unwrap();
     assert_eq!(profile(&s), None);
     assert!(s.undo());
     assert_eq!(profile(&s), Some(ColorSpace::Rec2020));
@@ -52,7 +52,7 @@ fn slip_moves_the_source_under_fixed_in_and_out() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Main", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
     let nested = s.execute("comp.new", json!({"name": "Nested", "duration": {"seconds": 4}, "open": false})).unwrap()["comp"].as_u64().unwrap();
-    s.execute("layer.addItem", json!({"item": nested})).unwrap();
+    s.execute("layer.addItem", json!({"source": nested})).unwrap();
     let id = s.active_comp().unwrap().layers[0].id.0;
     // Trim to 1 s .. 3 s of a 4 s source.
     s.execute("layer.timing", json!({"layers": [id], "inPoint": {"seconds": 1.0}, "outPoint": {"seconds": 3.0}})).unwrap();

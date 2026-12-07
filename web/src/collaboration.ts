@@ -144,7 +144,7 @@ async function heldScopes(doc: KitEngine, command: string, params: Params, agent
   if (/^(?:layer\.(?:new|addItem$|add$)|shape\.newShape$)/.test(command)) return order
 
   if (/^(?:project\.|comp\.new)/.test(command)) {
-    const named = [params.item, params.items].flat().filter(value => value != null)
+    const named = [params.id, params.ids].flat().filter(value => value != null)
     const picked = scene.items.filter(item => named.length ? named.some(value => String(value) === String(item.local) || value === item.id || value === item.name) :
       personal?.projectSelection ? personal.projectSelection.includes(item.local) : item.selected)
     if (command === 'comp.new' || command === 'project.newFolder') {
@@ -322,7 +322,7 @@ function installPanelLeases(host: HostConnection, doc: KitEngine) {
       if (target.closest('.motion-project-row')) {
         const row = target.closest<HTMLElement>('.motion-project-row')
         const item = Number(row?.dataset.testid?.replace('motion-item-', ''))
-        return Number.isFinite(item) ? ['project.rename', {item}] : null
+        return Number.isFinite(item) ? ['project.rename', {id: item}] : null
       }
       return ['prop.set', layer == null ? {} : {layer}]
     }

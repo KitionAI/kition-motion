@@ -93,8 +93,8 @@ fn master_properties_override_per_instance_push_and_revert() {
     let (mut s, card, solid, ids) = card();
     s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let main = s.active_comp_id().unwrap();
-    let a = s.execute("layer.addItem", json!({"item": card.0})).unwrap()["layer"].as_u64().unwrap();
-    let b = s.execute("layer.addItem", json!({"item": card.0})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.addItem", json!({"source": card.0})).unwrap()["layer"].as_u64().unwrap();
+    let b = s.execute("layer.addItem", json!({"source": card.0})).unwrap()["layer"].as_u64().unwrap();
     // Both instances show the controls under Template Properties.
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
     let names: Vec<&str> = inst["controls"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
@@ -186,7 +186,7 @@ fn mirrored_and_linked_properties() {
     // Instances: setting the mirror sets the master (and both links) for that instance only.
     s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let main = s.active_comp_id().unwrap();
-    let a = s.execute("layer.addItem", json!({"item": card.0})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.addItem", json!({"source": card.0})).unwrap()["layer"].as_u64().unwrap();
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
     let find = |inst: &Value, id: u64| inst["controls"].as_array().unwrap().iter().find(|c| c["control"] == id).unwrap().clone();
     assert_eq!(find(&inst, mirror)["kind"], "mirror");
@@ -313,13 +313,13 @@ fn media_replacement_swaps_footage_per_instance() {
         .unwrap();
     s.execute("comp.new", json!({"name": "Slot", "width": 16, "height": 16, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     let slot = s.active_comp_id().unwrap();
-    let fl = s.execute("layer.addItem", json!({"item": red.0})).unwrap()["layer"].as_u64().unwrap();
+    let fl = s.execute("layer.addItem", json!({"source": red.0})).unwrap()["layer"].as_u64().unwrap();
     let m = s.execute("templateProps.addMedia", json!({"layer": fl})).unwrap()["control"].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "Main", "width": 16, "height": 16, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
     let main = s.active_comp_id().unwrap();
-    let inst = s.execute("layer.addItem", json!({"item": slot.0})).unwrap()["layer"].as_u64().unwrap();
+    let inst = s.execute("layer.addItem", json!({"source": slot.0})).unwrap()["layer"].as_u64().unwrap();
     assert!(center(&s, main)[0] > 0.99);
-    s.execute("templateProps.set", json!({"layer": inst, "control": m, "item": blue.0})).unwrap();
+    s.execute("templateProps.set", json!({"layer": inst, "control": m, "source": blue.0})).unwrap();
     let px = center(&s, main);
     assert!(px[2] > 0.99 && px[0] < 0.01, "{px:?}");
     assert!(center(&s, slot)[0] > 0.99, "the source keeps its media");
@@ -344,7 +344,7 @@ fn protected_regions_keep_speed_under_time_stretch() {
     assert_eq!(crate::render::eval::protected_regions(&comp), vec![(0.0, 1.0), (3.0, 4.0)]);
     s.execute("comp.new", json!({"name": "Outer", "width": 32, "height": 32, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
     let outer = s.active_comp_id().unwrap();
-    let l = s.execute("layer.addItem", json!({"item": inner.0})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.addItem", json!({"source": inner.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [l]})).unwrap();
     s.execute("layer.timeStretch", json!({"percent": 200})).unwrap();
     let st = |s: &Session, t: f64| {

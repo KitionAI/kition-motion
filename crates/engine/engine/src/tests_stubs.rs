@@ -312,7 +312,7 @@ fn pre_render_imports_and_replaces() {
     s.execute("layer.newSolid", json!({"color": "#00ff00"})).unwrap();
     s.execute("comp.new", json!({"name": "Outer", "width": 400, "height": 300, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     let outer = s.active_comp_id().unwrap();
-    s.execute("layer.addItem", json!({"item": inner.0})).unwrap();
+    s.execute("layer.addItem", json!({"source": inner.0})).unwrap();
     s.open_comp(inner);
     let r = s.execute("render.preRender", json!({"output": "/tmp/pre/inner.mov"})).unwrap();
     assert_eq!(r["postRenderAction"], "Import & Replace Usage");
@@ -335,7 +335,7 @@ fn post_render_actions_import_and_set_proxy() {
     let items_before = s.project.items.len();
     // Import: the rendered file becomes a footage item.
     let a = s.execute("renderQueue.add", json!({"output": "/tmp/post/a.mov"})).unwrap();
-    s.execute("renderQueue.setOutputModule", json!({"item": a["item"], "postRenderAction": "import"})).unwrap();
+    s.execute("renderQueue.setOutputModule", json!({"id": a["item"], "postRenderAction": "import"})).unwrap();
     assert_eq!(s.project.render_queue[0].post_render, PostRenderAction::Import);
     s.execute("renderQueue.render", json!({})).unwrap();
     assert_eq!(s.project.items.len(), items_before + 1);
@@ -344,17 +344,17 @@ fn post_render_actions_import_and_set_proxy() {
     ));
     // Set Proxy: the comp gets the render as its proxy.
     let b = s.execute("renderQueue.add", json!({"output": "/tmp/post/b.mov"})).unwrap();
-    s.execute("renderQueue.setOutputModule", json!({"item": b["item"], "postRenderAction": "Set Proxy"})).unwrap();
+    s.execute("renderQueue.setOutputModule", json!({"id": b["item"], "postRenderAction": "Set Proxy"})).unwrap();
     s.execute("renderQueue.render", json!({})).unwrap();
     let px = s.project.item(cid).unwrap().proxy.clone().expect("proxy set");
     assert_eq!(std::path::Path::new(&px.footage.path), std::path::absolute("/tmp/post/b.mov").unwrap());
     // None: nothing happens.
     let n = s.project.items.len();
     let c = s.execute("renderQueue.add", json!({"output": "/tmp/post/c.mov"})).unwrap();
-    s.execute("renderQueue.setOutputModule", json!({"item": c["item"], "postRenderAction": "none"})).unwrap();
+    s.execute("renderQueue.setOutputModule", json!({"id": c["item"], "postRenderAction": "none"})).unwrap();
     s.execute("renderQueue.render", json!({})).unwrap();
     assert_eq!(s.project.items.len(), n);
-    assert!(s.execute("renderQueue.setOutputModule", json!({"item": c["item"], "postRenderAction": "explode"})).is_err());
+    assert!(s.execute("renderQueue.setOutputModule", json!({"id": c["item"], "postRenderAction": "explode"})).is_err());
 }
 
 #[test]
@@ -373,19 +373,18 @@ fn templates_save_apply_default_and_persist() {
     let r = s
         .execute(
             "renderQueue.setRenderSettings",
-            json!({"item": a["item"], "fieldRender": "upper", "pulldown": "WSSWW", "colorDepth": 16, "effects": "allOff", "solo": "allOff", "guideLayers": "current", "frameBlending": "offForAll", "motionBlur": "onForChecked", "duration": {"seconds": 0.5}, "storageOverflow": false}),
+            json!({"id": a["item"], "fieldRender": "upper", "pulldown": "WSSWW", "colorDepth": 16, "effects": "allOff", "solo": "allOff", "guideLayers": "current", "frameBlending": "offForAll", "motionBlur": "onForChecked", "duration": {"seconds": 0.5}, "storageOverflow": false}),
         )
         .unwrap();
     assert_eq!(r["renderSettingsSummary"], "Custom");
     assert_eq!(r["settings"]["fieldRender"], "upperFirst");
     s.execute(
         "renderQueue.setOutputModule",
-        json!({"item": a["item"], "format": "png", "channels": "rgba", "color": "premultiplied", "crop": {"top": 2, "bottom": 2}, "resize": {"width": 320, "height": 200, "lockAspect": false, "quality": "low"}}),
+        json!({"id": a["item"], "format": "png", "channels": "rgba", "color": "premultiplied", "crop": {"top": 2, "bottom": 2}, "resize": {"width": 320, "height": 200, "lockAspect": false, "quality": "low"}}),
     )
     .unwrap();
-    s.execute("renderQueue.saveTemplate", json!({"kind": "renderSettings", "name": "Interlaced 16", "item": a["item"]})).unwrap();
-    s.execute("renderQueue.saveTemplate", json!({"kind": "outputModule", "name": "Small PNG", "item": a["item"], "params": {"quality": 50}}))
-        .unwrap();
+    s.execute("renderQueue.saveTemplate", json!({"kind": "renderSettings", "name": "Interlaced 16", "id": a["item"]})).unwrap();
+    s.execute("renderQueue.saveTemplate", json!({"kind": "outputModule", "name": "Small PNG", "id": a["item"], "params": {"quality": 50}})).unwrap();
     s.execute("renderQueue.setTemplateDefault", json!({"kind": "renderSettings", "slot": "movie", "name": "Interlaced 16"})).unwrap();
     s.execute("renderQueue.setTemplateDefault", json!({"kind": "outputModule", "slot": "movie", "name": "Small PNG"})).unwrap();
     assert!(s.execute("renderQueue.setTemplateDefault", json!({"kind": "outputModule", "slot": "movie", "name": "Nope"})).is_err());
@@ -398,7 +397,7 @@ fn templates_save_apply_default_and_persist() {
     assert_eq!((b["width"].as_u64(), b["height"].as_u64()), (Some(320), Some(200)));
     // Apply built-ins to an item; the output path keeps its name with the new extension.
     let r =
-        s.execute("renderQueue.applyTemplate", json!({"item": a["item"], "renderSettings": "DV Settings", "outputModule": "High Quality"})).unwrap();
+        s.execute("renderQueue.applyTemplate", json!({"id": a["item"], "renderSettings": "DV Settings", "outputModule": "High Quality"})).unwrap();
     assert_eq!(r["renderSettingsSummary"], "DV Settings");
     assert_eq!(r["outputModuleSummary"], "High Quality");
     assert!(r["outputPath"].as_str().unwrap().ends_with("a.mov"), "{r}");
@@ -434,7 +433,7 @@ fn log_notify_and_overflow_settings() {
     let a = s.execute("renderQueue.add", json!({"output": "/tmp/n/a.mp4", "log": "plusPerFrameInfo"})).unwrap();
     assert_eq!(a["logLabel"], "Plus Per Frame Info");
     assert_eq!(std::path::Path::new(a["logPath"].as_str().unwrap()), std::path::absolute("/tmp/n/a_RenderLog.txt").unwrap());
-    s.execute("renderQueue.setLog", json!({"item": a["item"], "log": "plusSettings"})).unwrap();
+    s.execute("renderQueue.setLog", json!({"id": a["item"], "log": "plusSettings"})).unwrap();
     assert_eq!(s.project.render_queue[0].log, kition_motion_project::render_queue::RenderLog::PlusSettings);
     s.execute("renderQueue.setOverflowFolders", json!({"folders": ["/tmp/o1", " ", "/tmp/o2"]})).unwrap();
     assert_eq!(s.project.render_prefs.overflow_folders, ["/tmp/o1", "/tmp/o2"]);

@@ -712,7 +712,7 @@ fn consolidate_duplicate_footage() {
         }
     }
     s.project = std::sync::Arc::new(p);
-    s.execute("layer.addItem", json!({"item": b})).unwrap();
+    s.execute("layer.addItem", json!({"source": b})).unwrap();
     assert_eq!(s.execute("file.consolidateFootage", json!({})).unwrap()["removed"], 1);
     let c = s.active_comp().unwrap();
     assert_eq!(c.layers[0].source.item().unwrap().0, a);

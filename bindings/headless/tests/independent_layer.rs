@@ -89,7 +89,7 @@ fn shared_solid() -> (Vec<u8>, u64, u64, u64) {
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
     let item = source_item(&doc.save(None).unwrap(), layer);
-    let other = doc.execute("layer.addItem", json!({"item":item})).unwrap()["layer"].as_u64().unwrap();
+    let other = doc.execute("layer.addItem", json!({"source":item})).unwrap()["layer"].as_u64().unwrap();
     (doc.save(None).unwrap(), layer, other, item)
 }
 
@@ -126,7 +126,7 @@ async fn shared_solid_settings_copy_source_data_without_copying_comments() {
         f.colleague(&[if relevant {
             ("layer.settings", json!({"layer":other,"width":640}))
         } else {
-            ("project.setComment", json!({"items":[item],"comment":"Colleague source comment"}))
+            ("project.setComment", json!({"ids":[item],"comment":"Colleague source comment"}))
         }]);
         let answer = f
             .call("run", json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":"#445566","affectAll":false}}]}))
@@ -153,7 +153,7 @@ async fn shared_solid_settings_hold_layer_membership() {
         };
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[if remove { ("edit.delete", json!({"layers":[other]})) } else { ("layer.addItem", json!({"item":item})) }]);
+        f.colleague(&[if remove { ("edit.delete", json!({"layers":[other]})) } else { ("layer.addItem", json!({"source":item})) }]);
         let refused = f
             .refused(
                 "run",
@@ -170,7 +170,7 @@ fn other_comp_source_user(shared: bool) -> (Vec<u8>, u64, u64, u64, Option<u64>)
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
     let item = source_item(&doc.save(None).unwrap(), layer);
     let other_comp = doc.execute("comp.new", json!({"name":"Other","open":false})).unwrap()["comp"].as_u64().unwrap();
-    let other = shared.then(|| doc.execute("layer.addItem", json!({"comp":other_comp,"item":item})).unwrap()["layer"].as_u64().unwrap());
+    let other = shared.then(|| doc.execute("layer.addItem", json!({"comp":other_comp,"source":item})).unwrap()["layer"].as_u64().unwrap());
     (doc.save(None).unwrap(), layer, item, other_comp, other)
 }
 
@@ -179,7 +179,7 @@ async fn source_user_added_in_another_comp() {
     let (bytes, layer, item, other_comp, _) = other_comp_source_user(false);
     let f = Fixture::from_bytes(&bytes, Default::default());
     let (_, _, basis) = f.inspect().await;
-    f.colleague(&[("layer.addItem", json!({"comp":other_comp,"item":item}))]);
+    f.colleague(&[("layer.addItem", json!({"comp":other_comp,"source":item}))]);
     let refused = f
         .refused("run", json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":"#445566","affectAll":false}}]}))
         .await;
@@ -207,7 +207,7 @@ fn source_span(out: f64) -> (Vec<u8>, u64, u64) {
         .unwrap()["item"]
         .as_u64()
         .unwrap();
-    let layer = doc.execute("layer.addItem", json!({"item":item})).unwrap()["layer"].as_u64().unwrap();
+    let layer = doc.execute("layer.addItem", json!({"source":item})).unwrap()["layer"].as_u64().unwrap();
     doc.execute("layer.timing", json!({"layers":[layer],"outPoint":{"seconds": out}})).unwrap();
     (doc.save(None).unwrap(), layer, item)
 }
@@ -219,9 +219,9 @@ async fn slip_source_span_holds_duration_without_unrelated_values() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
-            0 => ("file.replaceWithPlaceholder", json!({"item":item,"duration":{"seconds": 3}})),
+            0 => ("file.replaceWithPlaceholder", json!({"id":item,"duration":{"seconds": 3}})),
             1 => opacity(layer, 23.0),
-            _ => ("project.setComment", json!({"items":[item],"comment":"Unrelated source comment"})),
+            _ => ("project.setComment", json!({"ids":[item],"comment":"Unrelated source comment"})),
         }]);
         let answer =
             f.call("run", json!({"basis":basis,"steps":[{"command":"layer.slip","params":{"layers":[layer],"delta":{"seconds": -4}}}]})).await;
@@ -244,9 +244,9 @@ async fn remap_source_endpoint_holds_duration_without_unrelated_values() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
-            0 => ("file.replaceWithPlaceholder", json!({"item":item,"duration":{"seconds": 3}})),
+            0 => ("file.replaceWithPlaceholder", json!({"id":item,"duration":{"seconds": 3}})),
             1 => opacity(layer, 23.0),
-            _ => ("project.setComment", json!({"items":[item],"comment":"Unrelated source comment"})),
+            _ => ("project.setComment", json!({"ids":[item],"comment":"Unrelated source comment"})),
         }]);
         let answer =
             f.call("run", json!({"basis":basis,"steps":[{"command":"layer.enableTimeRemap","params":{"layers":[layer],"value":true}}]})).await;

@@ -130,7 +130,7 @@ fn switches_affect_nested_comps_passes_quality_down() {
     s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [131, 131]})).unwrap();
     let outer =
         s.execute("comp.new", json!({"name": "Outer", "width": 40, "height": 40, "duration": {"seconds": 1}})).unwrap()["comp"].as_u64().unwrap();
-    let pre = s.execute("layer.addItem", json!({"item": inner})).unwrap()["layer"].as_u64().unwrap();
+    let pre = s.execute("layer.addItem", json!({"source": inner})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.quality", json!({"layers": [pre], "quality": "draft"})).unwrap();
     let draw = |s: &Session| s.render(ItemId(outer), Tick::ZERO, RenderOpts::default());
     let on = draw(&s);
@@ -150,7 +150,7 @@ fn related_comps_share_the_current_time() {
     let mut s = Session::default();
     let inner = s.execute("comp.new", json!({"name": "Inner", "duration": {"seconds": 10}, "frameRate": 10})).unwrap()["comp"].as_u64().unwrap();
     let outer = s.execute("comp.new", json!({"name": "Outer", "duration": {"seconds": 10}, "frameRate": 10})).unwrap()["comp"].as_u64().unwrap();
-    let l = s.execute("layer.addItem", json!({"item": inner})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.addItem", json!({"source": inner})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setTiming", json!({"layer": l, "startTime": 2.0})).ok();
     s.edit("t", None, |p, _| {
         p.comp_mut(ItemId(outer)).unwrap().layer_mut(LayerId(l)).unwrap().start_time = Tick::from_seconds_f64(2.0);

@@ -1071,6 +1071,10 @@
    "description": "id|name",
    "type": "integer"
   },
+  "source": {
+   "description": "id|name of the replacement media item",
+   "type": "integer"
+  },
   "value": {
    "description": "media; one of several alternative parameters",
    "type": "string"
@@ -1304,7 +1308,7 @@
   }
  },
  "footage.open": {
-  "item": {
+  "id": {
    "description": "id|name",
    "type": "integer"
   }
@@ -1465,7 +1469,7 @@
   }
  },
  "item.metadata": {
-  "item": {
+  "id": {
    "description": "id|name",
    "type": "integer"
   }
@@ -1779,7 +1783,7 @@
   }
  },
  "layer.addItem": {
-  "item": {
+  "source": {
    "description": "id|name",
    "type": "integer"
   },
@@ -2484,7 +2488,7 @@
   }
  },
  "layer.newModel": {
-  "item": {
+  "source": {
    "description": "id or name of a 3D model footage item",
    "type": "integer"
   },
@@ -4404,7 +4408,7 @@
   }
  },
  "project.rename": {
-  "item": {
+  "id": {
    "description": "id|name (default: selected); default: selected",
    "type": "integer"
   }

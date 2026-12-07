@@ -53,7 +53,7 @@ fn font_and_scale_controls_override_per_instance() {
 
     // An instance: change the text, then the font and the scale.
     s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
-    let inst = s.execute("layer.addItem", json!({"item": title.0})).unwrap()["layer"].as_u64().unwrap();
+    let inst = s.execute("layer.addItem", json!({"source": title.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [inst]})).unwrap();
     s.execute("templateProps.set", json!({"layer": inst, "control": t, "value": "Bye"})).unwrap();
     s.execute("templateProps.set", json!({"layer": inst, "control": f, "value": {"fontFamily": "Serif Test", "fontSize": 40}})).unwrap();

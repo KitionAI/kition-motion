@@ -416,7 +416,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
     if command.starts_with("renderQueue.") && command != "renderQueue.list" {
         let queue = &session.project.render_queue;
         let index = params
-            .get("item")
+            .get("id")
             .and_then(Value::as_u64)
             .and_then(|id| queue.iter().position(|item| item.id == id))
             .or_else(|| params.get("index").and_then(Value::as_u64).and_then(|index| usize::try_from(index).ok()?.checked_sub(1)))

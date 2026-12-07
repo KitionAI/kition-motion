@@ -107,10 +107,10 @@ fn set_at(l: &mut Layer, path: &str, t: Tick, v: KV) -> bool {
     }
 }
 
-/// New 3D model layer from a model footage item (`item`) or a file (`path`, imported first).
+/// New 3D model layer from a model footage item (`source`) or a file (`path`, imported first).
 pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let item = match (p.get("item"), str_p(p, "path")) {
+    let item = match (p.get("source"), str_p(p, "path")) {
         (Some(Value::Number(n)), _) => ItemId(n.as_u64().unwrap_or(0)),
         (Some(Value::String(name)), _) => {
             s.project.find_by_name(name).map(|i| i.id).ok_or_else(|| bad("layer.newModel", format!("no item `{name}`")))?
@@ -121,7 +121,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
             let err = r.get("errors").and_then(|e| e.get(0)).and_then(Value::as_str).unwrap_or("import failed").to_string();
             ItemId(id.ok_or_else(|| bad("layer.newModel", err))?)
         }
-        _ => *s.state.project_selection.first().ok_or_else(|| bad("layer.newModel", "missing `item` or `path`"))?,
+        _ => *s.state.project_selection.first().ok_or_else(|| bad("layer.newModel", "missing `source` or `path`"))?,
     };
     let it = s.project.item(item).ok_or_else(|| bad("layer.newModel", "no such item"))?.clone();
     let ItemKind::Footage(f) = &it.kind else { return Err(bad("layer.newModel", format!("`{}` is not a 3D model", it.name))) };
@@ -415,7 +415,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "3D Model Layer",
             [],
             None,
-            "{item?: id or name of a 3D model footage item, path?: file (a .gltf, .glb or .obj file to import), name?, time?: ticks|{seconds} (comp time), index? (1-based stack position), position? ([x, y] comp px)}; switches a Classic 3D comp to Advanced 3D",
+            "{source?: id or name of a 3D model footage item, path?: file (a .gltf, .glb or .obj file to import), name?, time?: ticks|{seconds} (comp time), index? (1-based stack position), position? ([x, y] comp px)}; switches a Classic 3D comp to Advanced 3D",
             has_comp,
             new_model
         ),

@@ -74,7 +74,7 @@ fn import_gltf_and_add_model_layer() {
     let item = r["items"][0].as_u64().unwrap();
     assert_eq!(s.project.item(ItemId(item)).unwrap().type_name(), "3D Model");
     // Adding the item to the comp makes a model layer (3D, fitted, with the clip popup).
-    let id = s.execute("layer.addItem", json!({"item": item})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     let l = layer(&s, id);
     assert_eq!(l.source, LayerSource::Model { item: ItemId(item) });
     assert!(l.switches.three_d);
@@ -190,7 +190,7 @@ fn material_commands_and_serde() {
     // The project (model and primitive sources, environment flag) round-trips through JSON.
     let r = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap();
     let item = r["items"][0].as_u64().unwrap();
-    let m = s.execute("layer.addItem", json!({"item": item})).unwrap()["layer"].as_u64().unwrap();
+    let m = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     assert_eq!(s.execute("material.revealSource", json!({"layer": m})).unwrap()["item"], item);
     let json = s.project.to_json();
     let back = Project::from_json(&json).unwrap();
@@ -210,14 +210,14 @@ fn adding_models_switches_classic_comps_to_advanced_3d() {
     let item = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap()["items"][0].as_u64().unwrap();
     assert_eq!(s.active_comp().unwrap().renderer, Renderer::Classic3D);
     toasts(&mut s);
-    let r = s.execute("layer.addItem", json!({"item": item})).unwrap();
+    let r = s.execute("layer.addItem", json!({"source": item})).unwrap();
     assert_eq!(r["advanced3d"], true);
     assert_eq!(s.active_comp().unwrap().renderer, Renderer::Advanced3D);
     // As with Composition Settings: the text layer gets Geometry Options.
     assert!(layer(&s, text).props.sub("geometryOptions").is_some());
     assert!(toasts(&mut s).iter().any(|m| m.contains("Advanced 3D")));
     // A second model leaves the comp (and the user) alone.
-    s.execute("layer.addItem", json!({"item": item})).unwrap();
+    s.execute("layer.addItem", json!({"source": item})).unwrap();
     assert!(toasts(&mut s).is_empty());
     s.undo();
     s.undo();

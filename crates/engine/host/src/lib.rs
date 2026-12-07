@@ -210,7 +210,7 @@ mod tests {
         assert_eq!(r["errors"], json!([]), "{r}");
         let items: Vec<u64> = r["items"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
         assert_eq!(items.len(), 3);
-        let cube = s.execute("layer.addItem", json!({"item": items[0]})).unwrap()["layer"].as_u64().unwrap();
+        let cube = s.execute("layer.addItem", json!({"source": items[0]})).unwrap()["layer"].as_u64().unwrap();
         s.execute("prop.set", json!({"layer": cube, "path": "transform/rotationY", "value": 30})).unwrap();
         s.execute("prop.set", json!({"layer": cube, "path": "transform/rotationX", "value": 20})).unwrap();
         let cid = s.active_comp_id().unwrap();
@@ -224,7 +224,7 @@ mod tests {
         for _ in 0..3 {
             s.execute("edit.undo", json!({})).unwrap();
         }
-        s.execute("layer.addItem", json!({"item": items[1]})).unwrap();
+        s.execute("layer.addItem", json!({"source": items[1]})).unwrap();
         let img = s.render(cid, s.time(), opts);
         assert!(img.data.iter().filter(|p| p[3] > 0.99).count() > 1000);
         // Classic 3D doesn't draw models.
@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(r["errors"].as_array().unwrap().len(), 1, "{r}");
         let csv = r["items"][0].as_u64().unwrap();
         assert_eq!(s.project.item(kition_motion_engine::project::ItemId(csv)).unwrap().type_name(), "Data");
-        assert!(s.execute("layer.addItem", json!({"item": csv})).is_err(), "data files are not layers");
+        assert!(s.execute("layer.addItem", json!({"source": csv})).is_err(), "data files are not layers");
         let a = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
         s.execute(
             "prop.setExpression",
@@ -545,10 +545,10 @@ mod tests {
         s.execute("layer.newSolid", json!({"color": "#0000ff"})).unwrap();
         s.execute("comp.saveFrameAs", json!({"path": p("blue.png")})).unwrap();
         let foot = s.execute("file.import", json!({"path": [p("red.png")]})).unwrap()["items"][0].as_u64().unwrap();
-        s.execute("file.setProxy", json!({"item": foot, "path": p("blue.png")})).unwrap();
+        s.execute("file.setProxy", json!({"ids": [foot], "path": p("blue.png")})).unwrap();
         s.execute("comp.new", json!({"name": "Out", "width": 16, "height": 16, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
         let out = s.active_comp_id().unwrap();
-        s.execute("layer.addItem", json!({"item": foot})).unwrap();
+        s.execute("layer.addItem", json!({"source": foot})).unwrap();
         // Export one frame with each Proxy Use.
         for (name, using) in [("all", "use_all_[#].png"), ("none", "use_none_[#].png")] {
             s.execute(
@@ -562,7 +562,7 @@ mod tests {
         let centre = |s: &mut kition_motion_engine::Session, path: &str| {
             let id = s.execute("file.import", json!({"path": [path]})).unwrap()["items"][0].as_u64().unwrap();
             s.execute("comp.new", json!({"name": "Probe", "width": 16, "height": 16, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
-            s.execute("layer.addItem", json!({"item": id})).unwrap();
+            s.execute("layer.addItem", json!({"source": id})).unwrap();
             let c = s.active_comp_id().unwrap();
             s.render(c, Default::default(), Default::default()).get(8, 8)
         };

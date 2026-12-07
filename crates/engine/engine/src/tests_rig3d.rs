@@ -319,7 +319,7 @@ fn environment_background_draws_the_sky_through_the_camera() {
     let top = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 200, "height": 50})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": top, "path": "transform/position", "value": [100, 25]})).unwrap();
     s.execute("comp.open", json!({"comp": scene})).unwrap();
-    let src = s.execute("layer.addItem", json!({"item": sky})).unwrap()["layer"].as_u64().unwrap();
+    let src = s.execute("layer.addItem", json!({"source": sky})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.environment", json!({"layers": [src], "on": true})).unwrap();
     // No environment light yet.
     assert!(s.execute("light.environmentBackground", json!({})).is_err());

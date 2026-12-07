@@ -532,7 +532,7 @@ try {
   // A sound placed at the start plays with the preview: the engine mixes it and the page schedules it.
   await putFile('tone.wav', toneWav(2))
   const tone = (await query('file.import', { path: ['tone.wav'] })).items?.[0]
-  await page.evaluate(async (item) => window.devHost.connection().ai.run([{ command: 'layer.addItem', params: { item, time: 0 } }], false), tone)
+  await page.evaluate(async (item) => window.devHost.connection().ai.run([{ command: 'layer.addItem', params: { source: item, time: 0 } }], false), tone)
   await kit.getByTestId('motion-workspace').evaluate((element) => element.removeAttribute('data-audio'))
   await kit.getByTestId('motion-play').click()
   await until(async () => Number(await kit.getByTestId('motion-workspace').getAttribute('data-audio')) >= 1, 60)

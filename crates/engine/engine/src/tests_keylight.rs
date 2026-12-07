@@ -67,7 +67,7 @@ fn keyed() -> (Session, ItemId) {
     let item = s.execute("file.import", json!({"path": ["/plates/greenscreen.png"]})).unwrap()["items"][0].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "Key", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
-    s.execute("layer.addItem", json!({"item": item})).unwrap();
+    s.execute("layer.addItem", json!({"source": item})).unwrap();
     // The target-app name finds it; MCP's add_effect / list_effects go through the same lookup.
     let r = s.execute_checked("effect.apply", json!({"effect": "Keylight (1.2)"})).unwrap();
     assert_eq!(r["effect"], "ec.keying.keylight");

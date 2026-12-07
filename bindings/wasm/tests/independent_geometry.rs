@@ -1486,7 +1486,7 @@ fn geometry_auto_trace_requires_nested_render_source() {
         session.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":"#ff0000"})).unwrap()["layer"].as_u64().unwrap();
     let solid = session.project.comp(ItemId(nested)).unwrap().layer(LayerId(child)).unwrap().source.item().unwrap().0;
     let comp = session.execute("comp.new", json!({"name":"Main","width":32,"height":32,"duration":{"seconds":2}})).unwrap()["comp"].as_u64().unwrap();
-    let layer = session.execute("layer.addItem", json!({"item":nested})).unwrap()["layer"].as_u64().unwrap();
+    let layer = session.execute("layer.addItem", json!({"source":nested})).unwrap()["layer"].as_u64().unwrap();
     let mut doc =
         kition_motion_kit::MotionDocument::open("Render premises.kmotion", &kdm_model::file::encode_project(&session.project).unwrap()).unwrap();
     let params = json!({"layer":layer,"channel":"red","blur":0,"minimumArea":0});

@@ -52,11 +52,19 @@ fn selected_footage(s: &Session) -> Vec<ItemId> {
     v
 }
 
+/// The footage a command acts on: `ids`, else the selected footage.
 fn items_p(s: &Session, p: &Value) -> Vec<ItemId> {
-    match p.get("items").or(p.get("item")) {
+    match p.get("ids") {
         Some(Value::Array(a)) => a.iter().filter_map(Value::as_u64).map(ItemId).collect(),
-        Some(Value::Number(n)) => n.as_u64().map(ItemId).into_iter().collect(),
         _ => selected_footage(s),
+    }
+}
+
+/// The one footage item a command acts on: `id`, else the first selected footage.
+fn item_p(s: &Session, p: &Value) -> Option<ItemId> {
+    match p.get("id") {
+        Some(v) => v.as_u64().map(ItemId),
+        None => selected_footage(s).first().copied(),
     }
 }
 
@@ -227,7 +235,7 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
             // Added bottom first, so the first selected ends up on top.
             let mut layers = vec![];
             for item in g.iter().rev() {
-                layers.push(s.execute("layer.addItem", json!({"comp": cid.0, "item": item.0, "duration": still.0}))?["layer"].clone());
+                layers.push(s.execute("layer.addItem", json!({"comp": cid.0, "source": item.0, "duration": still.0}))?["layer"].clone());
             }
             layers.reverse();
             if let Some(q) = &sequence
@@ -821,7 +829,7 @@ fn interpret(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn remember_interpretation(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = *items_p(s, p).first().ok_or_else(|| bad("file.rememberInterpretation", "select footage"))?;
+    let item = item_p(s, p).ok_or_else(|| bad("file.rememberInterpretation", "select footage"))?;
     if let Some(ItemKind::Footage(f)) = s.project.item(item).map(|x| &x.kind) {
         s.state.interpretation = Some(f.clone());
     }
@@ -858,7 +866,7 @@ fn apply_interpretation(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn replace_footage(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("file.replaceFootage", "missing `path`"))?.to_string();
-    let item = *items_p(s, p).first().ok_or_else(|| bad("file.replaceFootage", "select footage"))?;
+    let item = item_p(s, p).ok_or_else(|| bad("file.replaceFootage", "select footage"))?;
     let importer = s.importer.clone().ok_or_else(|| EngineError::Other("media import is not available in this build".into()))?;
     // A numbered still brings its image sequence, as on import (`sequence: false` for one frame).
     let opts = SequenceOptions::from_params(p);
@@ -890,7 +898,7 @@ fn retarget_layers(proj: &mut Project, item: ItemId, src: impl Fn(&LayerSource) 
 }
 
 fn replace_with_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = *items_p(s, p).first().ok_or_else(|| bad("file.replaceWithPlaceholder", "select footage"))?;
+    let item = item_p(s, p).ok_or_else(|| bad("file.replaceWithPlaceholder", "select footage"))?;
     let base = match s.project.item(item).map(|x| &x.kind) {
         Some(ItemKind::Footage(f)) => {
             json!({"width": f.width, "height": f.height, "frameRate": f.frame_rate.as_f64(), "duration": f.duration.0})
@@ -914,7 +922,7 @@ fn replace_with_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn replace_with_solid(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = *items_p(s, p).first().ok_or_else(|| bad("file.replaceWithSolid", "select footage"))?;
+    let item = item_p(s, p).ok_or_else(|| bad("file.replaceWithSolid", "select footage"))?;
     let mut so = solid_from(p, s);
     if let Some((w, h)) = s.project.item(item).and_then(|x| x.dimensions()) {
         if p.get("width").is_none() {
@@ -940,7 +948,7 @@ fn reload(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn reveal_in_finder(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = *items_p(s, p).first().ok_or_else(|| bad("file.revealInFinder", "select footage"))?;
+    let item = item_p(s, p).ok_or_else(|| bad("file.revealInFinder", "select footage"))?;
     let path = match s.project.item(item).map(|x| &x.kind) {
         Some(ItemKind::Footage(f)) if !f.path.is_empty() => f.path.clone(),
         _ => return Err(bad("file.revealInFinder", "the item is not a file")),
@@ -1006,7 +1014,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Check Footage",
             [],
             None,
-            "{items?: [id], wait?} — look for every footage file (in the background unless `wait`) and flag missing items",
+            "{ids?: [id], wait?} — look for every footage file (in the background unless `wait`) and flag missing items",
             has_items,
             crate::footage_check::command
         ),
@@ -1042,7 +1050,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Main...",
             ["File", "Interpret Footage"],
             Some("Cmd+Alt+G"),
-            "{items?, frameRate?: fps|\"file\", alphaChannel?: straight|premultiplied|ignore|guess, guessAlpha?, matteColor?, invertAlpha?, loop?, pixelAspect?, fields?: off|upperFirst|lowerFirst, colorProfile?: srgb|rec709|rec2020|p3|auto, linearLight?, preserveRgb? (the file's values unconverted), overrideStart?: bool (false: Use Source File Timecode), startTimecode?: timecode|frame (Override Start)}",
+            "{ids?: [id] (default: selected footage), frameRate?: fps|\"file\", alphaChannel?: straight|premultiplied|ignore|guess, guessAlpha?, matteColor?, invertAlpha?, loop?, pixelAspect?, fields?: off|upperFirst|lowerFirst, colorProfile?: srgb|rec709|rec2020|p3|auto, linearLight?, preserveRgb? (the file's values unconverted), overrideStart?: bool (false: Use Source File Timecode), startTimecode?: timecode|frame (Override Start)}",
             has_footage_selection,
             interpret
         ),
@@ -1051,7 +1059,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Remember Interpretation",
             ["File", "Interpret Footage"],
             None,
-            "{item?}",
+            "{id?}",
             has_footage_selection,
             remember_interpretation
         ),
@@ -1060,7 +1068,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Interpretation",
             ["File", "Interpret Footage"],
             Some("Cmd+Alt+V"),
-            "{items?}",
+            "{ids?: [id] (default: selected footage)}",
             has_interpretation,
             apply_interpretation
         ),
@@ -1069,7 +1077,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["File", "Replace Footage"],
             Some("Cmd+H"),
-            "{path, item?, sequence?: bool (default true: a numbered still brings its image sequence), alphabetical?: bool}",
+            "{path, id?, sequence?: bool (default true: a numbered still brings its image sequence), alphabetical?: bool}",
             has_footage_selection,
             replace_footage
         ),
@@ -1078,7 +1086,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Placeholder...",
             ["File", "Replace Footage"],
             None,
-            "{item?, width?, height?, frameRate?, duration?: ticks|{seconds}}",
+            "{id?, width?, height?, frameRate?, duration?: ticks|{seconds}}",
             has_footage_selection,
             replace_with_placeholder
         ),
@@ -1087,11 +1095,19 @@ pub fn specs() -> Vec<CommandSpec> {
             "Solid...",
             ["File", "Replace Footage"],
             None,
-            "{item?, color?, width?, height?}",
+            "{id?, color?, width?, height?}",
             has_footage_selection,
             replace_with_solid
         ),
-        cmd!("file.reloadFootage", "Reload Footage", ["File"], Some("Cmd+Alt+L"), "{items?}", has_footage_selection, reload),
-        cmd!("file.revealInFinder", "Reveal in Finder", ["File"], None, "{item?}", has_footage_selection, reveal_in_finder),
+        cmd!(
+            "file.reloadFootage",
+            "Reload Footage",
+            ["File"],
+            Some("Cmd+Alt+L"),
+            "{ids?: [id] (default: selected footage)}",
+            has_footage_selection,
+            reload
+        ),
+        cmd!("file.revealInFinder", "Reveal in Finder", ["File"], None, "{id?}", has_footage_selection, reveal_in_finder),
     ]
 }

@@ -369,7 +369,7 @@ pub fn description(id: &str) -> &'static str {
         "templateProps.revert" => {
             "Removes a precomp instance's overrides so its Template Properties follow the source comp again: `control` one, or all overridden ones by default, on `layer`. Clears their keys and expressions."
         }
-        "templateProps.set" => "Set an instance's value for a control (`value`, or `item` for Media Replacement).",
+        "templateProps.set" => "Set an instance's value for a control (`value`, or `source`, an item id or name, for Media Replacement).",
         "templateProps.setName" => "Sets the name the Graphics Templates panel and templates use for `comp`. Returns {comp, name}.",
         "templateProps.setPrimary" => {
             "Makes `comp` the primary composition whose Graphics Templates controls the panel and templateProps.* commands edit by default. Changes no content."
@@ -405,7 +405,7 @@ pub fn description(id: &str) -> &'static str {
             "Lists the face tracking models: id, name, whether each is installed, its size and which one is selected. Read before face.model.select."
         }
         "file.applyInterpretation" => {
-            "Applies the remembered footage interpretation (alpha, frame rate, fields, colour; remembered with Remember Interpretation) to `items` (default the selected footage). Fails if none is remembered."
+            "Applies the remembered footage interpretation (alpha, frame rate, fields, colour; remembered with Remember Interpretation) to `ids` (default the selected footage). Fails if none is remembered."
         }
         "file.autoSave" => {
             "Saves an auto-save copy of the project now, to the auto-save folder; the open project's own file is not overwritten. Returns {path}."
@@ -472,7 +472,7 @@ pub fn description(id: &str) -> &'static str {
             "Copies the script panel script at `path` (.jsx or .js) into the Script Panels folder so it appears in the Window menu; it does not run it."
         }
         "file.interpretFootage" => {
-            "Sets how footage `items` (default selected) is read: `frameRate`, `alpha` (straight, premultiplied, ignore, guess), `invertAlpha`, `loop`, `pixelAspect`, `fields`, `colorProfile`, `linearLight`, start timecode. Layers using it change accordingly."
+            "Sets how footage `ids` (default selected) is read: `frameRate`, `alpha` (straight, premultiplied, ignore, guess), `invertAlpha`, `loop`, `pixelAspect`, `fields`, `colorProfile`, `linearLight`, start timecode. Layers using it change accordingly."
         }
         "file.interpretProxy" => "File ▸ Interpret Footage ▸ Proxy: Interpret Footage settings for the proxy file.",
         "comp.newFromSelection" => "File ▸ New Comp from Selection.",
@@ -505,23 +505,23 @@ pub fn description(id: &str) -> &'static str {
             "Reload items `ids`. `undoable` makes it an edit; otherwise it records the disk without modifying the project, and an item whose file can't be read now (another app is still writing it) is left as it was. Returns the number reloaded and the files that couldn't be read (only without `undoable`)."
         }
         "file.rememberInterpretation" => {
-            "Remembers the interpretation (alpha, frame rate, fields, colour) of footage `item` (default the selected one) so file.applyInterpretation can copy it to other footage. Changes nothing itself."
+            "Remembers the interpretation (alpha, frame rate, fields, colour) of footage `id` (default the selected one) so file.applyInterpretation can copy it to other footage. Changes nothing itself."
         }
         "file.removeUnusedFootage" => {
             "Deletes footage and solid items that no layer in any composition uses. Returns {removed}; compositions and folders stay."
         }
         "file.replaceFootage" => {
-            "Points footage `item` (default selected) at the file at `path`, keeping every layer that uses it; a numbered still brings its image sequence unless `sequence: false`. Use for swapping media without rebuilding layers."
+            "Points footage `id` (default selected) at the file at `path`, keeping every layer that uses it; a numbered still brings its image sequence unless `sequence: false`. Use for swapping media without rebuilding layers."
         }
         "file.replaceWithLayeredComp" => {
             "File ▸ Replace Footage ▸ With Layered Comp: a layered (PSD) footage item becomes a composition of its layers; every layer using the footage now uses the comp, and the footage item goes. One undo step."
         }
         "file.replaceWithPlaceholder" => {
-            "Turns footage `item` into a placeholder with its size, frame rate and duration (override with `width`, `height`, `frameRate`, `duration`), keeping the layers that use it."
+            "Turns footage `id` into a placeholder with its size, frame rate and duration (override with `width`, `height`, `frameRate`, `duration`), keeping the layers that use it."
         }
-        "file.replaceWithSolid" => "Turns footage `item` into a solid of `color` (size defaults to the footage's), keeping every layer that uses it.",
+        "file.replaceWithSolid" => "Turns footage `id` into a solid of `color` (size defaults to the footage's), keeping every layer that uses it.",
         "file.revealInFinder" => {
-            "Opens the folder holding footage `item`'s file in the system file browser. Returns {url}; fails for items that are not files."
+            "Opens the folder holding footage `id`'s file in the system file browser. Returns {url}; fails for items that are not files."
         }
         "file.revert" => {
             "Reloads the project from its saved file, discarding every change since the last save. Fails if the project was never saved."
@@ -545,9 +545,9 @@ pub fn description(id: &str) -> &'static str {
             "Lists the scripts and script panels available: name, whether it is a panel, and source (installed, sample or extension). Run one with file.runScript."
         }
         "file.setProxy" => {
-            "Sets the file at `path` as the proxy for footage or compositions `items` (default selected); with proxies on, layers render the proxy instead. Returns the items and the proxy's size."
+            "Sets the file at `path` as the proxy for footage or compositions `ids` (default selected); with proxies on, layers render the proxy instead. Returns the items and the proxy's size."
         }
-        "file.setProxyNone" => "Removes the proxy from `items` (default selected), so layers render the original again. Returns the items.",
+        "file.setProxyNone" => "Removes the proxy from `ids` (default selected), so layers render the original again. Returns the items.",
         "file.timelineFormats" => "The formats, for agents and the export dialog.",
         "file.uninstallScript" => {
             "Deletes the installed script or script panel `name` (file name with .jsx/.js) from the Scripts and Script Panels folders. Fails if it isn't installed."
@@ -560,21 +560,21 @@ pub fn description(id: &str) -> &'static str {
             "Checks the watched folder (or `folder`) now and renders newly arrived projects; returns each project's state (done or failed) and its render items' status and outputs."
         }
         "footage.check" => {
-            "Looks for the file of every footage item (or of `items`) and flags the ones that are missing; runs in the background unless `wait`."
+            "Looks for the file of every footage item (or of `ids`) and flags the ones that are missing; runs in the background unless `wait`."
         }
         "footage.clearInOut" => "Clears the In and Out points set in the Footage panel for the open footage item. Changes no composition.",
         "footage.info" => {
             "Returns the Footage panel state: the open item, its name, the panel time (ticks, frame, timecode), the In and Out points, duration and frame rate; null when no footage is open."
         }
-        "footage.open" => "Opens the footage item `item` (id or name) in the Footage panel, at its first frame.",
+        "footage.open" => "Opens the footage item `id` (id or name) in the Footage panel, at its first frame.",
         "footage.overlayEdit" => {
-            "Places footage `item` (its In–Out range from the Footage panel or `inPoint`/`outPoint`, source times in ticks or {\"seconds\": x}) as a new layer in `comp` at `at` (comp time; default now), on top, overlapping what's there. Use footage.rippleInsertEdit to push later layers instead."
+            "Places footage `id` (its In–Out range from the Footage panel or `inPoint`/`outPoint`, source times in ticks or {\"seconds\": x}) as a new layer in `comp` at `at` (comp time; default now), on top, overlapping what's there. Use footage.rippleInsertEdit to push later layers instead."
         }
         "footage.reloadChanged" => {
             "Reloads the footage whose file changed on disk since it was last seen (size or modification time); files seen for the first time are only remembered. Answers {files, reloaded}."
         }
         "footage.rippleInsertEdit" => {
-            "Inserts footage `item`'s In–Out range (or `inPoint`/`outPoint`, source times in ticks or {\"seconds\": x}) into `comp` at `at` (comp time; default now) and splits and pushes every later layer later by its length. Use footage.overlayEdit to overlap instead."
+            "Inserts footage `id`'s In–Out range (or `inPoint`/`outPoint`, source times in ticks or {\"seconds\": x}) into `comp` at `at` (comp time; default now) and splits and pushes every later layer later by its length. Use footage.overlayEdit to overlap instead."
         }
         "footage.setIn" => {
             "Sets the Footage panel's In point for the open footage at `time` (source time, ticks or {\"seconds\": x}) or `frame`, default the panel time; the range overlay and insert edits use."
@@ -598,7 +598,7 @@ pub fn description(id: &str) -> &'static str {
             "Answers a system compatibility report (build, processor, memory, GPU, fonts) and shows it in the editor; `quiet` skips the window."
         }
         "item.metadata" => {
-            "Returns metadata for the project (name, path, item and comp counts, bit depth, working space, time display) and, when `item` (id or name) is given, for that item (type, size, label, comment and its own fields)."
+            "Returns metadata for the project (name, path, item and comp counts, bit depth, working space, time display) and, when `id` (an item id or name) is given, for that item (type, size, label, comment and its own fields)."
         }
         "job.cancel" => {
             "Cancels running background work: `job` render, track, maskTrack, warp, camera, roto, task:<n> or all (default). Returns what was cancelled; finished results stay."
@@ -690,7 +690,7 @@ pub fn description(id: &str) -> &'static str {
             "Wiggler: adds random keyframes between two selected keys on a property: `frequency` keys per second (5), `magnitude` in property units, `noise` smooth or jagged, `dimensions` one/same/independent, `seed` for repeatability."
         }
         "layer.addItem" => {
-            "Places a project item (`item` id or name: footage, comp or solid) in the active comp as a new layer: starting at `time` (comp time, ticks or {\"seconds\": x}), at stack `index` (1-based, default above the selected layer), at `position` [x, y]; `duration` for stills."
+            "Places a project item (`source`, id or name: footage, comp or solid) in the active comp as a new layer: starting at `time` (comp time, ticks or {\"seconds\": x}), at stack `index` (1-based, default above the selected layer), at `position` [x, y]; `duration` for stills."
         }
         "layer.addMarker" => {
             "Adds a marker with `comment` at `time` (comp time, ticks or {\"seconds\": x}; default now) to `layers` (default selected), replacing a marker at that time; layers with locked markers are skipped. Returns `time` and `markers`: each added marker's `layer`, `index` (as marker.list shows it) and `time`."
@@ -854,7 +854,7 @@ pub fn description(id: &str) -> &'static str {
         "layer.newLight" => {
             "Adds a light layer: `kind` Parallel, Spot (default), Point, Ambient or Environment, with color, intensity, cone, falloff and shadow options. Lights affect 3D layers; Environment lights from an equirectangular image layer."
         }
-        "layer.newModel" => "New 3D model layer from a model footage item (`shape`) or a file (`path`, imported first).",
+        "layer.newModel" => "New 3D model layer from a model footage item (`source`) or a file (`path`, imported first).",
         "layer.newNull" => {
             "A new null at `at` (comp space) named `name`, made unique in the comp (expressions find layers by name). Returns (layer id, name)."
         }
@@ -1149,7 +1149,7 @@ pub fn description(id: &str) -> &'static str {
             "Free Transform Points: scale / rotate / move the selected vertices (or whole masks) about an anchor (default: the centre of their bounding box), at the current time."
         }
         "path.groupShapes" => {
-            "Puts the selected shape items (in one group of a shape layer's contents) into a new group, so they share a transform. Fails when they are in different groups."
+            "Puts the shape items `props` (default the selected ones; in one group of a shape layer's contents) into a new group, so they share a transform. Fails when they are in different groups."
         }
         "path.rotoBezier" => {
             "Turns RotoBezier on or off for `mask` (or the selected masks): `value`, default toggles. With it on, tangents are computed automatically from the vertices for smooth curves."
@@ -1193,29 +1193,29 @@ pub fn description(id: &str) -> &'static str {
             "Changes settings: `key` and `value` (e.g. general.undoLevels), or several at once as `values` {key: value}. Saved to the preferences; scripts can't change scripting permissions. Affects the app, not the project file."
         }
         "project.delete" => {
-            "Delete project items (folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel."
+            "Delete project items `ids` (default selected; folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel."
         }
         "project.deleteWithoutConfirmation" => {
             "Editor window only: deletes the selected project items without the confirmation dialog. Headless sessions accept it and change nothing; check project.usage first."
         }
         "project.duplicate" => {
-            "Duplicate project items (Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and a numbered name; the copies are selected."
+            "Duplicate project items `ids` (default selected; Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and a numbered name; the copies are selected."
         }
-        "project.move" => "Move items into `folder` (id/name; `null` = the project root).",
+        "project.move" => "Move items `ids` (default selected) into `folder` (id/name; `null` = the project root).",
         "project.newFolder" => {
             "Creates a folder in the project panel (`name`, inside folder `parent`) and selects it. Returns {item}; move items into it with project item commands."
         }
-        "project.rename" => "Renames a project item (`item` id or name, default the selected one) to `name`. Layer names using it are unchanged.",
+        "project.rename" => "Renames a project item (`id`, id or name, default the selected one) to `name`. Layer names using it are unchanged.",
         "project.select" => {
-            "Selects project items by id or name (`items`); `add` adds to the selection. Returns the selected ids; item commands without `items` act on it."
+            "Selects project items by id or name (`ids`); `add` adds to the selection. Returns the selected ids; item commands without `ids` act on it."
         }
-        "project.setComment" => "Sets the Comment column text of project `items` (default selected). A note only.",
-        "project.setLabel" => "Sets the label colour of project `items` (default selected): `label` a colour name or index 0–16.",
+        "project.setComment" => "Sets the Comment column text of project `ids` (default selected). A note only.",
+        "project.setLabel" => "Sets the label colour of project `ids` (default selected): `label` a colour word.",
         "project.summary" => {
             "Returns every project item: id, name, type (composition, footage, solid, folder), label, parent folder, size, duration, and for comps their layer count and frame rate. Start here to find comp and item ids."
         }
         "project.usage" => {
-            "Returns what deleting `items` (default selected) would remove: the item count including folder contents, and the layers and compositions that use them. Changes nothing."
+            "Returns what deleting `ids` (default selected) would remove: the item count including folder contents, and the layers and compositions that use them. Changes nothing."
         }
         "prop.addKey" => {
             "Adds a keyframe to one property (`layer` plus `path` such as transform/position, or `prop` uid) at `time` (layer time, or comp time with `timeBase: comp`; ticks or {\"seconds\": x}; default now), with `value` or the current value. Turns animation on if needed."
@@ -1311,18 +1311,18 @@ pub fn description(id: &str) -> &'static str {
         }
         "renderQueue.applyTemplate" => "Apply templates to an item: `renderSettings` and/or `outputModule` (to `module`).",
         "renderQueue.deleteTemplate" => "Deletes a render settings or output module template (`kind`, `name`) from the project's templates.",
-        "renderQueue.duplicate" => "Duplicates a render queue item (`item` id or `index`) with its render settings and output module.",
+        "renderQueue.duplicate" => "Duplicates a render queue item (`id` or `index`) with its render settings and output module.",
         "renderQueue.formats" => {
             "Lists the output formats with id, label, extension and whether each is a sequence, supports alpha and audio, and is available in this build, plus the video codec profiles and levels."
         }
         "renderQueue.list" => {
             "Returns the Render Queue: each item's index, comp, status, render checkbox, settings, output modules and paths, plus whether rendering is running and its progress."
         }
-        "renderQueue.move" => "Moves a Render Queue item (`item` or `index`) to position `to` (1-based); items render in queue order.",
-        "renderQueue.remove" => "Removes an item from the render queue: `item` (id) or `index`.",
+        "renderQueue.move" => "Moves a Render Queue item (`id` or `index`) to position `to` (1-based); items render in queue order.",
+        "renderQueue.remove" => "Removes an item from the render queue: `id` or `index`.",
         "renderQueue.render" => "Render a comp frame with the session's footage + expression hosts.",
         "renderQueue.saveTemplate" => {
-            "Save a template: from an item's settings (`item`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule)."
+            "Save a template: from an item's settings (`id`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule)."
         }
         "renderQueue.setLog" => "Sets a Render Queue item's log level: `log` errorsOnly, plusSettings or plusPerFrameInfo. Returns the item.",
         "renderQueue.setNotify" => "Turns the notification when the queue finishes on or off (`notify`, default toggles).",

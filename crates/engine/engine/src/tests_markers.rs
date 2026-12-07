@@ -169,7 +169,7 @@ fn nested_comp_markers_follow_the_precomp_layers_timing() {
         s.execute("marker.set", json!({"new": true, "time": {"seconds": t}, "comment": c})).unwrap();
     }
     s.execute("comp.new", json!({"name": "Main", "width": 32, "height": 32, "frameRate": 10, "duration": {"seconds": 20}})).unwrap();
-    let l = s.execute("layer.addItem", json!({"item": pre})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.addItem", json!({"source": pre})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.timing", json!({"layers": [l], "startTime": {"seconds": 2.0}})).unwrap();
     let times = |s: &mut crate::Session| -> Vec<(f64, String)> {
         let v = s.execute_checked("marker.nested", json!({"layer": l})).unwrap();

@@ -129,7 +129,7 @@ fn deleting_an_item_leaves_no_dangling_entry() {
 
     // Through a command: the Solids folder.
     let folder = after.iter().find(|id| load(&mut exchange, &mut doc, id, Some(&["kind"]))["fields"]["kind"] == "folder").unwrap().clone();
-    doc.execute("project.delete", json!({ "items": [2] })).unwrap();
+    doc.execute("project.delete", json!({ "ids": [2] })).unwrap();
     let after = follow(&mut exchange, &mut doc, "items");
     assert!(!after.contains(&folder), "{after:?}");
     for id in &after {

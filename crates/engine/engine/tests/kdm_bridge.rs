@@ -287,8 +287,8 @@ fn deleting_a_precomp_a_draft_uses_removes_its_layer() {
     let mut b = peer(&mut a);
     let base = a.version().unwrap();
     b.execute("comp.open", json!({"comp": main})).unwrap();
-    b.execute("layer.addItem", json!({"item": inner})).unwrap();
-    a.execute("project.delete", json!({"items": [inner]})).unwrap();
+    b.execute("layer.addItem", json!({"source": inner})).unwrap();
+    a.execute("project.delete", json!({"ids": [inner]})).unwrap();
     merge(&mut a, &mut b, &base);
     assert!(holds(&a));
     assert!(a.project.item(kition_motion_project::ItemId(inner)).is_none());

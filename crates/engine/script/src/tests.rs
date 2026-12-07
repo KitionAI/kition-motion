@@ -608,7 +608,7 @@ fn setting_item_selected_false_preserves_other_project_items() {
         r#"
         var target = app.project.items.addFolder("Target");
         var keep = app.project.items.addFolder("Keep");
-        app.run("project.select", {items: []});
+        app.run("project.select", {ids: []});
         keep.selected = true;
         target.selected = true;
         var states = [[target.selected, keep.selected]];

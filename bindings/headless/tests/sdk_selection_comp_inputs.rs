@@ -38,7 +38,7 @@ async fn comp_from_selection_holds_queue_allocation_and_templates() {
             .call(
                 "run",
                 json!({"basis":basis,"steps":[
-                    {"command":"project.select","params":{"items":[source]}},
+                    {"command":"project.select","params":{"ids":[source]}},
                     {"command":"comp.newFromSelection","params":{"addToRenderQueue":true}}
                 ]}),
             )

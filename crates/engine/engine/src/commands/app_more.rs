@@ -137,7 +137,7 @@ fn save_copy_xml(s: &mut Session, p: &Value) -> Result<Value> {
 /// composition of its layers; every layer using the footage now uses the comp, and the footage
 /// item goes. One undo step.
 fn replace_with_layered_comp(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = p.get("item").and_then(Value::as_u64).map(ItemId).or_else(|| s.state.project_selection.first().copied());
+    let item = p.get("id").and_then(Value::as_u64).map(ItemId).or_else(|| s.state.project_selection.first().copied());
     let item = item.ok_or_else(|| bad("file.replaceWithLayeredComp", "select a layered footage item"))?;
     let path = match s.project.item(item).map(|i| &i.kind) {
         Some(ItemKind::Footage(f)) if f.codec == "PSD" || f.path.to_ascii_lowercase().ends_with(".psd") => f.path.clone(),
@@ -495,7 +495,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             // seen through the face camera and edits to the scene show in every face. Lights
             // inside a collapsed precomp do not light it (the containing comp's do), so the
             // scene's lights are copied next to it.
-            let pre = id_of(&s.execute("layer.addItem", json!({"comp": fc, "item": cid.0, "time": 0}))?, "layer")?;
+            let pre = id_of(&s.execute("layer.addItem", json!({"comp": fc, "source": cid.0, "time": 0}))?, "layer")?;
             let mid = [src.width as f64 / 2.0, src.height as f64 / 2.0, 0.0];
             s.execute("layer.setSwitch", json!({"comp": fc, "layers": [pre], "switch": "threeD", "value": true}))?;
             s.execute("layer.setSwitch", json!({"comp": fc, "layers": [pre], "switch": "collapse", "value": true}))?;
@@ -535,7 +535,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             "comp",
         )?;
         for (i, fc) in faces.iter().enumerate() {
-            let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "item": fc, "time": 0}))?, "layer")?;
+            let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "source": fc, "time": 0}))?, "layer")?;
             let (c, rr) = CELLS_3X2[i];
             let pos = [(c as f64 + 0.5) * size as f64, (rr as f64 + 0.5) * size as f64];
             s.execute("prop.set", json!({"comp": cube, "layer": l, "path": "transform/position", "value": pos}))?;
@@ -547,7 +547,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             )?,
             "comp",
         )?;
-        let l = id_of(&s.execute("layer.addItem", json!({"comp": out, "item": cube, "time": 0}))?, "layer")?;
+        let l = id_of(&s.execute("layer.addItem", json!({"comp": out, "source": cube, "time": 0}))?, "layer")?;
         s.execute("prop.set", json!({"comp": out, "layer": l, "path": "transform/scale", "value": [200.0 / 3.0, 50.0, 100.0]}))?;
         s.execute("effect.apply", json!({"comp": out, "layers": [l], "effect": "ec.vr.converter"}))?;
         s.execute("prop.set", json!({"comp": out, "layer": l, "path": "effects/#1/sourceProjection", "value": "cubeMapPano2VR32"}))?;
@@ -574,7 +574,7 @@ fn extract_cubemap(s: &mut Session, p: &Value) -> Result<Value> {
             )?,
             "comp",
         )?;
-        let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "item": cid.0, "time": 0}))?, "layer")?;
+        let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "source": cid.0, "time": 0}))?, "layer")?;
         let scale = [w as f64 / src.width.max(1) as f64 * 100.0, h as f64 / src.height.max(1) as f64 * 100.0, 100.0];
         s.execute("prop.set", json!({"comp": cube, "layer": l, "path": "transform/scale", "value": scale}))?;
         s.execute("effect.apply", json!({"comp": cube, "layers": [l], "effect": "ec.vr.converter"}))?;
@@ -610,15 +610,7 @@ pub fn specs() -> Vec<CommandSpec> {
             clear_recent_presets
         ),
         cmd!("file.saveCopyAsXml", "Save a Copy As XML...", ["File", "Save As"], None, "{path: .ecprojx}", always, save_copy_xml),
-        cmd!(
-            "file.replaceWithLayeredComp",
-            "With Layered Comp",
-            ["File", "Replace Footage"],
-            None,
-            "{item?}",
-            has_footage,
-            replace_with_layered_comp
-        ),
+        cmd!("file.replaceWithLayeredComp", "With Layered Comp", ["File", "Replace Footage"], None, "{id?}", has_footage, replace_with_layered_comp),
         cmd!("file.executeFile", "Execute File", [], None, "{path, confirmed?}", always, execute_file),
         cmd!("view.assign3dShortcut", "Assign Shortcut to 3D View", [], None, "{slot: F10|F11|F12, comp?}", has_comp, assign_view_shortcut),
         cmd!(

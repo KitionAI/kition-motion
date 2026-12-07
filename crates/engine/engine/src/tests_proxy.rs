@@ -109,10 +109,10 @@ fn footage_proxy_follows_use_proxy_and_proxy_use() {
     let full = import(&mut s, "/m/red16.png");
     s.execute("comp.new", json!({"name": "C", "width": 16, "height": 16, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
-    s.execute("layer.addItem", json!({"item": full.0})).unwrap();
+    s.execute("layer.addItem", json!({"source": full.0})).unwrap();
     let o = RenderOpts::default();
     assert!(red(px(&s, c, 0.0, o, 8, 8)));
-    s.execute("file.setProxy", json!({"item": full.0, "path": "/m/blue8.png"})).unwrap();
+    s.execute("file.setProxy", json!({"ids": [full.0], "path": "/m/blue8.png"})).unwrap();
     // The 8×8 proxy fills the 16×16 footage frame.
     for (x, y) in [(1, 1), (8, 8), (14, 14)] {
         assert!(blue(px(&s, c, 0.0, o, x, y)), "proxy at {x},{y}");
@@ -122,14 +122,14 @@ fn footage_proxy_follows_use_proxy_and_proxy_use() {
     assert!(red(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseNone, ..o }, 8, 8)));
     assert!(red(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseCompOnly, ..o }, 8, 8)));
     // Use Proxy off: the viewer shows the source, Use All Proxies still uses it.
-    s.execute("file.useProxy", json!({"item": full.0})).unwrap();
+    s.execute("file.useProxy", json!({"ids": [full.0]})).unwrap();
     assert!(!s.project.item(full).unwrap().proxy.as_ref().unwrap().enabled);
     assert!(red(px(&s, c, 0.0, o, 8, 8)));
     assert!(blue(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseAll, ..o }, 8, 8)));
     // Undo / Set Proxy ▸ None.
     s.execute("edit.undo", json!({})).unwrap();
     assert!(blue(px(&s, c, 0.0, o, 8, 8)));
-    s.execute("file.setProxyNone", json!({"item": full.0})).unwrap();
+    s.execute("file.setProxyNone", json!({"ids": [full.0]})).unwrap();
     assert!(s.project.item(full).unwrap().proxy.is_none());
     assert!(red(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseAll, ..o }, 8, 8)));
     // Render queue items carry Proxy Use (Best Settings: none).
@@ -146,14 +146,14 @@ fn comp_proxy_and_create_proxy() {
     s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
     s.execute("comp.new", json!({"name": "Outer", "width": 16, "height": 16, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let outer = s.active_comp_id().unwrap();
-    s.execute("layer.addItem", json!({"item": inner.0})).unwrap();
+    s.execute("layer.addItem", json!({"source": inner.0})).unwrap();
     let o = RenderOpts::default();
     assert!(red(px(&s, outer, 0.0, o, 8, 8)));
-    s.execute("file.setProxy", json!({"item": inner.0, "path": "/m/blue8.png"})).unwrap();
+    s.execute("file.setProxy", json!({"ids": [inner.0], "path": "/m/blue8.png"})).unwrap();
     assert!(blue(px(&s, outer, 0.0, o, 14, 1)));
     assert!(blue(px(&s, outer, 0.0, RenderOpts { proxy: ProxyUse::UseCompOnly, ..o }, 8, 8)));
     assert!(red(px(&s, outer, 0.0, RenderOpts { proxy: ProxyUse::UseNone, ..o }, 8, 8)));
-    s.execute("file.setProxyNone", json!({"item": inner.0})).unwrap();
+    s.execute("file.setProxyNone", json!({"ids": [inner.0]})).unwrap();
     // Create Proxy queues a half-resolution render whose post-render action sets the proxy.
     s.state.project_selection = vec![inner];
     let r = s.execute("file.addProxy", json!({"kind": "still"})).unwrap();
@@ -175,8 +175,8 @@ fn comp_proxy_and_create_proxy() {
 fn interpret_proxy_settings_apply_to_the_proxy() {
     let mut s = session();
     let full = import(&mut s, "/m/red16.png");
-    s.execute("file.setProxy", json!({"item": full.0, "path": "/m/half.png"})).unwrap();
-    s.execute("file.interpretProxy", json!({"item": full.0, "alphaChannel": "ignore", "invertAlpha": true})).unwrap();
+    s.execute("file.setProxy", json!({"ids": [full.0], "path": "/m/half.png"})).unwrap();
+    s.execute("file.interpretProxy", json!({"ids": [full.0], "alphaChannel": "ignore", "invertAlpha": true})).unwrap();
     let px = s.project.item(full).unwrap().proxy.clone().unwrap();
     assert_eq!(px.footage.alpha, AlphaMode::Ignore);
     assert!(px.footage.invert_alpha);
@@ -195,20 +195,20 @@ fn separate_fields_make_frames_from_fields() {
     let mov = import(&mut s, "/m/lines.mov");
     s.execute("comp.new", json!({"name": "C", "width": 4, "height": 4, "frameRate": 20, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
-    s.execute("layer.addItem", json!({"item": mov.0})).unwrap();
+    s.execute("layer.addItem", json!({"source": mov.0})).unwrap();
     let o = RenderOpts::default();
     // Progressive: alternating rows.
     assert!(red(px(&s, c, 0.0, o, 1, 0)) && blue(px(&s, c, 0.0, o, 1, 1)));
-    s.execute("file.interpretFootage", json!({"item": mov.0, "fields": "upperFirst"})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [mov.0], "fields": "upperFirst"})).unwrap();
     // Field 1 (upper = even rows, red) then field 2 (odd rows, blue), each 1/20 s.
     for y in 0..3 {
         assert!(red(px(&s, c, 0.0, o, 1, y)), "upper field at row {y}");
         assert!(blue(px(&s, c, 0.05, o, 1, y + 1)), "lower field at row {}", y + 1);
     }
-    s.execute("file.interpretFootage", json!({"item": mov.0, "fields": "lowerFirst"})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [mov.0], "fields": "lowerFirst"})).unwrap();
     assert!(blue(px(&s, c, 0.0, o, 1, 2)));
     assert!(red(px(&s, c, 0.05, o, 1, 1)));
-    let r = s.execute("file.interpretFootage", json!({"item": mov.0, "fields": "off"})).unwrap();
+    let r = s.execute("file.interpretFootage", json!({"ids": [mov.0], "fields": "off"})).unwrap();
     assert_eq!(r["items"][0]["fields"], "off");
 }
 
@@ -219,11 +219,11 @@ fn pixel_aspect_stretches_footage_in_the_comp() {
     let w = import(&mut s, "/m/wide.png");
     s.execute("comp.new", json!({"name": "C", "width": 40, "height": 20, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
-    s.execute("layer.addItem", json!({"item": w.0})).unwrap();
+    s.execute("layer.addItem", json!({"source": w.0})).unwrap();
     let o = RenderOpts::default();
     let covered = |s: &Session| s.render(c, Tick::ZERO, o).data.iter().filter(|p| p[3] > 0.5).count();
     assert_eq!(covered(&s), 100);
-    s.execute("file.interpretFootage", json!({"item": w.0, "pixelAspect": 2.0})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [w.0], "pixelAspect": 2.0})).unwrap();
     assert_eq!(covered(&s), 200);
     // Centered on the comp: x 10..30 (edge pixels are filtered).
     assert!(px(&s, c, 0.0, o, 11, 10)[3] > 0.99 && px(&s, c, 0.0, o, 28, 10)[3] > 0.99);
@@ -245,7 +245,7 @@ fn guess_alpha_invert_and_linear_light() {
         ItemKind::Footage(f) => f.clone(),
         _ => panic!("not footage"),
     };
-    s.execute("file.interpretFootage", json!({"items": [b.0, w.0, h.0], "alphaChannel": "guess"})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [b.0, w.0, h.0], "alphaChannel": "guess"})).unwrap();
     assert_eq!(foot(&s, b).alpha, AlphaMode::Premultiplied);
     assert_eq!(foot(&s, b).premul_color, [0.0; 3]);
     assert_eq!(foot(&s, w).alpha, AlphaMode::Premultiplied);
@@ -254,30 +254,30 @@ fn guess_alpha_invert_and_linear_light() {
     // the guess is consistent with the pixels.
     assert!(matches!(foot(&s, h).alpha, AlphaMode::Straight | AlphaMode::Premultiplied));
     // An explicit matte colour.
-    s.execute("file.interpretFootage", json!({"item": b.0, "alphaChannel": "premultiplied", "matteColor": "#808080"})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [b.0], "alphaChannel": "premultiplied", "matteColor": "#808080"})).unwrap();
     assert!((foot(&s, b).premul_color[0] - 128.0 / 255.0).abs() < 1e-3);
     // Invert Alpha: 25 % → 75 %.
-    s.execute("file.interpretFootage", json!({"item": h.0, "alphaChannel": "straight", "invertAlpha": true})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [h.0], "alphaChannel": "straight", "invertAlpha": true})).unwrap();
     s.execute("comp.new", json!({"name": "C", "width": 4, "height": 4, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
-    s.execute("layer.addItem", json!({"item": h.0})).unwrap();
+    s.execute("layer.addItem", json!({"source": h.0})).unwrap();
     let p = px(&s, c, 0.0, RenderOpts::default(), 1, 1);
     assert!((p[3] - 0.75).abs() < 0.01 && p[0] > 0.7, "{p:?}");
     // Interpret As Linear Light keeps alpha and re-encodes the colour.
-    s.execute("file.interpretFootage", json!({"item": h.0, "invertAlpha": false, "linearLight": true})).unwrap();
+    s.execute("file.interpretFootage", json!({"ids": [h.0], "invertAlpha": false, "linearLight": true})).unwrap();
     let p = px(&s, c, 0.0, RenderOpts::default(), 1, 1);
     assert!((p[3] - 0.25).abs() < 0.01, "{p:?}");
     // Remember / Apply Interpretation carries the new settings.
     s.state.project_selection = vec![h];
-    s.execute("file.rememberInterpretation", json!({"item": h.0})).unwrap();
-    s.execute("file.applyInterpretation", json!({"items": [w.0]})).unwrap();
+    s.execute("file.rememberInterpretation", json!({"id": h.0})).unwrap();
+    s.execute("file.applyInterpretation", json!({"ids": [w.0]})).unwrap();
     assert!(foot(&s, w).linear_light);
     // Color ▸ Preserve RGB is set, rendered and carried by Apply Interpretation.
-    let out = s.execute("file.interpretFootage", json!({"item": h.0, "preserveRgb": true})).unwrap();
+    let out = s.execute("file.interpretFootage", json!({"ids": [h.0], "preserveRgb": true})).unwrap();
     assert_eq!(out["items"][0]["preserveRgb"], true);
     let p = px(&s, c, 0.0, RenderOpts::default(), 1, 1);
     assert!((p[0] - 0.25).abs() < 0.01, "white at 25 %, unconverted: {p:?}");
-    s.execute("file.rememberInterpretation", json!({"item": h.0})).unwrap();
-    s.execute("file.applyInterpretation", json!({"items": [w.0]})).unwrap();
+    s.execute("file.rememberInterpretation", json!({"id": h.0})).unwrap();
+    s.execute("file.applyInterpretation", json!({"ids": [w.0]})).unwrap();
     assert!(foot(&s, w).preserve_rgb);
 }

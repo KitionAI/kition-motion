@@ -312,7 +312,7 @@ fn selected_shape_items(s: &Session, p: &Value) -> Result<(ItemId, Vec<(LayerId,
     let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let mut out = vec![];
-    if let Some(Value::Array(a)) = p.get("items") {
+    if let Some(Value::Array(a)) = p.get("props") {
         let (_, lid) = layer_p(s, p, "path.groupShapes")?;
         out.extend(a.iter().filter_map(Value::as_u64).map(|u| (lid, u)));
     } else {
@@ -481,13 +481,13 @@ pub fn specs() -> Vec<CommandSpec> {
             has_layers,
             convert_to_bezier
         ),
-        cmd!("path.groupShapes", "Group Shapes", ["Layer"], Some("Cmd+G"), "{layer?, items?: [uid]}", has_shape_items, group_shapes),
+        cmd!("path.groupShapes", "Group Shapes", ["Layer"], Some("Cmd+G"), "{layer?, props?: [uid]}", has_shape_items, group_shapes),
         cmd!(
             "path.ungroupShapes",
             "Ungroup Shapes",
             ["Layer"],
             Some("Cmd+Shift+G"),
-            "{layer?, items?: [group uid]}",
+            "{layer?, props?: [group uid]}",
             has_shape_items,
             ungroup_shapes
         ),

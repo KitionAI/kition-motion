@@ -33,7 +33,7 @@ fn exists(s: &dyn crate::Services, path: &str) -> bool {
     !path.is_empty() && s.exists(path)
 }
 
-/// Start the check (all footage, or `items`). `wait` runs it to completion first (always on
+/// Start the check (all footage, or the items `ids` names). `wait` runs it to completion first (always on
 /// wasm32); the result is then `{checked, missing, probed}`.
 pub fn start(s: &mut Session, items: Option<Vec<ItemId>>, wait: bool) -> crate::Result<Value> {
     let jobs: Vec<Job> = s
@@ -161,7 +161,7 @@ fn apply(s: &mut Session, found: Vec<(ItemId, Footage, Found)>, probe_available:
 }
 
 pub(crate) fn command(s: &mut Session, p: &Value) -> crate::Result<Value> {
-    let items = p.get("items").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(ItemId).collect());
+    let items = p.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(ItemId).collect());
     let wait = p.get("wait").and_then(Value::as_bool).unwrap_or(false);
     start(s, items, wait)
 }
@@ -190,7 +190,7 @@ mod tests {
                 footage.path = "/replacement.mov".into();
                 footage.width = 999;
             } else {
-                s.execute("project.rename", json!({"item": id.0, "name": "unrelated name"})).unwrap();
+                s.execute("project.rename", json!({"id": id.0, "name": "unrelated name"})).unwrap();
             }
             s.wait_jobs();
             let ItemKind::Footage(footage) = &s.project.item(id).unwrap().kind else { panic!() };
@@ -227,7 +227,7 @@ mod tests {
                 let ItemKind::Footage(footage) = &mut std::sync::Arc::make_mut(&mut s.project).item_mut(id).unwrap().kind else { panic!() };
                 footage.loop_count = 3;
             } else {
-                s.execute("project.rename", json!({"item": id.0, "name": "renamed while probing"})).unwrap();
+                s.execute("project.rename", json!({"id": id.0, "name": "renamed while probing"})).unwrap();
             }
             s.wait_jobs();
             let ItemKind::Footage(footage) = &s.project.item(id).unwrap().kind else { panic!() };

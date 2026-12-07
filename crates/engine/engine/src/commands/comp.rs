@@ -146,7 +146,7 @@ fn settings(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn open(s: &mut Session, p: &Value) -> Result<Value> {
-    let id = match p.get("comp").or(p.get("item")) {
+    let id = match p.get("comp") {
         Some(Value::Number(n)) => ItemId(n.as_u64().unwrap_or(0)),
         Some(Value::String(name)) => {
             s.project.items.values().find(|i| &i.name == name && i.as_comp().is_some()).map(|i| i.id).ok_or(EngineError::NoComp)?

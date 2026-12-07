@@ -25,12 +25,12 @@ pub struct FootageView {
 }
 
 fn footage_item(s: &Session, p: &Value, cmd: &str) -> Result<ItemId> {
-    let id = match p.get("item") {
+    let id = match p.get("id") {
         Some(Value::Number(n)) => n.as_u64().map(ItemId),
         Some(Value::String(name)) => s.project.find_by_name(name).map(|i| i.id),
         _ => s.state.footage_panel.as_ref().map(|f| f.item).or_else(|| s.state.project_selection.first().copied()),
     }
-    .ok_or_else(|| bad(cmd, "no footage: pass `item` or open one in the Footage panel"))?;
+    .ok_or_else(|| bad(cmd, "no footage: pass `id` or open one in the Footage panel"))?;
     match s.project.item(id).map(|i| &i.kind) {
         Some(ItemKind::Footage(f)) if f.kind != kition_motion_project::FootageKind::Data => Ok(id),
         Some(ItemKind::Solid(_)) => Ok(id),
@@ -216,7 +216,7 @@ fn info(s: &mut Session, _: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!("footage.open", "Open in Footage Panel", [], None, "{item: id|name}", always, open),
+        cmd!("footage.open", "Open in Footage Panel", [], None, "{id: id|name}", always, open),
         crate::query!("footage.info", "Footage Panel State", "{}", info),
         cmd!(
             "footage.setTime",
@@ -251,7 +251,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Overlay Edit",
             [],
             None,
-            "{item?, comp?, inPoint?: ticks|{seconds} (source time), outPoint?: ticks|{seconds} (source time), at?: ticks|{seconds} (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
+            "{id?, comp?, inPoint?: ticks|{seconds} (source time), outPoint?: ticks|{seconds} (source time), at?: ticks|{seconds} (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
             can_edit,
             |s, p| { edit_into_comp(s, p, false) }
         ),
@@ -260,7 +260,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Ripple Insert Edit",
             [],
             None,
-            "{item?, comp?, inPoint?: ticks|{seconds} (source time), outPoint?: ticks|{seconds} (source time), at?: ticks|{seconds} (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
+            "{id?, comp?, inPoint?: ticks|{seconds} (source time), outPoint?: ticks|{seconds} (source time), at?: ticks|{seconds} (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
             can_edit,
             |s, p| edit_into_comp(s, p, true)
         ),

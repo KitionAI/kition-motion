@@ -11,7 +11,7 @@ async fn deleting_a_source_holds_consumers_it_erases_and_preserves_another_layer
         let source = fixture.ok("query", json!({"objects":[layers[0]]})).await["objects"][0]["fields"]["sourceItem"].clone();
         fixture.colleague(&[opacity(layers[if dependent { 0 } else { 1 }], 23.0)]);
         let saved = std::fs::read(fixture.file()).unwrap();
-        let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":"project.delete","params":{"items":[source]}}]})).await;
+        let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":"project.delete","params":{"ids":[source]}}]})).await;
         if dependent {
             assert_eq!(answer.expect_err("deleting a source must not erase unread consumer content")["error"]["code"], "conflict");
             assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);

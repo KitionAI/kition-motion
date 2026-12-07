@@ -179,7 +179,7 @@ fn queue_inputs(session: &Session, command: &str, params: &Value, answer: &mut O
     }
     let queue = &session.project.render_queue;
     let index = params
-        .get("item")
+        .get("id")
         .and_then(Value::as_u64)
         .and_then(|id| queue.iter().position(|item| item.id == id))
         .or_else(|| params.get("index").and_then(Value::as_u64).and_then(|index| usize::try_from(index).ok()?.checked_sub(1)))
@@ -210,7 +210,7 @@ fn queue_inputs(session: &Session, command: &str, params: &Value, answer: &mut O
             }
         }
     }
-    if params.get("item").is_none() {
+    if params.get("id").is_none() {
         answer.within.push(kition_kit::Within {
             parent: json!("project"),
             field: "renderQueue".to_owned(),
@@ -449,14 +449,12 @@ fn retarget_inputs(session: &Session, command: &str, params: &Value, answer: &mu
     }
 }
 
-/// The item a source replacement replaces, as items_p (file_more.rs:34-57) picks it: the first
-/// `items` or `item` id, else the selected footage, else the footage of the selected layers.
+/// The item a source replacement replaces, as item_p (file_more.rs) picks it: the `id`, else the
+/// selected footage, else the footage of the selected layers.
 fn replaced_item(session: &Session, params: &Value) -> Option<ItemId> {
     use kition_motion_project::{ItemKind, LayerSource};
-    match params.get("items").or_else(|| params.get("item")) {
-        Some(Value::Array(ids)) => return ids.first().and_then(Value::as_u64).map(ItemId),
-        Some(Value::Number(id)) => return id.as_u64().map(ItemId),
-        _ => {}
+    if let Some(id) = params.get("id") {
+        return id.as_u64().map(ItemId);
     }
     let footage = |id: &ItemId| matches!(session.project.item(*id).map(|item| &item.kind), Some(ItemKind::Footage(_)));
     session.state.project_selection.iter().copied().find(footage).or_else(|| {

@@ -273,7 +273,7 @@ mod tests {
         let ids = doc.render_snapshot();
         let id = ids[0].as_u64().unwrap();
         // Deleted after Render was pressed: the job still renders from the copy.
-        doc.execute("renderQueue.remove", json!({ "item": id })).unwrap();
+        doc.execute("renderQueue.remove", json!({ "id": id })).unwrap();
         let mut export = doc.new_queue_export(id, "job.gif").unwrap();
         while !export.step(f64::INFINITY).finished {}
         let path = export.finished().unwrap();

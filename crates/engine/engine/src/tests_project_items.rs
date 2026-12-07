@@ -13,28 +13,28 @@ fn move_into_folder_rename_label_comment_with_undo() {
     let f = ItemId(s.execute("project.newFolder", json!({"name": "Shots"})).unwrap()["item"].as_u64().unwrap());
     let g = ItemId(s.execute("project.newFolder", json!({"name": "Inner", "parent": f.0})).unwrap()["item"].as_u64().unwrap());
 
-    s.execute("project.move", json!({"items": [comp.0], "folder": "Shots"})).unwrap();
+    s.execute("project.move", json!({"ids": [comp.0], "folder": "Shots"})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().parent, Some(f));
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().parent, None);
     s.execute("edit.redo", json!({})).unwrap();
     // Out of the folder (to the root) via the selection.
-    s.execute("project.select", json!({"items": [comp.0]})).unwrap();
+    s.execute("project.select", json!({"ids": [comp.0]})).unwrap();
     s.execute("project.move", json!({"folder": null})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().parent, None);
     // A folder can't go into itself or its descendants.
-    assert!(s.execute("project.move", json!({"items": [f.0], "folder": g.0})).is_err());
-    assert!(s.execute("project.move", json!({"items": [comp.0], "folder": comp.0})).is_err());
+    assert!(s.execute("project.move", json!({"ids": [f.0], "folder": g.0})).is_err());
+    assert!(s.execute("project.move", json!({"ids": [comp.0], "folder": comp.0})).is_err());
 
-    s.execute("project.rename", json!({"item": comp.0, "name": "Hero"})).unwrap();
+    s.execute("project.rename", json!({"id": comp.0, "name": "Hero"})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().name, "Hero");
-    assert!(s.execute("project.rename", json!({"item": comp.0, "name": "  "})).is_err());
+    assert!(s.execute("project.rename", json!({"id": comp.0, "name": "  "})).is_err());
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().name, "A");
 
-    s.execute("project.setLabel", json!({"items": [comp.0], "label": "pink"})).unwrap();
+    s.execute("project.setLabel", json!({"ids": [comp.0], "label": "pink"})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().label.name(), "Pink");
-    s.execute("project.setComment", json!({"item": comp.0, "comment": "final"})).unwrap();
+    s.execute("project.setComment", json!({"ids": [comp.0], "comment": "final"})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().comment, "final");
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().comment, "");
@@ -48,17 +48,17 @@ fn delete_and_duplicate_items() {
     s.execute("layer.newNull", json!({})).unwrap();
     s.execute("comp.new", json!({"name": "Outer", "width": 64, "height": 64, "duration": {"seconds": 1}})).unwrap();
     let outer = s.active_comp_id().unwrap();
-    s.execute("layer.addItem", json!({"item": inner.0})).unwrap();
+    s.execute("layer.addItem", json!({"source": inner.0})).unwrap();
     s.execute("renderQueue.add", json!({"comp": inner.0})).unwrap();
     // Duplicate: a new comp with fresh layer ids.
-    let r = s.execute("project.duplicate", json!({"items": [inner.0]})).unwrap();
+    let r = s.execute("project.duplicate", json!({"ids": [inner.0]})).unwrap();
     let dup = ItemId(r["items"][0].as_u64().unwrap());
     assert_eq!(s.project.item(dup).unwrap().name, "Inner 2");
     let a = s.project.comp(inner).unwrap().layers[0].id;
     let b = s.project.comp(dup).unwrap().layers[0].id;
     assert_ne!(a, b);
     // Delete: layers that use the item and its render items go too; undoable.
-    s.execute("project.delete", json!({"items": ["Inner"]})).unwrap();
+    s.execute("project.delete", json!({"ids": ["Inner"]})).unwrap();
     assert!(s.project.item(inner).is_none());
     assert!(s.project.comp(outer).unwrap().layers.is_empty());
     assert!(s.project.render_queue.is_empty());
@@ -67,8 +67,8 @@ fn delete_and_duplicate_items() {
     assert_eq!(s.project.comp(outer).unwrap().layers.len(), 1);
     // Folders take their contents.
     let f = ItemId(s.execute("project.newFolder", json!({"name": "F"})).unwrap()["item"].as_u64().unwrap());
-    s.execute("project.move", json!({"items": [dup.0], "folder": f.0})).unwrap();
-    s.execute("project.delete", json!({"items": [f.0]})).unwrap();
+    s.execute("project.move", json!({"ids": [dup.0], "folder": f.0})).unwrap();
+    s.execute("project.delete", json!({"ids": [f.0]})).unwrap();
     assert!(s.project.item(dup).is_none());
 }
 
@@ -96,9 +96,9 @@ fn new_layers_take_their_items_label() {
     let solid_item = s.active_comp().unwrap().layer(LayerId(solid)).unwrap().source.item().unwrap().0;
     let label = |s: &Session, layer: &serde_json::Value| s.active_comp().unwrap().layer(LayerId(layer["layer"].as_u64().unwrap())).unwrap().label;
     for (item, lab) in [(inner, "Blue"), (clip, "Green"), (model, "Orange"), (solid_item, "Fuchsia")] {
-        let before = s.execute("layer.addItem", json!({"item": item})).unwrap();
-        s.execute("project.setLabel", json!({"items": [item], "label": lab})).unwrap();
-        let after = s.execute("layer.addItem", json!({"item": item})).unwrap();
+        let before = s.execute("layer.addItem", json!({"source": item})).unwrap();
+        s.execute("project.setLabel", json!({"ids": [item], "label": lab})).unwrap();
+        let after = s.execute("layer.addItem", json!({"source": item})).unwrap();
         assert_eq!(label(&s, &after).name(), lab, "a new layer takes item {item}'s label");
         assert_ne!(label(&s, &before).name(), lab, "a layer made before keeps its own");
     }

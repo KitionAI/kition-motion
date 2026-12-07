@@ -211,7 +211,7 @@ export function ProjectPanel({
     if (key === sent.current || readOnly) return
     sent.current = key
     pending.current += 1
-    void run('project.select', { items: ids }).finally(() => (pending.current -= 1))
+    void run('project.select', { ids }).finally(() => (pending.current -= 1))
   }
   // The engine's selection changed by itself (an import, New Folder, a duplicate): shown here too.
   useEffect(() => {
@@ -301,9 +301,9 @@ export function ProjectPanel({
   const remove = async (doomed: ProjectItem[]) => {
     if (readOnly || !doomed.length) return
     const ids = doomed.map((item) => item.id)
-    const usage = await query<{ layers?: number; comps?: number }>('project.usage', { items: ids })
+    const usage = await query<{ layers?: number; comps?: number }>('project.usage', { ids })
     if ((usage?.layers ?? 0) > 0) setDeleting({ items: doomed, layers: usage?.layers ?? 0, comps: usage?.comps ?? 0 })
-    else void run('project.delete', { items: ids })
+    else void run('project.delete', { ids })
   }
   /** New Folder: inside `parent` (a folder) or at the top, named for renaming at once. */
   const newFolder = async (parent: number | null) => {
@@ -321,7 +321,7 @@ export function ProjectPanel({
   const newCompFromSelection = async (from: ProjectItem[]) => {
     const ids = from.filter((item) => item.kind !== 'folder').map((item) => item.id)
     if (!ids.length || readOnly) return
-    if ((await run('project.select', { items: ids })) === null) return
+    if ((await run('project.select', { ids })) === null) return
     sent.current = ids.join()
     await run('comp.newFromSelection', { single: ids.length > 1 })
   }
@@ -341,7 +341,7 @@ export function ProjectPanel({
     const moving = ids.filter((id) => byId(id) && byId(id)?.parent !== folder && !(folder != null && within(folder, id)))
     if (!moving.length || readOnly) return
     if (folder != null) toggleFolder(folder, true)
-    void run('project.move', { items: moving, folder })
+    void run('project.move', { ids: moving, folder })
   }
 
   /**
@@ -491,7 +491,7 @@ export function ProjectPanel({
             {menuItems.length && !readOnly ? (
               <LabelMenu
                 current={menuItems.length && menuItems.every((item) => item.label === menuItems[0].label) ? menuItems[0].label : undefined}
-                onLabel={(label) => void run('project.setLabel', { items: menuItems.map((item) => item.id), label })}
+                onLabel={(label) => void run('project.setLabel', { ids: menuItems.map((item) => item.id), label })}
                 onSelectGroup={() => void run('edit.selectLabelGroup', {})}
                 testId="motion-item-menu"
               />
@@ -522,7 +522,7 @@ export function ProjectPanel({
                   <Button
                     variant="primary"
                     onClick={() => {
-                      void run('project.delete', { items: deleting.items.map((item) => item.id) })
+                      void run('project.delete', { ids: deleting.items.map((item) => item.id) })
                       setDeleting(null)
                     }}
                     data-testid="motion-delete-dialog-ok"
@@ -568,7 +568,7 @@ export function ProjectPanel({
           setRenaming(null)
           const item = byId(Number(key))
           const next = text?.trim()
-          if (item && next && next !== item.name) void run('project.rename', { item: item.id, name: next })
+          if (item && next && next !== item.name) void run('project.rename', { id: item.id, name: next })
         }}
         renameLabel={t('project.rename')}
         renameTestId={renaming === null ? undefined : `motion-item-rename-${renaming}`}

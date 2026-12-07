@@ -627,7 +627,7 @@ function InterpretDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { k
       onSubmit={() => {
         if (!valid) return
         void run('file.interpretFootage', {
-          items: [item.id],
+          ids: [item.id],
           ...(moving ? { frameRate: conform && fps !== null ? fps : 'file' } : {}),
           ...(pictures ? { alphaChannel: alpha, pixelAspect: Number(aspect) } : {}),
           loop: loops,

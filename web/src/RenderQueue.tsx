@@ -514,7 +514,7 @@ export function RenderQueuePanel({ queue, onClose }: { queue: RenderQueueRuns; o
                   checked={item.render}
                   disabled={locked}
                   aria-label={t('queue.renderBox', { name: item.compName ?? '' })}
-                  onChange={() => void run('renderQueue.setRender', { item: item.id, render: !item.render })}
+                  onChange={() => void run('renderQueue.setRender', { id: item.id, render: !item.render })}
                   testId={`motion-queue-item-${item.id}-on`}
                 />
                 <span className="motion-queue-index kui-muted">{at + 1}</span>
@@ -526,10 +526,10 @@ export function RenderQueuePanel({ queue, onClose }: { queue: RenderQueueRuns; o
               <div className="motion-queue-line motion-queue-tools-line">
                 <span className="motion-queue-tools">
                   <IconButton icon={Settings2Icon} label={t('queue.settings')} disabled={locked} onClick={() => setEditing({ item, comp: comps.find((comp) => comp.id === item.comp) ?? null })} data-testid={`motion-queue-item-${item.id}-settings`} />
-                  <IconButton icon={ArrowUpIcon} label={t('queue.up')} disabled={locked || at === 0} onClick={() => void run('renderQueue.move', { item: item.id, to: at })} data-testid={`motion-queue-item-${item.id}-up`} />
-                  <IconButton icon={ArrowDownIcon} label={t('queue.down')} disabled={locked || at === items.length - 1} onClick={() => void run('renderQueue.move', { item: item.id, to: at + 2 })} data-testid={`motion-queue-item-${item.id}-down`} />
-                  <IconButton icon={CopyIcon} label={t('queue.duplicate')} disabled={locked} onClick={() => void run('renderQueue.duplicate', { item: item.id })} data-testid={`motion-queue-item-${item.id}-duplicate`} />
-                  <IconButton icon={TrashIcon} label={t('queue.remove')} disabled={locked} onClick={() => void run('renderQueue.remove', { item: item.id })} data-testid={`motion-queue-item-${item.id}-remove`} />
+                  <IconButton icon={ArrowUpIcon} label={t('queue.up')} disabled={locked || at === 0} onClick={() => void run('renderQueue.move', { id: item.id, to: at })} data-testid={`motion-queue-item-${item.id}-up`} />
+                  <IconButton icon={ArrowDownIcon} label={t('queue.down')} disabled={locked || at === items.length - 1} onClick={() => void run('renderQueue.move', { id: item.id, to: at + 2 })} data-testid={`motion-queue-item-${item.id}-down`} />
+                  <IconButton icon={CopyIcon} label={t('queue.duplicate')} disabled={locked} onClick={() => void run('renderQueue.duplicate', { id: item.id })} data-testid={`motion-queue-item-${item.id}-duplicate`} />
+                  <IconButton icon={TrashIcon} label={t('queue.remove')} disabled={locked} onClick={() => void run('renderQueue.remove', { id: item.id })} data-testid={`motion-queue-item-${item.id}-remove`} />
                 </span>
               </div>
               {/* Where it goes, on a line of its own: a new job takes the folder used last. */}
@@ -651,8 +651,8 @@ function JobDialog({ item, comp, queued, onClose }: { item: QueueItem | null; co
     const was = { ...start, frameRate: settings0.frameRate }
     const renderChanged = JSON.stringify(renderParams(values)) !== JSON.stringify(renderParams(was))
     const outputChanged = JSON.stringify(outputParams(values, compName)) !== JSON.stringify(outputParams(was, compName))
-    if (renderChanged && (await run('renderQueue.setRenderSettings', { item: item.id, ...renderParams(values) })) === null) return
-    if (outputChanged && (await run('renderQueue.setOutputModule', { item: item.id, ...outputParams(values, compName) })) === null) return
+    if (renderChanged && (await run('renderQueue.setRenderSettings', { id: item.id, ...renderParams(values) })) === null) return
+    if (outputChanged && (await run('renderQueue.setOutputModule', { id: item.id, ...outputParams(values, compName) })) === null) return
     // A folder the person chose here is theirs from now on.
     if (!isAuto(settings.folder) && values.folder) inheritedFolders.delete(item.id)
     onClose()

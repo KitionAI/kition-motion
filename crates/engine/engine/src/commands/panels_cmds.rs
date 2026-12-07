@@ -135,7 +135,7 @@ fn file_info(s: &mut Session, p: &Value) -> Result<Value> {
 // ---------------------------------------------------------------- Metadata
 
 fn item_ref(s: &Session, p: &Value) -> Option<ItemId> {
-    match p.get("item") {
+    match p.get("id") {
         Some(Value::Number(n)) => n.as_u64().map(ItemId),
         Some(Value::String(name)) => s.project.items.values().find(|i| &i.name == name).map(|i| i.id),
         _ => s.state.project_selection.first().copied(),
@@ -287,7 +287,7 @@ pub fn specs() -> Vec<CommandSpec> {
             browser_action
         ),
         query!("mediaBrowser.fileInfo", "File Info", "{path}", file_info),
-        query!("item.metadata", "Metadata", "{item?: id|name}", metadata),
+        query!("item.metadata", "Metadata", "{id?: id|name}", metadata),
         cmd!(
             "file.properties",
             "Properties...",

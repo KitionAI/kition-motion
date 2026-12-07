@@ -14,13 +14,17 @@ use serde_json::{Value, json};
 use super::{CommandSpec, b_p, bad, has_project_selection, str_p};
 use crate::{EngineError, Result, Session, cmd};
 
-/// Footage items and comps a proxy command acts on: `items`/`item`, else the Project panel
+/// Footage items and comps a proxy command acts on: `ids` (ids or names), else the Project panel
 /// selection.
 fn targets(s: &Session, p: &Value) -> Vec<ItemId> {
-    let ids: Vec<ItemId> = match p.get("items").or(p.get("item")) {
-        Some(Value::Array(a)) => a.iter().filter_map(Value::as_u64).map(ItemId).collect(),
-        Some(Value::Number(n)) => n.as_u64().map(ItemId).into_iter().collect(),
-        Some(Value::String(name)) => s.project.find_by_name(name).map(|i| i.id).into_iter().collect(),
+    let ids: Vec<ItemId> = match p.get("ids") {
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|v| match v {
+                Value::String(name) => s.project.find_by_name(name).map(|i| i.id),
+                _ => v.as_u64().map(ItemId),
+            })
+            .collect(),
         _ => s.state.project_selection.clone(),
     };
     ids.into_iter().filter(|i| matches!(s.project.item(*i).map(|x| &x.kind), Some(ItemKind::Footage(_) | ItemKind::Comp(_)))).collect()
@@ -144,9 +148,9 @@ fn interpret_proxy(s: &mut Session, p: &Value) -> Result<Value> {
 /// post-render action sets the result as its proxy.
 fn create_proxy(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "file.addProxy";
-    let cid = match p.get("comp").or(p.get("item")) {
+    let cid = match p.get("comp") {
         Some(_) => {
-            let q = json!({"comp": p.get("comp").or(p.get("item")).cloned()});
+            let q = json!({"comp": p.get("comp").cloned()});
             super::comp_id(s, &q)?
         }
         None => s
@@ -219,19 +223,19 @@ pub fn specs() -> Vec<CommandSpec> {
             "Create Proxy",
             [],
             None,
-            "{kind: still|movie, comp?|item?, path?|output? (template), resolution? (default 0.5)}",
+            "{kind: still|movie, comp?, path?|output? (template), resolution? (default 0.5)}",
             has_comp_selection,
             create_proxy
         ),
-        cmd!("file.setProxy", "File...", ["File", "Set Proxy"], None, "{path, items?|item?}", has_targets, set_proxy),
-        cmd!("file.setProxyNone", "None", ["File", "Set Proxy"], None, "{items?|item?}", has_proxy, set_proxy_none),
-        cmd!("file.useProxy", "Use Proxy", [], None, "{items?|item?, on?}", has_proxy, use_proxy),
+        cmd!("file.setProxy", "File...", ["File", "Set Proxy"], None, "{path, ids?: [id|name] (default: selected)}", has_targets, set_proxy),
+        cmd!("file.setProxyNone", "None", ["File", "Set Proxy"], None, "{ids?: [id|name] (default: selected)}", has_proxy, set_proxy_none),
+        cmd!("file.useProxy", "Use Proxy", [], None, "{ids?: [id|name] (default: selected), on?}", has_proxy, use_proxy),
         cmd!(
             "file.interpretProxy",
             "Proxy...",
             ["File", "Interpret Footage"],
             None,
-            "{items?|item?, alphaChannel?: straight|premultiplied|ignore|guess, matteColor?, invertAlpha?, frameRate?, loop?, pixelAspect?, fields?, colorProfile?, linearLight?}",
+            "{ids?: [id|name] (default: selected), alphaChannel?: straight|premultiplied|ignore|guess, matteColor?, invertAlpha?, frameRate?, loop?, pixelAspect?, fields?, colorProfile?, linearLight?}",
             has_proxy,
             interpret_proxy
         ),
