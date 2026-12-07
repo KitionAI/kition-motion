@@ -10,7 +10,7 @@ async fn precompose_holds_copied_settings_and_source_label_but_preserves_other_o
         let layers = layer_ids(&info);
         let source = fixture.ok("query", json!({"objects":[layers[0]]})).await["objects"][0]["fields"]["sourceItem"].clone();
         fixture.colleague(&[match change {
-            "background" => ("comp.settings", json!({"comp":comp,"background":"#ff0000"})),
+            "background" => ("comp.settings", json!({"comp":comp,"background": {"rgb":"#ff0000"}})),
             "label" => ("project.setLabel", json!({"ids":[source],"label":2})),
             _ => opacity(layers[1], 23.0),
         }]);

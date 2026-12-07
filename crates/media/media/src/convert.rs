@@ -28,7 +28,7 @@ impl AlphaOp {
     }
     /// The interpretation of footage `f`.
     pub(crate) fn of(f: &Footage) -> Self {
-        Self { preserve_rgb: f.preserve_rgb, ..Self::new(f.alpha, f.premul_color) }
+        Self { preserve_rgb: f.preserve_rgb, ..Self::new(f.alpha, f.matte_color) }
     }
     /// A linear float value as the compositor takes it: sRGB-encoded, or the file's own value
     /// under Preserve RGB.

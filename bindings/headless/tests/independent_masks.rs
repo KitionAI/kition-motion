@@ -221,7 +221,7 @@ async fn all_mask_membership_is_private_and_holds_another_agents_deletion() {
         let (_, _, basis) = fixture.inspect().await;
         let mut steps = Vec::new();
         if compound {
-            steps.push(json!({"command":"comp.settings","params":{"background":"#123456"}}));
+            steps.push(json!({"command":"comp.settings","params":{"background": {"rgb":"#123456"}}}));
         }
         steps.push(json!({"command":"mask.remove","params":{"layer":layer,"mask":first}}));
         let other = fixture.call_by("other", "run", json!({"steps":steps})).await;

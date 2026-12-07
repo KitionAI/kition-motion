@@ -74,7 +74,7 @@ fn setup(mode: FrameBlend, size: (u32, u32)) -> (Project, ItemId) {
         has_video: true,
         has_audio: false,
         alpha: AlphaMode::Ignore,
-        premul_color: [0.0; 3],
+        matte_color: [0.0; 3],
         loop_count: 1,
         codec: String::new(),
         missing: false,

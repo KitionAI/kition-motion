@@ -320,6 +320,8 @@ pub struct Comp {
     pub duration: Tick,
     /// Start timecode/frame shown for time 0.
     pub display_start: Tick,
+    /// Stored as `kdm.Color`, 8 bits a channel ([`kition_motion_color::kdm`]).
+    #[serde(with = "kition_motion_color::kdm::rgb")]
     pub background: [f32; 3],
     pub work_area: (Tick, Tick),
     /// Layer #1 first (top of the stack).
@@ -1023,8 +1025,9 @@ pub struct Footage {
     pub has_audio: bool,
     #[serde(rename = "alphaChannel")]
     pub alpha: AlphaMode,
-    #[serde(default)]
-    pub premul_color: [f32; 3],
+    /// The colour premultiplied alpha was matted with, stored as `kdm.Color`.
+    #[serde(default, with = "kition_motion_color::kdm::rgb")]
+    pub matte_color: [f32; 3],
     #[serde(default = "one")]
     pub loop_count: u32,
     #[serde(default)]
@@ -1092,7 +1095,7 @@ impl Default for Footage {
             has_video: false,
             has_audio: false,
             alpha: AlphaMode::Straight,
-            premul_color: [0.0; 3],
+            matte_color: [0.0; 3],
             loop_count: 1,
             codec: String::new(),
             missing: false,

@@ -49,7 +49,7 @@ async fn explicit_key_time_holds_frame_rate_and_accepts_background_change() {
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
     doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":0,"value":10})).unwrap();
     let bytes = doc.save(None).unwrap();
-    for (must_refuse, change) in [(true, json!({"frameRate":60})), (false, json!({"background":"#123456"}))] {
+    for (must_refuse, change) in [(true, json!({"frameRate":60})), (false, json!({"background": {"rgb":"#123456"}}))] {
         let fixture = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = fixture.inspect().await;
         fixture.colleague(&[("comp.settings", change)]);

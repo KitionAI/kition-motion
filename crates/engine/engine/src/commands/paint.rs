@@ -19,8 +19,11 @@ use crate::{EngineError, Result, Session, cmd};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PaintOptions {
-    /// Foreground (paint) and background colours, straight RGBA 0–1.
+    /// Foreground (paint) and background colours, straight RGBA 0–1; read and written as
+    /// `kdm.Color`.
+    #[serde(with = "kition_motion_color::kdm::rgba")]
     pub color: [f64; 4],
+    #[serde(with = "kition_motion_color::kdm::rgba")]
     pub background: [f64; 4],
     /// Percent.
     pub opacity: f64,
@@ -162,10 +165,9 @@ word_serde!(channels_word, CHANNELS.to_vec());
 word_serde!(duration_word, DURATIONS.to_vec());
 word_serde!(erase_word, ERASE_MODES.to_vec());
 
-fn color_p(v: Option<&Value>) -> Option<[f64; 4]> {
-    let a = v?.as_array()?;
-    let g = |i: usize, d: f64| a.get(i).and_then(Value::as_f64).unwrap_or(d);
-    Some([g(0, 0.0), g(1, 0.0), g(2, 0.0), g(3, 1.0)])
+/// A colour option: a `kdm.Color`.
+fn color_p(p: &Value, key: &str, cmd: &str) -> Result<Option<[f64; 4]>> {
+    p.get(key).map(|v| kition_motion_color::kdm::param(v).map(|c| c.map(f64::from)).map_err(|e| bad(cmd, format!("`{key}`: {e}")))).transpose()
 }
 
 fn pt(v: Option<&Value>) -> Option<[f64; 2]> {
@@ -175,10 +177,10 @@ fn pt(v: Option<&Value>) -> Option<[f64; 2]> {
 
 /// Apply option keys from `p` onto `o` (shared by `paint.options` and `paint.stroke`).
 fn apply_options(o: &mut PaintOptions, p: &Value, cmd: &str) -> Result<()> {
-    if let Some(c) = color_p(p.get("color")) {
+    if let Some(c) = color_p(p, "color", cmd)? {
         o.color = c;
     }
-    if let Some(c) = color_p(p.get("background")) {
+    if let Some(c) = color_p(p, "background", cmd)? {
         o.background = c;
     }
     for (k, f) in [

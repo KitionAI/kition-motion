@@ -348,14 +348,12 @@ impl ExportRequest {
 
 /// `background`: `"transparent"` or a colour `#rrggbb`.
 fn background(value: &Value) -> Result<Background> {
-    let wrong = || bad(CMD, format!("background: \"transparent\" or a colour #rrggbb (absent: the composition's background colour), not {value}"));
-    let text = value.as_str().ok_or_else(wrong)?;
-    if text == "transparent" {
+    if value.as_str() == Some("transparent") {
         return Ok(Background::Transparent);
     }
-    let hex = text.strip_prefix('#').filter(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit())).ok_or_else(wrong)?;
-    let channel = |at: usize| u8::from_str_radix(hex.get(at..at + 2).unwrap_or("00"), 16).map(|c| f32::from(c) / 255.0).map_err(|_| wrong());
-    Ok(Background::Color([channel(0)?, channel(2)?, channel(4)?]))
+    kition_motion_color::kdm::param_rgb(value).map(Background::Color).map_err(|e| {
+        bad(CMD, format!("background: \"transparent\" or an opaque kdm.Color (absent: the composition's background colour), not {value}: {e}"))
+    })
 }
 
 fn not_for(key: &str, format: Format) -> EngineError {
@@ -626,7 +624,7 @@ mod tests {
         assert_eq!(parse(json!({ "format": "jpg", "timeSpan": "workArea", "quality": 70 })).unwrap().queue_params(None).unwrap()["quality"], 70);
         assert_eq!(parse(json!({ "format": "wav" })).unwrap().queue_params(None).unwrap()["format"], "wav");
         assert!(parse(json!({ "format": "png", "background": "cmyk" })).is_err());
-        assert_eq!(parse(json!({ "format": "png", "background": "#ff0000" })).unwrap().background, Background::Color([1.0, 0.0, 0.0]));
+        assert_eq!(parse(json!({ "format": "png", "background": { "rgb": "#FF0000" } })).unwrap().background, Background::Color([1.0, 0.0, 0.0]));
     }
 
     #[test]

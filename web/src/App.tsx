@@ -48,6 +48,7 @@ import { CanvasScrollbars, createViewStore } from './CanvasScrollbars'
 import { HomeTab } from './HomeTab'
 import { Said, failed, motionReport, toolStatus } from './errors'
 import { MotionDialogs, SIZE_PRESETS, toHex, type MotionDialog, type Rgb } from './dialogs'
+import { hexOf, type KdmColor } from './color'
 import { Timeline, type TimelineKeys } from './timeline/Timeline'
 import { Transport } from './Transport'
 import { LABELS, LABEL_ROW_STYLES, NEW_LAYER_LABELS, currentLabel, labelKey, labelRow } from './labels'
@@ -1111,8 +1112,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const comp = state?.comp
     if (mode === 'settings') {
       if (!comp) return
-      const info = await query<{ background?: Rgb }>('comp.info', {})
-      setDialog({ kind: 'comp', mode, values: { name: comp.name, width: comp.width, height: comp.height, frameRate: comp.fps, duration: comp.duration, background: toHex(info?.background ?? [0, 0, 0]) } })
+      const info = await query<{ background?: KdmColor }>('comp.info', {})
+      setDialog({ kind: 'comp', mode, values: { name: comp.name, width: comp.width, height: comp.height, frameRate: comp.fps, duration: comp.duration, background: hexOf(info?.background) } })
     } else setDialog({ kind: 'comp', mode, values: { name: await unusedName(t('defaultComp')), width: 1920, height: 1080, frameRate: 30, duration: 10, background: '#000000' } })
   }
   const openSolid = async (mode: 'new' | 'settings') => {

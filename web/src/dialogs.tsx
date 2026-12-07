@@ -3,6 +3,7 @@ import { Button, Checkbox, Dialog, Field, Select, TextInput, formatTimecode, par
 import { ColorSwatch } from './properties/ColorSwatch'
 import { parseAnswer, type ProjectItem } from './footage'
 import { ticks } from './ticks'
+import { kdmColor } from './color'
 
 /** A colour as the engine gives it: [r, g, b] from 0 to 1. */
 export type Rgb = readonly [number, number, number]
@@ -158,7 +159,7 @@ function CompDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { kind: 
   const preset = SIZE_PRESETS.find(([, pw, ph]) => pw === w && ph === h)?.[0] ?? ''
   const submit = () => {
     if (!valid) return
-    const params = { name: name.trim(), width: Math.round(w), height: Math.round(h), frameRate: fps, duration: ticks(seconds), background }
+    const params = { name: name.trim(), width: Math.round(w), height: Math.round(h), frameRate: fps, duration: ticks(seconds), background: kdmColor(background) }
     void run(dialog.mode === 'new' ? 'comp.new' : 'comp.settings', params)
     onDone()
   }

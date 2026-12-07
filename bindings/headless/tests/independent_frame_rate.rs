@@ -37,7 +37,7 @@ async fn check_command(command: &str, params: Value, change: (&str, Value), refu
 async fn snapped_timing_holds_the_frame_rate() {
     for params in [json!({"start":0.1}), json!({"in":0.1}), json!({"op":"trimInToTime"}), json!({"op":"trimOutToTime"})] {
         check(params.clone(), ("comp.settings", json!({"frameRate":24})), true).await;
-        check(params, ("comp.settings", json!({"background":"#123456"})), false).await;
+        check(params, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }
 }
 
@@ -50,6 +50,6 @@ async fn moves_to_the_current_time_do_not_read_the_frame_rate() {
 async fn frame_based_layer_edits_hold_the_frame_rate() {
     for (command, params) in [("layer.timeStretch", json!({"percent":200})), ("layer.timeReverse", json!({})), ("layer.hop", json!({"to":[40,40]}))] {
         check_command(command, params.clone(), ("comp.settings", json!({"frameRate":24})), true).await;
-        check_command(command, params, ("comp.settings", json!({"background":"#123456"})), false).await;
+        check_command(command, params, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }
 }

@@ -233,8 +233,8 @@ Units:
 | A composition's or a solid's size, a layer's position and anchor, a mask's vertices and feather, a guide's position, a text's size, leading, baseline shift and box, an Output Module's crop and resize | pixels of the composition (or of the layer, for a mask and a layer's anchor) |
 | A pixel aspect ratio | a number, a pixel's width over its height |
 | An angle (a rotation, an orientation, a composition's shutter angle and phase, the global light's angle and altitude) | degrees |
-| A solid's colour, a composition's background | `[r, g, b]`, channels as fractions 0 … 1 |
-| A mask's outline colour | `[r, g, b]` in 8-bit channel values 0 … 255, the colour the timeline draws |
+| A composition's background, a footage item's matte colour, a mask's outline colour | the shared `kdm.Color`, `{"rgb": "#RRGGBB"}` (8 bits a channel); expressions and scripts see `[r, g, b]` as fractions 0 … 1 |
+| A solid's colour | `[r, g, b]`, channels as fractions 0 … 1 |
 | A keyframe's ease influence, a gradient's stop positions and opacities, a mask feather point's tension, a render's resolution (its output scale) | a fraction 0 … 1, 1 being 100% |
 | An animatable property's value (opacity, scale, an effect's parameter) | the unit its definition declares (`ui`: `percent`, `angle`, `pixels`, a slider's range), the unit expressions read, presets keep and commands take: opacity 0 … 100, scale 100 = 100% |
 | A layer's time stretch (`stretch`) | percent, 100 = normal speed, negative for reversed, as the Time Stretch dialog and expressions give it |

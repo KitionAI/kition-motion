@@ -168,7 +168,7 @@ fn card(p: &mut Project, comp: &Comp, folder: ItemId, name: &str, a: &str, b: &s
 /// The "3D Showcase" comp: camera move, key + fill lights, shadows, DOF, intersecting planes.
 fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
     let mut c = Comp::new(1920, 1080, FrameRate::FPS_29_97, t(10.0));
-    c.background = [0.02, 0.02, 0.035];
+    c.background = kition_motion_color::kdm::stored_rgb([0.02, 0.02, 0.035]);
     // Floor: a gridded plane laid flat (X rotation 90°) below the cards.
     let mut floor = solid_sized(p, &c, solids, "Floor", [0.16, 0.17, 0.22], 1000, 1000);
     effect(
@@ -270,7 +270,7 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
 pub fn demo_project() -> Project {
     let mut p = Project::default();
     let mut comp = Comp::new(1920, 1080, FrameRate::FPS_29_97, t(10.0));
-    comp.background = [0.03, 0.035, 0.07];
+    comp.background = kition_motion_color::kdm::stored_rgb([0.03, 0.035, 0.07]);
     let solids = p.add_item("Solids", Label::Yellow, None, ItemKind::Folder);
     let precomps = p.add_item("Precomps", Label::Yellow, None, ItemKind::Folder);
     let (cw, ch) = (1920.0, 1080.0);

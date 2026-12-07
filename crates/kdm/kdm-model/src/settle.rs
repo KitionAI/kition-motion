@@ -34,21 +34,26 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> KdmResult<()> {
         keyed.sort();
         crate::list::align(tx, &root, "items", &keyed.into_iter().map(|(_, object)| object).collect::<Vec<_>>())?;
     }
-    for (ty, field, keys) in [("Comp", "attrs", &["background"][..]), ("Item", "data", &["color", "premulColor"][..])] {
+    // A composition's background and a footage item's matte colour are `kdm.Color`s, written in
+    // their one form; a solid's colour is three fractions.
+    for (ty, field, key, shared) in [("Comp", "attrs", "background", true), ("Item", "data", "matteColor", true), ("Item", "data", "color", false)] {
         for object in tx.objects_of_type(ty) {
-            for key in keys {
-                let before = tx.map_get(&object, field, key)?;
-                if before.is_null() {
-                    continue;
-                }
+            let before = tx.map_get(&object, field, key)?;
+            if before.is_null() {
+                continue;
+            }
+            let after = if shared {
+                let color = kition_motion_color::kdm::param_rgb(&before).map_err(kdm_err)?;
+                kition_motion_color::kdm::json_rgb(color)
+            } else {
                 let color: [f32; 3] = serde_json::from_value(before.clone()).map_err(kdm_err)?;
                 if color.iter().any(|channel| !channel.is_finite()) {
                     return Err(kdm_err("color is outside the stored floating-point range"));
                 }
-                let after = serde_json::to_value(color).map_err(kdm_err)?;
-                if before != after {
-                    tx.map_set(&object, field, key, after)?;
-                }
+                serde_json::to_value(color).map_err(kdm_err)?
+            };
+            if before != after {
+                tx.map_set(&object, field, key, after)?;
             }
         }
     }

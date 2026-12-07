@@ -165,7 +165,7 @@ pub fn description(id: &str) -> &'static str {
             "Editor window only: shows the mini-flowchart of nested compositions. Headless sessions accept it and change nothing."
         }
         "comp.new" => {
-            "Creates a composition (default 1920×1080, 29.97 fps, 10 s) and makes it active: set `name`, `width`, `height`, `frameRate`, `duration` (ticks or {\"seconds\": x}), `background` and `renderer`. Returns its id; add layers to it afterwards."
+            "Creates a composition (default 1920×1080, 29.97 fps, 10 s) and makes it active: set `name`, `width`, `height`, `frameRate`, `duration` (ticks or {\"seconds\": x}), `background` (an opaque kdm.Color, {\"rgb\": \"#RRGGBB\"}) and `renderer`. Returns its id; add layers to it afterwards."
         }
         "comp.open" => "Opens the composition `comp` (id or name) in a viewer tab and makes it the active comp.",
         "comp.openInGraphicsTemplates" => "Composition ▸ Open in Graphics Templates.",
@@ -188,7 +188,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets or toggles a composition switch: `switch` hideShy, motionBlur, frameBlending or draft3d; `value` true/false, omitted to toggle. Returns the new value. The layer switches themselves are set per layer."
         }
         "comp.settings" => {
-            "Changes a composition's settings: `name`, `width`/`height` (with `anchor` 0–8 for where content stays), `frameRate`, `duration`, `startTime`, `background`, shutter angle and phase, motion blur samples, renderer. `comp` defaults to the active one."
+            "Changes a composition's settings: `name`, `width`/`height` (with `anchor` 0–8 for where content stays), `frameRate`, `duration`, `startTime`, `background` (an opaque kdm.Color, {\"rgb\": \"#RRGGBB\"}), shutter angle and phase, motion blur samples, renderer. `comp` defaults to the active one."
         }
         "comp.trimToWorkArea" => {
             "Shortens the composition to its work area: time before the work area start is cut, layers shift earlier so their content keeps its place, and the duration becomes the work area length."
@@ -472,7 +472,7 @@ pub fn description(id: &str) -> &'static str {
             "Copies the script panel script at `path` (.jsx or .js) into the Script Panels folder so it appears in the Window menu; it does not run it."
         }
         "file.interpretFootage" => {
-            "Sets how footage `ids` (default selected) is read: `frameRate`, `alpha` (straight, premultiplied, ignore, guess), `invertAlpha`, `loop`, `pixelAspect`, `fields`, `colorProfile`, `linearLight`, start timecode. Layers using it change accordingly."
+            "Sets how footage `ids` (default selected) is read: `frameRate`, `alphaChannel` (straight, premultiplied, ignore, guess) with `matteColor` (an opaque kdm.Color) for premultiplied, `invertAlpha`, `loop`, `pixelAspect`, `fields`, `colorProfile`, `linearLight`, start timecode. Layers using it change accordingly."
         }
         "file.interpretProxy" => "File ▸ Interpret Footage ▸ Proxy: Interpret Footage settings for the proxy file.",
         "comp.newFromSelection" => "File ▸ New Comp from Selection.",
@@ -1132,7 +1132,7 @@ pub fn description(id: &str) -> &'static str {
             "Chooses a brush preset for later paint strokes by its name (`preset`, as paint.presets lists them); without `preset` returns the preset names. Paint tool state only; the project is unchanged."
         }
         "paint.options" => {
-            "Sets the paint tool options later paint.stroke calls use: colour, opacity, flow, mode, channels, duration mode, brush tip (diameter, angle, roundness, hardness, spacing), pressure, clone source and offset; `reset` restores defaults. Returns them, a choice (mode, channels, durationMode, eraseMode) as its word and the preset by its name."
+            "Sets the paint tool options later paint.stroke calls use: `color` and `background` (kdm.Color, {\"rgb\": \"#RRGGBB\"} with `alpha` 0 to 1), opacity, flow, mode, channels, duration mode, brush tip (diameter, angle, roundness, hardness, spacing), pressure, clone source and offset; `reset` restores defaults. Returns them, a choice (mode, channels, durationMode, eraseMode) as its word and the preset by its name."
         }
         "paint.presets" => "Lists the brush presets with name, diameter, angle, roundness, hardness and spacing.",
         "paint.removeStroke" => "Find a stroke group by uid or name across the layer's Paint effects.",

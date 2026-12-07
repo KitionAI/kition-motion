@@ -347,6 +347,8 @@ pub enum GroupKind {
     Mask {
         mode: MaskMode,
         inverted: bool,
+        /// The outline colour in the timeline and the viewer, stored as `kdm.Color`.
+        #[serde(with = "kition_motion_color::kdm::rgb8")]
         color: [u8; 3],
         locked: bool,
         /// Layer ▸ Mask ▸ Motion Blur.

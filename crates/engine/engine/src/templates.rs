@@ -142,7 +142,7 @@ fn layer_of(v: &Value) -> Result<LayerId> {
 }
 
 fn comp(s: &mut Session, name: &str, w: u32, h: u32, secs: f64, bg: &str) -> Result<ItemId> {
-    ex(s, "comp.new", json!({"name": name, "width": w, "height": h, "frameRate": 30, "duration": {"seconds": secs}, "background": bg}))?;
+    ex(s, "comp.new", json!({"name": name, "width": w, "height": h, "frameRate": 30, "duration": {"seconds": secs}, "background": {"rgb": bg}}))?;
     s.active_comp_id().ok_or(EngineError::NoComp)
 }
 

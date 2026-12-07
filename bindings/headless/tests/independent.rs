@@ -30,7 +30,7 @@ async fn assigned_project_comment_holds_only_its_field() {
         "file.properties",
         json!({"set":{"comment":"mine"}}),
         ("file.properties", json!({"set":{"comment":"theirs"}})),
-        ("comp.settings", json!({"background":"#123456"})),
+        ("comp.settings", json!({"background": {"rgb":"#123456"}})),
     )
     .await;
 }
@@ -42,7 +42,7 @@ async fn guide_default_holds_the_dimension_it_reads() {
         "view.addGuide",
         json!({"orientation":"vertical"}),
         ("comp.settings", json!({"width":640})),
-        ("comp.settings", json!({"background":"#123456"})),
+        ("comp.settings", json!({"background": {"rgb":"#123456"}})),
     )
     .await;
 }
@@ -132,7 +132,7 @@ async fn work_area_holds_frame_rate_used_by_its_clamp() {
         "comp.workArea",
         json!({"start":{"seconds": 9.99}}),
         ("comp.settings", json!({"frameRate":15})),
-        ("comp.settings", json!({"background":"#123456"})),
+        ("comp.settings", json!({"background": {"rgb":"#123456"}})),
     )
     .await;
 }
@@ -158,7 +158,14 @@ async fn uncompensated_parenting_holds_ancestor_cycle_checks() {
 async fn composition_background_holds_assignment_and_renderer_eligibility() {
     let bytes = project(2);
     let comp = MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    for params in [json!({"background":"#112233"}), json!({"comp":comp,"background":"#112233"})] {
-        pair(&bytes, "comp.settings", params, ("comp.settings", json!({"background":"#445566"})), ("comp.settings", json!({"frameRate":15}))).await;
+    for params in [json!({"background": {"rgb":"#112233"}}), json!({"comp":comp,"background": {"rgb":"#112233"}})] {
+        pair(
+            &bytes,
+            "comp.settings",
+            params,
+            ("comp.settings", json!({"background": {"rgb":"#445566"}})),
+            ("comp.settings", json!({"frameRate":15})),
+        )
+        .await;
     }
 }

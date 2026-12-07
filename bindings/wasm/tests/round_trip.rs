@@ -55,7 +55,11 @@ fn saves_and_reopens(mut doc: MotionDocument) -> MotionDocument {
 
 fn new_comp() -> MotionDocument {
     let mut doc = MotionDocument::create("Promo.kmotion", 640, 360).unwrap();
-    run(&mut doc, "comp.settings", json!({ "width": 640, "height": 360, "frameRate": 25, "duration": { "seconds": 4 }, "background": "#101018" }));
+    run(
+        &mut doc,
+        "comp.settings",
+        json!({ "width": 640, "height": 360, "frameRate": 25, "duration": { "seconds": 4 }, "background": { "rgb": "#101018" } }),
+    );
     doc
 }
 

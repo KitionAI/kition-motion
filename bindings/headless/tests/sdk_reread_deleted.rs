@@ -40,7 +40,7 @@ async fn replayed_key_creation_keeps_its_returned_reference() {
     let owner = property["id"].clone();
     let old = f.ok("query", json!({"objects":[property["fields"]["keys"][0]]})).await;
     let (_, _, basis) = f.inspect().await;
-    f.colleague(&[("comp.settings", json!({"background":"#ff0000"}))]);
+    f.colleague(&[("comp.settings", json!({"background": {"rgb":"#ff0000"}}))]);
     let result = f.ok("batch", json!({"basis":basis,"ops":[
         {"op":"create","type":"Key","ref":"$new","fields":{"time":2_i64*254_016_000_000,"value":{"kind":"scalar","value":20},"data":old["objects"][0]["fields"]["data"]}},
         {"op":"list.insert","target":owner,"field":"keys","index":1,"item":"$new"},

@@ -73,11 +73,8 @@ fn apply_settings(c: &mut Comp, p: &Value, cmd: &str) -> Result<()> {
     if let Some(pa) = f_p(p, "pixelAspect") {
         c.pixel_aspect = pa.max(0.1);
     }
-    if let Some(Value::Array(bg)) = p.get("background") {
-        let g = |i: usize| bg.get(i).and_then(Value::as_f64).unwrap_or(0.0) as f32;
-        c.background = [g(0), g(1), g(2)];
-    } else if let Some(hex) = str_p(p, "background").and_then(kition_motion_color::Rgba::from_hex) {
-        c.background = [hex.r, hex.g, hex.b];
+    if let Some(bg) = p.get("background") {
+        c.background = kition_motion_color::kdm::param_rgb(bg).map_err(|e| bad(cmd, format!("`background`: {e}")))?;
     }
     if let Some(a) = f_p(p, "shutterAngle") {
         c.shutter_angle = a.clamp(0.0, 720.0);
@@ -288,7 +285,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Composition...",
             ["Composition"],
             Some("Cmd+N"),
-            "{name?, width?, height?, frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: [r,g,b]|#hex, pixelAspect?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool, preserveResolution?: bool, renderer?: classic3D|advanced3D, anchor?, open?}",
+            "{name?, width?, height?, frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: kdm.Color (opaque), pixelAspect?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool, preserveResolution?: bool, renderer?: classic3D|advanced3D, anchor?, open?}",
             always,
             new_comp
         ),
@@ -297,7 +294,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Composition Settings...",
             ["Composition"],
             Some("Cmd+K"),
-            "{comp?, name?, width?, height?, anchor?: 0..8 (resize anchor, 4 = center), frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool (nested or in the render queue it shows only its own frames), preserveResolution?: bool (nested, it renders at full size), pixelAspect?, renderer?: classic3D|advanced3D}",
+            "{comp?, name?, width?, height?, anchor?: 0..8 (resize anchor, 4 = center), frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: kdm.Color (opaque), shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool (nested or in the render queue it shows only its own frames), preserveResolution?: bool (nested, it renders at full size), pixelAspect?, renderer?: classic3D|advanced3D}",
             has_comp,
             settings
         ),

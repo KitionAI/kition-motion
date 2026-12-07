@@ -154,7 +154,7 @@ fn footage_item(proj: &mut Project, cx: &mut Ctx, index: usize, name: &str) -> (
         has_video: true,
         has_audio: false,
         alpha: AlphaMode::Straight,
-        premul_color: [0.0; 3],
+        matte_color: [0.0; 3],
         loop_count: 1,
         codec: "PSD".into(),
         missing: false,

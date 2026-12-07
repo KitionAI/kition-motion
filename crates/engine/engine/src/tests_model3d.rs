@@ -46,7 +46,7 @@ impl Importer for ModelImporter {
             has_video: false,
             has_audio: false,
             alpha: Default::default(),
-            premul_color: [0.0; 3],
+            matte_color: [0.0; 3],
             loop_count: 1,
             codec: "glTF".into(),
             missing: false,

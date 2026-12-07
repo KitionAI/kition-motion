@@ -251,10 +251,19 @@
   "additionalProperties": true,
   "properties": {
    "background": {
-    "items": {
-     "type": "number"
+    "additionalProperties": false,
+    "properties": {
+     "alpha": {
+      "type": "number"
+     },
+     "preset": {
+      "type": "string"
+     },
+     "rgb": {
+      "type": "string"
+     }
     },
-    "type": "array"
+    "type": "object"
    },
    "duration": {
     "type": "integer"
@@ -651,10 +660,19 @@
       "type": "number"
      },
      "background": {
-      "items": {
-       "type": "number"
+      "additionalProperties": false,
+      "properties": {
+       "alpha": {
+        "type": "number"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "rgb": {
+        "type": "string"
+       }
       },
-      "type": "array"
+      "type": "object"
      },
      "channels": {
       "type": "integer"
@@ -678,10 +696,19 @@
       "type": "number"
      },
      "color": {
-      "items": {
-       "type": "number"
+      "additionalProperties": false,
+      "properties": {
+       "alpha": {
+        "type": "number"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "rgb": {
+        "type": "string"
+       }
       },
-      "type": "array"
+      "type": "object"
      },
      "customFrames": {
       "type": "integer"

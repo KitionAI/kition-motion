@@ -9,6 +9,7 @@
 
 pub mod blend;
 pub mod icc;
+pub mod kdm;
 pub mod space;
 
 pub use blend::{BlendMode, blend_pixel};

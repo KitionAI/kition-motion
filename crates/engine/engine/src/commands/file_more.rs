@@ -119,7 +119,7 @@ fn placeholder_footage(p: &Value, cmd: &str) -> Result<Footage> {
         has_video: true,
         has_audio: false,
         alpha: AlphaMode::Straight,
-        premul_color: [0.0; 3],
+        matte_color: [0.0; 3],
         loop_count: 1,
         codec: "Placeholder".into(),
         missing: true,
@@ -629,17 +629,9 @@ impl Interpretation {
             None => {}
         }
         it.guess |= super::b_p(p, "guessAlpha").unwrap_or(false);
-        it.matte = match p.get("matteColor").or(p.get("premulColor")) {
+        it.matte = match p.get("matteColor") {
             None => None,
-            Some(v) => Some(
-                kition_motion_keyframe::Value::Color([0.0, 0.0, 0.0, 1.0])
-                    .coerce_json(v)
-                    .map(|c| {
-                        let c = c.as_color();
-                        [c[0], c[1], c[2]]
-                    })
-                    .ok_or_else(|| bad(cmd, "matteColor: #hex or [r, g, b] (0..1)"))?,
-            ),
+            Some(v) => Some(kition_motion_color::kdm::param_rgb(v).map_err(|e| bad(cmd, format!("`matteColor`: {e}")))?),
         };
         it.invert_alpha = super::b_p(p, "invertAlpha");
         it.loops = p.get("loop").and_then(Value::as_u64).map(|v| v.clamp(1, 9999) as u32);
@@ -713,10 +705,10 @@ impl Interpretation {
         }
         if let Some((a, m)) = guessed {
             f.alpha = a;
-            f.premul_color = m;
+            f.matte_color = m;
         }
         if let Some(m) = self.matte {
-            f.premul_color = m;
+            f.matte_color = m;
         }
         if let Some(v) = self.invert_alpha {
             f.invert_alpha = v;
@@ -775,7 +767,7 @@ pub(crate) fn guess_alpha(s: &Session, item: ItemId, f: &Footage) -> Option<(Alp
     } else if white {
         (AlphaMode::Premultiplied, [1.0; 3])
     } else {
-        (AlphaMode::Straight, f.premul_color)
+        (AlphaMode::Straight, f.matte_color)
     })
 }
 
@@ -817,7 +809,7 @@ fn interpret(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .filter_map(|i| match s.project.item(*i).map(|x| &x.kind) {
             Some(ItemKind::Footage(f)) => Some(json!({
-                "id": i.0, "alphaChannel": super::render_queue::word(&f.alpha), "matteColor": f.premul_color, "invertAlpha": f.invert_alpha,
+                "id": i.0, "alphaChannel": super::render_queue::word(&f.alpha), "matteColor": kition_motion_color::kdm::json_rgb(f.matte_color), "invertAlpha": f.invert_alpha,
                 "fields": super::render_queue::word(&f.fields), "pixelAspect": f.pixel_aspect, "loop": f.loop_count, "frameRate": f.frame_rate.as_f64(),
                 "linearLight": f.linear_light, "preserveRgb": f.preserve_rgb, "startTimecode": f.timecode(0), "overrideStart": f.start_timecode.is_some(),
                 "frames": f.sequence_frames(),
@@ -843,7 +835,7 @@ fn apply_interpretation(s: &mut Session, p: &Value) -> Result<Value> {
         for i in &items {
             if let Some(ItemKind::Footage(f)) = proj.item_mut(*i).map(|x| &mut x.kind) {
                 f.alpha = src.alpha;
-                f.premul_color = src.premul_color;
+                f.matte_color = src.matte_color;
                 f.pixel_aspect = src.pixel_aspect;
                 f.loop_count = src.loop_count;
                 f.fields = src.fields;
@@ -1050,7 +1042,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Main...",
             ["File", "Interpret Footage"],
             Some("Cmd+Alt+G"),
-            "{ids?: [id] (default: selected footage), frameRate?: fps|\"file\", alphaChannel?: straight|premultiplied|ignore|guess, guessAlpha?, matteColor?, invertAlpha?, loop?, pixelAspect?, fields?: off|upperFirst|lowerFirst, colorProfile?: srgb|rec709|rec2020|p3|auto, linearLight?, preserveRgb? (the file's values unconverted), overrideStart?: bool (false: Use Source File Timecode), startTimecode?: timecode|frame (Override Start)}",
+            "{ids?: [id] (default: selected footage), frameRate?: fps|\"file\", alphaChannel?: straight|premultiplied|ignore|guess, guessAlpha?, matteColor?: kdm.Color (opaque), invertAlpha?, loop?, pixelAspect?, fields?: off|upperFirst|lowerFirst, colorProfile?: srgb|rec709|rec2020|p3|auto, linearLight?, preserveRgb? (the file's values unconverted), overrideStart?: bool (false: Use Source File Timecode), startTimecode?: timecode|frame (Override Start)}",
             has_footage_selection,
             interpret
         ),

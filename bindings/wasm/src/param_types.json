@@ -461,6 +461,22 @@
      }
     }
    ]
+  },
+  "background": {
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$",
+     "description": "An sRGB colour, #RRGGBB."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    }
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"preset\": name}"
   }
  },
  "comp.open": {
@@ -584,6 +600,22 @@
      }
     }
    ]
+  },
+  "background": {
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$",
+     "description": "An sRGB colour, #RRGGBB."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    }
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"preset\": name}"
   }
  },
  "comp.trimToWorkArea": {
@@ -1228,6 +1260,22 @@
   "startTimecode": {
    "description": "timecode|frame (Override Start); Override Start",
    "type": "string"
+  },
+  "matteColor": {
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$",
+     "description": "An sRGB colour, #RRGGBB."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    }
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"preset\": name}"
   }
  },
  "file.interpretProxy": {
@@ -1254,6 +1302,22 @@
   },
   "pixelAspect": {
    "type": "number"
+  },
+  "matteColor": {
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$",
+     "description": "An sRGB colour, #RRGGBB."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    }
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"preset\": name}"
   }
  },
  "comp.newFromSelection": {
@@ -4088,19 +4152,26 @@
    "type": "boolean"
   },
   "background": {
-   "oneOf": [
-    {
-     "description": "#rrggbb",
-     "type": "string"
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$",
+     "description": "An sRGB colour, #RRGGBB."
     },
-    {
-     "description": "[r, g, b(, a)] 0 to 1",
-     "items": {
-      "type": "number"
-     },
-     "type": "array"
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    },
+    "alpha": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "The opacity; left out: opaque."
     }
-   ]
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} (alpha 0 to 1 when not opaque) or {\"preset\": name}"
   },
   "channels": {
    "type": "string"
@@ -4164,6 +4235,28 @@
   },
   "sizePressure": {
    "type": "boolean"
+  },
+  "color": {
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$",
+     "description": "An sRGB colour, #RRGGBB."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    },
+    "alpha": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "The opacity; left out: opaque."
+    }
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} (alpha 0 to 1 when not opaque) or {\"preset\": name}"
   }
  },
  "paint.removeStroke": {

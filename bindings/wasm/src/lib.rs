@@ -1012,7 +1012,7 @@ const EXPORT_SCHEMA: &str = r##"{
 "height":{"type":"integer","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`)."},
 "fps":{"type":"number","minimum":1,"maximum":240,"description":"Formats: mp4, webm, gif, png, jpg. Frames per second of a movie or an image sequence (png and jpg with `timeSpan`); absent: the composition's rate."},
 "quality":{"type":"integer","minimum":1,"maximum":100,"default":90,"description":"Formats: jpg. The JPEG quality, 1 to 100."},
-"background":{"type":"string","description":"Formats: png. \"transparent\" keeps the alpha channel, or a colour #rrggbb the picture is flattened onto; absent: the composition's background colour."},
+"background":{"anyOf":[{"const":"transparent"},{"$ref":"#/$defs/kdm.Color"}],"description":"Formats: png. \"transparent\" keeps the alpha channel, or an opaque colour (kdm.Color) the picture is flattened onto; absent: the composition's background colour."},
 "includeExpressions":{"type":"boolean","default":false,"description":"Formats: json, lottie. Keep expressions in the animation."},
 "textAsShapes":{"type":"boolean","default":false,"description":"Formats: json, lottie. Write text layers as shapes."}
 }"##;

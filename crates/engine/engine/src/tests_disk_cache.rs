@@ -95,7 +95,7 @@ fn footage_changes_change_the_salt() {
             has_video: true,
             has_audio: false,
             alpha: kition_motion_project::AlphaMode::Ignore,
-            premul_color: [0.0; 3],
+            matte_color: [0.0; 3],
             loop_count: 1,
             codec: "PNG".into(),
             missing: false,

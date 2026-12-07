@@ -977,14 +977,14 @@ fn precompose_takes_the_compositions_settings() {
     let mut s = Session::default();
     s.execute(
         "comp.new",
-        json!({"name": "Main", "width": 640, "height": 360, "pixelAspect": 2.0, "shutterAngle": 90, "motionBlurSamples": 8, "renderer": "advanced3D", "background": [0.2, 0.3, 0.4]}),
+        json!({"name": "Main", "width": 640, "height": 360, "pixelAspect": 2.0, "shutterAngle": 90, "motionBlurSamples": 8, "renderer": "advanced3D", "background": {"rgb": "#334D66"}}),
     )
     .unwrap();
     let a = solid(&mut s, "#ff0000");
     let r = s.execute("layer.precompose", json!({"layers": [a], "name": "Inner"})).unwrap();
     let inner = s.project.comp(kition_motion_project::ItemId(r["comp"].as_u64().unwrap())).unwrap();
     assert_eq!((inner.pixel_aspect, inner.shutter_angle, inner.motion_blur_samples), (2.0, 90.0, 8));
-    assert_eq!((inner.renderer, inner.background), (kition_motion_project::Renderer::Advanced3D, [0.2, 0.3, 0.4]));
+    assert_eq!((inner.renderer, inner.background), (kition_motion_project::Renderer::Advanced3D, [51.0 / 255.0, 77.0 / 255.0, 102.0 / 255.0]));
 }
 
 #[test]

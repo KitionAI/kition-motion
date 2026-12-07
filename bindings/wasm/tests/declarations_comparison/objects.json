@@ -2942,11 +2942,9 @@
   "params": {
    "comp": "{comp}",
    "frameRate": 24,
-   "background": [
-    0.2,
-    0.2,
-    0.2
-   ],
+   "background": {
+    "rgb": "#333333"
+   },
    "shutterAngle": 90
   },
   "target": "fields",

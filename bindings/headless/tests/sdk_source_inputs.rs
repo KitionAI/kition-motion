@@ -20,7 +20,7 @@ async fn source_markers_hold_precomp_markers_but_ignore_its_background() {
         f.colleague(&[if markers {
             ("comp.addMarker", json!({"comp":source,"time":{"seconds": 2},"comment":"New"}))
         } else {
-            ("comp.settings", json!({"comp":source,"background":"#ff0000"}))
+            ("comp.settings", json!({"comp":source,"background": {"rgb":"#ff0000"}}))
         }]);
         let saved = std::fs::read(f.file()).unwrap();
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.updateMarkersFromSource","params":{"layers":[parent]}}]})).await;

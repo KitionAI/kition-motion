@@ -29,6 +29,18 @@ function __sec(v, what) {
 function __secOf(ticks) {
   return ticks === undefined || ticks === null ? ticks : ticks / __TICKS_PER_SECOND;
 }
+// Commands take and answer a colour as a kdm.Color (`{rgb: "#RRGGBB", alpha}`); scripts work in
+// [r, g, b, a] from 0 to 1.
+function __kdmColor(c, what) {
+  if (!c || c.length < 3) throw __err((what || "color") + " must be [r, g, b] or [r, g, b, a]");
+  var byte = function (v) {
+    var n = Math.round(Math.min(1, Math.max(0, __num(v, what))) * 255);
+    return (n < 16 ? "0" : "") + n.toString(16).toUpperCase();
+  };
+  var out = { rgb: "#" + byte(c[0]) + byte(c[1]) + byte(c[2]) };
+  if (c.length > 3 && __num(c[3], what) < 1) out.alpha = Math.max(0, __num(c[3], what));
+  return out;
+}
 function __str(v) {
   if (v === undefined || v === null) return "";
   if (v instanceof File || v instanceof Folder) return v.fsName;
@@ -1444,7 +1456,7 @@ CompItem.prototype.constructor = CompItem;
     var i = this.__info();
     __call("comp.workArea", { comp: this.__id, start: __sec(i.workAreaStart), end: __sec(i.workAreaStart + __num(v)) });
   });
-  def("bgColor", function () { return this.__info().bgColor; }, function (v) { this.__settings({ background: [v[0], v[1], v[2]] }); });
+  def("bgColor", function () { return this.__info().bgColor; }, function (v) { this.__settings({ background: __kdmColor([v[0], v[1], v[2]], "bgColor") }); });
   def("displayStartTime", function () { return this.__info().displayStartTime; }, function (v) { this.__settings({ displayStart: __sec(v) }); });
   def("hideShyLayers", function () { return this.__info().hideShyLayers; }, function (v) { __call("comp.setSwitch", { comp: this.__id, "switch": "hideShy", value: !!v }); });
   def("motionBlur", function () { return this.__info().motionBlur; }, function (v) { __call("comp.setSwitch", { comp: this.__id, "switch": "motionBlur", value: !!v }); });

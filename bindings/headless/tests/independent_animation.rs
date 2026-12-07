@@ -171,7 +171,7 @@ async fn pick_whip_named_target_comp_holds_name_without_background() {
     for relevant in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("comp.settings", if relevant { json!({"name":"Renamed Main"}) } else { json!({"background":"#123456"}) })]);
+        f.colleague(&[("comp.settings", if relevant { json!({"name":"Renamed Main"}) } else { json!({"background": {"rgb":"#123456"}}) })]);
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"prop.pickWhip","params":{"layer":source,"path":OPACITY,"target":{"comp":"Main","layer":target,"prop":rotation}}}]})).await;
         if relevant {
             let refused = answer.unwrap_err();

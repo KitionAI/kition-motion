@@ -200,7 +200,10 @@ your draft of the project and leave the file as it is; only the person merges or
   (`prop.addKey` without `time` keys the layer at the layer time showing then). Name that time
   with the step's `at.time`, never by moving the current time first. Preset lengths such as
   `frames` and `stagger` are frames of the comp.
-- Colours are `"#rrggbb"`.
+- A composition's `background`, a footage item's `matteColor`, Paint's `color` and `background`
+  and `file.export`'s `background` are colours in the shared `kdm.Color` form:
+  `{"rgb": "#RRGGBB"}`, with `"alpha"` (0 to 1) where a colour may be see-through. Other colour
+  parameters still take `"#rrggbb"`.
 - Diagnostics name a layer as `comp:<id>/layer:<id>` and a project item as `item:<id>`.
 
 ## Workflow
@@ -544,7 +547,7 @@ them in the next call:
 
 ```json
 motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": {"seconds": 6}, "background": "#0b0b10"}},
+  {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": {"seconds": 6}, "background": {"rgb":"#0b0b10"}}},
   {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "fontSize": 150, "fill": "#ffffff"}},
   {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "fontSize": 120, "fill": "#ffd34d"}}
 ]}

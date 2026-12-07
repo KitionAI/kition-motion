@@ -116,7 +116,7 @@ fn comp_info(s: &mut Session, p: &Value) -> Result<Value> {
     let name = s.project.item(cid).map(|i| i.name.clone()).unwrap_or_default();
     Ok(json!({
         "id": cid.0, "name": name, "width": c.width, "height": c.height, "frameRate": c.frame_rate.as_f64(), "duration": c.duration.0,
-        "workArea": [c.work_area.0.0, c.work_area.1.0], "background": c.background,
+        "workArea": [c.work_area.0.0, c.work_area.1.0], "background": kition_motion_color::kdm::json_rgb(c.background),
         "preserveFrameRate": c.preserve_frame_rate, "preserveResolution": c.preserve_resolution,
         // The composition's switches (`comp.setSwitch`): Hide Shy Layers, and the Motion Blur,
         // Frame Blending and Draft 3D enables.

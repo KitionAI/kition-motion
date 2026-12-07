@@ -36,7 +36,7 @@ async fn scalar_settings_hold_assignments_and_accept_unrelated_fields() {
         (json!({"preserveResolution":true}), json!({"preserveResolution":true})),
     ] {
         check("comp.settings", mine.clone(), ("comp.settings", theirs), true).await;
-        check("comp.settings", mine, ("comp.settings", json!({"background":"#123456"})), false).await;
+        check("comp.settings", mine, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }
 }
 
@@ -64,7 +64,7 @@ async fn work_area_trim_holds_each_layers_timing() {
 
 #[tokio::test]
 async fn work_area_trim_accepts_unrelated_composition_fields() {
-    check("comp.trimToWorkArea", json!({}), ("comp.settings", json!({"background":"#123456"})), false).await;
+    check("comp.trimToWorkArea", json!({}), ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
 }
 
 #[tokio::test]
@@ -74,6 +74,6 @@ async fn composition_switch_and_poster_hold_only_assigned_fields() {
         ("comp.setPosterTime", json!({}), json!({})),
     ] {
         check(command, mine.clone(), (command, theirs), true).await;
-        check(command, mine, ("comp.settings", json!({"background":"#123456"})), false).await;
+        check(command, mine, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }
 }

@@ -26,7 +26,7 @@ fn layer(s: &Session, id: u64) -> kition_motion_project::Layer {
 #[test]
 fn brush_stroke_is_an_undoable_effect() {
     let (mut s, id) = setup();
-    s.execute("paint.options", json!({"color": [1, 0, 0, 1], "diameter": 8, "sizePressure": false})).unwrap();
+    s.execute("paint.options", json!({"color": {"rgb": "#FF0000"}, "diameter": 8, "sizePressure": false})).unwrap();
     let r = s.execute("paint.stroke", json!({"layer": id, "points": [[10, 30], [90, 30]]})).unwrap();
     let fx = r["effect"].as_u64().unwrap();
     let l = layer(&s, id);

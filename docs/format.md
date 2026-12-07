@@ -134,8 +134,8 @@ one whose domain is pixels use them. Kition Motion's are:
 | A composition's, a solid's and a footage item's size, a guide's position, a mask's vertices and feather, a text's size, leading, baseline shift, indents and box, an output's crop and resize | pixels (of the composition, or of the layer for a path) |
 | A pixel aspect ratio | a pixel's width over its height |
 | An angle (a rotation, a composition's shutter angle and phase, the Global Light's angle and altitude) | degrees |
-| A colour as numbers (a solid, a composition's background, a text's fill and stroke, a property's colour value, a gradient's stops) | fractions 0 to 1 per channel (above 1 for over-range colour in 32 bpc) |
-| A mask's outline colour (`groupKind.color`) | red, green and blue 0 to 255, the colour the timeline draws |
+| A composition's `background`, a footage item's `matteColor`, a mask's outline colour (`groupKind.color`) | the shared `kdm.Color`, `{"rgb": "#RRGGBB"}` (8 bits a channel), opaque |
+| A colour as numbers (a solid, a text's fill and stroke, a property's colour value, a gradient's stops) | fractions 0 to 1 per channel (above 1 for over-range colour in 32 bpc) |
 | A key's ease `influence`, a gradient stop's `position` and `opacity`, a feather point's `tension` and `t`, a render's `resolution` (its output scale) | a fraction, 1 for 100% |
 | A key's ease `speed` | the property's own unit per second |
 | An animatable property's value | the unit its `ui` gives, the unit expressions read and commands take: degrees for an angle, pixels for pixels and points, percent for a percent (opacity 0 to 100, scale 100 for 100%), a slider's own range otherwise |
@@ -245,7 +245,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `frameRate` | [`FrameRate`](#framerate) |  | required |  |
 | `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The length. |
 | `displayStart` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The time the composition's timecode starts at. |
-| `background` | [`Rgb`](#rgb) |  | required |  |
+| `background` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The background colour, opaque (8 bits a channel). |
 | `workArea` | [[`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick), [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)] |  | required | The work area, `[start, end]`. |
 | `shutterAngle` | number | degrees | required | Motion blur shutter angle. |
 | `shutterPhase` | number | degrees | required | Motion blur shutter phase. |
@@ -570,7 +570,7 @@ A footage item's file and how it is interpreted.
 | `hasVideo` | boolean |  | required |  |
 | `hasAudio` | boolean |  | required |  |
 | `alphaChannel` | one of `straight`, `premultiplied`, `ignore` |  | required | How the alpha channel is read. |
-| `premulColor` | [`Rgb`](#rgb) |  | required | The colour premultiplied alpha was matted with. |
+| `matteColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The colour premultiplied alpha was matted with, opaque. |
 | `loopCount` | integer (≥ 1) |  | required | How many times it plays. |
 | `codec` | string |  | required | The codec the file names; empty: not known. |
 | `missing` | boolean |  | required | The file was not found when the project was last read. |
@@ -628,7 +628,7 @@ Told apart by `kind`:
 
 - `plain`: no further members
 - `indexed`: no further members
-- `mask`: `mode`: one of `none`, `add`, `subtract`, `intersect`, `lighten`, `darken`, `difference`; `inverted`: boolean; `color`: [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)]; `locked`: boolean; `motionBlur`: one of `sameAsLayer`, `on`, `off`; `featherFalloff`: one of `smooth`, `linear`; `rotoBezier`: boolean
+- `mask`: `mode`: one of `none`, `add`, `subtract`, `intersect`, `lighten`, `darken`, `difference`; `inverted`: boolean; `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `locked`: boolean; `motionBlur`: one of `sameAsLayer`, `on`, `off`; `featherFalloff`: one of `smooth`, `linear`; `rotoBezier`: boolean
 - `effect`: `effect`: string
 - `tracker`: `settings`: [`TrackerSettings`](#trackersettings)
 - `templateProps`: `overridden`: array of integer (≥ 0)
@@ -642,7 +642,7 @@ Value: object that is one of `color`, `kind`.
 Told apart by the one member it holds:
 
 - `color`: `color`: [`Rgb`](#rgb); `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0)
-- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `premulColor`: [`Rgb`](#rgb); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
+- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `matteColor`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
 - none of them: `{}`
 
 ### `Kerning`
@@ -820,7 +820,7 @@ The paragraph settings of one paragraph.
 
 How a property is shown and edited.
 
-Value: object tagged by `kind`: `number`, `slider`, `percent`, `angle`, `pixels`, `point`, `point3`, `color`, `checkbox`, `popup`, `layer`, `mask` and 5 more.
+Value: object tagged by `kind`: `number`, `slider`, `percent`, `angle`, `pixels`, `point`, `point3`, `color`, `checkbox`, `popup`, `layer`, `mask` and 6 more.
 
 Told apart by `kind`:
 
@@ -841,6 +841,7 @@ Told apart by `kind`:
 - `file`: `filters`: array of string
 - `gradient`: no further members
 - `hidden`: no further members
+- `hiddenPopup`: `options`: array of string
 
 ### `ProjectSettings`
 
@@ -866,7 +867,7 @@ The project settings.
 
 A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, percent for a percent (opacity 0 to 100, scale 100 for 100%), pixels for pixels and points; a slider's own range otherwise.
 
-Value: object tagged by `kind`: `scalar`, `vec2`, `vec3`, `color`, `bool`, `enum`, `path`, `text`, `layer`, `gradient`, `string`, `file`.
+Value: object tagged by `kind`: `scalar`, `vec2`, `vec3`, `color`, `bool`, `enum`, `path`, `text`, `layer`, `gradient`, `string`, `time` and 1 more.
 
 Told apart by `kind`:
 
@@ -875,12 +876,13 @@ Told apart by `kind`:
 - `vec3`: `value`: [number, number, number]
 - `color`: `value`: [`Rgba`](#rgba)
 - `bool`: `value`: boolean
-- `enum`: `value`: string, or integer (≥ 0)
+- `enum`: `value`: string
 - `path`: `value`: [`ShapePath`](#shapepath)
 - `text`: `value`: [`TextDocument`](#textdocument)
 - `layer`: `value`: integer (≥ 0) (optional)
 - `gradient`: `value`: [`Gradient`](#gradient)
 - `string`: `value`: string
+- `time`: `value`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
 - `file`: `value`: object that is one of `asset`, `target` (optional)
 
 `PropValue.value` variants (variant `file`):
@@ -1097,7 +1099,7 @@ A motion tracker's settings.
 | `position` | boolean |  | required |  |
 | `rotation` | boolean |  | required |  |
 | `scale` | boolean |  | required |  |
-| `target` | integer (≥ 0) |  |  | The layer the track is applied to, by its `id`; left out: none. |
+| `targetLayer` | integer (≥ 0) |  |  | The layer the track is applied to, by its `id`; left out: none. |
 | `options` | object: `channel`, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, `threshold`, `action`, `trackShape` |  | required |  |
 
 `TrackerSettings.options` members:
@@ -1118,6 +1120,7 @@ A motion tracker's settings.
 The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
+- [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 - [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)

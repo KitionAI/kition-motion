@@ -644,7 +644,7 @@ impl Inner {
             AlphaMode::Ignore => 2,
         };
         let interp = alpha | (u8::from(footage.preserve_rgb) << 2);
-        let matte = if footage.alpha == AlphaMode::Premultiplied { footage.premul_color.map(f32::to_bits) } else { [0; 3] };
+        let matte = if footage.alpha == AlphaMode::Premultiplied { footage.matte_color.map(f32::to_bits) } else { [0; 3] };
         let key = |path: &str, frame| Key { path: path.into(), frame, interp, matte, size: (0, 0) };
         match footage.kind {
             FootageKind::Sequence if !footage.sequence.is_empty() => {

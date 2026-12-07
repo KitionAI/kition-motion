@@ -73,7 +73,7 @@
             "frameRate": { "type": "FrameRate" },
             "duration": { "type": "kdm.Tick", "description": "The length." },
             "displayStart": { "type": "kdm.Tick", "description": "The time the composition's timecode starts at." },
-            "background": { "type": "Rgb" },
+            "background": { "type": "kdm.Color", "description": "The background colour, opaque (8 bits a channel)." },
             "workArea": { "tuple": [{ "type": "kdm.Tick" }, { "type": "kdm.Tick" }], "description": "The work area, `[start, end]`." },
             "shutterAngle": { "kind": "number", "unit": "deg", "description": "Motion blur shutter angle." },
             "shutterPhase": { "kind": "number", "unit": "deg", "description": "Motion blur shutter phase." },
@@ -889,14 +889,7 @@
           "members": {
             "mode": { "values": ["none", "add", "subtract", "intersect", "lighten", "darken", "difference"] },
             "inverted": { "kind": "boolean" },
-            "color": {
-              "tuple": [
-                { "kind": "integer", "minimum": 0, "maximum": 255 },
-                { "kind": "integer", "minimum": 0, "maximum": 255 },
-                { "kind": "integer", "minimum": 0, "maximum": 255 }
-              ],
-              "description": "The mask's outline colour in the timeline and the viewer, red, green and blue 0 to 255."
-            },
+            "color": { "type": "kdm.Color", "description": "The mask's outline colour in the timeline and the viewer, opaque." },
             "locked": { "kind": "boolean" },
             "motionBlur": { "values": ["sameAsLayer", "on", "off"] },
             "featherFalloff": { "values": ["smooth", "linear"] },
@@ -959,7 +952,7 @@
         "hasVideo": { "kind": "boolean" },
         "hasAudio": { "kind": "boolean" },
         "alphaChannel": { "values": ["straight", "premultiplied", "ignore"], "description": "How the alpha channel is read." },
-        "premulColor": { "type": "Rgb", "description": "The colour premultiplied alpha was matted with." },
+        "matteColor": { "type": "kdm.Color", "description": "The colour premultiplied alpha was matted with, opaque." },
         "loopCount": { "kind": "integer", "minimum": 1, "description": "How many times it plays." },
         "codec": { "kind": "string", "description": "The codec the file names; empty: not known." },
         "missing": { "kind": "boolean", "description": "The file was not found when the project was last read." },
@@ -1013,7 +1006,7 @@
             "hasVideo": { "kind": "boolean" },
             "hasAudio": { "kind": "boolean" },
             "alphaChannel": { "values": ["straight", "premultiplied", "ignore"], "description": "How the alpha channel is read." },
-            "premulColor": { "type": "Rgb", "description": "The colour premultiplied alpha was matted with." },
+            "matteColor": { "type": "kdm.Color", "description": "The colour premultiplied alpha was matted with, opaque." },
             "loopCount": { "kind": "integer", "minimum": 1, "description": "How many times it plays." },
             "codec": { "kind": "string", "description": "The codec the file names; empty: not known." },
             "missing": { "kind": "boolean", "description": "The file was not found when the project was last read." },

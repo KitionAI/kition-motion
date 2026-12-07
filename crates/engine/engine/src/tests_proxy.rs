@@ -247,15 +247,15 @@ fn guess_alpha_invert_and_linear_light() {
     };
     s.execute("file.interpretFootage", json!({"ids": [b.0, w.0, h.0], "alphaChannel": "guess"})).unwrap();
     assert_eq!(foot(&s, b).alpha, AlphaMode::Premultiplied);
-    assert_eq!(foot(&s, b).premul_color, [0.0; 3]);
+    assert_eq!(foot(&s, b).matte_color, [0.0; 3]);
     assert_eq!(foot(&s, w).alpha, AlphaMode::Premultiplied);
-    assert_eq!(foot(&s, w).premul_color, [1.0; 3]);
+    assert_eq!(foot(&s, w).matte_color, [1.0; 3]);
     // White at 25 %: not explained by a black matte (1 > 0.25) but it is by white… either way
     // the guess is consistent with the pixels.
     assert!(matches!(foot(&s, h).alpha, AlphaMode::Straight | AlphaMode::Premultiplied));
     // An explicit matte colour.
-    s.execute("file.interpretFootage", json!({"ids": [b.0], "alphaChannel": "premultiplied", "matteColor": "#808080"})).unwrap();
-    assert!((foot(&s, b).premul_color[0] - 128.0 / 255.0).abs() < 1e-3);
+    s.execute("file.interpretFootage", json!({"ids": [b.0], "alphaChannel": "premultiplied", "matteColor": {"rgb": "#808080"}})).unwrap();
+    assert!((foot(&s, b).matte_color[0] - 128.0 / 255.0).abs() < 1e-3);
     // Invert Alpha: 25 % → 75 %.
     s.execute("file.interpretFootage", json!({"ids": [h.0], "alphaChannel": "straight", "invertAlpha": true})).unwrap();
     s.execute("comp.new", json!({"name": "C", "width": 4, "height": 4, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();

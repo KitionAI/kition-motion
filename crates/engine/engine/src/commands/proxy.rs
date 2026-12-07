@@ -235,7 +235,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Proxy...",
             ["File", "Interpret Footage"],
             None,
-            "{ids?: [id|name] (default: selected), alphaChannel?: straight|premultiplied|ignore|guess, matteColor?, invertAlpha?, frameRate?, loop?, pixelAspect?, fields?, colorProfile?, linearLight?}",
+            "{ids?: [id|name] (default: selected), alphaChannel?: straight|premultiplied|ignore|guess, matteColor?: kdm.Color (opaque), invertAlpha?, frameRate?, loop?, pixelAspect?, fields?, colorProfile?, linearLight?}",
             has_proxy,
             interpret_proxy
         ),

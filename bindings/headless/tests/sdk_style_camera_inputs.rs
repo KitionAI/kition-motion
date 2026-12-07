@@ -11,7 +11,7 @@ async fn new_styles_hold_copied_global_light_but_ignore_background() {
         f.colleague(&[if changed_light {
             ("layer.style.globalLight", json!({"angle":37}))
         } else {
-            ("comp.settings", json!({"background":"#ff0000"}))
+            ("comp.settings", json!({"background": {"rgb":"#ff0000"}}))
         }]);
         let saved = std::fs::read(f.file()).unwrap();
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.style.dropShadow","params":{"layers":[layer]}}]})).await;

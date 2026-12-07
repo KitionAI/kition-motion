@@ -639,7 +639,7 @@ fn images_embed_as_base64_and_come_back() {
             has_video: true,
             has_audio: false,
             alpha: AlphaMode::Straight,
-            premul_color: [0.0; 3],
+            matte_color: [0.0; 3],
             loop_count: 1,
             codec: String::new(),
             missing: false,

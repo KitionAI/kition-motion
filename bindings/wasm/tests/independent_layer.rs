@@ -227,7 +227,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "file.interpretFootage",
-        "path=guess-alpha; resolves=footage targets; reads=full frame-source Footage,first-frame pixels,premulColor,plus interpretation/conform/user-retime reads; holds=editor selections,footage host; checks=partial alpha sample; writes=guessed alpha/matte plus supplied fields and duration user retime; source=file_more.rs:guess_alpha,interpret",
+        "path=guess-alpha; resolves=footage targets; reads=full frame-source Footage,first-frame pixels,matteColor,plus interpretation/conform/user-retime reads; holds=editor selections,footage host; checks=partial alpha sample; writes=guessed alpha/matte plus supplied fields and duration user retime; source=file_more.rs:guess_alpha,interpret",
     ),
     (
         "file.rememberInterpretation",
@@ -1481,7 +1481,7 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
         FieldReading {
             case: "comp-scalar-background",
             command: "comp.settings",
-            params: json!({"comp":empty,"background":"#112233"}),
+            params: json!({"comp":empty,"background":{"rgb":"#112233"}}),
             // Only the assigned fields and the renderer branch.
             premises: vec![field_premise(empty, &["kind", "comp.attrs.renderer", "comp.attrs.background"], &[])],
             source: "commands/comp.rs:27 apply_settings,136 settings; commands/model3d.rs:30 sync_geometry_options (classic renderer returns before layers)",

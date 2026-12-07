@@ -597,7 +597,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "hasVideo": true,
                 "hasAudio": true,
                 "alphaChannel": "straight",
-                "premulColor": [0, 0, 0],
+                "matteColor": { "rgb": "#000000" },
                 "loopCount": 1,
                 "codec": "H.264",
                 "missing": false
