@@ -208,7 +208,7 @@ fn channel_exposure_and_fast_preview_commands() {
     assert_eq!(s.state.viewer.channel, Channel::Alpha);
     s.execute("view.channel", json!({"channel": "alpha", "toggle": true})).unwrap();
     assert_eq!(s.state.viewer.channel, Channel::Rgb);
-    s.execute("view.channel", json!({"channel": "RGB Straight", "colorized": true})).unwrap();
+    s.execute("view.channel", json!({"channel": "rgbStraight", "colorized": true})).unwrap();
     assert_eq!(s.state.viewer.channel, Channel::RgbStraight);
     assert!(s.state.viewer.colorized);
     s.execute("view.exposure", json!({"stops": 1.5})).unwrap();
@@ -219,6 +219,11 @@ fn channel_exposure_and_fast_preview_commands() {
     s.execute("view.fastPreviewMode", json!({"mode": "fastDraft"})).unwrap();
     assert_eq!(s.state.viewer.fast_previews, crate::commands::viewer_cmds::FastPreviews::FastDraft);
     assert!(s.execute("view.fastPreviewMode", json!({"mode": "nope"})).is_err());
+    // One word for each value; a label is refused with the words.
+    let e = s.execute("view.channel", json!({"channel": "RGB Straight"})).unwrap_err().to_string();
+    assert!(e.contains("rgb, red, green, blue, alpha, rgbStraight"), "{e}");
+    let e = s.execute("view.fastPreviewMode", json!({"mode": "Adaptive Resolution"})).unwrap_err().to_string();
+    assert!(e.contains("off, adaptive, draft, fastDraft, wireframe"), "{e}");
     let was = s.state.snapping;
     s.execute("view.snapping", json!({})).unwrap();
     assert_eq!(s.state.snapping, !was);
@@ -595,4 +600,34 @@ fn graph_transform_box_scales_key_times_and_values() {
     assert_eq!(p.keys.iter().map(|k| k.time.seconds()).collect::<Vec<_>>(), vec![0.0, 1.0, 2.0]);
     assert_eq!(p.keys[1].value.as_f64(), 0.5);
     assert!(s.execute("keyframe.transform", json!({"timeScale": 0})).is_err());
+}
+
+/// `editor.state` reads the viewer options with the names and words the `view.*` commands take,
+/// and each read value written back through its command leaves the state as it was.
+#[test]
+fn viewer_options_read_back_through_their_commands() {
+    let mut s = comp();
+    s.execute("view.channel", json!({"channel": "rgbStraight", "colorized": true})).unwrap();
+    s.execute("view.exposure", json!({"stops": 0.1})).unwrap();
+    s.execute("view.fastPreviewMode", json!({"mode": "adaptive"})).unwrap();
+    s.execute("view.simulateOutput", json!({"profile": "rec709", "preserveRgb": true})).unwrap();
+    let read = |s: &mut Session| s.execute("editor.state", json!({})).unwrap()["viewer"].clone();
+    let v = read(&mut s);
+    assert_eq!(v["channel"], "rgbStraight");
+    assert_eq!(v["colorized"], true);
+    assert_eq!(v["exposure"], json!(0.1));
+    assert_eq!(v["fastPreviews"], "adaptive");
+    assert_eq!(v["simulation"], json!({"profile": "rec709", "preserveRgb": true}));
+    assert_eq!(v["customSimulation"], json!({"profile": "linear", "preserveRgb": true}));
+    s.execute("view.channel", json!({"channel": v["channel"], "colorized": v["colorized"]})).unwrap();
+    s.execute("view.exposure", json!({"stops": v["exposure"]})).unwrap();
+    s.execute("view.fastPreviewMode", json!({"mode": v["fastPreviews"]})).unwrap();
+    s.execute("view.simulateOutput", v["simulation"].clone()).unwrap();
+    assert_eq!(read(&mut s), v);
+    // No Output Simulation reads as null, which the command takes back.
+    s.execute("view.simulateOutput", json!({})).unwrap();
+    let v = read(&mut s);
+    assert_eq!(v["simulation"], json!({"profile": null, "preserveRgb": false}));
+    s.execute("view.simulateOutput", v["simulation"].clone()).unwrap();
+    assert_eq!(read(&mut s), v);
 }

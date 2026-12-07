@@ -12,11 +12,14 @@ use super::{CommandSpec, always, b_p, bad, comp_id, f_p, has_comp, merge_p, str_
 use crate::viewer::{Channel, CustomRgb, SimProfile, Simulation, SnapFeatures, Snapshot};
 use crate::{EngineError, Result, Session, VertexRef, cmd, query};
 
-/// Composition ▸ Preview ▸ Fast Previews modes.
+/// Composition ▸ Preview ▸ Fast Previews modes. Reads and `view.fastPreviewMode` give a mode as
+/// its word ([`FastPreviews::id`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FastPreviews {
     #[default]
     Off,
+    #[serde(rename = "adaptive")]
     AdaptiveResolution,
     Draft,
     FastDraft,
@@ -44,9 +47,13 @@ impl FastPreviews {
             FastPreviews::Wireframe => "Wireframe",
         }
     }
-    pub fn from_name(s: &str) -> Option<FastPreviews> {
-        let n = s.to_ascii_lowercase().replace([' ', '_', '-'], "");
-        FastPreviews::ALL.into_iter().find(|m| m.id().to_ascii_lowercase() == n || m.label().to_ascii_lowercase().replace(' ', "").starts_with(&n))
+    /// The mode whose word is `word`, exactly (the word reads give).
+    pub fn parse(word: &str) -> Option<FastPreviews> {
+        FastPreviews::ALL.into_iter().find(|m| m.id() == word)
+    }
+    /// The words [`FastPreviews::parse`] takes, for an error.
+    pub fn words() -> String {
+        FastPreviews::ALL.into_iter().map(FastPreviews::id).collect::<Vec<_>>().join(", ")
     }
     /// Render options for the viewer: (draft quality, resolution factor while interacting).
     pub fn render(self, interacting: bool) -> (bool, f64) {
@@ -61,14 +68,15 @@ impl FastPreviews {
 }
 
 /// Viewer display options (Show Channel, exposure, snapshot, Fast Previews, display colour).
+/// `editor.state` reads them with the names and words the `view.*` commands take.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct ViewOptions {
     pub channel: Channel,
     /// Show Channel ▸ Colorize: single channels shown in their colour instead of gray.
     pub colorized: bool,
     /// Adjust Exposure, in stops.
-    pub exposure: f32,
+    pub exposure: f64,
     /// Show Snapshot (F5 held): the viewer shows the snapshot instead of the frame.
     pub show_snapshot: bool,
     pub fast_previews: FastPreviews,
@@ -126,8 +134,7 @@ fn snapping_options(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn channel(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_p(p, "channel").unwrap_or("rgb");
-    let c =
-        Channel::from_name(name).ok_or_else(|| bad("view.channel", format!("unknown channel `{name}` (rgb|red|green|blue|alpha|rgbStraight)")))?;
+    let c = Channel::parse(name).ok_or_else(|| bad("view.channel", format!("`channel` is one of {}; got `{name}`", Channel::words())))?;
     // Choosing the active single channel again returns to RGB, as is usual.
     let c = if c == s.state.viewer.channel && c != Channel::Rgb && b_p(p, "toggle").unwrap_or(false) { Channel::Rgb } else { c };
     s.state.viewer.channel = c;
@@ -138,13 +145,13 @@ fn channel(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn exposure(s: &mut Session, p: &Value) -> Result<Value> {
-    let cur = s.state.viewer.exposure as f64;
+    let cur = s.state.viewer.exposure;
     let v = match (f_p(p, "stops"), f_p(p, "delta")) {
         (Some(v), _) => v,
         (None, Some(d)) => cur + d,
         _ => return Err(bad("view.exposure", "pass `stops` or `delta`")),
     };
-    s.state.viewer.exposure = v.clamp(-40.0, 40.0) as f32;
+    s.state.viewer.exposure = v.clamp(-40.0, 40.0);
     Ok(json!(s.state.viewer.exposure))
 }
 
@@ -176,8 +183,8 @@ fn show_snapshot(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn fast_previews(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_p(p, "mode").unwrap_or("off");
-    let m = FastPreviews::from_name(name)
-        .ok_or_else(|| bad("view.fastPreviewMode", format!("unknown mode `{name}` (off|adaptive|draft|fastDraft|wireframe)")))?;
+    let m =
+        FastPreviews::parse(name).ok_or_else(|| bad("view.fastPreviewMode", format!("`mode` is one of {}; got `{name}`", FastPreviews::words())))?;
     s.state.viewer.fast_previews = m;
     Ok(json!(m.id()))
 }

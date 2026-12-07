@@ -417,8 +417,10 @@ fn collapsed_targets(
 
 // ---------------------------------------------------------------- channels and exposure
 
-/// Show Channel and Color Management Settings.
+/// Show Channel and Color Management Settings. Reads and `view.channel` give it as its word
+/// ([`Channel::id`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Channel {
     #[default]
     Rgb,
@@ -451,9 +453,13 @@ impl Channel {
             Channel::RgbStraight => "RGB Straight",
         }
     }
-    pub fn from_name(s: &str) -> Option<Channel> {
-        let n = s.to_ascii_lowercase().replace([' ', '_', '-'], "");
-        Channel::ALL.into_iter().find(|c| c.id().to_ascii_lowercase() == n || c.label().to_ascii_lowercase().replace(' ', "") == n)
+    /// The channel whose word is `word`, exactly (the word reads give).
+    pub fn parse(word: &str) -> Option<Channel> {
+        Channel::ALL.into_iter().find(|c| c.id() == word)
+    }
+    /// The words [`Channel::parse`] takes, for an error.
+    pub fn words() -> String {
+        Channel::ALL.into_iter().map(Channel::id).collect::<Vec<_>>().join(", ")
     }
 }
 
@@ -524,8 +530,9 @@ pub fn display_transform(px: &mut [[u8; 4]], channel: Channel, colorized: bool, 
 
 // ---------------------------------------------------------------- display colour management
 
-/// View ▸ Simulate Output: the output device a preview imitates.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// View ▸ Simulate Output: the output device a preview imitates. Reads give it as its word, or
+/// `null` for No Output Simulation ([`SimProfile::value`]), the form `view.simulateOutput` takes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SimProfile {
     #[default]
     None,
@@ -644,6 +651,15 @@ impl SimProfile {
         SimProfile::ALL.into_iter().filter(|p| *p != SimProfile::None).map(SimProfile::id).collect::<Vec<_>>().join(", ")
     }
 
+    /// The profile a read gave: its word, or `null` for No Output Simulation.
+    pub fn from_value(v: &serde_json::Value) -> Option<SimProfile> {
+        match v {
+            serde_json::Value::Null => Some(SimProfile::None),
+            serde_json::Value::String(word) => SimProfile::parse(word),
+            _ => None,
+        }
+    }
+
     /// (primaries, curve); `None` for No Output Simulation and My Custom RGB (see [`CustomRgb`]).
     pub fn space(self) -> Option<([[f64; 2]; 3], Curve)> {
         Some(match self {
@@ -660,10 +676,24 @@ impl SimProfile {
     }
 }
 
+impl Serialize for SimProfile {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        self.value().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for SimProfile {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let v = serde_json::Value::deserialize(deserializer)?;
+        SimProfile::from_value(&v)
+            .ok_or_else(|| serde::de::Error::custom(format!("the profile is one of {}, or null for none; got {v}", SimProfile::words())))
+    }
+}
+
 /// View ▸ Simulate Output setting: the profile, and Preserve RGB (the output numbers are sent
 /// to the display unconverted, as on a device that doesn't colour-manage).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Simulation {
     pub profile: SimProfile,
     pub preserve_rgb: bool,
