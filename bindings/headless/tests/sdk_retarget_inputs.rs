@@ -40,7 +40,7 @@ async fn source_replacement_holds_its_users_but_preserves_user_opacity() {
                     retarget(project, layers[0], other);
                 });
             } else {
-                fixture.colleague(&[opacity(layers[0], 23.0)]);
+                fixture.colleague(&[opacity(layers[0], 0.23)]);
             }
             let saved = std::fs::read(fixture.file()).unwrap();
             let answer =
@@ -50,7 +50,7 @@ async fn source_replacement_holds_its_users_but_preserves_user_opacity() {
                 assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
             } else {
                 assert!(answer.is_ok(), "{answer:?}");
-                assert_eq!(opacity_on_disk(&fixture.file(), layers[0]), 23.0);
+                assert_eq!(opacity_on_disk(&fixture.file(), layers[0]), 0.23);
             }
             fixture.shutdown().await;
         }

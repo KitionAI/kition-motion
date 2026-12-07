@@ -380,7 +380,7 @@ mod tests {
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
         let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].clone();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0 })).unwrap();
-        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 100 })).unwrap();
+        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 1 })).unwrap();
         doc.save(None).unwrap()
     }
 
@@ -432,9 +432,9 @@ mod tests {
             doc.execute_as("prop.get", json!({ "layer": layer, "path": "transform/opacity" }), &person).unwrap()["value"].clone()
         };
         let before = opacity(&mut doc);
-        doc.execute_as("prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 10, "merge": "g" }), &person).unwrap();
+        doc.execute_as("prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.1, "merge": "g" }), &person).unwrap();
         doc.execute_as("comp.info", json!({}), &Origin::agent("reader")).unwrap();
-        doc.execute_as("prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 20, "merge": "g" }), &person).unwrap();
+        doc.execute_as("prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.2, "merge": "g" }), &person).unwrap();
         assert!(doc.undo().unwrap().0);
         assert_eq!(opacity(&mut doc), before, "one undo takes back the whole gesture");
     }
@@ -602,7 +602,7 @@ mod tests {
         assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own replica");
 
         let red = a.session.active_comp().and_then(|c| c.layers.iter().find(|l| l.name == "Red")).map(|l| l.id.0).unwrap();
-        a.execute("prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 40, "time": { "seconds": 1 } })).unwrap();
+        a.execute("prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 0.4, "time": { "seconds": 1 } })).unwrap();
         a.execute("layer.arrange", json!({ "layers": [red], "to": "front" })).unwrap();
 
         let since = b.version().unwrap();

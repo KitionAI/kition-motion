@@ -177,7 +177,8 @@ your draft of the project and leave the file as it is; only the person merges or
   Blending modes, mask modes, track matte kinds and light kinds are words too (`colorBurn`,
   `subtract`, `lumaInverted`, `spot`).
 - **Positions** are pixels in the comp, with `(0, 0)` at its top-left corner and `y` growing down.
-  Text `fontSize` is in pixels. Rotations are in degrees; opacity runs from 0 to 100.
+  Text `fontSize` is in pixels. Rotations are in degrees; opacity and scale are ratios (1 = 100 %),
+  which expressions and scripts read and write in percent.
 - **Time is in ticks.** Every time and duration a command takes or answers is the shared
   `kdm.Tick`: a whole number of ticks, 254,016,000,000 a second (exact for every frame rate and
   sample rate). A command also takes a time as `{"seconds": 1.5}`, the nearest tick; a plain
@@ -586,7 +587,7 @@ be 2 s of the layer's time, 3 s of the comp's. A plain `"time": 2` is two ticks,
 ```json
 motion_run {"path": "Promo.kmotion", "steps": [
   {"command": "prop.addKey", "on": [27], "at": {"part": {"comp": 1}, "time": 2}, "params": {"path": "transform/opacity", "value": 0}},
-  {"command": "prop.set", "on": [68], "at": {"part": {"comp": 66}}, "params": {"path": "transform/opacity", "value": 50}}
+  {"command": "prop.set", "on": [68], "at": {"part": {"comp": 66}}, "params": {"path": "transform/opacity", "value": 0.5}}
 ]}
 ```
 

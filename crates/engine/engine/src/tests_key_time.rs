@@ -17,9 +17,9 @@ fn offset_layer(start: f64, stretch: f64) -> (Session, u64) {
     (s, layer)
 }
 
-/// A number read back, within 1e-8.
+/// A ratio read back (Opacity), within 1e-10.
 fn assert_close(value: &Value, expected: f64) {
-    assert!((value.as_f64().unwrap() - expected).abs() < 1e-8, "{value} != {expected}");
+    assert!((value.as_f64().unwrap() - expected).abs() < 1e-10, "{value} != {expected}");
 }
 
 /// A time read back (ticks, a JSON integer) is `seconds`, within 1e-8 s.
@@ -31,7 +31,7 @@ fn assert_ticks(value: &Value, seconds: f64) {
 #[test]
 fn comp_key_times_on_an_offset_layer_read_at_the_intended_time_and_undo() {
     let (mut s, layer) = offset_layer(10.5, 1.0);
-    for (time, value) in [(15.3, 0), (16.0, 100)] {
+    for (time, value) in [(15.3, 0.0), (16.0, 1.0)] {
         let reply = s
             .execute(
                 "prop.addKey",
@@ -43,10 +43,10 @@ fn comp_key_times_on_an_offset_layer_read_at_the_intended_time_and_undo() {
         assert!(reply.get("warning").is_none());
     }
     let read = s.execute("prop.get", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.65}})).unwrap();
-    assert_close(&read["value"], 50.0);
+    assert_close(&read["value"], 0.5);
     assert_ticks(&read["keys"][0]["compTime"], 15.3);
     let reply = s
-        .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.5}, "timeBase": "comp", "value": 45}))
+        .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.5}, "timeBase": "comp", "value": 0.45}))
         .unwrap();
     assert_ticks(&reply["compTime"], 15.5);
     assert_eq!(prop(&s, layer, "transform/opacity").keys.len(), 3);
@@ -61,7 +61,7 @@ fn default_layer_times_are_preserved_and_outside_keys_warn() {
     let (mut s, layer) = offset_layer(10.5, 1.0);
     let legacy = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 4.8}, "value": 0})).unwrap();
     assert_eq!(legacy, json!(1), "ordinary legacy replies stay scalar");
-    let outside = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "value": 100})).unwrap();
+    let outside = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "value": 1})).unwrap();
     assert_eq!(outside, json!(2), "legacy replies keep their raw count outside the active range");
     let read = s.execute("prop.get", json!({"layer": layer, "path": "transform/opacity"})).unwrap();
     assert_ticks(&read["keys"][1]["time"], 15.3);
@@ -91,7 +91,7 @@ fn stretched_and_reversed_keys_use_the_comp_frame_grid_for_both_bases() {
             let comp_reply = s
                 .execute(
                     "prop.addKey",
-                    json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": time}, "timeBase": "comp", "value": 20}),
+                    json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": time}, "timeBase": "comp", "value": 0.2}),
                 )
                 .unwrap();
             assert_ticks(&comp_reply["layerTime"], layer_time);
@@ -113,7 +113,7 @@ fn stretched_and_reversed_keys_use_the_comp_frame_grid_for_both_bases() {
         let moved = s
             .execute(
                 "keyframe.set",
-                json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "newTime": {"seconds": 15.41}, "timeBase": "comp", "value": 60}),
+                json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "newTime": {"seconds": 15.41}, "timeBase": "comp", "value": 0.6}),
             )
             .unwrap();
         assert_ticks(&moved["compTime"], 15.4);
@@ -136,7 +136,7 @@ fn invalid_key_time_arguments_leave_properties_and_history_unchanged() {
     let history_len = s.history.undo.len();
     for cmd in ["prop.addKey", "prop.set", "keyframe.set"] {
         for extra in [json!({"time": "oops"}), json!({"time": {"seconds": 1e300}}), json!({"timeBase": "seconds", "time": 0})] {
-            let mut p = json!({"layer": layer, "path": "transform/opacity", "value": 10});
+            let mut p = json!({"layer": layer, "path": "transform/opacity", "value": 0.1});
             p.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
             assert!(s.execute(cmd, p).is_err(), "{cmd}: {extra}");
             assert_eq!(prop(&s, layer, "transform/opacity"), before);
@@ -154,11 +154,11 @@ fn omitted_key_times_and_reads_use_the_target_comps_cti() {
     s.execute("comp.new", json!({"name": "Other", "duration": {"seconds": 20}})).unwrap();
     s.execute("time.set", json!({"time": {"seconds": 1}})).unwrap();
     let reply =
-        s.execute("prop.addKey", json!({"comp": target, "layer": layer, "path": "transform/opacity", "timeBase": "comp", "value": 25})).unwrap();
+        s.execute("prop.addKey", json!({"comp": target, "layer": layer, "path": "transform/opacity", "timeBase": "comp", "value": 0.25})).unwrap();
     assert_ticks(&reply["compTime"], 15.3);
     let read = s.execute("prop.get", json!({"comp": target, "layer": layer, "path": "transform/opacity"})).unwrap();
     assert_ticks(&read["time"], 15.3);
-    assert_close(&read["value"], 25.0);
+    assert_close(&read["value"], 0.25);
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn excessive_stretch_or_start_conversions_fail_without_clamping_keys() {
         ly.stretch = stretch;
         let before = s.history.undo.len();
         let result =
-            s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": time}, "timeBase": base, "value": 10}));
+            s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": time}, "timeBase": base, "value": 0.1}));
         assert!(result.is_err(), "start {start}, stretch {stretch}: {result:?}");
         assert_eq!(s.history.undo.len(), before);
         assert!(prop(&s, layer, "transform/opacity").keys.is_empty());
@@ -182,10 +182,10 @@ fn excessive_stretch_or_start_conversions_fail_without_clamping_keys() {
 fn explicit_base_on_static_property_reports_timing_without_enabling_animation() {
     let (mut s, layer) = offset_layer(10.5, 1.0);
     let reply = s
-        .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "timeBase": "comp", "value": 25}))
+        .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "timeBase": "comp", "value": 0.25}))
         .unwrap();
     assert_ticks(&reply["compTime"], 15.3);
     assert_eq!(reply["animated"], false);
-    assert_eq!(reply["value"], 25.0);
+    assert_eq!(reply["value"], 0.25);
     assert!(prop(&s, layer, "transform/opacity").keys.is_empty());
 }

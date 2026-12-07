@@ -238,7 +238,7 @@ fn typing_deleted_again_on_a_type_tool_layer_leaves_no_undo_step() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 4}})).unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "Back"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("prop.set", json!({"layer": solid, "path": "transform/opacity", "value": 60})).unwrap();
+    s.execute("prop.set", json!({"layer": solid, "path": "transform/opacity", "value": 0.6})).unwrap();
     let labels = |s: &Session| s.history.undo.iter().map(|u| u.0.clone()).collect::<Vec<_>>();
     let before = labels(&s);
     let t =
@@ -259,7 +259,7 @@ fn typing_deleted_again_on_a_type_tool_layer_leaves_no_undo_step() {
     assert_eq!(ids, [solid]);
     s.execute("edit.undo", json!({})).unwrap();
     let opacity = s.execute("prop.get", json!({"layer": solid, "path": "transform/opacity"})).unwrap()["value"].as_f64();
-    assert_eq!(opacity, Some(100.0), "the first Undo is the step before the click");
+    assert_eq!(opacity, Some(1.0), "the first Undo is the step before the click");
 }
 
 /// A visit that changed something besides its own layer keeps its steps: the empty layer's
@@ -271,13 +271,13 @@ fn a_type_tool_visit_that_changed_another_layer_keeps_its_steps() {
     let solid = s.execute("layer.newSolid", json!({"name": "Back"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.newText", json!({"text": "", "position": [100, 200], "justify": "left", "edit": true})).unwrap();
     s.execute("text.insert", json!({"text": "x"})).unwrap();
-    s.execute("prop.set", json!({"layer": solid, "path": "transform/opacity", "value": 60})).unwrap();
+    s.execute("prop.set", json!({"layer": solid, "path": "transform/opacity", "value": 0.6})).unwrap();
     s.execute("text.delete", json!({"direction": "backward"})).unwrap();
     s.execute("text.endEdit", json!({})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 1);
     assert_eq!(s.history.undo.last().map(|u| u.0.as_str()), Some("Delete Empty Text Layer"));
     let opacity = s.execute("prop.get", json!({"layer": solid, "path": "transform/opacity"})).unwrap()["value"].as_f64();
-    assert_eq!(opacity, Some(60.0));
+    assert_eq!(opacity, Some(0.6));
 }
 
 #[test]

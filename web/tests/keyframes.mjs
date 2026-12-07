@@ -122,8 +122,8 @@ try {
 
   // 7. Exponential Scale: two Scale keyframes become one per frame between them.
   await h.setUp([
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/scale', value: [100, 100], time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/scale', value: [400, 400], time: { seconds: 0.5 } } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/scale', value: [1, 1], time: 0 } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/scale', value: [4, 4], time: { seconds: 0.5 } } },
   ])
   await h.until(async () => (await keys('transform/scale')).length === 2)
   await kit.getByTestId(`motion-layer-${SHAPE}`).click()
@@ -138,7 +138,7 @@ try {
   const mid = scaled.find((key) => near(secs(key.compTime ?? key.time), 0.25, 0.02))
   h.step('Animation ▸ 关键帧辅助 ▸ 指数比例 keys every frame', scaled.length >= 15, String(scaled.length))
   const midTime = mid ? secs(mid.compTime ?? mid.time) : 0
-  h.step('growing by the same factor each frame (100 × 4^(t / 0.5))', mid && near(mid.value[0], 100 * 4 ** (midTime / 0.5), 0.5), JSON.stringify([midTime, mid?.value]))
+  h.step('growing by the same factor each frame (100 × 4^(t / 0.5))', mid && near(mid.value[0], 4 ** (midTime / 0.5), 0.005), JSON.stringify([midTime, mid?.value]))
   await h.undo()
   await h.until(async () => (await keys('transform/scale')).length === 2)
   h.step('undo leaves the two keyframes', (await keys('transform/scale')).length === 2)

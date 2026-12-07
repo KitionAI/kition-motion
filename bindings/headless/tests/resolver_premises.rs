@@ -97,10 +97,10 @@ async fn nested_key_references_hold_the_layer() {
     let f = Fixture::new(2);
     let (info, _, _) = f.inspect().await;
     let layer = layer_ids(&info)[0];
-    f.ok("run", json!({"steps": [{"command": "prop.addKey", "params": {"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 20}}]}))
+    f.ok("run", json!({"steps": [{"command": "prop.addKey", "params": {"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 0.2}}]}))
         .await;
     let (_, _, basis) = f.inspect().await;
-    f.colleague(&[("prop.set", json!({"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 30}))]);
+    f.colleague(&[("prop.set", json!({"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}))]);
     let error = f.refused("run", json!({"basis": basis, "steps": [{"command": "keyframe.select", "params": {"keys": [{"layer": layer, "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]})).await;
     assert_conflict(&error, &layer.to_string(), "changed");
     f.shutdown().await;
@@ -112,12 +112,15 @@ async fn nested_stack_references_hold_what_the_index_names() {
         let f = Fixture::new(2);
         let (info, _, _) = f.inspect().await;
         let layer = layer_ids(&info)[0];
-        f.ok("run", json!({"steps": [{"command": "prop.addKey", "params": {"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 20}}]}))
-            .await;
+        f.ok(
+            "run",
+            json!({"steps": [{"command": "prop.addKey", "params": {"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 0.2}}]}),
+        )
+        .await;
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[(
             "prop.set",
-            json!({"layer": if changed {layer} else {layer_ids(&info)[1]}, "path": OPACITY, "time": {"seconds": 1}, "value": 30}),
+            json!({"layer": if changed {layer} else {layer_ids(&info)[1]}, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}),
         )]);
         let answer = f.call("run", json!({"basis": basis, "steps": [{"command": "keyframe.select", "params": {"keys": [{"layer": 1, "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]})).await;
         if changed {

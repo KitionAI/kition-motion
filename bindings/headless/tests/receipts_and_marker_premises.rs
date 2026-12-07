@@ -33,8 +33,8 @@ async fn a_property_cannot_acknowledge_enabled() {
     f.refused("batch", json!({"ops": [{"op": "set", "target": layer, "field": "transform/opacity.enabled", "value": false}]})).await;
     assert_eq!(std::fs::read(f.file()).unwrap(), before);
     // A subsequent valid write also proves the refused value did not poison the replica.
-    f.ok("run", json!({"steps": [set_opacity(layer, 75.0)]})).await;
-    assert_eq!(opacity_on_disk(&f.file(), layer), 75.0);
+    f.ok("run", json!({"steps": [set_opacity(layer, 0.75)]})).await;
+    assert_eq!(opacity_on_disk(&f.file(), layer), 0.75);
     f.shutdown().await;
 }
 
@@ -57,8 +57,8 @@ async fn opacity_outside_its_range_is_refused() {
     let f = Fixture::new(2);
     let (info, _, _) = f.inspect().await;
     let layer = layer_ids(&info)[0];
-    f.refused("batch", json!({"ops": [{"op": "set", "target": layer, "field": "transform/opacity.value.value", "value": 101}]})).await;
-    assert_eq!(opacity_on_disk(&f.file(), layer), 100.0);
+    f.refused("batch", json!({"ops": [{"op": "set", "target": layer, "field": "transform/opacity.value.value", "value": 1.01}]})).await;
+    assert_eq!(opacity_on_disk(&f.file(), layer), 1.0);
     f.shutdown().await;
 }
 

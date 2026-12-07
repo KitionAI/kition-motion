@@ -29,9 +29,9 @@ fn check_bound(upper: bool) {
     let nearby = if upper { bound - Tick(TICKS_PER_SECOND) } else { bound + Tick(TICKS_PER_SECOND) };
     let control_history = s.history.undo.len();
     let control =
-        s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": nearby.0, "timeBase": "comp", "value": 25})).unwrap();
+        s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": nearby.0, "timeBase": "comp", "value": 0.25})).unwrap();
     assert_eq!(control["count"].as_u64(), Some(1), "nearby in-range key succeeds");
-    let actual_control = stored_comp_time(&s, layer, 25.0);
+    let actual_control = stored_comp_time(&s, layer, 0.25);
     assert!((Tick::MIN..=Tick::MAX).contains(&actual_control), "actual nearby comp time remains supported");
     assert!(
         actual_control.0.abs_diff(nearby.0) < (TICKS_PER_SECOND / 25) as u64,
@@ -43,10 +43,10 @@ fn check_bound(upper: bool) {
     let before = project(&s);
     let history_before = s.history.undo.len();
     let redo_before = s.history.redo.len();
-    let outcome = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": bound.0, "timeBase": "comp", "value": 75}));
+    let outcome = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": bound.0, "timeBase": "comp", "value": 0.75}));
     if let Ok(reply) = &outcome {
         assert_eq!(reply["count"].as_u64(), Some(2), "the accepted boundary call added its key");
-        let actual = stored_comp_time(&s, layer, 75.0);
+        let actual = stored_comp_time(&s, layer, 0.75);
         let exceeds = if upper { actual > Tick::MAX } else { actual < Tick::MIN };
         assert!(exceeds, "an accepted boundary call must prove the predicted outward comp-time snap");
         assert_eq!(s.history.undo.len(), history_before + 1, "the accepted boundary call is an actual edit");

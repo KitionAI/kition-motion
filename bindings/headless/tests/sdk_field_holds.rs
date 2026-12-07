@@ -49,7 +49,7 @@ async fn after(base: &Base, theirs: &[(&str, Value)], step: &Value) -> Result<Va
 
 /// An unrelated change of `layer`: its name and its opacity, which none of these steps reads.
 fn unrelated(layer: u64) -> Vec<(&'static str, Value)> {
-    vec![("layer.rename", json!({"layer":layer,"name":"Theirs"})), opacity(layer, 37.0)]
+    vec![("layer.rename", json!({"layer":layer,"name":"Theirs"})), opacity(layer, 0.37)]
 }
 
 async fn check(base: &Base, name: &str, layer: u64, step: Value, related: Vec<(&'static str, Value)>, reason: &str) -> Vec<String> {
@@ -153,7 +153,7 @@ async fn a_named_layer_is_held_by_the_fields_a_step_reads_and_assigns() {
             "layer.transform flipH",
             top,
             step("layer.transform", json!({"layers":[top],"op":"flipH"})),
-            vec![("prop.set", json!({"layer":top,"path":"transform/scale","value":[50,50,100]}))],
+            vec![("prop.set", json!({"layer":top,"path":"transform/scale","value":[0.5,0.5,1]}))],
         ),
         (
             "layer.transform flipV after a lock",

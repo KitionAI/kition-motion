@@ -22,7 +22,7 @@ fn project(three_d: bool) -> (Project, kition_motion_project::ItemId) {
         let mut l = build::layer(&mut p, &comp, "Solid", LayerSource::Solid { item: sid }, (w, h), None);
         l.props.prop_mut("transform/position").unwrap().value = Value::Vec3([pos[0], pos[1], 0.0]);
         l.props.prop_mut("transform/rotation").unwrap().value = Value::Scalar(rot);
-        l.props.prop_mut("transform/opacity").unwrap().value = Value::Scalar(80.0);
+        l.props.prop_mut("transform/opacity").unwrap().value = Value::Scalar(0.8);
         if i == 1 {
             l.blend_mode = BlendMode::Screen;
             l.switches.three_d = three_d;

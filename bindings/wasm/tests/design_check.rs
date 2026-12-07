@@ -89,7 +89,7 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
         json!({ "name": "Glow", "kind": "ellipse", "size": [1400, 1400], "position": [640, 360], "fill": {"rgb": "#ffd9a8"} }),
     )["layer"]
         .clone();
-    run(&mut doc, "layer.setTransform", json!({ "layers": [glow], "prop": "opacity", "value": 20 }));
+    run(&mut doc, "layer.setTransform", json!({ "layers": [glow], "prop": "opacity", "value": 0.2 }));
     // A dark plate slides in under white text: by the time the text is on, it is behind it.
     let plate = run(
         &mut doc,

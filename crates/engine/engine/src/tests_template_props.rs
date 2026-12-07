@@ -117,17 +117,17 @@ fn master_properties_override_per_instance_push_and_revert() {
     // Editing the master property in the timeline (prop.set) also overrides.
     let path = inst_b["controls"][1]["path"].as_str().unwrap().to_string();
     assert!(path.starts_with("templateProps/"), "{path}");
-    s.execute("prop.set", json!({"layer": a, "path": path, "value": 50})).unwrap();
+    s.execute("prop.set", json!({"layer": a, "path": path, "value": 0.5})).unwrap();
     assert_eq!(s.execute("templateProps.instance", json!({"layer": a})).unwrap()["controls"][1]["overridden"], true);
     // A change to the source shows in instances that don't override it.
-    s.execute("prop.set", json!({"comp": card.0, "layer": solid, "path": "transform/opacity", "value": 80})).unwrap();
-    assert_eq!(s.execute("templateProps.instance", json!({"layer": b})).unwrap()["controls"][1]["value"], json!(80.0));
-    assert_eq!(s.execute("templateProps.instance", json!({"layer": a})).unwrap()["controls"][1]["value"], json!(50.0));
+    s.execute("prop.set", json!({"comp": card.0, "layer": solid, "path": "transform/opacity", "value": 0.8})).unwrap();
+    assert_eq!(s.execute("templateProps.instance", json!({"layer": b})).unwrap()["controls"][1]["value"], json!(0.8));
+    assert_eq!(s.execute("templateProps.instance", json!({"layer": a})).unwrap()["controls"][1]["value"], json!(0.5));
     // Revert a's opacity.
     s.execute("templateProps.revert", json!({"layer": a, "control": ids["opacity"]})).unwrap();
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
     assert_eq!(inst["controls"][1]["overridden"], false);
-    assert_eq!(inst["controls"][1]["value"], json!(80.0));
+    assert_eq!(inst["controls"][1]["value"], json!(0.8));
     // Push b's colour to the source comp: the override goes away and every instance is blue.
     s.execute("templateProps.pushToComp", json!({"layer": b})).unwrap();
     let src = s.project.comp(card).unwrap().layer(LayerId(solid)).unwrap().props.prop("effects/#1/color").unwrap().value.clone();
@@ -157,10 +157,10 @@ fn mirrored_and_linked_properties() {
     assert!(s.execute("templateProps.linkProperty", json!({"control": ids["color"], "layer": bg2, "path": "transform/opacity"})).is_err());
     let opa = |s: &Session, l: u64| s.project.comp(card).unwrap().layer(LayerId(l)).unwrap().props.prop("transform/opacity").unwrap().value.as_f64();
     // The link follows the main property, and the main property follows the link.
-    s.execute("prop.set", json!({"comp": card.0, "layer": solid, "path": "transform/opacity", "value": 40})).unwrap();
-    assert_eq!(opa(&s, bg2), 40.0);
-    s.execute("prop.set", json!({"comp": card.0, "layer": bg2, "path": "transform/opacity", "value": 70})).unwrap();
-    assert_eq!(opa(&s, solid), 70.0);
+    s.execute("prop.set", json!({"comp": card.0, "layer": solid, "path": "transform/opacity", "value": 0.4})).unwrap();
+    assert_eq!(opa(&s, bg2), 0.4);
+    s.execute("prop.set", json!({"comp": card.0, "layer": bg2, "path": "transform/opacity", "value": 0.7})).unwrap();
+    assert_eq!(opa(&s, solid), 0.7);
     let l = s.execute("templateProps.list", json!({})).unwrap();
     let c = l["controls"].as_array().unwrap().iter().find(|c| c["id"] == opacity).unwrap().clone();
     assert_eq!(c["links"][0]["layer"], bg2);
@@ -175,7 +175,7 @@ fn mirrored_and_linked_properties() {
         (mc["id"].as_u64(), mc["kind"].as_str(), mc["of"].as_u64(), mc["name"].as_str()),
         (Some(mirror), Some("mirror"), Some(opacity), Some("Fade"))
     );
-    assert_eq!(mc["value"], json!(70.0));
+    assert_eq!(mc["value"], json!(0.7));
     // A mirror of the mirror shows the same master; the linked solid also counts as present.
     let m2 = s.execute("templateProps.addMirror", json!({"control": mirror})).unwrap();
     assert_eq!(m2["of"], opacity);
@@ -190,32 +190,32 @@ fn mirrored_and_linked_properties() {
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
     let find = |inst: &Value, id: u64| inst["controls"].as_array().unwrap().iter().find(|c| c["control"] == id).unwrap().clone();
     assert_eq!(find(&inst, mirror)["kind"], "mirror");
-    s.execute("templateProps.set", json!({"layer": a, "control": mirror, "value": 20})).unwrap();
+    s.execute("templateProps.set", json!({"layer": a, "control": mirror, "value": 0.2})).unwrap();
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
-    assert_eq!((find(&inst, opacity)["value"].clone(), find(&inst, opacity)["overridden"].clone()), (json!(20.0), json!(true)));
-    assert_eq!((find(&inst, mirror)["value"].clone(), find(&inst, mirror)["overridden"].clone()), (json!(20.0), json!(true)));
+    assert_eq!((find(&inst, opacity)["value"].clone(), find(&inst, opacity)["overridden"].clone()), (json!(0.2), json!(true)));
+    assert_eq!((find(&inst, mirror)["value"].clone(), find(&inst, mirror)["overridden"].clone()), (json!(0.2), json!(true)));
     // Rendered: both solids at 20 % (green BG2 on top of the red-filled solid).
     let px = center(&s, main);
     assert!((px[3] - (1.0 - 0.8 * 0.8)).abs() < 0.02, "{px:?}");
-    assert_eq!(opa(&s, solid), 70.0, "the source comp keeps its value");
+    assert_eq!(opa(&s, solid), 0.7, "the source comp keeps its value");
     // Setting the master updates the mirror.
-    s.execute("templateProps.set", json!({"layer": a, "control": opacity, "value": 55})).unwrap();
-    assert_eq!(find(&s.execute("templateProps.instance", json!({"layer": a})).unwrap(), mirror)["value"], json!(55.0));
+    s.execute("templateProps.set", json!({"layer": a, "control": opacity, "value": 0.55})).unwrap();
+    assert_eq!(find(&s.execute("templateProps.instance", json!({"layer": a})).unwrap(), mirror)["value"], json!(0.55));
     // Reverting the mirror reverts the master too.
     s.execute("templateProps.revert", json!({"layer": a, "control": mirror})).unwrap();
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
-    assert_eq!((find(&inst, opacity)["overridden"].clone(), find(&inst, mirror)["value"].clone()), (json!(false), json!(70.0)));
+    assert_eq!((find(&inst, opacity)["overridden"].clone(), find(&inst, mirror)["value"].clone()), (json!(false), json!(0.7)));
     // Push to Comp from a mirror writes the master and its links.
-    s.execute("templateProps.set", json!({"layer": a, "control": mirror, "value": 35})).unwrap();
+    s.execute("templateProps.set", json!({"layer": a, "control": mirror, "value": 0.35})).unwrap();
     s.execute("templateProps.pushToComp", json!({"layer": a, "control": mirror})).unwrap();
-    assert_eq!((opa(&s, solid), opa(&s, bg2)), (35.0, 35.0));
+    assert_eq!((opa(&s, solid), opa(&s, bg2)), (0.35, 0.35));
     // Saved and loaded with the project.
     let back = kition_motion_project::Project::from_json(&s.project.to_json()).unwrap();
     assert_eq!(back.comp(card).unwrap().graphics_template, s.project.comp(card).unwrap().graphics_template);
     // Unlink; removing the master removes its mirrors.
     s.execute("templateProps.unlinkProperty", json!({"comp": card.0, "control": opacity, "layer": bg2, "path": "transform/opacity"})).unwrap();
-    s.execute("prop.set", json!({"comp": card.0, "layer": solid, "path": "transform/opacity", "value": 10})).unwrap();
-    assert_eq!(opa(&s, bg2), 35.0);
+    s.execute("prop.set", json!({"comp": card.0, "layer": solid, "path": "transform/opacity", "value": 0.1})).unwrap();
+    assert_eq!(opa(&s, bg2), 0.35);
     let r = s.execute("templateProps.remove", json!({"comp": card.0, "control": opacity})).unwrap();
     assert_eq!(r["mirrors"], json!([mirror]));
     let eg = s.project.comp(card).unwrap().graphics_template.clone().unwrap();

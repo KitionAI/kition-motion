@@ -43,7 +43,7 @@ fn scene(collapse: bool, flatten: bool) -> (Project, ItemId) {
     let xf = |l: &mut Layer| {
         set(l, "transform/anchor", Value::Vec3([50.0, 50.0, 0.0]));
         set(l, "transform/position", Value::Vec3([100.0, 50.0, 0.0]));
-        set(l, "transform/scale", Value::Vec3([150.0, 150.0, 100.0]));
+        set(l, "transform/scale", Value::Vec3([1.5, 1.5, 1.0]));
         set(l, "transform/rotation", Value::Scalar(20.0));
     };
 
@@ -83,7 +83,7 @@ fn collapsed_precomp_equals_manual_flattening() {
     assert!(max_diff(&flat, &nested) > 0.2);
     // Opacity of the collapsed layer fades every nested layer.
     let (mut p, cid) = scene(true, false);
-    set(&mut p.comp_mut(cid).unwrap().layers[0], "transform/opacity", Value::Scalar(50.0));
+    set(&mut p.comp_mut(cid).unwrap().layers[0], "transform/opacity", Value::Scalar(0.5));
     let half = render_frame(&p, cid, Tick::ZERO, 1.0);
     let (x, y) = (100, 50);
     let (bg, full) = (0.3, collapsed.get(x, y)[0]);
@@ -160,7 +160,7 @@ fn continuously_rasterized_shape_stays_sharp_when_scaled_up() {
         l.props.sub_mut("contents").unwrap().children.push(g.into());
         set(&mut l, "transform/anchor", Value::Vec3([0.0, 0.0, 0.0]));
         set(&mut l, "transform/position", Value::Vec3([100.3, 100.3, 0.0]));
-        set(&mut l, "transform/scale", Value::Vec3([800.0, 800.0, 100.0]));
+        set(&mut l, "transform/scale", Value::Vec3([8.0, 8.0, 1.0]));
         l.switches.collapse = cr;
         let mut c = comp;
         c.layers = vec![l];
@@ -247,7 +247,7 @@ fn text_scaled_up_stays_sharp_without_the_switch() {
         l.props.prop_mut("text/sourceText").unwrap().value = Value::Text(Box::new(TextDoc { text: "HE".into(), size, ..Default::default() }));
         set(&mut l, "transform/anchor", Value::Vec3([0.0, 0.0, 0.0]));
         set(&mut l, "transform/position", Value::Vec3([40.0, 120.0, 0.0]));
-        set(&mut l, "transform/scale", Value::Vec3([scale, scale, 100.0]));
+        set(&mut l, "transform/scale", Value::Vec3([scale, scale, 1.0]));
         assert!(!l.switches.collapse);
         let mut c = comp;
         c.layers = vec![l];
@@ -255,8 +255,8 @@ fn text_scaled_up_stays_sharp_without_the_switch() {
         render_frame(&p, cid, Tick::ZERO, 1.0)
     };
     let partial = |img: &Image| img.data.iter().filter(|px| (0.02..0.98).contains(&px[3])).count();
-    let scaled = run(10.0, 800.0);
-    let native = run(80.0, 100.0);
+    let scaled = run(10.0, 8.0);
+    let native = run(80.0, 1.0);
     let (ps, pn) = (partial(&scaled), partial(&native));
     let d = max_diff(&scaled, &native);
     eprintln!("partially covered pixels: scaled {ps}, native {pn}; max difference {d}");

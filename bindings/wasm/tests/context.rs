@@ -145,7 +145,7 @@ fn at_time_drives_current_time_commands_in_comp_time() {
     let before = seen(&f.doc);
     let saved = f.doc.editor_state();
     f.doc.set_context(&context(&[], None, Some(2.0))).unwrap();
-    agent(&mut f.doc, "prop.addKey", json!({ "layer": f.red, "path": "transform/opacity", "value": 50 })).unwrap();
+    agent(&mut f.doc, "prop.addKey", json!({ "layer": f.red, "path": "transform/opacity", "value": 0.5 })).unwrap();
     f.doc.set_context(&context(&[], None, Some(1.25))).unwrap();
     let split = agent(&mut f.doc, "edit.splitLayer", json!({ "layers": [f.blue] })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
@@ -301,7 +301,7 @@ fn the_guides_context_examples_run_as_written() {
         );
         if heading.ends_with('5') {
             let logo = doc.execute("prop.get", json!({ "comp": 66, "layer": 68, "path": "transform/opacity" })).unwrap();
-            assert_eq!(logo["value"], json!(50.0), "{logo}");
+            assert_eq!(logo["value"], json!(0.5), "{logo}");
         }
     }
 }

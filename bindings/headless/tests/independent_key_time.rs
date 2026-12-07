@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 async fn explicit_prop_set_holds_its_snapped_key_and_accepts_an_unrelated_key_edit() {
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
-    for (time, value) in [(0.0, 10.0), (1.0 / 30.0, 20.0), (1.0, 30.0)] {
+    for (time, value) in [(0.0, 0.1), (1.0 / 30.0, 0.2), (1.0, 0.3)] {
         doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
     }
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
@@ -26,11 +26,11 @@ async fn explicit_prop_set_holds_its_snapped_key_and_accepts_an_unrelated_key_ed
     for (must_refuse, time) in [(true, 1.0 / 30.0), (false, 1.0)] {
         let fixture = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = fixture.inspect().await;
-        fixture.colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":45}))]);
+        fixture.colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":0.45}))]);
         let answer = fixture
             .call(
                 "run",
-                json!({"basis":basis,"steps":[{"command":"prop.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 0.017},"value":77}}]}),
+                json!({"basis":basis,"steps":[{"command":"prop.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 0.017},"value":0.77}}]}),
             )
             .await;
         if must_refuse {
@@ -47,7 +47,7 @@ async fn explicit_prop_set_holds_its_snapped_key_and_accepts_an_unrelated_key_ed
 async fn explicit_key_time_holds_frame_rate_and_accepts_background_change() {
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
-    doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":0,"value":10})).unwrap();
+    doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":0,"value":0.1})).unwrap();
     let bytes = doc.save(None).unwrap();
     for (must_refuse, change) in [(true, json!({"frameRate":60})), (false, json!({"background": {"rgb":"#123456"}}))] {
         let fixture = Fixture::from_bytes(&bytes, Default::default());
@@ -56,7 +56,7 @@ async fn explicit_key_time_holds_frame_rate_and_accepts_background_change() {
         let answer = fixture
             .call(
                 "run",
-                json!({"basis":basis,"steps":[{"command":"prop.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 0.017},"value":77}}]}),
+                json!({"basis":basis,"steps":[{"command":"prop.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 0.017},"value":0.77}}]}),
             )
             .await;
         if must_refuse {
@@ -72,10 +72,10 @@ async fn explicit_key_time_holds_frame_rate_and_accepts_background_change() {
 async fn ease_after_colleague_change(change: &str, named: bool, must_refuse: bool) {
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
-    for (time, value) in [(0, 10), (1, 20)] {
+    for (time, value) in [(0, 0.1), (1, 0.2)] {
         doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
     }
-    doc.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":1})).unwrap();
+    doc.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":0.01})).unwrap();
     let property = doc.execute("prop.get", json!({"layer":layer,"path":OPACITY})).unwrap()["uid"].as_u64().unwrap();
     let bytes = doc.save(None).unwrap();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
@@ -88,13 +88,13 @@ async fn ease_after_colleague_change(change: &str, named: bool, must_refuse: boo
             ]);
         }
         "ease" => {
-            fixture.colleague(&[("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":9}))]);
+            fixture.colleague(&[("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":0.09}))]);
         }
         _ => {
-            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":30}))]);
+            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":0.3}))]);
         }
     }
-    let mut params = json!({"layer":layer,"time":{"seconds": 1.2},"side":"out","speed":2});
+    let mut params = json!({"layer":layer,"time":{"seconds": 1.2},"side":"out","speed":0.02});
     if named {
         params["path"] = json!(OPACITY);
     } else {

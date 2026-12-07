@@ -119,7 +119,7 @@ async fn path_nulls_hold_sibling_names_and_the_parent_chain() {
         for (change, refuse) in [
             (("layer.rename", json!({"layer":other,"name":taken})), true),
             (("prop.set", json!({"layer":parent,"path":"transform/position","value":[50,60]})), true),
-            (opacity(other, 23.0), false),
+            (opacity(other, 0.23), false),
         ] {
             let f = Fixture::from_bytes(&bytes, Default::default());
             let (_, _, basis) = f.inspect().await;

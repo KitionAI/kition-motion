@@ -15,7 +15,7 @@ async fn raw_layer_moves_keep_the_recipient_and_gap_across_an_outside_reread() {
         fixture.colleague(&[match change {
             "before" => ("edit.delete", json!({"layers":[layers[0]]})),
             "after" => ("edit.delete", json!({"layers":[layers[5]]})),
-            _ => opacity(layers[1], 23.0),
+            _ => opacity(layers[1], 0.23),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
         let answer = fixture.call("batch", json!({"basis":basis,"ops":[{"op":"list.move","target":held,"field":"layers","from":1,"to":4}]})).await;
@@ -32,7 +32,7 @@ async fn raw_layer_moves_keep_the_recipient_and_gap_across_an_outside_reread() {
             };
             assert_eq!(layers_on_disk(&fixture.file()), expected);
             if change == "opacity" {
-                assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 23.0);
+                assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 0.23);
             }
         }
         fixture.shutdown().await;
@@ -50,7 +50,7 @@ async fn raw_folder_and_property_group_creation_preserve_an_unrelated_edit() {
         let mut meta = object["objects"][0]["fields"]["meta"].clone();
         meta["name"] = json!("Independent group");
         meta["match"] = json!("independentGroup");
-        fixture.colleague(&[opacity(layer, 23.0)]);
+        fixture.colleague(&[opacity(layer, 0.23)]);
         let operation = if kind == "folder" {
             json!({"op":"create","type":"Item","in":"root.items","at":0,"fields":{"kind":"folder","name":"Independent folder"}})
         } else {
@@ -58,7 +58,7 @@ async fn raw_folder_and_property_group_creation_preserve_an_unrelated_edit() {
         };
         let answer = fixture.call("batch", json!({"basis":basis,"ops":[operation]})).await;
         assert!(answer.is_ok(), "{kind}: {answer:?}");
-        assert_eq!(opacity_on_disk(&fixture.file(), layer), 23.0);
+        assert_eq!(opacity_on_disk(&fixture.file(), layer), 0.23);
         assert!(kdm_model::file::project_json(&std::fs::read(fixture.file()).unwrap()).unwrap().to_string().contains(if kind == "folder" {
             "Independent folder"
         } else {
@@ -128,7 +128,7 @@ async fn raw_key_creation_refuses_a_group_as_a_key_owner() {
     let mut document = kition_motion_kit::MotionDocument::open(FILE, &project(1)).unwrap();
     use kition_kit::KitDocument;
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
-    document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"value":20})).unwrap();
+    document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"value":0.2})).unwrap();
     let fixture = Fixture::from_bytes(&document.save(None).unwrap(), Default::default());
     fixture.inspect().await;
     let root = fixture.ok("query", json!({"objects":[layer]})).await["objects"][0]["fields"]["props"].clone();

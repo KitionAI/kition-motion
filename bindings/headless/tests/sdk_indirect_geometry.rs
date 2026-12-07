@@ -35,7 +35,7 @@ async fn applied_track_holds_the_stored_targets_parent_matrix() {
     for matrix in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[if matrix { ("prop.set", json!({"layer":parent,"path":"transform/scale","value":[200,200]})) } else { opacity(parent, 23.0) }]);
+        f.colleague(&[if matrix { ("prop.set", json!({"layer":parent,"path":"transform/scale","value":[2,2]})) } else { opacity(parent, 0.23) }]);
         let saved = std::fs::read(f.file()).unwrap();
         let answer = f
             .call("run", json!({"basis":basis,"steps":[{"command":"track.apply","params":{"layer":source,"tracker":tracker,"dimensions":"xy"}}]}))
@@ -45,7 +45,7 @@ async fn applied_track_holds_the_stored_targets_parent_matrix() {
             assert_eq!(std::fs::read(f.file()).unwrap(), saved);
         } else {
             assert!(answer.is_ok(), "{answer:?}");
-            assert_eq!(opacity_on_disk(&f.file(), parent), 23.0);
+            assert_eq!(opacity_on_disk(&f.file(), parent), 0.23);
         }
         f.shutdown().await;
     }

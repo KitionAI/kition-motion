@@ -14,7 +14,7 @@ async fn extra_output_holds_the_copied_module_but_ignores_layer_opacity() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (info, _, basis) = f.inspect().await;
         let layer = layer_ids(&info)[0];
-        f.colleague(&[if output { ("renderQueue.setOutput", json!({"id":item,"output":"colleague_[#####].png"})) } else { opacity(layer, 23.0) }]);
+        f.colleague(&[if output { ("renderQueue.setOutput", json!({"id":item,"output":"colleague_[#####].png"})) } else { opacity(layer, 0.23) }]);
         let saved = std::fs::read(f.file()).unwrap();
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"render.addOutputModule","params":{"id":item}}]})).await;
         if output {
@@ -22,7 +22,7 @@ async fn extra_output_holds_the_copied_module_but_ignores_layer_opacity() {
             assert_eq!(std::fs::read(f.file()).unwrap(), saved);
         } else {
             assert!(answer.is_ok(), "{answer:?}");
-            assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+            assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
         }
         f.shutdown().await;
     }

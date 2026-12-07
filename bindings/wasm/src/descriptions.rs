@@ -833,7 +833,7 @@ pub fn description(id: &str) -> &'static str {
             "Resets the target masks to a full-layer rectangle with no feather, 100% opacity, no expansion, mode Add and not inverted, removing their keyframes and expressions."
         }
         "layer.mask.set" => {
-            "Sets a mask property at the current time: `field` feather (pixels, one number or [x, y]), opacity (%) or expansion (pixels), `value`. Keys it if the property is animated."
+            "Sets a mask property at the current time: `field` feather (pixels, one number or [x, y]), opacity (a ratio, 0 to 1) or expansion (pixels), `value`. Keys it if the property is animated."
         }
         "layer.mask.shape" => {
             "Sets a mask's path to a `shape` rect or ellipse filling `rect` [x, y, w, h] in layer pixels, for `mask` (default selected) on `layer`."

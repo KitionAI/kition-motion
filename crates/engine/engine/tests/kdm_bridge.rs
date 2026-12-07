@@ -22,7 +22,7 @@ fn new_session() -> Session {
     }
     let red = layer(&s, "Red");
     s.execute("prop.addKey", json!({"layer": red, "path": "transform/opacity", "time": 0, "value": 0})).unwrap();
-    s.execute("prop.addKey", json!({"layer": red, "path": "transform/opacity", "time": {"seconds": 1}, "value": 100})).unwrap();
+    s.execute("prop.addKey", json!({"layer": red, "path": "transform/opacity", "time": {"seconds": 1}, "value": 1})).unwrap();
     assert!(s.ensure_kdm().is_some(), "the replica is made on request");
     s
 }
@@ -88,7 +88,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
     let cases: Vec<(&str, fn(&mut Session))> = vec![
         ("prop.set on an animated property (a keyframe edit)", |s| {
             let red = layer(s, "Red");
-            s.execute("prop.set", json!({"layer": red, "path": "transform/opacity", "value": 40, "time": {"seconds": 1}})).unwrap();
+            s.execute("prop.set", json!({"layer": red, "path": "transform/opacity", "value": 0.4, "time": {"seconds": 1}})).unwrap();
         }),
         ("prop.addKey", |s| {
             let green = layer(s, "Green");
@@ -118,7 +118,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
                 "engine.batch",
                 json!({"steps": [
                     {"command": "layer.newNull", "params": {}},
-                    {"command": "prop.set", "params": {"layer": "$1.layer", "path": "transform/opacity", "value": 40}}
+                    {"command": "prop.set", "params": {"layer": "$1.layer", "path": "transform/opacity", "value": 0.4}}
                 ]}),
             )
             .unwrap();
@@ -154,7 +154,7 @@ fn undo_after_a_file_reread_keeps_it_and_reverts_only_the_local_one() {
     let mut a = new_session();
     let mut b = peer(&mut a);
     let (red, green) = (layer(&a, "Red"), layer(&a, "Green"));
-    a.execute("prop.set", json!({"layer": red, "path": "transform/opacity", "value": 30, "time": {"seconds": 1}})).unwrap();
+    a.execute("prop.set", json!({"layer": red, "path": "transform/opacity", "value": 0.3, "time": {"seconds": 1}})).unwrap();
     let mut file = (*a.project).clone();
     let main = *file.comps().find(|(_, c)| c.layer(LayerId(green)).is_some()).unwrap().0;
     file.comp_mut(main).unwrap().layer_mut(LayerId(green)).unwrap().name = "Outside".into();
@@ -164,13 +164,13 @@ fn undo_after_a_file_reread_keeps_it_and_reverts_only_the_local_one() {
     assert_same(&mut a, &mut b, "read");
 
     assert!(a.undo(), "the local edit undoes");
-    assert_eq!(opacity_keys(&a, red), vec![0.0, 100.0], "the local key edit is gone");
+    assert_eq!(opacity_keys(&a, red), vec![0.0, 1.0], "the local key edit is gone");
     assert!(names(&a).contains(&"Outside".to_string()), "the file's rename survives the local undo");
     assert!(holds(&a));
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after the undo");
     assert!(a.redo());
-    assert_eq!(opacity_keys(&a, red), vec![0.0, 30.0]);
+    assert_eq!(opacity_keys(&a, red), vec![0.0, 0.3]);
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after the redo");
 }
@@ -640,7 +640,7 @@ fn typing_deleted_again_on_a_type_tool_layer_keeps_the_step_before_the_click() {
     let mut a = new_session();
     let blue = layer(&a, "Blue");
     let opacity = |a: &mut Session| a.execute("prop.get", json!({"layer": blue, "path": "transform/opacity"})).unwrap()["value"].as_f64();
-    a.execute("prop.set", json!({"layer": blue, "path": "transform/opacity", "value": 60})).unwrap();
+    a.execute("prop.set", json!({"layer": blue, "path": "transform/opacity", "value": 0.6})).unwrap();
     let steps = a.history.undo.len();
     a.execute("layer.newText", json!({"text": "", "position": [100, 100], "justify": "left", "edit": true})).unwrap();
     for text in ["a", "b"] {
@@ -651,14 +651,14 @@ fn typing_deleted_again_on_a_type_tool_layer_keeps_the_step_before_the_click() {
     }
     a.execute("text.endEdit", json!({})).unwrap();
     assert_eq!(names(&a), ["Red", "Green", "Blue"], "the empty layer is gone");
-    assert_eq!(opacity(&mut a), Some(60.0), "the step before the click stays");
+    assert_eq!(opacity(&mut a), Some(0.6), "the step before the click stays");
     assert_eq!(a.history.undo.len(), steps);
     assert!(a.history.redo.is_empty());
     assert!(holds(&a));
     a.execute("edit.undo", json!({})).unwrap();
-    assert_eq!(opacity(&mut a), Some(100.0), "Undo takes back the step before the click");
+    assert_eq!(opacity(&mut a), Some(1.0), "Undo takes back the step before the click");
     a.execute("edit.redo", json!({})).unwrap();
-    assert_eq!(opacity(&mut a), Some(60.0), "and Redo brings it back");
+    assert_eq!(opacity(&mut a), Some(0.6), "and Redo brings it back");
     assert!(a.history.redo.is_empty(), "with nothing left to redo");
     assert_eq!(names(&a), ["Red", "Green", "Blue"], "and no empty layer");
     assert!(holds(&a));

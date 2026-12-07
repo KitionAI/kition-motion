@@ -36,31 +36,37 @@ pub fn check_model_edits(before: &Replica, after: &Replica) -> KdmResult<()> {
             return Err(kdm_err("enabled belongs to a property group, not a property"));
         }
         let meta = after.get(&node, "meta")?;
-        // These are the engine's declared hard limits, not its narrower slider range.
-        // Percent alone is insufficient: scale, offset and intensity can exceed 100.
+        // These are the engine's declared hard limits, not its narrower slider range: a slider
+        // from 0 to 100 or a ratio slider from 0 to 1 (Opacity). A percent or ratio without a
+        // slider is not limited: scale, offset and intensity can exceed 100 %.
         let ui = &meta["ui"];
-        if ui["kind"] != "slider" || ui["min"].as_f64() != Some(0.0) || ui["max"].as_f64() != Some(100.0) {
+        let max = match ui["kind"].as_str() {
+            Some("slider") => 100.0,
+            Some("ratioSlider") => 1.0,
+            _ => continue,
+        };
+        if ui["min"].as_f64() != Some(0.0) || ui["max"].as_f64() != Some(max) {
             continue;
         }
-        check_percentage(before, after, &node, &meta)?;
+        check_range(before, after, &node, &meta, max)?;
         for key in after.list(&node, "keys")? {
             if after.exists(&key) {
-                check_percentage(before, after, &key, &meta)?;
+                check_range(before, after, &key, &meta, max)?;
             }
         }
     }
     Ok(())
 }
 
-fn check_percentage(before: &Replica, after: &Replica, object: &ObjectId, meta: &Value) -> KdmResult<()> {
+fn check_range(before: &Replica, after: &Replica, object: &ObjectId, meta: &Value, max: f64) -> KdmResult<()> {
     let value = after.get(object, "value")?;
     if before.exists(object) && before.get(object, "value")? == value {
         return Ok(());
     }
     if let Some(number) = value.get("value").and_then(Value::as_f64)
-        && !(0.0..=100.0).contains(&number)
+        && !(0.0..=max).contains(&number)
     {
-        return Err(kdm_err(format!("{} must be between 0 and 100", meta["name"].as_str().unwrap_or("percentage"))));
+        return Err(kdm_err(format!("{} must be between 0 and {max}", meta["name"].as_str().unwrap_or("the value"))));
     }
     Ok(())
 }

@@ -192,7 +192,7 @@ try {
   await until(async () => near(secs((await keys())[1].compTime), 2.5, 1e-6))
   step('one undo puts the key back in time and value', near(secs((await keys())[1].compTime), 2.5, 1e-6) && near((await keys())[1].value[0], 1080, 1e-6), JSON.stringify((await keys())[1]))
   // A handle: Opacity eases in time alone, so its eased keys show handles.
-  await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: 0, value: 100 })
+  await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: 0, value: 1 })
   await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: { seconds: 2 }, value: 0 })
   const opacityKey = kit.getByTestId(`motion-graph-key-${SHAPE}-transform.opacity-0-0`)
   await opacityKey.waitFor()
@@ -210,12 +210,12 @@ try {
   }
   await until(async () => !near((await opacityEase())?.influence ?? 0, before?.influence ?? 0, 1e-5))
   const after = await opacityEase()
-  step('dragging the handle changes the influence and the speed', after && !near(after.influence, before.influence, 0.01) && !near(after.speed, before.speed, 1e-3), `${JSON.stringify(before)} → ${JSON.stringify(after)}`)
+  step('dragging the handle changes the influence and the speed', after && !near(after.influence, before.influence, 0.01) && !near(after.speed, before.speed, 1e-5), `${JSON.stringify(before)} → ${JSON.stringify(after)}`)
   await undo()
   await until(async () => near((await opacityEase())?.influence ?? 0, before?.influence ?? 0, 1e-5))
   step('one undo puts the handle back', near((await opacityEase())?.influence ?? 0, before.influence, 1e-5), JSON.stringify(await opacityEase()))
 
-  // Each property on its own scale: Opacity (0 to 100) fills the height as Position (hundreds of pixels) does.
+  // Each property on its own scale: Opacity (0 to 1) fills the height as Position (hundreds of pixels) does.
   const spanOf = async (testId) => {
     const ys = ((await kit.getByTestId(testId).getAttribute('points')) ?? '').split(' ').map((point) => Number(point.split(',')[1])).filter(Number.isFinite)
     return ys.length ? Math.max(...ys) - Math.min(...ys) : 0
@@ -296,15 +296,15 @@ try {
   await page.mouse.click(area.x + area.width - 3, area.y + 3)
   await until(async () => (await kit.locator('.motion-graph-key[aria-selected="true"]').count()) === 0)
 
-  // A key dragged past its property's range stops at it: Opacity cannot pass 100.
+  // A key dragged past its property's range stops at it: Opacity cannot pass 1 (100 %).
   const opacityLast = kit.getByTestId(`motion-graph-key-${SHAPE}-transform.opacity-0-2000`)
   const fromLast = await centre(opacityLast)
   await drag(fromLast, { x: fromLast.x, y: area.y - 60 })
   const opacityKeys = async () => (await query('prop.get', { layer: SHAPE, path: OPACITY })).keys
-  await until(async () => (await opacityKeys())[1].value > 50)
-  step('Opacity dragged above the graph stops at 100', near((await opacityKeys())[1].value, 100, 1e-6), String((await opacityKeys())[1].value))
+  await until(async () => (await opacityKeys())[1].value > 0.5)
+  step('Opacity dragged above the graph stops at 100', near((await opacityKeys())[1].value, 1, 1e-8), String((await opacityKeys())[1].value))
   await undo()
-  await until(async () => near((await opacityKeys())[1].value, 0, 1e-6))
+  await until(async () => near((await opacityKeys())[1].value, 0, 1e-8))
 
   // The speed graph: Position draws as one speed along its path, and its eased key's handles drag.
   await kit.getByTestId('motion-graph-mode-speed').click()

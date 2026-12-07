@@ -13,7 +13,7 @@ fn render(p: &Project, cid: ItemId, t: f64, cache: Option<&crate::LayerCache>) -
     r.comp_frame(cid, Tick::from_seconds_f64(t))
 }
 
-/// A white 200×100 solid whose full-frame mask fades in (opacity 0 → 100 over 0..1 s), with
+/// A white 200×100 solid whose full-frame mask fades in (opacity 0 → 1 over 0..1 s), with
 /// effect `fx` (and parameter overrides) applied.
 fn scene(fx: Option<(&str, &[(&str, Value)])>) -> (Project, ItemId) {
     let mut p = Project::default();
@@ -24,7 +24,7 @@ fn scene(fx: Option<(&str, &[(&str, Value)])>) -> (Project, ItemId) {
     let mut next = p.next_id;
     let mut m = build::mask(&mut Ids(&mut next), "Mask 1", ShapePath::rect([100.0, 50.0], 400.0, 200.0), MaskMode::Add, [255, 255, 0]);
     if let Some(o) = m.prop_mut("opacity") {
-        o.keys = vec![Keyframe::new(Tick::ZERO, Value::Scalar(0.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(100.0))];
+        o.keys = vec![Keyframe::new(Tick::ZERO, Value::Scalar(0.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(1.0))];
     }
     l.props.sub_mut("masks").unwrap().children.push(m.into());
     if let Some((id, vals)) = fx {
@@ -98,7 +98,7 @@ fn cache_correct_while_scrubbing() {
     }
     let st = cache.stats();
     assert!(st.hits > 0, "{st:?}");
-    // Re-key the fade (0 → 100 over 0..0.5 s): cached frames must not be served.
+    // Re-key the fade (0 → 1 over 0..0.5 s): cached frames must not be served.
     p.comp_mut(cid).unwrap().layers[0].props.prop_mut("masks/#1/opacity").unwrap().keys[1].time = Tick::from_seconds_f64(0.5);
     for t in [0.3, 0.5, 0.8] {
         assert_eq!(render(&p, cid, t, Some(&cache)).data, render(&p, cid, t, None).data, "edited t={t}");

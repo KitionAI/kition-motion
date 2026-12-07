@@ -799,7 +799,7 @@ fn precomp_dependencies_hash_nested_sources_and_evaluated_animation() {
     let mut child = solid(&mut p, &comp, [0.0, 0.0, 1.0], 200, 100);
     let LayerSource::Solid { item: source } = child.source else { panic!() };
     child.props.prop_mut("transform/opacity").unwrap().keys =
-        vec![Keyframe::new(Tick::ZERO, Value::Scalar(100.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(50.0))];
+        vec![Keyframe::new(Tick::ZERO, Value::Scalar(1.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(0.5))];
     let mut nested = comp.clone();
     nested.layers = vec![child];
     let nested_id = p.add_item("Nested", Label::Sandstone, None, ItemKind::Comp(nested.into()));

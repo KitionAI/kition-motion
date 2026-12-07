@@ -82,12 +82,12 @@ fn transform_dialog_values_and_center_anchor() {
     let a = solid(&mut s, "#ff0000");
     s.execute("layer.setTransform", json!({"prop": "position", "value": [100, 50]})).unwrap();
     s.execute("layer.setTransform", json!({"prop": "rotation", "value": 90})).unwrap();
-    s.execute("layer.setTransform", json!({"prop": "opacity", "value": 25})).unwrap();
+    s.execute("layer.setTransform", json!({"prop": "opacity", "value": 0.25})).unwrap();
     let l = layer(&s, a);
     assert_eq!(l.props.prop("transform/position").unwrap().value, KV::Vec3([100.0, 50.0, 0.0]));
-    assert_eq!(l.props.prop("transform/opacity").unwrap().value.as_f64(), 25.0);
+    assert_eq!(l.props.prop("transform/opacity").unwrap().value.as_f64(), 0.25);
     s.execute("edit.undo", json!({})).unwrap();
-    assert_eq!(layer(&s, a).props.prop("transform/opacity").unwrap().value.as_f64(), 100.0);
+    assert_eq!(layer(&s, a).props.prop("transform/opacity").unwrap().value.as_f64(), 1.0);
     assert!(s.execute("layer.setTransform", json!({"prop": "skew", "value": 1})).is_err());
 
     // Move the anchor off-centre, then Center Anchor Point keeps the layer in place.
@@ -265,8 +265,8 @@ fn mask_menu_on_existing_masks() {
     let masks = |s: &Session| layer(s, a).masks().unwrap().groups().cloned().collect::<Vec<_>>();
     s.execute("layer.mask.set", json!({"field": "feather", "value": 12, "mask": 1})).unwrap();
     assert_eq!(masks(&s)[0].get("feather").unwrap().value, KV::Vec2([12.0, 12.0]));
-    s.execute("layer.mask.set", json!({"field": "opacity", "value": 40})).unwrap();
-    assert!(masks(&s).iter().all(|m| m.get("opacity").unwrap().value.as_f64() == 40.0));
+    s.execute("layer.mask.set", json!({"field": "opacity", "value": 0.4})).unwrap();
+    assert!(masks(&s).iter().all(|m| m.get("opacity").unwrap().value.as_f64() == 0.4));
     s.execute("layer.mask.invert", json!({"mask": 2})).unwrap();
     s.execute("layer.mask.mode", json!({"mode": "subtract", "mask": 2})).unwrap();
     s.execute("layer.mask.lock", json!({"mask": 1})).unwrap();
@@ -278,7 +278,7 @@ fn mask_menu_on_existing_masks() {
     s.execute("layer.mask.lockOthers", json!({"mask": 1})).unwrap();
     assert!(matches!(masks(&s)[1].kind, kition_motion_project::GroupKind::Mask { locked: true, .. }));
     s.execute("layer.mask.reset", json!({"mask": 1})).unwrap();
-    assert_eq!(masks(&s)[0].get("opacity").unwrap().value.as_f64(), 100.0);
+    assert_eq!(masks(&s)[0].get("opacity").unwrap().value.as_f64(), 1.0);
     s.execute("layer.mask.shape", json!({"mask": 1, "frame": {"x": 10, "y": 10, "width": 50, "height": 40}, "shape": "ellipse"})).unwrap();
     s.execute("layer.mask.remove", json!({"mask": 2})).unwrap();
     assert_eq!(masks(&s).len(), 1);
@@ -343,11 +343,11 @@ fn keyframe_clipboard_paste_and_paste_reversed() {
     s.execute("edit.paste", json!({})).unwrap();
     let keys = layer(&s, b).props.prop("transform/opacity").unwrap().keys.clone();
     assert_eq!(keys.len(), 2);
-    assert!((keys[0].time.seconds() - 2.0).abs() < 1e-6 && keys[0].value.as_f64() == 100.0);
+    assert!((keys[0].time.seconds() - 2.0).abs() < 1e-6 && keys[0].value.as_f64() == 1.0);
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.pasteReversedKeyframes", json!({})).unwrap();
     let keys = layer(&s, b).props.prop("transform/opacity").unwrap().keys.clone();
-    assert_eq!((keys[0].value.as_f64(), keys[1].value.as_f64()), (0.0, 100.0));
+    assert_eq!((keys[0].value.as_f64(), keys[1].value.as_f64()), (0.0, 1.0));
 }
 
 /// Edit ▸ Copy with a property selected copies that property (its value when it isn't
@@ -578,20 +578,20 @@ fn animation_menu_keys_presets_text() {
     s.execute("prop.select", json!({"layer": a, "path": "transform/scale"})).unwrap();
     s.execute("animation.addKeyframe", json!({})).unwrap();
     s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
-    s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [400, 400]})).unwrap();
+    s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [4, 4]})).unwrap();
     assert_eq!(layer(&s, a).props.prop("transform/scale").unwrap().keys.len(), 2);
     // Exponential Scale: a key per frame, geometric in between.
     s.execute("prop.select", json!({"layer": a, "path": "transform/scale"})).unwrap();
     s.execute("keyframe.exponentialScale", json!({})).unwrap();
     let keys = layer(&s, a).props.prop("transform/scale").unwrap().keys.clone();
     assert_eq!(keys.len(), 31);
-    assert!((keys[15].value.as_vec3()[0] - 200.0).abs() < 1e-6, "{:?}", keys[15].value);
+    assert!((keys[15].value.as_vec3()[0] - 2.0).abs() < 1e-8, "{:?}", keys[15].value);
     s.execute("edit.undo", json!({})).unwrap();
     // Time-Reverse Keyframes.
     s.execute("prop.select", json!({"layer": a, "path": "transform/scale"})).unwrap();
     s.execute("keyframe.timeReverse", json!({})).unwrap();
     let keys = layer(&s, a).props.prop("transform/scale").unwrap().keys.clone();
-    assert_eq!((keys[0].value.as_vec3()[0], keys[1].value.as_vec3()[0]), (400.0, 100.0));
+    assert_eq!((keys[0].value.as_vec3()[0], keys[1].value.as_vec3()[0]), (4.0, 1.0));
 
     // Presets round-trip through a file onto another layer at the CTI.
     let path = tmp("scale.ecpreset");
@@ -627,7 +627,7 @@ fn reveal_properties() {
     let a = solid(&mut s, "#ff0000");
     s.execute("prop.toggleAnimation", json!({"layer": a, "path": "transform/rotation"})).unwrap();
     s.execute("prop.setExpression", json!({"layer": a, "path": "transform/opacity", "expression": "50"})).unwrap();
-    s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [50, 50]})).unwrap();
+    s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [0.5, 0.5]})).unwrap();
     s.drain_events();
     let n = |v: &Value| v["props"].as_array().unwrap().len();
     assert_eq!(n(&s.execute("animation.reveal", json!({"kind": "keyframes"})).unwrap()), 1);
@@ -1163,7 +1163,7 @@ fn key_times(s: &Session, l: u64) -> Vec<f64> {
 
 fn opacity_keys(s: &mut Session, l: u64, times: &[f64]) {
     for (i, t) in times.iter().enumerate() {
-        s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": t}, "value": i as f64 * 10.0})).unwrap();
+        s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": t}, "value": i as f64 * 0.1})).unwrap();
     }
 }
 
@@ -1255,7 +1255,7 @@ fn transform_drags_apply_their_whole_offset_to_the_keys_they_started_with() {
 fn select_equal_previous_and_following_keyframes() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
-    for (t, v) in [(0.0, 20.0), (1.0, 50.0), (2.0, 20.0), (3.0, 70.0)] {
+    for (t, v) in [(0.0, 0.2), (1.0, 0.5), (2.0, 0.2), (3.0, 0.7)] {
         s.execute("prop.addKey", json!({"layer": a, "path": "transform/opacity", "time": {"seconds": t}, "value": v})).unwrap();
     }
     let pick = |s: &mut Session, t: f64| {
@@ -1283,7 +1283,7 @@ fn keys_from_several_layers_paste_in_order_and_paste_reversed_respects_stretch()
     let a = solid(&mut s, "#ff0000");
     let b = solid(&mut s, "#00ff00");
     opacity_keys(&mut s, a, &[0.0, 1.0]);
-    s.execute("prop.addKey", json!({"layer": b, "path": "transform/opacity", "time": 0, "value": 77})).unwrap();
+    s.execute("prop.addKey", json!({"layer": b, "path": "transform/opacity", "time": 0, "value": 0.77})).unwrap();
     let c = solid(&mut s, "#0000ff");
     let d = solid(&mut s, "#ffffff");
     // Copy A's and B's Opacity keys, paste onto C and D: A → C, B → D (in order).
@@ -1307,7 +1307,7 @@ fn keys_from_several_layers_paste_in_order_and_paste_reversed_respects_stretch()
     let ct: Vec<f64> = pr.keys.iter().map(|k| l.comp_time(k.time).seconds()).collect();
     let vals: Vec<f64> = pr.keys.iter().map(|k| k.value.as_f64()).collect();
     assert!(ct.len() == 2 && (ct[1] - ct[0] - 1.0).abs() < 1e-6, "keys 1 s apart in comp time: {ct:?}");
-    assert_eq!(vals, vec![10.0, 0.0], "reversed");
+    assert_eq!(vals, vec![0.1, 0.0], "reversed");
 }
 
 #[test]

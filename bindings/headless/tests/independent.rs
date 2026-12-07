@@ -71,7 +71,7 @@ async fn camera_expression_holds_the_referenced_name_and_camera_eligibility() {
         "camera.linkFocusToLayer",
         json!({"camera":camera,"layer":target}),
         ("layer.rename", json!({"layer":target,"name":"Moved name"})),
-        opacity(target, 23.0),
+        opacity(target, 0.23),
     )
     .await;
 }
@@ -92,7 +92,7 @@ async fn field_assignments_accept_other_changes_to_the_same_layer() {
         let mut theirs = theirs;
         mine["layers"] = json!([layer]);
         theirs["layers"] = json!([layer]);
-        pair(&bytes, command, mine, (command, theirs), opacity(layer, 23.0)).await;
+        pair(&bytes, command, mine, (command, theirs), opacity(layer, 0.23)).await;
     }
 }
 
@@ -120,7 +120,7 @@ async fn an_item_list_is_an_object_reference_despite_an_untyped_schema() {
         "project.delete",
         json!({"ids":[item]}),
         ("project.rename", json!({"id":item,"name":"Colleague"})),
-        opacity(layer, 23.0),
+        opacity(layer, 0.23),
     )
     .await;
 }
@@ -149,7 +149,7 @@ async fn uncompensated_parenting_holds_ancestor_cycle_checks() {
         "layer.setParent",
         json!({"layers":[child],"parent":parent,"compensate":false}),
         ("layer.setParent", json!({"layers":[ancestor],"parent":child,"compensate":false})),
-        opacity(ancestor, 23.0),
+        opacity(ancestor, 0.23),
     )
     .await;
 }

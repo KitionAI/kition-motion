@@ -82,7 +82,7 @@ fn per_key_methods_keep_the_key_selection_and_report_eases_as_they_play() {
     let store = Arc::new(MemoryConfig::default());
     let mut s = session(&store);
     let l = setup(&mut s);
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(100)), (2.0, json!(0))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(1)), (2.0, json!(0))]);
     let key = |t: f64| json!({"layer": l, "path": "transform/opacity", "time": { "seconds": t }});
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("keyframe.select", json!({"keys": [key(0.0), key(2.0)]})).unwrap();
@@ -169,7 +169,7 @@ fn the_ease_presets_panel_eases_every_selected_pair_in_one_undo_step() {
     let store = Arc::new(MemoryConfig::default());
     let mut s = session(&store);
     let l = setup(&mut s);
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(100)), (3.0, json!(20))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(1)), (3.0, json!(0.2))]);
     animate(&mut s, l, "transform/rotation", &[(0.0, json!(0)), (2.0, json!(90))]);
     s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
     s.execute("prop.select", json!({"layer": l, "path": "transform/rotation", "add": true})).unwrap();
@@ -192,9 +192,9 @@ fn the_ease_presets_panel_eases_every_selected_pair_in_one_undo_step() {
     // The first key's in side and the last key's out side are not part of a pair.
     assert_eq!((op.keys[0].in_interp, op.keys[2].out_interp), (Interp::Linear, Interp::Linear));
     // A symmetric curve passes the middle value at mid-time, slow near the keys.
-    assert!(close(op.value_at(at(2.0)).as_f64(), 60.0, 1e-6));
+    assert!(close(op.value_at(at(2.0)).as_f64(), 0.6, 1e-8));
     let quarter = op.value_at(at(1.5)).as_f64();
-    assert!(close(quarter, 100.0 - 80.0 * ease_progress(0.0, 0.5, 0.0, 0.5, 0.25), 1e-6), "{quarter}");
+    assert!(close(quarter, 1.0 - 0.8 * ease_progress(0.0, 0.5, 0.0, 0.5, 0.25), 1e-8), "{quarter}");
     assert_eq!(prop(&s, l, "transform/rotation").keys[1].in_interp, Interp::Bezier);
     s.execute("edit.undo", json!({})).unwrap();
     let op = prop(&s, l, "transform/opacity");
@@ -212,7 +212,7 @@ fn a_typed_curve_scales_to_each_dimension_and_follows_motion_paths() {
     let store = Arc::new(MemoryConfig::default());
     let mut s = session(&store);
     let l = setup(&mut s);
-    animate(&mut s, l, "transform/scale", &[(0.0, json!([100, 100])), (1.0, json!([200, 50]))]);
+    animate(&mut s, l, "transform/scale", &[(0.0, json!([1, 1])), (1.0, json!([2, 0.5]))]);
     animate(&mut s, l, "transform/position", &[(0.0, json!([0, 0, 0])), (2.0, json!([300, 400, 0]))]);
     s.execute("prop.select", json!({"layer": l, "path": "transform/scale"})).unwrap();
     let win = open_panel(&mut s);
@@ -224,11 +224,11 @@ fn a_typed_curve_scales_to_each_dimension_and_follows_motion_paths() {
     };
     typed(&mut s, [60.0, 0.0, 20.0, 2.0]);
     let sc = prop(&s, l, "transform/scale");
-    // X rises 100/s and Y falls 50/s: the in speed (2× average) is per dimension.
-    assert_eq!(sc.keys[1].in_ease[..2], [Ease { speed: 200.0, influence: 0.2 }, Ease { speed: -100.0, influence: 0.2 }]);
+    // X rises 1/s and Y falls 0.5/s (ratios): the in speed (2× average) is per dimension.
+    assert_eq!(sc.keys[1].in_ease[..2], [Ease { speed: 2.0, influence: 0.2 }, Ease { speed: -1.0, influence: 0.2 }]);
     let f = ease_progress(0.0, 0.6, 2.0, 0.2, 0.5);
     let v = sc.value_at(at(0.5)).as_vec2();
-    assert!(close(v[0], 100.0 + 100.0 * f, 1e-6) && close(v[1], 100.0 - 50.0 * f, 1e-6), "{v:?}");
+    assert!(close(v[0], 1.0 + 1.0 * f, 1e-8) && close(v[1], 1.0 - 0.5 * f, 1e-8), "{v:?}");
     // On Position the speed is along the 500 px path.
     s.execute("prop.select", json!({"layer": l, "path": "transform/position"})).unwrap();
     typed(&mut s, [25.0, 0.4, 75.0, 0.0]);
@@ -254,7 +254,7 @@ fn user_presets_save_rename_delete_and_persist() {
     let store = Arc::new(MemoryConfig::default());
     let mut s = session(&store);
     let l = setup(&mut s);
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(100))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(1))]);
     s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
     let win = open_panel(&mut s);
     set(&mut s, win, "presets", json!("Decelerate"));

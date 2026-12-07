@@ -42,7 +42,7 @@ fn undo_redo_roundtrip(s: &mut Session, check_after: impl Fn(&Session), check_be
 #[test]
 fn easy_ease_family_sets_influence_and_zero_speed() {
     let (mut s, l) = setup();
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(100)), (2.0, json!(0))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(1)), (2.0, json!(0))]);
     select_prop_keys(&mut s, l, "transform/opacity");
     s.execute("keyframe.easyEase", json!({})).unwrap();
     undo_redo_roundtrip(
@@ -67,7 +67,7 @@ fn easy_ease_family_sets_influence_and_zero_speed() {
     s.execute("keyframe.easyEase", json!({})).unwrap();
     let p = prop(&s, l, "transform/opacity");
     let early = p.value_at(kition_motion_time::Tick::from_seconds_f64(0.1)).as_f64();
-    assert!(early < 5.0, "{early}");
+    assert!(early < 0.05, "{early}");
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn keyframe_copy_paste_keeps_relative_timing_and_crosses_properties() {
 #[test]
 fn cut_removes_keys_and_paste_restores_them() {
     let (mut s, l) = setup();
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(10)), (1.0, json!(20))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0.1)), (1.0, json!(0.2))]);
     select_prop_keys(&mut s, l, "transform/opacity");
     s.execute("edit.cut", json!({})).unwrap();
     assert!(prop(&s, l, "transform/opacity").keys.is_empty());
@@ -124,7 +124,7 @@ fn cut_removes_keys_and_paste_restores_them() {
 #[test]
 fn select_all_and_nudge_keys() {
     let (mut s, l) = setup();
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(10)), (1.0, json!(20))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0.1)), (1.0, json!(0.2))]);
     animate(&mut s, l, "transform/rotation", &[(0.5, json!(10))]);
     s.state.selected_props.clear();
     s.execute("layer.select", json!({"layers": [l]})).unwrap();
@@ -144,13 +144,13 @@ fn select_all_and_nudge_keys() {
 #[test]
 fn velocity_dialog_values_per_dimension_and_continuous() {
     let (mut s, l) = setup();
-    animate(&mut s, l, "transform/scale", &[(0.0, json!([100, 100])), (1.0, json!([200, 50])), (2.0, json!([100, 100]))]);
+    animate(&mut s, l, "transform/scale", &[(0.0, json!([1, 1])), (1.0, json!([2, 0.5])), (2.0, json!([1, 1]))]);
     s.execute("keyframe.select", json!({"keys": [{"layer": l, "prop": prop(&s, l, "transform/scale").uid, "time": {"seconds": 1.0}}]})).unwrap();
     let info = s.execute("keyframe.info", json!({})).unwrap();
-    assert_eq!(info[0]["units"], "%/sec");
+    assert_eq!(info[0]["units"], "ratio/sec");
     assert_eq!(info[0]["dims"], 2);
-    // Linear sides present the segment slope: +100 %/s in X on the incoming side.
-    assert!((info[0]["inEase"][0]["speed"].as_f64().unwrap() - 100.0).abs() < 1e-6, "{info}");
+    // Linear sides present the segment slope: +1 ratio/s in X on the incoming side.
+    assert!((info[0]["inEase"][0]["speed"].as_f64().unwrap() - 1.0).abs() < 1e-8, "{info}");
     s.execute("keyframe.velocity", json!({"inSpeed": [10, -20], "inInfluence": 0.5, "continuous": true})).unwrap();
     let after = |s: &Session| {
         let k = &prop(s, l, "transform/scale").keys[1];
@@ -222,21 +222,21 @@ fn interpolation_dialog_temporal_spatial_and_roving() {
 #[test]
 fn graph_editor_key_and_handle_edits() {
     let (mut s, l) = setup();
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (2.0, json!(100))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (2.0, json!(1))]);
     // Drag a key in the value graph: new time + value, merged into one undo step.
     s.execute(
         "keyframe.set",
-        json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 2.0}, "newTime": {"seconds": 1.0}, "value": 50, "merge": "g1"}),
+        json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 2.0}, "newTime": {"seconds": 1.0}, "value": 0.5, "merge": "g1"}),
     )
     .unwrap();
     s.execute(
         "keyframe.set",
-        json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.0}, "newTime": {"seconds": 1.5}, "value": 60, "merge": "g1"}),
+        json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.0}, "newTime": {"seconds": 1.5}, "value": 0.6, "merge": "g1"}),
     )
     .unwrap();
     let p = prop(&s, l, "transform/opacity");
     assert!((p.keys[1].time.seconds() - 1.5).abs() < 1e-6);
-    assert_eq!(p.keys[1].value, KV::Scalar(60.0));
+    assert_eq!(p.keys[1].value, KV::Scalar(0.6));
     s.execute("edit.undo", json!({})).unwrap();
     assert!((prop(&s, l, "transform/opacity").keys[1].time.seconds() - 2.0).abs() < 1e-6);
     s.execute("edit.redo", json!({})).unwrap();
@@ -244,12 +244,11 @@ fn graph_editor_key_and_handle_edits() {
     s.execute("keyframe.set", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.5}, "newTime": {"seconds": -1.0}})).unwrap();
     let p = prop(&s, l, "transform/opacity");
     assert!(p.keys[1].time > p.keys[0].time);
-    // Handle drag: out side of key 0 → speed 200 %/s, 60 % influence.
-    s.execute("keyframe.setEase", json!({"layer": l, "path": "transform/opacity", "time": 0, "side": "out", "speed": 200, "influence": 0.6}))
-        .unwrap();
+    // Handle drag: out side of key 0 → speed 2 ratio/s, 60 % influence.
+    s.execute("keyframe.setEase", json!({"layer": l, "path": "transform/opacity", "time": 0, "side": "out", "speed": 2, "influence": 0.6})).unwrap();
     let k = &prop(&s, l, "transform/opacity").keys[0];
     assert_eq!(k.out_interp, Interp::Bezier);
-    assert_eq!(k.out_ease[0].speed, 200.0);
+    assert_eq!(k.out_ease[0].speed, 2.0);
     assert!((k.out_ease[0].influence - 0.6).abs() < 1e-9);
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(prop(&s, l, "transform/opacity").keys[0].out_interp, Interp::Linear);
@@ -297,12 +296,12 @@ fn convert_expression_to_keyframes_needs_an_expression_turned_on() {
 #[test]
 fn time_reverse_keyframes() {
     let (mut s, l) = setup();
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(30)), (3.0, json!(100))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(0.3)), (3.0, json!(1))]);
     select_prop_keys(&mut s, l, "transform/opacity");
     s.execute("keyframe.timeReverse", json!({})).unwrap();
     let after = |s: &Session| {
         let p = prop(s, l, "transform/opacity");
-        assert_eq!(p.keys[0].value, KV::Scalar(100.0));
+        assert_eq!(p.keys[0].value, KV::Scalar(1.0));
         assert!((p.keys[1].time.seconds() - 2.0).abs() < 1e-6);
     };
     undo_redo_roundtrip(&mut s, after, |s| assert_eq!(prop(s, l, "transform/opacity").keys[0].value, KV::Scalar(0.0)));
@@ -352,8 +351,8 @@ fn pen_tool_draws_edits_and_closes_a_mask() {
     s.execute("layer.setMask", json!({"layer": l, "mask": m, "mode": "subtract", "inverted": true})).unwrap();
     s.execute("prop.set", json!({"layer": l, "path": "masks/#1/feather", "value": [4, 4]})).unwrap();
     s.execute("prop.set", json!({"layer": l, "path": "masks/#1/expansion", "value": 3})).unwrap();
-    s.execute("prop.set", json!({"layer": l, "path": "masks/#1/opacity", "value": 50})).unwrap();
-    assert_eq!(prop(&s, l, "masks/#1/opacity").value, KV::Scalar(50.0));
+    s.execute("prop.set", json!({"layer": l, "path": "masks/#1/opacity", "value": 0.5})).unwrap();
+    assert_eq!(prop(&s, l, "masks/#1/opacity").value, KV::Scalar(0.5));
     s.execute("mask.removeAll", json!({"layer": l})).unwrap();
     assert!(s.active_comp().unwrap().layers[0].masks().unwrap().children.is_empty());
     s.execute("edit.undo", json!({})).unwrap();
@@ -426,7 +425,7 @@ fn layer_comp_and_key_times_stay_frame_aligned() {
     for t in [ly.in_point, ly.out_point, ly.start_time] {
         assert!(aligned(fr, t), "{t:?}");
     }
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.2345}, "value": 10})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.2345}, "value": 0.1})).unwrap();
     let k = prop(&s, l, "transform/opacity").keys[0].time;
     assert!(aligned(fr, ly.comp_time(k)));
     // Layer shifted one frame (delta 0.02 s rounds to 1 frame): 1.2345 s + 1 frame -> frame 38.
@@ -521,7 +520,7 @@ fn parenting_keeps_the_layer_in_place() {
     let par = r["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": par, "path": "transform/position", "value": [300, 200]})).unwrap();
     s.execute("prop.set", json!({"layer": par, "path": "transform/rotation", "value": 90})).unwrap();
-    s.execute("prop.set", json!({"layer": par, "path": "transform/scale", "value": [200, 200]})).unwrap();
+    s.execute("prop.set", json!({"layer": par, "path": "transform/scale", "value": [2, 2]})).unwrap();
     s.execute("prop.set", json!({"layer": child, "path": "transform/position", "value": [100, 50]})).unwrap();
     let world = |s: &Session| {
         let cid = s.active_comp_id().unwrap();
@@ -601,9 +600,9 @@ fn reset_gives_a_property_its_default() {
     let set = [
         ("transform/anchor", json!([10, 20, 0])),
         ("transform/position", json!([10, 20, 0])),
-        ("transform/scale", json!([50, 70, 100])),
+        ("transform/scale", json!([0.5, 0.7, 1])),
         ("transform/rotation", json!(30)),
-        ("transform/opacity", json!(40)),
+        ("transform/opacity", json!(0.4)),
         ("effects/#1/blurriness", json!(25)),
     ];
     for (path, v) in &set {
@@ -617,15 +616,15 @@ fn reset_gives_a_property_its_default() {
     let v = |s: &Session, path: &str| prop(s, l, path).value;
     assert_eq!(v(&s, "transform/anchor"), KV::Vec3([50.0, 50.0, 0.0]), "the solid's centre");
     assert_eq!(v(&s, "transform/position"), KV::Vec3([200.0, 150.0, 0.0]), "the comp's centre");
-    assert_eq!(v(&s, "transform/scale"), KV::Vec3([100.0; 3]));
+    assert_eq!(v(&s, "transform/scale"), KV::Vec3([1.0; 3]));
     assert_eq!(v(&s, "transform/rotation"), KV::Scalar(0.0));
     assert!(!prop(&s, l, "transform/rotation").is_animated());
-    assert_eq!(v(&s, "transform/opacity"), KV::Scalar(100.0));
+    assert_eq!(v(&s, "transform/opacity"), KV::Scalar(1.0));
     assert!(prop(&s, l, "transform/opacity").expr.is_none());
     assert_eq!(v(&s, "effects/#1/blurriness"), blur);
     // A given default still wins.
-    s.execute("prop.reset", json!({"layer": l, "path": "transform/opacity", "default": 30})).unwrap();
-    assert_eq!(v(&s, "transform/opacity"), KV::Scalar(30.0));
+    s.execute("prop.reset", json!({"layer": l, "path": "transform/opacity", "default": 0.3})).unwrap();
+    assert_eq!(v(&s, "transform/opacity"), KV::Scalar(0.3));
 }
 
 /// Dropped on one of the target's values the pick whip picks that dimension
@@ -932,12 +931,12 @@ fn property_edits_apply_to_every_selected_layer() {
     assert_eq!(pos(&s, b)[..2], [pb[0] + 15.0, pb[1]]);
     assert_eq!(s.history.undo.len(), undo + 1, "one undo step for the scrub");
     // A typed value sets them all.
-    s.execute("prop.set", json!({"layer": a, "path": "transform/opacity", "value": 40, "selected": true})).unwrap();
-    assert_eq!(prop(&s, b, "transform/opacity").value.as_f64(), 40.0);
-    assert_eq!(prop(&s, c, "transform/opacity").value.as_f64(), 100.0);
+    s.execute("prop.set", json!({"layer": a, "path": "transform/opacity", "value": 0.4, "selected": true})).unwrap();
+    assert_eq!(prop(&s, b, "transform/opacity").value.as_f64(), 0.4);
+    assert_eq!(prop(&s, c, "transform/opacity").value.as_f64(), 1.0);
     s.execute("edit.undo", json!({})).unwrap();
-    assert_eq!(prop(&s, a, "transform/opacity").value.as_f64(), 100.0);
-    assert_eq!(prop(&s, b, "transform/opacity").value.as_f64(), 100.0);
+    assert_eq!(prop(&s, a, "transform/opacity").value.as_f64(), 1.0);
+    assert_eq!(prop(&s, b, "transform/opacity").value.as_f64(), 1.0);
 
     // The keyframe button adds a key on each selected layer.
     s.execute("prop.toggleKey", json!({"layer": a, "path": "transform/scale", "selected": true})).unwrap();

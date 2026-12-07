@@ -125,8 +125,8 @@ try {
   }
   await typeInto(opacity, '50')
   await page.keyboard.press('Enter')
-  await h.until(async () => (await opacityNow()) === 50)
-  h.step('(set-up) Opacity typed 50 and Enter', (await opacityNow()) === 50, JSON.stringify(await opacityNow()))
+  await h.until(async () => (await opacityNow()) === 0.5)
+  h.step('(set-up) Opacity typed 50 and Enter', (await opacityNow()) === 0.5, JSON.stringify(await opacityNow()))
   await typeInto(opacity, '7')
   await h.until(async () => (await opacity.inputValue()) === '7')
   await page.keyboard.press(`${h.primary}+KeyZ`)
@@ -137,19 +137,19 @@ try {
   const afterTwo = await opacity.inputValue()
   // With nothing typed left to undo, the second Cmd/Ctrl+Z is the editor's Undo (of the 50), and the field shows the document's value.
   await h.until(async () => (await opacity.inputValue()) === '100')
-  h.step('typed 7, Cmd/Ctrl+Z twice in the field: 50 (the value when it took the focus), then the editor’s Undo and the field shows the document’s 100', afterUndo === '50' && (await opacity.inputValue()) === '100' && (await opacityNow()) === 100, `${afterUndo} / ${afterTwo} → ${await opacity.inputValue()} (${JSON.stringify(await opacityNow())})`)
+  h.step('typed 7, Cmd/Ctrl+Z twice in the field: 50 (the value when it took the focus), then the editor’s Undo and the field shows the document’s 100', afterUndo === '50' && (await opacity.inputValue()) === '100' && (await opacityNow()) === 1, `${afterUndo} / ${afterTwo} → ${await opacity.inputValue()} (${JSON.stringify(await opacityNow())})`)
   await page.keyboard.press(`${h.primary}+Shift+KeyZ`)
   await h.until(async () => (await opacity.inputValue()) === '50')
-  h.step('(set-up) Cmd/Ctrl+Shift+Z there is the editor’s Redo: 50 again', (await opacity.inputValue()) === '50' && (await opacityNow()) === 50, `${await opacity.inputValue()} · ${JSON.stringify(await opacityNow())}`)
+  h.step('(set-up) Cmd/Ctrl+Shift+Z there is the editor’s Redo: 50 again', (await opacity.inputValue()) === '50' && (await opacityNow()) === 0.5, `${await opacity.inputValue()} · ${JSON.stringify(await opacityNow())}`)
   await page.keyboard.type('8')
   await h.until(async () => (await opacity.inputValue()) === '508' || (await opacity.inputValue()) === '8')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
-  h.step('then typed again and Esc: the field shows 50 and nothing is set', (await opacity.inputValue()) === '50' && (await opacityNow()) === 50 && (await focused()) !== 'motion-value-opacity-0', `${await opacity.inputValue()} · ${JSON.stringify(await opacityNow())}`)
+  h.step('then typed again and Esc: the field shows 50 and nothing is set', (await opacity.inputValue()) === '50' && (await opacityNow()) === 0.5 && (await focused()) !== 'motion-value-opacity-0', `${await opacity.inputValue()} · ${JSON.stringify(await opacityNow())}`)
   await typeInto(opacity, '12')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
-  h.step('typed 12 and Esc at once: still 50 (Esc never commits)', (await opacity.inputValue()) === '50' && (await opacityNow()) === 50, `${await opacity.inputValue()} · ${JSON.stringify(await opacityNow())}`)
+  h.step('typed 12 and Esc at once: still 50 (Esc never commits)', (await opacity.inputValue()) === '50' && (await opacityNow()) === 0.5, `${await opacity.inputValue()} · ${JSON.stringify(await opacityNow())}`)
   await typeInto(opacity, '30')
   await h.until(async () => (await opacity.inputValue()) === '30')
   for (let i = 0; i < 3; i += 1) {
@@ -160,7 +160,7 @@ try {
   await kit.getByTestId('motion-timeline').click({ position: { x: 5, y: 5 } }).catch(() => undefined)
   await page.waitForTimeout(400)
   // The first Cmd/Ctrl+Z takes the typing back to 50, the second is the editor's Undo (100), the third has nothing left to undo.
-  h.step('typed 30, Cmd/Ctrl+Z three times, then a click elsewhere: the field and Opacity are the document’s 100 (never the 50 or 30 the field showed)', shownBack === '100' && (await opacityNow()) === 100 && (await opacity.inputValue()) === '100', `${shownBack} · ${JSON.stringify(await opacityNow())}`)
+  h.step('typed 30, Cmd/Ctrl+Z three times, then a click elsewhere: the field and Opacity are the document’s 100 (never the 50 or 30 the field showed)', shownBack === '100' && (await opacityNow()) === 1 && (await opacity.inputValue()) === '100', `${shownBack} · ${JSON.stringify(await opacityNow())}`)
 
   // 4. The Render Queue's sequence folder in either language.
   const jobs = async () => (await h.query('renderQueue.list', {})).items ?? []

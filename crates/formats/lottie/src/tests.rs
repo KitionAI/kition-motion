@@ -193,9 +193,8 @@ fn easing_converts_exactly_both_ways() {
     let e = Keyframe::new(s(1.9), Value::Scalar(0.0));
     rot.keys = vec![a, b, c, d, e];
     let sc = tr.get_mut("scale").unwrap();
-    sc.keys =
-        vec![Keyframe::new(s(0.0), Value::Vec3([100.0, 50.0, 100.0])).eased(), Keyframe::new(s(1.0), Value::Vec3([20.0, 150.0, 100.0])).eased()];
-    sc.keys[0].out_ease = vec![Ease { speed: 10.0, influence: 0.9 }, Ease { speed: 0.0, influence: 0.1 }, Ease::EASY];
+    sc.keys = vec![Keyframe::new(s(0.0), Value::Vec3([1.0, 0.5, 1.0])).eased(), Keyframe::new(s(1.0), Value::Vec3([0.2, 1.5, 1.0])).eased()];
+    sc.keys[0].out_ease = vec![Ease { speed: 0.1, influence: 0.9 }, Ease { speed: 0.0, influence: 0.1 }, Ease::EASY];
     push(&mut p, cid, l);
     let (q, nc, _, json) = roundtrip(&p, cid, &ExportOptions::default());
     // The Lottie tangents of the first rotation segment: o = (0.6, 300·0.6·0.8/180).
@@ -271,7 +270,7 @@ fn auto_bezier_spatial_keys_stay_auto() {
     assert!(k1.spatial_auto && k2.spatial_auto && k4.spatial_auto);
     pos.keys = vec![k1, k2, k3, k4];
     let opacity = l.props.prop_mut("transform/opacity").unwrap();
-    opacity.keys = vec![Keyframe::new(s(0.0), Value::Scalar(0.0)), Keyframe::new(s(1.0), Value::Scalar(100.0))];
+    opacity.keys = vec![Keyframe::new(s(0.0), Value::Scalar(0.0)), Keyframe::new(s(1.0), Value::Scalar(1.0))];
     push(&mut p, cid, l);
     let (q, nc, _, json) = roundtrip(&p, cid, &ExportOptions::default());
     // The file carries the auto tangents (a sixth of the neighbours' distance).
@@ -341,7 +340,7 @@ fn shape_contents_roundtrip() {
         let mut g2 = build::shape_group(ids, "Group B", vec![star, gfill, poly, gstroke]);
         g2.enabled = true;
         let mut fill2 = build::shape_fill(ids, [0.9, 0.9, 0.1, 1.0]);
-        fill2.get_mut("opacity").unwrap().value = Value::Scalar(70.0);
+        fill2.get_mut("opacity").unwrap().value = Value::Scalar(0.7);
         let g3 = build::shape_group(ids, "Group C", vec![path, fill2]);
         vec![g, g2, g3]
     });
@@ -393,7 +392,7 @@ fn path_operators_roundtrip() {
         rep.get_mut("composite").unwrap().value = Value::Enum(1);
         let rt = rep.sub_mut("transform").unwrap();
         rt.get_mut("rotation").unwrap().value = Value::Scalar(10.0);
-        rt.get_mut("endOpacity").unwrap().value = Value::Scalar(30.0);
+        rt.get_mut("endOpacity").unwrap().value = Value::Scalar(0.3);
         out.push(build::shape_group(ids, "Repeat", vec![r, f, rep]));
         out
     });
@@ -418,13 +417,13 @@ fn layers_parenting_timing_mattes_masks_and_blend_modes() {
     let mut child = solid_layer(&mut p, cid, [1.0, 1.0, 0.0], 40, 20);
     child.parent = Some(null_id);
     child.props.prop_mut("transform/anchor").unwrap().value = Value::Vec3([0.0, 0.0, 0.0]);
-    child.props.prop_mut("transform/scale").unwrap().value = Value::Vec3([150.0, 80.0, 100.0]);
+    child.props.prop_mut("transform/scale").unwrap().value = Value::Vec3([1.5, 0.8, 1.0]);
     child.in_point = s(0.2);
     child.out_point = s(1.8);
     child.start_time = s(0.1);
     child.stretch = 2.0;
     child.props.prop_mut("transform/opacity").unwrap().keys =
-        vec![Keyframe::new(s(0.0), Value::Scalar(20.0)), Keyframe::new(s(0.8), Value::Scalar(100.0))];
+        vec![Keyframe::new(s(0.0), Value::Scalar(0.2)), Keyframe::new(s(0.8), Value::Scalar(1.0))];
     // Matte (ellipse shape) over a solid with masks and a blend mode.
     let matte = shape_layer(&mut p, cid, |ids| {
         let e = build::shape_ellipse(ids, [120.0, 80.0], [100.0, 60.0]);
@@ -449,7 +448,7 @@ fn layers_parenting_timing_mattes_masks_and_blend_modes() {
             Keyframe::new(s(2.0), Value::Path(ShapePath::rect([90.0, 60.0], 120.0, 80.0))),
         ];
         let mut m2 = build::mask(&mut ids, "Mask 2", ShapePath::ellipse([100.0, 60.0], 40.0, 40.0), MaskMode::Subtract, [0, 255, 0]);
-        m2.get_mut("opacity").unwrap().value = Value::Scalar(60.0);
+        m2.get_mut("opacity").unwrap().value = Value::Scalar(0.6);
         let mut m3 = build::mask(&mut ids, "Mask 3", ShapePath::rect([30.0, 30.0], 20.0, 20.0), MaskMode::Add, [0, 0, 255]);
         if let GroupKind::Mask { inverted, .. } = &mut m3.kind {
             *inverted = true;
@@ -747,7 +746,7 @@ fn fixture_legacy_keyframes_and_masks() {
     // Legacy `e` end values fill the last key.
     let o = l.props.prop("transform/opacity").unwrap();
     assert_eq!(o.keys.len(), 2);
-    assert_eq!(o.keys[1].value, Value::Scalar(100.0));
+    assert_eq!(o.keys[1].value, Value::Scalar(1.0));
     let masks: Vec<_> = l.masks().unwrap().groups().collect();
     assert_eq!(masks.len(), 2);
     assert!(matches!(masks[1].kind, GroupKind::Mask { mode: MaskMode::Subtract, inverted: true, .. }));

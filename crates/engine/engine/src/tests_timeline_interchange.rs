@@ -17,7 +17,7 @@ fn export_and_reimport_timeline_commands() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 25, "duration": {"seconds": 2}})).unwrap();
     let full = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff8000"}})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("prop.set", json!({"layer": full, "path": "transform/opacity", "value": 40})).unwrap();
+    s.execute("prop.set", json!({"layer": full, "path": "transform/opacity", "value": 0.4})).unwrap();
     s.execute("layer.newSolid", json!({"color": {"rgb": "#0080ff"}, "width": 50, "height": 50})).unwrap();
     s.execute("layer.newNull", json!({})).unwrap();
     let main = s.active_comp_id().unwrap().0;
@@ -44,7 +44,7 @@ fn export_and_reimport_timeline_commands() {
         let LayerSource::Solid { item } = l.source else { panic!("{:?}", l.source) };
         let ItemKind::Solid(sol) = &s.project.item(item).unwrap().kind else { panic!() };
         assert!((sol.color[0] - 1.0).abs() < 0.01 && (sol.color[2]).abs() < 0.01, "{:?}", sol.color);
-        assert!((l.transform().unwrap().get("opacity").unwrap().value.as_f64() - 40.0).abs() < 1e-6);
+        assert!((l.transform().unwrap().get("opacity").unwrap().value.as_f64() - 0.4).abs() < 1e-8);
         let folder = ItemId(r["folder"].as_u64().unwrap());
         assert_eq!(s.project.item(folder).unwrap().name, format!("Main.{ext}"));
     }

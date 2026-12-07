@@ -123,8 +123,8 @@ try {
     { command: 'layer.newSolid', params: { name: 'Keys', color: { rgb: '#2a6fdb' }, width: 200, height: 200 } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 0.2 }, value: [500, 300] } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 0.8 }, value: [700, 300] } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: { seconds: 2 }, value: 100 } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: { seconds: 2.6 }, value: 20 } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: { seconds: 2 }, value: 1 } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: { seconds: 2.6 }, value: 0.2 } },
   ])
   await h.until(async () => (await h.layers()).some((layer) => !before.includes(layer.id)))
   const solid = (await h.layers()).find((layer) => !before.includes(layer.id)).id

@@ -33,16 +33,16 @@ fn window(main: u64, from: usize, to: usize) -> Within {
 #[test]
 fn a_stack_position_names_the_layer_there_now_and_its_window() {
     let (mut doc, main, red, blue) = fixture();
-    let got = under(&mut doc, main, 0.0, &[], "prop.set", json!({ "layer": "#2", "path": "transform/opacity", "value": 5 })).unwrap();
+    let got = under(&mut doc, main, 0.0, &[], "prop.set", json!({ "layer": "#2", "path": "transform/opacity", "value": 0.05 })).unwrap();
     let opacity = Premise::on(json!(red)).fields(["transform/opacity"]).positions(Vec::<String>::new());
     assert_eq!(got, Under { objects: vec![json!(red)], within: vec![window(main, 1, 2)], premises: vec![opacity.clone()], ..Default::default() });
     let got = under(&mut doc, main, 0.0, &[], "layer.setSwitch", json!({ "layers": ["#1", "#2"], "switch": "shy" })).unwrap();
     assert_eq!(got, Under { objects: vec![json!(blue), json!(red)], within: vec![window(main, 0, 1), window(main, 1, 2)], ..Default::default() });
     // Past the bottom: no layer, where one would go.
-    let got = under(&mut doc, main, 0.0, &[], "prop.set", json!({ "layer": "#9", "path": "transform/opacity", "value": 5 })).unwrap();
+    let got = under(&mut doc, main, 0.0, &[], "prop.set", json!({ "layer": "#9", "path": "transform/opacity", "value": 0.05 })).unwrap();
     assert_eq!(got, Under { objects: vec![], within: vec![window(main, 8, 8)], ..Default::default() });
     // By id, no place: only what the call needs of the layer.
-    let got = under(&mut doc, main, 0.0, &[], "prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 5 }));
+    let got = under(&mut doc, main, 0.0, &[], "prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 0.05 }));
     assert_eq!(got, Some(Under { premises: vec![opacity], ..Default::default() }));
 }
 
@@ -85,7 +85,7 @@ fn a_time_names_what_the_command_acts_on_there() {
 #[test]
 fn a_named_layer_premise_does_not_put_the_comps_list_on_the_layer() {
     let (mut doc, main, red, _) = fixture();
-    let got = under(&mut doc, main, 0.0, &[], "prop.set", json!({"layer":"Red","path":"transform/opacity","value":50})).unwrap();
+    let got = under(&mut doc, main, 0.0, &[], "prop.set", json!({"layer":"Red","path":"transform/opacity","value":0.5})).unwrap();
     let held = got.premises.iter().find(|premise| premise.id == json!(red)).unwrap();
     assert_eq!(held.fields.as_ref().unwrap(), &vec!["transform/opacity".to_owned(), "name".to_owned()]);
     assert_eq!(held.positions, Some(Vec::new()), "comp.layers belongs to the composition item, not its layer");

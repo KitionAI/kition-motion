@@ -14,7 +14,7 @@ async fn layer_marker_operations_hold_consumed_fields_and_preserve_opacity() {
         for dependent in [true, false] {
             let fixture = Fixture::from_bytes(&bytes, Default::default());
             let (_, _, basis) = fixture.inspect().await;
-            fixture.colleague(&[if dependent { ("layer.markersLock", json!({"layers":[layer],"value":true})) } else { opacity(layer, 23.0) }]);
+            fixture.colleague(&[if dependent { ("layer.markersLock", json!({"layers":[layer],"value":true})) } else { opacity(layer, 0.23) }]);
             let saved = std::fs::read(fixture.file()).unwrap();
             let params = if command == "layer.markersLock" { json!({"layers":[layer],"value":false}) } else { json!({"layers":[layer]}) };
             let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
@@ -23,7 +23,7 @@ async fn layer_marker_operations_hold_consumed_fields_and_preserve_opacity() {
                 assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
             } else {
                 assert!(answer.is_ok(), "unrelated opacity must apply: {command} {answer:?}");
-                assert_eq!(opacity_on_disk(&fixture.file(), layer), 23.0);
+                assert_eq!(opacity_on_disk(&fixture.file(), layer), 0.23);
             }
             fixture.shutdown().await;
         }

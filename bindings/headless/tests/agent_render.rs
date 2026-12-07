@@ -30,7 +30,7 @@ fn workspace(name: &str) -> (std::path::PathBuf, HostFolder) {
         let layer = doc.execute("layer.newSolid", json!({ "color": { "rgb": color } })).unwrap()["layer"].clone();
         doc.execute("layer.timing", json!({ "layers": [layer], "inPoint": {"seconds": from}, "outPoint": {"seconds": from + 1}})).unwrap();
         if from == 1 {
-            for (time, value) in [(1.0, 0.0), (1.5, 100.0)] {
+            for (time, value) in [(1.0, 0.0), (1.5, 1.0)] {
                 doc.execute(
                     "prop.addKey",
                     json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": time}, "value": value, "timeBase": "comp" }),

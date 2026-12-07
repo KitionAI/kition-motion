@@ -186,8 +186,8 @@ fn check_structure(p: &Project, r: &ImportResult, motion: bool) {
     let op = lb.transform().unwrap().get("opacity").unwrap();
     assert_eq!(op.keys.len(), 2);
     assert!(op.value_at(lb.layer_time(t(1.6))).as_f64() < 1e-6);
-    assert!((op.value_at(lb.layer_time(t(2.0))).as_f64() - 50.0).abs() < 1.0);
-    assert!((op.value_at(lb.layer_time(t(3.0))).as_f64() - 100.0).abs() < 1e-6);
+    assert!((op.value_at(lb.layer_time(t(2.0))).as_f64() - 0.5).abs() < 0.01);
+    assert!((op.value_at(lb.layer_time(t(3.0))).as_f64() - 1.0).abs() < 1e-8);
     // Audio: an audio-only layer at -6 dB.
     let au = c.layers.iter().find(|l| !l.switches.video && l.switches.audio).expect("audio layer");
     assert!(near(au.out_point, t(3.0)));
@@ -195,9 +195,9 @@ fn check_structure(p: &Project, r: &ImportResult, motion: bool) {
         let lv = au.props.prop("audio/levels").unwrap().value.as_vec2();
         assert!((lv[0] + 6.0).abs() < 0.01, "{lv:?}");
         let tr = fast.transform().unwrap();
-        assert_eq!(tr.get("scale").unwrap().value.as_vec3()[..2], [50.0, 50.0]);
+        assert_eq!(tr.get("scale").unwrap().value.as_vec3()[..2], [0.5, 0.5]);
         assert!((tr.get("rotation").unwrap().value.as_f64() - 30.0).abs() < 1e-6);
-        assert!((tr.get("opacity").unwrap().value.as_f64() - 50.0).abs() < 1e-6);
+        assert!((tr.get("opacity").unwrap().value.as_f64() - 0.5).abs() < 1e-8);
         let pk = &tr.get("position").unwrap().keys;
         assert_eq!(pk.len(), 2);
         // Clip time 1 s = comp 2 s = layer time 4 s at 200 % speed.
@@ -300,13 +300,13 @@ fn xmeml_bins_motion_and_opacity() {
     let l = &c.layers[0];
     assert!(near(l.layer_time(Tick::ZERO), t(1.0)), "source in 1 s");
     let tr = l.transform().unwrap();
-    assert_eq!(tr.get("scale").unwrap().value.as_vec3()[..2], [150.0, 150.0]);
+    assert_eq!(tr.get("scale").unwrap().value.as_vec3()[..2], [1.5, 1.5]);
     // Center 0.25 of the width right of the frame centre.
     assert_eq!(tr.get("position").unwrap().value.as_vec3()[..2], [320.0 + 160.0, 180.0]);
     let op = tr.get("opacity").unwrap();
     assert_eq!(op.keys.len(), 2);
     assert!(near(op.keys[1].time, l.layer_time(t(1.0))));
-    assert!((op.value_at(l.layer_time(t(0.5))).as_f64() - 50.0).abs() < 1e-6);
+    assert!((op.value_at(l.layer_time(t(0.5))).as_f64() - 0.5).abs() < 1e-8);
 }
 
 #[test]
@@ -410,9 +410,9 @@ fn stretched_project() -> (Project, ItemId) {
         let tr = la.transform_mut().unwrap();
         let pos = tr.get_mut("position").unwrap();
         pos.keys = vec![Keyframe::new(t(1.0), Value::Vec3([100.0, 120.0, 0.0])), Keyframe::new(t(2.0), Value::Vec3([500.0, 240.0, 0.0])).hold()];
-        tr.get_mut("scale").unwrap().value = Value::Vec3([80.0, 80.0, 100.0]);
+        tr.get_mut("scale").unwrap().value = Value::Vec3([0.8, 0.8, 1.0]);
         tr.get_mut("rotation").unwrap().value = Value::Scalar(-15.0);
-        tr.get_mut("opacity").unwrap().value = Value::Scalar(75.0);
+        tr.get_mut("opacity").unwrap().value = Value::Scalar(0.75);
     }
     let mut lt = kition_motion_project::build::layer(&mut p, &c, "Title", LayerSource::Text, (W, H), None);
     lt.in_point = t(0.6);
@@ -477,9 +477,9 @@ fn export_then_reimport_keeps_the_timeline() {
         assert!(!m.layers[3].switches.video && m.layers[3].switches.audio);
         if format == TimelineFormat::Fcp7Xml {
             let tr = la.transform().unwrap();
-            assert_eq!(tr.get("scale").unwrap().value.as_vec3()[..2], [80.0, 80.0]);
+            assert_eq!(tr.get("scale").unwrap().value.as_vec3()[..2], [0.8, 0.8]);
             assert!((tr.get("rotation").unwrap().value.as_f64() + 15.0).abs() < 1e-6);
-            assert!((tr.get("opacity").unwrap().value.as_f64() - 75.0).abs() < 1e-6);
+            assert!((tr.get("opacity").unwrap().value.as_f64() - 0.75).abs() < 1e-8);
             let pk = &tr.get("position").unwrap().keys;
             assert_eq!(pk.len(), 2);
             for (k, o) in pk.iter().zip(&tr_orig(orig).keys) {

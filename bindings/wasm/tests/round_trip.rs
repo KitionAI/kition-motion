@@ -97,7 +97,7 @@ fn keyframes_eases_and_expressions_survive_save_and_reopen() {
     let title =
         layer(&run(&mut doc, "layer.newText", json!({ "text": "Kition", "position": [320, 180], "fontSize": 40, "fill": {"rgb": "#ffffff"} })));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 0, "value": 0 }));
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 100 }));
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 1 }));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": 0, "value": [320, 240] }));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": { "seconds": 1.5 }, "value": [320, 180] }));
     run(

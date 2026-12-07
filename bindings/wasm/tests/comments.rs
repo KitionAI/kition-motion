@@ -104,7 +104,7 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
 #[test]
 fn a_comment_is_never_what_undo_takes_back() {
     let (mut doc, _, layer) = project();
-    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 40 }));
+    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.4 }));
     let before = run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"].clone();
     run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer], "time": 0 }, "body": "Keep me" }));
     assert!(doc.dirty(), "the file has a comment to save");
@@ -125,15 +125,15 @@ fn a_comment_is_never_what_undo_takes_back() {
     assert_eq!(threads(&mut doc).len(), 1);
     // A comment between two steps of a person's edits leaves those steps as they were.
     let (mut doc, _, layer) = project();
-    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 10 }));
+    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.1 }));
     let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "One" }))["thread"].clone();
     run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Two" }));
     run(&mut doc, "comment.resolve", json!({ "id": thread }));
-    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 20 }));
+    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.2 }));
     assert!(doc.undo().unwrap().0);
-    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], 10.0);
+    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], 0.1);
     assert!(doc.undo().unwrap().0);
-    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], 100.0);
+    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": layer, "path": "transform/opacity" }))["value"], 1.0);
     let kept = threads(&mut doc);
     assert_eq!((kept.len(), kept[0]["comments"].as_array().unwrap().len(), kept[0]["resolved"].clone()), (1, 2, json!(true)));
 }

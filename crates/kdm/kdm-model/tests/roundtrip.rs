@@ -122,10 +122,10 @@ fn rich_project() -> Project {
     {
         let opacity = layer_mut(&mut p, main, shape).props.prop_mut("transform/opacity").unwrap();
         opacity.expr = Some(Expression { text: "wiggle(2, 10)".into(), enabled: true });
-        let mut held = kition_motion_project::Keyframe::new(common::seconds(1.5), Value::Scalar(20.0)).hold();
+        let mut held = kition_motion_project::Keyframe::new(common::seconds(1.5), Value::Scalar(0.2)).hold();
         held.label = 3;
         opacity.keys.push(held);
-        opacity.keys.push(kition_motion_project::Keyframe::new(common::seconds(2.5), Value::Scalar(80.0)).eased());
+        opacity.keys.push(kition_motion_project::Keyframe::new(common::seconds(2.5), Value::Scalar(0.8)).eased());
     }
     // An effect with a Layer Control naming the null.
     let uid = p.alloc();

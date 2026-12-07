@@ -24,7 +24,7 @@ fn paths_resolve() {
     let (p, cid) = project_with_layer();
     let l = &p.comp(cid).unwrap().layers[0];
     assert_eq!(l.props.prop("transform/position").unwrap().value, Value::Vec3([960.0, 540.0, 0.0]));
-    assert_eq!(l.props.prop("Transform/Opacity").unwrap().value, Value::Scalar(100.0));
+    assert_eq!(l.props.prop("Transform/Opacity").unwrap().value, Value::Scalar(1.0));
     assert_eq!(l.props.prop("transform/#7").unwrap().match_id, "rotation");
     let uid = l.props.prop("transform/scale").unwrap().uid;
     let path = l.props.path_of(uid).unwrap();
@@ -57,7 +57,7 @@ fn animate_and_roundtrip_json() {
         op.set_animated(true, Tick::ZERO);
         op.set_value_at(Tick::from_seconds_f64(1.0), Value::Scalar(0.0));
         assert_eq!(op.keys.len(), 2);
-        assert_eq!(op.value_at(Tick::from_seconds_f64(0.5)), Value::Scalar(50.0));
+        assert_eq!(op.value_at(Tick::from_seconds_f64(0.5)), Value::Scalar(0.5));
     }
     let json = p.to_json();
     let q = Project::from_json(&json).unwrap();

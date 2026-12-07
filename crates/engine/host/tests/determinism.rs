@@ -39,7 +39,7 @@ fn random_comp(s: &mut Session) -> ItemId {
     s.execute("prop.setExpression", json!({"layer": b, "path": "transform/position", "expression": "wiggle(3, 40)"})).unwrap();
     s.execute("prop.setExpression", json!({"layer": b, "path": "transform/opacity", "expression": "random(40, 90)"})).unwrap();
     let c = solid(s, "Shatter", "#cc8844");
-    s.execute("layer.setTransform", json!({"layer": c, "prop": "scale", "value": [50, 50]})).unwrap();
+    s.execute("layer.setTransform", json!({"layer": c, "prop": "scale", "value": [0.5, 0.5]})).unwrap();
     s.execute("effect.apply", json!({"layer": c, "effect": "ec.sim.shatter"})).unwrap();
     cid
 }

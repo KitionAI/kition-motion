@@ -36,7 +36,7 @@ async fn text_range_write_refuses_a_colleagues_changed_source_text() {
 async fn text_range_write_accepts_a_colleagues_unrelated_layer_edit() {
     let (fixture, text, unrelated) = fixture();
     let (_, comp, basis) = fixture.inspect().await;
-    fixture.colleague(&[opacity(unrelated, 23.0)]);
+    fixture.colleague(&[opacity(unrelated, 0.23)]);
     fixture
         .ok(
             "run",
@@ -47,6 +47,6 @@ async fn text_range_write_accepts_a_colleagues_unrelated_layer_edit() {
         )
         .await;
     assert_eq!(value_on_disk(&fixture.file(), text, "text/sourceText"), "aQef");
-    assert_eq!(opacity_on_disk(&fixture.file(), unrelated), 23.0);
+    assert_eq!(opacity_on_disk(&fixture.file(), unrelated), 0.23);
     fixture.shutdown().await;
 }

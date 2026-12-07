@@ -17,7 +17,7 @@ async fn raw_key_value_holds_its_field_and_retains_its_identity_after_outside_re
     let mut document = kition_motion_kit::MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for time in [1, 4, 8] {
-        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":time*10})).unwrap();
+        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":f64::from(time) / 10.0})).unwrap();
     }
     let bytes = document.save(None).unwrap();
     for change in ["same", "before", "after", "ease", "unrelated"] {
@@ -27,15 +27,15 @@ async fn raw_key_value_holds_its_field_and_retains_its_identity_after_outside_re
         let key = property["fields"]["keys"][1].clone();
         let (_, _, basis) = fixture.inspect().await;
         fixture.colleague(&[match change {
-            "same" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"value":43})),
-            "before" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 0.5},"value":5})),
-            "after" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9},"value":90})),
-            "ease" => ("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"side":"out","speed":3})),
+            "same" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"value":0.43})),
+            "before" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 0.5},"value":0.05})),
+            "after" => ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9},"value":0.9})),
+            "ease" => ("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"side":"out","speed":0.03})),
             _ => ("layer.rename", json!({"layer":layer,"name":"Colleague"})),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
         let answer = fixture
-            .call("batch", json!({"basis":basis,"ops":[{"op":"set","target":key,"field":"value","value":{"kind":"scalar","value":77}}]}))
+            .call("batch", json!({"basis":basis,"ops":[{"op":"set","target":key,"field":"value","value":{"kind":"scalar","value":0.77}}]}))
             .await;
         if change == "same" {
             let error = answer.unwrap_err();
@@ -44,7 +44,7 @@ async fn raw_key_value_holds_its_field_and_retains_its_identity_after_outside_re
         } else {
             assert!(answer.is_ok(), "{change}: {answer:?}");
             assert!(
-                keys_on_disk(&fixture.file(), layer, OPACITY).iter().any(|(time, value)| *time == 4.0 && value.as_f64() == Some(77.0)),
+                keys_on_disk(&fixture.file(), layer, OPACITY).iter().any(|(time, value)| *time == 4.0 && value.as_f64() == Some(0.77)),
                 "{change}: the retained key must contain the assigned scalar"
             );
             if change == "before" || change == "after" {
@@ -61,13 +61,13 @@ async fn raw_assignment_refuses_the_same_field_and_accepts_an_unrelated_outside_
         let fixture = Fixture::new(2);
         let (info, _, basis) = fixture.inspect().await;
         let layers = layer_ids(&info);
-        fixture.colleague(&[if same_field { ("layer.rename", json!({"layer":layers[0],"name":"Colleague"})) } else { opacity(layers[1], 23.0) }]);
+        fixture.colleague(&[if same_field { ("layer.rename", json!({"layer":layers[0],"name":"Colleague"})) } else { opacity(layers[1], 0.23) }]);
         let answer = fixture.call("batch", json!({"basis":basis,"ops":[{"op":"set","target":layers[0],"field":"name","value":"Mine"}]})).await;
         if same_field {
             assert_conflict(&answer.unwrap_err(), &layers[0].to_string(), "changed");
         } else {
             assert!(answer.is_ok(), "{answer:?}");
-            assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 23.0);
+            assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 0.23);
             assert_eq!(on_disk(&fixture.file()).inspect().unwrap()["info"]["layers"][0]["name"], "Mine");
         }
         fixture.shutdown().await;
@@ -98,7 +98,7 @@ async fn raw_comp_marker_field_holds_its_field_and_preserves_other_edits() {
             "same" => ("marker.set", json!({"index":1,"chapter":"Colleague"})),
             "other-field" => ("marker.set", json!({"index":1,"comment":"Colleague"})),
             "after" => ("comp.addMarker", json!({"time":{"seconds": 9},"comment":"After"})),
-            _ => opacity(layer, 23.0),
+            _ => opacity(layer, 0.23),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
         let answer = fixture.call("batch", json!({"basis":basis,"ops":[{"op":"set","target":marker,"field":"chapter","value":"Mine"}]})).await;
@@ -121,7 +121,7 @@ async fn raw_comp_marker_field_holds_its_field_and_preserves_other_edits() {
                 assert_eq!(markers.len(), 4, "{markers:?}");
             }
             if change == "unrelated" {
-                assert_eq!(opacity_on_disk(&fixture.file(), layer), 23.0);
+                assert_eq!(opacity_on_disk(&fixture.file(), layer), 0.23);
             }
         }
         fixture.shutdown().await;
@@ -148,7 +148,7 @@ async fn raw_layer_marker_field_holds_its_field_and_its_layer() {
             "before" => ("layer.addMarker", json!({"layer":layer,"time":{"seconds": 0.5},"comment":"Before"})),
             "after" => ("layer.addMarker", json!({"layer":layer,"time":{"seconds": 9},"comment":"After"})),
             "precomp" => ("layer.precompose", json!({"layers":[layer],"name":"Moved","mode":"move"})),
-            _ => opacity(layer, 23.0),
+            _ => opacity(layer, 0.23),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
         let answer = fixture.call("batch", json!({"basis":basis,"ops":[{"op":"set","target":marker,"field":"chapter","value":"Mine"}]})).await;
@@ -166,7 +166,7 @@ async fn raw_layer_marker_field_holds_its_field_and_its_layer() {
                 let markers = markers.as_array().unwrap();
                 assert!(markers.iter().any(|m| m["chapter"] == "Mine"), "{change}: {markers:?}");
                 if change == "unrelated" {
-                    assert_eq!(opacity_on_disk(&fixture.file(), layer), 23.0);
+                    assert_eq!(opacity_on_disk(&fixture.file(), layer), 0.23);
                 }
             }
         }

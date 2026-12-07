@@ -60,7 +60,7 @@ async fn comp_space_shapes_hold_the_parent_transform_but_ignore_its_opacity() {
         let applied = stale_run(
             &bytes,
             |f, _| {
-                f.colleague(&[opacity(parent, 23.0)]);
+                f.colleague(&[opacity(parent, 0.23)]);
             },
             command,
             params,

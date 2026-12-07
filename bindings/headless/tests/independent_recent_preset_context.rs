@@ -9,7 +9,7 @@ use serde_json::json;
 fn fixture() -> (Fixture, u64, u64) {
     let mut document = MotionDocument::create(FILE, 64, 64).unwrap();
     let source = document.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
-    for (time, value) in [(0, 0), (1, 100)] {
+    for (time, value) in [(0, 0.0), (1, 1.0)] {
         document.execute("prop.addKey", json!({"layer":source,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
     }
     document.execute("prop.select", json!({"layer":source,"path":OPACITY})).unwrap();
@@ -28,9 +28,9 @@ async fn recent_preset_at_a_call_time_refuses_a_changed_destination_and_accepts_
         let (fixture, target, unrelated) = fixture();
         let (_, comp, basis) = fixture.inspect().await;
         if target_changed {
-            fixture.colleague(&[("prop.addKey", json!({"layer":target,"path":OPACITY,"time":{"seconds": 3},"value":55}))]);
+            fixture.colleague(&[("prop.addKey", json!({"layer":target,"path":OPACITY,"time":{"seconds": 3},"value":0.55}))]);
         } else {
-            fixture.colleague(&[opacity(unrelated, 23.0)]);
+            fixture.colleague(&[opacity(unrelated, 0.23)]);
         }
         let answer = fixture
             .call(
@@ -42,11 +42,11 @@ async fn recent_preset_at_a_call_time_refuses_a_changed_destination_and_accepts_
             .await;
         if target_changed {
             assert_conflict(&answer.unwrap_err(), &target.to_string(), "changed");
-            assert_eq!(keys_on_disk(&fixture.file(), target, OPACITY), [(3.0, json!(55.0))]);
+            assert_eq!(keys_on_disk(&fixture.file(), target, OPACITY), [(3.0, json!(0.55))]);
         } else {
             assert!(answer.is_ok(), "unrelated layer edit prevented recent preset application: {answer:?}");
-            assert_eq!(keys_on_disk(&fixture.file(), target, OPACITY), [(3.0, json!(0.0)), (4.0, json!(100.0))]);
-            assert_eq!(opacity_on_disk(&fixture.file(), unrelated), 23.0);
+            assert_eq!(keys_on_disk(&fixture.file(), target, OPACITY), [(3.0, json!(0.0)), (4.0, json!(1.0))]);
+            assert_eq!(opacity_on_disk(&fixture.file(), unrelated), 0.23);
         }
         fixture.shutdown().await;
     }

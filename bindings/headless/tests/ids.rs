@@ -50,7 +50,7 @@ async fn ids_survive_a_save_a_reopen_and_another_program_rewriting_the_file() {
     let f = Fixture::new(3);
     let before = model_layer_ids(&f).await;
     let (info, _, _) = f.inspect().await;
-    f.ok("run", json!({ "steps": [set_opacity(layer_ids(&info)[1], 40.0)] })).await;
+    f.ok("run", json!({ "steps": [set_opacity(layer_ids(&info)[1], 0.4)] })).await;
     let bytes = std::fs::read(f.file()).unwrap();
     f.shutdown().await;
     let g = Fixture::from_bytes(&bytes, CallOptions::default());
@@ -67,7 +67,7 @@ async fn a_receipt_names_a_property_change_under_its_layer() {
     let f = Fixture::new(3);
     let (info, _, _) = f.inspect().await;
     let layer = layer_ids(&info)[1];
-    let ran = f.ok("run", json!({ "steps": [set_opacity(layer, 50.0)] })).await;
+    let ran = f.ok("run", json!({ "steps": [set_opacity(layer, 0.5)] })).await;
     let changed = &ran["changes"]["changed"];
     assert_eq!(ids(changed), [layer.to_string()], "{ran}");
     let fields = entry(changed, &layer.to_string())["fields"].clone();
@@ -91,17 +91,17 @@ async fn ids_are_taken_as_numbers_and_as_the_strings_receipts_print() {
     let layer = layer_ids(&info)[1];
     let text = layer.to_string();
     let cases = [
-        json!({ "command": "prop.set", "params": { "layer": text, "path": OPACITY, "value": 11 } }),
-        json!({ "command": "prop.set", "params": { "layer": text, "comp": comp.to_string(), "path": OPACITY, "value": 12 } }),
-        json!({ "command": "prop.set", "on": [text], "params": { "path": OPACITY, "value": 13 } }),
+        json!({ "command": "prop.set", "params": { "layer": text, "path": OPACITY, "value": 0.11 } }),
+        json!({ "command": "prop.set", "params": { "layer": text, "comp": comp.to_string(), "path": OPACITY, "value": 0.12 } }),
+        json!({ "command": "prop.set", "on": [text], "params": { "path": OPACITY, "value": 0.13 } }),
         json!({ "command": "layer.setSwitch", "params": { "layers": [text], "switch": "shy", "value": true } }),
-        json!({ "command": "prop.set", "on": [text], "at": { "part": { "comp": comp.to_string() } }, "params": { "path": OPACITY, "value": 14 } }),
+        json!({ "command": "prop.set", "on": [text], "at": { "part": { "comp": comp.to_string() } }, "params": { "path": OPACITY, "value": 0.14 } }),
     ];
     for (n, step) in cases.into_iter().enumerate() {
         let ran = f.call("run", json!({ "steps": [step.clone()] })).await.unwrap_or_else(|error| panic!("case {n} {step}: {error}"));
         assert_eq!(ids(&ran["changes"]["changed"]), std::slice::from_ref(&text), "case {n}: {ran}");
     }
-    assert_eq!(opacity_on_disk(&f.file(), layer), 14.0);
+    assert_eq!(opacity_on_disk(&f.file(), layer), 0.14);
     f.shutdown().await;
 }
 
@@ -113,9 +113,9 @@ async fn a_digit_string_that_is_no_id_is_still_a_name() {
     let (info, _, _) = f.inspect().await;
     let layer = layer_ids(&info)[0];
     f.ok("run", json!({ "steps": [{ "command": "layer.rename", "params": { "layer": layer, "name": "777" } }] })).await;
-    let ran = f.ok("run", json!({ "steps": [set_opacity("777", 33.0)] })).await;
+    let ran = f.ok("run", json!({ "steps": [set_opacity("777", 0.33)] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), [layer.to_string()], "{ran}");
-    let refused = f.refused("run", json!({ "steps": [set_opacity("778", 33.0)] })).await;
+    let refused = f.refused("run", json!({ "steps": [set_opacity("778", 0.33)] })).await;
     assert!(refused.to_string().contains("no layer"), "{refused}");
     f.shutdown().await;
 }
@@ -139,7 +139,7 @@ fn short(value: &Value) -> String {
 fn keys(layer: u64, n: usize) -> Value {
     Value::Array(
         (0..n)
-            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": k as f64 / 30.0}, "value": (k % 100) as f64 } }))
+            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": k as f64 / 30.0}, "value": (k % 100) as f64 / 100.0 } }))
             .collect(),
     )
 }
@@ -160,14 +160,14 @@ async fn receipt_sizes_of_edits_in_time() {
             let one = receipt(
                 &f,
                 "one keyframe's value",
-                json!([{ "command": "keyframe.set", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": 2.0 / 30.0}, "value": 77 } }]),
+                json!([{ "command": "keyframe.set", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": 2.0 / 30.0}, "value": 0.77 } }]),
             )
             .await;
             assert_eq!(ids(&one["changed"]), std::slice::from_ref(&id));
             let added = receipt(
                 &f,
                 "one keyframe added",
-                json!([{ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": 3.0}, "value": 5 } }]),
+                json!([{ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": 3.0}, "value": 0.05 } }]),
             )
             .await;
             assert_eq!(ids(&added["changed"]), std::slice::from_ref(&id));

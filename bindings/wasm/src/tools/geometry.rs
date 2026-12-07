@@ -367,7 +367,7 @@ mod tests {
     #[test]
     fn a_rotated_scaled_box_holds_the_points_its_content_covers() {
         // Anchor at the box's centre, placed at (200, 100), scaled 200 %, turned 90°.
-        let b = boxed(Mat3::layer_2d(vec2(50.0, 25.0), vec2(200.0, 100.0), vec2(200.0, 200.0), 90.0));
+        let b = boxed(Mat3::layer_2d(vec2(50.0, 25.0), vec2(200.0, 100.0), vec2(2.0, 2.0), 90.0));
         assert!(b.contains([200.0, 100.0]), "the centre");
         // Turned a quarter, the 200-wide box stands 200 tall and 100 wide.
         assert!(b.contains([200.0, 195.0]) && b.contains([155.0, 100.0]));
@@ -394,7 +394,7 @@ mod tests {
 
     #[test]
     fn handles_are_found_within_reach_in_screen_pixels() {
-        let b = boxed(Mat3::layer_2d(vec2(0.0, 0.0), vec2(0.0, 0.0), vec2(100.0, 100.0), 0.0));
+        let b = boxed(Mat3::layer_2d(vec2(0.0, 0.0), vec2(0.0, 0.0), vec2(1.0, 1.0), 0.0));
         assert_eq!(handle_at(&b, [101.0, 51.0], 1.0), Some(Handle { fx: 1.0, fy: 1.0 }));
         assert_eq!(handle_at(&b, [50.0, -2.0], 1.0), Some(Handle { fx: 0.5, fy: 0.0 }));
         assert_eq!(handle_at(&b, [110.0, 50.0], 1.0), None, "10 screen pixels off at 100 %");
@@ -427,8 +427,8 @@ mod tests {
     #[test]
     fn scaling_keeps_the_fixed_point_through_a_rotated_parent() {
         // A parent turned 90° and scaled 50 %; the child placed in it, anchor at its centre.
-        let parent = Mat3::layer_2d(vec2(0.0, 0.0), vec2(300.0, 300.0), vec2(50.0, 50.0), 90.0);
-        let (anchor, position, scale, rotation) = ([50.0, 25.0], [40.0, 20.0], [100.0, 100.0], 30.0);
+        let parent = Mat3::layer_2d(vec2(0.0, 0.0), vec2(300.0, 300.0), vec2(0.5, 0.5), 90.0);
+        let (anchor, position, scale, rotation) = ([50.0, 25.0], [40.0, 20.0], [1.0, 1.0], 30.0);
         let local = |position: [f64; 2], scale: [f64; 2]| {
             Mat3::layer_2d(vec2(anchor[0], anchor[1]), vec2(position[0], position[1]), vec2(scale[0], scale[1]), rotation)
         };

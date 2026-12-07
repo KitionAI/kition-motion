@@ -35,14 +35,14 @@ async fn adding_a_style_ignores_target_opacity_and_preserves_existing_global_lig
             f.ok("run", json!({"steps":[{"command":"layer.style.dropShadow","params":{"layers":[layer]}}]})).await;
         }
         let (_, _, basis) = f.inspect().await;
-        let mut changes = vec![opacity(layer, 23.0)];
+        let mut changes = vec![opacity(layer, 0.23)];
         if existing {
             changes.push(("layer.style.globalLight", json!({"angle":37})));
         }
         f.colleague(&changes);
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.style.stroke","params":{"layers":[layer]}}]})).await;
         assert!(answer.is_ok(), "style insertion does not consume opacity or recopy an existing blending group: {answer:?}");
-        assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+        assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
         f.shutdown().await;
     }
 }

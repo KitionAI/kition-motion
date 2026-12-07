@@ -57,14 +57,14 @@ fn font_and_scale_controls_override_per_instance() {
     s.execute("layer.select", json!({"layers": [inst]})).unwrap();
     s.execute("templateProps.set", json!({"layer": inst, "control": t, "value": "Bye"})).unwrap();
     s.execute("templateProps.set", json!({"layer": inst, "control": f, "value": {"fontFamily": "Serif Test", "fontSize": 40}})).unwrap();
-    s.execute("templateProps.set", json!({"layer": inst, "control": sc, "value": 50})).unwrap();
+    s.execute("templateProps.set", json!({"layer": inst, "control": sc, "value": 0.5})).unwrap();
     let i = s.execute("templateProps.instance", json!({"layer": inst})).unwrap();
     assert_eq!(i["controls"][1]["value"]["fontFamily"], "Serif Test");
     assert_eq!(i["controls"][1]["value"]["fontSize"], 40.0);
     assert_eq!(i["controls"][1]["overridden"], true);
     assert_eq!(i["controls"][2]["controlKind"], "scale");
-    assert_eq!(i["controls"][2]["value"][0], 50.0);
-    assert_eq!(i["controls"][2]["value"][1], 50.0);
+    assert_eq!(i["controls"][2]["value"][0], 0.5);
+    assert_eq!(i["controls"][2]["value"][1], 0.5);
     // What the instance renders: the overridden text with the overridden font, scaled.
     let layer = s.active_comp().unwrap().layer(kition_motion_project::LayerId(inst)).unwrap().clone();
     let over: Vec<template_props::Override> = {

@@ -114,7 +114,7 @@ fn footage_changes_change_the_salt() {
     assert_ne!(a, b);
     let cid = project(&mut s);
     let k1 = kition_motion_render::disk_cache::comp_content_key(&s.project, cid);
-    s.execute("prop.set", json!({"layer": "#1", "path": "transform/opacity", "value": 50})).unwrap();
+    s.execute("prop.set", json!({"layer": "#1", "path": "transform/opacity", "value": 0.5})).unwrap();
     let k2 = kition_motion_render::disk_cache::comp_content_key(&s.project, cid);
     assert_ne!(k1, k2);
     // Switches that don't change pixels (Audio, Lock, Shy, Hide Shy Layers) don't change it.

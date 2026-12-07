@@ -340,7 +340,7 @@ fn shape_tools_draw_into_the_selected_shape_layer() {
     assert_eq!(l.name, "Shape Layer 1");
     assert_eq!(l.props.prop("transform/position").unwrap().value.components()[..2], [200.0, 100.0]);
     // Selected (and scaled 200%): the next shape goes on top of its Contents, in layer space.
-    s.execute("prop.set", json!({"layer": lid, "path": "transform/scale", "value": [200, 200, 100]})).unwrap();
+    s.execute("prop.set", json!({"layer": lid, "path": "transform/scale", "value": [2, 2, 1]})).unwrap();
     let n = s.active_comp().unwrap().layers.len();
     let r = s.execute("shape.newShape", json!({"kind": "ellipse", "size": [40, 20], "position": [300, 160]})).unwrap();
     assert_eq!(r["layer"].as_u64(), Some(lid));
@@ -385,7 +385,7 @@ fn shape_tool_options_paint_new_shapes() {
     let o = s
         .execute(
             "shape.toolOptions",
-            json!({"fillType": "Radial Gradient", "fillBlend": "multiply", "fillOpacity": 50, "stroke": {"rgb": "#FF0000"}, "strokeWidth": 4}),
+            json!({"fillType": "Radial Gradient", "fillBlend": "multiply", "fillOpacity": 0.5, "stroke": {"rgb": "#FF0000"}, "strokeWidth": 4}),
         )
         .unwrap();
     assert_eq!(o["fill"]["kind"], json!("radial"));
@@ -400,7 +400,7 @@ fn shape_tool_options_paint_new_shapes() {
     let multiply = kition_motion_color::BlendMode::ALL.iter().position(|m| *m == kition_motion_color::BlendMode::Multiply).unwrap() as u32;
     assert_eq!(at(&g, "gfill", "type"), KV::Enum(1));
     assert_eq!(at(&g, "gfill", "blend"), KV::Enum(multiply));
-    assert_eq!(at(&g, "gfill", "opacity").as_f64(), 50.0);
+    assert_eq!(at(&g, "gfill", "opacity").as_f64(), 0.5);
     assert_eq!(at(&g, "gfill", "end").components(), [50.0, 0.0], "out from the centre");
     assert_eq!(at(&g, "stroke", "color").components(), [1.0, 0.0, 0.0, 1.0]);
     assert_eq!(at(&g, "stroke", "width").as_f64(), 4.0);
@@ -571,17 +571,17 @@ fn motion_path_key_drag_edits_value_and_tangents() {
 fn graph_transform_box_scales_key_times_and_values() {
     let mut s = comp();
     let lid = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
-    for (t, v) in [(0.0, 0.0), (1.0, 50.0), (2.0, 100.0)] {
+    for (t, v) in [(0.0, 0.0), (1.0, 0.5), (2.0, 1.0)] {
         s.execute("prop.addKey", json!({"layer": lid, "path": "transform/opacity", "time": {"seconds": t}, "value": v})).unwrap();
     }
     let uid = layer(&s, lid).props.prop("transform/opacity").unwrap().uid;
     let keys: Vec<_> = [0.0, 1.0, 2.0].iter().map(|t| json!({"layer": lid, "prop": uid, "time": {"seconds": t}})).collect();
     s.execute("keyframe.select", json!({"keys": keys})).unwrap();
-    // Time: scale 2× about 0 s; value: scale 0.5 about 100.
-    s.execute("keyframe.transform", json!({"timeScale": 2.0, "timeAnchor": 0, "valueScale": 0.5, "valueAnchor": 100.0})).unwrap();
+    // Time: scale 2× about 0 s; value: scale 0.5 about 1.
+    s.execute("keyframe.transform", json!({"timeScale": 2.0, "timeAnchor": 0, "valueScale": 0.5, "valueAnchor": 1.0})).unwrap();
     let p = layer(&s, lid).props.prop("transform/opacity").unwrap().clone();
     let got: Vec<(f64, f64)> = p.keys.iter().map(|k| (k.time.seconds(), k.value.as_f64())).collect();
-    assert_eq!(got, vec![(0.0, 50.0), (2.0, 75.0), (4.0, 100.0)]);
+    assert_eq!(got, vec![(0.0, 0.5), (2.0, 0.75), (4.0, 1.0)]);
     assert_eq!(s.state.selected_keys.len(), 3);
     // Alt-drag of the last key in the timeline: scale the group about the first key; times
     // land on frames.
@@ -593,6 +593,6 @@ fn graph_transform_box_scales_key_times_and_values() {
     s.undo();
     let p = layer(&s, lid).props.prop("transform/opacity").unwrap().clone();
     assert_eq!(p.keys.iter().map(|k| k.time.seconds()).collect::<Vec<_>>(), vec![0.0, 1.0, 2.0]);
-    assert_eq!(p.keys[1].value.as_f64(), 50.0);
+    assert_eq!(p.keys[1].value.as_f64(), 0.5);
     assert!(s.execute("keyframe.transform", json!({"timeScale": 0})).is_err());
 }

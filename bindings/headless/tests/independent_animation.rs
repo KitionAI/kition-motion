@@ -12,7 +12,7 @@ fn animated() -> (Vec<u8>, u64, u64, u64) {
     let mut doc = MotionDocument::open(FILE, &project(2)).unwrap();
     let ids = layer_ids(&doc.inspect().unwrap()["info"]);
     let source = ids[0];
-    for (time, value) in [(0, [70, 80, 90]), (1, [100, 120, 140]), (2, [130, 170, 210])] {
+    for (time, value) in [(0, [0.7, 0.8, 0.9]), (1, [1.0, 1.2, 1.4]), (2, [1.3, 1.7, 2.1])] {
         doc.execute("prop.addKey", json!({"layer":source,"path":"transform/scale","time":{"seconds": time},"value":value})).unwrap();
     }
     let uid = doc.execute("prop.get", json!({"layer":source,"path":"transform/scale"})).unwrap()["uid"].as_u64().unwrap();
@@ -42,7 +42,7 @@ fn property<'a>(project: &'a mut Value, layer: u64, name: &str) -> &'a mut Value
 }
 
 fn key_edit(layer: u64, uid: u64, address: &str, new_time: Option<f64>) -> Value {
-    let mut params = json!({"layer":layer,"time":{"seconds": 1},"value":[105,125,145]});
+    let mut params = json!({"layer":layer,"time":{"seconds": 1},"value":[1.05,1.25,1.45]});
     match address {
         "prop" => params["prop"] = json!(uid),
         "uid" => params["path"] = json!(format!("@{uid}")),
@@ -112,10 +112,10 @@ async fn key_edits_accept_unrelated_opacity_on_the_same_layer() {
     for address in ["prop", "uid", "path"] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[opacity(source, 23.0)]);
+        f.colleague(&[opacity(source, 0.23)]);
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"keyframe.set","params":key_edit(source,uid,address,Some(1.6))}]})).await;
         assert!(answer.is_ok(), "key edit refused unrelated opacity: {answer:?}");
-        assert_eq!(opacity_on_disk(&f.file(), source), 23.0);
+        assert_eq!(opacity_on_disk(&f.file(), source), 0.23);
         f.shutdown().await;
     }
 }
@@ -129,7 +129,7 @@ async fn explicit_expression_holds_expr_without_holding_static_value() {
         if relevant {
             f.colleague(&[("prop.setExpression", json!({"layer":source,"path":OPACITY,"expression":"value + 2"}))]);
         } else {
-            f.colleague(&[opacity(source, 23.0)]);
+            f.colleague(&[opacity(source, 0.23)]);
         }
         let answer = f
             .call(
@@ -152,7 +152,7 @@ async fn scalar_pick_whip_holds_target_name_without_target_opacity() {
     for relevant in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[if relevant { ("layer.rename", json!({"layer":target,"name":"Changed target"})) } else { opacity(target, 23.0) }]);
+        f.colleague(&[if relevant { ("layer.rename", json!({"layer":target,"name":"Changed target"})) } else { opacity(target, 0.23) }]);
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"prop.pickWhip","params":{"layer":source,"path":OPACITY,"target":{"layer":target,"path":"transform/rotation"}}}]})).await;
         if relevant {
             assert_conflict(&answer.unwrap_err(), &target.to_string(), "changed");
@@ -189,11 +189,11 @@ async fn outgoing_linear_ease_holds_next_value_without_previous_value() {
     for (relevant, key) in [(true, 2), (false, 0)] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        rewrite(&f.file(), |project| property(project, source, "scale")["keys"][key]["value"]["value"] = json!([71, 82, 93]));
+        rewrite(&f.file(), |project| property(project, source, "scale")["keys"][key]["value"]["value"] = json!([0.71, 0.82, 0.93]));
         let answer = f
             .call(
                 "run",
-                json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":source,"prop":uid,"time":{"seconds": 1},"side":"out","dim":0,"speed":12}}]}),
+                json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":source,"prop":uid,"time":{"seconds": 1},"side":"out","dim":0,"speed":0.12}}]}),
             )
             .await;
         if relevant {

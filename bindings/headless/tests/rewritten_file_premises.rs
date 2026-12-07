@@ -164,7 +164,7 @@ fn seed() -> (Vec<u8>, u64, Vec<u64>) {
     let mut doc = MotionDocument::open(FILE, &project(5)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[2];
     for t in [1, 4, 6, 8] {
-        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": t},"value":t*10})).unwrap();
+        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": t},"value":f64::from(t) / 10.0})).unwrap();
     }
     for t in [1, 4, 8] {
         doc.execute("comp.addMarker", json!({"time":{"seconds": t},"comment":format!("C{t}")})).unwrap();
@@ -326,7 +326,7 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
                     4 * SECOND
                 };
                 k["time"] = json!(t);
-                k["value"]["value"] = json!(33);
+                k["value"]["value"] = json!(0.33);
                 keys.retain(|k| k["time"] != t);
                 keys.push(k);
                 keys.sort_by_key(|k| k["time"].as_i64().unwrap());
@@ -347,13 +347,13 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
                     k["time"] = json!(k["time"].as_i64().unwrap() + SECOND);
                 }
             }
-            "value-at" => keys[1]["value"]["value"] = json!(33),
-            "value-after" => keys[3]["value"]["value"] = json!(33),
+            "value-at" => keys[1]["value"]["value"] = json!(0.33),
+            "value-after" => keys[3]["value"]["value"] = json!(0.33),
             "ease-after" => keys[3]["outInterp"] = json!("hold"),
             "ease-left" => keys[1]["outInterp"] = json!("hold"),
             "ease-right" => {
                 keys[2]["inInterp"] = json!("bezier");
-                keys[2]["inEase"] = json!([{"speed":10,"influence":0.7}]);
+                keys[2]["inEase"] = json!([{"speed":0.1,"influence":0.7}]);
             }
             _ => panic!("missing writer for {change}"),
         }
@@ -362,14 +362,14 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
 
 fn steps(row: &str, layer: u64, effects: &[u64]) -> Vec<Value> {
     let command = |id: &str, params: Value| json!({"command":id,"params":params});
-    let key = |id: &str, t: f64| command(id, json!({"layer":layer,"path":OPACITY,"time":{"seconds": t},"value":77}));
+    let key = |id: &str, t: f64| command(id, json!({"layer":layer,"path":OPACITY,"time":{"seconds": t},"value":0.77}));
     match row {
         "key-time" => vec![key("keyframe.set", 4.0)],
         "key-nearest" => vec![key("keyframe.set", 4.4)],
         "point-add" => vec![key("prop.addKey", 4.5)],
         "point-add-sampled" => vec![command("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4.5}}))],
         "point-set" => vec![key("prop.set", 4.5)],
-        "current-time" => vec![json!({"command":"prop.set","at":{"time":4.5},"params":{"layer":layer,"path":OPACITY,"value":77}})],
+        "current-time" => vec![json!({"command":"prop.set","at":{"time":4.5},"params":{"layer":layer,"path":OPACITY,"value":0.77}})],
         "key-move" => vec![command("keyframe.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"newTime":{"seconds": 5}}))],
         "layer-id" | "layer-index" | "layer-name" => vec![command(
             "layer.rename",
@@ -561,7 +561,7 @@ async fn model_time_matrix_waiting_for_sdk() {
     // not next to it, so its rows observe the seed with a fifth key (9.5 s) and delete that one.
     let trailing = {
         let mut doc = MotionDocument::open(FILE, &bytes).unwrap();
-        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9.5},"value":95})).unwrap();
+        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9.5},"value":0.95})).unwrap();
         doc.save(None).unwrap()
     };
     let mut counts = [0_usize; 4];
@@ -606,12 +606,12 @@ async fn model_time_matrix_waiting_for_sdk() {
             let loaded = f.ok("query", json!({"objects":[key]})).await;
             let data = loaded["objects"][0]["fields"]["data"].clone();
             let (_, _, basis) = f.inspect().await;
-            let fields = json!({"time":SECOND*9/2,"value":{"kind":"scalar","value":77},"data":data});
+            let fields = json!({"time":SECOND*9/2,"value":{"kind":"scalar","value":0.77},"data":data});
             let marker_owner = if row == "comp-markers" { comp_owner.clone() } else { json!(layer) };
             let marker = f.ok("query", json!({"objects":[marker_owner]})).await["objects"][0]["fields"]["markers"][1].clone();
             let base_row = row.strip_suffix("-current-parent").unwrap_or(row);
             let mut ops = match base_row {
-                "key-id" => json!([{"op":"set","target":key,"field":"value","value":{"kind":"scalar","value":77}}]),
+                "key-id" => json!([{"op":"set","target":key,"field":"value","value":{"kind":"scalar","value":0.77}}]),
                 "key-index" => json!([{"op":"list.remove","target":owner,"field":"keys","index":1}]),
                 "key-create" => json!([{"op":"create","type":"Key","in":format!("{owner}.keys"),"at":2,"fields":fields}]),
                 "key-insert" => {

@@ -79,18 +79,18 @@ fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
     let mut b = checkpoint(&mut a, 0);
     let mut history = checkpoint(&mut a, 0);
     start(&mut a, 0);
-    let set = |id: usize, value: u32| json!({"layer":layers[id],"path":"transform/opacity","value":value});
-    run(&mut a, "engine.batch", json!({"steps":[{"command":"prop.set","params":set(0,31)},{"command":"prop.set","params":set(1,32)}]}));
-    run(&mut b, "prop.set", set(2, 42));
+    let set = |id: usize, value: f64| json!({"layer":layers[id],"path":"transform/opacity","value":value});
+    run(&mut a, "engine.batch", json!({"steps":[{"command":"prop.set","params":set(0,0.31)},{"command":"prop.set","params":set(1,0.32)}]}));
+    run(&mut b, "prop.set", set(2, 0.42));
     submit(&mut history, &mut a, &mut [&mut b], 1);
     submit(&mut history, &mut b, &mut [&mut a], 2);
     let mut c = checkpoint(&mut b, 2);
-    for (i, v) in [31., 32., 42.].into_iter().enumerate() {
+    for (i, v) in [0.31, 0.32, 0.42].into_iter().enumerate() {
         assert_eq!(run(&mut c, "prop.get", json!({"layer":layers[i],"path":"transform/opacity"}))["value"].as_f64(), Some(v));
     }
     assert!(a.undo().unwrap().0);
     submit(&mut history, &mut a, &mut [&mut b, &mut c], 3);
-    for (i, v) in [100., 100., 42.].into_iter().enumerate() {
+    for (i, v) in [1., 1., 0.42].into_iter().enumerate() {
         assert_eq!(run(&mut c, "prop.get", json!({"layer":layers[i],"path":"transform/opacity"}))["value"].as_f64(), Some(v));
     }
     let mut seed = 137_u32;
@@ -98,7 +98,7 @@ fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
     for _ in 0..24 {
         for (i, doc) in [&mut a, &mut b, &mut c].into_iter().enumerate() {
             seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-            run(doc, "prop.set", set(i, seed % 99));
+            run(doc, "prop.set", set(i, f64::from(seed % 99) / 100.0));
             match (seed >> 16) % 3 {
                 0 => run(doc, "layer.rename", json!({"layer":layers[i],"name":format!("Layer-{seed}")})),
                 1 => run(doc, "prop.addKey", json!({"layer":layers[i],"path":"transform/rotation","time":{"seconds":seed % 5},"value":seed % 360})),

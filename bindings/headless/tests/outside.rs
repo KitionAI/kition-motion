@@ -46,8 +46,8 @@ async fn a_colleagues_change_of_another_layer_applies_and_others_names_that_laye
     let (info, _, basis) = f.inspect().await;
     let layers = layer_ids(&info);
     let (mine, theirs) = (layers[2], layers[5]);
-    f.colleague(&[opacity(theirs, 30.0)]);
-    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    f.colleague(&[opacity(theirs, 0.3)]);
+    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), [mine.to_string()], "{ran}");
     let others = &ran["others"];
     assert_eq!(others["by"], json!(["outside"]), "{ran}");
@@ -59,30 +59,30 @@ async fn a_colleagues_change_of_another_layer_applies_and_others_names_that_laye
     let edit = &others["changed"][0]["edits"][0];
     assert!(edit["named"].as_str().is_some_and(|named| named.starts_with("transform/opacity")), "{others}");
     println!("others for one unrelated opacity change: {} bytes: {others}", others.to_string().len());
-    assert_eq!((opacity_on_disk(&f.file(), mine), opacity_on_disk(&f.file(), theirs)), (50.0, 30.0));
+    assert_eq!((opacity_on_disk(&f.file(), mine), opacity_on_disk(&f.file(), theirs)), (0.5, 0.3));
     f.shutdown().await;
 }
 
 // ---- 2. The target's same property ----
 
-/// The colleague changes the target layer's opacity from 100 to 30, then the agent sets it to 50
-/// with the `basis` of an inspect that showed 100: refused as `changed` on the layer, nothing
-/// written; the retry after an inspect applies. Before the fix it was applied over the colleague's 30.
+/// The colleague changes the target layer's opacity from 1 to 0.3, then the agent sets it to 0.5
+/// with the `basis` of an inspect that showed 1: refused as `changed` on the layer, nothing
+/// written; the retry after an inspect applies. Before the fix it was applied over the colleague's 0.3.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_colleagues_change_of_the_target_is_refused_as_changed_and_the_retry_applies() {
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
-    f.colleague(&[opacity(mine, 30.0)]);
+    f.colleague(&[opacity(mine, 0.3)]);
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "changed");
     assert_eq!(ids(&refused["others"]["changed"]), [mine.to_string()], "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     println!("refused changed; others {} bytes", refused["others"].to_string().len());
     let (_, _, basis) = f.inspect().await;
-    f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
-    assert_eq!(opacity_on_disk(&f.file(), mine), 50.0);
+    f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
     f.shutdown().await;
 }
 
@@ -95,16 +95,16 @@ async fn another_agents_change_of_the_target_is_refused_as_changed_and_the_retry
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
-    f.call_by("agent-other", "run", json!({ "steps": [set_opacity(mine, 30.0)] })).await;
+    f.call_by("agent-other", "run", json!({ "steps": [set_opacity(mine, 0.3)] })).await;
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "changed");
     assert_eq!(ids(&refused["others"]["changed"]), [mine.to_string()], "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     println!("refusal's others {} bytes: {}", refused["others"].to_string().len(), refused["others"]);
     let (_, _, basis) = f.inspect().await;
-    f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
-    assert_eq!(opacity_on_disk(&f.file(), mine), 50.0);
+    f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
     f.shutdown().await;
 }
 
@@ -143,8 +143,8 @@ async fn a_layer_inserted_above_the_target_refuses_only_a_write_by_id_that_depen
     let timed = f.ok("run", json!({ "basis": basis, "steps": [timing] })).await;
     assert_eq!(shifted_by_one_second(&before, &std::fs::read(f.file()).unwrap(), comp, mine), "the merge of both edits");
     assert_eq!(layers_on_disk(&f.file())[3], mine, "the colleague's solid kept on top");
-    let ran = f.ok("run", json!({ "basis": revision(&timed), "steps": [set_opacity(mine, 50.0)] })).await;
-    assert_eq!(opacity_on_disk(&f.file(), mine), 50.0);
+    let ran = f.ok("run", json!({ "basis": revision(&timed), "steps": [set_opacity(mine, 0.5)] })).await;
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
     println!("timing applied after the insert above (merged); opacity applied, others {} bytes", ran["others"].to_string().len());
     f.shutdown().await;
 }
@@ -161,12 +161,12 @@ async fn a_write_by_stack_position_after_an_insert_above_is_refused_as_relocated
     let (mine, above) = (layers[2], layers[1]);
     f.colleague(&[new_solid_on_top()]);
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity("#3", 50.0)] })).await;
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity("#3", 0.5)] })).await;
     let conflict = assert_conflict(&refused, &mine.to_string(), "relocated");
     assert_eq!((conflict["now"]["parent"].clone(), conflict["now"]["index"].clone()), (json!(comp), json!(3)), "{refused}");
     assert_eq!(conflict["place"]["under"], json!([above]), "what #3 names now: {refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
-    assert_eq!((opacity_on_disk(&f.file(), mine), opacity_on_disk(&f.file(), above)), (100.0, 100.0), "the saved file");
+    assert_eq!((opacity_on_disk(&f.file(), mine), opacity_on_disk(&f.file(), above)), (1.0, 1.0), "the saved file");
     println!("refused relocated: {}", refused["conflicts"]);
     f.shutdown().await;
 }
@@ -182,11 +182,11 @@ async fn on_with_a_stack_position_is_refused_as_invalid_params() {
     f.colleague(&[new_solid_on_top()]);
     let before = std::fs::read(f.file()).unwrap();
     let refused = f
-        .refused("run", json!({ "basis": basis, "steps": [{ "command": "prop.set", "on": ["#3"], "params": { "path": OPACITY, "value": 50 } }] }))
+        .refused("run", json!({ "basis": basis, "steps": [{ "command": "prop.set", "on": ["#3"], "params": { "path": OPACITY, "value": 0.5 } }] }))
         .await;
     assert_eq!(refused["error"]["code"], "invalid-params", "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
-    assert_eq!(opacity_on_disk(&f.file(), above), 100.0);
+    assert_eq!(opacity_on_disk(&f.file(), above), 1.0);
     f.shutdown().await;
 }
 
@@ -205,8 +205,8 @@ async fn another_agents_layer_above_the_target_refuses_only_a_write_by_id_that_d
     let timing = json!({ "command": "layer.timing", "params": { "layers": [mine], "delta": {"seconds": 1.0} } });
     let timed = f.ok("run", json!({ "basis": basis, "steps": [timing] })).await;
     assert_eq!(shifted_by_one_second(&before, &std::fs::read(f.file()).unwrap(), comp, mine), "the merge of both edits");
-    f.ok("run", json!({ "basis": revision(&timed), "steps": [set_opacity(mine, 50.0)] })).await;
-    assert_eq!(opacity_on_disk(&f.file(), mine), 50.0);
+    f.ok("run", json!({ "basis": revision(&timed), "steps": [set_opacity(mine, 0.5)] })).await;
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
     f.shutdown().await;
 }
 
@@ -218,7 +218,7 @@ async fn another_agent_deleting_the_target_is_refused_as_deleted() {
     let mine = layer_ids(&info)[2];
     f.call_by("agent-other", "run", json!({ "steps": [{ "command": "edit.delete", "params": { "layers": [mine] } }] })).await;
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "deleted");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
@@ -236,7 +236,7 @@ async fn a_colleague_deleting_the_target_is_refused_as_deleted() {
     f.colleague(&[("edit.delete", json!({ "layers": [mine] }))]);
     assert!(!layers_on_disk(&f.file()).contains(&mine));
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "deleted");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
@@ -256,7 +256,7 @@ async fn a_key_at_a_time_on_a_layer_shifted_in_time_is_refused_as_relocated() {
     let mine = layer_ids(&info)[2];
     f.colleague(&[("layer.timing", json!({ "layers": [mine], "delta": {"seconds": 1.0} }))]);
     let before = std::fs::read(f.file()).unwrap();
-    let key = json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "value": 20 }, "at": { "time": 2.0 } });
+    let key = json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "value": 0.2 }, "at": { "time": 2.0 } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [key] })).await;
     let conflict = assert_conflict(&refused, &mine.to_string(), "relocated");
     assert!(conflict["now"].get("startTime").is_some(), "{refused}");
@@ -340,19 +340,19 @@ async fn epoch_refuses_an_unrelated_change_and_off_overwrites_the_targets() {
     let f = Fixture::with(LAYERS, CallOptions { guard: Guard::Epoch, ..CallOptions::default() });
     let (info, _, basis) = f.inspect().await;
     let layers = layer_ids(&info);
-    f.colleague(&[opacity(layers[5], 30.0)]);
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(layers[2], 50.0)] })).await;
+    f.colleague(&[opacity(layers[5], 0.3)]);
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(layers[2], 0.5)] })).await;
     assert_eq!(refused["error"]["code"], "conflict", "{refused}");
-    assert_eq!(opacity_on_disk(&f.file(), layers[2]), 100.0, "nothing written");
+    assert_eq!(opacity_on_disk(&f.file(), layers[2]), 1.0, "nothing written");
     f.shutdown().await;
 
     let f = Fixture::with(LAYERS, CallOptions { guard: Guard::Off, ..CallOptions::default() });
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
-    f.colleague(&[opacity(mine, 30.0)]);
-    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    f.colleague(&[opacity(mine, 0.3)]);
+    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_eq!(ids(&ran["others"]["changed"]), [mine.to_string()], "{ran}");
-    assert_eq!(opacity_on_disk(&f.file(), mine), 50.0, "the colleague's 30 overwritten");
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.5, "the colleague's 0.3 overwritten");
     f.shutdown().await;
 }
 
@@ -374,7 +374,7 @@ async fn a_file_saved_again_unchanged_is_no_change() {
             _ => rewrite(&f.file(), |_| {}),
         }
         println!("{how}: same bytes {}", std::fs::read(f.file()).unwrap() == bytes);
-        let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+        let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
         assert!(ran.get("others").is_none_or(Value::is_null), "{how}: {ran}");
         if how == "engine" {
             f.colleague(&[]);
@@ -383,7 +383,7 @@ async fn a_file_saved_again_unchanged_is_no_change() {
         }
         let seen = f.ok("inspect", json!({})).await;
         assert!(seen.get("changedOutside").is_none_or(|told| told.is_null() || told == false), "{how}: {seen}");
-        f.ok("run", json!({ "steps": [set_opacity(mine, 60.0)] })).await;
+        f.ok("run", json!({ "steps": [set_opacity(mine, 0.6)] })).await;
         f.shutdown().await;
     }
 }
@@ -411,8 +411,11 @@ async fn fifty_unrelated_file_changes_refuse_no_write_under_premise_and_every_wr
             seed ^= seed >> 7;
             seed ^= seed << 17;
             let theirs = layers[usize::try_from(seed % 23).unwrap()];
-            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()))]);
-            match f.call("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0 + f64::from(u32::try_from(round % 2).unwrap()))] })).await {
+            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()) / 100.0)]);
+            match f
+                .call("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5 + f64::from(u32::try_from(round % 2).unwrap()) / 100.0)] }))
+                .await
+            {
                 Ok(ran) => {
                     assert_eq!(ids(&ran["others"]["changed"]), [theirs.to_string()], "{theirs}: {ran}");
                     assert!(ran["others"].get("unnamed").is_none(), "{ran}");
@@ -474,8 +477,8 @@ async fn a_move_refuses_a_write_by_id_only_when_the_call_depends_on_position() {
             }
             assert_eq!(want["items"], now["items"], "{move_}: the merge of both edits");
         }
-        f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
-        assert_eq!(opacity_on_disk(&f.file(), mine), 50.0, "{move_}");
+        f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
+        assert_eq!(opacity_on_disk(&f.file(), mine), 0.5, "{move_}");
         f.shutdown().await;
     }
 }
@@ -487,19 +490,19 @@ const KEY_TIMES: [f64; 4] = [1.0, 2.0, 3.0, 4.0];
 /// The time the agent keys at (`at.time`): where its inspect showed the second key.
 const T: f64 = 2.0;
 
-/// Steps giving layer `layer` an opacity key at each of [`KEY_TIMES`], valued 10, 20, 30, 40.
+/// Steps giving layer `layer` an opacity key at each of [`KEY_TIMES`], valued 0.1, 0.2, 0.3, 0.4.
 fn target_keys(layer: impl Into<Value> + Clone) -> Value {
     Value::Array(
         KEY_TIMES
             .iter()
-            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer.clone().into(), "path": OPACITY, "time": {"seconds": t}, "value": t * 10.0 } }))
+            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer.clone().into(), "path": OPACITY, "time": {"seconds": t}, "value": t / 10.0 } }))
             .collect(),
     )
 }
 
-/// The agent's keyframe write: opacity 77 at comp time [`T`] (`at.time`) on `layer`, by id or `"#n"`.
+/// The agent's keyframe write: opacity 0.77 at comp time [`T`] (`at.time`) on `layer`, by id or `"#n"`.
 fn key_at_t(layer: impl Into<Value>) -> Value {
-    json!({ "command": "prop.addKey", "params": { "layer": layer.into(), "path": OPACITY, "value": 77 }, "at": { "time": T } })
+    json!({ "command": "prop.addKey", "params": { "layer": layer.into(), "path": OPACITY, "value": 0.77 }, "at": { "time": T } })
 }
 
 /// The target's opacity key at comp time `t` in the file, if any: its value.
@@ -552,14 +555,14 @@ async fn a_key_at_a_time_is_refused_after_a_change_of_its_property_or_the_layers
                 "(b) the key at T moved" => {
                     vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": T}, "newTime": {"seconds": 2.5} }))]
                 }
-                "(c) another key" => vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 3.0}, "value": 99 }))],
+                "(c) another key" => vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 3.0}, "value": 0.99 }))],
                 "(d) another property" => vec![("prop.set", json!({ "layer": mine, "path": "transform/rotation", "value": 45 }))],
-                "(e) another layer" => vec![opacity(other, 30.0)],
+                "(e) another layer" => vec![opacity(other, 0.3)],
                 _ => vec![],
             };
             f.colleague(&theirs);
             let seen = key_on_disk_at(&f.file(), mine, T);
-            assert_eq!(seen != Some(20.0), necessary, "{change}: the key at T on disk is {seen:?}");
+            assert_eq!(seen != Some(0.2), necessary, "{change}: the key at T on disk is {seen:?}");
             let target = if by == "id" { json!(mine) } else { json!("#3") };
             let answer = f.call("run", json!({ "basis": basis, "steps": [key_at_t(target)] })).await;
             let told = match &answer {
@@ -577,15 +580,15 @@ async fn a_key_at_a_time_is_refused_after_a_change_of_its_property_or_the_layers
             println!("{change} | {by} | {told} | {necessary} | {:?}", key_on_disk_at(&f.file(), mine, T));
             assert_eq!(told, wanted, "{change} by {by}: {answer:?}");
             if told == "applied" {
-                assert_eq!(key_on_disk_at(&f.file(), mine, T), Some(77.0), "{change} by {by}");
+                assert_eq!(key_on_disk_at(&f.file(), mine, T), Some(0.77), "{change} by {by}");
             }
             f.shutdown().await;
         }
     }
 }
 
-/// The colleague sets the target's opacity to 30; the agent, by stack position `"#3"` with
-/// `basis`, sets it to 50. WRONG: applied over the colleague's 30. A place's premise is that it
+/// The colleague sets the target's opacity to 0.3; the agent, by stack position `"#3"` with
+/// `basis`, sets it to 0.5. WRONG: applied over the colleague's 0.3. A place's premise is that it
 /// names the same layer and that the layer was not moved (kition-sdk `tools/guard.rs`, the place
 /// steps of `conflicts`: created, moved, position fields; `Premises::params` leaves a value in the
 /// index spelling out of the targets), not the layer's content. Wanted: refused as `changed`, as
@@ -595,10 +598,10 @@ async fn a_write_by_stack_position_after_a_colleagues_change_of_that_layer_is_re
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
-    f.colleague(&[opacity(mine, 30.0)]);
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity("#3", 50.0)] })).await;
+    f.colleague(&[opacity(mine, 0.3)]);
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity("#3", 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "changed");
-    assert_eq!(opacity_on_disk(&f.file(), mine), 30.0, "the colleague's 30 kept");
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.3, "the colleague's 0.3 kept");
     f.shutdown().await;
 }
 
@@ -626,8 +629,8 @@ async fn fifty_unrelated_file_changes_refuse_no_write_by_place_under_premise_and
                 seed ^= seed >> 7;
                 seed ^= seed << 17;
                 let theirs = layers[usize::try_from(seed % 23).unwrap()];
-                f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()))]);
-                let value = 50.0 + f64::from(u32::try_from(round % 2).unwrap());
+                f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()) / 100.0)]);
+                let value = 0.5 + f64::from(u32::try_from(round % 2).unwrap()) / 100.0;
                 let step = match write {
                     '#' => set_opacity("#8", value),
                     'T' => json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "value": value }, "at": { "time": 2.0 } }),
@@ -715,7 +718,7 @@ async fn fifty_rounds_of_mixed_editing() {
             layers[if k >= MINE { k + 1 } else { k }]
         };
         let theirs: Vec<(&str, Value)> = match kind {
-            Theirs::Property => vec![opacity(other, 30.0)],
+            Theirs::Property => vec![opacity(other, 0.3)],
             Theirs::InsertAbove => vec![new_solid_on_top()],
             Theirs::InsertBelow => {
                 vec![
@@ -801,30 +804,30 @@ async fn timings_of_a_write() {
         let [mut plain, mut based, mut unrelated, mut refused, mut reread, mut after_reread, mut inspect, mut load] =
             std::array::from_fn::<Vec<f64>, 8, _>(|_| Vec::new());
         for round in 0..10u32 {
-            let value = f64::from(round);
+            let value = f64::from(round) / 100.0;
             let start = Instant::now();
             f.ok("run", json!({ "steps": [set_opacity(mine, value)] })).await;
             plain.push(start.elapsed().as_secs_f64() * 1000.0);
             let (_, _, basis) = f.inspect().await;
             let start = Instant::now();
-            let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, value + 0.5)] })).await;
+            let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, value + 0.005)] })).await;
             based.push(start.elapsed().as_secs_f64() * 1000.0);
             f.colleague(&[opacity(theirs, value)]);
             let start = Instant::now();
-            let ran = f.ok("run", json!({ "basis": revision(&ran), "steps": [set_opacity(mine, value + 0.25)] })).await;
+            let ran = f.ok("run", json!({ "basis": revision(&ran), "steps": [set_opacity(mine, value + 0.0025)] })).await;
             unrelated.push(start.elapsed().as_secs_f64() * 1000.0);
-            f.colleague(&[opacity(mine, value + 0.75)]);
+            f.colleague(&[opacity(mine, value + 0.0075)]);
             let start = Instant::now();
             let answer = f.call("run", json!({ "basis": revision(&ran), "steps": [set_opacity(mine, value)] })).await;
             refused.push(start.elapsed().as_secs_f64() * 1000.0);
             assert_eq!(answer.as_ref().err().map(|error| error["error"]["code"].clone()), Some(json!("conflict")), "{name}: {answer:?}");
             let basis = revision(&answer.unwrap_err());
-            f.colleague(&[opacity(theirs, value + 0.5)]);
+            f.colleague(&[opacity(theirs, value + 0.005)]);
             let start = Instant::now();
             f.ok("inspect", json!({})).await;
             reread.push(start.elapsed().as_secs_f64() * 1000.0);
             let start = Instant::now();
-            f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, value + 0.125)] })).await;
+            f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, value + 0.00125)] })).await;
             after_reread.push(start.elapsed().as_secs_f64() * 1000.0);
             let start = Instant::now();
             f.ok("inspect", json!({})).await;
@@ -873,7 +876,7 @@ async fn changes_of_the_target_under_its_place() {
             let (seen_key, seen_rotation) = (key_on_disk_at(&f.file(), mine, T), rotation(&f.file()));
             f.colleague(&[match change {
                 "RotateUnderPlace" => ("prop.set", json!({ "layer": mine, "path": "transform/rotation", "value": 45 })),
-                "KeyBefore" => ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 15 })),
+                "KeyBefore" => ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 0.15 })),
                 _ => ("layer.timeStretch", json!({ "layers": [mine], "stretch": 2 })),
             }]);
             let now_sixth = layers_on_disk(&f.file()).get(MINE).copied();
@@ -936,7 +939,7 @@ async fn zz_receipt_sizes() {
         let (info, _, _) = f.inspect().await;
         let mine = layer_ids(&info)[0];
         let steps: Vec<Value> = (0..count)
-            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "time": {"seconds": k as f64 * 0.04}, "value": k % 100 } }))
+            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "time": {"seconds": k as f64 * 0.04}, "value": (k % 100) as f64 / 100.0 } }))
             .collect();
         f.ok("run", json!({ "steps": steps })).await;
         let (_, _, basis) = f.inspect().await;

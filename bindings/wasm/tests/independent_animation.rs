@@ -832,7 +832,7 @@ fn source_animation_field_readings() -> (MotionDocument, Vec<AnimationFieldReadi
     let opacity = prop_uid(source, "transform/opacity");
     let scale = prop_uid(source, "transform/scale");
     let rotation = prop_uid(target, "transform/rotation");
-    for (time, value) in [(0, [70, 80, 90]), (1, [100, 120, 140]), (2, [130, 170, 210])] {
+    for (time, value) in [(0, [0.7, 0.8, 0.9]), (1, [1.0, 1.2, 1.4]), (2, [1.3, 1.7, 2.1])] {
         session.execute("prop.addKey", json!({"layer":source,"prop":scale,"time":{"seconds":time},"value":value})).unwrap();
     }
     let scale_property = session.project.comp(ItemId(comp)).unwrap().layer(LayerId(source)).unwrap().props.find(scale).unwrap();
@@ -901,7 +901,7 @@ fn source_animation_field_readings() -> (MotionDocument, Vec<AnimationFieldReadi
         AnimationFieldReading {
             case: "ease-out-preserves-unedited-linear-dimensions",
             command: "keyframe.setEase",
-            params: json!({"layer":source,"prop":scale,"time":{"seconds":1},"side":"out","dim":0,"speed":12}),
+            params: json!({"layer":source,"prop":scale,"time":{"seconds":1},"side":"out","dim":0,"speed":0.12}),
             premises: vec![animation_fields(
                 source,
                 &[
@@ -922,28 +922,28 @@ fn source_animation_field_readings() -> (MotionDocument, Vec<AnimationFieldReadi
         AnimationFieldReading {
             case: "key-value-and-time-uses-grid-neighbors-and-reply-range",
             command: "keyframe.set",
-            params: json!({"layer":source,"prop":scale,"time":{"seconds":1},"newTime":{"seconds":1.6},"value":[105,125,145]}),
+            params: json!({"layer":source,"prop":scale,"time":{"seconds":1},"newTime":{"seconds":1.6},"value":[1.05,1.25,1.45]}),
             premises: vec![moved_fields.clone(), animation_fields(comp, &["comp.attrs.frameRate"], &[])],
             source: "commands/anim.rs:207 set_key; commands/prop.rs:147 key_time,195 key_timing; keyframe/lib.rs:431 retime_roving assigns endpoint flags and checks middle false flag before returning",
         },
         AnimationFieldReading {
             case: "key-value-only-has-no-grid-or-clamp-read",
             command: "keyframe.set",
-            params: json!({"layer":source,"prop":scale,"time":{"seconds":1},"value":[105,125,145]}),
+            params: json!({"layer":source,"prop":scale,"time":{"seconds":1},"value":[1.05,1.25,1.45]}),
             premises: vec![key_set_fields()],
             source: "commands/anim.rs:207 set_key skips neighbor clamp without newTime; commands/prop.rs:147 key_time unsnapped layer time validates start/stretch,195 key_timing reads active range; keyframe/lib.rs:431 nonroving early return",
         },
         AnimationFieldReading {
             case: "uid-path-key-value-and-time",
             command: "keyframe.set",
-            params: json!({"layer":source,"path":format!("@{scale}"),"time":{"seconds":1},"newTime":{"seconds":1.6},"value":[105,125,145]}),
+            params: json!({"layer":source,"path":format!("@{scale}"),"time":{"seconds":1},"newTime":{"seconds":1.6},"value":[1.05,1.25,1.45]}),
             premises: vec![moved_fields, animation_fields(comp, &["comp.attrs.frameRate"], &[])],
             source: "same set_key/time/retime dependencies as numeric prop case; commands/prop.rs:26 find_prop -> project/props.rs:379 prop accepts bare @uid and calls find, avoiding mutable name/match resolution",
         },
         AnimationFieldReading {
             case: "uid-path-key-value-only",
             command: "keyframe.set",
-            params: json!({"layer":source,"path":format!("@{scale}"),"time":{"seconds":1},"value":[105,125,145]}),
+            params: json!({"layer":source,"path":format!("@{scale}"),"time":{"seconds":1},"value":[1.05,1.25,1.45]}),
             premises: vec![key_set_fields()],
             source: "same no-newTime set_key/time/retime dependencies as numeric prop case; commands/prop.rs:26 find_prop -> project/props.rs:379 prop accepts bare @uid and calls find",
         },

@@ -8,10 +8,10 @@ use serde_json::{Value, json};
 fn fixture() -> (Vec<u8>, u64, u64) {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
-    for (time, value) in [(0, 10), (1, 20), (4, 40)] {
+    for (time, value) in [(0, 0.1), (1, 0.2), (4, 0.4)] {
         document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
     }
-    document.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":1})).unwrap();
+    document.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":0.01})).unwrap();
     let property = document.execute("prop.get", json!({"layer":layer,"path":OPACITY})).unwrap()["uid"].as_u64().unwrap();
     (document.save(None).unwrap(), layer, property)
 }
@@ -28,13 +28,13 @@ async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
             ]);
         }
         "nearer" => {
-            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1.1},"value":30}))]);
+            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1.1},"value":0.3}))]);
         }
         "distant" => {
-            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":30}))]);
+            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":0.3}))]);
         }
         "distant-value" => {
-            fixture.colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"value":90}))]);
+            fixture.colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"value":0.9}))]);
         }
         "distant-delete" => {
             fixture.colleague(&[
@@ -48,9 +48,9 @@ async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
     }
     let before = std::fs::read(fixture.file()).unwrap();
     let mut params = if command == "keyframe.setEase" {
-        json!({"layer":layer,"time":{"seconds": 1.2},"side":"out","speed":2})
+        json!({"layer":layer,"time":{"seconds": 1.2},"side":"out","speed":0.02})
     } else {
-        json!({"layer":layer,"time":{"seconds": 1.2},"value":77})
+        json!({"layer":layer,"time":{"seconds": 1.2},"value":0.77})
     };
     if named {
         params["path"] = json!(OPACITY);
@@ -78,9 +78,9 @@ async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
         let keys = property_with_uid(&saved, property).unwrap()["keys"].as_array().unwrap();
         let nearest = keys.iter().find(|key| key["time"] == json!(254_016_000_000_i64)).unwrap();
         if command == "keyframe.setEase" {
-            assert_eq!(nearest["outEase"][0]["speed"], json!(2.0), "{nearest}");
+            assert_eq!(nearest["outEase"][0]["speed"], json!(0.02), "{nearest}");
         } else {
-            assert_eq!(nearest["value"]["value"], json!(77.0), "{nearest}");
+            assert_eq!(nearest["value"]["value"], json!(0.77), "{nearest}");
         }
     }
     fixture.shutdown().await;
@@ -141,7 +141,7 @@ async fn nearest_named_property_refuses_when_equal_named_siblings_trade_places()
     let answer = fixture
         .call(
             "run",
-            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 1.2},"side":"out","speed":2}}]}),
+            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 1.2},"side":"out","speed":0.02}}]}),
         )
         .await;
     assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");

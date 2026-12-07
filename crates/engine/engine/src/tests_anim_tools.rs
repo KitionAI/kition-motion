@@ -53,12 +53,12 @@ fn wiggle_one_dimension_and_smooth_noise() {
         assert!((v[1] - 100.0).abs() <= 50.0);
     }
     // Opacity (non-spatial): the temporal path deviates the value.
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(50)), (1.0, json!(50))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0.5)), (1.0, json!(0.5))]);
     select(&mut s, l, "transform/opacity");
-    s.execute("keyframe.wiggle", json!({"apply": "temporal", "frequency": 4, "magnitude": 10})).unwrap();
+    s.execute("keyframe.wiggle", json!({"apply": "temporal", "frequency": 4, "magnitude": 0.1})).unwrap();
     let o = prop(&s, l, "transform/opacity");
     assert!(o.keys.len() >= 5);
-    assert!(o.keys.iter().all(|k| (k.value.as_f64() - 50.0).abs() <= 10.0));
+    assert!(o.keys.iter().all(|k| (k.value.as_f64() - 0.5).abs() <= 0.1));
     assert!(s.execute("keyframe.wiggle", json!({"noise": "wobbly"})).is_err());
 }
 
@@ -67,19 +67,19 @@ fn smoother_reduces_keys_within_tolerance() {
     let (mut s, l) = setup();
     // A ramp keyed every frame with a little jitter.
     let keys: Vec<(f64, serde_json::Value)> =
-        (0..=60).map(|f| (f as f64 / 30.0, json!(f as f64 * 1.5 + if f % 2 == 0 { 0.2 } else { -0.2 }))).collect();
+        (0..=60).map(|f| (f as f64 / 30.0, json!(f as f64 * 0.015 + if f % 2 == 0 { 0.002 } else { -0.002 }))).collect();
     animate(&mut s, l, "transform/opacity", &keys);
     let orig = prop(&s, l, "transform/opacity");
     assert_eq!(orig.keys.len(), 61);
     select(&mut s, l, "transform/opacity");
-    let r = s.execute("keyframe.smooth", json!({"tolerance": 1.0})).unwrap();
+    let r = s.execute("keyframe.smooth", json!({"tolerance": 0.01})).unwrap();
     let p = prop(&s, l, "transform/opacity");
     assert!(p.keys.len() < 10, "{} keys ({r})", p.keys.len());
     for f in 0..=60 {
         let t = s.active_comp().unwrap().frame_rate.tick_of(f);
         let a = evaluate(&orig.keys, t, false).unwrap().as_f64();
         let b = evaluate(&p.keys, t, false).unwrap().as_f64();
-        assert!((a - b).abs() <= 1.0 + 1e-6, "frame {f}: {a} vs {b}");
+        assert!((a - b).abs() <= 0.01 + 1e-8, "frame {f}: {a} vs {b}");
     }
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(prop(&s, l, "transform/opacity").keys.len(), 61);
@@ -158,9 +158,9 @@ fn smoother_never_adds_keys() {
     }
     // Opacity keyed on a zigzag: no more keys either.
     let (mut s, l) = setup();
-    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (0.3, json!(90)), (0.5, json!(10)), (0.9, json!(80)), (1.0, json!(20))]);
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (0.3, json!(0.9)), (0.5, json!(0.1)), (0.9, json!(0.8)), (1.0, json!(0.2))]);
     select(&mut s, l, "transform/opacity");
-    s.execute("keyframe.smooth", json!({"tolerance": 0.5})).unwrap();
+    s.execute("keyframe.smooth", json!({"tolerance": 0.005})).unwrap();
     assert!(prop(&s, l, "transform/opacity").keys.len() <= 5);
 }
 

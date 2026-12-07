@@ -16,7 +16,7 @@ async fn raw_item_deletion_holds_owned_content_and_preserves_another_composition
         let fixture = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = fixture.inspect().await;
         fixture
-            .colleague(&[("comp.open", json!({"comp":if dependent { main } else { other }})), opacity(if dependent { first } else { second }, 23.0)]);
+            .colleague(&[("comp.open", json!({"comp":if dependent { main } else { other }})), opacity(if dependent { first } else { second }, 0.23)]);
         let saved = std::fs::read(fixture.file()).unwrap();
         let answer = fixture.call("batch", json!({"basis":basis,"ops":[{"op":"delete","target":main}],"changes":"all"})).await;
         if dependent {
@@ -25,7 +25,7 @@ async fn raw_item_deletion_holds_owned_content_and_preserves_another_composition
         } else {
             let receipt = answer.unwrap();
             assert!(receipt["changes"]["deleted"].as_array().unwrap().iter().any(|object| object["id"] == main));
-            assert_eq!(opacity_on_disk(&fixture.file(), second), 23.0);
+            assert_eq!(opacity_on_disk(&fixture.file(), second), 0.23);
         }
         fixture.shutdown().await;
     }

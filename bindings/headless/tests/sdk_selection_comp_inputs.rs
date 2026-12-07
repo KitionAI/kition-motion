@@ -30,7 +30,7 @@ async fn comp_from_selection_holds_queue_allocation_and_templates() {
                 ]);
             }
             _ => {
-                f.colleague(&[opacity(layer, 23.0)]);
+                f.colleague(&[opacity(layer, 0.23)]);
             }
         }
         let saved = std::fs::read(f.file()).unwrap();
@@ -45,7 +45,7 @@ async fn comp_from_selection_holds_queue_allocation_and_templates() {
             .await;
         if change == "opacity" {
             assert!(answer.is_ok(), "{answer:?}");
-            assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+            assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
         } else {
             assert_eq!(answer.expect_err("queued composition consumed unread queue inputs")["error"]["code"], "conflict");
             assert_eq!(std::fs::read(f.file()).unwrap(), saved);

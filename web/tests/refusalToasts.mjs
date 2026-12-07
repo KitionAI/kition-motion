@@ -60,8 +60,8 @@ try {
     await reopen(locale)
     await h.setUp([
       { command: 'prop.set', params: { layer: SHAPE, path: 'transform/position', value: [500, 300], time: { seconds: 1 } } },
-      { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 100, time: 0 } },
-      { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 40, time: { seconds: 1 } } },
+      { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 1, time: 0 } },
+      { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 0.4, time: { seconds: 1 } } },
     ])
     await selectShape()
     await h.focusEditor()
@@ -103,8 +103,8 @@ try {
     await page.keyboard.press(`${h.primary}+KeyA`)
     await page.keyboard.type('60')
     await page.keyboard.press('Enter')
-    await h.until(async () => (await opacityNow()) === 60)
-    h.step(`${locale}: (set-up) Opacity typed 60 and Enter`, (await opacityNow()) === 60, JSON.stringify(await opacityNow()))
+    await h.until(async () => (await opacityNow()) === 0.6)
+    h.step(`${locale}: (set-up) Opacity typed 60 and Enter`, (await opacityNow()) === 0.6, JSON.stringify(await opacityNow()))
     const layersBefore = await names()
     await kit.getByTestId('motion-tool-text').click()
     const spot = await h.at(950, 600)
@@ -121,15 +121,15 @@ try {
     await kit.getByTestId('motion-tool-selection').click()
     h.step(`${locale}: (set-up) left with ${end === 'Escape' ? 'Esc' : 'a click elsewhere'}, the empty layer goes`, JSON.stringify(await names()) === JSON.stringify(layersBefore), (await names()).join(', '))
     await h.undo()
-    await h.until(async () => (await opacityNow()) !== 60)
-    const undone = (await opacityNow()) === 100 && JSON.stringify(await names()) === JSON.stringify(layersBefore)
+    await h.until(async () => (await opacityNow()) !== 0.6)
+    const undone = (await opacityNow()) === 1 && JSON.stringify(await names()) === JSON.stringify(layersBefore)
     h.step(`${locale}: then Cmd/Ctrl+Z undoes what was done before the click (Opacity 100), and no empty text layer comes back`, undone, `${JSON.stringify(await opacityNow())} · ${(await names()).join(', ')}`)
     await h.focusEditor()
     await press('Primary+Shift+KeyZ')
-    await h.until(async () => (await opacityNow()) === 60)
+    await h.until(async () => (await opacityNow()) === 0.6)
     await press('Primary+Shift+KeyZ')
     const after = await h.details()
-    h.step(`${locale}: Redo brings Opacity 60 back, never the empty layer, and then has nothing left`, undone && (await opacityNow()) === 60 && JSON.stringify(await names()) === JSON.stringify(layersBefore) && after.canRedo === false, `${JSON.stringify(await opacityNow())} · ${(await names()).join(', ')} · canRedo ${after.canRedo}`)
+    h.step(`${locale}: Redo brings Opacity 60 back, never the empty layer, and then has nothing left`, undone && (await opacityNow()) === 0.6 && JSON.stringify(await names()) === JSON.stringify(layersBefore) && after.canRedo === false, `${JSON.stringify(await opacityNow())} · ${(await names()).join(', ')} · canRedo ${after.canRedo}`)
   }
 
   // 3. Cmd/Ctrl+Z in a field with nothing typed in this visit is the editor's Undo.
@@ -141,19 +141,19 @@ try {
   await page.keyboard.press(`${h.primary}+KeyA`)
   await page.keyboard.type('50')
   await page.keyboard.press('Enter')
-  await h.until(async () => (await opacityNow()) === 50)
-  h.step('(set-up) Opacity typed 50 and Enter', (await opacityNow()) === 50, JSON.stringify(await opacityNow()))
+  await h.until(async () => (await opacityNow()) === 0.5)
+  h.step('(set-up) Opacity typed 50 and Enter', (await opacityNow()) === 0.5, JSON.stringify(await opacityNow()))
   await enter(opacity)
   await press('Primary+KeyZ')
-  await h.until(async () => (await opacityNow()) === 100 && (await opacity.inputValue()) === '100')
-  const fieldUndid = (await opacityNow()) === 100 && (await opacity.inputValue()) === '100' && (await focused()) === 'motion-value-opacity-0'
+  await h.until(async () => (await opacityNow()) === 1 && (await opacity.inputValue()) === '100')
+  const fieldUndid = (await opacityNow()) === 1 && (await opacity.inputValue()) === '100' && (await focused()) === 'motion-value-opacity-0'
   h.step('number field, nothing typed: Cmd/Ctrl+Z is the editor’s Undo (Opacity 100), and the field shows 100', fieldUndid, `${JSON.stringify(await opacityNow())} · ${await opacity.inputValue()} · focus ${await focused()}`)
   await press('Primary+Shift+KeyZ')
-  await h.until(async () => (await opacityNow()) === 50 && (await opacity.inputValue()) === '50')
-  const fieldRedid = fieldUndid && (await opacityNow()) === 50
+  await h.until(async () => (await opacityNow()) === 0.5 && (await opacity.inputValue()) === '50')
+  const fieldRedid = fieldUndid && (await opacityNow()) === 0.5
   h.step('and Cmd/Ctrl+Shift+Z there is the editor’s Redo: 50 in the document and the field', fieldRedid && (await opacity.inputValue()) === '50', `${JSON.stringify(await opacityNow())} · ${await opacity.inputValue()}`)
   await away()
-  h.step('a click elsewhere then commits nothing: still 50', fieldRedid && (await opacityNow()) === 50 && (await opacity.inputValue()) === '50', `${JSON.stringify(await opacityNow())} · ${await opacity.inputValue()}`)
+  h.step('a click elsewhere then commits nothing: still 50', fieldRedid && (await opacityNow()) === 0.5 && (await opacity.inputValue()) === '50', `${JSON.stringify(await opacityNow())} · ${await opacity.inputValue()}`)
   await enter(opacity)
   await page.keyboard.press(`${h.primary}+KeyA`)
   await page.keyboard.type('7')
@@ -162,10 +162,10 @@ try {
   const fieldBack = await opacity.inputValue()
   const valueBack = await opacityNow()
   await press('Primary+KeyZ')
-  await h.until(async () => (await opacityNow()) === 100)
-  h.step('typed 7: the first Cmd/Ctrl+Z takes the typing back (50, nothing undone), the second is the editor’s Undo (100)', fieldBack === '50' && valueBack === 50 && (await opacityNow()) === 100 && (await opacity.inputValue()) === '100', `${fieldBack} (${valueBack}) → ${await opacity.inputValue()} (${JSON.stringify(await opacityNow())})`)
+  await h.until(async () => (await opacityNow()) === 1)
+  h.step('typed 7: the first Cmd/Ctrl+Z takes the typing back (50, nothing undone), the second is the editor’s Undo (100)', fieldBack === '50' && valueBack === 0.5 && (await opacityNow()) === 1 && (await opacity.inputValue()) === '100', `${fieldBack} (${valueBack}) → ${await opacity.inputValue()} (${JSON.stringify(await opacityNow())})`)
   await away()
-  h.step('a click elsewhere then: Opacity stays 100, the 50 the field showed before is not committed', (await opacityNow()) === 100 && (await opacity.inputValue()) === '100', `${JSON.stringify(await opacityNow())} · ${await opacity.inputValue()}`)
+  h.step('a click elsewhere then: Opacity stays 100, the 50 the field showed before is not committed', (await opacityNow()) === 1 && (await opacity.inputValue()) === '100', `${JSON.stringify(await opacityNow())} · ${await opacity.inputValue()}`)
 
   // The layer's name field.
   const nameField = kit.getByTestId('motion-layer-name')

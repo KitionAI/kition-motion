@@ -51,7 +51,7 @@ fn the_tree_gives_drop_down_labels_and_the_text_style() {
     let opacity = node(&opacity["properties"], "transform/opacity").unwrap();
     assert!(opacity.get("options").is_none(), "a number has no labels");
     assert_eq!(opacity["range"]["min"], 0.0);
-    assert_eq!(opacity["range"]["max"], 100.0);
+    assert_eq!(opacity["range"]["max"], 1.0);
 }
 
 #[test]
@@ -59,10 +59,10 @@ fn a_keyframe_value_stays_in_its_propertys_range() {
     let mut s = comp();
     let solid = s.execute("layer.newSolid", json!({"color": {"rgb": "#336699"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.toggleAnimation", json!({"layer": solid, "path": "transform/opacity"})).unwrap();
-    s.execute("keyframe.set", json!({"layer": solid, "path": "transform/opacity", "time": 0, "value": 180})).unwrap();
+    s.execute("keyframe.set", json!({"layer": solid, "path": "transform/opacity", "time": 0, "value": 1.8})).unwrap();
     let opacity = |s: &Session| s.active_comp().unwrap().layers[0].props.prop("transform/opacity").unwrap().keys[0].value.clone();
-    assert_eq!(opacity(&s), kition_motion_keyframe::Value::Scalar(100.0), "Opacity cannot pass 100");
-    s.execute("keyframe.set", json!({"layer": solid, "path": "transform/opacity", "time": 0, "value": -20})).unwrap();
+    assert_eq!(opacity(&s), kition_motion_keyframe::Value::Scalar(1.0), "Opacity cannot pass 1");
+    s.execute("keyframe.set", json!({"layer": solid, "path": "transform/opacity", "time": 0, "value": -0.2})).unwrap();
     assert_eq!(opacity(&s), kition_motion_keyframe::Value::Scalar(0.0), "nor go below 0");
     // A property without a declared range takes any number.
     s.execute("prop.toggleAnimation", json!({"layer": solid, "path": "transform/rotation"})).unwrap();

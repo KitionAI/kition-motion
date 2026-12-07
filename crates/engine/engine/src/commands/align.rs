@@ -290,7 +290,7 @@ mod tests {
     fn align_honours_parent_scale_and_rotation() {
         let mut s = session();
         let parent = solid(&mut s, "P", 10, 10, [200.0, 150.0]);
-        s.execute("prop.set", json!({"layer": parent, "path": "transform/scale", "value": [200.0, 200.0, 100.0]})).unwrap();
+        s.execute("prop.set", json!({"layer": parent, "path": "transform/scale", "value": [2.0, 2.0, 1.0]})).unwrap();
         s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90.0})).unwrap();
         let child = solid(&mut s, "C", 20, 10, [30.0, 10.0]);
         s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
@@ -337,7 +337,7 @@ mod tests {
             |s: &Session, id: u64| s.active_comp().unwrap().layer(LayerId(id)).unwrap().props.prop("transform/position").unwrap().value.as_vec3();
         let a = solid(&mut s, "A", 40, 40, [100.0, 100.0]);
         let parent = solid(&mut s, "P", 10, 10, [0.0, 0.0]);
-        s.execute("prop.set", json!({"layer": parent, "path": "transform/scale", "value": [200.0, 200.0, 100.0]})).unwrap();
+        s.execute("prop.set", json!({"layer": parent, "path": "transform/scale", "value": [2.0, 2.0, 1.0]})).unwrap();
         let child = solid(&mut s, "C", 10, 10, [10.0, 10.0]);
         s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
         let undo = s.history.undo.len();

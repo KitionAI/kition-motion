@@ -62,7 +62,7 @@ async fn a_matte_from_the_layer_above_holds_that_layer_and_its_video_switch() {
         assert_eq!(moved.expect_err("another layer is above now")["error"]["code"], "conflict", "{op}");
         let hidden = stale(3, |f, ids| video_off(f, ids[1]), "layer.trackMatte", params).await;
         assert_eq!(hidden.expect_err("the matte's video switch is assigned")["error"]["code"], "conflict", "{op}");
-        let unrelated = stale(3, |f, ids| drop(f.colleague(&[opacity(ids[1], 23.0)])), "layer.trackMatte", params).await;
+        let unrelated = stale(3, |f, ids| drop(f.colleague(&[opacity(ids[1], 0.23)])), "layer.trackMatte", params).await;
         assert!(unrelated.is_ok(), "{op}: {unrelated:?}");
     }
 }
@@ -74,6 +74,6 @@ async fn hide_other_video_holds_every_other_video_switch_and_new_layers() {
     assert_eq!(switched.expect_err("another layer's video switch is assigned")["error"]["code"], "conflict");
     let added = stale(3, |f, _| drop(f.colleague(&[("layer.newSolid", json!({"name":"New"}))])), "layer.hideOtherVideo", params).await;
     assert_eq!(added.expect_err("a new layer would be hidden unseen")["error"]["code"], "conflict");
-    let unrelated = stale(3, |f, ids| drop(f.colleague(&[opacity(ids[2], 23.0)])), "layer.hideOtherVideo", params).await;
+    let unrelated = stale(3, |f, ids| drop(f.colleague(&[opacity(ids[2], 0.23)])), "layer.hideOtherVideo", params).await;
     assert!(unrelated.is_ok(), "{unrelated:?}");
 }

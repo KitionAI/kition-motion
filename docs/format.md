@@ -377,7 +377,7 @@ tool id `` + `id`.
 | `source` | [`LayerSource`](#layersource) |  | required |  |
 | `label` | [`Label`](#label) |  | required |  |
 | `comment` | string |  | required | The layer's comment; empty: none. |
-| `stretch` | number |  | required | Time stretch, in percent: 100 plays at normal speed, below 0 reversed. |
+| `stretch` | number | fraction | required | Time stretch as a ratio: 1 plays at normal speed, 2 at half speed, below 0 reversed. |
 | `blendMode` | one of `normal`, `dissolve`, `dancingDissolve`, `darken`, `multiply`, `colorBurn`, `classicColorBurn`, `linearBurn`, `darkerColor`, `add`, `lighten`, `screen` and 26 more |  | required |  |
 | `preserveTransparency` | boolean |  | required |  |
 | `markersLocked` | boolean |  |  |  |
@@ -505,9 +505,9 @@ The character settings of a run of text.
 | `tracking` | number |  | required | Thousandths of an em after each character. |
 | `leading` | number | pixels |  | The distance from baseline to baseline; left out: automatic (120% of the size). |
 | `baselineShift` | number | pixels | required | Above 0 moves the text up. |
-| `hScale` | number |  | required | Horizontal scale, in percent (100: none). |
-| `vScale` | number |  | required | Vertical scale, in percent (100: none). |
-| `tsume` | number (≥ 0, ≤ 100) |  | required | The percent of the space around each character removed. |
+| `hScale` | number (≥ 0.01, ≤ 10) | fraction | required | Horizontal scale (1: none). |
+| `vScale` | number (≥ 0.01, ≤ 10) | fraction | required | Vertical scale (1: none). |
+| `tsume` | number (≥ 0, ≤ 1) | fraction | required | The fraction of the space around each character removed. |
 | `fauxBold` | boolean |  | required |  |
 | `fauxItalic` | boolean |  | required |  |
 | `allCaps` | boolean |  | required |  |
@@ -818,13 +818,15 @@ The paragraph settings of one paragraph.
 
 How a property is shown and edited.
 
-Value: object tagged by `kind`: `number`, `slider`, `percent`, `angle`, `pixels`, `point`, `point3`, `color`, `checkbox`, `popup`, `layer`, `mask` and 6 more.
+Value: object tagged by `kind`: `number`, `slider`, `percent`, `ratio`, `ratioSlider`, `angle`, `pixels`, `point`, `point3`, `color`, `checkbox`, `popup` and 8 more.
 
 Told apart by `kind`:
 
 - `number`: no further members
 - `slider`: `min`: number; `max`: number; `sliderMin`: number; `sliderMax`: number; `decimals`: integer (≥ 0)
 - `percent`: no further members
+- `ratio`: no further members
+- `ratioSlider`: `min`: number; `max`: number; `sliderMin`: number; `sliderMax`: number; `decimals`: integer (≥ 0)
 - `angle`: no further members
 - `pixels`: no further members
 - `point`: no further members
@@ -863,7 +865,7 @@ The project settings.
 
 ### `PropValue`
 
-A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, percent for a percent (opacity 0 to 100, scale 100 for 100%), pixels for pixels and points; a slider's own range otherwise.
+A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, a fraction for a ratio (opacity 0 to 1, scale 1 for 100 %), percent for a percent, pixels for pixels and points; a slider's own range otherwise.
 
 Value: object tagged by `kind`: `scalar`, `vec2`, `vec3`, `color`, `bool`, `enum`, `path`, `text`, `layer`, `gradient`, `string`, `time` and 1 more.
 
@@ -1012,15 +1014,15 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `leading` | number | pixels |  | Left out: automatic. |
 | `justify` | one of `left`, `center`, `right`, `justifyLastLeft`, `justifyLastCenter`, `justifyLastRight`, `justifyAll` |  | required |  |
 | `baselineShift` | number | pixels | required |  |
-| `hScale` | number |  | required | In percent (100: none). |
-| `vScale` | number |  | required | In percent (100: none). |
+| `hScale` | number (≥ 0.01, ≤ 10) | fraction | required | 1: none. |
+| `vScale` | number (≥ 0.01, ≤ 10) | fraction | required | 1: none. |
 | `fauxBold` | boolean |  | required |  |
 | `fauxItalic` | boolean |  | required |  |
 | `allCaps` | boolean |  | required |  |
 | `smallCaps` | boolean |  | required |  |
 | `boxSize` | [number, number] |  |  | Paragraph text: the box's width and height; left out: point text. |
 | `boxPos` | [number, number] |  | required | The box's top-left corner, relative to the layer's anchor. |
-| `tsume` | number (≥ 0, ≤ 100) |  | required | In percent. |
+| `tsume` | number (≥ 0, ≤ 1) | fraction | required | The fraction of the space around each character removed. |
 | `baseline` | one of `normal`, `superscript`, `subscript` |  | required |  |
 | `kerning` | [`Kerning`](#kerning) |  | required |  |
 | `ligatures` | boolean |  | required |  |

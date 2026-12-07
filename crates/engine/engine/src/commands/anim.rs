@@ -229,7 +229,7 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
                 .ui
                 .value_from_input(&cur, &crate::assets::input_for(&cur, v))
                 .ok_or_else(|| bad("keyframe.set", super::prop::cant_use(v, pr, &cur)))?;
-            // A value the property declares a range for stays in it (Opacity 0–100), as prop.set keeps it.
+            // A value the property declares a range for stays in it (Opacity 0–1), as prop.set keeps it.
             if let kition_motion_keyframe::Value::Scalar(x) = nv {
                 nv = kition_motion_keyframe::Value::Scalar(pr.ui.keep_in_range(x));
             }

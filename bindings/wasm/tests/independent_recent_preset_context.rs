@@ -14,7 +14,7 @@ fn recent_preset_declares_the_time_used_by_its_delegated_application() {
 fn recent_preset_key_placement_uses_the_call_time_and_restoring_preserves_the_editor_time() {
     let mut document = MotionDocument::create("Recent.kmotion", 8, 8).unwrap();
     let source = document.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].clone();
-    for (time, value) in [(0, 0), (1, 100)] {
+    for (time, value) in [(0, 0), (1, 1)] {
         document.execute("prop.addKey", json!({"layer":source,"path":"transform/opacity","time":{"seconds":time},"value":value})).unwrap();
     }
     document.execute("prop.select", json!({"layer":source,"path":"transform/opacity"})).unwrap();

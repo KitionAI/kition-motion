@@ -377,7 +377,7 @@
    "time": {
     "seconds": 1.0
    },
-   "value": 60
+   "value": 0.6
   },
   "target": "fields",
   "comp": "none",
@@ -5699,7 +5699,7 @@
       "path": "transform/opacity",
       "value": {
        "kind": "scalar",
-       "value": 40.0
+       "value": 0.4
       },
       "keys": [],
       "expression": null
@@ -5757,9 +5757,9 @@
      "layer": "{A}",
      "path": "transform/scale",
      "value": [
-      50,
-      50,
-      100
+      0.5,
+      0.5,
+      1
      ],
      "time": {
       "seconds": 0
@@ -5772,9 +5772,9 @@
      "layer": "{A}",
      "path": "transform/scale",
      "value": [
-      200,
-      200,
-      100
+      2,
+      2,
+      1
      ],
      "time": {
       "seconds": 2
@@ -6517,7 +6517,7 @@
     "{A}"
    ],
    "prop": "opacity",
-   "value": 30
+   "value": 0.3
   },
   "target": "fields",
   "comp": "none",
@@ -6628,7 +6628,7 @@
    "layer": "{A}",
    "mask": "{mask}",
    "field": "opacity",
-   "value": 50
+   "value": 0.5
   },
   "target": "fields",
   "comp": "none",
@@ -11822,7 +11822,7 @@
   "params": {
    "layer": "{A}",
    "prop": "{opacity}",
-   "value": 40,
+   "value": 0.4,
    "time": {
     "seconds": 1.5
    }
@@ -11875,7 +11875,7 @@
   "params": {
    "layer": "{A}",
    "prop": "{opacity}",
-   "value": 30,
+   "value": 0.3,
    "selected": true
   },
   "context": {
@@ -11967,7 +11967,7 @@
    "time": {
     "seconds": 1.5
    },
-   "value": 70
+   "value": 0.7
   },
   "target": "fields",
   "comp": "fields",
@@ -13069,7 +13069,7 @@
      "params": {
       "layer": "$1.layer",
       "path": "transform/opacity",
-      "value": 40
+      "value": 0.4
      }
     }
    ]
@@ -13104,7 +13104,7 @@
      "params": {
       "layer": 999999,
       "path": "transform/opacity",
-      "value": 40
+      "value": 0.4
      }
     }
    ]
@@ -13816,7 +13816,7 @@
   "params": {
    "layer": "{P}",
    "control": "Fade",
-   "value": 50
+   "value": 0.5
   },
   "setup": [
    [
@@ -13861,7 +13861,7 @@
     {
      "layer": "{P}",
      "control": "Fade",
-     "value": 50
+     "value": 0.5
     }
    ]
   ],
@@ -13897,7 +13897,7 @@
     {
      "layer": "{P}",
      "control": "Fade",
-     "value": 50
+     "value": 0.5
     }
    ]
   ],
@@ -14401,7 +14401,7 @@
      "params": {
       "layer": "{A}",
       "path": "transform/opacity",
-      "value": 40
+      "value": 0.4
      }
     }
    ]

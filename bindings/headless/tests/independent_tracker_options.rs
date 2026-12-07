@@ -16,7 +16,7 @@ fn tracked() -> (Vec<u8>, u64, u64) {
 async fn tracker_option_assignment_preserves_other_edits_and_refuses_the_assigned_field() {
     let (bytes, layer, tracker) = tracked();
     for (change, conflict) in [
-        (("prop.set", json!({"layer":layer,"path":"transform/opacity","value":23})), false),
+        (("prop.set", json!({"layer":layer,"path":"transform/opacity","value":0.23})), false),
         (("track.options", json!({"layer":layer,"tracker":tracker,"threshold":0.21})), false),
         (("track.options", json!({"layer":layer,"tracker":tracker,"blur":3})), true),
     ] {
@@ -34,7 +34,7 @@ async fn tracker_option_assignment_preserves_other_edits_and_refuses_the_assigne
             let info = document.execute("track.status", json!({"layer":layer,"tracker":tracker})).unwrap();
             assert_eq!(info["tracker"]["settings"]["options"]["blur"], 7.0);
             if change.0 == "prop.set" {
-                assert_eq!(opacity_on_disk(&fixture.file(), layer), 23.0);
+                assert_eq!(opacity_on_disk(&fixture.file(), layer), 0.23);
             }
             if change.0 == "track.options" {
                 assert_eq!(info["tracker"]["settings"]["options"]["threshold"], 0.21);

@@ -56,7 +56,7 @@ try {
   const linked = await expression()
   h.step('the pick-whip onto Opacity writes its reference at the cursor', /^10 \+ .*opacity/.test(linked ?? ''), linked)
   const evaluated = (await h.query('prop.get', { layer: SHAPE, path: ROTATION })).evaluated
-  const opacity = (await h.query('prop.get', { layer: SHAPE, path: 'transform/opacity' })).value
+  const opacity = (await h.query('prop.get', { layer: SHAPE, path: 'transform/opacity' })).value * 100 // a ratio; the expression reads it in percent
   h.step('and the property follows it', Math.abs(evaluated - (10 + opacity)) < 1e-6, `${evaluated} vs 10 + ${opacity}`)
   await h.undo()
   await h.until(async () => (await expression()) !== linked)

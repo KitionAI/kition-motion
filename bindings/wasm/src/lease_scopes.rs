@@ -311,7 +311,7 @@ mod tests {
             )
         };
         // A property: that property's node, in the layer and in the composition.
-        let set = scopes(&mut doc, "prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 20 }));
+        let set = scopes(&mut doc, "prop.set", json!({ "layer": red, "path": "transform/opacity", "value": 0.2 }));
         assert_eq!(
             kinds(&set),
             vec![("object".into(), red_object.clone(), Some(opacity.clone())), ("object".into(), comp.clone(), Some(opacity.clone())),],

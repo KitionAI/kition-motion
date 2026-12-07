@@ -62,6 +62,11 @@ fn near(a: &[f64], b: &[f64]) -> bool {
     a.len() >= b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6)
 }
 
+/// `near` for a ratio (Scale, 1 = 100 %): its tolerance divided by 100.
+fn near_ratio(a: &[f64], b: &[f64]) -> bool {
+    a.len() >= b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-8)
+}
+
 const SHIFT: ToolMods = ToolMods { shift: true, alt: false, command: false, control: false, space: false };
 
 #[test]
@@ -143,18 +148,18 @@ fn tools_handles_scale_and_the_corner_zone_rotates() {
     click(&mut doc, 960.0, 540.0, ToolMods::default());
     // The bottom right corner, dragged 100 right only: each axis on its own, the height unchanged.
     drag(&mut doc, [1060.0, 590.0], [1160.0, 590.0], ToolMods::default());
-    assert!(near(&value(&mut doc, layer, "transform/scale"), &[150.0, 100.0]), "{:?}", value(&mut doc, layer, "transform/scale"));
+    assert!(near_ratio(&value(&mut doc, layer, "transform/scale"), &[1.5, 1.0]), "{:?}", value(&mut doc, layer, "transform/scale"));
     doc.execute("edit.undo", json!({})).unwrap();
     // With Shift, the same corner dragged 100 right and 50 down: proportional, the top left corner stays.
     drag(&mut doc, [1060.0, 590.0], [1160.0, 640.0], SHIFT);
-    assert!(near(&value(&mut doc, layer, "transform/scale"), &[150.0, 150.0]), "{:?}", value(&mut doc, layer, "transform/scale"));
+    assert!(near_ratio(&value(&mut doc, layer, "transform/scale"), &[1.5, 1.5]), "{:?}", value(&mut doc, layer, "transform/scale"));
     // Position moves so (860, 490) stays: the anchor (100, 50) at 150 % is 150, 75 from it.
     assert!(near(&value(&mut doc, layer, "transform/position"), &[1010.0, 565.0]), "{:?}", value(&mut doc, layer, "transform/position"));
     doc.execute("edit.undo", json!({})).unwrap();
-    assert!(near(&value(&mut doc, layer, "transform/scale"), &[100.0, 100.0]));
+    assert!(near_ratio(&value(&mut doc, layer, "transform/scale"), &[1.0, 1.0]));
     // The right side's middle: width only.
     drag(&mut doc, [1060.0, 540.0], [1160.0, 560.0], ToolMods::default());
-    assert!(near(&value(&mut doc, layer, "transform/scale"), &[150.0, 100.0]));
+    assert!(near_ratio(&value(&mut doc, layer, "transform/scale"), &[1.5, 1.0]));
     doc.execute("edit.undo", json!({})).unwrap();
     // Just outside the top right corner, a quarter turn about the anchor point (960, 540).
     drag(&mut doc, [1070.0, 480.0], [1020.0, 650.0], SHIFT);
@@ -168,7 +173,7 @@ fn tools_a_parented_layer_moves_by_screen_pixels() {
     let mut doc = doc();
     let parent = solid(&mut doc, "Parent");
     let child = solid(&mut doc, "Child");
-    doc.execute("prop.set", json!({ "layer": parent, "path": "transform/scale", "value": [50, 50, 100] })).unwrap();
+    doc.execute("prop.set", json!({ "layer": parent, "path": "transform/scale", "value": [0.5, 0.5, 1] })).unwrap();
     doc.execute("layer.setParent", json!({ "layers": [child], "parent": parent })).unwrap();
     let p = value(&mut doc, child, "transform/position");
     doc.execute("layer.select", json!({ "layers": [child] })).unwrap();

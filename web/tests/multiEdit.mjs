@@ -36,11 +36,11 @@ try {
   await page.keyboard.press(`${h.primary}+KeyA`)
   await page.keyboard.type('40')
   await page.keyboard.press('Enter')
-  await h.until(async () => (await both('transform/opacity')).every((each) => near(each, 40)))
-  h.step('a typed Opacity sets both layers', (await both('transform/opacity')).every((each) => near(each, 40)), JSON.stringify(await both('transform/opacity')))
+  await h.until(async () => (await both('transform/opacity')).every((each) => near(each, 0.4, 1e-5)))
+  h.step('a typed Opacity sets both layers', (await both('transform/opacity')).every((each) => near(each, 0.4, 1e-5)), JSON.stringify(await both('transform/opacity')))
   await h.undo()
-  await h.until(async () => (await both('transform/opacity')).every((each) => near(each, 100)))
-  h.step('one undo puts both back', (await both('transform/opacity')).every((each) => near(each, 100)), JSON.stringify(await both('transform/opacity')))
+  await h.until(async () => (await both('transform/opacity')).every((each) => near(each, 1, 1e-5)))
+  h.step('one undo puts both back', (await both('transform/opacity')).every((each) => near(each, 1, 1e-5)), JSON.stringify(await both('transform/opacity')))
 
   // 2. Position X scrubbed: each moves by the same amount from where it was.
   await x.scrollIntoViewIfNeeded()

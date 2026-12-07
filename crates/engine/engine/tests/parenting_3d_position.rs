@@ -36,7 +36,7 @@ fn fixture(three: bool, rotated: bool) -> (Session, u64, u64) {
         set(&mut s, parent, "transform/rotationX", json!(7.0));
         set(&mut s, parent, "transform/rotationY", json!(-11.0));
         set(&mut s, parent, "transform/rotation", json!(9.0));
-        set(&mut s, parent, "transform/scale", json!([120.0, 120.0, 120.0]));
+        set(&mut s, parent, "transform/scale", json!([1.2, 1.2, 1.2]));
         set(&mut s, child, "transform/orientation", json!([-8.0, 12.0, -13.0]));
         set(&mut s, child, "transform/rotationX", json!(4.0));
         set(&mut s, child, "transform/rotationY", json!(6.0));
@@ -293,7 +293,7 @@ fn axis_animation(s: &mut Session, c: u64) {
 #[test]
 fn parenting_static_orientation_preserves_nonuniform_child_scale_and_axis_rotation_keys() {
     let (mut s, p, c) = fixture(true, true);
-    set(&mut s, c, "transform/scale", json!([83.0, 127.0, 61.0]));
+    set(&mut s, c, "transform/scale", json!([0.83, 1.27, 0.61]));
     axis_animation(&mut s, c);
     let rotations = rotation_properties(&s, c);
     let old = s.project.clone();
@@ -326,7 +326,7 @@ fn parenting_static_orientation_preserves_nonuniform_child_scale_and_axis_rotati
 fn parenting_uniform_parent_preserves_animated_eased_scale() {
     use kition_motion_engine::keyframe::{Ease, Interp};
     let (mut s, p, c) = fixture(true, true);
-    for (time, value) in [(0.0, json!([80.0, 120.0, 95.0])), (1.0, json!([135.0, 75.0, 150.0]))] {
+    for (time, value) in [(0.0, json!([0.8, 1.2, 0.95])), (1.0, json!([1.35, 0.75, 1.5]))] {
         command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/scale","time": {"seconds": time},"value":value}));
     }
     let cid = s.active_comp_id().unwrap();
@@ -334,8 +334,8 @@ fn parenting_uniform_parent_preserves_animated_eased_scale() {
     for key in &mut scale.keys {
         key.in_interp = Interp::Bezier;
         key.out_interp = Interp::Bezier;
-        key.in_ease = vec![Ease { speed: 17.0, influence: 0.3 }, Ease { speed: -13.0, influence: 0.6 }, Ease { speed: 7.0, influence: 0.4 }];
-        key.out_ease = vec![Ease { speed: 11.0, influence: 0.4 }, Ease { speed: -19.0, influence: 0.2 }, Ease { speed: 13.0, influence: 0.5 }];
+        key.in_ease = vec![Ease { speed: 0.17, influence: 0.3 }, Ease { speed: -0.13, influence: 0.6 }, Ease { speed: 0.07, influence: 0.4 }];
+        key.out_ease = vec![Ease { speed: 0.11, influence: 0.4 }, Ease { speed: -0.19, influence: 0.2 }, Ease { speed: 0.13, influence: 0.5 }];
     }
     let old_scale = scale.clone();
     let rotations = rotation_properties(&s, c);
@@ -355,7 +355,7 @@ fn parenting_uniform_parent_preserves_animated_eased_scale() {
     assert_eq!(scale.keys.iter().map(|k| k.time).collect::<Vec<_>>(), old_scale.keys.iter().map(|k| k.time).collect::<Vec<_>>());
     for (old, new) in old_scale.keys.iter().zip(&scale.keys) {
         for (old, new) in old.in_ease.iter().chain(&old.out_ease).zip(new.in_ease.iter().chain(&new.out_ease)) {
-            assert!((new.speed - old.speed / 1.2).abs() < 1e-9);
+            assert!((new.speed - old.speed / 1.2).abs() < 1e-11);
             assert_eq!(new.influence, old.influence);
         }
     }
@@ -364,7 +364,7 @@ fn parenting_uniform_parent_preserves_animated_eased_scale() {
 fn parenting_static_orientation_handles_signed_uniform_scale_and_gimbal_order() {
     let mut max_corners = 0.0f64;
     let mut max_pixels = 0.0f32;
-    for factor in [120.0, -120.0] {
+    for factor in [1.2, -1.2] {
         for orientation in [[23.0, 90.0, -37.0], [-41.0, -90.0, 16.0]] {
             let (mut s, p, c) = fixture(true, true);
             set(&mut s, p, "transform/orientation", json!([0.0, 0.0, 0.0]));
@@ -373,7 +373,7 @@ fn parenting_static_orientation_handles_signed_uniform_scale_and_gimbal_order() 
             set(&mut s, p, "transform/rotation", json!(42.0));
             set(&mut s, p, "transform/scale", json!([factor, factor, factor]));
             set(&mut s, c, "transform/orientation", json!(orientation));
-            set(&mut s, c, "transform/scale", json!([200.0, 160.0, 150.0]));
+            set(&mut s, c, "transform/scale", json!([2.0, 1.6, 1.5]));
             let before = world(&s, c, Tick::ZERO);
             let image = cpu(&s, Tick::ZERO);
             assert!(image.data.iter().flatten().all(|v| v.is_finite()));
@@ -403,7 +403,7 @@ fn parenting_animated_orientation_and_nonuniform_parent_keep_authored_pose_bound
                 command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/orientation","time": {"seconds": time},"value":value}));
             }
         } else {
-            set(&mut s, p, "transform/scale", json!([120.0, 100.0, 80.0]));
+            set(&mut s, p, "transform/scale", json!([1.2, 1.0, 0.8]));
         }
         let layer = s.active_comp().unwrap().layer(LayerId(c)).unwrap();
         let orientation = layer.props.prop("transform/orientation").unwrap().clone();
@@ -427,7 +427,7 @@ fn parenting_animated_orientation_and_nonuniform_parent_keep_authored_pose_bound
 fn parenting_uniform_parent_preserves_eased_position_at_quarter_times_and_undo() {
     use kition_motion_engine::keyframe::{Ease, Interp};
     let mut maximum_error = 0.0f64;
-    for factor in [100.0, 200.0] {
+    for factor in [1.0, 2.0] {
         let (mut s, p, c) = fixture(true, false);
         set(&mut s, p, "transform/scale", json!([factor, factor, factor]));
         for (time, value) in [(0.0, json!([27.0, 22.0, 2.0])), (1.0, json!([35.0, 29.0, 5.0]))] {

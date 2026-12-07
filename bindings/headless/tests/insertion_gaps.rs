@@ -78,11 +78,11 @@ async fn a_key_move_holds_the_interval_that_can_clamp_its_destination() {
         let (info, _, _) = f.inspect().await;
         let layer = layer_ids(&info)[0];
         for time in [0, 2, 4] {
-            f.ok("run", json!({"steps":[{"command":"prop.addKey","params":{"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":20}}]}))
+            f.ok("run", json!({"steps":[{"command":"prop.addKey","params":{"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":0.2}}]}))
                 .await;
         }
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": if dependent {2.5} else {3.5}},"value":30}))]);
+        f.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": if dependent {2.5} else {3.5}},"value":0.3}))]);
         let answer = f
             .call("run", json!({"basis":basis,"steps":[{"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 2},"newTime":{"seconds": 3}}}]}))
             .await;
@@ -104,7 +104,7 @@ async fn render_output_holds_the_queue_item_but_not_composition_pixels() {
         let layer = layer_ids(&info)[0];
         f.ok("run", json!({"steps":[{"command":"renderQueue.add","params":{"comp":comp,"resolution":1}}]})).await;
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[if dependent { ("renderQueue.setRenderSettings", json!({"index":1,"quality":"draft"})) } else { opacity(layer, 40.0) }]);
+        f.colleague(&[if dependent { ("renderQueue.setRenderSettings", json!({"index":1,"quality":"draft"})) } else { opacity(layer, 0.4) }]);
         let answer =
             f.call("run", json!({"basis":basis,"steps":[{"command":"renderQueue.setRenderSettings","params":{"index":1,"resolution":0.5}}]})).await;
         if dependent {
@@ -129,11 +129,11 @@ async fn a_write_inside_a_precomp_holds_local_state_not_its_consumer() {
         let consumer = layer_ids(&doc.inspect().unwrap()["info"])[0];
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("comp.open", json!({"comp":if dependent {inner} else {outer}})), opacity(if dependent { inside } else { consumer }, 40.0)]);
+        f.colleague(&[("comp.open", json!({"comp":if dependent {inner} else {outer}})), opacity(if dependent { inside } else { consumer }, 0.4)]);
         let answer = f
             .call(
                 "run",
-                json!({"basis":basis,"steps":[{"command":"prop.set","at":{"part":{"comp":inner}},"params":{"layer":inside,"path":OPACITY,"value":25}}]}),
+                json!({"basis":basis,"steps":[{"command":"prop.set","at":{"part":{"comp":inner}},"params":{"layer":inside,"path":OPACITY,"value":0.25}}]}),
             )
             .await;
         if dependent {
@@ -331,8 +331,8 @@ async fn authored_values_do_not_hold_their_render_consumers() {
                 _ => {}
             }
             let (_, _, basis) = f.inspect().await;
-            f.colleague(&[opacity(layers[if dependent { 0 } else { 1 }], 40.0)]);
-            let answer = f.call("run", json!({"basis":basis,"steps":[set_opacity(layers[0],25.0)]})).await;
+            f.colleague(&[opacity(layers[if dependent { 0 } else { 1 }], 0.4)]);
+            let answer = f.call("run", json!({"basis":basis,"steps":[set_opacity(layers[0],0.25)]})).await;
             if dependent {
                 assert_conflict(&answer.expect_err("the authored value changed"), &layers[0].to_string(), "changed");
             } else {
@@ -357,7 +357,7 @@ async fn expression_text_holds_its_authored_property_not_literal_references() {
             } else {
                 ("layer.rename", json!({"layer":layers[1],"name":"Colleague"}))
             }]);
-            let answer = f.call("run", json!({"basis":basis,"steps":[set_opacity(layers[0],25.0)]})).await;
+            let answer = f.call("run", json!({"basis":basis,"steps":[set_opacity(layers[0],0.25)]})).await;
             if dependent {
                 assert!(answer.is_err(), "the edited expression is part of the authored property");
             } else {
@@ -383,7 +383,10 @@ async fn compensation_holds_ancestor_transforms_but_not_ancestor_opacity() {
         )
         .await;
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("prop.set", json!({"layer":layers[2],"path":if dependent {"transform/rotation"} else {OPACITY},"value":35}))]);
+        f.colleague(&[(
+            "prop.set",
+            json!({"layer":layers[2],"path":if dependent {"transform/rotation"} else {OPACITY},"value":if dependent {35.0} else {0.35}}),
+        )]);
         let answer =
             f.call("run", json!({"basis":basis,"steps":[{"command":"layer.setParent","params":{"layers":[layers[0]],"parent":layers[3]}}]})).await;
         if dependent {

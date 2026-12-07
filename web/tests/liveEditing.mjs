@@ -142,11 +142,11 @@ try {
   assert.deepEqual(await version(),nestedVersion)
   await peers([],null,null)
   await h.query('layer.setParent',{layers:[child],parent:null,compensate:false})
-  await h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:{ seconds: 2 },value:80})
+  await h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:{ seconds: 2 },value:0.8})
   const propGrant=(await messages()).filter(m=>m.method==='host/leaseAcquire' && JSON.parse(m.params.scope).type==='object').at(-1).params.scope
   await peers([],null,propGrant)
   await h.query('prop.addKey',{layer:parent,path:'transform/rotation',time:{ seconds: 2 },value:15})
-  await assert.rejects(()=>h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:{ seconds: 3 },value:60}),/Ada|held|editing/i)
+  await assert.rejects(()=>h.query('prop.addKey',{layer:parent,path:'transform/opacity',time:{ seconds: 3 },value:0.6}),/Ada|held|editing/i)
   await peers([],null,null)
 
   const inner = (await h.query('layer.newNull', {name:'Nested child'})).layer

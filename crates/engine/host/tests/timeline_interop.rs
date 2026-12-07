@@ -144,7 +144,7 @@ fn export_prerenders_and_reimports_the_same_pixels() {
     let cid = s.active_comp_id().unwrap();
     let item = s.execute("file.import", json!({"path": [red]})).unwrap()["ids"][0].as_u64().unwrap();
     let lr = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("prop.set", json!({"layer": lr, "path": "transform/opacity", "value": 60})).unwrap();
+    s.execute("prop.set", json!({"layer": lr, "path": "transform/opacity", "value": 0.6})).unwrap();
     // A small solid: a rendered-only layer (an editing timeline's colour mattes fill the frame).
     s.execute("layer.newSolid", json!({"color": {"rgb": "#00ffff"}, "width": 16, "height": 12})).unwrap();
     let out = tmp("Spot.xml");

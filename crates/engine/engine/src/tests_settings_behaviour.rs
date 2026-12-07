@@ -127,7 +127,7 @@ fn switches_affect_nested_comps_passes_quality_down() {
     let a = solid(&mut s, "#ff8040");
     // A rotated, scaled layer: bilinear (Best) and nearest (Draft) sampling differ.
     s.execute("prop.set", json!({"layer": a, "path": "transform/rotation", "value": 17})).unwrap();
-    s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [131, 131]})).unwrap();
+    s.execute("prop.set", json!({"layer": a, "path": "transform/scale", "value": [1.31, 1.31]})).unwrap();
     let outer =
         s.execute("comp.new", json!({"name": "Outer", "width": 40, "height": 40, "duration": {"seconds": 1}})).unwrap()["comp"].as_u64().unwrap();
     let pre = s.execute("layer.addItem", json!({"source": inner})).unwrap()["layer"].as_u64().unwrap();
@@ -597,7 +597,7 @@ fn keyframe_labels_and_label_groups() {
     let mut s = session();
     let a = solid(&mut s, "#ff0000");
     for t in [0.0, 0.5, 1.0] {
-        s.execute("prop.addKey", json!({"layer": a, "path": "transform/opacity", "time": {"seconds": t}, "value": 50})).unwrap();
+        s.execute("prop.addKey", json!({"layer": a, "path": "transform/opacity", "time": {"seconds": t}, "value": 0.5})).unwrap();
     }
     let uid = layer(&s, a).props.prop("transform/opacity").unwrap().uid;
     let k = |t: f64| KeyRef { layer: LayerId(a), prop: uid, time: Tick::from_seconds_f64(t) };
@@ -618,7 +618,7 @@ fn keyframe_labels_and_label_groups() {
     );
     // Moving a labelled key's value keeps the label.
     s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
-    s.execute("prop.set", json!({"layer": a, "path": "transform/opacity", "value": 80})).unwrap();
+    s.execute("prop.set", json!({"layer": a, "path": "transform/opacity", "value": 0.8})).unwrap();
     assert_eq!(layer(&s, a).props.prop("transform/opacity").unwrap().keys[2].label, blue);
     // Select Keyframe Label Group.
     s.state.selected_keys = vec![k(0.0)];

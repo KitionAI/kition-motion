@@ -32,7 +32,7 @@ pub(super) fn fixture() -> Vec<u8> {
     let a = id(&d.execute("layer.newSolid", json!({"name":"Solid A","color":{"rgb": "#ff0000"}})).unwrap(), "layer");
     let effect = d.execute("effect.apply", json!({"effect":"Gaussian Blur","layers":[a]})).unwrap()["effects"][0].as_u64().unwrap();
     let mask = id(&d.execute("mask.new", json!({"layer":a,"vertices":[[0,0],[100,0],[100,100]],"closed":true})).unwrap(), "mask");
-    for (time, value) in [(0, 10), (1, 50), (2, 90)] {
+    for (time, value) in [(0, 0.1), (1, 0.5), (2, 0.9)] {
         d.execute("prop.addKey", json!({"layer":a,"path":"transform/opacity","time":{"seconds":time},"value":value})).unwrap();
     }
     let b = id(&d.execute("layer.newText", json!({"text":"Title"})).unwrap(), "layer");

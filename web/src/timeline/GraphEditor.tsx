@@ -173,7 +173,7 @@ type Drag =
  * The graph editor (Shift+F3 or the timeline's 图表 button): the selected layers' animated
  * properties over the stretch of time the timeline shows, as their values or (速度) how fast they
  * change. Each property is drawn on its own vertical scale, fitted to its own values, so an
- * Opacity from 0 to 100 and a Position in the thousands both fill the height; the value labels
+ * Opacity from 0 to 1 and a Position in the thousands both fill the height; the value labels
  * belong to the property marked in the list (a click on another's name moves them there). A key
  * clicks to select it (Shift adds or removes it), a drag on empty space selects the keys in its
  * box, and 适合全部 (F) shows every key's time. In the value graph a key drags in time and value;

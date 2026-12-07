@@ -9,7 +9,7 @@ fn animated() -> (Vec<u8>, u64) {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for time in [1, 4, 6, 8] {
-        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":time*10})).unwrap();
+        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":f64::from(time) / 10.0})).unwrap();
     }
     (document.save(None).unwrap(), layer)
 }
@@ -19,9 +19,9 @@ async fn consumed_key_deletion_refuses_while_a_distant_insertion_applies() {
     let (bytes, layer) = animated();
     let steps = [
         json!({"command":"prop.addKey","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 4.5}}}),
-        json!({"command":"prop.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 4.5},"value":77}}),
-        json!({"command":"prop.set","at":{"time":4.5},"params":{"layer":layer,"path":OPACITY,"value":77}}),
-        json!({"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 4.4},"value":77}}),
+        json!({"command":"prop.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 4.5},"value":0.77}}),
+        json!({"command":"prop.set","at":{"time":4.5},"params":{"layer":layer,"path":OPACITY,"value":0.77}}),
+        json!({"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 4.4},"value":0.77}}),
     ];
     for step in steps {
         for deletion in [true, false] {
@@ -33,7 +33,7 @@ async fn consumed_key_deletion_refuses_while_a_distant_insertion_applies() {
                     ("keyframe.delete", json!({})),
                 ]);
             } else {
-                fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9},"value":90}))]);
+                fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9},"value":0.9}))]);
             }
             let saved = std::fs::read(fixture.file()).unwrap();
             let answer = fixture.call("run", json!({"basis":basis,"steps":[step]})).await;
@@ -42,7 +42,7 @@ async fn consumed_key_deletion_refuses_while_a_distant_insertion_applies() {
                 assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
             } else {
                 assert!(answer.is_ok(), "an unconsumed key insertion refused {step}: {answer:?}");
-                assert!(keys_on_disk(&fixture.file(), layer, OPACITY).contains(&(9.0, json!(90.0))));
+                assert!(keys_on_disk(&fixture.file(), layer, OPACITY).contains(&(9.0, json!(0.9))));
             }
             fixture.shutdown().await;
         }
@@ -61,14 +61,14 @@ async fn renamed_effect_name_is_relocated_while_unrelated_layer_content_applies(
         fixture.colleague(&[if rename {
             ("prop.renameGroup", json!({"layer":layer,"prop":effect,"name":"Renamed Fill"}))
         } else {
-            opacity(layer, 23.0)
+            opacity(layer, 0.23)
         }]);
         let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":"effect.remove","params":{"layer":layer,"effect":"Fill"}}]})).await;
         if rename {
             assert_conflict(&answer.unwrap_err(), &layer.to_string(), "relocated");
         } else {
             assert!(answer.is_ok(), "{answer:?}");
-            assert_eq!(opacity_on_disk(&fixture.file(), layer), 23.0);
+            assert_eq!(opacity_on_disk(&fixture.file(), layer), 0.23);
         }
         fixture.shutdown().await;
     }

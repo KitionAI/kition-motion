@@ -119,8 +119,8 @@ try {
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 0 } },
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 1 }, value: [700, 400] } },
-    { command: 'prop.addKey', params: { layer: NIGHT, path: 'transform/opacity', time: 0, value: 100 } },
-    { command: 'prop.addKey', params: { layer: NIGHT, path: 'transform/opacity', time: { seconds: 1 }, value: 20 } },
+    { command: 'prop.addKey', params: { layer: NIGHT, path: 'transform/opacity', time: 0, value: 1 } },
+    { command: 'prop.addKey', params: { layer: NIGHT, path: 'transform/opacity', time: { seconds: 1 }, value: 0.2 } },
   ])
   await selectOnly(SHAPE)
   await kit.getByTestId('motion-graph-toggle').click()

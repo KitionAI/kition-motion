@@ -152,7 +152,7 @@ fn svg_footage_and_shapes_from_vector_layer() {
         let d = mean_diff(&shapes, &direct);
         assert!(d < 0.02, "{name}: shapes vs SVG mean diff {d}");
         // Scaled up 3×, the shape layer stays sharp and matches the SVG rasterised at 3×.
-        s.execute("prop.set", json!({"layer": sid, "path": "transform/scale", "value": [300, 300]})).unwrap();
+        s.execute("prop.set", json!({"layer": sid, "path": "transform/scale", "value": [3, 3]})).unwrap();
         s.execute("prop.set", json!({"layer": sid, "path": "transform/position", "value": [0, 0]})).unwrap();
         s.execute("prop.set", json!({"layer": sid, "path": "transform/anchor", "value": [0, 0]})).unwrap();
         let big = s.render(cid, t, RenderOpts::default());
@@ -172,7 +172,7 @@ fn svg_footage_continuously_rasterizes() {
     let item = s.execute_checked("file.import", json!({"path": [path]})).unwrap()["ids"][0].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "C", "width": w, "height": h, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
     let lid = s.execute_checked("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
-    for (k, v) in [("transform/anchor", json!([0, 0])), ("transform/position", json!([0, 0])), ("transform/scale", json!([300, 300]))] {
+    for (k, v) in [("transform/anchor", json!([0, 0])), ("transform/position", json!([0, 0])), ("transform/scale", json!([3, 3]))] {
         s.execute("prop.set", json!({"layer": lid, "path": k, "value": v})).unwrap();
     }
     let cid = s.active_comp_id().unwrap();
@@ -231,7 +231,7 @@ fn pdf_and_ai_footage_layers_and_shapes_from_vector_layer() {
         let foot = s.render(cid, t, RenderOpts::default());
         assert!(mean_diff(&foot, &direct) < 1.0 / 255.0, "{name}: footage = rasterised page");
         // Continuously Rasterize at 300 %.
-        for (k, v) in [("transform/anchor", json!([0, 0])), ("transform/position", json!([0, 0])), ("transform/scale", json!([300, 300]))] {
+        for (k, v) in [("transform/anchor", json!([0, 0])), ("transform/position", json!([0, 0])), ("transform/scale", json!([3, 3]))] {
             s.execute("prop.set", json!({"layer": lid, "path": k, "value": v})).unwrap();
         }
         let want = kition_motion_svg::rasterize(&doc, w, h, 3.0);
@@ -239,7 +239,7 @@ fn pdf_and_ai_footage_layers_and_shapes_from_vector_layer() {
         s.execute("layer.setSwitch", json!({"layers": [lid], "switch": "collapse", "value": true})).unwrap();
         let sharp = mean_diff(&s.render(cid, t, RenderOpts::default()), &want);
         assert!(sharp < 0.004 && sharp < soft, "{name}: continuously rasterised {sharp} vs {soft}");
-        s.execute("prop.set", json!({"layer": lid, "path": "transform/scale", "value": [100, 100]})).unwrap();
+        s.execute("prop.set", json!({"layer": lid, "path": "transform/scale", "value": [1, 1]})).unwrap();
         // Create Shapes from Vector Layer.
         s.execute("layer.select", json!({"layers": [lid]})).unwrap();
         let r = s.execute_checked("layer.add", json!({"op": "shapesFromVector"})).unwrap();

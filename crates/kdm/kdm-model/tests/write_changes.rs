@@ -40,7 +40,7 @@ fn editing_one_keyframe_writes_only_that_key() {
 
     // The value of the key at 1 s.
     let mut after = d.project.clone();
-    layer_mut(&mut after, d.main, d.red).props.prop_mut("transform/opacity").unwrap().keys[1].value = Value::Scalar(60.0);
+    layer_mut(&mut after, d.main, d.red).props.prop_mut("transform/opacity").unwrap().keys[1].value = Value::Scalar(0.6);
     let changed = write(&mut replica, &d.project, &after, &mut ids);
     assert_eq!(changed, BTreeSet::from([key_objects[1].clone()]), "only the edited key's object changed");
     assert_eq!(ids.keys(d.red, opacity), key_objects.as_slice(), "both keys keep their objects");
@@ -60,7 +60,7 @@ fn adding_a_keyframe_creates_one_object_and_keeps_the_others() {
     let opacity = uid(&d.project, d.main, d.red, "transform/opacity");
     let before_keys = ids.keys(d.red, opacity).to_vec();
     let mut after = d.project.clone();
-    common::set_key(&mut after, d.main, d.red, "transform/opacity", 0.5, Value::Scalar(50.0));
+    common::set_key(&mut after, d.main, d.red, "transform/opacity", 0.5, Value::Scalar(0.5));
     let changed = write(&mut replica, &d.project, &after, &mut ids);
     let now = ids.keys(d.red, opacity).to_vec();
     assert_eq!(now.len(), 3);

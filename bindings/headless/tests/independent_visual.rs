@@ -44,14 +44,14 @@ async fn tracker_options_protect_assigned_fields_and_allow_unrelated_layer_opaci
     for relevant in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[if relevant { ("track.options", json!({"layer":layer,"tracker":tracker,"blur":3})) } else { opacity(layer, 23.0) }]);
+        f.colleague(&[if relevant { ("track.options", json!({"layer":layer,"tracker":tracker,"blur":3})) } else { opacity(layer, 0.23) }]);
         let answer =
             f.call("run", json!({"basis":basis,"steps":[{"command":"track.options","params":{"layer":layer,"tracker":tracker,"blur":7}}]})).await;
         if relevant {
             assert_conflict(&answer.unwrap_err(), &layer.to_string(), "changed");
         } else {
             assert!(answer.is_ok(), "tracker options do not read layer opacity: {answer:?}");
-            assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+            assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
         }
         f.shutdown().await;
     }
@@ -65,7 +65,7 @@ async fn tracker_default_regions_hold_source_dimensions_without_other_layers() {
         for relevant in [true, false] {
             let f = Fixture::from_bytes(&bytes, Default::default());
             let (_, _, basis) = f.inspect().await;
-            f.colleague(&[if relevant { ("layer.settings", json!({"layer":layer,"width":640})) } else { opacity(other, 23.0) }]);
+            f.colleague(&[if relevant { ("layer.settings", json!({"layer":layer,"width":640})) } else { opacity(other, 0.23) }]);
             let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"layer":layer}}]})).await;
             if relevant {
                 let error = answer.unwrap_err();
@@ -73,7 +73,7 @@ async fn tracker_default_regions_hold_source_dimensions_without_other_layers() {
                 assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{command}: {error}");
             } else {
                 assert!(answer.is_ok(), "{command} refused another layer's opacity: {answer:?}");
-                assert_eq!(opacity_on_disk(&f.file(), other), 23.0);
+                assert_eq!(opacity_on_disk(&f.file(), other), 0.23);
             }
             f.shutdown().await;
         }

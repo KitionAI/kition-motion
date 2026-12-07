@@ -33,7 +33,7 @@ fn easing_preserves_interleaved_layer_and_property_order_with_one_undo() {
     let second = s.execute_checked("layer.newSolid", json!({"name": "Other", "color": {"rgb": "#FFFFFF"}})).unwrap()["layer"].as_u64().unwrap();
     for layer in [first, second] {
         for time in [0, 1] {
-            add(&mut s, layer, "transform/opacity", time, json!(time * 25));
+            add(&mut s, layer, "transform/opacity", time, json!(time as f64 * 0.25));
         }
     }
     add(&mut s, first, "transform/position", 1, json!([10, 20]));
@@ -94,7 +94,7 @@ fn roving_keeps_the_selected_key_identity_and_arbitrary_order() {
 fn attribute_edit_deduplicates_legacy_refs_and_drops_stale_refs_without_snapping() {
     let (mut s, layer) = setup();
     for time in [0, 1] {
-        add(&mut s, layer, "transform/opacity", time, json!(20));
+        add(&mut s, layer, "transform/opacity", time, json!(0.2));
     }
     let prop = uid(&s, layer, "transform/opacity");
     let first = key(layer, prop, 0);
@@ -121,7 +121,7 @@ fn attribute_edit_deduplicates_legacy_refs_and_drops_stale_refs_without_snapping
 fn a_moved_key_undone_and_clicked_again_is_selected_once() {
     let (mut s, layer) = setup();
     for time in [0, 1, 2] {
-        add(&mut s, layer, "transform/opacity", time, json!(time * 30));
+        add(&mut s, layer, "transform/opacity", time, json!(time as f64 * 0.3));
     }
     let prop = uid(&s, layer, "transform/opacity");
     let at = |frame: i64| json!({"layer": layer, "prop": prop, "time": FrameRate::FPS_30.tick_of(frame).0});
@@ -151,7 +151,7 @@ fn a_moved_key_undone_and_clicked_again_is_selected_once() {
 #[test]
 fn wiggler_answers_whether_it_changed_the_keys() {
     let (mut s, layer) = setup();
-    for (time, value) in [(FrameRate::FPS_30.tick_of(0).0, 0), (FrameRate::FPS_30.tick_of(1).0, 50)] {
+    for (time, value) in [(FrameRate::FPS_30.tick_of(0).0, 0.0), (FrameRate::FPS_30.tick_of(1).0, 0.5)] {
         s.execute_checked("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": time, "value": value})).unwrap();
     }
     let prop = uid(&s, layer, "transform/opacity");

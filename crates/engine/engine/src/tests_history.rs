@@ -148,11 +148,11 @@ fn modified_mark_follows_undo_and_no_op_edits_record_nothing() {
     assert!(!s.is_dirty());
     // Setting a value to what it already is: no undo step, still saved.
     let steps = s.history.undo.len();
-    s.execute("prop.set", json!({"layer": "A", "path": "transform/opacity", "value": 100})).unwrap();
+    s.execute("prop.set", json!({"layer": "A", "path": "transform/opacity", "value": 1})).unwrap();
     assert_eq!(s.history.undo.len(), steps);
     assert!(!s.is_dirty());
     // A real change, then undo back to the saved state: not modified; redo: modified again.
-    s.execute("prop.set", json!({"layer": "A", "path": "transform/opacity", "value": 50})).unwrap();
+    s.execute("prop.set", json!({"layer": "A", "path": "transform/opacity", "value": 0.5})).unwrap();
     assert!(s.is_dirty());
     s.execute("edit.undo", json!({})).unwrap();
     assert!(!s.is_dirty(), "undo back to the saved state");
@@ -171,7 +171,7 @@ fn modified_mark_follows_undo_and_no_op_edits_record_nothing() {
     let r = s.execute(
         "engine.batch",
         json!({"atomic": true, "steps": [
-            {"command": "prop.set", "params": {"layer": "A", "path": "transform/opacity", "value": 10}},
+            {"command": "prop.set", "params": {"layer": "A", "path": "transform/opacity", "value": 0.1}},
             {"command": "no.suchCommand", "params": {}}
         ]}),
     );

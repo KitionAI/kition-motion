@@ -77,7 +77,7 @@ pub fn demo() -> Demo {
     let green = add_layer(&mut project, main, "Green", LayerSource::Solid { item: green_solid });
     let blue = add_layer(&mut project, main, "Blue", LayerSource::Solid { item: blue_solid });
     set_key(&mut project, main, red, "transform/opacity", 0.0, Value::Scalar(0.0));
-    set_key(&mut project, main, red, "transform/opacity", 1.0, Value::Scalar(100.0));
+    set_key(&mut project, main, red, "transform/opacity", 1.0, Value::Scalar(1.0));
     set_key(&mut project, main, green, "transform/position", 0.0, Value::Vec3([0.0, 0.0, 0.0]));
     set_key(&mut project, main, green, "transform/position", 2.0, Value::Vec3([640.0, 360.0, 0.0]));
     Demo { project, main, inner, red, green, blue }

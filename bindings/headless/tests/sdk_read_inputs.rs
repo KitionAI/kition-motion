@@ -161,7 +161,7 @@ async fn other_layers_a_step_reads_refuse_and_others_apply() {
 }
 
 fn opacity_of(layer: u64) -> impl FnOnce(&std::path::Path) {
-    move |file| drop(colleague(file, &[("prop.set", json!({"layer":layer,"path":"transform/opacity","value":40}))]))
+    move |file| drop(colleague(file, &[("prop.set", json!({"layer":layer,"path":"transform/opacity","value":0.4}))]))
 }
 
 /// A new layer named among its siblings (camera.orbitNull's null), and the active camera the 3D
@@ -214,14 +214,14 @@ async fn undo_never_reverts_a_colleagues_later_edit() {
     let (ids, _) = solids();
     for (layer, colleague_changed_mine) in [(ids[0], true), (ids[1], false)] {
         let f = Fixture::new(2);
-        f.ok("run", json!({"steps":[{"command":"prop.set","params":{"layer":ids[0],"path":OPACITY,"value":37}}]})).await;
+        f.ok("run", json!({"steps":[{"command":"prop.set","params":{"layer":ids[0],"path":OPACITY,"value":0.37}}]})).await;
         let (_, _, basis) = f.inspect().await;
         opacity_of(layer)(&f.file());
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.undo","params":{}}]})).await;
-        assert_eq!(opacity_on_disk(&f.file(), layer), 40.0, "the colleague's value stays ({answer:?})");
+        assert_eq!(opacity_on_disk(&f.file(), layer), 0.4, "the colleague's value stays ({answer:?})");
         if !colleague_changed_mine {
             assert!(answer.is_ok(), "{answer:?}");
-            assert_eq!(opacity_on_disk(&f.file(), ids[0]), 100.0, "the agent's own step is undone");
+            assert_eq!(opacity_on_disk(&f.file(), ids[0]), 1.0, "the agent's own step is undone");
         }
         f.shutdown().await;
     }
@@ -232,7 +232,7 @@ async fn undo_never_reverts_a_colleagues_later_edit() {
 #[tokio::test]
 async fn cropping_to_layer_bounds_holds_every_position_it_shifts() {
     let (ids, _) = solids();
-    let setup = [("prop.set", json!({"layer":ids[0],"path":"transform/scale","value":[50,50]}))];
+    let setup = [("prop.set", json!({"layer":ids[0],"path":"transform/scale","value":[0.5,0.5]}))];
     let crop = json!({"command":"comp.cropToLayerBounds","params":{"layers":[ids[0]]}});
     let moved = stale(
         &setup,

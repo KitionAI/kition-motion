@@ -21,14 +21,14 @@ async fn static_closed_assignment_holds_path_but_allows_layer_opacity() {
     for relevant in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[if relevant { ("mask.setVertex", json!({"layer":layer,"mask":mask,"index":0,"point":[3,7]})) } else { opacity(layer, 23.0) }]);
+        f.colleague(&[if relevant { ("mask.setVertex", json!({"layer":layer,"mask":mask,"index":0,"point":[3,7]})) } else { opacity(layer, 0.23) }]);
         let answer =
             f.call("run", json!({"basis":basis,"steps":[{"command":"mask.setClosed","params":{"layer":layer,"mask":mask,"closed":true}}]})).await;
         if relevant {
             assert_conflict(&answer.unwrap_err(), &layer.to_string(), "changed");
         } else {
             assert!(answer.is_ok(), "static mask.setClosed refused unrelated opacity: {answer:?}");
-            assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+            assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
         }
         f.shutdown().await;
     }

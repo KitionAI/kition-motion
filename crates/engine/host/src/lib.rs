@@ -423,18 +423,18 @@ mod tests {
             s.execute("prop.pickWhip", json!({"layer": a, "path": from, "target": {"layer": b, "path": to}})).unwrap();
         };
         link(&mut s, "transform/opacity", "transform/rotation");
-        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 33.0);
+        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 0.33);
         link(&mut s, "transform/scale", "transform/rotation");
         let cid = s.active_comp_id().unwrap();
         let ep = kition_motion_expr::eval_property(&s.project, cid, kition_motion_engine::project::LayerId(a), "transform/scale", 0.0);
         assert!(ep.is_ok(), "{ep:?}");
-        assert_eq!(value(&s, a, "transform/scale").as_vec2(), [33.0, 33.0]);
+        assert_eq!(value(&s, a, "transform/scale").as_vec2(), [0.33, 0.33]);
         link(&mut s, "transform/position", "transform/position");
         assert_eq!(value(&s, a, "transform/position").as_vec2(), [12.0, 34.0]);
         link(&mut s, "transform/rotation", "effects/#1/blurriness");
         assert_eq!(value(&s, a, "transform/rotation").as_f64(), 21.0);
         link(&mut s, "transform/opacity", "masks/#1/feather");
-        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 7.0);
+        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 0.07);
         // Separated dimensions: X Position reference.
         s.execute("prop.separateDimensions", json!({"layer": b})).unwrap();
         link(&mut s, "transform/rotation", "transform/positionX");
@@ -504,7 +504,7 @@ mod tests {
         .unwrap();
         s.execute("prop.setExpression", json!({"layer": a, "path": "transform/rotation", "expression": "footage(\"cfg.json\").sourceData.angle"}))
             .unwrap();
-        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 90.0);
+        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 0.9);
         assert_eq!(value(&s, a, "transform/rotation").as_f64(), 33.0);
     }
 
@@ -649,9 +649,9 @@ mod tests {
         assert!(r["error"].is_string(), "{r}");
         let pr = s.active_comp().unwrap().layers[0].props.prop("transform/opacity").unwrap().clone();
         assert!(!pr.expr.unwrap().enabled);
-        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 100.0);
+        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 1.0);
         s.execute("prop.setExpression", json!({"layer": a, "path": "transform/opacity", "expression": "50"})).unwrap();
-        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 50.0);
+        assert_eq!(value(&s, a, "transform/opacity").as_f64(), 0.5);
     }
     /// Create Stereo 3D Rig: the eye cameras' expressions follow the master camera and the
     /// Stereo 3D Controls (and agree with the values the command wrote).

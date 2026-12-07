@@ -25,7 +25,7 @@ impl Fixture {
             .unwrap();
         let layer = session.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
         if animated {
-            for (time, value) in [(0, 10), (1, 20), (2, 30)] {
+            for (time, value) in [(0, 0.1), (1, 0.2), (2, 0.3)] {
                 session.execute("prop.addKey", json!({"layer":layer,"path":"transform/opacity","time":{"seconds":time},"value":value})).unwrap();
             }
         }
@@ -199,7 +199,7 @@ fn key_probe(row: &Row, scope: &'static str) -> (MotionDocument, Probe, &'static
     let fixture = Fixture::new(true);
     let mut params = fixture.params();
     params["time"] = json!({"seconds": 1.2});
-    params["value"] = json!(45);
+    params["value"] = json!(0.45);
     let mut required =
         fixture.required(&["attrs.stretch", "transform/opacity.keys[time=254016000000].time", "transform/opacity.keys[time=254016000000].value"]);
     position(&mut required, fixture.layer, &["startTime"]);

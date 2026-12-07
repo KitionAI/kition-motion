@@ -35,16 +35,16 @@ fn px(p: &Project, cid: ItemId) -> [f32; 4] {
 fn add_clamps_in_8_and_16_but_not_32_bpc() {
     for (depth, want) in [(BitDepth::Bpc8, 1.0), (BitDepth::Bpc16, 1.0), (BitDepth::Bpc32, 1.6)] {
         let (mut p, cid, _) = setup(depth);
-        add_solid(&mut p, cid, [0.8, 0.8, 0.8], BlendMode::Normal, 100.0);
-        add_solid(&mut p, cid, [0.8, 0.8, 0.8], BlendMode::Add, 100.0);
+        add_solid(&mut p, cid, [0.8, 0.8, 0.8], BlendMode::Normal, 1.0);
+        add_solid(&mut p, cid, [0.8, 0.8, 0.8], BlendMode::Add, 1.0);
         let v = px(&p, cid)[0];
         assert!((v - want).abs() < 1e-5, "{depth:?}: {v}");
     }
     // Screen of over-range values survives in 32 bpc only: a 1.6 base screened with 0.5.
     let (mut p, cid, _) = setup(BitDepth::Bpc32);
-    add_solid(&mut p, cid, [0.8, 0.8, 0.8], BlendMode::Normal, 100.0);
-    add_solid(&mut p, cid, [0.8, 0.8, 0.8], BlendMode::Add, 100.0);
-    add_solid(&mut p, cid, [0.5, 0.5, 0.5], BlendMode::Screen, 100.0);
+    add_solid(&mut p, cid, [0.8, 0.8, 0.8], BlendMode::Normal, 1.0);
+    add_solid(&mut p, cid, [0.8, 0.8, 0.8], BlendMode::Add, 1.0);
+    add_solid(&mut p, cid, [0.5, 0.5, 0.5], BlendMode::Screen, 1.0);
     let v = px(&p, cid)[0];
     assert!((v - (1.6 + 0.5 - 0.8)).abs() < 1e-5, "{v}");
 }
@@ -58,18 +58,18 @@ fn quantization_steps_per_depth() {
     };
     for depth in [BitDepth::Bpc8, BitDepth::Bpc16, BitDepth::Bpc32] {
         let (mut p, cid, _) = setup(depth);
-        add_solid(&mut p, cid, [0.3, 0.3, 0.3], BlendMode::Normal, 100.0);
+        add_solid(&mut p, cid, [0.3, 0.3, 0.3], BlendMode::Normal, 1.0);
         let v = px(&p, cid)[0];
         assert!((v - want(depth)).abs() < 1e-7, "{depth:?}: {v} vs {}", want(depth));
     }
     // 8 bpc: 77/255 = 0.30196 (one step is 1/255); 16 bpc is within 1/65536.
     let (mut p8, c8, _) = setup(BitDepth::Bpc8);
-    add_solid(&mut p8, c8, [0.3, 0.3, 0.3], BlendMode::Normal, 100.0);
+    add_solid(&mut p8, c8, [0.3, 0.3, 0.3], BlendMode::Normal, 1.0);
     assert!((px(&p8, c8)[0] - 77.0 / 255.0).abs() < 1e-7);
     // A 1% opacity layer of white over black lands on a whole 8-bit step.
     let (mut p, cid, _) = setup(BitDepth::Bpc8);
-    add_solid(&mut p, cid, [0.0, 0.0, 0.0], BlendMode::Normal, 100.0);
-    add_solid(&mut p, cid, [1.0, 1.0, 1.0], BlendMode::Normal, 1.0);
+    add_solid(&mut p, cid, [0.0, 0.0, 0.0], BlendMode::Normal, 1.0);
+    add_solid(&mut p, cid, [1.0, 1.0, 1.0], BlendMode::Normal, 0.01);
     let v = px(&p, cid)[0] * 255.0;
     assert!((v - v.round()).abs() < 1e-4 && (v - 2.55).abs() < 1.0, "{v}");
 }
@@ -81,8 +81,8 @@ fn linear_blending_of_red_over_green() {
     let run = |linear: bool| {
         let (mut p, cid, _) = setup(BitDepth::Bpc32);
         p.settings.blend_linear = linear;
-        add_solid(&mut p, cid, [0.0, 1.0, 0.0], BlendMode::Normal, 100.0);
-        add_solid(&mut p, cid, [1.0, 0.0, 0.0], BlendMode::Normal, 50.0);
+        add_solid(&mut p, cid, [0.0, 1.0, 0.0], BlendMode::Normal, 1.0);
+        add_solid(&mut p, cid, [1.0, 0.0, 0.0], BlendMode::Normal, 0.5);
         px(&p, cid)
     };
     let g = run(false);
@@ -94,7 +94,7 @@ fn linear_blending_of_red_over_green() {
     // Unblended (opaque) layers are unchanged by linear blending.
     let (mut p, cid, _) = setup(BitDepth::Bpc32);
     p.settings.blend_linear = true;
-    add_solid(&mut p, cid, [0.25, 0.5, 0.75], BlendMode::Normal, 100.0);
+    add_solid(&mut p, cid, [0.25, 0.5, 0.75], BlendMode::Normal, 1.0);
     let o = px(&p, cid);
     assert!((o[0] - 0.25).abs() < 1e-5 && (o[1] - 0.5).abs() < 1e-5 && (o[2] - 0.75).abs() < 1e-5, "{o:?}");
 }
@@ -104,8 +104,8 @@ fn linearized_working_space_blends_linear_and_round_trips_colours() {
     let (mut p, cid, _) = setup(BitDepth::Bpc32);
     p.settings.working_space = Some(ColorSpace::Srgb);
     p.settings.linearize = true;
-    add_solid(&mut p, cid, [0.0, 1.0, 0.0], BlendMode::Normal, 100.0);
-    add_solid(&mut p, cid, [1.0, 0.0, 0.0], BlendMode::Normal, 50.0);
+    add_solid(&mut p, cid, [0.0, 1.0, 0.0], BlendMode::Normal, 1.0);
+    add_solid(&mut p, cid, [1.0, 0.0, 0.0], BlendMode::Normal, 0.5);
     let l = px(&p, cid);
     let e = kition_motion_color::linear_to_srgb(0.5);
     assert!((l[0] - e).abs() < 1e-4 && (l[1] - e).abs() < 1e-4, "{l:?}");
@@ -113,14 +113,14 @@ fn linearized_working_space_blends_linear_and_round_trips_colours() {
     let (mut p, cid, _) = setup(BitDepth::Bpc32);
     p.settings.working_space = Some(ColorSpace::Srgb);
     p.settings.linearize = true;
-    add_solid(&mut p, cid, [0.2, 0.5, 0.9], BlendMode::Normal, 100.0);
+    add_solid(&mut p, cid, [0.2, 0.5, 0.9], BlendMode::Normal, 1.0);
     let o = px(&p, cid);
     assert!((o[0] - 0.2).abs() < 1e-4 && (o[1] - 0.5).abs() < 1e-4 && (o[2] - 0.9).abs() < 1e-4, "{o:?}");
     // Linearize needs a working space (as is usual: it is disabled without one).
     let (mut p, cid, _) = setup(BitDepth::Bpc32);
     p.settings.linearize = true;
-    add_solid(&mut p, cid, [0.0, 1.0, 0.0], BlendMode::Normal, 100.0);
-    add_solid(&mut p, cid, [1.0, 0.0, 0.0], BlendMode::Normal, 50.0);
+    add_solid(&mut p, cid, [0.0, 1.0, 0.0], BlendMode::Normal, 1.0);
+    add_solid(&mut p, cid, [1.0, 0.0, 0.0], BlendMode::Normal, 0.5);
     assert!((px(&p, cid)[0] - 0.5).abs() < 1e-5);
 }
 
@@ -130,7 +130,7 @@ fn wide_working_space_colours_leave_the_display_gamut() {
     // over-range/negative values; 8 bpc clamps them.
     let (mut p, cid, _) = setup(BitDepth::Bpc32);
     p.settings.working_space = Some(ColorSpace::Rec2020);
-    add_solid(&mut p, cid, [1.0, 0.0, 0.0], BlendMode::Normal, 100.0);
+    add_solid(&mut p, cid, [1.0, 0.0, 0.0], BlendMode::Normal, 1.0);
     let o = px(&p, cid);
     assert!(o[0] > 1.0 && o[1] < 0.0 && o[2] < 0.0, "{o:?}");
     p.settings.bit_depth = BitDepth::Bpc8;
@@ -139,7 +139,7 @@ fn wide_working_space_colours_leave_the_display_gamut() {
     // sRGB working space: no conversion at all.
     let (mut p, cid, _) = setup(BitDepth::Bpc32);
     p.settings.working_space = Some(ColorSpace::Srgb);
-    add_solid(&mut p, cid, [0.3, 0.6, 0.9], BlendMode::Normal, 100.0);
+    add_solid(&mut p, cid, [0.3, 0.6, 0.9], BlendMode::Normal, 1.0);
     let o = px(&p, cid);
     assert!((o[0] - 0.3).abs() < 1e-6 && (o[2] - 0.9).abs() < 1e-6);
 }
@@ -229,7 +229,7 @@ fn preserve_rgb_footage_is_not_converted() {
 #[test]
 fn layer_cache_is_keyed_by_colour_settings() {
     let (mut p, cid, _) = setup(BitDepth::Bpc8);
-    add_solid(&mut p, cid, [0.3, 0.3, 0.3], BlendMode::Normal, 100.0);
+    add_solid(&mut p, cid, [0.3, 0.3, 0.3], BlendMode::Normal, 1.0);
     let cache = LayerCache::default();
     let frame = |p: &Project| {
         let mut r = Renderer::new(p, &crate::NoFootage, RenderOpts::default());
@@ -282,8 +282,8 @@ fn working_gamma_24_encodes_linear_footage_with_a_power_curve() {
         let (mut p, cid, _) = setup(BitDepth::Bpc32);
         p.settings.working_gamma = gamma;
         p.settings.blend_linear = true;
-        add_solid(&mut p, cid, [0.0, 0.0, 0.0], BlendMode::Normal, 100.0);
-        add_solid(&mut p, cid, [1.0, 1.0, 1.0], BlendMode::Normal, 50.0);
+        add_solid(&mut p, cid, [0.0, 0.0, 0.0], BlendMode::Normal, 1.0);
+        add_solid(&mut p, cid, [1.0, 1.0, 1.0], BlendMode::Normal, 0.5);
         px(&p, cid)[0]
     };
     assert!((blend(2.4) - 0.5f32.powf(1.0 / 2.4)).abs() < 2e-3, "{}", blend(2.4));

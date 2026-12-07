@@ -31,7 +31,7 @@ fn project() -> MotionDocument {
     doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
     doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap()["layer"].clone();
-    for (time, value) in [(1.0, 0.0), (1.5, 100.0)] {
+    for (time, value) in [(1.0, 0.0), (1.5, 1.0)] {
         doc.execute(
             "prop.addKey",
             json!({ "layer": blue, "path": "transform/opacity", "time": {"seconds": time}, "value": value, "timeBase": "comp" }),
@@ -183,7 +183,7 @@ fn a_key_at_a_time_leaves_the_current_time_alone() {
     kit.context_restore(&id, &saved).unwrap();
     assert_eq!(seen(&mut kit, &id), before);
     let ran =
-        motion_run(&mut kit, &id, &[(json!({ "time": 2.0 }), "prop.addKey", json!({ "layer": red, "path": "transform/opacity", "value": 40 }))]);
+        motion_run(&mut kit, &id, &[(json!({ "time": 2.0 }), "prop.addKey", json!({ "layer": red, "path": "transform/opacity", "value": 0.4 }))]);
     assert!(ran.is_ok(), "{ran:?}");
     assert_eq!(seen(&mut kit, &id), before, "the current time and the selection are the person's");
     let after = kit.describe(&id).unwrap().state;

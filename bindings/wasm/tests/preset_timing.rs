@@ -43,7 +43,7 @@ fn apply_ease_snaps_its_range() {
     let mut doc = MotionDocument::create("ease.kmotion", 1280, 720).unwrap();
     let solid = run(&mut doc, "layer.newSolid", json!({ "name": "Badge", "color": {"rgb": "#ff3366"} }))["layer"].clone();
     run(&mut doc, "prop.addKey", json!({ "layer": solid, "path": "transform/opacity", "time": { "seconds": 0.333 }, "value": 0 }));
-    run(&mut doc, "prop.addKey", json!({ "layer": solid, "path": "transform/opacity", "time": { "seconds": 1.666 }, "value": 100 }));
+    run(&mut doc, "prop.addKey", json!({ "layer": solid, "path": "transform/opacity", "time": { "seconds": 1.666 }, "value": 1 }));
     let eased = run(
         &mut doc,
         "keyframe.applyEase",

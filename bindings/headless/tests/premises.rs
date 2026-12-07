@@ -17,20 +17,20 @@ const LAYERS: usize = 8;
 const ROTATION: &str = "transform/rotation";
 
 /// Steps giving layer `layer` an opacity key at 1, 2, 3 and 4 s (layer time; the solids start at
-/// 0), valued 10, 20, 30, 40.
+/// 0), valued 0.1, 0.2, 0.3, 0.4.
 fn keys(layer: u64) -> Value {
     Value::Array(
         [1.0, 2.0, 3.0, 4.0]
             .iter()
-            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": t}, "value": t * 10.0 } }))
+            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer, "path": OPACITY, "time": {"seconds": t}, "value": t / 10.0 } }))
             .collect(),
     )
 }
 
-/// The agent's write: opacity 77 at comp time 2 s (`at.time`), where its inspect showed the second
+/// The agent's write: opacity 0.77 at comp time 2 s (`at.time`), where its inspect showed the second
 /// key, on `layer`.
 fn key_at_2(layer: impl Into<Value>) -> Value {
-    json!({ "command": "prop.addKey", "params": { "layer": layer.into(), "path": OPACITY, "value": 77 }, "at": { "time": 2.0 } })
+    json!({ "command": "prop.addKey", "params": { "layer": layer.into(), "path": OPACITY, "value": 0.77 }, "at": { "time": 2.0 } })
 }
 
 /// The value of `layer`'s opacity key at comp time `t` on disk.
@@ -39,12 +39,12 @@ fn key_at(file: &std::path::Path, layer: u64, t: f64) -> Option<f64> {
 }
 
 /// The colleague changes the key set of the property the agent keys at 2 s (by id, `at.time`, with
-/// `basis`), the key at 2 s being 20 when the agent looked. The kit names the key by its time
+/// `basis`), the key at 2 s being 0.2 when the agent looked. The kit names the key by its time
 /// (`transform/opacity.keys[time=…]`, kition-sdk's selectors), followed across saves:
-/// - its value set to 25, then, in a second save, a key added at 1.5 s (the key at 2 s moves from
+/// - its value set to 0.25, then, in a second save, a key added at 1.5 s (the key at 2 s moves from
 ///   index 1 to 2): refused as `changed`;
-/// - its value set to 25: refused as `changed`;
-/// - a key added at 1.5 s or at 3.5 s (the key at 2 s still 20): applied, the key at 2 s now 77.
+/// - its value set to 0.25: refused as `changed`;
+/// - a key added at 1.5 s or at 3.5 s (the key at 2 s still 0.2): applied, the key at 2 s now 0.77.
 ///   (Before: refused, the kit holding the whole property for want of this form.)
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_at_a_time_is_held_by_its_time() {
@@ -54,8 +54,8 @@ async fn a_key_at_a_time_is_held_by_its_time() {
         let mine = layer_ids(&info)[2];
         f.ok("run", json!({ "steps": keys(mine) })).await;
         let (_, _, basis) = f.inspect().await;
-        let value = ("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 2.0}, "value": 25 }));
-        let before = ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 15 }));
+        let value = ("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 2.0}, "value": 0.25 }));
+        let before = ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 0.15 }));
         match change {
             "its value, then a key before" => {
                 f.colleague(&[value]);
@@ -69,7 +69,7 @@ async fn a_key_at_a_time_is_held_by_its_time() {
                 f.colleague(&[before]);
             }
             _ => {
-                f.colleague(&[("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 3.5}, "value": 35 }))]);
+                f.colleague(&[("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 3.5}, "value": 0.35 }))]);
             }
         }
         let answer = f.call("run", json!({ "basis": basis, "steps": [key_at_2(mine)] })).await;
@@ -79,10 +79,10 @@ async fn a_key_at_a_time_is_held_by_its_time() {
                 Err(refused) => refused,
             };
             assert_conflict(&refused, &mine.to_string(), "changed");
-            assert_eq!(key_at(&f.file(), mine, 2.0), Some(25.0), "{change}: the colleague's value kept");
+            assert_eq!(key_at(&f.file(), mine, 2.0), Some(0.25), "{change}: the colleague's value kept");
         } else {
             answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-            assert_eq!(key_at(&f.file(), mine, 2.0), Some(77.0), "{change}");
+            assert_eq!(key_at(&f.file(), mine, 2.0), Some(0.77), "{change}");
         }
         f.shutdown().await;
     }
@@ -115,17 +115,17 @@ async fn a_property_with_no_keys_needs_that_property_alone() {
         let mine = layer_ids(&info)[2];
         f.colleague(&[match change {
             "rotation" => ("prop.set", json!({ "layer": mine, "path": ROTATION, "value": 45 })),
-            _ => opacity(mine, 30.0),
+            _ => opacity(mine, 0.3),
         }]);
-        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
         match change {
             "rotation" => {
                 answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-                assert_eq!(opacity_on_disk(&f.file(), mine), 50.0);
+                assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
             }
             _ => {
                 assert_conflict(&answer.expect_err(change), &mine.to_string(), "changed");
-                assert_eq!(opacity_on_disk(&f.file(), mine), 30.0);
+                assert_eq!(opacity_on_disk(&f.file(), mine), 0.3);
             }
         }
         f.shutdown().await;
@@ -141,7 +141,7 @@ async fn a_property_set_on_the_selected_layers_too_keeps_every_field() {
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
     f.colleague(&[("prop.set", json!({ "layer": mine, "path": ROTATION, "value": 45 }))]);
-    let step = json!({ "command": "prop.set", "params": { "layer": mine, "path": OPACITY, "value": 50, "selected": true } });
+    let step = json!({ "command": "prop.set", "params": { "layer": mine, "path": OPACITY, "value": 0.5, "selected": true } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
     assert_conflict(&refused, &mine.to_string(), "changed");
     f.shutdown().await;
@@ -156,7 +156,7 @@ async fn a_rename_needs_the_name_alone() {
         let (info, _, basis) = f.inspect().await;
         let mine = layer_ids(&info)[2];
         f.colleague(&[match change {
-            "opacity" => opacity(mine, 30.0),
+            "opacity" => opacity(mine, 0.3),
             _ => ("layer.rename", json!({ "layer": mine, "name": "Theirs" })),
         }]);
         let answer =
@@ -191,16 +191,16 @@ async fn a_layer_named_by_its_name_needs_its_name() {
             _ => vec![("prop.set", json!({ "layer": mine, "path": ROTATION, "value": 45 }))],
         };
         f.colleague(&theirs);
-        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity("L5", 50.0)] })).await;
+        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity("L5", 0.5)] })).await;
         match change {
             "name moved" => {
                 let refused = answer.expect_err(change);
                 assert_eq!(refused["error"]["code"], "conflict", "{refused}");
-                assert_eq!(opacity_on_disk(&f.file(), other), 100.0, "the other layer untouched");
+                assert_eq!(opacity_on_disk(&f.file(), other), 1.0, "the other layer untouched");
             }
             _ => {
                 answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-                assert_eq!(opacity_on_disk(&f.file(), mine), 50.0);
+                assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
             }
         }
         f.shutdown().await;
@@ -232,19 +232,19 @@ async fn a_number_that_is_no_layer_id_is_a_stack_position() {
         let seen = layers[usize::try_from(position).unwrap() - 1];
         f.colleague(&[match change {
             "insert above" => ("layer.newSolid", json!({ "name": "Inserted", "color": {"rgb": "#ffffff"} })),
-            _ => opacity(layers[(usize::try_from(position).unwrap() + 2) % LAYERS], 30.0),
+            _ => opacity(layers[(usize::try_from(position).unwrap() + 2) % LAYERS], 0.3),
         }]);
-        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(position, 50.0)] })).await;
+        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(position, 0.5)] })).await;
         match change {
             "insert above" => {
                 let refused = answer.expect_err(change);
                 assert_eq!(refused["error"]["code"], "conflict", "{refused}");
                 assert!(refused["conflicts"].as_array().unwrap().iter().all(|c| c["reason"] == "relocated"), "{refused}");
-                assert_eq!(opacity_on_disk(&f.file(), seen), 100.0);
+                assert_eq!(opacity_on_disk(&f.file(), seen), 1.0);
             }
             _ => {
                 answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-                assert_eq!(opacity_on_disk(&f.file(), seen), 50.0);
+                assert_eq!(opacity_on_disk(&f.file(), seen), 0.5);
             }
         }
         f.shutdown().await;
@@ -270,18 +270,18 @@ async fn a_number_that_is_the_comps_item_id_is_a_stack_position() {
         let seen = layers[usize::try_from(position).unwrap() - 1];
         f.colleague(&[match change {
             "insert above" => ("layer.newSolid", json!({ "name": "Inserted", "color": {"rgb": "#ffffff"} })),
-            _ => opacity(*layers.iter().find(|layer| **layer != seen).unwrap(), 30.0),
+            _ => opacity(*layers.iter().find(|layer| **layer != seen).unwrap(), 0.3),
         }]);
-        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(position, 50.0)] })).await;
+        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(position, 0.5)] })).await;
         match change {
             "insert above" => {
                 let refused = answer.expect_err(change);
                 assert!(refused["conflicts"].as_array().unwrap().iter().all(|c| c["reason"] == "relocated"), "{refused}");
-                assert_eq!(opacity_on_disk(&f.file(), seen), 100.0);
+                assert_eq!(opacity_on_disk(&f.file(), seen), 1.0);
             }
             _ => {
                 answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-                assert_eq!(opacity_on_disk(&f.file(), seen), 50.0);
+                assert_eq!(opacity_on_disk(&f.file(), seen), 0.5);
             }
         }
         f.shutdown().await;

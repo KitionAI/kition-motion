@@ -790,7 +790,7 @@
           }
         }
       },
-      "description": "A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, percent for a percent (opacity 0 to 100, scale 100 for 100%), pixels for pixels and points; a slider's own range otherwise."
+      "description": "A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, a fraction for a ratio (opacity 0 to 1, scale 1 for 100 %), percent for a percent, pixels for pixels and points; a slider's own range otherwise."
     },
     "ParamUi": {
       "tag": "kind",
@@ -805,7 +805,18 @@
             "decimals": { "kind": "integer", "minimum": 0, "description": "The decimals shown." }
           }
         },
-        "percent": { "description": "Percent." },
+        "percent": { "description": "Percent: the value is the percent itself (100 = 100 %)." },
+        "ratio": { "description": "A ratio, 1 = 100 % (Scale): stored and answered as a fraction, shown in percent." },
+        "ratioSlider": {
+          "members": {
+            "min": { "kind": "number", "description": "The lowest valid value, as a fraction." },
+            "max": { "kind": "number", "description": "The highest valid value, as a fraction." },
+            "sliderMin": { "kind": "number", "description": "The slider's left end, as a fraction." },
+            "sliderMax": { "kind": "number", "description": "The slider's right end, as a fraction." },
+            "decimals": { "kind": "integer", "minimum": 0, "description": "The decimals shown in percent." }
+          },
+          "description": "A ratio with a valid range and a slider (Opacity 0 to 1): stored and answered as a fraction, shown in percent."
+        },
         "angle": { "description": "Degrees." },
         "pixels": { "description": "Pixels." },
         "point": { "description": "A point in pixels." },

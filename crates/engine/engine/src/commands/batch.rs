@@ -133,7 +133,7 @@ mod tests {
                 "engine.batch",
                 json!({"label": "Build", "steps": [
                     {"command": "layer.newSolid", "params": {"name": "Box", "color": {"rgb": "#ff0000"}}},
-                    {"command": "prop.set", "params": {"layer": "$1.layer", "path": "transform/opacity", "value": 40}},
+                    {"command": "prop.set", "params": {"layer": "$1.layer", "path": "transform/opacity", "value": 0.4}},
                     {"command": "layer.rename", "params": {"layer": "$1.layer", "name": "Red Box"}},
                 ]}),
             )
@@ -143,7 +143,7 @@ mod tests {
         let comp = s.active_comp().unwrap();
         let l = comp.layer(kition_motion_project::LayerId(lid)).unwrap();
         assert_eq!(l.name, "Red Box");
-        assert_eq!(l.props.prop("transform/opacity").unwrap().value.as_f64(), 40.0);
+        assert_eq!(l.props.prop("transform/opacity").unwrap().value.as_f64(), 0.4);
         assert_eq!(s.history.undo.len(), undo_before + 1, "one undo step");
         assert_eq!(s.history.undo.last().unwrap().0, "Build");
         assert!(s.undo());

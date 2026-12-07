@@ -58,7 +58,7 @@ fn a_call_with_the_keys_is_not_refused() {
     let text = doc.execute("layer.newText", json!({ "text": "Hi" })).unwrap();
     let layer = text["layer"].clone();
     doc.execute("layer.setText", json!({ "layer": layer, "hScale": 1.2, "vScale": 0.9, "tsume": 0.5 })).unwrap();
-    doc.execute("shape.toolOptions", json!({ "fillOpacity": 50 })).unwrap();
+    doc.execute("shape.toolOptions", json!({ "fillOpacity": 0.5 })).unwrap();
     let rgb = doc
         .execute("view.customRgb", json!({ "red": [0.64, 0.33], "green": [0.30, 0.60], "blue": [0.15, 0.06], "white": [0.3127, 0.3290] }))
         .unwrap();

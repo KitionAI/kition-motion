@@ -216,14 +216,14 @@ try {
   // the proportions; the top left corner stays.
   await drag([1000, 300], [1150, 300], { held: [primary] })
   const free = await value(rect.id, 'transform/scale')
-  step('a corner handle scales each axis freely', near(free[0], 150, 2) && near(free[1], 100, 1), JSON.stringify(free))
+  step('a corner handle scales each axis freely', near(free[0], 1.5, 0.02) && near(free[1], 1, 0.01), JSON.stringify(free))
   await undo()
-  await until(async () => nearAll(await value(rect.id, 'transform/scale'), [100, 100]))
+  await until(async () => nearAll(await value(rect.id, 'transform/scale'), [1, 1], 1e-5))
   await drag([1000, 300], [1150, 330], { held: [primary, 'Shift'] })
   const scaled = await value(rect.id, 'transform/scale')
-  step('Shift keeps a corner handle proportional', near(scaled[0], scaled[1], 0.5) && scaled[0] > 120 && scaled[0] < 148, JSON.stringify(scaled))
+  step('Shift keeps a corner handle proportional', near(scaled[0], scaled[1], 0.005) && scaled[0] > 1.2 && scaled[0] < 1.48, JSON.stringify(scaled))
   const corner = await value(rect.id, 'transform/position')
-  const factor = scaled[0] / 100
+  const factor = scaled[0]
   step('the opposite corner stays where it was', nearAll([corner[0] - factor * 150, corner[1] - factor * 100], [700, 100], 2), JSON.stringify(corner))
   if (shots) {
     // From the scaled box's bottom right corner as it is now: a press anywhere else would start a
@@ -233,14 +233,14 @@ try {
     await undo()
   }
   await undo()
-  await until(async () => nearAll(await value(rect.id, 'transform/scale'), [100, 100]))
-  step('one undo puts the scale back', nearAll(await value(rect.id, 'transform/scale'), [100, 100]) && nearAll(await value(rect.id, 'transform/position'), home))
+  await until(async () => nearAll(await value(rect.id, 'transform/scale'), [1, 1], 1e-5))
+  step('one undo puts the scale back', nearAll(await value(rect.id, 'transform/scale'), [1, 1], 1e-5) && nearAll(await value(rect.id, 'transform/position'), home))
   await drag([1000, 200], [1060, 200], { held: [primary] })
-  await until(async () => !nearAll(await value(rect.id, 'transform/scale'), [100, 100]))
+  await until(async () => !nearAll(await value(rect.id, 'transform/scale'), [1, 1], 1e-5))
   const wide = await value(rect.id, 'transform/scale')
-  step('a side handle scales one axis', near(wide[0], 120, 1.5) && near(wide[1], 100), JSON.stringify(wide))
+  step('a side handle scales one axis', near(wide[0], 1.2, 0.015) && near(wide[1], 1, 1e-5), JSON.stringify(wide))
   await undo()
-  await until(async () => nearAll(await value(rect.id, 'transform/scale'), [100, 100]))
+  await until(async () => nearAll(await value(rect.id, 'transform/scale'), [1, 1], 1e-5))
 
   // 6. Rotating: just outside a corner, about the anchor point; Shift snaps to 15°.
   await drag([1012, 88], [862, 362], { held: ['Shift'] })

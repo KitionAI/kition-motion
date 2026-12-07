@@ -44,7 +44,7 @@ async fn deleting_a_layer_holds_its_children_and_mattes_but_not_unrelated_layers
         assert_eq!(moved.expect_err("the orphan's position is assigned")["error"]["code"], "conflict", "{command}");
         let matte = stale(command, |f, ids| drop(f.colleague(&[("layer.setTrackMatte", json!({"layer":ids[2],"matte":ids[0]}))])), &[]).await;
         assert_eq!(matte.expect_err("a new matte on the deleted layer would be dropped unseen")["error"]["code"], "conflict", "{command}");
-        let unrelated = stale(command, |f, ids| drop(f.colleague(&[opacity(ids[2], 23.0)])), &[]).await;
+        let unrelated = stale(command, |f, ids| drop(f.colleague(&[opacity(ids[2], 0.23)])), &[]).await;
         assert!(unrelated.is_ok(), "{command}: {unrelated:?}");
     }
 }

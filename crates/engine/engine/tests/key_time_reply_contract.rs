@@ -61,11 +61,12 @@ fn ticks(actual: &Value, expected: f64) {
 #[test]
 fn legacy_outside_add_key_keeps_its_numeric_count_and_undo() {
     let (mut s, layer) = setup(false);
-    let positive = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 4.8}, "value": 20})).unwrap();
+    let positive = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 4.8}, "value": 0.2})).unwrap();
     assert_eq!(positive.as_u64(), Some(1), "ordinary in-range numeric reply positive");
     let before = project(&s);
     let history_before = s.history.undo.len();
-    let reply = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 60})).unwrap();
+    let reply =
+        s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.6})).unwrap();
     outside_key(&s, layer, "transform/opacity", LAYER_TIME, COMP_TIME);
     let after = project(&s);
     undo_redo(&mut s, &before, &after, history_before);
@@ -76,23 +77,23 @@ fn legacy_outside_add_key_keeps_its_numeric_count_and_undo() {
 #[test]
 fn legacy_outside_scalar_set_keeps_its_value_and_undo() {
     let (mut s, layer) = setup(false);
-    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 4.8}, "value": 20})).unwrap();
-    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 60})).unwrap();
+    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 4.8}, "value": 0.2})).unwrap();
+    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.6})).unwrap();
     let before = project(&s);
     let history_before = s.history.undo.len();
-    let reply = s.execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 40})).unwrap();
+    let reply = s.execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.4})).unwrap();
     outside_key(&s, layer, "transform/opacity", LAYER_TIME, COMP_TIME);
-    seconds(&read(&mut s, layer, "transform/opacity", COMP_TIME)["value"], 40.0);
+    seconds(&read(&mut s, layer, "transform/opacity", COMP_TIME)["value"], 0.4);
     let after = project(&s);
     undo_redo(&mut s, &before, &after, history_before);
     eprintln!("LEGACY_REPLY scalar set outside: {reply}");
-    assert_eq!(reply.as_f64(), Some(40.0), "omitted timeBase must preserve the scalar set value outside the active range");
+    assert_eq!(reply.as_f64(), Some(0.4), "omitted timeBase must preserve the scalar set value outside the active range");
 }
 
 #[test]
 fn legacy_outside_selection_keeps_its_numeric_count_without_an_edit() {
     let (mut s, layer) = setup(false);
-    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 60})).unwrap();
+    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.6})).unwrap();
     outside_key(&s, layer, "transform/opacity", LAYER_TIME, COMP_TIME);
     let before = project(&s);
     let history_before = s.history.undo.len();
@@ -155,7 +156,7 @@ fn legacy_outside_count_remains_usable_by_the_documented_batch_reference() {
     let outcome = s.execute(
         "engine.batch",
         json!({"label": "Use key count", "steps": [
-            {"command": "prop.addKey", "params": {"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 60}},
+            {"command": "prop.addKey", "params": {"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.6}},
             {"command": "prop.set", "params": {"layer": layer, "path": "transform/rotation", "value": "$1"}}
         ]}),
     );
@@ -177,7 +178,7 @@ fn explicit_time_bases_keep_timing_and_existing_object_warnings() {
     let outside = s
         .execute(
             "prop.addKey",
-            json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "timeBase": "layer", "value": 60}),
+            json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "timeBase": "layer", "value": 0.6}),
         )
         .unwrap();
     assert_eq!(outside["count"].as_u64(), Some(1));
@@ -185,7 +186,7 @@ fn explicit_time_bases_keep_timing_and_existing_object_warnings() {
     ticks(&outside["compTime"], COMP_TIME);
     assert!(outside["warning"].as_str().unwrap().contains("outside"));
     let inside = s
-        .execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "timeBase": "comp", "value": 20}))
+        .execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "timeBase": "comp", "value": 0.2}))
         .unwrap();
     ticks(&inside["layerTime"], 4.8);
     ticks(&inside["compTime"], 15.3);
@@ -201,9 +202,9 @@ fn explicit_time_bases_keep_timing_and_existing_object_warnings() {
     ticks(&selected["keys"][0]["compTime"], COMP_TIME);
     assert!(selected["warning"].as_str().unwrap().contains("outside"));
     let changed = s
-        .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": COMP_TIME}, "timeBase": "comp", "value": 40}))
+        .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": COMP_TIME}, "timeBase": "comp", "value": 0.4}))
         .unwrap();
-    seconds(&changed["value"], 40.0);
+    seconds(&changed["value"], 0.4);
     ticks(&changed["compTime"], COMP_TIME);
     assert!(changed["warning"].as_str().unwrap().contains("outside"));
     let info = read(&mut s, layer, "transform/opacity", COMP_TIME);

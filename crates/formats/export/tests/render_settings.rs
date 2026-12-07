@@ -189,7 +189,7 @@ fn alpha_only_and_premultiplied() {
         let g = p.add_item("Green", Label::Green, None, ItemKind::Solid(Solid { color: [0.0, 1.0, 0.0], width: 32, height: 48, pixel_aspect: 1.0 }));
         let mut l = build::layer(p, comp, "Green", LayerSource::Solid { item: g }, (32, 48), None);
         l.props.prop_mut("transform/position").unwrap().value = Value::Vec3([48.0, 24.0, 0.0]);
-        l.props.prop_mut("transform/opacity").unwrap().value = Value::Scalar(50.0);
+        l.props.prop_mut("transform/opacity").unwrap().value = Value::Scalar(0.5);
         comp.layers.insert(0, l);
     });
     let s = custom(0.0, 0.04);

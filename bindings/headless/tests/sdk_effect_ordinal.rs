@@ -17,7 +17,7 @@ async fn effect_ordinal_refuses_an_earlier_deletion_and_preserves_unrelated_edit
     for earlier in [true, false] {
         let fixture = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = fixture.inspect().await;
-        fixture.colleague(&[if earlier { ("effect.remove", json!({"layer":layers[0],"effect":effects[0]})) } else { opacity(layers[1], 23.0) }]);
+        fixture.colleague(&[if earlier { ("effect.remove", json!({"layer":layers[0],"effect":effects[0]})) } else { opacity(layers[1], 0.23) }]);
         let saved = std::fs::read(fixture.file()).unwrap();
         let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":"effect.remove","params":{"layer":layers[0],"effect":2}}]})).await;
         if earlier {
@@ -26,7 +26,7 @@ async fn effect_ordinal_refuses_an_earlier_deletion_and_preserves_unrelated_edit
             assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
         } else {
             assert!(answer.is_ok(), "{answer:?}");
-            assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 23.0);
+            assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 0.23);
         }
         fixture.shutdown().await;
     }

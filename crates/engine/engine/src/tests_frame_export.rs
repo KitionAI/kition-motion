@@ -20,7 +20,7 @@ fn frame() -> Session {
         .as_u64()
         .unwrap();
     s.execute("layer.setBlendMode", json!({"layers": [blue], "mode": "multiply"})).unwrap();
-    s.execute("prop.set", json!({"layer": blue, "path": "transform/opacity", "value": 50})).unwrap();
+    s.execute("prop.set", json!({"layer": blue, "path": "transform/opacity", "value": 0.5})).unwrap();
     s
 }
 

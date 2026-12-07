@@ -12,7 +12,7 @@ async fn precompose_holds_copied_settings_and_source_label_but_preserves_other_o
         fixture.colleague(&[match change {
             "background" => ("comp.settings", json!({"comp":comp,"background": {"rgb":"#ff0000"}})),
             "label" => ("project.setLabel", json!({"ids":[source],"label":"yellow"})),
-            _ => opacity(layers[1], 23.0),
+            _ => opacity(layers[1], 0.23),
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
         let answer = fixture
@@ -26,7 +26,7 @@ async fn precompose_holds_copied_settings_and_source_label_but_preserves_other_o
             assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
         } else {
             assert!(answer.is_ok(), "{answer:?}");
-            assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 23.0);
+            assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 0.23);
         }
         fixture.shutdown().await;
     }

@@ -2289,7 +2289,7 @@ mod tests {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         let layer = doc.inspect().unwrap()["info"]["layers"][0]["id"].clone();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0.0 })).unwrap();
-        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1.0 }, "value": 100.0 })).unwrap();
+        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1.0 }, "value": 1.0 })).unwrap();
         doc.execute("layer.select", json!({ "layers": [layer] })).unwrap();
         let row = doc.inspect().unwrap()["info"]["layers"][0].clone();
         assert_eq!(row["selected"], true);
@@ -2298,7 +2298,7 @@ mod tests {
         let transform = doc.inspect().unwrap()["info"]["transform"].clone();
         let opacity = transform["properties"].as_array().unwrap().iter().find(|prop| prop["path"] == "transform/opacity").unwrap().clone();
         assert_eq!(opacity["animated"], true);
-        assert!((opacity["value"].as_f64().unwrap() - 50.0).abs() < 1.0, "halfway: {opacity}");
+        assert!((opacity["value"].as_f64().unwrap() - 0.5).abs() < 0.01, "halfway: {opacity}");
         doc.execute("time.set", json!({ "time": 0 })).unwrap();
         let faded = doc.render(0.0, 0.0, 1.0, 64, 36).unwrap();
         assert_eq!(&faded[..4], &[0, 0, 0, 255], "fully transparent at 0 s, over the black background");

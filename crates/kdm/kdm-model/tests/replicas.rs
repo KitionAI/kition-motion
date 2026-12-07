@@ -21,11 +21,11 @@ fn edits_of_different_layers_are_both_kept() {
 
     let mut after_a = a.model().project.clone();
     layer_mut(&mut after_a, d.main, d.red).name = "Crimson".into();
-    set_key(&mut after_a, d.main, d.red, "transform/opacity", 3.0, Value::Scalar(10.0));
+    set_key(&mut after_a, d.main, d.red, "transform/opacity", 3.0, Value::Scalar(0.1));
     record(&mut a, &person("a"), &after_a);
 
     let mut after_b = b.model().project.clone();
-    layer_mut(&mut after_b, d.main, d.blue).props.prop_mut("transform/scale").unwrap().value = Value::Vec3([50.0, 50.0, 100.0]);
+    layer_mut(&mut after_b, d.main, d.blue).props.prop_mut("transform/scale").unwrap().value = Value::Vec3([0.5, 0.5, 1.0]);
     layer_mut(&mut after_b, d.main, d.blue).out_point = common::seconds(2.0);
     record(&mut b, &person("b"), &after_b);
 
@@ -33,7 +33,7 @@ fn edits_of_different_layers_are_both_kept() {
     let p = &a.model().project;
     assert_eq!(layer(p, d.main, d.red).name, "Crimson");
     assert_eq!(keys(p, d.main, d.red, "transform/opacity").len(), 3);
-    assert_eq!(layer(p, d.main, d.blue).props.prop("transform/scale").unwrap().value, Value::Vec3([50.0, 50.0, 100.0]));
+    assert_eq!(layer(p, d.main, d.blue).props.prop("transform/scale").unwrap().value, Value::Vec3([0.5, 0.5, 1.0]));
     assert_eq!(layer(p, d.main, d.blue).out_point, common::seconds(2.0));
 }
 
@@ -44,7 +44,7 @@ fn a_keyframe_added_and_a_keyframe_moved_on_another_property_are_both_kept() {
     let (mut b, base) = draft(&a, 2);
 
     let mut after_a = a.model().project.clone();
-    set_key(&mut after_a, d.main, d.red, "transform/opacity", 0.5, Value::Scalar(25.0));
+    set_key(&mut after_a, d.main, d.red, "transform/opacity", 0.5, Value::Scalar(0.25));
     record(&mut a, &person("a"), &after_a);
 
     let mut after_b = b.model().project.clone();
@@ -65,14 +65,14 @@ fn edits_of_two_keys_of_one_property_are_both_kept() {
     let mut a = first(&d.project);
     let (mut b, base) = draft(&a, 2);
     let mut after_a = a.model().project.clone();
-    layer_mut(&mut after_a, d.main, d.red).props.prop_mut("transform/opacity").unwrap().keys[0].value = Value::Scalar(5.0);
+    layer_mut(&mut after_a, d.main, d.red).props.prop_mut("transform/opacity").unwrap().keys[0].value = Value::Scalar(0.05);
     record(&mut a, &person("a"), &after_a);
     let mut after_b = b.model().project.clone();
-    layer_mut(&mut after_b, d.main, d.red).props.prop_mut("transform/opacity").unwrap().keys[1].value = Value::Scalar(95.0);
+    layer_mut(&mut after_b, d.main, d.red).props.prop_mut("transform/opacity").unwrap().keys[1].value = Value::Scalar(0.95);
     record(&mut b, &person("b"), &after_b);
     merge(&mut a, &b, &base);
     let values: Vec<_> = keys(&a.model().project, d.main, d.red, "transform/opacity").iter().map(|k| k.value.clone()).collect();
-    assert_eq!(values, vec![Value::Scalar(5.0), Value::Scalar(95.0)]);
+    assert_eq!(values, vec![Value::Scalar(0.05), Value::Scalar(0.95)]);
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn keys_at_one_time_on_both_sides_keep_one() {
     let d = demo();
     let mut a = first(&d.project);
     let (mut b, base) = draft(&a, 2);
-    for (session, value, name) in [(&mut a, 30.0, "a"), (&mut b, 70.0, "b")] {
+    for (session, value, name) in [(&mut a, 0.3, "a"), (&mut b, 0.7, "b")] {
         let mut after = session.model().project.clone();
         set_key(&mut after, d.main, d.red, "transform/opacity", 2.0, Value::Scalar(value));
         record(session, &person(name), &after);

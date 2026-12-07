@@ -10,12 +10,12 @@ async fn outside_reread_keeps_agent_undo_and_the_colleagues_edit() {
     let fixture = Fixture::new(2);
     let (info, _, _) = fixture.inspect().await;
     let layers = layer_ids(&info);
-    fixture.ok("run", json!({"steps":[{"command":"prop.set","params":{"layer":layers[0],"path":OPACITY,"value":37}}]})).await;
-    fixture.colleague(&[opacity(layers[1], 23.0)]);
+    fixture.ok("run", json!({"steps":[{"command":"prop.set","params":{"layer":layers[0],"path":OPACITY,"value":0.37}}]})).await;
+    fixture.colleague(&[opacity(layers[1], 0.23)]);
     let reread = fixture.ok("inspect", json!({})).await;
     fixture.ok("run", json!({"basis":revision(&reread),"steps":[{"command":"edit.undo","params":{}}]})).await;
-    assert_eq!(opacity_on_disk(&fixture.file(), layers[0]), 100.0);
-    assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 23.0);
+    assert_eq!(opacity_on_disk(&fixture.file(), layers[0]), 1.0);
+    assert_eq!(opacity_on_disk(&fixture.file(), layers[1]), 0.23);
     fixture.shutdown().await;
 }
 
@@ -41,7 +41,7 @@ fn premise_fork_changes_only_its_copy() {
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     let before = document.save(None).unwrap();
     let mut copy = document.fork_for_premises().unwrap();
-    copy.execute("prop.set", json!({"layer":layer,"path":OPACITY,"value":31})).unwrap();
+    copy.execute("prop.set", json!({"layer":layer,"path":OPACITY,"value":0.31})).unwrap();
     assert_eq!(document.save(None).unwrap(), before);
     assert_ne!(copy.save(None).unwrap(), before);
 }

@@ -26,9 +26,11 @@ async fn large_history_probe(same_server: bool, deletion: bool) {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for frame in 0..50 {
-        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": frame as f64/30.0},"value":frame})).unwrap();
+        document
+            .execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": frame as f64/30.0},"value":f64::from(frame) / 100.0}))
+            .unwrap();
     }
-    document.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":1})).unwrap();
+    document.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":0.01})).unwrap();
     let uid = document.execute("prop.get", json!({"layer":layer,"path":OPACITY})).unwrap()["uid"].clone();
     assert!(document.derived(&[], &[]).unwrap()[0].values["keyTimes"].to_string().len() > 200);
     let fixture = Fixture::from_bytes(&document.save(None).unwrap(), Default::default());
@@ -36,7 +38,7 @@ async fn large_history_probe(same_server: bool, deletion: bool) {
     let changes = if deletion {
         vec![("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 1}}]})), ("keyframe.delete", json!({}))]
     } else {
-        vec![("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":30}))]
+        vec![("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":0.3}))]
     };
     if same_server {
         let changes: Vec<_> = changes.into_iter().map(|(command, params)| json!({"command":command,"params":params})).collect();
@@ -47,7 +49,7 @@ async fn large_history_probe(same_server: bool, deletion: bool) {
     let answer = fixture
         .call(
             "run",
-            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"prop":uid,"time":{"seconds": 1},"side":"out","speed":2}}]}),
+            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"prop":uid,"time":{"seconds": 1},"side":"out","speed":0.02}}]}),
         )
         .await;
     if deletion {

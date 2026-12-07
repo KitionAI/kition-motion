@@ -32,7 +32,7 @@ fn the_agent_keys_and_sets_numbers_and_vectors() {
     let id = kit.open(OpenRequest { file: &folder.file("title.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let layer = kit.describe(&id).unwrap().state["info"]["layers"][0]["id"].clone();
     let calls = [
-        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 100 })),
+        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 1 })),
         ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": 2}, "value": 0 })),
         ("prop.set", json!({ "layer": layer, "path": "transform/position", "value": [10, 20] })),
         ("layer.setTransform", json!({ "layers": [layer], "prop": "rotation", "value": 45 })),
@@ -73,7 +73,7 @@ fn an_animated_path_keys_the_same_property_again() {
     let id = kit.open(OpenRequest { file: &folder.file("title.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let layer = kit.describe(&id).unwrap().state["info"]["layers"][0]["id"].clone();
     let calls = [
-        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 100 })),
+        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 1 })),
         ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": 2}, "value": 0 })),
         ("effect.apply", json!({ "layer": layer, "effect": "Gaussian Blur" })),
         ("effect.apply", json!({ "layer": layer, "effect": "Gaussian Blur" })),
@@ -130,7 +130,7 @@ fn the_agent_sets_checkboxes_and_one_number_speeds() {
     let calls = [
         ("prop.set", json!({ "layer": layer, "path": "materialOptions/acceptsLights", "value": false })),
         ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0 })),
-        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": 1}, "value": 100 })),
+        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": 1}, "value": 1 })),
         ("keyframe.select", json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": {"seconds": 1} }] })),
         ("keyframe.velocity", json!({ "outSpeed": 0, "inSpeed": 0 })),
     ];

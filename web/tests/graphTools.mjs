@@ -17,8 +17,8 @@ try {
   await h.open()
   // Opacity animated too: two curves in the graph.
   await h.setUp([
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 100, time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 20, time: { seconds: 2 } } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 1, time: 0 } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 0.2, time: { seconds: 2 } } },
   ])
   await kit.getByTestId(`motion-layer-${SHAPE}`).locator('.motion-row-name').click()
   await h.until(async () => (await h.layer(SHAPE))?.selected)

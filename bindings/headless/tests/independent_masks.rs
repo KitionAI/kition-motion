@@ -59,14 +59,14 @@ async fn scalar_mask_assignments_hold_their_field_and_allow_layer_opacity() {
                 theirs["mask"] = json!(mask);
                 f.colleague(&[(other_command, theirs)]);
             } else {
-                f.colleague(&[opacity(layer, 23.0)]);
+                f.colleague(&[opacity(layer, 0.23)]);
             }
             let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":mine}]})).await;
             if relevant {
                 assert_conflict(&answer.unwrap_err(), &layer.to_string(), "changed");
             } else {
                 assert!(answer.is_ok(), "{command} refused unrelated same-layer opacity: {answer:?}");
-                assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+                assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
             }
             f.shutdown().await;
         }
@@ -127,7 +127,7 @@ async fn all_masks_hold_the_assigned_fields_without_holding_layer_opacity() {
     for relevant in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[if relevant { ("layer.mask.motionBlur", json!({"layer":layer,"mask":second,"mode":"on"})) } else { opacity(layer, 23.0) }]);
+        f.colleague(&[if relevant { ("layer.mask.motionBlur", json!({"layer":layer,"mask":second,"mode":"on"})) } else { opacity(layer, 0.23) }]);
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.mask.motionBlur","params":{"layer":layer,"mode":"off"}}]})).await;
         if relevant {
             assert_conflict(&answer.unwrap_err(), &layer.to_string(), "changed");

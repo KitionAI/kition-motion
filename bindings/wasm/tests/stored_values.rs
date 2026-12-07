@@ -209,12 +209,11 @@ fn everything_file() -> Vec<u8> {
     let keys = {
         let mut plate = template.clone();
         let opacity = plate.props.prop_mut("transform/opacity").unwrap();
-        let mut eased = Keyframe::new(Tick(SECOND), PropValue::Scalar(50.0));
+        let mut eased = Keyframe::new(Tick(SECOND), PropValue::Scalar(0.5));
         (eased.in_interp, eased.out_interp) = (Interp::Bezier, Interp::Bezier);
         eased.in_ease = vec![Ease { speed: 0.0, influence: 0.5 }];
-        eased.out_ease = vec![Ease { speed: 10.0, influence: 0.25 }];
-        opacity.keys =
-            vec![Keyframe::new(Tick::ZERO, PropValue::Scalar(100.0)), eased, Keyframe::new(Tick(2 * SECOND), PropValue::Scalar(0.0)).hold()];
+        eased.out_ease = vec![Ease { speed: 0.1, influence: 0.25 }];
+        opacity.keys = vec![Keyframe::new(Tick::ZERO, PropValue::Scalar(1.0)), eased, Keyframe::new(Tick(2 * SECOND), PropValue::Scalar(0.0)).hold()];
         plate.props.prop_mut("transform/rotation").unwrap().expr = Some(Expression { text: "time * 10".into(), enabled: true });
         plate.label = Label::SeaFoam;
         plate
@@ -491,7 +490,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
             "meta": {
                 "match": "opacity",
                 "name": "Opacity",
-                "ui": { "kind": "slider", "min": 0, "max": 100, "sliderMin": 0, "sliderMax": 100, "decimals": 0 },
+                "ui": { "kind": "ratioSlider", "min": 0, "max": 1, "sliderMin": 0, "sliderMax": 1, "decimals": 0 },
                 "spatial": false,
                 "holdOnly": false,
                 "threeDOnly": false,
@@ -499,7 +498,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "shownDims": 0,
                 "staticOnly": false
             },
-            "value": { "kind": "scalar", "value": 100 }
+            "value": { "kind": "scalar", "value": 1 }
         })
     );
     let keys: Vec<Value> = opacity["keys"].as_array().unwrap().iter().map(|id| content["objects"][id.as_str().unwrap()].clone()).collect();
@@ -521,12 +520,12 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
     assert_eq!(
         keys,
         [
-            json!({ "$type": "Key", "time": 0, "value": { "kind": "scalar", "value": 100 }, "data": data("linear", "linear", json!([]), json!([])) }),
+            json!({ "$type": "Key", "time": 0, "value": { "kind": "scalar", "value": 1 }, "data": data("linear", "linear", json!([]), json!([])) }),
             json!({
                 "$type": "Key",
                 "time": SECOND,
-                "value": { "kind": "scalar", "value": 50 },
-                "data": data("bezier", "bezier", json!([{ "speed": 0, "influence": 0.5 }]), json!([{ "speed": 10, "influence": 0.25 }]))
+                "value": { "kind": "scalar", "value": 0.5 },
+                "data": data("bezier", "bezier", json!([{ "speed": 0, "influence": 0.5 }]), json!([{ "speed": 0.1, "influence": 0.25 }]))
             }),
             json!({ "$type": "Key", "time": 2 * SECOND, "value": { "kind": "scalar", "value": 0 }, "data": data("hold", "hold", json!([]), json!([])) }),
         ]

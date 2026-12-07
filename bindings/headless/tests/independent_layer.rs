@@ -39,7 +39,7 @@ async fn effect_point_defaults_hold_source_dimensions_without_layer_values() {
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
             0 => ("layer.settings", json!({"layer":layer,"width":640})),
-            1 => opacity(layer, 23.0),
+            1 => opacity(layer, 0.23),
             _ => ("prop.set", json!({"layer":layer,"path":"effects/#1/blurriness","value":13})),
         }]);
         let answer =
@@ -49,7 +49,7 @@ async fn effect_point_defaults_hold_source_dimensions_without_layer_values() {
         } else {
             assert!(answer.is_ok(), "effect defaults refused unrelated existing layer values: {answer:?}");
             if change == 1 {
-                assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+                assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
             } else {
                 assert_eq!(value_on_disk(&f.file(), layer, "effects/#1/blurriness"), json!(13.0));
             }
@@ -101,8 +101,8 @@ async fn shared_solid_settings_hold_other_source_users_without_their_values() {
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
             0 => ("layer.settings", json!({"layer":other,"color":{"rgb": "#112233"},"affectAll":false})),
-            1 => opacity(layer, 23.0),
-            _ => opacity(other, 23.0),
+            1 => opacity(layer, 0.23),
+            _ => opacity(other, 0.23),
         }]);
         let answer = f
             .call(
@@ -114,7 +114,7 @@ async fn shared_solid_settings_hold_other_source_users_without_their_values() {
             assert_conflict(&answer.unwrap_err(), &other.to_string(), "changed");
         } else {
             assert!(answer.is_ok(), "shared-solid settings refused opacity: {answer:?}");
-            assert_eq!(opacity_on_disk(&f.file(), if change == 1 { layer } else { other }), 23.0);
+            assert_eq!(opacity_on_disk(&f.file(), if change == 1 { layer } else { other }), 0.23);
         }
         f.shutdown().await;
     }
@@ -232,7 +232,7 @@ async fn slip_source_span_holds_duration_without_unrelated_values() {
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
             0 => ("file.replaceWithPlaceholder", json!({"id":item,"duration":{"seconds": 3}})),
-            1 => opacity(layer, 23.0),
+            1 => opacity(layer, 0.23),
             _ => ("project.setComment", json!({"ids":[item],"comment":"Unrelated source comment"})),
         }]);
         let answer =
@@ -242,7 +242,7 @@ async fn slip_source_span_holds_duration_without_unrelated_values() {
         } else {
             assert!(answer.is_ok(), "slip refused unrelated layer or source values: {answer:?}");
             if change == 1 {
-                assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+                assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
             }
         }
         f.shutdown().await;
@@ -257,7 +257,7 @@ async fn remap_source_endpoint_holds_duration_without_unrelated_values() {
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
             0 => ("file.replaceWithPlaceholder", json!({"id":item,"duration":{"seconds": 3}})),
-            1 => opacity(layer, 23.0),
+            1 => opacity(layer, 0.23),
             _ => ("project.setComment", json!({"ids":[item],"comment":"Unrelated source comment"})),
         }]);
         let answer =
@@ -267,7 +267,7 @@ async fn remap_source_endpoint_holds_duration_without_unrelated_values() {
         } else {
             assert!(answer.is_ok(), "remap endpoints refused unrelated layer or source values: {answer:?}");
             if change == 1 {
-                assert_eq!(opacity_on_disk(&f.file(), layer), 23.0);
+                assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
             }
         }
         f.shutdown().await;

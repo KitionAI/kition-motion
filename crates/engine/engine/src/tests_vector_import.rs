@@ -117,7 +117,7 @@ fn psd_imports_as_composition() {
     let clipped = &c.layers[3];
     assert!(clipped.preserve_transparency);
     assert_eq!(clipped.blend_mode, BlendMode::Screen);
-    assert!((clipped.props.prop("transform/opacity").unwrap().value.as_f64() - 128.0 / 255.0 * 100.0).abs() < 1e-9);
+    assert!((clipped.props.prop("transform/opacity").unwrap().value.as_f64() - 128.0 / 255.0).abs() < 1e-11);
     // Drop shadow.
     let ds = c.layers[4].props.group("layerStyles/dropShadow").unwrap();
     assert_eq!(ds.get("distance").unwrap().value.as_f64(), 9.0);

@@ -286,7 +286,7 @@ fn transform_rotation_scale_and_background_job() {
         let got = rot.value_at(frame_time(f)).as_f64();
         assert!((got - r).abs() < 0.3, "frame {f}: rotation {got} vs {r}");
         let gs = sc.value_at(frame_time(f)).as_vec3()[0];
-        assert!((gs - 100.0 * k).abs() < 0.5, "frame {f}: scale {gs} vs {}", 100.0 * k);
+        assert!((gs - k).abs() < 0.005, "frame {f}: scale {gs} vs {k}");
     }
 }
 

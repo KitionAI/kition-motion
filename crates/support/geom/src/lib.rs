@@ -198,10 +198,10 @@ impl Mat3 {
         let k = skew.to_radians().tan();
         Mat3::rotate_deg(axis_deg) * Mat3([[1.0, k, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]) * Mat3::rotate_deg(-axis_deg)
     }
-    /// The usual 2D layer transform: layer space → parent space.
-    /// `p' = position + R(rotation) · S(scale/100) · (p - anchor)`.
-    pub fn layer_2d(anchor: Vec2, position: Vec2, scale_pct: Vec2, rotation_deg: f64) -> Mat3 {
-        Mat3::translate(position) * Mat3::rotate_deg(rotation_deg) * Mat3::scale(scale_pct / 100.0) * Mat3::translate(-anchor)
+    /// The usual 2D layer transform: layer space → parent space, `scale` a ratio (1 = 100 %).
+    /// `p' = position + R(rotation) · S(scale) · (p - anchor)`.
+    pub fn layer_2d(anchor: Vec2, position: Vec2, scale: Vec2, rotation_deg: f64) -> Mat3 {
+        Mat3::translate(position) * Mat3::rotate_deg(rotation_deg) * Mat3::scale(scale) * Mat3::translate(-anchor)
     }
     pub fn apply(&self, p: Vec2) -> Vec2 {
         let m = &self.0;
@@ -457,7 +457,7 @@ mod tests {
 
     #[test]
     fn layer_2d_maps_anchor_to_position() {
-        let m = Mat3::layer_2d(vec2(50.0, 25.0), vec2(960.0, 540.0), vec2(200.0, 50.0), 30.0);
+        let m = Mat3::layer_2d(vec2(50.0, 25.0), vec2(960.0, 540.0), vec2(2.0, 0.5), 30.0);
         assert!(close(m.apply(vec2(50.0, 25.0)), vec2(960.0, 540.0)));
         let inv = m.inverse().unwrap();
         let p = vec2(12.0, -7.0);
@@ -501,7 +501,7 @@ mod tests {
 
     proptest::proptest! {
         #[test]
-        fn mat3_inverse(ax in -100.0f64..100.0, ay in -100.0f64..100.0, s in 10.0f64..400.0, r in -720.0f64..720.0) {
+        fn mat3_inverse(ax in -100.0f64..100.0, ay in -100.0f64..100.0, s in 0.1f64..4.0, r in -720.0f64..720.0) {
             let m = Mat3::layer_2d(vec2(ax, ay), vec2(3.0, 4.0), vec2(s, s * 0.7), r);
             let i = m.inverse().unwrap();
             let p = vec2(17.0, 23.0);

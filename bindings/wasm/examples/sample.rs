@@ -32,7 +32,7 @@ pub fn sample() -> Result<Vec<u8>, String> {
     run(&mut doc, "layer.newText", json!({ "text": "Northern Lights" }))?;
     let title = top(&mut doc)?;
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 0, "value": 0 }))?;
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 100 }))?;
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 1 }))?;
     run(&mut doc, "layer.select", json!({ "layers": [] }))?;
     let first = doc.save(None)?;
     MotionDocument::open("Sample.kmotion", &first)?.save(None)
