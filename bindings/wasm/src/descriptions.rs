@@ -188,7 +188,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets or toggles a composition switch: `switch` hideShy, motionBlur, frameBlending or draft3d; `value` true/false, omitted to toggle. Returns the new value. The layer switches themselves are set per layer."
         }
         "comp.settings" => {
-            "Changes a composition's settings: `name`, `width`/`height` (with `anchor` 0–8 for where content stays), `frameRate`, `duration`, `startTime`, `background` (an opaque kdm.Color, {\"rgb\": \"#RRGGBB\"}), shutter angle and phase, motion blur samples, renderer. `comp` defaults to the active one."
+            "Changes a composition's settings: `name`, `width`/`height` (with `origin`, topLeft … center … bottomRight, for where content stays), `frameRate`, `duration`, `startTime`, `background` (an opaque kdm.Color, {\"rgb\": \"#RRGGBB\"}), shutter angle and phase, motion blur samples, renderer. `comp` defaults to the active one."
         }
         "comp.trimToWorkArea" => {
             "Shortens the composition to its work area: time before the work area start is cut, layers shift earlier so their content keeps its place, and the duration becomes the work area length."
@@ -706,7 +706,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "layer.addTextSelector" => "Animation ▸ Add Text Selector ▸ Range / Wiggly / Expression (see `layer.addTextSelector`).",
         "layer.align" => {
-            "Aligns `layers` (default selected) by `edge` (left, hcenter, right, top, vcenter, bottom) to the composition (default) or to the selection's bounds, moving their positions. Use layer.distribute to space them evenly."
+            "Aligns `layers` (default selected) to the composition (default) or to the selection's bounds by `horizontal` (left, center, right), `vertical` (top, center, bottom) or both, moving their positions. Use layer.distribute to space them evenly."
         }
         "layer.alignVideoToData" => {
             "Lines a video layer up in time with a data footage item (`data`, with `key` its time field): the video's start `videoStart` (default the file's creation time) is matched against the data's samples, whose first sample sits at `dataStart` (comp time, ticks or {\"seconds\": x}; default 0), and the layer is moved so both share one clock."
@@ -779,7 +779,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "layer.deleteAllMarkers" => "Deletes every marker on `layers` (default selected); layers whose markers are locked are skipped.",
         "layer.distribute" => {
-            "Spaces three or more `layers` (default selected) evenly between the outermost two by `mode`: left, hcenter, right (horizontal) or top, vcenter, bottom (vertical) edges or centres. Use layer.align to line them up."
+            "Spaces three or more `layers` (default selected) evenly between the outermost two by their edges or centres: `horizontal` (left, center, right), `vertical` (top, center, bottom) or both. Use layer.align to line them up."
         }
         "layer.enablePerChar3D" => {
             "Turns per-character 3D on a text layer on (default), off with `enabled: false`, or `toggle`; text animators can then move, rotate and scale each character in 3D. Fails on non-text layers."

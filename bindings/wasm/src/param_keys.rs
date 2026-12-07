@@ -141,7 +141,7 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("layer.channels", &[("comp", Kind::Integer), ("channel", Kind::String), ("toggle", Kind::String), ("colorized", Kind::Boolean)]),
     ("layer.add", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("layer.deleteAllMarkers", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
-    ("layer.distribute", &[("edge", Kind::String), ("layer", Kind::Integer), ("comp", Kind::Integer)]),
+    ("layer.distribute", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("layer.enablePerChar3D", &[("comp", Kind::Integer)]),
     ("layer.enableTimeRemap", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("layer.environment", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),

@@ -34,7 +34,7 @@ async fn alignment_holds_source_dimensions_but_ignores_source_color() {
             }
         });
         let saved = std::fs::read(f.file()).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.align","params":{"layers":[layer],"edge":"right"}}]})).await;
+        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.align","params":{"layers":[layer],"horizontal":"right"}}]})).await;
         if dimensions {
             assert_eq!(answer.expect_err("alignment used unread source bounds")["error"]["code"], "conflict");
             assert_eq!(std::fs::read(f.file()).unwrap(), saved);
