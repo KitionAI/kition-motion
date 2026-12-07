@@ -90,7 +90,7 @@ fn key_light_removes_a_green_screen() {
     assert_eq!(s.history.undo.len(), steps + 1);
     // Clean the matte as one does in Screen Matte view: Clip Black for the uneven screen, Clip
     // White for the spill's partial transparency.
-    for (path, v) in [("effects/#1/screenMatte/clipBlack", 10), ("effects/#1/screenMatte/clipWhite", 85)] {
+    for (path, v) in [("effects/#1/screenMatte/clipBlack", 0.1), ("effects/#1/screenMatte/clipWhite", 0.85)] {
         s.execute_checked("prop.set", json!({"path": path, "value": v})).unwrap();
     }
 
@@ -123,7 +123,7 @@ fn pick_color_rejects_bad_targets_and_screen_matte_view_shows_the_key() {
     assert!(s.execute_checked("effect.pickColor", json!({"effect": 1, "param": "screenColour"})).is_err());
     s.execute_checked("effect.pickColor", json!({"effect": 1, "param": "screenColour", "x": 90, "y": 60})).unwrap();
     // View ▸ Screen Matte: black screen (once Clip Black takes the uneven screen), white subject.
-    for (path, v) in [("effects/#1/view", json!("screenMatte")), ("effects/#1/screenMatte/clipBlack", json!(25))] {
+    for (path, v) in [("effects/#1/view", json!("screenMatte")), ("effects/#1/screenMatte/clipBlack", json!(0.25))] {
         s.execute_checked("prop.set", json!({"path": path, "value": v})).unwrap();
     }
     let img = s.render(c, Tick::ZERO, RenderOpts::default());

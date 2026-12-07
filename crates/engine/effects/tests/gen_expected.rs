@@ -122,7 +122,7 @@ fn cases() -> Vec<(&'static str, Vec<Set>)> {
             "ec.obsolete.lightning",
             vec![
                 vec![],
-                vec![("branching", n(0.9)), ("rebranching", n(0.6)), ("detailLevel", n(4.0)), ("blendingMode", e(1)), ("pullForce", n(40.0))],
+                vec![("branching", n(0.9)), ("rebranching", n(0.6)), ("detailLevel", n(4.0)), ("blendingMode", e(1)), ("pullForce", n(0.4))],
                 vec![("blendingMode", e(2)), ("rerunAtEachFrame", b(true)), ("fixedEndpoint", b(true)), ("coreWidth", n(0.8))],
             ],
         ),

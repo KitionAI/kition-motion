@@ -984,7 +984,7 @@ mod tests {
             }
         }
         let vals = |extra: &[(&'static str, Value)]| {
-            let mut v = vec![("radius", num(8.0)), ("threshold", num(20.0))];
+            let mut v = vec![("radius", num(8.0)), ("threshold", num(0.2))];
             v.extend_from_slice(extra);
             v
         };

@@ -1079,8 +1079,9 @@ fn text_expression_selector_values() {
     assert_eq!(sel_of(&p), vec![1.0; 4]);
     // Outside a selector the expression still evaluates (textIndex = textTotal = 1).
     set_expr(&mut p, build::EXPRESSION_SELECTOR_DEFAULT);
+    // The expression gives percent (100); the property's value is the ratio (1).
     let v = eval_property(&p, cid, lid, "text/animators/#1/selectors/#2/amount", 0.0).unwrap();
-    assert_eq!(v, Value::Vec3([100.0; 3]));
+    assert_eq!(v, Value::Vec3([1.0; 3]));
 }
 
 /// `sampleImage` reads the layer's rendered pixels (layer space, straight colour) after masks

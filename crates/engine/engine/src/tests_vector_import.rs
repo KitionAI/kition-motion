@@ -123,7 +123,7 @@ fn psd_imports_as_composition() {
     assert_eq!(ds.get("distance").unwrap().value.as_f64(), 9.0);
     assert_eq!(ds.get("angle").unwrap().value.as_f64(), 45.0);
     assert_eq!(ds.get("useGlobalLight").unwrap().value, KV::Bool(false));
-    assert_eq!(ds.get("opacity").unwrap().value.as_f64(), 60.0);
+    assert_eq!(ds.get("opacity").unwrap().value.as_f64(), 0.6);
     // Group → collapsed precomp (pass through) with its layers.
     let g = &c.layers[5];
     assert!(g.switches.collapse);
