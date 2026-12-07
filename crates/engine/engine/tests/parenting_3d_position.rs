@@ -17,7 +17,7 @@ fn set(s: &mut Session, layer: u64, path: &str, value: Value) {
     command(s, "prop.set", json!({"layer":layer,"path":path,"value":value}));
 }
 fn solid(s: &mut Session, name: &str) -> u64 {
-    command(s, "layer.newSolid", json!({"name":name,"width":12,"height":10,"color":[0.8,0.3,0.1]}))["layer"].as_u64().unwrap()
+    command(s, "layer.newSolid", json!({"name":name,"width":12,"height":10,"color":{"rgbFloat": [0.8, 0.3, 0.1]}}))["layer"].as_u64().unwrap()
 }
 fn fixture(three: bool, rotated: bool) -> (Session, u64, u64) {
     let mut s = Session::default();
@@ -258,7 +258,11 @@ fn parenting_3d_position_spatial_tangents_follow_relative_parent_space() {
 #[test]
 fn parenting_3d_parent_source_pixel_aspect_is_not_inherited() {
     let (mut s, _, c) = fixture(true, false);
-    let p = command(&mut s, "layer.newSolid", json!({"name":"Wide pixels parent","width":12,"height":10,"color":[0.1,0.2,0.3],"pixelAspect":2.0}))["layer"]
+    let p = command(
+        &mut s,
+        "layer.newSolid",
+        json!({"name":"Wide pixels parent","width":12,"height":10,"color":{"rgbFloat": [0.1, 0.2, 0.3]},"pixelAspect":2.0}),
+    )["layer"]
         .as_u64()
         .unwrap();
     command(&mut s, "layer.setSwitch", json!({"layers":[p],"switch":"threeD","value":true}));

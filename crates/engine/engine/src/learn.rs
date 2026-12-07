@@ -242,7 +242,7 @@ pub fn tutorials() -> Vec<Tutorial> {
                     target: Some("menu.Layer"),
                     accepts: &["layer.newSolid"],
                     when: Value::Null,
-                    show: vec![("layer.newSolid", json!({"name": "Floor", "color": "#3c5a82", "width": 2400, "height": 2400}))],
+                    show: vec![("layer.newSolid", json!({"name": "Floor", "color": {"rgb": "#3c5a82"}, "width": 2400, "height": 2400}))],
                 }),
                 step(S {
                     title: "Make it 3D",

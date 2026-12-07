@@ -24,7 +24,7 @@ fn layer(s: &Session, id: u64) -> kition_motion_project::Layer {
 
 /// A solid with one closed square mask; returns (layer id, mask uid).
 fn masked(s: &mut Session) -> (u64, u64) {
-    let l = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 400, "height": 300})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 400, "height": 300})).unwrap()["layer"].as_u64().unwrap();
     s.execute("mask.new", json!({"layer": l, "vertices": [[100, 100], [300, 100], [300, 200], [100, 200]], "closed": true})).unwrap();
     let m = layer(s, l).masks().unwrap().groups().next().unwrap().uid;
     (l, m)
@@ -170,7 +170,7 @@ fn mask_motion_blur_feather_falloff_and_hide_locked() {
 #[test]
 fn look_at_layers_2d_and_3d() {
     let mut s = comp();
-    let a = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 40, "height": 20})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 40, "height": 20})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setTransform", json!({"layer": a, "prop": "position", "value": [50, 60]})).unwrap();
     s.drain_events();
     s.execute("layer.select", json!({"layers": [a]})).unwrap();
@@ -199,7 +199,7 @@ fn look_at_layers_2d_and_3d() {
 #[test]
 fn camera_from_view_and_view_layout() {
     let mut s = comp();
-    s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     assert!(s.execute("camera.fromView", json!({})).is_err(), "needs a 3D view");
     s.execute("view.threeD.custom2", json!({})).unwrap();
     let cid = s.active_comp_id().unwrap();
@@ -309,7 +309,7 @@ fn add_output_module_encodes_twice() {
 fn pre_render_imports_and_replaces() {
     let (mut s, ex) = rq();
     let inner = s.active_comp_id().unwrap();
-    s.execute("layer.newSolid", json!({"color": "#00ff00"})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}})).unwrap();
     s.execute("comp.new", json!({"name": "Outer", "width": 400, "height": 300, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     let outer = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"source": inner.0})).unwrap();

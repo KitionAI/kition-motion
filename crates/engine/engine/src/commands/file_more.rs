@@ -140,24 +140,19 @@ fn import_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"id": id.0}))
 }
 
-fn solid_from(p: &Value, s: &Session) -> Solid {
+fn solid_from(p: &Value, s: &Session, cmd: &str) -> Result<Solid> {
     let (cw, ch) = s.active_comp().map(|c| (c.width, c.height)).unwrap_or((1920, 1080));
-    let color = match p.get("color") {
-        Some(Value::String(h)) => kition_motion_color::Rgba::from_hex(h).map(|c| [c.r, c.g, c.b]),
-        Some(Value::Array(a)) => Some([0, 1, 2].map(|i| a.get(i).and_then(Value::as_f64).unwrap_or(0.0) as f32)),
-        _ => None,
-    }
-    .unwrap_or([0.5, 0.5, 0.5]);
-    Solid {
+    let color = super::layer::color_p(p, "color", cmd)?.unwrap_or([0.5, 0.5, 0.5]);
+    Ok(Solid {
         color,
         width: p.get("width").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(cw).max(1),
         height: p.get("height").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(ch).max(1),
         pixel_aspect: 1.0,
-    }
+    })
 }
 
 fn import_solid(s: &mut Session, p: &Value) -> Result<Value> {
-    let so = solid_from(p, s);
+    let so = solid_from(p, s, "file.importSolid")?;
     let name = str_p(p, "name").unwrap_or("Solid").to_string();
     let id = s.edit("Import Solid", None, |proj, st| {
         let folder = proj.folder_named("Solids").unwrap_or_else(|| proj.add_item("Solids", Label::Yellow, None, ItemKind::Folder));
@@ -915,7 +910,7 @@ fn replace_with_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn replace_with_solid(s: &mut Session, p: &Value) -> Result<Value> {
     let item = item_p(s, p).ok_or_else(|| bad("file.replaceWithSolid", "select footage"))?;
-    let mut so = solid_from(p, s);
+    let mut so = solid_from(p, s, "file.replaceWithSolid")?;
     if let Some((w, h)) = s.project.item(item).and_then(|x| x.dimensions()) {
         if p.get("width").is_none() {
             so.width = w.max(1);

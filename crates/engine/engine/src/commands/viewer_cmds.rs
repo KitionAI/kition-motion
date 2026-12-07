@@ -519,7 +519,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Pen Tool (Shape Path)",
             [],
             None,
-            "{layer?, vertices: [[x,y]…], inTangents?, outTangents?, closed?, space?: comp|layer, fill?: [r,g,b]|#hex|false, fillType?, fillBlend?, fillOpacity?, fillGradient?: [#hex…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth? (default the Tools bar's, shape.toolOptions), name? (without layer: a new shape layer of that name)}",
+            "{layer?, vertices: [[x,y]…], inTangents?, outTangents?, closed?, space?: comp|layer, fill?: kdm.Color|false, fillType?, fillBlend?, fillOpacity?, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth? (default the Tools bar's, shape.toolOptions), name? (without layer: a new shape layer of that name)}",
             shape_layer_or_none,
             new_path
         ),

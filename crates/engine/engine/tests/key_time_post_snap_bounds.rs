@@ -18,7 +18,7 @@ fn stored_comp_time(s: &Session, layer: u64, value: f64) -> Tick {
 fn check_bound(upper: bool) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Post-snap bound", "width": 80, "height": 60, "duration": {"seconds": 20}, "frameRate": 25})).unwrap();
-    let layer = s.execute("layer.newSolid", json!({"name": "A", "color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let layer = s.execute("layer.newSolid", json!({"name": "A", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     let start = if upper { 10.0 } else { -10.0 };
     s.execute("layer.timing", json!({"layer": layer, "startTime": {"seconds": start}})).unwrap();
     let owner = s.active_comp().unwrap().layer(LayerId(layer)).unwrap();

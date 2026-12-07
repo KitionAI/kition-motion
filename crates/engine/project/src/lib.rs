@@ -320,7 +320,7 @@ pub struct Comp {
     pub duration: Tick,
     /// Start timecode/frame shown for time 0.
     pub display_start: Tick,
-    /// Stored as `kdm.Color`, 8 bits a channel ([`kition_motion_color::kdm`]).
+    /// Stored as `kdm.Color` ([`kition_motion_color::kdm`]).
     #[serde(with = "kition_motion_color::kdm::rgb")]
     pub background: [f32; 3],
     pub work_area: (Tick, Tick),
@@ -1188,6 +1188,9 @@ fn one() -> u32 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Solid {
+    /// Stored as `kdm.Color` ([`kition_motion_color::kdm`]): `rgb` on the 8-bit grid, `rgbFloat`
+    /// otherwise (a 16 or 32 bpc project's over-range colour).
+    #[serde(with = "kition_motion_color::kdm::rgb")]
     pub color: [f32; 3],
     pub width: u32,
     pub height: u32,

@@ -48,8 +48,8 @@ fn detail(error: &ClientError) -> String {
 /// secret layer deleted, and an entry this build does not know.
 fn project() -> Vec<u8> {
     let mut doc = MotionDocument::create("Cut.kmotion", 1920, 1080).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Kept", "color": "#ff0000" })).unwrap();
-    let secret = doc.execute("layer.newSolid", json!({ "name": SECRET, "color": "#00ff00" })).unwrap()["layer"].clone();
+    doc.execute("layer.newSolid", json!({ "name": "Kept", "color": {"rgb": "#ff0000"} })).unwrap();
+    let secret = doc.execute("layer.newSolid", json!({ "name": SECRET, "color": {"rgb": "#00ff00"} })).unwrap()["layer"].clone();
     let first = doc.save(None).unwrap();
     let mut doc = MotionDocument::open("Cut.kmotion", &first).unwrap();
     let before = doc.version().unwrap();
@@ -111,7 +111,7 @@ async fn a_motion_project_tells_its_identity_and_forks_into_a_new_document_witho
     // The fork edits, saves and opens again as any project, under its own id.
     let mut opened = MotionDocument::open("Fork.kmotion", &fork_bytes).unwrap();
     assert_eq!(opened.doc_id().as_deref(), Some(fork_id.as_str()));
-    opened.execute("layer.newSolid", json!({ "name": "New", "color": "#0000ff" })).unwrap();
+    opened.execute("layer.newSolid", json!({ "name": "New", "color": {"rgb": "#0000ff"} })).unwrap();
     let edited = opened.save(None).unwrap();
     let reopened = MotionDocument::open("Fork.kmotion", &edited).unwrap();
     assert_eq!(reopened.doc_id().as_deref(), Some(fork_id.as_str()), "it keeps its id after an edit, a save and a reopen");

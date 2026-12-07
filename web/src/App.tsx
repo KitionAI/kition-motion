@@ -47,7 +47,7 @@ import { EFFECT_PREFIX, EffectRibbon, FIND_EFFECT, FindEffectDialog, rememberEff
 import { CanvasScrollbars, createViewStore } from './CanvasScrollbars'
 import { HomeTab } from './HomeTab'
 import { Said, failed, motionReport, toolStatus } from './errors'
-import { MotionDialogs, SIZE_PRESETS, toHex, type MotionDialog, type Rgb } from './dialogs'
+import { MotionDialogs, SIZE_PRESETS, type MotionDialog } from './dialogs'
 import { hexOf, type KdmColor } from './color'
 import { Timeline, type TimelineKeys } from './timeline/Timeline'
 import { Transport } from './Transport'
@@ -1125,9 +1125,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const layer = state?.layers.find((item) => item.selected)
     if (!layer) return
     const solid = await query<{ solid?: number }>('layer.settings', { layer: layer.id })
-    const meta = solid?.solid != null ? await query<{ item?: { name?: string; width?: number; height?: number; color?: Rgb } }>('item.metadata', { id: solid.solid }) : null
+    const meta = solid?.solid != null ? await query<{ item?: { name?: string; width?: number; height?: number; color?: KdmColor } }>('item.metadata', { id: solid.solid }) : null
     const item = meta?.item
-    setDialog({ kind: 'solid', mode, layer: layer.id, values: { name: item?.name ?? layer.name, width: item?.width ?? comp.width, height: item?.height ?? comp.height, color: toHex(item?.color ?? [0.5, 0.5, 0.5]), comp } })
+    setDialog({ kind: 'solid', mode, layer: layer.id, values: { name: item?.name ?? layer.name, width: item?.width ?? comp.width, height: item?.height ?? comp.height, color: hexOf(item?.color, '#808080'), comp } })
   }
   const end = () => seek((state?.comp?.duration ?? 0) - (state?.frame ?? 0))
   /** What `keyframe.info` answers for the selected keyframes (the fields the dialogs read). */

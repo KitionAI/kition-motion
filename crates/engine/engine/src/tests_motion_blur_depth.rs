@@ -35,7 +35,7 @@ fn scene(collapse: bool, inner_move: bool) -> (Session, u64) {
     let mut s = Session::default();
     let pre =
         id(&s.execute("comp.new", json!({"name": "Pre", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 2}})).unwrap(), "comp");
-    let sq = id(&s.execute("layer.newSolid", json!({"name": "Square", "color": "#ffffff", "width": 20, "height": 20})).unwrap(), "layer");
+    let sq = id(&s.execute("layer.newSolid", json!({"name": "Square", "color": {"rgb": "#ffffff"}, "width": 20, "height": 20})).unwrap(), "layer");
     if inner_move {
         s.execute("comp.settings", json!({"shutterAngle": 0})).unwrap();
         s.execute("comp.setSwitch", json!({"switch": "motionBlur", "value": true})).unwrap();
@@ -92,8 +92,10 @@ fn animated_shape_content_is_motion_blurred() {
         let c =
             id(&s.execute("comp.new", json!({"name": "S", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 2}})).unwrap(), "comp");
         s.execute("comp.setSwitch", json!({"switch": "motionBlur", "value": true})).unwrap();
-        let l =
-            id(&s.execute("layer.newShape", json!({"kind": "rect", "size": [20, 20], "fill": "#ffffff", "position": [80, 45]})).unwrap(), "layer");
+        let l = id(
+            &s.execute("layer.newShape", json!({"kind": "rect", "size": [20, 20], "fill": {"rgb": "#ffffff"}, "position": [80, 45]})).unwrap(),
+            "layer",
+        );
         s.execute("layer.setSwitch", json!({"layers": [l], "switch": "motionBlur", "value": blur})).unwrap();
         let (target, base) = if content {
             let layer = s.active_comp().unwrap().layer(kition_motion_project::LayerId(l)).unwrap().clone();

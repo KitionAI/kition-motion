@@ -940,7 +940,7 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("view.lookAtSelected", "pst", "layers", "comp:Item,layer:Layer,layers:Layer"),
     ("view.lookAtAll", "pt", "", "comp:Item"),
     ("camera.fromView", "pst", "", "comp:Item"),
-    ("layer.newModel", "ps", "", "comp:Item,item:Item"),
+    ("layer.newModel", "ps", "", "comp:Item,source:Item"),
     ("layer.new3dPrimitive", "pst", "", "comp:Item"),
     ("layer.newPrimitive", "pst", "", "comp:Item"),
     ("comp.renderer", "p", "", "comp:Item"),
@@ -1056,7 +1056,7 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("templateProps.soloSupported", "p", "", ""),
     ("effect.editDropdown", "ps", "layer", "comp:Item,layer:Layer"),
     ("comp.openInGraphicsTemplates", "p", "", "comp:Item"),
-    ("templateProps.set", "pst", "layer", "comp:Item,item:Item,layer:Layer"),
+    ("templateProps.set", "pst", "layer", "comp:Item,layer:Layer,source:Item"),
     ("templateProps.revert", "ps", "layer", "comp:Item,layer:Layer"),
     ("templateProps.pushToComp", "ps", "layer", "comp:Item,layer:Layer"),
     ("templateProps.exportTemplate", "p", "", "comp:Item"),
@@ -1267,7 +1267,7 @@ fn geometry_mask_fixture() -> (kition_motion_kit::MotionDocument, u64, u64, u64)
     use serde_json::json;
 
     let mut doc = kition_motion_kit::MotionDocument::create("Geometry premises.kmotion", 320, 180).unwrap();
-    let layer = doc.execute("layer.newSolid", json!({"name":"Source","color":"#336699"})).unwrap()["layer"].as_u64().unwrap();
+    let layer = doc.execute("layer.newSolid", json!({"name":"Source","color":{"rgb": "#336699"}})).unwrap()["layer"].as_u64().unwrap();
     let mask = doc.execute("mask.new", json!({"layer":layer,"vertices":[[0,0],[20,0],[20,20]],"closed":false})).unwrap()["mask"].as_u64().unwrap();
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let saved: serde_json::Value = kdm_model::file::project_json(&doc.save(None).unwrap()).unwrap();
@@ -1482,8 +1482,9 @@ fn geometry_auto_trace_requires_nested_render_source() {
     let mut session = Session::default();
     let nested =
         session.execute("comp.new", json!({"name":"Nested","width":32,"height":32,"duration":{"seconds":2}})).unwrap()["comp"].as_u64().unwrap();
-    let child =
-        session.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":"#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let child = session.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":{"rgb": "#ff0000"}})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     let solid = session.project.comp(ItemId(nested)).unwrap().layer(LayerId(child)).unwrap().source.item().unwrap().0;
     let comp = session.execute("comp.new", json!({"name":"Main","width":32,"height":32,"duration":{"seconds":2}})).unwrap()["comp"].as_u64().unwrap();
     let layer = session.execute("layer.addItem", json!({"source":nested})).unwrap()["layer"].as_u64().unwrap();

@@ -12,7 +12,7 @@ use serde_json::json;
 
 fn project() -> (MotionDocument, u64) {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
+    let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].as_u64().unwrap();
     (doc, layer)
 }
 

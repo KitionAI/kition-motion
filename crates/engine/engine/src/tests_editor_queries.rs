@@ -23,14 +23,14 @@ fn node<'a>(tree: &'a Value, path: &str) -> Option<&'a Value> {
 fn the_tree_gives_drop_down_labels_and_the_text_style() {
     let mut s = comp();
     let text = s.execute("layer.newText", json!({"text": "Hello"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.setText", json!({"layer": text, "fontSize": 72, "fill": "#ff0000", "justify": "center", "tracking": 25})).unwrap();
+    s.execute("layer.setText", json!({"layer": text, "fontSize": 72, "fill": {"rgb": "#ff0000"}, "justify": "center", "tracking": 25})).unwrap();
     let tree = s.execute("layer.tree", json!({"layer": text})).unwrap();
     let source = node(&tree["properties"], "text/sourceText").expect("source text");
     let style = &source["style"];
     assert_eq!(style["fontSize"], 72.0, "{style}");
     assert_eq!(style["justify"], "center");
     assert_eq!(style["tracking"], 25.0);
-    assert_eq!(style["fill"], json!([1.0, 0.0, 0.0]));
+    assert_eq!(style["fill"], json!({"rgb": "#FF0000"}));
     assert_eq!(style["autoLeading"], true);
     assert!((style["leading"].as_f64().unwrap() - 86.4).abs() < 1e-6);
     assert!(style["fontFamily"].as_str().is_some_and(|family| !family.is_empty()));
@@ -57,7 +57,7 @@ fn the_tree_gives_drop_down_labels_and_the_text_style() {
 #[test]
 fn a_keyframe_value_stays_in_its_propertys_range() {
     let mut s = comp();
-    let solid = s.execute("layer.newSolid", json!({"color": "#336699"})).unwrap()["layer"].as_u64().unwrap();
+    let solid = s.execute("layer.newSolid", json!({"color": {"rgb": "#336699"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.toggleAnimation", json!({"layer": solid, "path": "transform/opacity"})).unwrap();
     s.execute("keyframe.set", json!({"layer": solid, "path": "transform/opacity", "time": 0, "value": 180})).unwrap();
     let opacity = |s: &Session| s.active_comp().unwrap().layers[0].props.prop("transform/opacity").unwrap().keys[0].value.clone();
@@ -76,7 +76,7 @@ fn a_keyframe_value_stays_in_its_propertys_range() {
 #[test]
 fn a_broken_range_or_keys_at_one_time_do_not_panic() {
     let mut s = comp();
-    let solid = s.execute("layer.newSolid", json!({"color": "#336699"})).unwrap()["layer"].as_u64().unwrap();
+    let solid = s.execute("layer.newSolid", json!({"color": {"rgb": "#336699"}})).unwrap()["layer"].as_u64().unwrap();
     for (min, max) in [(100.0, 0.0), (f64::NAN, 100.0), (0.0, f64::NAN)] {
         set_opacity_ui(&mut s, kition_motion_project::ParamUi::Slider { min, max, slider_min: 0.0, slider_max: 100.0, decimals: 1 });
         let set = s.execute("prop.set", json!({"layer": solid, "path": "transform/opacity", "value": 50}));

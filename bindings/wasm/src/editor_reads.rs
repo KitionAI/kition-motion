@@ -169,7 +169,7 @@ mod tests {
 
     fn doc() -> MotionDocument {
         let mut doc = MotionDocument::create("a.kmotion", 64, 36).unwrap();
-        doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+        doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
         doc
     }
 
@@ -333,7 +333,7 @@ mod tests {
         doc.render(0.0, 0.0, 1.0, 64, 36).unwrap();
         assert_eq!(doc.preview_cache()["hits"], json!(1));
         // An edit: the cache holds nothing of the new revision until it fills again.
-        doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap();
+        doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap();
         assert_eq!(doc.cache_ahead(0.0)["done"], json!(0));
         assert_eq!(doc.cache_ahead(2000.0)["done"], json!(10));
     }

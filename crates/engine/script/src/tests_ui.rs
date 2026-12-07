@@ -222,7 +222,9 @@ fn console_windows_run_inline() {
 }
 
 fn solid(s: &mut Session, name: &str, at: f64) -> u64 {
-    let id = s.execute("layer.newSolid", json!({"name": name, "color": "#808080", "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.newSolid", json!({"name": name, "color": {"rgb": "#808080"}, "width": 20, "height": 20})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     s.execute("layer.timing", json!({"layers": [id], "inPoint": { "seconds": at }})).unwrap();
     id
 }

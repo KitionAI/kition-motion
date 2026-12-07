@@ -88,7 +88,7 @@ async fn effect_point_defaults_hold_the_source_size_and_the_frame_only_for_a_zer
         // Its colour does not, and neither does the frame of a composition it is not sized by.
         let recoloured = stale(
             &setup,
-            |file| rewrite(file, |project| project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0])),
+            |file| rewrite(file, |project| project["items"][item.to_string()]["kind"]["data"]["color"] = json!({"rgb": "#0000FF"})),
             step.clone(),
         )
         .await;
@@ -152,7 +152,8 @@ async fn bringing_a_layer_to_the_front_ignores_layers_added_or_moved_since() {
     };
     for to in ["front", "back"] {
         let step = json!({"command":"layer.arrange","params":{"layers":[bottom],"to":to}});
-        let added = stale(&[], |file| drop(colleague(file, &[("layer.newSolid", json!({"name":"Late","color":"#00ff00"}))])), step.clone()).await;
+        let added =
+            stale(&[], |file| drop(colleague(file, &[("layer.newSolid", json!({"name":"Late","color":{"rgb": "#00ff00"}}))])), step.clone()).await;
         assert!(added.is_ok(), "{to}: {added:?}");
         let renamed = stale(
             &[],

@@ -92,15 +92,15 @@ fn new_layers_take_their_items_label() {
             ItemKind::Footage(Footage { kind: FootageKind::Model, path: "missing.glb".into(), ..Default::default() }),
         )
         .0;
-    let solid = s.execute("layer.newSolid", json!({"name": "Solid", "color": "#406080"})).unwrap()["layer"].as_u64().unwrap();
+    let solid = s.execute("layer.newSolid", json!({"name": "Solid", "color": {"rgb": "#406080"}})).unwrap()["layer"].as_u64().unwrap();
     let solid_item = s.active_comp().unwrap().layer(LayerId(solid)).unwrap().source.item().unwrap().0;
     let label = |s: &Session, layer: &serde_json::Value| s.active_comp().unwrap().layer(LayerId(layer["layer"].as_u64().unwrap())).unwrap().label;
-    for (item, lab) in [(inner, "Blue"), (clip, "Green"), (model, "Orange"), (solid_item, "Fuchsia")] {
+    for (item, lab) in [(inner, "blue"), (clip, "green"), (model, "orange"), (solid_item, "fuchsia")] {
         let before = s.execute("layer.addItem", json!({"source": item})).unwrap();
         s.execute("project.setLabel", json!({"ids": [item], "label": lab})).unwrap();
         let after = s.execute("layer.addItem", json!({"source": item})).unwrap();
-        assert_eq!(label(&s, &after).name(), lab, "a new layer takes item {item}'s label");
-        assert_ne!(label(&s, &before).name(), lab, "a layer made before keeps its own");
+        assert_eq!(label(&s, &after).word(), lab, "a new layer takes item {item}'s label");
+        assert_ne!(label(&s, &before).word(), lab, "a layer made before keeps its own");
     }
     let text = s.execute("layer.newText", json!({"text": "Hi"})).unwrap();
     assert_eq!(label(&s, &text), Label::Red, "no item: the type's default");

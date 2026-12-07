@@ -1814,7 +1814,7 @@
   "path": "solid shared affectAll=true (default)",
   "params": {
    "layer": "{A}",
-   "color": "#00ff00"
+   "color": { "rgb": "#00ff00" }
   },
   "target": "fields",
   "comp": "none",
@@ -1832,7 +1832,7 @@
   "path": "solid shared affectAll=false",
   "params": {
    "layer": "{A}",
-   "color": "#00ff00",
+   "color": { "rgb": "#00ff00" },
    "affectAll": false
   },
   "setup": [
@@ -5103,7 +5103,7 @@
      "layers": [
       "{S}"
      ],
-     "stroke": "#ffffff",
+     "stroke": { "rgb": "#ffffff" },
      "strokeWidth": 2
     }
    ]
@@ -5132,7 +5132,7 @@
      "layers": [
       "{S}"
      ],
-     "stroke": "#ffffff",
+     "stroke": { "rgb": "#ffffff" },
      "strokeWidth": 2
     }
    ],
@@ -5167,7 +5167,7 @@
      "layers": [
       "{S}"
      ],
-     "stroke": "#ffffff",
+     "stroke": { "rgb": "#ffffff" },
      "strokeWidth": 2
     }
    ],
@@ -5208,7 +5208,7 @@
      "layers": [
       "{S}"
      ],
-     "stroke": "#ffffff",
+     "stroke": { "rgb": "#ffffff" },
      "strokeWidth": 2
     }
    ],
@@ -5245,7 +5245,7 @@
      "layers": [
       "{S}"
      ],
-     "stroke": "#ffffff",
+     "stroke": { "rgb": "#ffffff" },
      "strokeWidth": 2
     }
    ]
@@ -5276,7 +5276,7 @@
      "layers": [
       "{S}"
      ],
-     "stroke": "#ffffff",
+     "stroke": { "rgb": "#ffffff" },
      "strokeWidth": 2
     }
    ]
@@ -5299,8 +5299,8 @@
    "layers": [
     "{S}"
    ],
-   "fill": "#ff0000",
-   "stroke": "#00ff00",
+   "fill": { "rgb": "#ff0000" },
+   "stroke": { "rgb": "#00ff00" },
    "strokeWidth": 3
   },
   "target": "fields",
@@ -14210,11 +14210,7 @@
   "path": "new solid using active comp size defaults",
   "params": {
    "name": "Red Solid",
-   "color": [
-    1,
-    0,
-    0
-   ]
+   "color": { "rgb": "#FF0000" }
   },
   "target": "none",
   "comp": "fields",
@@ -14611,11 +14607,7 @@
   "path": "width absent overwrites both parsed dimensions from old item",
   "params": {
    "id": "{solidItem}",
-   "color": [
-    0,
-    0,
-    1
-   ]
+   "color": { "rgb": "#0000FF" }
   },
   "target": "whole",
   "comp": "none",

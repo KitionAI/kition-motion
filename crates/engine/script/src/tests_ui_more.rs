@@ -189,7 +189,9 @@ fn graphics_templates_scripting_hooks() {
 fn create_nulls_from_paths_expressions_evaluate() {
     let mut s = session();
     s.execute("comp.new", json!({"name": "Paths", "width": 100, "height": 80, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
-    let l = s.execute("layer.newSolid", json!({"name": "Plate", "color": "#808080", "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"name": "Plate", "color": {"rgb": "#808080"}, "width": 40, "height": 40})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     s.execute("mask.new", json!({"layer": l, "vertices": [[0, 0], [40, 0], [40, 40], [0, 40]], "closed": true})).unwrap();
     s.execute("path.nullsFollowPoints", json!({"layer": l})).unwrap();
     s.execute("path.tracePath", json!({"layer": l})).unwrap();
@@ -238,7 +240,7 @@ fn near(a: [f64; 2], b: [f64; 2]) -> bool {
 fn puppet_pin_rigs_follow_and_lead_with_live_expressions() {
     let mut s = session();
     s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": { "seconds": 2 }, "frameRate": 30})).unwrap();
-    let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": [0, 0, 1]})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": {"rgb": "#0000FF"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("puppet.addPin", json!({"layer": id, "position": [10, 30]})).unwrap();
     s.execute("puppet.addPin", json!({"layer": id, "position": [90, 30]})).unwrap();
     s.execute("puppet.selectPins", json!({"layer": id, "pins": []})).unwrap();
@@ -263,7 +265,7 @@ fn puppet_pin_rigs_follow_and_lead_with_live_expressions() {
 fn puppet_follow_through_delays_the_leaders_motion() {
     let mut s = session();
     s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": { "seconds": 2 }, "frameRate": 30})).unwrap();
-    let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": [0, 0, 1]})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": {"rgb": "#0000FF"}})).unwrap()["layer"].as_u64().unwrap();
     let lead = s.execute("puppet.addPin", json!({"layer": id, "position": [10, 30]})).unwrap()["pin"].clone();
     s.execute("puppet.addPin", json!({"layer": id, "position": [50, 30]})).unwrap();
     s.execute("puppet.addPin", json!({"layer": id, "position": [90, 30]})).unwrap();

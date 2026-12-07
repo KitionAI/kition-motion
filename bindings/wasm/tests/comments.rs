@@ -28,7 +28,8 @@ fn layers(doc: &mut MotionDocument) -> Vec<u64> {
 /// A 320 × 180 project with one red solid, 100 × 50, in the middle of the composition.
 fn project() -> (MotionDocument, u64, u64) {
     let mut doc = MotionDocument::create("Review.kmotion", 320, 180).unwrap();
-    let layer = run(&mut doc, "layer.newSolid", json!({ "name": "Red", "color": "#ff0000", "width": 100, "height": 50 }))["layer"].as_u64().unwrap();
+    let layer =
+        run(&mut doc, "layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"}, "width": 100, "height": 50 }))["layer"].as_u64().unwrap();
     let comp = run(&mut doc, "comp.info", json!({}))["id"].as_u64().unwrap();
     (doc, comp, layer)
 }

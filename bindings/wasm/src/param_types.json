@@ -467,8 +467,18 @@
    "properties": {
     "rgb": {
      "type": "string",
-     "pattern": "^#[0-9A-Fa-f]{6}$",
-     "description": "An sRGB colour, #RRGGBB."
+     "description": "On the 8-bit grid: #RRGGBB."
+    },
+    "rgbFloat": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
     },
     "preset": {
      "type": "string",
@@ -476,7 +486,7 @@
     }
    },
    "additionalProperties": false,
-   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"preset\": name}"
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   }
  },
  "comp.open": {
@@ -606,8 +616,18 @@
    "properties": {
     "rgb": {
      "type": "string",
-     "pattern": "^#[0-9A-Fa-f]{6}$",
-     "description": "An sRGB colour, #RRGGBB."
+     "description": "On the 8-bit grid: #RRGGBB."
+    },
+    "rgbFloat": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
     },
     "preset": {
      "type": "string",
@@ -615,7 +635,7 @@
     }
    },
    "additionalProperties": false,
-   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"preset\": name}"
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   }
  },
  "comp.trimToWorkArea": {
@@ -1266,8 +1286,18 @@
    "properties": {
     "rgb": {
      "type": "string",
-     "pattern": "^#[0-9A-Fa-f]{6}$",
-     "description": "An sRGB colour, #RRGGBB."
+     "description": "On the 8-bit grid: #RRGGBB."
+    },
+    "rgbFloat": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
     },
     "preset": {
      "type": "string",
@@ -1275,7 +1305,7 @@
     }
    },
    "additionalProperties": false,
-   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"preset\": name}"
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   }
  },
  "file.interpretProxy": {
@@ -1308,8 +1338,18 @@
    "properties": {
     "rgb": {
      "type": "string",
-     "pattern": "^#[0-9A-Fa-f]{6}$",
-     "description": "An sRGB colour, #RRGGBB."
+     "description": "On the 8-bit grid: #RRGGBB."
+    },
+    "rgbFloat": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
     },
     "preset": {
      "type": "string",
@@ -1317,7 +1357,7 @@
     }
    },
    "additionalProperties": false,
-   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"preset\": name}"
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   }
  },
  "comp.newFromSelection": {
@@ -2398,19 +2438,36 @@
    "type": "number"
   },
   "baseColor": {
-   "oneOf": [
-    {
-     "description": "#rrggbb",
-     "type": "string"
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
-     "description": "[r, g, b(, a)] 0 to 1",
+    "rgbFloat": {
+     "type": "array",
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    },
+    "alpha": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Opacity, 0 to 1; left out: opaque."
     }
-   ]
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "castsShadows": {
    "type": "boolean"
@@ -2419,19 +2476,36 @@
    "type": "integer"
   },
   "emissive": {
-   "oneOf": [
-    {
-     "description": "#rrggbb",
-     "type": "string"
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
-     "description": "[r, g, b(, a)] 0 to 1",
+    "rgbFloat": {
+     "type": "array",
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    },
+    "alpha": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Opacity, 0 to 1; left out: opaque."
     }
-   ]
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "metallic": {
    "type": "number"
@@ -2565,19 +2639,36 @@
    "type": "number"
   },
   "baseColor": {
-   "oneOf": [
-    {
-     "description": "#rrggbb",
-     "type": "string"
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
-     "description": "[r, g, b(, a)] 0 to 1",
+    "rgbFloat": {
+     "type": "array",
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    },
+    "alpha": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Opacity, 0 to 1; left out: opaque."
     }
-   ]
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "castsShadows": {
    "type": "boolean"
@@ -2586,19 +2677,36 @@
    "type": "integer"
   },
   "emissive": {
-   "oneOf": [
-    {
-     "description": "#rrggbb",
-     "type": "string"
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
-     "description": "[r, g, b(, a)] 0 to 1",
+    "rgbFloat": {
+     "type": "array",
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    },
+    "alpha": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Opacity, 0 to 1; left out: opaque."
     }
-   ]
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "metallic": {
    "type": "number"
@@ -2614,22 +2722,37 @@
   "fill": {
    "oneOf": [
     {
-     "type": "string",
-     "description": "#rrggbb"
-    },
-    {
-     "type": "array",
-     "items": {
-      "type": "number"
+     "type": "object",
+     "properties": {
+      "rgb": {
+       "type": "string",
+       "description": "On the 8-bit grid: #RRGGBB."
+      },
+      "rgbFloat": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+      },
+      "gray": {
+       "type": "number",
+       "description": "A grey level, 0 (black) to 1 (white)."
+      },
+      "preset": {
+       "type": "string",
+       "description": "A named colour (red, white)."
+      }
      },
-     "description": "[r, g, b], 0 to 1"
+     "additionalProperties": false,
+     "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
     },
     {
      "type": "boolean",
      "description": "false for none"
     }
    ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1), or false for none"
+   "description": "a colour (kdm.Color), or false for none"
   },
   "fillBlend": {
    "description": "a blend mode name (normal, multiply, …)",
@@ -2673,22 +2796,37 @@
   "stroke": {
    "oneOf": [
     {
-     "type": "string",
-     "description": "#rrggbb"
-    },
-    {
-     "type": "array",
-     "items": {
-      "type": "number"
+     "type": "object",
+     "properties": {
+      "rgb": {
+       "type": "string",
+       "description": "On the 8-bit grid: #RRGGBB."
+      },
+      "rgbFloat": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+      },
+      "gray": {
+       "type": "number",
+       "description": "A grey level, 0 (black) to 1 (white)."
+      },
+      "preset": {
+       "type": "string",
+       "description": "A named colour (red, white)."
+      }
      },
-     "description": "[r, g, b], 0 to 1"
+     "additionalProperties": false,
+     "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
     },
     {
      "type": "boolean",
      "description": "false for none"
     }
    ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1), or false for none"
+   "description": "a colour (kdm.Color), or false for none"
   },
   "strokeBlend": {
    "description": "a blend mode name (normal, multiply, …)",
@@ -2713,20 +2851,30 @@
  },
  "layer.newSolid": {
   "color": {
-   "oneOf": [
-    {
+   "type": "object",
+   "properties": {
+    "rgb": {
      "type": "string",
-     "description": "#rrggbb"
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
+    "rgbFloat": {
      "type": "array",
      "items": {
       "type": "number"
      },
-     "description": "[r, g, b], 0 to 1"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
     }
-   ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1)"
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   },
   "pixelAspect": {
    "type": "number"
@@ -2765,20 +2913,30 @@
    "type": "boolean"
   },
   "fill": {
-   "oneOf": [
-    {
+   "type": "object",
+   "properties": {
+    "rgb": {
      "type": "string",
-     "description": "#rrggbb"
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
+    "rgbFloat": {
      "type": "array",
      "items": {
       "type": "number"
      },
-     "description": "[r, g, b], 0 to 1"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
     }
-   ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1)"
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   },
   "fontFamily": {
    "type": "string",
@@ -2859,20 +3017,30 @@
    "type": "number"
   },
   "stroke": {
-   "oneOf": [
-    {
+   "type": "object",
+   "properties": {
+    "rgb": {
      "type": "string",
-     "description": "#rrggbb"
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
+    "rgbFloat": {
      "type": "array",
      "items": {
       "type": "number"
      },
-     "description": "[r, g, b], 0 to 1"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
     }
-   ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1)"
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   },
   "strokeOverFill": {
    "type": "boolean"
@@ -3067,20 +3235,30 @@
    "type": "boolean"
   },
   "fill": {
-   "oneOf": [
-    {
+   "type": "object",
+   "properties": {
+    "rgb": {
      "type": "string",
-     "description": "#rrggbb"
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
+    "rgbFloat": {
      "type": "array",
      "items": {
       "type": "number"
      },
-     "description": "[r, g, b], 0 to 1"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
     }
-   ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1)"
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   },
   "fontFamily": {
    "type": "string",
@@ -3243,20 +3421,30 @@
    "type": "boolean"
   },
   "stroke": {
-   "oneOf": [
-    {
+   "type": "object",
+   "properties": {
+    "rgb": {
      "type": "string",
-     "description": "#rrggbb"
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
+    "rgbFloat": {
      "type": "array",
      "items": {
       "type": "number"
      },
-     "description": "[r, g, b], 0 to 1"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
     }
-   ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1)"
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   },
   "strokeOverFill": {
    "type": "boolean"
@@ -4055,37 +4243,71 @@
    "type": "boolean"
   },
   "baseColor": {
-   "oneOf": [
-    {
-     "description": "#rrggbb",
-     "type": "string"
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
-     "description": "[r, g, b(, a)] 0 to 1",
+    "rgbFloat": {
+     "type": "array",
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    },
+    "alpha": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Opacity, 0 to 1; left out: opaque."
     }
-   ]
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "diffuse": {
    "type": "number"
   },
   "emissive": {
-   "oneOf": [
-    {
-     "description": "#rrggbb",
-     "type": "string"
+   "type": "object",
+   "properties": {
+    "rgb": {
+     "type": "string",
+     "description": "On the 8-bit grid: #RRGGBB."
     },
-    {
-     "description": "[r, g, b(, a)] 0 to 1",
+    "rgbFloat": {
+     "type": "array",
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
+    },
+    "preset": {
+     "type": "string",
+     "description": "A named colour (red, white)."
+    },
+    "alpha": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Opacity, 0 to 1; left out: opaque."
     }
-   ]
+   },
+   "additionalProperties": false,
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "lightTransmission": {
    "type": "number"
@@ -4166,8 +4388,18 @@
    "properties": {
     "rgb": {
      "type": "string",
-     "pattern": "^#[0-9A-Fa-f]{6}$",
-     "description": "An sRGB colour, #RRGGBB."
+     "description": "On the 8-bit grid: #RRGGBB."
+    },
+    "rgbFloat": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
     },
     "preset": {
      "type": "string",
@@ -4177,11 +4409,11 @@
      "type": "number",
      "minimum": 0,
      "maximum": 1,
-     "description": "The opacity; left out: opaque."
+     "description": "Opacity, 0 to 1; left out: opaque."
     }
    },
    "additionalProperties": false,
-   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} (alpha 0 to 1 when not opaque) or {\"preset\": name}"
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   },
   "channels": {
    "type": "string"
@@ -4251,8 +4483,18 @@
    "properties": {
     "rgb": {
      "type": "string",
-     "pattern": "^#[0-9A-Fa-f]{6}$",
-     "description": "An sRGB colour, #RRGGBB."
+     "description": "On the 8-bit grid: #RRGGBB."
+    },
+    "rgbFloat": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+    },
+    "gray": {
+     "type": "number",
+     "description": "A grey level, 0 (black) to 1 (white)."
     },
     "preset": {
      "type": "string",
@@ -4262,11 +4504,11 @@
      "type": "number",
      "minimum": 0,
      "maximum": 1,
-     "description": "The opacity; left out: opaque."
+     "description": "Opacity, 0 to 1; left out: opaque."
     }
    },
    "additionalProperties": false,
-   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} (alpha 0 to 1 when not opaque) or {\"preset\": name}"
+   "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1"
   }
  },
  "paint.removeStroke": {
@@ -4601,7 +4843,7 @@
    "type": "string"
   },
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
+   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour as a kdm.Color ({\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, with alpha 0 to 1), true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"
@@ -5378,22 +5620,37 @@
   "fill": {
    "oneOf": [
     {
-     "type": "string",
-     "description": "#rrggbb"
-    },
-    {
-     "type": "array",
-     "items": {
-      "type": "number"
+     "type": "object",
+     "properties": {
+      "rgb": {
+       "type": "string",
+       "description": "On the 8-bit grid: #RRGGBB."
+      },
+      "rgbFloat": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+      },
+      "gray": {
+       "type": "number",
+       "description": "A grey level, 0 (black) to 1 (white)."
+      },
+      "preset": {
+       "type": "string",
+       "description": "A named colour (red, white)."
+      }
      },
-     "description": "[r, g, b], 0 to 1"
+     "additionalProperties": false,
+     "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
     },
     {
      "type": "boolean",
      "description": "false for none"
     }
    ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1), or false for none"
+   "description": "a colour (kdm.Color), or false for none"
   },
   "fillBlend": {
    "description": "a blend mode name (normal, multiply, …)",
@@ -5435,22 +5692,37 @@
   "stroke": {
    "oneOf": [
     {
-     "type": "string",
-     "description": "#rrggbb"
-    },
-    {
-     "type": "array",
-     "items": {
-      "type": "number"
+     "type": "object",
+     "properties": {
+      "rgb": {
+       "type": "string",
+       "description": "On the 8-bit grid: #RRGGBB."
+      },
+      "rgbFloat": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+      },
+      "gray": {
+       "type": "number",
+       "description": "A grey level, 0 (black) to 1 (white)."
+      },
+      "preset": {
+       "type": "string",
+       "description": "A named colour (red, white)."
+      }
      },
-     "description": "[r, g, b], 0 to 1"
+     "additionalProperties": false,
+     "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
     },
     {
      "type": "boolean",
      "description": "false for none"
     }
    ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1), or false for none"
+   "description": "a colour (kdm.Color), or false for none"
   },
   "strokeBlend": {
    "description": "a blend mode name (normal, multiply, …)",
@@ -5478,22 +5750,37 @@
   "fill": {
    "oneOf": [
     {
-     "type": "string",
-     "description": "#rrggbb"
-    },
-    {
-     "type": "array",
-     "items": {
-      "type": "number"
+     "type": "object",
+     "properties": {
+      "rgb": {
+       "type": "string",
+       "description": "On the 8-bit grid: #RRGGBB."
+      },
+      "rgbFloat": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+      },
+      "gray": {
+       "type": "number",
+       "description": "A grey level, 0 (black) to 1 (white)."
+      },
+      "preset": {
+       "type": "string",
+       "description": "A named colour (red, white)."
+      }
      },
-     "description": "[r, g, b], 0 to 1"
+     "additionalProperties": false,
+     "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
     },
     {
      "type": "boolean",
      "description": "false for none"
     }
    ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1), or false for none"
+   "description": "a colour (kdm.Color), or false for none"
   },
   "fillBlend": {
    "description": "a blend mode name (normal, multiply, …)",
@@ -5531,22 +5818,37 @@
   "stroke": {
    "oneOf": [
     {
-     "type": "string",
-     "description": "#rrggbb"
-    },
-    {
-     "type": "array",
-     "items": {
-      "type": "number"
+     "type": "object",
+     "properties": {
+      "rgb": {
+       "type": "string",
+       "description": "On the 8-bit grid: #RRGGBB."
+      },
+      "rgbFloat": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+      },
+      "gray": {
+       "type": "number",
+       "description": "A grey level, 0 (black) to 1 (white)."
+      },
+      "preset": {
+       "type": "string",
+       "description": "A named colour (red, white)."
+      }
      },
-     "description": "[r, g, b], 0 to 1"
+     "additionalProperties": false,
+     "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
     },
     {
      "type": "boolean",
      "description": "false for none"
     }
    ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1), or false for none"
+   "description": "a colour (kdm.Color), or false for none"
   },
   "strokeBlend": {
    "description": "a blend mode name (normal, multiply, …)",
@@ -5630,22 +5932,37 @@
   "fill": {
    "oneOf": [
     {
-     "type": "string",
-     "description": "#rrggbb"
-    },
-    {
-     "type": "array",
-     "items": {
-      "type": "number"
+     "type": "object",
+     "properties": {
+      "rgb": {
+       "type": "string",
+       "description": "On the 8-bit grid: #RRGGBB."
+      },
+      "rgbFloat": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+      },
+      "gray": {
+       "type": "number",
+       "description": "A grey level, 0 (black) to 1 (white)."
+      },
+      "preset": {
+       "type": "string",
+       "description": "A named colour (red, white)."
+      }
      },
-     "description": "[r, g, b], 0 to 1"
+     "additionalProperties": false,
+     "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
     },
     {
      "type": "boolean",
      "description": "false for none"
     }
    ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1), or false for none"
+   "description": "a colour (kdm.Color), or false for none"
   },
   "fillBlend": {
    "description": "blend mode",
@@ -5657,22 +5974,37 @@
   "stroke": {
    "oneOf": [
     {
-     "type": "string",
-     "description": "#rrggbb"
-    },
-    {
-     "type": "array",
-     "items": {
-      "type": "number"
+     "type": "object",
+     "properties": {
+      "rgb": {
+       "type": "string",
+       "description": "On the 8-bit grid: #RRGGBB."
+      },
+      "rgbFloat": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+      },
+      "gray": {
+       "type": "number",
+       "description": "A grey level, 0 (black) to 1 (white)."
+      },
+      "preset": {
+       "type": "string",
+       "description": "A named colour (red, white)."
+      }
      },
-     "description": "[r, g, b], 0 to 1"
+     "additionalProperties": false,
+     "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
     },
     {
      "type": "boolean",
      "description": "false for none"
     }
    ],
-   "description": "a colour, \"#rrggbb\" or [r, g, b] (0 to 1), or false for none"
+   "description": "a colour (kdm.Color), or false for none"
   },
   "strokeBlend": {
    "description": "a blend mode name (normal, multiply, …)",
@@ -6165,18 +6497,8 @@
      "additionalProperties": false,
      "properties": {
       "color": {
-       "description": "#rrggbb or [r, g, b] 0..1",
-       "oneOf": [
-        {
-         "type": "string"
-        },
-        {
-         "items": {
-          "type": "number"
-         },
-         "type": "array"
-        }
-       ]
+       "type": "object",
+       "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
       },
       "width": {
        "type": "number"

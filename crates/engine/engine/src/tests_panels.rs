@@ -172,7 +172,7 @@ fn media_browser_and_metadata() {
 fn scopes_read_the_comp_frame() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"width": 64, "height": 48, "frameRate": 25, "duration": {"seconds": 1}})).unwrap();
-    s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     let v = s.execute("scope.analyze", json!({"scope": "vectorscopeYuv", "size": 101})).unwrap();
     let st = kition_motion_raster::scopes::ColorStandard::Rec709;
     let [_, cb, cr] = st.ycbcr([1.0, 0.0, 0.0]);

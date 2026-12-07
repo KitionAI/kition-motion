@@ -285,7 +285,10 @@ pub struct CharStyle {
     pub style: String,
     #[serde(rename = "fontSize")]
     pub size: f64,
+    /// Stored as `kdm.Color` ([`kition_motion_color::kdm`]).
+    #[serde(with = "kition_motion_color::kdm::rgba32")]
     pub fill: [f32; 4],
+    #[serde(with = "kition_motion_color::kdm::rgba32")]
     pub stroke: [f32; 4],
     pub stroke_width: f64,
     pub apply_fill: bool,
@@ -376,7 +379,10 @@ pub struct TextDoc {
     pub style: String,
     #[serde(rename = "fontSize")]
     pub size: f64,
+    /// Stored as `kdm.Color` ([`kition_motion_color::kdm`]).
+    #[serde(with = "kition_motion_color::kdm::rgba32")]
     pub fill: [f32; 4],
+    #[serde(with = "kition_motion_color::kdm::rgba32")]
     pub stroke: [f32; 4],
     pub stroke_width: f64,
     pub apply_fill: bool,
@@ -918,18 +924,41 @@ impl TextDoc {
     }
 }
 
-fn color_json(v: &J) -> Option<[f32; 4]> {
-    match v {
-        J::String(s) => {
-            let s = s.trim_start_matches('#');
-            let h = |i: usize| u8::from_str_radix(s.get(i..i + 2)?, 16).ok().map(|x| x as f32 / 255.0);
-            Some([h(0)?, h(2)?, h(4)?, if s.len() >= 8 { h(6)? } else { 1.0 }])
+/// A colour attribute: a `kdm.Color` (expressions and scripts convert their `[r, g, b, a]` first,
+/// [`script_attr_in`]).
+fn color_json(v: &J) -> Result<[f32; 4], String> {
+    kition_motion_color::kdm::param(v)
+}
+
+/// Attribute keys whose value is a colour.
+const COLOR_ATTRS: &[&str] = &["fill", "stroke"];
+
+/// An attribute value as an expression or a script writes it: a colour `[r, g, b, a]` becomes the
+/// `kdm.Color` [`TextDoc::set_attr`] takes; any other value is unchanged.
+pub fn script_attr_in(key: &str, v: &J) -> J {
+    if COLOR_ATTRS.contains(&key) {
+        return kition_motion_color::kdm::json_from_array(v).unwrap_or_else(|| v.clone());
+    }
+    v.clone()
+}
+
+/// A style or document as expressions and scripts read it: every colour attribute (at any depth)
+/// as `[r, g, b, a]` instead of a `kdm.Color`.
+pub fn script_colors_out(j: &mut J) {
+    match j {
+        J::Object(o) => {
+            for (k, v) in o.iter_mut() {
+                if COLOR_ATTRS.contains(&k.as_str())
+                    && let Some(a) = kition_motion_color::kdm::array_from_json(v)
+                {
+                    *v = a;
+                } else {
+                    script_colors_out(v);
+                }
+            }
         }
-        J::Array(a) if a.len() >= 3 => {
-            let g = |i: usize, d: f64| a.get(i).and_then(J::as_f64).unwrap_or(d) as f32;
-            Some([g(0, 0.0), g(1, 0.0), g(2, 0.0), g(3, 1.0)])
-        }
-        _ => None,
+        J::Array(a) => a.iter_mut().for_each(script_colors_out),
+        _ => {}
     }
 }
 
@@ -1005,9 +1034,9 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
         "fontFamily" => s.font = v.as_str().ok_or("fontFamily: expected a string")?.to_string(),
         "style" => s.style = v.as_str().ok_or("style: expected a string")?.to_string(),
         "fontSize" => s.size = num(key, v)?.clamp(0.1, 10_000.0),
-        "fill" => s.fill = color_json(v).ok_or("fill: expected #rrggbb or [r, g, b]")?,
+        "fill" => s.fill = color_json(v).map_err(|e| format!("fill: {e}"))?,
         "stroke" => {
-            s.stroke = color_json(v).ok_or("stroke: expected #rrggbb or [r, g, b]")?;
+            s.stroke = color_json(v).map_err(|e| format!("stroke: {e}"))?;
             s.apply_stroke = true;
         }
         "strokeWidth" => {
@@ -1175,7 +1204,7 @@ pub fn apply_para_attr(p: &mut ParaStyle, key: &str, v: &J) -> Result<bool, Stri
 
 /// A character style as `layer.setText` keys.
 pub fn char_style_json(s: &CharStyle) -> J {
-    let c = |c: [f32; 4]| J::from(vec![c[0] as f64, c[1] as f64, c[2] as f64, c[3] as f64]);
+    let c = kition_motion_color::kdm::json;
     serde_json::json!({
         "fontFamily": s.font, "style": s.style, "fontSize": s.size, "fill": c(s.fill), "stroke": c(s.stroke),
         "strokeWidth": s.stroke_width, "applyFill": s.apply_fill, "applyStroke": s.apply_stroke,
@@ -1339,10 +1368,10 @@ mod tests {
         let j = serde_json::to_value(&d).unwrap();
         assert!(j.get("runs").is_none() && j.get("paragraphs").is_none());
         // A document saved before style runs existed (no new fields).
-        let old = r#"{"text":"Old","fontFamily":"Inter","style":"Bold","fontSize":50.0,"fill":[1,0,0,1],"stroke":[0,0,0,1],
+        let old = r##"{"text":"Old","fontFamily":"Inter","style":"Bold","fontSize":50.0,"fill":{"rgb":"#FF0000"},"stroke":{"rgb":"#000000"},
             "strokeWidth":0.0,"applyFill":true,"applyStroke":false,"strokeOverFill":true,"tracking":10.0,
             "justify":"center","baselineShift":0.0,"hScale":100.0,"vScale":100.0,"fauxBold":false,
-            "fauxItalic":false,"allCaps":false,"smallCaps":false,"boxSize":[300.0,200.0],"boxPos":[0.0,0.0]}"#;
+            "fauxItalic":false,"allCaps":false,"smallCaps":false,"boxSize":[300.0,200.0],"boxPos":[0.0,0.0]}"##;
         let d: TextDoc = serde_json::from_str(old).unwrap();
         assert!(d.is_uniform());
         assert_eq!(d.style_at(2).size, 50.0);

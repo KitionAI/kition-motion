@@ -215,7 +215,7 @@ fn iris(s: &mut Session, p: &Value) -> Result<Value> {
     let ring = match p.get("ring") {
         None | Some(Value::Null) | Some(Value::Bool(false)) => None,
         Some(Value::Bool(true)) => Some(([1.0f32, 1.0, 1.0], 6.0)),
-        Some(r @ Value::Object(_)) => Some((color_p(r, "color").unwrap_or([1.0, 1.0, 1.0]), pos(r, "width", 6.0, C)?)),
+        Some(r @ Value::Object(_)) => Some((color_p(r, "color", C)?.unwrap_or([1.0, 1.0, 1.0]), pos(r, "width", 6.0, C)?)),
         Some(_) => return Err(bad(C, "`ring`: {color?, width?} or true")),
     };
     let at = comp.layers.iter().position(|l| l.id == lid).unwrap_or(0);

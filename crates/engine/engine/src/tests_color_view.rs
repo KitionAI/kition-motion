@@ -130,7 +130,7 @@ fn display_color_management_and_simulation() {
 }
 
 fn red_solid(s: &mut Session, hex: &str) {
-    s.execute("layer.newSolid", json!({"color": hex, "width": 64, "height": 48})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": hex}, "width": 64, "height": 48})).unwrap();
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn color_engine_aces_working_spaces_and_hdr() {
     assert_eq!(s.project.settings.color_engine, ColorEngine::Ocio);
     // 32 bpc, a solid of 4.0 (over-range) in ACEScg: tone mapped below white, not clipped.
     s.execute("file.projectSettings", json!({"bitDepth": 32, "hdr": "toneMap"})).unwrap();
-    s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 64, "height": 48})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 64, "height": 48})).unwrap();
     let lid = s.active_comp().unwrap().layers[0].id.0;
     s.execute("effect.apply", json!({"layers": [lid], "effect": "Exposure"})).unwrap();
     s.execute("prop.set", json!({"layer": lid, "path": "effects/#1/master/exposure", "value": 2.0})).unwrap();

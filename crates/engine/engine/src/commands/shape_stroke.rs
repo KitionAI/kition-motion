@@ -289,8 +289,8 @@ fn fill_stroke(s: &mut Session, p: &Value) -> Result<Value> {
     if shapes.is_empty() {
         return Err(bad(c, "select a shape layer"));
     }
-    let rgba = |k: &str| color_p(p, k).map(|c| [c[0] as f64, c[1] as f64, c[2] as f64, 1.0]);
-    let (fill, stroke) = (rgba("fill"), rgba("stroke"));
+    let rgba = |k: &str| color_p(p, k, c).map(|o| o.map(|c| [c[0] as f64, c[1] as f64, c[2] as f64, 1.0]));
+    let (fill, stroke) = (rgba("fill")?, rgba("stroke")?);
     let width = f_p(p, "strokeWidth").filter(|w| w.is_finite()).map(|w| w.max(0.0));
     if fill.is_some() || stroke.is_some() || width.is_some() {
         let add_stroke = width.map_or(stroke.is_some(), |w| w > 0.0);
@@ -310,7 +310,8 @@ fn fill_stroke(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let l = shapes.first().and_then(|id| s.project.comp(cid)?.layer(*id)).ok_or(EngineError::NoComp)?;
     let (fill, stroke, width) = first_paint(l, l.layer_time(s.time()));
-    Ok(json!({"fill": fill, "stroke": stroke, "strokeWidth": width}))
+    let color = |c: Option<[f64; 4]>| c.map(kition_motion_color::kdm::json64);
+    Ok(json!({"fill": color(fill), "stroke": color(stroke), "strokeWidth": width}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {

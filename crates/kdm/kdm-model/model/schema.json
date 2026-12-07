@@ -73,7 +73,7 @@
             "frameRate": { "type": "FrameRate" },
             "duration": { "type": "kdm.Tick", "description": "The length." },
             "displayStart": { "type": "kdm.Tick", "description": "The time the composition's timecode starts at." },
-            "background": { "type": "kdm.Color", "description": "The background colour, opaque (8 bits a channel)." },
+            "background": { "type": "kdm.Color", "description": "The background colour, opaque." },
             "workArea": { "tuple": [{ "type": "kdm.Tick" }, { "type": "kdm.Tick" }], "description": "The work area, `[start, end]`." },
             "shutterAngle": { "kind": "number", "unit": "deg", "description": "Motion blur shutter angle." },
             "shutterPhase": { "kind": "number", "unit": "deg", "description": "Motion blur shutter phase." },
@@ -464,19 +464,6 @@
       },
       "description": "A frame rate as an exact fraction, `num / den` frames per second (`{\"num\": 30000, \"den\": 1001}`)."
     },
-    "Rgb": {
-      "tuple": [{ "kind": "number", "unit": "ratio" }, { "kind": "number", "unit": "ratio" }, { "kind": "number", "unit": "ratio" }],
-      "description": "Red, green and blue, each a fraction 0 to 1."
-    },
-    "Rgba": {
-      "tuple": [
-        { "kind": "number", "unit": "ratio" },
-        { "kind": "number", "unit": "ratio" },
-        { "kind": "number", "unit": "ratio" },
-        { "kind": "number", "unit": "ratio" }
-      ],
-      "description": "Red, green, blue and alpha, each a fraction 0 to 1 (above 1 for over-range colour in 32 bpc)."
-    },
     "Label": {
       "values": [
         "none",
@@ -601,7 +588,7 @@
     "Gradient": {
       "members": {
         "colors": {
-          "items": { "members": { "position": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1 }, "color": { "type": "Rgba" } } },
+          "items": { "members": { "position": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1 }, "color": { "type": "kdm.Color" } } },
           "description": "The colour stops, each at a position along the gradient."
         },
         "opacities": {
@@ -646,8 +633,8 @@
         "fontFamily": { "kind": "string", "description": "The font family." },
         "style": { "kind": "string", "description": "The font style (`Bold`)." },
         "fontSize": { "kind": "number", "unit": "px", "minimum": 0, "description": "The font size." },
-        "fill": { "type": "Rgba" },
-        "stroke": { "type": "Rgba" },
+        "fill": { "type": "kdm.Color" },
+        "stroke": { "type": "kdm.Color" },
         "strokeWidth": { "kind": "number", "unit": "px", "minimum": 0 },
         "applyFill": { "kind": "boolean" },
         "applyStroke": { "kind": "boolean" },
@@ -704,8 +691,8 @@
         "fontFamily": { "kind": "string" },
         "style": { "kind": "string" },
         "fontSize": { "kind": "number", "unit": "px", "minimum": 0 },
-        "fill": { "type": "Rgba" },
-        "stroke": { "type": "Rgba" },
+        "fill": { "type": "kdm.Color" },
+        "stroke": { "type": "kdm.Color" },
         "strokeWidth": { "kind": "number", "unit": "px", "minimum": 0 },
         "applyFill": { "kind": "boolean" },
         "applyStroke": { "kind": "boolean" },
@@ -770,7 +757,7 @@
         "scalar": { "members": { "value": { "kind": "number" } } },
         "vec2": { "members": { "value": { "tuple": [{ "kind": "number" }, { "kind": "number" }] } } },
         "vec3": { "members": { "value": { "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }] } } },
-        "color": { "members": { "value": { "type": "Rgba" } } },
+        "color": { "members": { "value": { "type": "kdm.Color" } } },
         "bool": { "members": { "value": { "kind": "boolean" } } },
         "enum": {
           "members": {
@@ -982,7 +969,7 @@
       "variants": {
         "color": {
           "members": {
-            "color": { "type": "Rgb" },
+            "color": { "type": "kdm.Color", "description": "The solid's colour, opaque." },
             "width": { "kind": "integer", "unit": "px", "minimum": 0 },
             "height": { "kind": "integer", "unit": "px", "minimum": 0 },
             "pixelAspect": { "kind": "number", "minimum": 0, "description": "A pixel's width over its height." }

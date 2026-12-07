@@ -49,8 +49,8 @@ fn settled(doc: &MotionDocument, name: &str) -> Result<Vec<u8>, String> {
 /// solid and a band over it.
 pub fn basic() -> Result<MotionDocument, String> {
     let mut doc = MotionDocument::create("Title.kmotion", 320, 180)?;
-    let background = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Background", "color": "#1d3557" }))?)?;
-    let band = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Band", "color": "#5645d4", "width": 320, "height": 60 }))?)?;
+    let background = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Background", "color": {"rgb": "#1d3557"} }))?)?;
+    let band = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#5645d4"}, "width": 320, "height": 60 }))?)?;
     expect("Background", background, 4)?;
     expect("Band", band, 28)?;
     Ok(doc)
@@ -73,7 +73,7 @@ pub fn missing_parent() -> Result<Vec<u8>, String> {
 pub fn promo() -> Result<Vec<u8>, String> {
     let mut doc = MotionDocument::create("promo.kmotion", 320, 180)?;
     run(&mut doc, "comp.settings", json!({ "name": "Intro", "duration": { "seconds": 4 } }))?;
-    let background = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Background", "color": "#141b2d" }))?)?;
+    let background = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Background", "color": {"rgb": "#141b2d"} }))?)?;
     let title = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Title", "fontSize": 32 }))?)?;
     run(&mut doc, "layer.timing", json!({ "layers": [title], "startTime": { "seconds": 1 }, "outPoint": { "seconds": 4 } }))?;
     let outro = run(
@@ -82,7 +82,7 @@ pub fn promo() -> Result<Vec<u8>, String> {
         json!({ "name": "Outro", "width": 320, "height": 180, "frameRate": 30, "duration": { "seconds": 3 }, "open": true }),
     )?;
     let outro = outro["comp"].as_u64().ok_or(format!("no composition in {outro}"))?;
-    let logo = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Logo", "color": "#ffd34d", "width": 120, "height": 120 }))?)?;
+    let logo = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Logo", "color": {"rgb": "#ffd34d"}, "width": 120, "height": 120 }))?)?;
     expect("Background", background, 4)?;
     expect("Title", title, 27)?;
     expect("Outro", outro, 66)?;

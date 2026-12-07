@@ -65,8 +65,8 @@ fn snap_lines_snap_axes_independently_and_priority_breaks_ties() {
 #[test]
 fn snap_targets_cover_layers_comp_guides_and_grid() {
     let mut s = comp();
-    let a = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 100, "height": 50})).unwrap()["layer"].as_u64().unwrap();
-    let b = s.execute("layer.newSolid", json!({"color": "#00ff00", "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+    let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
     s.execute("view.addGuide", json!({"orientation": "vertical", "position": 77})).unwrap();
     let cid = s.active_comp_id().unwrap();
     let comp = s.project.comp(cid).unwrap().clone();
@@ -93,8 +93,8 @@ fn snapping_options_pick_the_targets() {
     use crate::viewer::{SnapFeatures, SnapOptions, layer_features, targets};
     let mut s = comp();
     // A 100×50 solid at the comp centre: x 270–370, y 155–205.
-    let a = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 100, "height": 50})).unwrap()["layer"].as_u64().unwrap();
-    let hidden = s.execute("layer.newSolid", json!({"color": "#00ff00", "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+    let hidden = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": hidden, "path": "transform/position", "value": [50, 50, 0]})).unwrap();
     s.execute("layer.setSwitch", json!({"layers": [hidden], "switch": "video", "value": false})).unwrap();
     s.execute("view.addGuide", json!({"orientation": "vertical", "position": 77})).unwrap();
@@ -132,7 +132,7 @@ fn collapsed_precomp_features_snap() {
     use crate::viewer::{SnapFeatures, SnapOptions, targets};
     let mut s = comp();
     // A 40×20 solid at (100, 50) in a 640×360 precomp.
-    let inner = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 40, "height": 20})).unwrap()["layer"].as_u64().unwrap();
+    let inner = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 40, "height": 20})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": inner, "path": "transform/position", "value": [100, 50, 0]})).unwrap();
     s.execute("layer.precompose", json!({"layers": [inner], "name": "Inner"})).unwrap();
     let pre = s.active_comp().unwrap().layers[0].id;
@@ -228,11 +228,11 @@ fn channel_exposure_and_fast_preview_commands() {
 fn snapshot_store_and_restore() {
     let mut s = comp();
     assert!(!s.is_enabled("view.showSnapshot"));
-    s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 640, "height": 360})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 640, "height": 360})).unwrap();
     let r = s.execute("view.takeSnapshot", json!({"scale": 0.25})).unwrap();
     assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(160), Some(90)));
     // The project changes; the snapshot keeps the old frame.
-    s.execute("layer.newSolid", json!({"color": "#0000ff", "width": 640, "height": 360})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#0000ff"}, "width": 640, "height": 360})).unwrap();
     let snap = s.snapshot.clone().unwrap();
     assert_eq!(snap.image.get(10, 10), [1.0, 0.0, 0.0, 1.0]);
     let now = s.render(s.active_comp_id().unwrap(), Tick::ZERO, kition_motion_render::RenderOpts { scale: 0.25, ..Default::default() });
@@ -265,7 +265,7 @@ fn guides_move_and_remove_with_undo() {
 #[test]
 fn region_of_interest_renders_and_crops() {
     let mut s = comp();
-    s.execute("layer.newSolid", json!({"color": "#ff8000", "width": 200, "height": 100})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ff8000"}, "width": 200, "height": 100})).unwrap();
     s.execute("view.setRegionOfInterest", json!({"frame": {"x": 200, "y": 100, "width": 240, "height": 160}})).unwrap();
     let cid = s.active_comp_id().unwrap();
     let full = s.render(cid, Tick::ZERO, Default::default());
@@ -296,7 +296,7 @@ fn shape_pen_builds_shape_group_and_renders() {
     let r = s
         .execute(
             "shape.newPath",
-            json!({"vertices": [[100, 100], [300, 100], [300, 250], [100, 250]], "closed": true, "fill": [0, 1, 0], "strokeWidth": 0}),
+            json!({"vertices": [[100, 100], [300, 100], [300, 250], [100, 250]], "closed": true, "fill": {"rgb": "#00FF00"}, "strokeWidth": 0}),
         )
         .unwrap();
     let (lid, group, path) = (r["layer"].as_u64().unwrap(), r["group"].as_u64().unwrap(), r["path"].as_u64().unwrap());
@@ -324,7 +324,7 @@ fn shape_pen_builds_shape_group_and_renders() {
     s.undo();
     assert_eq!(layer(&s, lid).props.sub("contents").unwrap().groups().count(), 1);
     // Not a shape layer → error.
-    let sol = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let sol = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     assert!(s.execute("shape.newPath", json!({"layer": sol, "vertices": [[0, 0]]})).is_err());
 }
 
@@ -334,7 +334,7 @@ fn shape_pen_builds_shape_group_and_renders() {
 fn shape_tools_draw_into_the_selected_shape_layer() {
     let mut s = comp();
     // Nothing selected: a new shape layer centred on the shape.
-    let r = s.execute("shape.newShape", json!({"kind": "rect", "size": [100, 60], "position": [200, 100], "fill": [1, 0, 0]})).unwrap();
+    let r = s.execute("shape.newShape", json!({"kind": "rect", "size": [100, 60], "position": [200, 100], "fill": {"rgb": "#FF0000"}})).unwrap();
     let lid = r["layer"].as_u64().unwrap();
     let l = layer(&s, lid);
     assert_eq!(l.name, "Shape Layer 1");
@@ -353,7 +353,7 @@ fn shape_tools_draw_into_the_selected_shape_layer() {
     assert_eq!(g.sub("transform").unwrap().get("position").unwrap().value.components(), [50.0, 30.0]);
     assert_eq!(g.sub("contents").unwrap().groups().next().unwrap().get("size").unwrap().value.components(), [20.0, 10.0]);
     // A second rectangle is "Rectangle 2"; it renders where it was drawn.
-    s.execute("shape.newShape", json!({"kind": "rect", "size": [40, 40], "position": [500, 300], "fill": [0, 1, 0]})).unwrap();
+    s.execute("shape.newShape", json!({"kind": "rect", "size": [40, 40], "position": [500, 300], "fill": {"rgb": "#00FF00"}})).unwrap();
     let names: Vec<String> = layer(&s, lid).props.sub("contents").unwrap().groups().map(|g| g.name.clone()).collect();
     assert_eq!(names, ["Rectangle 2", "Ellipse 1", "Rectangle 1"]);
     let img = s.render(s.active_comp_id().unwrap(), Tick::ZERO, Default::default());
@@ -367,7 +367,7 @@ fn shape_tools_draw_into_the_selected_shape_layer() {
     s.state.selected_layers = vec![LayerId(lid)];
     let r = s.execute("shape.newShape", json!({"kind": "star"})).unwrap();
     assert_ne!(r["layer"].as_u64(), Some(lid));
-    let sol = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let sol = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     assert!(s.execute("shape.newShape", json!({"layer": sol})).is_err());
     assert!(s.execute("shape.newShape", json!({"kind": "blob"})).is_err());
 }
@@ -385,7 +385,7 @@ fn shape_tool_options_paint_new_shapes() {
     let o = s
         .execute(
             "shape.toolOptions",
-            json!({"fillType": "Radial Gradient", "fillBlend": "multiply", "fillOpacity": 50, "stroke": [1, 0, 0], "strokeWidth": 4}),
+            json!({"fillType": "Radial Gradient", "fillBlend": "multiply", "fillOpacity": 50, "stroke": {"rgb": "#FF0000"}, "strokeWidth": 4}),
         )
         .unwrap();
     assert_eq!(o["fill"]["kind"], json!("radial"));
@@ -411,7 +411,7 @@ fn shape_tool_options_paint_new_shapes() {
     assert_eq!(g.groups().map(|x| x.match_id.as_str()).collect::<Vec<_>>(), ["path", "gstroke"]);
     assert_eq!((at(&g, "gstroke", "start").components(), at(&g, "gstroke", "end").components()), (vec![10.0, 30.0], vec![110.0, 30.0]));
     // A command's own paint wins over the Tools bar's.
-    let r = s.execute("shape.newShape", json!({"kind": "rect", "fill": "#00ff00", "strokeWidth": 0})).unwrap();
+    let r = s.execute("shape.newShape", json!({"kind": "rect", "fill": {"rgb": "#00ff00"}, "strokeWidth": 0})).unwrap();
     let g = items(&s, r["group"].as_u64().unwrap());
     assert_eq!(g.groups().map(|x| x.match_id.as_str()).collect::<Vec<_>>(), ["rect", "fill"]);
     assert_eq!(at(&g, "fill", "color").components(), [0.0, 1.0, 0.0, 1.0]);
@@ -429,7 +429,7 @@ fn shape_tool_options_paint_new_shapes() {
 #[test]
 fn masks_of_every_shape_tool_kind() {
     let mut s = comp();
-    let sol = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let sol = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     for (kind, n) in [("rect", 4), ("ellipse", 4), ("rounded", 8), ("polygon", 6), ("star", 10)] {
         let m = s.execute("layer.addMask", json!({"layer": sol, "shape": kind, "frame": {"x": 100, "y": 100, "width": 80, "height": 80}})).unwrap()["mask"].as_u64().unwrap();
         let path = layer(&s, sol).props.find_group(m).unwrap().get("path").unwrap().value.as_path().unwrap().clone();
@@ -477,7 +477,7 @@ fn vertex_add_delete_convert_on_shape_paths_and_masks_undo() {
     s.execute("path.freeTransform", json!({"layer": lid, "mask": path, "scale": 200})).unwrap();
     assert_eq!(shape_path(&s, lid, path).vertices[0], [-50.0, -50.0]);
     // Masks work through the same commands.
-    let sol = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let sol = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     let m =
         s.execute("mask.new", json!({"layer": sol, "vertices": [[0, 0], [100, 0], [100, 100]], "closed": true})).unwrap()["mask"].as_u64().unwrap();
     s.execute("mask.insertVertex", json!({"layer": sol, "mask": m, "segment": 2, "t": 0.5})).unwrap();
@@ -520,7 +520,7 @@ fn split_segment_keeps_curve_shape() {
 // ---------------------------------------------------------------- motion paths and graph box
 
 fn animated_position(s: &mut Session) -> u64 {
-    let lid = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+    let lid = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
     for (t, v) in [(0.0, [100.0, 100.0]), (1.0, [300.0, 100.0]), (2.0, [300.0, 300.0])] {
         s.execute("prop.addKey", json!({"layer": lid, "path": "transform/position", "time": {"seconds": t}, "value": [v[0], v[1], 0.0]})).unwrap();
     }
@@ -570,7 +570,7 @@ fn motion_path_key_drag_edits_value_and_tangents() {
 #[test]
 fn graph_transform_box_scales_key_times_and_values() {
     let mut s = comp();
-    let lid = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let lid = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     for (t, v) in [(0.0, 0.0), (1.0, 50.0), (2.0, 100.0)] {
         s.execute("prop.addKey", json!({"layer": lid, "path": "transform/opacity", "time": {"seconds": t}, "value": v})).unwrap();
     }

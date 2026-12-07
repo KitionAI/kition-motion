@@ -190,6 +190,6 @@ fn nested_comp_markers_follow_the_precomp_layers_timing() {
     let t = times(&mut s);
     assert_eq!(t.first(), Some(&(4.0, "beat".to_string())), "{t:?}");
     // Not a precomp layer.
-    let solid = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let solid = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     assert!(s.execute("marker.nested", json!({"layer": solid})).is_err());
 }

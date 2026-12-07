@@ -26,7 +26,7 @@ fn source_movie() -> Vec<u8> {
     // Neighbouring shots differ in brightness as well as colour.
     let colours = ["#c0392b", "#9fd3f0", "#2e7d32", "#000000", "#f2c14e", "#4a2a7a", "#f4f4f2", "#7fe0d0", "#8e1d50", "#d8e86a"];
     for (i, colour) in colours.iter().enumerate() {
-        let made = doc.execute("layer.newSolid", json!({"name": format!("Shot {i}"), "color": colour})).unwrap();
+        let made = doc.execute("layer.newSolid", json!({"name": format!("Shot {i}"), "color": {"rgb": colour}})).unwrap();
         let layer = made["layer"].as_u64().or_else(|| made["id"].as_u64()).unwrap();
         doc.execute(
             "layer.timing",
@@ -38,7 +38,7 @@ fn source_movie() -> Vec<u8> {
             let cell = 10. + 6. * i as f64;
             doc.execute(
                 "effect.apply",
-                json!({"layers": [layer], "effect": "ec.generate.checkerboard", "params": {"width": cell, "height": cell, "color": "#ffe6c8", "opacity": 55, "blendingMode": "normal"}}),
+                json!({"layers": [layer], "effect": "ec.generate.checkerboard", "params": {"width": cell, "height": cell, "color": {"rgb": "#ffe6c8"}, "opacity": 55, "blendingMode": "normal"}}),
             )
             .unwrap();
         }
@@ -165,7 +165,7 @@ fn analysis_reads_replaced_movie_bytes_at_the_same_workspace_path() {
     let mut sample = |colour| {
         let mut movie = MotionDocument::create("source.kmotion", 64, 64).unwrap();
         movie.execute("comp.settings", json!({"duration":{"seconds":1},"frameRate":8})).unwrap();
-        movie.execute("layer.newSolid", json!({"name":"Frame","color":colour})).unwrap();
+        movie.execute("layer.newSolid", json!({"name":"Frame","color":{"rgb": colour}})).unwrap();
         std::fs::write(dir.join("same.mp4"), movie.render_movie("source.mp4", &json!({"format":"mp4"})).unwrap()).unwrap();
         edit.execute("footage.analyze", json!({"footage":"same.mp4","full":true})).unwrap()["analysis"].clone()
     };
@@ -194,7 +194,7 @@ fn analysis_hands_stable_takes_for_a_montage_to_the_editor() {
     let full =
         native.execute("footage.analyze", json!({"footage": "source.mp4", "full": true, "montageDuration": {"seconds": 6}, "comp": 1})).unwrap();
     let stable = &full["analysis"]["stable"];
-    assert_eq!(stable["duration"], 6.0, "{stable}");
+    assert_eq!(stable["duration"], json!(1_524_096_000_000_i64), "{stable}");
     let visible = stable["visible"].as_f64().unwrap();
     assert!((visible - (180. / 320.) / (16. / 9.)).abs() < 1e-6, "framed for the portrait comp: {visible}");
     assert!(!stable["windows"].as_array().unwrap().is_empty(), "{stable}");

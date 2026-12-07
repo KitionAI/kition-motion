@@ -80,6 +80,6 @@ fn slip_moves_the_source_under_fixed_in_and_out() {
     assert_eq!(crate::find_command("layer.slipBack").and_then(|c| c.shortcut), Some("Alt+PageUp"));
     assert_eq!(crate::find_command("layer.slipForward").and_then(|c| c.shortcut), Some("Alt+PageDown"));
     // Layers without a source duration can't slip.
-    s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     assert!(s.execute("layer.slip", json!({"delta": {"seconds": 0.5}})).is_err());
 }

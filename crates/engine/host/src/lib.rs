@@ -151,7 +151,7 @@ mod tests {
         use kition_motion_engine::geom::vec3;
         let mut s = super::session();
         s.execute("comp.new", json!({"name": "F", "width": 400, "height": 300, "duration": { "seconds": 2 }})).unwrap();
-        let t = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+        let t = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
         s.execute("layer.setSwitch", json!({"layers": [t], "switch": "threeD", "value": true})).unwrap();
         s.execute("layer.setTransform", json!({"layer": t, "prop": "position", "value": [260, 120, 400]})).unwrap();
         let cam = s.execute("layer.newCamera", json!({})).unwrap()["layer"].as_u64().unwrap();
@@ -411,8 +411,8 @@ mod tests {
     fn pick_whip_expressions_evaluate() {
         let mut s = super::session();
         s.execute("comp.new", json!({"name": "C", "width": 200, "height": 200, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
-        let a = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
-        let b = s.execute("layer.newSolid", json!({"name": "Src", "color": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+        let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
+        let b = s.execute("layer.newSolid", json!({"name": "Src", "color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
         s.execute("prop.set", json!({"layer": b, "path": "transform/rotation", "value": 33})).unwrap();
         s.execute("prop.set", json!({"layer": b, "path": "transform/position", "value": [12, 34]})).unwrap();
         s.execute("effect.apply", json!({"layer": b, "effect": "Gaussian Blur"})).unwrap();
@@ -447,7 +447,7 @@ mod tests {
     fn expression_errors_are_collected() {
         let mut s = super::session();
         s.execute("comp.new", json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
-        let a = s.execute("layer.newSolid", json!({"name": "Box", "color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+        let a = s.execute("layer.newSolid", json!({"name": "Box", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
         s.execute("prop.setExpression", json!({"layer": a, "path": "transform/opacity", "expression": "50"})).unwrap();
         assert_eq!(s.execute("expr.errors", json!({})).unwrap()["count"], 0);
         s.execute("prop.setExpression", json!({"layer": a, "path": "transform/rotation", "expression": "thisComp.layer(\"Nope\").rotation"}))
@@ -496,7 +496,7 @@ mod tests {
         let csv = r["ids"][0].as_u64().unwrap();
         assert_eq!(s.project.item(kition_motion_engine::project::ItemId(csv)).unwrap().type_name(), "Data");
         assert!(s.execute("layer.addItem", json!({"source": csv})).is_err(), "data files are not layers");
-        let a = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+        let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
         s.execute(
             "prop.setExpression",
             json!({"layer": a, "path": "transform/opacity", "expression": "footage(\"levels.csv\").sourceData[1].value"}),
@@ -513,8 +513,10 @@ mod tests {
     fn sample_image_drives_a_colour() {
         let mut s = super::session();
         s.execute("comp.new", json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
-        s.execute("layer.newSolid", json!({"name": "Bg", "color": "#00ff00"})).unwrap();
-        let a = s.execute("layer.newSolid", json!({"name": "Fg", "color": "#ffffff", "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.newSolid", json!({"name": "Bg", "color": {"rgb": "#00ff00"}})).unwrap();
+        let a = s.execute("layer.newSolid", json!({"name": "Fg", "color": {"rgb": "#ffffff"}, "width": 20, "height": 20})).unwrap()["layer"]
+            .as_u64()
+            .unwrap();
         s.execute("effect.apply", json!({"layer": a, "effect": "Fill"})).unwrap();
         s.execute(
             "prop.setExpression",
@@ -539,10 +541,10 @@ mod tests {
         // Source and proxy stills, written by the app itself.
         s.execute("comp.new", json!({"name": "Red", "width": 16, "height": 16, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
         let red = s.active_comp_id().unwrap();
-        s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+        s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         s.execute("comp.saveFrameAs", json!({"path": p("red.png")})).unwrap();
         s.execute("comp.new", json!({"name": "Blue", "width": 8, "height": 8, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
-        s.execute("layer.newSolid", json!({"color": "#0000ff"})).unwrap();
+        s.execute("layer.newSolid", json!({"color": {"rgb": "#0000ff"}})).unwrap();
         s.execute("comp.saveFrameAs", json!({"path": p("blue.png")})).unwrap();
         let foot = s.execute("file.import", json!({"path": [p("red.png")]})).unwrap()["ids"][0].as_u64().unwrap();
         s.execute("file.setProxy", json!({"ids": [foot], "path": p("blue.png")})).unwrap();
@@ -642,7 +644,7 @@ mod tests {
     fn expression_syntax_errors_disable_the_expression() {
         let mut s = super::session();
         s.execute("comp.new", json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
-        let a = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+        let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
         let r = s.execute("prop.setExpression", json!({"layer": a, "path": "transform/opacity", "expression": "1 +* ("})).unwrap();
         assert!(r["error"].is_string(), "{r}");
         let pr = s.active_comp().unwrap().layers[0].props.prop("transform/opacity").unwrap().clone();

@@ -895,7 +895,7 @@ mod add_marker_reply_tests {
         let mut s = Session::default();
         s.execute("comp.new", json!({"name": "Markers", "width": 64, "height": 36, "frameRate": 30, "duration": {"seconds": 5}, "open": true}))
             .unwrap();
-        let l = s.execute("layer.newSolid", json!({"name": "A", "color": "#ffffff"})).unwrap()["layer"].clone();
+        let l = s.execute("layer.newSolid", json!({"name": "A", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].clone();
         s.execute("layer.timing", json!({"layer": l, "startTime": {"seconds": 1}})).unwrap();
         s.execute("layer.addMarker", json!({"layers": [l], "time": {"seconds": 1.5}, "comment": "early"})).unwrap();
         let r = s.execute("layer.addMarker", json!({"layers": [l], "time": {"seconds": 3}, "comment": "beat"})).unwrap();

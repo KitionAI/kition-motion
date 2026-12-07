@@ -1005,14 +1005,14 @@ const EXPORT_SCHEMA: &str = r##"{
 "format":{"type":"string","enum":["mp4","webm","gif","png","jpg","wav","json","lottie"],"required":true,"description":"The format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (one per frame with `timeSpan`), wav sound, json (Lottie) and lottie (dotLottie)."},
 "path":{"type":"string","description":"Where to write the file (a sequence's frames: `[#####]` in the name, else the frame number before the extension). Absent: the bytes come back in the answer as base64 `data` (`files` for a sequence). Refused to an agent and where the host owns the files."},
 "comp":{"oneOf":[{"type":"integer","description":"item id"},{"type":"string","description":"comp name"}],"description":"The composition, an item id or a name; absent: the active composition."},
-"time":{"oneOf":[{"type":"integer","minimum":0,"description":"ticks, 254016000000 a second"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","minimum":0}},"required":["seconds"]}],"unit":"tick","description":"Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks, or {\"seconds\": x}); absent: the current time. Not with `timeSpan`."},
-"timeSpan":{"oneOf":[{"type":"string","enum":["comp","workArea"]},{"type":"object","additionalProperties":false,"properties":{"start":{"oneOf":[{"type":"integer","description":"ticks"},{"type":"object","properties":{"seconds":{"type":"number"}},"required":["seconds"]}],"unit":"tick"},"end":{"oneOf":[{"type":"integer","description":"ticks"},{"type":"object","properties":{"seconds":{"type":"number"}},"required":["seconds"]}],"unit":"tick"}}}],"description":"Formats: mp4, webm, gif, wav, png, jpg. The stretch written: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in composition time (kdm.Tick: ticks, or {\"seconds\": x}); for png and jpg, a numbered picture per frame of it (an image sequence)."},
+"time":{"oneOf":[{"type":"integer","minimum":0,"description":"ticks, 254016000000 a second"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","minimum":0,"required":true}}}],"description":"Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks, or {\"seconds\": x}); absent: the current time. Not with `timeSpan`."},
+"timeSpan":{"oneOf":[{"type":"string","enum":["comp","workArea"]},{"type":"object","additionalProperties":false,"properties":{"start":{"oneOf":[{"type":"integer","description":"ticks"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","required":true}}}]},"end":{"oneOf":[{"type":"integer","description":"ticks"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","required":true}}}]}}}],"description":"Formats: mp4, webm, gif, wav, png, jpg. The stretch written: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in composition time (kdm.Tick: ticks, or {\"seconds\": x}); for png and jpg, a numbered picture per frame of it (an image sequence)."},
 "scale":{"type":"number","minimum":0.01,"maximum":4,"default":1,"description":"Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`."},
 "width":{"type":"integer","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's width in pixels, with `height` (not with `scale`)."},
 "height":{"type":"integer","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`)."},
 "fps":{"type":"number","minimum":1,"maximum":240,"description":"Formats: mp4, webm, gif, png, jpg. Frames per second of a movie or an image sequence (png and jpg with `timeSpan`); absent: the composition's rate."},
 "quality":{"type":"integer","minimum":1,"maximum":100,"default":90,"description":"Formats: jpg. The JPEG quality, 1 to 100."},
-"background":{"anyOf":[{"const":"transparent"},{"$ref":"#/$defs/kdm.Color"}],"description":"Formats: png. \"transparent\" keeps the alpha channel, or an opaque colour (kdm.Color) the picture is flattened onto; absent: the composition's background colour."},
+"background":{"oneOf":[{"type":"string","enum":["transparent"]},{"type":"object","additionalProperties":false,"properties":{"rgb":{"type":"string","description":"#RRGGBB"},"rgbFloat":{"type":"array","items":{"type":"number"},"description":"[r, g, b], 1 is nominal white"},"gray":{"type":"number"},"preset":{"type":"string"}}}],"description":"Formats: png. \"transparent\" keeps the alpha channel, or an opaque colour (kdm.Color) the picture is flattened onto; absent: the composition's background colour."},
 "includeExpressions":{"type":"boolean","default":false,"description":"Formats: json, lottie. Keep expressions in the animation."},
 "textAsShapes":{"type":"boolean","default":false,"description":"Formats: json, lottie. Write text layers as shapes."}
 }"##;
@@ -2195,7 +2195,7 @@ mod tests {
     /// A 64 × 36 composition with a red solid filling it: no footage needed.
     fn fixture() -> Vec<u8> {
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
-        doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+        doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
         doc.save(None).unwrap()
     }
 
@@ -2255,7 +2255,7 @@ mod tests {
     #[test]
     fn keeps_the_kit_contract() {
         check_contract::<MotionDocument>(&fixture(), "Motion.kmotion", |doc| {
-            doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff", "width": 32, "height": 36 })).map(|_| ())
+            doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"}, "width": 32, "height": 36 })).map(|_| ())
         })
         .unwrap();
     }
@@ -2281,7 +2281,7 @@ mod tests {
         let schema = command.schema.unwrap();
         assert_eq!(schema["time"], tick_schema());
         assert_eq!(schema["end"]["required"], true);
-        assert_eq!(schema["end"]["unit"], "tick");
+        assert_eq!(schema["end"]["oneOf"], tick_schema()["oneOf"], "typed as kdm.Tick (the SDK's schemas carry no unit keyword)");
     }
 
     #[test]
@@ -2398,7 +2398,7 @@ mod tests {
             json!({ "name": "Comp 1", "width": 1920, "height": 1080, "frameRate": 30, "duration": { "seconds": 10 }, "open": true }),
         )
         .unwrap();
-        doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+        doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
         let mut answer = json!({});
         for _ in 0..200 {
             answer = doc.cache_ahead(2000.0);

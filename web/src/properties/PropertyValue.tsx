@@ -8,6 +8,7 @@ import { editableNumbers, type TreeNode } from '../timeline/tree'
 import { ValueField } from '../ValueField'
 import { GradientEditor } from './GradientEditor'
 import { ColorSwatch, hexOf } from './ColorSwatch'
+import { kdmColor } from '../color'
 import type { PropMeta } from './meta'
 import { useSetProp } from './useSetProp'
 
@@ -111,7 +112,7 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
   if (node.kind === 'color') {
     return (
       <span className="motion-prop-values">
-        <ColorSwatch value={hexOf(node.value)} label={name} onChange={(hex, final) => set(hex, final ? undefined : `color-${node.path}`)} testId={testId} readOnly={readOnly} />
+        <ColorSwatch value={hexOf(node.value)} label={name} onChange={(hex, final) => set(kdmColor(hex), final ? undefined : `color-${node.path}`)} testId={testId} readOnly={readOnly} />
       </span>
     )
   }

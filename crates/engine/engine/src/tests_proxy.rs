@@ -143,7 +143,7 @@ fn comp_proxy_and_create_proxy() {
     let mut s = session();
     s.execute("comp.new", json!({"name": "Inner", "width": 16, "height": 16, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let inner = s.active_comp_id().unwrap();
-    s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("comp.new", json!({"name": "Outer", "width": 16, "height": 16, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
     let outer = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"source": inner.0})).unwrap();

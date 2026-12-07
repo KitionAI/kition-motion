@@ -28,7 +28,7 @@ fn sel(s: &Session) -> (usize, usize) {
 #[test]
 fn set_text_with_a_range_creates_runs_and_undoes() {
     let (mut s, t) = session("Hello World");
-    s.execute("layer.setText", json!({"layer": t, "range": [6, 11], "fontSize": 30, "fill": "#ff0000", "kerning": "optical"})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [6, 11], "fontSize": 30, "fill": {"rgb": "#ff0000"}, "kerning": "optical"})).unwrap();
     let d = doc(&s, t);
     assert_eq!(d.runs().len(), 2);
     assert_eq!(d.style_at(0).size, 60.0);
@@ -113,7 +113,7 @@ fn typing_deleting_and_caret_movement() {
 fn caret_style_applies_to_the_next_typed_text() {
     let (mut s, t) = session("ab");
     s.execute("text.edit", json!({"layer": t, "caret": 1})).unwrap();
-    s.execute("layer.setText", json!({"layer": t, "range": [1, 1], "fontSize": 12, "fill": [0, 1, 0]})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [1, 1], "fontSize": 12, "fill": {"rgb": "#00FF00"}})).unwrap();
     assert!(doc(&s, t).is_uniform(), "a caret-only change doesn't touch the text");
     s.execute("text.insert", json!({"text": "Q"})).unwrap();
     let d = doc(&s, t);
@@ -129,7 +129,7 @@ fn caret_style_applies_to_the_next_typed_text() {
 #[test]
 fn clipboard_and_paste_formatting() {
     let (mut s, t) = session("red plain");
-    s.execute("layer.setText", json!({"layer": t, "range": [0, 3], "fill": "#ff0000", "fontSize": 20})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [0, 3], "fill": {"rgb": "#ff0000"}, "fontSize": 20})).unwrap();
     s.execute("text.edit", json!({"layer": t, "select": [0, 3]})).unwrap();
     let r = s.execute("edit.copy", json!({})).unwrap();
     assert_eq!(r["text"], "red");

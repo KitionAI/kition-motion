@@ -601,7 +601,7 @@ mod tests {
         assert_eq!((*id, *width as usize * *height as usize * 4), (1, px.len()));
         assert_eq!(*px, local(&s, comp, t, opts));
         // An edit travels as a small diff; the replica renders the edited frame.
-        s.execute("layer.newSolid", json!({"color": "#ff8800", "name": "Orange"})).unwrap();
+        s.execute("layer.newSolid", json!({"color": {"rgb": "#ff8800"}, "name": "Orange"})).unwrap();
         let msg = m.sync(s.revision, &s.project).unwrap();
         let FrameMsg::Patch { ops, .. } = &msg else { panic!("expected a patch") };
         assert!(!ops.is_empty() && serde_json::to_string(ops).unwrap().len() < s.project.to_json().len() / 2);
@@ -736,10 +736,10 @@ mod tests {
         let mut s = Session::default();
         s.execute("file.openDemoProject", json!({})).unwrap();
         let comp = s.active_comp_id().unwrap();
-        s.execute("layer.newSolid", json!({"color": "#3388ff", "name": "Blue", "width": 200, "height": 120})).unwrap();
+        s.execute("layer.newSolid", json!({"color": {"rgb": "#3388ff"}, "name": "Blue", "width": 200, "height": 120})).unwrap();
         s.execute("effect.apply", json!({"effect": "ec.blur.gaussian"})).unwrap();
         s.execute("effect.apply", json!({"effect": "ec.stylize.glow"})).unwrap();
-        s.execute("layer.newSolid", json!({"color": "#ffcc00", "name": "Yellow", "width": 80, "height": 80})).unwrap();
+        s.execute("layer.newSolid", json!({"color": {"rgb": "#ffcc00"}, "name": "Yellow", "width": 80, "height": 80})).unwrap();
         s.execute("effect.apply", json!({"effect": "ec.color.levels"})).unwrap();
         let opts = RenderOpts { scale: 0.25, backend: Backend::Gpu, ..Default::default() };
         let t = Tick::from_seconds_f64(1.0);

@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ColorPicker, Popover, PopoverContent, PopoverTrigger, parseHex, rgbToHex, useKitEditor } from '@kition/sdk/editor'
 import { SwatchButton } from '@kition/tessera/ui'
+import { hexOf as kdmHexOf } from '../color'
 
-/** A colour as the engine gives it, [r, g, b] or [r, g, b, a] from 0 to 1, as "#rrggbb". */
+/** A colour as the engine gives it (a `kdm.Color`), or a "#rrggbb" string, as "#RRGGBB". */
 export function hexOf(value: unknown): string {
   if (typeof value === 'string' && parseHex(value)) return rgbToHex(parseHex(value) ?? [0, 0, 0])
-  const parts = Array.isArray(value) ? value : [0, 0, 0]
-  const byte = (at: number) => Math.round(Math.min(1, Math.max(0, Number(parts[at]) || 0)) * 255)
-  return rgbToHex([byte(0), byte(1), byte(2)])
+  return kdmHexOf(value)
 }
 
 /**

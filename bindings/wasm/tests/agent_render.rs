@@ -23,9 +23,9 @@ fn run(doc: &mut MotionDocument, command: &str, params: Value) -> Value {
 fn motion() -> (MotionDocument, u64, u64, u64) {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
     run(&mut doc, "comp.settings", json!({ "duration": { "seconds": 2 } }));
-    let red = run(&mut doc, "layer.newSolid", json!({ "name": "Red", "color": "#ff0000" }))["layer"].as_u64().unwrap();
+    let red = run(&mut doc, "layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} }))["layer"].as_u64().unwrap();
     run(&mut doc, "layer.timing", json!({ "layers": [red], "inPoint": 0, "outPoint": { "seconds": 1 } }));
-    let blue = run(&mut doc, "layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" }))["layer"].as_u64().unwrap();
+    let blue = run(&mut doc, "layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} }))["layer"].as_u64().unwrap();
     run(&mut doc, "layer.timing", json!({ "layers": [blue], "inPoint": { "seconds": 1 }, "outPoint": { "seconds": 2 } }));
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     (doc, comp, red, blue)

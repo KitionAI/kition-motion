@@ -66,6 +66,8 @@ impl PaintKind {
 #[serde(default, rename_all = "camelCase")]
 pub struct ToolPaint {
     pub kind: PaintKind,
+    /// Stored and answered as `kdm.Color`.
+    #[serde(with = "kition_motion_color::kdm::rgb")]
     pub color: [f32; 3],
     pub blend: BlendMode,
     pub opacity: f64,
@@ -115,7 +117,7 @@ pub(crate) fn paint_p(p: &Value, base: &ShapeTool, cmd: &str) -> Result<ShapeToo
             None => {}
             Some(Value::Null | Value::Bool(false)) => paint.kind = PaintKind::None,
             Some(_) => {
-                paint.color = color_p(p, key).ok_or_else(|| bad(cmd, format!("`{key}`: a colour [r, g, b] or #hex, or false for none")))?;
+                paint.color = color_p(p, key, cmd)?.ok_or_else(|| bad(cmd, format!("`{key}`: a kdm.Color, or false for none")))?;
                 if paint.kind == PaintKind::None {
                     paint.kind = PaintKind::Solid;
                 }
@@ -131,7 +133,12 @@ pub(crate) fn paint_p(p: &Value, base: &ShapeTool, cmd: &str) -> Result<ShapeToo
         if let Some(v) = p.get(format!("{key}Gradient").as_str()) {
             let stops = KV::Gradient(Gradient::default()).coerce_json(v);
             let Some(KV::Gradient(g)) = stops.filter(|g| matches!(g, KV::Gradient(g) if g.colors.len() >= 2)) else {
-                return Err(bad(cmd, format!("`{key}Gradient`: two or more colours [\"#hex\", …], or {{colors: [[at, colour]…], opacities?}}")));
+                return Err(bad(
+                    cmd,
+                    format!(
+                        "`{key}Gradient`: two or more colours (kdm.Color) [{{\"rgb\": \"#RRGGBB\"}}, …], or {{colors: [[at, colour]…], opacities?}}"
+                    ),
+                ));
             };
             paint.gradient = Some(g);
             if matches!(paint.kind, PaintKind::None | PaintKind::Solid) && p.get(format!("{key}Type").as_str()).is_none() {
@@ -401,7 +408,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shape Tool",
             [],
             None,
-            "{layer?, kind?: rect|rounded|ellipse|polygon|star, size?: [w,h], position?: [x,y] (the centre), space?: comp|layer, name? (a new layer's), fill?, fillType?, fillBlend?, fillOpacity?, fillGradient?: [#hex…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth? (default the Tools bar's, shape.toolOptions)} → {layer, group}",
+            "{layer?, kind?: rect|rounded|ellipse|polygon|star, size?: [w,h], position?: [x,y] (the centre), space?: comp|layer, name? (a new layer's), fill?, fillType?, fillBlend?, fillOpacity?, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth? (default the Tools bar's, shape.toolOptions)} → {layer, group}",
             has_comp,
             new_shape
         ),
@@ -410,7 +417,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shape Tool Options",
             [],
             None,
-            "{createsMask?: bool (Tool Creates Mask with a shape layer selected), fill?: [r,g,b]|#hex|false, fillType?: none|solid|linear|radial, fillBlend?: blend mode, fillOpacity?: %, fillGradient?: [#hex…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth?: px, reset?} → the options",
+            "{createsMask?: bool (Tool Creates Mask with a shape layer selected), fill?: kdm.Color|false, fillType?: none|solid|linear|radial, fillBlend?: blend mode, fillOpacity?: %, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth?: px, reset?} → the options",
             always,
             tool_options
         ),

@@ -29,15 +29,18 @@ function __sec(v, what) {
 function __secOf(ticks) {
   return ticks === undefined || ticks === null ? ticks : ticks / __TICKS_PER_SECOND;
 }
-// Commands take and answer a colour as a kdm.Color (`{rgb: "#RRGGBB", alpha}`); scripts work in
-// [r, g, b, a] from 0 to 1.
+// Commands take and answer a colour as a kdm.Color (`{rgb: "#RRGGBB", alpha}` on the 8-bit grid,
+// `{rgbFloat: [r, g, b], alpha}` otherwise); scripts work in [r, g, b, a], 1 being nominal white.
 function __kdmColor(c, what) {
   if (!c || c.length < 3) throw __err((what || "color") + " must be [r, g, b] or [r, g, b, a]");
-  var byte = function (v) {
-    var n = Math.round(Math.min(1, Math.max(0, __num(v, what))) * 255);
-    return (n < 16 ? "0" : "") + n.toString(16).toUpperCase();
-  };
-  var out = { rgb: "#" + byte(c[0]) + byte(c[1]) + byte(c[2]) };
+  var v = [__num(c[0], what), __num(c[1], what), __num(c[2], what)];
+  var steps = [];
+  for (var i = 0; i < 3; i++) {
+    var n = Math.round(v[i] * 255);
+    if (v[i] < 0 || v[i] > 1 || Math.abs(v[i] - n / 255) > 1e-6) break;
+    steps.push((n < 16 ? "0" : "") + n.toString(16).toUpperCase());
+  }
+  var out = steps.length === 3 ? { rgb: "#" + steps.join("") } : { rgbFloat: v };
   if (c.length > 3 && __num(c[3], what) < 1) out.alpha = Math.max(0, __num(c[3], what));
   return out;
 }
@@ -808,7 +811,7 @@ Property.prototype.property = function () { return null; };
     if (info.type === "time") return __sec(v);
     if (info.type === "color") {
       if (!(v instanceof Array) || v.length < 3) throw __err("value must be an array of 3 or 4 numbers");
-      return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1];
+      return __kdmColor(v, "value");
     }
     if (info.dims > 1) {
       if (!(v instanceof Array)) throw __err("value must be an array of " + info.dims + " numbers");
@@ -1269,7 +1272,7 @@ LayerCollection.prototype = {
     return this.__dur(l, duration);
   },
   addSolid: function (color, name, width, height, pixelAspect, duration) {
-    var p = { comp: this.__comp, color: [color[0], color[1], color[2]] };
+    var p = { comp: this.__comp, color: __kdmColor([color[0], color[1], color[2]], "color") };
     if (name !== undefined) p.name = String(name);
     if (width !== undefined) p.width = Math.round(__num(width, "width"));
     if (height !== undefined) p.height = Math.round(__num(height, "height"));
@@ -1552,7 +1555,7 @@ Object.defineProperty(FootageItem.prototype, "mainSource", {
 });
 FootageItem.prototype.replace = function (f) { __call("file.replaceFootage", { id: this.__id, path: __str(f) }); };
 FootageItem.prototype.replaceWithSolid = function (color, name, w, h) {
-  __call("file.replaceWithSolid", { id: this.__id, color: [color[0], color[1], color[2]], width: w, height: h });
+  __call("file.replaceWithSolid", { id: this.__id, color: __kdmColor([color[0], color[1], color[2]], "color"), width: w, height: h });
   if (name !== undefined) this.name = name;
 };
 FootageItem.prototype.openInViewer = function () { return null; };

@@ -112,7 +112,7 @@ fn primitives_commands() {
     let r = s
         .execute(
             "layer.newPrimitive",
-            json!({"kind": "sphere", "radius": 80, "segments": 12, "baseColor": [1, 0, 0], "metallic": 100, "castsShadows": "on"}),
+            json!({"kind": "sphere", "radius": 80, "segments": 12, "baseColor": {"rgb": "#FF0000"}, "metallic": 100, "castsShadows": "on"}),
         )
         .unwrap();
     let l = layer(&s, r["layer"].as_u64().unwrap());
@@ -176,7 +176,7 @@ fn material_commands_and_serde() {
     let mut s = session();
     let a = s.execute("layer.newPrimitive", json!({"kind": "cube"})).unwrap()["layer"].as_u64().unwrap();
     let b = s.execute("layer.newPrimitive", json!({"kind": "torus"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("material.set", json!({"layers": [a], "baseColor": "#3366ff", "roughness": 20, "acceptsLights": false})).unwrap();
+    s.execute("material.set", json!({"layers": [a], "baseColor": {"rgb": "#3366ff"}, "roughness": 20, "acceptsLights": false})).unwrap();
     assert_eq!(layer(&s, a).props.prop("materialOptions/roughness").unwrap().value.as_f64(), 20.0);
     assert!(s.execute("material.set", json!({"layers": [a], "castsShadows": "sometimes"})).is_err());
     s.execute("material.duplicateAssign", json!({"layers": [a, b]})).unwrap();

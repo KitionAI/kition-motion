@@ -69,7 +69,7 @@ fn extractor_shows_the_chosen_layer_and_channels_of_a_layered_exr() {
     }
     assert!(near(px(&s), [0.25, 0.25, 0.25]), "{:?}", px(&s));
     // A layer that isn't OpenEXR has no channels.
-    let solid = s.execute("layer.newSolid", json!({"color": "#808080"})).unwrap()["layer"].clone();
+    let solid = s.execute("layer.newSolid", json!({"color": {"rgb": "#808080"}})).unwrap()["layer"].clone();
     assert_eq!(s.execute("layer.channels", json!({"layer": solid})).unwrap()["layers"], json!([]));
     let _ = std::fs::remove_file(path);
 }

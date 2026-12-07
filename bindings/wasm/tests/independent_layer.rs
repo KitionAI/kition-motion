@@ -1496,7 +1496,7 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
         FieldReading {
             case: "shared-solid-settings",
             command: "layer.settings",
-            params: json!({"layer":solid,"color":"#abcdef","affectAll":false}),
+            params: json!({"layer":solid,"color":{"rgb": "#abcdef"},"affectAll":false}),
             premises: settings,
             source: "commands/layer.rs:1394 layer_settings (source scan and cloned solid item)",
         },
@@ -1562,7 +1562,7 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
         FieldReading {
             case: "replace-solid-users",
             command: "file.replaceWithSolid",
-            params: json!({"id":footage,"color":"#445566"}),
+            params: json!({"id":footage,"color":{"rgb": "#445566"}}),
             premises: replace_solid,
             source: "commands/file_more.rs:126 solid_from,862 retarget_layers,898 replace_with_solid",
         },

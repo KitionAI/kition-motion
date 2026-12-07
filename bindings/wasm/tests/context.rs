@@ -24,16 +24,16 @@ struct Fixture {
 fn fixture() -> Fixture {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
     doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
-    let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
+    let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].as_u64().unwrap();
     doc.execute("layer.timing", json!({ "layers": [red], "startTime": { "seconds": 1 } })).unwrap();
-    let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].as_u64().unwrap();
+    let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap()["layer"].as_u64().unwrap();
     let main = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let other = doc
         .execute("comp.new", json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": { "seconds": 2 } }))
         .unwrap()["comp"]
         .as_u64()
         .unwrap();
-    let green = doc.execute("layer.newSolid", json!({ "name": "Green", "color": "#00ff00" })).unwrap()["layer"].as_u64().unwrap();
+    let green = doc.execute("layer.newSolid", json!({ "name": "Green", "color": {"rgb": "#00ff00"} })).unwrap()["layer"].as_u64().unwrap();
     doc.execute("comp.open", json!({ "comp": main })).unwrap();
     doc.execute("layer.select", json!({ "layers": [] })).unwrap();
     doc.execute("time.set", json!({ "time": 0 })).unwrap();
@@ -232,7 +232,7 @@ fn a_layer_made_in_a_run_is_what_the_next_step_acts_on() {
     let mut f = fixture();
     let saved = f.doc.editor_state();
     f.doc.set_context(&context(&[], Some(f.other), None)).unwrap();
-    let made = agent(&mut f.doc, "layer.newSolid", json!({ "name": "Card", "color": "#ffffff" })).unwrap()["layer"].as_u64().unwrap();
+    let made = agent(&mut f.doc, "layer.newSolid", json!({ "name": "Card", "color": {"rgb": "#ffffff"} })).unwrap()["layer"].as_u64().unwrap();
     agent(&mut f.doc, "layer.setSwitch", json!({ "switch": "shy", "value": true })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
     assert_eq!(shy(&mut f.doc, f.other), vec![made]);

@@ -51,7 +51,7 @@ fn layer_names(doc: &MotionDocument) -> Vec<String> {
 /// The room's project, as a collaborator holds it.
 fn peer() -> MotionDocument {
     let mut doc = MotionDocument::create(NAME, 64, 36).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+    doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     doc.version().unwrap();
     doc
 }
@@ -72,12 +72,13 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
 
     // A collaborator's change comes in.
     let since = peer.version().unwrap();
-    peer.execute("layer.newSolid", json!({ "name": "Green", "color": "#00ff00" })).unwrap();
+    peer.execute("layer.newSolid", json!({ "name": "Green", "color": {"rgb": "#00ff00"} })).unwrap();
     let change = peer.export_changes(&since).unwrap();
     kit.model("model.import", json!({ "documentId": id, "changes": encode(&change) })).unwrap();
 
     // The kit edits on top of it, and the collaborator takes what it exports.
-    let batch = json!({ "documentId": id, "ops": [{ "op": "command", "id": "layer.newSolid", "params": { "name": "Blue", "color": "#0000ff" } }] });
+    let batch =
+        json!({ "documentId": id, "ops": [{ "op": "command", "id": "layer.newSolid", "params": { "name": "Blue", "color": {"rgb": "#0000ff"} } }] });
     kit.model("model.batch", batch).unwrap();
     let exported = kit.model("model.export", json!({ "documentId": id, "since": encode(&peer.version().unwrap()) })).unwrap();
     peer.import_changes(&decode(exported["changes"].as_str().unwrap())).unwrap();

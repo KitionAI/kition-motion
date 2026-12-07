@@ -66,13 +66,13 @@ fn new_comp() -> MotionDocument {
 #[test]
 fn layers_and_their_settings_survive_save_and_reopen() {
     let mut doc = new_comp();
-    let sky = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Backdrop", "color": "#203040" })));
+    let sky = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Backdrop", "color": {"rgb": "#203040"} })));
     let title = layer(&run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Spring fair \u{6625}\u{5b63}", "position": [320, 160], "fontSize": 48, "fill": "#ffffff" }),
+        json!({ "text": "Spring fair \u{6625}\u{5b63}", "position": [320, 160], "fontSize": 48, "fill": {"rgb": "#ffffff"} }),
     ));
-    let badge = layer(&run(&mut doc, "layer.newShape", json!({ "fill": "#5645d4" })));
+    let badge = layer(&run(&mut doc, "layer.newShape", json!({ "fill": {"rgb": "#5645d4"} })));
     let rig = layer(&run(&mut doc, "layer.newNull", json!({})));
     run(&mut doc, "layer.rename", json!({ "layer": sky, "name": "Sky" }));
     run(&mut doc, "layer.rename", json!({ "layer": rig, "name": "Rig" }));
@@ -94,7 +94,8 @@ fn layers_and_their_settings_survive_save_and_reopen() {
 #[test]
 fn keyframes_eases_and_expressions_survive_save_and_reopen() {
     let mut doc = new_comp();
-    let title = layer(&run(&mut doc, "layer.newText", json!({ "text": "Kition", "position": [320, 180], "fontSize": 40, "fill": "#ffffff" })));
+    let title =
+        layer(&run(&mut doc, "layer.newText", json!({ "text": "Kition", "position": [320, 180], "fontSize": 40, "fill": {"rgb": "#ffffff"} })));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 0, "value": 0 }));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 100 }));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": 0, "value": [320, 240] }));
@@ -120,7 +121,7 @@ fn keyframes_eases_and_expressions_survive_save_and_reopen() {
 #[test]
 fn effects_and_masks_survive_save_and_reopen() {
     let mut doc = new_comp();
-    let sky = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Sky", "color": "#203040" })));
+    let sky = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Sky", "color": {"rgb": "#203040"} })));
     run(&mut doc, "effect.apply", json!({ "layers": [sky], "effect": "Gaussian Blur" }));
     run(&mut doc, "effect.apply", json!({ "layer": sky, "effect": "Fill" }));
     run(&mut doc, "prop.set", json!({ "layer": sky, "path": "effects/#1/blurriness", "value": 12 }));

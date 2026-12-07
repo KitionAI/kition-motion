@@ -256,11 +256,20 @@
      "alpha": {
       "type": "number"
      },
+     "gray": {
+      "type": "number"
+     },
      "preset": {
       "type": "string"
      },
      "rgb": {
       "type": "string"
+     },
+     "rgbFloat": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
      }
     },
     "type": "object"
@@ -665,17 +674,26 @@
        "alpha": {
         "type": "number"
        },
+       "gray": {
+        "type": "number"
+       },
        "preset": {
         "type": "string"
        },
        "rgb": {
         "type": "string"
+       },
+       "rgbFloat": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
        }
       },
       "type": "object"
      },
      "channels": {
-      "type": "integer"
+      "type": "string"
      },
      "cloneOffset": {
       "type": "json"
@@ -701,11 +719,20 @@
        "alpha": {
         "type": "number"
        },
+       "gray": {
+        "type": "number"
+       },
        "preset": {
         "type": "string"
        },
        "rgb": {
         "type": "string"
+       },
+       "rgbFloat": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
        }
       },
       "type": "object"
@@ -738,7 +765,7 @@
       "type": "number"
      },
      "mode": {
-      "type": "integer"
+      "type": "string"
      },
      "opacity": {
       "type": "number"
@@ -816,19 +843,55 @@
       "type": "boolean"
      },
      "boundaryColor": {
-      "items": {
-       "type": "number"
+      "additionalProperties": false,
+      "properties": {
+       "alpha": {
+        "type": "number"
+       },
+       "gray": {
+        "type": "number"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "rgb": {
+        "type": "string"
+       },
+       "rgbFloat": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       }
       },
-      "type": "array"
+      "type": "object"
      },
      "diameter": {
       "type": "number"
      },
      "overlayColor": {
-      "items": {
-       "type": "number"
+      "additionalProperties": false,
+      "properties": {
+       "alpha": {
+        "type": "number"
+       },
+       "gray": {
+        "type": "number"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "rgb": {
+        "type": "string"
+       },
+       "rgbFloat": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       }
       },
-      "type": "array"
+      "type": "object"
      },
      "overlayOpacity": {
       "type": "number"
@@ -879,10 +942,28 @@
         "type": "string"
        },
        "color": {
-        "items": {
-         "type": "number"
+        "additionalProperties": false,
+        "properties": {
+         "alpha": {
+          "type": "number"
+         },
+         "gray": {
+          "type": "number"
+         },
+         "preset": {
+          "type": "string"
+         },
+         "rgb": {
+          "type": "string"
+         },
+         "rgbFloat": {
+          "items": {
+           "type": "number"
+          },
+          "type": "array"
+         }
         },
-        "type": "array"
+        "type": "object"
        },
        "kind": {
         "type": "string"
@@ -900,10 +981,28 @@
         "type": "string"
        },
        "color": {
-        "items": {
-         "type": "number"
+        "additionalProperties": false,
+        "properties": {
+         "alpha": {
+          "type": "number"
+         },
+         "gray": {
+          "type": "number"
+         },
+         "preset": {
+          "type": "string"
+         },
+         "rgb": {
+          "type": "string"
+         },
+         "rgbFloat": {
+          "items": {
+           "type": "number"
+          },
+          "type": "array"
+         }
         },
-        "type": "array"
+        "type": "object"
        },
        "kind": {
         "type": "string"
@@ -3811,19 +3910,55 @@
       "type": "boolean"
      },
      "boundaryColor": {
-      "items": {
-       "type": "number"
+      "additionalProperties": false,
+      "properties": {
+       "alpha": {
+        "type": "number"
+       },
+       "gray": {
+        "type": "number"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "rgb": {
+        "type": "string"
+       },
+       "rgbFloat": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       }
       },
-      "type": "array"
+      "type": "object"
      },
      "diameter": {
       "type": "number"
      },
      "overlayColor": {
-      "items": {
-       "type": "number"
+      "additionalProperties": false,
+      "properties": {
+       "alpha": {
+        "type": "number"
+       },
+       "gray": {
+        "type": "number"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "rgb": {
+        "type": "string"
+       },
+       "rgbFloat": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       }
       },
-      "type": "array"
+      "type": "object"
      },
      "overlayOpacity": {
       "type": "number"

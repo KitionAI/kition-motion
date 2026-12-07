@@ -20,6 +20,7 @@ import { keyTimes } from '../timeline/keys'
 import type { TreeNode } from '../timeline/tree'
 import { ValueField } from '../ValueField'
 import { ColorSwatch, hexOf } from './ColorSwatch'
+import { kdmColor } from '../color'
 import { KeyDiamond } from './KeyDiamond'
 import { usePanel } from './PropertyTree'
 import { useSender } from './useSetProp'
@@ -389,7 +390,7 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
         </Item>
         <Item label={t('text.fill')}>
           <span className="motion-text-stroke">
-            <ColorSwatch value={hexOf(c.fill)} mixed={mixed.has('fill')} label={t('text.fill')} readOnly={readOnly} onChange={(hex, final) => set({ fill: hex, applyFill: true }, final ? undefined : `fill-${layer.id}`)} testId="motion-text-fill" />
+            <ColorSwatch value={hexOf(c.fill)} mixed={mixed.has('fill')} label={t('text.fill')} readOnly={readOnly} onChange={(hex, final) => set({ fill: kdmColor(hex), applyFill: true }, final ? undefined : `fill-${layer.id}`)} testId="motion-text-fill" />
             <Button
               variant="ghost"
               size="2xs"
@@ -406,7 +407,7 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
         </Item>
         <Item label={t('text.stroke')}>
           <span className="motion-text-stroke">
-            <ColorSwatch value={hexOf(c.stroke)} mixed={mixed.has('stroke')} label={t('text.stroke')} readOnly={readOnly} onChange={(hex, final) => set({ stroke: hex, applyStroke: true }, final ? undefined : `stroke-${layer.id}`)} testId="motion-text-stroke" />
+            <ColorSwatch value={hexOf(c.stroke)} mixed={mixed.has('stroke')} label={t('text.stroke')} readOnly={readOnly} onChange={(hex, final) => set({ stroke: kdmColor(hex), applyStroke: true }, final ? undefined : `stroke-${layer.id}`)} testId="motion-text-stroke" />
             <ValueField
               value={c.applyStroke === true ? num(c.strokeWidth) : 0}
               mixed={mixed.has('strokeWidth') || mixed.has('applyStroke')}

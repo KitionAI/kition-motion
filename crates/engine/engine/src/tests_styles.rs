@@ -7,8 +7,8 @@ use crate::Session;
 fn session() -> (Session, u64, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Styles", "width": 200, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
-    let a = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
-    let b = s.execute("layer.newSolid", json!({"color": "#808080", "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#808080"}, "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
     (s, a, b)
 }
 
@@ -81,7 +81,7 @@ fn global_light_is_shared_by_the_comp() {
     assert_eq!(gl["angle"].as_f64(), Some(45.0));
     // The command sets both and new style groups pick it up.
     s.execute("layer.style.globalLight", json!({"angle": 10, "altitude": 60})).unwrap();
-    let c = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    let c = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.style.innerShadow", json!({"layers": [c]})).unwrap();
     for l in [a, b, c] {
         let v = s.execute("prop.get", json!({"layer": l, "path": "layerStyles/blendingOptions/globalLightAltitude"})).unwrap();
@@ -107,7 +107,7 @@ fn styles_render_and_round_trip() {
     assert_eq!(img.data, r.data);
     assert!(img.get(123, 50)[0] > 0.98 && img.get(123, 50)[1] < 0.02, "{:?}", img.get(123, 50));
     // Change the colour through a command: the cache must not serve stale pixels.
-    s.execute("prop.set", json!({"layer": a, "path": "layerStyles/stroke/color", "value": [0, 0, 1, 1]})).unwrap();
+    s.execute("prop.set", json!({"layer": a, "path": "layerStyles/stroke/color", "value": {"rgb": "#0000FF"}})).unwrap();
     let img2 = s.render(cid, s.time(), Default::default());
     assert!(img2.get(123, 50)[2] > 0.98 && img2.get(123, 50)[0] < 0.02);
     // Serde round trip keeps styles and the comp's Global Light.

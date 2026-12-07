@@ -382,7 +382,7 @@ fn steps(row: &str, layer: u64, effects: &[u64]) -> Vec<Value> {
             if row.starts_with("layer-") {
                 p["layer"] = json!(layer);
             }
-            p[if row.ends_with("index") { "index" } else { "at" }] = if row.ends_with("index") { json!(1) } else { json!(4) };
+            p[if row.ends_with("index") { "index" } else { "at" }] = if row.ends_with("index") { json!(1) } else { json!({"seconds": 4}) };
             vec![command("marker.set", p)]
         }
         "effect-id" | "effect-index" | "effect-name" => vec![command(

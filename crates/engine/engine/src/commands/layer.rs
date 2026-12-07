@@ -12,14 +12,12 @@ use serde_json::{Value, json};
 use super::{CommandSpec, b_p, bad, comp_id, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, resolve_layer, str_p, unlocked};
 use crate::{EngineError, Result, Session, cmd};
 
-pub(crate) fn color_p(p: &Value, k: &str) -> Option<[f32; 3]> {
-    match p.get(k)? {
-        Value::String(s) => kition_motion_color::Rgba::from_hex(s).map(|c| [c.r, c.g, c.b]),
-        Value::Array(a) => {
-            let g = |i: usize| a.get(i).and_then(Value::as_f64).unwrap_or(0.0) as f32;
-            Some([g(0), g(1), g(2)])
-        }
-        _ => None,
+/// An opaque colour parameter `k`: a `kdm.Color` (`{"rgb": "#RRGGBB"}`, `{"rgbFloat": [r, g, b]}`)
+/// without `alpha`; `None` when it is not given.
+pub(crate) fn color_p(p: &Value, k: &str, cmd: &str) -> Result<Option<[f32; 3]>> {
+    match p.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => kition_motion_color::kdm::param_rgb(v).map(Some).map_err(|e| bad(cmd, format!("`{k}`: {e}"))),
     }
 }
 
@@ -93,7 +91,8 @@ fn solids_folder(proj: &mut Project) -> ItemId {
 fn new_solid_like(s: &mut Session, p: &Value, adjustment: bool) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let color = color_p(p, "color").unwrap_or(if adjustment { [1.0, 1.0, 1.0] } else { [0.85, 0.2, 0.2] });
+    let cmd = if adjustment { "layer.newAdjustment" } else { "layer.newSolid" };
+    let color = color_p(p, "color", cmd)?.unwrap_or(if adjustment { [1.0, 1.0, 1.0] } else { [0.85, 0.2, 0.2] });
     let w = p.get("width").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(comp.width);
     let h = p.get("height").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(comp.height);
     let pixel_aspect = pixel_aspect_p(p)?.unwrap_or(comp.pixel_aspect);
@@ -1463,7 +1462,7 @@ fn layer_settings(s: &mut Session, p: &Value) -> Result<Value> {
         Some(LayerSource::Light { .. }) => return s.execute("layer.lightSettings", with_layer(p, lid)),
         _ => {}
     }
-    let color = color_p(p, "color");
+    let color = color_p(p, "color", "layer.settings")?;
     let w = p.get("width").and_then(Value::as_u64).map(|v| v.max(1) as u32);
     let h = p.get("height").and_then(Value::as_u64).map(|v| v.max(1) as u32);
     let pixel_aspect = pixel_aspect_p(p)?;
@@ -1535,7 +1534,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Solid...",
             ["Layer", "New"],
             Some("Cmd+Y"),
-            "{name?, color?: #hex|[r,g,b], width?, height?, pixelAspect?}",
+            "{name?, color? (kdm.Color), width?, height?, pixelAspect?}",
             has_comp,
             new_solid
         ),
@@ -1545,7 +1544,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shape Layer",
             ["Layer", "New"],
             None,
-            "{kind?: rect|rounded|ellipse|star|polygon|none, name?, size?, fill?, fillType?, fillBlend?, fillOpacity?, fillGradient?: [#hex…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth?, position?}",
+            "{kind?: rect|rounded|ellipse|star|polygon|none, name?, size?, fill?, fillType?, fillBlend?, fillOpacity?, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth?, position?}",
             has_comp,
             new_shape
         ),

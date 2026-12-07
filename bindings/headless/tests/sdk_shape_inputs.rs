@@ -36,7 +36,7 @@ async fn a_default_shape_position_holds_the_frame_size_but_ignores_background() 
     let params = json!({"layer":shape,"kind":"rect","size":[20,20],"space":"layer"});
     let refused = stale_run(&bytes, |f, comp| comp_field(f, comp, "width", json!(640)), "shape.newShape", params.clone()).await;
     assert_eq!(refused.expect_err("default position used an unread frame size")["error"]["code"], "conflict");
-    let applied = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!([1.0, 0.0, 0.0])), "shape.newShape", params).await;
+    let applied = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!({"rgb": "#FF0000"})), "shape.newShape", params).await;
     assert!(applied.is_ok(), "{applied:?}");
 }
 
@@ -86,6 +86,6 @@ async fn a_new_pen_layer_holds_the_frame_size_and_duration_but_ignores_backgroun
         .await;
         assert_eq!(refused.expect_err("a new shape layer used an unread composition attribute")["error"]["code"], "conflict", "{field}");
     }
-    let applied = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!([1.0, 0.0, 0.0])), "shape.newPath", params).await;
+    let applied = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!({"rgb": "#FF0000"})), "shape.newPath", params).await;
     assert!(applied.is_ok(), "{applied:?}");
 }

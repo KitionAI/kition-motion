@@ -231,7 +231,7 @@ async fn a_number_that_is_no_layer_id_is_a_stack_position() {
         assert!(position > 0, "every position names an object: {layers:?}");
         let seen = layers[usize::try_from(position).unwrap() - 1];
         f.colleague(&[match change {
-            "insert above" => ("layer.newSolid", json!({ "name": "Inserted", "color": "#ffffff" })),
+            "insert above" => ("layer.newSolid", json!({ "name": "Inserted", "color": {"rgb": "#ffffff"} })),
             _ => opacity(layers[(usize::try_from(position).unwrap() + 2) % LAYERS], 30.0),
         }]);
         let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(position, 50.0)] })).await;
@@ -269,7 +269,7 @@ async fn a_number_that_is_the_comps_item_id_is_a_stack_position() {
         );
         let seen = layers[usize::try_from(position).unwrap() - 1];
         f.colleague(&[match change {
-            "insert above" => ("layer.newSolid", json!({ "name": "Inserted", "color": "#ffffff" })),
+            "insert above" => ("layer.newSolid", json!({ "name": "Inserted", "color": {"rgb": "#ffffff"} })),
             _ => opacity(*layers.iter().find(|layer| **layer != seen).unwrap(), 30.0),
         }]);
         let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(position, 50.0)] })).await;

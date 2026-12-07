@@ -17,7 +17,7 @@ fn resolver_declarations() {
     let command = |id: &str| commands.iter().find(|c| c.id == id).unwrap();
     assert!(command("keyframe.select").objects.contains(&"keys[].layer"));
     assert!(command("paint.options").objects.contains(&"cloneSource"));
-    assert!(!command("file.replaceWithLayeredComp").name_params.contains(&("item", "name")));
+    assert!(!command("file.replaceWithLayeredComp").name_params.contains(&("id", "name")));
     assert!(command("prop.pickWhip").name_params.contains(&("target.layer", "name")));
     // The ordinary declaration marks scalar layer references; points remain coordinates.
     assert!(command("transition.iris").objects.contains(&"center"));
@@ -32,7 +32,7 @@ fn resolver_declarations() {
             if c.targets == Some(path)
                 || *path == "cloneSource"
                 || (c.id == "project.newFolder" && *path == "parent")
-                || (c.id == "file.replaceWithLayeredComp" && *path == "item")
+                || (c.id == "file.replaceWithLayeredComp" && *path == "id")
             {
                 continue;
             }
@@ -163,14 +163,14 @@ async fn stored_float_precision_is_in_the_receipt() {
     let ran = f
         .ok(
             "batch",
-            json!({"ops": [{"op": "map.set", "target": held, "field": "attrs", "key": "background", "value": [0.123456789, 0.2, 0.3]}], "changes": "all"}),
+            json!({"ops": [{"op": "map.set", "target": held, "field": "attrs", "key": "background", "value": {"rgbFloat": [0.123456789, 0.2, 0.3]}}], "changes": "all"}),
         )
         .await;
     let after = &entry(&ran["changes"]["changed"], "1")["edits"][0]["after"];
     let file: Value = kdm_model::file::project_json(&std::fs::read(f.file()).unwrap()).unwrap();
     let comp = &file["items"]["1"]["kind"]["data"];
-    let stored: [f32; 3] = serde_json::from_value(comp["background"].clone()).unwrap();
-    assert_eq!(*after, serde_json::to_value(stored).unwrap(), "receipt must name the f32 stored value");
+    assert_eq!(comp["background"], json!({"rgbFloat": [0.12345679, 0.2, 0.3]}), "the background is stored at 32-bit precision");
+    assert_eq!(*after, comp["background"], "receipt must name the f32 stored value");
     f.shutdown().await;
 }
 

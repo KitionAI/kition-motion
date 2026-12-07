@@ -19,7 +19,7 @@ fn decode(answer: &Value) -> Vec<u8> {
 fn session() -> Session {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
-    s.execute("layer.newSolid", json!({"color": "#ff8000", "width": 100, "height": 60})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ff8000"}, "width": 100, "height": 60})).unwrap();
     s.execute("layer.newShape", json!({})).ok();
     s
 }

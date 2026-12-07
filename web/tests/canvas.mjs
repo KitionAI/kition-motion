@@ -368,7 +368,7 @@ try {
     step('View ▸ 显示标尺 shows the rulers', (await kit.getByTestId('motion-ruler-left').count()) === 1 && (await shown()).includes('rulers'))
     const guides = async () => (await query('comp.info', {})).guides ?? []
     // A 100 × 100 solid on top of the others, to move: its right edge is 50 px right of its position.
-    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'Guide test', width: 100, height: 100, color: '#ffcc00' } }], false))
+    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'Guide test', width: 100, height: 100, color: { rgb: '#ffcc00' } } }], false))
     await until(async () => (await layers()).some((each) => each.name === 'Guide test'))
     const MOVED = (await layers()).find((each) => each.name === 'Guide test').id
     const start = await value(MOVED, 'transform/position')
@@ -460,7 +460,7 @@ try {
   // by a drag, closed on the first point), the Selection tool drags its vertex, and the Properties
   // panel sets its mode and Inverted; each one undo step.
   {
-    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'Mask test', width: 300, height: 200, color: '#33aa66' } }], false))
+    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'Mask test', width: 300, height: 200, color: { rgb: '#33aa66' } } }], false))
     await until(async () => (await layers()).some((each) => each.name === 'Mask test'))
     const MASKED = (await layers()).find((each) => each.name === 'Mask test').id
     await kit.getByTestId(`motion-layer-${MASKED}`).click()

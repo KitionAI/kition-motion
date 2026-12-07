@@ -291,7 +291,8 @@ fn pick_color(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "nothing to sample there (transparent or outside the layer)"));
     }
     // Straight colour of the (averaged) premultiplied pixels.
-    let color: Vec<f64> = (0..3).map(|i| (sum[i] / sum[3]).clamp(0.0, 1.0) as f64).chain([1.0]).collect();
+    let channel = |i: usize| (sum[i] / sum[3]).clamp(0.0, 1.0);
+    let color = kition_motion_color::kdm::json([channel(0), channel(1), channel(2), 1.0]);
     let uid = prop.uid;
     s.execute("prop.set", json!({"comp": cid.0, "layer": lid.0, "prop": uid, "value": color}))?;
     Ok(json!({"prop": uid, "color": color}))
@@ -722,7 +723,7 @@ mod list_point_unit_tests {
         assert_eq!(listed["unit"], "px");
         assert_eq!(listed["default"], json!([540.0, 0.0]));
         // Applied to a comp-sized layer, the parameter holds the listed default.
-        let layer = s.execute("layer.newSolid", json!({"name": "Ramp", "color": "#000000"})).unwrap()["layer"].clone();
+        let layer = s.execute("layer.newSolid", json!({"name": "Ramp", "color": {"rgb": "#000000"}})).unwrap()["layer"].clone();
         s.execute("effect.apply", json!({"effect": "Gradient Ramp", "layers": [layer]})).unwrap();
         let got = s.execute("prop.get", json!({"layer": layer, "path": "effects/#1/start"})).unwrap();
         assert_eq!(got["value"], listed["default"]);

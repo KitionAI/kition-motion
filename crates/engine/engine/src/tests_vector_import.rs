@@ -175,7 +175,7 @@ fn import_rejects_unknown_kind() {
 fn text_session() -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "T", "width": 320, "height": 120, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
-    let r = s.execute_checked("layer.newText", json!({"text": "Ab8", "fontSize": 64, "position": [160, 80], "fill": "#ffcc00"})).unwrap();
+    let r = s.execute_checked("layer.newText", json!({"text": "Ab8", "fontSize": 64, "position": [160, 80], "fill": {"rgb": "#ffcc00"}})).unwrap();
     (s, r["layer"].as_u64().unwrap())
 }
 

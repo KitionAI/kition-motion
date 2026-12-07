@@ -178,7 +178,7 @@ fn light_kind_p(p: &Value, k: &str) -> Option<LightKind> {
 const FALLOFFS: [&str; 3] = ["none", "smooth", "inverseSquareClamped"];
 
 fn apply_light(l: &mut Layer, p: &Value, t: Tick, cmd: &str) -> Result<()> {
-    if let Some(c) = color_p(p, "color") {
+    if let Some(c) = color_p(p, "color", cmd)? {
         set_at(l, "lightOptions/color", t, KV::Color([c[0] as f64, c[1] as f64, c[2] as f64, 1.0]));
     }
     for k in ["intensity", "coneAngle", "coneFeather", "radius", "falloffDistance", "shadowDarkness", "shadowDiffusion"] {

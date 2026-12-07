@@ -118,7 +118,7 @@ fn spotlight(s: &mut Session, p: &Value) -> Result<Value> {
     let spill_soft = num(p, "spillSoftness", 60.0, C)?;
     let frames = num(p, "frames", 24.0, C)?;
     let curve = pe::curve_p(p, "ease", Curve::new(0.22, 1.0, 0.36, 1.0), C)?;
-    let color = color_p(p, "color").unwrap_or([0.0, 0.0, 0.0]);
+    let color = color_p(p, "color", C)?.unwrap_or([0.0, 0.0, 0.0]);
     let start = start_p(s, p, cid, C)?;
     let settle = start + pe::frames(&comp, frames);
     let name = comp.unique_layer_name(str_p(p, "name").unwrap_or("Spotlight"));
@@ -198,7 +198,7 @@ fn sheen(s: &mut Session, p: &Value) -> Result<Value> {
     let width = num(p, "width", 2.0, C)?;
     let soft = num(p, "soft", 0.14, C)?;
     let core = num(p, "core", 0.5, C)?;
-    let color = color_p(p, "color").unwrap_or([1.0, 0.965, 0.92]);
+    let color = color_p(p, "color", C)?.unwrap_or([1.0, 0.965, 0.92]);
     let curve = pe::curve_p(p, "ease", Curve::new(0.4, 0.0, 0.2, 1.0), C)?;
     let start = start_p(s, p, cid, C)?;
     let end = start + pe::frames(&comp, frames);
@@ -262,7 +262,7 @@ fn lift_shadow(s: &mut Session, p: &Value) -> Result<Value> {
     let elevation = num(p, "elevation", 3.0, C)?;
     let curve = pe::curve_p(p, "ease", Curve::new(0.65, 0.0, 0.35, 1.0), C)?;
     let start = start_p(s, p, cid, C)?;
-    let color = color_p(p, "color").unwrap_or([0.0, 0.0, 0.0]);
+    let color = color_p(p, "color", C)?.unwrap_or([0.0, 0.0, 0.0]);
     let direction = p.get("direction").and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(180.0);
     // Keys: `keys: [[comp time, elevation], …]`, or `to` reached `frames` after `start`.
     let mut keys: Vec<(Tick, f64)> = vec![];

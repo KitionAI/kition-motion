@@ -16,7 +16,7 @@ try {
   const item = (await h.items()).find((entry) => entry.name === 'logo.png')
   const logo = { id: `item:${item?.id}`, kind: 'media', target: { path: 'art/logo.png' }, text: 'logo.png' }
   step('an imported picture is reported by the path the project stores', await until(async () => JSON.stringify(await links()) === JSON.stringify([logo]), 60), JSON.stringify(await links()))
-  await h.setUp([{ command: 'layer.newSolid', params: { name: 'Red', color: '#ff0000' } }])
+  await h.setUp([{ command: 'layer.newSolid', params: { name: 'Red', color: { rgb: '#ff0000' } } }])
   await page.waitForTimeout(1500)
   step('a solid is no link', JSON.stringify(await links()) === JSON.stringify([logo]), JSON.stringify(await links()))
 } catch (error) {

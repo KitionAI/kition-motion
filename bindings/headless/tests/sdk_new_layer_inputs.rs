@@ -27,7 +27,7 @@ async fn refuses_and_applies(bytes: &[u8], read: (&str, Value), unrelated: (&str
 }
 
 fn red() -> (&'static str, Value) {
-    ("background", json!([1.0, 0.0, 0.0]))
+    ("background", json!({"rgb": "#FF0000"}))
 }
 
 fn with(steps: &[(&str, Value)]) -> (Vec<u8>, Vec<Value>) {

@@ -112,7 +112,7 @@ pub(crate) fn setup(make: impl Fn(u32) -> Image + Send + Sync + 'static) -> (Ses
         })
         .unwrap();
     s.footage = Arc::new(Synth { make: Box::new(make), cache: Mutex::default() });
-    let solid = s.execute("layer.newSolid", json!({"width": 100, "height": 100, "color": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let solid = s.execute("layer.newSolid", json!({"width": 100, "height": 100, "color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [clip.0]})).unwrap();
     (s, clip, LayerId(solid))
 }

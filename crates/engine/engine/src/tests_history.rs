@@ -14,7 +14,7 @@ fn names(s: &Session) -> Vec<String> {
 }
 
 fn solid(s: &mut Session, name: &str) {
-    s.execute("layer.newSolid", json!({"name": name, "color": "#ff0000", "width": 10, "height": 10})).unwrap();
+    s.execute("layer.newSolid", json!({"name": name, "color": {"rgb": "#ff0000"}, "width": 10, "height": 10})).unwrap();
 }
 
 fn list(s: &mut Session) -> Vec<Value> {

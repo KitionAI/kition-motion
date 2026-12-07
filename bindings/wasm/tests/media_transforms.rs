@@ -14,7 +14,7 @@ fn movie(name: &str, colours: &[&str], score: bool) -> Vec<u8> {
     let mut doc = MotionDocument::create(name, 64, 48).unwrap();
     doc.execute("comp.settings", json!({"frameRate":12, "duration":{"seconds":colours.len()}})).unwrap();
     for (i, colour) in colours.iter().enumerate() {
-        let layer = doc.execute("layer.newSolid", json!({"name":"Shot","color":colour})).unwrap();
+        let layer = doc.execute("layer.newSolid", json!({"name":"Shot","color":{"rgb": colour}})).unwrap();
         doc.execute("layer.timing", json!({"layers":[layer["layer"]],"startTime":0,"inPoint":{"seconds":i},"outPoint":{"seconds":i+1}})).unwrap();
     }
     if score {

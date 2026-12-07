@@ -29,7 +29,7 @@ fn id(answer: &Value, key: &str) -> u64 {
 pub(super) fn fixture() -> Vec<u8> {
     let mut d = MotionDocument::create("Fixture.kmotion", 320, 180).unwrap();
     d.execute("comp.settings", json!({"name":"Main","duration":{"seconds":10},"frameRate":30})).unwrap();
-    let a = id(&d.execute("layer.newSolid", json!({"name":"Solid A","color":"#ff0000"})).unwrap(), "layer");
+    let a = id(&d.execute("layer.newSolid", json!({"name":"Solid A","color":{"rgb": "#ff0000"}})).unwrap(), "layer");
     let effect = d.execute("effect.apply", json!({"effect":"Gaussian Blur","layers":[a]})).unwrap()["effects"][0].as_u64().unwrap();
     let mask = id(&d.execute("mask.new", json!({"layer":a,"vertices":[[0,0],[100,0],[100,100]],"closed":true})).unwrap(), "mask");
     for (time, value) in [(0, 10), (1, 50), (2, 90)] {

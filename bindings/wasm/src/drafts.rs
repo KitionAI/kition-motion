@@ -169,7 +169,7 @@ mod tests {
     /// A 64 × 36 project with a red solid whose opacity is animated: no footage needed.
     fn fixture() -> Vec<u8> {
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
-        let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].clone();
+        let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].clone();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0 })).unwrap();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 100 })).unwrap();
         doc.save(None).unwrap()
@@ -186,7 +186,7 @@ mod tests {
 
     /// A solid layer named `name` added to the active composition, run as `origin`.
     fn add_solid(doc: &mut MotionDocument, name: &str, origin: &Origin) {
-        doc.execute_as("layer.newSolid", json!({ "name": name, "color": "#00ff00" }), origin).unwrap();
+        doc.execute_as("layer.newSolid", json!({ "name": name, "color": {"rgb": "#00ff00"} }), origin).unwrap();
     }
 
     /// A draft of `doc` as the editor opens one: an engine of its own on the document's replica

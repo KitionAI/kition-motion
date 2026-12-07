@@ -82,6 +82,6 @@ mod tests {
         let error = document.model_command("layer.newSolid", bad, &agent).expect_err("refused");
         assert!(error.contains("`name` must be a string") || error.contains("`color` must be a string"), "{error}");
         assert_eq!(document.save(None).expect("save"), before, "nothing changed");
-        document.model_command("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" }), &agent).expect("a right call runs");
+        document.model_command("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} }), &agent).expect("a right call runs");
     }
 }

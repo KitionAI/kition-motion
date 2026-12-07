@@ -81,7 +81,7 @@ fn key_light_removes_a_green_screen() {
     // The default screen colour (pure green) already keys the screen, so the shown frame is
     // transparent there; the eyedropper samples the effect's input instead.
     let picked = s.execute_checked("effect.pickColor", json!({"effect": 1, "param": "screenColour", "x": 6, "y": 6, "average": true})).unwrap();
-    let col: Vec<f64> = picked["color"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let col = kition_motion_color::kdm::param64(&picked["color"]).unwrap();
     let want = plate(6, 6);
     assert!((0..3).all(|i| (col[i] - want[i] as f64).abs() < 0.02), "{col:?} vs {want:?}");
     let tree = s.execute("layer.tree", json!({})).unwrap().to_string();

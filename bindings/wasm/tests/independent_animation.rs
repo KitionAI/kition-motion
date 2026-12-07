@@ -549,7 +549,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
 // when its result is discarded: time.rs:88-90 reads time/selection before the target match,
 // prop.rs:107 reads time before reset/conversion, animation.rs:52 reads time before saving.
 // Refinements of the prose: text_edit.rs:170 retains the old layer selection on empty-layer
-// deletion; anim.rs:142 and time.rs:91 consume visible[].layer object IDs; link.rs:162 resolves
+// deletion; anim.rs:142 and time.rs:91 consume shownProperties[].layer object IDs; link.rs:162 resolves
 // target.comp through prop_ref. Post-comparison correction: engine/src/lib.rs:614-620 bypasses
 // text.moveCaret's editing precondition with an explicit comp, so text_edit.rs:62 then reads
 // selected_layers when no text_edit exists; the earlier PT reading missed that reachable path.
@@ -583,7 +583,7 @@ const DECLARATION_EXPECTATIONS: &[(&str, &str, Option<&str>, &[(&str, &str)])] =
     ("keyframe.velocity", "PS", None, &[]),
     ("keyframe.copy", "PS", None, &[]),
     ("keyframe.paste", "PST", Some("layers"), &[("comp", "Item"), ("layer", "Layer")]),
-    ("keyframe.selectAll", "PS", Some("layers"), &[("comp", "Item"), ("layer", "Layer"), ("visible[].layer", "Layer")]),
+    ("keyframe.selectAll", "PS", Some("layers"), &[("comp", "Item"), ("layer", "Layer"), ("shownProperties[].layer", "Layer")]),
     ("keyframe.nudge", "PS", None, &[]),
     ("keyframe.nudgeForward", "PS", None, &[]),
     ("keyframe.nudgeBackward", "PS", None, &[]),
@@ -644,9 +644,9 @@ const DECLARATION_EXPECTATIONS: &[(&str, &str, Option<&str>, &[(&str, &str)])] =
     ("time.end", "PST", None, &[]),
     ("time.layerIn", "PST", None, &[]),
     ("time.layerOut", "PST", None, &[]),
-    ("time.nextKey", "PST", None, &[("visible[].layer", "Layer")]),
-    ("time.previousKey", "PST", None, &[("visible[].layer", "Layer")]),
-    ("time.go", "PST", None, &[("visible[].layer", "Layer")]),
+    ("time.nextKey", "PST", None, &[("shownProperties[].layer", "Layer")]),
+    ("time.previousKey", "PST", None, &[("shownProperties[].layer", "Layer")]),
+    ("time.go", "PST", None, &[("shownProperties[].layer", "Layer")]),
     ("file.importTimeline", "", None, &[]),
     ("file.exportTimeline", "P", None, &[("comp", "Item")]),
     ("file.timelineFormats", "", None, &[]),

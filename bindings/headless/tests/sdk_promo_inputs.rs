@@ -16,7 +16,7 @@ async fn gather_holds_the_motion_blur_it_assigns_unless_motion_blur_is_off() {
             if shutter {
                 set_comp(project, comp, "shutterAngle", json!(90.0));
             } else {
-                set_comp(project, comp, "background", json!([1.0, 0.0, 0.0]));
+                set_comp(project, comp, "background", json!({"rgb": "#FF0000"}));
             }
         });
         let saved = std::fs::read(f.file()).unwrap();
@@ -42,7 +42,7 @@ async fn gather_holds_the_frame_size_only_for_its_default_centre() {
             if width {
                 set_comp(project, comp, "width", json!(640));
             } else {
-                set_comp(project, comp, "background", json!([1.0, 0.0, 0.0]));
+                set_comp(project, comp, "background", json!({"rgb": "#FF0000"}));
             }
         });
         let saved = std::fs::read(f.file()).unwrap();
@@ -71,7 +71,7 @@ async fn handheld_holds_the_duration_only_for_its_default_end() {
             if duration {
                 set_comp(project, comp, "duration", json!(254_016_000_000_i64 * 4));
             } else {
-                set_comp(project, comp, "background", json!([1.0, 0.0, 0.0]));
+                set_comp(project, comp, "background", json!({"rgb": "#FF0000"}));
             }
         });
         let saved = std::fs::read(f.file()).unwrap();

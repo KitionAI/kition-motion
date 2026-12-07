@@ -24,7 +24,7 @@ fn restored_text_mode_replaces_the_saved_range() {
 fn restored_text_mode_preserves_pending_character_style() {
     let (mut session, layer) = fixture();
     session.execute("text.edit", json!({"layer":layer.0,"caret":2})).unwrap();
-    session.execute("layer.setText", json!({"layer":layer.0,"range":[2,2],"fontSize":12,"fill":"#00ff00"})).unwrap();
+    session.execute("layer.setText", json!({"layer":layer.0,"range":[2,2],"fontSize":12,"fill":{"rgb": "#00ff00"}})).unwrap();
     let saved = session.call_state();
     session.execute("text.moveCaret", json!({"to":"end"})).unwrap();
     session.restore_call_state(&saved);

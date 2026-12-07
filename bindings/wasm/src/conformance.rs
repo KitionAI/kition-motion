@@ -37,8 +37,8 @@ fn comp_mut(document: &mut MotionDocument) -> (ItemId, &mut Comp) {
 /// A 320 × 180 composition with a blue background solid and a title layer over it.
 fn basic() -> MotionDocument {
     let mut document = MotionDocument::create("Title.kmotion", 320, 180).expect("project");
-    run(&mut document, "layer.newSolid", json!({ "name": "Background", "color": "#1d3557" }));
-    run(&mut document, "layer.newSolid", json!({ "name": "Band", "color": "#5645d4", "width": 320, "height": 60 }));
+    run(&mut document, "layer.newSolid", json!({ "name": "Background", "color": {"rgb": "#1d3557"} }));
+    run(&mut document, "layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#5645d4"}, "width": 320, "height": 60 }));
     document
 }
 
@@ -89,7 +89,7 @@ fn fixture(code: &str) -> MotionDocument {
         }
         // The design advice: a title over the flat background, each made plainer in one way.
         "motion.flat-background" | "motion.no-depth" | "motion.thin-type" | "motion.static-text" => {
-            run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 24, "fill": "#ffffff" }));
+            run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 24, "fill": {"rgb": "#ffffff"} }));
         }
         "motion.short-read" => {
             run(&mut document, "layer.newText", json!({"text":"A short title that goes by too fast"}));
@@ -104,15 +104,19 @@ fn fixture(code: &str) -> MotionDocument {
                 run(&mut document, "layer.newText", json!({"text":format!("Label {i}")}));
             }
         }
-        "motion.small-title" => _ = run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 10, "fill": "#ffffff" })),
+        "motion.small-title" => _ = run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 10, "fill": {"rgb": "#ffffff"} })),
         "motion.weak-hierarchy" => {
-            run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 24, "fill": "#ffffff" }));
-            run(&mut document, "layer.newText", json!({ "text": "Tagline", "fontSize": 20, "fill": "#ffffff", "position": [160, 130] }));
+            run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 24, "fill": {"rgb": "#ffffff"} }));
+            run(&mut document, "layer.newText", json!({ "text": "Tagline", "fontSize": 20, "fill": {"rgb": "#ffffff"}, "position": [160, 130] }));
         }
-        "motion.low-contrast" => _ = run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 24, "fill": "#24406a" })),
-        "motion.small-text" => _ = run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 4, "fill": "#ffffff" })),
+        "motion.low-contrast" => _ = run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 24, "fill": {"rgb": "#24406a"} })),
+        "motion.small-text" => _ = run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 4, "fill": {"rgb": "#ffffff"} })),
         "motion.missing-font" => {
-            run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 24, "fill": "#ffffff", "fontFamily": "No Such Family 123" }));
+            run(
+                &mut document,
+                "layer.newText",
+                json!({ "text": "Launch", "fontSize": 24, "fill": {"rgb": "#ffffff"}, "fontFamily": "No Such Family 123" }),
+            );
         }
         other => panic!("no fixture for {other}"),
     }
@@ -121,7 +125,7 @@ fn fixture(code: &str) -> MotionDocument {
 
 fn edit() -> Value {
     json!({ "steps": [
-        { "command": "layer.newSolid", "params": { "name": "Red", "color": "#ff0000", "width": 80, "height": 80 } },
+        { "command": "layer.newSolid", "params": { "name": "Red", "color": {"rgb": "#ff0000"}, "width": 80, "height": 80 } },
     ] })
 }
 

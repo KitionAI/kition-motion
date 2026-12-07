@@ -223,7 +223,7 @@ pub(crate) fn add_to_comp(s: &mut Session, r: &Value, target: Option<ItemId>, p:
             _ => None,
         })
         .collect();
-    let add: Vec<u64> = comps.iter().copied().chain(ids("items").into_iter().filter(|i| !in_comps.contains(i))).collect();
+    let add: Vec<u64> = comps.iter().copied().chain(ids("ids").into_iter().filter(|i| !in_comps.contains(i))).collect();
     let mut errors = vec![];
     for (k, item) in add.into_iter().enumerate() {
         let mut params = json!({"comp": cid.0, "source": item, "time": p.get("time"), "position": p.get("position")});

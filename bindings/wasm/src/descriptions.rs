@@ -865,7 +865,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a new shape layer with one shape: `kind` rect, rounded, ellipse, polygon or star (none for an empty layer) of `size` [w, h] (default 300 × 300), centred at `position`. Paint: `fill` (default blue) or `fillGradient` (two or more colours, `fillAngle` in degrees, `fillType: radial` for a radial one), and `stroke` with `strokeWidth`; the Tools bar's paint is not used. Returns the layer."
         }
         "layer.newSolid" => {
-            "Adds a solid colour layer (`color` #hex or [r, g, b], default comp-sized `width`/`height`) at the top of the comp. Use for backgrounds or as a base for effects; use a shape layer for vector shapes. Returns the layer."
+            "Adds a solid colour layer (`color` a kdm.Color, `{\"rgb\": \"#RRGGBB\"}`, default comp-sized `width`/`height`) at the top of the comp. Use for backgrounds or as a base for effects; use a shape layer for vector shapes. Returns the layer."
         }
         "layer.newText" => {
             "Adds a text layer with `text` (point text at `position`, or paragraph text in `box` [x, y, w, h]) and character options: `font`, `size`, `fill`, `stroke`, `tracking`, `leading`, `justify`. Edit it later with layer.setText. Returns the layer."
@@ -1254,7 +1254,7 @@ pub fn description(id: &str) -> &'static str {
             "Splits a layer's Position into separate X, Y (and Z) properties so each can be keyed on its own (`value` true), or joins them back (false); default toggles. Keyframes are split or merged accordingly."
         }
         "prop.set" => {
-            "Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as \"#rrggbb\"; a file parameter takes a file's text as `{\"text\": …, \"name\": \"look.cube\"}`, kept by the project, a workspace file as `{\"kind\": \"media\", \"target\": {\"path\": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer seconds, or comp seconds with `timeBase: comp`; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one)."
+            "Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as a kdm.Color, `{\"rgb\": \"#RRGGBB\"}` or `{\"rgbFloat\": [r, g, b]}` with `alpha` 0 to 1; a file parameter takes a file's text as `{\"text\": …, \"name\": \"look.cube\"}`, kept by the project, a workspace file as `{\"kind\": \"media\", \"target\": {\"path\": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer seconds, or comp seconds with `timeBase: comp`; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one)."
         }
         "prop.setExpression" => {
             "`{layer?, path|prop, ...}` for one property, or (Animation > Add Expression) no `path`/`prop` for the properties selected in the timeline, all in one undo step."

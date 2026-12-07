@@ -564,7 +564,7 @@ pub fn diagnostics(project: &Project, comp_id: ItemId, comp: &Comp) -> Vec<Diagn
                     ),
                 )
                 .on(on(layer))
-                .fix("layer.setText", Some(json!({ "layer": layer.id.0, "fill": better }))),
+                .fix("layer.setText", Some(json!({ "layer": layer.id.0, "fill": { "rgb": better } }))),
             );
         }
         if doc.size < height * MIN_SHARE {
@@ -643,7 +643,7 @@ mod tests {
     #[test]
     fn the_suggested_commands_run() {
         let mut doc = MotionDocument::create("check.kmotion", 1920, 1080).unwrap();
-        let back = doc.execute("layer.newSolid", json!({ "name": "Back", "color": "#101828" })).unwrap()["layer"].clone();
+        let back = doc.execute("layer.newSolid", json!({ "name": "Back", "color": {"rgb": "#101828"} })).unwrap()["layer"].clone();
         let title = doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 120 })).unwrap()["layer"].clone();
         for (command, params) in [
             ("effect.apply", json!({ "effect": "Gradient Ramp", "layers": [back] })),
@@ -657,7 +657,7 @@ mod tests {
             ("layer.applyTextPreset", json!({ "layer": title, "preset": "blurSlide" })),
             ("text.presets", json!({})),
             ("text.fonts", json!({ "query": "Inter" })),
-            ("layer.setText", json!({ "layer": title, "fontSize": 110, "style": "Bold", "fill": "#ffffff" })),
+            ("layer.setText", json!({ "layer": title, "fontSize": 110, "style": "Bold", "fill": {"rgb": "#ffffff"} })),
         ] {
             doc.execute(command, params.clone()).unwrap_or_else(|e| panic!("{command} {params}: {e}"));
         }
@@ -699,10 +699,11 @@ mod tests {
         let (w, h) = (480usize, 270usize);
         let make = || {
             let mut doc = MotionDocument::create("depth.kmotion", 1920, 1080).unwrap();
-            doc.execute("layer.newSolid", json!({ "name": "Back", "color": "#1e2a4a" })).unwrap();
-            let title =
-                doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 140, "fill": "#ffffff", "style": "Bold" })).unwrap()["layer"]
-                    .clone();
+            doc.execute("layer.newSolid", json!({ "name": "Back", "color": {"rgb": "#1e2a4a"} })).unwrap();
+            let title = doc
+                .execute("layer.newText", json!({ "text": "Launch", "fontSize": 140, "fill": {"rgb": "#ffffff"}, "style": "Bold" }))
+                .unwrap()["layer"]
+                .clone();
             (doc, title)
         };
         let (mut doc, title) = make();
@@ -746,7 +747,7 @@ mod tests {
     #[test]
     fn a_linear_ramp_is_flat_and_a_radial_one_is_not() {
         let mut doc = MotionDocument::create("ramp.kmotion", 1920, 1080).unwrap();
-        let back = doc.execute("layer.newSolid", json!({ "name": "Back", "color": "#101828" })).unwrap()["layer"].clone();
+        let back = doc.execute("layer.newSolid", json!({ "name": "Back", "color": {"rgb": "#101828"} })).unwrap()["layer"].clone();
         doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 120 })).unwrap();
         doc.execute("effect.apply", json!({ "effect": "Gradient Ramp", "layers": [back] })).unwrap();
         assert!(codes(&doc.inspect().unwrap()["design"]).contains(&"design.flat-background".to_string()));
@@ -759,11 +760,11 @@ mod tests {
     #[test]
     fn a_plain_composition_gets_advice_and_a_designed_one_none() {
         let mut doc = MotionDocument::create("plain.kmotion", 1920, 1080).unwrap();
-        doc.execute("layer.newSolid", json!({ "name": "Back", "color": "#202020" })).unwrap();
-        let made = doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 44, "fill": "#333333" })).unwrap();
+        doc.execute("layer.newSolid", json!({ "name": "Back", "color": {"rgb": "#202020"} })).unwrap();
+        let made = doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 44, "fill": {"rgb": "#333333"} })).unwrap();
         assert!(codes(&made["design"]).contains(&"design.small-title".to_string()), "{made}");
         assert!(codes(&made["design"]).contains(&"design.low-contrast".to_string()), "{made}");
-        doc.execute("layer.newText", json!({ "text": "Tagline", "fontSize": 30, "fill": "#ffffff" })).unwrap();
+        doc.execute("layer.newText", json!({ "text": "Tagline", "fontSize": 30, "fill": {"rgb": "#ffffff"} })).unwrap();
         let advice = &doc.inspect().unwrap()["design"];
         for code in [
             "design.small-title",
@@ -778,15 +779,16 @@ mod tests {
         }
 
         let mut doc = MotionDocument::create("designed.kmotion", 1920, 1080).unwrap();
-        let back = doc.execute("layer.newSolid", json!({ "name": "Back", "color": "#101828" })).unwrap()["layer"].clone();
+        let back = doc.execute("layer.newSolid", json!({ "name": "Back", "color": {"rgb": "#101828"} })).unwrap()["layer"].clone();
         doc.execute("effect.apply", json!({ "effect": "Gradient Ramp", "layers": [back] })).unwrap();
         doc.execute("prop.set", json!({ "layer": back, "path": "effects/#1/shape", "value": "radialRamp" })).unwrap();
-        let title = doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 120, "fill": "#ffffff", "style": "Bold" })).unwrap();
+        let title = doc.execute("layer.newText", json!({ "text": "Launch", "fontSize": 120, "fill": {"rgb": "#ffffff"}, "style": "Bold" })).unwrap();
         assert!(codes(&title["design"]).is_empty(), "{title}");
         let title = title["layer"].clone();
         doc.execute("layer.style.add", json!({ "style": "dropShadow", "layers": [title] })).unwrap();
         doc.execute("layer.applyTextPreset", json!({ "layer": title, "preset": "blurSlide" })).unwrap();
-        let sub = doc.execute("layer.newText", json!({ "text": "Tagline", "fontSize": 48, "fill": "#e0e0e0", "style": "Medium" })).unwrap()["layer"]
+        let sub = doc.execute("layer.newText", json!({ "text": "Tagline", "fontSize": 48, "fill": {"rgb": "#e0e0e0"}, "style": "Medium" })).unwrap()
+            ["layer"]
             .clone();
         doc.execute("layer.applyTextPreset", json!({ "layer": sub, "preset": "blurSlide" })).unwrap();
         let advice = &doc.inspect().unwrap()["design"];

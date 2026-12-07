@@ -445,8 +445,18 @@ fn js_value(c: &Comp, v: &KV) -> J {
         KV::Layer(l) => json!(l.and_then(|id| c.index_of(LayerId(id))).unwrap_or(0)),
         KV::Path(p) => json!({"vertices": p.vertices, "inTangents": p.in_tangents, "outTangents": p.out_tangents, "closed": p.closed}),
         KV::Text(d) => text_json(d),
-        // Scripts measure time in seconds.
+        // Scripts measure time in seconds and write a colour as [r, g, b, a].
         KV::Time(t) => json!(t.seconds()),
+        KV::Color(c) => json!(c),
+        KV::Gradient(_) => {
+            let mut j = v.to_json();
+            for stop in j.pointer_mut("/value/colors").and_then(J::as_array_mut).into_iter().flatten() {
+                if let Some(a) = stop.get("color").and_then(kition_motion_engine::color::kdm::array_from_json) {
+                    stop["color"] = a;
+                }
+            }
+            j
+        }
         v => v.to_json(),
     }
 }
@@ -459,6 +469,8 @@ fn text_json(d: &TextDoc) -> J {
         o.insert("first".into(), kition_motion_keyframe::text_doc::char_style_json(&st));
         o.insert("para".into(), kition_motion_keyframe::text_doc::para_style_json(&d.para(0)));
     }
+    // Scripts read a colour as [r, g, b, a].
+    kition_motion_keyframe::text_doc::script_colors_out(&mut doc);
     doc
 }
 
@@ -549,7 +561,8 @@ fn textdoc(s: &Session, a: &J) -> R {
             if k == "text" || v.is_null() {
                 continue;
             }
-            match d.set_attr(k, v, None) {
+            // Scripts write a colour as [r, g, b, a].
+            match d.set_attr(k, &kition_motion_keyframe::text_doc::script_attr_in(k, v), None) {
                 Ok(true) => {}
                 Ok(false) => return Err(format!("TextDocument: unknown attribute `{k}`")),
                 Err(e) => return Err(format!("TextDocument.{k}: {e}")),

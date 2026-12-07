@@ -22,7 +22,7 @@ fn session(dir: &str) -> Session {
 
 fn project(s: &mut Session) -> kition_motion_project::ItemId {
     s.execute("comp.new", json!({"name": "D", "width": 160, "height": 90, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
-    s.execute("layer.newSolid", json!({"color": "#3080ff", "width": 80, "height": 40})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#3080ff"}, "width": 80, "height": 40})).unwrap();
     s.execute("effect.apply", json!({"layer": "#1", "effect": "Gaussian Blur"})).unwrap();
     s.execute("prop.set", json!({"layer": "#1", "path": "effects/#1/blurriness", "value": 12})).unwrap();
     s.active_comp_id().unwrap()

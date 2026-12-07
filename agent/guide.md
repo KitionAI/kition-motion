@@ -200,10 +200,12 @@ your draft of the project and leave the file as it is; only the person merges or
   (`prop.addKey` without `time` keys the layer at the layer time showing then). Name that time
   with the step's `at.time`, never by moving the current time first. Preset lengths such as
   `frames` and `stagger` are frames of the comp.
-- A composition's `background`, a footage item's `matteColor`, Paint's `color` and `background`
-  and `file.export`'s `background` are colours in the shared `kdm.Color` form:
-  `{"rgb": "#RRGGBB"}`, with `"alpha"` (0 to 1) where a colour may be see-through. Other colour
-  parameters still take `"#rrggbb"`.
+- Every colour (a solid's `color`, a text's `fill` and `stroke`, a shape's `fill` and `stroke`, a
+  colour property's or effect setting's `value`, a gradient's stops, a composition's `background`,
+  Paint's `color`) is the shared `kdm.Color`: `{"rgb": "#RRGGBB"}`, or `{"rgbFloat": [r, g, b]}`
+  for a colour between the 8-bit steps or beyond white (1 is nominal white; a 32 bpc project keeps
+  values above 1), with `"alpha"` (0 to 1) where a colour may be see-through. A bare `"#rrggbb"`
+  or an array is refused. Expressions and scripts work in `[r, g, b, a]`.
 - Diagnostics name a layer as `comp:<id>/layer:<id>` and a project item as `item:<id>`.
 
 ## Workflow
@@ -489,9 +491,9 @@ A new project is 1920 × 1080 at 30 fps. Make the background, the title and the 
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
   {"command": "comp.settings", "params": {"duration": {"seconds": 4}}},
-  {"command": "layer.newSolid", "params": {"name": "Background", "color": "#141b2d"}},
-  {"command": "layer.newText", "params": {"text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": "#ffffff"}},
-  {"command": "layer.newText", "params": {"text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": "#c7d2fe"}}
+  {"command": "layer.newSolid", "params": {"name": "Background", "color": {"rgb": "#141b2d"}}},
+  {"command": "layer.newText", "params": {"text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": {"rgb": "#ffffff"}}},
+  {"command": "layer.newText", "params": {"text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": {"rgb": "#c7d2fe"}}}
 ]}
 ```
 
@@ -503,8 +505,8 @@ and motion, by the new layers' ids:
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
   {"command": "effect.apply", "params": {"effect": "Gradient Ramp", "layers": [4],
-    "params": {"shape": "radialRamp", "start": [960, 430], "startColor": "#3a4566", "end": [2208, 430], "endColor": "#090c14"}}},
-  {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 60, "color": "#a5b4fc"}}},
+    "params": {"shape": "radialRamp", "start": [960, 430], "startColor": {"rgb": "#3a4566"}, "end": [2208, 430], "endColor": {"rgb": "#090c14"}}}},
+  {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 60, "color": {"rgb": "#a5b4fc"}}}},
   {"command": "layer.style.add", "params": {"style": "dropShadow", "layers": [66], "params": {"distance": 8, "size": 24, "opacity": 50}}},
   {"command": "layer.applyTextPreset", "params": {"layer": 27, "preset": "blurSlide", "start": {"seconds": 0.2}}},
   {"command": "layer.applyTextPreset", "params": {"layer": 66, "preset": "blurSlide", "variant": "subtitle", "start": {"seconds": 0.8}}}
@@ -548,8 +550,8 @@ them in the next call:
 ```json
 motion_run {"path": "Promo.kmotion", "steps": [
   {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": {"seconds": 6}, "background": {"rgb":"#0b0b10"}}},
-  {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "fontSize": 150, "fill": "#ffffff"}},
-  {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "fontSize": 120, "fill": "#ffd34d"}}
+  {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "fontSize": 150, "fill": {"rgb": "#ffffff"}}},
+  {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "fontSize": 120, "fill": {"rgb": "#ffd34d"}}}
 ]}
 motion_run {"path": "Promo.kmotion", "steps": [
   {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": {"seconds": 0.2}}},

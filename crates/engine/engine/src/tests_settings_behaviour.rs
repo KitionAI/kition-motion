@@ -28,7 +28,7 @@ fn session() -> Session {
 }
 
 fn solid(s: &mut Session, color: &str) -> u64 {
-    s.execute("layer.newSolid", json!({"color": color, "width": 32, "height": 24})).unwrap()["layer"].as_u64().unwrap()
+    s.execute("layer.newSolid", json!({"color": {"rgb": color}, "width": 32, "height": 24})).unwrap()["layer"].as_u64().unwrap()
 }
 
 fn layer(s: &Session, id: u64) -> kition_motion_project::Layer {
@@ -171,7 +171,7 @@ fn related_comps_share_the_current_time() {
 fn pick_whip_writes_match_names_without_compact_english() {
     let mut s = session();
     let a = solid(&mut s, "#ff0000");
-    let r = s.execute("layer.newSolid", json!({"name": "Other", "color": "#00ff00"})).unwrap()["layer"].as_u64().unwrap();
+    let r = s.execute("layer.newSolid", json!({"name": "Other", "color": {"rgb": "#00ff00"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("effect.apply", json!({"layer": r, "effect": "Gaussian Blur"})).unwrap();
     s.execute("prefs.set", json!({"key": "general.expressionPickWhipCompact", "value": false})).unwrap();
     let e =
@@ -557,7 +557,7 @@ fn vr_environment_faces_look_the_right_way() {
     for (name, pos, rot, (fx, fy)) in walls {
         let mut s = Session::default();
         s.execute("comp.new", json!({"name": "Room", "width": 200, "height": 200, "duration": {"seconds": 1}, "frameRate": 10})).unwrap();
-        let l = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 200, "height": 200})).unwrap()["layer"].as_u64().unwrap();
+        let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 200, "height": 200})).unwrap()["layer"].as_u64().unwrap();
         s.execute("layer.setSwitch", json!({"layers": [l], "switch": "threeD", "value": true})).unwrap();
         s.execute("prop.set", json!({"layer": l, "path": "transform/position", "value": pos})).unwrap();
         s.execute("prop.set", json!({"layer": l, "path": "transform/rotationX", "value": rot[0]})).unwrap();

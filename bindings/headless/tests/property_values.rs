@@ -21,7 +21,7 @@ fn the_agent_keys_and_sets_numbers_and_vectors() {
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("title.kmotion");
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Band", "color": "#ff0000" })).unwrap();
+    doc.execute("layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
     let mut kit = Headless::<MotionDocument>::with_replica_port(
@@ -62,7 +62,7 @@ fn an_animated_path_keys_the_same_property_again() {
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("title.kmotion");
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Band", "color": "#ff0000" })).unwrap();
+    doc.execute("layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
     let mut kit = Headless::<MotionDocument>::with_replica_port(
@@ -117,7 +117,7 @@ fn the_agent_sets_checkboxes_and_one_number_speeds() {
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("title.kmotion");
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Band", "color": "#ff0000" })).unwrap();
+    doc.execute("layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
     let mut kit = Headless::<MotionDocument>::with_replica_port(

@@ -186,8 +186,8 @@ try {
   const comp = (await h.details()).comp
   h.step('Composition ▸ New Composition… with Enter makes 1920 × 1080, 10 s, 30 fps', comp.width === 1920 && comp.height === 1080 && near(secs(comp.duration), 10, 1e-6) && near(comp.frameRate, 30, 1e-6), JSON.stringify({ w: comp.width, h: comp.height, d: secs(comp.duration), fps: comp.frameRate }))
   await h.setUp([
-    { command: 'layer.newSolid', params: { name: 'Ground', color: '#2a6fdb' } },
-    { command: 'layer.newSolid', params: { name: 'Card', color: '#f2c14e', width: 600, height: 300 } },
+    { command: 'layer.newSolid', params: { name: 'Ground', color: { rgb: '#2a6fdb' } } },
+    { command: 'layer.newSolid', params: { name: 'Card', color: { rgb: '#f2c14e' }, width: 600, height: 300 } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: 0, value: [400, 300] } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 9 }, value: [1500, 800] } },
     { command: 'edit.deselectAll', params: {} },

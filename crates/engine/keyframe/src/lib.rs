@@ -761,16 +761,19 @@ mod tests {
     #[test]
     fn gradients_coerce_from_plain_json() {
         let g = Value::Gradient(Gradient::default());
-        let plain = serde_json::json!({"colors": [[0, [0, 0.5, 1, 1]], [1, "#ffff00"]], "opacities": [[0, 1], [1, 0.5]]});
+        let plain = serde_json::json!({"colors": [[0, {"rgbFloat": [0, 0.5, 1]}], [1, {"rgb": "#FFFF00"}]], "opacities": [[0, 1], [1, 0.5]]});
         let Some(Value::Gradient(a)) = g.coerce_json(&plain) else { panic!("object form") };
         assert_eq!(a.colors, vec![(0.0, [0.0, 0.5, 1.0, 1.0]), (1.0, [1.0, 1.0, 0.0, 1.0])]);
         assert_eq!(a.opacities, vec![(0.0, 1.0), (1.0, 0.5)]);
-        let Some(Value::Gradient(b)) = g.coerce_json(&serde_json::json!(["#ff0000", "#00ff00", "#0000ff"])) else { panic!("list form") };
+        let Some(Value::Gradient(b)) = g.coerce_json(&serde_json::json!([{"rgb": "#FF0000"}, {"rgb": "#00FF00"}, {"rgb": "#0000FF"}])) else {
+            panic!("list form")
+        };
         assert_eq!(b.colors.iter().map(|c| c.0).collect::<Vec<_>>(), vec![0.0, 0.5, 1.0]);
         assert_eq!(b.opacities.len(), 3);
         // The tagged form (what prop.get returns) still round-trips.
         assert_eq!(g.coerce_json(&g.to_json()), Some(g.clone()));
         assert_eq!(g.coerce_json(&serde_json::json!(5)), None);
+        assert_eq!(g.coerce_json(&serde_json::json!(["#ff0000", "#00ff00"])), None, "a colour is a kdm.Color");
     }
 
     #[test]

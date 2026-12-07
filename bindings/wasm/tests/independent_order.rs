@@ -15,5 +15,5 @@ fn asking_under_first_preserves_the_typed_object_declarations() {
     doc.under("layer.rename", &json!({"layer":layer,"name":"Renamed"})).unwrap();
     let commands = doc.commands();
     let command = commands.iter().find(|command| command.id == "track.new").unwrap();
-    assert!(command.objects.contains(&"target"), "target is resolved as a layer even if under was called first: {:?}", command.objects);
+    assert!(command.objects.contains(&"targetLayer"), "targetLayer is resolved as a layer even if under was called first: {:?}", command.objects);
 }

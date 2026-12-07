@@ -38,10 +38,12 @@ pub struct RotoOptions {
     pub refine_diameter: f64,
     /// Layer panel view: `alphaBoundary` (pink outline), `alpha`, `alphaOverlay`, `none`.
     pub view: String,
-    /// Alpha Overlay colour (straight RGB 0–1) and opacity (percent).
+    /// Alpha Overlay colour (a `kdm.Color`) and opacity (percent).
+    #[serde(with = "kition_motion_color::kdm::rgb64")]
     pub overlay_color: [f64; 3],
     pub overlay_opacity: f64,
-    /// Alpha Boundary colour.
+    /// Alpha Boundary colour (a `kdm.Color`).
+    #[serde(with = "kition_motion_color::kdm::rgb64")]
     pub boundary_color: [f64; 3],
     /// Start propagating in the background after each stroke.
     pub auto_propagate: bool,

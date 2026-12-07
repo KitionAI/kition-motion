@@ -43,7 +43,7 @@ fn make_project(layers: usize) -> Vec<u8> {
     doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
     for n in 0..layers {
         let color = format!("#{:02x}{:02x}{:02x}", (n * 37) % 256, (n * 91) % 256, (n * 53) % 256);
-        doc.execute("layer.newSolid", json!({ "name": format!("L{n}"), "color": color })).unwrap();
+        doc.execute("layer.newSolid", json!({ "name": format!("L{n}"), "color": { "rgb": color } })).unwrap();
     }
     doc.save(None).unwrap()
 }

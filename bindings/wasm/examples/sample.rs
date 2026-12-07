@@ -24,7 +24,7 @@ fn top(doc: &mut MotionDocument) -> Result<u64, String> {
 pub fn sample() -> Result<Vec<u8>, String> {
     let mut doc = MotionDocument::create("Sample.kmotion", 1280, 720)?;
     run(&mut doc, "comp.settings", json!({ "duration": { "seconds": 3 } }))?;
-    run(&mut doc, "layer.newSolid", json!({ "name": "Night", "color": "#1d2b64" }))?;
+    run(&mut doc, "layer.newSolid", json!({ "name": "Night", "color": {"rgb": "#1d2b64"} }))?;
     run(&mut doc, "layer.newShape", json!({ "kind": "rect" }))?;
     let shape = top(&mut doc)?;
     run(&mut doc, "prop.addKey", json!({ "layer": shape, "path": "transform/position", "time": 0, "value": [200, 360] }))?;

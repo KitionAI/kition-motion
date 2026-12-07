@@ -22,7 +22,7 @@ fn card() -> (Session, ItemId, u64, Value) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Card", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let card = s.active_comp_id().unwrap();
-    let solid = s.execute("layer.newSolid", json!({"name": "BG", "color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let solid = s.execute("layer.newSolid", json!({"name": "BG", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("effect.apply", json!({"layer": solid, "effect": "Fill"})).unwrap();
     let text = s.execute("layer.newText", json!({"text": "Hello"})).unwrap()["layer"].as_u64().unwrap();
     let color = s.execute("templateProps.addProperty", json!({"layer": solid, "path": "effects/#1/color", "name": "Card Color"})).unwrap();
@@ -99,10 +99,10 @@ fn master_properties_override_per_instance_push_and_revert() {
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
     let names: Vec<&str> = inst["controls"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["Card Color", "Opacity", "Words", "Source Text", "Comment"]);
-    assert_eq!(inst["controls"][0]["value"], json!([1.0, 0.0, 0.0, 1.0]));
+    assert_eq!(inst["controls"][0]["value"], json!({"rgb": "#FF0000"}));
     // Override the colour of the top instance (a = layer #2, b on top is #1).
     s.execute("layer.select", json!({"layers": [b]})).unwrap();
-    s.execute("templateProps.set", json!({"layer": b, "control": ids["color"], "value": [0.0, 0.0, 1.0, 1.0]})).unwrap();
+    s.execute("templateProps.set", json!({"layer": b, "control": ids["color"], "value": {"rgb": "#0000FF"}})).unwrap();
     let px = center(&s, main);
     assert!(px[2] > 0.99 && px[0] < 0.01, "instance b is blue: {px:?}");
     let inst_b = s.execute("templateProps.instance", json!({"layer": b})).unwrap();
@@ -131,14 +131,14 @@ fn master_properties_override_per_instance_push_and_revert() {
     // Push b's colour to the source comp: the override goes away and every instance is blue.
     s.execute("templateProps.pushToComp", json!({"layer": b})).unwrap();
     let src = s.project.comp(card).unwrap().layer(LayerId(solid)).unwrap().props.prop("effects/#1/color").unwrap().value.clone();
-    assert_eq!(src.to_json(), json!([0.0, 0.0, 1.0, 1.0]));
+    assert_eq!(src.to_json(), json!({"rgb": "#0000FF"}));
     assert_eq!(s.execute("templateProps.instance", json!({"layer": b})).unwrap()["controls"][0]["overridden"], false);
-    assert_eq!(s.execute("templateProps.instance", json!({"layer": a})).unwrap()["controls"][0]["value"], json!([0.0, 0.0, 1.0, 1.0]));
+    assert_eq!(s.execute("templateProps.instance", json!({"layer": a})).unwrap()["controls"][0]["value"], json!({"rgb": "#0000FF"}));
     // Undo restores the override and the red source.
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.execute("templateProps.instance", json!({"layer": b})).unwrap()["controls"][0]["overridden"], true);
     let src = s.project.comp(card).unwrap().layer(LayerId(solid)).unwrap().props.prop("effects/#1/color").unwrap().value.clone();
-    assert_eq!(src.to_json(), json!([1.0, 0.0, 0.0, 1.0]));
+    assert_eq!(src.to_json(), json!({"rgb": "#FF0000"}));
     // Removing a control removes it from instances.
     s.execute("templateProps.remove", json!({"comp": card.0, "control": ids["color"]})).unwrap();
     let l = s.project.comp(main).unwrap().layer(LayerId(b)).unwrap().clone();
@@ -150,7 +150,7 @@ fn mirrored_and_linked_properties() {
     let (mut s, card, solid, ids) = card();
     let opacity = ids["opacity"].as_u64().unwrap();
     // A second solid whose opacity the Opacity control drives too.
-    let bg2 = s.execute("layer.newSolid", json!({"name": "BG2", "color": "#00ff00"})).unwrap()["layer"].as_u64().unwrap();
+    let bg2 = s.execute("layer.newSolid", json!({"name": "BG2", "color": {"rgb": "#00ff00"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("templateProps.linkProperty", json!({"control": opacity, "layer": bg2, "path": "transform/opacity"})).unwrap();
     // Not the same kind of property; already driven.
     assert!(s.execute("templateProps.linkProperty", json!({"control": opacity, "layer": bg2, "path": "transform/position"})).is_err());
@@ -249,7 +249,7 @@ fn template_export_import_round_trip_with_overrides() {
     let mut t = Session::default();
     t.execute("comp.new", json!({"name": "Show", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
     let show = t.active_comp_id().unwrap();
-    t.execute("layer.newSolid", json!({"name": "Back", "color": "#00ff00"})).unwrap();
+    t.execute("layer.newSolid", json!({"name": "Back", "color": {"rgb": "#00ff00"}})).unwrap();
     let r = t.execute("templateProps.importTemplate", json!({"path": path})).unwrap();
     let tcomp = ItemId(r["comp"].as_u64().unwrap());
     let inst = r["layer"].as_u64().unwrap();
@@ -266,7 +266,7 @@ fn template_export_import_round_trip_with_overrides() {
     assert!(px[0] > 0.99 && px[1] < 0.01, "the card renders red over green: {px:?}");
     // Override on the imported instance, then save/load keeps it.
     let color_ctl = eg.flat().iter().find(|c| c.name == "Card Color").unwrap().id;
-    t.execute("templateProps.set", json!({"layer": inst, "control": color_ctl, "value": "#ffff00"})).unwrap();
+    t.execute("templateProps.set", json!({"layer": inst, "control": color_ctl, "value": {"rgb": "#ffff00"}})).unwrap();
     let px = center(&t, show);
     assert!(px[0] > 0.99 && px[1] > 0.99 && px[2] < 0.01, "yellow: {px:?}");
     let saved = kition_motion_project::Project::from_json(&t.project.to_json()).unwrap();

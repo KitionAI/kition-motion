@@ -26,9 +26,9 @@ async fn source_replacement_holds_the_replaced_items_data_but_not_another_items(
             fixture.colleague(&[("layer.settings", json!({"layer":resized,"width":96,"height":54}))]);
             let saved = std::fs::read(fixture.file()).unwrap();
             let other_after_colleague = saved_item(&fixture, &other);
-            let mut params = json!({"items":[source]});
+            let mut params = json!({"id":source});
             if command == "file.replaceWithSolid" {
-                params["color"] = json!("#445566");
+                params["color"] = json!({"rgb": "#445566"});
             }
             let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
             if replaced_changed {

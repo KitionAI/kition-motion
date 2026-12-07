@@ -32,7 +32,7 @@ async fn check(command: &str, params: Value, change: impl FnOnce(&mut Value, u64
 #[tokio::test]
 async fn effect_defaults_hold_the_source_size() {
     let resize = |project: &mut Value, item: u64| project["items"][item.to_string()]["kind"]["data"]["width"] = json!(100);
-    let recolour = |project: &mut Value, item: u64| project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0]);
+    let recolour = |project: &mut Value, item: u64| project["items"][item.to_string()]["kind"]["data"]["color"] = json!({"rgb": "#0000FF"});
     for (command, params) in [("effect.apply", json!({"effect":"Gradient Ramp"})), ("layer.transform", json!({"op":"fit"}))] {
         check(command, params.clone(), resize, true).await;
         check(command, params, recolour, false).await;

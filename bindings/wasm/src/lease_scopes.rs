@@ -290,8 +290,8 @@ mod tests {
     #[test]
     fn a_trial_run_names_what_the_command_changes() {
         let mut doc = MotionDocument::create("Lease.kmotion", 320, 180).unwrap();
-        let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
-        let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].as_u64().unwrap();
+        let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].as_u64().unwrap();
+        let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap()["layer"].as_u64().unwrap();
         let revision = doc.revision();
         let (comp, red_object, blue_object, opacity, position) = {
             let kdm = doc.session.kdm().unwrap();
@@ -344,8 +344,8 @@ mod tests {
     #[test]
     fn an_agents_call_is_tried_in_its_context() {
         let mut doc = MotionDocument::create("Lease.kmotion", 320, 180).unwrap();
-        let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
-        let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].as_u64().unwrap();
+        let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].as_u64().unwrap();
+        let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap()["layer"].as_u64().unwrap();
         doc.execute("layer.select", json!({ "layers": [blue] })).unwrap();
         let agent = json!({ "set": { "on": [red] } });
         let answer = doc.lease_scopes("layer.rename", json!({ "name": "Agent's" }), &agent);

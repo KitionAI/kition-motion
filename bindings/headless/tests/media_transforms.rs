@@ -12,7 +12,7 @@ fn agent_runs_all_four_transforms_in_a_read_only_document() {
     std::fs::create_dir_all(&root).unwrap();
     let mut doc = MotionDocument::create("test.kmotion", 32, 32).unwrap();
     doc.execute("comp.settings", json!({"duration":{"seconds": 0.5}})).unwrap();
-    doc.execute("layer.newSolid", json!({"color":"#33ff44"})).unwrap();
+    doc.execute("layer.newSolid", json!({"color":{"rgb": "#33ff44"}})).unwrap();
     std::fs::write(root.join("source.mp4"), doc.render_movie("source.mp4", &json!({"format":"mp4"})).unwrap()).unwrap();
     std::fs::write(root.join("test.kmotion"), doc.save(None).unwrap()).unwrap();
 

@@ -26,7 +26,7 @@ fn random_comp(s: &mut Session) -> ItemId {
     s.execute("comp.new", json!({"name": "Random", "width": 480, "height": 270, "frameRate": 24, "duration": { "seconds": 4 }})).unwrap();
     let cid = s.active_comp_id().unwrap();
     let solid = |s: &mut Session, name: &str, color: &str| {
-        s.execute("layer.newSolid", json!({"name": name, "color": color, "width": 480, "height": 270})).unwrap()["layer"].as_u64().unwrap()
+        s.execute("layer.newSolid", json!({"name": name, "color": {"rgb": color}, "width": 480, "height": 270})).unwrap()["layer"].as_u64().unwrap()
     };
     let a = solid(s, "Particles", "#000000");
     for fx in ["ec.sim.ccparticleworld", "ec.noise.addgrain"] {

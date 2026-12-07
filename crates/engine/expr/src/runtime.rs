@@ -586,6 +586,8 @@ pub fn styled_doc(v: &serde_json::Value, own: &kition_motion_keyframe::TextDoc) 
             }
             continue;
         }
+        // Expressions write a colour as [r, g, b, a].
+        let val = kition_motion_keyframe::text_doc::script_attr_in(key, &val);
         let _ = d.set_attr(key, &val, range);
     }
     d

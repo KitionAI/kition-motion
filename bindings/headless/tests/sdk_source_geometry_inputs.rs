@@ -30,7 +30,7 @@ async fn alignment_holds_source_dimensions_but_ignores_source_color() {
             if dimensions {
                 project["items"][item.to_string()]["kind"]["data"]["width"] = json!(100);
             } else {
-                project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0]);
+                project["items"][item.to_string()]["kind"]["data"]["color"] = json!({"rgb": "#0000FF"});
             }
         });
         let saved = std::fs::read(f.file()).unwrap();
@@ -59,7 +59,7 @@ async fn parent_compensation_holds_source_aspect_but_ignores_source_color() {
             if aspect {
                 project["items"][item.to_string()]["kind"]["data"]["pixelAspect"] = json!(2.0);
             } else {
-                project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0]);
+                project["items"][item.to_string()]["kind"]["data"]["color"] = json!({"rgb": "#0000FF"});
             }
         });
         let saved = std::fs::read(f.file()).unwrap();

@@ -10,7 +10,7 @@ use crate::Session;
 fn setup() -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "C", "width": 200, "height": 100, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
-    let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": [0, 0, 1]})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": {"rgb": "#0000FF"}})).unwrap()["layer"].as_u64().unwrap();
     (s, id)
 }
 
@@ -76,7 +76,7 @@ fn durations_set_spans_and_write_on_keys() {
 
     // Single Frame: visible on its frame only.
     s.set_time(Tick::from_seconds_f64(1.0));
-    s.execute("paint.stroke", json!({"layer": id, "points": [[50, 50]], "durationMode": "singleFrame", "color": [1, 0, 0, 1], "diameter": 6}))
+    s.execute("paint.stroke", json!({"layer": id, "points": [[50, 50]], "durationMode": "singleFrame", "color": {"rgb": "#FF0000"}, "diameter": 6}))
         .unwrap();
     assert_eq!(px(&s, 1.0, 100, 70), [1.0, 0.0, 0.0, 1.0]);
     assert_eq!(px(&s, 1.0 + 1.0 / 30.0, 100, 70), [0.0, 0.0, 1.0, 1.0]);
@@ -86,8 +86,8 @@ fn durations_set_spans_and_write_on_keys() {
 #[test]
 fn eraser_last_stroke_only_targets_previous_stroke() {
     let (mut s, id) = setup();
-    s.execute("paint.stroke", json!({"layer": id, "points": [[40, 30]], "color": [0, 1, 0, 1], "diameter": 30})).unwrap();
-    let b = s.execute("paint.stroke", json!({"layer": id, "points": [[50, 30]], "color": [1, 0, 0, 1], "diameter": 30})).unwrap()["stroke"]
+    s.execute("paint.stroke", json!({"layer": id, "points": [[40, 30]], "color": {"rgb": "#00FF00"}, "diameter": 30})).unwrap();
+    let b = s.execute("paint.stroke", json!({"layer": id, "points": [[50, 30]], "color": {"rgb": "#FF0000"}, "diameter": 30})).unwrap()["stroke"]
         .as_u64()
         .unwrap();
     let e = s
@@ -103,7 +103,8 @@ fn eraser_last_stroke_only_targets_previous_stroke() {
 fn clone_stroke_uses_source_point_and_aligned_offset() {
     let (mut s, id) = setup();
     // Paint a red dot at layer (20, 20), then clone it to (70, 40).
-    s.execute("paint.stroke", json!({"layer": id, "points": [[20, 20]], "color": [1, 0, 0, 1], "diameter": 10, "sizePressure": false})).unwrap();
+    s.execute("paint.stroke", json!({"layer": id, "points": [[20, 20]], "color": {"rgb": "#FF0000"}, "diameter": 10, "sizePressure": false}))
+        .unwrap();
     s.execute("paint.setCloneSource", json!({"layer": id, "point": [20, 20]})).unwrap();
     let r = s.execute("paint.stroke", json!({"layer": id, "kind": "clone", "points": [[70, 40]], "diameter": 12})).unwrap();
     let l = layer(&s, id);
@@ -123,7 +124,7 @@ fn clone_stroke_uses_source_point_and_aligned_offset() {
 #[test]
 fn clone_from_another_layer() {
     let (mut s, id) = setup();
-    let red = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": [1, 0, 0]})).unwrap()["layer"].as_u64().unwrap();
+    let red = s.execute("layer.newSolid", json!({"width": 100, "height": 60, "color": {"rgb": "#FF0000"}})).unwrap()["layer"].as_u64().unwrap();
     // Hide the red layer by moving it out of view instead of relying on a switch command.
     s.execute("prop.set", json!({"layer": red, "path": "transform/position", "value": [1000, 1000, 0]})).unwrap();
     s.execute(
@@ -203,7 +204,7 @@ fn first_puppet_pin_leaves_the_layer_still() {
     // An 800×600 solid in a 1920×1080 comp turned about the first pin at these spots.
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "C", "width": 1920, "height": 1080, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
-    let id = s.execute("layer.newSolid", json!({"width": 800, "height": 600, "color": [0, 0, 1]})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.newSolid", json!({"width": 800, "height": 600, "color": {"rgb": "#0000FF"}})).unwrap()["layer"].as_u64().unwrap();
     let cid = s.active_comp_id().unwrap();
     let before = s.render(cid, Tick::ZERO, RenderOpts::default());
     for at in [[40, 40], [400, 300], [123, 456]] {

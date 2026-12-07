@@ -237,7 +237,7 @@ fn text_style(doc: &kition_motion_project::keyframe::TextDoc) -> Value {
         Justify::Right => "right",
         _ => "other",
     };
-    let rgb = |c: [f32; 4]| [c[0], c[1], c[2]];
+    let rgb = kition_motion_color::kdm::json;
     json!({
         "fontFamily": doc.font, "style": doc.style, "fontSize": doc.size, "fill": rgb(doc.fill), "stroke": rgb(doc.stroke),
         "strokeWidth": doc.stroke_width, "applyFill": doc.apply_fill, "applyStroke": doc.apply_stroke, "tracking": doc.tracking,

@@ -18,7 +18,9 @@ pub(crate) fn roundtrip(s: &Session) -> Project {
 
 /// A horizontal open path 160 px long across a 200×100 comp, 10 px red stroke and no fill.
 fn line_layer(s: &mut Session) -> (u64, u64) {
-    let r = s.execute("shape.newPath", json!({"vertices": [[20, 50], [180, 50]], "fill": false, "stroke": [1, 0, 0], "strokeWidth": 10})).unwrap();
+    let r = s
+        .execute("shape.newPath", json!({"vertices": [[20, 50], [180, 50]], "fill": false, "stroke": {"rgb": "#FF0000"}, "strokeWidth": 10}))
+        .unwrap();
     let lid = r["layer"].as_u64().unwrap();
     let l = s.active_comp().unwrap().layer(LayerId(lid)).unwrap();
     let stroke = l.props.find_group(r["group"].as_u64().unwrap()).unwrap().sub("contents").unwrap().sub("stroke").unwrap().uid;
@@ -96,7 +98,7 @@ fn dash_uid(s: &Session, lid: u64, stroke: u64, m: &str) -> Value {
 
 /// A white 200×200 solid in a 200×200 comp with a 100×100 rectangular mask (50…150).
 fn masked_solid(s: &mut Session) -> (u64, u64) {
-    let l = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 200, "height": 200})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 200, "height": 200})).unwrap()["layer"].as_u64().unwrap();
     let r = s.execute("mask.new", json!({"layer": l, "vertices": [[50, 50], [150, 50], [150, 150], [50, 150]], "closed": true})).unwrap();
     (l, r["mask"].as_u64().unwrap())
 }
@@ -182,7 +184,7 @@ fn adaptive_sample_limit_drives_layer_samples() {
     assert_eq!(kition_motion_render::adaptive_samples(400.0, 16, 9999), 256);
     let mut s = comp(400, 100);
     s.execute("comp.settings", json!({"shutterAngle": 360, "shutterPhase": 0})).unwrap();
-    let l = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setSwitch", json!({"layers": [l], "switch": "motionBlur", "value": true})).unwrap();
     // 100 px per frame (keys 3 frames apart, 300 px).
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 0, "value": [50, 50]})).unwrap();
@@ -223,8 +225,8 @@ fn adaptive_sample_limit_drives_layer_samples() {
 #[test]
 fn keyframe_label_groups() {
     let mut s = comp(200, 100);
-    let a = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
-    let b = s.execute("layer.newSolid", json!({"color": "#00ff00", "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
+    let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
     for l in [a, b] {
         for t in [0.0, 0.5, 1.0] {
             s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": t}})).unwrap();
@@ -398,7 +400,7 @@ fn variable_font_axes_in_the_character_style() {
 #[test]
 fn camera_focus_commands_undo_and_serde() {
     let mut s = comp(400, 300);
-    let t = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+    let t = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setSwitch", json!({"layers": [t], "switch": "threeD", "value": true})).unwrap();
     s.execute("layer.setTransform", json!({"layer": t, "prop": "position", "value": [200, 150, 500]})).unwrap();
     let cam = s.execute("layer.newCamera", json!({})).unwrap()["layer"].as_u64().unwrap();

@@ -10,8 +10,8 @@ use crate::Session;
 fn comp_with_two_solids() -> (Session, u64, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Main", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
-    let a = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 200, "height": 100})).unwrap()["layer"].as_u64().unwrap();
-    let b = s.execute("layer.newSolid", json!({"color": "#00ff00", "width": 400, "height": 300})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 200, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 400, "height": 300})).unwrap()["layer"].as_u64().unwrap();
     (s, a, b)
 }
 

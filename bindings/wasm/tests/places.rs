@@ -12,9 +12,9 @@ use serde_json::{Value, json};
 fn fixture() -> (MotionDocument, u64, u64, u64) {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
     doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
-    let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap();
+    let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].as_u64().unwrap();
     doc.execute("layer.timing", json!({ "layers": [red], "startTime": { "seconds": 1 } })).unwrap();
-    let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].as_u64().unwrap();
+    let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap()["layer"].as_u64().unwrap();
     let main = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     doc.execute("layer.select", json!({ "layers": [] })).unwrap();
     (doc, main, red, blue)

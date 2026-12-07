@@ -19,7 +19,7 @@ fn value(doc: &mut MotionDocument, layer: &Value, path: &str) -> Value {
 #[test]
 fn grouped_effect_params_camera_light_and_paths() {
     let mut doc = MotionDocument::create("params.kmotion", 1280, 720).unwrap();
-    let solid = run(&mut doc, "layer.newSolid", json!({ "name": "Liquid", "color": "#2a1a5e" }))["layer"].clone();
+    let solid = run(&mut doc, "layer.newSolid", json!({ "name": "Liquid", "color": {"rgb": "#2a1a5e"} }))["layer"].clone();
     let applied = run(
         &mut doc,
         "effect.apply",

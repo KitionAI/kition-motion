@@ -32,7 +32,7 @@ const LAYERS: usize = 8;
 /// The colleague's new solid: it goes on top of the comp, so every layer's stack position grows
 /// by one.
 fn new_solid_on_top() -> (&'static str, Value) {
-    ("layer.newSolid", json!({ "name": "Inserted", "color": "#ffffff" }))
+    ("layer.newSolid", json!({ "name": "Inserted", "color": {"rgb": "#ffffff"} }))
 }
 
 // ---- 1. An unrelated layer's property ----
@@ -719,7 +719,7 @@ async fn fifty_rounds_of_mixed_editing() {
             Theirs::InsertAbove => vec![new_solid_on_top()],
             Theirs::InsertBelow => {
                 vec![
-                    ("layer.newSolid", json!({ "name": "Below", "color": "#000000" })),
+                    ("layer.newSolid", json!({ "name": "Below", "color": {"rgb": "#000000"} })),
                     ("layer.arrange", json!({ "layers": ["Below"], "to": "back" })),
                 ]
             }

@@ -315,8 +315,8 @@ fn environment_background_draws_the_sky_through_the_camera() {
         s.execute("comp.new", json!({"name": "Sky", "width": 200, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap()["comp"]
             .as_u64()
             .unwrap();
-    s.execute("layer.newSolid", json!({"color": "#0000ff", "width": 200, "height": 100})).unwrap();
-    let top = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 200, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#0000ff"}, "width": 200, "height": 100})).unwrap();
+    let top = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 200, "height": 50})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": top, "path": "transform/position", "value": [100, 25]})).unwrap();
     s.execute("comp.open", json!({"comp": scene})).unwrap();
     let src = s.execute("layer.addItem", json!({"source": sky})).unwrap()["layer"].as_u64().unwrap();

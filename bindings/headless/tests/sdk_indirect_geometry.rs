@@ -56,7 +56,8 @@ async fn auto_trace_holds_nested_pixels_but_ignores_a_nested_comment() {
     let mut d = MotionDocument::open(FILE, &project(0)).unwrap();
     let outer = d.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let inner = d.execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":{"seconds": 2}})).unwrap()["comp"].as_u64().unwrap();
-    let child = d.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":"#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let child =
+        d.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":{"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     d.execute("comp.open", json!({"comp":outer})).unwrap();
     let layer = d.execute("layer.addItem", json!({"source":inner})).unwrap()["layer"].as_u64().unwrap();
     let bytes = d.save(None).unwrap();
@@ -64,7 +65,7 @@ async fn auto_trace_holds_nested_pixels_but_ignores_a_nested_comment() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[if pixels {
-            ("layer.settings", json!({"comp":inner,"layer":child,"color":"#000000"}))
+            ("layer.settings", json!({"comp":inner,"layer":child,"color":{"rgb": "#000000"}}))
         } else {
             ("layer.setComment", json!({"comp":inner,"layers":[child],"comment":"Colleague"}))
         }]);

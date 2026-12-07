@@ -130,11 +130,15 @@ fn set_value(layer: &mut Layer, path: &str, value: PropValue) {
 fn everything_file() -> Vec<u8> {
     let mut doc = MotionDocument::create("Stored.kmotion", 320, 180).unwrap();
     let comp = run(&mut doc, "comp.info", json!({}))["id"].as_u64().unwrap();
-    let plate = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Plate", "color": "#336699" })));
+    let plate = layer_of(&run(&mut doc, "layer.newSolid", json!({ "name": "Plate", "color": {"rgb": "#336699"} })));
     let title = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Title", "fontSize": 40 })));
     let notes = layer_of(&run(&mut doc, "layer.newText", json!({ "text": "Line one\nLine two", "fontSize": 20 })));
-    run(&mut doc, "layer.newShape", json!({ "kind": "star", "fillGradient": ["#ff0000", "#0000ff"], "stroke": "#ffffff", "strokeWidth": 4 }));
-    run(&mut doc, "layer.newShape", json!({ "kind": "rounded", "fill": "#00ff00" }));
+    run(
+        &mut doc,
+        "layer.newShape",
+        json!({ "kind": "star", "fillGradient": ["#ff0000", "#0000ff"], "stroke": {"rgb": "#ffffff"}, "strokeWidth": 4 }),
+    );
+    run(&mut doc, "layer.newShape", json!({ "kind": "rounded", "fill": {"rgb": "#00ff00"} }));
     let null_layer = layer_of(&run(&mut doc, "layer.newNull", json!({})));
     run(&mut doc, "layer.newCamera", json!({ "name": "Camera", "kind": "twoNode" }));
     run(&mut doc, "layer.newLight", json!({ "kind": "spot", "name": "Key" }));
@@ -539,8 +543,8 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "fontFamily": "Inter",
                 "style": "Bold",
                 "fontSize": 40,
-                "fill": [1, 1, 1, 1],
-                "stroke": [0, 0, 0, 1],
+                "fill": { "rgb": "#FFFFFF" },
+                "stroke": { "rgb": "#000000" },
                 "strokeWidth": 2,
                 "applyFill": true,
                 "applyStroke": true,

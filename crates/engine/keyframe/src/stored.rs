@@ -12,6 +12,7 @@ use crate::file::FileRef;
 use crate::value::{Gradient, ShapePath, TextDoc, Value};
 
 /// [`Value`] as written: `{"kind":"scalar","value":30}`, `{"kind":"vec3","value":[160,90,0]}`,
+/// `{"kind":"color","value":{"rgb":"#FF0000"}}` for a colour (a `kdm.Color`),
 /// `{"kind":"layer"}` for a layer reference that names no layer, `{"kind":"file","value":…}` for a
 /// file parameter (an asset reference or a `media` link, [`crate::file`]; `{"kind":"file"}` names
 /// no file), `{"kind":"time","value":254016000000}` for a time in ticks.
@@ -28,7 +29,8 @@ enum ValueRef<'a> {
         value: &'a [f64; 3],
     },
     Color {
-        value: &'a [f64; 4],
+        #[serde(with = "kition_motion_color::kdm::rgba")]
+        value: [f64; 4],
     },
     Bool {
         value: bool,
@@ -76,6 +78,7 @@ enum ValueForm {
         value: [f64; 3],
     },
     Color {
+        #[serde(with = "kition_motion_color::kdm::rgba")]
         value: [f64; 4],
     },
     Bool {
@@ -116,7 +119,7 @@ impl Serialize for Value {
             Value::Scalar(value) => ValueRef::Scalar { value: *value },
             Value::Vec2(value) => ValueRef::Vec2 { value },
             Value::Vec3(value) => ValueRef::Vec3 { value },
-            Value::Color(value) => ValueRef::Color { value },
+            Value::Color(value) => ValueRef::Color { value: *value },
             Value::Bool(value) => ValueRef::Bool { value: *value },
             Value::Enum(value) => ValueRef::Enum { value: *value },
             Value::Path(value) => ValueRef::Path { value },
@@ -151,14 +154,15 @@ impl<'de> Deserialize<'de> for Value {
     }
 }
 
-/// A gradient's colour stops: `[{"position":0.5,"color":[r,g,b,a]}]`, position and channels as
-/// fractions 0 to 1.
+/// A gradient's colour stops: `[{"position":0.5,"color":{"rgb":"#RRGGBB"}}]`, the position a
+/// fraction 0 to 1, the colour a `kdm.Color` ([`kition_motion_color::kdm`]).
 pub(crate) mod color_stops {
     use super::*;
 
     #[derive(Serialize, Deserialize)]
     struct Stop {
         position: f64,
+        #[serde(with = "kition_motion_color::kdm::rgba32")]
         color: [f32; 4],
     }
 
@@ -250,13 +254,15 @@ mod tests {
             (Value::Layer(Some(7)), json!({ "kind": "layer", "value": 7 })),
             (Value::Str("a".into()), json!({ "kind": "string", "value": "a" })),
             (Value::Enum(2), json!({ "kind": "enum", "value": 2 })),
+            (Value::Color([1.0, 0.0, 0.0, 1.0]), json!({ "kind": "color", "value": { "rgb": "#FF0000" } })),
+            (Value::Color([1.5, 0.5, 0.0, 0.5]), json!({ "kind": "color", "value": { "rgbFloat": [1.5, 0.5, 0.0], "alpha": 0.5 } })),
         ];
         for (value, stored) in cases {
             assert_eq!(serde_json::to_value(&value).unwrap(), stored);
             assert_eq!(serde_json::from_value::<Value>(stored).unwrap(), value);
         }
         let gradient = serde_json::to_value(Value::Gradient(Gradient::default())).unwrap();
-        assert_eq!(gradient["value"]["colors"][1], json!({ "position": 1.0, "color": [0.0, 0.0, 0.0, 1.0] }));
+        assert_eq!(gradient["value"]["colors"][1], json!({ "position": 1.0, "color": { "rgb": "#000000" } }));
         assert_eq!(gradient["value"]["opacities"][0], json!({ "position": 0.0, "opacity": 1.0 }));
     }
 

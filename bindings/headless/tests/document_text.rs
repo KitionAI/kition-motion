@@ -28,7 +28,7 @@ fn layer(made: &Value) -> u64 {
 fn titled() -> MotionDocument {
     let mut doc = effect();
     run(&mut doc, "layer.newText", json!({ "text": "Subtitle here" }));
-    run(&mut doc, "layer.newSolid", json!({ "color": "#336699" }));
+    run(&mut doc, "layer.newSolid", json!({ "color": {"rgb": "#336699"} }));
     run(&mut doc, "layer.newText", json!({ "text": "Main Title" }));
     run(&mut doc, "comp.new", json!({ "name": "Lower third", "width": 640, "height": 360, "duration": {"seconds": 5}, "open": true }));
     run(&mut doc, "layer.newText", json!({ "text": "Ana Lima\rDirector" }));

@@ -4,6 +4,7 @@ import { GradientStops } from '@kition/tessera/ui'
 import { IconButton, useKitEditor } from '@kition/sdk/editor'
 import { ValueField } from '../ValueField'
 import { ColorSwatch, hexOf } from './ColorSwatch'
+import { kdmColor } from '../color'
 
 /** One colour stop: where it is (0–1), its colour, and its opacity (0–1). */
 type Stop = { at: number; hex: string; alpha: number }
@@ -37,7 +38,7 @@ export function gradientStops(value: unknown): Stop[] {
 /** Stops as `prop.set` takes a gradient: colours and opacities at their places. */
 function gradientValue(stops: readonly Stop[]) {
   const sorted = [...stops].sort((a, b) => a.at - b.at)
-  return { colors: sorted.map((stop) => [stop.at, stop.hex]), opacities: sorted.map((stop) => [stop.at, stop.alpha]) }
+  return { colors: sorted.map((stop) => [stop.at, kdmColor(stop.hex)]), opacities: sorted.map((stop) => [stop.at, stop.alpha]) }
 }
 
 /** The colour between stops at `at`, for a stop added there. */

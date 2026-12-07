@@ -55,7 +55,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Rotoscope Brush Options",
             [],
             None,
-            "{diameter?, refineDiameter?, view?: alphaBoundary|alpha|alphaOverlay|none, overlayColor?: [r,g,b], overlayOpacity?, boundaryColor?: [r,g,b], autoPropagate?}",
+            "{diameter?, refineDiameter?, view?: alphaBoundary|alpha|alphaOverlay|none, overlayColor? (kdm.Color), overlayOpacity?, boundaryColor? (kdm.Color), autoPropagate?}",
             always,
             options
         ),
@@ -363,13 +363,8 @@ fn options(s: &mut Session, p: &Value) -> Result<Value> {
         o.view = v.to_string();
     }
     for (k, c) in [("overlayColor", &mut o.overlay_color), ("boundaryColor", &mut o.boundary_color)] {
-        if let Some(a) = p.get(k).and_then(Value::as_array) {
-            if a.len() < 3 {
-                return Err(bad(cmd, format!("`{k}` is [r, g, b] (0–1)")));
-            }
-            for (i, v) in a.iter().take(3).enumerate() {
-                c[i] = v.as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
-            }
+        if let Some(v) = super::layer::color_p(p, k, cmd)? {
+            *c = v.map(f64::from);
         }
     }
     if let Some(b) = b_p(p, "autoPropagate") {

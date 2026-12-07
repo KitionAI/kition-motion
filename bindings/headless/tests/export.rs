@@ -33,7 +33,7 @@ fn the_agent_exports_the_active_composition_as_an_mp4() {
     let file = root.join("title.kmotion");
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
     doc.execute("comp.settings", json!({ "duration": {"seconds": 0.5} })).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+    doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
     // As main.rs serves it (run_manifest_model): the agent's calls go through the replica port as the agent.
@@ -74,7 +74,7 @@ fn the_host_exports_the_active_composition_as_a_new_mp4() {
     let file = root.join("title.kmotion");
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
     doc.execute("comp.settings", json!({ "duration": {"seconds": 0.5} })).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+    doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
     let mut kit = Headless::<MotionDocument>::new(

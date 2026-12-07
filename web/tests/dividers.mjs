@@ -120,7 +120,7 @@ try {
   // 2. The graph editor re-fits its time only after a change made outside it.
   const before = (await h.layers()).map((layer) => layer.id)
   await h.setUp([
-    { command: 'layer.newSolid', params: { name: 'Keys', color: '#2a6fdb', width: 200, height: 200 } },
+    { command: 'layer.newSolid', params: { name: 'Keys', color: { rgb: '#2a6fdb' }, width: 200, height: 200 } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 0.2 }, value: [500, 300] } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 0.8 }, value: [700, 300] } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/opacity', time: { seconds: 2 }, value: 100 } },
@@ -149,7 +149,7 @@ try {
   h.step('deleting keys in the graph (Opacity no longer animated) leaves its time where it was', !(await h.layer(solid)).animated.some((property) => property.path === 'transform/opacity') && (await viewOf()).join() === fitted.join(), `${fitted} → ${await viewOf()}`)
   // Elsewhere: a click in the viewer on another layer fits its keys, not the ones shown before.
   await h.setUp([
-    { command: 'layer.newSolid', params: { name: 'Late', color: '#f2c14e', width: 160, height: 160 } },
+    { command: 'layer.newSolid', params: { name: 'Late', color: { rgb: '#f2c14e' }, width: 160, height: 160 } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 1.6 }, value: [900, 420] } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 1.9 }, value: [960, 420] } },
   ])
@@ -421,7 +421,7 @@ try {
   await page.keyboard.press('Enter')
   await h.until(async () => (await h.details()).comp?.width === 1920 && (await h.layers()).length === 0)
   await h.setUp([
-    { command: 'layer.newSolid', params: { name: 'Ground', color: '#2a6fdb' } },
+    { command: 'layer.newSolid', params: { name: 'Ground', color: { rgb: '#2a6fdb' } } },
     { command: 'effect.apply', params: { effect: 'ec.noise.noise', layers: ['#1'], params: { amount: 100 } } },
     { command: 'edit.deselectAll', params: {} },
   ])

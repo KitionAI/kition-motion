@@ -27,7 +27,7 @@ fn workspace(name: &str) -> (std::path::PathBuf, HostFolder) {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
     doc.execute("comp.settings", json!({ "duration": {"seconds": 2} })).unwrap();
     for (color, from) in [("#ff0000", 0), ("#0000ff", 1)] {
-        let layer = doc.execute("layer.newSolid", json!({ "color": color })).unwrap()["layer"].clone();
+        let layer = doc.execute("layer.newSolid", json!({ "color": { "rgb": color } })).unwrap()["layer"].clone();
         doc.execute("layer.timing", json!({ "layers": [layer], "inPoint": {"seconds": from}, "outPoint": {"seconds": from + 1}})).unwrap();
         if from == 1 {
             for (time, value) in [(1.0, 0.0), (1.5, 100.0)] {

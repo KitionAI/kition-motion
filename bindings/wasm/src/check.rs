@@ -255,7 +255,7 @@ mod tests {
     }
 
     fn solid(document: &mut MotionDocument) -> u64 {
-        let made = document.execute("layer.newSolid", json!({ "name": "Back", "color": "#336699" })).expect("solid");
+        let made = document.execute("layer.newSolid", json!({ "name": "Back", "color": {"rgb": "#336699"} })).expect("solid");
         made["layer"].as_u64().or_else(|| made["id"].as_u64()).expect("layer id")
     }
 

@@ -97,8 +97,9 @@ async fn composition_attributes_a_step_reads_refuse_and_others_apply() {
 #[tokio::test]
 async fn project_items_a_step_reads_refuse_and_others_apply() {
     let (_, item) = solids();
-    let recolour =
-        move |file: &std::path::Path| rewrite(file, |project| project["items"][item.to_string()]["kind"]["data"]["color"] = json!([0.0, 0.0, 1.0]));
+    let recolour = move |file: &std::path::Path| {
+        rewrite(file, |project| project["items"][item.to_string()]["kind"]["data"]["color"] = json!({"rgb": "#0000FF"}))
+    };
     // `Main` is taken, so the new comp is `Main 2` unless another item took that name since.
     let new_comp = json!({"command":"comp.new","params":{"name":"Main","open":false}});
     let taken = stale(&[], move |file| rewrite(file, |project| project["items"][item.to_string()]["name"] = json!("Main 2")), new_comp.clone()).await;

@@ -378,14 +378,14 @@ mod tests {
     /// A 64 × 36 project with a red solid whose opacity is animated: no footage needed.
     fn fixture() -> Vec<u8> {
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
-        let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].clone();
+        let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].clone();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0 })).unwrap();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 100 })).unwrap();
         doc.save(None).unwrap()
     }
 
     fn extra_edit(doc: &mut MotionDocument) {
-        doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap();
+        doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap();
     }
 
     fn layer_names(doc: &MotionDocument) -> Vec<String> {
@@ -488,7 +488,7 @@ mod tests {
     fn footage_files_are_the_projects_links() {
         let mut doc = MotionDocument::create("Shots/Motion.kmotion", 64, 36).unwrap();
         assert_eq!(doc.links_of(), serde_json::json!([]));
-        doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+        doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
         let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#f00"/></svg>"##;
         doc.services.write_file("art/logo.svg", svg).unwrap();
         let footage = kition_motion_media::probe_bytes("art/logo.svg", Arc::from(svg.to_vec())).unwrap();

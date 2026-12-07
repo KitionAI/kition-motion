@@ -23,13 +23,17 @@ fn on(doc: &MotionDocument, code: &str) -> Vec<u64> {
 #[test]
 fn design_check_without_false_positives() {
     let mut doc = MotionDocument::create("stats.kmotion", 1280, 720).unwrap();
-    run(&mut doc, "layer.newSolid", json!({ "name": "Background", "color": "#0b1020" }));
+    run(&mut doc, "layer.newSolid", json!({ "name": "Background", "color": {"rgb": "#0b1020"} }));
     // A white card with dark text on it: readable, though the background is dark too.
-    run(&mut doc, "shape.newShape", json!({ "name": "Card", "kind": "rect", "size": [600, 300], "position": [640, 360], "fill": "#ffffff" }));
+    run(
+        &mut doc,
+        "shape.newShape",
+        json!({ "name": "Card", "kind": "rect", "size": [600, 300], "position": [640, 360], "fill": {"rgb": "#ffffff"} }),
+    );
     let on_card = run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Revenue", "position": [640, 360], "fontSize": 80, "fill": "#111111", "style": "Bold" }),
+        json!({ "text": "Revenue", "position": [640, 360], "fontSize": 80, "fill": {"rgb": "#111111"}, "style": "Bold" }),
     )["layer"]
         .as_u64()
         .unwrap();
@@ -37,7 +41,7 @@ fn design_check_without_false_positives() {
     let on_back = run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Footnote", "position": [640, 650], "fontSize": 40, "fill": "#151a2a", "style": "Bold" }),
+        json!({ "text": "Footnote", "position": [640, 650], "fontSize": 40, "fill": {"rgb": "#151a2a"}, "style": "Bold" }),
     )["layer"]
         .as_u64()
         .unwrap();
@@ -46,10 +50,13 @@ fn design_check_without_false_positives() {
     assert!(low.contains(&on_back), "{low:?}");
 
     // A count-up is an expression: it moves.
-    let count =
-        run(&mut doc, "layer.newText", json!({ "text": "0", "position": [640, 200], "fontSize": 72, "fill": "#ffffff", "style": "Bold" }))["layer"]
-            .as_u64()
-            .unwrap();
+    let count = run(
+        &mut doc,
+        "layer.newText",
+        json!({ "text": "0", "position": [640, 200], "fontSize": 72, "fill": {"rgb": "#ffffff"}, "style": "Bold" }),
+    )["layer"]
+        .as_u64()
+        .unwrap();
     run(
         &mut doc,
         "layer.applyTextPreset",
@@ -74,12 +81,12 @@ fn design_check_without_false_positives() {
 #[test]
 fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let mut doc = MotionDocument::create("lower-third.kmotion", 1280, 720).unwrap();
-    run(&mut doc, "layer.newSolid", json!({ "name": "Footage", "color": "#1d3b47" }));
+    run(&mut doc, "layer.newSolid", json!({ "name": "Footage", "color": {"rgb": "#1d3b47"} }));
     // A faint light shape over the backdrop does not make the backdrop light.
     let glow = run(
         &mut doc,
         "layer.newShape",
-        json!({ "name": "Glow", "kind": "ellipse", "size": [1400, 1400], "position": [640, 360], "fill": "#ffd9a8" }),
+        json!({ "name": "Glow", "kind": "ellipse", "size": [1400, 1400], "position": [640, 360], "fill": {"rgb": "#ffd9a8"} }),
     )["layer"]
         .clone();
     run(&mut doc, "layer.setTransform", json!({ "layers": [glow], "prop": "opacity", "value": 20 }));
@@ -87,7 +94,7 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let plate = run(
         &mut doc,
         "layer.newShape",
-        json!({ "name": "Plate", "kind": "rect", "size": [720, 150], "position": [460, 585], "fill": "#0e1a22" }),
+        json!({ "name": "Plate", "kind": "rect", "size": [720, 150], "position": [460, 585], "fill": {"rgb": "#0e1a22"} }),
     )["layer"]
         .clone();
     run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/position", "time": { "seconds": 0.3 }, "value": [-380, 585, 0] }));
@@ -95,7 +102,7 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let name = run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Amara Osei", "position": [146, 584], "fontSize": 58, "fill": "#ffffff", "style": "Bold", "justify": "left" }),
+        json!({ "text": "Amara Osei", "position": [146, 584], "fontSize": 58, "fill": {"rgb": "#ffffff"}, "style": "Bold", "justify": "left" }),
     )["layer"]
         .as_u64()
         .unwrap();
@@ -104,7 +111,7 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let caption = run(
         &mut doc,
         "layer.newText",
-        json!({ "text": "Coral lab", "position": [640, 200], "fontSize": 40, "fill": "#ffffff", "style": "Bold" }),
+        json!({ "text": "Coral lab", "position": [640, 200], "fontSize": 40, "fill": {"rgb": "#ffffff"}, "style": "Bold" }),
     )["layer"]
         .as_u64()
         .unwrap();
@@ -113,16 +120,22 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let badge = run(
         &mut doc,
         "layer.newShape",
-        json!({ "name": "Badge", "kind": "rounded", "size": [400, 200], "position": [1000, 360], "fill": "#ff2d55" }),
+        json!({ "name": "Badge", "kind": "rounded", "size": [400, 200], "position": [1000, 360], "fill": {"rgb": "#ff2d55"} }),
     )["layer"]
         .clone();
     assert!(badge.is_u64());
-    let live = run(&mut doc, "layer.newText", json!({ "text": "LIVE", "position": [1000, 380], "fontSize": 72, "fill": "#ffffff", "style": "Bold" }))
-        ["layer"]
+    let live = run(
+        &mut doc,
+        "layer.newText",
+        json!({ "text": "LIVE", "position": [1000, 380], "fontSize": 72, "fill": {"rgb": "#ffffff"}, "style": "Bold" }),
+    )["layer"]
         .as_u64()
         .unwrap();
-    let small = run(&mut doc, "layer.newText", json!({ "text": "now", "position": [1000, 300], "fontSize": 16, "fill": "#ffffff", "style": "Bold" }))
-        ["layer"]
+    let small = run(
+        &mut doc,
+        "layer.newText",
+        json!({ "text": "now", "position": [1000, 300], "fontSize": 16, "fill": {"rgb": "#ffffff"}, "style": "Bold" }),
+    )["layer"]
         .as_u64()
         .unwrap();
     let low = on(&doc, "motion.low-contrast");

@@ -132,7 +132,7 @@ mod tests {
             .execute_checked(
                 "engine.batch",
                 json!({"label": "Build", "steps": [
-                    {"command": "layer.newSolid", "params": {"name": "Box", "color": "#ff0000"}},
+                    {"command": "layer.newSolid", "params": {"name": "Box", "color": {"rgb": "#ff0000"}}},
                     {"command": "prop.set", "params": {"layer": "$1.layer", "path": "transform/opacity", "value": 40}},
                     {"command": "layer.rename", "params": {"layer": "$1.layer", "name": "Red Box"}},
                 ]}),

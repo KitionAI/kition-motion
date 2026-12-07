@@ -16,7 +16,7 @@ const SECOND: i64 = 254_016_000_000;
 fn movie(root: &Path, format: &str, filename: &str, seconds: f64) -> usize {
     let mut doc = MotionDocument::create("source.kmotion", 64, 48).unwrap();
     doc.execute("comp.settings", json!({"frameRate": 12, "duration": {"seconds": seconds}})).unwrap();
-    let solid = doc.execute("layer.newSolid", json!({"name": "White", "color": "#ffffff"})).unwrap();
+    let solid = doc.execute("layer.newSolid", json!({"name": "White", "color": {"rgb": "#ffffff"}})).unwrap();
     doc.execute("layer.timing", json!({"layers":[solid["layer"]], "startTime":0,"inPoint":{"seconds":seconds / 2.},"outPoint":{"seconds":seconds}}))
         .unwrap();
     let score = doc.execute("layer.newNull", json!({"name":"Score"})).unwrap();

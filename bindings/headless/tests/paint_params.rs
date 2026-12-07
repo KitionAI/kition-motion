@@ -32,15 +32,15 @@ fn the_agent_paints_shapes_and_text_in_every_form_the_engine_reads() {
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("countdown.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let calls = [
-        ("layer.newShape", json!({ "kind": "ellipse", "size": 520, "fill": false, "stroke": "#2f7bff", "strokeWidth": 14 })),
+        ("layer.newShape", json!({ "kind": "ellipse", "size": 520, "fill": false, "stroke": {"rgb": "#2f7bff"}, "strokeWidth": 14 })),
         (
             "layer.newShape",
-            json!({ "kind": "rounded", "size": [472, 350], "fill": [1, 1, 1], "fillType": "solid", "stroke": [0, 0, 0], "strokeWidth": 2 }),
+            json!({ "kind": "rounded", "size": [472, 350], "fill": {"rgb": "#FFFFFF"}, "fillType": "solid", "stroke": {"rgb": "#000000"}, "strokeWidth": 2 }),
         ),
-        ("layer.newShape", json!({ "kind": "rect", "fillType": "radial", "strokeType": "linear", "stroke": "#ffffff", "strokeWidth": 4 })),
-        ("shape.newShape", json!({ "kind": "rect", "size": 100, "fill": "#ff0000", "fillType": "linear", "stroke": false })),
-        ("shape.toolOptions", json!({ "fill": "#00ff00", "stroke": [0, 0, 1] })),
-        ("layer.newText", json!({ "text": "3", "fill": [1, 1, 1], "stroke": "#000000", "strokeWidth": 2 })),
+        ("layer.newShape", json!({ "kind": "rect", "fillType": "radial", "strokeType": "linear", "stroke": {"rgb": "#ffffff"}, "strokeWidth": 4 })),
+        ("shape.newShape", json!({ "kind": "rect", "size": 100, "fill": {"rgb": "#ff0000"}, "fillType": "linear", "stroke": false })),
+        ("shape.toolOptions", json!({ "fill": {"rgb": "#00ff00"}, "stroke": {"rgb": "#0000FF"} })),
+        ("layer.newText", json!({ "text": "3", "fill": {"rgb": "#FFFFFF"}, "stroke": {"rgb": "#000000"}, "strokeWidth": 2 })),
     ];
     for (command, given) in calls {
         if let Err(error) = kit.execute(&id, command, params(given.clone()), Origin::Agent) {
@@ -48,7 +48,8 @@ fn the_agent_paints_shapes_and_text_in_every_form_the_engine_reads() {
         }
     }
     let text = kit.execute(&id, "layer.newText", params(json!({ "text": "Go" })), Origin::Agent).unwrap().result.unwrap()["layer"].clone();
-    kit.execute(&id, "layer.setText", params(json!({ "layer": text, "fill": "#ff00ff", "stroke": [0, 0, 0] })), Origin::Agent).unwrap();
+    kit.execute(&id, "layer.setText", params(json!({ "layer": text, "fill": {"rgb": "#ff00ff"}, "stroke": {"rgb": "#000000"} })), Origin::Agent)
+        .unwrap();
     let refused = kit.execute(&id, "layer.newShape", params(json!({ "size": "big" })), Origin::Agent).unwrap_err();
     assert!(refused.message.contains("size") || refused.data.is_some_and(|data| data.to_string().contains("size")), "a size no form fits is refused");
     let _ = std::fs::remove_dir_all(root);

@@ -53,7 +53,7 @@ fn the_keys_the_notation_lost_are_parameters() {
 #[test]
 fn a_call_with_the_keys_is_not_refused() {
     let mut doc = project();
-    let solid = doc.execute("layer.newSolid", json!({ "name": "Red", "color": [1.0, 0.0, 0.0] })).unwrap();
+    let solid = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#FF0000"} })).unwrap();
     assert!(solid.get("layer").is_some(), "{solid}");
     let text = doc.execute("layer.newText", json!({ "text": "Hi" })).unwrap();
     let layer = text["layer"].clone();

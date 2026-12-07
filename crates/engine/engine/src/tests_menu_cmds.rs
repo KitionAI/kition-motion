@@ -15,7 +15,7 @@ fn comp() -> Session {
 }
 
 fn solid(s: &mut Session, color: &str) -> u64 {
-    s.execute("layer.newSolid", json!({"color": color, "width": 200, "height": 100})).unwrap()["layer"].as_u64().unwrap()
+    s.execute("layer.newSolid", json!({"color": {"rgb": color}, "width": 200, "height": 100})).unwrap()["layer"].as_u64().unwrap()
 }
 
 fn layer(s: &Session, id: u64) -> kition_motion_project::Layer {
@@ -131,8 +131,9 @@ fn separated_position_follows_canvas_resize_and_crop() {
     let square = |separated: bool| {
         let mut s = Session::default();
         s.execute("comp.new", json!({"name": "Test", "width": 100, "height": 100, "frameRate": 10, "duration": {"seconds": 2}})).unwrap();
-        let a =
-            s.execute("layer.newSolid", json!({"name": "Square", "color": "#ffffff", "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+        let a = s.execute("layer.newSolid", json!({"name": "Square", "color": {"rgb": "#ffffff"}, "width": 10, "height": 10})).unwrap()["layer"]
+            .as_u64()
+            .unwrap();
         s.execute("layer.setTransform", json!({"layer": a, "prop": "position", "value": [40, 50]})).unwrap();
         if separated {
             s.execute("prop.separateDimensions", json!({"layer": a, "value": true})).unwrap();
@@ -222,7 +223,9 @@ fn opaque_centroid(s: &Session) -> (f64, f64, u32) {
 fn separated_position_set_transform_moves_the_layer() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Scene", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
-    let a = s.execute("layer.newSolid", json!({"name": "Square", "color": "#ff0000", "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newSolid", json!({"name": "Square", "color": {"rgb": "#ff0000"}, "width": 10, "height": 10})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     let (x, y, n) = opaque_centroid(&s);
     assert_eq!(n, 100);
     assert!((x - 50.0).abs() < 0.6 && (y - 50.0).abs() < 0.6, "starts centred, centroid ({x}, {y})");
@@ -684,7 +687,7 @@ fn file_menu_project_ops() {
     assert_eq!(s.project.items.len(), before);
     // Replace with a solid retargets the layer.
     s.state.project_selection = vec![kition_motion_project::ItemId(p1)];
-    s.execute("file.replaceWithSolid", json!({"color": "#336699"})).unwrap();
+    s.execute("file.replaceWithSolid", json!({"color": {"rgb": "#336699"}})).unwrap();
     assert!(matches!(s.project.comp(nc).unwrap().layers[0].source, kition_motion_project::LayerSource::Solid { .. }));
     // Reduce Project keeps only the selected comp and what it uses (+ folders of kept items).
     s.state.project_selection = vec![nc];
@@ -812,7 +815,7 @@ fn layer_settings_edit_the_solid_or_give_the_layer_its_own() {
     s.execute("layer.settings", json!({"layer": b})).unwrap();
     assert_eq!(s.history.undo.len(), steps);
     // Affect all off: the duplicate gets its own solid; the original keeps its colour.
-    let r = s.execute("layer.settings", json!({"layer": b, "color": "#0000ff", "name": "Blue", "affectAll": false})).unwrap();
+    let r = s.execute("layer.settings", json!({"layer": b, "color": {"rgb": "#0000ff"}, "name": "Blue", "affectAll": false})).unwrap();
     let (bi, bs, bn) = solid_of(&s, b);
     assert_eq!(r, json!({"layer": b, "solid": bi}));
     assert_ne!(bi, solid_of(&s, a).0);
@@ -835,7 +838,7 @@ fn layer_settings_edit_the_solid_or_give_the_layer_its_own() {
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(solid_of(&s, a).1.width, 200);
     // A new solid takes a pixel aspect too.
-    let d = s.execute("layer.newSolid", json!({"color": "#00ff00", "pixelAspect": 0.9091})).unwrap()["layer"].as_u64().unwrap();
+    let d = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "pixelAspect": 0.9091})).unwrap()["layer"].as_u64().unwrap();
     assert_eq!(solid_of(&s, d).1.pixel_aspect, 0.9091);
     // Text and shape layers have no settings.
     assert!(s.is_enabled("layer.settings"));

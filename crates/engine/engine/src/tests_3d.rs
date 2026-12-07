@@ -86,7 +86,7 @@ fn new_light_and_change_type() {
     let id = s
         .execute(
             "layer.newLight",
-            json!({"kind": "spot", "intensity": 150, "color": [1, 0.5, 0.25], "coneAngle": 60, "castsShadows": true, "falloff": "smooth"}),
+            json!({"kind": "spot", "intensity": 150, "color": {"rgbFloat": [1, 0.5, 0.25]}, "coneAngle": 60, "castsShadows": true, "falloff": "smooth"}),
         )
         .unwrap()["layer"]
         .as_u64()
@@ -157,7 +157,7 @@ fn three_d_switch_undo_redo() {
 fn draft_3d_turns_off_lighting() {
     let mut s = session();
     let cid = s.active_comp_id().unwrap();
-    let id = s.execute("layer.newSolid", json!({"width": 640, "height": 360, "color": [1, 1, 1]})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.newSolid", json!({"width": 640, "height": 360, "color": {"rgb": "#FFFFFF"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.setSwitch", json!({"layer": id, "switch": "threeD", "value": true})).unwrap();
     s.execute("layer.newLight", json!({"kind": "point", "intensity": 50, "position": [320, 180, -400]})).unwrap();
     let px = |s: &Session| s.render(cid, s.time(), kition_motion_render::RenderOpts::default()).get(320, 180)[0];

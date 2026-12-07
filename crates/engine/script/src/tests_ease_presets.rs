@@ -30,7 +30,7 @@ fn session(store: &Arc<MemoryConfig>) -> Session {
 /// A comp with one solid; returns its id.
 fn setup(s: &mut Session) -> u64 {
     s.execute("comp.new", json!({"name": "Ease", "width": 640, "height": 360, "frameRate": 30, "duration": { "seconds": 10 }})).unwrap();
-    s.execute("layer.newSolid", json!({"name": "Box", "color": "#ff0000", "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap()
+    s.execute("layer.newSolid", json!({"name": "Box", "color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap()
 }
 
 fn animate(s: &mut Session, l: u64, path: &str, keys: &[(f64, Value)]) {

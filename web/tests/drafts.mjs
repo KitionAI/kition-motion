@@ -57,7 +57,7 @@ try {
 
   at = '(a) the draft accepted'
   const mine = await newNull()
-  const ran = await host('the draft run', async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'From the draft', color: '#00ff00' } }], false, { draft: true }))
+  const ran = await host('the draft run', async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'From the draft', color: { rgb: '#00ff00' } } }], false, { draft: true }))
   const drafted = ran.completed?.[0]?.result?.layer
   if (drafted == null) throw new Error(`the draft answers the solid's id: ${JSON.stringify(ran)}`)
   const compared = await host('draft/compare', () => window.devHost.connection().draft.compare({ maxSize: 256 }))

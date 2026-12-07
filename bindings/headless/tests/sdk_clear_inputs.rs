@@ -67,7 +67,7 @@ async fn a_new_layer_tied_to_the_deleted_layer_refuses_and_an_unrelated_one_appl
     for command in ["edit.delete", "edit.cut"] {
         let tied = |relation: &'static str| {
             move |f: &Fixture, ids: &[u64]| {
-                let added = f.colleague(&[("layer.newSolid", json!({"name":"Late","color":"#00ff00"}))]);
+                let added = f.colleague(&[("layer.newSolid", json!({"name":"Late","color":{"rgb": "#00ff00"}}))]);
                 let late = added[0]["layer"].as_u64().unwrap();
                 let step = match relation {
                     "parent" => ("layer.setParent", json!({"layers":[late],"parent":ids[0]})),
@@ -90,7 +90,7 @@ async fn a_new_layer_tied_to_the_deleted_layer_refuses_and_an_unrelated_one_appl
         let unrelated_new = stale(
             command,
             |f, ids| {
-                let added = f.colleague(&[("layer.newSolid", json!({"name":"Late","color":"#00ff00"}))]);
+                let added = f.colleague(&[("layer.newSolid", json!({"name":"Late","color":{"rgb": "#00ff00"}}))]);
                 let late = added[0]["layer"].as_u64().unwrap();
                 drop(f.colleague(&[("layer.setParent", json!({"layers":[late],"parent":ids[2]}))]));
             },

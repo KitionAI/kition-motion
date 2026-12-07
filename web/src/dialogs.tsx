@@ -5,11 +5,6 @@ import { parseAnswer, type ProjectItem } from './footage'
 import { ticks } from './ticks'
 import { kdmColor } from './color'
 
-/** A colour as the engine gives it: [r, g, b] from 0 to 1. */
-export type Rgb = readonly [number, number, number]
-
-export const toHex = (rgb: Rgb) => rgbToHex([Math.round(rgb[0] * 255), Math.round(rgb[1] * 255), Math.round(rgb[2] * 255)])
-
 /** The composition a Composition dialog starts with. */
 export type CompValues = { name: string; width: number; height: number; frameRate: number; duration: number; background: string }
 
@@ -229,7 +224,7 @@ function SolidDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { kind:
   const valid = name.trim() !== '' && w !== null && h !== null && parseHex(color) !== null
   const submit = () => {
     if (!valid) return
-    const params = { name: name.trim(), width: Math.round(w), height: Math.round(h), color }
+    const params = { name: name.trim(), width: Math.round(w), height: Math.round(h), color: kdmColor(color) }
     if (dialog.mode !== 'new') {
       void run('layer.settings', { ...params, layer: dialog.layer })
       onDone()

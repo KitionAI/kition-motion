@@ -27,7 +27,7 @@ fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("Title.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
-    let bad = params(json!({ "name": { "khp-check": "not a valid value" }, "color": "#ff0000" }));
+    let bad = params(json!({ "name": { "khp-check": "not a valid value" }, "color": {"rgb": "#ff0000"} }));
     for origin in [Origin::Agent, Origin::User] {
         let error = kit.execute(&id, "layer.newSolid", bad.clone(), origin).unwrap_err();
         assert_eq!(error.code, ErrorReason::InvalidParams.code());
@@ -35,7 +35,7 @@ fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
         assert!(detail.contains("`name`: expected a string"), "{detail}");
         assert!(!kit.document(&id).unwrap().dirty, "nothing changed");
     }
-    let made = kit.execute(&id, "layer.newSolid", params(json!({ "name": "Red", "color": "#ff0000" })), Origin::Agent).unwrap();
+    let made = kit.execute(&id, "layer.newSolid", params(json!({ "name": "Red", "color": {"rgb": "#ff0000"} })), Origin::Agent).unwrap();
     assert!(made.changed, "a right call runs");
     let _ = std::fs::remove_dir_all(root);
 }

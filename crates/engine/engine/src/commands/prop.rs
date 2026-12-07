@@ -1392,7 +1392,7 @@ mod select_keys_param_tests {
     fn keys_select_rejects_unknown_parameters_and_a_missing_key_list() {
         let mut s = Session::default();
         s.execute("comp.new", json!({"name": "Keys", "width": 64, "height": 36, "frameRate": 30, "duration": {"seconds": 3}, "open": true})).unwrap();
-        let l = s.execute("layer.newSolid", json!({"name": "A", "color": "#ffffff"})).unwrap()["layer"].clone();
+        let l = s.execute("layer.newSolid", json!({"name": "A", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].clone();
         s.execute("prop.addKey", json!({"layer": l, "path": "transform/rotation", "time": 0, "value": 0})).unwrap();
         s.execute("prop.addKey", json!({"layer": l, "path": "transform/rotation", "time": {"seconds": 1}, "value": 90})).unwrap();
         let e = s.execute("keyframe.select", json!({"layer": l, "path": "transform/rotation", "times": [0, 1]})).unwrap_err();

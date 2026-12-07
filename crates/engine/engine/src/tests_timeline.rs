@@ -12,7 +12,7 @@ use crate::Session;
 pub(crate) fn setup() -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "T", "width": 400, "height": 300, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
-    let r = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 100, "height": 100})).unwrap();
+    let r = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 100, "height": 100})).unwrap();
     (s, r["layer"].as_u64().unwrap())
 }
 
@@ -92,7 +92,7 @@ fn keyframe_copy_paste_keeps_relative_timing_and_crosses_properties() {
     };
     undo_redo_roundtrip(&mut s, after, |s| assert_eq!(prop(s, l, "transform/rotation").keys.len(), 3));
     // Cross-property paste of one property's keys into another of the same type (Scalar).
-    let r = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    let r = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     let l2 = r["layer"].as_u64().unwrap();
     select_prop_keys(&mut s, l, "transform/rotation");
     s.execute("keyframe.select", json!({"keys": [{"layer": l, "prop": prop(&s, l, "transform/rotation").uid, "time": {"seconds": 1.0}}]})).unwrap();
@@ -563,7 +563,7 @@ fn stopwatch_toggles_with_a_merge_key_are_one_undo_step() {
 #[test]
 fn pick_whip_generates_reference_expressions() {
     let (mut s, l) = setup();
-    let r = s.execute("layer.newSolid", json!({"name": "Other", "color": "#00ff00"})).unwrap();
+    let r = s.execute("layer.newSolid", json!({"name": "Other", "color": {"rgb": "#00ff00"}})).unwrap();
     let o = r["layer"].as_u64().unwrap();
     s.execute("effect.apply", json!({"layer": o, "effect": "Gaussian Blur"})).unwrap();
     s.execute("layer.addMask", json!({"layer": o})).unwrap();
@@ -633,7 +633,7 @@ fn reset_gives_a_property_its_default() {
 #[test]
 fn pick_whip_picks_one_dimension_of_the_target() {
     let (mut s, l) = setup();
-    let o = s.execute("layer.newSolid", json!({"name": "Other", "color": "#00ff00"})).unwrap()["layer"].as_u64().unwrap();
+    let o = s.execute("layer.newSolid", json!({"name": "Other", "color": {"rgb": "#00ff00"}})).unwrap()["layer"].as_u64().unwrap();
     let whip = |s: &mut Session, path: &str, d: u64| {
         s.execute("prop.pickWhip", json!({"layer": l, "path": path, "target": {"layer": o, "path": "transform/position", "dimension": d}}))
     };
@@ -650,7 +650,7 @@ fn pick_whip_picks_one_dimension_of_the_target() {
 #[test]
 fn pick_whip_inserts_into_the_expression_being_edited() {
     let (mut s, l) = setup();
-    let o = s.execute("layer.newSolid", json!({"name": "Ö", "color": "#00ff00"})).unwrap()["layer"].as_u64().unwrap();
+    let o = s.execute("layer.newSolid", json!({"name": "Ö", "color": {"rgb": "#00ff00"}})).unwrap()["layer"].as_u64().unwrap();
     let whip = |s: &mut Session, base: &str, range: Value| {
         let mut p = json!({"layer": l, "path": "transform/opacity", "target": {"layer": o, "path": "transform/rotation"}, "expression": base});
         if !range.is_null() {
@@ -677,7 +677,7 @@ fn pick_whip_inserts_into_the_expression_being_edited() {
 #[test]
 fn pick_whip_inserting_a_several_value_target_names_its_first_value() {
     let (mut s, l) = setup();
-    let o = s.execute("layer.newSolid", json!({"name": "Other", "color": "#00ff00"})).unwrap()["layer"].as_u64().unwrap();
+    let o = s.execute("layer.newSolid", json!({"name": "Other", "color": {"rgb": "#00ff00"}})).unwrap()["layer"].as_u64().unwrap();
     let got = s
         .execute(
             "prop.pickWhip",
@@ -700,7 +700,7 @@ fn pick_whip_inserting_a_several_value_target_names_its_first_value() {
 fn precomp_setup() -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Inner", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
-    let r = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 10, "height": 10})).unwrap();
+    let r = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 10, "height": 10})).unwrap();
     let l = r["layer"].as_u64().unwrap();
     animate(&mut s, l, "transform/position", &[(0.0, json!([10, 50])), (4.0, json!([90, 50]))]);
     s.execute("comp.new", json!({"name": "Outer", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
@@ -749,7 +749,7 @@ fn time_remap_enable_freeze_and_disable() {
     s.execute("layer.enableTimeRemap", json!({})).unwrap();
     assert!((square_x(&s, 1.0) - 30.0).abs() < 1.5);
     // Solids can't be remapped.
-    let r = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    let r = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     assert!(s.execute("layer.enableTimeRemap", json!({"layers": [r["layer"]]})).is_err());
 }
 
@@ -906,8 +906,8 @@ fn toggle_transform_key_covers_selected_layers_separated_position_and_3d_rotatio
 #[test]
 fn property_edits_apply_to_every_selected_layer() {
     let (mut s, a) = setup();
-    let b = s.execute("layer.newSolid", json!({"color": "#ff0000", "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
-    let c = s.execute("layer.newSolid", json!({"color": "#00ff00", "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+    let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+    let c = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": b, "path": "transform/position", "value": [10, 20]})).unwrap();
     s.execute("layer.select", json!({"layers": [a, b]})).unwrap();
     let pos = |s: &Session, l: u64| prop(s, l, "transform/position").value_at(kition_motion_time::Tick::ZERO).components();

@@ -18,7 +18,7 @@ fn new_session() -> Session {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     for (name, color) in [("Blue", "#0000ff"), ("Green", "#00ff00"), ("Red", "#ff0000")] {
-        s.execute("layer.newSolid", json!({"name": name, "color": color})).unwrap();
+        s.execute("layer.newSolid", json!({"name": name, "color": {"rgb": color}})).unwrap();
     }
     let red = layer(&s, "Red");
     s.execute("prop.addKey", json!({"layer": red, "path": "transform/opacity", "time": 0, "value": 0})).unwrap();
@@ -111,7 +111,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
             s.execute("layer.setParent", json!({"layers": [red], "parent": blue})).unwrap();
         }),
         ("layer.newSolid", |s| {
-            s.execute("layer.newSolid", json!({"name": "White", "color": "#ffffff"})).unwrap();
+            s.execute("layer.newSolid", json!({"name": "White", "color": {"rgb": "#ffffff"}})).unwrap();
         }),
         ("engine.batch", |s| {
             s.execute(

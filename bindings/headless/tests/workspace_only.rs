@@ -55,7 +55,7 @@ fn act(root: &Path) {
     let outside = root.join("outside");
     let mut doc = MotionDocument::create(NAME, 64, 36).unwrap();
     doc.execute("comp.settings", json!({ "duration": {"seconds": 0.2} })).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+    doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(workspace.join(NAME), doc.save(None).unwrap()).unwrap();
 
     let mut kit = Headless::<MotionDocument>::with_replica_port(
@@ -67,7 +67,7 @@ fn act(root: &Path) {
     let run = |kit: &mut Headless<MotionDocument>, command: &str, value: Value| {
         kit.execute(&id, command, params(value), Origin::Agent).map(|done| done.result)
     };
-    let _ = run(&mut kit, "layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" }));
+    let _ = run(&mut kit, "layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} }));
     // Settings that name folders: a relative one lands in the current folder.
     let folders = json!({ "values": {
         "disk.diskCacheEnabled": true,
@@ -81,7 +81,7 @@ fn act(root: &Path) {
     let _ = run(&mut kit, "file.autoSave", json!({}));
     let _ = run(&mut kit, "file.recoveryInfo", json!({}));
     let _ = run(&mut kit, "prefs.set", json!({ "values": { "autoSave.enabled": true, "autoSave.saveOnRenderStart": true } }));
-    let _ = run(&mut kit, "layer.newSolid", json!({ "name": "Green", "color": "#00ff00" }));
+    let _ = run(&mut kit, "layer.newSolid", json!({ "name": "Green", "color": {"rgb": "#00ff00"} }));
     let _ = run(&mut kit, "renderQueue.add", json!({}));
     let _ = run(&mut kit, "renderQueue.render", json!({}));
     let _ = run(&mut kit, "file.export", json!({ "format": "mp4" }));
@@ -122,7 +122,7 @@ fn act(root: &Path) {
 
     // An effect parameter naming a file outside the workspace reads nothing: the red stays red.
     let mut doc = MotionDocument::create("lut.kmotion", 8, 8).unwrap();
-    let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap()["layer"].clone();
+    let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].clone();
     doc.execute("effect.apply", json!({ "layers": [layer], "effect": "ec.utility.applylut" })).unwrap();
     doc.execute("prop.set", json!({ "layer": layer, "path": "effects/#1/lut", "value": { "kind": "media", "target": { "path": outside.join("black.cube").to_string_lossy() } } })).unwrap();
     let pixels = doc.render(0.0, 0.0, 1.0, 8, 8).unwrap();

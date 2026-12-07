@@ -271,12 +271,12 @@ mod tests {
     fn shape_layers_align_by_their_visual_edges() {
         let mut s = session();
         let shape = |s: &mut Session, extra: Value| {
-            let mut p = json!({"kind": "rect", "size": [100, 100], "fill": "#ff0000"});
+            let mut p = json!({"kind": "rect", "size": [100, 100], "fill": {"rgb": "#ff0000"}});
             p.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
             s.execute("layer.newShape", p).unwrap()["layer"].as_u64().unwrap()
         };
         let a = shape(&mut s, json!({}));
-        let b = shape(&mut s, json!({"stroke": "#ffffff", "strokeWidth": 10}));
+        let b = shape(&mut s, json!({"stroke": {"rgb": "#ffffff"}, "strokeWidth": 10}));
         let width = |s: &Session, id| {
             let r = bounds(s, id);
             r[2] - r[0]

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 fn solid() -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Params", "width": 192, "height": 108, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
-    let layer = s.execute("layer.newSolid", json!({"name": "BG", "color": "#101828"})).unwrap()["layer"].as_u64().unwrap();
+    let layer = s.execute("layer.newSolid", json!({"name": "BG", "color": {"rgb": "#101828"}})).unwrap()["layer"].as_u64().unwrap();
     (s, layer)
 }
 
@@ -35,10 +35,13 @@ fn params_are_set_in_the_same_step_and_listed() {
 fn a_parameter_name_without_spaces_or_case_is_found() {
     let (mut s, layer) = solid();
     let r = s
-        .execute("effect.apply", json!({"layers": [layer], "effect": "Gradient Ramp", "params": {"startcolor": "#1d4ed8", "end color": "#020617"}}))
+        .execute(
+            "effect.apply",
+            json!({"layers": [layer], "effect": "Gradient Ramp", "params": {"startcolor": {"rgb": "#1d4ed8"}, "end color": {"rgb": "#020617"}}}),
+        )
         .unwrap();
     let start = r["params"].as_array().unwrap().iter().find(|p| p["name"].as_str() == Some("Start Color")).unwrap()["value"].clone();
-    let rgb: Vec<f64> = start.as_array().unwrap().iter().take(3).map(|v| v.as_f64().unwrap()).collect();
+    let rgb = kition_motion_engine::color::kdm::param64(&start).unwrap();
     assert!((rgb[2] - 0xd8 as f64 / 255.0).abs() < 0.01 && rgb[0] < 0.2, "{start}");
 }
 
@@ -56,7 +59,8 @@ fn a_layer_style_takes_its_settings_in_the_same_step() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Glow", "width": 192, "height": 108, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
     let text = s.execute("layer.newText", json!({"text": "3"})).unwrap()["layer"].as_u64().unwrap();
-    let r = s.execute("layer.style.outerGlow", json!({"layers": [text], "params": {"size": 40, "color": "#2f7bff", "opacity": 90}})).unwrap();
+    let r =
+        s.execute("layer.style.outerGlow", json!({"layers": [text], "params": {"size": 40, "color": {"rgb": "#2f7bff"}, "opacity": 90}})).unwrap();
     let get = |name: &str| r["params"].as_array().unwrap().iter().find(|p| p["name"].as_str() == Some(name)).unwrap()["value"].clone();
     assert_eq!(get("Size"), json!(40.0), "{r}");
     assert_eq!(get("Opacity"), json!(90.0), "{r}");

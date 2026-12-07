@@ -167,7 +167,7 @@ word_serde!(erase_word, ERASE_MODES.to_vec());
 
 /// A colour option: a `kdm.Color`.
 fn color_p(p: &Value, key: &str, cmd: &str) -> Result<Option<[f64; 4]>> {
-    p.get(key).map(|v| kition_motion_color::kdm::param(v).map(|c| c.map(f64::from)).map_err(|e| bad(cmd, format!("`{key}`: {e}")))).transpose()
+    p.get(key).map(|v| kition_motion_color::kdm::param64(v).map_err(|e| bad(cmd, format!("`{key}`: {e}")))).transpose()
 }
 
 fn pt(v: Option<&Value>) -> Option<[f64; 2]> {
@@ -495,7 +495,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paint Stroke",
             [],
             None,
-            "{layer?, kind?: brush|clone|eraser, points: [[x,y,pressure?],…] (effect space), time?: ticks|{seconds} (comp time), frame?, duration?: ticks|{seconds} (drawing time for Write On), color?: [r,g,b,a], diameter?, angle?, hardness?, roundness?, spacing?, opacity?, flow?, mode?: normal|multiply|… (the paint modes' words), channels?: rgba|rgb|alpha, durationMode?: constant|writeOn|singleFrame|custom, customFrames?, eraseMode?: layerSourcePaint|paintOnly|lastStrokeOnly, cloneSource?: layer id, clonePosition?: [x,y], cloneTimeShift?: ticks|{seconds}, lockSourceTime?, cloneTime?: ticks|{seconds} (layer time), sizePressure?, minSize?, opacityPressure?, flowPressure?}",
+            "{layer?, kind?: brush|clone|eraser, points: [[x,y,pressure?],…] (effect space), time?: ticks|{seconds} (comp time), frame?, duration?: ticks|{seconds} (drawing time for Write On), color? (kdm.Color), diameter?, angle?, hardness?, roundness?, spacing?, opacity?, flow?, mode?: normal|multiply|… (the paint modes' words), channels?: rgba|rgb|alpha, durationMode?: constant|writeOn|singleFrame|custom, customFrames?, eraseMode?: layerSourcePaint|paintOnly|lastStrokeOnly, cloneSource?: layer id, clonePosition?: [x,y], cloneTimeShift?: ticks|{seconds}, lockSourceTime?, cloneTime?: ticks|{seconds} (layer time), sizePressure?, minSize?, opacityPressure?, flowPressure?}",
             has_comp,
             stroke
         ),

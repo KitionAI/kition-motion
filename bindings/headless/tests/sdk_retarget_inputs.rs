@@ -44,7 +44,7 @@ async fn source_replacement_holds_its_users_but_preserves_user_opacity() {
             }
             let saved = std::fs::read(fixture.file()).unwrap();
             let answer =
-                fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"items":[source],"width":320,"height":180}}]})).await;
+                fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"id":source,"width":320,"height":180}}]})).await;
             if source_changed {
                 assert_eq!(answer.expect_err("the source user changed since observation")["error"]["code"], "conflict");
                 assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);

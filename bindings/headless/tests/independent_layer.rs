@@ -100,12 +100,15 @@ async fn shared_solid_settings_hold_other_source_users_without_their_values() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
-            0 => ("layer.settings", json!({"layer":other,"color":"#112233","affectAll":false})),
+            0 => ("layer.settings", json!({"layer":other,"color":{"rgb": "#112233"},"affectAll":false})),
             1 => opacity(layer, 23.0),
             _ => opacity(other, 23.0),
         }]);
         let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":"#445566","affectAll":false}}]}))
+            .call(
+                "run",
+                json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":{"rgb": "#445566"},"affectAll":false}}]}),
+            )
             .await;
         if change == 0 {
             assert_conflict(&answer.unwrap_err(), &other.to_string(), "changed");
@@ -129,7 +132,10 @@ async fn shared_solid_settings_copy_source_data_without_copying_comments() {
             ("project.setComment", json!({"ids":[item],"comment":"Colleague source comment"}))
         }]);
         let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":"#445566","affectAll":false}}]}))
+            .call(
+                "run",
+                json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":{"rgb": "#445566"},"affectAll":false}}]}),
+            )
             .await;
         if relevant {
             assert_conflict(&answer.unwrap_err(), &item.to_string(), "changed");
@@ -157,7 +163,7 @@ async fn shared_solid_settings_hold_layer_membership() {
         let refused = f
             .refused(
                 "run",
-                json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":"#445566","affectAll":false}}]}),
+                json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":{"rgb": "#445566"},"affectAll":false}}]}),
             )
             .await;
         assert_eq!(refused["error"]["code"], "conflict", "the set of source users changed: {refused}");
@@ -181,7 +187,10 @@ async fn source_user_added_in_another_comp() {
     let (_, _, basis) = f.inspect().await;
     f.colleague(&[("layer.addItem", json!({"comp":other_comp,"source":item}))]);
     let refused = f
-        .refused("run", json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":"#445566","affectAll":false}}]}))
+        .refused(
+            "run",
+            json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":{"rgb": "#445566"},"affectAll":false}}]}),
+        )
         .await;
     assert_eq!(refused["error"]["code"], "conflict", "a new source user changed the clone decision without moving the target: {refused}");
     f.shutdown().await;
@@ -194,7 +203,10 @@ async fn source_user_removed_from_another_comp() {
     let (_, _, basis) = f.inspect().await;
     f.colleague(&[("edit.delete", json!({"comp":other_comp,"layers":[other.unwrap()]}))]);
     let refused = f
-        .refused("run", json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":"#445566","affectAll":false}}]}))
+        .refused(
+            "run",
+            json!({"basis":basis,"steps":[{"command":"layer.settings","params":{"layer":layer,"color":{"rgb": "#445566"},"affectAll":false}}]}),
+        )
         .await;
     assert_eq!(refused["error"]["code"], "conflict", "a deleted source user changed the clone decision without moving the target: {refused}");
     f.shutdown().await;
@@ -286,12 +298,12 @@ async fn remap_removal_holds_values_but_enabled_noop_does_not() {
     for value in [false, true] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("prop.set", json!({"layer":layer,"path":"timeRemap","value":1.5}))]);
+        f.colleague(&[("prop.set", json!({"layer":layer,"path":"timeRemap","value":{"seconds":1.5}}))]);
         let answer =
             f.call("run", json!({"basis":basis,"steps":[{"command":"layer.enableTimeRemap","params":{"layers":[layer],"value":value}}]})).await;
         if value {
             assert!(answer.is_ok(), "already-enabled remap does not read its values: {answer:?}");
-            assert_eq!(value_on_disk(&f.file(), layer, "timeRemap"), json!(1.5));
+            assert_eq!(value_on_disk(&f.file(), layer, "timeRemap"), json!(381_024_000_000_i64));
         } else {
             assert_conflict(&answer.unwrap_err(), &layer.to_string(), "changed");
         }

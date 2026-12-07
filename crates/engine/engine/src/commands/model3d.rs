@@ -117,7 +117,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
         }
         (_, Some(path)) => {
             let r = s.execute("file.import", json!({"path": [path]}))?;
-            let id = r.get("items").and_then(|a| a.get(0)).and_then(Value::as_u64);
+            let id = r.get("ids").and_then(|a| a.get(0)).and_then(Value::as_u64);
             let err = r.get("errors").and_then(|e| e.get(0)).and_then(Value::as_str).unwrap_or("import failed").to_string();
             ItemId(id.ok_or_else(|| bad("layer.newModel", err))?)
         }
@@ -214,7 +214,7 @@ fn apply_material(l: &mut Layer, p: &Value, t: Tick, cmd: &str) -> Result<(usize
         }
     }
     for k in ["baseColor", "emissive"] {
-        if let Some(c) = color_p(p, k) {
+        if let Some(c) = color_p(p, k, cmd)? {
             count(k, set_at(l, &format!("materialOptions/{k}"), t, KV::Color([c[0] as f64, c[1] as f64, c[2] as f64, 1.0])));
         }
     }

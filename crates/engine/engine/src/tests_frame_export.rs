@@ -15,9 +15,10 @@ fn out_dir(name: &str) -> std::path::PathBuf {
 fn frame() -> Session {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Frame", "width": 32, "height": 32, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
-    s.execute("layer.newSolid", json!({"name": "Red", "color": "#ff0000"})).unwrap();
-    let blue =
-        s.execute("layer.newSolid", json!({"name": "Blue.Box", "color": "#0000ff", "width": 16, "height": 16})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.newSolid", json!({"name": "Red", "color": {"rgb": "#ff0000"}})).unwrap();
+    let blue = s.execute("layer.newSolid", json!({"name": "Blue.Box", "color": {"rgb": "#0000ff"}, "width": 16, "height": 16})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     s.execute("layer.setBlendMode", json!({"layers": [blue], "mode": "multiply"})).unwrap();
     s.execute("prop.set", json!({"layer": blue, "path": "transform/opacity", "value": 50})).unwrap();
     s
@@ -85,7 +86,7 @@ fn proexr_centre(color: [f64; 3], bit_depth: u64) -> ([f32; 3], [f32; 3]) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Bright", "width": 32, "height": 32, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
     s.execute("file.projectSettings", json!({"bitDepth": bit_depth})).unwrap();
-    s.execute("layer.newSolid", json!({"name": "Bright", "color": color})).unwrap();
+    s.execute("layer.newSolid", json!({"name": "Bright", "color": {"rgbFloat": color}})).unwrap();
     let dir = out_dir(&format!("frame-exr-over-{}", color[0]));
     let path = dir.join(format!("frame{bit_depth}.exr")).to_string_lossy().to_string();
     s.execute("comp.saveFrameAsExr", json!({"path": path})).unwrap();

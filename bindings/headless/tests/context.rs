@@ -29,8 +29,8 @@ fn kit() -> Headless<MotionDocument> {
 fn project() -> MotionDocument {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
     doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
-    let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": "#0000ff" })).unwrap()["layer"].clone();
+    doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
+    let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap()["layer"].clone();
     for (time, value) in [(1.0, 0.0), (1.5, 100.0)] {
         doc.execute(
             "prop.addKey",
@@ -41,7 +41,7 @@ fn project() -> MotionDocument {
     let main = doc.inspect().unwrap()["comp"]["id"].clone();
     doc.execute("comp.new", json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": { "seconds": 2 }, "open": true }))
         .unwrap();
-    doc.execute("layer.newSolid", json!({ "name": "Green", "color": "#00ff00" })).unwrap();
+    doc.execute("layer.newSolid", json!({ "name": "Green", "color": {"rgb": "#00ff00"} })).unwrap();
     doc.execute("comp.open", json!({ "comp": main })).unwrap();
     doc
 }

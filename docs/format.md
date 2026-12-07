@@ -68,8 +68,7 @@ has no keys, its expression in `expr` and its keys in `keys`. A group is a `Node
   "value": { "kind": "scalar", "value": 100 } }
 ```
 
-A property's **value** names its shape by `kind`: `scalar`, `vec2`, `vec3`, `color` (`[r, g, b,
-a]`), `bool`, `enum` (the chosen option's word: its label in `ui.options` in lower camelCase, so a Ramp
+A property's **value** names its shape by `kind`: `scalar`, `vec2`, `vec3`, `color` (a `kdm.Color`), `bool`, `enum` (the chosen option's word: its label in `ui.options` in lower camelCase, so a Ramp
 Shape of `Radial Ramp` is `{ "kind": "enum", "value": "radialRamp" }`), `path` (a Bezier path),
 `text` (a Source Text's settings), `layer` (a layer's `id`, left out for none), `gradient` and
 `string`. Source Text keeps its characters in the node's `text` field, so two people typing in one
@@ -134,8 +133,7 @@ one whose domain is pixels use them. Kition Motion's are:
 | A composition's, a solid's and a footage item's size, a guide's position, a mask's vertices and feather, a text's size, leading, baseline shift, indents and box, an output's crop and resize | pixels (of the composition, or of the layer for a path) |
 | A pixel aspect ratio | a pixel's width over its height |
 | An angle (a rotation, a composition's shutter angle and phase, the Global Light's angle and altitude) | degrees |
-| A composition's `background`, a footage item's `matteColor`, a mask's outline colour (`groupKind.color`) | the shared `kdm.Color`, `{"rgb": "#RRGGBB"}` (8 bits a channel), opaque |
-| A colour as numbers (a solid, a text's fill and stroke, a property's colour value, a gradient's stops) | fractions 0 to 1 per channel (above 1 for over-range colour in 32 bpc) |
+| Every colour: a composition's `background`, a footage item's `matteColor`, a mask's outline colour (`groupKind.color`), a solid's `color`, a text's `fill` and `stroke`, a property's colour value, a gradient's stops | the shared `kdm.Color`: `{"rgb": "#RRGGBB"}` when each channel is on the 8-bit grid, `{"rgbFloat": [r, g, b]}` otherwise (1 is nominal white; a channel may be above 1 or below 0, as a 16 or 32 bpc project keeps), with `alpha` 0 to 1 when not opaque. Expressions and scripts see `[r, g, b, a]` |
 | A key's ease `influence`, a gradient stop's `position` and `opacity`, a feather point's `tension` and `t`, a render's `resolution` (its output scale) | a fraction, 1 for 100% |
 | A key's ease `speed` | the property's own unit per second |
 | An animatable property's value | the unit its `ui` gives, the unit expressions read and commands take: degrees for an angle, pixels for pixels and points, percent for a percent (opacity 0 to 100, scale 100 for 100%), a slider's own range otherwise |
@@ -245,7 +243,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `frameRate` | [`FrameRate`](#framerate) |  | required |  |
 | `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The length. |
 | `displayStart` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The time the composition's timecode starts at. |
-| `background` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The background colour, opaque (8 bits a channel). |
+| `background` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The background colour, opaque. |
 | `workArea` | [[`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick), [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)] |  | required | The work area, `[start, end]`. |
 | `shutterAngle` | number | degrees | required | Motion blur shutter angle. |
 | `shutterPhase` | number | degrees | required | Motion blur shutter phase. |
@@ -499,8 +497,8 @@ The character settings of a run of text.
 | `fontFamily` | string |  | required | The font family. |
 | `style` | string |  | required | The font style (`Bold`). |
 | `fontSize` | number (≥ 0) | pixels | required | The font size. |
-| `fill` | [`Rgba`](#rgba) |  | required |  |
-| `stroke` | [`Rgba`](#rgba) |  | required |  |
+| `fill` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
+| `stroke` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `strokeWidth` | number (≥ 0) | pixels | required |  |
 | `applyFill` | boolean |  | required |  |
 | `applyStroke` | boolean |  | required |  |
@@ -609,7 +607,7 @@ A gradient: colour stops and opacity stops.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `position` | number (≥ 0, ≤ 1) | fraction | required |  |
-| `color` | [`Rgba`](#rgba) |  | required |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 
 `Gradient.opacities[]` members:
 
@@ -641,7 +639,7 @@ Value: object that is one of `color`, `kind`.
 
 Told apart by the one member it holds:
 
-- `color`: `color`: [`Rgb`](#rgb); `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0)
+- `color`: `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0)
 - `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `matteColor`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
 - none of them: `{}`
 
@@ -874,7 +872,7 @@ Told apart by `kind`:
 - `scalar`: `value`: number
 - `vec2`: `value`: [number, number]
 - `vec3`: `value`: [number, number, number]
-- `color`: `value`: [`Rgba`](#rgba)
+- `color`: `value`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - `bool`: `value`: boolean
 - `enum`: `value`: string
 - `path`: `value`: [`ShapePath`](#shapepath)
@@ -952,18 +950,6 @@ The project's render templates and their defaults.
 | `renderSettings` | array of [`SlotTemplate`](#slottemplate) |  | required |  |
 | `outputModules` | array of [`SlotTemplate`](#slottemplate) |  | required |  |
 
-### `Rgb`
-
-Red, green and blue, each a fraction 0 to 1.
-
-Value: [number, number, number].
-
-### `Rgba`
-
-Red, green, blue and alpha, each a fraction 0 to 1 (above 1 for over-range colour in 32 bpc).
-
-Value: [number, number, number, number].
-
 ### `ShapePath`
 
 A Bezier path (a mask, a shape path).
@@ -1016,8 +1002,8 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `fontFamily` | string |  | required |  |
 | `style` | string |  | required |  |
 | `fontSize` | number (≥ 0) | pixels | required |  |
-| `fill` | [`Rgba`](#rgba) |  | required |  |
-| `stroke` | [`Rgba`](#rgba) |  | required |  |
+| `fill` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
+| `stroke` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `strokeWidth` | number (≥ 0) | pixels | required |  |
 | `applyFill` | boolean |  | required |  |
 | `applyStroke` | boolean |  | required |  |
@@ -1159,7 +1145,7 @@ project.
     "01a24a0a-6a10-7000-8000-000000000002": {
       "$type": "Comp",
       "attrs": {
-        "background": [0, 0, 0],
+        "background": { "rgb": "#000000" },
         "displayStart": 0,
         "draft3d": false,
         "duration": 2540160000000,

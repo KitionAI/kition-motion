@@ -240,10 +240,10 @@ try {
   await page.keyboard.press('Enter')
   await h.until(async () => (await h.details()).comp?.width === 1920 && (await h.layers()).length === 0)
   const summary = kit.locator('.motion-summary')
-  await h.setUp([{ command: 'layer.newSolid', params: { name: 'One', color: '#2a6fdb' } }])
+  await h.setUp([{ command: 'layer.newSolid', params: { name: 'One', color: { rgb: '#2a6fdb' } } }])
   await h.until(async () => ((await summary.textContent()) ?? '').endsWith(', 1 layer'))
   h.step('en: a composition with one layer says "1 layer"', ((await summary.textContent()) ?? '').endsWith(', 1 layer'), await summary.textContent())
-  await h.setUp([{ command: 'layer.newSolid', params: { name: 'Two', color: '#db6f2a' } }])
+  await h.setUp([{ command: 'layer.newSolid', params: { name: 'Two', color: { rgb: '#db6f2a' } } }])
   await h.until(async () => ((await summary.textContent()) ?? '').endsWith(', 2 layers'))
   h.step('and with two, "2 layers"', ((await summary.textContent()) ?? '').endsWith(', 2 layers'), await summary.textContent())
 
@@ -256,7 +256,7 @@ try {
   await page.keyboard.press('Enter')
   await h.until(async () => (await h.details()).comp?.width === 1920 && (await h.layers()).length === 0)
   await h.setUp([
-    { command: 'layer.newSolid', params: { name: 'Ground', color: '#2a6fdb' } },
+    { command: 'layer.newSolid', params: { name: 'Ground', color: { rgb: '#2a6fdb' } } },
     { command: 'effect.apply', params: { effect: 'ec.noise.noise', layers: ['#1'], params: { amount: 100 } } },
     { command: 'edit.deselectAll', params: {} },
   ])

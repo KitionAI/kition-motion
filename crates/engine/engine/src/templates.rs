@@ -147,15 +147,15 @@ fn comp(s: &mut Session, name: &str, w: u32, h: u32, secs: f64, bg: &str) -> Res
 }
 
 fn solid(s: &mut Session, name: &str, color: &str) -> Result<LayerId> {
-    layer_of(&ex(s, "layer.newSolid", json!({"name": name, "color": color}))?)
+    layer_of(&ex(s, "layer.newSolid", json!({"name": name, "color": {"rgb": color}}))?)
 }
 
 fn text(s: &mut Session, txt: &str, pos: [f64; 2], size: f64, fill: &str) -> Result<LayerId> {
-    layer_of(&ex(s, "layer.newText", json!({"text": txt, "position": pos, "fontSize": size, "fill": fill}))?)
+    layer_of(&ex(s, "layer.newText", json!({"text": txt, "position": pos, "fontSize": size, "fill": {"rgb": fill}}))?)
 }
 
 fn shape(s: &mut Session, name: &str, kind: &str, size: [f64; 2], fill: &str, pos: [f64; 2]) -> Result<LayerId> {
-    layer_of(&ex(s, "layer.newShape", json!({"name": name, "kind": kind, "size": size, "fill": fill, "position": pos}))?)
+    layer_of(&ex(s, "layer.newShape", json!({"name": name, "kind": kind, "size": size, "fill": {"rgb": fill}, "position": pos}))?)
 }
 
 fn gradient(s: &mut Session, l: LayerId, start: [f64; 2], end: [f64; 2], a: &str, b: &str, radial: bool) -> Result<()> {
@@ -1002,7 +1002,7 @@ mod tests {
 
     fn user_roundtrip(mut s: Session) {
         s.execute("template.add", json!({"id": "kinetic-type"})).unwrap();
-        s.execute("layer.newSolid", json!({"name": "Mine", "color": "#ff00ff"})).unwrap();
+        s.execute("layer.newSolid", json!({"name": "Mine", "color": {"rgb": "#ff00ff"}})).unwrap();
         let r = s.execute("template.saveAs", json!({"name": "My Promo", "description": "Mine", "category": "Work"})).unwrap();
         assert_eq!(r["id"], "user/My Promo.ectemplate");
         let l = list(&s);

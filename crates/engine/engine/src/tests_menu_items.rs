@@ -80,7 +80,9 @@ fn help_tutorials() {
 fn masked() -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Paths", "width": 100, "height": 80, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
-    let l = s.execute("layer.newSolid", json!({"name": "Plate", "color": "#808080", "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"name": "Plate", "color": {"rgb": "#808080"}, "width": 40, "height": 40})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     s.execute("mask.new", json!({"layer": l, "vertices": [[0, 0], [40, 0], [40, 40], [0, 40]], "closed": true})).unwrap();
     (s, l)
 }
@@ -135,7 +137,7 @@ fn trace_path_adds_a_progress_null() {
 fn vr_comp_editor_turns_the_face_cameras_together() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Scene", "width": 64, "height": 64, "frameRate": 10, "duration": {"seconds": 1}})).unwrap();
-    s.execute("layer.newSolid", json!({"name": "Wall", "color": "#ff0000"})).unwrap();
+    s.execute("layer.newSolid", json!({"name": "Wall", "color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("comp.vr.addEnvironment", json!({"size": 64})).unwrap();
     let envs = s.execute("comp.vr.environments", json!({})).unwrap();
     assert_eq!(envs.as_array().unwrap().len(), 1, "{envs}");

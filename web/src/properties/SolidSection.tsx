@@ -1,6 +1,7 @@
 import { useEngineQuery, useKitEditor } from '@kition/sdk/editor'
 import { ValueField } from '../ValueField'
 import { ColorSwatch, hexOf } from './ColorSwatch'
+import { kdmColor } from '../color'
 import { usePanel } from './PropertyTree'
 import { Section } from './Section'
 
@@ -22,7 +23,7 @@ export function SolidSection() {
           <span className="motion-key-spacer" />
           <span className="motion-prop-name kui-muted">{t('dialog.color')}</span>
           <span className="motion-prop-values">
-            <ColorSwatch value={hexOf(item.color)} label={t('dialog.color')} readOnly={readOnly} onChange={(hex, final) => final && set({ color: hex })} testId="motion-panel-solid-color" />
+            <ColorSwatch value={hexOf(item.color)} label={t('dialog.color')} readOnly={readOnly} onChange={(hex, final) => final && set({ color: kdmColor(hex) })} testId="motion-panel-solid-color" />
           </span>
         </div>
         <div className="motion-prop">

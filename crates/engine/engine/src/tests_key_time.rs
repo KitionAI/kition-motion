@@ -9,7 +9,7 @@ use crate::{Session, tests_timeline::prop};
 fn offset_layer(start: f64, stretch: f64) -> (Session, u64) {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Offset", "duration": {"seconds": 20}, "frameRate": 30})).unwrap();
-    let layer = s.execute("layer.newSolid", json!({"name": "A", "color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    let layer = s.execute("layer.newSolid", json!({"name": "A", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.timing", json!({"layer": layer, "startTime": {"seconds": start}, "inPoint": {"seconds": 10.5}, "outPoint": {"seconds": 20}}))
         .unwrap();
     let cid = s.active_comp_id().unwrap();

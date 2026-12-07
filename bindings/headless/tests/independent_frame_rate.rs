@@ -35,7 +35,9 @@ async fn check_command(command: &str, params: Value, change: (&str, Value), refu
 
 #[tokio::test]
 async fn snapped_timing_holds_the_frame_rate() {
-    for params in [json!({"start":0.1}), json!({"in":0.1}), json!({"op":"trimInToTime"}), json!({"op":"trimOutToTime"})] {
+    for params in
+        [json!({"startTime":{"seconds":0.1}}), json!({"inPoint":{"seconds":0.1}}), json!({"op":"trimInToTime"}), json!({"op":"trimOutToTime"})]
+    {
         check(params.clone(), ("comp.settings", json!({"frameRate":24})), true).await;
         check(params, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }

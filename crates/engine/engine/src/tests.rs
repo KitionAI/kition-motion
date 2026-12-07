@@ -168,7 +168,7 @@ fn background_imports_report_progress_and_select_what_arrived() {
 fn audio_lock_and_shy_keep_cached_layers() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "C", "width": 160, "height": 90, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
-    s.execute("layer.newSolid", json!({"color": "#3080ff", "width": 80, "height": 40})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#3080ff"}, "width": 80, "height": 40})).unwrap();
     s.execute("effect.apply", json!({"layer": "#1", "effect": "Gaussian Blur"})).unwrap();
     s.execute("prop.set", json!({"layer": "#1", "path": "effects/#1/blurriness", "value": 12})).unwrap();
     let cid = s.active_comp_id().unwrap();
@@ -197,7 +197,7 @@ fn every_command_has_unique_id_and_runs_or_reports() {
 fn layer_workflow_with_undo() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
-    let r = s.execute("layer.newSolid", json!({"color": "#336699"})).unwrap();
+    let r = s.execute("layer.newSolid", json!({"color": {"rgb": "#336699"}})).unwrap();
     let lid = r["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": lid, "path": "transform/opacity", "value": 50})).unwrap();
     let tree = s.execute("layer.tree", json!({"layer": lid})).unwrap();
@@ -235,7 +235,7 @@ fn text_shape_mask_matte_parent() {
     s.execute("comp.new", json!({"width": 800, "height": 450, "duration": {"seconds": 3}})).unwrap();
     let t = s.execute("layer.newText", json!({"text": "Hello", "fontSize": 90})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.addTextAnimator", json!({"layer": t, "properties": ["position", "opacity"]})).unwrap();
-    let sh = s.execute("layer.newShape", json!({"kind": "star", "fill": "#ffcc00"})).unwrap()["layer"].as_u64().unwrap();
+    let sh = s.execute("layer.newShape", json!({"kind": "star", "fill": {"rgb": "#ffcc00"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.addShapeItem", json!({"layer": sh, "kind": "trim"})).unwrap();
     s.execute("layer.addMask", json!({"layer": sh, "shape": "ellipse"})).unwrap();
     s.execute("layer.setMask", json!({"layer": sh, "mask": 1, "mode": "subtract", "inverted": true})).unwrap();
@@ -314,15 +314,15 @@ fn a_drop_down_reads_and_writes_its_option_word() {
 fn toolbar_fill_and_stroke_paint_selected_shape_layers() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"width": 400, "height": 300, "duration": {"seconds": 2}})).unwrap();
-    let sh = s.execute("layer.newShape", json!({"kind": "rect", "fill": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let sh = s.execute("layer.newShape", json!({"kind": "rect", "fill": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     let paint = |s: &mut Session| s.execute("shape.fillStroke", json!({})).unwrap();
     assert_eq!(paint(&mut s)["stroke"], serde_json::Value::Null, "drawn without a stroke");
-    s.execute("shape.fillStroke", json!({"stroke": "#00ff00", "strokeWidth": 6})).unwrap();
+    s.execute("shape.fillStroke", json!({"stroke": {"rgb": "#00ff00"}, "strokeWidth": 6})).unwrap();
     let p = paint(&mut s);
-    assert_eq!((p["stroke"][1].as_f64(), p["strokeWidth"].as_f64()), (Some(1.0), Some(6.0)), "{p}");
-    s.execute("shape.fillStroke", json!({"fill": "#0000ff", "strokeWidth": 3})).unwrap();
+    assert_eq!((&p["stroke"], p["strokeWidth"].as_f64()), (&json!({"rgb": "#00FF00"}), Some(6.0)), "{p}");
+    s.execute("shape.fillStroke", json!({"fill": {"rgb": "#0000ff"}, "strokeWidth": 3})).unwrap();
     let p = paint(&mut s);
-    assert_eq!((p["fill"][2].as_f64(), p["strokeWidth"].as_f64()), (Some(1.0), Some(3.0)), "{p}");
+    assert_eq!((&p["fill"], p["strokeWidth"].as_f64()), (&json!({"rgb": "#0000FF"}), Some(3.0)), "{p}");
     // One stroke, before the fill (paths, stroke, fill), and each change is one undo step.
     let l = s.active_comp().unwrap().layer(kition_motion_project::LayerId(sh)).unwrap().clone();
     let group = l.props.group("contents/group").unwrap();
@@ -331,8 +331,8 @@ fn toolbar_fill_and_stroke_paint_selected_shape_layers() {
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(paint(&mut s)["strokeWidth"].as_f64(), Some(6.0));
     // Only shape layers.
-    s.execute("layer.newSolid", json!({"color": "#808080"})).unwrap();
-    assert!(s.execute("shape.fillStroke", json!({"fill": "#ffffff"})).is_err());
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#808080"}})).unwrap();
+    assert!(s.execute("shape.fillStroke", json!({"fill": {"rgb": "#ffffff"}})).is_err());
     for kind in ["path", "gstroke"] {
         let r = s.execute("layer.addShapeItem", json!({"layer": sh, "kind": kind})).unwrap();
         assert!(r["path"].as_str().is_some_and(|p| p.starts_with("contents/")), "{r}");
@@ -347,7 +347,7 @@ fn toolbar_fill_and_stroke_paint_selected_shape_layers() {
 fn selecting_a_mask_selects_its_points() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"width": 400, "height": 300, "duration": {"seconds": 2}})).unwrap();
-    let l = s.execute("layer.newSolid", json!({"color": "#808080"})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#808080"}})).unwrap()["layer"].as_u64().unwrap();
     let m1 = s.execute("layer.addMask", json!({"layer": l, "shape": "rect"})).unwrap()["mask"].as_u64().unwrap();
     let m2 = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
     let points = |s: &Session, m: u64| s.state.selected_vertices.iter().filter(|v| v.mask == m).count();
@@ -517,7 +517,7 @@ fn property_groups_report_actionable_errors() {
             assert!(s.execute("prop.get", json!({"layer": l, "path": path})).is_ok(), "{path}");
         }
     }
-    let effect = s.execute("layer.newSolid", json!({"color": "#3080ff"})).unwrap()["layer"].as_u64().unwrap();
+    let effect = s.execute("layer.newSolid", json!({"color": {"rgb": "#3080ff"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("effect.apply", json!({"layer": effect, "effect": "Gaussian Blur"})).unwrap();
     let blur = s.execute("prop.get", json!({"layer": effect, "path": "effects/#1"})).unwrap();
     let blurriness = blur["children"].as_array().unwrap().iter().find(|c| c["name"] == "Blurriness").expect("the effect's parameters");
@@ -542,7 +542,7 @@ fn property_groups_report_actionable_errors() {
 fn a_time_in_plain_seconds_is_refused_and_both_forms_agree() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "T", "width": 64, "height": 64, "duration": {"seconds": 4}, "frameRate": 30})).unwrap();
-    let l = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     let before = serde_json::to_value(s.project.as_ref()).unwrap();
     let error = s.execute("prop.set", json!({"layer": l, "path": "transform/opacity", "time": 1.5, "value": 40})).unwrap_err().to_string();
     assert!(error.contains("`time`") && error.contains("seconds") && error.contains("ticks"), "the error names the forms: {error}");
@@ -563,7 +563,7 @@ fn a_time_in_plain_seconds_is_refused_and_both_forms_agree() {
 fn prop_get_and_render_rgba8() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "T", "width": 320, "height": 180, "duration": {"seconds": 2.0}, "frameRate": 30})).unwrap();
-    let l = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 0, "value": [0, 0]})).unwrap();
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": {"seconds": 1.0}, "value": [100, 50]})).unwrap();
     let v = s.execute("prop.get", json!({"layer": l, "path": "transform/position", "time": {"seconds": 1.0}})).unwrap();
@@ -636,7 +636,7 @@ fn layer_tree_paths_resolve() {
 fn comp_settings_anchor_start_timecode_renderer() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "A", "width": 100, "height": 100, "duration": {"seconds": 2.0}})).unwrap();
-    let l = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 0, "value": [10, 20]})).unwrap();
     let pos = |s: &Session| {
         let pr = s.active_comp().unwrap().layer(crate::project::LayerId(l)).unwrap().props.prop("transform/position").unwrap().clone();

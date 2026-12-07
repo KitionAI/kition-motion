@@ -149,7 +149,7 @@ pub use crate::text_doc::{Justify, TextDoc};
 /// A gradient: colour stops `(position 0..1, rgba)` and opacity stops `(position, alpha)`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Gradient {
-    /// Stored as `[{"position":…,"color":[r,g,b,a]}]` ([`crate::stored::color_stops`]).
+    /// Stored as `[{"position":…,"color":{"rgb":"#RRGGBB"}}]` ([`crate::stored::color_stops`]).
     #[serde(with = "crate::stored::color_stops")]
     pub colors: Vec<(f64, [f32; 4])>,
     /// Stored as `[{"position":…,"opacity":…}]` ([`crate::stored::opacity_stops`]).
@@ -195,20 +195,12 @@ fn sample_stops<T: Copy>(stops: &[(f64, T)], t: f64, lerp: impl Fn(T, T, f64) ->
 
 /// A gradient written the way people (and agents) write it: `{colors: [[pos, color]…],
 /// opacities?: [[pos, alpha]…]}`, `[[pos, color]…]` or `[color, color…]` (evenly spaced), where a
-/// colour is `"#rrggbb"` or `[r, g, b, a?]` (0–1). Opacity stops default to the colours' alpha.
+/// colour is a `kdm.Color` (`{"rgb": "#RRGGBB"}`, `{"rgbFloat": [r, g, b]}`, with `alpha` 0 to 1).
+/// Opacity stops default to the colours' alpha.
 fn gradient_json(j: &serde_json::Value) -> Option<Gradient> {
     use serde_json::Value as J;
     fn color(c: &J) -> Option<[f32; 4]> {
-        if let Some(s) = c.as_str() {
-            let c = kition_motion_color::Rgba::from_hex(s)?;
-            return Some([c.r, c.g, c.b, c.a]);
-        }
-        let a: Vec<f32> = c.as_array()?.iter().map(|x| x.as_f64().map(|v| v as f32)).collect::<Option<_>>()?;
-        match a.len() {
-            3 => Some([a[0], a[1], a[2], 1.0]),
-            4 => Some([a[0], a[1], a[2], a[3]]),
-            _ => None,
-        }
+        kition_motion_color::kdm::param(c).ok()
     }
     fn stops(a: &[J]) -> Option<Vec<(f64, [f32; 4])>> {
         let n = a.len();
@@ -436,17 +428,8 @@ impl Value {
                 }
                 Some(self.with_components(&c))
             }
-            Value::Color(_) => {
-                if let Some(s) = j.as_str() {
-                    let c = kition_motion_color::Rgba::from_hex(s)?;
-                    return Some(Value::Color([c.r as f64, c.g as f64, c.b as f64, c.a as f64]));
-                }
-                let mut c = nums(j)?;
-                if c.len() == 3 {
-                    c.push(1.0);
-                }
-                Some(self.with_components(&c))
-            }
+            // A `kdm.Color`.
+            Value::Color(_) => kition_motion_color::kdm::param64(j).ok().map(Value::Color),
             Value::Bool(_) => j.as_bool().or_else(|| j.as_f64().map(|v| v != 0.0)).map(Value::Bool),
             // Ticks or `{"seconds": x}` (`kdm.Tick`'s parameter forms); a plain number of seconds
             // is not a time.
@@ -484,14 +467,14 @@ impl Value {
                 .or_else(|| gradient_json(j).map(Value::Gradient)),
         }
     }
-    /// JSON for display/automation (numbers/arrays for numeric kinds).
+    /// JSON for display/automation (numbers/arrays for numeric kinds, a `kdm.Color` for a colour).
     pub fn to_json(&self) -> serde_json::Value {
         use serde_json::json;
         match self {
             Value::Scalar(v) => json!(v),
             Value::Vec2(v) => json!(v),
             Value::Vec3(v) => json!(v),
-            Value::Color(v) => json!(v),
+            Value::Color(v) => kition_motion_color::kdm::json64(*v),
             Value::Bool(b) => json!(b),
             Value::Enum(i) => json!(i),
             Value::Str(s) => json!(s),

@@ -16,7 +16,9 @@ fn doc() -> MotionDocument {
 
 /// A 200 × 100 solid centred at (960, 540): its box is (860, 490)–(1060, 590).
 fn solid(doc: &mut MotionDocument, name: &str) -> u64 {
-    doc.execute("layer.newSolid", json!({ "name": name, "width": 200, "height": 100, "color": "#ff0000" })).unwrap()["layer"].as_u64().unwrap()
+    doc.execute("layer.newSolid", json!({ "name": name, "width": 200, "height": 100, "color": {"rgb": "#ff0000"} })).unwrap()["layer"]
+        .as_u64()
+        .unwrap()
 }
 
 fn event(action: PointerAction, x: f64, y: f64, mods: ToolMods) -> ToolPointer {

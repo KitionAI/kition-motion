@@ -13,7 +13,7 @@ fn setup(text: bool) -> (Session, u64) {
     let created = if text {
         s.execute("layer.newText", json!({"name": "Document", "text": "Before"})).unwrap()
     } else {
-        s.execute("layer.newSolid", json!({"name": "A", "color": "#ffffff"})).unwrap()
+        s.execute("layer.newSolid", json!({"name": "A", "color": {"rgb": "#ffffff"}})).unwrap()
     };
     let layer = created["layer"].as_u64().unwrap();
     s.execute("layer.timing", json!({"layer": layer, "startTime": {"seconds": 10.5}, "inPoint": {"seconds": 10.5}, "outPoint": {"seconds": 20}}))
