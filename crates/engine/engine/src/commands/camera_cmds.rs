@@ -296,7 +296,7 @@ fn points(s: &mut Session, p: &Value) -> Result<Value> {
         .map(|(id, q, z)| {
             let c = m.apply(kition_motion_geom::vec3(q[0], q[1], 0.0));
             let sp = pl.solve.point(id).copied().unwrap_or_default();
-            let col = point_color(id);
+            let col = kition_motion_color::kdm::json_rgb(point_color(id));
             json!({"id": id, "comp": [c.x, c.y], "layer": q, "depth": z, "world": pl.to_world(sp.pos), "error": sp.error, "color": col, "selected": s.state.camera_points.contains(&id)})
         })
         .collect();
