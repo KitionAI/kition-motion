@@ -1145,11 +1145,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if (!first) return
     const side = (ease: SelectedKeyInfo['inEase']) => ease?.find((one) => one != null) ?? { speed: 0, influence: 0.3333 }
     const [inside, outside] = [side(first.inEase), side(first.outEase)]
-    setDialog({ kind: 'velocity', units: first.units ?? '', values: { inSpeed: inside.speed, inInfluence: inside.influence * 100, outSpeed: outside.speed, outInfluence: outside.influence * 100 } })
+    // A ratio's speed (fractions per second) shows in percent per second.
+    const ratio = first.units === 'ratio/sec'
+    const k = ratio ? 100 : 1
+    setDialog({ kind: 'velocity', units: ratio ? '%/sec' : (first.units ?? ''), ratio, values: { inSpeed: inside.speed * k, inInfluence: inside.influence * 100, outSpeed: outside.speed * k, outInfluence: outside.influence * 100 } })
   }
   /** The keyframe value dialog, on the one selected keyframe (a double-click on it, or its menu's Edit Value…). */
   const openKeyValue = async () => {
-    const keys = await query<Array<{ layer: number; path?: string; name?: string; compTime: number; value: unknown }>>('keyframe.info', {})
+    const keys = await query<Array<{ layer: number; path?: string; name?: string; compTime: number; value: unknown; units?: string }>>('keyframe.info', {})
     const read = Array.isArray(keys) && keys.length === 1 ? keys[0] : null
     const key = read ? { ...read, compTime: secondsOf(read.compTime) } : null
     if (!key || !state?.comp || !key.path) return
@@ -1157,7 +1160,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     // Position, Anchor Point or Scale shows x and y only, as the timeline does.
     const layer = state.layers.find((each) => each.id === key.layer)
     const flat = layer != null && !isThreeD(layer) && /^transform\/(position|anchor|scale)$/.test(key.path) && Array.isArray(key.value) && key.value.length === 3
-    setDialog({ kind: 'keyValue', layer: key.layer, path: key.path, name: phrase(key.name ?? key.path), time: key.compTime, value: key.value, fps: state.comp.fps, duration: state.comp.duration, ...(flat ? { shown: 2 } : {}) })
+    setDialog({ kind: 'keyValue', layer: key.layer, path: key.path, name: phrase(key.name ?? key.path), time: key.compTime, value: key.value, fps: state.comp.fps, duration: state.comp.duration, ...(flat ? { shown: 2 } : {}), ...(key.units === 'ratio/sec' ? { percent: true } : {}) })
   }
   /** Time Stretch, from the first selected layer's stretch (a ratio, shown in percent) and length. */
   const openStretch = async () => {

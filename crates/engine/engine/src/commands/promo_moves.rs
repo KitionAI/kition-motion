@@ -240,9 +240,9 @@ fn hop(s: &mut Session, p: &Value) -> Result<Value> {
     let ctx = ctx_at(s, cid, &comp, start);
     let p0 = tr3(&ctx, &layer, "position", [0.0; 3]);
     let anchor = tr3(&ctx, &layer, "anchor", [0.0; 3]);
-    let sc = tr3(&ctx, &layer, "scale", [100.0; 3]);
+    let sc = tr3(&ctx, &layer, "scale", [1.0; 3]);
     // The bottom of the content stays on the ground while it squashes.
-    let bottom = (local_rect(&ctx, &layer)[3] - anchor[1]) * sc[1] / 100.0;
+    let bottom = (local_rect(&ctx, &layer)[3] - anchor[1]) * sc[1];
     let land = start + pe::frames(&comp, frames);
     let vel = |u: f64| (to[1] - p0[1]) - 4.0 * height * (1.0 - 2.0 * u);
     let vmax = vel(0.0).abs().max(vel(1.0).abs()).max(1e-9);

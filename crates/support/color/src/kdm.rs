@@ -85,6 +85,13 @@ pub fn stored(c: [f32; 4]) -> [f32; 4] {
     from_kdm(&to_kdm(c)).unwrap_or(c)
 }
 
+/// A 32-bit colour as the 64-bit colour a project keeps for it (a property's value): what saving
+/// and opening it gives back, so a value set from a 32-bit colour equals the one read back (an
+/// 8-bit colour as its exact step, another as the shortest decimal of its 32-bit value).
+pub fn stored64(c: [f32; 4]) -> [f64; 4] {
+    from_kdm64(&to_kdm(c)).unwrap_or(c.map(f64::from))
+}
+
 /// [`stored`] for an opaque colour.
 pub fn stored_rgb(c: [f32; 3]) -> [f32; 3] {
     let [r, g, b, _] = stored([c[0], c[1], c[2], 1.0]);
@@ -252,7 +259,7 @@ mod tests {
         let s = stored_rgb([0.5, 0.25, 1.0]);
         assert_eq!(s, [0.5, 0.25, 1.0]);
         let s = stored_rgb([128.0 / 255.0, 64.0 / 255.0, 1.0]);
-        assert_eq!(json_rgb(s), json!({"rgb": "#804000"}));
+        assert_eq!(json_rgb(s), json!({"rgb": "#8040FF"}));
         assert_eq!(param_rgb(&json_rgb(s)), Ok(s));
     }
 }

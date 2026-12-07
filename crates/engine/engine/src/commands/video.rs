@@ -250,7 +250,7 @@ impl Frame<'_> {
             }
         }
         if let Some(p) = lines.props.prop_mut("transform/scale") {
-            p.keys = vec![Keyframe::new(Tick::ZERO, Kv::Vec3([70., 70., 100.])).eased(), Keyframe::new(tick(0.25), Kv::Vec3([100., 100., 100.]))];
+            p.keys = vec![Keyframe::new(Tick::ZERO, Kv::Vec3([0.7, 0.7, 1.])).eased(), Keyframe::new(tick(0.25), Kv::Vec3([1., 1., 1.]))];
         }
     }
 
@@ -338,7 +338,7 @@ impl Frame<'_> {
             p.value = Kv::Scalar(turn);
         }
         animate(&mut card, "transform/position", Kv::Vec3([centre[0], centre[1] + size[1] * 0.3, 0.]), Kv::Vec3([centre[0], centre[1], 0.]), 0.2);
-        animate(&mut card, "transform/scale", Kv::Vec3([60., 60., 100.]), Kv::Vec3([100., 100., 100.]), 0.2);
+        animate(&mut card, "transform/scale", Kv::Vec3([0.6, 0.6, 1.]), Kv::Vec3([1., 1., 1.]), 0.2);
         self.layers.insert(index, card);
     }
 
@@ -418,7 +418,7 @@ impl Frame<'_> {
             let span = self.end - self.start - delay;
             let cadence = self.beat * (0.5 / self.beat).ceil();
             if let Some(scale) = layer.props.prop_mut("transform/scale") {
-                let key = |t, v| Keyframe::new(tick(t), Kv::Vec3([v, v, 100.])).eased();
+                let key = |t, v: f64| Keyframe::new(tick(t), Kv::Vec3([v / 100., v / 100., 1.])).eased();
                 scale.keys = vec![key(0., 76.), key(entrance * 0.60, 106.), key(entrance, 100.)];
                 let mut t = cadence;
                 while t < span {
@@ -427,7 +427,7 @@ impl Frame<'_> {
                 }
             }
         } else {
-            animate(&mut layer, "transform/scale", Kv::Vec3([82., 82., 100.]), Kv::Vec3([100., 100., 100.]), entrance);
+            animate(&mut layer, "transform/scale", Kv::Vec3([0.82, 0.82, 1.]), Kv::Vec3([1., 1., 1.]), entrance);
         }
         let id = layer.id.0;
         self.layers.push(layer);
@@ -481,7 +481,7 @@ impl Frame<'_> {
         }
         let punch = (self.beat * 0.5).clamp(0.12, 0.22).min(span * 0.5);
         if let Some(scale) = camera.props.prop_mut("transform/scale") {
-            let key = |t, v| Keyframe::new(tick(t), Kv::Vec3([v, v, 100.]));
+            let key = |t, v: f64| Keyframe::new(tick(t), Kv::Vec3([v / 100., v / 100., 1.]));
             scale.keys = vec![key(0., 114.).eased(), key(punch, 100.), key(span, 100. + (3.5 * span).clamp(6., 14.))];
         }
         if let Some(rotation) = camera.props.prop_mut("transform/rotation") {
@@ -530,7 +530,7 @@ impl Frame<'_> {
             if let Some(p) = mark.props.prop_mut("transform/rotation") {
                 p.keys = vec![Keyframe::new(Tick::ZERO, Kv::Scalar(0.)), Keyframe::new(tick(remaining), Kv::Scalar(side * 40.))];
             }
-            animate(mark, "transform/scale", Kv::Vec3([0., 0., 100.]), Kv::Vec3([100., 100., 100.]), 0.25);
+            animate(mark, "transform/scale", Kv::Vec3([0., 0., 1.]), Kv::Vec3([1., 1., 1.]), 0.25);
             let text_top = y + tall * 0.5 - 0.035;
             self.words(&format!("Item {}", i + 1), caption, text_top, 0.07, unit * 0.075, ink, delay + 0.1, true)?;
             let at = self.layers.len() - 1;
@@ -597,8 +597,8 @@ impl Frame<'_> {
             if let Some(p) = sparkle.props.prop_mut("transform/scale") {
                 let mut t = beat * k as f64 * 0.5;
                 while t < span {
-                    p.keys.push(Keyframe::new(tick(t), Kv::Vec3([60., 60., 100.])).eased());
-                    p.keys.push(Keyframe::new(tick(t + beat * 0.5), Kv::Vec3([110., 110., 100.])).eased());
+                    p.keys.push(Keyframe::new(tick(t), Kv::Vec3([0.6, 0.6, 1.])).eased());
+                    p.keys.push(Keyframe::new(tick(t + beat * 0.5), Kv::Vec3([1.1, 1.1, 1.])).eased());
                     t += beat;
                 }
             }
@@ -684,7 +684,7 @@ impl Frame<'_> {
                 for n in 0..3 {
                     let d = unit * (0.56 + n as f64 * 0.48);
                     let ring = self.shape("Orbit", axis, [d, d], shade, Some(unit * if n == 1 { 0.11 } else { 0.018 }));
-                    animate(ring, "transform/scale", Kv::Vec3([87., 87., 100.]), Kv::Vec3([106., 106., 100.]), span);
+                    animate(ring, "transform/scale", Kv::Vec3([0.87, 0.87, 1.]), Kv::Vec3([1.06, 1.06, 1.]), span);
                 }
                 if burst {
                     self.speed_lines([w * 0.5, h * 0.45], accent, 48);
@@ -706,7 +706,7 @@ impl Frame<'_> {
             self.shape("Quotation rule", [w * 0.105, h * 0.26], [unit * 0.014, h * 0.07], accent, None);
         } else if !center {
             let rule = self.shape("Accent rule", [w * 0.16, h * (top - 0.04)], [w * 0.12, unit * 0.014], accent, None);
-            animate(rule, "transform/scale", Kv::Vec3([0., 100., 100.]), Kv::Vec3([100., 100., 100.]), 0.3);
+            animate(rule, "transform/scale", Kv::Vec3([0., 1., 1.]), Kv::Vec3([1., 1., 1.]), 0.3);
         }
         let headline = self.words(
             "Headline",
@@ -735,7 +735,7 @@ impl Frame<'_> {
                 p.value = Kv::Scalar(-8.);
             }
             if let Some(scale) = layer.props.prop_mut("transform/scale") {
-                let key = |t: f64, v| Keyframe::new(tick(t), Kv::Vec3([v, v, 100.])).eased();
+                let key = |t: f64, v: f64| Keyframe::new(tick(t), Kv::Vec3([v / 100., v / 100., 1.])).eased();
                 scale.keys = vec![key(0., 20.), key(0.12, 135.), key(0.24, 100.)];
                 let mut t = beat;
                 while t < span {
@@ -809,8 +809,8 @@ impl Frame<'_> {
                     p.value = Kv::Vec3([left[0], left[1], 0.]);
                 }
                 if let Some(scale) = bar.props.prop_mut("transform/scale") {
-                    let key = |t: f64, v| Keyframe::new(tick(t), Kv::Vec3([v, 100., 100.])).eased();
-                    scale.value = Kv::Vec3([100., 100., 100.]);
+                    let key = |t: f64, v: f64| Keyframe::new(tick(t), Kv::Vec3([v / 100., 1., 1.])).eased();
+                    scale.value = Kv::Vec3([1., 1., 1.]);
                     scale.keys = vec![key(sweep, 0.), key(sweep + 0.35, 100.)];
                 }
             }
@@ -823,7 +823,7 @@ impl Frame<'_> {
             let (lead, pop) = if quote { (0.3, (letters * 0.08).clamp(0.5, 1.5)) } else { (0., (letters * 0.07).clamp(0.35, 0.8)) };
             let rise = if s.component == Component::Hook { 0.09 } else { 0.05 };
             let mut ids = build::Ids(&mut self.project.next_id);
-            let props = [("position", Kv::Vec3([0., unit * rise, 0.])), ("scale", Kv::Vec3([30., 30., 100.])), ("opacity", Kv::Scalar(0.))]
+            let props = [("position", Kv::Vec3([0., unit * rise, 0.])), ("scale", Kv::Vec3([0.3, 0.3, 1.])), ("opacity", Kv::Scalar(0.))]
                 .into_iter()
                 .filter_map(|(kind, value)| {
                     build::text_anim_prop(&mut ids, kind).map(|mut p| {
@@ -882,7 +882,7 @@ impl Frame<'_> {
                 let part = self.shape(name, [(0.21 + dx) * w, cy + dy * unit], [sx * unit, sy * unit], color, None);
                 part.start_time = start;
                 part.in_point = start;
-                animate(part, "transform/scale", Kv::Vec3([40., 40., 100.]), Kv::Vec3([100., 100., 100.]), 0.18);
+                animate(part, "transform/scale", Kv::Vec3([0.4, 0.4, 1.]), Kv::Vec3([1., 1., 1.]), 0.18);
             };
             mark("Card", 0.29, 0., 0.74 * w / unit, 0.092 * h / unit, shade);
             match i % 4 {
@@ -970,8 +970,8 @@ impl Frame<'_> {
         let before = w * 0.80 * index as f64 / total as f64;
         self.shape("Track", [w * 0.50, h * 0.885], [w * 0.8, unit * 0.008], shade, None);
         let progress = self.shape("Progress", [w * 0.10 + fill * 0.5, h * 0.885], [fill, unit * 0.008], accent, None);
-        let grown = 100. * before.max(unit * 0.008) / fill;
-        animate(progress, "transform/scale", Kv::Vec3([grown, 100., 100.]), Kv::Vec3([100., 100., 100.]), 0.3);
+        let grown = before.max(unit * 0.008) / fill;
+        animate(progress, "transform/scale", Kv::Vec3([grown, 1., 1.]), Kv::Vec3([1., 1., 1.]), 0.3);
         if let Some(p) = progress.props.prop_mut("transform/anchor") {
             p.value = Kv::Vec3([-fill * 0.5, 0., 0.]);
         }

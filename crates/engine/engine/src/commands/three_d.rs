@@ -179,7 +179,7 @@ const FALLOFFS: [&str; 3] = ["none", "smooth", "inverseSquareClamped"];
 
 fn apply_light(l: &mut Layer, p: &Value, t: Tick, cmd: &str) -> Result<()> {
     if let Some(c) = color_p(p, "color", cmd)? {
-        set_at(l, "lightOptions/color", t, KV::Color([c[0] as f64, c[1] as f64, c[2] as f64, 1.0]));
+        set_at(l, "lightOptions/color", t, KV::Color(kition_motion_color::kdm::stored64([c[0], c[1], c[2], 1.0])));
     }
     for k in ["intensity", "coneAngle", "coneFeather", "radius", "falloffDistance", "shadowDarkness", "shadowDiffusion"] {
         if let Some(v) = f_p(p, k) {

@@ -112,7 +112,7 @@ fn lower_third(p: &mut Project) -> Comp {
     }
     p.next_id = next;
     set(&mut bar, "transform/position", Value::Vec3([440.0, 900.0, 0.0]));
-    anim(&mut bar, "transform/scale", keys_out(&[(0.0, Value::Vec3([0.0, 100.0, 100.0])), (0.7, Value::Vec3([100.0, 100.0, 100.0]))]));
+    anim(&mut bar, "transform/scale", keys_out(&[(0.0, Value::Vec3([0.0, 1.0, 1.0])), (0.7, Value::Vec3([1.0, 1.0, 1.0]))]));
     let mut title = text_layer(
         p,
         &c,
@@ -120,7 +120,7 @@ fn lower_third(p: &mut Project) -> Comp {
         TextDoc { text: "Built with Kition Motion".into(), size: 40.0, style: "SemiBold".into(), justify: Justify::Center, ..Default::default() },
         [440.0, 914.0],
     );
-    anim(&mut title, "transform/opacity", keys(&[(0.4, Value::Scalar(0.0)), (0.9, Value::Scalar(100.0))]));
+    anim(&mut title, "transform/opacity", keys(&[(0.4, Value::Scalar(0.0)), (0.9, Value::Scalar(1.0))]));
     c.layers = vec![title, bar];
     c
 }
@@ -187,7 +187,7 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
     );
     floor.switches.three_d = true;
     set(&mut floor, "transform/position", Value::Vec3([960.0, 800.0, 500.0]));
-    set(&mut floor, "transform/scale", Value::Vec3([400.0, 400.0, 100.0]));
+    set(&mut floor, "transform/scale", Value::Vec3([4.0, 4.0, 1.0]));
     set(&mut floor, "transform/rotationX", Value::Scalar(90.0));
     set(&mut floor, "materialOptions/specularIntensity", Value::Scalar(10.0));
 
@@ -260,7 +260,7 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
         },
         [960.0, 1000.0],
     );
-    anim(&mut caption, "transform/opacity", keys(&[(0.3, Value::Scalar(0.0)), (1.2, Value::Scalar(100.0))]));
+    anim(&mut caption, "transform/opacity", keys(&[(0.3, Value::Scalar(0.0)), (1.2, Value::Scalar(1.0))]));
 
     c.layers = vec![caption, cam, key, fill, title, left, right, x1, x2, floor];
     c
@@ -360,9 +360,9 @@ pub fn demo_project() -> Project {
         contents(&mut burst, vec![g]);
     }
     p.next_id = next;
-    anim(&mut burst, "transform/scale", keys_out(&[(0.0, Value::Vec3([60.0, 60.0, 100.0])), (1.6, Value::Vec3([100.0, 100.0, 100.0]))]));
+    anim(&mut burst, "transform/scale", keys_out(&[(0.0, Value::Vec3([0.6, 0.6, 1.0])), (1.6, Value::Vec3([1.0, 1.0, 1.0]))]));
     anim(&mut burst, "transform/rotation", vec![Keyframe::new(t(0.0), Value::Scalar(0.0)), Keyframe::new(t(10.0), Value::Scalar(-45.0))]);
-    anim(&mut burst, "transform/opacity", keys(&[(0.0, Value::Scalar(0.0)), (1.0, Value::Scalar(55.0))]));
+    anim(&mut burst, "transform/opacity", keys(&[(0.0, Value::Scalar(0.0)), (1.0, Value::Scalar(0.55))]));
     burst.blend_mode = BlendMode::Add;
 
     // Accent line under the title.
@@ -386,7 +386,7 @@ pub fn demo_project() -> Project {
     }
     p.next_id = next;
     set(&mut line, "transform/position", Value::Vec3([960.0, 600.0, 0.0]));
-    anim(&mut line, "transform/scale", keys_out(&[(1.1, Value::Vec3([0.0, 100.0, 100.0])), (2.2, Value::Vec3([100.0, 100.0, 100.0]))]));
+    anim(&mut line, "transform/scale", keys_out(&[(1.1, Value::Vec3([0.0, 1.0, 1.0])), (2.2, Value::Vec3([1.0, 1.0, 1.0]))]));
 
     // Title with a per-character rise + fade animator.
     let mut title = text_layer(
@@ -408,7 +408,7 @@ pub fn demo_project() -> Project {
             pr
         });
         let sc = build::text_anim_prop(&mut ids, "scale").map(|mut pr| {
-            pr.value = Value::Vec3([60.0, 60.0, 100.0]);
+            pr.value = Value::Vec3([0.6, 0.6, 1.0]);
             pr
         });
         let mut a = build::text_animator(&mut ids, "Animator 1", [pos, op, sc].into_iter().flatten().collect());
@@ -448,7 +448,7 @@ pub fn demo_project() -> Project {
         },
         [960.0, 666.0],
     );
-    anim(&mut sub, "transform/opacity", keys(&[(1.8, Value::Scalar(0.0)), (2.6, Value::Scalar(100.0))]));
+    anim(&mut sub, "transform/opacity", keys(&[(1.8, Value::Scalar(0.0)), (2.6, Value::Scalar(1.0))]));
     anim(&mut sub, "transform/position", keys(&[(1.8, Value::Vec3([960.0, 690.0, 0.0])), (2.6, Value::Vec3([960.0, 666.0, 0.0]))]));
 
     // Lower third precomp in at 5s.

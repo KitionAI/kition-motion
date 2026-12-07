@@ -184,7 +184,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
                     && frames.iter().any(|f| f.get(k).is_none())
                 {
                     for (f, lt) in frames.iter().zip(&layer_times) {
-                        let mut key = Keyframe::new(*lt, KV::Scalar(if f.get(k).is_some() { 100.0 } else { 0.0 }));
+                        let mut key = Keyframe::new(*lt, KV::Scalar(if f.get(k).is_some() { 1.0 } else { 0.0 }));
                         key.in_interp = Interp::Hold;
                         key.out_interp = Interp::Hold;
                         kition_motion_keyframe::set_key(&mut op.keys, key);

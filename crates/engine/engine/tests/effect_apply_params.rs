@@ -98,8 +98,11 @@ fn a_starting_value_never_overrides_params() {
 #[test]
 fn an_effect_and_its_settings_are_one_undo_step() {
     let (mut s, layer) = solid();
-    s.execute("effect.apply", json!({"layers": [layer], "effect": "Gradient Ramp", "params": {"Start Color": "#1d4ed8", "shape": "radialRamp"}}))
-        .unwrap();
+    s.execute(
+        "effect.apply",
+        json!({"layers": [layer], "effect": "Gradient Ramp", "params": {"Start Color": {"rgb": "#1D4ED8"}, "shape": "radialRamp"}}),
+    )
+    .unwrap();
     s.execute("layer.style.add", json!({"layers": [layer], "style": "outerGlow", "params": {"size": 40, "opacity": 90}})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     let styles = s.execute("layer.style.list", json!({"layer": layer})).unwrap();

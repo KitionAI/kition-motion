@@ -198,7 +198,7 @@ fn set_animators_3d(ids: &mut Ids, l: &mut Layer, on: bool) {
             {
                 p.shown_dims = if on { 3 } else { 2 };
                 if let KV::Vec2(v) = p.value {
-                    p.value = KV::Vec3([v[0], v[1], if p.match_id == "scale" { 100.0 } else { 0.0 }]);
+                    p.value = KV::Vec3([v[0], v[1], if p.match_id == "scale" { 1.0 } else { 0.0 }]);
                 }
             }
         }

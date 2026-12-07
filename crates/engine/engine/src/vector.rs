@@ -79,7 +79,7 @@ fn shape_items(ids: &mut Ids, s: &kition_motion_svg::Shape, m: Affine) -> Vec<Pr
                 build::shape_gradient_stroke(ids, radial, a, b, gradient_value(gr), width)
             }
         };
-        set(&mut g, "opacity", Value::Scalar(st.opacity * 100.0));
+        set(&mut g, "opacity", Value::Scalar(st.opacity));
         set(&mut g, "cap", Value::Enum(st.cap as u32));
         set(&mut g, "join", Value::Enum(st.join as u32));
         set(&mut g, "miter", Value::Scalar(st.miter));
@@ -101,7 +101,7 @@ fn shape_items(ids: &mut Ids, s: &kition_motion_svg::Shape, m: Affine) -> Vec<Pr
                 build::shape_gradient_fill(ids, radial, a, b, gradient_value(gr))
             }
         };
-        set(&mut g, "opacity", Value::Scalar(s.fill_opacity * 100.0));
+        set(&mut g, "opacity", Value::Scalar(s.fill_opacity));
         set(&mut g, "rule", Value::Enum(u32::from(s.fill_rule == kition_motion_svg::FillRule::EvenOdd)));
         items.push(g);
     }
@@ -117,7 +117,7 @@ fn set(g: &mut PropGroup, k: &str, v: Value) {
 fn group(ids: &mut Ids, name: &str, items: Vec<PropGroup>, opacity: f64) -> PropGroup {
     let mut g = build::shape_group(ids, name, items);
     if let Some(p) = g.prop_mut("transform/opacity") {
-        p.value = Value::Scalar(opacity * 100.0);
+        p.value = Value::Scalar(opacity);
     }
     g
 }
@@ -454,9 +454,9 @@ pub fn image_layer(proj: &mut Project, comp: &Comp, item: ItemId, img: &VectorIm
     };
     set(&mut l, "transform/anchor", Value::Vec3([0.0, 0.0, 0.0]));
     set(&mut l, "transform/position", Value::Vec3([c[4], c[5], 0.0]));
-    set(&mut l, "transform/scale", Value::Vec3([sx * 100.0, sy * 100.0, 100.0]));
+    set(&mut l, "transform/scale", Value::Vec3([sx, sy, 1.0]));
     set(&mut l, "transform/rotation", Value::Scalar(theta.to_degrees()));
-    set(&mut l, "transform/opacity", Value::Scalar((img.opacity * 100.0).clamp(0.0, 100.0)));
+    set(&mut l, "transform/opacity", Value::Scalar(img.opacity.clamp(0.0, 1.0)));
     l.start_time = parent.start_time;
     l.in_point = parent.in_point;
     l.out_point = parent.out_point;
@@ -519,12 +519,12 @@ pub fn shapes_from_text(
             let mut items = shape_paths(&mut ids, &path);
             if g.stroke_width > 0.0 && g.stroke[3] > 0.0 {
                 let c = g.stroke;
-                items.push(build::shape_stroke(&mut ids, [c[0] as f64, c[1] as f64, c[2] as f64, 1.0], g.stroke_width));
+                items.push(build::shape_stroke(&mut ids, kition_motion_color::kdm::stored64([c[0], c[1], c[2], 1.0]), g.stroke_width));
             }
             if g.apply_fill {
                 let c = g.fill;
-                let mut f = build::shape_fill(&mut ids, [c[0] as f64, c[1] as f64, c[2] as f64, 1.0]);
-                set(&mut f, "opacity", Value::Scalar(c[3] as f64 * 100.0));
+                let mut f = build::shape_fill(&mut ids, kition_motion_color::kdm::stored64([c[0], c[1], c[2], 1.0]));
+                set(&mut f, "opacity", Value::Scalar(c[3] as f64));
                 items.push(f);
             }
             let name = chars.get(i).map(|c| c.to_string()).unwrap_or_else(|| format!("Glyph {}", i + 1));

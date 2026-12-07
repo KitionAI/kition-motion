@@ -220,11 +220,13 @@ fn finish(s: &mut Session, eg_name: &str, poster: f64) -> Result<()> {
 fn p3(x: f64, y: f64) -> KV {
     KV::Vec3([x, y, 0.0])
 }
-fn sc(v: f64) -> KV {
-    KV::Vec3([v, v, 100.0])
+/// A uniform Scale given in percent (stored as a ratio).
+fn sc(percent: f64) -> KV {
+    KV::Vec3([percent / 100.0, percent / 100.0, 1.0])
 }
-fn op(v: f64) -> KV {
-    KV::Scalar(v)
+/// An Opacity given in percent (stored as a ratio).
+fn op(percent: f64) -> KV {
+    KV::Scalar(percent / 100.0)
 }
 
 // ------------------------------------------------------------------------- built-in templates

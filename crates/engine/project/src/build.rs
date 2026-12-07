@@ -27,6 +27,10 @@ impl Ids<'_> {
 fn slider(min: f64, max: f64, smin: f64, smax: f64, decimals: u8) -> ParamUi {
     ParamUi::Slider { min, max, slider_min: smin, slider_max: smax, decimals }
 }
+/// A ratio 0 to 1 shown in percent with a 0–100 % slider (Opacity).
+pub fn opacity_ui() -> ParamUi {
+    ParamUi::RatioSlider { min: 0.0, max: 1.0, slider_min: 0.0, slider_max: 1.0, decimals: 0 }
+}
 fn popup(opts: &[&str]) -> ParamUi {
     ParamUi::Popup { options: opts.iter().map(|s| s.to_string()).collect() }
 }
@@ -45,7 +49,7 @@ pub fn transform(ids: &mut Ids, anchor: [f64; 2], position: [f64; 2]) -> PropGro
     a.shown_dims = 2;
     let mut p = ids.prop("position", "Position", Value::Vec3([position[0], position[1], 0.0])).with_ui(ParamUi::Point).spatial();
     p.shown_dims = 2;
-    let mut s = ids.prop("scale", "Scale", Value::Vec3([100.0, 100.0, 100.0])).with_ui(ParamUi::Percent);
+    let mut s = ids.prop("scale", "Scale", Value::Vec3([1.0, 1.0, 1.0])).with_ui(ParamUi::Ratio);
     s.shown_dims = 2;
     let mut o = ids.prop("orientation", "Orientation", Value::Vec3([0.0; 3])).with_ui(ParamUi::Angle);
     o.three_d_only = true;
@@ -54,7 +58,7 @@ pub fn transform(ids: &mut Ids, anchor: [f64; 2], position: [f64; 2]) -> PropGro
     let mut ry = ids.prop("rotationY", "Y Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle);
     ry.three_d_only = true;
     let rz = ids.prop("rotation", "Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle);
-    let op = ids.prop("opacity", "Opacity", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0));
+    let op = ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui());
     ids.group("transform", "Transform").with(a).with(p).with(s).with(o).with(rx).with(ry).with(rz).with(op)
 }
 
@@ -90,7 +94,7 @@ pub fn mask(ids: &mut Ids, name: &str, path: ShapePath, mode: MaskMode, color: [
     };
     g.with(ids.prop("path", "Mask Path", Value::Path(path)).with_ui(ParamUi::Path))
         .with(ids.prop("feather", "Mask Feather", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Pixels))
-        .with(ids.prop("opacity", "Mask Opacity", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
+        .with(ids.prop("opacity", "Mask Opacity", Value::Scalar(1.0)).with_ui(opacity_ui()))
         .with(ids.prop("expansion", "Mask Expansion", Value::Scalar(0.0)).with_ui(ParamUi::Pixels))
 }
 
@@ -292,7 +296,7 @@ pub fn text_anim_props(ids: &mut Ids, kind: &str, three_d: bool) -> Vec<Property
     match kind {
         "anchor" => vec![vec3_prop(ids, "anchor", "Anchor Point", [0.0; 3], ParamUi::Point, three_d)],
         "position" => vec![vec3_prop(ids, "position", "Position", [0.0; 3], ParamUi::Point, three_d)],
-        "scale" => vec![vec3_prop(ids, "scale", "Scale", [100.0; 3], ParamUi::Percent, three_d)],
+        "scale" => vec![vec3_prop(ids, "scale", "Scale", [1.0; 3], ParamUi::Ratio, three_d)],
         "skew" => vec![
             ids.prop("skew", "Skew", Value::Scalar(0.0)).with_ui(slider(-85.0, 85.0, -70.0, 70.0, 1)),
             ids.prop("skewAxis", "Skew Axis", Value::Scalar(0.0)).with_ui(ParamUi::Angle),
@@ -308,7 +312,7 @@ pub fn text_anim_props(ids: &mut Ids, kind: &str, three_d: bool) -> Vec<Property
                 vec![ids.prop("rotation", "Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle)]
             }
         }
-        "opacity" => vec![pct_slider(ids, "opacity", "Opacity", 100.0, 0.0)],
+        "opacity" => vec![ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui())],
         "transformAll" => {
             ["anchor", "position", "scale", "skew", "rotation", "opacity"].iter().flat_map(|k| text_anim_props(ids, k, three_d)).collect()
         }
@@ -321,12 +325,12 @@ pub fn text_anim_props(ids: &mut Ids, kind: &str, three_d: bool) -> Vec<Property
         "fillHue" => vec![ids.prop("fillHue", "Fill Hue", Value::Scalar(0.0)).with_ui(ParamUi::Angle)],
         "fillSaturation" => vec![pct_slider(ids, "fillSaturation", "Fill Saturation", 0.0, -100.0)],
         "fillBrightness" => vec![pct_slider(ids, "fillBrightness", "Fill Brightness", 0.0, -100.0)],
-        "fillOpacity" => vec![pct_slider(ids, "fillOpacity", "Fill Opacity", 100.0, 0.0)],
+        "fillOpacity" => vec![ids.prop("fillOpacity", "Fill Opacity", Value::Scalar(1.0)).with_ui(opacity_ui())],
         "strokeColor" => vec![ids.prop("strokeColor", "Stroke Color", Value::Color([1.0, 0.0, 0.0, 1.0])).with_ui(ParamUi::Color)],
         "strokeHue" => vec![ids.prop("strokeHue", "Stroke Hue", Value::Scalar(0.0)).with_ui(ParamUi::Angle)],
         "strokeSaturation" => vec![pct_slider(ids, "strokeSaturation", "Stroke Saturation", 0.0, -100.0)],
         "strokeBrightness" => vec![pct_slider(ids, "strokeBrightness", "Stroke Brightness", 0.0, -100.0)],
-        "strokeOpacity" => vec![pct_slider(ids, "strokeOpacity", "Stroke Opacity", 100.0, 0.0)],
+        "strokeOpacity" => vec![ids.prop("strokeOpacity", "Stroke Opacity", Value::Scalar(1.0)).with_ui(opacity_ui())],
         "strokeWidth" => vec![ids.prop("strokeWidth", "Stroke Width", Value::Scalar(0.0)).with_ui(ParamUi::Pixels)],
         "tracking" => {
             let tt = fixed(ids.prop("trackingType", "Tracking Type", Value::Enum(0)).with_ui(popup(&["Before & After", "Before", "After"])));
@@ -367,11 +371,11 @@ pub fn shape_transform(ids: &mut Ids) -> PropGroup {
     ids.group("transform", "Transform")
         .with(ids.prop("anchor", "Anchor Point", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point))
         .with(ids.prop("position", "Position", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point))
-        .with(ids.prop("scale", "Scale", Value::Vec2([100.0, 100.0])).with_ui(ParamUi::Percent))
+        .with(ids.prop("scale", "Scale", Value::Vec2([1.0, 1.0])).with_ui(ParamUi::Ratio))
         .with(ids.prop("skew", "Skew", Value::Scalar(0.0)).with_ui(slider(-85.0, 85.0, -85.0, 85.0, 1)))
         .with(ids.prop("skewAxis", "Skew Axis", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
         .with(ids.prop("rotation", "Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
-        .with(ids.prop("opacity", "Opacity", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
+        .with(ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui()))
 }
 
 fn indexed(mut g: PropGroup) -> PropGroup {
@@ -434,7 +438,7 @@ pub fn shape_fill(ids: &mut Ids, color: [f64; 4]) -> PropGroup {
         .with(ids.prop("composite", "Composite", Value::Enum(0)).with_ui(popup(&["Below Previous in Same Group", "Above Previous in Same Group"])))
         .with(ids.prop("rule", "Fill Rule", Value::Enum(0)).with_ui(popup(&["Non-Zero Winding", "Even-Odd"])))
         .with(ids.prop("color", "Color", Value::Color(color)).with_ui(ParamUi::Color))
-        .with(ids.prop("opacity", "Opacity", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
+        .with(ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui()))
 }
 
 pub fn shape_stroke(ids: &mut Ids, color: [f64; 4], width: f64) -> PropGroup {
@@ -442,7 +446,7 @@ pub fn shape_stroke(ids: &mut Ids, color: [f64; 4], width: f64) -> PropGroup {
         .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("composite", "Composite", Value::Enum(0)).with_ui(popup(&["Below Previous in Same Group", "Above Previous in Same Group"])))
         .with(ids.prop("color", "Color", Value::Color(color)).with_ui(ParamUi::Color))
-        .with(ids.prop("opacity", "Opacity", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
+        .with(ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui()))
         .with(ids.prop("width", "Stroke Width", Value::Scalar(width)).with_ui(ParamUi::Pixels))
         .with(ids.prop("cap", "Line Cap", Value::Enum(0)).with_ui(popup(&["Butt Cap", "Round Cap", "Projecting Cap"])))
         .with(ids.prop("join", "Line Join", Value::Enum(0)).with_ui(popup(&["Miter Join", "Round Join", "Bevel Join"])))
@@ -492,7 +496,7 @@ pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f
         .with(ids.prop("highlightLength", "Highlight Length", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
         .with(ids.prop("highlightAngle", "Highlight Angle", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
         .with(ids.prop("colors", "Colors", Value::Gradient(g)).with_ui(ParamUi::Gradient))
-        .with(ids.prop("opacity", "Opacity", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
+        .with(ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui()))
 }
 
 /// Gradient Stroke: a stroke painted with a linear or radial gradient.
@@ -506,7 +510,7 @@ pub fn shape_gradient_stroke(ids: &mut Ids, radial: bool, start: [f64; 2], end: 
         .with(ids.prop("highlightLength", "Highlight Length", Value::Scalar(0.0)).with_ui(ParamUi::Percent))
         .with(ids.prop("highlightAngle", "Highlight Angle", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
         .with(ids.prop("colors", "Colors", Value::Gradient(g)).with_ui(ParamUi::Gradient))
-        .with(ids.prop("opacity", "Opacity", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
+        .with(ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui()))
         .with(ids.prop("width", "Stroke Width", Value::Scalar(width)).with_ui(ParamUi::Pixels))
         .with(ids.prop("cap", "Line Cap", Value::Enum(0)).with_ui(popup(&["Butt Cap", "Round Cap", "Projecting Cap"])))
         .with(ids.prop("join", "Line Join", Value::Enum(0)).with_ui(popup(&["Miter Join", "Round Join", "Bevel Join"])))
@@ -534,10 +538,10 @@ pub fn shape_repeater(ids: &mut Ids, copies: f64, offset_pos: [f64; 2]) -> PropG
         .group("transform", "Transform")
         .with(ids.prop("anchor", "Anchor Point", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point))
         .with(ids.prop("position", "Position", Value::Vec2(offset_pos)).with_ui(ParamUi::Point))
-        .with(ids.prop("scale", "Scale", Value::Vec2([100.0, 100.0])).with_ui(ParamUi::Percent))
+        .with(ids.prop("scale", "Scale", Value::Vec2([1.0, 1.0])).with_ui(ParamUi::Ratio))
         .with(ids.prop("rotation", "Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
-        .with(ids.prop("startOpacity", "Start Opacity", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
-        .with(ids.prop("endOpacity", "End Opacity", Value::Scalar(100.0)).with_ui(ParamUi::Percent));
+        .with(ids.prop("startOpacity", "Start Opacity", Value::Scalar(1.0)).with_ui(ParamUi::Ratio))
+        .with(ids.prop("endOpacity", "End Opacity", Value::Scalar(1.0)).with_ui(ParamUi::Ratio));
     indexed(ids.group("repeater", "Repeater 1"))
         .with(ids.prop("copies", "Copies", Value::Scalar(copies)))
         .with(ids.prop("offset", "Offset", Value::Scalar(0.0)))

@@ -255,9 +255,9 @@ fn center_anchor(s: &mut Session, p: &Value) -> Result<Value> {
             let Some(tr) = l.transform_mut() else { continue };
             let get = |tr: &kition_motion_project::PropGroup, m: &str, d: [f64; 3]| tr.get(m).map(|p| p.value_at(lt).as_vec3()).unwrap_or(d);
             let anchor = get(tr, "anchor", [0.0; 3]);
-            let scale = get(tr, "scale", [100.0; 3]);
+            let scale = get(tr, "scale", [1.0; 3]);
             let rot = tr.get("rotation").map(|p| p.value_at(lt).as_f64()).unwrap_or(0.0).to_radians();
-            let (dx, dy) = ((c[0] - anchor[0]) * scale[0] / 100.0, (c[1] - anchor[1]) * scale[1] / 100.0);
+            let (dx, dy) = ((c[0] - anchor[0]) * scale[0], (c[1] - anchor[1]) * scale[1]);
             let (sn, cs) = rot.sin_cos();
             let shift = [dx * cs - dy * sn, dx * sn + dy * cs];
             if let Some(a) = tr.get_mut("anchor") {
@@ -421,7 +421,7 @@ fn mask_reset(s: &mut Session, p: &Value) -> Result<Value> {
         };
         reset(g, "path", KV::Path(ShapePath::rect([w / 2.0, h / 2.0], w, h)));
         reset(g, "feather", KV::Vec2([0.0, 0.0]));
-        reset(g, "opacity", KV::Scalar(100.0));
+        reset(g, "opacity", KV::Scalar(1.0));
         reset(g, "expansion", KV::Scalar(0.0));
         if let Some((mode, inv, _)) = mask_kind(g) {
             *mode = MaskMode::Add;
@@ -777,10 +777,10 @@ fn sequence(s: &mut Session, p: &Value) -> Result<Value> {
                     op.keys.clear();
                     if k > 0 {
                         op.keys.push(Keyframe::new(a, KV::Scalar(0.0)));
-                        op.keys.push(Keyframe::new(b, KV::Scalar(100.0)));
+                        op.keys.push(Keyframe::new(b, KV::Scalar(1.0)));
                     }
                     if transition == "crossDissolve" && !last {
-                        op.keys.push(Keyframe::new(oa, KV::Scalar(100.0)));
+                        op.keys.push(Keyframe::new(oa, KV::Scalar(1.0)));
                         op.keys.push(Keyframe::new(ob, KV::Scalar(0.0)));
                     }
                     op.keys.sort_by_key(|k| k.time);

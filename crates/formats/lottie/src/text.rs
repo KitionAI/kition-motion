@@ -349,7 +349,8 @@ pub(crate) fn import_text(im: &mut Im, ids: &mut Ids, t: &Json, tg: &mut PropGro
                 let (Some(j), Some(p)) = (props_j.get(*key), pg.get_mut(m)) else { continue };
                 let conv: Box<dyn Fn(&Json) -> Option<Value>> = match &p.value {
                     Value::Vec3(d) => {
-                        let z = d[2];
+                        // A ratio's default depth in Lottie's percent.
+                        let z = d[2] * p.ui.percent_factor();
                         Box::new(move |v| anim::to_vec3(v, z))
                     }
                     Value::Vec2(_) => Box::new(anim::to_vec2),

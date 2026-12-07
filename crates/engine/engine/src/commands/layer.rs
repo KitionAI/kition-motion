@@ -447,7 +447,7 @@ fn set_switch_value(l: &mut Layer, name: &str, v: bool) {
 /// Turning the 3D switch off discards Z values, Orientation and X/Y Rotation (as is usual).
 fn drop_3d_values(l: &mut Layer) {
     let Some(tr) = l.transform_mut() else { return };
-    for (m, keep) in [("position", 0.0), ("anchor", 0.0), ("scale", 100.0)] {
+    for (m, keep) in [("position", 0.0), ("anchor", 0.0), ("scale", 1.0)] {
         if let Some(pr) = tr.get_mut(m) {
             let flat = |v: &mut KV| {
                 if let KV::Vec3(a) = v {
@@ -1386,9 +1386,9 @@ pub(crate) fn transform_default(m: &str, (w, h): (f64, f64), (cw, ch): (f64, f64
         "positionX" => KV::Scalar(cw / 2.0),
         "positionY" => KV::Scalar(ch / 2.0),
         "positionZ" | "rotation" | "rotationX" | "rotationY" => KV::Scalar(0.0),
-        "scale" => KV::Vec3([100.0; 3]),
+        "scale" => KV::Vec3([1.0; 3]),
         "orientation" => KV::Vec3([0.0; 3]),
-        "opacity" => KV::Scalar(100.0),
+        "opacity" => KV::Scalar(1.0),
         _ => return None,
     })
 }
@@ -1431,13 +1431,13 @@ fn transform_op(s: &mut Session, p: &Value) -> Result<Value> {
                         _ => (cw / w, ch / h),
                     };
                     let z = |m: &str, d: f64| tr.get(m).map(|p| p.value_at(lt).as_vec3()[2]).unwrap_or(d);
-                    let (sz, az) = (z("scale", 100.0), z("anchor", 0.0));
-                    set(tr, "scale", KV::Vec3([sx * 100.0, sy * 100.0, sz]));
+                    let (sz, az) = (z("scale", 1.0), z("anchor", 0.0));
+                    set(tr, "scale", KV::Vec3([sx, sy, sz]));
                     update_position(tr, lt, |p| [cw / 2.0, ch / 2.0, p[2]]);
                     set(tr, "anchor", KV::Vec3([w / 2.0, h / 2.0, az]));
                 }
                 "flipH" | "flipV" => {
-                    let cur = tr.get("scale").map(|p| p.value_at(lt).as_vec3()).unwrap_or([100.0; 3]);
+                    let cur = tr.get("scale").map(|p| p.value_at(lt).as_vec3()).unwrap_or([1.0; 3]);
                     let v = if op == "flipH" { [-cur[0], cur[1], cur[2]] } else { [cur[0], -cur[1], cur[2]] };
                     set(tr, "scale", KV::Vec3(v));
                 }

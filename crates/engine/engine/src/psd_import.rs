@@ -235,12 +235,12 @@ fn smart_object_layer(proj: &mut Project, cx: &mut Ctx, comp: &Comp, index: usiz
         // The baked pixels cover the placed bounds: centred there, scaled back to 1×.
         let c = [bounds[0] + w as f64 / k / 2.0, bounds[1] + h as f64 / k / 2.0];
         set_vec2(&mut l, "transform/position", c);
-        set_vec2(&mut l, "transform/scale", [100.0 / k, 100.0 / k]);
+        set_vec2(&mut l, "transform/scale", [1.0 / k, 1.0 / k]);
         return Some(l);
     }
     let (c, sx, sy, rot) = so.placement(w as f64, h as f64);
     set_vec2(&mut l, "transform/position", c);
-    set_vec2(&mut l, "transform/scale", [sx * 100.0, sy * 100.0]);
+    set_vec2(&mut l, "transform/scale", [sx, sy]);
     if rot.abs() > 1e-9 {
         set_scalar(&mut l, "transform/rotation", rot);
     }
@@ -283,7 +283,7 @@ fn build_layer(proj: &mut Project, cx: &mut Ctx, comp: &Comp, n: &Node) -> Optio
     layer.blend_mode = blend_mode(pl.blend_key());
     layer.switches.video = !pl.hidden;
     layer.preserve_transparency = pl.clipping;
-    set_scalar(&mut layer, "transform/opacity", pl.opacity as f64 / 255.0 * 100.0);
+    set_scalar(&mut layer, "transform/opacity", pl.opacity as f64 / 255.0);
     // Vector mask → a mask in layer space.
     let origin = layer_origin(&pl, cx.retain, &layer);
     if let Some(vm) = pl.vector_mask.as_ref().filter(|v| !v.disabled)

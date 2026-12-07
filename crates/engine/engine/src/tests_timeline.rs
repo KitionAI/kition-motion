@@ -418,7 +418,7 @@ fn layer_comp_and_key_times_stay_frame_aligned() {
     let c = s.active_comp().unwrap();
     assert_eq!(c.frame_rate.frame_at(c.duration), 300);
     assert!(aligned(c.frame_rate, c.duration));
-    let l = s.execute("layer.newSolid", json!({"color": "#fff"})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#FFFFFF"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.timing", json!({"layers": [l], "inPoint": {"seconds": 1.01}, "outPoint": {"seconds": 3.3333}, "delta": {"seconds": 0.02}}))
         .unwrap();
     let ly = s.active_comp().unwrap().layers[0].clone();

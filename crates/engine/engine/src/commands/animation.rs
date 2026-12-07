@@ -299,8 +299,9 @@ fn modified(pr: &Property, group: &str, default_anchor: [f64; 2], comp_center: [
     match (group, pr.match_id.as_str()) {
         ("transform", "anchor") => !near(&v.as_vec2(), &default_anchor),
         ("transform", "position") => !near(&v.as_vec2(), &comp_center) || v.as_vec3()[2].abs() > 1e-6,
-        ("transform", "scale") => !near(&v.as_vec3(), &[100.0; 3]),
-        ("transform", "opacity") => (v.as_f64() - 100.0).abs() > 1e-6,
+        // Scale and Opacity are ratios: 1e-8 is 1e-6 %.
+        ("transform", "scale") => v.as_vec3().iter().any(|x| (x - 1.0).abs() >= 1e-8),
+        ("transform", "opacity") => (v.as_f64() - 1.0).abs() > 1e-8,
         ("transform", "orientation") => !near(&v.as_vec3(), &[0.0; 3]),
         ("transform", _) => v.as_f64().abs() > 1e-6,
         _ => false,

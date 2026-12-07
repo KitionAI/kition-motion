@@ -1821,7 +1821,7 @@
      }
     }
    ],
-   "description": "percent: a number, or one per dimension"
+   "description": "a fraction 0 to 1 of the segment: a number, or one per dimension"
   },
   "inSpeed": {
    "oneOf": [
@@ -1849,7 +1849,7 @@
      }
     }
    ],
-   "description": "percent: a number, or one per dimension"
+   "description": "a fraction 0 to 1 of the segment: a number, or one per dimension"
   },
   "outSpeed": {
    "oneOf": [
@@ -2759,7 +2759,7 @@
    "type": "string"
   },
   "fillOpacity": {
-   "description": "percent, 0 to 100",
+   "description": "a ratio, 0 to 1",
    "type": "number"
   },
   "fillType": {
@@ -2833,7 +2833,7 @@
    "type": "string"
   },
   "strokeOpacity": {
-   "description": "percent, 0 to 100",
+   "description": "a ratio, 0 to 1",
    "type": "number"
   },
   "strokeType": {
@@ -5660,7 +5660,7 @@
    "type": "string"
   },
   "fillOpacity": {
-   "description": "percent, 0 to 100",
+   "description": "a ratio, 0 to 1",
    "type": "number"
   },
   "fillType": {
@@ -5732,7 +5732,7 @@
    "type": "string"
   },
   "strokeOpacity": {
-   "description": "percent, 0 to 100",
+   "description": "a ratio, 0 to 1",
    "type": "number"
   },
   "strokeType": {
@@ -5790,7 +5790,7 @@
    "type": "string"
   },
   "fillOpacity": {
-   "description": "percent, 0 to 100",
+   "description": "a ratio, 0 to 1",
    "type": "number"
   },
   "fillType": {
@@ -5858,7 +5858,7 @@
    "type": "string"
   },
   "strokeOpacity": {
-   "description": "percent, 0 to 100",
+   "description": "a ratio, 0 to 1",
    "type": "number"
   },
   "strokeType": {
@@ -6014,7 +6014,7 @@
    "type": "string"
   },
   "strokeOpacity": {
-   "description": "percent, 0 to 100",
+   "description": "a ratio, 0 to 1",
    "type": "number"
   },
   "strokeType": {
@@ -6501,6 +6501,28 @@
      "properties": {
       "color": {
        "type": "object",
+       "properties": {
+        "rgb": {
+         "type": "string",
+         "description": "On the 8-bit grid: #RRGGBB."
+        },
+        "rgbFloat": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "description": "Any other colour: [r, g, b], 1 is nominal white, a channel may be above 1 or below 0."
+        },
+        "gray": {
+         "type": "number",
+         "description": "A grey level, 0 (black) to 1 (white)."
+        },
+        "preset": {
+         "type": "string",
+         "description": "A named colour (red, white)."
+        }
+       },
+       "additionalProperties": false,
        "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
       },
       "width": {

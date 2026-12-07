@@ -725,7 +725,7 @@ fn consolidate_duplicate_footage() {
 fn run_script_steps() {
     let mut s = comp();
     let path = tmp("script.jsonl");
-    std::fs::write(&path, "// make two solids\n{\"command\":\"layer.newSolid\",\"params\":{\"color\":\"#ff0000\"}}\n{\"method\":\"engine.execute\",\"params\":{\"id\":\"layer.newNull\",\"params\":{}}}\n").unwrap();
+    std::fs::write(&path, "// make two solids\n{\"command\":\"layer.newSolid\",\"params\":{\"color\":{\"rgb\":\"#FF0000\"}}}\n{\"method\":\"engine.execute\",\"params\":{\"id\":\"layer.newNull\",\"params\":{}}}\n").unwrap();
     let r = s.execute("file.runScript", json!({"path": path})).unwrap();
     assert_eq!(r["steps"], 2);
     assert_eq!(s.active_comp().unwrap().layers.len(), 2);

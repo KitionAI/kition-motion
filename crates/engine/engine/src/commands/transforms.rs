@@ -170,8 +170,8 @@ fn encode(s: &Session, cmd: &str, clips: Vec<Clip>, format: OutputFormat) -> Res
             && size != (width, height)
             && let Some(scale) = layer.props.prop_mut("transform/scale")
         {
-            let percent = 100. * (width as f64 / size.0 as f64).min(height as f64 / size.1 as f64);
-            scale.value = PropertyValue::Vec3([percent, percent, 100.]);
+            let ratio = (width as f64 / size.0 as f64).min(height as f64 / size.1 as f64);
+            scale.value = PropertyValue::Vec3([ratio, ratio, 1.]);
         }
         comp.layers.push(layer);
     }

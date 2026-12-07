@@ -474,7 +474,7 @@ fn vertex_add_delete_convert_on_shape_paths_and_masks_undo() {
     assert_eq!(shape_path(&s, lid, path).vertices.len(), 5);
     // Free transform of the whole shape path (scale 200% about the bbox centre).
     s.execute("mask.selectVertices", json!({"vertices": []})).unwrap();
-    s.execute("path.freeTransform", json!({"layer": lid, "mask": path, "scale": 200})).unwrap();
+    s.execute("path.freeTransform", json!({"layer": lid, "mask": path, "scale": 2})).unwrap();
     assert_eq!(shape_path(&s, lid, path).vertices[0], [-50.0, -50.0]);
     // Masks work through the same commands.
     let sol = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();

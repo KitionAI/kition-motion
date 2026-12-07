@@ -21,7 +21,7 @@ fn shape(paint: serde_json::Value) -> (Session, impl Fn(&Session, [u32; 2]) -> [
 
 #[test]
 fn a_shape_fill_takes_its_gradient_colours() {
-    let (s, pixel) = shape(json!({"fillGradient": ["#ff0000", "#0000ff"]}));
+    let (s, pixel) = shape(json!({"fillGradient": [{"rgb": "#FF0000"}, {"rgb": "#0000FF"}]}));
     let (left, right) = (pixel(&s, [2, 100]), pixel(&s, [397, 100]));
     assert!(left[0] > 200 && left[2] < 50, "left {left:?}");
     assert!(right[2] > 200 && right[0] < 50, "right {right:?}");
@@ -29,7 +29,7 @@ fn a_shape_fill_takes_its_gradient_colours() {
 
 #[test]
 fn a_shape_fill_gradient_runs_at_its_angle() {
-    let (s, pixel) = shape(json!({"fillGradient": ["#ff0000", "#0000ff"], "fillAngle": 90}));
+    let (s, pixel) = shape(json!({"fillGradient": [{"rgb": "#FF0000"}, {"rgb": "#0000FF"}], "fillAngle": 90}));
     let (top, bottom) = (pixel(&s, [200, 2]), pixel(&s, [200, 197]));
     assert!(top[0] > 200 && top[2] < 50, "top {top:?}");
     assert!(bottom[2] > 200 && bottom[0] < 50, "bottom {bottom:?}");
@@ -42,6 +42,6 @@ fn a_shape_fill_gradient_runs_at_its_angle() {
 fn a_bad_gradient_is_refused_and_names_the_forms() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Gradient", "width": 40, "height": 20, "duration": {"seconds": 1}})).unwrap();
-    let e = s.execute("layer.newShape", json!({"kind": "rect", "fillGradient": ["#ffffff"]})).unwrap_err().to_string();
+    let e = s.execute("layer.newShape", json!({"kind": "rect", "fillGradient": [{"rgb": "#FFFFFF"}]})).unwrap_err().to_string();
     assert!(e.contains("fillGradient") && e.contains("two or more colours"), "{e}");
 }

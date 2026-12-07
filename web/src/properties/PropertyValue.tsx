@@ -4,7 +4,7 @@ import { Button, Checkbox, GradientSlider, IconButton, Select, TextInput, toast,
 import { FilesUnavailable, keepChosenFile } from '../assets'
 import { engineAssets, hostAssetStore } from '../hostAssets'
 import type { MotionLayer } from '../motion'
-import { editableNumbers, type TreeNode } from '../timeline/tree'
+import { editableNumbers, storedNumber, type TreeNode } from '../timeline/tree'
 import { ValueField } from '../ValueField'
 import { GradientEditor } from './GradientEditor'
 import { ColorSwatch, hexOf } from './ColorSwatch'
@@ -44,9 +44,11 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
     const decimals = meta?.decimals ?? 2
     const parts = Array.isArray(node.value) ? (node.value as number[]) : null
     const linkable = !!parts && LINKABLE.has(node.match ?? '')
-    const valueAt = (index: number, next: number): unknown => {
+    const valueAt = (index: number, shown: number): unknown => {
       // A time is edited in seconds and set as `{seconds}` (the engine keeps ticks).
-      if (node.kind === 'time') return { seconds: next }
+      if (node.kind === 'time') return { seconds: shown }
+      // A ratio is edited in percent.
+      const next = storedNumber(node, shown)
       if (!parts) return next
       const old = parts[index] ?? 0
       if (linkable && linked && old !== 0) return parts.map((part, at) => (at === index ? next : (part * next) / old))
@@ -96,7 +98,7 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
               default={typeof meta.fallback === 'number' ? meta.fallback : undefined}
               label={name}
               disabled={readOnly}
-              onChange={(next, phase) => set(next, phase === 'end' ? undefined : `slider-${node.path}`)}
+              onChange={(next, phase) => set(storedNumber(node, next), phase === 'end' ? undefined : `slider-${node.path}`)}
               testId={`${testId}-slider`}
             />
           </span>

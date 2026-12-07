@@ -167,10 +167,10 @@ impl<'a> EvalCtx<'a> {
             return Mat4::translate(Vec3::from(pos)) * crate::three_d::camera::rig_rotation(self, layer);
         }
         let anchor = self.v3(layer, tr, "anchor", [0.0; 3]);
-        let mut scale = self.v3(layer, tr, "scale", [100.0; 3]);
+        let mut scale = self.v3(layer, tr, "scale", [1.0; 3]);
         scale[0] *= par;
         if !three {
-            scale[2] = 100.0;
+            scale[2] = 1.0;
             let a = Vec3::from([anchor[0], anchor[1], 0.0]);
             let p = Vec3::from([pos[0], pos[1], 0.0]);
             let rz = rz + crate::three_d::camera::auto_orient_2d(self, layer);
@@ -187,7 +187,7 @@ impl<'a> EvalCtx<'a> {
             * Mat4::rotate_z(rz)
             * Mat4::rotate_y(ry)
             * Mat4::rotate_x(rx)
-            * Mat4::scale(Vec3::from(scale) / 100.0)
+            * Mat4::scale(Vec3::from(scale))
             * Mat4::translate(-Vec3::from(anchor))
     }
 
@@ -209,7 +209,7 @@ impl<'a> EvalCtx<'a> {
     }
 
     pub fn opacity(&self, layer: &Layer) -> f64 {
-        layer.transform().map(|tr| self.f(layer, tr, "opacity", 100.0)).unwrap_or(100.0) / 100.0
+        layer.transform().map(|tr| self.f(layer, tr, "opacity", 1.0)).unwrap_or(1.0)
     }
 
     /// The comp's active camera at this time: (view-projection to comp pixels, eye, zoom).

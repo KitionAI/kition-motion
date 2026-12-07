@@ -813,14 +813,16 @@ Property.prototype.property = function () { return null; };
       if (!(v instanceof Array) || v.length < 3) throw __err("value must be an array of 3 or 4 numbers");
       return __kdmColor(v, "value");
     }
+    // A ratio (Opacity, Scale) is in percent in scripts; the engine takes a fraction.
+    var k = info.ratio ? 100 : 1;
     if (info.dims > 1) {
       if (!(v instanceof Array)) throw __err("value must be an array of " + info.dims + " numbers");
       var o = [];
-      for (var d = 0; d < info.dims; d++) o.push(d < v.length ? __num(v[d]) : (d === 2 ? 0 : __num(v[v.length - 1])));
+      for (var d = 0; d < info.dims; d++) o.push((d < v.length ? __num(v[d]) : (d === 2 ? 0 : __num(v[v.length - 1]))) / k);
       return o;
     }
     if (v instanceof Array) throw __err("value must be a number, not an array");
-    return __num(v);
+    return __num(v) / k;
   };
   P.__fromEngine = function (v, info) {
     if (info.valueType === "TEXT_DOCUMENT") return TextDocument.__from(v);
@@ -899,7 +901,9 @@ Property.prototype.property = function () { return null; };
   P.setTemporalEaseAtKey = function (i, inEase, outEase) {
     if (outEase === undefined) outEase = inEase;
     if (!(inEase instanceof Array) || !(outEase instanceof Array)) throw __err("setTemporalEaseAtKey: eases must be arrays of KeyframeEase");
-    function sp(a) { return a.map(function (e) { return __num(e.speed, "speed"); }); }
+    // A ratio's speed is in percent per second in scripts.
+    var k = this.__info().ratio ? 100 : 1;
+    function sp(a) { return a.map(function (e) { return __num(e.speed, "speed") / k; }); }
     function inf(a) {
       return a.map(function (e) {
         var x = __num(e.influence, "influence");

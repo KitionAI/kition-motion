@@ -75,6 +75,9 @@ fn is_spatial(p: &Property) -> bool {
 /// Export a property as a Lottie animatable property (`{a, k}` plus `x` for expressions).
 /// `label` names the property in warnings.
 pub(crate) fn export_prop(ex: &mut Ex, p: &Property, conv: &dyn Fn(&Value) -> Json, label: &str) -> Json {
+    // Lottie gives a ratio (Opacity, Scale) in percent, as expressions do.
+    let conv = |v: &Value| conv(&p.ui.script_value(v));
+    let conv: &dyn Fn(&Value) -> Json = &conv;
     let mut out = if p.keys.is_empty() { json!({"a": 0, "k": conv(&p.value)}) } else { json!({"a": 1, "k": export_keys(ex, p, conv)}) };
     if let Some(e) = p.expr.as_ref().filter(|e| e.enabled && !e.text.trim().is_empty()) {
         if ex.include_expressions {
@@ -185,6 +188,10 @@ fn vec3_of(j: Option<&Json>) -> [f64; 3] {
 /// value (as found in `k` or a key's `s`, possibly wrapped in a one-element array) into a value of
 /// the property's type.
 pub(crate) fn import_prop(im: &Im, j: &Json, p: &mut Property, conv: &dyn Fn(&Json) -> Option<Value>) {
+    // Lottie gives a ratio (Opacity, Scale) in percent; the property keeps a fraction.
+    let ui = p.ui.clone();
+    let conv = |j: &Json| conv(j).map(|v| ui.value_from_script(v));
+    let conv: &dyn Fn(&Json) -> Option<Value> = &conv;
     if !j.is_object() {
         if let Some(v) = conv(j) {
             p.value = v;

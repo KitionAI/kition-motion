@@ -154,7 +154,7 @@ pub fn apply(ctx: &EvalCtx, layer: &Layer, buf: &mut Buf, blur: MaskBlur) -> boo
         let Some(mut cov) = coverage(ctx, layer, g, buf, blur) else { continue };
         let mode = if first && matches!(mode, MaskMode::Intersect | MaskMode::Darken) { MaskMode::Add } else { mode };
         first = false;
-        let op = (ctx.f(layer, g, "opacity", 100.0) / 100.0) as f32;
+        let op = ctx.f(layer, g, "opacity", 1.0) as f32;
         cov.data.par_iter_mut().for_each(|c| {
             if inverted {
                 *c = 1.0 - *c;

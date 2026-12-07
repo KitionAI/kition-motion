@@ -323,13 +323,14 @@ impl Mat4 {
         Mat4::rotate_z(o.z) * Mat4::rotate_y(o.y) * Mat4::rotate_x(o.x)
     }
     /// The 3D layer transform: layer space → parent space.
-    pub fn layer_3d(anchor: Vec3, position: Vec3, scale_pct: Vec3, orientation: Vec3, rotation: Vec3) -> Mat4 {
+    /// `scale` is a ratio per axis (1 = 100 %).
+    pub fn layer_3d(anchor: Vec3, position: Vec3, scale: Vec3, orientation: Vec3, rotation: Vec3) -> Mat4 {
         Mat4::translate(position)
             * Mat4::orientation(orientation)
             * Mat4::rotate_z(rotation.z)
             * Mat4::rotate_y(rotation.y)
             * Mat4::rotate_x(rotation.x)
-            * Mat4::scale(scale_pct / 100.0)
+            * Mat4::scale(scale)
             * Mat4::translate(-anchor)
     }
     /// Embed a 2D affine transform (z untouched).
@@ -481,8 +482,7 @@ mod tests {
 
     #[test]
     fn mat4_inverse_roundtrip() {
-        let m =
-            Mat4::layer_3d(vec3(1.0, 2.0, 3.0), vec3(100.0, 50.0, -20.0), vec3(150.0, 80.0, 100.0), vec3(10.0, 20.0, 30.0), vec3(5.0, -40.0, 12.0));
+        let m = Mat4::layer_3d(vec3(1.0, 2.0, 3.0), vec3(100.0, 50.0, -20.0), vec3(1.5, 0.8, 1.0), vec3(10.0, 20.0, 30.0), vec3(5.0, -40.0, 12.0));
         let i = m.inverse().unwrap();
         let p = vec3(3.0, -4.0, 5.0);
         assert!((i.apply(m.apply(p)) - p).length() < 1e-9);

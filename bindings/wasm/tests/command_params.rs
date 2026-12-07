@@ -23,7 +23,7 @@ fn grouped_effect_params_camera_light_and_paths() {
     let applied = run(
         &mut doc,
         "effect.apply",
-        json!({ "layers": [solid], "effect": "4-Color Gradient", "params": { "positionsColors/color1": "#ff0000", "positionsColors/point1": [100, 100] } }),
+        json!({ "layers": [solid], "effect": "4-Color Gradient", "params": { "positionsColors/color1": {"rgb": "#FF0000"}, "positionsColors/point1": [100, 100] } }),
     );
     let prefix = applied["paths"][0].as_str().unwrap().to_owned();
     assert_eq!(value(&mut doc, &solid, &format!("{prefix}/positionsColors/point1")), json!([100.0, 100.0]));

@@ -224,10 +224,10 @@ fn set_first_vertex(s: &mut Session, p: &Value) -> Result<Value> {
 fn free_transform(s: &mut Session, p: &Value) -> Result<Value> {
     let scale = match p.get("scale") {
         Some(Value::Number(n)) => {
-            let k = n.as_f64().unwrap_or(100.0) / 100.0;
+            let k = n.as_f64().unwrap_or(1.0);
             [k, k]
         }
-        Some(Value::Array(a)) if a.len() >= 2 => [a[0].as_f64().unwrap_or(100.0) / 100.0, a[1].as_f64().unwrap_or(100.0) / 100.0],
+        Some(Value::Array(a)) if a.len() >= 2 => [a[0].as_f64().unwrap_or(1.0), a[1].as_f64().unwrap_or(1.0)],
         _ => [1.0, 1.0],
     };
     let rot = f_p(p, "rotation").unwrap_or(0.0).to_radians();
@@ -241,7 +241,7 @@ fn free_transform(s: &mut Session, p: &Value) -> Result<Value> {
         .and_then(Value::as_array)
         .map(|a| [a.first().and_then(Value::as_f64).unwrap_or(0.0), a.get(1).and_then(Value::as_f64).unwrap_or(0.0)]);
     if scale == [1.0, 1.0] && rot == 0.0 && off == [0.0, 0.0] {
-        return Err(bad("path.freeTransform", "pass scale (% or [x%, y%]), rotation (deg) and/or offset [dx, dy]; anchor? [x, y]"));
+        return Err(bad("path.freeTransform", "pass scale (a ratio, 1 = 100 %, or [x, y]), rotation (deg) and/or offset [dx, dy]; anchor? [x, y]"));
     }
     let (cid, targets) = masks_for(s, p)?;
     let selected: Vec<VertexRef> = s.state.selected_vertices.clone();
@@ -442,8 +442,8 @@ fn ungroup_shapes(s: &mut Session, p: &Value) -> Result<Value> {
             let animated = tr.is_some_and(|t| t.any_animated());
             let v2 = |m: &str, d: [f64; 2]| get(m).map(|p| p.value.as_vec2()).unwrap_or(d);
             let f = |m: &str, d: f64| get(m).map(|p| p.value.as_f64()).unwrap_or(d);
-            let (a, pos, sc) = (v2("anchor", [0.0; 2]), v2("position", [0.0; 2]), v2("scale", [100.0; 2]));
-            if animated || sc != [100.0, 100.0] || f("rotation", 0.0) != 0.0 || f("skew", 0.0) != 0.0 || f("opacity", 100.0) != 100.0 {
+            let (a, pos, sc) = (v2("anchor", [0.0; 2]), v2("position", [0.0; 2]), v2("scale", [1.0; 2]));
+            if animated || sc != [1.0, 1.0] || f("rotation", 0.0) != 0.0 || f("skew", 0.0) != 0.0 || f("opacity", 1.0) != 1.0 {
                 return Err(bad(
                     "path.ungroupShapes",
                     format!("`{}` has a scale, rotation, skew, opacity or animated transform: reset it before ungrouping", g.name),
@@ -505,7 +505,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Free Transform Points",
             ["Layer", "Mask and Shape Path"],
             None,
-            "{layer?, mask?, scale?: % | [x%, y%], rotation?: deg, offset?: [dx, dy], anchor?: [x, y]}",
+            "{layer?, mask?, scale?: ratio | [x, y] (1 = 100 %), rotation?: deg, offset?: [dx, dy], anchor?: [x, y]}",
             has_layers,
             free_transform
         ),

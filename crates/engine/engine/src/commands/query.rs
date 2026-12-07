@@ -179,7 +179,10 @@ pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_motion_
                         if let Some(options) = popup_options(&p.ui, l) {
                             o["options"] = json!(options);
                         }
-                        if let ParamUi::Slider { min, max, slider_min, slider_max, decimals } = p.ui {
+                        if p.ui.is_ratio() {
+                            o["percent"] = json!(true);
+                        }
+                        if let ParamUi::Slider { min, max, slider_min, slider_max, decimals } | ParamUi::RatioSlider { min, max, slider_min, slider_max, decimals } = p.ui {
                             o["range"] = json!({"min": min, "max": max, "sliderMin": slider_min, "sliderMax": slider_max, "decimals": decimals});
                         }
                         if let kition_motion_project::Value::Text(doc) = p.value_at(l.layer_time(t)) {

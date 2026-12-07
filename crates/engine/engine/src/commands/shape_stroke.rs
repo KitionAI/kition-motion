@@ -289,7 +289,7 @@ fn fill_stroke(s: &mut Session, p: &Value) -> Result<Value> {
     if shapes.is_empty() {
         return Err(bad(c, "select a shape layer"));
     }
-    let rgba = |k: &str| color_p(p, k, c).map(|o| o.map(|c| [c[0] as f64, c[1] as f64, c[2] as f64, 1.0]));
+    let rgba = |k: &str| color_p(p, k, c).map(|o| o.map(|c| kition_motion_color::kdm::stored64([c[0], c[1], c[2], 1.0])));
     let (fill, stroke) = (rgba("fill")?, rgba("stroke")?);
     let width = f_p(p, "strokeWidth").filter(|w| w.is_finite()).map(|w| w.max(0.0));
     if fill.is_some() || stroke.is_some() || width.is_some() {

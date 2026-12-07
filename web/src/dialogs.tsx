@@ -21,7 +21,7 @@ export type MotionDialog =
   | { kind: 'time'; time: number; fps: number; duration: number }
   | { kind: 'rename'; layer: number; name: string }
   | { kind: 'interpolation'; spatial: boolean }
-  | { kind: 'velocity'; values: VelocityValues; units: string }
+  | { kind: 'velocity'; values: VelocityValues; units: string; /** The speeds are a ratio's, shown in percent per second. */ ratio?: boolean }
   | { kind: 'stretch'; layers: number[]; /** The stretch in percent, as the dialog shows it. */ stretch: number; span: number; fps: number }
   | { kind: 'savePreset'; name: string; folder: string; onSave: (name: string, folder: string) => void }
   | { kind: 'sequence'; fps: number }
@@ -31,7 +31,7 @@ export type MotionDialog =
   | { kind: 'wiggler'; spatial: boolean }
   | { kind: 'smoother' }
   | { kind: 'collect'; folder: string; onCollect: (folder: string) => void }
-  | { kind: 'keyValue'; layer: number; path: string; name: string; time: number; value: unknown; fps: number; duration: number; /** The parts typed (a 2D layer's Position shows x and y; its z is kept). */ shown?: number }
+  | { kind: 'keyValue'; layer: number; path: string; name: string; time: number; value: unknown; fps: number; duration: number; /** The value is a ratio (Opacity, Scale), typed in percent. */ percent?: boolean; /** The parts typed (a 2D layer's Position shows x and y; its z is kept). */ shown?: number }
 
 /** The first selected keyframe's speed (units per second) and influence (%) on each side, for Keyframe Velocity. */
 export type VelocityValues = { inSpeed: number; inInfluence: number; outSpeed: number; outInfluence: number }
@@ -367,7 +367,8 @@ function VelocityDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { ki
         if (!valid) return
         // The dialog shows influence in percent; the command takes a fraction of the segment.
         const fraction = (value: number | null) => (value === null ? value : value / 100)
-        void run('keyframe.velocity', { ...numbers, inInfluence: fraction(numbers.inInfluence), outInfluence: fraction(numbers.outInfluence), ...(continuous ? { continuous: true } : {}) })
+        const speed = (value: number | null) => (value === null || !dialog.ratio ? value : value / 100)
+        void run('keyframe.velocity', { ...numbers, inSpeed: speed(numbers.inSpeed), outSpeed: speed(numbers.outSpeed), inInfluence: fraction(numbers.inInfluence), outInfluence: fraction(numbers.outInfluence), ...(continuous ? { continuous: true } : {}) })
         onDone()
       }}
       onClose={onDone}
@@ -685,7 +686,10 @@ function InterpretDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { k
  */
 function KeyValueDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { kind: 'keyValue' }>; onDone: () => void }) {
   const { run, t } = useKitEditor()
-  const numbers = typeof dialog.value === 'number' ? [dialog.value] : Array.isArray(dialog.value) && dialog.value.every((part) => typeof part === 'number') ? (dialog.value as number[]) : null
+  const k = dialog.percent ? 100 : 1
+  const stored = typeof dialog.value === 'number' ? [dialog.value] : Array.isArray(dialog.value) && dialog.value.every((part) => typeof part === 'number') ? (dialog.value as number[]) : null
+  // A ratio shows and is typed in percent.
+  const numbers = stored?.map((part) => part * k) ?? null
   // The parts not shown (a 2D layer's z) go back as they were.
   const kept = numbers && dialog.shown != null && dialog.shown > 0 ? numbers.slice(dialog.shown) : []
   const [parts, setParts] = useState(() => (numbers ?? []).slice(0, numbers && dialog.shown != null && dialog.shown > 0 ? dialog.shown : undefined).map((part) => String(Math.round(part * 1000) / 1000)))
@@ -701,7 +705,8 @@ function KeyValueDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { ki
       testId="motion-key-dialog"
       onSubmit={() => {
         if (!valid || seconds === null) return
-        const value = numbers == null ? undefined : typeof dialog.value === 'number' ? values[0] : [...values, ...kept]
+        const typed = values.map((value) => (value === null ? value : value / k))
+        const value = numbers == null ? undefined : typeof dialog.value === 'number' ? typed[0] : [...typed, ...kept.map((part) => part / k)]
         void run('keyframe.set', { layer: dialog.layer, path: dialog.path, time: ticks(dialog.time), timeBase: 'comp', ...(Math.abs(seconds - dialog.time) > 1e-6 ? { newTime: ticks(seconds) } : {}), ...(value !== undefined ? { value } : {}) })
         onDone()
       }}

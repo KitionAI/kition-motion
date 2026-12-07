@@ -81,7 +81,7 @@ fn set_first_vertex_and_free_transform() {
     assert_eq!(mask_path(&s, l, m).vertices[0], [100.0, 100.0]);
     // Free Transform the whole mask: scale 50 % about its centre, then move.
     s.state.selected_vertices.clear();
-    s.execute("path.freeTransform", json!({"layer": l, "scale": 50, "offset": [10, 0]})).unwrap();
+    s.execute("path.freeTransform", json!({"layer": l, "scale": 0.5, "offset": [10, 0]})).unwrap();
     let p = mask_path(&s, l, m);
     assert_eq!(p.vertices[0], [160.0, 125.0]);
     assert_eq!(p.vertices[2], [260.0, 175.0]);

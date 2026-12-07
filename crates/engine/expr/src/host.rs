@@ -380,7 +380,7 @@ impl<'a> Resolver<'a> {
                 let (l, p) = self.prop(*comp, *layer, path)?;
                 let dims = prop_dims(l, p);
                 let times = p.keys.iter().map(|k| Resp::Num(l.comp_time(k.time).seconds())).collect();
-                let values = p.keys.iter().map(|k| value_resp(&k.value, dims)).collect();
+                let values = p.keys.iter().map(|k| value_resp(&p.ui.script_value(&k.value), dims)).collect();
                 let index = path.rsplit('/').next().and_then(|last| {
                     let parent = path.rsplit_once('/').map(|(g, _)| g);
                     let g = match parent {
@@ -405,7 +405,8 @@ impl<'a> Resolver<'a> {
                 let (l, p) = self.prop(*comp, *layer, path)?;
                 let t = f64::from_bits(*t);
                 let v = if *pre { p.value_at(l.layer_time(Tick::from_seconds_f64(t))) } else { self.ctx_at(*comp, t)?.value(l, p) };
-                value_resp(&v, prop_dims(l, p))
+                // Expressions read a ratio (Opacity, Scale) in percent.
+                value_resp(&p.ui.script_value(&v), prop_dims(l, p))
             }
             Req::Doc { comp, layer, path, t, pre } => {
                 let (l, p) = self.prop(*comp, *layer, path)?;

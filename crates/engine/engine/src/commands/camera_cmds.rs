@@ -482,7 +482,8 @@ fn create_from_solve(s: &mut Session, p: &Value) -> Result<Value> {
                     let mut l = build::layer(proj, &cur, &name, LayerSource::Null, (comp.width, comp.height), None);
                     place(&mut l, center, ori, &src);
                     if let Some(pr) = l.props.prop_mut("transform/scale") {
-                        pr.value = KV::Vec3([size, size, size]);
+                        // A null is 100 px square: `size` px is a scale of size / 100.
+                        pr.value = KV::Vec3([size / 100.0; 3]);
                     }
                     created.push(insert_above(proj, cid, lid, l)?);
                 }

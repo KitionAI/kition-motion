@@ -252,7 +252,7 @@ pub fn char_transforms(ctx: &EvalCtx, layer: &Layer, text: &PropGroup, lay: &Tex
         let c3 = |v: Vec<f64>, d: f64| [v.first().copied().unwrap_or(d), v.get(1).copied().unwrap_or(d), v.get(2).copied().unwrap_or(d)];
         let pos = get("position").map(|v| c3(v, 0.0));
         let anchor = get("anchor").map(|v| c3(v, 0.0));
-        let scale = get("scale").map(|v| c3(v, 100.0));
+        let scale = get("scale").map(|v| c3(v, 1.0));
         let rot = get1("rotation");
         let rx = get1("rotationX");
         let ry = get1("rotationY");
@@ -300,7 +300,7 @@ pub fn char_transforms(ctx: &EvalCtx, layer: &Layer, text: &PropGroup, lay: &Tex
                     c.anchor[d] += a[d] * k3[d];
                 }
                 if let Some(s) = scale {
-                    c.scale[d] *= 1.0 + (s[d] / 100.0 - 1.0) * k3[d];
+                    c.scale[d] *= 1.0 + (s[d] - 1.0) * k3[d];
                 }
             }
             if let Some(r) = rot {
@@ -319,7 +319,7 @@ pub fn char_transforms(ctx: &EvalCtx, layer: &Layer, text: &PropGroup, lay: &Tex
                 c.skew_axis = a;
             }
             if let Some(o) = op {
-                c.opacity *= 1.0 + (o / 100.0 - 1.0) * k;
+                c.opacity *= 1.0 + (o - 1.0) * k;
             }
             if let Some(f) = fill {
                 c.fill = Some(f);
@@ -338,10 +338,10 @@ pub fn char_transforms(ctx: &EvalCtx, layer: &Layer, text: &PropGroup, lay: &Tex
                 }
             }
             if let Some(o) = fill_op {
-                c.fill_opacity *= 1.0 + (o / 100.0 - 1.0) * k;
+                c.fill_opacity *= 1.0 + (o - 1.0) * k;
             }
             if let Some(o) = stroke_op {
-                c.stroke_opacity *= 1.0 + (o / 100.0 - 1.0) * k;
+                c.stroke_opacity *= 1.0 + (o - 1.0) * k;
             }
             if let Some(w) = sw {
                 c.stroke_width += w * k;

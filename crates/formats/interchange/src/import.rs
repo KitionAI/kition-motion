@@ -547,22 +547,27 @@ impl Importer<'_> {
                 set_prop(dp, p, |v| v2(v), &lc, &to_layer);
             }
         }
-        // Scale: uniform, or Scale (height) + Scale Width.
+        // Scale: uniform, or Scale (height) + Scale Width; the interchange gives percent, the
+        // layer keeps a ratio.
         if let (Some(s), Some(dp)) = (m.param("scale"), tr.get_mut("scale")) {
             let uniform = m.param("uniform_scale").and_then(|p| p.value.as_bool()).unwrap_or(true);
             let sw = m.param("scale_width").filter(|_| !uniform);
             match sw {
-                None => set_prop(dp, s, |v| v.as_f64().map(|x| Value::Vec3([x * fit, x * fit, 100.0])), &lc, &to_layer),
+                None => set_prop(dp, s, |v| v.as_f64().map(|x| Value::Vec3([x * fit / 100.0, x * fit / 100.0, 1.0])), &lc, &to_layer),
                 Some(w) => {
                     let mut times: Vec<kition_film_time::Tick> = s.keyframes.iter().chain(&w.keyframes).map(|k| k.time).collect();
                     times.sort();
                     times.dedup();
                     if times.is_empty() {
-                        dp.value = Value::Vec3([w.f64_at(kition_film_time::Tick::ZERO) * fit, s.f64_at(kition_film_time::Tick::ZERO) * fit, 100.0]);
+                        dp.value = Value::Vec3([
+                            w.f64_at(kition_film_time::Tick::ZERO) * fit / 100.0,
+                            s.f64_at(kition_film_time::Tick::ZERO) * fit / 100.0,
+                            1.0,
+                        ]);
                     } else {
                         dp.keys = times
                             .iter()
-                            .map(|t| Keyframe::new(to_layer(&lc, *t), Value::Vec3([w.f64_at(*t) * fit, s.f64_at(*t) * fit, 100.0])))
+                            .map(|t| Keyframe::new(to_layer(&lc, *t), Value::Vec3([w.f64_at(*t) * fit / 100.0, s.f64_at(*t) * fit / 100.0, 1.0])))
                             .collect();
                         dp.value = dp.keys[0].value.clone();
                     }
@@ -593,7 +598,8 @@ impl Importer<'_> {
                 }
             }
             if let (Some(p), Some(dp)) = (o.param("opacity"), l.transform_mut().and_then(|t| t.get_mut("opacity"))) {
-                set_prop(dp, p, |v| v.as_f64().map(Value::Scalar), &lc, &to_layer);
+                // The interchange gives opacity in percent; the layer keeps a ratio.
+                set_prop(dp, p, |v| v.as_f64().map(|x| Value::Scalar(x / 100.0)), &lc, &to_layer);
             }
         }
         if !fades.is_empty() {

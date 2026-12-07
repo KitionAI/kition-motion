@@ -62,16 +62,16 @@ fn mat_path(path: &BezPath, m: &Mat3) -> BezPath {
 fn group_matrix(ctx: &EvalCtx, layer: &Layer, tr: &PropGroup) -> (Mat3, f32) {
     let anchor = ctx.v2(layer, tr, "anchor", [0.0; 2]);
     let pos = ctx.v2(layer, tr, "position", [0.0; 2]);
-    let scale = ctx.v2(layer, tr, "scale", [100.0; 2]);
+    let scale = ctx.v2(layer, tr, "scale", [1.0; 2]);
     let rot = ctx.f(layer, tr, "rotation", 0.0);
     let skew = ctx.f(layer, tr, "skew", 0.0);
     let skew_axis = ctx.f(layer, tr, "skewAxis", 0.0);
     let m = Mat3::translate(vec2(pos[0], pos[1]))
         * Mat3::rotate_deg(rot)
         * Mat3::skew_deg(-skew, skew_axis)
-        * Mat3::scale(vec2(scale[0] / 100.0, scale[1] / 100.0))
+        * Mat3::scale(vec2(scale[0], scale[1]))
         * Mat3::translate(vec2(-anchor[0], -anchor[1]));
-    (m, (ctx.f(layer, tr, "opacity", 100.0) / 100.0) as f32)
+    (m, ctx.f(layer, tr, "opacity", 1.0) as f32)
 }
 
 /// Shape item (a Path, Rectangle… inside nested Shape groups) → layer space: the product of the
@@ -178,7 +178,7 @@ fn used_slots(live: &[usize], draws: &[Draw]) -> Vec<usize> {
 fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<BezPath>) -> (Vec<Draw>, Vec<usize>) {
     let mut draws: Vec<Draw> = Vec::new();
     let mut live: Vec<usize> = Vec::new();
-    let opacity = |g: &PropGroup| (ctx.f(layer, g, "opacity", 100.0) / 100.0) as f32;
+    let opacity = |g: &PropGroup| ctx.f(layer, g, "opacity", 1.0) as f32;
     for node in &contents.children {
         let Node::Group(g) = node else { continue };
         if !g.enabled {
@@ -340,15 +340,15 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
                 let Some(tr) = g.sub("transform") else { continue };
                 let anchor = ctx.v2(layer, tr, "anchor", [0.0; 2]);
                 let pos = ctx.v2(layer, tr, "position", [100.0, 0.0]);
-                let scale = ctx.v2(layer, tr, "scale", [100.0; 2]);
+                let scale = ctx.v2(layer, tr, "scale", [1.0; 2]);
                 let rot = ctx.f(layer, tr, "rotation", 0.0);
-                let so = (ctx.f(layer, tr, "startOpacity", 100.0) / 100.0) as f32;
-                let eo = (ctx.f(layer, tr, "endOpacity", 100.0) / 100.0) as f32;
+                let so = ctx.f(layer, tr, "startOpacity", 1.0) as f32;
+                let eo = ctx.f(layer, tr, "endOpacity", 1.0) as f32;
                 let step = |k: f64| {
                     Mat3::translate(vec2(pos[0] * k, pos[1] * k))
                         * Mat3::translate(vec2(anchor[0], anchor[1]))
                         * Mat3::rotate_deg(rot * k)
-                        * Mat3::scale(vec2((scale[0] / 100.0).powf(k), (scale[1] / 100.0).powf(k)))
+                        * Mat3::scale(vec2(scale[0].powf(k), scale[1].powf(k)))
                         * Mat3::translate(vec2(-anchor[0], -anchor[1]))
                 };
                 let base_draws = std::mem::take(&mut draws);

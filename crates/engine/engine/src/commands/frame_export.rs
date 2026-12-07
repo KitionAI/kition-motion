@@ -63,13 +63,13 @@ fn isolate(s: &Session, cid: ItemId, t: Tick, scale: f64) -> Result<(Image, Vec<
             l.switches.solo = l.id == id;
             if l.id == id {
                 let lt = l.layer_time(t);
-                let opacity = l.props.prop("transform/opacity").map(|o| o.value_at(lt).as_f64() / 100.0).unwrap_or(1.0);
+                let opacity = l.props.prop("transform/opacity").map(|o| o.value_at(lt).as_f64()).unwrap_or(1.0);
                 info = Some((l.name.clone(), l.blend_mode, opacity.clamp(0.0, 1.0)));
                 l.blend_mode = BlendMode::Normal;
                 if let Some(o) = l.props.prop_mut("transform/opacity") {
                     o.keys.clear();
                     o.expr = None;
-                    o.value = kition_motion_keyframe::Value::Scalar(100.0);
+                    o.value = kition_motion_keyframe::Value::Scalar(1.0);
                 }
             }
         }

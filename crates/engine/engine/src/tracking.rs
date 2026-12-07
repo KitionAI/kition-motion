@@ -536,7 +536,7 @@ pub fn apply(p: &mut Project, cid: ItemId, src: LayerId, tracker: Uid, dims: Dim
     let ttr = target.transform().ok_or("the target has no transform")?;
     let c0 = ctx0.at(t_first);
     let rot0 = c0.f(&target, ttr, "rotation", 0.0);
-    let scale0 = c0.v3(&target, ttr, "scale", [100.0; 3]);
+    let scale0 = c0.v3(&target, ttr, "scale", [1.0; 3]);
     let mut prev_ang = 0.0;
     // Stabilize: the feature stays where it was on the first tracked frame.
     let stab_pos = {

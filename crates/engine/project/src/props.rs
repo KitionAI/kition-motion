@@ -20,7 +20,22 @@ pub enum ParamUi {
         slider_max: f64,
         decimals: u8,
     },
+    /// A number shown with a percent sign, stored as the percent itself (100 = 100 %). Being
+    /// replaced by [`ParamUi::Ratio`] property by property (vocabulary: ratios are 0 to 1).
     Percent,
+    /// A ratio (1 = 100 %, Scale): stored, taken and answered as a fraction; shown, typed and read
+    /// and written by expressions and scripts in percent ([`ParamUi::percent_factor`]).
+    Ratio,
+    /// A ratio with a valid range and a (narrower) slider range, all as fractions (Opacity 0 to 1):
+    /// stored, taken and answered as a fraction; shown in percent with `decimals` decimals, and read
+    /// and written by expressions and scripts in percent.
+    RatioSlider {
+        min: f64,
+        max: f64,
+        slider_min: f64,
+        slider_max: f64,
+        decimals: u8,
+    },
     /// Angle in degrees, shown as `revolutions x +degrees`.
     Angle,
     Pixels,
@@ -145,14 +160,43 @@ impl ParamUi {
         current.coerce_json(j)
     }
 
-    /// `x` kept in a slider's valid range (Opacity 0 to 100). Other kinds leave it as it is, and so
+    /// `x` kept in a slider's valid range (Opacity 0 to 1). Other kinds leave it as it is, and so
     /// does a range that is not one (its minimum above its maximum, or either bound NaN, as a
     /// malformed project or effect definition can carry): `f64::clamp` would panic on those.
     pub fn keep_in_range(&self, x: f64) -> f64 {
         match *self {
-            ParamUi::Slider { min, max, .. } if min <= max => x.clamp(min, max),
+            ParamUi::Slider { min, max, .. } | ParamUi::RatioSlider { min, max, .. } if min <= max => x.clamp(min, max),
             _ => x,
         }
+    }
+
+    /// A ratio shown in percent: [`ParamUi::Ratio`] and [`ParamUi::RatioSlider`].
+    pub fn is_ratio(&self) -> bool {
+        matches!(self, ParamUi::Ratio | ParamUi::RatioSlider { .. })
+    }
+
+    /// How many units expressions, scripts and the editor's fields see for one stored unit: 100 for
+    /// a ratio shown in percent, else 1.
+    pub fn percent_factor(&self) -> f64 {
+        if self.is_ratio() { 100.0 } else { 1.0 }
+    }
+
+    /// A value as expressions and scripts see it: a ratio's components in percent.
+    pub fn script_value(&self, v: &Value) -> Value {
+        let k = self.percent_factor();
+        if k == 1.0 || !matches!(v, Value::Scalar(_) | Value::Vec2(_) | Value::Vec3(_)) {
+            return v.clone();
+        }
+        v.with_components(&v.components().iter().map(|x| x * k).collect::<Vec<_>>())
+    }
+
+    /// A value an expression or a script gives ([`ParamUi::script_value`]'s inverse).
+    pub fn value_from_script(&self, v: Value) -> Value {
+        let k = self.percent_factor();
+        if k == 1.0 || !matches!(v, Value::Scalar(_) | Value::Vec2(_) | Value::Vec3(_)) {
+            return v;
+        }
+        v.with_components(&v.components().iter().map(|x| x / k).collect::<Vec<_>>())
     }
 }
 

@@ -136,7 +136,7 @@ fn everything_file() -> Vec<u8> {
     run(
         &mut doc,
         "layer.newShape",
-        json!({ "kind": "star", "fillGradient": ["#ff0000", "#0000ff"], "stroke": {"rgb": "#ffffff"}, "strokeWidth": 4 }),
+        json!({ "kind": "star", "fillGradient": [{"rgb": "#FF0000"}, {"rgb": "#0000FF"}], "stroke": {"rgb": "#ffffff"}, "strokeWidth": 4 }),
     );
     run(&mut doc, "layer.newShape", json!({ "kind": "rounded", "fill": {"rgb": "#00ff00"} }));
     let null_layer = layer_of(&run(&mut doc, "layer.newNull", json!({})));

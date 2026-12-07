@@ -46,7 +46,7 @@
       "animators": [
         {
           "name": "Bounce Scale",
-          "properties": { "scale": [0, 0, 100], "opacity": 0 },
+          "properties": { "scale": [0, 0, 1], "opacity": 0 },
           "selectors": [
             {
               "kind": "range",
@@ -57,7 +57,7 @@
         },
         {
           "name": "Bounce Overshoot",
-          "properties": { "scale": [130, 130, 100] },
+          "properties": { "scale": [1.3, 1.3, 1] },
           "selectors": [
             {
               "kind": "range",
@@ -75,10 +75,10 @@
       "animators": [
         {
           "name": "Tracking In",
-          "properties": { "tracking": 0, "opacity": 100 },
+          "properties": { "tracking": 0, "opacity": 1 },
           "keys": {
             "tracking": [[0, 400], [1.6, 0]],
-            "opacity": [[0, 0], [0.8, 100]]
+            "opacity": [[0, 0], [0.8, 1]]
           },
           "ease": true,
           "selectors": []
@@ -114,7 +114,7 @@
       "animators": [
         {
           "name": "Blur In",
-          "properties": { "blur": [40, 40], "opacity": 0, "scale": [140, 140, 100] },
+          "properties": { "blur": [40, 40], "opacity": 0, "scale": [1.4, 1.4, 1] },
           "selectors": [
             {
               "kind": "range",

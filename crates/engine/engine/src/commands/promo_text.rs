@@ -283,12 +283,12 @@ fn letterpress(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Value>
         // Characters scale about their visual centre, not their baseline.
         grouping(l, 0, [0.0, -35.0]);
         let sel = expression_selector(&mut ids, based, expr.clone());
-        let sc = scale * 100.0;
+        let sc = scale;
         let g = animator(
             &mut ids,
             "Letterpress",
             three,
-            &[("scale", &[sc, sc, 100.0]), ("blur", &[blur * 2.0, blur * 2.0]), ("opacity", &[0.0])],
+            &[("scale", &[sc, sc, 1.0]), ("blur", &[blur * 2.0, blur * 2.0]), ("opacity", &[0.0])],
             Some(sel),
         );
         let uid = push_animator(l, g)?;
@@ -343,7 +343,7 @@ fn lead_word_zoom(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Val
     let (k0, k1, k2) = (x.key_t(0.0), x.key_t(t1), x.key_t(t2));
     let (cid, lid) = (x.cid, x.lid);
     let mb = pe::motion_blur_p(p);
-    let s0 = scale * 100.0;
+    let s0 = scale;
     let s1 = s0 * (1.0 + push);
     let uids = s.edit(label, None, |proj, _| {
         let mut next = proj.next_id;
@@ -358,10 +358,10 @@ fn lead_word_zoom(s: &mut Session, p: &Value, x: Ctx, label: &str) -> Result<Val
             pe::set_keys(pr, &keys, &[Curve::LINEAR, curve]);
         }
         let sel = expression_selector(&mut ids, based, lead_expr.clone());
-        let mut zoom = animator(&mut ids, "Lead Word", three, &[("scale", &[s0, s0, 100.0])], Some(sel));
+        let mut zoom = animator(&mut ids, "Lead Word", three, &[("scale", &[s0, s0, 1.0])], Some(sel));
         if let Some(pr) = anim_prop(&mut zoom, "scale") {
-            let v = |d: f64| pr.value.with_components(&[d, d, 100.0]);
-            let keys = [(k0, v(s0)), (k1, v(s1)), (k2, v(100.0))];
+            let v = |d: f64| pr.value.with_components(&[d, d, 1.0]);
+            let keys = [(k0, v(s0)), (k1, v(s1)), (k2, v(1.0))];
             pe::set_keys(pr, &keys, &[Curve::LINEAR, curve]);
         }
         let sel = expression_selector(&mut ids, based, follow_expr.clone());

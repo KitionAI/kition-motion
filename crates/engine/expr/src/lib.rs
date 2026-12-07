@@ -103,7 +103,8 @@ impl Drop for FrameGuard {
 /// `value`. Other properties' expressions are evaluated through `host`.
 pub fn evaluate(host: &dyn ExprHost, ctx: &EvalCtx, layer: &Layer, prop: &Property, value: &Value, text: &str) -> Result<Value, String> {
     let out = evaluate_out(host, ctx, layer, prop, value, text, [1.0, 1.0], [100.0; 3])?;
-    runtime::to_value(&out, value)
+    // Expressions give a ratio (Opacity, Scale) in percent.
+    runtime::to_value(&out, &prop.ui.script_value(value)).map(|v| prop.ui.value_from_script(v))
 }
 
 /// Run an expression and return the raw script result. `text_sel` / `selector` are the text
@@ -127,7 +128,7 @@ fn evaluate_out(
     let comp = ctx.comp_id.0;
     let path = layer.props.path_of(prop.uid).unwrap_or_else(|| format!("@{}", prop.uid));
     let resolver = Resolver { ctx, own: Own { comp, layer, prop, path: path.clone() } };
-    let current = value_resp(value, prop_dims(layer, prop));
+    let current = value_resp(&prop.ui.script_value(value), prop_dims(layer, prop));
     let begin = Begin {
         time: ctx.time.seconds(),
         value: &current,

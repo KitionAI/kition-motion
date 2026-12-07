@@ -12,7 +12,7 @@ import { Section } from './Section'
 import { ticks } from '../ticks'
 
 /** One property every selected layer has: its name and each layer's numbers (parts shown). */
-type Common = { path: string; name: string; values: Array<{ layer: number; parts: number[]; whole: number[] | number; /** Whether the layer's property has keyframes. */ animated: boolean }>; decimals: number; unit?: string; min?: number; max?: number }
+type Common = { path: string; name: string; values: Array<{ layer: number; parts: number[]; whole: number[] | number; /** Whether the layer's property has keyframes. */ animated: boolean }>; decimals: number; unit?: string; min?: number; max?: number; /** The parts are a ratio's, shown in percent. */ percent?: boolean }
 
 /** The Transform properties several layers are edited by together, in the panel's order. */
 const ORDER = ['anchor', 'position', 'scale', 'orientation', 'rotationX', 'rotationY', 'rotation', 'opacity']
@@ -66,7 +66,7 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
         // Its Transform group as the parent: the units and decimals the single-layer panel shows.
         const meta = propMeta(first, groups[0].transform, undefined)
         // With every selected layer 3D, Rotation (beside X and Y Rotation) reads Z Rotation, as for one layer.
-        rows.push({ path: first.path, name: nodeName(first, undefined, null, allThreeD, phrase, t), values: values.map((value) => ({ ...value, parts: value.parts.slice(0, count) })), decimals: meta?.decimals ?? 2, unit: meta?.unit ?? UNITS[match], min: meta?.min, max: meta?.max })
+        rows.push({ path: first.path, name: nodeName(first, undefined, null, allThreeD, phrase, t), values: values.map((value) => ({ ...value, parts: value.parts.slice(0, count) })), decimals: meta?.decimals ?? 2, unit: meta?.unit ?? UNITS[match], min: meta?.min, max: meta?.max, percent: first.percent })
       }
       setCommon((before) => (JSON.stringify(before) === JSON.stringify(rows) ? before : rows))
     })
@@ -95,8 +95,11 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
     pending.current = { sets, merge }
     void flush()
   }
-  /** A layer's value with part `index` set to `next` (a single number stays one). */
-  const withPart = (value: Common['values'][number], index: number, next: number) => (Array.isArray(value.whole) ? value.whole.map((part, at) => (at === index ? next : part)) : next)
+  /** A layer's value with part `index` set to `shown` (as the field shows it: a ratio in percent; a single number stays one). */
+  const withPart = (row: Common, value: Common['values'][number], index: number, shown: number) => {
+    const next = row.percent ? shown / 100 : shown
+    return Array.isArray(value.whole) ? value.whole.map((part, at) => (at === index ? next : part)) : next
+  }
   // A scrub's starting values, kept for its gesture.
   const starts = useRef<{ gesture: string; values: Common['values'] } | null>(null)
 
@@ -176,7 +179,7 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
                         onCommit={(next) => {
                           edits += 1
                           send(
-                            row.values.map((value) => ({ layer: value.layer, path: row.path, value: withPart(value, index, next) })),
+                            row.values.map((value) => ({ layer: value.layer, path: row.path, value: withPart(row, value, index, next) })),
                             `multi-${Date.now()}-${edits}`,
                           )
                         }}
@@ -185,7 +188,7 @@ export function MultiLayers({ info, layers, readOnly }: { info: MotionInfo; laye
                           const from = starts.current.values
                           const delta = next - (from[0]?.parts[index] ?? 0)
                           send(
-                            from.map((value) => ({ layer: value.layer, path: row.path, value: withPart(value, index, (value.parts[index] ?? 0) + delta) })),
+                            from.map((value) => ({ layer: value.layer, path: row.path, value: withPart(row, value, index, (value.parts[index] ?? 0) + delta) })),
                             gesture,
                           )
                           if (final) starts.current = null

@@ -102,9 +102,16 @@ export function propMeta(node: TreeNode, parent: TreeNode | undefined, effect: E
     const source = node.kind === 'enum' ? layerSourceMeta(id, params) : null
     if (source) return source
     const meta = inEffect(effect.id, id, effectMeta(params.find((param) => param.id === id)))
-    return meta ?? treeMeta(node, parent)
+    return inPercent(node, meta ?? treeMeta(node, parent))
   }
-  return treeMeta(node, parent)
+  return inPercent(node, treeMeta(node, parent))
+}
+
+/** A ratio's meta in percent, as its field shows it (its range and slider are fractions in the tree). */
+function inPercent(node: TreeNode, meta: PropMeta | null): PropMeta | null {
+  if (!node.percent) return meta
+  const k = (value: number | undefined) => (value === undefined ? undefined : value * 100)
+  return { ...meta, min: k(meta?.min), max: k(meta?.max), slider: meta?.slider ? [meta.slider[0] * 100, meta.slider[1] * 100] : undefined, unit: '%', fallback: typeof meta?.fallback === 'number' ? meta.fallback * 100 : meta?.fallback }
 }
 
 /** What the engine's tree declares about a property outside an effect's list. */

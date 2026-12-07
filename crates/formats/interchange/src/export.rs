@@ -588,9 +588,10 @@ impl Exporter<'_> {
                 let a = v.as_vec3();
                 (a[0] - a[1]).abs() < 1e-9
             });
-            m.params.insert("scale".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[1])));
+            // The interchange takes scale and opacity in percent.
+            m.params.insert("scale".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[1] * 100.0)));
             if !uniform {
-                m.params.insert("scale_width".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[0])));
+                m.params.insert("scale_width".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[0] * 100.0)));
                 m.params.insert("uniform_scale".into(), fp::Param::new(fp::ParamValue::Bool(false)));
             }
         }
@@ -601,7 +602,7 @@ impl Exporter<'_> {
         if let Some(p) = tr.get("opacity")
             && let Some(mut o) = effect_or_new(ti, "opacity")
         {
-            o.params.insert("opacity".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_f64())));
+            o.params.insert("opacity".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_f64() * 100.0)));
             if l.blend_mode != kition_motion_color::BlendMode::Normal
                 && let Some(i) = fp::effect::BLEND_MODES.iter().position(|m| m.eq_ignore_ascii_case(l.blend_mode.label()))
             {

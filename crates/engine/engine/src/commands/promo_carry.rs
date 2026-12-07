@@ -347,18 +347,18 @@ fn placement(ctx: &EvalCtx, l: &Layer, cmd: &str) -> Result<Placement> {
     if tr3(ctx, l, "rotation", [0.0; 3])[0].abs() > 0.01 {
         return Err(bad(cmd, format!("{} must not be rotated", l.name)));
     }
-    let sc = tr3(ctx, l, "scale", [100.0; 3]);
+    let sc = tr3(ctx, l, "scale", [1.0; 3]);
     Ok(Placement {
         anchor: tr3(ctx, l, "anchor", [0.0; 3]),
         position: tr3(ctx, l, "position", [0.0; 3]),
-        scale: [sc[0] / 100.0, sc[1] / 100.0, sc[2] / 100.0],
+        scale: sc,
         local: local_rect(ctx, l),
-        opacity: tr3(ctx, l, "opacity", [100.0; 3])[0],
+        opacity: tr3(ctx, l, "opacity", [1.0; 3])[0],
     })
 }
 
 /// Where a layer goes so its content covers container `r` (`[x0, y0, x1, y1]`, comp px): its
-/// scale (fractions), position, and the container in layer space (centre, size, corner radii).
+/// scale (ratios), position, and the container in layer space (centre, size, corner radii).
 fn cover(pl: &Placement, home: [f64; 4], r: [f64; 4], radius: f64) -> ([f64; 3], [f64; 3], [f64; 2], [f64; 2], [f64; 2]) {
     let (hw, hh) = ((home[2] - home[0]).max(1e-6), (home[3] - home[1]).max(1e-6));
     let (rw, rh) = ((r[2] - r[0]).max(0.0), (r[3] - r[1]).max(0.0));
@@ -368,7 +368,7 @@ fn cover(pl: &Placement, home: [f64; 4], r: [f64; 4], radius: f64) -> ([f64; 3],
     let lc = [(pl.local[0] + pl.local[2]) / 2.0, (pl.local[1] + pl.local[3]) / 2.0];
     let rc = [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0];
     let position = [rc[0] - sx * (lc[0] - pl.anchor[0]), rc[1] - sy * (lc[1] - pl.anchor[1]), pl.position[2]];
-    let scale = [sx * 100.0, sy * 100.0, pl.scale[2] * 100.0];
+    let scale = [sx, sy, pl.scale[2]];
     (scale, position, lc, [rw / sx.abs(), rh / sy.abs()], [radius / sx.abs(), radius / sy.abs()])
 }
 
@@ -540,14 +540,14 @@ fn zoom_through(s: &mut Session, p: &Value) -> Result<Value> {
         let (sx, sy) = (sx0 * g, sy0 * g);
         let lt = fl.layer_time(t);
         out_pos.push((lt, KV::Vec3([at[0] - sx * (q[0] - pf.anchor[0]), at[1] - sy * (q[1] - pf.anchor[1]), pf.position[2]])));
-        out_scale.push((lt, KV::Vec3([sx * 100.0, sy * 100.0, pf.scale[2] * 100.0])));
+        out_scale.push((lt, KV::Vec3([sx, sy, pf.scale[2]])));
     }
     // The incoming layer: from `overshoot` × its scale (about the frame centre) settling to 1.
     let ln_over = overshoot.ln();
     let place_in = |k: f64| {
         (
             KV::Vec3([centre[0] + k * (pt.position[0] - centre[0]), centre[1] + k * (pt.position[1] - centre[1]), pt.position[2]]),
-            KV::Vec3([pt.scale[0] * k * 100.0, pt.scale[1] * k * 100.0, pt.scale[2] * 100.0]),
+            KV::Vec3([pt.scale[0] * k, pt.scale[1] * k, pt.scale[2]]),
         )
     };
     let (mut in_pos, mut in_scale) = (vec![], vec![]);

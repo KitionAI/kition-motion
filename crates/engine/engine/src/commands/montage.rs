@@ -1454,8 +1454,9 @@ fn keys(layer: &mut Layer, path: &str, keys: Vec<(f64, Kv)>) {
     }
 }
 
+/// A uniform Scale given in percent (stored as a ratio).
 fn scale(v: f64) -> Kv {
-    Kv::Vec3([v, v, 100.])
+    Kv::Vec3([v / 100., v / 100., 1.])
 }
 
 struct Builder<'a> {
@@ -1476,9 +1477,9 @@ impl Builder<'_> {
 
     /// Fades a layer in over `fade_in` and out over `fade_out` of `[0, span]` (layer time).
     fn fade(layer: &mut Layer, span: f64, fade_in: f64, fade_out: f64) {
-        let mut k = vec![(0., Kv::Scalar(0.)), (fade_in.min(span * 0.4), Kv::Scalar(100.))];
+        let mut k = vec![(0., Kv::Scalar(0.)), (fade_in.min(span * 0.4), Kv::Scalar(1.))];
         if fade_out > 0. {
-            k.push(((span - fade_out).max(span * 0.6), Kv::Scalar(100.)));
+            k.push(((span - fade_out).max(span * 0.6), Kv::Scalar(1.)));
             k.push((span, Kv::Scalar(0.)));
         }
         keys(layer, "transform/opacity", k);
@@ -1811,7 +1812,7 @@ fn montage(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
             set(&mut shade, "transform/position", Kv::Vec3([cw * 0.5, ch * 0.5, 0.]));
-            keys(&mut shade, "transform/opacity", vec![(0., Kv::Scalar(30.)), ((title_end - 0.2).max(0.1), Kv::Scalar(30.)), (title_end, Kv::Scalar(0.))]);
+            keys(&mut shade, "transform/opacity", vec![(0., Kv::Scalar(0.3)), ((title_end - 0.2).max(0.1), Kv::Scalar(0.3)), (title_end, Kv::Scalar(0.))]);
             let (id, _) = b.copy("Title", &title, 0.42, cw.min(ch) * 0.15, [cw * 0.84, ch * 0.3], 0., title_end)?;
             if let Some(layer) = b.layers.last_mut() {
                 keys(layer, "transform/scale", vec![(0., scale(116.)), (0.35, scale(100.)), (title_end, scale(104.))]);

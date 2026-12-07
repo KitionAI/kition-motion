@@ -353,11 +353,17 @@ fn node_json(c: &Comp, l: &Layer, uid: u64) -> R {
                 o["min"] = json!(min);
                 o["max"] = json!(max);
             }
+            // Scripts see a ratio (stored 0 to 1) in percent.
+            o["ratio"] = json!(p.ui.is_ratio());
+            if let ParamUi::RatioSlider { min, max, .. } = p.ui {
+                o["min"] = json!(min * 100.0);
+                o["max"] = json!(max * 100.0);
+            }
             if let ParamUi::Popup { options } | ParamUi::HiddenPopup { options } = &p.ui {
                 o["options"] = json!(options);
             }
             o["ui"] = json!(match &p.ui {
-                ParamUi::Percent => "%",
+                ParamUi::Percent | ParamUi::Ratio | ParamUi::RatioSlider { .. } => "%",
                 ParamUi::Angle => "degrees",
                 ParamUi::Pixels | ParamUi::Point | ParamUi::Point3 => "pixels",
                 _ => "",
@@ -488,7 +494,8 @@ fn value(s: &Session, a: &J) -> R {
         ctx.expr = s.expr.as_deref();
         ctx.value(l, p)
     };
-    Ok(js_value(c, &v))
+    // Scripts read a ratio (Opacity, Scale) in percent.
+    Ok(js_value(c, &p.ui.script_value(&v)))
 }
 
 fn interp(i: Interp) -> &'static str {
@@ -516,7 +523,7 @@ fn keys(s: &Session, a: &J) -> R {
                 let e = kition_motion_keyframe::side_ease(&p.keys, i, d, p.spatial, out)
                     .or_else(|| stored.get(d).or(stored.first()).copied())
                     .unwrap_or_default();
-                json!({"speed": e.speed, "influence": e.influence * 100.0})
+                json!({"speed": e.speed * p.ui.percent_factor(), "influence": e.influence * 100.0})
             })
             .collect();
         J::Array(v)
@@ -532,7 +539,7 @@ fn keys(s: &Session, a: &J) -> R {
             json!({
                 "time": l.comp_time(k.time).seconds(),
                 "layerTime": k.time.seconds(),
-                "value": js_value(c, &k.value),
+                "value": js_value(c, &p.ui.script_value(&k.value)),
                 "inInterp": interp(k.in_interp), "outInterp": interp(k.out_interp),
                 "inEase": ease(i, false), "outEase": ease(i, true),
                 "continuous": k.continuous, "autoBezier": k.auto_bezier, "roving": k.roving,

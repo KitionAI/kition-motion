@@ -552,13 +552,17 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
                         None => out["unit"] = json!("layer"),
                     }
                 }
+                if p.ui.is_ratio() {
+                    out["unit"] = json!("ratio");
+                }
                 match &p.ui {
                     kition_motion_project::ParamUi::Popup { options } | kition_motion_project::ParamUi::HiddenPopup { options } => {
                         // Each option's value is the word a project stores and `prop.set` takes.
                         let words = p.ui.option_words().unwrap_or_default();
                         out["options"] = json!(options.iter().zip(words).map(|(label, value)| json!({"value": value, "label": label})).collect::<Vec<_>>());
                     }
-                    kition_motion_project::ParamUi::Slider { min, max, slider_min, slider_max, decimals } => {
+                    kition_motion_project::ParamUi::Slider { min, max, slider_min, slider_max, decimals }
+                    | kition_motion_project::ParamUi::RatioSlider { min, max, slider_min, slider_max, decimals } => {
                         out["min"] = json!(min);
                         out["max"] = json!(max);
                         out["sliderMin"] = json!(slider_min);

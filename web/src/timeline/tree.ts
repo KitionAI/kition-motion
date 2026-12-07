@@ -17,6 +17,8 @@ export type TreeNode = {
   enabled?: boolean
   /** A drop-down's options: what the property holds (`value`, an option's word, or a mask's number) and what it shows (`label`). */
   options?: Array<{ value: string | number; label: string }>
+  /** A ratio (1 = 100 %, Opacity, Scale): its value and range are fractions, shown and typed in percent. */
+  percent?: boolean
   /** A number's range, slider range and decimals, when the engine declares them. */
   range?: { min: number | null; max: number | null; sliderMin: number | null; sliderMax: number | null; decimals: number }
   /** A text property's character and paragraph settings at the asked time. */
@@ -129,13 +131,19 @@ export function propertyRows(root: TreeNode, layer: MotionLayer, twirl: Twirl, t
 
 /** The numbers of a property the timeline edits: a 2D layer shows x and y of a 3D value; a time (ticks) in seconds. */
 export function editableNumbers(node: TreeNode, layer: MotionLayer): number[] | null {
-  if (node.kind === 'scalar' && typeof node.value === 'number') return [node.value]
+  const k = node.percent ? 100 : 1
+  if (node.kind === 'scalar' && typeof node.value === 'number') return [node.value * k]
   if (node.kind === 'time' && typeof node.value === 'number') return [secondsOf(node.value)]
   if ((node.kind === 'vec2' || node.kind === 'vec3') && Array.isArray(node.value) && node.value.every((part) => typeof part === 'number')) {
-    const parts = node.value as number[]
+    const parts = (node.value as number[]).map((part) => part * k)
     return isThreeD(layer) ? parts : parts.slice(0, 2)
   }
   return null
+}
+
+/** A number as the property stores it, from the number its field shows ([`editableNumbers`]): a ratio's percent as a fraction. */
+export function storedNumber(node: TreeNode, shown: number): number {
+  return node.percent ? shown / 100 : shown
 }
 
 /** Each node's parent group in `root`, by path. */

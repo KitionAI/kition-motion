@@ -138,7 +138,7 @@ fn spotlight(s: &mut Session, p: &Value) -> Result<Value> {
         l.label = Label::Purple;
         // The light comes on at `start`: the layer begins there and dims in with the radius.
         l.in_point = start.max(l.in_point);
-        let ks = [(l.layer_time(start), KV::Scalar(0.0)), (l.layer_time(settle), KV::Scalar(dim * 100.0))];
+        let ks = [(l.layer_time(start), KV::Scalar(0.0)), (l.layer_time(settle), KV::Scalar(dim))];
         if let Some(pr) = l.props.prop_mut("transform/opacity") {
             pe::set_keys(pr, &ks, &[curve]);
         }

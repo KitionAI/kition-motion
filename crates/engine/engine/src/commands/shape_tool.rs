@@ -60,7 +60,7 @@ impl PaintKind {
 }
 
 /// The Fill or the Stroke of the Tools bar: its kind, colour (for Solid Color), blend mode and
-/// opacity (%); for a gradient, its stops (None: white to black) and direction (degrees, 0 runs
+/// opacity (a ratio 0 to 1); for a gradient, its stops (None: white to black) and direction (degrees, 0 runs
 /// left to right, 90 top to bottom).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -77,7 +77,7 @@ pub struct ToolPaint {
 
 impl Default for ToolPaint {
     fn default() -> Self {
-        ToolPaint { kind: PaintKind::Solid, color: [1.0, 1.0, 1.0], blend: BlendMode::Normal, opacity: 100.0, gradient: None, angle: 0.0 }
+        ToolPaint { kind: PaintKind::Solid, color: [1.0, 1.0, 1.0], blend: BlendMode::Normal, opacity: 1.0, gradient: None, angle: 0.0 }
     }
 }
 
@@ -106,7 +106,7 @@ impl Default for ShapeTool {
 
 /// `p`'s paint keys over `base`: `fill` / `stroke` (a colour, which makes a None paint Solid
 /// Color; `null` or `false` for None), `fillType` / `strokeType` (none|solid|linear|radial),
-/// `fillBlend` / `strokeBlend` (a blend mode), `fillOpacity` / `strokeOpacity` (%),
+/// `fillBlend` / `strokeBlend` (a blend mode), `fillOpacity` / `strokeOpacity` (0 to 1),
 /// `fillGradient` / `strokeGradient` (the stops: a list of colours spread evenly, or `{colors,
 /// opacities}`; a Solid or None paint becomes Linear Gradient), `fillAngle` / `strokeAngle`
 /// (degrees) and `strokeWidth` (0 draws no stroke).
@@ -149,7 +149,7 @@ pub(crate) fn paint_p(p: &Value, base: &ShapeTool, cmd: &str) -> Result<ShapeToo
             paint.angle = v.as_f64().filter(|v| v.is_finite()).ok_or_else(|| bad(cmd, format!("`{key}Angle`: degrees")))?;
         }
         if let Some(v) = p.get(format!("{key}Opacity").as_str()) {
-            paint.opacity = v.as_f64().filter(|v| v.is_finite()).ok_or_else(|| bad(cmd, format!("`{key}Opacity`: a percentage")))?.clamp(0.0, 100.0);
+            paint.opacity = v.as_f64().filter(|v| v.is_finite()).ok_or_else(|| bad(cmd, format!("`{key}Opacity`: a ratio 0 to 1")))?.clamp(0.0, 1.0);
         }
     }
     if let Some(v) = p.get("strokeWidth") {
@@ -212,7 +212,7 @@ pub(crate) fn paint_items(ids: &mut Ids, paint: &ShapeTool, bounds: [f64; 4]) ->
 }
 
 fn rgba(c: [f32; 3]) -> [f64; 4] {
-    [c[0] as f64, c[1] as f64, c[2] as f64, 1.0]
+    kition_motion_color::kdm::stored64([c[0], c[1], c[2], 1.0])
 }
 
 /// The Rounded Rectangle tool's corner roundness for `size`.
@@ -417,7 +417,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shape Tool Options",
             [],
             None,
-            "{createsMask?: bool (Tool Creates Mask with a shape layer selected), fill?: kdm.Color|false, fillType?: none|solid|linear|radial, fillBlend?: blend mode, fillOpacity?: %, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth?: px, reset?} → the options",
+            "{createsMask?: bool (Tool Creates Mask with a shape layer selected), fill?: kdm.Color|false, fillType?: none|solid|linear|radial, fillBlend?: blend mode, fillOpacity?: 0..1, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth?: px, reset?} → the options",
             always,
             tool_options
         ),

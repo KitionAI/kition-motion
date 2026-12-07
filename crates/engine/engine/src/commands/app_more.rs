@@ -548,7 +548,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             "comp",
         )?;
         let l = id_of(&s.execute("layer.addItem", json!({"comp": out, "source": cube, "time": 0}))?, "layer")?;
-        s.execute("prop.set", json!({"comp": out, "layer": l, "path": "transform/scale", "value": [200.0 / 3.0, 50.0, 100.0]}))?;
+        s.execute("prop.set", json!({"comp": out, "layer": l, "path": "transform/scale", "value": [2.0 / 3.0, 0.5, 1.0]}))?;
         s.execute("effect.apply", json!({"comp": out, "layers": [l], "effect": "ec.vr.converter"}))?;
         s.execute("prop.set", json!({"comp": out, "layer": l, "path": "effects/#1/sourceProjection", "value": "cubeMapPano2VR32"}))?;
         s.execute("prop.set", json!({"comp": out, "layer": l, "path": "effects/#1/targetProjection", "value": "equirectangular21"}))?;
@@ -575,7 +575,7 @@ fn extract_cubemap(s: &mut Session, p: &Value) -> Result<Value> {
             "comp",
         )?;
         let l = id_of(&s.execute("layer.addItem", json!({"comp": cube, "source": cid.0, "time": 0}))?, "layer")?;
-        let scale = [w as f64 / src.width.max(1) as f64 * 100.0, h as f64 / src.height.max(1) as f64 * 100.0, 100.0];
+        let scale = [w as f64 / src.width.max(1) as f64, h as f64 / src.height.max(1) as f64, 1.0];
         s.execute("prop.set", json!({"comp": cube, "layer": l, "path": "transform/scale", "value": scale}))?;
         s.execute("effect.apply", json!({"comp": cube, "layers": [l], "effect": "ec.vr.converter"}))?;
         s.execute("prop.set", json!({"comp": cube, "layer": l, "path": "effects/#1/sourceProjection", "value": "equirectangular21"}))?;

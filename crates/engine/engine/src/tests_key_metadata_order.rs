@@ -11,7 +11,7 @@ use crate::{KeyRef, Session, time::FrameRate};
 fn setup() -> (Session, u64) {
     let mut s = Session::default();
     s.execute_checked("comp.new", json!({"width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
-    let layer = s.execute_checked("layer.newSolid", json!({"name": "Box", "color": "#fff"})).unwrap()["layer"].as_u64().unwrap();
+    let layer = s.execute_checked("layer.newSolid", json!({"name": "Box", "color": {"rgb": "#FFFFFF"}})).unwrap()["layer"].as_u64().unwrap();
     (s, layer)
 }
 
@@ -30,7 +30,7 @@ fn key(layer: u64, prop: u64, frame: i64) -> KeyRef {
 #[test]
 fn easing_preserves_interleaved_layer_and_property_order_with_one_undo() {
     let (mut s, first) = setup();
-    let second = s.execute_checked("layer.newSolid", json!({"name": "Other", "color": "#fff"})).unwrap()["layer"].as_u64().unwrap();
+    let second = s.execute_checked("layer.newSolid", json!({"name": "Other", "color": {"rgb": "#FFFFFF"}})).unwrap()["layer"].as_u64().unwrap();
     for layer in [first, second] {
         for time in [0, 1] {
             add(&mut s, layer, "transform/opacity", time, json!(time * 25));

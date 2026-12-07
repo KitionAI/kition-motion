@@ -215,7 +215,7 @@ fn apply_material(l: &mut Layer, p: &Value, t: Tick, cmd: &str) -> Result<(usize
     }
     for k in ["baseColor", "emissive"] {
         if let Some(c) = color_p(p, k, cmd)? {
-            count(k, set_at(l, &format!("materialOptions/{k}"), t, KV::Color([c[0] as f64, c[1] as f64, c[2] as f64, 1.0])));
+            count(k, set_at(l, &format!("materialOptions/{k}"), t, KV::Color(kition_motion_color::kdm::stored64([c[0], c[1], c[2], 1.0]))));
         }
     }
     Ok((n, missing))

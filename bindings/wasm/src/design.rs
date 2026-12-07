@@ -41,9 +41,10 @@ fn ready((id, params): (&str, Value)) -> String {
     format!("{id} {params}")
 }
 
-fn hex(c: [f32; 3]) -> String {
+/// A colour as commands take it: a `kdm.Color` on the 8-bit grid.
+fn hex(c: [f32; 3]) -> Value {
     let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", b(c[0]), b(c[1]), b(c[2]))
+    json!({ "rgb": format!("#{:02X}{:02X}{:02X}", b(c[0]), b(c[1]), b(c[2])) })
 }
 
 /// `c` moved toward `to` by `t`.
@@ -331,7 +332,7 @@ pub fn review(project: &Project, comp: &Comp) -> Vec<Value> {
         let try_ = match background(comp) {
             Some(back) => background_depth(comp, back.id, backdrop(project, comp)).into_iter().map(ready).collect(),
             None => vec![format!(
-                "layer.newSolid {{\"name\": \"Background\", \"color\": \"{}\"}}, moved to the bottom, then a radial Gradient Ramp on it",
+                "layer.newSolid {{\"name\": \"Background\", \"color\": {}}}, moved to the bottom, then a radial Gradient Ramp on it",
                 hex(comp.background)
             )],
         };
