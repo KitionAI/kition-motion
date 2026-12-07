@@ -85,7 +85,7 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
     let mut s = Session { importer: Some(std::sync::Arc::new(Probe)), ..Default::default() };
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Bg"})).unwrap();
-    let params = json!({"path": ["/drop/a.png", "/drop/b.png"], "addToComp": true, "position": [40.0, 50.0], "index": 1, "time": {"seconds": 1.0}});
+    let params = json!({"paths": ["/drop/a.png", "/drop/b.png"], "addToComp": true, "position": [40.0, 50.0], "index": 1, "time": {"seconds": 1.0}});
     s.execute("file.import", params).unwrap();
     let comp = s.active_comp().unwrap();
     assert_eq!(comp.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["a.png", "b.png", "Bg"]);
