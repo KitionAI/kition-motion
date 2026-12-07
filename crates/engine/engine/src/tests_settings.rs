@@ -250,10 +250,10 @@ fn renamed_labels_show_in_the_label_menu_and_apply_by_name() {
     s.execute("layer.newNull", json!({})).unwrap();
     s.execute("prefs.set", json!({"key": "labels.0.name", "value": "Hot Sauce"})).unwrap();
     s.execute("prefs.set", json!({"key": "labels.0.color", "value": "#102030"})).unwrap();
-    let red = crate::menus::entries().into_iter().find(|(_, e)| e.command == "edit.label" && e.params["label"] == "Red").unwrap().1;
+    let red = crate::menus::entries().into_iter().find(|(_, e)| e.command == "edit.label" && e.params["label"] == "red").unwrap().1;
     assert_eq!(crate::menus::entry_label(&s, red), "Hot Sauce");
     assert_eq!(s.prefs.label_rgb(kition_motion_color::Label::Red), [0x10, 0x20, 0x30]);
-    s.execute("edit.label", json!({"label": "Yellow"})).unwrap();
+    s.execute("edit.label", json!({"label": "yellow"})).unwrap();
     s.execute("edit.label", json!({"label": "hot sauce"})).unwrap();
     let l = &s.active_comp().unwrap().layers[0];
     assert_eq!(l.label, kition_motion_color::Label::Red);

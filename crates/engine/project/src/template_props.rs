@@ -135,7 +135,7 @@ impl ControlType {
 /// The control a property is shown as, `None` when Graphics Templates can't expose it (paths,
 /// gradients, layer pickers, hidden data).
 pub fn control_type(p: &Property) -> Option<ControlType> {
-    if matches!(p.ui, ParamUi::Hidden) {
+    if p.ui.is_hidden() {
         return None;
     }
     Some(match (&p.value, &p.ui) {
@@ -153,7 +153,7 @@ pub fn control_type(p: &Property) -> Option<ControlType> {
 /// Whether property `p` can be shown as a `ty` control: its natural control, a Source Text
 /// property as Font, a two- or three-dimensional property as uniform Scale.
 pub fn can_show_as(p: &Property, ty: ControlType) -> bool {
-    if matches!(p.ui, ParamUi::Hidden) {
+    if p.ui.is_hidden() {
         return false;
     }
     match ty {
@@ -805,7 +805,7 @@ fn offset_layer(l: &mut Layer, o: u64) -> Result<(), crate::ProjectError> {
                     if is_template_props && control_of(&p.match_id).is_some() {
                         p.match_id = match_id(shift_id(control_of(&p.match_id).unwrap_or(0), o)?);
                         // Media replacement values are item ids.
-                        if matches!(p.ui, ParamUi::Hidden)
+                        if p.ui.is_hidden()
                             && let Value::Scalar(x) = &mut p.value
                         {
                             *x += o as f64;
@@ -843,7 +843,7 @@ pub fn dependencies(project: &Project, comp: ItemId) -> Vec<ItemId> {
                 // Media replacement candidates referenced by instances inside.
                 if let Some(g) = group(l) {
                     g.walk("", &mut |_, p| {
-                        if matches!(p.ui, ParamUi::Hidden)
+                        if p.ui.is_hidden()
                             && control_of(&p.match_id).is_some()
                             && let Value::Scalar(x) = p.value
                         {

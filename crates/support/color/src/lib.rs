@@ -226,6 +226,22 @@ impl Label {
     pub fn from_name(s: &str) -> Option<Label> {
         Label::ALL.into_iter().find(|l| l.name().eq_ignore_ascii_case(s) || format!("{l:?}").eq_ignore_ascii_case(s))
     }
+    /// The label's word, as a project stores it and commands take and answer it (`seaFoam`).
+    pub fn word(self) -> String {
+        let name = self.name();
+        let mut parts = name.split(' ');
+        let mut out = parts.next().unwrap_or_default().to_ascii_lowercase();
+        out.extend(parts);
+        out
+    }
+    /// The label a word names, exactly as [`Label::word`] spells it.
+    pub fn from_word(s: &str) -> Option<Label> {
+        Label::ALL.into_iter().find(|l| l.word() == s)
+    }
+    /// The words of every label, `none` first, for an error message.
+    pub fn words() -> String {
+        Label::ALL.iter().map(|l| l.word()).collect::<Vec<_>>().join(", ")
+    }
     /// sRGB 8-bit colour.
     pub fn rgb(self) -> [u8; 3] {
         match self {

@@ -44,7 +44,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
         .items
         .values()
         .map(|i| {
-            let mut o = json!({"id": i.id.0, "name": i.name, "kind": i.kind_word(), "label": i.label.name(), "parent": i.parent.map(|p| p.0)});
+            let mut o = json!({"id": i.id.0, "name": i.name, "kind": i.kind_word(), "label": i.label.word(), "parent": i.parent.map(|p| p.0)});
             if let Some((w, h)) = i.dimensions() {
                 o["size"] = json!([w, h]);
             }
@@ -102,7 +102,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
 
 fn layer_json(l: &Layer, idx: usize) -> Value {
     json!({
-        "id": l.id.0, "index": idx, "name": l.name, "kind": l.source.kind_word(), "label": l.label.name(),
+        "id": l.id.0, "index": idx, "name": l.name, "kind": l.source.kind_word(), "label": l.label.word(),
         "inPoint": l.in_point.0, "outPoint": l.out_point.0, "startTime": l.start_time.0, "stretch": l.stretch,
         "blendMode": l.blend_mode.word(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.word()})),
@@ -209,15 +209,20 @@ pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_motion_
     o
 }
 
-/// The labels of a drop-down property, in the order of its values: the ones it was built with,
-/// or, for a choice of the layer's masks (a text layer's Path, an effect's mask popup), None and
-/// the masks' names.
-fn popup_options(ui: &ParamUi, l: &Layer) -> Option<Vec<String>> {
-    let names = l.masks().map(|masks| masks.children.iter().map(|mask| mask.name().to_owned()).collect::<Vec<_>>()).unwrap_or_default();
-    let masks = || std::iter::once("None".to_owned()).chain(names.iter().cloned()).collect();
+/// The options of a drop-down property, in order, each `{value, label}`: `value` is what the
+/// property holds and `prop.set` takes (an option's word), `label` what the editor shows. A choice
+/// of the layer's masks (a text layer's Path, an effect's mask popup) holds a mask's number: 0
+/// none, then the masks in order.
+fn popup_options(ui: &ParamUi, l: &Layer) -> Option<Vec<Value>> {
     match ui {
-        ParamUi::Popup { options } => Some(options.clone()),
-        ParamUi::Mask => Some(masks()),
+        ParamUi::Popup { options } | ParamUi::HiddenPopup { options } => {
+            let words = ui.option_words().unwrap_or_default();
+            Some(options.iter().zip(words).map(|(label, value)| json!({"value": value, "label": label})).collect())
+        }
+        ParamUi::Mask => {
+            let names = l.masks().map(|masks| masks.children.iter().map(|mask| mask.name().to_owned()).collect::<Vec<_>>()).unwrap_or_default();
+            Some(std::iter::once("None".to_owned()).chain(names).enumerate().map(|(i, label)| json!({"value": i, "label": label})).collect())
+        }
         _ => None,
     }
 }

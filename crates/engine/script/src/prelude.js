@@ -85,12 +85,18 @@ var __blendNames = {};
     "Linear Burn", "Darker Color", "Add", "Lighten", "Screen", "Color Dodge", "Classic Color Dodge", "Linear Dodge",
     "Lighter Color", "Overlay", "Soft Light", "Hard Light", "Linear Light", "Vivid Light", "Pin Light", "Hard Mix",
     "Difference", "Classic Difference", "Exclusion", "Subtract", "Divide", "Hue", "Saturation", "Color", "Luminosity",
-    "Stencil Alpha", "Stencil Luma", "Silhouette Alpha", "Silhouette Luma", "Alpha Add", "Luminescent Premul"];
+    "Stencil Alpha", "Stencil Luma", "Silhouette Alpha", "Silhouette Luma", "Alpha Add", "Luminescent Premultiplied"];
   for (var i = 0; i < labels.length; i++) __blendNames[labels[i]] = BlendingMode.__base + i;
 })();
 function __blendLabel(v) {
   for (var k in __blendNames) if (__blendNames[k] === v) return k;
   throw __err("Bad blendingMode value " + v);
+}
+// A colour label's number (0 none, 1-16) as the word commands take ("seaFoam").
+function __labelWord(v) {
+  var w = __get("labels")[__num(v, "label")];
+  if (w === undefined) throw __err("label must be 0-16");
+  return w;
 }
 // A label's word, as commands take it ("Color Burn" is "colorBurn").
 function __word(label) {
@@ -967,7 +973,7 @@ MarkerProperty.prototype = {
   setValueAtTime: function (t, mv) {
     t = __num(t, "time");
     if (!(mv instanceof MarkerValue)) throw __err("value must be a MarkerValue");
-    var p = this.__p({ time: __sec(t), duration: __sec(mv.duration || 0), comment: mv.comment, chapter: mv.chapter, url: mv.url, frameTarget: mv.frameTarget, protected: !!mv.protectedRegion, label: mv.label || 0 });
+    var p = this.__p({ time: __sec(t), duration: __sec(mv.duration || 0), comment: mv.comment, chapter: mv.chapter, url: mv.url, frameTarget: mv.frameTarget, protected: !!mv.protectedRegion, label: __labelWord(mv.label || 0) });
     p.cuePoint = mv.cuePointName ? { name: mv.cuePointName, navigation: !mv.eventCuePoint, params: mv.__params } : null;
     var l = this.__list(), at = -1;
     for (var i = 0; i < l.length; i++) if (Math.abs(l[i].time - t) < 1e-6) at = i;
@@ -1063,10 +1069,7 @@ Layer.prototype = {
   get time() { return this.__info().time; },
   get label() { return this.__info().label; },
   set label(v) {
-    var names = __get("labels");
-    var n = names[__num(v, "label")];
-    if (n === undefined) throw __err("label must be 0-16");
-    __call("edit.label", this.__p({ label: n }));
+    __call("edit.label", this.__p({ label: __labelWord(v) }));
   },
   get comment() { return this.__info().comment; },
   get selected() { return this.__info().selected; },
@@ -1360,7 +1363,7 @@ Item.prototype = {
   get comment() { return this.__info().comment; },
   set comment(v) { __call("project.setComment", { items: [this.__id], comment: String(v) }); },
   get label() { return this.__info().label; },
-  set label(v) { __call("project.setLabel", { items: [this.__id], label: __num(v, "label") }); },
+  set label(v) { __call("project.setLabel", { items: [this.__id], label: __labelWord(v) }); },
   get parentFolder() { return __item(this.__info().parent); },
   set parentFolder(f) { __call("project.move", { items: [this.__id], folder: f && f.__id ? f.__id : null }); },
   get selected() { return this.__info().selected; },

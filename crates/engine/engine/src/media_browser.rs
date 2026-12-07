@@ -338,7 +338,7 @@ pub fn item_metadata(p: &Project, it: &Item, disk: bool) -> Value {
         "name": it.name,
         "kind": it.kind_word(),
         "comment": it.comment,
-        "label": it.label.name(),
+        "label": it.label.word(),
     });
     let extra = match &it.kind {
         ItemKind::Footage(f) => footage_metadata(f, disk),

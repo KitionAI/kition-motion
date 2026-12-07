@@ -7,7 +7,7 @@
 use kition_motion_effects::paint::{self, BRUSH_PRESETS, CHANNELS, DURATIONS, ERASE_MODES, MODES, StrokeKind, StrokeSpec};
 use kition_motion_keyframe::{Keyframe, Value as KV};
 use kition_motion_project::build::Ids;
-use kition_motion_project::{GroupKind, PropGroup, Uid};
+use kition_motion_project::{GroupKind, PropGroup, Uid, option_word};
 use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -25,24 +25,30 @@ pub struct PaintOptions {
     /// Percent.
     pub opacity: f64,
     pub flow: f64,
-    /// Index into the paint mode list (`paint::MODES`).
+    /// Index into the paint mode list (`paint::MODES`); read and written as its word (`multiply`).
+    #[serde(with = "mode_word")]
     pub mode: u32,
-    /// Index into RGBA / RGB / Alpha.
+    /// Index into RGBA / RGB / Alpha; read and written as its word (`rgb`).
+    #[serde(with = "channels_word")]
     pub channels: u32,
-    /// Index into Constant / Write On / Single Frame / Custom.
-    pub duration: u32,
+    /// Index into Constant / Write On / Single Frame / Custom; read and written as its word
+    /// (`writeOn`).
+    #[serde(with = "duration_word")]
+    pub duration_mode: u32,
     /// Custom duration in frames.
     pub custom_frames: u32,
-    /// Index into Layer Source & Paint / Paint Only / Last Stroke Only.
-    pub erase: u32,
+    /// Index into Layer Source & Paint / Paint Only / Last Stroke Only; read and written as its
+    /// word (`paintOnly`).
+    #[serde(with = "erase_word")]
+    pub erase_mode: u32,
     // Brushes panel.
     pub diameter: f64,
     pub angle: f64,
     pub roundness: f64,
     pub hardness: f64,
     pub spacing: f64,
-    /// Selected preset tip (index into `paint::BRUSH_PRESETS`).
-    pub preset: Option<usize>,
+    /// Selected preset tip, by its name in `paint::BRUSH_PRESETS`.
+    pub preset: Option<String>,
     /// Brush dynamics (pen pressure).
     pub size_pressure: bool,
     pub min_size: f64,
@@ -78,9 +84,9 @@ impl Default for PaintOptions {
             flow: 100.0,
             mode: 0,
             channels: 0,
-            duration: 0,
+            duration_mode: 0,
             custom_frames: 1,
-            erase: 0,
+            erase_mode: 0,
             diameter: 10.0,
             angle: 0.0,
             roundness: 100.0,
@@ -106,33 +112,55 @@ impl Default for PaintOptions {
     }
 }
 
-fn norm(s: &str) -> String {
-    s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase()
+/// The words of a list of option labels (`Write On` is `writeOn`).
+fn words(labels: &[&str]) -> Vec<String> {
+    labels.iter().map(|label| option_word(label)).collect()
 }
 
-/// Index of `v` in `names` (by number or case/space-insensitive name).
-fn pick(v: Option<&Value>, names: &[&str], cmd: &str, what: &str) -> Result<Option<u32>> {
+fn mode_labels() -> Vec<&'static str> {
+    MODES.iter().map(|m| m.label()).collect()
+}
+
+/// Index of the option word `v` names among `labels`' words; a number or any other spelling is
+/// refused, naming the words.
+fn pick(v: Option<&Value>, labels: &[&str], cmd: &str, what: &str) -> Result<Option<u32>> {
+    let words = words(labels);
     match v {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::Number(n)) => {
-            let i = n.as_u64().unwrap_or(u64::MAX);
-            if (i as usize) < names.len() { Ok(Some(i as u32)) } else { Err(bad(cmd, format!("`{what}` index out of range"))) }
-        }
-        Some(Value::String(s)) => {
-            let k = norm(s);
-            names
-                .iter()
-                .position(|n| norm(n) == k || (k == "writeon" && norm(n) == "writeon"))
-                .map(|i| Some(i as u32))
-                .ok_or_else(|| bad(cmd, format!("unknown {what} `{s}`; one of: {}", names.join(", "))))
-        }
-        Some(_) => Err(bad(cmd, format!("`{what}` must be a name or index"))),
+        None => Ok(None),
+        Some(Value::String(s)) => words
+            .iter()
+            .position(|w| w == s)
+            .map(|i| Some(i as u32))
+            .ok_or_else(|| bad(cmd, format!("unknown {what} `{s}`; one of: {}", words.join(", ")))),
+        Some(_) => Err(bad(cmd, format!("`{what}` is one of: {}", words.join(", ")))),
     }
 }
 
-fn mode_names() -> Vec<&'static str> {
-    MODES.iter().map(|m| m.label()).collect()
+/// Serde for an index into a list of option labels, as the option's word.
+macro_rules! word_serde {
+    ($name:ident, $labels:expr) => {
+        mod $name {
+            use super::*;
+            pub fn serialize<S: serde::Serializer>(i: &u32, ser: S) -> std::result::Result<S::Ok, S::Error> {
+                let labels: Vec<&str> = $labels;
+                ser.serialize_str(&option_word(labels.get(*i as usize).copied().unwrap_or_default()))
+            }
+            pub fn deserialize<'de, D: serde::Deserializer<'de>>(de: D) -> std::result::Result<u32, D::Error> {
+                let word = String::deserialize(de)?;
+                let labels: Vec<&str> = $labels;
+                labels
+                    .iter()
+                    .position(|l| option_word(l) == word)
+                    .map(|i| i as u32)
+                    .ok_or_else(|| serde::de::Error::custom(format!("unknown option `{word}`")))
+            }
+        }
+    };
 }
+word_serde!(mode_word, mode_labels());
+word_serde!(channels_word, CHANNELS.to_vec());
+word_serde!(duration_word, DURATIONS.to_vec());
+word_serde!(erase_word, ERASE_MODES.to_vec());
 
 fn color_p(v: Option<&Value>) -> Option<[f64; 4]> {
     let a = v?.as_array()?;
@@ -193,25 +221,20 @@ fn apply_options(o: &mut PaintOptions, p: &Value, cmd: &str) -> Result<()> {
             *f = v;
         }
     }
-    let modes = mode_names();
-    if let Some(i) = pick(p.get("mode"), &modes, cmd, "mode")? {
+    if let Some(i) = pick(p.get("mode"), &mode_labels(), cmd, "mode")? {
         o.mode = i;
     }
     if let Some(i) = pick(p.get("channels"), &CHANNELS, cmd, "channels")? {
         o.channels = i;
     }
-    let durs = ["constant", "writeOn", "singleFrame", "custom"];
-    if let Some(i) =
-        pick(p.get("durationMode"), &DURATIONS, cmd, "durationMode").or_else(|_| pick(p.get("durationMode"), &durs, cmd, "durationMode"))?
-    {
-        o.duration = i;
+    if let Some(i) = pick(p.get("durationMode"), &DURATIONS, cmd, "durationMode")? {
+        o.duration_mode = i;
     }
     if let Some(n) = p.get("customFrames").and_then(Value::as_u64) {
         o.custom_frames = (n as u32).max(1);
     }
-    let erase = ["layerSourceAndPaint", "paintOnly", "lastStrokeOnly"];
-    if let Some(i) = pick(p.get("eraseMode"), &ERASE_MODES, cmd, "eraseMode").or_else(|_| pick(p.get("eraseMode"), &erase, cmd, "eraseMode"))? {
-        o.erase = i;
+    if let Some(i) = pick(p.get("eraseMode"), &ERASE_MODES, cmd, "eraseMode")? {
+        o.erase_mode = i;
     }
     if let Some(n) = p.get("clonePreset").and_then(Value::as_u64) {
         o.clone_preset = (n as u32).clamp(1, 5);
@@ -228,20 +251,26 @@ fn apply_options(o: &mut PaintOptions, p: &Value, cmd: &str) -> Result<()> {
     if let Some(v) = p.get("cloneOffset") {
         o.clone_offset = pt(Some(v));
     }
-    if let Some(i) = p.get("preset").and_then(Value::as_u64) {
-        set_preset(o, i as usize, cmd)?;
+    if let Some(v) = p.get("preset") {
+        set_preset(o, preset_index(v, cmd)?, cmd)?;
     }
     Ok(())
 }
 
+/// The brush preset a `preset` parameter names, by its name as `paint.presets` lists it.
+fn preset_index(v: &Value, cmd: &str) -> Result<usize> {
+    let name = v.as_str().ok_or_else(|| bad(cmd, "`preset` is a preset's name, as `paint.presets` lists them"))?;
+    BRUSH_PRESETS.iter().position(|t| t.name == name).ok_or_else(|| bad(cmd, format!("no brush preset `{name}`; `paint.presets` lists them")))
+}
+
 fn set_preset(o: &mut PaintOptions, i: usize, cmd: &str) -> Result<()> {
-    let t = BRUSH_PRESETS.get(i).ok_or_else(|| bad(cmd, format!("no brush preset {i} (0–{})", BRUSH_PRESETS.len() - 1)))?;
+    let t = BRUSH_PRESETS.get(i).ok_or_else(|| bad(cmd, "no such brush preset"))?;
     o.diameter = t.diameter;
     o.angle = t.angle;
     o.roundness = t.roundness;
     o.hardness = t.hardness;
     o.spacing = t.spacing;
-    o.preset = Some(i);
+    o.preset = Some(t.name.to_owned());
     Ok(())
 }
 
@@ -261,18 +290,15 @@ fn options(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn preset(s: &mut Session, p: &Value) -> Result<Value> {
-    let i = match p.get("preset").or_else(|| p.get("name")) {
-        Some(Value::Number(n)) => n.as_u64().unwrap_or(u64::MAX) as usize,
-        Some(Value::String(name)) => {
-            BRUSH_PRESETS.iter().position(|t| norm(t.name) == norm(name)).ok_or_else(|| bad("paint.brushPreset", format!("no preset `{name}`")))?
-        }
-        _ => return Ok(json!(BRUSH_PRESETS.iter().map(|t| t.name).collect::<Vec<_>>())),
+    let i = match p.get("preset") {
+        Some(v) => preset_index(v, "paint.brushPreset")?,
+        None => return Ok(json!(BRUSH_PRESETS.iter().map(|t| t.name).collect::<Vec<_>>())),
     };
     let mut o = s.state.paint.clone();
     set_preset(&mut o, i, "paint.brushPreset")?;
     s.state.paint = o;
     // View state only: no project revision bump.
-    Ok(json!({"preset": i, "name": BRUSH_PRESETS[i].name}))
+    Ok(json!({"preset": BRUSH_PRESETS[i].name}))
 }
 
 fn set_clone_source(s: &mut Session, p: &Value) -> Result<Value> {
@@ -335,7 +361,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "this layer can't be painted on"));
     }
     let in_t = lt.seconds();
-    let (out_t, write_on) = match o.duration {
+    let (out_t, write_on) = match o.duration_mode {
         1 => (paint::FOREVER, true),
         2 => ((lt + fd).seconds(), false),
         3 => ((lt + Tick(fd.0 * o.custom_frames.max(1) as i64)).seconds(), false),
@@ -378,7 +404,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         min_size: o.min_size,
         opacity_pressure: o.opacity_pressure,
         flow_pressure: o.flow_pressure,
-        erase_mode: o.erase,
+        erase_mode: o.erase_mode,
         target: None,
         clone_source,
         clone_position: clone_position.unwrap_or(first),
@@ -387,7 +413,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         clone_time: o.clone_time.seconds(),
         in_time: in_t,
         out_time: out_t,
-        duration: o.duration,
+        duration: o.duration_mode,
     };
     let label = format!("{} Stroke", kind.label());
     let (fx_uid, uid) = s.edit(&label, None, |proj, st| {
@@ -455,8 +481,7 @@ fn presets(_: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!(
         BRUSH_PRESETS
             .iter()
-            .enumerate()
-            .map(|(i, t)| json!({"index": i, "name": t.name, "diameter": t.diameter, "angle": t.angle, "roundness": t.roundness, "hardness": t.hardness, "spacing": t.spacing}))
+            .map(|t| json!({"name": t.name, "diameter": t.diameter, "angle": t.angle, "roundness": t.roundness, "hardness": t.hardness, "spacing": t.spacing}))
             .collect::<Vec<_>>()
     ))
 }
@@ -468,7 +493,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paint Stroke",
             [],
             None,
-            "{layer?, kind?: brush|clone|eraser, points: [[x,y,pressure?],…] (effect space), time?: ticks|{seconds} (comp time), frame?, duration?: ticks|{seconds} (drawing time for Write On), color?: [r,g,b,a], diameter?, angle?, hardness?, roundness?, spacing?, opacity?, flow?, mode?, channels?: RGBA|RGB|Alpha, durationMode?: constant|writeOn|singleFrame|custom, customFrames?, eraseMode?: layerSourceAndPaint|paintOnly|lastStrokeOnly, cloneSource?: layer id, clonePosition?: [x,y], cloneTimeShift?: ticks|{seconds}, lockSourceTime?, cloneTime?: ticks|{seconds} (layer time), sizePressure?, minSize?, opacityPressure?, flowPressure?}",
+            "{layer?, kind?: brush|clone|eraser, points: [[x,y,pressure?],…] (effect space), time?: ticks|{seconds} (comp time), frame?, duration?: ticks|{seconds} (drawing time for Write On), color?: [r,g,b,a], diameter?, angle?, hardness?, roundness?, spacing?, opacity?, flow?, mode?: normal|multiply|… (the paint modes' words), channels?: rgba|rgb|alpha, durationMode?: constant|writeOn|singleFrame|custom, customFrames?, eraseMode?: layerSourcePaint|paintOnly|lastStrokeOnly, cloneSource?: layer id, clonePosition?: [x,y], cloneTimeShift?: ticks|{seconds}, lockSourceTime?, cloneTime?: ticks|{seconds} (layer time), sizePressure?, minSize?, opacityPressure?, flowPressure?}",
             has_comp,
             stroke
         ),
@@ -481,7 +506,7 @@ pub fn specs() -> Vec<CommandSpec> {
             always,
             options
         ),
-        cmd!("paint.brushPreset", "Brush Preset", [], None, "{preset?: index | name}", always, preset),
+        cmd!("paint.brushPreset", "Brush Preset", [], None, "{preset?: name (as paint.presets lists them)}", always, preset),
         cmd!("paint.setCloneSource", "Set Clone Source", [], None, "{layer?, point: [x,y]}", has_comp, set_clone_source),
         cmd!("paint.removeStroke", "Delete Paint Stroke", [], None, "{layer?, stroke: uid | name}", has_comp, remove_stroke),
         crate::query!("paint.presets", "Brush Presets", "{}", presets),

@@ -112,12 +112,11 @@ fn move_items(s: &mut Session, p: &Value) -> Result<Value> {
 fn set_label(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "project.setLabel";
     let ids = items_p(s, p, c)?;
-    let lab = match p.get("label") {
-        Some(Value::Number(n)) => kition_motion_color::Label::ALL.get(n.as_u64().unwrap_or(0) as usize).copied(),
-        Some(Value::String(name)) => s.prefs.label_from_name(name),
-        _ => None,
-    }
-    .ok_or_else(|| bad(c, "missing or unknown `label` (name or index 0-16)"))?;
+    let lab = p
+        .get("label")
+        .and_then(Value::as_str)
+        .and_then(|word| s.prefs.label_from_word(word))
+        .ok_or_else(|| bad(c, format!("missing or unknown `label`; one of {}", kition_motion_color::Label::words())))?;
     s.edit("Label", None, |proj, _| {
         for i in &ids {
             if let Some(it) = proj.item_mut(*i) {

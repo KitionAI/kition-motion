@@ -45,9 +45,9 @@ pub(super) const ROWS: &[Row] = &[
     Row {
         command: "paint.options",
         path: "panel state only; reset or supplied options",
-        resolves: &["cloneSource:numeric stored directly; preset numeric builtin index"],
+        resolves: &["cloneSource:numeric stored directly; preset builtin name"],
         reads: &[],
-        checks: &["valid enum/preset indices"],
+        checks: &["valid option words and preset name"],
         writes: &[],
         state: &[
             "paint existing options retained for omitted fields",
@@ -58,7 +58,7 @@ pub(super) const ROWS: &[Row] = &[
     Row {
         command: "paint.brushPreset",
         path: "preset supplied or list builtins",
-        resolves: &["preset:0-based index or normalized builtin name"],
+        resolves: &["preset:builtin name"],
         reads: &[],
         checks: &["preset exists"],
         writes: &[],

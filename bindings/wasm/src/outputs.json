@@ -2135,9 +2135,6 @@
     "hardness": {
      "type": "number"
     },
-    "index": {
-     "type": "integer"
-    },
     "name": {
      "type": "string"
     },

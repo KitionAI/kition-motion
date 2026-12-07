@@ -252,7 +252,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("viewingMode", "Viewing Mode", Value::Enum(4), popup(&MATCH_GRAIN_VIEWS)),
                 p("noiseSourceLayer", "Noise Source Layer", Value::Layer(None), ParamUi::Layer),
-                p("noiseSourceLayerSource", "Noise Source Layer Source", Value::Enum(0), ParamUi::Hidden),
+                p("noiseSourceLayerSource", "Noise Source Layer Source", Value::Enum(0), ParamUi::hidden_popup(&crate::LAYER_SOURCE_OPTIONS)),
                 p("compensateForExistingNoise", "Compensate for Existing Noise", num(0.0), pct()),
             ]
             .into_iter()

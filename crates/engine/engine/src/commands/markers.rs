@@ -88,7 +88,7 @@ fn marker_json(c: &Comp, o: Owner, i: usize, m: &Marker) -> Value {
         "frameTarget": m.frame_target,
         "cuePoint": m.cue_point.as_ref().map(|q| json!({"name": q.name, "navigation": q.navigation, "params": q.params.iter().map(|(name, value)| json!({"name": name, "value": value})).collect::<Vec<_>>()})),
         "protected": m.protected,
-        "label": m.label.name(),
+        "label": m.label.word(),
     })
 }
 
@@ -179,12 +179,7 @@ fn apply_fields(c: &Comp, o: Owner, m: &mut Marker, p: &Value, cmd: &str) -> Res
         m.protected = v;
     }
     if let Some(l) = p.get("label") {
-        m.label = match l {
-            Value::Number(n) => Label::ALL.get(n.as_u64().unwrap_or(0) as usize).copied(),
-            Value::String(s) => Label::from_name(s),
-            _ => None,
-        }
-        .ok_or_else(|| bad(cmd, format!("unknown label {l}")))?;
+        m.label = l.as_str().and_then(Label::from_word).ok_or_else(|| bad(cmd, format!("unknown label {l}; one of {}", Label::words())))?;
     }
     match p.get("cuePoint") {
         Some(Value::Null) => m.cue_point = None,

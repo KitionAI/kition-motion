@@ -24,7 +24,7 @@ fn comp_marker_dialog_fields_and_undo() {
         .execute(
             "marker.set",
             json!({"index": 0, "time": {"seconds": 1.51}, "duration": {"seconds": 0.5}, "comment": "Intro", "chapter": "One", "url": "https://example.com", "frameTarget": "_blank",
-                   "cuePoint": {"name": "cue", "navigation": true, "params": [["k", "v"]]}, "protected": true, "label": "Aqua"}),
+                   "cuePoint": {"name": "cue", "navigation": true, "params": [["k", "v"]]}, "protected": true, "label": "aqua"}),
         )
         .unwrap();
     assert_eq!(r["index"], 0);
@@ -41,7 +41,7 @@ fn comp_marker_dialog_fields_and_undo() {
     assert_eq!(m["cuePoint"]["navigation"], true);
     assert_eq!(m["cuePoint"]["params"][0]["value"], "v");
     assert_eq!(m["protected"], true);
-    assert_eq!(m["label"], "Aqua");
+    assert_eq!(m["label"], "aqua");
     s.execute("edit.undo", json!({})).unwrap();
     let l = s.execute("marker.list", json!({})).unwrap();
     assert_eq!(l[0]["comment"], "a");

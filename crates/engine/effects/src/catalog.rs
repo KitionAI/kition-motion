@@ -158,7 +158,7 @@ pub fn effects_markdown() -> String {
                 "| {} | `{}` | {} | {} | {} |\n",
                 e.name.replace('|', "\\|"),
                 e.id,
-                e.params.iter().filter(|p| !matches!(p.ui, kition_motion_project::ParamUi::Hidden)).count(),
+                e.params.iter().filter(|p| !p.ui.is_hidden()).count(),
                 if e.float { "32" } else { "" },
                 status(e.id).replace('|', "\\|"),
             ));
@@ -254,7 +254,7 @@ mod tests {
         for e in crate::registry() {
             for p in &e.params {
                 let mut texts = vec![p.name.to_string()];
-                if let kition_motion_project::ParamUi::Popup { options } = &p.ui {
+                if let kition_motion_project::ParamUi::Popup { options } | kition_motion_project::ParamUi::HiddenPopup { options } = &p.ui {
                     texts.extend(options.iter().cloned());
                 }
                 found.extend(texts.into_iter().filter(|t| other(t)).map(|t| format!("{}/{}: {t}", e.id, p.id)));

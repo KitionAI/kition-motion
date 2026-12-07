@@ -247,20 +247,32 @@ fn hidden(ids: &mut Ids, m: &str, v: Value) -> Property {
     p
 }
 
+/// A stroke's hidden drop-down (its mode, duration or erase mode), stored by its option's word.
+fn hidden_choice(ids: &mut Ids, m: &str, index: u32, options: &[&str]) -> Property {
+    let mut p = ids.prop(m, m, Value::Enum(index)).with_ui(ParamUi::hidden_popup(options));
+    p.static_only = true;
+    p
+}
+
+/// The labels of [`MODES`], in order.
+fn mode_labels() -> Vec<&'static str> {
+    MODES.iter().map(|m| m.label()).collect()
+}
+
 /// Build a stroke group (`Brush 3`, `Clone 1`, `Eraser 2`…) for the Paint effect.
 pub fn stroke_group(ids: &mut Ids, name: &str, s: &StrokeSpec) -> PropGroup {
     let mut g = ids.group(s.kind.match_id(), name);
     g.kind = GroupKind::Indexed;
     let path = ShapePath::polygon(&s.points, false);
     g.children.push(ids.prop("path", "Path", Value::Path(path)).with_ui(ParamUi::Path).into());
-    g.children.push(hidden(ids, "mode", Value::Enum(s.mode)).into());
+    g.children.push(hidden_choice(ids, "mode", s.mode, &mode_labels()).into());
     g.children.push(hidden(ids, "in", Value::Scalar(s.in_time)).into());
     g.children.push(hidden(ids, "out", Value::Scalar(s.out_time)).into());
-    g.children.push(hidden(ids, "duration", Value::Enum(s.duration)).into());
+    g.children.push(hidden_choice(ids, "duration", s.duration, &DURATIONS).into());
     let pr: Vec<String> = s.pressure.iter().map(|p| format!("{:.3}", p.clamp(0.0, 1.0))).collect();
     g.children.push(hidden(ids, "pressure", Value::Str(pr.join(","))).into());
     if s.kind == StrokeKind::Eraser {
-        g.children.push(hidden(ids, "erase", Value::Enum(s.erase_mode)).into());
+        g.children.push(hidden_choice(ids, "erase", s.erase_mode, &ERASE_MODES).into());
         g.children.push(hidden(ids, "target", Value::Scalar(s.target.unwrap_or(0) as f64)).into());
     }
 

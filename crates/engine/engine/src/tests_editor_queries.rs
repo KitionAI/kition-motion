@@ -35,7 +35,7 @@ fn the_tree_gives_drop_down_labels_and_the_text_style() {
     assert!((style["leading"].as_f64().unwrap() - 86.4).abs() < 1e-6);
     assert!(style["fontFamily"].as_str().is_some_and(|family| !family.is_empty()));
     let path = node(&tree["properties"], "text/pathOptions/path").expect("path option");
-    assert_eq!(path["options"], json!(["None"]));
+    assert_eq!(path["options"], json!([{"value": 0, "label": "None"}]));
     s.execute("mask.new", json!({"layer": text, "vertices": [[0, 0], [100, 0], [100, 100]]})).unwrap();
     let tree = s.execute("layer.tree", json!({"layer": text})).unwrap();
     let options = node(&tree["properties"], "text/pathOptions/path").unwrap()["options"].as_array().unwrap().clone();
@@ -43,7 +43,10 @@ fn the_tree_gives_drop_down_labels_and_the_text_style() {
 
     let shape = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
     let tree = s.execute("layer.tree", json!({"layer": shape})).unwrap().to_string();
-    assert!(tree.contains(r#""options":["Non-Zero Winding","Even-Odd"]"#), "a fill's Fill Rule lists its labels: {tree}");
+    assert!(
+        tree.contains(r#""options":[{"label":"Non-Zero Winding","value":"nonZeroWinding"},{"label":"Even-Odd","value":"evenOdd"}]"#),
+        "a fill's Fill Rule lists its options: {tree}"
+    );
     let opacity = s.execute("layer.tree", json!({"layer": shape})).unwrap();
     let opacity = node(&opacity["properties"], "transform/opacity").unwrap();
     assert!(opacity.get("options").is_none(), "a number has no labels");

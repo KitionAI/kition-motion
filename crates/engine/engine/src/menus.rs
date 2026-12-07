@@ -269,7 +269,7 @@ pub fn entry_label(s: &Session, e: &MenuEntry) -> String {
             }
             _ => e.label.clone(),
         },
-        "edit.label" => match e.params.get("label").and_then(Value::as_str).and_then(kition_motion_color::Label::from_name) {
+        "edit.label" => match e.params.get("label").and_then(Value::as_str).and_then(kition_motion_color::Label::from_word) {
             Some(l) if l != kition_motion_color::Label::None => s.prefs.label_name(l),
             _ => e.label.clone(),
         },
@@ -635,23 +635,23 @@ Edit
   Label
     Select Label Group | edit.selectLabelGroup
     ---
-    None | edit.label {"label":"None"}
-    Red | edit.label {"label":"Red"}
-    Yellow | edit.label {"label":"Yellow"}
-    Aqua | edit.label {"label":"Aqua"}
-    Pink | edit.label {"label":"Pink"}
-    Lavender | edit.label {"label":"Lavender"}
-    Peach | edit.label {"label":"Peach"}
-    Sea Foam | edit.label {"label":"Sea Foam"}
-    Blue | edit.label {"label":"Blue"}
-    Green | edit.label {"label":"Green"}
-    Purple | edit.label {"label":"Purple"}
-    Orange | edit.label {"label":"Orange"}
-    Brown | edit.label {"label":"Brown"}
-    Fuchsia | edit.label {"label":"Fuchsia"}
-    Cyan | edit.label {"label":"Cyan"}
-    Sandstone | edit.label {"label":"Sandstone"}
-    Dark Green | edit.label {"label":"Dark Green"}
+    None | edit.label {"label":"none"}
+    Red | edit.label {"label":"red"}
+    Yellow | edit.label {"label":"yellow"}
+    Aqua | edit.label {"label":"aqua"}
+    Pink | edit.label {"label":"pink"}
+    Lavender | edit.label {"label":"lavender"}
+    Peach | edit.label {"label":"peach"}
+    Sea Foam | edit.label {"label":"seaFoam"}
+    Blue | edit.label {"label":"blue"}
+    Green | edit.label {"label":"green"}
+    Purple | edit.label {"label":"purple"}
+    Orange | edit.label {"label":"orange"}
+    Brown | edit.label {"label":"brown"}
+    Fuchsia | edit.label {"label":"fuchsia"}
+    Cyan | edit.label {"label":"cyan"}
+    Sandstone | edit.label {"label":"sandstone"}
+    Dark Green | edit.label {"label":"darkGreen"}
     ---
     Edit Label Colors... | app.settings {"page":"labels"}
   Select Keyframe Label Group
@@ -894,7 +894,7 @@ Layer
     Silhouette Luma | layer.setBlendMode {"mode":"silhouetteLuma"}
     ---
     Alpha Add | layer.setBlendMode {"mode":"alphaAdd"}
-    Luminescent Premul | layer.setBlendMode {"mode":"luminescentPremul"}
+    Luminescent Premultiplied | layer.setBlendMode {"mode":"luminescentPremultiplied"}
   Next Blending Mode | layer.setBlendMode {"step":1} | Shift+=
   Previous Blending Mode | layer.setBlendMode {"step":-1} | Shift+-
   Track Matte

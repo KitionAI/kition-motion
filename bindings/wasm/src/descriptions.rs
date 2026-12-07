@@ -1129,12 +1129,12 @@ pub fn description(id: &str) -> &'static str {
             "Motion Sketch: `points` are `[t, x, y]` (t = capture time from the start, in ticks) or `[x, y]` (one per frame); recorded from `start` (default the current time)."
         }
         "paint.brushPreset" => {
-            "Chooses a brush preset for later paint strokes by index or name (`preset`); without `preset` returns the preset names. Paint tool state only; the project is unchanged."
+            "Chooses a brush preset for later paint strokes by its name (`preset`, as paint.presets lists them); without `preset` returns the preset names. Paint tool state only; the project is unchanged."
         }
         "paint.options" => {
-            "Sets the paint tool options later paint.stroke calls use: colour, opacity, flow, mode, channels, duration mode, brush tip (diameter, angle, roundness, hardness, spacing), pressure, clone source and offset; `reset` restores defaults. Returns them."
+            "Sets the paint tool options later paint.stroke calls use: colour, opacity, flow, mode, channels, duration mode, brush tip (diameter, angle, roundness, hardness, spacing), pressure, clone source and offset; `reset` restores defaults. Returns them, a choice (mode, channels, durationMode, eraseMode) as its word and the preset by its name."
         }
-        "paint.presets" => "Lists the brush presets with index, name, diameter, angle, roundness, hardness and spacing.",
+        "paint.presets" => "Lists the brush presets with name, diameter, angle, roundness, hardness and spacing.",
         "paint.removeStroke" => "Find a stroke group by uid or name across the layer's Paint effects.",
         "paint.setCloneSource" => {
             "Sets the clone stamp source to `point` [x, y] (effect space) on `layer` for later paint.stroke calls with kind clone. Paint tool state only."

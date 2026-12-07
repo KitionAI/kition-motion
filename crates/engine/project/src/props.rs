@@ -45,6 +45,12 @@ pub enum ParamUi {
     Gradient,
     /// Not shown in Effect Controls / the timeline (internal data).
     Hidden,
+    /// A drop-down not shown in Effect Controls / the timeline (internal data the editor or the
+    /// engine sets: a shape's blend mode, a paint stroke's mode, a layer setting's source): its
+    /// value is stored and taken as its option's word, as a [`ParamUi::Popup`]'s.
+    HiddenPopup {
+        options: Vec<String>,
+    },
 }
 
 /// The word a drop-down's option is stored as: its label in lower camelCase (`Inverse Square
@@ -64,10 +70,20 @@ pub fn option_word(label: &str) -> String {
 }
 
 impl ParamUi {
+    /// Not shown in Effect Controls / the timeline: [`ParamUi::Hidden`] and [`ParamUi::HiddenPopup`].
+    pub fn is_hidden(&self) -> bool {
+        matches!(self, ParamUi::Hidden | ParamUi::HiddenPopup { .. })
+    }
+
+    /// A drop-down not shown: its options' labels.
+    pub fn hidden_popup(options: &[&str]) -> ParamUi {
+        ParamUi::HiddenPopup { options: options.iter().map(|o| (*o).to_owned()).collect() }
+    }
+
     /// A drop-down's options as the words a project stores and commands take: [`option_word`] of
     /// each label; an option whose word is empty or already taken gets `option<n>` (n from 1).
     pub fn option_words(&self) -> Option<Vec<String>> {
-        let ParamUi::Popup { options } = self else { return None };
+        let (ParamUi::Popup { options } | ParamUi::HiddenPopup { options }) = self else { return None };
         let mut words: Vec<String> = Vec::with_capacity(options.len());
         for (i, label) in options.iter().enumerate() {
             let word = option_word(label);

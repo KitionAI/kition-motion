@@ -52,7 +52,7 @@ pub const BLEND_MODES: [&str; 24] = [
     "Silhouette Alpha",
     "Silhouette Luma",
     "Alpha Add",
-    "Luminescent Premul",
+    "Luminescent Premultiplied",
 ];
 /// Index of "None" / "Normal" in [`BLEND_MODES`].
 pub const BLEND_NONE: u32 = 0;

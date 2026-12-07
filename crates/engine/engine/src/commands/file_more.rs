@@ -180,7 +180,7 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let c = "comp.newFromSelection";
     let still = super::tick_p(p, "duration", c)?
-        .or((s.prefs.import.still_footage == "seconds").then_some(s.prefs.import.still_duration))
+        .or((s.prefs.import.still_footage == "duration").then_some(s.prefs.import.still_duration))
         .filter(|d| *d > Tick::ZERO)
         .unwrap_or(Tick(10 * kition_motion_time::TICKS_PER_SECOND));
     let overlap_duration = super::tick_p(p, "overlapDuration", c)?.filter(|d| *d >= Tick::ZERO).unwrap_or(Tick(kition_motion_time::TICKS_PER_SECOND));

@@ -518,7 +518,7 @@ pub(crate) fn import_psd_comp(s: &mut Session, path: &str, bytes: Vec<u8>, retai
     let psd = kition_motion_psd::Psd::parse(bytes).map_err(|e| EngineError::Other(e.to_string()))?;
     let name = std::path::Path::new(path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "PSD".into());
     let rate = kition_motion_time::FrameRate::FPS_29_97;
-    let still = if s.prefs.import.still_footage == "seconds" {
+    let still = if s.prefs.import.still_footage == "duration" {
         s.prefs.import.still_duration
     } else {
         kition_motion_time::Tick(10 * kition_motion_time::TICKS_PER_SECOND)
@@ -542,7 +542,7 @@ fn import_vector_comp(s: &mut Session, path: &str, bytes: &[u8], page: u32) -> R
         name = format!("{name} (Page {})", page + 1);
     }
     let rate = kition_motion_time::FrameRate::FPS_29_97;
-    let still = if s.prefs.import.still_footage == "seconds" {
+    let still = if s.prefs.import.still_footage == "duration" {
         s.prefs.import.still_duration
     } else {
         kition_motion_time::Tick(10 * kition_motion_time::TICKS_PER_SECOND)

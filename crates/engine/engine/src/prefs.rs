@@ -211,9 +211,9 @@ page!(TypePrefs {
 });
 
 page!(Import {
-    /// Still footage duration: `compLength` or `seconds`.
+    /// Still footage duration: `compLength` or `duration` (`still_duration`).
     still_footage: String = "compLength".into(),
-    /// A still's duration when `still_footage` is `seconds` (ticks).
+    /// A still's duration when `still_footage` is `duration` (ticks).
     still_duration: Tick = Tick(5 * kition_motion_time::TICKS_PER_SECOND),
     sequence_fps: f64 = 30.0,
     report_missing_frames: bool = true,
@@ -687,9 +687,14 @@ impl Prefs {
         label_index(l).and_then(|i| self.labels.get(i)).and_then(|p| parse_hex(&p.color)).unwrap_or(l.rgb())
     }
 
-    /// A label by its built-in name or its (renamed) display name.
-    pub fn label_from_name(&self, s: &str) -> Option<Label> {
-        Label::from_name(s).or_else(|| Label::ALL.iter().skip(1).copied().find(|l| self.label_name(*l).eq_ignore_ascii_case(s)))
+    /// A label by its word (`seaFoam`), as a project stores it, or by the name the Labels
+    /// settings gave it (the user's own name for a slot, as the Label menu shows it).
+    pub fn label_from_word(&self, s: &str) -> Option<Label> {
+        Label::from_word(s).or_else(|| {
+            Label::ALL.iter().skip(1).copied().find(|l| {
+                self.labels.get(label_index(*l).unwrap_or(usize::MAX)).is_some_and(|p| p.name.eq_ignore_ascii_case(s) && p.name != l.name())
+            })
+        })
     }
 
     /// Remember a project in File ▸ Open Recent.
@@ -1224,12 +1229,7 @@ pub fn pages() -> Vec<Page> {
             id: "import",
             title: "Import",
             items: vec![
-                s(
-                    "import.stillFootage",
-                    "Still Footage",
-                    Kind::Choice(&[("Length of Composition", "compLength"), ("Duration (Seconds)", "seconds")]),
-                    true,
-                ),
+                s("import.stillFootage", "Still Footage", Kind::Choice(&[("Length of Composition", "compLength"), ("Duration", "duration")]), true),
                 s("import.stillDuration", "Still Duration", Kind::Int(kition_motion_time::TICKS_PER_SECOND / 25, Tick::MAX.0, "tick"), true),
                 s("import.sequenceFps", "Sequence Footage", Kind::Float(1.0, 999.0, "frames per second"), true),
                 s("import.reportMissingFrames", "Report Missing Frames", B, true),

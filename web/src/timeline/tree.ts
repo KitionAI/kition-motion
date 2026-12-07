@@ -14,8 +14,8 @@ export type TreeNode = {
   effect?: string
   /** Whether a group (an effect, a mask, a shape group) is switched on. */
   enabled?: boolean
-  /** A drop-down property's labels, in the order of its values (English, from the engine). */
-  options?: string[]
+  /** A drop-down's options: what the property holds (`value`, an option's word, or a mask's number) and what it shows (`label`). */
+  options?: Array<{ value: string | number; label: string }>
   /** A number's range, slider range and decimals, when the engine declares them. */
   range?: { min: number | null; max: number | null; sliderMin: number | null; sliderMax: number | null; decimals: number }
   /** A text property's character and paragraph settings at the asked time. */

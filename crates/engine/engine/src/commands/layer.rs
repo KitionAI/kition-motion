@@ -272,7 +272,7 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
             // duration.
             let d = super::tick_p(p, "duration", "layer.addItem")?
                 .filter(|d| *d > Tick::ZERO)
-                .or((s.prefs.import.still_footage == "seconds").then_some(s.prefs.import.still_duration));
+                .or((s.prefs.import.still_footage == "duration").then_some(s.prefs.import.still_duration));
             (LayerSource::Footage { item }, (f.width, f.height), d)
         }
         ItemKind::Footage(f) if f.kind == kition_motion_project::FootageKind::Data => {

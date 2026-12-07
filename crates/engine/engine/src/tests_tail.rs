@@ -234,9 +234,9 @@ fn keyframe_label_groups() {
     let (ua, ub) = (uid(&s, a), uid(&s, b));
     // Label a's first key and b's last key Blue.
     s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": 0}, {"layer": b, "prop": ub, "time": {"seconds": 1.0}}]})).unwrap();
-    s.execute("keyframe.setLabel", json!({"label": "Blue"})).unwrap();
+    s.execute("keyframe.setLabel", json!({"label": "blue"})).unwrap();
     s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": {"seconds": 0.5}}]})).unwrap();
-    s.execute("keyframe.setLabel", json!({"label": "Green"})).unwrap();
+    s.execute("keyframe.setLabel", json!({"label": "green"})).unwrap();
     // On selected layers: from a's first key, only a's Blue key.
     s.execute("layer.select", json!({"layers": [a]})).unwrap();
     s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": 0}]})).unwrap();

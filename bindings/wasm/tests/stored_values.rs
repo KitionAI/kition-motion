@@ -157,7 +157,7 @@ fn everything_file() -> Vec<u8> {
     run(
         &mut doc,
         "marker.set",
-        json!({ "index": 0, "duration": { "seconds": 0.5 }, "chapter": "One", "cuePoint": { "name": "cue", "params": [{ "name": "k", "value": "v" }] }, "label": "Aqua" }),
+        json!({ "index": 0, "duration": { "seconds": 0.5 }, "chapter": "One", "cuePoint": { "name": "cue", "params": [{ "name": "k", "value": "v" }] }, "label": "aqua" }),
     );
     run(&mut doc, "layer.addMarker", json!({ "layers": [title], "time": { "seconds": 0.5 }, "comment": "Beat" }));
     run(&mut doc, "layer.precompose", json!({ "layers": [null_layer], "name": "Inner" }));

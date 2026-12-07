@@ -190,7 +190,7 @@
                 "silhouetteAlpha",
                 "silhouetteLuma",
                 "alphaAdd",
-                "luminescentPremul"
+                "luminescentPremultiplied"
               ]
             },
             "preserveTransparency": { "kind": "boolean" },
@@ -775,14 +775,8 @@
         "enum": {
           "members": {
             "value": {
-              "oneOf": [
-                {
-                  "kind": "string",
-                  "description": "The chosen option's word: its label in `ui.options` in lower camelCase (`Radial Ramp` is `radialRamp`); a label with no letters or digits, or whose word an earlier option has, is `option<n>`, n counted from 1."
-                },
-                { "kind": "integer", "minimum": 0, "description": "An index the property's `ui` names no option for (no `ui.options`, or past them)." }
-              ],
-              "description": "The chosen option of a drop-down."
+              "kind": "string",
+              "description": "The chosen option of a drop-down (`ui` `popup` or `hiddenPopup`), as its option's word: its label in `ui.options` in lower camelCase (`Radial Ramp` is `radialRamp`); a label with no letters or digits, or whose word an earlier option has, is `option<n>`, n counted from 1."
             }
           }
         },
@@ -833,7 +827,11 @@
         "text": {},
         "file": { "members": { "filters": { "items": { "kind": "string" }, "description": "The file extensions offered (`cube`)." } } },
         "gradient": {},
-        "hidden": { "description": "Not shown: data the effect keeps." }
+        "hidden": { "description": "Not shown: data the effect keeps." },
+        "hiddenPopup": {
+          "members": { "options": { "items": { "kind": "string" }, "description": "The options, in order." } },
+          "description": "A drop-down not shown (a shape's blend mode and path direction, a paint stroke's mode, a layer setting's source): its value is its option's word, as a `popup`'s."
+        }
       },
       "description": "How a property is shown and edited."
     },

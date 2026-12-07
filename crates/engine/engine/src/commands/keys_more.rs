@@ -15,8 +15,8 @@ use crate::{EngineError, KeyRef, Result, Session, cmd};
 // ---------------------------------------------------------------- keyframe labels
 
 /// The label index (0 = None, 1–16) of a label name (built-in or renamed in Settings ▸ Labels).
-fn label_index(s: &Session, name: &str) -> Option<u8> {
-    let l = if name.eq_ignore_ascii_case("none") { Label::None } else { s.prefs.label_from_name(name)? };
+fn label_index(s: &Session, word: &str) -> Option<u8> {
+    let l = s.prefs.label_from_word(word)?;
     Label::ALL.iter().position(|x| *x == l).map(|i| i as u8)
 }
 
@@ -37,8 +37,8 @@ fn keys_p(s: &Session, p: &Value, cmd: &str) -> Result<Vec<KeyRef>> {
 /// Edit ▸ Label on keyframes: colour the selected (or given) keyframes (label names as renamed
 /// in Settings ▸ Labels; `keyframe.setLabel` is the Timeline context menu's command).
 pub(crate) fn label_keys(s: &mut Session, p: &Value) -> Result<Value> {
-    let name = str_p(p, "label").unwrap_or("Red");
-    let idx = label_index(s, name).ok_or_else(|| bad("edit.label", format!("unknown label `{name}`")))?;
+    let name = str_p(p, "label").unwrap_or("red");
+    let idx = label_index(s, name).ok_or_else(|| bad("edit.label", format!("unknown label `{name}`; one of {}", Label::words())))?;
     let keys = keys_p(s, p, "edit.label")?;
     if keys.is_empty() {
         return Err(bad("edit.label", "select keyframes first"));
@@ -56,7 +56,7 @@ pub(crate) fn label_keys(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(n)
     })?;
-    Ok(json!({"keys": n, "label": idx}))
+    Ok(json!({"keys": n, "label": Label::ALL[idx as usize].word()}))
 }
 
 // ---------------------------------------------------------------- Convert Audio to Keyframes

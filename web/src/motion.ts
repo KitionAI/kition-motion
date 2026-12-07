@@ -208,7 +208,7 @@ export function describe(info: KitEngineInfo): MotionInfo {
       matte: layer.trackMatte?.layer != null ? { layer: layer.trackMatte.layer, kind: matteKind(layer.trackMatte.kind) } : null,
       animated: (layer.animated ?? []).map((one) => ({ ...one, times: one.times.map((time) => secondsOf(time)) })),
       blendMode: layer.blendMode ?? 'normal',
-      label: layer.label ?? 'None',
+      label: layer.label ?? 'none',
       parent: layer.parent ?? null,
       selectedProps: layer.selectedProps ?? [],
     })),

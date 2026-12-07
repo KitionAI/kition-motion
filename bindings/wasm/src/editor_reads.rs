@@ -23,7 +23,7 @@ impl MotionDocument {
     /// named as Layer ▸ New ▸ Text names it, `文本`, `文本 2`, and the name an automatically named
     /// text layer goes back to when its text is emptied); a missing or empty name keeps the
     /// engine's.
-    /// `labels` (`{"text": "Peach", …}`, by kind: text, shape, solid, adjustment, null, camera,
+    /// `labels` (`{"text": "peach", …}`, by kind: text, shape, solid, adjustment, null, camera,
     /// light) are the labels the `layer.new…` commands give the layers they make from now on; an
     /// unknown label name is left out, and without `labels` new layers get the engine's.
     pub fn set_layer_names(&mut self, names: &str) {
@@ -32,7 +32,7 @@ impl MotionDocument {
         self.shape_layer_name = name("shape");
         self.session.text_layer_name = name("text");
         self.session.new_layer_labels = names.get("labels").and_then(Value::as_object).map(|labels| {
-            labels.iter().filter_map(|(kind, name)| Some((kind.clone(), kition_motion_engine::color::Label::from_name(name.as_str()?)?))).collect()
+            labels.iter().filter_map(|(kind, name)| Some((kind.clone(), kition_motion_engine::color::Label::from_word(name.as_str()?)?))).collect()
         });
     }
 
@@ -214,7 +214,7 @@ mod tests {
         // Without labels from the editor: the engine's (a null is red).
         let null = made(&mut doc, "layer.newNull");
         assert_eq!(label(&doc, null).as_deref(), Some("Red"));
-        doc.set_layer_names(r#"{"labels": {"text": "Peach", "null": "Brown", "camera": "Cyan", "solid": "Not a label"}}"#);
+        doc.set_layer_names(r#"{"labels": {"text": "peach", "null": "brown", "camera": "cyan", "solid": "Not a label"}}"#);
         let text = made(&mut doc, "layer.newText");
         let null = made(&mut doc, "layer.newNull");
         let camera = made(&mut doc, "layer.newCamera");
@@ -228,7 +228,7 @@ mod tests {
         doc.execute("edit.undo", json!({})).unwrap();
         assert_eq!(doc.session.active_comp().map(|c| c.layers.len()).unwrap(), before - 1);
         // A label set by hand stays on a duplicate.
-        doc.execute("edit.label", json!({"label": "Purple", "layers": [text], "target": "layers"})).unwrap();
+        doc.execute("edit.label", json!({"label": "purple", "layers": [text], "target": "layers"})).unwrap();
         let copy = doc.execute("edit.duplicate", json!({"layers": [text]})).unwrap();
         let copy = copy["layers"].as_array().and_then(|a| a.first()).and_then(serde_json::Value::as_u64).or_else(|| copy["layer"].as_u64());
         if let Some(copy) = copy {

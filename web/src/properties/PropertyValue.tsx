@@ -8,7 +8,7 @@ import { editableNumbers, type TreeNode } from '../timeline/tree'
 import { ValueField } from '../ValueField'
 import { GradientEditor } from './GradientEditor'
 import { ColorSwatch, hexOf } from './ColorSwatch'
-import { LAYER_SOURCE_OPTIONS, type PropMeta } from './meta'
+import type { PropMeta } from './meta'
 import { useSetProp } from './useSetProp'
 
 /** Whether Scale keeps its proportions, for the session (on by default). */
@@ -114,16 +114,14 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
     )
   }
   if (node.kind === 'enum') {
-    // A drop-down's value is its option's word; a choice without options (a layer source) its index.
+    // A drop-down's value is its option's word; a choice of the layer's masks is its index.
     const stored: string | number = typeof node.value === 'number' || typeof node.value === 'string' ? node.value : 0
     const options: NonNullable<PropMeta['options']> =
       meta?.options ?? (typeof stored === 'number' ? Array.from({ length: Math.max(stored + 1, 10) }, (_, at) => ({ label: String(at), value: at })) : [{ label: stored, value: stored }])
-    // A layer source's values from 2 up all mean Effects & Masks.
-    const value = options === LAYER_SOURCE_OPTIONS && typeof stored === 'number' ? Math.min(stored, 2) : stored
     return (
       <span className="motion-prop-values">
         <Select
-          value={String(value)}
+          value={String(stored)}
           aria-label={name}
           disabled={readOnly}
           onChange={(event) => {
@@ -186,10 +184,8 @@ function ValueText({ node, meta, numbers, name, testId, compact }: { node: TreeN
   } else if (node.kind === 'enum') {
     const stored: string | number = typeof node.value === 'number' || typeof node.value === 'string' ? node.value : 0
     const options = meta?.options
-    // A layer source's values from 2 up all mean Effects & Masks.
-    const value = options === LAYER_SOURCE_OPTIONS && typeof stored === 'number' ? Math.min(stored, 2) : stored
-    const option = options?.find((each) => each.value === value)
-    text = option ? (option.key ? t(option.key) : phrase(option.label)) : String(value)
+    const option = options?.find((each) => each.value === stored)
+    text = option ? (option.key ? t(option.key) : phrase(option.label)) : String(stored)
   } else if (node.kind === 'bool') {
     text = t(node.value === true ? 'value.on' : 'value.off')
   } else if (node.kind === 'text' || node.kind === 'string') {

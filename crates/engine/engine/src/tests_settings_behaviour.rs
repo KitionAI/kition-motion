@@ -603,7 +603,7 @@ fn keyframe_labels_and_label_groups() {
     let k = |t: f64| KeyRef { layer: LayerId(a), prop: uid, time: Tick::from_seconds_f64(t) };
     s.state.selected_keys = vec![k(0.0), k(1.0)];
     // Edit ▸ Label colours the selected keyframes.
-    s.execute("edit.label", json!({"label": "Blue"})).unwrap();
+    s.execute("edit.label", json!({"label": "blue"})).unwrap();
     let labels: Vec<u8> = layer(&s, a).props.prop("transform/opacity").unwrap().keys.iter().map(|k| k.label).collect();
     let blue = kition_motion_color::Label::ALL.iter().position(|l| *l == kition_motion_color::Label::Blue).unwrap() as u8;
     assert_eq!(labels, [blue, 0, blue]);

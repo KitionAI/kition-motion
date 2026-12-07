@@ -531,7 +531,7 @@ fn label_group_purge_and_edit_original() {
     let a = solid(&mut s, "#ff0000");
     let b = solid(&mut s, "#00ff00");
     let _c = solid(&mut s, "#0000ff");
-    s.execute("edit.label", json!({"layers": [a, b], "label": "Cyan"})).unwrap();
+    s.execute("edit.label", json!({"layers": [a, b], "label": "cyan"})).unwrap();
     s.execute("layer.select", json!({"layers": [a]})).unwrap();
     s.execute("edit.selectLabelGroup", json!({})).unwrap();
     assert_eq!(s.state.selected_layers.len(), 2);

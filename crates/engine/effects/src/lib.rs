@@ -618,7 +618,8 @@ pub fn instantiate(spec: &EffectSpec, ids: &mut Ids, instance_name: &str, layer_
         // to `group/paramSource` = `layer_source_id("group/param")`.
         let sid = layer_source_id(ps.id);
         if matches!(ps.ui, ParamUi::Layer) && !spec.params.iter().any(|q| q.id == sid) {
-            let mut src = Property::new(ids.alloc(), &layer_source_id(leaf), &format!("{} Source", ps.name), Value::Enum(2)).with_ui(ParamUi::Hidden);
+            let mut src = Property::new(ids.alloc(), &layer_source_id(leaf), &format!("{} Source", ps.name), Value::Enum(2))
+                .with_ui(ParamUi::hidden_popup(&LAYER_SOURCE_OPTIONS));
             src.hold_only = true;
             match path.and_then(|path| nested_group(&mut g, ids, path)) {
                 Some(sub) => sub.children.push(src.into()),
@@ -1329,7 +1330,7 @@ mod tests {
                             d => problems.push(format!("{at}: slider default {d:?} is not a number")),
                         }
                     }
-                    (ParamUi::Popup { options }, d) => {
+                    (ParamUi::Popup { options } | ParamUi::HiddenPopup { options }, d) => {
                         if options.is_empty() || options.iter().any(|o| o.trim().is_empty()) {
                             problems.push(format!("{at}: empty popup option"));
                         }

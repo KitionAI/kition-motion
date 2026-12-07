@@ -3,7 +3,7 @@ import type { MotionInfo } from './motion'
 import { EFFECT_PREFIX, effectRows, type MotionEffect } from './effects'
 import { INTERPOLATIONS } from './timeline/interp'
 import type { Overlays } from './CanvasGuides'
-import { LABELS, labelRow } from './labels'
+import { LABELS, labelName, labelRow } from './labels'
 
 /**
  * The editor's menus: the commands each menu shows, in order, with separators and submenus. A
@@ -344,7 +344,7 @@ const MENUS = (overlays: Overlays, alignTo: AlignTo, skipFrames: boolean, remapO
       ['Rename…', 'layer.rename'],
       // The selected layers' colour label (as on the timeline's right-click menu).
       // The current one (every selected layer has it) says so; the menu also ticks it.
-      ['Label', [...LABELS.map(([name]) => [name === labelNow ? `${name} (Current)` : name, labelRow(name)] as const), SEPARATOR, ['Select Label Group', 'edit.selectLabelGroup']]],
+      ['Label', [...LABELS.map(([word]) => [word === labelNow ? `${labelName(word)} (Current)` : labelName(word), labelRow(word)] as const), SEPARATOR, ['Select Label Group', 'edit.selectLabelGroup']]],
       SEPARATOR,
       ['Pre-compose', 'layer.precompose'],
       ['Reveal Layer Source in Project', 'layer.revealSource'],
@@ -523,7 +523,7 @@ export function hiddenRow(info: MotionInfo | null, lastEffect: boolean, view: { 
   const selected = layers.some((layer) => layer.selected)
   const comp = info?.comp
   const hidden = new Set<string>()
-  if (!selected) for (const command of [...Object.keys(ARRANGE), 'edit.deselectAll', 'edit.selectLabelGroup', ...LABELS.map(([name]) => labelRow(name))]) hidden.add(command)
+  if (!selected) for (const command of [...Object.keys(ARRANGE), 'edit.deselectAll', 'edit.selectLabelGroup', ...LABELS.map(([word]) => labelRow(word))]) hidden.add(command)
   // Layer ▸ Label lists every colour (the current one ticked, `currentLabel`); Select Label Group
   // only when it would select another layer.
   const chosen = layers.filter((layer) => layer.selected)

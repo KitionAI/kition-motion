@@ -139,15 +139,15 @@ fn clone_from_another_layer() {
 fn paint_options_and_presets() {
     let mut s = Session::default();
     let o = s
-        .execute("paint.options", json!({"opacity": 50, "mode": "Multiply", "channels": "RGB", "durationMode": "custom", "customFrames": 5}))
+        .execute("paint.options", json!({"opacity": 50, "mode": "multiply", "channels": "rgb", "durationMode": "custom", "customFrames": 5}))
         .unwrap();
     assert_eq!(o["opacity"], json!(50.0));
     assert_eq!(s.state.paint.mode, 2);
     assert_eq!(s.state.paint.channels, 1);
-    assert_eq!(s.state.paint.duration, 3);
+    assert_eq!(s.state.paint.duration_mode, 3);
     assert!(s.execute("paint.options", json!({"mode": "Nope"})).is_err());
     let r = s.execute("paint.brushPreset", json!({"preset": "Soft Round 45 px"})).unwrap();
-    assert_eq!(r["preset"], json!(13));
+    assert_eq!(r["preset"], json!("Soft Round 45 px"));
     assert_eq!(s.state.paint.diameter, 45.0);
     assert_eq!(s.state.paint.hardness, 0.0);
     let list = s.execute("paint.presets", json!({})).unwrap();

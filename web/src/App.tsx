@@ -50,7 +50,7 @@ import { Said, failed, motionReport, toolStatus } from './errors'
 import { MotionDialogs, SIZE_PRESETS, toHex, type MotionDialog, type Rgb } from './dialogs'
 import { Timeline, type TimelineKeys } from './timeline/Timeline'
 import { Transport } from './Transport'
-import { LABELS, LABEL_ROW_STYLES, NEW_LAYER_LABELS, currentLabel, labelRow } from './labels'
+import { LABELS, LABEL_ROW_STYLES, NEW_LAYER_LABELS, currentLabel, labelKey, labelRow } from './labels'
 import { Splitter, useTimelineHeight } from './Splitter'
 import { PropertiesPanel } from './properties/PropertiesPanel'
 import { DROP_SHADOW } from './properties/LayerStylesSection'
@@ -1483,13 +1483,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     'layer.newText': () => void run('layer.newText', { text: t('layerName.text') }),
     // Layer ▸ Label: the selected layers' colour label (one undo step).
     ...Object.fromEntries(
-      LABELS.map(([name]) => [
-        labelRow(name),
+      LABELS.map(([word]) => [
+        labelRow(word),
         () => {
           const layers = state?.layers.filter((layer) => layer.selected).map((layer) => layer.id) ?? []
           // The label they all have already (its row says “Current”): choosing it says so.
-          if (state && currentLabel(state.layers) === name) toast.info(t('label.already', { name: t(`label.${name.replace(/ /g, '')}`) }))
-          else if (layers.length) void run('edit.label', { label: name, layers, target: 'layers' })
+          if (state && currentLabel(state.layers) === word) toast.info(t('label.already', { name: t(`label.${labelKey(word)}`) }))
+          else if (layers.length) void run('edit.label', { label: word, layers, target: 'layers' })
         },
       ]),
     ),

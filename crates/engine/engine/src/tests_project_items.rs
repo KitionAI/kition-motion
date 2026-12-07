@@ -32,7 +32,7 @@ fn move_into_folder_rename_label_comment_with_undo() {
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().name, "A");
 
-    s.execute("project.setLabel", json!({"items": [comp.0], "label": "Pink"})).unwrap();
+    s.execute("project.setLabel", json!({"items": [comp.0], "label": "pink"})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().label.name(), "Pink");
     s.execute("project.setComment", json!({"item": comp.0, "comment": "final"})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().comment, "final");

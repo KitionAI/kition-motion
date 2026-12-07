@@ -80,8 +80,8 @@ async fn a_named_layer_is_held_by_the_fields_a_step_reads_and_assigns() {
         (
             "edit.label",
             top,
-            step("edit.label", json!({"layers":[top],"label":"Yellow"})),
-            vec![("edit.label", json!({"layers":[top],"label":"Blue"}))],
+            step("edit.label", json!({"layers":[top],"label":"yellow"})),
+            vec![("edit.label", json!({"layers":[top],"label":"blue"}))],
         ),
         (
             "layer.trackMatte none",

@@ -57,7 +57,7 @@ pub fn query(s: &mut Session, kind: &str, a: &J) -> R {
                 None => json!(""),
             })
         }
-        "labels" => Ok(json!(Label::ALL.iter().map(|l| l.name()).collect::<Vec<_>>())),
+        "labels" => Ok(json!(Label::ALL.iter().map(|l| l.word()).collect::<Vec<_>>())),
         "effects" => Ok(json!(
             kition_motion_engine::effects::all()
                 .into_iter()
@@ -343,8 +343,8 @@ fn node_json(c: &Comp, l: &Layer, uid: u64) -> R {
             o["expression"] = json!(p.expr.as_ref().map(|e| e.text.clone()).unwrap_or_default());
             o["expressionEnabled"] = json!(p.has_expression());
             o["canVaryOverTime"] = json!(!p.static_only);
-            o["canSetExpression"] = json!(!p.static_only && !matches!(p.ui, ParamUi::Hidden));
-            o["hidden"] = json!(matches!(p.ui, ParamUi::Hidden));
+            o["canSetExpression"] = json!(!p.static_only && !p.ui.is_hidden());
+            o["hidden"] = json!(p.ui.is_hidden());
             o["enabled"] = json!(true);
             o["canSetEnabled"] = json!(false);
             o["isModified"] = json!(p.is_animated() || p.has_expression());
@@ -352,7 +352,7 @@ fn node_json(c: &Comp, l: &Layer, uid: u64) -> R {
                 o["min"] = json!(min);
                 o["max"] = json!(max);
             }
-            if let ParamUi::Popup { options } = &p.ui {
+            if let ParamUi::Popup { options } | ParamUi::HiddenPopup { options } = &p.ui {
                 o["options"] = json!(options);
             }
             o["ui"] = json!(match &p.ui {

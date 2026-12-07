@@ -31,6 +31,14 @@ fn popup(opts: &[&str]) -> ParamUi {
     ParamUi::Popup { options: opts.iter().map(|s| s.to_string()).collect() }
 }
 
+/// A shape path's Path Direction: as drawn, or reversed (its value 1).
+pub const PATH_DIRECTIONS: [&str; 2] = ["Normal", "Reversed"];
+
+/// A shape group's, fill's or stroke's Blend Mode: one of [`BlendMode::ALL`], by its label.
+pub fn shape_blend_ui() -> ParamUi {
+    ParamUi::HiddenPopup { options: BlendMode::ALL.iter().map(|m| m.label().to_owned()).collect() }
+}
+
 /// Layer Transform group. Values are always 3D; 2D layers show two dimensions.
 pub fn transform(ids: &mut Ids, anchor: [f64; 2], position: [f64; 2]) -> PropGroup {
     let mut a = ids.prop("anchor", "Anchor Point", Value::Vec3([anchor[0], anchor[1], 0.0])).with_ui(ParamUi::Point).spatial();
@@ -377,13 +385,13 @@ pub fn shape_group(ids: &mut Ids, name: &str, items: Vec<PropGroup>) -> PropGrou
         c.children.push(i.into());
     }
     let mut g = indexed(ids.group("group", name));
-    g.children.push(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(ParamUi::Hidden).into());
+    g.children.push(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()).into());
     g.with(c).with(shape_transform(ids))
 }
 
 pub fn shape_rect(ids: &mut Ids, size: [f64; 2], position: [f64; 2], roundness: f64) -> PropGroup {
     indexed(ids.group("rect", "Rectangle Path 1"))
-        .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::Hidden))
+        .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::hidden_popup(&PATH_DIRECTIONS)))
         .with(ids.prop("size", "Size", Value::Vec2(size)).with_ui(ParamUi::Pixels))
         .with(ids.prop("position", "Position", Value::Vec2(position)).with_ui(ParamUi::Point))
         .with(ids.prop("roundness", "Roundness", Value::Scalar(roundness)).with_ui(ParamUi::Pixels))
@@ -391,7 +399,7 @@ pub fn shape_rect(ids: &mut Ids, size: [f64; 2], position: [f64; 2], roundness: 
 
 pub fn shape_ellipse(ids: &mut Ids, size: [f64; 2], position: [f64; 2]) -> PropGroup {
     indexed(ids.group("ellipse", "Ellipse Path 1"))
-        .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::Hidden))
+        .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::hidden_popup(&PATH_DIRECTIONS)))
         .with(ids.prop("size", "Size", Value::Vec2(size)).with_ui(ParamUi::Pixels))
         .with(ids.prop("position", "Position", Value::Vec2(position)).with_ui(ParamUi::Point))
 }
@@ -399,7 +407,7 @@ pub fn shape_ellipse(ids: &mut Ids, size: [f64; 2], position: [f64; 2]) -> PropG
 /// Polystar: `star = false` makes a polygon.
 pub fn shape_star(ids: &mut Ids, star: bool, points: f64, position: [f64; 2], outer: f64, inner: f64) -> PropGroup {
     let mut g = indexed(ids.group("star", "Polystar Path 1"))
-        .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::Hidden))
+        .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::hidden_popup(&PATH_DIRECTIONS)))
         .with(ids.prop("type", "Type", Value::Enum(if star { 0 } else { 1 })).with_ui(popup(&["Star", "Polygon"])))
         .with(ids.prop("points", "Points", Value::Scalar(points)).with_ui(slider(3.0, 100.0, 3.0, 20.0, 1)))
         .with(ids.prop("position", "Position", Value::Vec2(position)).with_ui(ParamUi::Point))
@@ -416,13 +424,13 @@ pub fn shape_star(ids: &mut Ids, star: bool, points: f64, position: [f64; 2], ou
 
 pub fn shape_path(ids: &mut Ids, path: ShapePath) -> PropGroup {
     indexed(ids.group("path", "Path 1"))
-        .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::Hidden))
+        .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::hidden_popup(&PATH_DIRECTIONS)))
         .with(ids.prop("path", "Path", Value::Path(path)).with_ui(ParamUi::Path))
 }
 
 pub fn shape_fill(ids: &mut Ids, color: [f64; 4]) -> PropGroup {
     indexed(ids.group("fill", "Fill 1"))
-        .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(ParamUi::Hidden))
+        .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("composite", "Composite", Value::Enum(0)).with_ui(popup(&["Below Previous in Same Group", "Above Previous in Same Group"])))
         .with(ids.prop("rule", "Fill Rule", Value::Enum(0)).with_ui(popup(&["Non-Zero Winding", "Even-Odd"])))
         .with(ids.prop("color", "Color", Value::Color(color)).with_ui(ParamUi::Color))
@@ -431,7 +439,7 @@ pub fn shape_fill(ids: &mut Ids, color: [f64; 4]) -> PropGroup {
 
 pub fn shape_stroke(ids: &mut Ids, color: [f64; 4], width: f64) -> PropGroup {
     indexed(ids.group("stroke", "Stroke 1"))
-        .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(ParamUi::Hidden))
+        .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("composite", "Composite", Value::Enum(0)).with_ui(popup(&["Below Previous in Same Group", "Above Previous in Same Group"])))
         .with(ids.prop("color", "Color", Value::Color(color)).with_ui(ParamUi::Color))
         .with(ids.prop("opacity", "Opacity", Value::Scalar(100.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 0)))
@@ -476,7 +484,7 @@ pub const EXTRA_DASHES: [(&str, &str); 2] = [("dash2", "gap2"), ("dash3", "gap3"
 
 pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f64; 2], g: Gradient) -> PropGroup {
     indexed(ids.group("gfill", "Gradient Fill 1"))
-        .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(ParamUi::Hidden))
+        .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("rule", "Fill Rule", Value::Enum(0)).with_ui(popup(&["Non-Zero Winding", "Even-Odd"])))
         .with(ids.prop("type", "Type", Value::Enum(radial as u32)).with_ui(popup(&["Linear", "Radial"])))
         .with(ids.prop("start", "Start Point", Value::Vec2(start)).with_ui(ParamUi::Point))
@@ -490,7 +498,7 @@ pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f
 /// Gradient Stroke: a stroke painted with a linear or radial gradient.
 pub fn shape_gradient_stroke(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f64; 2], g: Gradient, width: f64) -> PropGroup {
     indexed(ids.group("gstroke", "Gradient Stroke 1"))
-        .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(ParamUi::Hidden))
+        .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("composite", "Composite", Value::Enum(0)).with_ui(popup(&["Below Previous in Same Group", "Above Previous in Same Group"])))
         .with(ids.prop("type", "Type", Value::Enum(radial as u32)).with_ui(popup(&["Linear", "Radial"])))
         .with(ids.prop("start", "Start Point", Value::Vec2(start)).with_ui(ParamUi::Point))

@@ -552,7 +552,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
                     }
                 }
                 match &p.ui {
-                    kition_motion_project::ParamUi::Popup { options } => {
+                    kition_motion_project::ParamUi::Popup { options } | kition_motion_project::ParamUi::HiddenPopup { options } => {
                         // Each option's value is the word a project stores and `prop.set` takes.
                         let words = p.ui.option_words().unwrap_or_default();
                         out["options"] = json!(options.iter().zip(words).map(|(label, value)| json!({"value": value, "label": label})).collect::<Vec<_>>());

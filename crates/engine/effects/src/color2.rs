@@ -51,6 +51,9 @@ pub struct Curve {
 
 const LUT_N: usize = 1024;
 
+/// Curves' Channel: the curve its graph edits.
+pub const CURVES_CHANNELS: [&str; 5] = ["RGB", "Red", "Green", "Blue", "Alpha"];
+
 impl Curve {
     /// Parse "x,y x,y …" (separators: whitespace or ';'). Returns None for an identity curve or
     /// fewer than two valid points.
@@ -970,7 +973,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Curves",
             vec![
                 // The channel the graph edits (the Effect Controls graph's Channel popup).
-                p("channel", "Channel", Value::Enum(0), ParamUi::Hidden),
+                p("channel", "Channel", Value::Enum(0), ParamUi::hidden_popup(&CURVES_CHANNELS)),
                 curve("rgb", "RGB"),
                 curve("red", "Red"),
                 curve("green", "Green"),
@@ -1030,7 +1033,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("sourceLayer", "Source Layer", Value::Layer(None), ParamUi::Layer),
                 // A chosen source layer is sampled without its masks and effects.
-                p("sourceLayerSource", "Source Layer Source", Value::Enum(0), ParamUi::Hidden),
+                p("sourceLayerSource", "Source Layer Source", Value::Enum(0), ParamUi::hidden_popup(&crate::LAYER_SOURCE_OPTIONS)),
                 p("sampleSource", "Sample", Value::Enum(0), popup(&LINK_SAMPLES)),
                 p("clip", "Clip", num(0.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
                 p("stencilOriginalAlpha", "Stencil Original Alpha", Value::Bool(true), ParamUi::Checkbox),

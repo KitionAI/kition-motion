@@ -119,7 +119,11 @@ pub fn mesh_group(ids: &mut Ids, name: &str, seed: [f64; 2], opts: &MeshOpts) ->
 pub fn pin_group(ids: &mut Ids, name: &str, kind: PinKind, rest: [f64; 2]) -> PropGroup {
     let mut g = ids.group("pin", name);
     g.kind = GroupKind::Indexed;
-    g.children.push(hidden(ids, "kind", Value::Enum(kind.index())).into());
+    let mut k = ids
+        .prop("kind", "kind", Value::Enum(kind.index()))
+        .with_ui(ParamUi::HiddenPopup { options: PinKind::ALL.iter().map(|k| k.name().to_owned()).collect() });
+    k.static_only = true;
+    g.children.push(k.into());
     g.children.push(hidden(ids, "rest", Value::Vec2(rest)).into());
     if kind != PinKind::Bend {
         g.children.push(ids.prop("position", "Position", Value::Vec2(rest)).with_ui(ParamUi::Point).spatial().into());

@@ -130,7 +130,7 @@ impl BlendMode {
             BlendMode::SilhouetteAlpha => "Silhouette Alpha",
             BlendMode::SilhouetteLuma => "Silhouette Luma",
             BlendMode::AlphaAdd => "Alpha Add",
-            BlendMode::LuminescentPremul => "Luminescent Premul",
+            BlendMode::LuminescentPremul => "Luminescent Premultiplied",
         }
     }
 

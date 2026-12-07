@@ -102,35 +102,17 @@ export function propMeta(node: TreeNode, parent: TreeNode | undefined, effect: E
     const source = node.kind === 'enum' ? layerSourceMeta(id, params) : null
     if (source) return source
     const meta = inEffect(effect.id, id, effectMeta(params.find((param) => param.id === id)))
-    if (meta?.options || node.kind !== 'enum') return meta ?? treeMeta(node, parent)
-    const hidden = HIDDEN_CHOICES[`${effect.id}/${id}`]
-    return hidden ? { ...meta, options: hidden.map((label, value) => ({ label, value })) } : (meta ?? treeMeta(node, parent))
+    return meta ?? treeMeta(node, parent)
   }
   return treeMeta(node, parent)
-}
-
-/**
- * The words a project stores for a drop-down's options, as the engine makes them: each label in
- * lower camelCase (`Radial Ramp` is `radialRamp`); an empty word or one an earlier option has is
- * `option<n>`, n from 1.
- */
-export function optionWords(labels: readonly string[]): string[] {
-  const words: string[] = []
-  labels.forEach((label, at) => {
-    const parts = label.split(/[^A-Za-z0-9]+/).filter((part) => part.length > 0)
-    const word = parts.map((part, i) => (i === 0 ? part.toLowerCase() : part.charAt(0).toUpperCase() + part.slice(1))).join('')
-    words.push(word === '' || words.includes(word) ? `option${at + 1}` : word)
-  })
-  return words
 }
 
 /** What the engine's tree declares about a property outside an effect's list. */
 function treeMeta(node: TreeNode, parent: TreeNode | undefined): PropMeta | null {
   if (node.kind === 'enum') {
     if (!node.options) return null
-    // A drop-down's value is its option's word; a choice of the layer's masks is its index.
-    const words = typeof node.value === 'string' ? optionWords(node.options) : null
-    return { options: node.options.map((label, at) => ({ label, value: words ? words[at] : at })) }
+    // A drop-down's value is its option's word; a choice of the layer's masks is its number.
+    return { options: node.options.map(({ label, value }) => ({ label, value })) }
   }
   const known = KNOWN[`${parent?.match ?? ''}/${node.match ?? ''}`] ?? (node.path.startsWith('masks/') ? KNOWN[`masks/${node.match}`] : undefined)
   const range = node.range
@@ -146,23 +128,15 @@ function treeMeta(node: TreeNode, parent: TreeNode | undefined): PropMeta | null
 }
 
 /**
- * The choices of the drop-downs an effect keeps out of its own list (hidden settings the editor
- * still shows), by `<effect>/<setting id>`: Curves' Channel picks which curve its graph edits.
- */
-const HIDDEN_CHOICES: Record<string, readonly string[]> = {
-  'ec.color.curves/channel': ['RGB', 'Red', 'Green', 'Blue', 'Alpha'],
-}
-
-/**
  * What of a chosen layer an effect sees, the three values of a layer setting's source companion
  * (the engine's `layer_source_id`: `<layer setting id>Source`, beside it in its group, either
  * added by the engine or declared by the effect with its own default): the layer itself, its
- * masks only, or its effects and masks (the engine reads every value from 2 up as the last).
+ * masks only, or its effects and masks; each value is the option's word, as the project stores it.
  */
 export const LAYER_SOURCE_OPTIONS = [
-  { label: 'Source', value: 0 },
-  { label: 'Masks', value: 1 },
-  { label: 'Effects & Masks', value: 2 },
+  { label: 'Source', value: 'source' },
+  { label: 'Masks', value: 'masks' },
+  { label: 'Effects & Masks', value: 'effectsMasks' },
 ]
 
 /** The layer setting whose source companion has id `id` (inside its effect), if it is one. */
@@ -175,7 +149,7 @@ function layerSourceMeta(id: string, params: readonly EffectParam[]): PropMeta |
   const layer = layerSettingOf(id, params)
   if (!layer) return null
   const declared = params.find((param) => param.id === id)
-  return { options: LAYER_SOURCE_OPTIONS, fallback: typeof declared?.default === 'number' ? declared.default : 2, source: { id: layer.id, name: layer.name } }
+  return { options: LAYER_SOURCE_OPTIONS, fallback: typeof declared?.default === 'string' ? declared.default : 'effectsMasks', source: { id: layer.id, name: layer.name } }
 }
 
 /**

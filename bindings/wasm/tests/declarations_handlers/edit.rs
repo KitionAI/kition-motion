@@ -252,7 +252,7 @@ pub(super) const ROWS: &[Row] = &[
     route!(
         "edit.label",
         "layers or project selection when target layer list empty",
-        &["prefs.label_from_name", "target layer.label assigned", "selected project item.label assigned when no layers"],
+        &["prefs.label_from_word", "target layer.label assigned", "selected project item.label assigned when no layers"],
         &["layer.label or project item.label; no layer lock test"],
         "crates/engine/engine/src/commands/edit.rs:585"
     ),

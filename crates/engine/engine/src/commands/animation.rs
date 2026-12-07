@@ -74,7 +74,9 @@ fn save_preset(s: &mut Session, p: &Value) -> Result<Value> {
             for k in &mut pr.keys {
                 k.time -= first;
             }
-            json!({"path": mp, "value": pr.value, "keys": pr.keys, "expression": pr.expr})
+            // Values in their stored form: a drop-down's choice as its option's word.
+            let keys: Vec<Value> = pr.keys.iter().map(|k| kition_motion_project::props::stored_key(&pr.ui, k)).collect();
+            json!({"path": mp, "value": pr.ui.stored_value(&pr.value), "keys": keys, "expression": pr.expr})
         })
         .collect();
     let fx_json: Vec<Value> = effects.iter().map(|(_, g)| serde_json::to_value(g).unwrap_or_default()).collect();
@@ -111,19 +113,17 @@ fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let effects: Vec<PropGroup> =
         doc["effects"].as_array().map(|a| a.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default();
-    let props: Vec<(String, Property)> = doc["properties"]
+    // Each property's value and keys in their stored form, read against the property they land on
+    // (a drop-down's word names one of its options).
+    let props: Vec<(String, Value, Vec<Value>, Option<kition_motion_project::Expression>)> = doc["properties"]
         .as_array()
         .map(|a| {
             a.iter()
                 .filter_map(|v| {
                     let path = v["path"].as_str()?.to_string();
-                    let value: KV = serde_json::from_value(v["value"].clone()).ok()?;
-                    let keys: Vec<Keyframe> = serde_json::from_value(v["keys"].clone()).unwrap_or_default();
+                    let keys = v["keys"].as_array().cloned().unwrap_or_default();
                     let expr = serde_json::from_value(v["expression"].clone()).ok().flatten();
-                    let mut pr = Property::new(0, "", "", value);
-                    pr.keys = keys;
-                    pr.expr = expr;
-                    Some((path, pr))
+                    Some((path, v["value"].clone(), keys, expr))
                 })
                 .collect()
         })
@@ -145,21 +145,26 @@ fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
                     applied += 1;
                 }
             }
-            for (path, src) in &props {
-                match l.props.prop_mut(path) {
-                    Some(pr) if std::mem::discriminant(&pr.value) == std::mem::discriminant(&src.value) => {
-                        pr.value = src.value.clone();
-                        pr.keys = src
-                            .keys
-                            .iter()
-                            .cloned()
+            for (path, value, keys, expr) in &props {
+                let Some(pr) = l.props.prop_mut(path) else {
+                    skipped.push(path.clone());
+                    continue;
+                };
+                let value: Option<KV> = pr.ui.value_from_stored(value.clone()).ok();
+                let keys: Option<Vec<Keyframe>> =
+                    keys.iter().map(|k| kition_motion_project::props::key_from_stored(&pr.ui, k.clone()).ok()).collect();
+                match (value, keys) {
+                    (Some(value), Some(keys)) if std::mem::discriminant(&pr.value) == std::mem::discriminant(&value) => {
+                        pr.value = value;
+                        pr.keys = keys
+                            .into_iter()
                             .map(|mut k| {
                                 k.time += lt;
                                 k
                             })
                             .collect();
-                        if src.expr.is_some() {
-                            pr.expr = src.expr.clone();
+                        if expr.is_some() {
+                            pr.expr = expr.clone();
                         }
                         applied += 1;
                     }

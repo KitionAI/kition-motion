@@ -2927,7 +2927,7 @@
     "silhouetteAlpha",
     "silhouetteLuma",
     "alphaAdd",
-    "luminescentPremul"
+    "luminescentPremultiplied"
    ],
    "type": "string"
   },
@@ -4079,15 +4079,8 @@
  },
  "paint.brushPreset": {
   "preset": {
-   "description": "index | name",
-   "oneOf": [
-    {
-     "type": "number"
-    },
-    {
-     "type": "string"
-    }
-   ]
+   "description": "name, as paint.presets lists them",
+   "type": "string"
   }
  },
  "paint.options": {

@@ -737,7 +737,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "paint.brushPreset",
-        "path=editor; resolves=preset index or normalized preset name; reads=editor.paint to preserve other options; holds=always; checks=preset exists; writes=editor.paint tip fields and preset (no selector returns preset list); source=commands/paint.rs:preset,set_preset",
+        "path=editor; resolves=preset name; reads=editor.paint to preserve other options; holds=always; checks=preset exists; writes=editor.paint tip fields and preset (no selector returns preset list); source=commands/paint.rs:preset,set_preset",
     ),
     (
         "paint.setCloneSource",

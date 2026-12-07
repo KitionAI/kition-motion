@@ -584,8 +584,11 @@ fn label(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("keys").is_some() || (!s.state.selected_keys.is_empty() && !explicit_layers && str_p(p, "target") != Some("layers")) {
         return super::keys_more::label_keys(s, p);
     }
-    let name = str_p(p, "label").unwrap_or("Red");
-    let lab = s.prefs.label_from_name(name).ok_or_else(|| super::bad("edit.label", format!("unknown label `{name}`")))?;
+    let name = str_p(p, "label").unwrap_or("red");
+    let lab = s
+        .prefs
+        .label_from_word(name)
+        .ok_or_else(|| super::bad("edit.label", format!("unknown label `{name}`; one of {}", kition_motion_color::Label::words())))?;
     let (cid, ids) = layers_p(s, p)?;
     let items = s.state.project_selection.clone();
     s.edit("Label", None, |proj, _| {

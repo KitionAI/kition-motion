@@ -8,15 +8,9 @@ use super::{CommandSpec, bad, has_comp, has_keys, str_p};
 use crate::{EngineError, KeyRef, Result, Session, cmd};
 
 fn label_p(p: &Value, c: &str) -> Result<u8> {
-    match p.get("label") {
-        Some(Value::String(s)) => {
-            let l = if s.eq_ignore_ascii_case("none") { Some(Label::None) } else { Label::from_name(s) };
-            let l = l.ok_or_else(|| bad(c, format!("unknown label `{s}`")))?;
-            Ok(Label::ALL.iter().position(|x| *x == l).unwrap_or(0) as u8)
-        }
-        Some(Value::Number(n)) => Ok(n.as_u64().filter(|i| (*i as usize) < Label::ALL.len()).ok_or_else(|| bad(c, "label index 0–16"))? as u8),
-        _ => Err(bad(c, "missing `label` (name or 0–16)")),
-    }
+    let word = p.get("label").and_then(Value::as_str).ok_or_else(|| bad(c, format!("missing `label`: one of {}", Label::words())))?;
+    let l = Label::from_word(word).ok_or_else(|| bad(c, format!("unknown label `{word}`; one of {}", Label::words())))?;
+    Ok(Label::ALL.iter().position(|x| *x == l).unwrap_or(0) as u8)
 }
 
 fn set_label(s: &mut Session, p: &Value) -> Result<Value> {
@@ -26,7 +20,7 @@ fn set_label(s: &mut Session, p: &Value) -> Result<Value> {
         keys[i].label = label;
         true
     })?;
-    Ok(json!({"label": Label::ALL[label as usize].name(), "keys": n}))
+    Ok(json!({"label": Label::ALL[label as usize].word(), "keys": n}))
 }
 
 /// Select every keyframe that shares a label with a selected keyframe, on the selected or all
@@ -76,7 +70,7 @@ fn select_label_group(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!("keyframe.setLabel", "Keyframe Label", [], None, "{label: name|none|0–16}", has_keys, set_label),
+        cmd!("keyframe.setLabel", "Keyframe Label", [], None, "{label: none|red|yellow|…|darkGreen}", has_keys, set_label),
         cmd!(
             "keyframe.selectLabelGroup",
             "Select Keyframe Label Group",

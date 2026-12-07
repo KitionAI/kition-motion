@@ -1995,7 +1995,7 @@ export const PHRASES: Record<string, Record<string, string>> = { 'zh-CN': {
   "Silhouette Alpha": "轮廓 Alpha",
   "Silhouette Luma": "轮廓亮度",
   "Alpha Add": "Alpha 添加",
-  "Luminescent Premul": "冷光预乘",
+  "Luminescent Premultiplied": "冷光预乘",
   "Per-character 3D": "逐字 3D",
   "Path": "路径",
   "Reverse Path": "反转路径",

@@ -26,10 +26,10 @@ try {
   const startShape = await labelOf(SHAPE)
   // 1. Blue on Shape Layer 1: its bar shows it.
   await layerLabel(SHAPE, 'Blue')
-  await h.until(async () => (await labelOf(SHAPE)) === 'Blue')
-  h.step('the layer menu’s 标签 ▸ 蓝色 labels the layer', (await labelOf(SHAPE)) === 'Blue', await labelOf(SHAPE))
+  await h.until(async () => (await labelOf(SHAPE)) === 'blue')
+  h.step('the layer menu’s 标签 ▸ 蓝色 labels the layer', (await labelOf(SHAPE)) === 'blue', await labelOf(SHAPE))
   const bar = kit.getByTestId(`motion-bar-${SHAPE}`)
-  await h.until(async () => (await bar.getAttribute('data-label')) === 'Blue')
+  await h.until(async () => (await bar.getAttribute('data-label')) === 'blue')
   const edge = await bar.evaluate((element) => getComputedStyle(element).boxShadow)
   h.step('its bar shows the label’s colour on its left edge', edge.includes('rgb(103, 125, 224)') && edge.includes('inset'), edge)
   await h.undo()
@@ -39,7 +39,7 @@ try {
   // 1b. The menu bar's Layer ▸ 标签 lists all 17 rows (Shape is Blue), each with its
   // colour's square, Blue ticked beside its square; the layer menu ticks it beside its square.
   await layerLabel(SHAPE, 'Blue')
-  await h.until(async () => (await labelOf(SHAPE)) === 'Blue')
+  await h.until(async () => (await labelOf(SHAPE)) === 'blue')
   await kit.getByTestId(`motion-layer-${SHAPE}`).locator('.motion-row-name').click()
   await h.until(async () => (await h.layer(SHAPE))?.selected)
   await kit.getByTestId('motion-menu-Layer').click()
@@ -68,7 +68,7 @@ try {
   // 2. Select Label Group: Night and Shape Layer 1 both Blue; from Shape alone both get selected.
   await layerLabel(SHAPE, 'Blue')
   await layerLabel(NIGHT, 'Blue')
-  await h.until(async () => (await labelOf(NIGHT)) === 'Blue' && (await labelOf(SHAPE)) === 'Blue')
+  await h.until(async () => (await labelOf(NIGHT)) === 'blue' && (await labelOf(SHAPE)) === 'blue')
   await kit.getByTestId(`motion-layer-${SHAPE}`).locator('.motion-row-name').click()
   await h.until(async () => (await h.layer(SHAPE))?.selected && !(await h.layer(NIGHT))?.selected)
   await layerLabel(SHAPE, 'group')
@@ -81,13 +81,13 @@ try {
   await kit.getByTestId(`motion-item-${comp.id}`).click({ button: 'right' })
   await kit.getByTestId('motion-item-menu-label').hover()
   await kit.getByTestId('motion-item-menu-label-Yellow').click()
-  await h.until(async () => (await h.items()).find((item) => item.id === comp.id)?.label === 'Yellow')
-  h.step('a Project item’s menu labels it', (await h.items()).find((item) => item.id === comp.id)?.label === 'Yellow')
-  await h.until(async () => (await kit.getByTestId(`motion-item-label-${comp.id}`).getAttribute('data-label')) === 'Yellow')
+  await h.until(async () => (await h.items()).find((item) => item.id === comp.id)?.label === 'yellow')
+  h.step('a Project item’s menu labels it', (await h.items()).find((item) => item.id === comp.id)?.label === 'yellow')
+  await h.until(async () => (await kit.getByTestId(`motion-item-label-${comp.id}`).getAttribute('data-label')) === 'yellow')
   h.step('its row shows the colour', (await kit.getByTestId(`motion-item-label-${comp.id}`).evaluate((element) => getComputedStyle(element).backgroundColor)) === 'rgb(228, 216, 76)')
   await h.undo()
-  await h.until(async () => (await h.items()).find((item) => item.id === comp.id)?.label !== 'Yellow')
-  h.step('undone', (await h.items()).find((item) => item.id === comp.id)?.label !== 'Yellow')
+  await h.until(async () => (await h.items()).find((item) => item.id === comp.id)?.label !== 'yellow')
+  h.step('undone', (await h.items()).find((item) => item.id === comp.id)?.label !== 'yellow')
 
   // 4. Collect Files: the project and its footage, copied into a folder.
   await h.putFile('drop.png', png(16, 16, [0, 200, 0]))

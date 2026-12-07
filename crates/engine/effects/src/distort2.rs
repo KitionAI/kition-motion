@@ -780,7 +780,7 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("displacementMapLayer", "Displacement Map Layer", Value::Layer(None), ParamUi::Layer),
                 // The map layer is read without its masks or effects.
-                p("displacementMapLayerSource", "Displacement Map Layer Source", Value::Enum(0), ParamUi::Hidden),
+                p("displacementMapLayerSource", "Displacement Map Layer Source", Value::Enum(0), ParamUi::hidden_popup(&crate::LAYER_SOURCE_OPTIONS)),
                 p("useForHorizontal", "Use For Horizontal Displacement", Value::Enum(0), srcs()),
                 p("maxHorizontal", "Max Horizontal Displacement", num(5.0), slider(-32000.0, 32000.0, -100.0, 100.0, 1)),
                 p("useForVertical", "Use For Vertical Displacement", Value::Enum(1), srcs()),
