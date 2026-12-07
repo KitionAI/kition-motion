@@ -977,7 +977,9 @@ mod tests {
         let footage = Footage {
             path: path.to_string_lossy().into(),
             kind: FootageKind::Audio,
-            duration: Tick::from_seconds_f64(30.0 * 86_400.0),
+            // As the header gives it: beyond what a project stores (2^53 ticks), so not through
+            // `from_seconds_f64`, which keeps a time within that.
+            duration: Tick(30 * 86_400 * kition_motion_time::TICKS_PER_SECOND),
             has_audio: true,
             ..Default::default()
         };

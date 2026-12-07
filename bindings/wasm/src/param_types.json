@@ -276,15 +276,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "comp time"
   }
  },
@@ -458,15 +455,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "comp.open": {
@@ -584,15 +578,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "comp.trimToWorkArea": {
@@ -689,15 +680,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "contentFill.set": {
@@ -733,15 +721,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "edit.history.goto": {
@@ -1283,15 +1268,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "file.projectSettings": {
@@ -1339,15 +1321,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "comp time; default the current time"
   },
   "comp": {
@@ -1364,15 +1343,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "source time"
   },
   "outPoint": {
@@ -1386,15 +1362,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "source time"
   }
  },
@@ -1410,15 +1383,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "comp time; default the current time"
   },
   "comp": {
@@ -1435,15 +1405,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "source time"
   },
   "outPoint": {
@@ -1457,15 +1424,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "source time"
   }
  },
@@ -1481,15 +1445,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "source time | frame?"
   }
  },
@@ -1579,15 +1540,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "merge": {
    "type": "string"
@@ -1704,15 +1662,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "comp time"
   },
   "timeOffset": {
@@ -1726,15 +1681,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "timeScale": {
    "type": "number"
@@ -1888,15 +1840,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "comp time of the first sample, 0"
   },
   "key": {
@@ -2154,15 +2103,12 @@
        "additionalProperties": false,
        "properties": {
         "seconds": {
-         "type": "number"
+         "type": "number",
+         "required": true
         }
-       },
-       "required": [
-        "seconds"
-       ]
+       }
       }
-     ],
-     "unit": "tick"
+     ]
     }
    }
   }
@@ -2497,15 +2443,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "layer.newLight": {
@@ -3396,15 +3339,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "or frames?"
   },
   "merge": {
@@ -3472,15 +3412,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "inPoint": {
    "oneOf": [
@@ -3493,15 +3430,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "merge": {
    "type": "string"
@@ -3517,15 +3451,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "layer.tree": {
@@ -3768,15 +3699,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "or frame?"
   }
  },
@@ -3792,15 +3720,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "comp time; one of several alternative parameters"
   }
  },
@@ -4286,15 +4211,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "cloneTimeShift": {
    "description": "(s)",
@@ -4344,15 +4266,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "or frame?"
   }
  },
@@ -4432,15 +4351,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "shortcut": {
    "type": "string"
@@ -4660,15 +4576,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "or frame?"
   },
   "triangles": {
@@ -4695,15 +4608,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "0.1 s"
   },
   "leader": {
@@ -4903,15 +4813,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "end": {
    "oneOf": [
@@ -4924,15 +4831,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "export": {
    "additionalProperties": true,
@@ -4986,15 +4890,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "template": {
    "description": "Render Settings template",
@@ -5085,15 +4986,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "end": {
    "oneOf": [
@@ -5106,15 +5004,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "motionBlur": {
    "description": "bool|current|onForChecked|offForAll",
@@ -5135,15 +5030,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "roto.clearStrokes": {
@@ -5843,15 +5735,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
    ],
-   "unit": "tick",
    "description": "or frame? | timecode?"
   }
  },
@@ -6754,15 +6643,12 @@
       "additionalProperties": false,
       "properties": {
        "seconds": {
-        "type": "number"
+        "type": "number",
+        "required": true
        }
-      },
-      "required": [
-       "seconds"
-      ]
+      }
      }
-    ],
-    "unit": "tick"
+    ]
    }
   },
   "width": {
@@ -6779,15 +6665,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "end": {
    "oneOf": [
@@ -6800,15 +6683,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "media.decodeAudio": {
@@ -6829,15 +6709,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "end": {
    "oneOf": [
@@ -6850,15 +6727,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "media.audioReport": {
@@ -6876,15 +6750,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  },
  "media.cutsOnBeat": {
@@ -6902,15 +6773,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   },
   "tolerance": {
    "oneOf": [
@@ -6923,15 +6791,12 @@
      "additionalProperties": false,
      "properties": {
       "seconds": {
-       "type": "number"
+       "type": "number",
+       "required": true
       }
-     },
-     "required": [
-      "seconds"
-     ]
+     }
     }
-   ],
-   "unit": "tick"
+   ]
   }
  }
 }

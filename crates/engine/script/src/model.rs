@@ -334,6 +334,8 @@ fn node_json(c: &Comp, l: &Layer, uid: u64) -> R {
             o["propertyType"] = json!("PROPERTY");
             o["valueType"] = json!(value_type(p));
             o["type"] = json!(p.value.kind_name());
+            // A drop-down's option words, by index: setValue's 1-based index names one.
+            o["optionWords"] = json!(p.ui.option_words());
             o["dims"] = json!(p.value.dims());
             o["spatial"] = json!(p.spatial);
             o["interpolates"] = json!(p.value.interpolates());

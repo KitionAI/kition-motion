@@ -381,7 +381,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_comp,
             set
         ),
-        cmd!("marker.delete", "Delete Marker", [], None, "{layer?, index? | at?: ticks|{seconds} (comp time)}", has_comp, delete),
+        cmd!("marker.delete", "Delete Marker", [], None, "{layer?, index?, at?: ticks|{seconds} (comp time; instead of index)}", has_comp, delete),
         cmd!(
             "marker.convert",
             "Convert Marker",

@@ -326,7 +326,7 @@ fn warp_stabilizer_analyzes_and_stabilizes() {
     assert_eq!(g.prop("stabilization/smoothness").unwrap().name, "Smoothness");
 
     // Smooth Motion: the jitter of a scene point drops by more than 80 %.
-    set_param(&mut s, clip, "borders/framing", json!(0));
+    set_param(&mut s, clip, "borders/framing", json!("stabilizeOnly"));
     let (before, after) = scene_track(&mut s);
     let (j0, j1) = (jitter(&before), jitter(&after));
     assert!(j1 < 0.2 * j0, "jitter {j0} → {j1}");
@@ -346,21 +346,21 @@ fn warp_stabilizer_analyzes_and_stabilizes() {
     assert!(shown > 500, "{shown}");
 
     // No Motion keeps a feature fixed.
-    set_param(&mut s, clip, "stabilization/result", json!(1));
+    set_param(&mut s, clip, "stabilization/result", json!("noMotion"));
     let (_, fixed) = scene_track(&mut s);
     for q in &fixed {
         assert!((q[0] - fixed[12][0]).hypot(q[1] - fixed[12][1]) < 0.6, "{q:?} vs {:?}", fixed[12]);
     }
-    set_param(&mut s, clip, "stabilization/result", json!(0));
+    set_param(&mut s, clip, "stabilization/result", json!("smoothMotion"));
 
     // Stabilize, Crop, Auto-scale (the default) hides the borders; Crop leaves an opaque centre.
-    set_param(&mut s, clip, "borders/framing", json!(2));
+    set_param(&mut s, clip, "borders/framing", json!("stabilizeCropAutoScale"));
     let st = s.execute("warp.status", json!({})).unwrap();
     assert!(st["autoScale"].as_f64().unwrap() > 100.5, "{st}");
     for f in 0..25 {
         assert_eq!(transparent(&render(&s, f)), 0, "frame {f}");
     }
-    set_param(&mut s, clip, "borders/framing", json!(1));
+    set_param(&mut s, clip, "borders/framing", json!("stabilizeCrop"));
     let st = s.execute("warp.status", json!({})).unwrap();
     let crop: [f64; 4] = serde_json::from_value(st["crop"].clone()).unwrap();
     for f in [0, 9, 24] {
@@ -373,11 +373,11 @@ fn warp_stabilizer_analyzes_and_stabilizes() {
         assert!(img.get(0, 0)[3] < 0.01);
     }
     // Synthesize Edges fills most of the borders from neighbouring frames.
-    set_param(&mut s, clip, "borders/framing", json!(3));
+    set_param(&mut s, clip, "borders/framing", json!("stabilizeSynthesizeEdges"));
     let synth: usize = (0..25).map(|f| transparent(&render(&s, f))).sum();
     assert!(synth * 10 < shown, "synthesized {synth} vs {shown}");
     // Show Track Points draws the features.
-    set_param(&mut s, clip, "borders/framing", json!(0));
+    set_param(&mut s, clip, "borders/framing", json!("stabilizeOnly"));
     let plain = render(&s, 5);
     set_param(&mut s, clip, "advanced/showTrackPoints", json!(true));
     assert_ne!(render(&s, 5).data, plain.data);

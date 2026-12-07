@@ -123,7 +123,7 @@ fn pick_color_rejects_bad_targets_and_screen_matte_view_shows_the_key() {
     assert!(s.execute_checked("effect.pickColor", json!({"effect": 1, "param": "screenColour"})).is_err());
     s.execute_checked("effect.pickColor", json!({"effect": 1, "param": "screenColour", "x": 90, "y": 60})).unwrap();
     // View ▸ Screen Matte: black screen (once Clip Black takes the uneven screen), white subject.
-    for (path, v) in [("effects/#1/view", 4), ("effects/#1/screenMatte/clipBlack", 25)] {
+    for (path, v) in [("effects/#1/view", json!("screenMatte")), ("effects/#1/screenMatte/clipBlack", json!(25))] {
         s.execute_checked("prop.set", json!({"path": path, "value": v})).unwrap();
     }
     let img = s.render(c, Tick::ZERO, RenderOpts::default());

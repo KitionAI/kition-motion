@@ -330,12 +330,12 @@ mod tests {
         let dir = "/no-such-dir-kition-motion-sink-test";
         s.execute(
             "renderQueue.add",
-            json!({"format": "gif", "output": format!("{dir}/a.gif"), "resolution": 0.0625, "timeSpan": "custom", "start": 0.0, "end": { "seconds": 0.2 }}),
+            json!({"format": "gif", "output": format!("{dir}/a.gif"), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.2 }}),
         )
         .unwrap();
         s.execute(
             "renderQueue.add",
-            json!({"format": "png", "output": format!("{dir}/seq_[##].png"), "resolution": 0.0625, "timeSpan": "custom", "start": 0.0, "end": { "seconds": 0.1 }}),
+            json!({"format": "png", "output": format!("{dir}/seq_[##].png"), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }}),
         )
         .unwrap();
         s.execute("renderQueue.render", json!({"wait": true})).unwrap();
@@ -361,13 +361,13 @@ mod tests {
         let r = s
             .execute(
                 "renderQueue.add",
-                json!({"format": "h264", "output": out.to_string_lossy(), "resolution": 0.125, "timeSpan": "custom", "start": 0.0, "end": { "seconds": 0.4 }}),
+                json!({"format": "h264", "output": out.to_string_lossy(), "resolution": 0.125, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.4 }}),
             )
             .unwrap();
         let path = r["outputPath"].as_str().unwrap().to_string();
         assert!(path.ends_with("_240x134.mp4"), "{path}");
         // A second item: PNG sequence, rendered in the background.
-        s.execute("renderQueue.add", json!({"format": "png", "output": dir.join("seq_[###].png").to_string_lossy(), "resolution": 0.0625, "timeSpan": "custom", "start": 0.0, "end": { "seconds": 0.2 }})).unwrap();
+        s.execute("renderQueue.add", json!({"format": "png", "output": dir.join("seq_[###].png").to_string_lossy(), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.2 }})).unwrap();
         let r = s.execute("renderQueue.render", json!({"wait": false})).unwrap();
         assert_eq!(r["items"].as_array().unwrap().len(), 2);
         let t0 = std::time::Instant::now();
@@ -553,7 +553,7 @@ mod tests {
         for (name, using) in [("all", "use_all_[#].png"), ("none", "use_none_[#].png")] {
             s.execute(
                 "renderQueue.add",
-                json!({"comp": out.0, "format": "png", "output": p(using), "timeSpan": "custom", "start": 0.0, "end": { "seconds": 0.1 }, "proxyUse": name}),
+                json!({"comp": out.0, "format": "png", "output": p(using), "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }, "proxyUse": name}),
             )
             .unwrap();
         }
@@ -689,7 +689,7 @@ mod tests {
         s.execute("prop.set", json!({"layer": cam, "path": "transform/poi", "value": [300, 180, 0]})).unwrap();
         assert!(close(v3(&s, "transform/position"), [300.0 - d / 2.0, 180.0, -800.0]), "{:?}", v3(&s, "transform/position"));
         // Controls: Center & Left puts the left eye a full separation left; convergence toes in.
-        s.execute("prop.set", json!({"layer": ctl, "path": "effects/#1/configuration", "value": 2})).unwrap();
+        s.execute("prop.set", json!({"layer": ctl, "path": "effects/#1/configuration", "value": "centerLeft"})).unwrap();
         s.execute("prop.set", json!({"layer": ctl, "path": "effects/#1/convergence", "value": true})).unwrap();
         assert!(close(v3(&s, "transform/position"), [300.0 - d, 180.0, -800.0]), "{:?}", v3(&s, "transform/position"));
         assert!(close(v3(&s, "transform/poi"), [300.0, 180.0, 0.0]), "{:?}", v3(&s, "transform/poi"));

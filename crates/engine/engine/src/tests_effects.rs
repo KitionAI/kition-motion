@@ -98,7 +98,7 @@ fn reset_effect_restores_defaults_in_one_undo_step() {
     // Point defaults are fractions of the layer (400 × 300).
     assert_eq!(g.get("start").unwrap().value, KV::Vec2([200.0, 0.0]));
     s.execute("prop.set", json!({"layer": b, "prop": start, "value": [10.0, 20.0]})).unwrap();
-    s.execute("prop.set", json!({"layer": b, "prop": shape, "value": 1})).unwrap();
+    s.execute("prop.set", json!({"layer": b, "prop": shape, "value": "radialRamp"})).unwrap();
     let undo_before = s.history.undo.len();
     s.execute("effect.reset", json!({"layer": b, "effect": ramp})).unwrap();
     assert_eq!(s.history.undo.len(), undo_before + 1);
@@ -115,8 +115,8 @@ fn reset_restores_parameters_inside_twirl_down_groups() {
     let (mut s, a, _) = comp_with_two_solids();
     // Fractal and Scribble keep most parameters in groups (`mandelbrot/…`, `edgeOptions/…`).
     for (effect, changes) in [
-        ("Fractal", [("setChoice", json!(1)), ("mandelbrot/mandelbrotX", json!(1.25)), ("fractalColor/hue", json!(90.0))]),
-        ("Scribble", [("scribble", json!(2)), ("edgeOptions/edgeWidth", json!(33.0)), ("strokeOptions/spacing", json!(9.0))]),
+        ("Fractal", [("setChoice", json!("mandelbrotInverse")), ("mandelbrot/mandelbrotX", json!(1.25)), ("fractalColor/hue", json!(90.0))]),
+        ("Scribble", [("scribble", json!("allMasksUsingModes")), ("edgeOptions/edgeWidth", json!(33.0)), ("strokeOptions/spacing", json!(9.0))]),
     ] {
         let fx = apply(&mut s, a, effect);
         let group = |s: &Session| layer(s, a).effects().unwrap().groups().find(|g| g.uid == fx).unwrap().clone();
@@ -238,7 +238,7 @@ fn ocio_effect_warns_about_unsupported_config_transforms() {
         s.execute("prop.set", json!({"layer": a, "prop": uid, "value": value})).unwrap();
     };
     let config = "ocio_profile_version: 2\ncolorspaces:\n  - !<ColorSpace>\n    name: lin\n  - !<ColorSpace>\n    name: graded\n    from_scene_reference: !<GradingToneTransform> {}\n";
-    set(&mut s, "config", json!(1));
+    set(&mut s, "config", json!("customOcioFile"));
     set(&mut s, "configFile", json!({"text": config, "name": "graded.ocio"}));
     set(&mut s, "sourceName", json!("lin"));
     set(&mut s, "destinationName", json!("graded"));

@@ -43,7 +43,11 @@ fn the_agent_keys_and_sets_numbers_and_vectors() {
         }
     }
     let animated = kit.describe(&id).unwrap().state["info"]["layers"][0]["animated"].clone();
-    assert_eq!(animated, json!([{ "path": "transform/opacity", "name": "Opacity", "times": [0.0, 2.0] }]), "opacity is keyed at 0 s and 2 s");
+    assert_eq!(
+        animated,
+        json!([{ "path": "transform/opacity", "name": "Opacity", "times": [0, 508_032_000_000_i64] }]),
+        "opacity is keyed at 0 s and 2 s"
+    );
     let _ = std::fs::remove_dir_all(root);
 }
 

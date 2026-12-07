@@ -245,7 +245,7 @@ fn everything_file() -> Vec<u8> {
                 "name": "Lower third",
                 "controls": [
                     { "id": 9001, "name": "Note", "kind": { "kind": "comment", "text": "Fill in the name" } },
-                    { "id": 9002, "name": "Group", "kind": { "kind": "group", "children": [] }, "asType": "slider" }
+                    { "id": 9002, "name": "Group", "kind": { "kind": "group", "children": [] }, "controlKind": "slider" }
                 ]
             }))
             .unwrap(),

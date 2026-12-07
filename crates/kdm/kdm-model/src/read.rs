@@ -48,7 +48,7 @@ fn registers(replica: &Replica, object: &ObjectId, names: &[&str]) -> KdmResult<
 
 const MARKER_REGISTERS: [&str; 8] = ["time", "duration", "label", "chapter", "url", "protected", "frameTarget", "cuePoint"];
 const GUIDE_REGISTERS: [&str; 2] = ["vertical", "position"];
-const CONTROL_REGISTERS: [&str; 4] = ["id", "name", "kind", "asType"];
+const CONTROL_REGISTERS: [&str; 4] = ["id", "name", "kind", "controlKind"];
 
 /// The live objects `owner.field` lists, each once, in list order.
 fn listed(replica: &Replica, owner: &ObjectId, field: &str) -> KdmResult<Vec<ObjectId>> {

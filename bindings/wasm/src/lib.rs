@@ -1707,9 +1707,8 @@ pub(crate) fn tick_schema() -> Value {
     json!({
         "oneOf": [
             { "type": "integer", "description": "ticks, 254016000000 a second" },
-            { "type": "object", "additionalProperties": false, "properties": { "seconds": { "type": "number" } }, "required": ["seconds"] }
-        ],
-        "unit": "tick"
+            { "type": "object", "additionalProperties": false, "properties": { "seconds": { "type": "number", "required": true } } }
+        ]
     })
 }
 
@@ -2279,7 +2278,7 @@ mod tests {
     fn reports_layers_with_their_key_times() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         let layer = doc.inspect().unwrap()["info"]["layers"][0]["id"].clone();
-        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0.0, "value": 0.0 })).unwrap();
+        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0.0 })).unwrap();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1.0 }, "value": 100.0 })).unwrap();
         doc.execute("layer.select", json!({ "layers": [layer] })).unwrap();
         let row = doc.inspect().unwrap()["info"]["layers"][0].clone();
@@ -2290,7 +2289,7 @@ mod tests {
         let opacity = transform["properties"].as_array().unwrap().iter().find(|prop| prop["path"] == "transform/opacity").unwrap().clone();
         assert_eq!(opacity["animated"], true);
         assert!((opacity["value"].as_f64().unwrap() - 50.0).abs() < 1.0, "halfway: {opacity}");
-        doc.execute("time.set", json!({ "time": 0.0 })).unwrap();
+        doc.execute("time.set", json!({ "time": 0 })).unwrap();
         let faded = doc.render(0.0, 0.0, 1.0, 64, 36).unwrap();
         assert_eq!(&faded[..4], &[0, 0, 0, 255], "fully transparent at 0 s, over the black background");
         doc.execute("time.set", json!({ "time": { "seconds": 1.0 } })).unwrap();

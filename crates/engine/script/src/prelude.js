@@ -778,7 +778,13 @@ Property.prototype.property = function () { return null; };
       if (!idx) return null;
       return this.__layer.containingComp.layer(idx).__id;
     }
-    if (info.type === "enum") return __num(v) - 1;
+    if (info.type === "enum") {
+      // A drop-down takes its option's word; scripts name an option by its 1-based index.
+      var i = __num(v) - 1;
+      if (!info.optionWords) return i;
+      if (i < 0 || i >= info.optionWords.length) throw __err("value must be an option index from 1 to " + info.optionWords.length);
+      return info.optionWords[i];
+    }
     if (info.type === "bool") return typeof v === "boolean" ? v : __num(v) !== 0;
     if (info.type === "color") {
       if (!(v instanceof Array) || v.length < 3) throw __err("value must be an array of 3 or 4 numbers");

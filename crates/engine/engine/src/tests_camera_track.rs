@@ -360,7 +360,7 @@ fn invalidation_resolve_cancel_and_undo() {
     assert_eq!(status(&mut s)["solved"], true);
 
     // Changing the Solve Method keeps the tracks and only re-solves.
-    s.execute_checked("prop.set", json!({"layer": clip.0, "path": "effects/#1/advanced/solveMethod", "value": 1})).unwrap();
+    s.execute_checked("prop.set", json!({"layer": clip.0, "path": "effects/#1/advanced/solveMethod", "value": "typical"})).unwrap();
     let st = status(&mut s);
     assert_eq!(st["analyzed"], true);
     assert_eq!(st["solved"], false);

@@ -23,7 +23,7 @@ fn cases(comp: u64) -> Vec<Case<'static>> {
                 for (parameter, value, field) in [
                     ("name", json!("Renamed"), "name"),
                     ("frameRate", json!(24), "comp.attrs.frameRate"),
-                    ("startTime", json!(2), "comp.attrs.displayStart"),
+                    ("displayStart", json!({"seconds": 2}), "comp.attrs.displayStart"),
                     ("renderer", json!("classic3D"), "comp.attrs.renderer"),
                     ("pixelAspect", json!(2), "comp.attrs.pixelAspect"),
                     ("background", json!("#123456"), "comp.attrs.background"),
