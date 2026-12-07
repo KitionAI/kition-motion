@@ -1421,7 +1421,7 @@ pub fn description(id: &str) -> &'static str {
             "Draws a shape as the shape tools do: `kind` of `size` at `position` goes into the selected shape layer's contents (or `layer`'s) as a new group, else into a new shape layer, painted with the Tools bar's Fill and Stroke (shape.toolOptions) unless given here, gradients included (`fillGradient`, `fillAngle`). Returns {layer, group}."
         }
         "shape.stroke.taper" => {
-            "Sets a shape stroke's taper (`prop` = stroke uid): `startLength`/`endLength` (in `units` pixels or percent), `startWidth`/`endWidth` and `startEase`/`endEase` as ratios (1 = 100 %), so the line thins toward its ends."
+            "Sets a shape stroke's taper (`prop` = stroke uid): `startLength`/`endLength` (pixels with `units` pixels, ratios of the path's length, 1 = 100 %, with `units` percent), `startWidth`/`endWidth` and `startEase`/`endEase` as ratios (1 = 100 %), so the line thins toward its ends."
         }
         "shape.stroke.wave" => {
             "Makes a shape stroke wavy (`prop` = stroke uid): `amount` (a ratio, 1 = 100 %), `wavelength` (pixels) or `cycles` per `units`, and `phase` degrees."

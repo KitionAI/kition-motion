@@ -336,7 +336,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Stroke Taper",
             [],
             None,
-            "{layer?, prop?: stroke uid, units?: pixels|percent, startLength?, endLength?, startWidth? (ratio 0-1), endWidth? (ratio 0-1), startEase? (ratio 0-1), endEase? (ratio 0-1)}",
+            "{layer?, prop?: stroke uid, units?: pixels|percent, startLength?, endLength? (pixels, or ratios 0-1 of the path length with units percent), startWidth? (ratio 0-1), endWidth? (ratio 0-1), startEase? (ratio 0-1), endEase? (ratio 0-1)}",
             has_layers,
             taper
         ),

@@ -121,8 +121,8 @@ fn stroke_style(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> StrokeStyle {
     });
     let taper = g.sub("taper").map(|t| varstroke::Taper {
         percent: ctx.e(layer, t, "units") == 1,
-        start_len: ctx.f(layer, t, "startLength", 0.0) / if ctx.e(layer, t, "units") == 1 { 100.0 } else { 1.0 },
-        end_len: ctx.f(layer, t, "endLength", 0.0) / if ctx.e(layer, t, "units") == 1 { 100.0 } else { 1.0 },
+        start_len: ctx.f(layer, t, "startLength", 0.0),
+        end_len: ctx.f(layer, t, "endLength", 0.0),
         start_width: ctx.f(layer, t, "startWidth", 1.0),
         end_width: ctx.f(layer, t, "endWidth", 1.0),
         start_ease: ctx.f(layer, t, "startEase", 0.0),

@@ -787,8 +787,9 @@ impl Session {
         kition_motion_project::styles::sync_global_light(&before, &mut p);
         // Template Properties of precomp layers follow their comps' Graphics Templates.
         kition_motion_project::template_props::sync_project(&before, &mut p);
-        // Range Selectors' Start/End/Offset follow their Units (ratios or unit indices).
-        kition_motion_project::build::sync_selector_units(&before, &mut p);
+        // Values whose unit a Units drop-down chooses follow it (Range Selector bounds, stroke
+        // Taper lengths, 3D Glasses offsets: ratios or plain numbers).
+        kition_motion_project::build::sync_units(&before, &mut p);
         // Warp Stabilizer analyses made from other frames are cleared (and queued again).
         for w in warp::invalidate(&before, &mut p) {
             if !self.warp_pending.contains(&w) {

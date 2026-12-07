@@ -369,7 +369,9 @@ pub(crate) fn import_text(im: &mut Im, ids: &mut Ids, t: &Json, tg: &mut PropGro
                     == Some(2.0);
             for (k, m) in [("s", "start"), ("e", "end"), ("o", "offset")] {
                 if let (Some(j), Some(p)) = (s.get(k), sel.get_mut(m)) {
-                    p.ui = kition_motion_project::ParamUi::SelectorBound { index };
+                    if let kition_motion_project::ParamUi::RatioByUnits { ratio, .. } = &mut p.ui {
+                        *ratio = !index;
+                    }
                     import_prop(im, j, p, &anim::to_scalar);
                 }
             }

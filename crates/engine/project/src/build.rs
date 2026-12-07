@@ -210,16 +210,17 @@ pub fn range_selector(ids: &mut Ids, name: &str) -> PropGroup {
         .with(ids.prop("easeLow", "Ease Low", Value::Scalar(0.0)).with_ui(ratio_range(-1.0, 1.0, 0)))
         .with(fixed(ids.prop("randomize", "Randomize Order", Value::Bool(false)).with_ui(ParamUi::Checkbox)))
         .with(ids.prop("randomSeed", "Random Seed", Value::Scalar(0.0)));
-    g.with(ids.prop("start", "Start", Value::Scalar(0.0)).with_ui(ParamUi::SelectorBound { index: false }))
-        .with(ids.prop("end", "End", Value::Scalar(1.0)).with_ui(ParamUi::SelectorBound { index: false }))
-        .with(ids.prop("offset", "Offset", Value::Scalar(0.0)).with_ui(ParamUi::SelectorBound { index: false }))
+    let bound = || ParamUi::ratio_by_units("advanced/units", 0, true);
+    g.with(ids.prop("start", "Start", Value::Scalar(0.0)).with_ui(bound()))
+        .with(ids.prop("end", "End", Value::Scalar(1.0)).with_ui(bound()))
+        .with(ids.prop("offset", "Offset", Value::Scalar(0.0)).with_ui(bound()))
         .with(adv)
 }
 
-/// Range Selectors' Start, End and Offset follow their Units ([`ParamUi::SelectorBound`]'s
-/// `index`) in every comp `after` changed from `before`: ratios with "Percentage", unit indices
-/// with "Index".
-pub fn sync_selector_units(before: &Project, after: &mut Project) {
+/// Values whose unit a Units drop-down chooses ([`ParamUi::RatioByUnits`]) follow it in every comp
+/// `after` changed from `before`: ratios with the drop-down's ratio option, plain numbers with the
+/// others.
+pub fn sync_units(before: &Project, after: &mut Project) {
     let ids: Vec<_> = after
         .items
         .iter()
@@ -230,46 +231,49 @@ pub fn sync_selector_units(before: &Project, after: &mut Project) {
         })
         .collect();
     for id in ids {
-        let stale = after.comp(id).is_some_and(|c| c.layers.iter().any(|l| selectors_stale(&l.props)));
+        let stale = after.comp(id).is_some_and(|c| c.layers.iter().any(|l| units_stale(&l.props)));
         if stale && let Some(c) = after.comp_mut(id) {
             for l in &mut c.layers {
-                sync_selectors_in(&mut l.props);
+                sync_units_in(&mut l.props);
             }
         }
     }
 }
 
-/// A Range Selector's Units: true for "Index".
-fn selector_index(sel: &PropGroup) -> bool {
-    sel.sub("advanced").and_then(|a| a.get("units")).is_some_and(|p| p.value.as_enum() == 1)
+/// Whether a [`ParamUi::RatioByUnits`] value in group `g` is a ratio by its Units drop-down now
+/// (`None`: another kind of value, or a group without the drop-down).
+fn ratio_by_units(g: &PropGroup, ui: &ParamUi) -> Option<bool> {
+    let ParamUi::RatioByUnits { units, ratio_option, .. } = ui else { return None };
+    g.prop(units).map(|u| u.value.as_enum() == *ratio_option)
 }
 
-fn selectors_stale(g: &PropGroup) -> bool {
-    g.groups().any(|sub| {
-        if sub.match_id == "rangeSelector" {
-            let index = selector_index(sub);
-            ["start", "end", "offset"].iter().any(|m| sub.get(m).is_some_and(|p| matches!(p.ui, ParamUi::SelectorBound { index: i } if i != index)))
-        } else {
-            selectors_stale(sub)
+fn units_stale(g: &PropGroup) -> bool {
+    g.children.iter().any(|c| match c {
+        crate::props::Node::Prop(p) => {
+            matches!(p.ui, ParamUi::RatioByUnits { ratio, .. } if ratio_by_units(g, &p.ui).is_some_and(|now| now != ratio))
         }
+        crate::props::Node::Group(sub) => units_stale(sub),
     })
 }
 
-/// Set the Start/End/Offset of every Range Selector under `g` to follow its Units.
-pub fn sync_selectors_in(g: &mut PropGroup) {
-    for c in &mut g.children {
-        let crate::props::Node::Group(sub) = c else { continue };
-        if sub.match_id == "rangeSelector" {
-            let index = selector_index(sub);
-            for m in ["start", "end", "offset"] {
-                if let Some(p) = sub.get_mut(m)
-                    && matches!(p.ui, ParamUi::SelectorBound { .. })
-                {
-                    p.ui = ParamUi::SelectorBound { index };
+/// Set every [`ParamUi::RatioByUnits`] value under `g` to follow its Units drop-down.
+pub fn sync_units_in(g: &mut PropGroup) {
+    let now: Vec<Option<bool>> = g
+        .children
+        .iter()
+        .map(|c| match c {
+            crate::props::Node::Prop(p) => ratio_by_units(g, &p.ui),
+            crate::props::Node::Group(_) => None,
+        })
+        .collect();
+    for (c, now) in g.children.iter_mut().zip(now) {
+        match c {
+            crate::props::Node::Prop(p) => {
+                if let (Some(now), ParamUi::RatioByUnits { ratio, .. }) = (now, &mut p.ui) {
+                    *ratio = now;
                 }
             }
-        } else {
-            sync_selectors_in(sub);
+            crate::props::Node::Group(sub) => sync_units_in(sub),
         }
     }
 }
@@ -532,8 +536,8 @@ pub fn shape_stroke(ids: &mut Ids, color: [f64; 4], width: f64) -> PropGroup {
 pub fn stroke_taper(ids: &mut Ids) -> PropGroup {
     ids.group("taper", "Taper")
         .with(ids.prop("units", "Length Units", Value::Enum(0)).with_ui(popup(&["Pixels", "Percent"])))
-        .with(ids.prop("startLength", "Start Length", Value::Scalar(0.0)).with_ui(ParamUi::Pixels))
-        .with(ids.prop("endLength", "End Length", Value::Scalar(0.0)).with_ui(ParamUi::Pixels))
+        .with(ids.prop("startLength", "Start Length", Value::Scalar(0.0)).with_ui(ParamUi::ratio_by_units("units", 1, false)))
+        .with(ids.prop("endLength", "End Length", Value::Scalar(0.0)).with_ui(ParamUi::ratio_by_units("units", 1, false)))
         .with(ids.prop("startWidth", "Start Width", Value::Scalar(1.0)).with_ui(ratio_slider(1)))
         .with(ids.prop("endWidth", "End Width", Value::Scalar(1.0)).with_ui(ratio_slider(1)))
         .with(ids.prop("startEase", "Start Ease", Value::Scalar(0.0)).with_ui(ratio_slider(1)))

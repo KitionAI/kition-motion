@@ -805,11 +805,13 @@
             "decimals": { "kind": "integer", "minimum": 0, "description": "The decimals shown." }
           }
         },
-        "selectorBound": {
+        "ratioByUnits": {
           "members": {
-            "index": { "kind": "boolean", "description": "The Range Selector's Units are Index: the value is a unit index; otherwise a ratio (1 = 100 %), shown in percent." }
+            "units": { "kind": "string", "description": "The path, in the value's group, of the Units drop-down that chooses the value's unit." },
+            "ratioOption": { "kind": "integer", "minimum": 0, "description": "The drop-down's option (0-based) that makes the value a ratio." },
+            "ratio": { "kind": "boolean", "description": "The drop-down is on that option: the value is a ratio (1 = 100 %), shown in percent; otherwise a plain number (pixels, a unit index)." }
           },
-          "description": "A Range Selector's Start, End or Offset: a ratio with Units Percentage, a unit index with Units Index."
+          "description": "A value whose unit a Units drop-down of its group chooses: a Range Selector's Start, End and Offset, a stroke Taper's Start and End Length, 3D Glasses' Scene Convergence and Vertical Alignment."
         },
         "ratio": { "description": "A ratio, 1 = 100 % (Scale): stored and answered as a fraction, shown in percent." },
         "ratioSlider": {

@@ -42,8 +42,14 @@ fn stroke_taper_wave_commands_render_undo_and_serde() {
     assert_eq!(r["stroke"], json!(stroke));
     assert!((column(&s, 30) - 2.5).abs() < 0.8, "tapered start: {}", column(&s, 30));
     // Percent units.
-    s.execute("shape.stroke.taper", json!({"layer": lid, "units": "percent", "startLength": 25})).unwrap();
+    let length_is_ratio = |s: &Session| {
+        let l = s.project.comp(s.active_comp_id().unwrap()).unwrap().layer(LayerId(lid)).unwrap();
+        l.props.find_group(stroke).unwrap().prop("taper/startLength").unwrap().ui.is_ratio()
+    };
+    assert!(!length_is_ratio(&s), "pixels");
+    s.execute("shape.stroke.taper", json!({"layer": lid, "units": "percent", "startLength": 0.25})).unwrap();
     assert!((column(&s, 30) - 2.5).abs() < 0.8, "25 % of 160 px = 40 px: {}", column(&s, 30));
+    assert!(length_is_ratio(&s), "with units percent the lengths are ratios");
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     assert!((column(&s, 30) - 10.0).abs() < 0.6, "undo restores the plain stroke");

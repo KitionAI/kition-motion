@@ -133,8 +133,9 @@ fn glasses_3d(ctx: &EffectCtx, mut b: Buf) -> Buf {
     if ctx.params.b("leftRightSwap") {
         std::mem::swap(&mut l, &mut r);
     }
+    // With Units "% of Source" the offsets are ratios of the layer's width.
     let pct = ctx.params.e("units") == 1;
-    let unit = if pct { ctx.layer_size[0] / 100.0 } else { 1.0 } * b.scale;
+    let unit = if pct { ctx.layer_size[0] } else { 1.0 } * b.scale;
     let conv = ctx.params.f("sceneConvergence") * unit;
     let va = ctx.params.f("verticalAlignment") * unit;
     let l = shift(&l, conv * 0.5, 0.0);
@@ -209,8 +210,8 @@ pub fn specs() -> Vec<EffectSpec> {
             vec![
                 p("leftView", "Left View", Value::Layer(None), ParamUi::Layer),
                 p("rightView", "Right View", Value::Layer(None), ParamUi::Layer),
-                p("sceneConvergence", "Scene Convergence", num(0.0), slider(-1000.0, 1000.0, -100.0, 100.0, 1)),
-                p("verticalAlignment", "Vertical Alignment", num(0.0), slider(-1000.0, 1000.0, -100.0, 100.0, 1)),
+                p("sceneConvergence", "Scene Convergence", num(0.0), ParamUi::ratio_by_units("units", 1, false)),
+                p("verticalAlignment", "Vertical Alignment", num(0.0), ParamUi::ratio_by_units("units", 1, false)),
                 p("units", "Units", Value::Enum(0), popup(&["Pixels", "% of Source"])),
                 p("leftRightSwap", "Swap Left-Right", Value::Bool(false), ParamUi::Checkbox),
                 p("view3d", "3D View", Value::Enum(5), popup(&VIEWS)),
@@ -276,6 +277,15 @@ mod tests {
         let o =
             run_fx("ec.perspective.3dglasses", &[("view3d", Value::Enum(8)), ("sceneConvergence", num(4.0))], im.clone(), 0.0, EffectEnv::default());
         assert!(o.img.data.iter().any(|p| p[0] > 0.05));
+        // With Units "% of Source" the convergence is a ratio of the layer's width (0.125 of 32 px).
+        let pct = run_fx(
+            "ec.perspective.3dglasses",
+            &[("view3d", Value::Enum(8)), ("units", Value::Enum(1)), ("sceneConvergence", num(0.125))],
+            im.clone(),
+            0.0,
+            EffectEnv::default(),
+        );
+        assert_eq!(pct.img, o.img);
         // Every view is deterministic.
         for v in 0..VIEWS.len() as u32 {
             let a = run_fx("ec.perspective.3dglasses", &[("view3d", Value::Enum(v))], im.clone(), 0.0, EffectEnv::default());

@@ -20,12 +20,17 @@ pub enum ParamUi {
         slider_max: f64,
         decimals: u8,
     },
-    /// A Range Selector's Start, End or Offset. With Units "Percentage" (`index` false) a ratio
-    /// (1 = 100 %), shown and read and written by expressions and scripts in percent; with Units
-    /// "Index" (`index` true) a unit index, taken and shown as it is. `index` follows the
-    /// selector's Units ([`crate::build::sync_selector_units`]).
-    SelectorBound {
-        index: bool,
+    /// A value whose unit a Units drop-down of its group chooses: a Range Selector's Start, End and
+    /// Offset (Percentage or Index), a stroke Taper's Start and End Length (Pixels or Percent), 3D
+    /// Glasses' Scene Convergence and Vertical Alignment (Pixels or % of Source). When `ratio`, a
+    /// ratio (1 = 100 %), shown and read and written by expressions and scripts in percent;
+    /// otherwise a plain number (pixels, a unit index), taken and shown as it is. `units` is the
+    /// drop-down's path in the value's group, `ratio_option` the option that makes the value a ratio;
+    /// `ratio` follows the drop-down ([`crate::build::sync_units`]).
+    RatioByUnits {
+        units: String,
+        ratio_option: u32,
+        ratio: bool,
     },
     /// A ratio (1 = 100 %, Scale): stored, taken and answered as a fraction; shown, typed and read
     /// and written by expressions and scripts in percent ([`ParamUi::percent_factor`]).
@@ -175,9 +180,15 @@ impl ParamUi {
     }
 
     /// A ratio shown in percent: [`ParamUi::Ratio`], [`ParamUi::RatioSlider`] and a
-    /// [`ParamUi::SelectorBound`] in Percentage units.
+    /// [`ParamUi::RatioByUnits`] whose Units make it one.
     pub fn is_ratio(&self) -> bool {
-        matches!(self, ParamUi::Ratio | ParamUi::RatioSlider { .. } | ParamUi::SelectorBound { index: false })
+        matches!(self, ParamUi::Ratio | ParamUi::RatioSlider { .. } | ParamUi::RatioByUnits { ratio: true, .. })
+    }
+
+    /// [`ParamUi::RatioByUnits`]: a value whose Units drop-down (`units`, a path in its group) makes
+    /// it a ratio with option `ratio_option`, a ratio now when `ratio`.
+    pub fn ratio_by_units(units: &str, ratio_option: u32, ratio: bool) -> ParamUi {
+        ParamUi::RatioByUnits { units: units.to_string(), ratio_option, ratio }
     }
 
     /// How many units expressions, scripts and the editor's fields see for one stored unit: 100 for
