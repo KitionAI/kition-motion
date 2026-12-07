@@ -189,14 +189,18 @@ page!(Appearance {
 });
 
 page!(Grids {
-    grid_color: String = "#7a9cff".into(),
+    /// The grid's colour, a `kdm.Color` (`{"rgb": "#7A9CFF"}`).
+    #[serde(with = "kition_motion_color::kdm::rgb8")]
+    grid_color: [u8; 3] = [0x7a, 0x9c, 0xff],
     grid_spacing: f64 = 100.0,
     grid_subdivisions: u32 = 4,
     /// `lines`, `dashed` or `dots`.
     grid_style: String = "lines".into(),
     proportional_horizontal: u32 = 4,
     proportional_vertical: u32 = 4,
-    guide_color: String = "#3cc8f0".into(),
+    /// The guides' colour, a `kdm.Color` (`{"rgb": "#3CC8F0"}`).
+    #[serde(with = "kition_motion_color::kdm::rgb8")]
+    guide_color: [u8; 3] = [0x3c, 0xc8, 0xf0],
     guide_style: String = "lines".into(),
     action_safe: f64 = 10.0,
     title_safe: f64 = 20.0,
@@ -330,28 +334,50 @@ impl Scripting {
     }
 }
 
-/// One editable label: name and `#rrggbb` colour.
+/// One editable label: name and colour (an opaque `kdm.Color`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LabelPref {
     pub name: String,
-    pub color: String,
+    #[serde(with = "kition_motion_color::kdm::rgb8")]
+    pub color: [u8; 3],
 }
 
 fn default_labels() -> Vec<LabelPref> {
-    Label::ALL.iter().skip(1).map(|l| LabelPref { name: l.name().to_string(), color: hex(l.rgb()) }).collect()
+    Label::ALL.iter().skip(1).map(|l| LabelPref { name: l.name().to_string(), color: l.rgb() }).collect()
 }
 
-fn hex([r, g, b]: [u8; 3]) -> String {
-    format!("#{r:02x}{g:02x}{b:02x}")
+/// The settings that hold a colour: an opaque `kdm.Color` (`{"rgb": "#RRGGBB"}`).
+fn is_color_key(key: &str) -> bool {
+    matches!(key, "grids.gridColor" | "grids.guideColor")
+        || key.strip_prefix("labels.").and_then(|k| k.strip_suffix(".color")).is_some_and(|n| n.parse::<usize>().is_ok())
 }
 
-fn parse_hex(s: &str) -> Option<[u8; 3]> {
-    let h = s.trim().trim_start_matches('#');
-    if h.len() != 6 {
-        return None;
+/// Whether `v` is an opaque `kdm.Color` a colour setting can hold.
+fn is_opaque_color(v: &Value) -> bool {
+    kition_motion_color::kdm::param_rgb(v).is_ok()
+}
+
+/// A settings file's colours that are not an opaque `kdm.Color` (a bad value, or a colour in a
+/// format the kit does not read) are dropped, so each takes its default and the rest of its page
+/// is kept.
+fn drop_bad_colors(v: &mut Value) {
+    let defaults = default_labels();
+    if let Some(labels) = v.get_mut("labels").and_then(Value::as_array_mut) {
+        for (l, d) in labels.iter_mut().zip(&defaults) {
+            if let Some(l) = l.as_object_mut()
+                && !l.get("color").is_some_and(is_opaque_color)
+            {
+                l.insert("color".into(), serde_json::to_value(d).ok().and_then(|d| d.get("color").cloned()).unwrap_or_default());
+            }
+        }
     }
-    let p = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok();
-    Some([p(0)?, p(2)?, p(4)?])
+    if let Some(g) = v.get_mut("grids").and_then(Value::as_object_mut) {
+        for key in ["gridColor", "guideColor"] {
+            if g.get(key).is_some_and(|c| !is_opaque_color(c)) {
+                g.remove(key);
+            }
+        }
+    }
 }
 
 /// All settings.
@@ -526,7 +552,8 @@ impl Prefs {
     /// fall back to defaults).
     pub fn from_json(text: &str) -> Prefs {
         let v: Value = serde_json::from_str(text).unwrap_or_else(|_| json!({}));
-        let v = migrate(v);
+        let mut v = migrate(v);
+        drop_bad_colors(&mut v);
         let mut p: Prefs = match serde_json::from_value(v.clone()) {
             Ok(p) => p,
             // One bad value shouldn't lose everything: take each page that parses.
@@ -593,11 +620,6 @@ impl Prefs {
         for d in defaults.iter().skip(self.labels.len()) {
             self.labels.push(d.clone());
         }
-        for (l, d) in self.labels.iter_mut().zip(&defaults) {
-            if parse_hex(&l.color).is_none() {
-                l.color = d.color.clone();
-            }
-        }
         let m = &mut self.memory;
         m.layer_cache_mb = m.layer_cache_mb.clamp(64, 1 << 20);
         m.media_cache_mb = m.media_cache_mb.clamp(64, 1 << 20);
@@ -624,6 +646,9 @@ impl Prefs {
         {
             let all: Vec<&str> = c.iter().map(|(_, v)| *v).collect();
             return Err(format!("`{key}` expects one of {}", all.join(", ")));
+        }
+        if is_color_key(key) && !is_opaque_color(&value) {
+            return Err(format!("`{key}` is an opaque kdm.Color, written {{\"rgb\": \"#RRGGBB\"}}; got {value}"));
         }
         // Older clients set the single theme (by key, or inside the page object): it still picks
         // a visible theme, fixing the mode to its family.
@@ -684,7 +709,7 @@ impl Prefs {
 
     /// sRGB colour of a label (Labels settings).
     pub fn label_rgb(&self, l: Label) -> [u8; 3] {
-        label_index(l).and_then(|i| self.labels.get(i)).and_then(|p| parse_hex(&p.color)).unwrap_or(l.rgb())
+        label_index(l).and_then(|i| self.labels.get(i)).map_or(l.rgb(), |p| p.color)
     }
 
     /// A label by its word (`seaFoam`), as a project stores it and commands take it. A name the
@@ -1016,7 +1041,7 @@ pub enum Kind {
     Text,
     /// A folder or file path (text + Choose…).
     Path,
-    /// `#rrggbb`.
+    /// An opaque `kdm.Color` (`{"rgb": "#RRGGBB"}`).
     Color,
     /// UI brightness slider.
     Slider(f64, f64),

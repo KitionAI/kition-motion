@@ -2734,7 +2734,28 @@
       "type": "number"
      },
      "gridColor": {
-      "type": "string"
+      "additionalProperties": false,
+      "properties": {
+       "alpha": {
+        "type": "number"
+       },
+       "gray": {
+        "type": "number"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "rgb": {
+        "type": "string"
+       },
+       "rgbFloat": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       }
+      },
+      "type": "object"
      },
      "gridSpacing": {
       "type": "number"
@@ -2746,7 +2767,28 @@
       "type": "integer"
      },
      "guideColor": {
-      "type": "string"
+      "additionalProperties": false,
+      "properties": {
+       "alpha": {
+        "type": "number"
+       },
+       "gray": {
+        "type": "number"
+       },
+       "preset": {
+        "type": "string"
+       },
+       "rgb": {
+        "type": "string"
+       },
+       "rgbFloat": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       }
+      },
+      "type": "object"
      },
      "guideStyle": {
       "type": "string"
@@ -2795,7 +2837,28 @@
      "additionalProperties": true,
      "properties": {
       "color": {
-       "type": "string"
+       "additionalProperties": false,
+       "properties": {
+        "alpha": {
+         "type": "number"
+        },
+        "gray": {
+         "type": "number"
+        },
+        "preset": {
+         "type": "string"
+        },
+        "rgb": {
+         "type": "string"
+        },
+        "rgbFloat": {
+         "items": {
+          "type": "number"
+         },
+         "type": "array"
+        }
+       },
+       "type": "object"
       },
       "name": {
        "type": "string"

@@ -80,7 +80,7 @@ fn prefs_set_validates_keys_types_and_ranges() {
     assert_eq!(p.general.undo_levels, 99);
     p.set("general.undoLevels", json!("7")).unwrap();
     assert_eq!(p.general.undo_levels, 7);
-    p.set("labels.0.color", json!("zzz")).unwrap();
+    assert!(p.set("labels.0.color", json!("zzz")).is_err());
     assert_eq!(p.labels[0].color, Prefs::default().labels[0].color);
     p.reset(Some("general")).unwrap();
     assert_eq!(p.general.undo_levels, 32);
@@ -249,7 +249,7 @@ fn renamed_labels_show_in_the_label_menu_and_apply_by_word() {
     let mut s = session_with_comp();
     s.execute("layer.newNull", json!({})).unwrap();
     s.execute("prefs.set", json!({"key": "labels.0.name", "value": "Hot Sauce"})).unwrap();
-    s.execute("prefs.set", json!({"key": "labels.0.color", "value": "#102030"})).unwrap();
+    s.execute("prefs.set", json!({"key": "labels.0.color", "value": {"rgb": "#102030"}})).unwrap();
     let red = crate::menus::entries().into_iter().find(|(_, e)| e.command == "edit.label" && e.params["label"] == "red").unwrap().1;
     assert_eq!(crate::menus::entry_label(&s, red), "Hot Sauce");
     assert_eq!(s.prefs.label_rgb(kition_motion_color::Label::Red), [0x10, 0x20, 0x30]);
@@ -661,16 +661,29 @@ fn interface_language_is_validated_persisted_and_backward_compatible() {
 }
 
 #[test]
-fn unicode_label_colors_fall_back_without_panicking() {
+fn colour_settings_take_a_kdm_color_and_refuse_anything_else_without_panicking() {
     use kition_motion_color::Label;
     let mut s = Session::default();
     let default = s.prefs.label_rgb(Label::Red);
-    for color in ["#€abc", "#a€bc", "#abc€"] {
-        s.execute("prefs.set", json!({"key": "labels.0.color", "value": color})).unwrap();
+    for color in [json!("#€abc"), json!({"rgb": "#€abc"}), json!({"rgb": "#a€bc"}), json!({"rgb": "#abc€"}), json!("#102030")] {
+        let refused = s.execute("prefs.set", json!({"key": "labels.0.color", "value": color})).unwrap_err().to_string();
+        assert!(refused.contains("kdm.Color") && refused.contains("{\"rgb\": \"#RRGGBB\"}"), "{refused}");
         assert_eq!(s.prefs.label_rgb(Label::Red), default);
     }
-    s.execute("prefs.set", json!({"key": "labels.0.color", "value": "#aBcD09"})).unwrap();
+    s.execute("prefs.set", json!({"key": "labels.0.color", "value": {"rgb": "#aBcD09"}})).unwrap();
     assert_eq!(s.prefs.label_rgb(Label::Red), [0xab, 0xcd, 9]);
+    assert_eq!(s.prefs.get("labels.0.color"), Some(json!({"rgb": "#ABCD09"})));
+    let grid = s.prefs.grids.grid_color;
+    assert!(s.execute("prefs.set", json!({"key": "grids.gridColor", "value": "#102030"})).is_err());
+    assert!(s.execute("prefs.set", json!({"key": "grids.guideColor", "value": {"rgb": "#102030", "alpha": 0.5}})).is_err());
+    assert_eq!(s.prefs.grids.grid_color, grid);
+    s.execute("prefs.set", json!({"key": "grids.guideColor", "value": {"rgb": "#102030"}})).unwrap();
+    assert_eq!(s.prefs.grids.guide_color, [0x10, 0x20, 0x30]);
+    // A settings file's colour that is not a kdm.Color takes its default; the rest of the page stays.
+    let file = json!({"labels": [{"name": "Hot", "color": "#102030"}], "grids": {"gridColor": "#102030", "gridSpacing": 50}});
+    let p = Prefs::from_json(&file.to_string());
+    assert_eq!((p.labels[0].name.as_str(), p.label_rgb(Label::Red)), ("Hot", default));
+    assert_eq!((p.grids.grid_color, p.grids.grid_spacing), (Prefs::default().grids.grid_color, 50.0));
 }
 
 /// `render.backend` says why it renders on the CPU: the Software Only renderer, or the

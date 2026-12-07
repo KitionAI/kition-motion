@@ -45,7 +45,10 @@ Commands:
 - `memory.layerCacheMb`: Layer Cache (in the browser at most 512 MB)
 - `memory.mediaCacheMb`: Footage Frame Cache (in the browser at most 256 MB)
 - `threeD.defaultRenderer`: Default 3D Renderer
-- `labels.N.name` / `labels.N.color`: the 16 label names and colours, used by the Label menu
+- `labels.N.name` / `labels.N.color`: the 16 label names and colours, used by the Label menu (a
+  colour setting, here and in `grids.gridColor` and `grids.guideColor`, is an opaque `kdm.Color`,
+  `{"rgb": "#RRGGBB"}`; `prefs.set` refuses anything else, and a settings file's colour that is not
+  one takes its default)
 - `general.switchesAffectNestedComps`: a precomp layer's Quality (Draft / Wireframe) and Motion
   Blur switches limit the layers of the nested comp (viewer, Render Queue, `render`)
 - `general.preserveConstantVertexCount`: adding or deleting mask / shape path vertices at one
