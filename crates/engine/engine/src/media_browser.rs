@@ -323,7 +323,7 @@ pub fn footage_metadata(f: &Footage, disk: bool) -> Value {
         "preserveRgb": f.preserve_rgb,
         "fields": format!("{:?}", f.fields),
         "sequenceFiles": f.sequence.len(),
-        "dataRows": f.data.as_ref().map(|d| d.lines().count().saturating_sub(1)),
+        "dataRows": f.data_text().map(|d| d.lines().count().saturating_sub(1)),
         "created": created.map(iso_date),
         "modified": modified.map(iso_date),
         "fileSize": size,

@@ -6,10 +6,13 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::file::FileRef;
 use crate::value::{Gradient, ShapePath, TextDoc, Value};
 
 /// [`Value`] as written: `{"kind":"scalar","value":30}`, `{"kind":"vec3","value":[160,90,0]}`,
-/// `{"kind":"layer"}` for a layer reference that names no layer.
+/// `{"kind":"layer"}` for a layer reference that names no layer, `{"kind":"file","value":…}` for a
+/// file parameter (an asset reference or a `media` link, [`crate::file`]; `{"kind":"file"}` names
+/// no file).
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum ValueRef<'a> {
@@ -47,6 +50,10 @@ enum ValueRef<'a> {
     #[serde(rename = "string")]
     Str {
         value: &'a str,
+    },
+    File {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        value: Option<&'a FileRef>,
     },
 }
 
@@ -89,6 +96,10 @@ enum ValueForm {
     Str {
         value: String,
     },
+    File {
+        #[serde(default)]
+        value: Option<FileRef>,
+    },
 }
 
 impl Serialize for Value {
@@ -105,6 +116,7 @@ impl Serialize for Value {
             Value::Layer(value) => ValueRef::Layer { value: *value },
             Value::Gradient(value) => ValueRef::Gradient { value },
             Value::Str(value) => ValueRef::Str { value },
+            Value::File(value) => ValueRef::File { value: value.as_ref() },
         }
         .serialize(s)
     }
@@ -124,6 +136,7 @@ impl<'de> Deserialize<'de> for Value {
             ValueForm::Layer { value } => Value::Layer(value),
             ValueForm::Gradient { value } => Value::Gradient(value),
             ValueForm::Str { value } => Value::Str(value),
+            ValueForm::File { value } => Value::File(value),
         })
     }
 }
@@ -235,6 +248,38 @@ mod tests {
         let gradient = serde_json::to_value(Value::Gradient(Gradient::default())).unwrap();
         assert_eq!(gradient["value"]["colors"][1], json!({ "position": 1.0, "color": [0.0, 0.0, 0.0, 1.0] }));
         assert_eq!(gradient["value"]["opacities"][0], json!({ "position": 0.0, "opacity": 1.0 }));
+    }
+
+    /// A file parameter holds an asset reference or a `media` link under `value`, nothing when it
+    /// names no file; a path or a file's text as a string is not a file value.
+    #[test]
+    fn a_file_value_is_an_asset_reference_or_a_media_link() {
+        use crate::file::AssetRef;
+
+        let hash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+        let cases = [
+            (Value::File(None), json!({ "kind": "file" })),
+            (
+                Value::File(Some(FileRef::Asset(AssetRef::new(hash, "text/plain").with_name("look.cube")))),
+                json!({ "kind": "file", "value": { "asset": format!("kition-asset:{hash}"), "mime": "text/plain", "name": "look.cube" } }),
+            ),
+            (
+                Value::File(Some(FileRef::Link("luts/look.cube".into()))),
+                json!({ "kind": "file", "value": { "kind": "media", "target": { "path": "luts/look.cube" } } }),
+            ),
+        ];
+        for (value, stored) in cases {
+            assert_eq!(serde_json::to_value(&value).unwrap(), stored);
+            assert_eq!(serde_json::from_value::<Value>(stored).unwrap(), value);
+        }
+        assert!(serde_json::from_value::<Value>(json!({ "kind": "file", "value": "luts/look.cube" })).is_err());
+        let none = Value::File(None);
+        assert_eq!(none.coerce_json(&json!(null)), Some(Value::File(None)));
+        assert_eq!(
+            none.coerce_json(&json!({ "kind": "media", "target": { "path": "a.cube" } })),
+            Some(Value::File(Some(FileRef::Link("a.cube".into()))))
+        );
+        assert_eq!(none.coerce_json(&json!("a.cube")), None, "a path is a link, not a string");
     }
 
     /// A key's colour label is the label's word; a key without one has no `label`.

@@ -6,8 +6,10 @@
 //! file.
 //!
 //! Footage (video, pictures, sound, 3D models) is a reference to a workspace file (its path), never
-//! bytes; the file has no byte entries of its own. Any entry this build does not know is written
-//! back as it was.
+//! bytes; the files effects name and data footage's text are asset references whose bytes the host
+//! keeps (`KitModel` M30). The file has no byte entries of its own: a package of it carries the
+//! assets' bytes as `assets/<sha256>`, which opening hands to the asset store. Any entry this build
+//! does not know is written back as it was.
 //!
 //! The container is [`crate::container`]; this module turns its content into the engine's
 //! [`Project`] and back.
@@ -89,11 +91,30 @@ fn read(bytes: &[u8]) -> Result<(Container, Replica)> {
     Ok((parts, replica))
 }
 
+/// Where a package (a file sent with the assets its content names) keeps their bytes.
+pub const PACKED: &str = "assets/";
+
+/// Keeps the bytes a package carries (`assets/<sha256>` entries, each whose bytes hash to its
+/// name) in this process's asset store, for the project to draw with; the entries stay in the
+/// file. Answers how many.
+pub fn keep_packed(extra: &[(String, Vec<u8>)]) -> usize {
+    let mut kept = 0;
+    for (name, bytes) in extra {
+        let Some(hash) = name.strip_prefix(PACKED).filter(|hash| kition_motion_keyframe::file::is_asset_hash(hash)) else { continue };
+        if kition_kit::session::sha256_hex(bytes) == hash {
+            kition_motion_keyframe::file::keep(hash, std::sync::Arc::from(bytes.as_slice()));
+            kept += 1;
+        }
+    }
+    kept
+}
+
 /// Opens a `.kmotion` file: the document it holds, with its docId and object ids, on a new line of
 /// changes. Answers `not-a-motion: …`, `damaged: …` (a project in the earlier JSON layout too) or
 /// `newer-version: …` for files it does not open. Never writes, never repairs.
 pub fn open_file(bytes: &[u8]) -> Result<OpenedFile> {
     let (parts, replica) = read(bytes)?;
+    keep_packed(&parts.extra);
     let schema_version = replica.schema().schema_version;
     let session = MotionSession::open_snapshot(&parts.content)?;
     Ok(OpenedFile { session, base: FileBase { doc_id: parts.meta.doc_id, extra: parts.extra }, schema_version })
@@ -167,9 +188,11 @@ pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// A `.kmotion` file as a replica of `actor` (`model.import`): the document the file holds, with
-/// its docId and object ids. Footage is referenced by path, so nothing goes to the blob sink.
+/// its docId and object ids. Footage is referenced by path; a package's assets go to the process's
+/// asset store ([`keep_packed`]), not to the blob sink.
 pub fn import_file(bytes: &[u8], _sink: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
     let (parts, _) = read(bytes)?;
+    keep_packed(&parts.extra);
     load(&parts.content, actor)
 }
 

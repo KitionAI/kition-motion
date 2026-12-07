@@ -13,6 +13,8 @@ export type EffectParam = {
   sliderMax?: number
   decimals?: number
   unit?: string
+  /** A file parameter's extensions (`cube`). */
+  filters?: string[]
 }
 
 /** What a property's control needs beyond its value: range, slider, decimals, unit, and a drop-down's labels. */
@@ -32,6 +34,8 @@ export type PropMeta = {
   fallback?: unknown
   /** A layer setting's source companion: the layer setting it belongs to (its name reads "<setting> Source"). */
   source?: { id: string; name: string }
+  /** A file parameter's extensions (`cube`), offered by its Choose… button. */
+  filters?: string[]
 }
 
 /** Ranges and units the editor knows for properties outside effects, by `parent/match` or `match`. */
@@ -68,7 +72,7 @@ function optionsOf(param: EffectParam) {
 export function effectMeta(param: EffectParam | undefined): PropMeta | null {
   if (!param) return null
   const slider = param.sliderMin !== undefined && param.sliderMax !== undefined && param.sliderMax > param.sliderMin ? ([param.sliderMin, param.sliderMax] as [number, number]) : undefined
-  return { min: param.min, max: param.max, slider, decimals: param.decimals, unit: param.unit === 'px' ? 'px' : undefined, options: optionsOf(param), fallback: param.default }
+  return { min: param.min, max: param.max, slider, decimals: param.decimals, unit: param.unit === 'px' ? 'px' : undefined, options: optionsOf(param), fallback: param.default, filters: param.filters }
 }
 
 /** A number of the engine's range, or undefined for an open end. */

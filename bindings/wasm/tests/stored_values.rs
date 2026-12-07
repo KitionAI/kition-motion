@@ -144,6 +144,12 @@ fn everything_file() -> Vec<u8> {
     for effect in one_effect_per_parameter_kind() {
         run(&mut doc, "effect.apply", json!({ "layers": [plate], "effect": effect }));
     }
+    // A file parameter naming a copy the project keeps (given as the file's text) and one naming a
+    // file of the workspace.
+    let lut = json!({ "text": "LUT_1D_SIZE 2\n0 0 0\n1 1 1\n", "name": "look.cube" });
+    run(&mut doc, "effect.apply", json!({ "layers": [plate], "effect": "ec.utility.applylut", "params": { "lut": lut } }));
+    let grade = json!({ "kind": "media", "target": { "path": "luts/grade.cube" } });
+    run(&mut doc, "effect.apply", json!({ "layers": [plate], "effect": "ec.color.ociofile", "params": { "file": grade } }));
     run(&mut doc, "layer.addMask", json!({ "layer": plate, "shape": "ellipse" }));
     run(&mut doc, "layer.addMask", json!({ "layer": plate, "shape": "star", "mode": "subtract" }));
     run(&mut doc, "layer.style.dropShadow", json!({ "layers": [plate] }));
@@ -188,7 +194,8 @@ fn everything_file() -> Vec<u8> {
     project.items.get_mut(&sequence_item).unwrap().proxy = Some(Box::new(Proxy { footage: proxy, enabled: true }));
     let model = Footage { path: "models/cube.glb".into(), kind: FootageKind::Model, ..Footage::default() };
     let model_item = project.add_item("cube.glb", Label::None, None, ItemKind::Footage(model));
-    let data = Footage { path: "data/stats.json".into(), kind: FootageKind::Data, data: Some("{\"n\":3}".into()), ..Footage::default() };
+    let stats = kition_motion_engine::assets::keep(b"{\"n\":3}", "application/json", "stats.json");
+    let data = Footage { path: "data/stats.json".into(), kind: FootageKind::Data, data: Some(stats), ..Footage::default() };
     project.add_item("stats.json", Label::Fuchsia, None, ItemKind::Footage(data));
 
     let template = project.comp(comp).unwrap().layer(LayerId(plate)).unwrap().clone();
@@ -385,9 +392,24 @@ fn the_content_holds_no_null_no_snake_case_no_capitalised_words_and_tags_every_s
         }
     }
     let values: Vec<&str> = nodes.iter().chain(objects(&content, "Key").iter()).filter_map(|(_, node)| node.get("value")?["kind"].as_str()).collect();
-    for kind in ["scalar", "vec2", "vec3", "color", "bool", "enum", "path", "text", "layer", "gradient", "string"] {
+    for kind in ["scalar", "vec2", "vec3", "color", "bool", "enum", "path", "text", "layer", "gradient", "string", "file"] {
         assert!(values.contains(&kind), "a property value of kind {kind}: {values:?}");
     }
+    // A file parameter names a copy the project keeps by an asset reference, a file of the
+    // workspace by a `media` link, never a path or a file's text as a string.
+    let files: Vec<&Value> = nodes
+        .iter()
+        .filter_map(|(_, node)| node.get("value"))
+        .filter(|value| value["kind"] == "file")
+        .filter_map(|value| value.get("value"))
+        .collect();
+    assert!(
+        files.iter().any(|file| file["asset"].as_str().is_some_and(|asset| asset.starts_with("kition-asset:")) && file["mime"] == "text/plain"),
+        "{files:?}"
+    );
+    assert!(files.contains(&&json!({ "kind": "media", "target": { "path": "luts/grade.cube" } })), "{files:?}");
+    let data = objects(&content, "Item").into_iter().find_map(|(_, item)| item.get("data")?.get("data")).unwrap();
+    assert!(data["asset"].as_str().is_some_and(|asset| asset.starts_with("kition-asset:")) && data["mime"] == "application/json", "{data}");
     let interps: Vec<&str> = objects(&content, "Key").iter().filter_map(|(_, key)| key.get("data")?["outInterp"].as_str()).collect();
     for interp in ["linear", "bezier", "hold"] {
         assert!(interps.contains(&interp), "a key with {interp} interpolation");

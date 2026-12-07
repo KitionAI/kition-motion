@@ -297,6 +297,12 @@ nothing with a glow or a shadow. Each of these takes one step:
   lists the right ones. Effects start at their defaults: Gaussian Blur, Fast Box Blur,
   Directional Blur, Sharpen and Noise start at 0, where they change nothing, so give the amount
   (`{"Blurriness": 30}`, `{"Blur Length": 40}`).
+- **Files an effect reads.** A file setting (Apply Color LUT's `lut`, the OCIO effects'
+  `configFile` and `file`, Lumetri Color's LUTs) takes the file's text, which the project then
+  keeps as its own copy (`{"lut": {"text": "LUT_3D_SIZE 2\n…", "name": "look.cube"}}`), or a file
+  of the workspace by its path relative to the project
+  (`{"kind": "media", "target": {"path": "luts/look.cube"}}`), or `null` for none. Reading a
+  setting answers the copy's reference (`{"asset": "kition-asset:…", "mime", "name"}`) or the link.
 - **Gradient shapes.** [`layer.newShape`](/kits/motion/commands/layer.newShape/)
   `{kind: "rounded", size: [640, 360], position: [960, 540], fillGradient: ["#6366f1", "#a855f7"],
   fillAngle: 90}`: the stops spread evenly, and the angle is in degrees (0 runs left to right, 90

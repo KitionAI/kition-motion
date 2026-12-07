@@ -1025,10 +1025,11 @@ pub struct Footage {
     /// colour profile, Interpret As Linear Light and the working space don't apply.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub preserve_rgb: bool,
-    /// Data footage ([`FootageKind::Data`]): the file's text (JSON, CSV or TSV), kept in the
-    /// project so expressions read it everywhere (and on the web).
+    /// Data footage ([`FootageKind::Data`]): the project's copy of the file's text (JSON, CSV or
+    /// TSV), an asset reference (`kdm.AssetRef`) whose bytes the host keeps, so expressions read
+    /// it everywhere (and on the web) without the file; [`Footage::data_text`] reads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub data: Option<String>,
+    pub data: Option<kition_motion_keyframe::AssetRef>,
     /// PDF / `.ai` footage: the page shown (0-based; File ▸ Import ▸ Page).
     #[serde(default, skip_serializing_if = "is_default")]
     pub page: u32,
@@ -1091,6 +1092,14 @@ impl Footage {
     /// (`0:00:41:20`), as the Footage panel shows it.
     pub fn timecode(&self, frame: i64) -> String {
         kition_motion_time::format_timecode_unpadded(frame.saturating_add(self.start_timecode.unwrap_or(0)), self.frame_rate, false)
+    }
+
+    /// The text of data footage ([`Footage::data`]), when this process holds its bytes; a
+    /// byte-order mark is dropped.
+    pub fn data_text(&self) -> Option<String> {
+        let bytes = self.data.as_ref()?.bytes()?;
+        let text = std::str::from_utf8(&bytes).ok()?;
+        Some(text.strip_prefix('\u{feff}').unwrap_or(text).to_owned())
     }
 
     /// The data format of data footage: `json`, `csv` or `tsv` (from the file extension).

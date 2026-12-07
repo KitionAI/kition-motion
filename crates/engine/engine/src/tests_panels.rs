@@ -601,7 +601,7 @@ fn align_video_to_data() {
                 path: format!("{name}.{ext}"),
                 kind: FootageKind::Data,
                 codec: ext.to_uppercase(),
-                data: Some(text.into()),
+                data: Some(crate::assets::keep(text.as_bytes(), crate::assets::mime_of(&format!("{name}.{ext}")), &format!("{name}.{ext}"))),
                 ..Default::default()
             };
             Ok(p.add_item(name, Label::Sandstone, None, ItemKind::Footage(f)).0)

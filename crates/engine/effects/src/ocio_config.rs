@@ -46,6 +46,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use kition_motion_keyframe::FileRef;
+
 use super::ocio::{ACES_CG, ACES2065_1, Cdl, D65, FileXform, P3, REC709, REC2020, Space, Tf, load_file, matrix, sp};
 
 /// Deepest YAML nesting read (configs use about ten levels).
@@ -686,7 +688,7 @@ impl Xf {
                     _ => 1,
                 };
                 let ccc = body.get("cccid").or_else(|| body.get("ccc_id")).and_then(Yaml::str).unwrap_or("").to_string();
-                let xf = resolve(&src, dir, search).and_then(|p| load_file(&p.to_string_lossy()));
+                let xf = resolve(&src, dir, search).and_then(|p| load_file(Some(&FileRef::Link(p.to_string_lossy().into_owned()))));
                 Xf::File { src, xf, interp, ccc }
             }
             "ExponentTransform" => Xf::Exponent(vec3_of(body.get("value"), 1.0)),
@@ -1310,29 +1312,30 @@ impl<'c> Build<'c> {
 
 type ConfigCache = Mutex<HashMap<String, Result<Arc<Config>, String>>>;
 
-/// Load (and cache) a config from a `.ocio` path or the config text itself; why not, when it
-/// can't be read.
-pub fn load_config(src: &str) -> Result<Arc<Config>, String> {
-    let t = src.trim();
-    if t.is_empty() {
+/// Load (and cache) the `.ocio` config a file parameter names ([`crate::files::bytes`]); why not,
+/// when it can't be read (not cached: an asset's bytes or a lent file may arrive later). A linked
+/// config's `FileTransform` sources resolve against its folder; a config the project keeps
+/// resolves them against the project's.
+pub fn load_config(file: Option<&FileRef>) -> Result<Arc<Config>, String> {
+    let Some(file) = file else {
         return Err("no config file chosen".into());
-    }
+    };
     static CACHE: OnceLock<ConfigCache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = file.key();
     if let Ok(m) = cache.lock()
-        && let Some(v) = m.get(src)
+        && let Some(v) = m.get(&key)
     {
         return v.clone();
     }
-    let parsed = if src.contains('\n') {
-        Config::parse(src, Path::new("."))
-    } else {
-        let p = Path::new(t);
-        crate::files::read_to_string(p).map_err(|e| format!("{t}: {e}")).and_then(|text| Config::parse(&text, p.parent().unwrap_or(Path::new("."))))
-    }
-    .map(Arc::new);
+    let text = crate::files::text(file)?;
+    let dir = match file {
+        FileRef::Link(path) => Path::new(path).parent().unwrap_or(Path::new(".")).to_path_buf(),
+        FileRef::Asset(_) => PathBuf::from("."),
+    };
+    let parsed = Config::parse(&text, &dir).map(Arc::new);
     if let Ok(mut m) = cache.lock() {
-        m.insert(src.to_string(), parsed.clone());
+        m.insert(key, parsed.clone());
     }
     parsed
 }
@@ -1481,9 +1484,10 @@ colorspaces:
         assert!(c.path(sp("lin"), sp("half")).unsupported_list().is_empty());
         // Loading from a file path (cached), and errors.
         std::fs::write(dir.join("config.ocio"), CONFIG).unwrap();
-        let loaded = load_config(&dir.join("config.ocio").to_string_lossy()).unwrap();
+        let loaded = load_config(Some(&FileRef::Link(dir.join("config.ocio").to_string_lossy().into_owned()))).unwrap();
         assert_eq!(loaded.spaces.len(), 8);
-        assert!(load_config("/no/such/config.ocio").is_err());
+        assert!(load_config(Some(&FileRef::Link("/no/such/config.ocio".into()))).is_err());
+        assert!(load_config(None).is_err());
         assert!(Config::parse("just: text\n", &dir).is_err());
     }
 
@@ -1494,7 +1498,7 @@ colorspaces:
         let cfg = "ocio_profile_version: 1\nroles:\n  default: lin\ndisplays:\n  Monitor:\n    - !<View> {name: Video, colorspace: g2}\ncolorspaces:\n  - !<ColorSpace>\n    name: lin\n  - !<ColorSpace>\n    name: g2\n    to_reference: !<ExponentTransform> {value: [2, 2, 2, 1]}\n";
         let img = crate::Image::filled(2, 2, [0.5, 0.25, 1.0, 1.0]);
         let fx = |id: &str, extra: &[(&str, Value)]| {
-            let mut v = vec![("config", Value::Enum(1)), ("configFile", Value::Str(cfg.into()))];
+            let mut v = vec![("config", Value::Enum(1)), ("configFile", crate::asset_file(cfg, "custom.ocio"))];
             v.extend(extra.iter().cloned());
             crate::run_fx(id, &v, img.clone(), 0.0, crate::EffectEnv::default()).img.data[0]
         };
@@ -1515,7 +1519,7 @@ colorspaces:
         // An unreadable config leaves pixels alone.
         let o = crate::run_fx(
             "ec.color.ociocolorspace",
-            &[("config", Value::Enum(1)), ("configFile", Value::Str("/missing.ocio".into()))],
+            &[("config", Value::Enum(1)), ("configFile", Value::File(Some(kition_motion_keyframe::FileRef::Link("/missing.ocio".into()))))],
             img.clone(),
             0.0,
             crate::EffectEnv::default(),

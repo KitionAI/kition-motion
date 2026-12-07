@@ -6,9 +6,11 @@
 //! the exact JS names and shapes `kition-sdk`'s `session::web` gives, so Kition's host code is
 //! the same for every kit. The wasm bindings live in [`crate::web`].
 //!
-//! Motion never embeds blobs in its replica (footage is referenced by path):
-//! [`MotionDocument::blobs`] and [`MotionDocument::add_blobs`] answer and take an empty store,
-//! so a host's generic replica code (which always calls both) works unchanged.
+//! The replica names footage by path and the copies of files the project keeps (an effect's LUT or
+//! config, data footage's text) by asset reference (`KitModel` M30): [`MotionDocument::blobs`]
+//! answers the bytes of those assets this process holds as kition-sdk's blob bundle, and
+//! [`MotionDocument::add_blobs`] takes a bundle into the process's asset store, so a host's
+//! generic replica code (which always calls both) carries them to a draft or a peer.
 
 use std::sync::Arc;
 
@@ -30,7 +32,7 @@ impl MotionDocument {
     /// Empty `bytes` mean there is no file yet, only the replica (a host opening a shared project
     /// for the first time from its sync room's snapshot, to save it as a new file): the project
     /// is the replica's alone.
-    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], _blobs: &[u8]) -> Result<Self, String> {
+    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         let pool = Arc::new(MediaPool::new());
         let restored = (|| -> Result<Session, String> {
@@ -45,10 +47,13 @@ impl MotionDocument {
             session.path = Some(name.to_owned());
             Ok(session)
         })();
-        match restored {
-            Ok(session) => Ok(Self::from_session(session, name, services, pool)),
-            Err(_) => Self::open(name, bytes),
-        }
+        let mut doc = match restored {
+            Ok(session) => Self::from_session(session, name, services, pool),
+            Err(_) => Self::open(name, bytes)?,
+        };
+        // The bytes of the assets the replica names (`blobs`, as `blobs()` answers them).
+        doc.add_blobs(blobs)?;
+        Ok(doc)
     }
 
     /// Whether the project has its replica: a project opened from a `.kmotion` has the one its
@@ -178,9 +183,11 @@ impl MotionDocument {
     /// The project's outgoing links (KitLinks 1.0 LK1, the engine extra `linksOf`): every footage
     /// file its items reference (a still, a movie, a sound, a 3D model, each frame of an image
     /// sequence after the first) and each proxy's, by the path the project stores (relative to the
-    /// project when it was imported from the workspace), in the project's item order,
-    /// `[{id, kind: "media", target: {path}, text}]`. Solids, compositions and placeholders are no
-    /// links. Reads no file.
+    /// project when it was imported from the workspace), in the project's item order, then every
+    /// file of the workspace an effect parameter links (a LUT, an OCIO config or file transform,
+    /// shape data; `layer:<id>/prop:<uid>`), in composition and layer order,
+    /// `[{id, kind: "media", target: {path}, text}]`. Solids, compositions, placeholders and the
+    /// copies of files the project keeps (asset references) are no links. Reads no file.
     pub fn links_of(&self) -> Value {
         let mut links = Vec::new();
         let mut add = |id: String, path: &str, text: &str| {
@@ -198,17 +205,84 @@ impl MotionDocument {
                 add(format!("item:{}/proxy", id.0), &proxy.footage.path, &item.name);
             }
         }
+        for link in kition_motion_engine::assets::file_links(&self.session.project) {
+            add(link.id, &link.path, &link.text);
+        }
         Value::Array(links)
     }
 
-    /// Every blob the project's replica references: always empty, Motion never embeds one.
-    pub fn blobs(&self) -> Result<Vec<u8>, String> {
-        Ok(Vec::new())
+    /// The assets the project names (`KitModel` M30: the copies of files effect parameters name,
+    /// data footage's text), each once: `[{asset, mime, name?, size?}]`.
+    pub fn assets(&self) -> Value {
+        serde_json::to_value(kition_motion_engine::assets::referenced(&self.session.project)).unwrap_or_default()
     }
 
-    /// Adds a draft's or a snapshot's blobs: a no-op, Motion never embeds one.
-    pub fn add_blobs(&mut self, _bytes: &[u8]) -> Result<(), String> {
-        Ok(())
+    /// The bytes of the asset `reference` names (`kition-asset:<sha256>`), when this process holds
+    /// them; empty otherwise.
+    pub fn asset_bytes(&self, reference: &str) -> Vec<u8> {
+        let hash = reference.strip_prefix(kition_motion_engine::keyframe::file::ASSET_SCHEME).unwrap_or(reference);
+        kition_motion_engine::keyframe::file::bytes(hash).map(|bytes| bytes.to_vec()).unwrap_or_default()
+    }
+
+    /// The references of the assets the project names whose bytes this process does not hold
+    /// (for the editor to read from the host's store and hand over, [`MotionDocument::add_blobs`]).
+    pub fn wanted_assets(&self) -> Vec<String> {
+        kition_motion_engine::assets::referenced(&self.session.project)
+            .into_iter()
+            .filter(|asset| !kition_motion_engine::keyframe::file::holds(asset.hash()))
+            .map(|asset| asset.asset)
+            .collect()
+    }
+
+    /// Every asset the project names whose bytes this process holds, as the blob bundle
+    /// (`(64-char hex SHA-256, u64 LE length, bytes) * N`, kition-sdk's blob encoding), for a draft
+    /// or a peer that opens the project's replica.
+    pub fn blobs(&self) -> Result<Vec<u8>, String> {
+        let mut out = Vec::new();
+        for asset in kition_motion_engine::assets::referenced(&self.session.project) {
+            let Some(bytes) = asset.bytes() else { continue };
+            out.extend_from_slice(asset.hash().as_bytes());
+            out.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+            out.extend_from_slice(&bytes);
+        }
+        Ok(out)
+    }
+
+    /// Takes the assets' bytes of a blob bundle ([`MotionDocument::blobs`]'s encoding): refuses a
+    /// truncated bundle, a malformed hash and bytes that do not hash to their name, taking none of
+    /// it then. Answers whether bytes came that the project names and lacked (what it draws
+    /// changed: the frames drawn without them are dropped).
+    pub fn add_blobs(&mut self, bytes: &[u8]) -> Result<bool, String> {
+        let mut blobs = Vec::new();
+        let mut at = 0usize;
+        while at < bytes.len() {
+            let hash = bytes.get(at..at + 64).ok_or("damaged: the blob bundle ends inside a hash")?;
+            let hash = std::str::from_utf8(hash).map_err(|_| "damaged: a blob hash is not text")?;
+            if !kition_motion_engine::keyframe::file::is_asset_hash(hash) {
+                return Err(format!("damaged: {hash:?} is not a lower-case SHA-256"));
+            }
+            let mut length = [0u8; 8];
+            length.copy_from_slice(bytes.get(at + 64..at + 72).ok_or("damaged: the blob bundle ends inside a length")?);
+            let length = usize::try_from(u64::from_le_bytes(length)).map_err(|_| "damaged: a blob is too large")?;
+            let start = at + 72;
+            let end = start.checked_add(length).ok_or("damaged: a blob is too large")?;
+            let blob = bytes.get(start..end).ok_or("damaged: the blob bundle ends inside a blob")?;
+            if kition_kit::session::sha256_hex(blob) != hash {
+                return Err(format!("damaged: blob {hash} does not hash to its name"));
+            }
+            blobs.push((hash.to_owned(), blob));
+            at = end;
+        }
+        let wanted = self.wanted_assets();
+        let mut came = false;
+        for (hash, blob) in blobs {
+            came |= wanted.iter().any(|reference| reference.ends_with(hash.as_str()));
+            kition_motion_engine::keyframe::file::keep(&hash, std::sync::Arc::from(blob));
+        }
+        if came {
+            self.purge_preview_cache();
+        }
+        Ok(came)
     }
 
     /// How many times the project left its replica because it refused a write or an undo. The
@@ -241,6 +315,17 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
         self.export_changes(since)
     }
 
+    /// The asset bytes changes name (the copies of files the project keeps), before the import.
+    fn model_add_blobs(&mut self, blobs: &[u8]) -> Result<(), String> {
+        self.add_blobs(blobs).map(drop)
+    }
+
+    /// Every asset the current state names whose bytes this process holds: a superset of what
+    /// the changes since `since` need.
+    fn model_blobs_since(&mut self, _since: &[u8]) -> Result<Vec<u8>, String> {
+        self.blobs()
+    }
+
     fn model_import(&mut self, bytes: &[u8]) -> Result<(), String> {
         // SDK live requests carry a one-use, thread-local ticket. Raw model imports below
         // still validate against scratch before they can change the open document.
@@ -269,14 +354,17 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
     }
 
     /// A shared project with no file yet (a server's headless kit opening a sync room): the
-    /// replica alone, failing rather than falling back to an empty project. Motion keeps no blobs.
-    fn model_open_replica(name: &str, snapshot: &[u8], _blobs: &[u8]) -> Result<Self, String> {
+    /// replica alone, failing rather than falling back to an empty project; `blobs` are the bytes
+    /// of the assets it names.
+    fn model_open_replica(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         let pool = Arc::new(MediaPool::new());
         let mut session = Self::new_session(&services, &pool);
         session.open_snapshot(snapshot).map_err(|error| error.to_string())?;
         session.path = Some(name.to_owned());
-        Ok(Self::from_session(session, name, services, pool))
+        let mut doc = Self::from_session(session, name, services, pool);
+        doc.add_blobs(blobs)?;
+        Ok(doc)
     }
 }
 
@@ -412,11 +500,52 @@ mod tests {
         );
     }
 
+    /// A project that names no asset has no blobs; a damaged bundle is refused.
     #[test]
     fn blobs_are_an_empty_store() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         assert_eq!(doc.blobs().unwrap(), Vec::<u8>::new());
-        doc.add_blobs(&[1, 2, 3]).unwrap();
+        assert!(doc.add_blobs(&[1, 2, 3]).is_err());
+        assert!(!doc.add_blobs(&[]).unwrap());
+    }
+
+    /// A file parameter's copy of a file is an asset of the project: its bytes travel as a blob to
+    /// a replica opened elsewhere, which draws with them; a linked file is one of the project's
+    /// links.
+    #[test]
+    fn a_kept_files_bytes_travel_as_a_blob_and_a_linked_file_is_a_link() {
+        let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
+        let layer = doc.session.project.comps().next().unwrap().1.layers[0].id.0;
+        // Swaps red and blue.
+        let mut cube = String::from("LUT_3D_SIZE 2\n");
+        for b in 0..2 {
+            for g in 0..2 {
+                for r in 0..2 {
+                    cube += &format!("{b} {g} {r}\n");
+                }
+            }
+        }
+        let lut = json!({ "text": cube, "name": "swap.cube" });
+        doc.execute("effect.apply", json!({ "layers": [layer], "effect": "ec.utility.applylut", "params": { "lut": lut } })).unwrap();
+        let link = json!({ "kind": "media", "target": { "path": "luts/grade.cube" } });
+        doc.execute("effect.apply", json!({ "layers": [layer], "effect": "ec.color.ociofile", "params": { "file": link } })).unwrap();
+        let assets = doc.assets();
+        assert_eq!(assets.as_array().unwrap().len(), 1, "{assets}");
+        assert_eq!(assets[0]["name"], "swap.cube");
+        let reference = assets[0]["asset"].as_str().unwrap().to_owned();
+        assert_eq!(doc.asset_bytes(&reference), cube.as_bytes());
+        assert!(doc.wanted_assets().is_empty());
+        let blobs = doc.blobs().unwrap();
+        assert_eq!(&blobs[..64], reference.strip_prefix("kition-asset:").unwrap().as_bytes());
+        assert_eq!(blobs.len(), 72 + cube.len());
+        let links = doc.links_of();
+        let fx = links.as_array().unwrap().iter().find(|link| link["target"]["path"] == "luts/grade.cube").unwrap();
+        assert_eq!(fx["kind"], "media");
+        assert!(fx["id"].as_str().unwrap().starts_with(&format!("layer:{layer}/prop:")), "{fx}");
+        let (bytes, snapshot) = (doc.save(None).unwrap(), doc.snapshot().unwrap());
+        let other = MotionDocument::open_with_replica("Motion.kmotion", &bytes, &snapshot, &blobs).unwrap();
+        assert_eq!(other.assets(), assets);
+        assert!(other.wanted_assets().is_empty());
     }
 
     /// A project saved with its replica reopens as that replica: same version, same state, the

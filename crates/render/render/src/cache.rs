@@ -462,6 +462,16 @@ fn group_has(g: &PropGroup, match_id: &str) -> bool {
     })
 }
 
+/// Whether a property of `g` (its value or a key) names an asset whose bytes this process does not
+/// hold ([`kition_motion_keyframe::file`]).
+fn names_missing_asset(g: &PropGroup) -> bool {
+    let missing = |v: &kition_motion_keyframe::Value| matches!(v.as_file(), Some(kition_motion_keyframe::FileRef::Asset(asset)) if !kition_motion_keyframe::file::holds(asset.hash()));
+    g.children.iter().any(|c| match c {
+        Node::Prop(p) => missing(&p.value) || p.keys.iter().any(|k| missing(&k.value)),
+        Node::Group(sub) => names_missing_asset(sub),
+    })
+}
+
 /// Feed every property of `g` that can change over time (keyframes or expression) as its value
 /// at the context time. The static structure is hashed separately.
 fn hash_values(h: &mut KeyHasher, ctx: &EvalCtx, layer: &Layer, g: &PropGroup) {
@@ -537,6 +547,11 @@ fn key_with(ctx: &EvalCtx, layer: &Layer, scale: f64, draft: bool, blur: bool, f
 /// the first that many effects (a layer's input, see [`input_key`]).
 #[allow(clippy::too_many_arguments)]
 fn key_any(ctx: &EvalCtx, layer: &Layer, scale: f64, draft: bool, blur: bool, footage: bool, effects: Option<usize>) -> Option<u64> {
+    // A file an effect names whose bytes are not here yet (an asset the host has not handed over)
+    // draws without it: that picture is not kept, so the layer draws again once they come.
+    if names_missing_asset(&layer.props) {
+        return None;
+    }
     let mut h = KeyHasher(0xcbf2_9ce4_8422_2325);
     ctx.comp.frame_rate.as_f64().to_bits().hash(&mut h);
     ctx.comp.enable_frame_blending.hash(&mut h);

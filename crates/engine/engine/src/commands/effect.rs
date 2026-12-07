@@ -121,7 +121,10 @@ pub(crate) fn set_params(g: &mut PropGroup, params: &serde_json::Map<String, Val
         let Node::Prop(pr) = node else {
             return Err(format!("{what} `{key}` is a group: set what is in it by path with prop.set"));
         };
-        let mut value = pr.value.coerce_json(v).ok_or_else(|| format!("{what} `{key}`: can't use {v} for a {} property", pr.value.kind_name()))?;
+        let mut value = pr
+            .value
+            .coerce_json(&crate::assets::input_for(&pr.value, v))
+            .ok_or_else(|| format!("{what} `{key}`: can't use {v} for a {} property", pr.value.kind_name()))?;
         if let KV::Scalar(x) = value {
             value = KV::Scalar(pr.ui.keep_in_range(x));
         }
@@ -560,6 +563,8 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
                         out["sliderMax"] = json!(slider_max);
                         out["decimals"] = json!(decimals);
                     }
+                    // A file parameter: the file extensions it offers.
+                    kition_motion_project::ParamUi::File { filters } => out["filters"] = json!(filters),
                     _ => {}
                 }
                 out

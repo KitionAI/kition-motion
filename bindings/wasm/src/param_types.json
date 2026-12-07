@@ -1373,7 +1373,7 @@
    "type": "string"
   },
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, or an object for shapes and paths",
+   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"
@@ -2890,7 +2890,7 @@
    "type": "string"
   },
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, or an object for shapes and paths",
+   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"
@@ -3948,7 +3948,7 @@
  },
  "prop.addKey": {
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, or an object for shapes and paths",
+   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"
@@ -4019,7 +4019,7 @@
    "type": "string"
   },
   "value": {
-   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, or an object for shapes and paths",
+   "description": "the property's value: a number (opacity 0..100, rotation in degrees), a vector [x, y] or [x, y, z], a colour #rrggbb or [r, g, b, a], true or false for a checkbox, text, an object for shapes and paths, or for a file setting the file's text as {text, name}, a workspace file as {kind: media, target: {path}}, or null for none",
    "oneOf": [
     {
      "type": "number"

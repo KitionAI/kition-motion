@@ -788,8 +788,18 @@
         "text": { "members": { "value": { "type": "TextDocument" } } },
         "layer": { "members": { "value": { "kind": "integer", "minimum": 0, "optional": true, "description": "The layer, by its `id`; left out: none." } } },
         "gradient": { "members": { "value": { "type": "Gradient" } } },
-        "string": {
-          "members": { "value": { "kind": "string", "description": "Text; for a `file` parameter, the path of the file it reads or the file's text itself." } }
+        "string": { "members": { "value": { "kind": "string", "description": "Text." } } },
+        "file": {
+          "members": {
+            "value": {
+              "variants": {
+                "asset": { "type": "kdm.AssetRef", "description": "Bytes the project keeps (a copy of the file), whose bytes the host keeps." },
+                "target": { "type": "kdm.Link", "description": "A file of the workspace, a `media` link by its path relative to the project." }
+              },
+              "optional": true,
+              "description": "The file a `file` parameter names (a LUT, an OCIO config or file transform, shape data): an asset reference (`asset`) or a `media` link (`target`); left out: no file."
+            }
+          }
         }
       },
       "description": "A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, percent for a percent (opacity 0 to 100, scale 100 for 100%), pixels for pixels and points; a slider's own range otherwise."
@@ -955,7 +965,11 @@
         "invertAlpha": { "kind": "boolean", "optional": true },
         "linearLight": { "kind": "boolean", "optional": true, "description": "Interpret as linear light." },
         "preserveRgb": { "kind": "boolean", "optional": true },
-        "data": { "kind": "string", "optional": true, "description": "A data file's text (JSON, CSV or TSV), so expressions read it everywhere." },
+        "data": {
+          "type": "kdm.AssetRef",
+          "optional": true,
+          "description": "The project's copy of a data file's text (JSON, CSV or TSV), whose bytes the host keeps, so expressions read it everywhere."
+        },
         "page": { "kind": "integer", "minimum": 0, "optional": true, "description": "A PDF page, 0 the first; left out: 0." },
         "alphabetical": { "kind": "boolean", "optional": true, "description": "An image sequence plays its files in alphabetical order, ignoring their numbers." },
         "startTimecode": {

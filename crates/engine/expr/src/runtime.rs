@@ -541,7 +541,7 @@ pub fn to_value(out: &Out, current: &Value) -> Result<Value, String> {
             }
             _ => return Err("Error: expression result must be a path".into()),
         },
-        Value::Layer(_) | Value::Gradient(_) => current.clone(),
+        Value::Layer(_) | Value::Gradient(_) | Value::File(_) => current.clone(),
     })
 }
 

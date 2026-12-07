@@ -268,6 +268,9 @@ impl MotionDocument {
         session.host_files_only = true;
         pool.set_memory_only(true);
         kition_motion_engine::effects::files::deny_paths();
+        // A file an effect parameter links (a LUT, an OCIO config) is read as footage is: a file
+        // the host lends.
+        kition_motion_engine::effects::files::set_reader(Arc::new(|path: &str| kition_kit::host::read(path).map_err(io_error)));
         // Relative render outputs resolve against a virtual root, never the user's home folder.
         session.prefs.export.default_output_folder = "/".to_owned();
         session
@@ -1203,7 +1206,22 @@ fn changes_document(id: &str, journal: bool) -> bool {
     !id.starts_with("view.") || EDITING_VIEWS.contains(&id)
 }
 
+/// The bytes of the assets this process holds (`kition_motion_engine::keyframe::file`), by hash:
+/// what a host reads to keep the copies of files a project names ([`MotionDocument::assets`]).
+struct ProcessAssets;
+
+impl kition_kit::session::BlobSource for ProcessAssets {
+    fn get(&self, hash: &str) -> Option<Arc<[u8]>> {
+        kition_motion_engine::keyframe::file::bytes(hash)
+    }
+}
+
 impl KitDocument for MotionDocument {
+    /// The asset bytes the project names (an effect's LUT or config given as text, data
+    /// footage's text), so a host keeps what a command took in before the session ends.
+    fn blob_source(&self) -> Option<&dyn kition_kit::session::BlobSource> {
+        Some(&ProcessAssets)
+    }
     fn batch_settler(&self) -> Option<kition_kit::BatchSettler> {
         Some(Box::new(|tx| kdm_model::settle_batch(tx).map_err(|error| error.to_string())))
     }
@@ -2033,15 +2051,36 @@ pub mod web {
             self.0.execute_as(command, params, &origin).map(|value| value.to_string()).map_err(|message| JsError::new(&message))
         }
 
-        /// Every blob the replica references: always empty, Motion never embeds one.
+        /// The bytes of the assets the replica names that this process holds, as the blob bundle
+        /// (see [`MotionDocument::blobs`]).
         pub fn blobs(&self) -> Result<Vec<u8>, JsError> {
             self.0.blobs().map_err(|message| JsError::new(&message))
         }
 
-        /// Adds a peer's blobs: a no-op, Motion never embeds one.
+        /// Takes a blob bundle's asset bytes (a peer's, a draft's, or the host's store read for
+        /// [`Self::wanted_assets`]); answers whether what the project draws changed (see
+        /// [`MotionDocument::add_blobs`]).
         #[wasm_bindgen(js_name = addBlobs)]
-        pub fn add_blobs(&mut self, bytes: &[u8]) -> Result<(), JsError> {
+        pub fn add_blobs(&mut self, bytes: &[u8]) -> Result<bool, JsError> {
             self.0.add_blobs(bytes).map_err(|message| JsError::new(&message))
+        }
+
+        /// The assets the project names, JSON `[{asset, mime, name?, size?}]` (see
+        /// [`MotionDocument::assets`]): the editor keeps each in the host's store.
+        pub fn assets(&self) -> String {
+            self.0.assets().to_string()
+        }
+
+        /// The bytes of one asset this process holds (empty when it holds none).
+        #[wasm_bindgen(js_name = assetBytes)]
+        pub fn asset_bytes(&self, reference: &str) -> Vec<u8> {
+            self.0.asset_bytes(reference)
+        }
+
+        /// The references of the assets the project names and this process lacks, JSON.
+        #[wasm_bindgen(js_name = wantedAssets)]
+        pub fn wanted_assets(&self) -> String {
+            serde_json::to_string(&self.0.wanted_assets()).unwrap_or_else(|_| "[]".to_owned())
         }
 
         #[wasm_bindgen(js_name = kdmResets)]

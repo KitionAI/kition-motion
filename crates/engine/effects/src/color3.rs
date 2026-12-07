@@ -434,9 +434,9 @@ fn color_grade(ctx: &EffectCtx, mut b: Buf) -> Buf {
     let hdr = pr.b("highDynamicRange");
     let hdr_white = if hdr { (pr.get("basicCorrection/tone/hdrWhite").map(Value::as_f64).unwrap_or(100.0) / 100.0).max(0.01) as f32 } else { 1.0 };
     let hdr_spec = if hdr { (pr.f("basicCorrection/tone/hdrSpecular") / 100.0) as f32 } else { 0.0 };
-    let input_lut = if pr.e("basicCorrection/inputLut") == 1 { crate::utility::load_lut(pr.s("basicCorrection/inputLutFile")) } else { None };
+    let input_lut = if pr.e("basicCorrection/inputLut") == 1 { crate::utility::load_lut(pr.file("basicCorrection/inputLutFile")) } else { None };
     let look = pr.e("creative/look");
-    let look_lut = if look == 1 { crate::utility::load_lut(pr.s("creative/lookFile")) } else { None };
+    let look_lut = if look == 1 { crate::utility::load_lut(pr.file("creative/lookFile")) } else { None };
     let temp = (pr.f("basicCorrection/whiteBalance/temperature") / 100.0) as f32;
     let tint = (pr.f("basicCorrection/whiteBalance/tint") / 100.0) as f32;
     let expo = 2f32.powf(pr.f("basicCorrection/tone/exposure") as f32);
@@ -707,8 +707,8 @@ pub fn specs() -> Vec<EffectSpec> {
     let mut lum = vec![
         p("highDynamicRange", "High Dynamic Range", Value::Bool(false), ParamUi::Checkbox),
         p("basicCorrection/inputLut", "Input LUT", Value::Enum(0), popup(&["None", "Custom"])),
-        // A .cube file path (or the file's text) for Input LUT = Custom.
-        p("basicCorrection/inputLutFile", "Input LUT File", Value::Str(String::new()), ParamUi::Text),
+        // The .cube file for Input LUT = Custom: a copy the project keeps or a file of the workspace.
+        p("basicCorrection/inputLutFile", "Input LUT File", Value::File(None), crate::file_ui(&["cube"])),
         p("basicCorrection/whiteBalance/temperature", "Temperature", num(0.0), bipolar()),
         p("basicCorrection/whiteBalance/tint", "Tint", num(0.0), bipolar()),
         p("basicCorrection/tone/exposure", "Exposure", num(0.0), slider(-5.0, 5.0, -5.0, 5.0, 2)),
@@ -721,7 +721,7 @@ pub fn specs() -> Vec<EffectSpec> {
         p("basicCorrection/tone/hdrSpecular", "HDR Specular", num(0.0), bipolar()),
         p("basicCorrection/saturation", "Saturation", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
         p("creative/look", "Look", Value::Enum(0), popup(&COLOR_LOOKS)),
-        p("creative/lookFile", "Look File", Value::Str(String::new()), ParamUi::Text),
+        p("creative/lookFile", "Look File", Value::File(None), crate::file_ui(&["cube"])),
         p("creative/lookIntensity", "Intensity", num(100.0), slider(0.0, 200.0, 0.0, 200.0, 1)),
         p("creative/adjustments/fadedFilm", "Faded Film", num(0.0), pct()),
         p("creative/adjustments/sharpen", "Sharpen", num(0.0), bipolar()),
@@ -1067,7 +1067,7 @@ mod tests {
         assert!((p[0] - p[1]).abs() < 1e-5 && (p[1] - p[2]).abs() < 1e-5);
         let none = run("ec.color.grade", &[("creative/look", Value::Enum(7)), ("creative/lookIntensity", num(0.0))], img.clone());
         assert!(close(&none, &img, 1e-5));
-        // A Custom look from inline .cube text (swap red and blue).
+        // A Custom look from a .cube file the project keeps (swap red and blue).
         let mut cube = String::from("LUT_3D_SIZE 2\n");
         for bb in 0..2 {
             for g in 0..2 {
@@ -1077,10 +1077,10 @@ mod tests {
             }
         }
         let g = Image::filled(1, 1, [0.9, 0.2, 0.1, 1.0]);
-        let o = run("ec.color.grade", &[("creative/look", Value::Enum(1)), ("creative/lookFile", Value::Str(cube.clone()))], g.clone()).get(0, 0);
+        let cube = crate::asset_file(&cube, "swap.cube");
+        let o = run("ec.color.grade", &[("creative/look", Value::Enum(1)), ("creative/lookFile", cube.clone())], g.clone()).get(0, 0);
         assert!((o[0] - 0.1).abs() < 1e-3 && (o[2] - 0.9).abs() < 1e-3, "{o:?}");
-        let o =
-            run("ec.color.grade", &[("basicCorrection/inputLut", Value::Enum(1)), ("basicCorrection/inputLutFile", Value::Str(cube))], g).get(0, 0);
+        let o = run("ec.color.grade", &[("basicCorrection/inputLut", Value::Enum(1)), ("basicCorrection/inputLutFile", cube)], g).get(0, 0);
         assert!((o[0] - 0.1).abs() < 1e-3, "{o:?}");
     }
 }

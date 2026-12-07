@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use kition_motion_color::luminance;
-use kition_motion_keyframe::Value;
+use kition_motion_keyframe::{FileRef, Value};
 use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
@@ -325,28 +325,28 @@ impl Lut {
 
 type LutCache = Mutex<HashMap<String, Option<Arc<Lut>>>>;
 
-/// Load (and cache) a LUT from inline `.cube` text or a file path.
-pub fn load_lut(src: &str) -> Option<Arc<Lut>> {
-    if src.trim().is_empty() {
-        return None;
-    }
+/// Load (and cache) the `.cube` LUT a file parameter names ([`crate::files::bytes`]): `None` when
+/// it can't be read (not cached: an asset's bytes or a lent file may arrive later) or isn't a LUT.
+pub fn load_lut(file: Option<&FileRef>) -> Option<Arc<Lut>> {
+    let file = file?;
     static CACHE: OnceLock<LutCache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = file.key();
     if let Ok(m) = cache.lock()
-        && let Some(v) = m.get(src)
+        && let Some(v) = m.get(&key)
     {
         return v.clone();
     }
-    let inline = src.contains('\n') || src.contains("LUT_");
-    let parsed = if inline { parse_cube(src) } else { crate::files::read_to_string(src.trim()).ok().and_then(|t| parse_cube(&t)) }.map(Arc::new);
+    let text = crate::files::text(file).ok()?;
+    let parsed = parse_cube(&text).map(Arc::new);
     if let Ok(mut m) = cache.lock() {
-        m.insert(src.to_string(), parsed.clone());
+        m.insert(key, parsed.clone());
     }
     parsed
 }
 
 fn apply_lut(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let Some(lut) = load_lut(ctx.params.s("lut")) else {
+    let Some(lut) = load_lut(ctx.params.file("lut")) else {
         return b;
     };
     b.img.map_straight(|c| lut.apply(c));
@@ -385,9 +385,9 @@ pub fn specs() -> Vec<EffectSpec> {
             ],
             cineon,
         ),
-        // `lut`: a path to a `.cube` file (Effect Controls' Choose…, asked for when the effect is
-        // applied, as is usual), or the `.cube` text itself (commands/automation).
-        spec("ec.utility.applylut", "Apply Color LUT", vec![p("lut", "LUT", Value::Str(String::new()), crate::file_ui(&["cube"]))], apply_lut),
+        // `lut`: the `.cube` file (Effect Controls' Choose…, asked for when the effect is applied,
+        // as is usual): a copy the project keeps (an asset) or a file of the workspace (a link).
+        spec("ec.utility.applylut", "Apply Color LUT", vec![p("lut", "LUT", Value::File(None), crate::file_ui(&["cube"]))], apply_lut),
     ]
 }
 
@@ -448,7 +448,7 @@ mod tests {
                 }
             }
             let img = test_img();
-            let out = run("ec.utility.applylut", &[("lut", Value::Str(identity_cube(n)))], img.clone());
+            let out = run("ec.utility.applylut", &[("lut", crate::asset_file(&identity_cube(n), "id.cube"))], img.clone());
             for (a, b) in out.img.data.iter().zip(img.data.iter()) {
                 for c in 0..4 {
                     assert!((a[c] - b[c]).abs() < 1e-5);
@@ -477,9 +477,9 @@ mod tests {
         assert!(parse_cube("LUT_3D_SIZE 2\n0 0 0\n1 1 1\n").is_none());
         assert!(parse_cube("LUT_3D_SIZE 2\n0 0 zz\n").is_none());
         let img = test_img();
-        let out = run("ec.utility.applylut", &[("lut", Value::Str("LUT_3D_SIZE 3\n0 0 0\n".into()))], img.clone());
+        let out = run("ec.utility.applylut", &[("lut", crate::asset_file("LUT_3D_SIZE 3\n0 0 0\n", "bad.cube"))], img.clone());
         assert_eq!(out.img, img);
-        let out = run("ec.utility.applylut", &[("lut", Value::Str("/nonexistent/path.cube".into()))], img.clone());
+        let out = run("ec.utility.applylut", &[("lut", Value::File(Some(FileRef::Link("/nonexistent/path.cube".into()))))], img.clone());
         assert_eq!(out.img, img);
     }
 

@@ -114,8 +114,8 @@ fn cell_json(c: &str) -> serde_json::Value {
 
 /// The data of a data footage item as `{data, rows, header}` JSON (see [`Req::FootageData`]).
 pub fn footage_data_json(f: &kition_motion_project::Footage) -> Option<String> {
-    let text = f.data.as_deref()?;
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let text = f.data_text()?;
+    let text = text.as_str();
     Some(match f.data_format()? {
         "json" => {
             let v: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -189,7 +189,7 @@ pub fn kind_name(v: &Value) -> &'static str {
         Value::Path(_) => "path",
         Value::Text(_) | Value::Str(_) => "text",
         Value::Layer(_) => "layer",
-        Value::Gradient(_) => "other",
+        Value::Gradient(_) | Value::File(_) => "other",
     }
 }
 
@@ -208,6 +208,8 @@ pub fn value_resp(v: &Value, dims: usize) -> Resp {
             let pts = |v: &[[f64; 2]]| Resp::List(v.iter().map(|q| Resp::nums(q.iter().copied())).collect());
             Resp::List(vec![pts(&p.vertices), pts(&p.in_tangents), pts(&p.out_tangents), Resp::Bool(p.closed)])
         }
+        // A file's name, as a file parameter shows it.
+        Value::File(f) => f.as_ref().map_or(Resp::Null, |f| Resp::Str(f.display_name().to_owned())),
         Value::Gradient(_) => Resp::Null,
     }
 }
@@ -454,7 +456,7 @@ impl<'a> Resolver<'a> {
                     Resp::Num(f.frame_rate.frame_duration().seconds()),
                     Resp::Num(f.pixel_aspect),
                     Resp::Str(it.type_name().into()),
-                    f.data.clone().map_or(Resp::Null, Resp::Str),
+                    f.data_text().map_or(Resp::Null, Resp::Str),
                     f.data_format().map_or(Resp::Null, |x| Resp::Str(x.into())),
                 ])
             }

@@ -407,7 +407,9 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let at = snapped_key_time(s, cid, lid, p, "prop.set")?;
     let out = with_prop(s, "Change Property", merge_p(p), cid, lid, uid, |pr, lt| {
         let cur = pr.value_at(lt);
-        let mut nv = cur.coerce_json(&v).ok_or_else(|| bad("prop.set", format!("can't use {v} for a {} property", cur.kind_name())))?;
+        let mut nv = cur
+            .coerce_json(&crate::assets::input_for(&cur, &v))
+            .ok_or_else(|| bad("prop.set", format!("can't use {v} for a {} property", cur.kind_name())))?;
         // Clamp to slider ranges.
         if let kition_motion_keyframe::Value::Scalar(x) = nv {
             nv = kition_motion_keyframe::Value::Scalar(pr.ui.keep_in_range(x));
@@ -503,7 +505,7 @@ fn add_key(s: &mut Session, p: &Value) -> Result<Value> {
         let t = at.unwrap_or(lt);
         let cur = pr.value_at(t);
         let v = match &value {
-            Some(j) => cur.coerce_json(j).ok_or_else(|| bad("prop.addKey", "bad value"))?,
+            Some(j) => cur.coerce_json(&crate::assets::input_for(&cur, j)).ok_or_else(|| bad("prop.addKey", "bad value"))?,
             None => cur,
         };
         let mut k = Keyframe::new(t, v);

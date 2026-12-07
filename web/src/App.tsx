@@ -63,6 +63,8 @@ import { SecondView } from './SecondView'
 import { installPointerdownFallback } from './pointerFallback'
 import { installFocusBack } from './focusBack'
 import { ITEM_MIME, parseAnswer, relativePath, useFootage, type ProjectItem, type ProjectSummary } from './footage'
+import { MotionAssets } from './assets'
+import { engineAssets, hostAssetStore } from './hostAssets'
 import { QUEUE_FORMATS, SCALES, QueueExportButton, RenderQueuePanel, compsOf, useRenderQueue } from './RenderQueue'
 import { CacheFullMenu } from './CacheFullMenu'
 import { EDITOR_KEYS, pressed } from './keys'
@@ -507,6 +509,18 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Failures read as short sentences; the engine's English goes in the details.
   const report = useMemo(() => motionReport(t, t('commandFailed')), [t])
   const editor = useKitEditorState(session, host, t, 'motion', phrase, undefined, { report })
+  // The copies of files the project keeps (an effect's LUT or config, data footage's text) in the
+  // host's asset store (assets.ts): kept there once, and the engine handed the bytes of those it
+  // names and lacks, at open and after every change; bytes that came redraw the viewer.
+  const motionAssets = useMemo(() => (session.doc ? new MotionAssets(hostAssetStore(host), engineAssets(session.doc)) : null), [session.doc, host])
+  const runLatest = useRef(editor.session.run)
+  runLatest.current = editor.session.run
+  useEffect(() => {
+    if (!motionAssets) return
+    void motionAssets.sync().then((took) => {
+      if (took) void runLatest.current('editor.state', {}, null, { refresh: 'repaint' }).catch(() => undefined)
+    })
+  }, [session.change.revision, motionAssets])
   const { state } = session
   const toolsRef = useRef<ReturnType<typeof useEngineTools> | null>(null)
   // Whether a button is held down (a gesture may be under way), for Escape.

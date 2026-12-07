@@ -565,11 +565,15 @@ pub(crate) fn data_footage(services: &dyn crate::Services, path: &str) -> Option
         if ext == "json" {
             serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).map_err(|e| format!("invalid JSON: {e}"))?;
         }
+        // The project keeps a copy of the text as an asset (the host keeps its bytes), so
+        // expressions read it everywhere without the file.
+        let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let data = crate::assets::keep(text.as_bytes(), crate::assets::mime_of(&name), &name);
         Ok(kition_motion_project::Footage {
             path: path.to_string(),
             kind: FootageKind::Data,
             codec: ext.to_uppercase(),
-            data: Some(text),
+            data: Some(data),
             ..Default::default()
         })
     })())

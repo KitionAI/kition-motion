@@ -23,12 +23,17 @@ Kition Motion edits one kind of file:
   Every entry carries the ZIP's fixed date, so the same content is the same bytes, and an
   unchanged project saves the bytes it was opened from. The file holds no history, no person's
   view (open compositions, current times, selections, zoom) and no media bytes: a footage file
-  (a movie, a still, a sound, a 3D model, a data file), each frame of an image sequence and a
-  proxy's file are files of the workspace, named by `media` links (`kdm.Link`, `KitLinks` LR-S1)
-  with their path relative to the project; these are the links the project reports to its host
-  (`linksOf`, `KitLinks` LK1). What a render left on a Render Queue job (its status, start time,
-  duration, last output) and the Render Queue preferences stay on the machine. Any other entry
-  with a safe name is kept byte for byte and written back after these; the kit adds none.
+  (a movie, a still, a sound, a 3D model, a data file), each frame of an image sequence, a
+  proxy's file and a file of the workspace an effect's file parameter names are files of the
+  workspace, named by `media` links (`kdm.Link`, `KitLinks` LR-S1) with their path relative to
+  the project; these are the links the project reports to its host (`linksOf`, `KitLinks` LK1).
+  The copies of files the project keeps (an effect's file parameter chosen in Effect Controls or
+  given as text: a LUT, an OCIO config or file transform, shape data; a data footage item's
+  text) are asset references (`kdm.AssetRef`, `KitModel` M30) whose bytes the host keeps; a
+  package of the project carries them as `assets/<sha256>` entries. What a render left on a
+  Render Queue job (its status, start time, duration, last output) and the Render Queue
+  preferences stay on the machine. Any other entry with a safe name is kept byte for byte and
+  written back after these; the kit adds none.
 
   A reader refuses a file, opening nothing, with one of three codes: `not-a-motion` (no stored
   `mimetype` first entry naming the motion media type, or a `meta.json` that names another
@@ -575,7 +580,7 @@ A footage item's file and how it is interpreted.
 | `invertAlpha` | boolean |  |  |  |
 | `linearLight` | boolean |  |  | Interpret as linear light. |
 | `preserveRgb` | boolean |  |  |  |
-| `data` | string |  |  | A data file's text (JSON, CSV or TSV), so expressions read it everywhere. |
+| `data` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  |  | The project's copy of a data file's text (JSON, CSV or TSV), whose bytes the host keeps, so expressions read it everywhere. |
 | `page` | integer (≥ 0) |  |  | A PDF page, 0 the first; left out: 0. |
 | `alphabetical` | boolean |  |  | An image sequence plays its files in alphabetical order, ignoring their numbers. |
 | `startTimecode` | integer |  |  | The frame (at the footage's frame rate) its timecode starts at, overriding the file's. |
@@ -860,7 +865,7 @@ The project settings.
 
 A property's value, told apart by `kind`. A number is in the unit the property's `ui` gives: degrees for an angle, percent for a percent (opacity 0 to 100, scale 100 for 100%), pixels for pixels and points; a slider's own range otherwise.
 
-Value: object tagged by `kind`: `scalar`, `vec2`, `vec3`, `color`, `bool`, `enum`, `path`, `text`, `layer`, `gradient`, `string`.
+Value: object tagged by `kind`: `scalar`, `vec2`, `vec3`, `color`, `bool`, `enum`, `path`, `text`, `layer`, `gradient`, `string`, `file`.
 
 Told apart by `kind`:
 
@@ -875,6 +880,13 @@ Told apart by `kind`:
 - `layer`: `value`: integer (≥ 0) (optional)
 - `gradient`: `value`: [`Gradient`](#gradient)
 - `string`: `value`: string
+- `file`: `value`: object that is one of `asset`, `target` (optional)
+
+`PropValue.value` variants (variant `file`):
+
+Told apart by the one member it holds:
+- `asset`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
+- `target`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 
 ### `Property`
 
@@ -1110,6 +1122,7 @@ A motion tracker's settings.
 
 The shared types this format stores, defined in kition-sdk:
 
+- [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 

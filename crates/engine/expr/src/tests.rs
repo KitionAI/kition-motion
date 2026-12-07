@@ -1102,11 +1102,22 @@ fn sample_image_reads_rendered_pixels() {
     assert_close!(f.num(&code("thisComp.layer(\"B\").sampleImage([-50, -50])"), 0.0), 0.0);
 }
 
+/// `text` as an asset this process holds, named by a hash made from it (this crate does not hash
+/// SHA-256; the store takes the caller's word).
+fn data_asset(text: &str) -> kition_motion_keyframe::AssetRef {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut hasher);
+    let hash = format!("{:016x}", hasher.finish()).repeat(4);
+    kition_motion_keyframe::file::keep(&hash, std::sync::Arc::from(text.as_bytes()));
+    kition_motion_keyframe::AssetRef::new(&hash, "text/plain")
+}
+
 fn data_item(p: &mut Project, name: &str, text: &str) {
     let f = kition_motion_project::Footage {
         path: format!("/data/{name}"),
         kind: kition_motion_project::FootageKind::Data,
-        data: Some(text.into()),
+        data: Some(data_asset(text)),
         ..Default::default()
     };
     p.add_item(name, Label::Sandstone, None, ItemKind::Footage(f));

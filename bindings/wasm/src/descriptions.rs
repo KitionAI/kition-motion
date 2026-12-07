@@ -286,7 +286,7 @@ pub fn description(id: &str) -> &'static str {
             "Returns the editor's session state: active comp, current time, selected layers, properties, keyframes and mask vertices, open panels and viewer settings. Use it to see what selection-based commands will act on."
         }
         "effect.apply" => {
-            "Applies an effect (`effect`: id or name, e.g. \"Gaussian Blur\", \"Gradient Ramp\", \"Glow\") to `layers` (default selected). `params` sets its settings in the same step, by name or match id (`{\"Blurriness\": 30}`, `{\"Start Color\": \"#1d4ed8\"}`); a wrong name changes nothing and the error lists the right ones. Settings start at the usual defaults (blurs, Sharpen and Noise at 0, where they change nothing). Answers each instance's path (`effects/#2`) and the parameters with their paths and values, to change or animate with prop.set and prop.addKey."
+            "Applies an effect (`effect`: id or name, e.g. \"Gaussian Blur\", \"Gradient Ramp\", \"Glow\") to `layers` (default selected). `params` sets its settings in the same step, by name or match id (`{\"Blurriness\": 30}`, `{\"Start Color\": \"#1d4ed8\"}`, a file as prop.set takes one); a wrong name changes nothing and the error lists the right ones. Settings start at the usual defaults (blurs, Sharpen and Noise at 0, where they change nothing). Answers each instance's path (`effects/#2`) and the parameters with their paths and values, to change or animate with prop.set and prop.addKey."
         }
         "effect.applyLast" => {
             "Applies the most recently applied effect again, to `layers` or the selection, with the same parameters as effect.apply. Fails when no effect has been applied in this session."
@@ -297,7 +297,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "effect.editDropdown" => "Dropdown Menu Control ▸ Edit: the menu items of a dropdown (popup) property.",
         "effect.list" => {
-            "Lists the effects effect.apply accepts (`filter` matches names or ids) with each parameter's id, name, type, default, popup options, ranges and decimals; popup values are zero-based. Point defaults are in pixels of a comp-sized layer of the active comp (`unit` px, as prop.set takes them), or fractions of the layer size when no comp is open (`unit` layer). Read before effect.apply or setting effect properties."
+            "Lists the effects effect.apply accepts (`filter` matches names or ids) with each parameter's id, name, type, default, popup options, ranges and decimals, and a `file` parameter's extensions (`filters`); popup values are zero-based. Point defaults are in pixels of a comp-sized layer of the active comp (`unit` px, as prop.set takes them), or fractions of the layer size when no comp is open (`unit` layer). Read before effect.apply or setting effect properties."
         }
         "effect.manage" => {
             "Editor window only: opens the Manage Effects dialog. Headless sessions accept it and change nothing; effect.plugins.list reports plug-ins."
@@ -1254,7 +1254,7 @@ pub fn description(id: &str) -> &'static str {
             "Splits a layer's Position into separate X, Y (and Z) properties so each can be keyed on its own (`value` true), or joins them back (false); default toggles. Keyframes are split or merged accordingly."
         }
         "prop.set" => {
-            "Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as \"#rrggbb\"). On an animated property it adds or changes the keyframe at `time` (layer seconds, or comp seconds with `timeBase: comp`; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one)."
+            "Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as \"#rrggbb\"; a file parameter takes a file's text as `{\"text\": …, \"name\": \"look.cube\"}`, kept by the project, a workspace file as `{\"kind\": \"media\", \"target\": {\"path\": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer seconds, or comp seconds with `timeBase: comp`; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one)."
         }
         "prop.setExpression" => {
             "`{layer?, path|prop, ...}` for one property, or (Animation > Add Expression) no `path`/`prop` for the properties selected in the timeline, all in one undo step."

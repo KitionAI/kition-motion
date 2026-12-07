@@ -881,6 +881,8 @@ fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
         ),
     ];
     entries.extend(media_entries);
+    // The bytes of the assets it names (LUTs, configs, data footage the project keeps).
+    entries.extend(crate::assets::packed(&proj));
     if let Ok((w, h, rgba)) = s.render_rgba8(cid, t, 320) {
         if let Ok(png) = crate::commands::comp_more::encode_png(&rgba, w, h) {
             entries.push(("poster.png".into(), png));

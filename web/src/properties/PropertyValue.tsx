@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { LinkIcon as Linked, UnlinkIcon as Unlinked } from '@kition/tessera/icons/react'
-import { Checkbox, GradientSlider, IconButton, Select, TextInput, useKitEditor } from '@kition/sdk/editor'
+import { Button, Checkbox, GradientSlider, IconButton, Select, TextInput, toast, useKitEditor } from '@kition/sdk/editor'
+import { FilesUnavailable, keepChosenFile } from '../assets'
+import { engineAssets, hostAssetStore } from '../hostAssets'
 import type { MotionLayer } from '../motion'
 import { editableNumbers, type TreeNode } from '../timeline/tree'
 import { ValueField } from '../ValueField'
@@ -135,6 +137,15 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
       </span>
     )
   }
+  if (node.type === 'file') {
+    // The timeline's rows are too narrow for the file's name and its buttons: the Properties panel chooses it.
+    if (compact) return <ValueText node={node} meta={meta} numbers={null} name={name} testId={testId} compact={compact} />
+    return (
+      <span className="motion-prop-values">
+        <FileField value={node.value} filters={meta?.filters ?? []} label={name} testId={testId} set={set} />
+      </span>
+    )
+  }
   if (node.type === 'text' || node.type === 'string') {
     return (
       <span className="motion-prop-values">
@@ -172,6 +183,8 @@ function ValueText({ node, meta, numbers, name, testId, compact }: { node: TreeN
     text = t(node.value === true ? 'value.on' : 'value.off')
   } else if (node.type === 'text' || node.type === 'string') {
     text = typeof node.value === 'string' ? node.value : ''
+  } else if (node.type === 'file') {
+    text = fileName(node.value, t('prop.file.kept')) ?? t('prop.file.none')
   } else {
     return null
   }
@@ -231,5 +244,69 @@ function TextField({ value, label, onCommit, testId, readOnly }: { value: string
       }}
       data-testid={testId}
     />
+  )
+}
+
+/**
+ * The name a file parameter's value shows: a kept copy's name, a linked file's last path segment;
+ * `undefined` when it names no file. A copy kept without a name reads as `unnamed`.
+ */
+export function fileName(value: unknown, unnamed: string): string | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const file = value as { asset?: unknown; name?: unknown; target?: { path?: unknown } }
+  if (typeof file.name === 'string' && file.name) return file.name
+  const path = file.target?.path
+  if (typeof path === 'string' && path) return path.split(/[\\/]/).pop() || path
+  return typeof file.asset === 'string' ? unnamed : undefined
+}
+
+/**
+ * A file parameter (Apply Color LUT's LUT, an OCIO config): the file's name, Choose… to pick a
+ * file from the computer, kept by the project (the host keeps its bytes, the engine draws with
+ * them at once), and a button that takes the file off. Refused with the person's notice where the
+ * host keeps no copies of files.
+ */
+function FileField({ value, filters, label, testId, set }: { value: unknown; filters: string[]; label: string; testId: string; set: (value: unknown) => void }) {
+  const { t, host, session } = useKitEditor()
+  const input = useRef<HTMLInputElement>(null)
+  const named = fileName(value, t('prop.file.kept'))
+  const shown = named ?? t('prop.file.none')
+  const chosen = async (file: File | undefined) => {
+    const doc = session.doc
+    if (!file || !doc) return
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      set(await keepChosenFile(hostAssetStore(host), engineAssets(doc), bytes, file.name, t('prop.file.unavailable')))
+    } catch (error) {
+      if (error instanceof FilesUnavailable) host.notify({ level: 'warning', title: error.message })
+      else toast.error(t('prop.file.failed', { name: file.name }), { description: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  return (
+    <>
+      <span className="motion-prop-text" title={`${label}: ${shown}`} data-testid={`${testId}-name`}>
+        {shown}
+      </span>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={filters.map((extension) => `.${extension}`).join(',')}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          void chosen(file)
+        }}
+        data-testid={`${testId}-input`}
+      />
+      <Button variant="ghost" aria-label={`${label}: ${t('prop.file.choose')}`} onClick={() => input.current?.click()} data-testid={`${testId}-choose`}>
+        {t('prop.file.choose')}
+      </Button>
+      {named !== undefined ? (
+        <Button variant="ghost" aria-label={`${label}: ${t('prop.file.clear')}`} onClick={() => set(null)} data-testid={`${testId}-clear`}>
+          {t('prop.file.clear')}
+        </Button>
+      ) : null}
+    </>
   )
 }

@@ -882,6 +882,8 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
     {
         entries.push(("poster.png".into(), png));
     }
+    // The bytes of the assets it names (LUTs, configs, data footage the project keeps).
+    entries.extend(crate::assets::packed(&sub));
     let project = kdm_model::file::encode_project(&sub).map_err(|e| EngineError::Other(format!("cannot write the template's project: {e}")))?;
     entries.insert(0, ("project.kmotion".into(), project));
     entries.insert(0, ("manifest.json".into(), serde_json::to_vec_pretty(&manifest).unwrap_or_default()));
@@ -907,6 +909,8 @@ pub fn read_template(bytes: &[u8]) -> std::result::Result<(Value, Project, Vec<(
         kdm_model::file::decode(&get("project.kmotion").ok_or("template has no project.kmotion")?).map_err(|e| format!("project.kmotion: {e}"))?;
     // The counter of the template's content, not of the replica that read it.
     project.next_id = project.content_next_id();
+    // The bytes of the assets its project names, for it to draw with.
+    crate::assets::unpack(&entries);
     Ok((manifest, project, entries))
 }
 

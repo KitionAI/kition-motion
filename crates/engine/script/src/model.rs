@@ -276,7 +276,7 @@ fn value_type(p: &kition_motion_project::Property) -> &'static str {
         KV::Path(_) => "SHAPE",
         KV::Text(_) => "TEXT_DOCUMENT",
         KV::Layer(_) => "LAYER_INDEX",
-        KV::Gradient(_) | KV::Str(_) => "CUSTOM_VALUE",
+        KV::Gradient(_) | KV::Str(_) | KV::File(_) => "CUSTOM_VALUE",
     }
 }
 

@@ -176,7 +176,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let fps = footage.frame_rate.as_f64();
     let did = data_item(s, p)?;
     let Some(ItemKind::Footage(df)) = s.project.item(did).map(|i| &i.kind) else { return Err(bad(c, "not data footage")) };
-    let text = df.data.clone().ok_or_else(|| bad(c, "the data item holds no data"))?;
+    let text = df.data_text().ok_or_else(|| bad(c, "the data item holds no data"))?;
     let format = df.codec.to_ascii_lowercase();
     let (key, raw) = data_times(&text, &format, str_p(p, "key").filter(|k| !k.is_empty())).map_err(|e| bad(c, e))?;
     let stamps: Vec<Stamp> = raw.iter().filter_map(|v| parse_stamp(v, fps)).collect();

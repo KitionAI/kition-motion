@@ -187,6 +187,10 @@ impl Params {
             _ => "",
         }
     }
+    /// The file a file parameter names (`Value::File`), `None` when it names none or is missing.
+    pub fn file(&self, id: &str) -> Option<&kition_motion_keyframe::FileRef> {
+        self.values.get(id).and_then(Value::as_file)
+    }
     /// Key prefixes (`{prefix}#1/`, `{prefix}#2/`, …) of the nested groups flattened under
     /// `prefix` by [`flatten_params`], in order.
     pub fn groups(&self, prefix: &str) -> Vec<String> {
@@ -433,7 +437,8 @@ pub(crate) fn p(id: &'static str, name: &'static str, default: Value, ui: ParamU
 pub(crate) fn slider(min: f64, max: f64, smin: f64, smax: f64, decimals: u8) -> ParamUi {
     ParamUi::Slider { min, max, slider_min: smin, slider_max: smax, decimals }
 }
-/// A file parameter offering files with these extensions (Effect Controls' Choose…).
+/// A file parameter offering files with these extensions (Effect Controls' Choose…); its value is
+/// a `Value::File`.
 pub(crate) fn file_ui(exts: &[&str]) -> ParamUi {
     ParamUi::File { filters: exts.iter().map(|s| s.to_string()).collect() }
 }
@@ -445,6 +450,16 @@ pub(crate) fn num(v: f64) -> Value {
 }
 pub(crate) fn col(r: f64, g: f64, b: f64) -> Value {
     Value::Color([r, g, b, 1.0])
+}
+
+/// A file parameter's value naming `text` as bytes the project owns, held by this process's asset
+/// store (tests).
+#[cfg(test)]
+pub(crate) fn asset_file(text: &str, name: &str) -> Value {
+    let hash = kition_motion_segment::sha256::hex(text.as_bytes());
+    kition_motion_keyframe::file::keep(&hash, std::sync::Arc::from(text.as_bytes()));
+    let asset = kition_motion_keyframe::AssetRef::new(&hash, "text/plain").with_name(name).with_size(text.len() as u64);
+    Value::File(Some(kition_motion_keyframe::FileRef::Asset(asset)))
 }
 
 /// All effects, sorted by category then name.

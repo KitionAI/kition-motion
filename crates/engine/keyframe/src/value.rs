@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::file::FileRef;
+
 /// A Bezier shape in the usual (Lottie) vertex model: vertices with tangents relative to
 /// their vertex.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -264,6 +266,9 @@ pub enum Value {
     Layer(Option<u64>),
     Gradient(Gradient),
     Str(String),
+    /// A file an effect parameter names ([`crate::file`]): bytes the project owns (an asset
+    /// reference) or a file of the workspace (a `media` link); `None` names no file.
+    File(Option<FileRef>),
 }
 
 impl Value {
@@ -375,6 +380,10 @@ impl Value {
     pub fn as_layer(&self) -> Option<u64> {
         if let Value::Layer(l) = self { *l } else { None }
     }
+    /// The file a file parameter names, `None` when it names none or is of another kind.
+    pub fn as_file(&self) -> Option<&FileRef> {
+        if let Value::File(f) = self { f.as_ref() } else { None }
+    }
     pub fn kind_name(&self) -> &'static str {
         match self {
             Value::Scalar(_) => "scalar",
@@ -388,6 +397,7 @@ impl Value {
             Value::Layer(_) => "layer",
             Value::Gradient(_) => "gradient",
             Value::Str(_) => "string",
+            Value::File(_) => "file",
         }
     }
     /// Lenient conversion from JSON (numbers, arrays, booleans, strings) to a value shaped like `self`.
@@ -422,6 +432,16 @@ impl Value {
             }
             Value::Bool(_) => j.as_bool().or_else(|| j.as_f64().map(|v| v != 0.0)).map(Value::Bool),
             Value::Str(_) => j.as_str().map(|s| Value::Str(s.to_string())),
+            // No file (`null`), an asset reference, a `media` link, or the stored form
+            // (`{"kind":"file","value":…}`). A path or a file's text as a string is neither.
+            Value::File(_) => match j {
+                J::Null => Some(Value::File(None)),
+                J::Object(o) if o.get("kind").and_then(J::as_str) == Some("file") => {
+                    serde_json::from_value::<Value>(j.clone()).ok().filter(|v| matches!(v, Value::File(_)))
+                }
+                J::Object(_) => serde_json::from_value::<FileRef>(j.clone()).ok().map(|f| Value::File(Some(f))),
+                _ => None,
+            },
             Value::Text(t) => {
                 if let Some(s) = j.as_str() {
                     let mut t = (**t).clone();
@@ -456,6 +476,7 @@ impl Value {
             Value::Enum(i) => json!(i),
             Value::Str(s) => json!(s),
             Value::Layer(l) => json!(l),
+            Value::File(f) => f.as_ref().and_then(|f| serde_json::to_value(f).ok()).unwrap_or_default(),
             Value::Text(t) => json!(t.text),
             v => serde_json::to_value(v).unwrap_or_default(),
         }

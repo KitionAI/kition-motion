@@ -157,10 +157,13 @@ preferences stay on the machine, and the content depends on the state alone, so 
 project saves the bytes it was opened from and two sessions that open one file save the same
 bytes. The person's view (open compositions, current times, selections, zoom, preview resolution)
 is the editor's state and never in the file. Footage is a workspace file the project names by its
-path, never bytes in the file: the project's outgoing links. The engine's extra `linksOf` answers
-them (KitLinks LK1: `{ id: "item:<id>", kind: "media", target: { path } }`, each frame of an image
-sequence and each proxy too, reading no file), and the editor reports them to a host that lists
-`links` (`links/changed`, LK4, `createLinkReporter`), so Kition packs them with a copy it sends. A layer's parent or track matte that names no layer of its
+path, never bytes in the file: the project's outgoing links. An effect's file parameter names a
+file of the workspace the same way, or holds a copy the project keeps. The engine's extra
+`linksOf` answers them (KitLinks LK1: `{ id: "item:<id>", kind: "media", target: { path } }`, each
+frame of an image sequence and each proxy too, then `layer:<id>/prop:<uid>` for an effect's linked
+file, reading no file), and the editor reports them to a host that lists `links` (`links/changed`,
+LK4, `createLinkReporter`), so Kition packs them with a copy it sends. The engine does not
+retarget links (`link.retarget`): after a rename the project's check reports the missing file. A layer's parent or track matte that names no layer of its
 composition (an oddity the checks report) is kept as data, so the file holds what the project
 held. Save, Save As, Save a Copy and Increment and Save keep the file's format (`.ecprojx` stays
 XML).
@@ -197,9 +200,22 @@ pipeline are written from the Rust values, so their output does not follow from 
   No `null` is written: an unset member is left out, an unset register is not in the content, and
   a reader takes a missing member as unset. The KDM schema's own fields (`Node.node` with `prop`
   and `group`, `Item.kind`, `Marker.label`) take the same words.
-- **Links.** A footage item's file, each frame of an image sequence and a proxy's file are files
-  of the workspace, stored as links (`{"kind":"media","target":{"path":"clips/shot.mov"}}`,
-  kition-sdk's `kdm.Link`) in `file` and `sequence`, the path relative to the project; an image
+- **Files the project keeps.** The copy of a file the project owns (an effect's file parameter
+  chosen in Effect Controls or given as text to a command: Apply Color LUT's LUT, an OCIO config
+  or file transform, Lumetri's LUTs, Mocha shape data; a data footage item's text) is an asset
+  reference (`{"asset":"kition-asset:<sha256>","mime":"text/plain","name":"look.cube"}`,
+  kition-sdk's `kdm.AssetRef`, `KitModel` M30): the host keeps the bytes in its asset store and a
+  package carries them as `assets/<sha256>`. The engine draws with a copy it holds by hash
+  (`kition_motion_keyframe::file`): the editor keeps every asset the project names in the host's
+  store and hands the engine the bytes of those it lacks (`assets`, `wantedAssets`, `addBlobs`);
+  a draft or a peer gets them as blobs (`blobs`, `addBlobs`); a headless host reads them through
+  `KitDocument::blob_source`; opening a package takes its `assets/` entries. An effect's file
+  parameter holds `{"kind":"file","value":<asset reference or media link>}`, `{"kind":"file"}` for
+  none; a layer whose effect names an asset not here yet draws without it and is not cached.
+- **Links.** A footage item's file, each frame of an image sequence, a proxy's file and a file of
+  the workspace an effect's file parameter names are files of the workspace, stored as links
+  (`{"kind":"media","target":{"path":"clips/shot.mov"}}`, kition-sdk's `kdm.Link`) in `file`,
+  `sequence` and a file parameter's `value`, the path relative to the project; an image
   sequence is one link per frame file, in play order, because a sequence imported in alphabetical
   order or with gaps in its numbering names files no pattern describes. The links the project
   reports to the host (`linksOf`, KitLinks LK1) are these. Render output paths are destinations a

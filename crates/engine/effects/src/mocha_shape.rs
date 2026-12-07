@@ -1,8 +1,9 @@
 //! Matte ▸ Mocha shape: renders planar-tracked roto shapes as a matte.
 //!
 //! Mocha's own clipboard / export formats are not publicly specified, so the effect reads shape
-//! data in a small documented JSON format of ours (in the hidden `shapeData` parameter, either the
-//! JSON itself or a path to a `.json` file), which converters or agents can produce:
+//! data in a small documented JSON format of ours (the hidden `shapeData` parameter names the
+//! `.json` file: a copy the project keeps, or a file of the workspace), which converters or agents
+//! can produce:
 //!
 //! ```json
 //! {"shapes": [{"name": "Shape 1", "closed": true, "inverted": false, "feather": 2.0,
@@ -19,7 +20,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use kition_motion_keyframe::Value;
+use kition_motion_keyframe::{FileRef, Value};
 use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
@@ -98,30 +99,29 @@ pub fn parse_shapes(text: &str) -> Option<Vec<MochaShape>> {
 
 type ShapeCache = Mutex<HashMap<String, Option<Arc<Vec<MochaShape>>>>>;
 
-fn load(src: &str) -> Option<Arc<Vec<MochaShape>>> {
-    let s = src.trim();
-    if s.is_empty() {
-        return None;
-    }
+/// The shapes of the file `file` names ([`crate::files::text`]); `None` when it can't be read (not
+/// cached: an asset's bytes or a lent file may arrive later) or holds none.
+fn load(file: Option<&FileRef>) -> Option<Arc<Vec<MochaShape>>> {
+    let file = file?;
     static CACHE: OnceLock<ShapeCache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(v) = cache.lock().ok().and_then(|c| c.get(src).cloned()) {
+    let key = file.key();
+    if let Some(v) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
         return v;
     }
-    let parsed =
-        if s.starts_with('{') || s.starts_with('[') { parse_shapes(s) } else { crate::files::read_to_string(s).ok().and_then(|t| parse_shapes(&t)) }
-            .map(Arc::new);
+    let text = crate::files::text(file).ok()?;
+    let parsed = parse_shapes(text.trim()).map(Arc::new);
     if let Ok(mut c) = cache.lock() {
         if c.len() > 64 {
             c.clear();
         }
-        c.insert(src.to_string(), parsed.clone());
+        c.insert(key, parsed.clone());
     }
     parsed
 }
 
 fn mocha_shape(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let Some(shapes) = load(ctx.params.s("shapeData")) else { return b };
+    let Some(shapes) = load(ctx.params.file("shapeData")) else { return b };
     let (w, h) = (b.img.width as usize, b.img.height as usize);
     let blend = ctx.params.e("blendMode");
     let inv = 1.0 / b.scale.max(1e-9);
@@ -195,7 +195,7 @@ pub fn specs() -> Vec<EffectSpec> {
             p("shapeColour", "Shape colour", col(1.0, 1.0, 1.0), ParamUi::Color),
             p("opacity", "Opacity", num(100.0), slider(0.0, 100.0, 0.0, 100.0, 1)),
             // JSON shape data (see the module docs) or a path to a .json file.
-            p("shapeData", "Shape data", Value::Str(String::new()), ParamUi::Hidden),
+            p("shapeData", "Shape data", Value::File(None), ParamUi::Hidden),
         ],
         render: mocha_shape,
         gpu: false,
@@ -223,16 +223,16 @@ mod tests {
     #[test]
     fn cuts_out_the_shape_over_time() {
         let img = Image::filled(24, 12, [1.0, 0.0, 0.0, 1.0]);
-        let a = run_fx("ec.obsolete.mochashape", &[("shapeData", Value::Str(DATA.into()))], img.clone(), 0.0, EffectEnv::default());
+        let a = run_fx("ec.obsolete.mochashape", &[("shapeData", crate::asset_file(DATA, "shapes.json"))], img.clone(), 0.0, EffectEnv::default());
         assert_eq!(a.img.get(5, 5)[3], 1.0);
         assert_eq!(a.img.get(15, 5)[3], 0.0);
-        let b = run_fx("ec.obsolete.mochashape", &[("shapeData", Value::Str(DATA.into()))], img.clone(), 1.0, EffectEnv::default());
+        let b = run_fx("ec.obsolete.mochashape", &[("shapeData", crate::asset_file(DATA, "shapes.json"))], img.clone(), 1.0, EffectEnv::default());
         assert_eq!(b.img.get(5, 5)[3], 0.0);
         assert_eq!(b.img.get(15, 5)[3], 1.0);
         // Color shape cutout fills with the shape colour; no data = pass-through.
         let c = run_fx(
             "ec.obsolete.mochashape",
-            &[("shapeData", Value::Str(DATA.into())), ("renderType", Value::Enum(2)), ("shapeColour", col(0.0, 1.0, 0.0))],
+            &[("shapeData", crate::asset_file(DATA, "shapes.json")), ("renderType", Value::Enum(2)), ("shapeColour", col(0.0, 1.0, 0.0))],
             img.clone(),
             0.0,
             EffectEnv::default(),

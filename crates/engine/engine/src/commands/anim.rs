@@ -224,7 +224,10 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
         let i = nearest_key(&pr.keys, t).ok_or_else(|| bad("keyframe.set", "the property has no keyframes"))?;
         let old_t = pr.keys[i].time;
         if let Some(v) = &value {
-            let mut nv = pr.keys[i].value.coerce_json(v).ok_or_else(|| bad("keyframe.set", format!("can't use {v} here")))?;
+            let mut nv = pr.keys[i]
+                .value
+                .coerce_json(&crate::assets::input_for(&pr.keys[i].value, v))
+                .ok_or_else(|| bad("keyframe.set", format!("can't use {v} here")))?;
             // A value the property declares a range for stays in it (Opacity 0–100), as prop.set keeps it.
             if let kition_motion_keyframe::Value::Scalar(x) = nv {
                 nv = kition_motion_keyframe::Value::Scalar(pr.ui.keep_in_range(x));

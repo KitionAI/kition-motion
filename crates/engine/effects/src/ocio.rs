@@ -29,7 +29,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use kition_motion_color::ColorSpace;
 use kition_motion_color::space::{invert, mul, mul_vec, rgb_to_xyz};
-use kition_motion_keyframe::Value;
+use kition_motion_keyframe::{FileRef, Value};
 use kition_motion_project::ParamUi;
 use rayon::prelude::*;
 
@@ -600,29 +600,23 @@ pub fn parse_file(text: &str, ext: &str) -> Option<FileXform> {
 
 type FileCache = Mutex<HashMap<String, Option<Arc<FileXform>>>>;
 
-/// Load (and cache) a transform from a file path or inline content.
-pub fn load_file(src: &str) -> Option<Arc<FileXform>> {
-    let src_t = src.trim();
-    if src_t.is_empty() {
-        return None;
-    }
+/// Load (and cache) the transform a file parameter names ([`crate::files::bytes`]), its format by
+/// the file's extension or its content: `None` when it can't be read (not cached: an asset's bytes
+/// or a lent file may arrive later) or holds no transform.
+pub fn load_file(file: Option<&FileRef>) -> Option<Arc<FileXform>> {
+    let file = file?;
     static CACHE: OnceLock<FileCache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = file.key();
     if let Ok(m) = cache.lock()
-        && let Some(v) = m.get(src)
+        && let Some(v) = m.get(&key)
     {
         return v.clone();
     }
-    let inline = src.contains('\n');
-    let parsed = if inline {
-        parse_file(src, "")
-    } else {
-        let ext = std::path::Path::new(src_t).extension().and_then(|e| e.to_str()).unwrap_or("");
-        crate::files::read_to_string(src_t).ok().and_then(|t| parse_file(&t, ext))
-    }
-    .map(Arc::new);
+    let text = crate::files::text(file).ok()?;
+    let parsed = parse_file(&text, &file.extension()).map(Arc::new);
     if let Ok(mut m) = cache.lock() {
-        m.insert(src.to_string(), parsed.clone());
+        m.insert(key, parsed.clone());
     }
     parsed
 }
@@ -792,7 +786,7 @@ fn custom_xf(id: &str, pr: &crate::Params) -> Result<Option<crate::ocio_config::
     if !CUSTOM_CONFIG_FX.contains(&id) || pr.e("config") != 1 {
         return Ok(None);
     }
-    let cfg = crate::ocio_config::load_config(pr.s("configFile")).map_err(|e| format!("Can't read the OCIO config: {e}"))?;
+    let cfg = crate::ocio_config::load_config(pr.file("configFile")).map_err(|e| format!("Can't read the OCIO config: {e}"))?;
     // A space by its typed name, else by the built-in popup's name.
     let space = |name: &str, popup: u32| {
         let name = if name.trim().is_empty() { space_at(popup).name } else { name.trim() };
@@ -828,7 +822,7 @@ pub fn warning(id: &str, pr: &crate::Params) -> Option<String> {
     };
     let mut notes = vec![];
     if id == "ec.color.ociodisplay"
-        && let Ok(cfg) = crate::ocio_config::load_config(pr.s("configFile"))
+        && let Ok(cfg) = crate::ocio_config::load_config(pr.file("configFile"))
     {
         let (dn, vn) = display_view_names(pr);
         if let Some((d, v)) = cfg.view(dn, vn)
@@ -907,7 +901,7 @@ fn ocio_display(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn ocio_file(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let Some(x) = load_file(ctx.params.s("file")) else { return b };
+    let Some(x) = load_file(ctx.params.file("file")) else { return b };
     let interp = match ctx.params.e("interpolation") {
         0 => 0,
         1 => 1,
@@ -1188,7 +1182,7 @@ pub fn color_program(id: &str, ctx: &EffectCtx) -> Option<(Vec<ColorOp>, Straigh
     }
     match id {
         "ec.utility.applylut" => {
-            if let Some(lut) = crate::utility::load_lut(pr.s("lut")) {
+            if let Some(lut) = crate::utility::load_lut(pr.file("lut")) {
                 ops.push(ColorOp::Lut { lut, shaper: None, interp: 2, inverse: false });
             }
             return Some((ops, Straight::Divide));
@@ -1231,7 +1225,7 @@ pub fn color_program(id: &str, ctx: &EffectCtx) -> Option<(Vec<ColorOp>, Straigh
             }
         }
         "ec.color.ociofile" => {
-            if let Some(x) = load_file(pr.s("file")) {
+            if let Some(x) = load_file(pr.file("file")) {
                 let interp = match pr.e("interpolation") {
                     0 => 0,
                     1 => 1,
@@ -1435,7 +1429,7 @@ pub fn specs() -> Vec<EffectSpec> {
             cc,
             vec![
                 p("config", "Configuration", Value::Enum(0), popup(CONFIGS)),
-                p("configFile", "Config File (.ocio)", Value::Str(String::new()), crate::file_ui(&["ocio"])),
+                p("configFile", "Config File (.ocio)", Value::File(None), crate::file_ui(&["ocio"])),
                 space_param("source", "Source", lin709),
                 p("sourceName", "Source (config name)", Value::Str(String::new()), ParamUi::Text),
                 space_param("destination", "Destination", srgb),
@@ -1450,7 +1444,7 @@ pub fn specs() -> Vec<EffectSpec> {
             cc,
             vec![
                 p("config", "Configuration", Value::Enum(0), popup(CONFIGS)),
-                p("configFile", "Config File (.ocio)", Value::Str(String::new()), crate::file_ui(&["ocio"])),
+                p("configFile", "Config File (.ocio)", Value::File(None), crate::file_ui(&["ocio"])),
                 space_param("source", "Input Color Space", lin709),
                 p("sourceName", "Source (config name)", Value::Str(String::new()), ParamUi::Text),
                 p("display", "Display Device", Value::Enum(0), popup(&DISPLAYS.iter().map(|d| d.0).collect::<Vec<_>>())),
@@ -1461,13 +1455,14 @@ pub fn specs() -> Vec<EffectSpec> {
             ],
             ocio_display,
         ),
-        // `file`: a path to a .cube/.3dl/.csp/.cc/.ccc/.cdl file, or the file's text itself.
+        // `file`: a .cube/.3dl/.csp/.cc/.ccc/.cdl/.spi1d/.spi3d/.spimtx file, a copy the project
+        // keeps (an asset) or a file of the workspace (a link).
         spec(
             "ec.color.ociofile",
             "OCIO File Transform",
             cc,
             vec![
-                p("file", "File", Value::Str(String::new()), crate::file_ui(&["cube", "3dl", "csp", "cc", "ccc", "cdl", "spi1d", "spi3d", "spimtx"])),
+                p("file", "File", Value::File(None), crate::file_ui(&["cube", "3dl", "csp", "cc", "ccc", "cdl", "spi1d", "spi3d", "spimtx"])),
                 p("cccId", "CCC ID", Value::Str(String::new()), ParamUi::Text),
                 p("interpolation", "Interpolation", Value::Enum(3), popup(&["Nearest", "Linear", "Tetrahedral", "Best"])),
                 direction(),
@@ -1726,10 +1721,11 @@ mod tests {
         assert!((x.apply([0.4; 3], 2, false, "b")[0] - 0.2).abs() < 1e-6);
         assert!((x.apply([0.4; 3], 2, false, "a")[0] - 0.8).abs() < 1e-6);
         assert!((x.apply([0.4; 3], 2, false, "")[0] - 0.8).abs() < 1e-6);
-        // Effect with inline content; inverse of a 3D lattice.
+        // Effect with a file the project keeps; inverse of a 3D lattice.
         let img = Image::filled(2, 2, [0.6, 0.3, 0.2, 1.0]);
-        let out = run_fx("ec.color.ociofile", &[("file", Value::Str(cube.clone()))], img.clone(), 0.0, EffectEnv::default());
-        let back = run_fx("ec.color.ociofile", &[("file", Value::Str(cube)), ("direction", Value::Enum(1))], out.img, 0.0, EffectEnv::default());
+        let file = crate::asset_file(&cube, "inline.cube");
+        let out = run_fx("ec.color.ociofile", &[("file", file.clone())], img.clone(), 0.0, EffectEnv::default());
+        let back = run_fx("ec.color.ociofile", &[("file", file), ("direction", Value::Enum(1))], out.img, 0.0, EffectEnv::default());
         assert!((back.img.get(0, 0)[0] - 0.6).abs() < 1e-3, "{:?}", back.img.get(0, 0));
         assert!(parse_file("garbage", "3dl").is_none());
     }

@@ -239,7 +239,7 @@ fn ocio_effect_warns_about_unsupported_config_transforms() {
     };
     let config = "ocio_profile_version: 2\ncolorspaces:\n  - !<ColorSpace>\n    name: lin\n  - !<ColorSpace>\n    name: graded\n    from_scene_reference: !<GradingToneTransform> {}\n";
     set(&mut s, "config", json!(1));
-    set(&mut s, "configFile", json!(config));
+    set(&mut s, "configFile", json!({"text": config, "name": "graded.ocio"}));
     set(&mut s, "sourceName", json!("lin"));
     set(&mut s, "destinationName", json!("graded"));
     let w = warning(&mut s);
@@ -248,6 +248,6 @@ fn ocio_effect_warns_about_unsupported_config_transforms() {
     assert!(warning(&mut s).is_null());
     set(&mut s, "destinationName", json!("nowhere"));
     assert!(warning(&mut s).as_str().is_some_and(|w| w.contains("no color space `nowhere`")));
-    set(&mut s, "configFile", json!("/no/such/config.ocio"));
+    set(&mut s, "configFile", json!({"kind": "media", "target": {"path": "/no/such/config.ocio"}}));
     assert!(warning(&mut s).as_str().is_some_and(|w| w.starts_with("Can't read the OCIO config")));
 }
