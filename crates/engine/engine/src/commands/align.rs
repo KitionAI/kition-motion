@@ -13,7 +13,7 @@ use kition_motion_project::{ItemId, Layer, LayerId};
 use kition_motion_render::EvalCtx;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, f_p, has_layers, layer_mut, layers_p, merge_p, str_p};
+use super::{CommandSpec, bad, f_p, has_layers, layer_mut, layers_p, merge_p};
 use crate::{EngineError, Result, Session, cmd};
 
 /// A layer's comp-space bounds and how a comp-space offset maps into its Position.

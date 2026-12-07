@@ -30,7 +30,7 @@ fn every_notation_entry_names_a_key() {
 fn the_keys_the_notation_lost_are_parameters() {
     let commands = project().commands();
     let cases: &[(&str, &[&str])] = &[
-        ("comp.settings", &["anchor"]),
+        ("comp.settings", &["origin"]),
         ("layer.newSolid", &["color"]),
         ("layer.setText", &["hScale", "vScale", "tsume"]),
         ("camera.orbit", &["yaw", "dx", "pitch", "dy"]),

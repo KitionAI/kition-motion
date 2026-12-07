@@ -56,7 +56,7 @@ async fn camera_angle_holds_width_but_explicit_zoom_ignores_it() {
             let _ = created;
             let (info, _, basis) = f.inspect().await;
             let camera = layer_ids(&info)[0];
-            f.colleague(&[("comp.settings", json!({"width":640,"anchor":0}))]);
+            f.colleague(&[("comp.settings", json!({"width":640,"origin":"topLeft"}))]);
             let saved = std::fs::read(f.file()).unwrap();
             let params = if angle { json!({"layer":camera,"angleOfView":50}) } else { json!({"layer":camera,"zoom":500}) };
             let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
