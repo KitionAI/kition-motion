@@ -1,8 +1,8 @@
 import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
 import { secondsOf } from './ticks'
 
-/** One animated property of a layer and its key times, in composition seconds. */
-type Animated = { path: string; name: string; times: number[] }
+/** One animated property of a layer and its key times, in composition seconds; `percent`: a ratio (1 = 100 %), shown in percent. */
+type Animated = { path: string; name: string; times: number[]; percent?: boolean }
 
 /** A layer's switches, as the timeline's columns show them (`layer.setSwitch` names in the comments). */
 export type MotionSwitches = {

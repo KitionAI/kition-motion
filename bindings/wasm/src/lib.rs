@@ -526,7 +526,12 @@ impl MotionDocument {
                     if !prop.keys.is_empty() {
                         let times: Vec<i64> = prop.keys.iter().map(|key| layer.comp_time(key.time).0).collect();
                         let path = prop_path(&layer.props, prop.uid);
-                        animated.push(json!({ "path": path, "name": prop.name, "times": times }));
+                        let mut one = json!({ "path": path, "name": prop.name, "times": times });
+                        // A ratio (1 = 100 %): the graph editor labels its values in percent.
+                        if prop.ui.is_ratio() {
+                            one["percent"] = json!(true);
+                        }
+                        animated.push(one);
                     }
                 });
                 row["animated"] = Value::Array(animated);

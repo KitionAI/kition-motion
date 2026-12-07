@@ -11,7 +11,8 @@ import { useSampler } from './samples'
 import { isThreeD } from './tree'
 
 /** A property the graph shows: an animated property of a selected layer. */
-export type GraphTarget = { layer: MotionLayer; path: string; name: string }
+/** `percent`: a ratio (1 = 100 %, Opacity, Scale), whose value labels the graph shows in percent. */
+export type GraphTarget = { layer: MotionLayer; path: string; name: string; percent?: boolean }
 
 /** What the graph draws: the properties' values over time, or how fast they change. */
 export type GraphMode = 'value' | 'speed'
@@ -160,6 +161,12 @@ function gridOf(low: number, high: number, count: number) {
   for (let value = Math.ceil(low / step) * step; value <= high + 1e-9 && lines.length < 40; value += step) lines.push(Math.round(value / step) * step)
   return lines
 }
+
+/**
+ * How many units the value labels show per stored unit: 100 for a ratio's value graph (shown in
+ * percent), else 1. A ratio's speed graph is labelled in percent per second.
+ */
+const shownPer = (curve: Curve) => (curve.target.percent ? 100 : 1)
 
 /** A curve's id in test ids and keys: its layer and its property's path. */
 const curveId = (curve: Curve) => `${curve.target.layer.id}-${pathId(curve.target.path)}`
@@ -540,14 +547,19 @@ export function GraphEditor({
           data-testid="motion-graph-svg"
         >
           {owner
-            ? gridOf(ownLow, ownHigh, Math.max(2, Math.floor(tall / 40))).map((value) => (
-                <g key={value} className="motion-graph-grid">
-                  <line x1={0} x2={width} y1={y(owner, value)} y2={y(owner, value)} />
-                  <text x={4} y={y(owner, value) - 2}>
-                    {Math.abs(value) >= 1000 ? value.toFixed(0) : Number(value.toFixed(3))}
-                  </text>
-                </g>
-              ))
+            ? gridOf(ownLow * shownPer(owner), ownHigh * shownPer(owner), Math.max(2, Math.floor(tall / 40))).map((shown) => {
+                // A ratio's lines fall on round percents and are labelled in percent.
+                const value = shown / shownPer(owner)
+                return (
+                  <g key={shown} className="motion-graph-grid">
+                    <line x1={0} x2={width} y1={y(owner, value)} y2={y(owner, value)} />
+                    <text x={4} y={y(owner, value) - 2}>
+                      {Math.abs(shown) >= 1000 ? shown.toFixed(0) : Number(shown.toFixed(3))}
+                      {owner.target.percent ? (mode === 'value' ? '%' : '%/s') : ''}
+                    </text>
+                  </g>
+                )
+              })
             : null}
           <line className="motion-graph-playhead" x1={x(info.time)} x2={x(info.time)} y1={0} y2={height} />
           {curves.map((curve) =>

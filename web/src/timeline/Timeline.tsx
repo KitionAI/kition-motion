@@ -99,7 +99,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
   // The graph shows the selected layers' animated properties; it reads them again when their keys or the selected keys change.
   const targetsKey = JSON.stringify(info.layers.filter((layer) => layer.selected).map((layer) => [layer.id, layer.name, layer.switches.threeD, layer.animated.map((property) => [property.path, property.name])]))
   const graphTargets = useMemo<GraphTarget[]>(
-    () => info.layers.filter((layer) => layer.selected).flatMap((layer) => layer.animated.map((property) => ({ layer, path: property.path, name: phrase(property.name) }))),
+    () => info.layers.filter((layer) => layer.selected).flatMap((layer) => layer.animated.map((property) => ({ layer, path: property.path, name: phrase(property.name), percent: property.percent === true }))),
     [targetsKey, phrase], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const graphRevision = JSON.stringify([info.layers.map((layer) => [layer.id, layer.in, layer.start, layer.animated]), selection])
