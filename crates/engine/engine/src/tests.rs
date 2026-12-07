@@ -646,11 +646,17 @@ fn comp_settings_anchor_start_timecode_renderer() {
     s.execute("comp.settings", json!({"width": 200, "height": 150})).unwrap();
     assert_eq!(pos(&s)[..2], [60.0, 45.0]);
     // Top-left anchor: no shift. Bottom-right: full shift.
-    s.execute("comp.settings", json!({"width": 300, "anchor": 0})).unwrap();
+    s.execute("comp.settings", json!({"width": 300, "origin": "topLeft"})).unwrap();
     assert_eq!(pos(&s)[..2], [60.0, 45.0]);
-    s.execute("comp.settings", json!({"width": 200, "height": 100, "anchor": 8})).unwrap();
+    s.execute("comp.settings", json!({"width": 200, "height": 100, "origin": "bottomRight"})).unwrap();
     assert_eq!(pos(&s)[..2], [-40.0, -5.0]);
-    s.execute("comp.settings", json!({"startTimecode": "0:00:01:00", "renderer": "advanced3D"})).unwrap();
+    // A number or a word not in the nine is refused with the nine words, and nothing changes.
+    for bad in [json!(8), json!("middle")] {
+        let e = s.execute("comp.settings", json!({"width": 120, "origin": bad})).unwrap_err().to_string();
+        assert!(e.contains("topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight"), "{e}");
+    }
+    assert_eq!(s.active_comp().unwrap().width, 200);
+    s.execute("comp.settings", json!({"startTimecode": "0:00:01:00", "renderer": "advanced3d"})).unwrap();
     let c = s.active_comp().unwrap();
     assert_eq!(c.display_start, c.frame_rate.tick_of(30));
     assert_eq!(c.renderer, crate::project::Renderer::Advanced3D);
@@ -670,11 +676,34 @@ fn renderer_values_are_not_parameter_keys() {
         let e = s.execute_checked(id, bad).unwrap_err().to_string();
         assert!(e.contains("unknown parameter(s) `advanced3D`"), "{id}: {e}");
         let mut good = p;
-        good["renderer"] = json!("advanced3D");
+        good["renderer"] = json!("advanced3d");
         s.execute_checked(id, good).unwrap();
         assert_eq!(s.active_comp().unwrap().renderer, crate::project::Renderer::Advanced3D, "{id}");
         s.execute("comp.renderer", json!({"renderer": "classic3d"})).unwrap();
     }
+}
+
+/// `renderer` takes the words a composition stores and `comp.renderer` reads, `classic3d` and
+/// `advanced3d`, in comp.new, comp.settings and comp.renderer alike; another spelling is refused
+/// with the words, and the read goes back unchanged.
+#[test]
+fn renderer_takes_one_word_for_each_renderer() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name": "A"})).unwrap();
+    for id in ["comp.new", "comp.settings", "comp.renderer"] {
+        for word in ["advanced3D", "advanced", "Classic 3D"] {
+            let e = s.execute(id, json!({"renderer": word})).unwrap_err().to_string();
+            assert!(e.contains("classic3d, advanced3d"), "{id} {word}: {e}");
+        }
+    }
+    assert_eq!(s.active_comp().unwrap().renderer, crate::project::Renderer::Classic3D);
+    s.execute("comp.settings", json!({"renderer": "advanced3d"})).unwrap();
+    let read = s.execute("comp.renderer", json!({})).unwrap()["renderer"].clone();
+    assert_eq!(read, "advanced3d");
+    let before = s.project.to_json();
+    s.execute("comp.settings", json!({"renderer": read.clone()})).unwrap();
+    s.execute("comp.renderer", json!({"renderer": read})).unwrap();
+    assert_eq!(s.project.to_json(), before);
 }
 
 #[test]

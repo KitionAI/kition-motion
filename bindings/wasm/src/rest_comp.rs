@@ -181,9 +181,9 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
             );
         }
         "comp.settings" => {
-            let renderer = match params.get("renderer").and_then(Value::as_str).map(str::to_ascii_lowercase).as_deref() {
-                Some("classic3d" | "classic") => Renderer::Classic3D,
-                Some("advanced3d" | "advanced") => Renderer::Advanced3D,
+            let renderer = match params.get("renderer").and_then(Value::as_str) {
+                Some("classic3d") => Renderer::Classic3D,
+                Some("advanced3d") => Renderer::Advanced3D,
                 _ => comp.renderer,
             };
             // Advanced geometry insertion has a separate frozen row and retains its fallback.
@@ -220,7 +220,13 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Option<
                     reads.field(id.0, format!("comp.attrs.{field}"));
                 }
             }
-            let anchor = params.get("anchor").and_then(Value::as_u64).unwrap_or(4).min(8);
+            let anchor = match params.get("origin").and_then(Value::as_str) {
+                Some(word) => ["topLeft", "top", "topRight", "left", "center", "right", "bottomLeft", "bottom", "bottomRight"]
+                    .iter()
+                    .position(|origin| *origin == word)
+                    .unwrap_or(4),
+                None => 4,
+            };
             let dimension = |name: &str, old: u32| params.get(name).and_then(Value::as_u64).map_or(old, |value| (value as u32).clamp(4, 30000));
             if (!anchor.is_multiple_of(3) && dimension("width", comp.width) != comp.width)
                 || (anchor / 3 != 0 && dimension("height", comp.height) != comp.height)

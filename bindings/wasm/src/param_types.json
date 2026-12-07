@@ -509,11 +509,6 @@
    ]
   }
  },
- "comp.renderer": {
-  "value": {
-   "type": "string"
-  }
- },
  "comp.revealInProject": {
   "comp": {
    "oneOf": [

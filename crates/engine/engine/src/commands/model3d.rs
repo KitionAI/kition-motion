@@ -40,18 +40,20 @@ pub(crate) fn sync_geometry_options(proj: &mut kition_motion_project::Project, c
     proj.next_id = next;
 }
 
-fn renderer_p(p: &Value, cmd: &str) -> Result<Renderer> {
-    let v = str_p(p, "renderer").or_else(|| str_p(p, "value")).ok_or_else(|| bad(cmd, "missing `renderer` (advanced3d|classic3d)"))?;
-    match v.to_ascii_lowercase().replace([' ', '_', '-'], "").as_str() {
-        "advanced3d" | "advanced" => Ok(Renderer::Advanced3D),
-        "classic3d" | "classic" => Ok(Renderer::Classic3D),
-        _ => Err(bad(cmd, format!("renderer: advanced3d|classic3d, not `{v}`"))),
+/// The `renderer` parameter: `classic3d` or `advanced3d`, the words a composition stores and
+/// `comp.renderer` and `comp.info` read.
+pub(crate) fn renderer_p(p: &Value, cmd: &str) -> Result<Renderer> {
+    match p.get("renderer") {
+        Some(Value::String(v)) if v == "classic3d" => Ok(Renderer::Classic3D),
+        Some(Value::String(v)) if v == "advanced3d" => Ok(Renderer::Advanced3D),
+        Some(v) => Err(bad(cmd, format!("`renderer` is one of classic3d, advanced3d; got {v}"))),
+        None => Err(bad(cmd, "missing `renderer` (classic3d or advanced3d)")),
     }
 }
 
 fn comp_renderer(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    if p.get("renderer").is_none() && p.get("value").is_none() {
+    if p.get("renderer").is_none() {
         let r = s.project.comp(cid).ok_or(EngineError::NoComp)?.renderer;
         return Ok(json!({"renderer": renderer_id(r)}));
     }
@@ -437,7 +439,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_comp,
             new_primitive
         ),
-        cmd!("comp.renderer", "Renderer", [], None, "{renderer?: advanced3d|classic3d (omit to read), value?}", has_comp, comp_renderer),
+        cmd!("comp.renderer", "Renderer", [], None, "{renderer?: classic3d|advanced3d (omit to read)}", has_comp, comp_renderer),
         cmd!("layer.environment", "Environment Layer", ["Layer"], None, "{layers?, on?}", has_layers, environment),
         cmd!(
             "material.set",

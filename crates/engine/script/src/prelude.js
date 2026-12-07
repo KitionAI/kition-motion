@@ -1475,7 +1475,7 @@ CompItem.prototype.constructor = CompItem;
   def("preserveNestedFrameRate", function () { return this.__info().preserveNestedFrameRate; }, function (v) { this.__settings({ preserveFrameRate: !!v }); });
   def("preserveNestedResolution", function () { return this.__info().preserveNestedResolution; }, function (v) { this.__settings({ preserveResolution: !!v }); });
   def("renderer", function () { return this.__info().renderer; }, function (v) {
-    this.__settings({ renderer: String(v).toLowerCase().indexOf("advanced") >= 0 ? "advanced3D" : "classic3D" });
+    this.__settings({ renderer: String(v).toLowerCase().indexOf("advanced") >= 0 ? "advanced3d" : "classic3d" });
   });
   def("renderers", function () { return ["ADBE Classic 3D", "ADBE Advanced 3d"]; });
   def("markerProperty", function () { return new MarkerProperty(this.__id, null); });

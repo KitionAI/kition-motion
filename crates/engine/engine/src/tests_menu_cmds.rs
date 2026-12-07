@@ -980,7 +980,7 @@ fn precompose_takes_the_compositions_settings() {
     let mut s = Session::default();
     s.execute(
         "comp.new",
-        json!({"name": "Main", "width": 640, "height": 360, "pixelAspect": 2.0, "shutterAngle": 90, "motionBlurSamples": 8, "renderer": "advanced3D", "background": {"rgb": "#334D66"}}),
+        json!({"name": "Main", "width": 640, "height": 360, "pixelAspect": 2.0, "shutterAngle": 90, "motionBlurSamples": 8, "renderer": "advanced3d", "background": {"rgb": "#334D66"}}),
     )
     .unwrap();
     let a = solid(&mut s, "#ff0000");

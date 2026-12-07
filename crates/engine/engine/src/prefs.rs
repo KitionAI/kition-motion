@@ -288,8 +288,9 @@ page!(Video {
 });
 
 page!(ThreeD {
-    /// Default 3D renderer for new compositions: `classic` or `advanced`.
-    default_renderer: String = "classic".into(),
+    /// Default 3D renderer for new compositions: `classic3d` or `advanced3d`, the words
+    /// `comp.renderer` takes.
+    default_renderer: String = "classic3d".into(),
     show_reference_axes: bool = true,
     extended_viewer: bool = false,
     realtime_shadows: bool = true,
@@ -530,6 +531,9 @@ impl Prefs {
         }
         if !is_choice(DRAG_IMPORT_AS, &self.import.drag_import_as) {
             self.import.drag_import_as = Import::default().drag_import_as;
+        }
+        if !is_choice(RENDERERS, &self.three_d.default_renderer) {
+            self.three_d.default_renderer = ThreeD::default().default_renderer;
         }
         if !is_choice(ADAPTIVE_LIMITS, &self.previews.adaptive_resolution_limit) {
             self.previews.adaptive_resolution_limit = Previews::default().adaptive_resolution_limit;
@@ -1018,6 +1022,8 @@ const fn s(key: &'static str, label: &'static str, kind: Kind, live: bool) -> It
 }
 
 const B: Kind = Kind::Bool;
+/// Settings ▸ 3D ▸ Default 3D Renderer: (label, `threeD.defaultRenderer` value).
+const RENDERERS: &[(&str, &str)] = &[("Classic 3D", "classic3d"), ("Advanced 3D", "advanced3d")];
 /// Settings ▸ Previews ▸ Adaptive Resolution Limit: (label, `previews.adaptiveResolutionLimit` value).
 const ADAPTIVE_LIMITS: &[(&str, &str)] = &[("1/2", "half"), ("1/4", "quarter"), ("1/8", "eighth")];
 const STYLES: &[(&str, &str)] = &[("Lines", "lines"), ("Dashed Lines", "dashed"), ("Dots", "dots")];
@@ -1267,7 +1273,7 @@ pub fn pages() -> Vec<Page> {
             id: "threeD",
             title: "3D",
             items: vec![
-                s("threeD.defaultRenderer", "Default 3D Renderer", Kind::Choice(&[("Classic 3D", "classic"), ("Advanced 3D", "advanced")]), true),
+                s("threeD.defaultRenderer", "Default 3D Renderer", Kind::Choice(RENDERERS), true),
                 s("threeD.showReferenceAxes", "Show 3D Reference Axes", B, true),
                 s("threeD.extendedViewer", "Extended Viewer", B, true),
                 s("threeD.realtimeShadows", "Realtime Shadows in Draft", B, true),

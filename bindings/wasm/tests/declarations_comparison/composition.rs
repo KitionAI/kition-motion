@@ -24,7 +24,7 @@ fn cases(comp: u64) -> Vec<Case<'static>> {
                     ("name", json!("Renamed"), "name"),
                     ("frameRate", json!(24), "comp.attrs.frameRate"),
                     ("displayStart", json!({"seconds": 2}), "comp.attrs.displayStart"),
-                    ("renderer", json!("classic3D"), "comp.attrs.renderer"),
+                    ("renderer", json!("classic3d"), "comp.attrs.renderer"),
                     ("pixelAspect", json!(2), "comp.attrs.pixelAspect"),
                     ("background", json!("#123456"), "comp.attrs.background"),
                     ("shutterAngle", json!(90), "comp.attrs.shutterAngle"),

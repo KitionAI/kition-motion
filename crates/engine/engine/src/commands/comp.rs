@@ -20,6 +20,21 @@ fn check_rate(p: &Value, cmd: &str) -> Result<()> {
     }
 }
 
+/// The nine places `origin` names, in reading order: index 0 the top left, 4 the centre, 8 the
+/// bottom right.
+pub(crate) const ORIGINS: [&str; 9] = ["topLeft", "top", "topRight", "left", "center", "right", "bottomLeft", "bottom", "bottomRight"];
+
+/// The `origin` of a resize: the index of its word in [`ORIGINS`], the centre when left out.
+pub(crate) fn origin_p(p: &Value, cmd: &str) -> Result<usize> {
+    match p.get("origin") {
+        None | Some(Value::Null) => Ok(4),
+        Some(v) => v
+            .as_str()
+            .and_then(|w| ORIGINS.iter().position(|o| *o == w))
+            .ok_or_else(|| bad(cmd, format!("`origin` is one of {}; got {v}", ORIGINS.join(", ")))),
+    }
+}
+
 fn apply_settings(c: &mut Comp, p: &Value, cmd: &str) -> Result<()> {
     let display_start = super::tick_p(p, "displayStart", cmd)?;
     let duration = super::tick_p(p, "duration", cmd)?;
@@ -30,10 +45,10 @@ fn apply_settings(c: &mut Comp, p: &Value, cmd: &str) -> Result<()> {
     if let Some(h) = p.get("height").and_then(Value::as_u64) {
         c.height = (h as u32).clamp(4, 30000);
     }
-    // Advanced › Anchor: where the old frame sits in the resized one (0 = top left … 4 = center …
-    // 8 = bottom right). Unparented layers (and all their position keys) move by that offset.
+    // Advanced › Anchor: `origin`, where the old frame sits in the resized one (`center` by
+    // default). Unparented layers (and all their position keys) move by that offset.
+    let a = origin_p(p, cmd)?;
     if (c.width, c.height) != (ow, oh) {
-        let a = p.get("anchor").and_then(Value::as_u64).unwrap_or(4).min(8);
         let dx = (c.width as f64 - ow as f64) * (a % 3) as f64 / 2.0;
         let dy = (c.height as f64 - oh as f64) * (a / 3) as f64 / 2.0;
         if dx != 0.0 || dy != 0.0 {
@@ -51,10 +66,8 @@ fn apply_settings(c: &mut Comp, p: &Value, cmd: &str) -> Result<()> {
     {
         c.display_start = c.frame_rate.tick_of(f);
     }
-    match str_p(p, "renderer").map(str::to_ascii_lowercase).as_deref() {
-        Some("classic3d" | "classic") => c.renderer = kition_motion_project::Renderer::Classic3D,
-        Some("advanced3d" | "advanced") => c.renderer = kition_motion_project::Renderer::Advanced3D,
-        _ => {}
+    if p.get("renderer").is_some() {
+        c.renderer = super::model3d::renderer_p(p, cmd)?;
     }
     if let Some(r) = rate_p(p) {
         c.frame_rate = r;
@@ -103,7 +116,7 @@ fn new_comp(s: &mut Session, p: &Value) -> Result<Value> {
     let rate = rate_p(p).unwrap_or(FrameRate::FPS_29_97);
     let mut c = Comp::new(1920, 1080, rate, rate.snap_nearest(Tick::from_seconds_f64(10.0)));
     // Settings ▸ 3D ▸ Default 3D Renderer.
-    if s.prefs.three_d.default_renderer == "advanced" {
+    if s.prefs.three_d.default_renderer == "advanced3d" {
         c.renderer = kition_motion_project::Renderer::Advanced3D;
     }
     apply_settings(&mut c, p, "comp.new")?;
@@ -285,7 +298,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Composition...",
             ["Composition"],
             Some("Cmd+N"),
-            "{name?, width?, height?, frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: kdm.Color (opaque), pixelAspect?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool, preserveResolution?: bool, renderer?: classic3D|advanced3D, anchor?, open?}",
+            "{name?, width?, height?, frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: kdm.Color (opaque), pixelAspect?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool, preserveResolution?: bool, renderer?: classic3d|advanced3d, origin?: topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight, open?}",
             always,
             new_comp
         ),
@@ -294,7 +307,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Composition Settings...",
             ["Composition"],
             Some("Cmd+K"),
-            "{comp?, name?, width?, height?, anchor?: 0..8 (resize anchor, 4 = center), frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: kdm.Color (opaque), shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool (nested or in the render queue it shows only its own frames), preserveResolution?: bool (nested, it renders at full size), pixelAspect?, renderer?: classic3D|advanced3D}",
+            "{comp?, name?, width?, height?, origin?: topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight (where the frame stays on a resize; default center), frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: kdm.Color (opaque), shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool (nested or in the render queue it shows only its own frames), preserveResolution?: bool (nested, it renders at full size), pixelAspect?, renderer?: classic3d|advanced3d}",
             has_comp,
             settings
         ),

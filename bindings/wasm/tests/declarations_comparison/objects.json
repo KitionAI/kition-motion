@@ -3021,7 +3021,7 @@
   "path": "post-settings renderer is Advanced3D",
   "params": {
    "comp": "{comp}",
-   "renderer": "advanced3D"
+   "renderer": "advanced3d"
   },
   "target": "fields",
   "comp": "fields",
