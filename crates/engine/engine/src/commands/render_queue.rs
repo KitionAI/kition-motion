@@ -600,16 +600,14 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(l) = enum_p(p, "log", "renderQueue.add", RenderLog::parse, "errorsOnly|plusSettings|plusPerFrameInfo")? {
         it.log = l;
     }
-    let id = s.edit("Add to Render Queue", None, |proj, _| {
+    s.edit("Add to Render Queue", None, |proj, _| {
         it.id = proj.alloc();
         let id = it.id;
         proj.render_queue.push(it);
         Ok(id)
     })?;
     let idx = s.project.render_queue.len() - 1;
-    let mut v = item_json(s, &s.project.render_queue[idx], idx);
-    v["item"] = json!(id);
-    Ok(v)
+    Ok(item_json(s, &s.project.render_queue[idx], idx))
 }
 
 fn remove(s: &mut Session, p: &Value) -> Result<Value> {
@@ -732,7 +730,7 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
         proj.render_queue.insert(i + 1, it);
         Ok(id)
     })?;
-    Ok(json!({"item": id, "index": i + 2}))
+    Ok(json!({"id": id, "index": i + 2}))
 }
 
 fn render(s: &mut Session, p: &Value) -> Result<Value> {
@@ -838,16 +836,14 @@ fn pre_render(s: &mut Session, p: &Value) -> Result<Value> {
     it.output.output = "[compName]_prerender.[fileExtension]".into();
     apply_output(&mut it.output, &templates, s.state.region_of_interest, p, "render.preRender")?;
     it.post_render = PostRenderAction::ImportAndReplace;
-    let id = s.edit("Pre-render", None, |proj, _| {
+    s.edit("Pre-render", None, |proj, _| {
         it.id = proj.alloc();
         let id = it.id;
         proj.render_queue.push(it);
         Ok(id)
     })?;
     let idx = s.project.render_queue.len() - 1;
-    let mut v = item_json(s, &s.project.render_queue[idx], idx);
-    v["item"] = json!(id);
-    Ok(v)
+    Ok(item_json(s, &s.project.render_queue[idx], idx))
 }
 
 /// Composition ▸ Save Current Preview…: render the work area of the comp straight to a movie file.

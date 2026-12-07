@@ -164,7 +164,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
         Ok((id, use_advanced_3d(proj, cid)?))
     })?;
     report_switch(s, cid, switched);
-    Ok(json!({"layer": id.0, "item": item.0, "advanced3d": true}))
+    Ok(json!({"layer": id.0, "source": item.0, "advanced3d": true}))
 }
 
 fn kind_p(p: &Value, cmd: &str) -> Result<PrimitiveKind> {
@@ -401,7 +401,7 @@ fn material_reveal(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("material.revealSource", "the layer's material is its own (not from a model file)"));
     };
     s.state.project_selection = vec![item];
-    Ok(json!({"item": item.0}))
+    Ok(json!({"id": item.0}))
 }
 
 fn has_model_or_layers(s: &Session) -> std::result::Result<(), String> {

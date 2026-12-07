@@ -10,8 +10,8 @@ fn move_into_folder_rename_label_comment_with_undo() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "A", "width": 64, "height": 64, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
     let comp = s.active_comp_id().unwrap();
-    let f = ItemId(s.execute("project.newFolder", json!({"name": "Shots"})).unwrap()["item"].as_u64().unwrap());
-    let g = ItemId(s.execute("project.newFolder", json!({"name": "Inner", "parent": f.0})).unwrap()["item"].as_u64().unwrap());
+    let f = ItemId(s.execute("project.newFolder", json!({"name": "Shots"})).unwrap()["id"].as_u64().unwrap());
+    let g = ItemId(s.execute("project.newFolder", json!({"name": "Inner", "parent": f.0})).unwrap()["id"].as_u64().unwrap());
 
     s.execute("project.move", json!({"ids": [comp.0], "folder": "Shots"})).unwrap();
     assert_eq!(s.project.item(comp).unwrap().parent, Some(f));
@@ -52,7 +52,7 @@ fn delete_and_duplicate_items() {
     s.execute("renderQueue.add", json!({"comp": inner.0})).unwrap();
     // Duplicate: a new comp with fresh layer ids.
     let r = s.execute("project.duplicate", json!({"ids": [inner.0]})).unwrap();
-    let dup = ItemId(r["items"][0].as_u64().unwrap());
+    let dup = ItemId(r["ids"][0].as_u64().unwrap());
     assert_eq!(s.project.item(dup).unwrap().name, "Inner 2");
     let a = s.project.comp(inner).unwrap().layers[0].id;
     let b = s.project.comp(dup).unwrap().layers[0].id;
@@ -66,7 +66,7 @@ fn delete_and_duplicate_items() {
     assert!(s.project.item(inner).is_some());
     assert_eq!(s.project.comp(outer).unwrap().layers.len(), 1);
     // Folders take their contents.
-    let f = ItemId(s.execute("project.newFolder", json!({"name": "F"})).unwrap()["item"].as_u64().unwrap());
+    let f = ItemId(s.execute("project.newFolder", json!({"name": "F"})).unwrap()["id"].as_u64().unwrap());
     s.execute("project.move", json!({"ids": [dup.0], "folder": f.0})).unwrap();
     s.execute("project.delete", json!({"ids": [f.0]})).unwrap();
     assert!(s.project.item(dup).is_none());

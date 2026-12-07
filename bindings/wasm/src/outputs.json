@@ -427,7 +427,7 @@
  "comp.revealInProject": {
   "additionalProperties": true,
   "properties": {
-   "item": {
+   "id": {
     "type": "integer"
    }
   },
@@ -5058,7 +5058,7 @@
    "hasAudio": {
     "type": "boolean"
    },
-   "item": {
+   "id": {
     "type": "json"
    },
    "music": {

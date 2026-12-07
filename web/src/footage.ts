@@ -73,7 +73,7 @@ export type Placement = { time?: number; position?: [number, number] }
 /** A placement as `layer.addItem` takes it: its time in ticks. */
 const placementParams = (placement: Placement) => ({ ...(placement.position ? { position: placement.position } : {}), ...(placement.time != null ? { time: ticks(placement.time) } : {}) })
 
-type ImportAnswer = { items?: number[]; errors?: string[]; warnings?: string[] }
+type ImportAnswer = { ids?: number[]; errors?: string[]; warnings?: string[] }
 
 /**
  * Import from the host's picker, dropped files, and project items placed as layers, each with a
@@ -90,7 +90,7 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
       const text = await run('file.import', { path: paths.map((path) => relativePath(folder, path)) })
       if (!text) return []
       const answer = parseAnswer<ImportAnswer>(text) ?? {}
-      const items = answer.items ?? []
+      const items = answer.ids ?? []
       for (const error of answer.errors ?? []) {
         const name = names.find((each) => error.includes(each)) ?? error.split(':')[0]
         const known = IMPORT_TYPES.includes(extension(name))

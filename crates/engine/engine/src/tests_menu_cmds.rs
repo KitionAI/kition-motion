@@ -651,10 +651,10 @@ fn sequence_layers() {
 #[test]
 fn file_menu_project_ops() {
     let mut s = comp();
-    let f = s.execute("project.newFolder", json!({"name": "Stuff"})).unwrap()["item"].as_u64().unwrap();
+    let f = s.execute("project.newFolder", json!({"name": "Stuff"})).unwrap()["id"].as_u64().unwrap();
     assert!(s.project.item(kition_motion_project::ItemId(f)).unwrap().is_folder());
-    let p1 = s.execute("file.importPlaceholder", json!({"name": "Shot 1", "width": 320, "height": 240})).unwrap()["item"].as_u64().unwrap();
-    let p2 = s.execute("file.importPlaceholder", json!({"name": "Unused"})).unwrap()["item"].as_u64().unwrap();
+    let p1 = s.execute("file.importPlaceholder", json!({"name": "Shot 1", "width": 320, "height": 240})).unwrap()["id"].as_u64().unwrap();
+    let p2 = s.execute("file.importPlaceholder", json!({"name": "Unused"})).unwrap()["id"].as_u64().unwrap();
     s.execute("file.importSolid", json!({"name": "Grey"})).unwrap();
     s.state.project_selection = vec![kition_motion_project::ItemId(p1)];
     let r = s.execute("comp.newFromSelection", json!({})).unwrap();
@@ -662,7 +662,7 @@ fn file_menu_project_ops() {
     assert_eq!((s.project.comp(nc).unwrap().width, s.project.comp(nc).unwrap().layers.len()), (320, 1));
     // Missing footage = the placeholders.
     let miss = s.execute("file.findMissing", json!({"what": "footage"})).unwrap();
-    assert_eq!(miss["items"].as_array().unwrap().len(), 2);
+    assert_eq!(miss["ids"].as_array().unwrap().len(), 2);
     assert!(s.execute("file.findMissing", json!({"what": "fonts"})).is_ok());
     // Interpretation.
     s.state.project_selection = vec![kition_motion_project::ItemId(p1)];
@@ -701,7 +701,7 @@ fn file_menu_project_ops() {
 #[test]
 fn consolidate_duplicate_footage() {
     let mut s = comp();
-    let f = |s: &mut Session| s.execute("file.importPlaceholder", json!({})).unwrap()["item"].as_u64().unwrap();
+    let f = |s: &mut Session| s.execute("file.importPlaceholder", json!({})).unwrap()["id"].as_u64().unwrap();
     let a = f(&mut s);
     let b = f(&mut s);
     // Give both the same file path.

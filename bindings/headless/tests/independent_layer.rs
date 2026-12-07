@@ -204,7 +204,7 @@ fn source_span(out: f64) -> (Vec<u8>, u64, u64) {
     let mut doc = MotionDocument::open(FILE, &project(0)).unwrap();
     let item = doc
         .execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"duration":{"seconds": 6},"frameRate":24}))
-        .unwrap()["item"]
+        .unwrap()["id"]
         .as_u64()
         .unwrap();
     let layer = doc.execute("layer.addItem", json!({"source":item})).unwrap()["layer"].as_u64().unwrap();

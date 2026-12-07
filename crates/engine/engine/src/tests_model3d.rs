@@ -71,7 +71,7 @@ fn layer(s: &Session, id: u64) -> kition_motion_project::Layer {
 fn import_gltf_and_add_model_layer() {
     let mut s = session();
     let r = s.execute("file.import", json!({"path": [fixture("quad.gltf")]})).unwrap();
-    let item = r["items"][0].as_u64().unwrap();
+    let item = r["ids"][0].as_u64().unwrap();
     assert_eq!(s.project.item(ItemId(item)).unwrap().type_name(), "3D Model");
     // Adding the item to the comp makes a model layer (3D, fitted, with the clip popup).
     let id = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
@@ -189,9 +189,9 @@ fn material_commands_and_serde() {
     assert!(s.execute("material.revealSource", json!({"layer": a})).is_err());
     // The project (model and primitive sources, environment flag) round-trips through JSON.
     let r = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap();
-    let item = r["items"][0].as_u64().unwrap();
+    let item = r["ids"][0].as_u64().unwrap();
     let m = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
-    assert_eq!(s.execute("material.revealSource", json!({"layer": m})).unwrap()["item"], item);
+    assert_eq!(s.execute("material.revealSource", json!({"layer": m})).unwrap()["id"], item);
     let json = s.project.to_json();
     let back = Project::from_json(&json).unwrap();
     assert_eq!(&back, &*s.project);
@@ -207,7 +207,7 @@ fn adding_models_switches_classic_comps_to_advanced_3d() {
     };
     let mut s = session();
     let text = s.execute("layer.newText", json!({"text": "Hi"})).unwrap()["layer"].as_u64().unwrap();
-    let item = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap()["items"][0].as_u64().unwrap();
+    let item = s.execute("file.import", json!({"path": [fixture("quad.glb")]})).unwrap()["ids"][0].as_u64().unwrap();
     assert_eq!(s.active_comp().unwrap().renderer, Renderer::Classic3D);
     toasts(&mut s);
     let r = s.execute("layer.addItem", json!({"source": item})).unwrap();

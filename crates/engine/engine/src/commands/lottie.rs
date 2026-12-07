@@ -48,7 +48,7 @@ fn import_lottie(s: &mut Session, p: &Value) -> Result<Value> {
     if !res.warnings.is_empty() {
         s.toast(format!("Imported {path} ({} warnings)", res.warnings.len()));
     }
-    Ok(json!({"comp": res.comp.0, "items": res.items.iter().map(|i| i.0).collect::<Vec<_>>(), "warnings": res.warnings}))
+    Ok(json!({"comp": res.comp.0, "ids": res.items.iter().map(|i| i.0).collect::<Vec<_>>(), "warnings": res.warnings}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {

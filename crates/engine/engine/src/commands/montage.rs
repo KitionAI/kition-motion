@@ -1091,7 +1091,7 @@ fn analyze(s: &mut Session, p: &Value) -> Result<Value> {
     let list = shots(&a, &[], &[], visible);
     let mut answer = json!({
         "footage": footage.path,
-        "item": item.map(|i| i.0),
+        "id": item.map(|i| i.0),
         "codec": footage.codec,
         "duration": tick_json(footage.duration),
         "size": [footage.width, footage.height],

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 fn queued_project() -> (Vec<u8>, u64) {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let queued = document.execute("renderQueue.add", json!({})).unwrap();
-    (document.save(None).unwrap(), queued["item"].as_u64().unwrap())
+    (document.save(None).unwrap(), queued["id"].as_u64().unwrap())
 }
 
 /// Render Queue preferences are each machine's own (schema 1, task schema-freeze): another

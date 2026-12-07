@@ -322,10 +322,10 @@ export function useRenderQueue({ doc, host, run, query, t }: { doc: KitEngine | 
         const format = QUEUE_FORMATS.find((each) => each.extension === fromDialog?.format)?.id
         const values = newSettings(comp, t, taken, format)
         taken.add(values.folder)
-        const answer = parseAnswer<{ item?: number }>(await run('renderQueue.add', { comp: comp.id, export: fromDialog ?? exportParams(values), output: outputParams(values, comp.name).output }))
-        if (answer?.item == null) continue
-        made.push(answer.item)
-        if (values.folder) inheritedFolders.set(answer.item, values.folder)
+        const answer = parseAnswer<{ id?: number }>(await run('renderQueue.add', { comp: comp.id, export: fromDialog ?? exportParams(values), output: outputParams(values, comp.name).output }))
+        if (answer?.id == null) continue
+        made.push(answer.id)
+        if (values.folder) inheritedFolders.set(answer.id, values.folder)
       }
       if (made.length) toast.success(made.length === 1 ? t('queue.added', { name: comps[0]?.name ?? '' }) : t('queue.addedMany', { count: made.length }))
       return made

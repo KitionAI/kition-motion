@@ -33,7 +33,7 @@ fn footage_colour_profile_is_interpreted() {
     let id =
         s.execute("file.importPlaceholder", json!({"name": "clip", "width": 64, "height": 36, "frameRate": 24, "duration": {"seconds": 2}})).unwrap();
     let item =
-        id["item"].as_u64().or_else(|| id.as_u64()).map(kition_motion_project::ItemId).unwrap_or_else(|| *s.project.items.keys().last().unwrap());
+        id["id"].as_u64().or_else(|| id.as_u64()).map(kition_motion_project::ItemId).unwrap_or_else(|| *s.project.items.keys().last().unwrap());
     let profile = |s: &Session| match &s.project.item(item).unwrap().kind {
         kition_motion_project::ItemKind::Footage(f) => f.color_profile,
         _ => panic!("not footage"),

@@ -55,8 +55,8 @@ fn one_picked_numbered_file_imports_its_run_as_one_sequence() {
     let dir = folder(&RUN);
     let mut s = session();
     let r = s.execute("file.import", json!({"path": [at(&dir, "shot_0002.png")], "sequence": true})).unwrap();
-    assert_eq!(r["items"].as_array().unwrap().len(), 1, "{r}");
-    let (name, f) = footage(&s, &r["items"][0]);
+    assert_eq!(r["ids"].as_array().unwrap().len(), 1, "{r}");
+    let (name, f) = footage(&s, &r["ids"][0]);
     assert_eq!(name, "shot_[0001-0005].png");
     assert_eq!((f.kind, f.sequence.len(), f.alphabetical), (FootageKind::Sequence, 4, false));
     assert_eq!(f.path, at(&dir, "shot_0001.png"));
@@ -76,14 +76,14 @@ fn picking_every_frame_imports_one_sequence() {
     let mut s = session();
     let all: Vec<String> = RUN[..4].iter().map(|n| at(&dir, n)).collect();
     let r = s.execute("file.import", json!({"path": all, "sequence": true, "frameRate": 24})).unwrap();
-    assert_eq!(r["items"].as_array().unwrap().len(), 1, "{r}");
-    let (_, f) = footage(&s, &r["items"][0]);
+    assert_eq!(r["ids"].as_array().unwrap().len(), 1, "{r}");
+    let (_, f) = footage(&s, &r["ids"][0]);
     assert_eq!(f.sequence.len(), 4);
     // `frameRate` sets the sequence's rate on import.
     assert_eq!((f.frame_rate, f.duration), (FrameRate::FPS_24, FrameRate::FPS_24.tick_of(5)));
     // A picked range is just that range.
     let r = s.execute("file.import", json!({"path": [at(&dir, "shot_0004.png"), at(&dir, "shot_0005.png")], "sequence": true})).unwrap();
-    let (name, f) = footage(&s, &r["items"][0]);
+    let (name, f) = footage(&s, &r["ids"][0]);
     assert_eq!((name.as_str(), f.sequence.len()), ("shot_[0004-0005].png", 2));
     assert!(s.execute("file.import", json!({"path": all, "sequence": true, "frameRate": 0})).is_err());
 }
@@ -95,16 +95,16 @@ fn numbered_stills_import_as_stills_by_default() {
     let dir = folder(&RUN);
     let mut s = session();
     let r = s.execute("file.import", json!({"path": [at(&dir, "shot_0002.png")], "drag": true})).unwrap();
-    let (name, f) = footage(&s, &r["items"][0]);
+    let (name, f) = footage(&s, &r["ids"][0]);
     assert_eq!((name.as_str(), f.kind), ("shot_0002.png", FootageKind::Still));
     let r = s.execute("file.import", json!({"path": [at(&dir, "shot_0001.png"), at(&dir, "shot_0004.png")], "drag": true})).unwrap();
-    assert_eq!(r["items"].as_array().unwrap().len(), 2, "{r}");
+    assert_eq!(r["ids"].as_array().unwrap().len(), 2, "{r}");
     let r = s.execute("file.import", json!({"path": [dir.clone()], "drag": true})).unwrap();
-    let (name, f) = footage(&s, &r["items"][0]);
+    let (name, f) = footage(&s, &r["ids"][0]);
     assert_eq!((name.as_str(), f.kind), ("shot_[0001-0005].png", FootageKind::Sequence));
     // Scripts and agents naming one frame without `sequence` still get its run.
     let r = s.execute("file.import", json!({"path": [at(&dir, "shot_0003.png")]})).unwrap();
-    let (_, f) = footage(&s, &r["items"][0]);
+    let (_, f) = footage(&s, &r["ids"][0]);
     assert_eq!(f.kind, FootageKind::Sequence);
 }
 
@@ -113,10 +113,10 @@ fn the_sequence_option_off_imports_stills() {
     let dir = folder(&RUN);
     let mut s = session();
     let r = s.execute("file.import", json!({"path": [at(&dir, "shot_0002.png")], "sequence": false})).unwrap();
-    let (name, f) = footage(&s, &r["items"][0]);
+    let (name, f) = footage(&s, &r["ids"][0]);
     assert_eq!((name.as_str(), f.kind), ("shot_0002.png", FootageKind::Still));
     let r = s.execute("file.import", json!({"path": [at(&dir, "shot_0001.png"), at(&dir, "shot_0002.png")], "sequence": false})).unwrap();
-    assert_eq!(r["items"].as_array().unwrap().len(), 2);
+    assert_eq!(r["ids"].as_array().unwrap().len(), 2);
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn force_alphabetical_order_takes_every_image_of_the_type() {
     let dir = folder(&["take_b.png", "take_a.png", "other_7.png", "c.jpg"]);
     let mut s = session();
     let r = s.execute("file.import", json!({"path": [at(&dir, "take_a.png")], "alphabetical": true})).unwrap();
-    let (name, f) = footage(&s, &r["items"][0]);
+    let (name, f) = footage(&s, &r["ids"][0]);
     let files: Vec<String> = f.sequence.iter().map(|p| crate::sequence::file_name(p)).collect();
     assert_eq!(files, ["other_7.png", "take_a.png", "take_b.png"]);
     // Its numbering doesn't count: the files play one after another.
@@ -147,7 +147,7 @@ fn force_alphabetical_order_takes_every_image_of_the_type() {
 fn interpret_footage_start_timecode_relabels_source_time() {
     let dir = folder(&RUN);
     let mut s = session();
-    let item = s.execute("file.import", json!({"path": [at(&dir, "shot_0001.png")], "sequence": true})).unwrap()["items"][0].clone();
+    let item = s.execute("file.import", json!({"path": [at(&dir, "shot_0001.png")], "sequence": true})).unwrap()["ids"][0].clone();
     s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 32, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
     let layer = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     let out = |s: &Session| s.active_comp().unwrap().layer(kition_motion_project::LayerId(layer)).unwrap().out_point;
@@ -170,7 +170,7 @@ fn interpret_footage_start_timecode_relabels_source_time() {
     assert_eq!((f.duration, f.start_timecode), (Tick::from_seconds_f64(0.5), Some(15)));
     for bad in [json!({"startTimecode": "x"}), json!({"startTimecode": 1e300}), json!({"startTimecode": -5}), json!({"startTimecode": "-1:00"})] {
         let mut p = bad.clone();
-        p["items"] = json!([item]);
+        p["ids"] = json!([item]);
         assert!(s.execute("file.interpretFootage", p).is_err(), "{bad}");
     }
     // Undo puts the interpretation back.
@@ -182,7 +182,7 @@ fn interpret_footage_start_timecode_relabels_source_time() {
 fn replace_footage_and_reload_keep_sequences() {
     let dir = folder(&RUN);
     let mut s = session();
-    let item = s.execute("file.import", json!({"path": [at(&dir, "shot_0001.png")], "sequence": false})).unwrap()["items"][0].clone();
+    let item = s.execute("file.import", json!({"path": [at(&dir, "shot_0001.png")], "sequence": false})).unwrap()["ids"][0].clone();
     s.state.project_selection = vec![ItemId(item.as_u64().unwrap())];
     s.execute("file.replaceFootage", json!({"path": at(&dir, "shot_0004.png")})).unwrap();
     let (name, f) = footage(&s, &item);

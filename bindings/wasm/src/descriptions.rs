@@ -173,7 +173,7 @@ pub fn description(id: &str) -> &'static str {
             "Reads (no arguments) or sets the comp's 3D renderer: `renderer` advanced3d (draws 3D model layers, extrusions) or classic3d. Returns {renderer}."
         }
         "comp.responsiveTime" => "Responsive Design — Time: protected comp markers for an intro, an outro or the work area.",
-        "comp.revealInProject" => "Selects `comp` in the project panel and shows the panel. Returns {item}; changes no content.",
+        "comp.revealInProject" => "Selects `comp` in the project panel and shows the panel. Returns {id}; changes no content.",
         "comp.saveFrameAs" => {
             "Writes the frame at `time` (default now) as a PNG to `path`, at `scale`; `queue: true` adds a Render Queue item instead. Use comp.saveFrameAsPsd or comp.saveFrameAsExr for layered stills, file.export for video."
         }
@@ -441,7 +441,7 @@ pub fn description(id: &str) -> &'static str {
             "Finds what the project lacks: `what` footage (missing files, also selected in the project), effects (unknown effect ids per layer) or fonts. Returns the list; changes nothing."
         }
         "file.import" => {
-            "File ▸ Import; with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`])."
+            "File ▸ Import; with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`]). Returns the new items' `ids`, the `comps` made, `errors` and `warnings`."
         }
         "file.importLottie" => {
             "Imports a Lottie animation from `path` (.json or .lottie) as a new composition of shape, text and image layers, and opens it; embedded images are written beside the file. Returns the comp and warnings."
@@ -450,13 +450,13 @@ pub fn description(id: &str) -> &'static str {
             "Imports several files at once (`paths`), exactly as file.import with that list: footage, image sequences or projects become project items."
         }
         "file.importPlaceholder" => {
-            "Adds a placeholder footage item (`name`, `width`, `height`, `frameRate`, `duration`, ticks or {\"seconds\": x}) that stands in for media you will replace later. Returns {item}."
+            "Adds a placeholder footage item (`name`, `width`, `height`, `frameRate`, `duration`, ticks or {\"seconds\": x}) that stands in for media you will replace later. Returns {id}."
         }
         "file.importRecent" => {
             "Imports a recently imported footage file again: `path`, or `index` into the recent list (default the newest), as file.import."
         }
         "file.importSolid" => {
-            "Adds a solid footage item (`name`, `color`, `width`, `height`) to the project's Solids folder without placing it in a comp; use layer.newSolid to add a solid layer to a comp. Returns {item}."
+            "Adds a solid footage item (`name`, `color`, `width`, `height`) to the project's Solids folder without placing it in a comp; use layer.newSolid to add a solid layer to a comp. Returns {id}."
         }
         "file.importTimeline" => {
             "Imports an editing timeline from `path` (Final Cut Pro XML exported from an editing app, .fcpxml, .otio, .edl, .aaf, .omf) as compositions with its clips; `edlFrameRate` for EDLs. Native .prproj is refused."
@@ -545,9 +545,9 @@ pub fn description(id: &str) -> &'static str {
             "Lists the scripts and script panels available: name, whether it is a panel, and source (installed, sample or extension). Run one with file.runScript."
         }
         "file.setProxy" => {
-            "Sets the file at `path` as the proxy for footage or compositions `ids` (default selected); with proxies on, layers render the proxy instead. Returns the items and the proxy's size."
+            "Sets the file at `path` as the proxy for footage or compositions `ids` (default selected); with proxies on, layers render the proxy instead. Returns their `ids` and the proxy's size."
         }
-        "file.setProxyNone" => "Removes the proxy from `ids` (default selected), so layers render the original again. Returns the items.",
+        "file.setProxyNone" => "Removes the proxy from `ids` (default selected), so layers render the original again. Returns their `ids`.",
         "file.timelineFormats" => "The formats, for agents and the export dialog.",
         "file.uninstallScript" => {
             "Deletes the installed script or script panel `name` (file name with .jsx/.js) from the Scripts and Script Panels folders. Fails if it isn't installed."
@@ -892,7 +892,7 @@ pub fn description(id: &str) -> &'static str {
         "layer.revealInFinder" => {
             "Opens the folder holding `layer`'s source file in the system file browser. Returns {url}; fails when the source is not a file."
         }
-        "layer.revealSource" => "Selects `layer`'s source item in the project panel and shows the panel. Returns {item}.",
+        "layer.revealSource" => "Selects `layer`'s source item in the project panel and shows the panel. Returns {id}.",
         "layer.sampling" => {
             "Sets how `layers` (default selected) are resampled when transformed: `sampling` bilinear (default) or bicubic (sharper when scaled)."
         }
@@ -1103,7 +1103,7 @@ pub fn description(id: &str) -> &'static str {
             "Resets the material of `layers` (default selected) to its defaults (for model layers, the model file's own materials). Returns the layers."
         }
         "material.revealSource" => {
-            "Selects the 3D model file a model `layer`'s material comes from in the project panel. Returns {item}; fails when the material is the layer's own."
+            "Selects the 3D model file a model `layer`'s material comes from in the project panel. Returns {id}; fails when the material is the layer's own."
         }
         "material.set" => {
             "Sets material options on 3D `layers` at `time`: `castsShadows` and `acceptsShadows` (off, on, only), `acceptsLights`, reflections, `baseColor`, `metallic` and `roughness` (percents 0 to 100, a primitive's), `emissive`, and a card's specular and light transmission. Fails when no given layer has an option named."
@@ -1203,7 +1203,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "project.move" => "Move items `ids` (default selected) into `folder` (id/name; `null` = the project root).",
         "project.newFolder" => {
-            "Creates a folder in the project panel (`name`, inside folder `parent`) and selects it. Returns {item}; move items into it with project item commands."
+            "Creates a folder in the project panel (`name`, inside folder `parent`) and selects it. Returns {id}; move items into it with project item commands."
         }
         "project.rename" => "Renames a project item (`id`, id or name, default the selected one) to `name`. Layer names using it are unchanged.",
         "project.select" => {

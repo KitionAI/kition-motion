@@ -57,7 +57,7 @@ fn add_configure_render() {
     assert_eq!(a["index"], 1);
     assert_eq!(a["statusLabel"], "Queued");
     assert!(a["outputPath"].as_str().unwrap().ends_with(&format!("{name}.mp4")), "{a}");
-    let id = a["item"].as_u64().unwrap();
+    let id = a["id"].as_u64().unwrap();
     // Render Settings / Output Module / Output To.
     let r = s
         .execute(
@@ -76,7 +76,7 @@ fn add_configure_render() {
     // A second item that fails, a third that is unqueued.
     let b = s.execute("renderQueue.add", json!({"format": "gif", "output": "/tmp/rq/fail.gif"})).unwrap();
     let c = s.execute("renderQueue.add", json!({"output": "/tmp/rq/skip.mp4"})).unwrap();
-    s.execute("renderQueue.setRender", json!({"id": c["item"], "render": false})).unwrap();
+    s.execute("renderQueue.setRender", json!({"id": c["id"], "render": false})).unwrap();
     assert_eq!(s.project.render_queue[2].status.label(), "Unqueued");
     let r = s.execute("renderQueue.render", json!({})).unwrap();
     assert_eq!(r["items"].as_array().unwrap().len(), 2);
@@ -92,11 +92,11 @@ fn add_configure_render() {
     assert_eq!(q[2].status.label(), "Unqueued");
     assert!(s.drain_events().iter().any(|e| matches!(e, Event::Toast { error: true, .. })));
     // Reorder, duplicate, remove, undo.
-    s.execute("renderQueue.move", json!({"id": b["item"], "to": 1})).unwrap();
-    assert_eq!(s.project.render_queue[0].id, b["item"].as_u64().unwrap());
+    s.execute("renderQueue.move", json!({"id": b["id"], "to": 1})).unwrap();
+    assert_eq!(s.project.render_queue[0].id, b["id"].as_u64().unwrap());
     let d = s.execute("renderQueue.duplicate", json!({"index": 2})).unwrap();
     assert_eq!(s.project.render_queue.len(), 4);
-    assert_eq!(s.project.render_queue[2].id, d["item"].as_u64().unwrap());
+    assert_eq!(s.project.render_queue[2].id, d["id"].as_u64().unwrap());
     assert_eq!(s.project.render_queue[2].status.label(), "Queued");
     s.execute("renderQueue.remove", json!({"index": 3})).unwrap();
     assert_eq!(s.project.render_queue.len(), 3);

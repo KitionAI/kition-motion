@@ -143,7 +143,7 @@ fn media_browser_and_metadata() {
     assert!(s.state.media_browser.favorites.is_empty());
     // Import a data file from the browser; its metadata reads back.
     let r = s.execute("mediaBrowser.import", json!({"paths": [dir.join("data.csv").to_string_lossy()]})).unwrap();
-    let id = r["items"][0].as_u64().unwrap();
+    let id = r["ids"][0].as_u64().unwrap();
     let m = s.execute("item.metadata", json!({"id": id})).unwrap();
     assert_eq!(m["item"]["kind"], json!("data"));
     assert_eq!(m["item"]["codec"], json!("CSV"));

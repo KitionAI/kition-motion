@@ -144,7 +144,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
                 new.missing = false;
                 updates.push((*id, old.clone(), new));
             }
-            rows.push(json!({"item": id.0, "original": old.path, "status": status, "candidates": candidates}));
+            rows.push(json!({"id": id.0, "original": old.path, "status": status, "candidates": candidates}));
         }
         ctl.progress(missing.len() as u64, missing.len() as u64);
         let apply: crate::jobs::Apply = Box::new(move |s| {
@@ -228,7 +228,7 @@ mod tests {
     fn setup(dir: &Fixture, name: &str) -> (Session, ItemId, Footage) {
         let mut s = Session { importer: Some(Arc::new(Probe)), ..Default::default() };
         let path = dir.file(&format!("old/{name}"), b"valid");
-        let id = s.execute("file.import", json!({"path": [path], "sequence": false})).unwrap()["items"][0].as_u64().unwrap();
+        let id = s.execute("file.import", json!({"path": [path], "sequence": false})).unwrap()["ids"][0].as_u64().unwrap();
         let id = ItemId(id);
         let ItemKind::Footage(f) = &mut Arc::make_mut(&mut s.project).item_mut(id).unwrap().kind else { panic!("footage") };
         f.invert_alpha = true;

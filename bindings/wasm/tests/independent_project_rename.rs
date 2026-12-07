@@ -7,7 +7,7 @@ use serde_json::json;
 #[test]
 fn invalid_explicit_project_item_does_not_rename_the_selection() {
     let mut session = Session::default();
-    let selected = session.execute("project.newFolder", json!({"name":"Selected"})).unwrap()["item"].as_u64().unwrap();
+    let selected = session.execute("project.newFolder", json!({"name":"Selected"})).unwrap()["id"].as_u64().unwrap();
     for item in [json!(999999), json!("Missing item"), json!(null)] {
         let answer = session.execute("project.rename", json!({"id":item,"name":"Wrong target"}));
         assert!(answer.is_err(), "invalid explicit item fell back to the selection: {answer:?}");

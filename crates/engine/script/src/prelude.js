@@ -1335,7 +1335,7 @@ ItemCollection.prototype = {
   },
   addFolder: function (name) {
     var r = __call("project.newFolder", { name: String(name) });
-    var id = r && typeof r === "object" ? (r.folder || r.item || r.id) : r;
+    var id = r.id;
     return this.__place(id);
   },
   toString: function () { return "[object ItemCollection]"; },
@@ -1478,7 +1478,7 @@ CompItem.prototype.constructor = CompItem;
     return new LayerCollection(this.__id).byName(String(a));
   };
   P.openInViewer = function () { __call("comp.open", { comp: this.__id }); return null; };
-  P.duplicate = function () { return __item(__call("project.duplicate", { ids: [this.__id] }).items[0]); };
+  P.duplicate = function () { return __item(__call("project.duplicate", { ids: [this.__id] }).ids[0]); };
   // Graphics Templates (templates are Kition Motion's open .ectemplate files).
   P.__eg = function () { return __call("templateProps.list", { comp: this.__id }); };
   P.__controllers = function () {
@@ -1755,12 +1755,12 @@ Project.prototype = {
     if (opts instanceof ImportOptions) args.sequence = !!opts.sequence;
     var r = __call("file.import", args);
     if (r.errors && r.errors.length) throw __err(r.errors.join("; "));
-    return __item(r.items[0]);
+    return __item(r.ids[0]);
   },
   importFileWithDialog: function () { return null; },
   importPlaceholder: function (name, w, h, rate, dur) {
     var r = __call("file.importPlaceholder", { name: String(name), width: w, height: h, frameRate: rate, duration: dur === undefined || dur === null ? dur : __sec(dur, "duration") });
-    var id = r && typeof r === "object" ? (r.item || r.id) : r;
+    var id = r.id;
     return __item(id);
   },
   consolidateFootage: function () { return __call("file.consolidateFootage", {}); },

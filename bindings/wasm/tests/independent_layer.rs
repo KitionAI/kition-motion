@@ -1425,7 +1425,7 @@ fn source_field_readings() -> (kition_motion_kit::MotionDocument, Vec<FieldReadi
     session.execute("layer.setParent", json!({"layers":[parent],"parent":ancestor,"compensate":false})).expect("parent chain");
     let footage = session
         .execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"frameRate":24,"duration":{"seconds":6}}))
-        .expect("footage")["item"]
+        .expect("footage")["id"]
         .as_u64()
         .expect("item id");
     let footage_layer = session.execute("layer.addItem", json!({"source":footage})).expect("footage layer")["layer"].as_u64().expect("layer id");

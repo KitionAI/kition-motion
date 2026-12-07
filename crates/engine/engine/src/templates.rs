@@ -685,12 +685,12 @@ fn embed_footage(s: &Session, proj: &mut Project, entries: &mut Vec<(String, Vec
             }
         }
         if let Some(reason) = missing {
-            out.skipped.push(json!({"item": id.0, "name": name, "reason": reason}));
+            out.skipped.push(json!({"id": id.0, "name": name, "reason": reason}));
             continue;
         }
         let size: u64 = data.iter().map(|(_, b)| b.len() as u64).sum();
         if out.bytes + size > limit {
-            out.skipped.push(json!({"item": id.0, "name": name, "bytes": size, "reason": "over the size limit"}));
+            out.skipped.push(json!({"id": id.0, "name": name, "bytes": size, "reason": "over the size limit"}));
             continue;
         }
         let mut stored = vec![];
@@ -704,7 +704,7 @@ fn embed_footage(s: &Session, proj: &mut Project, entries: &mut Vec<(String, Vec
             f.sequence = stored.clone();
         }
         out.bytes += size;
-        out.media.push(json!({"item": id.0, "files": stored, "bytes": size}));
+        out.media.push(json!({"id": id.0, "files": stored, "bytes": size}));
     }
     out
 }

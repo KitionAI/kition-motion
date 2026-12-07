@@ -76,7 +76,7 @@ fn new_folder(s: &mut Session, p: &Value) -> Result<Value> {
         st.project_selection = vec![id];
         Ok(id)
     })?;
-    Ok(json!({"item": id.0}))
+    Ok(json!({"id": id.0}))
 }
 
 fn close(s: &mut Session, p: &Value) -> Result<Value> {
@@ -137,7 +137,7 @@ fn import_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
         st.project_selection = vec![id];
         Ok(id)
     })?;
-    Ok(json!({"item": id.0}))
+    Ok(json!({"id": id.0}))
 }
 
 fn solid_from(p: &Value, s: &Session) -> Solid {
@@ -165,7 +165,7 @@ fn import_solid(s: &mut Session, p: &Value) -> Result<Value> {
         st.project_selection = vec![id];
         Ok(id)
     })?;
-    Ok(json!({"item": id.0}))
+    Ok(json!({"id": id.0}))
 }
 
 /// File ▸ New Comp from Selection. Each selected item becomes a composition of its size, pixel
@@ -353,7 +353,7 @@ fn find_missing(s: &mut Session, p: &Value) -> Result<Value> {
             let ids: Vec<ItemId> = s.project.items.values().filter(|i| matches!(&i.kind, ItemKind::Footage(f) if f.missing)).map(|i| i.id).collect();
             s.state.project_selection = ids.clone();
             s.toast(format!("{} missing footage item(s)", ids.len()));
-            Ok(json!({"items": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
+            Ok(json!({"ids": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
         }
         "effects" => {
             let mut found = vec![];
@@ -817,7 +817,7 @@ fn interpret(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .filter_map(|i| match s.project.item(*i).map(|x| &x.kind) {
             Some(ItemKind::Footage(f)) => Some(json!({
-                "item": i.0, "alphaChannel": super::render_queue::word(&f.alpha), "matteColor": f.premul_color, "invertAlpha": f.invert_alpha,
+                "id": i.0, "alphaChannel": super::render_queue::word(&f.alpha), "matteColor": f.premul_color, "invertAlpha": f.invert_alpha,
                 "fields": super::render_queue::word(&f.fields), "pixelAspect": f.pixel_aspect, "loop": f.loop_count, "frameRate": f.frame_rate.as_f64(),
                 "linearLight": f.linear_light, "preserveRgb": f.preserve_rgb, "startTimecode": f.timecode(0), "overrideStart": f.start_timecode.is_some(),
                 "frames": f.sequence_frames(),

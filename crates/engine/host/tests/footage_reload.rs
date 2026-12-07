@@ -62,7 +62,7 @@ fn near(a: [f32; 3], b: [f32; 4]) -> bool {
 fn flat_in_comp(path: &str) -> (Session, ItemId, ItemId) {
     let mut s = kition_motion_host::session();
     let r = s.execute_checked("file.import", json!({"path": [path]})).unwrap();
-    let item = ItemId(r["items"][0].as_u64().unwrap());
+    let item = ItemId(r["ids"][0].as_u64().unwrap());
     s.execute_checked("comp.new", json!({"name": "C", "width": 64, "height": 48, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
     s.execute_checked("layer.addItem", json!({"source": item.0})).unwrap();
     let cid = s.active_comp_id().unwrap();
@@ -91,7 +91,7 @@ fn reload_keeps_a_psd_layer_item_on_its_layer() {
     let mut s = kition_motion_host::session();
     let r = s.execute_checked("file.import", json!({"path": [path], "importAs": "compositionLayerSizes"})).unwrap();
     let cid = ItemId(r["comps"][0].as_u64().unwrap());
-    let items: Vec<ItemId> = r["items"].as_array().unwrap().iter().filter_map(|v| v.as_u64()).map(ItemId).collect();
+    let items: Vec<ItemId> = r["ids"].as_array().unwrap().iter().filter_map(|v| v.as_u64()).map(ItemId).collect();
     let patch = *items.iter().find(|i| s.project.item(**i).is_some_and(|it| it.name.starts_with("Patch/"))).unwrap();
     assert_eq!((footage(&s, patch).width, footage(&s, patch).layer.unwrap().index), (32, 1));
     assert!(near(pixel(&s, cid, 8, 24), BLUE));
@@ -181,7 +181,7 @@ fn image_sequences_reload_by_themselves_only_with_all_footage() {
     png(&b, 255);
     let mut s = kition_motion_host::session();
     let r = s.execute_checked("file.import", json!({"path": [&a], "sequence": true})).unwrap();
-    let item = ItemId(r["items"][0].as_u64().unwrap());
+    let item = ItemId(r["ids"][0].as_u64().unwrap());
     assert_eq!(footage(&s, item).sequence.len(), 2, "imported as a sequence");
     // Non-Sequence Footage (the default, as is usual): sequences are never stamped.
     assert_eq!(s.prefs.import.auto_reload_footage, "nonSequence");

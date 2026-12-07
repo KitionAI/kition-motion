@@ -99,7 +99,7 @@ fn queue_frame(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(id)
     })?;
     let path = s.project.render_queue.last().and_then(|i| s.resolve_output(i));
-    Ok(json!({"item": id, "queued": true, "output": path, "time": t.0}))
+    Ok(json!({"id": id, "queued": true, "output": path, "time": t.0}))
 }
 
 fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {

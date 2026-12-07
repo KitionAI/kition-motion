@@ -201,7 +201,7 @@ fn a_project_file_holds_no_machine_render_state() {
     use kition_motion_project::render_queue::RenderStatus;
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Main", "width": 200, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
-    let item = s.execute("renderQueue.add", json!({})).unwrap()["item"].as_u64().unwrap();
+    let item = s.execute("renderQueue.add", json!({})).unwrap()["id"].as_u64().unwrap();
     assert!(s.project.items.keys().all(|id| id.0 != item), "an id of its own");
     s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
     let mut p = (*s.project).clone();

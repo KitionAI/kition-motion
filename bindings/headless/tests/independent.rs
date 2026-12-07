@@ -113,7 +113,7 @@ async fn camera_link_merges_dependencies_when_camera_and_target_are_the_same() {
 #[tokio::test]
 async fn an_item_list_is_an_object_reference_despite_an_untyped_schema() {
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
-    let item = doc.execute("project.newFolder", json!({"name":"Folder"})).unwrap()["item"].as_u64().unwrap();
+    let item = doc.execute("project.newFolder", json!({"name":"Folder"})).unwrap()["id"].as_u64().unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
     pair(
         &doc.save(None).unwrap(),

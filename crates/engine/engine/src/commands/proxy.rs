@@ -79,7 +79,7 @@ fn set_proxy(s: &mut Session, p: &Value) -> Result<Value> {
     let f = probe(s, &path, C)?;
     let (w, h) = (f.width, f.height);
     set_proxy_footage(s, &items, f)?;
-    Ok(json!({"items": items.iter().map(|i| i.0).collect::<Vec<_>>(), "path": path, "width": w, "height": h}))
+    Ok(json!({"ids": items.iter().map(|i| i.0).collect::<Vec<_>>(), "path": path, "width": w, "height": h}))
 }
 
 fn set_proxy_none(s: &mut Session, p: &Value) -> Result<Value> {
@@ -92,7 +92,7 @@ fn set_proxy_none(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"items": items.iter().map(|i| i.0).collect::<Vec<_>>()}))
+    Ok(json!({"ids": items.iter().map(|i| i.0).collect::<Vec<_>>()}))
 }
 
 /// The Project panel's proxy switch: use the proxy (filled box) or the full-resolution source.
@@ -112,7 +112,7 @@ fn use_proxy(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"items": items.iter().map(|i| i.0).collect::<Vec<_>>(), "on": on}))
+    Ok(json!({"ids": items.iter().map(|i| i.0).collect::<Vec<_>>(), "on": on}))
 }
 
 /// File ▸ Interpret Footage ▸ Proxy: Interpret Footage settings for the proxy file.
@@ -141,7 +141,7 @@ fn interpret_proxy(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"items": items.iter().map(|i| i.0).collect::<Vec<_>>()}))
+    Ok(json!({"ids": items.iter().map(|i| i.0).collect::<Vec<_>>()}))
 }
 
 /// File ▸ Create Proxy ▸ Still / Movie: queue a half-resolution render of the composition whose
@@ -205,7 +205,7 @@ fn create_proxy(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(id)
     })?;
     let path = s.project.render_queue.last().and_then(|i| s.resolve_output(i));
-    Ok(json!({"item": id, "comp": cid.0, "kind": if still { "still" } else { "movie" }, "output": path, "time": Tick::ZERO.0}))
+    Ok(json!({"id": id, "comp": cid.0, "kind": if still { "still" } else { "movie" }, "output": path, "time": Tick::ZERO.0}))
 }
 
 fn has_comp_selection(s: &Session) -> std::result::Result<(), String> {

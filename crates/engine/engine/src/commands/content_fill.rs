@@ -390,7 +390,7 @@ fn add_fill_layer(
         st.selected_layers = vec![id];
         Ok((lname, iid, id))
     })?;
-    Ok(json!({"layer": layer.0, "item": item.0, "name": lname, "frames": count, "files": paths}))
+    Ok(json!({"layer": layer.0, "source": item.0, "name": lname, "frames": count, "files": paths}))
 }
 
 fn open_panel(s: &mut Session, p: &Value) -> Result<Value> {

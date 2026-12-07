@@ -210,7 +210,7 @@ fn info(s: &mut Session, _: &Value) -> Result<Value> {
     let name = item.map(|i| i.name.clone()).unwrap_or_default();
     let frame = fr.frame_at(v.time);
     Ok(
-        json!({"item": v.item.0, "name": name, "time": v.time.0, "frame": frame, "timecode": timecode(item, fr, frame), "inPoint": v.in_point.map(|t| t.0), "outPoint": v.out_point.map(|t| t.0), "duration": dur.map(|d| d.0), "frameRate": fr.as_f64()}),
+        json!({"id": v.item.0, "name": name, "time": v.time.0, "frame": frame, "timecode": timecode(item, fr, frame), "inPoint": v.in_point.map(|t| t.0), "outPoint": v.out_point.map(|t| t.0), "duration": dur.map(|d| d.0), "frameRate": fr.as_f64()}),
     )
 }
 

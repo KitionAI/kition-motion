@@ -160,7 +160,7 @@ fn background_imports_report_progress_and_select_what_arrived() {
     assert_eq!(s.job_log.last().unwrap().message, "Imported 1 item. /drop/d.xyz: unsupported file");
     // Agents and scripts import at once by default.
     let r = s.execute("file.import", json!({"path": ["/drop/e.png"]})).unwrap();
-    assert_eq!(r["items"].as_array().map(Vec::len), Some(1));
+    assert_eq!(r["ids"].as_array().map(Vec::len), Some(1));
 }
 
 /// Audio, Lock and Shy don't change pixels: toggling them keeps the cached layers.

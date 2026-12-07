@@ -856,7 +856,7 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
                 if !f.sequence.is_empty() {
                     f.sequence = stored.clone();
                 }
-                media.push(json!({"item": id.0, "files": stored}));
+                media.push(json!({"id": id.0, "files": stored}));
             }
         }
         sub.items.insert(*id, it);
@@ -992,7 +992,7 @@ fn import_template(s: &mut Session, p: &Value) -> Result<Value> {
         layer = r["layer"].clone();
     }
     s.toast(format!("Imported template “{name}”"));
-    Ok(json!({"comp": new_comp.0, "items": ids, "layer": layer, "name": name}))
+    Ok(json!({"comp": new_comp.0, "ids": ids, "layer": layer, "name": name}))
 }
 
 /// Read a template's manifest without importing it (Graphics Templates / agents).

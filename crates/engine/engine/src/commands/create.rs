@@ -176,7 +176,7 @@ fn image_footage(s: &mut Session, source: &str, n: usize, img: &crate::vector::V
     if let Some(e) = r["errors"].as_array().and_then(|e| e.first()) {
         return Err(EngineError::Other(e.as_str().unwrap_or("import failed").to_string()));
     }
-    r["items"].get(0).and_then(Value::as_u64).map(kition_motion_project::ItemId).ok_or_else(|| EngineError::Other(format!("{path} was not imported")))
+    r["ids"].get(0).and_then(Value::as_u64).map(kition_motion_project::ItemId).ok_or_else(|| EngineError::Other(format!("{path} was not imported")))
 }
 
 /// Insert `l` directly above layer `below`; optionally switch the source's video off (as After

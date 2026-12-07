@@ -64,7 +64,7 @@ impl crate::Importer for Probe {
 
 fn keyed() -> (Session, ItemId) {
     let mut s = Session { footage: Arc::new(Plate), importer: Some(Arc::new(Probe)), ..Default::default() };
-    let item = s.execute("file.import", json!({"path": ["/plates/greenscreen.png"]})).unwrap()["items"][0].as_u64().unwrap();
+    let item = s.execute("file.import", json!({"path": ["/plates/greenscreen.png"]})).unwrap()["ids"][0].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "Key", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
     let c = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"source": item})).unwrap();

@@ -692,14 +692,14 @@ fn reveal_source(s: &mut Session, p: &Value) -> Result<Value> {
     let item = source_item(s, p, "layer.revealSource")?;
     s.state.project_selection = vec![item];
     frontend(s, "window.panel", &json!({"panel": "project"}))?;
-    Ok(json!({"item": item.0}))
+    Ok(json!({"id": item.0}))
 }
 
 fn reveal_comp(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     s.state.project_selection = vec![cid];
     frontend(s, "window.panel", &json!({"panel": "project"}))?;
-    Ok(json!({"item": cid.0}))
+    Ok(json!({"id": cid.0}))
 }
 
 impl Session {

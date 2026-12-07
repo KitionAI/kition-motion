@@ -208,7 +208,7 @@ mod tests {
         s.execute("comp.new", json!({"name": "M", "width": 160, "height": 120, "renderer": "advanced3d"})).unwrap();
         let r = s.execute("file.import", json!({"path": [fx("cube.obj"), fx("quad.glb"), fx("quad.gltf")]})).unwrap();
         assert_eq!(r["errors"], json!([]), "{r}");
-        let items: Vec<u64> = r["items"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
+        let items: Vec<u64> = r["ids"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
         assert_eq!(items.len(), 3);
         let cube = s.execute("layer.addItem", json!({"source": items[0]})).unwrap()["layer"].as_u64().unwrap();
         s.execute("prop.set", json!({"layer": cube, "path": "transform/rotationY", "value": 30})).unwrap();
@@ -270,7 +270,7 @@ mod tests {
         assert!(s.accel.is_none(), "renders in software");
         let r = s.execute("file.import", json!({"path": [path.to_string_lossy()]})).unwrap();
         assert_eq!(r["errors"], json!([]), "{r}");
-        s.state.project_selection = vec![kition_motion_project::ItemId(r["items"][0].as_u64().unwrap())];
+        s.state.project_selection = vec![kition_motion_project::ItemId(r["ids"][0].as_u64().unwrap())];
         s.execute("comp.newFromSelection", json!({})).unwrap();
         let comp = s.active_comp().unwrap();
         assert_eq!(comp.renderer, kition_motion_project::Renderer::Advanced3D);
@@ -491,9 +491,9 @@ mod tests {
         s.execute("comp.new", json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
         let paths: Vec<String> = ["levels.csv", "cfg.json", "broken.json"].iter().map(|n| dir.join(n).to_string_lossy().to_string()).collect();
         let r = s.execute("file.import", json!({"path": paths})).unwrap();
-        assert_eq!(r["items"].as_array().unwrap().len(), 2, "{r}");
+        assert_eq!(r["ids"].as_array().unwrap().len(), 2, "{r}");
         assert_eq!(r["errors"].as_array().unwrap().len(), 1, "{r}");
-        let csv = r["items"][0].as_u64().unwrap();
+        let csv = r["ids"][0].as_u64().unwrap();
         assert_eq!(s.project.item(kition_motion_engine::project::ItemId(csv)).unwrap().type_name(), "Data");
         assert!(s.execute("layer.addItem", json!({"source": csv})).is_err(), "data files are not layers");
         let a = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
@@ -544,7 +544,7 @@ mod tests {
         s.execute("comp.new", json!({"name": "Blue", "width": 8, "height": 8, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
         s.execute("layer.newSolid", json!({"color": "#0000ff"})).unwrap();
         s.execute("comp.saveFrameAs", json!({"path": p("blue.png")})).unwrap();
-        let foot = s.execute("file.import", json!({"path": [p("red.png")]})).unwrap()["items"][0].as_u64().unwrap();
+        let foot = s.execute("file.import", json!({"path": [p("red.png")]})).unwrap()["ids"][0].as_u64().unwrap();
         s.execute("file.setProxy", json!({"ids": [foot], "path": p("blue.png")})).unwrap();
         s.execute("comp.new", json!({"name": "Out", "width": 16, "height": 16, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
         let out = s.active_comp_id().unwrap();
@@ -560,7 +560,7 @@ mod tests {
         s.execute("renderQueue.render", json!({"wait": true})).unwrap();
         s.poll_render();
         let centre = |s: &mut kition_motion_engine::Session, path: &str| {
-            let id = s.execute("file.import", json!({"path": [path]})).unwrap()["items"][0].as_u64().unwrap();
+            let id = s.execute("file.import", json!({"path": [path]})).unwrap()["ids"][0].as_u64().unwrap();
             s.execute("comp.new", json!({"name": "Probe", "width": 16, "height": 16, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
             s.execute("layer.addItem", json!({"source": id})).unwrap();
             let c = s.active_comp_id().unwrap();

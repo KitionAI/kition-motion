@@ -493,7 +493,7 @@ fn add_footage(s: &mut Session, pending: PendingImport, probed: Vec<std::result:
         s.events
             .push(crate::Event::Frontend { command: "file.interpretFootage".into(), params: json!({"ids": [first], "reason": "unlabeledAlpha"}) });
     }
-    Ok(json!({"items": items, "comps": comps, "errors": errors, "warnings": warnings, "unlabeledAlpha": asked}))
+    Ok(json!({"ids": items, "comps": comps, "errors": errors, "warnings": warnings, "unlabeledAlpha": asked}))
 }
 
 /// Whether a file format states how its alpha is stored (PNG, GIF, WebP and PSD are straight by

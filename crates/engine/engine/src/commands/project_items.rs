@@ -246,7 +246,7 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
         st.project_selection = created.clone();
         Ok(())
     })?;
-    Ok(json!({"items": created.iter().map(|i| i.0).collect::<Vec<_>>()}))
+    Ok(json!({"ids": created.iter().map(|i| i.0).collect::<Vec<_>>()}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -271,6 +271,6 @@ pub fn specs() -> Vec<CommandSpec> {
             "{ids?: [id|name] (default: selected)} → {items, layers, comps} that deleting them removes",
             usage
         ),
-        cmd!("project.duplicate", "Duplicate Project Items", [], None, "{ids?: [id|name] (default: selected)} → {items}", always, duplicate),
+        cmd!("project.duplicate", "Duplicate Project Items", [], None, "{ids?: [id|name] (default: selected)} → {ids}", always, duplicate),
     ]
 }

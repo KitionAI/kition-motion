@@ -751,10 +751,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Reveal Layer Source in Project: the item the Project panel shows and selects.
   const [reveal, setReveal] = useState<{ item: number; rename?: boolean } | null>(null)
   const revealSource = async (layer?: number) => {
-    const answer = parseAnswer<{ item?: number }>(await run('layer.revealSource', layer != null ? { layer } : {}))
-    if (answer?.item == null) return
+    const answer = parseAnswer<{ id?: number }>(await run('layer.revealSource', layer != null ? { layer } : {}))
+    if (answer?.id == null) return
     project.show()
-    setReveal({ item: answer.item })
+    setReveal({ item: answer.id })
   }
   // The Render Queue: its panel under the Project panel, and its runs (which go on with the panel closed).
   const renderQueue = useRenderQueue({ doc: session.doc, host, run, query, t })
@@ -770,9 +770,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   /** A new folder from File ▸ New ▸ Folder, at the top of the project (the panel shows it). */
   const newFolder = async () => {
     project.show()
-    const made = parseAnswer<{ item?: number }>(await run('project.newFolder', { name: await unusedName(t('project.folderName')) }))
+    const made = parseAnswer<{ id?: number }>(await run('project.newFolder', { name: await unusedName(t('project.folderName')) }))
     // Its name is ready to type over, as after the panel's own New Folder button.
-    if (made?.item != null) setReveal({ item: made.item, rename: true })
+    if (made?.id != null) setReveal({ item: made.id, rename: true })
   }
   /** Footage, a solid or a composition from the project as a layer at the current time (one undo step). */
   const placeItem = (item: number, position?: [number, number]) => footage.place(item, { time: state?.time ?? 0, ...(position ? { position } : {}) })

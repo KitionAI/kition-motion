@@ -65,7 +65,7 @@ fn import_timeline(s: &mut Session, p: &Value) -> Result<Value> {
         "folder": res.folder.0,
         "comps": res.comps.iter().map(|c| c.0).collect::<Vec<_>>(),
         "allComps": res.all_comps.iter().map(|c| c.0).collect::<Vec<_>>(),
-        "items": res.items.iter().map(|c| c.0).collect::<Vec<_>>(),
+        "ids": res.items.iter().map(|c| c.0).collect::<Vec<_>>(),
         "missing": res.missing,
         "warnings": res.warnings,
     }))

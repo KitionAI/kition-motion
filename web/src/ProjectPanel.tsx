@@ -309,13 +309,13 @@ export function ProjectPanel({
   const newFolder = async (parent: number | null) => {
     if (readOnly) return
     const folderName = unusedName(items, t('project.folderName'))
-    const made = parseAnswer<{ item?: number }>(await run('project.newFolder', { name: folderName, ...(parent != null ? { parent } : {}) }))
-    if (made?.item == null) return
+    const made = parseAnswer<{ id?: number }>(await run('project.newFolder', { name: folderName, ...(parent != null ? { parent } : {}) }))
+    if (made?.id == null) return
     if (parent != null) toggleFolder(parent, true)
-    setSelected([made.item])
-    sent.current = String(made.item)
-    setActiveRow(String(made.item))
-    renameWhenShown.current = made.item
+    setSelected([made.id])
+    sent.current = String(made.id)
+    setActiveRow(String(made.id))
+    renameWhenShown.current = made.id
   }
   /** New Composition from Selection: one composition holding every selected item (or one per item, when it is one). */
   const newCompFromSelection = async (from: ProjectItem[]) => {
