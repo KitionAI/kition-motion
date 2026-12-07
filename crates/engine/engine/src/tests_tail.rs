@@ -65,6 +65,21 @@ fn stroke_taper_wave_commands_render_undo_and_serde() {
     assert_eq!(g.prop("wave/cycles").unwrap().value.as_f64(), 4.0);
     assert_eq!(g.prop("taper/startLength").unwrap().value.as_f64(), 40.0);
     assert!(s.execute("shape.stroke.wave", json!({"layer": lid, "units": "furlongs"})).is_err());
+    s.execute("shape.stroke.taper", json!({"layer": lid, "units": "percent", "startLength": 0.25})).unwrap();
+    // What prop.get answers, prop.set takes back unchanged.
+    let path = |s: &Session| {
+        let l = s.project.comp(s.active_comp_id().unwrap()).unwrap().layer(LayerId(lid)).unwrap();
+        let uid = l.props.find_group(stroke).unwrap().prop("taper/startLength").unwrap().uid;
+        json!({"layer": lid, "prop": uid})
+    };
+    let read = s.execute("prop.get", path(&s)).unwrap();
+    assert_eq!(read["value"], json!(0.25));
+    let before = s.project.to_json();
+    let mut write = path(&s);
+    write["value"] = read["value"].clone();
+    s.execute("prop.set", write).unwrap();
+    assert_eq!(s.execute("prop.get", path(&s)).unwrap()["value"], read["value"]);
+    assert_eq!(s.project.to_json(), before, "the project is as it was");
 }
 
 #[test]

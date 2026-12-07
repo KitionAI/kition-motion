@@ -679,6 +679,14 @@ fn colour_settings_take_a_kdm_color_and_refuse_anything_else_without_panicking()
     assert_eq!(s.prefs.grids.grid_color, grid);
     s.execute("prefs.set", json!({"key": "grids.guideColor", "value": {"rgb": "#102030"}})).unwrap();
     assert_eq!(s.prefs.grids.guide_color, [0x10, 0x20, 0x30]);
+    // What prefs.get answers, prefs.set takes back unchanged: one colour, and a whole page.
+    for key in ["labels.0.color", "grids.guideColor", "grids", "labels"] {
+        let read = s.execute("prefs.get", json!({"key": key})).unwrap();
+        let before = s.prefs.clone();
+        s.execute("prefs.set", json!({"key": key, "value": read.clone()})).unwrap();
+        assert_eq!(s.execute("prefs.get", json!({"key": key})).unwrap(), read, "{key}");
+        assert_eq!(s.prefs, before, "{key}");
+    }
     // A settings file's colour that is not a kdm.Color takes its default; the rest of the page stays.
     let file = json!({"labels": [{"name": "Hot", "color": "#102030"}], "grids": {"gridColor": "#102030", "gridSpacing": 50}});
     let p = Prefs::from_json(&file.to_string());
