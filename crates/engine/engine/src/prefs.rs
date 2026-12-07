@@ -3,8 +3,9 @@
 //! Settings dialog and agents (`prefs.pages`) are built from.
 //!
 //! Settings are stored as JSON (`prefs.json`) through the session's [`crate::config::ConfigStore`].
-//! Loading is forgiving: missing keys take their defaults, unknown keys (written by a newer
-//! version) are kept and written back, and older layouts are migrated ([`migrate`]).
+//! Loading is forgiving: missing keys take their defaults and unknown keys (written by a newer
+//! version) are kept and written back. Older layouts are not read: their keys are unknown keys,
+//! and the settings they held take their defaults.
 //!
 //! Every setting in [`pages`] says whether it already changes behaviour (`live`). Settings that
 //! don't yet are still shown (target-app parity of the dialog) and are listed in
@@ -15,7 +16,7 @@ use std::collections::BTreeMap;
 use kition_motion_color::Label;
 use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 /// Current settings layout version.
 pub const PREFS_VERSION: u32 = 2;
@@ -50,9 +51,6 @@ pub const DARK_THEMES: &[(&str, &str)] = &[("Dark", "dark"), ("Darker", "darker"
 /// The light family of themes: (label, `appearance.lightTheme` value).
 pub const LIGHT_THEMES: &[(&str, &str)] = &[("Light", "light")];
 
-/// Every theme (the legacy single-theme `appearance.theme`).
-pub const THEMES: &[(&str, &str)] = &[("Dark", "dark"), ("Darker", "darker"), ("Light", "light")];
-
 /// The settings whose value must be one of their choices.
 fn choices(key: &str) -> Option<&'static [(&'static str, &'static str)]> {
     match key {
@@ -61,7 +59,6 @@ fn choices(key: &str) -> Option<&'static [(&'static str, &'static str)]> {
         "appearance.appearanceMode" => Some(APPEARANCE_MODES),
         "appearance.darkTheme" => Some(DARK_THEMES),
         "appearance.lightTheme" => Some(LIGHT_THEMES),
-        "appearance.theme" => Some(THEMES),
         _ => None,
     }
 }
@@ -166,10 +163,6 @@ page!(Previews {
 });
 
 page!(Appearance {
-    /// The single theme before appearance modes (`dark`, `darker` or `light`), kept for older
-    /// settings files and automation: setting it picks its family's mode and theme. While the mode
-    /// is Dark or Light it mirrors the theme in use.
-    theme: String = "dark".into(),
     /// `auto` (follow the operating system), `dark` or `light`. New installs stay Dark.
     appearance_mode: String = "dark".into(),
     /// The theme used in dark appearance: `dark` or `darker`.
@@ -461,80 +454,7 @@ impl Default for Prefs {
     }
 }
 
-/// Bring an older settings document up to [`PREFS_VERSION`].
-///
-/// - version 0/1 (early builds) kept a flat object: `undoLevels`, `autoSaveEnabled`,
-///   `autoSaveMinutes`, `autoSaveVersions`, `labelNames` (array) and `theme` at the top level.
-pub fn migrate(mut v: Value) -> Value {
-    let Some(obj) = v.as_object_mut() else { return json!({}) };
-    let version = obj.get("version").and_then(Value::as_u64).unwrap_or(0);
-    if version < 2 {
-        let moved = |from: &str, page: &str, key: &str, obj: &mut Map<String, Value>| {
-            if let Some(x) = obj.remove(from) {
-                let p = obj.entry(page.to_string()).or_insert_with(|| json!({}));
-                if let Some(p) = p.as_object_mut() {
-                    p.entry(key.to_string()).or_insert(x);
-                }
-            }
-        };
-        moved("undoLevels", "general", "undoLevels", obj);
-        moved("autoSaveEnabled", "autoSave", "enabled", obj);
-        moved("autoSaveMinutes", "autoSave", "intervalMinutes", obj);
-        moved("autoSaveVersions", "autoSave", "maxVersions", obj);
-        moved("theme", "appearance", "theme", obj);
-        if let Some(Value::Array(names)) = obj.remove("labelNames") {
-            let mut labels = default_labels();
-            for (l, n) in labels.iter_mut().zip(names) {
-                if let Some(n) = n.as_str() {
-                    l.name = n.to_string();
-                }
-            }
-            obj.insert("labels".into(), serde_json::to_value(labels).unwrap_or_default());
-        }
-    }
-    // Settings saved before appearance modes had one theme: keep showing it, as a fixed Dark or
-    // Light mode, instead of switching established users to Auto.
-    if let Some(a) = obj.get_mut("appearance").and_then(Value::as_object_mut)
-        && !a.contains_key("appearanceMode")
-        && let Some(theme) = a.get("theme").and_then(Value::as_str).map(str::to_string)
-        && let Some((mode, slot)) = theme_family(&theme)
-    {
-        a.insert("appearanceMode".into(), json!(mode));
-        a.insert(slot.into(), json!(theme));
-    }
-    obj.insert("version".into(), json!(PREFS_VERSION));
-    v
-}
-
-/// The appearance mode and the per-mode setting a theme belongs to (`darker` → (`dark`,
-/// `darkTheme`)); `None` for an unknown theme.
-pub fn theme_family(theme: &str) -> Option<(&'static str, &'static str)> {
-    if is_choice(DARK_THEMES, theme) {
-        Some(("dark", "darkTheme"))
-    } else if is_choice(LIGHT_THEMES, theme) {
-        Some(("light", "lightTheme"))
-    } else {
-        None
-    }
-}
-
 impl Appearance {
-    /// Show the legacy single `theme`: fix the mode to its family and remember it as that
-    /// family's theme. An unknown theme changes nothing.
-    pub fn select_theme(&mut self) {
-        match theme_family(&self.theme) {
-            Some((mode, "darkTheme")) => {
-                self.appearance_mode = mode.into();
-                self.dark_theme = self.theme.clone();
-            }
-            Some((mode, _)) => {
-                self.appearance_mode = mode.into();
-                self.light_theme = self.theme.clone();
-            }
-            None => {}
-        }
-    }
-
     /// The theme to show: the light or dark family's choice by the mode; Auto follows `system_light`
     /// (`None` = the system said nothing: dark).
     pub fn resolved_theme(&self, system_light: Option<bool>) -> &str {
@@ -548,11 +468,10 @@ impl Appearance {
 }
 
 impl Prefs {
-    /// Parse a settings document (migrating older layouts; unknown keys are kept, bad values
-    /// fall back to defaults).
+    /// Parse a settings document (unknown keys are kept, bad values fall back to defaults; an
+    /// older layout is not read).
     pub fn from_json(text: &str) -> Prefs {
-        let v: Value = serde_json::from_str(text).unwrap_or_else(|_| json!({}));
-        let mut v = migrate(v);
+        let mut v: Value = serde_json::from_str(text).unwrap_or_else(|_| json!({}));
         drop_bad_colors(&mut v);
         let mut p: Prefs = match serde_json::from_value(v.clone()) {
             Ok(p) => p,
@@ -605,14 +524,6 @@ impl Prefs {
         if !is_choice(LIGHT_THEMES, &ap.light_theme) {
             ap.light_theme = Appearance::default().light_theme;
         }
-        // The legacy single theme mirrors the theme a fixed mode shows (Auto depends on the
-        // system, so it keeps the last one).
-        match ap.appearance_mode.as_str() {
-            "dark" => ap.theme = ap.dark_theme.clone(),
-            "light" => ap.theme = ap.light_theme.clone(),
-            _ if !is_choice(THEMES, &ap.theme) => ap.theme = ap.dark_theme.clone(),
-            _ => {}
-        }
         self.appearance.brightness = self.appearance.brightness.clamp(-1.0, 1.0);
         self.appearance.ui_scale = self.appearance.ui_scale.clamp(75, 200);
         let defaults = default_labels();
@@ -650,22 +561,12 @@ impl Prefs {
         if is_color_key(key) && !is_opaque_color(&value) {
             return Err(format!("`{key}` is an opaque kdm.Color, written {{\"rgb\": \"#RRGGBB\"}}; got {value}"));
         }
-        // Older clients set the single theme (by key, or inside the page object): it still picks
-        // a visible theme, fixing the mode to its family.
-        let legacy_theme =
-            key == "appearance.theme" || (key == "appearance" && value.get("theme").is_some() && value.get("appearanceMode").is_none());
         let mut v = serde_json::to_value(&*self).map_err(|e| e.to_string())?;
         let ptr = format!("/{}", key.replace('.', "/"));
         let slot = v.pointer_mut(&ptr).ok_or_else(|| format!("unknown setting `{key}`"))?;
         let value = coerce(slot, value).ok_or_else(|| format!("`{key}` expects a {}", kind_name(slot)))?;
         *slot = value;
         let mut next: Prefs = serde_json::from_value(v).map_err(|e| format!("`{key}`: {e}"))?;
-        let (a, b) = (&self.appearance, &next.appearance);
-        let only_theme_changed =
-            a.theme != b.theme && a.appearance_mode == b.appearance_mode && a.dark_theme == b.dark_theme && a.light_theme == b.light_theme;
-        if legacy_theme || only_theme_changed {
-            next.appearance.select_theme();
-        }
         next.normalize();
         *self = next;
         Ok(())

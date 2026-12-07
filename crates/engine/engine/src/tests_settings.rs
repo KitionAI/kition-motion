@@ -40,8 +40,10 @@ fn prefs_round_trip_through_json() {
     assert_eq!(Prefs::from_json(&Prefs::default().to_json()), Prefs::default());
 }
 
+/// The flat layout of early builds is not read: its keys stay unknown keys (kept and written back
+/// as they are) and the settings they held take their defaults.
 #[test]
-fn prefs_migrate_old_layout_and_keep_unknown_keys() {
+fn prefs_old_layout_is_not_read_and_unknown_keys_are_kept() {
     let old = r#"{
         "undoLevels": 50, "autoSaveMinutes": 7, "autoSaveVersions": 3, "theme": "light",
         "labelNames": ["Hot", "Sun"],
@@ -50,15 +52,14 @@ fn prefs_migrate_old_layout_and_keep_unknown_keys() {
         "memory": {"layerCacheMb": "not a number"}
     }"#;
     let p = Prefs::from_json(old);
+    let d = Prefs::default();
     assert_eq!(p.version, crate::prefs::PREFS_VERSION);
-    assert_eq!(p.general.undo_levels, 50);
+    assert_eq!(p.general.undo_levels, d.general.undo_levels, "the flat `undoLevels` is not read");
     assert!(!p.general.show_tool_tips);
-    assert_eq!(p.auto_save.interval_minutes, 7);
-    assert_eq!(p.auto_save.max_versions, 3);
-    assert_eq!(p.appearance.theme, "light");
-    assert_eq!(p.labels[0].name, "Hot");
-    assert_eq!(p.labels[1].name, "Sun");
-    assert_eq!(p.labels[2].name, "Aqua");
+    assert_eq!(p.auto_save.interval_minutes, d.auto_save.interval_minutes, "the flat `autoSaveMinutes` is not read");
+    assert_eq!(p.auto_save.max_versions, d.auto_save.max_versions, "the flat `autoSaveVersions` is not read");
+    assert_eq!(p.appearance, d.appearance, "the flat `theme` is not read");
+    assert_eq!(p.labels, d.labels, "the flat `labelNames` is not read");
     assert_eq!(p.labels.len(), 16);
     // A bad value falls back to that page's defaults; other pages survive.
     assert_eq!(p.memory.layer_cache_mb, 1024);
@@ -66,7 +67,8 @@ fn prefs_migrate_old_layout_and_keep_unknown_keys() {
     let again: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
     assert_eq!(again["futureSetting"], json!({"x": 1}));
     assert_eq!(again["general"]["notYetKnown"], json!(true));
-    assert!(again.get("undoLevels").is_none(), "migrated keys leave the top level");
+    assert_eq!(again["undoLevels"], json!(50), "an old key is an unknown key: kept, not read");
+    assert_eq!(again["labelNames"], json!(["Hot", "Sun"]));
     // Garbage is defaults.
     assert_eq!(Prefs::from_json("not json"), Prefs::default());
 }
@@ -105,32 +107,31 @@ fn ui_scale_is_a_percentage_from_75_to_200() {
         matches!(i, crate::prefs::Item::Setting { key: "appearance.uiScale", kind: crate::prefs::Kind::Choice(c), live: true, .. } if c.contains(&("200%", "200")))
     });
     assert!(listed, "Settings ▸ Appearance offers it");
-    // Older settings files without it get the default.
-    assert_eq!(Prefs::from_json(r#"{"version": 2, "appearance": {"theme": "light"}}"#).appearance.ui_scale, 100);
+    // Settings files without it get the default.
+    assert_eq!(Prefs::from_json(r#"{"version": 2, "appearance": {"lightTheme": "light"}}"#).appearance.ui_scale, 100);
 }
 
-/// Settings ▸ Appearance: new installs stay Dark (Sync with System is opt-in), and settings saved
-/// with a single theme load as a fixed mode showing that theme.
+/// Settings ▸ Appearance: new installs stay Dark (Sync with System is opt-in), and the single
+/// theme of older settings is not read: they load as the defaults.
 #[test]
-fn appearance_defaults_and_legacy_theme_migrate() {
+fn appearance_defaults_and_old_single_theme_is_not_read() {
     let p = Prefs::default();
     assert_eq!(
         (p.appearance.appearance_mode.as_str(), p.appearance.dark_theme.as_str(), p.appearance.light_theme.as_str()),
         ("dark", "dark", "light")
     );
     assert_eq!(p.appearance.resolved_theme(Some(true)), "dark");
-    for (saved, mode, dark, light) in [("darker", "dark", "darker", "light"), ("light", "light", "dark", "light"), ("dark", "dark", "dark", "light")]
-    {
+    for saved in ["darker", "light", "dark"] {
         let p = Prefs::from_json(&json!({"version": 2, "appearance": {"theme": saved}}).to_string());
-        assert_eq!(p.appearance.appearance_mode, mode, "{saved}");
-        assert_eq!(p.appearance.dark_theme, dark, "{saved}");
-        assert_eq!(p.appearance.light_theme, light, "{saved}");
-        assert_eq!(p.appearance.theme, saved);
+        assert_eq!(p.appearance.appearance_mode, "dark", "{saved}");
+        assert_eq!(p.appearance.dark_theme, "dark", "{saved}");
+        assert_eq!(p.appearance.light_theme, "light", "{saved}");
+        assert_eq!(p.appearance.extra.get("theme"), Some(&json!(saved)), "kept as an unknown key");
     }
-    // The flat layout of the earliest builds migrates too.
-    assert_eq!(Prefs::from_json(r#"{"theme": "light"}"#).appearance.appearance_mode, "light");
-    // A file that already has a mode keeps it; garbage falls back to the defaults.
-    let p = Prefs::from_json(r#"{"version": 2, "appearance": {"theme": "dark", "appearanceMode": "auto", "darkTheme": "darker"}}"#);
+    // The flat layout of the earliest builds is not read either.
+    assert_eq!(Prefs::from_json(r#"{"theme": "light"}"#).appearance.appearance_mode, "dark");
+    // A file with a mode keeps it; garbage falls back to the defaults.
+    let p = Prefs::from_json(r#"{"version": 2, "appearance": {"appearanceMode": "auto", "darkTheme": "darker"}}"#);
     assert_eq!((p.appearance.appearance_mode.as_str(), p.appearance.dark_theme.as_str()), ("auto", "darker"));
     let p = Prefs::from_json(r#"{"version": 2, "appearance": {"appearanceMode": "sepia", "darkTheme": "light", "lightTheme": 7}}"#);
     assert_eq!(
@@ -139,10 +140,10 @@ fn appearance_defaults_and_legacy_theme_migrate() {
     );
 }
 
-/// The appearance settings take only their choices, survive a restart, and old clients that set
-/// the single theme still pick a visible theme without losing the other family's choice.
+/// The appearance settings take only their choices and survive a restart; the single theme of
+/// older clients is not a setting, and inside the page object it is not read.
 #[test]
-fn appearance_choices_validate_and_legacy_theme_still_selects() {
+fn appearance_choices_validate_and_old_single_theme_is_not_read() {
     let mut s = Session::default();
     s.execute(
         "prefs.set",
@@ -155,20 +156,22 @@ fn appearance_choices_validate_and_legacy_theme_still_selects() {
     assert_eq!(s.prefs.appearance.resolved_theme(Some(false)), "darker");
     assert_eq!(s.prefs.appearance.resolved_theme(None), "darker", "no system answer: dark");
     assert_eq!(Prefs::from_json(&s.prefs.to_json()).appearance, s.prefs.appearance);
-    for (key, bad) in
-        [("appearance.darkTheme", "light"), ("appearance.lightTheme", "darker"), ("appearance.appearanceMode", "sepia"), ("appearance.theme", "neon")]
-    {
+    for (key, bad) in [
+        ("appearance.darkTheme", "light"),
+        ("appearance.lightTheme", "darker"),
+        ("appearance.appearanceMode", "sepia"),
+        ("appearance.theme", "light"),
+    ] {
         assert!(s.execute("prefs.set", json!({"key": key, "value": bad})).is_err(), "{key} = {bad}");
     }
-    s.execute("prefs.set", json!({"key": "appearance.theme", "value": "light"})).unwrap();
-    assert_eq!(s.prefs.appearance.appearance_mode, "light");
+    assert_eq!(s.prefs.appearance.appearance_mode, "auto", "a refused value changes nothing");
     assert_eq!(s.prefs.appearance.dark_theme, "darker");
-    s.execute("prefs.set", json!({"key": "appearance", "value": {"theme": "dark"}})).unwrap();
-    assert_eq!(s.prefs.appearance.appearance_mode, "dark");
-    assert_eq!(s.prefs.appearance.dark_theme, "dark");
-    // A fixed mode mirrors its theme in the single-theme key for old readers.
+    s.execute("prefs.set", json!({"key": "appearance", "value": {"appearanceMode": "auto", "darkTheme": "darker", "theme": "light"}})).unwrap();
+    assert_eq!(s.prefs.appearance.appearance_mode, "auto", "the page's `theme` does not pick a mode");
+    assert_eq!((s.prefs.appearance.dark_theme.as_str(), s.prefs.appearance.light_theme.as_str()), ("darker", "light"));
     s.execute("prefs.set", json!({"key": "appearance.appearanceMode", "value": "light"})).unwrap();
-    assert_eq!(s.prefs.get("appearance.theme"), Some(json!("light")));
+    assert_eq!(s.prefs.get("appearance.theme"), Some(json!("light")), "kept as an unknown key, as written");
+    assert_eq!(s.prefs.appearance.resolved_theme(None), "light");
     s.prefs.reset(Some("appearance")).unwrap();
     assert_eq!(s.prefs.appearance, crate::prefs::Appearance::default());
 }

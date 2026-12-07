@@ -15,8 +15,9 @@ Expressions). Older page names still name the right page (`prefs.open {"page": "
 Project, `Media & Disk Cache` is Disk, `Memory & Performance` is Memory & CPU).
 
 The engine stores settings as `prefs.json` through the session's `ConfigStore` when the session has
-one; loading migrates older layouts, keeps unknown keys (from newer versions) and falls back to
-defaults for values that don't parse. Neither `bindings/wasm` nor `bindings/headless` gives its
+one; loading keeps unknown keys (from newer versions) and falls back to defaults for values that
+don't parse. An older layout is not read: its keys stay unknown keys and its settings take their
+defaults. Neither `bindings/wasm` nor `bindings/headless` gives its
 session a store, so in the kit a setting changed with `prefs.set` lasts while the document is open
 and is not saved.
 
@@ -123,7 +124,7 @@ no settings.
   `previews.showInternalWireframes`, `previews.zoomQuality`; Memory & CPU:
   `memory.previewCacheMb`
 - Appearance: `appearance.appearanceMode`, `appearance.darkTheme`, `appearance.lightTheme`,
-  `appearance.theme`, `appearance.brightness`, `appearance.uiScale`,
+  `appearance.brightness`, `appearance.uiScale`,
   `appearance.useLabelColorForHandles`, `appearance.useLabelColorForTabs`,
   `appearance.useGradients`, `appearance.inWindowMenuBarMac`
 - Grids & Guides: `grids.gridColor`, `grids.gridSpacing`, `grids.gridSubdivisions`,
