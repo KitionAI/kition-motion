@@ -866,9 +866,9 @@
     "TrackerSettings": {
       "members": {
         "kind": { "values": ["stabilize", "transform", "affine", "perspective", "raw"], "description": "What the track drives." },
-        "position": { "kind": "boolean" },
-        "rotation": { "kind": "boolean" },
-        "scale": { "kind": "boolean" },
+        "trackPosition": { "kind": "boolean", "description": "Tracks position." },
+        "trackRotation": { "kind": "boolean", "description": "Tracks rotation." },
+        "trackScale": { "kind": "boolean", "description": "Tracks scale." },
         "targetLayer": { "kind": "integer", "minimum": 0, "optional": true, "description": "The layer the track is applied to, by its `id`; left out: none." },
         "options": {
           "members": {
@@ -1047,7 +1047,7 @@
     },
     "ProjectSettings": {
       "members": {
-        "bitDepth": { "values": ["bpc8", "bpc16", "bpc32"], "description": "Bits per channel." },
+        "bitDepth": { "kind": "integer", "minimum": 8, "maximum": 32, "description": "Bits per channel: 8, 16 or 32." },
         "linearize": { "kind": "boolean", "description": "The working space is linear light." },
         "workingSpace": { "type": "ColorSpace", "optional": true, "description": "The working space; left out: no colour management." },
         "blendLinear": { "kind": "boolean", "description": "Layers blend in linear light." },
@@ -1090,7 +1090,7 @@
         "effects": { "values": ["current", "allOn", "allOff"] },
         "solo": { "values": ["current", "allOff"] },
         "guideLayers": { "values": ["current", "allOff"] },
-        "colorDepth": { "values": ["current", "bpc8", "bpc16", "bpc32"] },
+        "colorDepth": { "kind": "integer", "minimum": 8, "maximum": 32, "optional": true, "description": "The bits per channel frames render at: 8, 16 or 32; left out: the project's depth." },
         "skipExisting": { "kind": "boolean" },
         "proxyUse": { "values": ["currentSettings", "useAll", "useCompOnly", "useNone"] },
         "storageOverflow": { "kind": "boolean" }

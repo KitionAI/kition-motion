@@ -439,9 +439,9 @@ fn assign_shortcut_slots_move_keys_between_views_and_workspaces() {
     assert_eq!(s.shortcuts().shortcut_of("view.threeD.top", &Value::Null), Some("F10"));
     assert_eq!(s.shortcuts().shortcut_of("view.threeD.front", &Value::Null), None);
     // Workspaces: Shift+F11 now opens Animation instead of Standard.
-    s.execute("window.assignWorkspaceShortcut", json!({"slot": "Shift+F11", "workspace": "Animation"})).unwrap();
-    assert_eq!(s.shortcuts().shortcut_of("window.workspace", &json!({"name": "Animation"})), Some("Shift+F11"));
-    assert_eq!(s.shortcuts().shortcut_of("window.workspace", &json!({"name": "Standard"})), None);
+    s.execute("window.assignWorkspaceShortcut", json!({"slot": "Shift+F11", "workspace": "animation"})).unwrap();
+    assert_eq!(s.shortcuts().shortcut_of("window.workspace", &json!({"name": "animation"})), Some("Shift+F11"));
+    assert_eq!(s.shortcuts().shortcut_of("window.workspace", &json!({"name": "standard"})), None);
     assert!(s.execute("view.assign3dShortcut", json!({"slot": "F9"})).is_err());
     // Without a workspace the frontend fills it in.
     s.drain_events();

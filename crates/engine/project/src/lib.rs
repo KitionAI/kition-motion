@@ -76,14 +76,27 @@ pub enum ProjectError {
     Invalid(String),
 }
 
-/// Project bit depth.
+/// Project bit depth: bits per channel, written as the integer 8, 16 or 32.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(try_from = "u32", into = "u32")]
 pub enum BitDepth {
     #[default]
     Bpc8,
     Bpc16,
     Bpc32,
+}
+
+impl TryFrom<u32> for BitDepth {
+    type Error = String;
+    fn try_from(bits: u32) -> Result<BitDepth, String> {
+        BitDepth::from_bits(bits.into()).ok_or_else(|| format!("a bit depth is 8, 16 or 32 bits per channel, not {bits}"))
+    }
+}
+
+impl From<BitDepth> for u32 {
+    fn from(depth: BitDepth) -> u32 {
+        depth.bits()
+    }
 }
 
 impl BitDepth {
@@ -118,6 +131,15 @@ impl BitDepth {
             BitDepth::Bpc8 => 8,
             BitDepth::Bpc16 => 16,
             BitDepth::Bpc32 => 32,
+        }
+    }
+    /// The depth of `bits` bits per channel (8, 16 or 32).
+    pub fn from_bits(bits: u64) -> Option<BitDepth> {
+        match bits {
+            8 => Some(BitDepth::Bpc8),
+            16 => Some(BitDepth::Bpc16),
+            32 => Some(BitDepth::Bpc32),
+            _ => None,
         }
     }
 }

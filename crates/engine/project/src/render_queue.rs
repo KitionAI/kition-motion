@@ -269,45 +269,13 @@ impl CurrentOrOff {
     }
 }
 
-/// Render Settings ▸ Color Depth.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ColorDepth {
-    /// The project's bit depth.
-    #[default]
-    Current,
-    Bpc8,
-    Bpc16,
-    Bpc32,
-}
-
-impl ColorDepth {
-    pub const ALL: [ColorDepth; 4] = [ColorDepth::Current, ColorDepth::Bpc8, ColorDepth::Bpc16, ColorDepth::Bpc32];
-    pub fn label(self) -> &'static str {
-        match self {
-            ColorDepth::Current => "Current Settings",
-            ColorDepth::Bpc8 => "8 bits per channel",
-            ColorDepth::Bpc16 => "16 bits per channel",
-            ColorDepth::Bpc32 => "32 bits per channel",
-        }
-    }
-    pub fn parse(s: &str) -> Option<ColorDepth> {
-        match norm(s).as_str() {
-            "current" | "currentsettings" => Some(ColorDepth::Current),
-            "8" | "8bpc" | "8bitsperchannel" => Some(ColorDepth::Bpc8),
-            "16" | "16bpc" | "16bitsperchannel" => Some(ColorDepth::Bpc16),
-            "32" | "32bpc" | "32bitsperchannel" | "float" => Some(ColorDepth::Bpc32),
-            _ => None,
-        }
-    }
-    /// The depth renders use in a project of depth `project`.
-    pub fn resolve(self, project: crate::BitDepth) -> crate::BitDepth {
-        match self {
-            ColorDepth::Current => project,
-            ColorDepth::Bpc8 => crate::BitDepth::Bpc8,
-            ColorDepth::Bpc16 => crate::BitDepth::Bpc16,
-            ColorDepth::Bpc32 => crate::BitDepth::Bpc32,
-        }
+/// Render Settings ▸ Color Depth's label (`None`: the project's depth).
+pub fn color_depth_label(depth: Option<crate::BitDepth>) -> &'static str {
+    match depth {
+        None => "Current Settings",
+        Some(crate::BitDepth::Bpc8) => "8 bits per channel",
+        Some(crate::BitDepth::Bpc16) => "16 bits per channel",
+        Some(crate::BitDepth::Bpc32) => "32 bits per channel",
     }
 }
 
@@ -356,8 +324,10 @@ pub struct RenderSettings {
     pub solo: CurrentOrOff,
     /// Guide Layers: Current Settings / All Off.
     pub guide_layers: CurrentOrOff,
-    /// Color Depth.
-    pub color_depth: ColorDepth,
+    /// Color Depth: the bits per channel frames are rendered at; `None` (left out) is the
+    /// project's depth (Current Settings).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color_depth: Option<crate::BitDepth>,
     /// Image sequences: skip frames whose file already exists.
     pub skip_existing: bool,
     /// Proxy Use (Best Settings: Use No Proxies).
@@ -384,7 +354,7 @@ impl Default for RenderSettings {
             effects: EffectsMode::Current,
             solo: CurrentOrOff::Current,
             guide_layers: CurrentOrOff::AllOff,
-            color_depth: ColorDepth::Current,
+            color_depth: None,
             skip_existing: false,
             proxy_use: ProxyUse::UseNone,
             storage_overflow: true,
@@ -494,7 +464,7 @@ impl RenderSettings {
             ("Effects", self.effects.label().into()),
             ("Solo Switches", self.solo.label().into()),
             ("Guide Layers", self.guide_layers.label().into()),
-            ("Color Depth", self.color_depth.label().into()),
+            ("Color Depth", color_depth_label(self.color_depth).into()),
             ("Frame Blending", self.frame_blending.label().into()),
             ("Field Render", self.field_render.label().into()),
             ("3:2 Pulldown", self.pulldown.label().into()),

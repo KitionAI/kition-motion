@@ -22,7 +22,7 @@ fn project_colour_settings_are_undoable() {
     assert_eq!(s.project.settings.bit_depth, BitDepth::Bpc8);
     assert!(!s.project.settings.blend_linear);
     // The Project panel's depth button cycles 8 → 16 → 32 → 8.
-    for want in ["16 bpc", "32 bpc", "8 bpc"] {
+    for want in [16, 32, 8] {
         assert_eq!(s.execute("file.cycleBitDepth", json!({})).unwrap(), json!(want));
     }
 }

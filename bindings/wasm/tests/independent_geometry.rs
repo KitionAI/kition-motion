@@ -1419,7 +1419,10 @@ fn geometry_track_apply_requires_stored_target_and_parent_chain() {
     session.execute("layer.setParent", json!({"layers":[target],"parent":parent,"compensate":false})).unwrap();
     session.execute("layer.setParent", json!({"layers":[parent],"parent":ancestor,"compensate":false})).unwrap();
     let tracker = session
-        .execute("track.new", json!({"layer":source,"targetLayer":target,"kind":"transform","position":true,"rotation":false,"scale":false}))
+        .execute(
+            "track.new",
+            json!({"layer":source,"targetLayer":target,"kind":"transform","trackPosition":true,"trackRotation":false,"trackScale":false}),
+        )
         .unwrap()["tracker"]
         .as_u64()
         .unwrap();

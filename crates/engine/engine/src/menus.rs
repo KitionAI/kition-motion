@@ -170,10 +170,35 @@ pub fn submenu_label(s: &Session, label: &str, cx: &DynCtx) -> String {
             let name = crate::commands::find(crate::commands::view_command(v)).map(|c| c.label).unwrap_or("Active Camera");
             format!("Assign Shortcut to “{name}”")
         }
-        "Assign Shortcut to Workspace" => format!("Assign Shortcut to “{}” Workspace", cx.workspace.unwrap_or("Default")),
+        "Assign Shortcut to Workspace" => format!("Assign Shortcut to “{}” Workspace", workspace_label(cx.workspace.unwrap_or("default"))),
         _ => label.to_string(),
     }
 }
+
+/// The Window ▸ Workspace label of a built-in workspace's word (`smallScreen` → "Small Screen");
+/// a workspace the user saved is shown by its own name.
+pub fn workspace_label(name: &str) -> &str {
+    WORKSPACES.iter().find(|(word, _)| *word == name).map_or(name, |(_, label)| label)
+}
+
+/// The built-in workspaces: (the word `window.workspace` takes, the menu's label).
+pub const WORKSPACES: &[(&str, &str)] = &[
+    ("default", "Default"),
+    ("review", "Review"),
+    ("learn", "Learn"),
+    ("smallScreen", "Small Screen"),
+    ("standard", "Standard"),
+    ("allPanels", "All Panels"),
+    ("animation", "Animation"),
+    ("color", "Color"),
+    ("effects", "Effects"),
+    ("graphicsTemplates", "Graphics Templates"),
+    ("minimal", "Minimal"),
+    ("motionTracking", "Motion Tracking"),
+    ("paint", "Paint"),
+    ("text", "Text"),
+    ("undockedPanels", "Undocked Panels"),
+];
 
 /// A clickable menu entry.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -1161,22 +1186,22 @@ View
   Enter Full Screen | view.fullScreen
 Window
   Workspace
-    Default | window.workspace {"name":"Default"} | Shift+F10
-    Review | window.workspace {"name":"Review"}
-    Learn | window.workspace {"name":"Learn"}
-    Small Screen | window.workspace {"name":"Small Screen"} | Shift+F12
-    Standard | window.workspace {"name":"Standard"} | Shift+F11
+    Default | window.workspace {"name":"default"} | Shift+F10
+    Review | window.workspace {"name":"review"}
+    Learn | window.workspace {"name":"learn"}
+    Small Screen | window.workspace {"name":"smallScreen"} | Shift+F12
+    Standard | window.workspace {"name":"standard"} | Shift+F11
     ---
-    All Panels | window.workspace {"name":"All Panels"}
-    Animation | window.workspace {"name":"Animation"}
-    Color | window.workspace {"name":"Color"}
-    Effects | window.workspace {"name":"Effects"}
-    Graphics Templates | window.workspace {"name":"Graphics Templates"}
-    Minimal | window.workspace {"name":"Minimal"}
-    Motion Tracking | window.workspace {"name":"Motion Tracking"}
-    Paint | window.workspace {"name":"Paint"}
-    Text | window.workspace {"name":"Text"}
-    Undocked Panels | window.workspace {"name":"Undocked Panels"}
+    All Panels | window.workspace {"name":"allPanels"}
+    Animation | window.workspace {"name":"animation"}
+    Color | window.workspace {"name":"color"}
+    Effects | window.workspace {"name":"effects"}
+    Graphics Templates | window.workspace {"name":"graphicsTemplates"}
+    Minimal | window.workspace {"name":"minimal"}
+    Motion Tracking | window.workspace {"name":"motionTracking"}
+    Paint | window.workspace {"name":"paint"}
+    Text | window.workspace {"name":"text"}
+    Undocked Panels | window.workspace {"name":"undockedPanels"}
     @dynamic:savedWorkspaces
     ---
     Reset to Saved Layout | window.resetWorkspace

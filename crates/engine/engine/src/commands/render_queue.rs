@@ -6,9 +6,9 @@
 //! `index` (1-based, the # column).
 
 use kition_motion_project::render_queue::{
-    AlphaMode, AudioFormat, AudioOutput, Channels, ColorDepth, CurrentOrOff, DEFAULT_SEQUENCE_TEMPLATE, DEFAULT_TEMPLATE, EffectsMode, FieldRender,
-    OutputFormat, OutputModule, PostRenderAction, ProResProfile, Pulldown, RESIZE_PRESETS, RenderLog, RenderQuality, RenderQueueItem, RenderSettings,
-    RenderStatus, ResizeQuality, SwitchOverride, TimeSpan, post_render_parse, without_project_extension,
+    AlphaMode, AudioFormat, AudioOutput, Channels, CurrentOrOff, DEFAULT_SEQUENCE_TEMPLATE, DEFAULT_TEMPLATE, EffectsMode, FieldRender, OutputFormat,
+    OutputModule, PostRenderAction, ProResProfile, Pulldown, RESIZE_PRESETS, RenderLog, RenderQuality, RenderQueueItem, RenderSettings, RenderStatus,
+    ResizeQuality, SwitchOverride, TimeSpan, post_render_parse, without_project_extension,
 };
 use kition_motion_project::render_templates::{RenderTemplates, TemplateKind, TemplateSlot};
 use kition_motion_time::{FrameRate, Tick};
@@ -174,8 +174,14 @@ fn apply_settings(rs: &mut RenderSettings, templates: &RenderTemplates, p: &Valu
     if let Some(e) = enum_p(p, "guideLayers", cmd, CurrentOrOff::parse, "current|allOff")? {
         rs.guide_layers = e;
     }
-    if let Some(e) = enum_p(p, "colorDepth", cmd, ColorDepth::parse, "current|8|16|32")? {
-        rs.color_depth = e;
+    match p.get("colorDepth") {
+        None => {}
+        Some(Value::Null) => rs.color_depth = None,
+        Some(v) => {
+            rs.color_depth = Some(v.as_u64().and_then(kition_motion_project::BitDepth::from_bits).ok_or_else(|| {
+                bad(cmd, format!("colorDepth: got {v}; give the bits per channel as the integer 8, 16 or 32, or null for the project's depth"))
+            })?)
+        }
     }
     if let Some(b) = b_p(p, "skipExisting") {
         rs.skip_existing = b;
@@ -1073,7 +1079,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Settings...",
             [],
             None,
-            "{id?|index?, template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: current|8|16|32, frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
+            "{id?|index?, template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: 8|16|32|null (bits per channel; null: the project's depth), frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
             has_items,
             set_render_settings
         ),

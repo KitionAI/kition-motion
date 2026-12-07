@@ -2544,17 +2544,17 @@
    "type": "boolean"
   },
   "preset": {
-   "description": "15mm|20mm|24mm|28mm|35mm|50mm|80mm|135mm|200mm",
+   "description": "lens15mm|lens20mm|lens24mm|lens28mm|lens35mm|lens50mm|lens80mm|lens135mm|lens200mm",
    "enum": [
-    "15mm",
-    "20mm",
-    "24mm",
-    "28mm",
-    "35mm",
-    "50mm",
-    "80mm",
-    "135mm",
-    "200mm"
+    "lens15mm",
+    "lens20mm",
+    "lens24mm",
+    "lens28mm",
+    "lens35mm",
+    "lens50mm",
+    "lens80mm",
+    "lens135mm",
+    "lens200mm"
    ],
    "type": "string"
   },
@@ -5331,14 +5331,20 @@
  },
  "renderQueue.setRenderSettings": {
   "colorDepth": {
-   "description": "current|8|16|32",
-   "enum": [
-    "current",
-    "8",
-    "16",
-    "32"
-   ],
-   "type": "string"
+   "description": "bits per channel, 8, 16 or 32; null: the project's depth",
+   "oneOf": [
+    {
+     "type": "integer",
+     "enum": [
+      8,
+      16,
+      32
+     ]
+    },
+    {
+     "type": "null"
+    }
+   ]
   },
   "duration": {
    "oneOf": [
@@ -7088,7 +7094,7 @@
  },
  "window.workspace": {
   "name": {
-   "description": "Default|Standard|Small Screen|Animation|Effects|Motion Tracking|Paint|Text|Minimal|All Panels",
+   "description": "a built-in workspace's word (default, review, learn, smallScreen, standard, allPanels, animation, color, effects, graphicsTemplates, minimal, motionTracking, paint, text, undockedPanels), or the name of a workspace the user saved",
    "type": "string"
   }
  },

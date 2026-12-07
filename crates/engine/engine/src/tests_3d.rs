@@ -38,7 +38,7 @@ fn prop(s: &Session, layer: u64, path: &str) -> kition_motion_keyframe::Value {
 #[test]
 fn new_camera_with_preset_undo_redo() {
     let mut s = session();
-    let r = s.execute("layer.newCamera", json!({"preset": "35mm"})).unwrap();
+    let r = s.execute("layer.newCamera", json!({"preset": "lens35mm"})).unwrap();
     let id = r["layer"].as_u64().unwrap();
     assert_eq!(layer_count(&s), 1);
     let zoom = prop(&s, id, "cameraOptions/zoom").as_f64();

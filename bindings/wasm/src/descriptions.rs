@@ -426,7 +426,7 @@ pub fn description(id: &str) -> &'static str {
             "File ▸ Create Proxy ▸ Still / Movie: queue a half-resolution render of the composition whose post-render action sets the result as its proxy."
         }
         "file.cycleBitDepth" => {
-            "Steps the project colour depth 8 → 16 → 32 bits per channel and back. Returns the new label; set a specific depth with file.projectSettings `bitDepth`."
+            "Steps the project colour depth 8 → 16 → 32 bits per channel and back. Returns the new depth (8, 16 or 32), as `bitDepth` reads; set a specific depth with file.projectSettings `bitDepth`."
         }
         "file.executeFile" => {
             "`File.execute()` from scripts (and agents): open a file with its default application. Needs Allow Scripts to Write Files and Access Network; with Warn User When Executing Files on, the frontend asks first (`confirmed: true` skips the question)."
@@ -1538,7 +1538,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a transform motion tracker (one track point) to the footage `layer` (default selected) and makes it current; place its point with track.setPoint, then track.analyze and track.apply to a target layer."
         }
         "track.new" => {
-            "Adds a tracker to `layer`: `kind` transform, stabilize, affine, perspective or raw, tracking `position`, `rotation` and `scale` as set, applied to `targetLayer`. Returns the tracker."
+            "Adds a tracker to `layer`: `kind` transform, stabilize, affine, perspective or raw, tracking position, rotation and scale as `trackPosition`, `trackRotation` and `trackScale` say, applied to `targetLayer`. Returns the tracker."
         }
         "track.options" => {
             "Sets the current tracker's options: `channel` rgb, luminance or saturation, `blur`, `enhance`, `subpixel`, `adaptEveryFrame`, confidence `threshold` (0 to 1) and the low-confidence `action` (continue, stop, extrapolate, adapt)."
@@ -1558,7 +1558,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets the layer the tracker's result is applied to (`targetLayer`, or null); a stabilize tracker can only apply to the tracked layer."
         }
         "track.setType" => {
-            "Changes the current tracker's type (`kind` transform, stabilize, affine, perspective, raw) and which of `position`, `rotation`, `scale` it tracks, adding or removing track points as needed."
+            "Changes the current tracker's type (`kind` transform, stabilize, affine, perspective, raw) and which of `trackPosition`, `trackRotation`, `trackScale` it tracks, adding or removing track points as needed."
         }
         "track.stabilize" => {
             "Adds a stabilize tracker to the footage `layer` (default selected): after analysis, applying it moves the layer itself to cancel camera shake."

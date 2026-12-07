@@ -5,7 +5,7 @@
 use std::sync::Mutex;
 
 use kition_motion_project::render_queue::{
-    AlphaMode, Channels, ColorDepth, CurrentOrOff, EffectsMode, FrameSample, RenderLog, ResizeQuality, SwitchOverride, log_path,
+    AlphaMode, Channels, CurrentOrOff, EffectsMode, FrameSample, RenderLog, ResizeQuality, SwitchOverride, log_path,
 };
 use kition_motion_project::{Comp, Project};
 use kition_motion_raster::Image;
@@ -153,10 +153,7 @@ impl<'a> Cx<'a> {
         };
         let mut img = img;
         // Color Depth: renders run at the project's depth; another depth quantises the frame.
-        let depth = self.job.settings.color_depth;
-        if depth != ColorDepth::Current
-            && let Some(levels) = depth.resolve(self.project.settings.bit_depth).levels()
-        {
+        if let Some(levels) = self.job.settings.color_depth.and_then(|depth| depth.levels()) {
             img.quantize(levels);
         }
         let img = self.crop_resize(img);

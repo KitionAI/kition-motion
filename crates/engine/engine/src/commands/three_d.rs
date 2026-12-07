@@ -44,21 +44,16 @@ fn two_node_p(p: &Value) -> Option<bool> {
     }
 }
 
-/// Zoom from `zoom`, `preset` ("50mm"), `focalLength` (mm) or `angleOfView` (degrees).
+/// Zoom from `zoom`, `preset` (`lens50mm`), `focalLength` (mm) or `angleOfView` (degrees).
 fn zoom_p(p: &Value, comp_w: f64) -> Result<Option<f64>> {
     if let Some(z) = f_p(p, "zoom") {
         return Ok(Some(z.max(0.1)));
     }
     if let Some(pr) = p.get("preset") {
-        let focal = match pr {
-            Value::Number(n) => n.as_f64(),
-            Value::String(s) => {
-                let k = s.trim().to_ascii_lowercase();
-                PRESETS.iter().find(|(n, _)| n.eq_ignore_ascii_case(&k)).map(|(_, f)| *f).or_else(|| k.trim_end_matches("mm").trim().parse().ok())
-            }
-            _ => None,
-        }
-        .ok_or_else(|| bad("layer.newCamera", format!("unknown preset {pr}; use one of 15mm, 20mm, 24mm, 28mm, 35mm, 50mm, 80mm, 135mm, 200mm")))?;
+        let focal = pr.as_str().and_then(|word| PRESETS.iter().find(|(name, _)| *name == word)).map(|(_, focal)| *focal).ok_or_else(|| {
+            let words: Vec<&str> = PRESETS.iter().map(|(name, _)| *name).collect();
+            bad("layer.newCamera", format!("preset: got {pr}; use one of {}, or give `focalLength` in mm", words.join(", ")))
+        })?;
         return Ok(Some(zoom_for_focal(comp_w, focal)));
     }
     if let Some(f) = f_p(p, "focalLength") {
@@ -660,7 +655,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Camera...",
             ["Layer", "New"],
             Some("Cmd+Alt+Shift+C"),
-            "{name?, kind?: oneNode|twoNode (default twoNode), preset?: 15mm|20mm|24mm|28mm|35mm|50mm|80mm|135mm|200mm, zoom?, focalLength?: mm, angleOfView?: deg, dof?, focusDistance?, aperture?, fStop?, blurLevel?, lockToZoom?, position?: [x,y,z], poi?: [x,y,z]}",
+            "{name?, kind?: oneNode|twoNode (default twoNode), preset?: lens15mm|lens20mm|lens24mm|lens28mm|lens35mm|lens50mm|lens80mm|lens135mm|lens200mm, zoom?, focalLength?: mm, angleOfView?: deg, dof?, focusDistance?, aperture?, fStop?, blurLevel?, lockToZoom?, position?: [x,y,z], poi?: [x,y,z]}",
             has_comp,
             new_camera
         ),
@@ -669,7 +664,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Camera Settings...",
             ["Layer", "Camera"],
             None,
-            "{layer?, name?, kind?: oneNode|twoNode, preset?, zoom?, focalLength?, angleOfView?, dof?, focusDistance?, aperture?, fStop?, blurLevel?, position?, poi?}",
+            "{layer?, name?, kind?: oneNode|twoNode, preset?: lens15mm|lens20mm|lens24mm|lens28mm|lens35mm|lens50mm|lens80mm|lens135mm|lens200mm, zoom?, focalLength?, angleOfView?, dof?, focusDistance?, aperture?, fStop?, blurLevel?, position?, poi?}",
             has_comp,
             camera_settings
         ),

@@ -377,7 +377,8 @@ fn text_orbit(s: &mut Session) -> Result<()> {
     let sub = text(s, "in three dimensions", [960.0, 640.0], 48.0, "#8FB8FF")?;
     ex(s, "layer.setSwitch", json!({"layers": [sub.0], "switch": "threeD", "value": true}))?;
     set(s, sub, "transform/position", KV::Vec3([960.0, 640.0, -120.0]));
-    let cam = layer_of(&ex(s, "layer.newCamera", json!({"name": "Orbit Camera", "kind": "twoNode", "preset": "35mm", "poi": [960.0, 560.0, 0.0]}))?)?;
+    let cam =
+        layer_of(&ex(s, "layer.newCamera", json!({"name": "Orbit Camera", "kind": "twoNode", "preset": "lens35mm", "poi": [960.0, 560.0, 0.0]}))?)?;
     // A circle around the title (radius 1500) in eight eased steps.
     let n = 8;
     let list: Vec<(f64, KV)> = (0..=n)

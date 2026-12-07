@@ -88,7 +88,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({
         "path": s.path,
         "dirty": s.is_dirty(),
-        "bitDepth": s.project.settings.bit_depth.label(),
+        "bitDepth": s.project.settings.bit_depth.bits(),
         "renderer": super::file::backend_status(s),
         "items": items,
         "activeComp": s.state.active_comp.map(|c| c.0),

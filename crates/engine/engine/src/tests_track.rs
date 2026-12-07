@@ -259,7 +259,7 @@ pub(crate) fn rotating_pose(f: u32) -> ([f64; 2], f64, f64) {
 #[test]
 fn transform_rotation_scale_and_background_job() {
     let (mut s, clip, solid) = setup(patch_frames(rotating_pose));
-    s.execute("track.new", json!({"kind": "transform", "rotation": true, "scale": true})).unwrap();
+    s.execute("track.new", json!({"kind": "transform", "trackRotation": true, "trackScale": true})).unwrap();
     assert_eq!(tracker_points(&s, clip).len(), 2);
     let (c, _, _) = rotating_pose(0);
     s.execute("track.setPoint", json!({"point": 1, "center": [c[0] - 26.0, c[1]], "featureSize": [26, 26], "searchSize": [56, 56]})).unwrap();
@@ -378,7 +378,7 @@ fn backward_frame_steps_options_and_reset() {
     assert!(s.execute_checked("track.analyze", json!({"dir": "forward"})).is_err());
     s.execute("track.setType", json!({"kind": "perspective"})).unwrap();
     assert_eq!(tracker_points(&s, clip).len(), 4);
-    s.execute("track.setType", json!({"kind": "transform", "rotation": false})).unwrap();
+    s.execute("track.setType", json!({"kind": "transform", "trackRotation": false})).unwrap();
     assert_eq!(tracker_points(&s, clip).len(), 1);
     s.execute("track.reset", json!({})).unwrap();
     assert!(tracker_points(&s, clip)[0].get("featureCenter").unwrap().keys.is_empty());

@@ -311,7 +311,7 @@ mod tests {
         assert_eq!(dv.field_render, FieldRender::LowerFirst);
         // Save a custom template, make it the movie default, round-trip through JSON.
         let mut s = RenderSettings { resolution: 0.25, ..Default::default() };
-        s.color_depth = ColorDepth::Bpc16;
+        s.color_depth = Some(crate::BitDepth::Bpc16);
         t.save_render_settings("Quarter 16", s);
         t.set_default(TemplateKind::RenderSettings, TemplateSlot::Movie, "Quarter 16").unwrap();
         let mut m = OutputModule::for_format(OutputFormat::WebM);
@@ -320,7 +320,7 @@ mod tests {
         let json = serde_json::to_string(&t).unwrap();
         let back: RenderTemplates = serde_json::from_str(&json).unwrap();
         assert_eq!(back, t);
-        assert_eq!(back.default_render_settings(TemplateSlot::Movie).color_depth, ColorDepth::Bpc16);
+        assert_eq!(back.default_render_settings(TemplateSlot::Movie).color_depth, Some(crate::BitDepth::Bpc16));
         assert_eq!(back.output_module("web crop").unwrap().crop.top, 4);
         assert!(t.delete(TemplateKind::RenderSettings, "Best Settings").is_err());
         t.delete(TemplateKind::OutputModule, "Web Crop").unwrap();

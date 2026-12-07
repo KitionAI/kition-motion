@@ -590,19 +590,11 @@ pub(crate) fn data_footage(services: &dyn crate::Services, path: &str) -> Option
 
 fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit("Project Settings", None, |proj, _| {
-        if let Some(b) = str_p(p, "bitDepth") {
-            proj.settings.bit_depth = match b {
-                "8" | "8bpc" | "8 bpc" => kition_motion_project::BitDepth::Bpc8,
-                "16" | "16bpc" | "16 bpc" => kition_motion_project::BitDepth::Bpc16,
-                "32" | "32bpc" | "32 bpc" => kition_motion_project::BitDepth::Bpc32,
-                _ => return Err(bad("file.projectSettings", "bitDepth must be 8, 16 or 32")),
-            };
-        } else if let Some(n) = p.get("bitDepth").and_then(Value::as_u64) {
-            proj.settings.bit_depth = match n {
-                16 => kition_motion_project::BitDepth::Bpc16,
-                32 => kition_motion_project::BitDepth::Bpc32,
-                _ => kition_motion_project::BitDepth::Bpc8,
-            };
+        if let Some(v) = p.get("bitDepth") {
+            proj.settings.bit_depth = v
+                .as_u64()
+                .and_then(kition_motion_project::BitDepth::from_bits)
+                .ok_or_else(|| bad("file.projectSettings", format!("bitDepth: got {v}; give the bits per channel as the integer 8, 16 or 32")))?;
         }
         if let Some(l) = p.get("linearize").and_then(Value::as_bool) {
             proj.settings.linearize = l;
@@ -737,7 +729,7 @@ fn cycle_depth(s: &mut Session, _: &Value) -> Result<Value> {
         proj.settings.bit_depth = proj.settings.bit_depth.next();
         Ok(())
     })?;
-    Ok(json!(s.project.settings.bit_depth.label()))
+    Ok(json!(s.project.settings.bit_depth.bits()))
 }
 
 pub fn specs() -> Vec<CommandSpec> {

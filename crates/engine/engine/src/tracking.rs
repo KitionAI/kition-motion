@@ -259,7 +259,7 @@ pub(crate) async fn run_work(w: Work, shared: &TrackShared) {
     let mut tracker = trk::Tracker::new(track_options(&w.settings.options), &specs, &trk::Frame { img: &first.0, offset: first.1 });
     let ref_c: Vec<[f64; 2]> = specs.iter().map(|s| s.center).collect();
     let ref_a: Vec<[f64; 2]> = w.points.iter().map(|p| [p.spec.center[0] + p.attach_offset[0], p.spec.center[1] + p.attach_offset[1]]).collect();
-    let rot_scale = w.settings.rotation || w.settings.scale;
+    let rot_scale = w.settings.track_rotation || w.settings.track_scale;
     // The start frame keeps its regions and gets keys too.
     lock(&shared.frames).push(FrameResult {
         comp_time: w.times[0],
@@ -553,30 +553,30 @@ pub fn apply(p: &mut Project, cid: ItemId, src: LayerId, tracker: Uid, dims: Dim
         let ratio = if len0 > 1e-9 { len / len0 } else { 1.0 };
         match settings.kind {
             TrackKind::Stabilize => {
-                if settings.position {
+                if settings.track_position {
                     let old = ctx.v3(&target, ttr, "anchor", [0.0; 3]);
                     anchor_keys.push((tt, dims.mix(old, pts[0])));
                     let oldp = ctx.position(&target, ttr);
                     pos_keys.push((tt, dims.mix(oldp, stab_pos)));
                 }
-                if settings.rotation && rot_scale {
+                if settings.track_rotation && rot_scale {
                     rot_keys.push((tt, rot0 - dang));
                 }
-                if settings.scale && rot_scale {
+                if settings.track_scale && rot_scale {
                     scale_keys.push((tt, [scale0[0] / ratio, scale0[1] / ratio, scale0[2]]));
                 }
             }
             TrackKind::Transform => {
                 let (m, _) = ctx.layer_to_comp(&source);
-                if settings.position {
+                if settings.track_position {
                     let c = apply_m(&m, pts[0]);
                     let pp = apply_m(&comp_to_parent(&ctx, &target), c);
                     pos_keys.push((tt, dims.mix(ctx.position(&target, ttr), pp)));
                 }
-                if settings.rotation && rot_scale {
+                if settings.track_rotation && rot_scale {
                     rot_keys.push((tt, rot0 + dang));
                 }
-                if settings.scale && rot_scale {
+                if settings.track_scale && rot_scale {
                     scale_keys.push((tt, [scale0[0] * ratio, scale0[1] * ratio, scale0[2]]));
                 }
             }

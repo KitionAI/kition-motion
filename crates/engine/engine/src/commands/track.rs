@@ -31,7 +31,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Tracker",
             [],
             None,
-            "{layer?, kind?: transform|stabilize|affine|perspective|raw, position?, rotation?, scale?, targetLayer?: layer}",
+            "{layer?, kind?: transform|stabilize|affine|perspective|raw, trackPosition?, trackRotation?, trackScale?, targetLayer?: layer}",
             can_track,
             new_tracker
         ),
@@ -42,7 +42,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Track Type",
             [],
             None,
-            "{layer?, tracker?, kind?: transform|stabilize|affine|perspective|raw, position?, rotation?, scale?}",
+            "{layer?, tracker?, kind?: transform|stabilize|affine|perspective|raw, trackPosition?, trackRotation?, trackScale?}",
             has_track,
             set_type
         ),
@@ -203,9 +203,9 @@ fn create(s: &mut Session, p: &V, cmd: &str) -> Result<V> {
     }
     let kind = kind_p(p, cmd)?.unwrap_or_default();
     let mut st = TrackerSettings::new(kind);
-    st.position = b_p(p, "position").unwrap_or(true);
-    st.rotation = b_p(p, "rotation").unwrap_or(false);
-    st.scale = b_p(p, "scale").unwrap_or(false);
+    st.track_position = b_p(p, "trackPosition").unwrap_or(true);
+    st.track_rotation = b_p(p, "trackRotation").unwrap_or(false);
+    st.track_scale = b_p(p, "trackScale").unwrap_or(false);
     // Motion Target: the layer above the tracked layer (Stabilize applies to the layer itself).
     st.target_layer = match p.get("targetLayer") {
         Some(V::Null) => None,
@@ -285,7 +285,7 @@ fn set_type(s: &mut Session, p: &V) -> Result<V> {
             }
             st.kind = k;
         }
-        for (k, f) in [("position", &mut st.position), ("rotation", &mut st.rotation), ("scale", &mut st.scale)] {
+        for (k, f) in [("trackPosition", &mut st.track_position), ("trackRotation", &mut st.track_rotation), ("trackScale", &mut st.track_scale)] {
             if let Some(v) = b_p(p, k) {
                 *f = v;
             }

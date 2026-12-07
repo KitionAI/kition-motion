@@ -129,17 +129,17 @@ fn norm360(a: f64) -> f64 {
     if (r - 360.0).abs() < 1e-9 { 0.0 } else { r }
 }
 
-/// The usual camera presets (35 mm film width 36 mm): (name, focal length mm).
+/// The usual camera presets (35 mm film width 36 mm): (the word `preset` takes, focal length mm).
 pub const PRESETS: [(&str, f64); 9] = [
-    ("15mm", 15.0),
-    ("20mm", 20.0),
-    ("24mm", 24.0),
-    ("28mm", 28.0),
-    ("35mm", 35.0),
-    ("50mm", 50.0),
-    ("80mm", 80.0),
-    ("135mm", 135.0),
-    ("200mm", 200.0),
+    ("lens15mm", 15.0),
+    ("lens20mm", 20.0),
+    ("lens24mm", 24.0),
+    ("lens28mm", 28.0),
+    ("lens35mm", 35.0),
+    ("lens50mm", 50.0),
+    ("lens80mm", 80.0),
+    ("lens135mm", 135.0),
+    ("lens200mm", 200.0),
 ];
 
 /// Film width the presets assume (mm, measured horizontally).

@@ -110,7 +110,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Workspace",
             [],
             None,
-            "{name: Default|Standard|Small Screen|Animation|Effects|Motion Tracking|Paint|Text|Minimal|All Panels}",
+            "{name: \"default|review|learn|smallScreen|standard|allPanels|animation|color|effects|graphicsTemplates|minimal|motionTracking|paint|text|undockedPanels|…\" (a built-in workspace's word, or the name of a workspace the user saved)}",
             always
         ),
         fe!("window.saveWorkspace", "Save Changes to this Workspace", ["Window", "Workspace"], None, "{}", always),

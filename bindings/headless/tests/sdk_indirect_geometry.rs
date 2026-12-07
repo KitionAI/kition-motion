@@ -23,7 +23,10 @@ async fn applied_track_holds_the_stored_targets_parent_matrix() {
     let parent = d.execute("layer.newNull", json!({"name":"Parent"})).unwrap()["layer"].as_u64().unwrap();
     d.execute("layer.setParent", json!({"layers":[target],"parent":parent,"compensate":false})).unwrap();
     let tracker = d
-        .execute("track.new", json!({"layer":source,"targetLayer":target,"kind":"transform","position":true,"rotation":false,"scale":false}))
+        .execute(
+            "track.new",
+            json!({"layer":source,"targetLayer":target,"kind":"transform","trackPosition":true,"trackRotation":false,"trackScale":false}),
+        )
         .unwrap()["tracker"]
         .clone();
     let project: Value = kdm_model::file::project_json(&d.save(None).unwrap()).unwrap();

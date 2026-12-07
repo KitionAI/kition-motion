@@ -138,9 +138,12 @@ impl Default for TrackerOptions {
 #[serde(default, rename_all = "camelCase")]
 pub struct TrackerSettings {
     pub kind: TrackKind,
-    pub position: bool,
-    pub rotation: bool,
-    pub scale: bool,
+    /// Track Position.
+    pub track_position: bool,
+    /// Track Rotation.
+    pub track_rotation: bool,
+    /// Track Scale.
+    pub track_scale: bool,
     /// Motion Target (None: no target; Stabilize always applies to the tracked layer).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target_layer: Option<LayerId>,
@@ -149,10 +152,10 @@ pub struct TrackerSettings {
 
 impl TrackerSettings {
     pub fn new(kind: TrackKind) -> TrackerSettings {
-        TrackerSettings { kind, position: true, ..Default::default() }
+        TrackerSettings { kind, track_position: true, ..Default::default() }
     }
     pub fn point_count(&self) -> usize {
-        self.kind.point_count(self.rotation || self.scale)
+        self.kind.point_count(self.track_rotation || self.track_scale)
     }
 }
 
@@ -284,6 +287,6 @@ mod tests {
         assert_eq!(back.tracker_settings().unwrap().kind, TrackKind::Perspective);
         assert_eq!(TrackKind::from_name("Parallel Corner Pin"), Some(TrackKind::Affine));
         assert_eq!(TrackKind::from_name("perspective"), Some(TrackKind::Perspective));
-        assert_eq!(TrackerSettings { rotation: true, ..TrackerSettings::new(TrackKind::Transform) }.point_count(), 2);
+        assert_eq!(TrackerSettings { track_rotation: true, ..TrackerSettings::new(TrackKind::Transform) }.point_count(), 2);
     }
 }

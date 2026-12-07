@@ -183,9 +183,10 @@ pipeline are written from the Rust values, so their output does not follow from 
 - **Form.** Member names are lower camelCase (`frameRate`, `motionBlur`, `startTime`,
   `strokeWidth`, `outputModules`); words are lower camelCase (`"best"`, `"alphaInverted"`,
   `"seaFoam"`, `"darkGreen"`, a key's colour `label` as a layer's; the irregular ones are
-  `"bpc8"`, `"bpc16"`, `"bpc32"`, `"h264"`, `"proRes"`, `"pngSequence"`, `"webm"`, `"hevc"`,
+  `"h264"`, `"proRes"`, `"pngSequence"`, `"webm"`, `"hevc"`,
   `"av1"`, `"p4444Xq"`, `"classic3d"`, `"advanced3d"`, `"feet35"`, `"displayP3"`, `"rec2100Pq"`,
-  `"acesCg"`). A value of several
+  `"acesCg"`); a bit depth is the integer 8, 16 or 32 (`bitDepth`, a render's `colorDepth`). A
+  value of several
   shapes names its shape by `kind`: a property value (`{"kind":"scalar","value":30}`,
   `{"kind":"vec3","value":[160,90,0]}`, `{"kind":"color","value":[1,0,0,1]}`,
   `{"kind":"path","value":{…}}`, `{"kind":"text","value":{…}}`, `{"kind":"gradient","value":{…}}`,

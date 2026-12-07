@@ -632,7 +632,6 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "effects": "current",
                 "solo": "current",
                 "guideLayers": "allOff",
-                "colorDepth": "current",
                 "skipExisting": false,
                 "proxyUse": "useNone",
                 "storageOverflow": true

@@ -9494,7 +9494,7 @@
   "path": "supplied scalar/position/poi/name settings",
   "params": {
    "layer": "{K}",
-   "preset": "50mm"
+   "preset": "lens50mm"
   },
   "target": "fields",
   "comp": "fields",

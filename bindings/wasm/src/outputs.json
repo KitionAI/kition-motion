@@ -1703,7 +1703,7 @@
       "type": "integer"
      },
      "bitDepth": {
-      "type": "string"
+      "type": "integer"
      },
      "comment": {
       "type": "string"
@@ -2503,9 +2503,6 @@
       "type": "boolean"
      },
      "lightTheme": {
-      "type": "string"
-     },
-     "theme": {
       "type": "string"
      },
      "uiScale": {
@@ -3449,7 +3446,7 @@
     "type": "integer"
    },
    "bitDepth": {
-    "type": "string"
+    "type": "integer"
    },
    "dirty": {
     "type": "boolean"
@@ -3823,7 +3820,7 @@
        "additionalProperties": true,
        "properties": {
         "colorDepth": {
-         "type": "string"
+         "type": "integer"
         },
         "effects": {
          "type": "string"

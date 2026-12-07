@@ -370,7 +370,7 @@ pub fn project_metadata(p: &Project, path: Option<&str>) -> Value {
     json!({
         "path": path,
         "comment": st.comment,
-        "bitDepth": st.bit_depth.label(),
+        "bitDepth": st.bit_depth.bits(),
         "workingSpace": st.working_space.map(|c| format!("{c:?}")),
         "linearize": st.linearize,
         "timeDisplay": format!("{:?}", st.time_display),
