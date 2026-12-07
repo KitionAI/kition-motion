@@ -313,15 +313,26 @@ fn display_cm(s: &mut Session, p: &Value) -> Result<Value> {
     )
 }
 
-/// View ▸ Simulate Output ▸ (profile). `custom` uses (and with `space` sets) the Custom profile.
+/// A profile parameter: a profile's word, or null for No Output Simulation.
+fn sim_profile(v: &Value, cmd: &str, key: &str) -> Result<SimProfile> {
+    match v {
+        Value::Null => Ok(SimProfile::None),
+        Value::String(word) => {
+            SimProfile::parse(word).ok_or_else(|| bad(cmd, format!("`{key}` is one of {}, or null for none; got `{word}`", SimProfile::words())))
+        }
+        other => Err(bad(cmd, format!("`{key}` is one of {}, or null for none; got {other}", SimProfile::words()))),
+    }
+}
+
+/// View ▸ Simulate Output ▸ (profile): a profile's word, or null (or left out) for No Output
+/// Simulation. `custom` uses (and with `space` sets) the Custom profile.
 fn simulate_output(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "view.simulateOutput";
-    let name = str_p(p, "profile").unwrap_or("none");
-    let ids = SimProfile::ALL.iter().map(|p| p.id()).collect::<Vec<_>>().join("|");
-    let sim = if name.eq_ignore_ascii_case("custom") {
+    let given = p.get("profile").cloned().unwrap_or(Value::Null);
+    let sim = if given == "custom" {
         let mut c = s.state.viewer.custom_simulation;
-        if let Some(sp) = str_p(p, "space") {
-            c.profile = SimProfile::parse(sp).ok_or_else(|| bad(cmd, format!("space: {ids}")))?;
+        if let Some(sp) = p.get("space") {
+            c.profile = sim_profile(sp, cmd, "space")?;
         }
         if let Some(v) = b_p(p, "preserveRgb") {
             c.preserve_rgb = v;
@@ -329,12 +340,17 @@ fn simulate_output(s: &mut Session, p: &Value) -> Result<Value> {
         s.state.viewer.custom_simulation = c;
         c
     } else {
-        let profile = SimProfile::parse(name).ok_or_else(|| bad(cmd, format!("profile: {ids}|custom")))?;
+        let profile = match &given {
+            Value::String(word) if SimProfile::parse(word).is_none() => {
+                return Err(bad(cmd, format!("`profile` is one of {}, custom, or null for none; got `{word}`", SimProfile::words())));
+            }
+            v => sim_profile(v, cmd, "profile")?,
+        };
         Simulation { profile, preserve_rgb: b_p(p, "preserveRgb").unwrap_or(false) }
     };
     s.state.viewer.simulation = sim;
     s.events.push(crate::Event::ProjectChanged { revision: s.revision });
-    Ok(json!({"profile": sim.profile.id(), "label": sim.profile.label(), "preserveRgb": sim.preserve_rgb}))
+    Ok(json!({"profile": sim.profile.value(), "label": sim.profile.label(), "preserveRgb": sim.preserve_rgb}))
 }
 
 fn custom_rgb_json(c: &CustomRgb) -> Value {
@@ -355,7 +371,7 @@ fn custom_rgb(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "view.customRgb";
     let mut c = if b_p(p, "reset") == Some(true) { CustomRgb::default() } else { s.prefs.custom_rgb.clone() };
     if let Some(from) = str_p(p, "from") {
-        let prof = SimProfile::parse(from).ok_or_else(|| bad(cmd, format!("from: unknown profile `{from}`")))?;
+        let prof = SimProfile::parse(from).ok_or_else(|| bad(cmd, format!("`from` is one of {}; got `{from}`", SimProfile::words())))?;
         if let Some((prims, curve)) = prof.space() {
             [c.red, c.green, c.blue] = prims;
             c.white = [0.3127, 0.3290];
@@ -458,7 +474,7 @@ fn display_color_state(s: &mut Session, _: &Value) -> Result<Value> {
     let v = &s.state.viewer;
     Ok(json!({
         "displayColorManagement": v.display_color_management,
-        "simulation": {"profile": v.simulation.profile.id(), "preserveRgb": v.simulation.preserve_rgb},
+        "simulation": {"profile": v.simulation.profile.value(), "preserveRgb": v.simulation.preserve_rgb},
         "customRgb": custom_rgb_json(&s.prefs.custom_rgb),
         "display": s.prefs.previews.display_profile,
         "workingSpace": s.project.settings.working_space.map(|w| w.id()),
@@ -485,7 +501,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Simulate Output",
             [],
             None,
-            "{profile: none|rec709|ntsc|pal|mac18|srgb|rec2020|p3|linear|myCustom|custom, preserveRgb?, space? (custom)}",
+            "{profile?: rec709|ntsc|pal|mac18|srgb|rec2020|displayP3|linear|myCustom|custom|null (left out or null: no simulation), preserveRgb?, space?: rec709|ntsc|pal|mac18|srgb|rec2020|displayP3|linear|myCustom|null (the Custom profile, with custom)}",
             always,
             simulate_output
         ),

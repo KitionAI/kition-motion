@@ -531,7 +531,7 @@ try {
   step('a VP8 movie is refused, saying so in Chinese', (await kit.locator('.kui-toast').allTextContents()).some((text) => text.includes('未导入 clip.webm') && text.includes('VP8')) && (await items()).length === count, (await kit.locator('.kui-toast').allTextContents()).join(' | '))
   // A sound placed at the start plays with the preview: the engine mixes it and the page schedules it.
   await putFile('tone.wav', toneWav(2))
-  const tone = (await query('file.import', { path: ['tone.wav'] })).ids?.[0]
+  const tone = (await query('file.import', { paths: ['tone.wav'] })).ids?.[0]
   await page.evaluate(async (item) => window.devHost.connection().ai.run([{ command: 'layer.addItem', params: { source: item, time: 0 } }], false), tone)
   await kit.getByTestId('motion-workspace').evaluate((element) => element.removeAttribute('data-audio'))
   await kit.getByTestId('motion-play').click()

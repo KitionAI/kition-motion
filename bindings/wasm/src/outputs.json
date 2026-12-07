@@ -2547,8 +2547,9 @@
      "folder": {
       "type": "string"
      },
-     "intervalMinutes": {
-      "type": "integer"
+     "interval": {
+      "type": "integer",
+      "description": "minutes"
      },
      "location": {
       "type": "string"
@@ -2637,8 +2638,9 @@
      "diskCacheFolder": {
       "type": "string"
      },
-     "diskCacheMaxGb": {
-      "type": "integer"
+     "diskCacheMaxSize": {
+      "type": "integer",
+      "description": "gigabytes"
      },
      "mediaCacheFolder": {
       "type": "string"
@@ -2655,8 +2657,9 @@
      "defaultOutputFolder": {
       "type": "string"
      },
-     "segmentMovieMb": {
-      "type": "integer"
+     "segmentMovieSize": {
+      "type": "integer",
+      "description": "megabytes"
      },
      "segmentMovies": {
       "type": "boolean"
@@ -2814,8 +2817,9 @@
      "reportMissingFrames": {
       "type": "boolean"
      },
-     "sequenceFps": {
-      "type": "number"
+     "sequenceFrameRate": {
+      "type": "number",
+      "description": "frames per second"
      },
      "stillFootage": {
       "type": "string"
@@ -2868,17 +2872,21 @@
    "memory": {
     "additionalProperties": true,
     "properties": {
-     "layerCacheMb": {
-      "type": "integer"
+     "layerCacheSize": {
+      "type": "integer",
+      "description": "megabytes"
      },
-     "mediaCacheMb": {
-      "type": "integer"
+     "mediaCacheSize": {
+      "type": "integer",
+      "description": "megabytes"
      },
-     "previewCacheMb": {
-      "type": "integer"
+     "previewCacheSize": {
+      "type": "integer",
+      "description": "megabytes"
      },
-     "ramReservedGb": {
-      "type": "integer"
+     "ramReserved": {
+      "type": "integer",
+      "description": "gigabytes"
      },
      "reduceCacheWhenLow": {
       "type": "boolean"

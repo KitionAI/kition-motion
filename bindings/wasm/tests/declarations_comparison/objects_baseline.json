@@ -323,7 +323,10 @@
   "file_more/1": [
    "comp:whole-for-fields"
   ],
-  "file_more/10": [
+  "file_more/9": [
+   "comp:unread"
+  ],
+  "file_more/12": [
    "comp:unread"
   ],
   "file_more/13": [
@@ -332,25 +335,19 @@
   "file_more/14": [
    "comp:unread"
   ],
-  "file_more/15": [
+  "file_more/19": [
    "comp:unread"
   ],
-  "file_more/20": [
+  "file_more/24": [
    "comp:unread"
   ],
-  "file_more/25": [
-   "comp:unread"
-  ],
-  "file_more/4": [
+  "file_more/6": [
    "comp:unread"
   ],
   "file_more/7": [
    "comp:unread"
   ],
   "file_more/8": [
-   "comp:unread"
-  ],
-  "file_more/9": [
    "comp:unread"
   ],
   "focus/0": [
@@ -1297,10 +1294,10 @@
   "template_props_sync/0",
   "template_props_sync/1",
   "template_props_sync/2",
+  "file_more/15",
   "file_more/16",
-  "file_more/17",
-  "file_more/19",
-  "file_more/26",
+  "file_more/18",
+  "file_more/25",
   "key_transform/1",
   "layer/6",
   "layer_menu/27",

@@ -120,12 +120,21 @@ fn display_color_management_and_simulation() {
     assert_eq!(r["profile"], "displayP3");
     assert_eq!(s.state.viewer.custom_simulation, Simulation { profile: SimProfile::P3, preserve_rgb: false });
     assert_eq!(crate::menus::checked(&s, "view.simulateOutput", &json!({"profile": "custom"})), Some(true));
-    s.execute("view.simulateOutput", json!({"profile": "none"})).unwrap();
+    let r = s.execute("view.simulateOutput", json!({"profile": null})).unwrap();
+    assert_eq!(r["profile"], json!(null), "no simulation reads as null");
     assert!(DisplayColor::of(&s).is_none());
+    assert_eq!(s.execute("view.displayColor", json!({})).unwrap()["simulation"]["profile"], json!(null));
     assert!(s.execute("view.simulateOutput", json!({"profile": "cmyk"})).is_err());
-    // Every menu profile parses.
+    // Only the words reads give: not "none", "off" or a label; the error lists the words.
+    for given in ["none", "off", "Display P3", "HDTV (Rec. 709)"] {
+        let e = s.execute("view.simulateOutput", json!({"profile": given})).unwrap_err().to_string();
+        assert!(e.contains("rec709") && e.contains("displayP3") && e.contains("null"), "{given}: {e}");
+    }
+    // Every menu profile parses from its word; No Output Simulation has none.
     for p in SimProfile::ALL {
-        assert_eq!(SimProfile::parse(p.id()), Some(p));
+        let want = if p == SimProfile::None { None } else { Some(p) };
+        assert_eq!(SimProfile::parse(p.id()), want);
+        assert_eq!(p.value() == json!(null), p == SimProfile::None);
     }
 }
 
@@ -280,7 +289,7 @@ fn my_custom_rgb_simulation() {
     assert!(s.execute("view.customRgb", json!({"icc": "/no/such/profile.icc"})).is_err());
     assert_eq!(s.prefs.custom_rgb, before);
     // Define without simulating it.
-    s.execute("view.simulateOutput", json!({"profile": "none"})).unwrap();
+    s.execute("view.simulateOutput", json!({"profile": null})).unwrap();
     s.execute("view.customRgb", json!({"reset": true, "apply": false})).unwrap();
     assert_eq!(s.state.viewer.simulation.profile, SimProfile::None);
     assert_eq!(s.prefs.custom_rgb, crate::viewer::CustomRgb::default());

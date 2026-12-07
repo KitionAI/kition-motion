@@ -266,7 +266,7 @@ pub fn source_of(services: &dyn Services, path: &str, opts: SequenceOptions) -> 
 impl crate::Session {
     /// Image sequences' frame rate on import: Settings ▸ Import ▸ Sequence Footage.
     pub fn sequence_rate(&self) -> FrameRate {
-        FrameRate::from_f64(self.prefs.import.sequence_fps)
+        FrameRate::from_f64(self.prefs.import.sequence_frame_rate)
     }
 
     /// Probe `path` as footage the way it imports by default ([`probe_path`]).

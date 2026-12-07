@@ -8,7 +8,7 @@ below, which Kition's agent reaches through `bindings/headless`.
 ## Settings
 
 The model is `kition_motion_engine::prefs::Prefs`: serde, versioned (`version`), addressed by dotted
-keys (`general.undoLevels`, `autoSave.intervalMinutes`, `labels.3.name`) and grouped into pages
+keys (`general.undoLevels`, `autoSave.interval`, `labels.3.name`) and grouped into pages
 (General, Startup & Repair, Project, Composition, Previews, Appearance, Grids & Guides, Labels,
 Type, Import, Export, Audio, Disk, Memory & CPU, Video, 3D, Scripting & Expressions, Rotoscope Brush,
 Face Tracking). A page is named by its id, the word `prefs.pages` lists (`general`, `project`,
@@ -43,9 +43,9 @@ Commands:
 - `previews.fastPreviews`: Fast Previews (Draft 3D, Faster Effects)
 - `import.stillFootage`: Still Footage
 - `import.stillSeconds`: Still Duration
-- `import.sequenceFps`: Sequence Footage
-- `memory.layerCacheMb`: Layer Cache (in the browser at most 512 MB)
-- `memory.mediaCacheMb`: Footage Frame Cache (in the browser at most 256 MB)
+- `import.sequenceFrameRate`: Sequence Footage
+- `memory.layerCacheSize`: Layer Cache (in the browser at most 512 MB)
+- `memory.mediaCacheSize`: Footage Frame Cache (in the browser at most 256 MB)
 - `threeD.defaultRenderer`: Default 3D Renderer
 - `labels.N.name` / `labels.N.color`: the 16 label names and colours, used by the Label menu (a
   colour setting, here and in `grids.gridColor` and `grids.guideColor`, is an opaque `kdm.Color`,
@@ -79,19 +79,19 @@ Commands:
 - `export.defaultOutputFolder`: where relative Render Queue outputs go. The kit sets it to `/`, a
   virtual root: renders land in memory and the host saves them
 - `export.segmentSequences`, `export.segmentSequenceFiles`: sequences split into numbered
-  folders of N files; `export.segmentMovies`, `export.segmentMovieMb`: movies split into
+  folders of N files; `export.segmentMovies`, `export.segmentMovieSize`: movies split into
   numbered files of about N MB (cut at the frame count the output's data rate gives)
 - `export.appendBitsToName`: `Comp 1.png` → `Comp 1_16bpc.png`
-- `disk.diskCacheEnabled`, `disk.diskCacheMaxGb`, `disk.diskCacheFolder`: the persistent disk
+- `disk.diskCacheEnabled`, `disk.diskCacheMaxSize`, `disk.diskCacheFolder`: the persistent disk
   cache of processed layers and frames. The kit never opens one: the host owns every file
   (`Session::host_files_only`)
 - `disk.mediaCacheFolder`: audio waveform summaries kept between sessions (`Peaks/`); not used in
   the kit, for the same reason
 - `disk.conformedMediaFolder`: decoded (conformed) footage audio, written once per file and
   sample rate and read back instead of decoding again; not used in the kit, for the same reason
-- `memory.ramReservedGb`: the cache budgets together leave this much physical memory free
+- `memory.ramReserved`: the cache budgets together leave this much physical memory free
 - `memory.reduceCacheWhenLow`: cache budgets halve while the system is low on memory. This and
-  `memory.ramReservedGb` need a reading of the system's memory, which the engine takes only when
+  `memory.ramReserved` need a reading of the system's memory, which the engine takes only when
   the frontend calls `Session::memory_tick`; the kit does not, so neither applies there
 - `threeD.extendedViewer`: 3D layers reaching beyond the comp frame are outlined on the
   pasteboard
@@ -123,7 +123,7 @@ no settings.
   `composition.motionPathSeconds`, `composition.motionPathKeyframes`
 - Previews: `previews.adaptiveResolutionLimit`, `previews.cacheFramesWhenIdle`,
   `previews.showInternalWireframes`, `previews.zoomQuality`; Memory & CPU:
-  `memory.previewCacheMb`
+  `memory.previewCacheSize`
 - Appearance: `appearance.appearanceMode`, `appearance.darkTheme`, `appearance.lightTheme`,
   `appearance.brightness`, `appearance.uiScale`,
   `appearance.useLabelColorForHandles`, `appearance.useLabelColorForTabs`,
@@ -177,7 +177,7 @@ from?, newName?}`, `shortcut.export {preset?, path?}`, `shortcut.import {path? |
 ## Auto-save and crash recovery
 
 The engine's auto-save (`kition_motion_engine::autosave`) writes a project with unsaved changes
-every *n* minutes (`autoSave.intervalMinutes`) to a `Kition Motion Auto-Save` folder next to it (or
+every *n* minutes (`autoSave.interval`) to a `Kition Motion Auto-Save` folder next to it (or
 `autoSave.folder`) as `<name> auto-save N.kmotion`, rotating through slots 1…`autoSave.maxVersions`
 and overwriting the oldest; writes are atomic (a temporary file, flushed, then renamed over the
 target). Its crash recovery keeps a `session.lock` sentinel in the settings store, naming the open

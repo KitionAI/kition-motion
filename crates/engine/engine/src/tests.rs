@@ -94,7 +94,7 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
         assert_eq!(l.in_point, kition_motion_time::Tick::from_seconds_f64(1.0));
     }
     // Without `addToComp` they only import.
-    s.execute("file.import", json!({"path": ["/drop/c.png"]})).unwrap();
+    s.execute("file.import", json!({"paths": ["/drop/c.png"]})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 3);
     assert!(s.execute("layer.addItem", json!({"source": "a.png", "position": [1.0]})).is_err(), "position needs x and y");
 }
@@ -130,7 +130,7 @@ fn background_imports_report_progress_and_select_what_arrived() {
     let mut s = Session { importer: Some(Arc::new(Gated { started: AtomicUsize::new(0), allow: allow.clone() })), ..Default::default() };
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
     let undo = s.history.undo.len();
-    let r = s.execute("file.import", json!({"path": ["/drop/a.png", "/drop/b.png", "/drop/a.png"], "background": true})).unwrap();
+    let r = s.execute("file.import", json!({"paths": ["/drop/a.png", "/drop/b.png", "/drop/a.png"], "background": true})).unwrap();
     let job = r["job"].as_str().unwrap().to_string();
     // The first file is through; the second is being read.
     let running = |s: &mut Session| s.execute("job.list", json!({})).unwrap()["running"].as_array().unwrap().clone();
@@ -153,13 +153,13 @@ fn background_imports_report_progress_and_select_what_arrived() {
     assert_eq!((rec.status.as_str(), rec.message.as_str()), ("done", "Imported 3 items"));
     assert!(s.drain_events().iter().any(|e| matches!(e, crate::Event::Toast { message, .. } if message == "Imported 3 items")));
     // Dropped on the viewer: they become layers too; a file that can't be read is reported.
-    s.execute("file.import", json!({"path": ["/drop/c.png", "/drop/d.xyz"], "background": true, "addToComp": true, "position": [10.0, 20.0]}))
+    s.execute("file.import", json!({"paths": ["/drop/c.png", "/drop/d.xyz"], "background": true, "addToComp": true, "position": [10.0, 20.0]}))
         .unwrap();
     s.execute("job.wait", json!({})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["c.png"]);
     assert_eq!(s.job_log.last().unwrap().message, "Imported 1 item. /drop/d.xyz: unsupported file");
     // Agents and scripts import at once by default.
-    let r = s.execute("file.import", json!({"path": ["/drop/e.png"]})).unwrap();
+    let r = s.execute("file.import", json!({"paths": ["/drop/e.png"]})).unwrap();
     assert_eq!(r["ids"].as_array().map(Vec::len), Some(1));
 }
 

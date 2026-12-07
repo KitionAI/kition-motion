@@ -628,22 +628,20 @@ impl SimProfile {
         }
     }
 
-    pub fn parse(s: &str) -> Option<SimProfile> {
-        let k: String = s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
-        SimProfile::ALL
-            .into_iter()
-            .find(|p| {
-                p.id().to_ascii_lowercase() == k
-                    || p.label().chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase() == k
-            })
-            .or(match k.as_str() {
-                "off" => Some(SimProfile::None),
-                "hdtv" | "bt709" => Some(SimProfile::Rec709),
-                "bt2020" | "uhdtv" => Some(SimProfile::Rec2020),
-                "displayp3" => Some(SimProfile::P3),
-                "lin" | "linearlight" => Some(SimProfile::Linear),
-                _ => None,
-            })
+    /// The profile whose word is `word`, exactly (the words reads give; No Output Simulation has
+    /// none: it is `null`).
+    pub fn parse(word: &str) -> Option<SimProfile> {
+        SimProfile::ALL.into_iter().filter(|p| *p != SimProfile::None).find(|p| p.id() == word)
+    }
+
+    /// How a read gives the profile: its word, or `null` for No Output Simulation.
+    pub fn value(self) -> serde_json::Value {
+        if self == SimProfile::None { serde_json::Value::Null } else { serde_json::Value::from(self.id()) }
+    }
+
+    /// The words [`SimProfile::parse`] takes, for an error.
+    pub fn words() -> String {
+        SimProfile::ALL.into_iter().filter(|p| *p != SimProfile::None).map(SimProfile::id).collect::<Vec<_>>().join(", ")
     }
 
     /// (primaries, curve); `None` for No Output Simulation and My Custom RGB (see [`CustomRgb`]).

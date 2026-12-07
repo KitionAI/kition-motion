@@ -114,7 +114,7 @@ impl Session {
         } else {
             Some(std::path::PathBuf::from(d.disk_cache_folder.trim()))
         };
-        let max = d.disk_cache_max_gb.max(1) as u64 * (1 << 30);
+        let max = d.disk_cache_max_size.max(1) as u64 * (1 << 30);
         // (no file system in the browser: the disk cache stays off there)
         let Some(folder) = folder.filter(|_| d.disk_cache_enabled && !self.host_files_only && !cfg!(target_arch = "wasm32")) else {
             self.disk_cache = None;
@@ -292,7 +292,7 @@ impl Session {
             self.autosave.last = Some(now);
             return None;
         }
-        let interval = a.interval_minutes.max(1) as f64 * 60.0;
+        let interval = a.interval.max(1) as f64 * 60.0;
         let last = *self.autosave.last.get_or_insert(now);
         if now - last < interval {
             return None;

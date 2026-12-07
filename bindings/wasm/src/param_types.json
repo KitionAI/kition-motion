@@ -6137,8 +6137,8 @@
   "description": {
    "type": "string"
   },
-  "embedLimitMB": {
-   "description": "default 256: footage beyond it stays linked, with a warning",
+  "embedLimit": {
+   "description": "megabytes, default 256: footage beyond it stays linked, with a warning",
    "type": "number"
   }
  },
@@ -7011,12 +7011,7 @@
    "type": "boolean"
   }
  },
- "view.simulateOutput": {
-  "space": {
-   "description": "custom",
-   "type": "string"
-  }
- },
+
  "view.snapToGrid": {
   "value": {
    "type": "string"

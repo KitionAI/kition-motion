@@ -441,13 +441,10 @@ pub fn description(id: &str) -> &'static str {
             "Finds what the project lacks: `what` footage (missing files, also selected in the project), effects (unknown effect ids per layer) or fonts. Returns the list; changes nothing."
         }
         "file.import" => {
-            "File ▸ Import; with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`]). Returns the new items' `ids`, the `comps` made, `errors` and `warnings`."
+            "File ▸ Import of `paths` (a list of files or folders; one file is a one-item list); with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`]). Returns the `ids` of every item it made (the compositions layered files became first), `errors` and `warnings`."
         }
         "file.importLottie" => {
             "Imports a Lottie animation from `path` (.json or .lottie) as a new composition of shape, text and image layers, and opens it; embedded images are written beside the file. Returns the comp and warnings."
-        }
-        "file.importMultiple" => {
-            "Imports several files at once (`paths`), exactly as file.import with that list: footage, image sequences or projects become project items."
         }
         "file.importPlaceholder" => {
             "Adds a placeholder footage item (`name`, `width`, `height`, `frameRate`, `duration`, ticks or {\"seconds\": x}) that stands in for media you will replace later. Returns {id}."
@@ -1461,7 +1458,7 @@ pub fn description(id: &str) -> &'static str {
             "Lists the project templates: id, name, description, category, built-in or user, size, frame rate, duration and controls; `thumbnails: true` adds a 256×144 thumbnail."
         }
         "template.saveAs" => {
-            "Saves the current project as a user project template `name` (with `description`, `category`); the active comp becomes its main comp. Footage is embedded up to `embedLimitMB` (256), larger files stay linked."
+            "Saves the current project as a user project template `name` (with `description`, `category`); the active comp becomes its main comp. Footage is embedded up to `embedLimit` (MB) (256), larger files stay linked."
         }
         "template.thumbnail" => "Returns a template's thumbnail (`id`): width, height and RGB pixels as hex.",
         "text.addSelector" => "Animation ▸ Add Text Selector ▸ Range / Wiggly / Expression (see `layer.addTextSelector`).",
@@ -1672,7 +1669,9 @@ pub fn description(id: &str) -> &'static str {
         "view.showSnapshot" => {
             "Sets (`value`) or toggles showing the last viewer snapshot instead of the live frame. Viewer state only. Returns the new value."
         }
-        "view.simulateOutput" => "View ▸ Simulate Output ▸ (profile). `custom` uses (and with `space` sets) the Custom profile.",
+        "view.simulateOutput" => {
+            "View ▸ Simulate Output ▸ (profile): a profile's word, or null for No Output Simulation (the words view.displayColor reads). `custom` uses (and with `space` sets) the Custom profile."
+        }
         "view.snapToGrid" => {
             "Frontend-only: toggles snapping layer drags to the viewer grid. Headless sessions accept it and do nothing; use view.snapping for the session's snapping flag."
         }

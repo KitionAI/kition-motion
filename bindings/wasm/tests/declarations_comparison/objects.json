@@ -14153,34 +14153,6 @@
  },
  {
   "id": "file_more/4",
-  "command": "file.importMultiple",
-  "path": "delegate file.import",
-  "params": {
-   "paths": [
-    "/tmp/kition-fixture/a.png",
-    "/tmp/kition-fixture/b.png"
-   ]
-  },
-  "target": "none",
-  "comp": "none",
-  "layers": false,
-  "items": false,
-  "project": false,
-  "queue": false,
-  "host": true,
-  "evidence": "reads 'file.import per-file defaults and import preference dependencies'; writes 'delegated new project items/comps/layers' (file_more.rs:940)",
-  "note": "needs host image files (not in the fixture). Import preferences are app prefs, not counted as project; project=true for next_id. Classes of file.import (other family) apply; uncertain whether file.import also places layers in the active comp (layers would then be true)",
-  "normalized": [
-   "project: next_id only -> false",
-   "review: no addToComp: no layer is placed"
-  ],
-  "resolution": "no addToComp: no layer is placed",
-  "corrections": [
-   "M2: file.importMultiple is file.import (commands/file_more.rs:940-941); as file/7 it reads no existing item (file.rs:336-456, project lib.rs:1249-1253)."
-  ]
- },
- {
-  "id": "file_more/5",
   "command": "file.importPlaceholder",
   "path": "new metadata-only placeholder",
   "params": {
@@ -14205,7 +14177,7 @@
   ]
  },
  {
-  "id": "file_more/6",
+  "id": "file_more/5",
   "command": "file.importSolid",
   "path": "new solid using active comp size defaults",
   "params": {
@@ -14226,7 +14198,7 @@
   ]
  },
  {
-  "id": "file_more/7",
+  "id": "file_more/6",
   "command": "comp.newFromSelection",
   "path": "one comp each or single comp, optional sequence/queue",
   "params": {
@@ -14253,7 +14225,7 @@
   "note": "target = the selected source item {solidItem} (selection stands for the item parameter); new comps and their layers are items; queue templates are project-level settings"
  },
  {
-  "id": "file_more/8",
+  "id": "file_more/7",
   "command": "file.removeUnusedFootage",
   "path": "remove footage/solid items not referenced by any comp layer",
   "params": {},
@@ -14268,7 +14240,7 @@
   "note": "on the fixture every solid is used, so nothing is removed, but the dependency is the same"
  },
  {
-  "id": "file_more/9",
+  "id": "file_more/8",
   "command": "file.consolidateFootage",
   "path": "merge byte-equal serialized footage definitions",
   "params": {},
@@ -14283,7 +14255,7 @@
   "note": "fixture has no footage; a setup of two identical placeholders would exercise the merge (placeholders have empty paths, which this path skips)"
  },
  {
-  "id": "file_more/10",
+  "id": "file_more/9",
   "command": "file.reduceProject",
   "path": "transitive source/folder closure of selected comps",
   "params": {},
@@ -14308,7 +14280,7 @@
   "note": "target = the selected comp {comp} (selection stands for it)"
  },
  {
-  "id": "file_more/11",
+  "id": "file_more/10",
   "command": "file.findMissing",
   "path": "footage/effects/fonts discovery",
   "params": {
@@ -14328,7 +14300,7 @@
   ]
  },
  {
-  "id": "file_more/12",
+  "id": "file_more/11",
   "command": "file.collectFiles",
   "path": "filesystem-only copy project and media",
   "params": {
@@ -14345,7 +14317,7 @@
   "note": "needs a filesystem host binding (rejected under the kit binding by need_file_system)"
  },
  {
-  "id": "file_more/13",
+  "id": "file_more/12",
   "command": "footage.check",
   "path": "missing flags/probe, background or inline",
   "params": {
@@ -14376,7 +14348,7 @@
   "note": "items omitted = all non-Data footage, so no target object; the setup placeholder is the only footage (no path, so only a missing flag can change)"
  },
  {
-  "id": "file_more/14",
+  "id": "file_more/13",
   "command": "footage.reloadChanged",
   "path": "stamp watched paths then reload",
   "params": {},
@@ -14391,7 +14363,7 @@
   "note": "auto_reload_footage is an app preference; fixture has no footage with a path, so nothing reloads"
  },
  {
-  "id": "file_more/15",
+  "id": "file_more/14",
   "command": "file.runScript",
   "path": "inline steps or JSON file",
   "params": {
@@ -14417,7 +14389,7 @@
   "note": "classes are those of the chosen steps; here prop.set on {A} (a layer named only inside a step, so counted as layers). A path-based script adds host=true"
  },
  {
-  "id": "file_more/16",
+  "id": "file_more/15",
   "command": "file.runScript",
   "path": "named installed script / JS file",
   "params": {
@@ -14435,7 +14407,7 @@
   "dynamic": true
  },
  {
-  "id": "file_more/17",
+  "id": "file_more/16",
   "command": "script.run",
   "path": "inline JavaScript",
   "params": {
@@ -14453,7 +14425,7 @@
   "dynamic": true
  },
  {
-  "id": "file_more/18",
+  "id": "file_more/17",
   "command": "file.interpretFootage",
   "path": "supplied interpretation fields and frame conform",
   "params": {
@@ -14485,7 +14457,7 @@
   "note": "target = the placeholder footage made by setup (selected via project_selection; its id is not in the fixture)"
  },
  {
-  "id": "file_more/19",
+  "id": "file_more/18",
   "command": "file.interpretFootage",
   "path": "alpha guess",
   "params": null,
@@ -14500,7 +14472,7 @@
   "note": "params null: needs a decodable footage file with partial alpha on the host; the fixture has none. With one: {items:[<id>], alpha:'guess'}"
  },
  {
-  "id": "file_more/20",
+  "id": "file_more/19",
   "command": "file.rememberInterpretation",
   "path": "copy first target footage into editor state",
   "params": {},
@@ -14529,7 +14501,7 @@
   "note": "target = the setup placeholder via project_selection"
  },
  {
-  "id": "file_more/21",
+  "id": "file_more/20",
   "command": "file.applyInterpretation",
   "path": "apply remembered clipboard",
   "params": {
@@ -14566,7 +14538,7 @@
   "note": "the solid target is non-footage and silently skipped; to see the write, apply to a footage item (the placeholder via selection) instead"
  },
  {
-  "id": "file_more/22",
+  "id": "file_more/21",
   "command": "file.replaceFootage",
   "path": "replace first target from lent file/sequence",
   "params": {
@@ -14585,7 +14557,7 @@
   "note": "needs an image file on the host; {A} is the source user rewritten (layers)"
  },
  {
-  "id": "file_more/23",
+  "id": "file_more/22",
   "command": "file.replaceWithPlaceholder",
   "path": "metadata fallback then replacement",
   "params": {
@@ -14602,7 +14574,7 @@
   "note": ""
  },
  {
-  "id": "file_more/24",
+  "id": "file_more/23",
   "command": "file.replaceWithSolid",
   "path": "width absent overwrites both parsed dimensions from old item",
   "params": {
@@ -14623,7 +14595,7 @@
   ]
  },
  {
-  "id": "file_more/25",
+  "id": "file_more/24",
   "command": "file.reloadFootage",
   "path": "undoable reload selected sources",
   "params": {},
@@ -14652,7 +14624,7 @@
   "note": "target = setup placeholder via project_selection; it has no path, so the probe fails and missing=true"
  },
  {
-  "id": "file_more/26",
+  "id": "file_more/25",
   "command": "file.revealInFinder",
   "path": "open source containing folder",
   "params": null,

@@ -2651,7 +2651,7 @@ mod tests {
         .unwrap();
         kition_kit::host::set_root(Some(dir.clone()));
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
-        doc.execute("file.import", json!({ "path": ["art/logo.svg"], "addToComp": true })).unwrap();
+        doc.execute("file.import", json!({ "paths": ["art/logo.svg"], "addToComp": true })).unwrap();
         let green = doc.render(0.0, 0.0, 1.0, 64, 36).unwrap();
         assert_eq!(&green[(18 * 64 + 32) * 4..(18 * 64 + 32) * 4 + 4], &[0, 255, 0, 255]);
         // Reopened from its saved bytes, the project lends the same file again.

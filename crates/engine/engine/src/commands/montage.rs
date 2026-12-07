@@ -1054,7 +1054,7 @@ fn footage_item(s: &mut Session, params: &Value, cmd: &str, import: bool) -> Res
                 let f = s.probe_footage(path).map_err(|e| bad(cmd, e))?;
                 return if movie(&f) { Ok((None, f)) } else { Err(bad(cmd, format!("{path} has no picture to cut"))) };
             }
-            let r = super::file::import(s, &json!({ "path": [path] }))?;
+            let r = super::file::import(s, &json!({ "paths": [path] }))?;
             if let Some(e) = r["errors"].as_array().and_then(|e| e.first()).and_then(Value::as_str) {
                 return Err(bad(cmd, format!("Could not import the footage: {e}")));
             }

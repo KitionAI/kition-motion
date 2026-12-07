@@ -89,7 +89,7 @@ fn session() -> Session {
 }
 
 fn import(s: &mut Session, path: &str) -> ItemId {
-    ItemId(s.execute("file.import", json!({"path": [path]})).unwrap()["ids"][0].as_u64().unwrap())
+    ItemId(s.execute("file.import", json!({"paths": [path]})).unwrap()["ids"][0].as_u64().unwrap())
 }
 
 fn px(s: &Session, comp: ItemId, t: f64, opts: RenderOpts, x: i64, y: i64) -> [f32; 4] {

@@ -129,7 +129,6 @@
   "file.exportTimeline": ["part"],
   "file.import": ["part", "selection", "time"],
   "file.importLottie": ["part"],
-  "file.importMultiple": ["part", "selection", "time"],
   "file.importRecent": ["part", "time"],
   "file.importSolid": ["part"],
   "file.interpretFootage": ["part", "selection"],

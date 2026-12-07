@@ -82,7 +82,7 @@ pub(super) const ROWS: &[Row] = &[
         ],
         reads: &[
             "host source bytes and directory entries",
-            "import prefs sequence_fps/alpha/drag_import_as/still duration",
+            "import prefs sequence_frame_rate/alpha/drag_import_as/still duration",
             "project.next_id for created items",
             "active_comp before import for addToComp target",
         ],

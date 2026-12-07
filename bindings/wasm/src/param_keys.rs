@@ -104,7 +104,6 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("templateProps.set", &[("merge", Kind::String), ("comp", Kind::Integer)]),
     ("file.addProxy", &[("quality", Kind::String), ("layers", Kind::Array), ("layer", Kind::Integer), ("tracker", Kind::IndexOrName)]),
     ("file.findMissing", &[("rescan", Kind::Boolean), ("query", Kind::String)]),
-    ("file.importMultiple", &[("comp", Kind::Integer)]),
     ("file.interpretProxy", &[("guessAlpha", Kind::Boolean)]),
     ("file.runScript", &[("name", Kind::String), ("steps", Kind::Integer), ("comp", Kind::Integer)]),
     ("file.watchFolder", &[("path", Kind::String)]),

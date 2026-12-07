@@ -1,5 +1,5 @@
 //! Settings (the Preferences dialog): a versioned serde model, addressed by dotted keys
-//! (`general.undoLevels`, `autoSave.intervalMinutes`, `labels.3.name`), plus the page schema the
+//! (`general.undoLevels`, `autoSave.interval`, `labels.3.name`), plus the page schema the
 //! Settings dialog and agents (`prefs.pages`) are built from.
 //!
 //! Settings are stored as JSON (`prefs.json`) through the session's [`crate::config::ConfigStore`].
@@ -55,17 +55,24 @@ pub const LIGHT_THEMES: &[(&str, &str)] = &[("Light", "light")];
 /// colour spaces' words.
 pub const DISPLAY_PROFILES: &[(&str, &str)] = &[("sRGB", "srgb"), ("Display P3", "displayP3")];
 
-/// The settings whose value must be one of their choices.
+/// Settings ▸ Import ▸ Default Drag Import As: (label, `import.dragImportAs` value), the words
+/// `file.import` takes as `importAs`.
+pub const DRAG_IMPORT_AS: &[(&str, &str)] =
+    &[("Footage", "footage"), ("Composition", "composition"), ("Composition - Retain Layer Sizes", "compositionLayerSizes")];
+
+/// Settings ▸ Video ▸ Video Device: (label, `video.device` value).
+pub const VIDEO_DEVICES: &[(&str, &str)] = &[("Floating Window", "floatingWindow"), ("Full Screen", "fullScreen")];
+
+/// The choices of a setting whose value is one of its words (every Choice row of a text setting;
+/// UI Scale's choices are numbers and take the number itself).
 fn choices(key: &str) -> Option<&'static [(&'static str, &'static str)]> {
-    match key {
-        "general.language" => Some(LANGUAGES),
-        "startup.windowGraphics" => Some(WINDOW_GRAPHICS),
-        "appearance.appearanceMode" => Some(APPEARANCE_MODES),
-        "appearance.darkTheme" => Some(DARK_THEMES),
-        "appearance.lightTheme" => Some(LIGHT_THEMES),
-        "previews.displayProfile" => Some(DISPLAY_PROFILES),
-        _ => None,
+    if !Prefs::default().get(key).is_some_and(|v| v.is_string()) {
+        return None;
     }
+    pages().into_iter().flat_map(|p| p.items).find_map(|item| match item {
+        Item::Setting { key: k, kind: Kind::Choice(c), .. } if k == key => Some(c),
+        _ => None,
+    })
 }
 
 fn is_choice(choices: &[(&str, &str)], v: &str) -> bool {
@@ -136,7 +143,8 @@ page!(ProjectPrefs {
 
 page!(AutoSave {
     enabled: bool = true,
-    interval_minutes: u32 = 20,
+    /// Save Every, in minutes.
+    interval: u32 = 20,
     max_versions: u32 = 5,
     /// `nextToProject` (an "Kition Motion Auto-Save" folder beside the project) or `custom`.
     location: String = "nextToProject".into(),
@@ -217,7 +225,8 @@ page!(Import {
     still_footage: String = "compLength".into(),
     /// A still's duration when `still_footage` is `duration` (ticks).
     still_duration: Tick = Tick(5 * kition_motion_time::TICKS_PER_SECOND),
-    sequence_fps: f64 = 30.0,
+    /// Image sequences' frames per second.
+    sequence_frame_rate: f64 = 30.0,
     report_missing_frames: bool = true,
     /// Automatically Reload Footage whose file another app changed (size or modification time),
     /// checked every two seconds and when the window comes back to the front: `off`,
@@ -234,7 +243,8 @@ page!(Export {
     segment_sequences: bool = false,
     segment_sequence_files: u32 = 700,
     segment_movies: bool = false,
-    segment_movie_mb: u32 = 1024,
+    /// A movie segment's size, in megabytes.
+    segment_movie_size: u32 = 1024,
     append_bits_to_name: bool = false,
 });
 
@@ -249,26 +259,29 @@ page!(Audio {
 
 page!(Disk {
     disk_cache_enabled: bool = true,
-    disk_cache_max_gb: u32 = 100,
+    /// The disk cache's largest size, in gigabytes.
+    disk_cache_max_size: u32 = 100,
     disk_cache_folder: String = String::new(),
     media_cache_folder: String = String::new(),
     conformed_media_folder: String = String::new(),
 });
 
 page!(Memory {
-    ram_reserved_gb: u32 = 6,
+    /// Memory left to other applications, in gigabytes.
+    ram_reserved: u32 = 6,
     /// Processed-layer cache budget (MB).
-    layer_cache_mb: u32 = 1024,
+    layer_cache_size: u32 = 1024,
     /// Decoded footage frame cache budget (MB).
-    media_cache_mb: u32 = 1024,
+    media_cache_size: u32 = 1024,
     /// RAM preview (viewer frame) cache budget (MB).
-    preview_cache_mb: u32 = 3072,
+    preview_cache_size: u32 = 3072,
     reduce_cache_when_low: bool = true,
 });
 
 page!(Video {
     enable_output: bool = false,
-    device: String = String::new(),
+    /// Where the video output goes: `floatingWindow` or `fullScreen` (`VIDEO_DEVICES`).
+    device: String = "floatingWindow".into(),
     output_during_playback: bool = true,
     mirror_on_monitor: bool = true,
     disable_when_background: bool = false,
@@ -510,8 +523,14 @@ impl Prefs {
         g.path_point_size = g.path_point_size.clamp(3, 20);
         g.recent_items = g.recent_items.clamp(1, 30);
         let a = &mut self.auto_save;
-        a.interval_minutes = a.interval_minutes.clamp(1, 240);
+        a.interval = a.interval.clamp(1, 240);
         a.max_versions = a.max_versions.clamp(1, 99);
+        if !is_choice(VIDEO_DEVICES, &self.video.device) {
+            self.video.device = Video::default().device;
+        }
+        if !is_choice(DRAG_IMPORT_AS, &self.import.drag_import_as) {
+            self.import.drag_import_as = Import::default().drag_import_as;
+        }
         if !is_choice(DISPLAY_PROFILES, &self.previews.display_profile) {
             self.previews.display_profile = Previews::default().display_profile;
         }
@@ -533,9 +552,9 @@ impl Prefs {
             self.labels.push(d.clone());
         }
         let m = &mut self.memory;
-        m.layer_cache_mb = m.layer_cache_mb.clamp(64, 1 << 20);
-        m.media_cache_mb = m.media_cache_mb.clamp(64, 1 << 20);
-        m.preview_cache_mb = m.preview_cache_mb.clamp(64, 1 << 20);
+        m.layer_cache_size = m.layer_cache_size.clamp(64, 1 << 20);
+        m.media_cache_size = m.media_cache_size.clamp(64, 1 << 20);
+        m.preview_cache_size = m.preview_cache_size.clamp(64, 1 << 20);
         self.grids.grid_spacing = self.grids.grid_spacing.clamp(1.0, 10_000.0);
         let n = self.general.recent_items as usize;
         self.recent_projects.truncate(n);
@@ -557,7 +576,7 @@ impl Prefs {
             && !value.as_str().is_some_and(|v| is_choice(c, v))
         {
             let all: Vec<&str> = c.iter().map(|(_, v)| *v).collect();
-            return Err(format!("`{key}` expects one of {}", all.join(", ")));
+            return Err(format!("`{key}` is one of {}; got {value}", all.join(", ")));
         }
         if is_color_key(key) && !is_opaque_color(&value) {
             return Err(format!("`{key}` is an opaque kdm.Color, written {{\"rgb\": \"#RRGGBB\"}}; got {value}"));
@@ -626,13 +645,13 @@ impl Prefs {
 
     /// Layer / media / preview cache budgets in bytes.
     pub fn layer_cache_bytes(&self) -> usize {
-        (self.memory.layer_cache_mb as usize) << 20
+        (self.memory.layer_cache_size as usize) << 20
     }
     pub fn media_cache_bytes(&self) -> usize {
-        (self.memory.media_cache_mb as usize) << 20
+        (self.memory.media_cache_size as usize) << 20
     }
     pub fn preview_cache_bytes(&self) -> usize {
-        (self.memory.preview_cache_mb as usize) << 20
+        (self.memory.preview_cache_size as usize) << 20
     }
 
     /// The adaptive resolution limit as a render-scale floor (1/2 → 0.5).
@@ -664,7 +683,7 @@ impl Prefs {
         let mut capped = false;
         let mut reduced = false;
         if let Some(mem) = mem.filter(|m| m.total > 0) {
-            let reserved = (self.memory.ram_reserved_gb as u64) << 30;
+            let reserved = (self.memory.ram_reserved as u64) << 30;
             let cap = mem.total.saturating_sub(reserved).max(3 * floor);
             let sum = l + m + p;
             if sum > cap {
@@ -728,13 +747,9 @@ impl Prefs {
         })
     }
 
-    /// Import ▸ Default Drag Import As, as `file.import`'s `importAs`.
+    /// Import ▸ Default Drag Import As: `file.import`'s `importAs` word, stored as it is.
     pub fn drag_import_as(&self) -> &'static str {
-        match self.import.drag_import_as.as_str() {
-            "comp" => "composition",
-            "compLayerSizes" => "compositionLayerSizes",
-            _ => "footage",
-        }
+        DRAG_IMPORT_AS.iter().map(|(_, word)| *word).find(|word| *word == self.import.drag_import_as).unwrap_or("footage")
     }
 
     /// Export ▸ Append Bit Depth to File Name: `Comp 1.png` → `Comp 1_16bpc.png` (sequence frame
@@ -771,7 +786,7 @@ impl Prefs {
             if !e.segment_movies || bytes_per_frame <= 0.0 {
                 return None;
             }
-            (((e.segment_movie_mb.max(1) as f64) * 1_048_576.0 / bytes_per_frame).floor() as u64).max(1)
+            (((e.segment_movie_size.max(1) as f64) * 1_048_576.0 / bytes_per_frame).floor() as u64).max(1)
         };
         (per < frames).then_some(per)
     }
@@ -1003,7 +1018,7 @@ const B: Kind = Kind::Bool;
 const ON_OFF_RES: &[(&str, &str)] = &[("1/2", "1/2"), ("1/4", "1/4"), ("1/8", "1/8")];
 const STYLES: &[(&str, &str)] = &[("Lines", "lines"), ("Dashed Lines", "dashed"), ("Dots", "dots")];
 
-/// The Settings pages in the target app's 2026 order.
+/// The Settings pages, in order.
 pub fn pages() -> Vec<Page> {
     use Item::*;
     vec![
@@ -1054,7 +1069,7 @@ pub fn pages() -> Vec<Page> {
                 s("project.templatePath", "Template Project", Kind::Path, true),
                 Section("Auto-Save"),
                 s("autoSave.enabled", "Automatically Save Projects", B, true),
-                s("autoSave.intervalMinutes", "Save Every", Kind::Int(1, 240, "Minutes"), true),
+                s("autoSave.interval", "Save Every", Kind::Int(1, 240, "min"), true),
                 s("autoSave.maxVersions", "Maximum Project Versions", Kind::Int(1, 99, ""), true),
                 s(
                     "autoSave.location",
@@ -1159,7 +1174,7 @@ pub fn pages() -> Vec<Page> {
             items: vec![
                 s("import.stillFootage", "Still Footage", Kind::Choice(&[("Length of Composition", "compLength"), ("Duration", "duration")]), true),
                 s("import.stillDuration", "Still Duration", Kind::Int(kition_motion_time::TICKS_PER_SECOND / 25, Tick::MAX.0, "tick"), true),
-                s("import.sequenceFps", "Sequence Footage", Kind::Float(1.0, 999.0, "frames per second"), true),
+                s("import.sequenceFrameRate", "Sequence Footage", Kind::Float(1.0, 999.0, "fps"), true),
                 s("import.reportMissingFrames", "Report Missing Frames", B, true),
                 s(
                     "import.autoReloadFootage",
@@ -1179,12 +1194,7 @@ pub fn pages() -> Vec<Page> {
                     ]),
                     true,
                 ),
-                s(
-                    "import.dragImportAs",
-                    "Default Drag Import As",
-                    Kind::Choice(&[("Footage", "footage"), ("Composition", "comp"), ("Composition - Retain Layer Sizes", "compLayerSizes")]),
-                    true,
-                ),
+                s("import.dragImportAs", "Default Drag Import As", Kind::Choice(DRAG_IMPORT_AS), true),
             ],
         },
         Page {
@@ -1195,7 +1205,7 @@ pub fn pages() -> Vec<Page> {
                 s("export.segmentSequences", "Segment Sequences", B, true),
                 s("export.segmentSequenceFiles", "Files per Segment", Kind::Int(1, 100_000, "files"), true),
                 s("export.segmentMovies", "Segment Movie Files", B, true),
-                s("export.segmentMovieMb", "Segment Size", Kind::Int(1, 1_000_000, "MB"), true),
+                s("export.segmentMovieSize", "Segment Size", Kind::Int(1, 1_000_000, "MB"), true),
                 s("export.appendBitsToName", "Append Bit Depth to File Name", B, true),
             ],
         },
@@ -1217,7 +1227,7 @@ pub fn pages() -> Vec<Page> {
             items: vec![
                 Section("Disk Cache"),
                 s("disk.diskCacheEnabled", "Enable Disk Cache", B, true),
-                s("disk.diskCacheMaxGb", "Maximum Disk Cache Size", Kind::Int(1, 100_000, "GB"), true),
+                s("disk.diskCacheMaxSize", "Maximum Disk Cache Size", Kind::Int(1, 100_000, "GB"), true),
                 s("disk.diskCacheFolder", "Disk Cache Folder", Kind::Path, true),
                 Button { label: "Empty Disk Cache", command: "edit.purge", params: r#"{"what":"disk"}"# },
                 BrowserStorage,
@@ -1230,11 +1240,11 @@ pub fn pages() -> Vec<Page> {
             id: "memory",
             title: "Memory & CPU",
             items: vec![
-                s("memory.ramReservedGb", "RAM Reserved for Other Applications", Kind::Int(0, 1024, "GB"), true),
+                s("memory.ramReserved", "RAM Reserved for Other Applications", Kind::Int(0, 1024, "GB"), true),
                 Section("Cache Budgets"),
-                s("memory.layerCacheMb", "Layer Cache", Kind::Int(64, 1 << 20, "MB"), true),
-                s("memory.mediaCacheMb", "Footage Frame Cache", Kind::Int(64, 1 << 20, "MB"), true),
-                s("memory.previewCacheMb", "Preview (RAM) Cache", Kind::Int(64, 1 << 20, "MB"), true),
+                s("memory.layerCacheSize", "Layer Cache", Kind::Int(64, 1 << 20, "MB"), true),
+                s("memory.mediaCacheSize", "Footage Frame Cache", Kind::Int(64, 1 << 20, "MB"), true),
+                s("memory.previewCacheSize", "Preview (RAM) Cache", Kind::Int(64, 1 << 20, "MB"), true),
                 s("memory.reduceCacheWhenLow", "Reduce Cache Size When System Is Low on Memory", B, true),
             ],
         },
@@ -1243,7 +1253,7 @@ pub fn pages() -> Vec<Page> {
             title: "Video",
             items: vec![
                 s("video.enableOutput", "Enable Video Preview Output", B, true),
-                s("video.device", "Video Device", Kind::Choice(&[("Floating Window", ""), ("Full Screen", "fullscreen")]), true),
+                s("video.device", "Video Device", Kind::Choice(VIDEO_DEVICES), true),
                 s("video.outputDuringPlayback", "Video Output During Playback", B, true),
                 s("video.mirrorOnMonitor", "Mirror on Computer Monitor", B, true),
                 s("video.disableWhenBackground", "Disable Video Output When in Background", B, true),

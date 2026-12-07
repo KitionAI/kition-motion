@@ -6,10 +6,12 @@ through `bindings/headless`. Files come from the host, which lends them to the e
 
 ## Importing files
 
-- **File ▸ Import ▸ File…** (`file.import`) imports one or more files. PSD and PDF /
-  `.ai` files import as footage or as a composition (`importAs`).
+- **File ▸ Import ▸ File…** (`file.import`) imports one or more files: `paths` is always a list
+  (one file is a one-item list). PSD and PDF / `.ai` files import as footage or as a composition
+  (`importAs`: `footage`, `composition`, `compositionLayerSizes`). The answer's `ids` name every
+  item the import made, the compositions layered files became first.
 
-Agents: `file.import {"path": ["/shots/plate.mov", "/shots/logo.psd"]}`.
+Agents: `file.import {"paths": ["/shots/plate.mov", "/shots/logo.psd"]}`.
 
 ## Image sequences
 
@@ -24,7 +26,7 @@ plays like a movie. Its name shows the range, for example `shot_[0001-0250].png`
 |---|---|
 | **Sequence** (`sequence`) | `true`: numbered stills of one run import as one sequence; one file brings its whole run, several files of the run bring that range. `false`: the files import as stills, and a folder's files one by one. |
 | **Force alphabetical order** (`alphabetical`) | Imports every image of that type in the folder in name order, whatever the numbering, and plays the files one after another (gaps in the numbering don't count). Use it for files that aren't numbered consistently. |
-| **Frame rate** (`frameRate`, fps) | The sequence's frame rate. The default comes from the `import.sequenceFps` setting (30 fps). |
+| **Frame rate** (`frameRate`, fps) | The sequence's frame rate. The default comes from the `import.sequenceFrameRate` setting (30 fps). |
 
 Without `sequence`, a numbered file brings its whole run and a folder's numbered runs import as
 sequences, except dropped files (`"drag": true`), which import as stills, one item each.
@@ -37,7 +39,7 @@ WebP. Layered and vector documents (PSD, SVG, PDF) import one by one.
 Effects does, so every other frame stays at its number. Render or copy the missing files into the
 folder and choose File ▸ Reload Footage (`file.reloadFootage`) to fill the gaps.
 
-Agents: `file.import {"path": ["/shots/shot_0001.png"], "sequence": true, "frameRate": 24}`.
+Agents: `file.import {"paths": ["/shots/shot_0001.png"], "sequence": true, "frameRate": 24}`.
 
 ## Interpret Footage
 

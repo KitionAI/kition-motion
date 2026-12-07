@@ -31,7 +31,7 @@ fn export_and_reimport_timeline_commands() {
         assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("pre-render")), "{r}");
         let r = s.execute_checked("file.importTimeline", json!({"path": path})).unwrap();
         assert_eq!(r["format"], format);
-        let cid = ItemId(r["comps"][0].as_u64().unwrap());
+        let cid = ItemId(r["ids"][0].as_u64().unwrap());
         assert_eq!(s.active_comp_id(), Some(cid));
         let c = s.project.comp(cid).unwrap();
         assert_eq!((c.width, c.height), (320, 180));

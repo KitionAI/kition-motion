@@ -42,16 +42,6 @@ pub(super) const ROWS: &[Row] = &[
         source: "crates/engine/engine/src/commands/file_more.rs:79; crates/engine/engine/src/commands/file.rs:91",
     },
     Row {
-        command: "file.importMultiple",
-        path: "delegate file.import",
-        resolves: &["paths host lent file array"],
-        reads: &["file.import per-file defaults and import preference dependencies; see file family"],
-        checks: &["delegated import format/path eligibility"],
-        writes: &["delegated new project items/comps/layers"],
-        state: &["delegated import selection/default comp state"],
-        source: "crates/engine/engine/src/commands/file_more.rs:940; crates/engine/engine/src/commands/file.rs",
-    },
-    Row {
         command: "file.importPlaceholder",
         path: "new metadata-only placeholder",
         resolves: &[],

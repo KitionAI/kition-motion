@@ -93,14 +93,9 @@ fn browser_favorite(s: &mut Session, p: &Value, add: bool) -> Result<Value> {
 }
 
 fn browser_import(s: &mut Session, p: &Value) -> Result<Value> {
-    let paths = p.get("paths").or(p.get("path")).cloned().ok_or_else(|| bad("mediaBrowser.import", "missing `paths`"))?;
     // Files the browser still has to read (the web app's opened folders): imported when they
     // arrive.
-    let list: Vec<String> = match &paths {
-        Value::String(one) => vec![one.clone()],
-        Value::Array(a) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
-        _ => vec![],
-    };
+    let list = super::file::import_paths(p, "mediaBrowser.import")?;
     if !browser(s)?.fetch(&list, p) {
         return Ok(json!({"pending": true, "paths": list}));
     }
@@ -108,7 +103,7 @@ fn browser_import(s: &mut Session, p: &Value) -> Result<Value> {
     // A numbered still picked in the browser still brings its image sequence (`sequence: false`
     // for the picked stills alone); `file.import` alone imports stills.
     let sequence = p.get("sequence").and_then(Value::as_bool).unwrap_or(true);
-    let mut r = s.execute("file.import", json!({"path": paths, "sequence": sequence}))?;
+    let mut r = s.execute("file.import", json!({"paths": list, "sequence": sequence}))?;
     // Dragged into the Timeline or the Composition viewer: into the comp, where they were dropped.
     let errors = super::file::add_to_comp(s, &r, target, p);
     if !errors.is_empty()

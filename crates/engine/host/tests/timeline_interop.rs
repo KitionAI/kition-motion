@@ -121,7 +121,7 @@ fn imported_timelines_render_as_edited() {
         let mut s = kition_motion_host::session();
         let r = s.execute("file.importTimeline", json!({"path": path})).unwrap();
         assert!(r["missing"].as_array().unwrap().is_empty(), "{r}");
-        let cid = ItemId(r["comps"][0].as_u64().unwrap());
+        let cid = ItemId(r["ids"][0].as_u64().unwrap());
         let img = render(&s, cid, 1.0);
         // Corner: red (V1). Centre: blue at 50 % over red (FCP7 XML carries Motion/Opacity).
         assert!(close(px(&img, 1, 1), [1.0, 0.0, 0.0], 0.02), "{fmt:?} corner {:?}", px(&img, 1, 1));
@@ -142,7 +142,7 @@ fn export_prerenders_and_reimports_the_same_pixels() {
     let mut s = kition_motion_host::session();
     s.execute("comp.new", json!({"name": "Spot", "width": W, "height": H, "frameRate": 25, "duration": { "seconds": 2 }})).unwrap();
     let cid = s.active_comp_id().unwrap();
-    let item = s.execute("file.import", json!({"path": [red]})).unwrap()["ids"][0].as_u64().unwrap();
+    let item = s.execute("file.import", json!({"paths": [red]})).unwrap()["ids"][0].as_u64().unwrap();
     let lr = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": lr, "path": "transform/opacity", "value": 0.6})).unwrap();
     // A small solid: a rendered-only layer (an editing timeline's colour mattes fill the frame).
@@ -158,7 +158,7 @@ fn export_prerenders_and_reimports_the_same_pixels() {
 
     let r2 = s.execute("file.importTimeline", json!({"path": out})).unwrap();
     assert!(r2["missing"].as_array().unwrap().is_empty(), "{r2}");
-    let back = ItemId(r2["comps"][0].as_u64().unwrap());
+    let back = ItemId(r2["ids"][0].as_u64().unwrap());
     let c = s.project.comp(back).unwrap();
     assert_eq!(c.layers.len(), 2);
     assert!(c.layers.iter().all(|l| matches!(l.source, LayerSource::Footage { .. })));

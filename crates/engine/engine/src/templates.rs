@@ -10,7 +10,7 @@
 //!   the config store's `Templates` folder.
 //! - **Embedded footage**: saving embeds the footage files the project reads (default on,
 //!   `embedFootage`), as `media/<item>/<file>` entries like `templateProps.exportTemplate`, up to
-//!   [`EMBED_LIMIT_MB`] in all (`embedLimitMB`); footage beyond the cap stays referenced by its
+//!   [`EMBED_LIMIT_MB`] in all (`embedLimit`, in megabytes); footage beyond the cap stays referenced by its
 //!   path and the save warns. Creating from the template extracts the files next to the new
 //!   project (`projectPath`: `<project dir>/<stem> Footage/`), into `footageDir`, or into the
 //!   settings folder's `Template Footage/<name>/` (the browser: its storage), and points the
@@ -861,7 +861,7 @@ fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
     let mut media_entries = vec![];
     let mut warning = None;
     if p.get("embedFootage").and_then(Value::as_bool).unwrap_or(true) {
-        let limit_mb = p.get("embedLimitMB").and_then(Value::as_f64).unwrap_or(EMBED_LIMIT_MB).max(0.0);
+        let limit_mb = p.get("embedLimit").and_then(Value::as_f64).unwrap_or(EMBED_LIMIT_MB).max(0.0);
         let e = embed_footage(s, &mut proj, &mut media_entries, (limit_mb * 1024.0 * 1024.0) as u64);
         let over: Vec<&Value> = e.skipped.iter().filter(|v| v["reason"] == "over the size limit").collect();
         if !over.is_empty() {
@@ -944,7 +944,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save as Template...",
             ["File"],
             None,
-            "{name, description?, category?, overwrite?: bool (default true), embedFootage?: bool (default true: the footage files go into the template), embedLimitMB? (default 256: footage beyond it stays linked, with a warning)} → {id, path, embedded, embeddedBytes, linked: [{item, name, reason}], warning?}",
+            "{name, description?, category?, overwrite?: bool (default true), embedFootage?: bool (default true: the footage files go into the template), embedLimit?: MB (default 256: footage beyond it stays linked, with a warning)} → {id, path, embedded, embeddedBytes, linked: [{item, name, reason}], warning?}",
             has_comps,
             save_as
         ),
@@ -1128,7 +1128,7 @@ mod tests {
         add_footage(&mut s, "Shot", &seq[0], seq.clone());
         add_footage(&mut s, "Big", &big, vec![]);
         add_footage(&mut s, "Gone", &media.join("gone.png").to_string_lossy(), vec![]);
-        let r = s.execute("template.saveAs", json!({"name": "With Footage", "embedLimitMB": 1})).unwrap();
+        let r = s.execute("template.saveAs", json!({"name": "With Footage", "embedLimit": 1})).unwrap();
         assert_eq!(r["embedded"], 2, "{r}");
         assert_eq!(r["embeddedBytes"], 2500);
         let linked = r["linked"].as_array().unwrap();

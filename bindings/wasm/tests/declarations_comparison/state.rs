@@ -812,7 +812,6 @@ file.close|active_comp/open_comps; removes open comp; may change active_comp and
 file.consolidateFootage|sanitize_state filters removed editor references
 file.addProxy|project_selection and active_comp only if no comp/item
 file.addProxy|project_selection if no comp/item
-file.importMultiple|delegated import selection/default comp state
 file.interpretFootage|items_p fallback state
 file.interpretFootage|project_selection; else active_comp/selected_layers if no numeric targets
 file.interpretProxy|project_selection if omitted
@@ -1009,8 +1008,8 @@ fn frozen_editor_state_comparison_reports_unknowns_separately() {
     if let Ok(path) = std::env::var("MOTION_DECLARATIONS_STATE_REPORT") {
         std::fs::write(path, serde_json::to_vec_pretty(&answer).unwrap()).unwrap();
     }
-    assert_eq!(answer["paths"].as_array().unwrap().len(), 655);
-    assert_eq!(answer["counts"]["total"], 489);
+    assert_eq!(answer["paths"].as_array().unwrap().len(), 654);
+    assert_eq!(answer["counts"]["total"], 488);
     assert_eq!(answer["pinned_counts"]["total"], 3);
     let allowed_unknown: BTreeSet<_> = UNRESOLVED_FLOOR.lines().map(str::to_owned).collect();
     let allowed_missing: BTreeSet<_> = MISSING_FLOOR.lines().map(str::to_owned).collect();

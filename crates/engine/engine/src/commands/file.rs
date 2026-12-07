@@ -212,8 +212,8 @@ fn finish_import(s: &mut Session, r: &mut Value, target: Option<ItemId>, p: &Val
 /// Project panel) and the other footage. `target` stays open. Returns what couldn't be added.
 pub(crate) fn add_to_comp(s: &mut Session, r: &Value, target: Option<ItemId>, p: &Value) -> Vec<String> {
     let Some(cid) = target.filter(|_| p.get("addToComp").and_then(Value::as_bool).unwrap_or(false)) else { return vec![] };
-    let ids = |k: &str| r.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).collect::<Vec<u64>>();
-    let comps = ids("comps");
+    let made: Vec<u64> = r.get("ids").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).collect();
+    let comps: Vec<u64> = made.iter().copied().filter(|i| s.project.comp(ItemId(*i)).is_some()).collect();
     let in_comps: std::collections::HashSet<u64> = comps
         .iter()
         .filter_map(|c| s.project.comp(ItemId(*c)))
@@ -223,7 +223,8 @@ pub(crate) fn add_to_comp(s: &mut Session, r: &Value, target: Option<ItemId>, p:
             _ => None,
         })
         .collect();
-    let add: Vec<u64> = comps.iter().copied().chain(ids("ids").into_iter().filter(|i| !in_comps.contains(i))).collect();
+    let add: Vec<u64> =
+        comps.iter().copied().chain(made.into_iter().filter(|i| !in_comps.contains(i) && s.project.comp(ItemId(*i)).is_none())).collect();
     let mut errors = vec![];
     for (k, item) in add.into_iter().enumerate() {
         let mut params = json!({"comp": cid.0, "source": item, "time": p.get("time"), "position": p.get("position")});
@@ -349,15 +350,24 @@ impl Prober {
     }
 }
 
+/// An import's `paths`: a list of files or folders (one file is a one-item list).
+pub(crate) fn import_paths(p: &Value, cmd: &str) -> Result<Vec<String>> {
+    const FORM: &str = "`paths` is a list of files or folders, written {\"paths\": [\"shot.png\"]}";
+    match p.get("paths") {
+        Some(Value::Array(a)) if !a.is_empty() => {
+            a.iter().map(|v| v.as_str().map(str::to_string).ok_or_else(|| bad(cmd, format!("{FORM}; got {v} in the list")))).collect()
+        }
+        Some(other) => Err(bad(cmd, format!("{FORM}; got {other}"))),
+        None if p.get("path").is_some() => Err(bad(cmd, format!("{cmd} takes `paths`, not `path`: {FORM}"))),
+        None => Err(bad(cmd, format!("missing `paths`: {FORM}"))),
+    }
+}
+
 /// The first part of an import: read the parameters, note the files as recent footage, and
 /// import layered files (PSD, PDF, `.ai`, EPS) as compositions when `importAs` (or,
 /// for dropped files, Default Drag Import As) asks for that. The other files are left to probe.
 fn prepare_import(s: &mut Session, p: &Value) -> Result<PendingImport> {
-    let paths: Vec<String> = match p.get("path") {
-        Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
-        Some(Value::String(x)) => vec![x.clone()],
-        _ => return Err(bad("file.import", "missing `path` (a file or folder, or a list of them)")),
-    };
+    let paths = import_paths(p, "file.import")?;
     // PSD documents as compositions (Import As: Composition / – Retain Layer Sizes).
     // Files dragged in follow Settings ▸ Import ▸ Default Drag Import As.
     let drag = p.get("drag").and_then(Value::as_bool).unwrap_or(false);
@@ -368,16 +378,16 @@ fn prepare_import(s: &mut Session, p: &Value) -> Result<PendingImport> {
     s.save_prefs();
     let retain = match import_as {
         "footage" => None,
-        "composition" | "comp" => Some(false),
-        "compositionLayerSizes" | "compositionRetainLayerSizes" | "layerSizes" => Some(true),
-        other => return Err(bad("file.import", format!("importAs: footage|composition|compositionLayerSizes, not `{other}`"))),
+        "composition" => Some(false),
+        "compositionLayerSizes" => Some(true),
+        other => return Err(bad("file.import", format!("`importAs` is one of footage, composition, compositionLayerSizes; got `{other}`"))),
     };
     // PDF / `.ai`: which page (1-based, as in the Import dialog).
     let page = match p.get("page") {
         None | Some(Value::Null) => 0,
-        Some(v) => match v.as_u64().or_else(|| v.as_f64().filter(|x| x.fract() == 0.0 && *x >= 1.0).map(|x| x as u64)) {
+        Some(v) => match v.as_u64() {
             Some(n) if n >= 1 => (n - 1) as u32,
-            _ => return Err(bad("file.import", "page: a page number from 1")),
+            _ => return Err(bad("file.import", format!("`page` is a whole page number from 1; got {v}"))),
         },
     };
     let mut paths = paths;
@@ -420,7 +430,7 @@ fn prepare_import(s: &mut Session, p: &Value) -> Result<PendingImport> {
     // Alphabetical Order), at `frameRate` or Settings ▸ Import ▸ Sequence Footage.
     let opts = SequenceOptions::for_import(p);
     let fps = match p.get("frameRate") {
-        None | Some(Value::Null) => s.prefs.import.sequence_fps,
+        None | Some(Value::Null) => s.prefs.import.sequence_frame_rate,
         Some(v) => v.as_f64().filter(|x| *x > 0.0 && *x <= 999.0).ok_or_else(|| bad("file.import", "frameRate: frames per second, up to 999"))?,
     };
     let sources = crate::sequence::group(s.services.as_ref(), &paths, opts);
@@ -493,7 +503,9 @@ fn add_footage(s: &mut Session, pending: PendingImport, probed: Vec<std::result:
         s.events
             .push(crate::Event::Frontend { command: "file.interpretFootage".into(), params: json!({"ids": [first], "reason": "unlabeledAlpha"}) });
     }
-    Ok(json!({"ids": items, "comps": comps, "errors": errors, "warnings": warnings, "unlabeledAlpha": asked}))
+    // Every item the import made: the compositions layered files became first, then footage.
+    let ids: Vec<u64> = comps.iter().chain(&items).copied().collect();
+    Ok(json!({"ids": ids, "errors": errors, "warnings": warnings, "unlabeledAlpha": asked}))
 }
 
 /// Whether a file format states how its alpha is stored (PNG, GIF, WebP and PSD are straight by
@@ -749,7 +761,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["File", "Import"],
             Some("Cmd+I"),
-            "{path: [string] (files or folders: one, or a list), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?: ticks|{seconds}, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
+            "{paths: [string] (files or folders; one file is a one-item list), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?: ticks|{seconds}, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
             always,
             import_cmd
         ),

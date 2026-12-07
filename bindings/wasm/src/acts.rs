@@ -218,7 +218,7 @@ pub(crate) fn object_type(id: &str, name: &str) -> Option<&'static str> {
         "layers" if id == "layer.style.convertToEditable" => return None,
         "comp" if id == "mask.interpolationOptions" => return None,
         "layer" if matches!(id, "renderQueue.add" | "renderQueue.setRenderSettings" | "file.addProxy") => return None,
-        "comp" if matches!(id, "renderQueue.setRenderSettings" | "file.importMultiple" | "file.runScript") => return None,
+        "comp" if matches!(id, "renderQueue.setRenderSettings" | "file.runScript") => return None,
         "data" if id == "layer.alignVideoToData" => "Item",
         "keys[].layer" if matches!(id, "keyframe.select" | "keyframe.info") => "Layer",
         "shownProperties[].layer" if matches!(id, "keyframe.selectAll" | "time.nextKey" | "time.previousKey" | "time.go") => "Layer",

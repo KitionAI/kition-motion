@@ -12,7 +12,7 @@ try {
   await h.open()
   step('the sample reports no links', await until(async () => JSON.stringify(await links()) === '[]'), JSON.stringify(await links()))
   await h.putFile('art/logo.png', png(16, 16, [0, 200, 0]))
-  await h.setUp([{ command: 'file.import', params: { path: ['art/logo.png'] } }])
+  await h.setUp([{ command: 'file.import', params: { paths: ['art/logo.png'] } }])
   const item = (await h.items()).find((entry) => entry.name === 'logo.png')
   const logo = { id: `item:${item?.id}`, kind: 'media', target: { path: 'art/logo.png' }, text: 'logo.png' }
   step('an imported picture is reported by the path the project stores', await until(async () => JSON.stringify(await links()) === JSON.stringify([logo]), 60), JSON.stringify(await links()))

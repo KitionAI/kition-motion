@@ -371,13 +371,12 @@ pub fn checked(s: &Session, command: &str, params: &Value) -> Option<bool> {
         "view.displayColorManagement" => Some(s.state.viewer.display_color_management),
         "view.customRgb" => Some(s.state.viewer.simulation.profile == crate::viewer::SimProfile::MyCustom),
         "view.simulateOutput" => {
-            let want = pstr("profile")?;
             let sim = s.state.viewer.simulation;
-            Some(if want == "custom" {
-                sim.profile != crate::viewer::SimProfile::None && sim == s.state.viewer.custom_simulation
-            } else {
-                crate::viewer::SimProfile::parse(want) == Some(sim.profile)
-                    && (sim != s.state.viewer.custom_simulation || sim.profile == crate::viewer::SimProfile::None)
+            Some(match params.get("profile").unwrap_or(&Value::Null) {
+                Value::String(want) if want == "custom" => sim.profile != crate::viewer::SimProfile::None && sim == s.state.viewer.custom_simulation,
+                Value::String(want) => crate::viewer::SimProfile::parse(want) == Some(sim.profile) && sim != s.state.viewer.custom_simulation,
+                Value::Null => sim.profile == crate::viewer::SimProfile::None,
+                _ => return None,
             })
         }
         "layer.mask.motionBlur" | "layer.mask.featherFalloff" | "path.rotoBezier" => {
@@ -569,7 +568,6 @@ File
   ---
   Import
     File... | file.import
-    Multiple Files... | file.importMultiple
     Editing Timeline... | file.importTimeline
     Placeholder... | file.importPlaceholder
     Solid... | file.importSolid
@@ -1112,7 +1110,7 @@ View
   ---
   Use Display Color Management | view.displayColorManagement
   Simulate Output
-    No Output Simulation | view.simulateOutput {"profile":"none"}
+    No Output Simulation | view.simulateOutput {"profile":null}
     HDTV (Rec. 709) | view.simulateOutput {"profile":"rec709"}
     SDTV NTSC | view.simulateOutput {"profile":"ntsc"}
     SDTV PAL | view.simulateOutput {"profile":"pal"}

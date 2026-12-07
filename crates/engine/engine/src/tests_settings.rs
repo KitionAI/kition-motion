@@ -49,20 +49,20 @@ fn prefs_old_layout_is_not_read_and_unknown_keys_are_kept() {
         "labelNames": ["Hot", "Sun"],
         "futureSetting": {"x": 1},
         "general": {"showToolTips": false, "notYetKnown": true},
-        "memory": {"layerCacheMb": "not a number"}
+        "memory": {"layerCacheSize": "not a number"}
     }"#;
     let p = Prefs::from_json(old);
     let d = Prefs::default();
     assert_eq!(p.version, crate::prefs::PREFS_VERSION);
     assert_eq!(p.general.undo_levels, d.general.undo_levels, "the flat `undoLevels` is not read");
     assert!(!p.general.show_tool_tips);
-    assert_eq!(p.auto_save.interval_minutes, d.auto_save.interval_minutes, "the flat `autoSaveMinutes` is not read");
+    assert_eq!(p.auto_save.interval, d.auto_save.interval, "the flat `autoSaveMinutes` is not read");
     assert_eq!(p.auto_save.max_versions, d.auto_save.max_versions, "the flat `autoSaveVersions` is not read");
     assert_eq!(p.appearance, d.appearance, "the flat `theme` is not read");
     assert_eq!(p.labels, d.labels, "the flat `labelNames` is not read");
     assert_eq!(p.labels.len(), 16);
     // A bad value falls back to its default; the other values of its page survive.
-    assert_eq!(p.memory.layer_cache_mb, 1024);
+    assert_eq!(p.memory.layer_cache_size, 1024);
     // Unknown keys (a newer version's) are kept and written back.
     let again: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
     assert_eq!(again["futureSetting"], json!({"x": 1}));
@@ -78,14 +78,17 @@ fn prefs_old_layout_is_not_read_and_unknown_keys_are_kept() {
 #[test]
 fn a_bad_value_in_the_settings_file_takes_its_default_alone() {
     let p = Prefs::from_json(
-        r#"{"version": 2, "general": {"showToolTips": "false", "undoLevels": "50", "recentItems": 4}, "memory": {"layerCacheMb": 2048, "mediaCacheMb": "on"}}"#,
+        r#"{"version": 2, "general": {"showToolTips": "false", "undoLevels": "50", "recentItems": 4}, "memory": {"layerCacheSize": 2048, "mediaCacheSize": "on"}}"#,
     );
     let d = Prefs::default();
     assert_eq!(p.general.show_tool_tips, d.general.show_tool_tips);
     assert_eq!(p.general.undo_levels, d.general.undo_levels);
     assert_eq!(p.general.recent_items, 4);
-    assert_eq!(p.memory.layer_cache_mb, 2048);
-    assert_eq!(p.memory.media_cache_mb, d.memory.media_cache_mb);
+    assert_eq!(p.memory.layer_cache_size, 2048);
+    assert_eq!(p.memory.media_cache_size, d.memory.media_cache_size);
+    // A setting's name carries no unit: a name with one (`layerCacheMb`) is not read.
+    let p = Prefs::from_json(r#"{"version": 2, "memory": {"layerCacheMb": 4096}, "autoSave": {"intervalMinutes": 3}}"#);
+    assert_eq!((p.memory.layer_cache_size, p.auto_save.interval), (d.memory.layer_cache_size, d.auto_save.interval));
 }
 
 #[test]
@@ -306,7 +309,7 @@ fn renamed_labels_show_in_the_label_menu_and_apply_by_word() {
 #[test]
 fn cache_budgets_are_applied() {
     let mut s = Session::default();
-    s.execute("prefs.set", json!({"key": "memory.layerCacheMb", "value": 128})).unwrap();
+    s.execute("prefs.set", json!({"key": "memory.layerCacheSize", "value": 128})).unwrap();
     assert_eq!(s.layer_cache.budget(), 128 << 20);
     struct Src(std::sync::Mutex<usize>);
     impl kition_motion_render::FootageSource for Src {
@@ -324,7 +327,7 @@ fn cache_budgets_are_applied() {
     }
     let src = Arc::new(Src(Default::default()));
     s.footage = src.clone();
-    s.execute("prefs.set", json!({"key": "memory.mediaCacheMb", "value": 256})).unwrap();
+    s.execute("prefs.set", json!({"key": "memory.mediaCacheSize", "value": 256})).unwrap();
     assert_eq!(*src.0.lock().unwrap(), 256 << 20);
 }
 
@@ -541,7 +544,7 @@ fn autosave_tick_waits_for_the_interval_and_changes() {
     s.execute("file.saveAs", json!({"path": d.join("T.kmotion").to_string_lossy()})).unwrap();
     s.execute(
         "prefs.set",
-        json!({"values": {"autoSave.intervalMinutes": 1, "autoSave.location": "custom", "autoSave.folder": d.join("custom").to_string_lossy()}}),
+        json!({"values": {"autoSave.interval": 1, "autoSave.location": "custom", "autoSave.folder": d.join("custom").to_string_lossy()}}),
     )
     .unwrap();
     assert!(s.autosave_tick(1000.0).is_none(), "the first tick starts the clock");

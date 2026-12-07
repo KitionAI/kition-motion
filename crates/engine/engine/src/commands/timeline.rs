@@ -60,12 +60,13 @@ fn import_timeline(s: &mut Session, p: &Value) -> Result<Value> {
         0 => format!("Imported {}", opts.name),
         _ => format!("Imported {} ({n} missing file{})", opts.name, if n == 1 { "" } else { "s" }),
     });
+    // Every item the import made: the compositions (the document's top-level sequences first, in
+    // document order, the first one open), then footage and solids, then the folder holding them.
+    let ids: Vec<u64> = res.all_comps.iter().chain(&res.items).chain([&res.folder]).map(|c| c.0).collect();
     Ok(json!({
         "format": res.format.map(|f| f.id()),
         "folder": res.folder.0,
-        "comps": res.comps.iter().map(|c| c.0).collect::<Vec<_>>(),
-        "allComps": res.all_comps.iter().map(|c| c.0).collect::<Vec<_>>(),
-        "ids": res.items.iter().map(|c| c.0).collect::<Vec<_>>(),
+        "ids": ids,
         "missing": res.missing,
         "warnings": res.warnings,
     }))

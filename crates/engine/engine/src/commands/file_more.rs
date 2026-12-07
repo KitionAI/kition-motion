@@ -947,25 +947,12 @@ fn reveal_in_finder(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"url": url}))
 }
 
-/// File ▸ Import ▸ Multiple Files…: `file.import` with the same files, as its `path`.
-fn multiple(p: &Value) -> Value {
-    let mut p = p.clone();
-    if let Some(object) = p.as_object_mut()
-        && let Some(paths) = object.remove("paths")
-    {
-        object.insert("path".into(), paths);
-    }
-    p
-}
-
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!("project.newFolder", "New Folder", ["File", "New"], Some("Cmd+Alt+Shift+N"), "{name?, parent?}", always, new_folder),
         cmd!("file.close", "Close", ["File"], Some("Cmd+W"), "{comp?}", has_comp, close),
         cmd!("file.closeProject", "Close Project", ["File"], None, "{}", always, close_project),
         cmd!("file.saveCopy", "Save a Copy...", ["File", "Save As"], None, "{path?: file}", always, save_copy),
-        cmd!("file.importMultiple", "Multiple Files...", ["File", "Import"], Some("Cmd+Alt+I"), "{paths: [string]}", always, |s, p| s
-            .execute("file.import", multiple(p))),
         cmd!(
             "file.importPlaceholder",
             "Placeholder...",

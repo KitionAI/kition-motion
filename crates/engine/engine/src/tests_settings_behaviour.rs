@@ -188,10 +188,10 @@ fn pick_whip_writes_match_names_without_compact_english() {
 fn cache_budgets_leave_reserved_ram_and_shrink_when_low() {
     use crate::sysinfo::SysMemory;
     let mut p = crate::prefs::Prefs::default();
-    p.memory.layer_cache_mb = 4096;
-    p.memory.media_cache_mb = 4096;
-    p.memory.preview_cache_mb = 8192;
-    p.memory.ram_reserved_gb = 6;
+    p.memory.layer_cache_size = 4096;
+    p.memory.media_cache_size = 4096;
+    p.memory.preview_cache_size = 8192;
+    p.memory.ram_reserved = 6;
     let b = p.cache_budgets(None);
     assert_eq!((b.layer >> 20, b.preview >> 20, b.capped), (4096, 8192, false));
     // 16 GB machine, 6 GB reserved: 16 GB of caches scaled into 10 GB.
@@ -213,13 +213,13 @@ fn cache_budgets_leave_reserved_ram_and_shrink_when_low() {
 fn web_cache_budgets_leave_room_for_the_decoders() {
     use crate::prefs::{WEB_LAYER_CACHE, WEB_MEDIA_CACHE};
     let mut p = crate::prefs::Prefs::default();
-    p.memory.layer_cache_mb = 4096;
-    p.memory.media_cache_mb = 4096;
+    p.memory.layer_cache_size = 4096;
+    p.memory.media_cache_size = 4096;
     let web = p.cache_budgets_in(None, true);
     assert_eq!((web.layer as u64, web.media as u64), (WEB_LAYER_CACHE, WEB_MEDIA_CACHE));
     assert_eq!(web.preview, p.cache_budgets_in(None, false).preview, "the RAM preview keeps its budget");
     // Smaller settings stay as they are; the desktop is unchanged.
-    p.memory.media_cache_mb = 128;
+    p.memory.media_cache_size = 128;
     assert_eq!(p.cache_budgets_in(None, true).media, 128 << 20);
     assert_eq!(p.cache_budgets_in(None, false).layer, 4096 << 20);
 }
@@ -256,7 +256,7 @@ fn import_export_helpers() {
         assert_eq!(p.unlabeled_alpha(movie), Some(want));
     }
     assert_eq!(p.drag_import_as(), "footage");
-    p.import.drag_import_as = "compLayerSizes".into();
+    p.import.drag_import_as = "compositionLayerSizes".into();
     assert_eq!(p.drag_import_as(), "compositionLayerSizes");
     assert_eq!(
         crate::sequence::missing_report(&["a_001.png".into(), "a_002.png".into(), "a_005.png".into(), "a_007.png".into()]).unwrap(),
@@ -274,7 +274,7 @@ fn import_export_helpers() {
     p.export.segment_sequence_files = 30;
     assert_eq!(p.segment_frames(100, true, 0.0), Some(30));
     p.export.segment_movies = true;
-    p.export.segment_movie_mb = 1;
+    p.export.segment_movie_size = 1;
     assert_eq!(p.segment_frames(100, false, 1_048_576.0 / 10.0), Some(10));
     assert_eq!(p.segment_frames(5, false, 1_048_576.0 / 10.0), None);
     // Recent fonts.
@@ -314,7 +314,7 @@ fn render_queue_uses_default_folder_bit_depth_names_and_segments() {
     assert_eq!(segs[2].0.settings.first_frame(&comp), 16);
     // Movies: a ~1 MB file per segment at the H.264 bitrate.
     s.prefs.export.segment_movies = true;
-    s.prefs.export.segment_movie_mb = 1;
+    s.prefs.export.segment_movie_size = 1;
     item.output.format = OutputFormat::H264;
     item.output.bitrate_kbps = 4000; // 50 kB per frame at 10 fps
     let segs = s.segments(&item, "/o/Main.mp4");
@@ -381,7 +381,7 @@ fn recent_footage_and_presets_are_remembered() {
     let mut s = session();
     let a = solid(&mut s, "#ff0000");
     // Imports are remembered even when the build has no decoder (the error comes after).
-    let _ = s.execute("file.import", json!({"path": ["/x/clip.mov", "/x/still.png"]}));
+    let _ = s.execute("file.import", json!({"paths": ["/x/clip.mov", "/x/still.png"]}));
     assert_eq!(s.prefs.recent_footage, ["/x/still.png", "/x/clip.mov"]);
     let (e, _) = crate::menus::dynamic(&s, "recentFootage", &Default::default());
     assert_eq!(e.iter().map(|e| e.label.as_str()).collect::<Vec<_>>(), ["still.png", "clip.mov"]);

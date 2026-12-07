@@ -170,10 +170,6 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
         "path=serialize; resolves=required path; reads=whole project; holds=none; checks=serialization valid,write succeeds; writes=copy file only; source=file_more.rs:save_copy; file.rs:file_text",
     ),
     (
-        "file.importMultiple",
-        "path=delegate; resolves=file.import paths/options; reads=union file.import reads; holds=file.import context; checks=file.import checks; writes=file.import writes; source=file_more.rs:specs closure; file.rs:import_cmd",
-    ),
-    (
         "file.importPlaceholder",
         "path=append; resolves=none; reads=project ids; holds=none; checks=parameters default; writes=new placeholder footage,projectSelection; source=file_more.rs:import_placeholder,placeholder_footage",
     ),
@@ -1066,7 +1062,6 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("file.close", "p", "", "comp:Item"),
     ("file.closeProject", "p", "", ""),
     ("file.saveCopy", "", "", ""),
-    ("file.importMultiple", "pst", "", ""),
     ("file.importPlaceholder", "", "", ""),
     ("file.importSolid", "p", "", ""),
     // Source-supported correction for maintainer review: file_more.rs:218 opens a fresh comp before layer.addItem;
