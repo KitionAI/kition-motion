@@ -208,16 +208,17 @@ pub fn animator_selection(ctx: &EvalCtx, layer: &Layer, anim: &PropGroup, lay: &
             }
             "expressionSelector" => {
                 let Some(prop) = sel.get("amount") else { continue };
-                let stat = ctx.v3(layer, sel, "amount", [100.0; 3]);
+                // A ratio (1 = 100 %); the expression reads and gives percent.
+                let stat = ctx.v3(layer, sel, "amount", [1.0; 3]);
                 Box::new(move |i, n, prev| {
                     let pv = prev.map(|x| x * 100.0);
                     // Without an expression engine: the static amount scales the selection.
                     let fallback = [0, 1, 2].map(|d| stat[d] * prev[d]);
                     let r = match ctx.expr.filter(|_| prop.has_expression()) {
-                        Some(h) => h.eval_text_selector(ctx, layer, prop, i, n, pv).unwrap_or(fallback),
+                        Some(h) => h.eval_text_selector(ctx, layer, prop, i, n, pv).map(|v| v.map(|x| x / 100.0)).unwrap_or(fallback),
                         None => fallback,
                     };
-                    r.map(|x| (x / 100.0).clamp(-1.0, 1.0))
+                    r.map(|x| x.clamp(-1.0, 1.0))
                 })
             }
             _ => continue,

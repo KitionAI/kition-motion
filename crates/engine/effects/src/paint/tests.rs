@@ -58,11 +58,11 @@ fn soft_dab_falls_off() {
 #[test]
 fn roundness_and_angle_shape_the_tip() {
     // 20 px wide, 5 px tall ellipse; rotated 90° it is 5 wide, 20 tall.
-    let flat = stroke_of(&StrokeSpec { diameter: 20.0, roundness: 25.0, ..brush(&[[30.5, 30.5]]) });
+    let flat = stroke_of(&StrokeSpec { diameter: 20.0, roundness: 0.25, ..brush(&[[30.5, 30.5]]) });
     let c = coverage(&flat, &dabs(&flat, 1.0, [0.0; 2]), 64, 64);
     assert_eq!(c.at(38, 30), 1.0);
     assert_eq!(c.at(30, 38), 0.0);
-    let tall = stroke_of(&StrokeSpec { diameter: 20.0, roundness: 25.0, angle: 90.0, ..brush(&[[30.5, 30.5]]) });
+    let tall = stroke_of(&StrokeSpec { diameter: 20.0, roundness: 0.25, angle: 90.0, ..brush(&[[30.5, 30.5]]) });
     let c = coverage(&tall, &dabs(&tall, 1.0, [0.0; 2]), 64, 64);
     assert_eq!(c.at(30, 38), 1.0);
     assert_eq!(c.at(38, 30), 0.0);
@@ -71,11 +71,11 @@ fn roundness_and_angle_shape_the_tip() {
 #[test]
 fn spacing_sets_dab_count() {
     let line = [[10.0, 10.0], [60.0, 10.0]];
-    let s = stroke_of(&StrokeSpec { diameter: 10.0, spacing: 100.0, ..brush(&line) });
+    let s = stroke_of(&StrokeSpec { diameter: 10.0, spacing: 1.0, ..brush(&line) });
     let d = dabs(&s, 1.0, [0.0; 2]);
     assert_eq!(d.len(), 6);
     assert_eq!(d[1].x, 20.0);
-    let s = stroke_of(&StrokeSpec { diameter: 10.0, spacing: 25.0, ..brush(&line) });
+    let s = stroke_of(&StrokeSpec { diameter: 10.0, spacing: 0.25, ..brush(&line) });
     assert_eq!(dabs(&s, 1.0, [0.0; 2]).len(), 21);
     // Half resolution: same dabs at half the pixel positions and radius.
     let h = dabs(&s, 0.5, [0.0; 2]);
@@ -91,7 +91,7 @@ fn pressure_scales_the_tip() {
         size_pressure: true,
         min_size: 0.0,
         pressure: vec![0.0, 1.0],
-        spacing: 100.0,
+        spacing: 1.0,
         ..brush(&[[0.0, 0.0], [40.0, 0.0]])
     });
     let d = dabs(&s, 1.0, [0.0; 2]);
@@ -107,7 +107,7 @@ fn write_on_end_reveals_progressively() {
     let half = fx_with(&[brush(&line)], |g| {
         let st = g.groups().next().unwrap().uid;
         let o = g.find_group_mut(st).unwrap().sub_mut("stroke_options").unwrap();
-        o.get_mut("end").unwrap().value = Value::Scalar(50.0);
+        o.get_mut("end").unwrap().value = Value::Scalar(0.5);
     });
     let out = run(&half, src.clone(), 0.0);
     assert_eq!(out.img.get(20, 30)[3], 1.0);
@@ -143,7 +143,7 @@ fn brush_paints_colour_and_respects_span() {
 #[test]
 fn opacity_and_paint_on_transparent() {
     let mut s = brush(&[[20.5, 20.5]]);
-    s.opacity = 50.0;
+    s.opacity = 0.5;
     s.color = [1.0, 1.0, 1.0, 1.0];
     let g = fx_with(&[s], |g| g.get_mut("on_transparent").unwrap().value = Value::Bool(true));
     let out = run(&g, Image::filled(64, 64, [0.0, 0.0, 1.0, 1.0]), 0.0);
@@ -229,8 +229,8 @@ fn stroke_transform_moves_the_stroke() {
 #[test]
 fn render_is_deterministic() {
     let mut a = brush(&[[5.0, 5.0], [30.0, 50.0], [60.0, 10.0]]);
-    a.hardness = 30.0;
-    a.flow = 40.0;
+    a.hardness = 0.3;
+    a.flow = 0.4;
     a.diameter = 14.0;
     let g = fx_with(&[a, eraser(&[[30.0, 30.0], [40.0, 30.0]], 0)], |_| {});
     let src = Image::filled(64, 64, [0.2, 0.3, 0.4, 1.0]);

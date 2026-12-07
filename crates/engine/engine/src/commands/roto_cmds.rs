@@ -357,7 +357,7 @@ fn options(s: &mut Session, p: &Value) -> Result<Value> {
     }
     o.diameter = o.diameter.clamp(1.0, 5000.0);
     o.refine_diameter = o.refine_diameter.clamp(1.0, 5000.0);
-    o.overlay_opacity = o.overlay_opacity.clamp(0.0, 100.0);
+    o.overlay_opacity = o.overlay_opacity.clamp(0.0, 1.0);
     if let Some(v) = str_p(p, "view") {
         let v = VIEWS.iter().find(|x| x.eq_ignore_ascii_case(v)).ok_or_else(|| bad(cmd, format!("unknown view `{v}` ({})", VIEWS.join(" | "))))?;
         o.view = v.to_string();

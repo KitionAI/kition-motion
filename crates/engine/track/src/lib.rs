@@ -460,7 +460,7 @@ impl PointState {
         if coarse > conf + 0.02 {
             (c, a, conf) = (c0, shape, coarse);
         }
-        let confidence = conf.max(0.0).min(1.0);
+        let confidence = if conf.is_nan() { 0.0 } else { conf.clamp(0.0, 1.0) };
         let found = crop.level_to_image(c, 0);
         let low = confidence < opts.threshold;
         let mut status = Status::Tracked;

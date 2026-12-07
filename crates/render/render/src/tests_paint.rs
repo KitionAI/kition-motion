@@ -68,7 +68,7 @@ fn write_on_keys_animate_end() {
     {
         let l = &mut p.comp_mut(cid).unwrap().layers[0];
         let end = l.props.prop_mut("effects/#1/brush/stroke_options/end").unwrap();
-        end.keys = vec![Keyframe::new(Tick::ZERO, Value::Scalar(0.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(100.0))];
+        end.keys = vec![Keyframe::new(Tick::ZERO, Value::Scalar(0.0)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(1.0))];
     }
     let cache = LayerCache::default();
     let at = |t: f64, x: u32| frame(&p, cid, t, 1.0, Some(&cache)).get(x as i64, 40)[0] > 0.99;

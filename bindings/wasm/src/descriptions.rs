@@ -1132,7 +1132,7 @@ pub fn description(id: &str) -> &'static str {
             "Chooses a brush preset for later paint strokes by its name (`preset`, as paint.presets lists them); without `preset` returns the preset names. Paint tool state only; the project is unchanged."
         }
         "paint.options" => {
-            "Sets the paint tool options later paint.stroke calls use: `color` and `background` (kdm.Color, {\"rgb\": \"#RRGGBB\"} with `alpha` 0 to 1), opacity, flow, mode, channels, duration mode, brush tip (diameter, angle, roundness, hardness, spacing), pressure, clone source and offset; `reset` restores defaults. Returns them, a choice (mode, channels, durationMode, eraseMode) as its word and the preset by its name."
+            "Sets the paint tool options later paint.stroke calls use: `color` and `background` (kdm.Color, {\"rgb\": \"#RRGGBB\"} with `alpha` 0 to 1), opacity and flow (ratios 0 to 1), mode, channels, duration mode, brush tip (diameter px, angle, roundness and hardness as ratios 0 to 1, spacing a ratio of the diameter), pressure (`minSize` a ratio), clone source and offset; `reset` restores defaults. Returns them, a choice (mode, channels, durationMode, eraseMode) as its word and the preset by its name."
         }
         "paint.presets" => "Lists the brush presets with name, diameter, angle, roundness, hardness and spacing.",
         "paint.removeStroke" => "Find a stroke group by uid or name across the layer's Paint effects.",
@@ -1365,7 +1365,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "roto.models" => "Lists the Rotoscope Brush models: id, name, whether each is installed, its size and which is selected.",
         "roto.options" => {
-            "Sets Rotoscope Brush tool options: brush `diameter` and `refineDiameter` (px), the viewer `view` (alphaBoundary, alpha, alphaOverlay, none), overlay and boundary colours and opacity, and `autoPropagate`. Returns them; the project is unchanged."
+            "Sets Rotoscope Brush tool options: brush `diameter` and `refineDiameter` (px), the viewer `view` (alphaBoundary, alpha, alphaOverlay, none), overlay and boundary colours, `overlayOpacity` (a ratio 0 to 1) and `autoPropagate`. Returns them; the project is unchanged."
         }
         "roto.propagate" => {
             "Propagates the Rotoscope Brush segmentation from its stroked base frame `direction` forward, backward or both (default) across the span, extended to layer frame `to` if given; runs in the background, `wait` blocks until done."

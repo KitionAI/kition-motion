@@ -112,7 +112,8 @@ pub struct BrushTip {
     pub diameter: f64,
     /// Degrees.
     pub angle: f64,
-    /// Percent.
+    /// Roundness and hardness are ratios 0 to 1; spacing is a ratio of the diameter (0.25: a dab
+    /// every quarter diameter).
     pub roundness: f64,
     pub hardness: f64,
     pub spacing: f64,
@@ -121,28 +122,28 @@ pub struct BrushTip {
 /// The Brushes panel's preset tips: original Kition Motion data (a size ladder of hard and soft
 /// round tips plus a few flat calligraphic tips).
 pub const BRUSH_PRESETS: &[BrushTip] = &[
-    BrushTip { name: "Hard Round 1 px", diameter: 1.0, angle: 0.0, roundness: 100.0, hardness: 100.0, spacing: 25.0 },
-    BrushTip { name: "Hard Round 3 px", diameter: 3.0, angle: 0.0, roundness: 100.0, hardness: 100.0, spacing: 25.0 },
-    BrushTip { name: "Hard Round 5 px", diameter: 5.0, angle: 0.0, roundness: 100.0, hardness: 100.0, spacing: 25.0 },
-    BrushTip { name: "Hard Round 9 px", diameter: 9.0, angle: 0.0, roundness: 100.0, hardness: 100.0, spacing: 25.0 },
-    BrushTip { name: "Hard Round 13 px", diameter: 13.0, angle: 0.0, roundness: 100.0, hardness: 100.0, spacing: 25.0 },
-    BrushTip { name: "Hard Round 19 px", diameter: 19.0, angle: 0.0, roundness: 100.0, hardness: 100.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 5 px", diameter: 5.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 9 px", diameter: 9.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 13 px", diameter: 13.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 17 px", diameter: 17.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 21 px", diameter: 21.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 27 px", diameter: 27.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 35 px", diameter: 35.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 45 px", diameter: 45.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 65 px", diameter: 65.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 100 px", diameter: 100.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 200 px", diameter: 200.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Soft Round 300 px", diameter: 300.0, angle: 0.0, roundness: 100.0, hardness: 0.0, spacing: 25.0 },
-    BrushTip { name: "Medium Round 24 px", diameter: 24.0, angle: 0.0, roundness: 100.0, hardness: 50.0, spacing: 20.0 },
-    BrushTip { name: "Flat 20 px 45°", diameter: 20.0, angle: 45.0, roundness: 25.0, hardness: 90.0, spacing: 10.0 },
-    BrushTip { name: "Flat 40 px -30°", diameter: 40.0, angle: -30.0, roundness: 15.0, hardness: 80.0, spacing: 8.0 },
-    BrushTip { name: "Chisel 12 px", diameter: 12.0, angle: 90.0, roundness: 35.0, hardness: 100.0, spacing: 12.0 },
+    BrushTip { name: "Hard Round 1 px", diameter: 1.0, angle: 0.0, roundness: 1.0, hardness: 1.0, spacing: 0.25 },
+    BrushTip { name: "Hard Round 3 px", diameter: 3.0, angle: 0.0, roundness: 1.0, hardness: 1.0, spacing: 0.25 },
+    BrushTip { name: "Hard Round 5 px", diameter: 5.0, angle: 0.0, roundness: 1.0, hardness: 1.0, spacing: 0.25 },
+    BrushTip { name: "Hard Round 9 px", diameter: 9.0, angle: 0.0, roundness: 1.0, hardness: 1.0, spacing: 0.25 },
+    BrushTip { name: "Hard Round 13 px", diameter: 13.0, angle: 0.0, roundness: 1.0, hardness: 1.0, spacing: 0.25 },
+    BrushTip { name: "Hard Round 19 px", diameter: 19.0, angle: 0.0, roundness: 1.0, hardness: 1.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 5 px", diameter: 5.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 9 px", diameter: 9.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 13 px", diameter: 13.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 17 px", diameter: 17.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 21 px", diameter: 21.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 27 px", diameter: 27.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 35 px", diameter: 35.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 45 px", diameter: 45.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 65 px", diameter: 65.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 100 px", diameter: 100.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 200 px", diameter: 200.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Soft Round 300 px", diameter: 300.0, angle: 0.0, roundness: 1.0, hardness: 0.0, spacing: 0.25 },
+    BrushTip { name: "Medium Round 24 px", diameter: 24.0, angle: 0.0, roundness: 1.0, hardness: 0.5, spacing: 0.2 },
+    BrushTip { name: "Flat 20 px 45°", diameter: 20.0, angle: 45.0, roundness: 0.25, hardness: 0.9, spacing: 0.1 },
+    BrushTip { name: "Flat 40 px -30°", diameter: 40.0, angle: -30.0, roundness: 0.15, hardness: 0.8, spacing: 0.08 },
+    BrushTip { name: "Chisel 12 px", diameter: 12.0, angle: 90.0, roundness: 0.35, hardness: 1.0, spacing: 0.12 },
 ];
 
 pub fn specs() -> Vec<EffectSpec> {
@@ -178,7 +179,7 @@ pub struct StrokeSpec {
     pub flow: f64,
     /// Index into [`MODES`].
     pub mode: u32,
-    /// Brush dynamics: pressure drives size (down to `min_size` %), opacity, flow.
+    /// Brush dynamics: pressure drives size (down to `min_size`, a ratio), opacity, flow.
     pub size_pressure: bool,
     pub min_size: f64,
     pub opacity_pressure: bool,
@@ -212,15 +213,15 @@ impl Default for StrokeSpec {
             color: [1.0, 1.0, 1.0, 1.0],
             diameter: 10.0,
             angle: 0.0,
-            hardness: 100.0,
-            roundness: 100.0,
-            spacing: 25.0,
+            hardness: 1.0,
+            roundness: 1.0,
+            spacing: 0.25,
             channels: 0,
-            opacity: 100.0,
-            flow: 100.0,
+            opacity: 1.0,
+            flow: 1.0,
             mode: 0,
             size_pressure: true,
-            min_size: 1.0,
+            min_size: 0.01,
             opacity_pressure: false,
             flow_pressure: false,
             erase_mode: 0,
@@ -237,8 +238,14 @@ impl Default for StrokeSpec {
     }
 }
 
+/// A ratio 0 to 1 shown in percent with a 0–100 % slider.
 fn pct() -> ParamUi {
-    slider(0.0, 100.0, 0.0, 100.0, 1)
+    kition_motion_project::build::ratio_slider(1)
+}
+
+/// Spacing: a ratio of the diameter, 1 % to 1000 % (the slider to 200 %).
+fn spacing_ui() -> ParamUi {
+    ParamUi::RatioSlider { min: 0.01, max: 10.0, slider_min: 0.01, slider_max: 2.0, decimals: 1 }
 }
 
 fn hidden(ids: &mut Ids, m: &str, v: Value) -> Property {
@@ -278,7 +285,7 @@ pub fn stroke_group(ids: &mut Ids, name: &str, s: &StrokeSpec) -> PropGroup {
 
     let mut o = ids.group("stroke_options", "Stroke Options");
     o.children.push(ids.prop("start", "Start", Value::Scalar(0.0)).with_ui(pct()).into());
-    o.children.push(ids.prop("end", "End", Value::Scalar(100.0)).with_ui(pct()).into());
+    o.children.push(ids.prop("end", "End", Value::Scalar(1.0)).with_ui(pct()).into());
     if s.kind == StrokeKind::Brush {
         o.children.push(ids.prop("color", "Color", Value::Color(s.color)).with_ui(ParamUi::Color).into());
     }
@@ -286,7 +293,7 @@ pub fn stroke_group(ids: &mut Ids, name: &str, s: &StrokeSpec) -> PropGroup {
     o.children.push(ids.prop("angle", "Angle", Value::Scalar(s.angle)).with_ui(ParamUi::Angle).into());
     o.children.push(ids.prop("hardness", "Hardness", Value::Scalar(s.hardness)).with_ui(pct()).into());
     o.children.push(ids.prop("roundness", "Roundness", Value::Scalar(s.roundness)).with_ui(pct()).into());
-    o.children.push(ids.prop("spacing", "Spacing", Value::Scalar(s.spacing)).with_ui(slider(1.0, 1000.0, 1.0, 200.0, 1)).into());
+    o.children.push(ids.prop("spacing", "Spacing", Value::Scalar(s.spacing)).with_ui(spacing_ui()).into());
     if s.kind != StrokeKind::Eraser {
         let mut c = ids.prop("channels", "Channels", Value::Enum(s.channels)).with_ui(popup(&CHANNELS));
         c.hold_only = true;
@@ -316,7 +323,7 @@ pub fn stroke_group(ids: &mut Ids, name: &str, s: &StrokeSpec) -> PropGroup {
     let mut t = ids.group("transform", &format!("Transform: {name}"));
     t.children.push(ids.prop("anchor", "Anchor Point", Value::Vec2(first)).with_ui(ParamUi::Point).spatial().into());
     t.children.push(ids.prop("position", "Position", Value::Vec2(first)).with_ui(ParamUi::Point).spatial().into());
-    t.children.push(ids.prop("scale", "Scale", Value::Vec2([100.0, 100.0])).with_ui(ParamUi::Percent).into());
+    t.children.push(ids.prop("scale", "Scale", Value::Vec2([1.0, 1.0])).with_ui(ParamUi::Ratio).into());
     t.children.push(ids.prop("rotation", "Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle).into());
     g.children.push(t.into());
     g
@@ -428,7 +435,7 @@ pub fn parse(params: &Params) -> Vec<Stroke> {
         let tk = |m: &str| format!("{tr}{m}");
         let first = path.vertices.first().copied().unwrap_or([0.0; 2]);
         let mode = MODES.get(params.get(&k("mode")).map(Value::as_enum).unwrap_or(0) as usize).copied().unwrap_or(BlendMode::Normal);
-        let sc = params.get(&tk("scale")).map(Value::as_vec2).unwrap_or([100.0, 100.0]);
+        let scale = params.get(&tk("scale")).map(Value::as_vec2).unwrap_or([1.0, 1.0]);
         out.push(Stroke {
             kind,
             uid: fd(params, &k("@uid"), 0.0) as u64,
@@ -437,18 +444,18 @@ pub fn parse(params: &Params) -> Vec<Stroke> {
             in_time: ft(params, &k("in"), Tick::ZERO),
             out_time: ft(params, &k("out"), FOREVER),
             start: fd(params, &ok("start"), 0.0),
-            end: fd(params, &ok("end"), 100.0),
+            end: fd(params, &ok("end"), 1.0),
             color: params.get(&ok("color")).map(Value::as_color).unwrap_or([1.0; 4]),
             diameter: fd(params, &ok("diameter"), 10.0),
             angle: fd(params, &ok("angle"), 0.0),
-            hardness: fd(params, &ok("hardness"), 100.0),
-            roundness: fd(params, &ok("roundness"), 100.0),
-            spacing: fd(params, &ok("spacing"), 25.0),
+            hardness: fd(params, &ok("hardness"), 1.0),
+            roundness: fd(params, &ok("roundness"), 1.0),
+            spacing: fd(params, &ok("spacing"), 0.25),
             channels: params.get(&ok("channels")).map(Value::as_enum).unwrap_or(0),
-            opacity: fd(params, &ok("opacity"), 100.0),
-            flow: fd(params, &ok("flow"), 100.0),
+            opacity: fd(params, &ok("opacity"), 1.0),
+            flow: fd(params, &ok("flow"), 1.0),
             size_pressure: params.get(&ok("size_pressure")).is_some_and(Value::as_bool),
-            min_size: fd(params, &ok("min_size"), 1.0),
+            min_size: fd(params, &ok("min_size"), 0.01),
             opacity_pressure: params.get(&ok("opacity_pressure")).is_some_and(Value::as_bool),
             flow_pressure: params.get(&ok("flow_pressure")).is_some_and(Value::as_bool),
             erase_mode: params.get(&k("erase")).map(Value::as_enum).unwrap_or(0),
@@ -460,7 +467,7 @@ pub fn parse(params: &Params) -> Vec<Stroke> {
             clone_time: ft(params, &ok("clone_time"), Tick::ZERO),
             anchor: params.get(&tk("anchor")).map(Value::as_vec2).unwrap_or(first),
             position: params.get(&tk("position")).map(Value::as_vec2).unwrap_or(first),
-            scale: [sc[0] / 100.0, sc[1] / 100.0],
+            scale,
             rotation: fd(params, &tk("rotation"), 0.0),
             path,
         });
@@ -569,11 +576,11 @@ pub fn dabs(s: &Stroke, scale: f64, offset: [f64; 2]) -> Vec<Dab> {
         cum.push(cum.last().copied().unwrap_or(0.0) + l);
     }
     let total = *cum.last().unwrap_or(&0.0);
-    let (a, b) = ((s.start / 100.0).clamp(0.0, 1.0), (s.end / 100.0).clamp(0.0, 1.0));
+    let (a, b) = (s.start.clamp(0.0, 1.0), s.end.clamp(0.0, 1.0));
     if b <= a {
         return vec![];
     }
-    let step = (d * s.spacing / 100.0).max(0.1);
+    let step = (d * s.spacing).max(0.1);
     let (l0, l1) = (a * total, b * total);
     let (sin, cos) = s.angle.to_radians().sin_cos();
     let at = |l: f64| -> ([f64; 2], f64) {
@@ -592,8 +599,8 @@ pub fn dabs(s: &Stroke, scale: f64, offset: [f64; 2]) -> Vec<Dab> {
     loop {
         let (q, pr) = at(l);
         let pr = pr.clamp(0.0, 1.0);
-        let size = if s.size_pressure { (s.min_size / 100.0 + (1.0 - s.min_size / 100.0) * pr).clamp(0.0, 1.0) } else { 1.0 };
-        let mut w = (s.flow / 100.0).clamp(0.0, 1.0);
+        let size = if s.size_pressure { (s.min_size + (1.0 - s.min_size) * pr).clamp(0.0, 1.0) } else { 1.0 };
+        let mut w = s.flow.clamp(0.0, 1.0);
         if s.flow_pressure {
             w *= pr;
         }
@@ -604,10 +611,10 @@ pub fn dabs(s: &Stroke, scale: f64, offset: [f64; 2]) -> Vec<Dab> {
             x: q[0] * scale + offset[0],
             y: q[1] * scale + offset[1],
             r: d * 0.5 * size * scale,
-            ratio: (s.roundness / 100.0).clamp(0.01, 1.0),
+            ratio: s.roundness.clamp(0.01, 1.0),
             cos,
             sin,
-            hardness: s.hardness / 100.0,
+            hardness: s.hardness,
             w,
         });
         if total <= 0.0 {
@@ -670,7 +677,7 @@ pub fn coverage(s: &Stroke, dabs: &[Dab], width: u32, height: u32) -> Coverage {
         return Coverage::default();
     }
     let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
-    let opacity = (s.opacity / 100.0).clamp(0.0, 1.0) as f32;
+    let opacity = s.opacity.clamp(0.0, 1.0) as f32;
     let mut data = vec![0.0f32; w * h];
     data.par_chunks_mut(w).enumerate().for_each(|(j, row)| {
         let py = (y0 + j as i64) as f64 + 0.5;

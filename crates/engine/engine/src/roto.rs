@@ -38,7 +38,7 @@ pub struct RotoOptions {
     pub refine_diameter: f64,
     /// Layer panel view: `alphaBoundary` (pink outline), `alpha`, `alphaOverlay`, `none`.
     pub view: String,
-    /// Alpha Overlay colour (a `kdm.Color`) and opacity (percent).
+    /// Alpha Overlay colour (a `kdm.Color`) and opacity (a ratio 0 to 1).
     #[serde(with = "kition_motion_color::kdm::rgb64")]
     pub overlay_color: [f64; 3],
     pub overlay_opacity: f64,
@@ -56,7 +56,7 @@ impl Default for RotoOptions {
             refine_diameter: 10.0,
             view: "alphaBoundary".into(),
             overlay_color: [1.0, 0.0, 0.0],
-            overlay_opacity: 50.0,
+            overlay_opacity: 0.5,
             boundary_color: [1.0, 0.25, 0.75],
             auto_propagate: true,
         }

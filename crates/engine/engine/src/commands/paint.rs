@@ -25,7 +25,7 @@ pub struct PaintOptions {
     pub color: [f64; 4],
     #[serde(with = "kition_motion_color::kdm::rgba")]
     pub background: [f64; 4],
-    /// Percent.
+    /// Opacity and flow, ratios 0 to 1.
     pub opacity: f64,
     pub flow: f64,
     /// Index into the paint mode list (`paint::MODES`); read and written as its word (`multiply`).
@@ -44,7 +44,8 @@ pub struct PaintOptions {
     /// word (`paintOnly`).
     #[serde(with = "erase_word")]
     pub erase_mode: u32,
-    // Brushes panel.
+    // Brushes panel: diameter in pixels, angle in degrees, roundness and hardness ratios 0 to 1,
+    // spacing a ratio of the diameter.
     pub diameter: f64,
     pub angle: f64,
     pub roundness: f64,
@@ -54,6 +55,7 @@ pub struct PaintOptions {
     pub preset: Option<String>,
     /// Brush dynamics (pen pressure).
     pub size_pressure: bool,
+    /// The smallest size pressure gives, a ratio of the diameter.
     pub min_size: f64,
     pub opacity_pressure: bool,
     pub flow_pressure: bool,
@@ -74,6 +76,7 @@ pub struct PaintOptions {
     pub clone_time: Tick,
     /// Clone Source Overlay.
     pub show_overlay: bool,
+    /// A ratio 0 to 1.
     pub overlay_opacity: f64,
     pub overlay_difference: bool,
 }
@@ -83,8 +86,8 @@ impl Default for PaintOptions {
         PaintOptions {
             color: [1.0, 1.0, 1.0, 1.0],
             background: [0.0, 0.0, 0.0, 1.0],
-            opacity: 100.0,
-            flow: 100.0,
+            opacity: 1.0,
+            flow: 1.0,
             mode: 0,
             channels: 0,
             duration_mode: 0,
@@ -92,12 +95,12 @@ impl Default for PaintOptions {
             erase_mode: 0,
             diameter: 10.0,
             angle: 0.0,
-            roundness: 100.0,
-            hardness: 100.0,
-            spacing: 25.0,
+            roundness: 1.0,
+            hardness: 1.0,
+            spacing: 0.25,
             preset: None,
             size_pressure: true,
-            min_size: 1.0,
+            min_size: 0.01,
             opacity_pressure: false,
             flow_pressure: false,
             clone_preset: 1,
@@ -109,7 +112,7 @@ impl Default for PaintOptions {
             clone_time_shift: Tick::ZERO,
             clone_time: Tick::ZERO,
             show_overlay: false,
-            overlay_opacity: 50.0,
+            overlay_opacity: 0.5,
             overlay_difference: false,
         }
     }
@@ -203,13 +206,14 @@ fn apply_options(o: &mut PaintOptions, p: &Value, cmd: &str) -> Result<()> {
             *f = v;
         }
     }
-    o.opacity = o.opacity.clamp(0.0, 100.0);
-    o.flow = o.flow.clamp(0.0, 100.0);
+    o.opacity = o.opacity.clamp(0.0, 1.0);
+    o.flow = o.flow.clamp(0.0, 1.0);
     o.diameter = o.diameter.clamp(0.0, 2500.0);
-    o.roundness = o.roundness.clamp(0.0, 100.0);
-    o.hardness = o.hardness.clamp(0.0, 100.0);
-    o.spacing = o.spacing.clamp(1.0, 1000.0);
-    o.min_size = o.min_size.clamp(0.0, 100.0);
+    o.roundness = o.roundness.clamp(0.0, 1.0);
+    o.hardness = o.hardness.clamp(0.0, 1.0);
+    o.spacing = o.spacing.clamp(0.01, 10.0);
+    o.min_size = o.min_size.clamp(0.0, 1.0);
+    o.overlay_opacity = o.overlay_opacity.clamp(0.0, 1.0);
     for (k, f) in [
         ("sizePressure", &mut o.size_pressure as &mut bool),
         ("opacityPressure", &mut o.opacity_pressure),
@@ -369,7 +373,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         3 => (lt + Tick(fd.0 * o.custom_frames.max(1) as i64), false),
         _ => (paint::FOREVER, false),
     };
-    // Write On: End animates 0 → 100 % over the time the stroke took to draw.
+    // Write On: End animates 0 → 1 (100 %) over the time the stroke took to draw.
     let draw =
         super::tick_p(p, "duration", cmd)?.unwrap_or_else(|| Tick::from_seconds_f64(points.len() as f64 / fr.as_f64().max(1.0))).max(Tick::ZERO);
     let draw_end = lt + fr.snap_nearest(draw).max(fd);
@@ -432,7 +436,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         let name = paint::next_name(pg, spec.kind);
         let mut g = paint::stroke_group(&mut ids, &name, &spec);
         if write_on && let Some(end) = g.sub_mut("stroke_options").and_then(|o| o.get_mut("end")) {
-            end.keys = vec![Keyframe::new(lt, KV::Scalar(0.0)), Keyframe::new(draw_end, KV::Scalar(100.0))];
+            end.keys = vec![Keyframe::new(lt, KV::Scalar(0.0)), Keyframe::new(draw_end, KV::Scalar(1.0))];
         }
         let uid = g.uid;
         pg.children.push(g.into());
