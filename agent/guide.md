@@ -177,8 +177,11 @@ your draft of the project and leave the file as it is; only the person merges or
   Blending modes, mask modes, track matte kinds and light kinds are words too (`colorBurn`,
   `subtract`, `lumaInverted`, `spot`).
 - **Positions** are pixels in the comp, with `(0, 0)` at its top-left corner and `y` growing down.
-  Text `fontSize` is in pixels. Rotations are in degrees; opacity and scale are ratios (1 = 100 %),
-  which expressions and scripts read and write in percent.
+  Text `fontSize` is in pixels. Rotations are in degrees. Every value shown in percent is a ratio,
+  1 = 100 %: opacity, scale, an effect's percent settings (Noise's Amount of Noise `0.3` for 30 %),
+  a Range Selector's Start and End with Units Percentage, a stroke Taper's lengths with units
+  `percent`. Commands take and reads answer the ratio; expressions and scripts read and write it
+  in percent.
 - **Time is in ticks.** Every time and duration a command takes or answers is the shared
   `kdm.Tick`: a whole number of ticks, 254,016,000,000 a second (exact for every frame rate and
   sample rate). A command also takes a time as `{"seconds": 1.5}`, the nearest tick; a plain
@@ -316,7 +319,7 @@ nothing with a glow or a shadow. Each of these takes one step:
   [`prop.addKey`](/kits/motion/commands/prop.addKey/). A wrong name changes nothing, and the error
   lists the right ones. Effects start at their defaults: Gaussian Blur, Fast Box Blur,
   Directional Blur, Sharpen and Noise start at 0, where they change nothing, so give the amount
-  (`{"Blurriness": 30}`, `{"Blur Length": 40}`).
+  (`{"Blurriness": 30}`, `{"Blur Length": 40}`, `{"Amount of Noise": 0.2}` for 20 %).
 - **Files an effect reads.** A file setting (Apply Color LUT's `lut`, the OCIO effects'
   `configFile` and `file`, Lumetri Color's LUTs) takes the file's text, which the project then
   keeps as its own copy (`{"lut": {"text": "LUT_3D_SIZE 2\n…", "name": "look.cube"}}`), or a file

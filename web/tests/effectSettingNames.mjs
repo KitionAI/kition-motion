@@ -200,7 +200,7 @@ try {
   await h.until(async () => (await h.details()).comp?.width === 1920 && (await h.layers()).length === 0)
   await h.setUp([
     { command: 'layer.newSolid', params: { name: 'Ground', color: { rgb: '#2a6fdb' } } },
-    { command: 'effect.apply', params: { effect: 'ec.noise.noise', layers: ['#1'], params: { amount: 100 } } },
+    { command: 'effect.apply', params: { effect: 'ec.noise.noise', layers: ['#1'], params: { amount: 1 } } },
     { command: 'edit.deselectAll', params: {} },
   ])
   const cacheButton = kit.getByTestId('motion-cache-ahead')

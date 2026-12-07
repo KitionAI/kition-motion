@@ -70,8 +70,8 @@ try {
   await startField.fill('40')
   await startField.press('Enter')
   const startValue = async () => (await h.query('prop.get', { layer: TEXT, path: 'text/animators/animator/selectors/rangeSelector/start' }))?.value
-  await until(async () => (await startValue()) === 40)
-  step('typing 40 in Start sets the range’s start', (await startValue()) === 40, JSON.stringify(await startValue()))
+  await until(async () => (await startValue()) === 0.4)
+  step('typing 40 (%) in Start sets the range’s start to the ratio 0.4', (await startValue()) === 0.4, JSON.stringify(await startValue()))
   const advanced = kit.getByTestId('motion-group-toggle-text.animators.animator.selectors.rangeSelector.advanced')
   await advanced.click()
   const based = kit.getByTestId('motion-value-text.animators.animator.selectors.rangeSelector.advanced.basedOn')

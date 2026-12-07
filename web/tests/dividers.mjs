@@ -414,7 +414,7 @@ try {
   // the cache keeps to 400 MB, and when it is full 使用更多内存（1 GB） raises it for the session.
   await page.context().addInitScript(() => Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => undefined, configurable: true }))
   await reopen('zh-CN', 1440, 900)
-  // Composition ▸ New Composition… with Enter (1920 × 1080, 10 s, 30 fps), a solid with Noise at 100 over it.
+  // Composition ▸ New Composition… with Enter (1920 × 1080, 10 s, 30 fps), a solid with Noise at 100 % (amount 1) over it.
   await kit.getByTestId('motion-menu-Composition').click()
   await kit.locator('[role=menu] [data-testid="motion-cmd-comp.new"]').first().click()
   await page.waitForTimeout(400)
@@ -422,7 +422,7 @@ try {
   await h.until(async () => (await h.details()).comp?.width === 1920 && (await h.layers()).length === 0)
   await h.setUp([
     { command: 'layer.newSolid', params: { name: 'Ground', color: { rgb: '#2a6fdb' } } },
-    { command: 'effect.apply', params: { effect: 'ec.noise.noise', layers: ['#1'], params: { amount: 100 } } },
+    { command: 'effect.apply', params: { effect: 'ec.noise.noise', layers: ['#1'], params: { amount: 1 } } },
     { command: 'edit.deselectAll', params: {} },
   ])
   const cacheButton = kit.getByTestId('motion-cache-ahead')

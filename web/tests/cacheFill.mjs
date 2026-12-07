@@ -238,7 +238,7 @@ try {
   // 8. A heavy picture (noise over the whole frame) fills the cache: the button says what to do,
   // and one click on it caches several times as many frames at Half.
   const ground = (await h.layers()).find((layer) => layer.name === 'Ground').id
-  const applied = await h.setUp([{ command: 'effect.apply', params: { effect: 'ec.noise.noise', layers: [ground], params: { amount: 100 } } }, { command: 'edit.deselectAll', params: {} }])
+  const applied = await h.setUp([{ command: 'effect.apply', params: { effect: 'ec.noise.noise', layers: [ground], params: { amount: 1 } } }, { command: 'edit.deselectAll', params: {} }])
   h.step('(set-up) Noise on the background', applied.completed?.length === 2, JSON.stringify(applied).slice(0, 200))
   await button.click()
   await h.until(async () => (await button.getAttribute('data-full')) === 'true' || (await attr(button, 'data-done')) >= 300, 3000)
