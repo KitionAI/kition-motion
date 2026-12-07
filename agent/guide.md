@@ -167,7 +167,7 @@ your draft of the project and leave the file as it is; only the person merges or
   `{layer: 51}`).
 - Name properties by **path**: `transform/position`, `transform/opacity`, `transform/scale`,
   `transform/rotation`. `prop` is a property's uid, not its name. Each entry of
-  `details.info.layers[].animated` (`{path, name, times}`) names its property by such a path
+  `details.info.layers[].animated` (`{path, name, times}`, with `percent: true` for a ratio) names its property by such a path
   (`effects/#2/blurriness`): pass it unchanged as the `path` of `prop.*` commands on that layer.
 - **Drop-down values are words:** a menu property takes its option's label in lower camelCase
   (Gradient Ramp's Ramp Shape: `"linearRamp"` or `"radialRamp"`), as the project stores it and
