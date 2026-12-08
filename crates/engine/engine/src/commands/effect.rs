@@ -125,6 +125,14 @@ pub(crate) fn set_params(g: &mut PropGroup, params: &serde_json::Map<String, Val
             .ui
             .value_from_input(&pr.value, &crate::assets::input_for(&pr.value, v))
             .ok_or_else(|| format!("{what} `{key}`: {}", super::prop::cant_use(v, pr, &pr.value)))?;
+        // A ratio outside its range is refused, as prop.set refuses it: 50 meant as 50 % is not
+        // quietly kept at the top of the range.
+        if let (KV::Scalar(x), kition_motion_project::ParamUi::RatioSlider { min, max, .. }) = (&value, &pr.ui) {
+            if min <= max && !(*min..=*max).contains(x) {
+                let hint = if (*min..=*max).contains(&(x / 100.0)) { format!("; {x} % is {}", x / 100.0) } else { String::new() };
+                return Err(format!("{what} `{key}` is {x}: it is a ratio {min} to {max} (1 is 100 %){hint}"));
+            }
+        }
         if let KV::Scalar(x) = value {
             value = KV::Scalar(pr.ui.keep_in_range(x));
         }

@@ -4150,7 +4150,7 @@
   "command": "edit.label",
   "path": "keys explicit or selected and target != layers",
   "params": {
-   "label": "Yellow"
+   "label": "yellow"
   },
   "setup": [
    [
@@ -4197,7 +4197,7 @@
   "command": "edit.label",
   "path": "layers or project selection when target layer list empty",
   "params": {
-   "label": "Yellow",
+   "label": "yellow",
    "layers": [
     "{A}"
    ]
@@ -7515,7 +7515,7 @@
     "{A}"
    ],
    "params": {
-    "opacity": 50
+    "opacity": 0.5
    }
   },
   "setup": [
@@ -14893,7 +14893,7 @@
   "path": "panel state only; reset or supplied options",
   "params": {
    "diameter": 20,
-   "opacity": 80
+   "opacity": 0.8
   },
   "target": "none",
   "comp": "none",

@@ -67,7 +67,7 @@ fn background_depth(comp: &Comp, back: LayerId, colour: [f32; 3]) -> Vec<(&'stat
                 "shape": "radialRamp", "start": [w / 2.0, h * 0.4], "startColor": hex(light), "end": [w / 2.0 + w * 0.65, h * 0.4], "endColor": hex(dark)
             } }),
         ),
-        ("effect.apply", json!({ "effect": "CC Vignette", "layers": [back.0], "params": { "amount": 60 } })),
+        ("effect.apply", json!({ "effect": "CC Vignette", "layers": [back.0], "params": { "amount": 0.6 } })),
     ]
 }
 
