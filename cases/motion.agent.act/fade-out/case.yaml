@@ -23,7 +23,7 @@ expected:
     compare: values
     value:
       details.info.layers.0.name: Band
-      details.info.layers.0.animated: [{ path: transform/opacity, name: Opacity, times: [254016000000, 508032000000] }]
+      details.info.layers.0.animated: [{ path: transform/opacity, name: Opacity, times: [254016000000, 508032000000], percent: true }]
   - actual: out:after
     compare: values
     collateral: true

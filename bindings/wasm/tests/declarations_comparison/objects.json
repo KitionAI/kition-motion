@@ -7336,8 +7336,8 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'property.keys count', 'layer.start_time/stretch and comp.frame_rate for parsed from/to validation'; writes 'property.expr text/enabled' (promo_ease.rs:396-469)",
-  "note": "comp.frame_rate is read for from/to validation; from/to given so that read happens"
+  "evidence": "reads 'property.keys count', 'layer.start_time/stretch and comp.frame_rate for parsed start/end validation'; writes 'property.expr text/enabled' (promo_ease.rs:396-469)",
+  "note": "comp.frame_rate is read for start/end validation; start/end given so that read happens"
  },
  {
   "id": "promo_moves/0",

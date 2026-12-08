@@ -41,7 +41,7 @@ pub(super) const ROWS: &[Row] = &[
     Row {
         command: "keyframe.setSpatialTangents",
         path: "nearest key, both sides explicit or mirror unspecified side",
-        resolves: &["prop_ref comp/layer/property uid or path", "time: layer seconds, exact match else nearest stored key"],
+        resolves: &["prop_ref comp/layer/property uid or path", "time: layer ticks or {seconds}, exact match else nearest stored key"],
         reads: &[
             "property.spatial",
             "key times and nearest ordering",

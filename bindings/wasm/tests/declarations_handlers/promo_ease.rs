@@ -8,7 +8,7 @@ pub(super) const ROWS: &[Row] = &[
             "comp:id|name|active",
             "layer:id|numeric-index-fallback|#index|name|first-selected",
             "prop:uid or prop/path string; bare path tries transform prefix",
-            "from/to:layer seconds default or comp seconds by timeBase; snap in comp grid then convert layer time",
+            "start/end:layer time default or comp time by timeBase, ticks or {seconds}; snap in comp grid then convert layer time",
         ],
         reads: &[
             "property.value.interpolates",
@@ -45,7 +45,7 @@ pub(super) const ROWS: &[Row] = &[
             "property.value.interpolates",
             "property.hold_only",
             "property.keys count",
-            "layer.start_time/stretch and comp.frame_rate for parsed from/to validation",
+            "layer.start_time/stretch and comp.frame_rate for parsed start/end validation",
         ],
         checks: &["has_comp", "property exists", "valid spring preset", "non-hold interpolating property", "at least two keys", "key time inputs valid"],
         writes: &["property.expr text/enabled"],
