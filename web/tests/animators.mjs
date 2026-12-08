@@ -79,8 +79,8 @@ try {
   const options = await based.locator('option').evaluateAll((all) => all.map((option) => option.value))
   await based.selectOption(options[options.length - 1])
   const basedValue = async () => (await h.query('prop.get', { layer: TEXT, path: 'text/animators/animator/selectors/rangeSelector/advanced/basedOn' }))?.value
-  await until(async () => (await basedValue()) === Number(options[options.length - 1]))
-  step('Advanced ▸ Based On changes to the last choice (lines)', (await basedValue()) === Number(options[options.length - 1]), JSON.stringify({ value: await basedValue(), options }))
+  await until(async () => (await basedValue()) === options[options.length - 1])
+  step('Advanced ▸ Based On changes to the last choice (lines)', (await basedValue()) === options[options.length - 1], JSON.stringify({ value: await basedValue(), options }))
 
   // 3. A property and a selector added, then each removed alone.
   await kit.getByTestId('motion-animator-add-1').click()

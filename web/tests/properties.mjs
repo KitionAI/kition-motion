@@ -41,7 +41,7 @@ const SHAPE = 27
 const TEXT = 73
 const SOLID = 4
 const FILL = 'contents/group/contents/fill/color'
-const hex = (rgb) => `#${rgb.slice(0, 3).map((part) => Math.round(part * 255).toString(16).padStart(2, '0')).join('')}`
+const hex = (color) => (color?.rgb ?? '').toLowerCase()
 
 async function open() {
   await page.goto(`${origin}/dev.html?locale=zh-CN`)
@@ -133,11 +133,11 @@ try {
   await fillHex.fill('#ff3300')
   await fillHex.press('Enter')
   await page.keyboard.press('Escape')
-  await until(async () => (await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))?.includes('#ff3300'))
-  step('the fill colour changes through its popover', (await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))?.includes('#ff3300'), await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))
+  await until(async () => (await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))?.includes('#FF3300'))
+  step('the fill colour changes through its popover', (await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))?.includes('#FF3300'), await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))
   await undo()
-  await until(async () => !(await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))?.includes('#ff3300'))
-  step('undo restores the fill', !(await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))?.includes('#ff3300'))
+  await until(async () => !(await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))?.includes('#FF3300'))
+  step('undo restores the fill', !(await kit.getByTestId('motion-text-fill-swatch').getAttribute('aria-label'))?.includes('#FF3300'))
 
   // 2. Scrubbing a number by dragging is one undo step.
   await select(SHAPE)
@@ -159,7 +159,7 @@ try {
   await until(async () => hex(await value(SHAPE, FILL)) === '#22cc44')
   step("the shape's fill colour changes", hex(await value(SHAPE, FILL)) === '#22cc44', hex(await value(SHAPE, FILL)))
   await page.keyboard.press('Escape')
-  const roundness = kit.getByTestId('motion-value-contents.group.contents.rect.roundness-0')
+  const roundness = kit.getByTestId('motion-value-contents.group.contents.rectangle.roundness-0')
   await roundness.click()
   await roundness.fill('40')
   await roundness.press('Enter')
@@ -182,10 +182,10 @@ try {
   step('the fill rule lists the engine’s labels in Chinese', labels.join('|') === '非零环绕|奇偶', JSON.stringify(labels))
   if (labels.length) {
     await rule.selectOption({ label: '奇偶' })
-    await until(async () => (await value(SHAPE, 'contents/group/contents/fill/rule')) === 1)
-    step('choosing a label sets its value', (await value(SHAPE, 'contents/group/contents/fill/rule')) === 1, String(await value(SHAPE, 'contents/group/contents/fill/rule')))
+    await until(async () => (await value(SHAPE, 'contents/group/contents/fill/rule')) === 'evenOdd')
+    step('choosing a label sets its value', (await value(SHAPE, 'contents/group/contents/fill/rule')) === 'evenOdd', String(await value(SHAPE, 'contents/group/contents/fill/rule')))
     await undo()
-    await until(async () => (await value(SHAPE, 'contents/group/contents/fill/rule')) === 0)
+    await until(async () => (await value(SHAPE, 'contents/group/contents/fill/rule')) === 'nonZeroWinding')
   }
   await kit.getByTestId('motion-shape-add-stroke').click()
   const stroked = async () => (await query('prop.get', { layer: SHAPE, path: 'contents/group/contents/stroke/width' }).catch(() => null))?.value
@@ -267,17 +267,17 @@ try {
   step('undo brings it back', (await effectsOf(SHAPE)).length === 1)
 
   // 5. Blending mode and parent.
-  await kit.getByTestId('motion-blend-mode').selectOption('Screen')
-  await until(async () => (await info(SHAPE)).blendMode === 'Screen')
-  step('the blending mode changes', (await info(SHAPE)).blendMode === 'Screen', (await info(SHAPE)).blendMode)
+  await kit.getByTestId('motion-blend-mode').selectOption('screen')
+  await until(async () => (await info(SHAPE)).blendMode === 'screen')
+  step('the blending mode changes', (await info(SHAPE)).blendMode === 'screen', (await info(SHAPE)).blendMode)
   await kit.getByTestId('motion-parent').selectOption(String(SOLID))
   await until(async () => (await info(SHAPE)).parent === SOLID)
   step('the parent changes', (await info(SHAPE)).parent === SOLID, String((await info(SHAPE)).parent))
   await undo()
   await until(async () => (await info(SHAPE)).parent === null)
   await undo()
-  await until(async () => (await info(SHAPE)).blendMode === 'Normal')
-  step('undo restores parent and blending mode', (await info(SHAPE)).parent === null && (await info(SHAPE)).blendMode === 'Normal')
+  await until(async () => (await info(SHAPE)).blendMode === 'normal')
+  step('undo restores parent and blending mode', (await info(SHAPE)).parent === null && (await info(SHAPE)).blendMode === 'normal')
 
   // 6. Values follow the current time; sections stay as they were left, per layer type.
   const ruler = await kit.getByTestId('motion-ruler').boundingBox()

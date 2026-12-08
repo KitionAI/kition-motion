@@ -5,7 +5,7 @@
 // while a layer is deleted by hand (the jobs render the project as it was when Render was pressed;
 // the deletion stays), Stop on a long job (the next still renders) and Stop All. Results are read
 // from the engine (`renderQueue.list`), the host's files and the panel. Prints PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { secs, start } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -62,7 +62,7 @@ try {
   await settings(first.id, () => short('短片'))
   await h.until(async () => (await job(first.id))?.output?.format === 'gif' && (await job(first.id))?.span?.kind === 'custom')
   const set = await job(first.id)
-  h.step('the job renders frames 0-4 as a GIF', set?.output?.format === 'gif' && set?.span?.kind === 'custom' && Math.abs(set.span.end - 5 / comp.frameRate) < 1e-3, JSON.stringify(set?.span))
+  h.step('the job renders frames 0-4 as a GIF', set?.output?.format === 'gif' && set?.span?.kind === 'custom' && Math.abs(secs(set.span.end) - 5 / comp.frameRate) < 1e-3, JSON.stringify(set?.span))
   h.step('at a quarter of the size', set?.width === Math.round(comp.width / 4), String(set?.width))
   h.step('into renders/短片.gif', set?.output?.output === 'renders/短片.gif', set?.output?.output)
   await h.until(async () => (await kit.getByTestId(`motion-queue-item-${first.id}-detail`).textContent()).includes('renders/短片.gif'))

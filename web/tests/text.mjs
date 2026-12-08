@@ -115,7 +115,8 @@ try {
   await hex.fill('#ff3300')
   await hex.press('Enter')
   const coloured = async () => {
-    const fill = (await text(made.id))?.character.fill ?? []
+    const rgb = (await text(made.id))?.character.fill?.rgb ?? ''
+    const fill = /^#[0-9A-F]{6}$/i.test(rgb) ? [1, 3, 5].map((at) => parseInt(rgb.slice(at, at + 2), 16) / 255) : []
     return [1, 0.2, 0].every((part, at) => Math.abs((fill[at] ?? -1) - part) < 0.01)
   }
   await until(coloured)

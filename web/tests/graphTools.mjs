@@ -71,7 +71,7 @@ try {
   h.step('one undo takes them away', (await keyCount()) === before)
 
   // 4. Smoother from the keyframe menu: keys on a straight stretch go.
-  const at = async (time) => (await h.query('prop.get', { layer: SHAPE, path: POSITION, time })).value
+  const at = async (time) => (await h.query('prop.get', { layer: SHAPE, path: POSITION, time: { seconds: time } })).value
   await h.setUp([
     { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1), time: { seconds: 1 } } },
     { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1.5), time: { seconds: 1.5 } } },

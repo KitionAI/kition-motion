@@ -86,8 +86,8 @@ try {
   h.step('Displacement Map ▸ 置换图层 画面 offers 源 / 蒙版 / 效果和蒙版 (its own default 源)', displacement.name === '置换图层 画面' && same(displacement.options, SOURCE_ZH) && displacement.chosen === '源', JSON.stringify(displacement))
   await kit.getByTestId('motion-value-effects.#1.displacementMapLayerSource').selectOption({ label: '蒙版' })
   const sourceValue = async () => (await h.query('prop.get', { layer: SHAPE, path: 'effects/#1/displacementMapLayerSource' })).value
-  await h.until(async () => (await sourceValue()) === 1)
-  h.step('choosing 蒙版 there stores the value 1', (await sourceValue()) === 1, JSON.stringify(await sourceValue()))
+  await h.until(async () => (await sourceValue()) === 'masks')
+  h.step('choosing 蒙版 there stores the word masks', (await sourceValue()) === 'masks', JSON.stringify(await sourceValue()))
   await card(2)
   const blurMap = await openGroup('effects/#2/blurMap')
   const lensSource = await setting('effects/#2/blurMap/blurMapLayerSource')

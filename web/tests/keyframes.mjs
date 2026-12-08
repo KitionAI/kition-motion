@@ -18,7 +18,7 @@ const mark = (ms, path = 'transform.position') => kit.getByTestId(`motion-key-${
 const selectedMarks = () => kit.locator('.motion-key[aria-selected="true"]').count()
 const roving = async (time) => {
   const uid = (await prop(POSITION)).uid
-  return (await h.query('keyframe.info', { keys: [{ layer: SHAPE, prop: uid, time }] }))[0]?.roving
+  return (await h.query('keyframe.info', { keys: [{ layer: SHAPE, prop: uid, time: { seconds: time } }] }))[0]?.roving
 }
 /** Opens a keyframe's right-click menu and picks a row. */
 async function keyMenu(ms, row) {

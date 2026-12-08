@@ -71,8 +71,8 @@ try {
   const sourceRead = await readSelect(source)
   h.step('Blend ▸ 与图层混合 画面 offers 源 / 蒙版 / 效果和蒙版 (效果和蒙版 chosen)', same(sourceRead.options, ['源', '蒙版', '效果和蒙版']) && sourceRead.chosen === '效果和蒙版', JSON.stringify(sourceRead))
   await source.selectOption({ label: '蒙版' })
-  await h.until(async () => (await h.query('prop.get', { layer: SHAPE, path: 'effects/#1/blendWithLayerSource' })).value === 1)
-  h.step('choosing 蒙版 stores the value 1', (await h.query('prop.get', { layer: SHAPE, path: 'effects/#1/blendWithLayerSource' })).value === 1, JSON.stringify((await h.query('prop.get', { layer: SHAPE, path: 'effects/#1/blendWithLayerSource' })).value))
+  await h.until(async () => (await h.query('prop.get', { layer: SHAPE, path: 'effects/#1/blendWithLayerSource' })).value === 'masks')
+  h.step('choosing 蒙版 stores the word masks', (await h.query('prop.get', { layer: SHAPE, path: 'effects/#1/blendWithLayerSource' })).value === 'masks', JSON.stringify((await h.query('prop.get', { layer: SHAPE, path: 'effects/#1/blendWithLayerSource' })).value))
 
   // 2. Setting names in Chinese (a few the hand test named).
   const distortion = await card(2)

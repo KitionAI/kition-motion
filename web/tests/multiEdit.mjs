@@ -68,13 +68,13 @@ try {
   await h.until(async () => near((await value(SHAPE, 'transform/position'))[0], positions[0][0]))
 
   // 4. The blending mode menu sets both.
-  await kit.getByTestId('motion-multi-blend-mode').selectOption('Screen')
+  await kit.getByTestId('motion-multi-blend-mode').selectOption('screen')
   const modes = async () => (await h.layers()).filter((layer) => layer.id === SHAPE || layer.id === NIGHT).map((layer) => layer.blendMode)
-  await h.until(async () => (await modes()).every((mode) => mode === 'Screen'))
-  h.step('the blending mode menu sets both', (await modes()).every((mode) => mode === 'Screen'), JSON.stringify(await modes()))
+  await h.until(async () => (await modes()).every((mode) => mode === 'screen'))
+  h.step('the blending mode menu sets both', (await modes()).every((mode) => mode === 'screen'), JSON.stringify(await modes()))
   await h.undo()
-  await h.until(async () => (await modes()).every((mode) => mode !== 'Screen'))
-  h.step('undone', (await modes()).every((mode) => mode !== 'Screen'))
+  await h.until(async () => (await modes()).every((mode) => mode !== 'screen'))
+  h.step('undone', (await modes()).every((mode) => mode !== 'screen'))
 } catch (error) {
   h.crashed(error)
 } finally {

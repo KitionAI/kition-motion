@@ -251,9 +251,9 @@ try {
   await h.until(async () => (await h.layers()).length === before.length + 1)
   const text = newest(before, await h.layers())
   h.step('Layer ▸ New ▸ Text is named 文本', text?.name === '文本', text?.name)
-  await h.until(async () => (await labelOf(text.id)) === 'Peach')
-  h.step('and has the text label (桃色), not red', (await labelOf(text.id)) === 'Peach', await labelOf(text.id))
-  for (const [command, label] of [['layer.newNull', 'Brown'], ['layer.newCamera', 'Cyan']]) {
+  await h.until(async () => (await labelOf(text.id)) === 'peach')
+  h.step('and has the text label (桃色), not red', (await labelOf(text.id)) === 'peach', await labelOf(text.id))
+  for (const [command, label] of [['layer.newNull', 'brown'], ['layer.newCamera', 'cyan']]) {
     before = await h.layers()
     await menu('Layer', ['New'], `motion-cmd-${command}`)
     await h.until(async () => (await h.layers()).length === before.length + 1)
@@ -265,8 +265,8 @@ try {
   await kit.getByTestId(`motion-layer-${text.id}`).locator('.motion-row-name').first().click()
   await h.until(async () => (await h.layer(text.id))?.selected)
   await menu('Layer', ['Label'], 'motion-control-label-Blue')
-  await h.until(async () => (await labelOf(text.id)) === 'Blue')
-  h.step('Layer ▸ 标签 ▸ 蓝色 labels the selected layer', (await labelOf(text.id)) === 'Blue')
+  await h.until(async () => (await labelOf(text.id)) === 'blue')
+  h.step('Layer ▸ 标签 ▸ 蓝色 labels the selected layer', (await labelOf(text.id)) === 'blue')
 
   // 11. The cache button shows how far it got.
   await kit.getByTestId('motion-cache-ahead').click()

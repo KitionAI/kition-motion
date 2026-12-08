@@ -35,7 +35,7 @@ try {
   step('新建图层 ▸ 摄像机 adds a camera layer', !!camera && (await h.layers()).length === count + 1)
   await kit.getByTestId(`motion-layer-${camera.id}`).locator('.motion-row-name').click()
   await kit.getByTestId('motion-section-cameraOptions').waitFor({ timeout: 5000 }).catch(() => null)
-  step('the Properties panel shows its Camera Options and its Point of Interest', (await kit.getByTestId('motion-section-cameraOptions').count()) === 1 && (await kit.getByTestId('motion-prop-poi').count()) === 1)
+  step('the Properties panel shows its Camera Options and its Point of Interest', (await kit.getByTestId('motion-section-cameraOptions').count()) === 1 && (await kit.getByTestId('motion-prop-pointOfInterest').count()) === 1)
   await kit.getByTestId('motion-new-layer').click()
   await kit.getByTestId('motion-new-light').click()
   await until(async () => (await h.layers()).some((layer) => layer.kind === 'light'))

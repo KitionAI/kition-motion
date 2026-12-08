@@ -68,15 +68,15 @@ try {
   await until(async () => (await h.layer(SHAPE))?.selected)
   await kit.getByTestId('motion-shape-add').click()
   await kit.getByTestId('motion-shape-add-menu-operations').hover()
-  await kit.getByTestId('motion-shape-add-trim').click()
+  await kit.getByTestId('motion-shape-add-trimPaths').click()
   await until(async () => (await items(SHAPE, inner)).includes('trimPaths'))
   step('Add ▸ Trim Paths in the Properties panel adds it to the shape’s group', (await items(SHAPE, inner)).includes('trimPaths'), JSON.stringify(await items(SHAPE, inner)))
   // It opens in the panel (the groups above it open) and is scrolled into view.
-  const trimGroup = kit.getByTestId('motion-group-contents.group.contents.trim')
+  const trimGroup = kit.getByTestId('motion-group-contents.group.contents.trimPaths')
   await trimGroup.waitFor({ timeout: 5000 }).catch(() => null)
   const panelBox = await kit.getByTestId('motion-properties-body').boundingBox()
   const trimBox = await trimGroup.boundingBox().catch(() => null)
-  step('the new Trim Paths shows open in the panel, scrolled into view', !!trimBox && trimBox.y >= panelBox.y - 1 && trimBox.y < panelBox.y + panelBox.height && (await kit.getByTestId('motion-group-toggle-contents.group.contents.trim').getAttribute('aria-expanded')) === 'true', JSON.stringify({ trimBox, panelBox }))
+  step('the new Trim Paths shows open in the panel, scrolled into view', !!trimBox && trimBox.y >= panelBox.y - 1 && trimBox.y < panelBox.y + panelBox.height && (await kit.getByTestId('motion-group-toggle-contents.group.contents.trimPaths').getAttribute('aria-expanded')) === 'true', JSON.stringify({ trimBox, panelBox }))
   await h.undo()
   await until(async () => !(await items(SHAPE, inner)).includes('trimPaths'))
   step('one undo takes it away', !(await items(SHAPE, inner)).includes('trimPaths'))
@@ -129,17 +129,17 @@ try {
   // 4. A gradient fill: stops added, dragged and removed in the panel.
   await kit.getByTestId('motion-shape-add').click()
   await kit.getByTestId('motion-shape-add-menu-paints').hover()
-  await kit.getByTestId('motion-shape-add-gfill').click()
+  await kit.getByTestId('motion-shape-add-gradientFill').click()
   await until(async () => (await items(SHAPE, inner)).includes('gradientFill'))
   const painted = await items(SHAPE, inner)
   step('a new Gradient Fill goes above the existing Fill, so it shows in front', painted.indexOf('gradientFill') >= 0 && painted.indexOf('gradientFill') < painted.indexOf('fill'), JSON.stringify(painted))
   const colors = `${inner}/gradientFill/colors`
   const stops = async () => find(await tree(SHAPE), colors)?.value?.value?.colors ?? []
-  for (const toggle of ['contents', 'contents.group', 'contents.group.contents', 'contents.group.contents.gfill']) {
+  for (const toggle of ['contents', 'contents.group', 'contents.group.contents', 'contents.group.contents.gradientFill']) {
     const button = kit.getByTestId(`motion-group-toggle-${toggle}`).first()
     if ((await button.count()) && (await button.getAttribute('aria-expanded')) === 'false') await button.click()
   }
-  const editor = 'motion-value-contents.group.contents.gfill.colors'
+  const editor = 'motion-value-contents.group.contents.gradientFill.colors'
   await kit.getByTestId(`${editor}-bar`).waitFor({ timeout: 5000 })
   // The editor's fields below the bar in view too (the panel scrolls), so the stops are on screen.
   await kit.getByTestId(`${editor}-remove`).scrollIntoViewIfNeeded()
@@ -178,7 +178,7 @@ try {
   const rect = (await h.layers()).find((layer) => !before.includes(layer.id)).id
   await kit.getByTestId('motion-shape-add').click()
   await kit.getByTestId('motion-shape-add-menu-paints').hover()
-  await kit.getByTestId('motion-shape-add-gfill').click()
+  await kit.getByTestId('motion-shape-add-gradientFill').click()
   await until(async () => (await items(rect, inner)).includes('gradientFill'))
   const startPath = `${inner}/gradientFill/start`
   const startAt = (await h.query('prop.get', { layer: rect, path: startPath })).value
@@ -256,10 +256,10 @@ try {
   // Layer ▸ 蒙版和形状路径.
   await kit.getByTestId(`motion-layer-${rect}`).locator('.motion-row-name').click()
   await until(async () => (await h.layer(rect))?.selected && !(await h.layer(pathLayer.id))?.selected)
-  const rectHead = kit.getByTestId(`motion-group-${inner.replaceAll('/', '.')}.rect`).locator('.motion-prop-group-head').first()
+  const rectHead = kit.getByTestId(`motion-group-${inner.replaceAll('/', '.')}.rectangle`).locator('.motion-prop-group-head').first()
   await rectHead.waitFor()
   await rectHead.click({ button: 'right', position: { x: 30, y: 8 } })
-  await kit.getByTestId(`motion-item-menu-${inner.replaceAll('/', '.')}.rect-convert`).click()
+  await kit.getByTestId(`motion-item-menu-${inner.replaceAll('/', '.')}.rectangle-convert`).click()
   await until(async () => (await items(rect, inner)).includes('path'))
   step('转换为贝塞尔曲线路径 in the Rectangle Path’s menu makes it a Path', (await items(rect, inner)).includes('path') && !(await items(rect, inner)).includes('rectangle'), JSON.stringify(await items(rect, inner)))
   const corners = await shapePath(rect)

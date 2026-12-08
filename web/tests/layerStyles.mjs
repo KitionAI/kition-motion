@@ -105,7 +105,7 @@ try {
   await kit.getByTestId('motion-freeze-frame').click()
   await until(async () => ((await node(comp.id, 'timeRemap'))?.keys ?? []).length === 1)
   const frozen = await node(comp.id, 'timeRemap')
-  step('冻结帧 holds the frame at the current time (one hold key)', (frozen?.keys ?? []).length === 1 && Math.abs((frozen?.value ?? -1) - now) < 0.1, JSON.stringify({ keys: frozen?.keys, now }))
+  step('冻结帧 holds the frame at the current time (one hold key)', (frozen?.keys ?? []).length === 1 && Math.abs(secs(frozen?.value) - now) < 0.1, JSON.stringify({ keys: frozen?.keys, now }))
   await h.undo()
   await until(async () => ((await node(comp.id, 'timeRemap'))?.keys ?? []).length === 2)
   step('one undo takes the freeze back', ((await node(comp.id, 'timeRemap'))?.keys ?? []).length === 2)

@@ -514,16 +514,16 @@ try {
     await modeSelect.waitFor({ timeout: 5000 }).catch(() => null)
     const modes = (await modeSelect.count()) ? await modeSelect.locator('option').allTextContents() : []
     step('the mask’s modes read in Chinese', modes.includes('相减') && modes.includes('相加'), modes.join(' '))
-    if (modes.length) await modeSelect.selectOption('Subtract')
-    await until(async () => (await masksOf())[0].mode === 'Subtract')
-    step('choosing 相减 sets the mask to Subtract', (await masksOf())[0].mode === 'Subtract')
+    if (modes.length) await modeSelect.selectOption('subtract')
+    await until(async () => (await masksOf())[0].mode === 'subtract')
+    step('choosing 相减 sets the mask to Subtract', (await masksOf())[0].mode === 'subtract')
     await kit.getByTestId(`motion-mask-invert-${id}`).click()
     await until(async () => (await masksOf())[0].inverted === true)
     step('反转 inverts it', (await masksOf())[0].inverted === true)
     await undo()
     await undo()
-    await until(async () => (await masksOf())[0].mode === 'Add' && (await masksOf())[0].inverted === false)
-    step('two undos put mode and Inverted back', (await masksOf())[0].mode === 'Add' && (await masksOf())[0].inverted === false)
+    await until(async () => (await masksOf())[0].mode === 'add' && (await masksOf())[0].inverted === false)
+    step('two undos put mode and Inverted back', (await masksOf())[0].mode === 'add' && (await masksOf())[0].inverted === false)
   }
 
   // 15. Typing Chinese with an input method (Chromium only: Playwright drives a real IME

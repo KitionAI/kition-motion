@@ -19,7 +19,7 @@ const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
 const SHAPE = 27
 const near = (a, b, eps) => Math.abs(a - b) <= eps
-const value = async (layer, path, time) => (await h.query('prop.get', time === undefined ? { layer, path } : { layer, path, time })).value
+const value = async (layer, path, time) => (await h.query('prop.get', time === undefined ? { layer, path } : { layer, path, time: { seconds: time } })).value
 const keysOf = async (layer, path) => ((await h.query('prop.get', { layer, path })).keys ?? []).length
 /** A menu bar menu, then its rows down `path` (submenus hovered), the last one clicked. */
 async function menu(name, path, last) {
