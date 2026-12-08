@@ -76,7 +76,7 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("edit.liftWorkArea", &[("comp", Kind::Integer), ("layer", Kind::Integer)]),
     ("edit.paste", &[("comp", Kind::Integer), ("layers", Kind::Array), ("layer", Kind::Integer), ("enabled", Kind::Boolean)]),
     ("edit.pasteReversedKeyframes", &[("comp", Kind::Integer)]),
-    ("edit.pasteTextFormattingOnly", &[("created", Kind::Boolean), ("select", Kind::String), ("caret", Kind::Integer), ("comp", Kind::Integer)]),
+    ("edit.pasteTextFormattingOnly", &[("created", Kind::Boolean), ("select", Kind::String), ("focus", Kind::Integer), ("comp", Kind::Integer)]),
     ("edit.splitLayer", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("effect.apply", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("effect.applyLast", &[("effect", Kind::String), ("layer", Kind::Integer), ("comp", Kind::Integer)]),

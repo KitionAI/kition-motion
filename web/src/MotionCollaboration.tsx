@@ -55,7 +55,7 @@ export function MotionCollaboration({ doc, change, views }: { doc: KitEngine; ch
   const editing = fieldLayer && fieldRange ? { ...fieldRange, object: fieldLayer.id } : scene?.editing
   const endpoint = (offset: number) => editing ? { object: editing.object, field: 'text', offset } : null
   const anchor = endpoint(editing?.anchor ?? 0)
-  const caret = endpoint(editing?.caret ?? 0)
+  const caret = endpoint(editing?.focus ?? 0)
   const selection = inProject ? scene?.items.filter(item => item.selected).map(item => item.id) :
     scene?.layers.flatMap(layer => [...(layer.selected ? [layer.id] : []), ...layer.keys])
   const { peers } = usePresence(host, {

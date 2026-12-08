@@ -3,7 +3,7 @@
 //! Formatting Only. Every change to the text goes through an undoable edit of Source Text at the
 //! CTI; the selection lives in [`EditorState::text_edit`] so agents and the UI share it.
 //!
-//! Positions are character indices. The selection is `anchor..caret` (either order).
+//! Positions are character indices. The selection is `anchor..focus` (either order).
 
 use kition_motion_keyframe::{CharStyle, TextDoc, Value as KV};
 use kition_motion_project::{ItemId, LayerId, LayerSource, Project};
@@ -18,8 +18,8 @@ use crate::{EditorState, EngineError, Result, Session, cmd};
 pub struct TextEdit {
     pub layer: LayerId,
     pub anchor: usize,
-    pub caret: usize,
-    /// Character panel changes made with only a caret: the style the next typed text takes.
+    pub focus: usize,
+    /// Character panel changes made with only a caret (anchor = focus): the style the next typed text takes.
     #[serde(default)]
     pub pending: Option<CharStyle>,
     /// The layer was made by a Type tool click; leaving it empty deletes it.
@@ -32,10 +32,10 @@ pub struct TextEdit {
 
 impl TextEdit {
     pub fn range(&self) -> std::ops::Range<usize> {
-        self.anchor.min(self.caret)..self.anchor.max(self.caret)
+        self.anchor.min(self.focus)..self.anchor.max(self.focus)
     }
     pub fn is_empty(&self) -> bool {
-        self.anchor == self.caret
+        self.anchor == self.focus
     }
 }
 
@@ -78,7 +78,7 @@ fn session_on(s: &mut Session, lid: LayerId) -> TextEdit {
         Some(e) if e.layer == lid => e.clone(),
         _ => {
             let n = layer_doc(s, lid).map_or(0, |d| d.char_len());
-            let e = TextEdit { layer: lid, anchor: n, caret: n, ..Default::default() };
+            let e = TextEdit { layer: lid, anchor: n, focus: n, ..Default::default() };
             s.state.selected_layers = vec![lid];
             s.state.text_edit = Some(e.clone());
             e
@@ -181,7 +181,7 @@ fn range_p(p: &Value) -> Option<std::ops::Range<usize>> {
 
 fn state_json(s: &Session) -> Value {
     match &s.state.text_edit {
-        Some(e) => json!({"layer": e.layer.0, "anchor": e.anchor, "caret": e.caret, "start": e.range().start, "end": e.range().end}),
+        Some(e) => json!({"layer": e.layer.0, "anchor": e.anchor, "focus": e.focus}),
         None => Value::Null,
     }
 }
@@ -190,20 +190,20 @@ fn state_json(s: &Session) -> Value {
 fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     let lid = target(s, p, "text.edit")?;
     let n = layer_doc(s, lid).map_or(0, |d| d.char_len());
-    let (anchor, caret) = match p.get("select") {
+    let (anchor, focus) = match p.get("select") {
         Some(Value::Array(a)) => {
             let g = |i: usize| a.get(i).and_then(Value::as_u64).map_or(n, |x| (x as usize).min(n));
             (g(0), g(1))
         }
         Some(Value::String(x)) if x == "none" => (n, n),
-        _ => match p.get("caret").and_then(Value::as_u64) {
+        _ => match p.get("focus").and_then(Value::as_u64) {
             Some(c) => ((c as usize).min(n), (c as usize).min(n)),
             None => (0, n),
         },
     };
     let created = b_p(p, "created").unwrap_or(false);
     s.state.selected_layers = vec![lid];
-    s.state.text_edit = Some(TextEdit { layer: lid, anchor, caret, created, ..Default::default() });
+    s.state.text_edit = Some(TextEdit { layer: lid, anchor, focus, created, ..Default::default() });
     s.bump();
     Ok(state_json(s))
 }
@@ -282,19 +282,24 @@ fn set_selection(s: &mut Session, p: &Value) -> Result<Value> {
     let n = layer_doc(s, lid).map_or(0, |d| d.char_len());
     let mut e = session_on(s, lid);
     let g = |k: &str| p.get(k).and_then(Value::as_u64).map(|x| (x as usize).min(n));
-    let (a, c) = match (g("start").or(g("anchor")), g("end").or(g("caret"))) {
+    let (a, c) = match (g("anchor"), g("focus")) {
         (Some(a), Some(c)) => (a, c),
-        (Some(a), None) | (None, Some(a)) => (a, a),
-        (None, None) => match str_p(p, "select") {
+        (Some(a), None) => (a, a),
+        _ => match str_p(p, "select") {
             Some("all") => (0, n),
-            _ => return Err(bad("text.setSelection", "give start/end (or anchor/caret), or select: \"all\"")),
+            _ => {
+                return Err(bad(
+                    "text.setSelection",
+                    "give `anchor` (where the selection starts) and `focus` (where it ends; left out: a caret at `anchor`), or `select: \"all\"` (character indices)",
+                ));
+            }
         },
     };
-    if (e.anchor, e.caret) != (a, c) {
+    if (e.anchor, e.focus) != (a, c) {
         e.pending = None;
     }
     e.anchor = a;
-    e.caret = c;
+    e.focus = c;
     e.goal_x = None;
     s.state.text_edit = Some(e);
     s.bump();
@@ -310,31 +315,37 @@ fn move_target(s: &Session, e: &TextEdit, doc: &TextDoc, to: &str) -> Result<(us
     Ok(match to {
         "left" if collapse => (lo, None),
         "right" if collapse => (hi, None),
-        "left" => (e.caret.saturating_sub(1), None),
-        "right" => ((e.caret + 1).min(n), None),
-        "wordLeft" => (kition_motion_keyframe::text_doc::word_left(&doc.text, e.caret), None),
-        "wordRight" => (kition_motion_keyframe::text_doc::word_right(&doc.text, e.caret), None),
-        "lineStart" | "home" => (lay().line_span(e.caret).0, None),
-        "lineEnd" => (lay().line_span(e.caret).1, None),
+        "left" => (e.focus.saturating_sub(1), None),
+        "right" => ((e.focus + 1).min(n), None),
+        "wordLeft" => (kition_motion_keyframe::text_doc::word_left(&doc.text, e.focus), None),
+        "wordRight" => (kition_motion_keyframe::text_doc::word_right(&doc.text, e.focus), None),
+        "lineStart" => (lay().line_span(e.focus).0, None),
+        "lineEnd" => (lay().line_span(e.focus).1, None),
         "up" | "down" => {
-            let (c, g) = lay().move_vertical(e.caret, if to == "up" { -1 } else { 1 }, e.goal_x);
+            let (c, g) = lay().move_vertical(e.focus, if to == "up" { -1 } else { 1 }, e.goal_x);
             (c, Some(g))
         }
-        "paraStart" | "paraUp" => {
-            let r = &doc.para_ranges()[doc.para_of(e.caret)];
-            let pi = doc.para_of(e.caret);
-            if e.caret == r.start && pi > 0 { (doc.para_ranges()[pi - 1].start, None) } else { (r.start, None) }
+        "paragraphStart" => {
+            let r = &doc.para_ranges()[doc.para_of(e.focus)];
+            let pi = doc.para_of(e.focus);
+            if e.focus == r.start && pi > 0 { (doc.para_ranges()[pi - 1].start, None) } else { (r.start, None) }
         }
-        "paraEnd" | "paraDown" => {
+        "paragraphEnd" => {
             let ranges = doc.para_ranges();
-            let pi = doc.para_of(e.caret);
-            if e.caret == ranges[pi].end && pi + 1 < ranges.len() { (ranges[pi + 1].end, None) } else { (ranges[pi].end, None) }
+            let pi = doc.para_of(e.focus);
+            if e.focus == ranges[pi].end && pi + 1 < ranges.len() { (ranges[pi + 1].end, None) } else { (ranges[pi].end, None) }
         }
         "start" => (0, None),
-        "end" | "docEnd" => (n, None),
+        "end" => (n, None),
         _ => {
             let _ = s;
-            return Err(bad("text.moveCaret", format!("unknown target {to}")));
+            return Err(bad(
+                "text.moveCaret",
+                format!(
+                    "`to` is one of {}; got `{to}`",
+                    "left, right, wordLeft, wordRight, lineStart, lineEnd, up, down, paragraphStart, paragraphEnd, start, end"
+                ),
+            ));
         }
     })
 }
@@ -343,14 +354,15 @@ fn move_caret(s: &mut Session, p: &Value) -> Result<Value> {
     let lid = target(s, p, "text.moveCaret")?;
     let doc = layer_doc(s, lid).ok_or_else(|| bad("text.moveCaret", "not a text layer"))?;
     let e = session_on(s, lid);
-    let to = str_p(p, "to")
-        .ok_or_else(|| bad("text.moveCaret", "give to: left|right|wordLeft|wordRight|lineStart|lineEnd|up|down|paraStart|paraEnd|start|end"))?;
+    let to = str_p(p, "to").ok_or_else(|| {
+        bad("text.moveCaret", "give to: left|right|wordLeft|wordRight|lineStart|lineEnd|up|down|paragraphStart|paragraphEnd|start|end")
+    })?;
     let extend = b_p(p, "extend").unwrap_or(false);
     // Extending moves the caret itself, not the collapsed selection edge.
-    let probe = if extend { TextEdit { anchor: e.caret, ..e.clone() } } else { e.clone() };
+    let probe = if extend { TextEdit { anchor: e.focus, ..e.clone() } } else { e.clone() };
     let (c, goal) = move_target(s, &probe, &doc, to)?;
     let mut e = e;
-    e.caret = c;
+    e.focus = c;
     if !extend {
         e.anchor = c;
     }
@@ -376,7 +388,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
         let c = r.start + text.chars().count();
         if let Some(ed) = st.text_edit.as_mut().filter(|ed| ed.layer == lid) {
             ed.anchor = c;
-            ed.caret = c;
+            ed.focus = c;
             ed.pending = None;
             ed.goal_x = None;
         }
@@ -396,8 +408,8 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let r = match range_p(p) {
         Some(r) => r.start.min(n)..r.end.min(n),
         None if !e.is_empty() => e.range(),
-        None if forward => e.caret..if word { kition_motion_keyframe::text_doc::word_right(&doc.text, e.caret) } else { (e.caret + 1).min(n) },
-        None => (if word { kition_motion_keyframe::text_doc::word_left(&doc.text, e.caret) } else { e.caret.saturating_sub(1) })..e.caret,
+        None if forward => e.focus..if word { kition_motion_keyframe::text_doc::word_right(&doc.text, e.focus) } else { (e.focus + 1).min(n) },
+        None => (if word { kition_motion_keyframe::text_doc::word_left(&doc.text, e.focus) } else { e.focus.saturating_sub(1) })..e.focus,
     };
     if r.is_empty() {
         return Ok(state_json(s));
@@ -407,7 +419,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         doc.replace_range(r.clone(), "", None);
         if let Some(ed) = st.text_edit.as_mut().filter(|ed| ed.layer == lid) {
             ed.anchor = r.start;
-            ed.caret = r.start;
+            ed.focus = r.start;
             ed.pending = None;
             ed.goal_x = None;
         }
@@ -452,7 +464,7 @@ pub(crate) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
                 let at = r.start + c.char_len();
                 if let Some(ed) = st.text_edit.as_mut() {
                     ed.anchor = at;
-                    ed.caret = at;
+                    ed.focus = at;
                     ed.pending = None;
                 }
                 Ok(())
@@ -499,14 +511,14 @@ fn paste_match(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let e = session_on(s, target(s, p, "edit.pasteTextMatchFormatting")?);
     let doc = layer_doc(s, e.layer).ok_or_else(|| bad("edit.pasteTextMatchFormatting", "not a text layer"))?;
-    let style = e.pending.clone().unwrap_or_else(|| if e.is_empty() { doc.insertion_style(e.caret) } else { doc.style_at(e.range().start) });
+    let style = e.pending.clone().unwrap_or_else(|| if e.is_empty() { doc.insertion_style(e.focus) } else { doc.style_at(e.range().start) });
     let r = e.range();
     edit_doc(s, "Paste Text and Match Formatting", None, e.layer, |doc, st| {
         doc.replace_range(r.clone(), &text, Some(&style));
         let at = r.start + text.chars().count();
         if let Some(ed) = st.text_edit.as_mut() {
             ed.anchor = at;
-            ed.caret = at;
+            ed.focus = at;
             ed.pending = None;
         }
         Ok(())
@@ -563,11 +575,11 @@ pub(crate) fn sanitize(s: &mut Session) {
     match layer_doc(s, e.layer) {
         Some(d) => {
             let n = d.char_len();
-            if (e.anchor > n || e.caret > n)
+            if (e.anchor > n || e.focus > n)
                 && let Some(ed) = s.state.text_edit.as_mut()
             {
                 ed.anchor = ed.anchor.min(n);
-                ed.caret = ed.caret.min(n);
+                ed.focus = ed.focus.min(n);
             }
         }
         None => s.state.text_edit = None,
@@ -648,7 +660,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Text",
             [],
             None,
-            "{layer?, select?: [anchor, caret]|\"none\", caret?, created?} → {layer, anchor, caret}",
+            "{layer?, select?: [anchor, focus]|\"none\", focus? (a caret there), created?} → {layer, anchor, focus}",
             editing_or_text_layer,
             edit
         ),
@@ -676,7 +688,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Text Selection",
             [],
             None,
-            "{layer?, start, end?} | {anchor, caret} | {select: \"all\"} (character indices)",
+            "{layer?, anchor?, focus? (left out: a caret at anchor), select?: all} (character indices)",
             editing_or_text_layer,
             set_selection
         ),
@@ -685,7 +697,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Move Text Caret",
             [],
             None,
-            "{to: left|right|wordLeft|wordRight|lineStart|lineEnd|up|down|paraStart|paraEnd|start|end, extend?}",
+            "{to: left|right|wordLeft|wordRight|lineStart|lineEnd|up|down|paragraphStart|paragraphEnd|start|end, extend?}",
             editing,
             move_caret
         ),

@@ -397,7 +397,7 @@ impl Session {
                     }
                 };
                 current.anchor = follow(edit.anchor).min(new.len());
-                current.caret = follow(edit.caret).min(new.len());
+                current.focus = follow(edit.focus).min(new.len());
             }
         }
         self.align_live_history();

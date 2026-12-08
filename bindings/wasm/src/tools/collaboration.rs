@@ -113,7 +113,7 @@ impl MotionDocument {
         let editing = session.state.text_edit.as_ref().and_then(|e| {
             let layer = rows.iter().find(|row| row["selected"] == true && row["local"] == e.layer.0)?;
             Some(json!({
-                "object": layer["id"], "anchor": e.anchor, "caret": e.caret
+                "object": layer["id"], "anchor": e.anchor, "focus": e.focus
             }))
         });
         Ok(json!({

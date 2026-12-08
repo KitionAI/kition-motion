@@ -1470,7 +1470,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "text.delete" => "Delete the selection, or one character / word before (backward) or after the caret.",
         "text.edit" => {
-            "Starts editing a text layer (the editor's text cursor): selects all text by default, or `select` [anchor, caret], `caret`, or none. Returns {layer, anchor, caret}; typing commands then act there. To set text directly use layer.setText."
+            "Starts editing a text layer (the editor's text cursor): selects all text by default, or `select` [anchor, focus], `focus` (a caret there), or none. Returns {layer, anchor, focus}; typing commands then act there. To set text directly use layer.setText."
         }
         "text.endEdit" => "stop editing (a Type-tool layer left empty is deleted).",
         "text.fontFeatures" => {
@@ -1481,14 +1481,14 @@ pub fn description(id: &str) -> &'static str {
         }
         "text.insert" => "Replace the selection (or `range`) with `text`; the caret goes after it.",
         "text.moveCaret" => {
-            "Moves the text cursor in the text being edited: `to` left, right, wordLeft/Right, lineStart/End, up, down, paraStart/End, start or end; `extend` grows the selection. Needs text.edit first."
+            "Moves the text cursor in the text being edited: `to` left, right, wordLeft/Right, lineStart/End, up, down, paragraphStart/End, start or end; `extend` grows the selection. Needs text.edit first."
         }
         "text.presets" => {
             "Lists the built-in text animation presets (id, name, description) layer.applyTextPreset accepts, the promo presets included."
         }
         "text.removeAllAnimators" => "Deletes every text animator from text `layers` (default selected), returning the text to its unanimated look.",
         "text.setSelection" => {
-            "Sets the selected character range in the text being edited: `start` and `end` (character indices), or `anchor`/`caret`, or `select: \"all\"`. Formatting from layer.setText then applies to it."
+            "Sets the selected character range in the text being edited: `anchor` (where it starts) and `focus` (where it ends; left out: a caret at `anchor`), character indices, or `select: \"all\"`. Formatting from layer.setText then applies to it."
         }
         "time.back10" => "Moves the current time 10 frames earlier.",
         "time.end" => "Moves the current time to the last frame of the composition.",

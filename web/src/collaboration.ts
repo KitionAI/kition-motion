@@ -9,7 +9,7 @@ type Layer = { local: number; id: string; comp: string; source: string | null; p
 type Item = { local: number; name: string; id: string; parent: string | null; selected: boolean; comp: string | null }
 export type Scene = {
   comp: string | null; comps: { local: number; id: string; item: string }[]; layers: Layer[]; items: Item[]
-  editing: { object: string; anchor: number; caret: number } | null; tool: string; hit: number | null; camera: number | null
+  editing: { object: string; anchor: number; focus: number } | null; tool: string; hit: number | null; camera: number | null
   locations: Record<string,Box>; carets: Record<string,Box>; ranges: Record<string, Box[]>
 }
 export async function sceneOf(doc: KitEngine, request: Params): Promise<Scene> {

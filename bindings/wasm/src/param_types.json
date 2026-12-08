@@ -6159,14 +6159,14 @@
   }
  },
  "text.edit": {
-  "caret": {
-   "type": "integer"
-  },
   "created": {
    "type": "boolean"
   },
+  "focus": {
+   "type": "integer"
+  },
   "select": {
-   "description": "[anchor, caret]|\"none\"",
+   "description": "[anchor, focus]|\"none\"",
    "type": "string"
   }
  },

@@ -48,7 +48,7 @@ fn font_features_declare_the_text_mode_used_for_the_implicit_font() {
 fn named_agent_text_selection_and_insertions_keep_the_caret_between_steps() {
     let (mut document, layer) = text_fixture();
     let before_run = document.editor_state();
-    agent(&mut document, "text.setSelection", json!({"layer":layer,"start":1,"end":4}));
+    agent(&mut document, "text.setSelection", json!({"layer":layer,"anchor": 1, "focus": 4}));
     agent(&mut document, "text.insert", json!({"layer":layer,"text":"Q"}));
     agent(&mut document, "text.insert", json!({"layer":layer,"text":"R"}));
     assert_eq!(text(&mut document, &layer), "aQRef");
@@ -68,7 +68,7 @@ fn named_agent_text_delete_keeps_the_replacement_caret_for_the_next_step() {
 #[test]
 fn named_agent_text_edit_caret_motion_and_pending_style_survive_until_typing() {
     let (mut document, layer) = text_fixture();
-    agent(&mut document, "text.edit", json!({"layer":layer,"caret":1}));
+    agent(&mut document, "text.edit", json!({"layer":layer,"focus":1}));
     agent(&mut document, "text.moveCaret", json!({"layer":layer,"to":"right"}));
     agent(&mut document, "layer.setText", json!({"layer":layer,"range":[2,2],"fontSize":12}));
     assert_eq!(document.editor_state()["textEdit"]["pending"]["fontSize"], 12.0);

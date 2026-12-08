@@ -33,7 +33,7 @@ fn laid_out(session: &Session, id: LayerId) -> Option<(TextLayout, Mat3)> {
 pub(super) fn caret_bounds(session: &Session, id: LayerId, offset: usize) -> Option<[f64; 4]> {
     let (layout, matrix) = laid_out(session, id)?;
     let offset = offset.min(layout.chars);
-    let (a, b) = layout.caret(offset);
+    let (a, b) = layout.focus(offset);
     let maps = with_ctx(session, |ctx| ctx.comp.layer(id).map(|layer| caret_maps(ctx, layer, layout.chars))).flatten()?;
     let point = |p: Point| matrix.apply(maps.get(offset).map_or(vec2(p.x, p.y), |m| m.apply(vec2(p.x, p.y))));
     let (a, b) = (point(a), point(b));
@@ -84,22 +84,22 @@ pub(super) fn overlays(session: &Session, zoom: f64, out: &mut Vec<ToolOverlay>)
     // Where animators (and Path Options) put each caret position: the highlight and the caret
     // follow the characters as they are drawn, not their place before animation.
     let maps = with_ctx(session, |ctx| ctx.comp.layer(edit.layer).map(|l| caret_maps(ctx, l, layout.chars))).flatten().unwrap_or_default();
-    let to_comp = |p: Point, caret: usize| {
+    let to_comp = |p: Point, focus: usize| {
         let moved = maps.get(caret).map_or(vec2(p.x, p.y), |at| at.apply(vec2(p.x, p.y)));
         let q = m.apply(moved);
         [q.x, q.y]
     };
     if !edit.is_empty() {
         // One quad per character, each moved with its character (caret `ci + 1` follows character `ci`).
-        let (from, to) = (edit.anchor.min(edit.caret), edit.anchor.max(edit.caret));
+        let (from, to) = (edit.anchor.min(edit.focus), edit.anchor.max(edit.focus));
         for ci in from..to.min(layout.chars) {
             for quad in layout.selection_quads(ci, ci + 1) {
                 out.push(ToolOverlay::Highlight { quad: quad.map(|p| to_comp(p, ci + 1)), color: HIGHLIGHT });
             }
         }
     }
-    let (top, bottom) = layout.caret(edit.caret);
-    let (a, b) = (to_comp(top, edit.caret), to_comp(bottom, edit.caret));
+    let (top, bottom) = layout.focus(edit.focus);
+    let (a, b) = (to_comp(top, edit.focus), to_comp(bottom, edit.focus));
     out.push(ToolOverlay::Line { ax: a[0], ay: a[1], bx: b[0], by: b[1], color: SELECTION, dashed: false });
     // A second stroke a screen pixel over, so the caret reads at any zoom.
     let nudge = 1.0 / zoom;
@@ -135,7 +135,7 @@ pub(super) fn text_down(doc: &mut MotionDocument, st: &mut ToolState, p: Pt) {
     let hit = with_ctx(&doc.session, |ctx| geometry::pick(ctx, p, &is_text)).flatten();
     if let Some(id) = hit {
         let caret = char_at(&doc.session, id, p).unwrap_or(0);
-        if begin(doc, st, json!({ "layer": id.0, "caret": caret })) {
+        if begin(doc, st, json!({ "layer": id.0, "focus": caret })) {
             st.gesture = Gesture::TextDrag { anchor: caret };
         }
         return;
@@ -155,7 +155,7 @@ pub(super) fn text_down(doc: &mut MotionDocument, st: &mut ToolState, p: Pt) {
 pub(super) fn place_caret(doc: &mut MotionDocument, st: &mut ToolState, p: Pt) {
     let Some(edit) = doc.session.state.text_edit.clone() else { return };
     let Some(at) = char_at(&doc.session, edit.layer, p) else { return };
-    let _ = doc.tool_run("text.setSelection", json!({ "start": at }));
+    let _ = doc.tool_run("text.setSelection", json!({ "anchor": at }));
     st.gesture = Gesture::TextDrag { anchor: at };
 }
 
@@ -163,8 +163,8 @@ pub(super) fn place_caret(doc: &mut MotionDocument, st: &mut ToolState, p: Pt) {
 pub(super) fn drag_select(doc: &mut MotionDocument, anchor: usize, p: Pt) {
     let Some(edit) = doc.session.state.text_edit.clone() else { return };
     let Some(at) = char_at(&doc.session, edit.layer, p) else { return };
-    if (edit.anchor, edit.caret) != (anchor, at) {
-        let _ = doc.tool_run("text.setSelection", json!({ "anchor": anchor, "caret": at }));
+    if (edit.anchor, edit.focus) != (anchor, at) {
+        let _ = doc.tool_run("text.setSelection", json!({ "anchor": anchor, "focus": at }));
     }
 }
 

@@ -22,7 +22,7 @@ async fn text_range_write_refuses_a_colleagues_changed_source_text() {
         .refused(
             "run",
             json!({"basis":basis,"target":{"comp":comp},"steps":[
-                {"command":"text.setSelection","params":{"layer":text,"start":1,"end":4}},
+                {"command":"text.setSelection","params":{"layer":text,"anchor": 1, "focus": 4}},
                 {"command":"text.insert","params":{"layer":text,"text":"Q"}}
             ]}),
         )
@@ -41,7 +41,7 @@ async fn text_range_write_accepts_a_colleagues_unrelated_layer_edit() {
         .ok(
             "run",
             json!({"basis":basis,"target":{"comp":comp},"steps":[
-                {"command":"text.setSelection","params":{"layer":text,"start":1,"end":4}},
+                {"command":"text.setSelection","params":{"layer":text,"anchor": 1, "focus": 4}},
                 {"command":"text.insert","params":{"layer":text,"text":"Q"}}
             ]}),
         )

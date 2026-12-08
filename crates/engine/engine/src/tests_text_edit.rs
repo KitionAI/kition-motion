@@ -22,7 +22,7 @@ fn doc(s: &Session, t: u64) -> TextDoc {
 
 fn sel(s: &Session) -> (usize, usize) {
     let e = s.state.text_edit.as_ref().unwrap();
-    (e.anchor, e.caret)
+    (e.anchor, e.focus)
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn typing_deleting_and_caret_movement() {
     let (mut s, t) = session("abc def");
     s.execute("text.edit", json!({"layer": t})).unwrap();
     assert_eq!(sel(&s), (0, 7), "editing starts with everything selected");
-    s.execute("text.setSelection", json!({"start": 3})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 3})).unwrap();
     s.execute("text.insert", json!({"text": "XY", "merge": "typing-1"})).unwrap();
     s.execute("text.insert", json!({"text": "Z", "merge": "typing-1"})).unwrap();
     assert_eq!(doc(&s, t).text, "abcXYZ def");
@@ -75,7 +75,7 @@ fn typing_deleting_and_caret_movement() {
     assert_eq!(doc(&s, t).text, "abc def");
     assert_eq!(sel(&s), (6, 6));
     s.execute("edit.redo", json!({})).unwrap();
-    s.execute("text.setSelection", json!({"start": 6})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 6})).unwrap();
     // Backspace / Delete, by character and by word.
     s.execute("text.delete", json!({})).unwrap();
     assert_eq!(doc(&s, t).text, "abcXY def");
@@ -88,7 +88,7 @@ fn typing_deleting_and_caret_movement() {
     // Caret movement: words, lines, up / down, extend.
     let mv = |s: &mut Session, to: &str, extend: bool| -> (usize, usize) {
         let r = s.execute("text.moveCaret", json!({"to": to, "extend": extend})).unwrap();
-        (r["anchor"].as_u64().unwrap() as usize, r["caret"].as_u64().unwrap() as usize)
+        (r["anchor"].as_u64().unwrap() as usize, r["focus"].as_u64().unwrap() as usize)
     };
     assert_eq!(mv(&mut s, "lineStart", false), (8, 8));
     assert_eq!(mv(&mut s, "up", false).1, 0);
@@ -98,7 +98,7 @@ fn typing_deleting_and_caret_movement() {
     assert_eq!(mv(&mut s, "lineEnd", false), (7, 7));
     assert_eq!(mv(&mut s, "down", false).1, 13);
     assert_eq!(mv(&mut s, "start", true), (13, 0));
-    assert_eq!(mv(&mut s, "paraEnd", false), (7, 7));
+    assert_eq!(mv(&mut s, "paragraphEnd", false), (7, 7));
     // Select All while editing selects the text, not the layers.
     s.execute("edit.selectAll", json!({})).unwrap();
     assert_eq!(sel(&s), (0, 13));
@@ -112,7 +112,7 @@ fn typing_deleting_and_caret_movement() {
 #[test]
 fn caret_style_applies_to_the_next_typed_text() {
     let (mut s, t) = session("ab");
-    s.execute("text.edit", json!({"layer": t, "caret": 1})).unwrap();
+    s.execute("text.edit", json!({"layer": t, "focus": 1})).unwrap();
     s.execute("layer.setText", json!({"layer": t, "range": [1, 1], "fontSize": 12, "fill": {"rgb": "#00FF00"}})).unwrap();
     assert!(doc(&s, t).is_uniform(), "a caret-only change doesn't touch the text");
     s.execute("text.insert", json!({"text": "Q"})).unwrap();
@@ -134,31 +134,31 @@ fn clipboard_and_paste_formatting() {
     let r = s.execute("edit.copy", json!({})).unwrap();
     assert_eq!(r["text"], "red");
     // Paste keeps the copied formatting.
-    s.execute("text.setSelection", json!({"start": 9})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 9})).unwrap();
     s.execute("edit.paste", json!({})).unwrap();
     let d = doc(&s, t);
     assert_eq!(d.text, "red plainred");
     assert_eq!(d.style_at(10).fill, [1.0, 0.0, 0.0, 1.0]);
     assert_eq!(sel(&s), (12, 12));
     // Different text from the system clipboard pastes in the caret's style.
-    s.execute("text.setSelection", json!({"start": 4})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 4})).unwrap();
     s.execute("edit.paste", json!({"text": "new "})).unwrap();
     assert_eq!(doc(&s, t).text, "red new plainred");
     assert_eq!(doc(&s, t).style_at(5).size, 60.0);
     // Paste Text and Match Formatting: the copied text in the caret's style.
-    s.execute("text.setSelection", json!({"start": 8})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 8})).unwrap();
     s.execute("edit.pasteTextMatchFormatting", json!({})).unwrap();
     let d = doc(&s, t);
     assert_eq!(d.text, "red new redplainred");
     assert_eq!(d.style_at(9).fill, [1.0; 4]);
     // Paste Text Formatting Only onto a selection.
-    s.execute("text.setSelection", json!({"start": 11, "end": 16})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 11, "focus": 16})).unwrap();
     s.execute("edit.pasteTextFormattingOnly", json!({})).unwrap();
     let d = doc(&s, t);
     assert_eq!(d.style_at(12).fill, [1.0, 0.0, 0.0, 1.0]);
     assert_eq!(d.style_at(12).size, 20.0);
     // Cut removes the selection.
-    s.execute("text.setSelection", json!({"start": 0, "end": 4})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 0, "focus": 4})).unwrap();
     assert_eq!(s.execute("edit.cut", json!({})).unwrap()["text"], "red ");
     assert_eq!(doc(&s, t).text, "new redplainred");
     // Not editing: Paste Text Formatting Only restyles the whole selected text layer.
@@ -379,14 +379,14 @@ fn layer_tree_reads_back_the_edited_selections_style_and_marks_mixed_settings() 
     assert_eq!(text["editing"], json!(false));
     // Editing with "World" selected: its own style, no mix, and its range.
     s.execute("text.edit", json!({"layer": t})).unwrap();
-    s.execute("text.setSelection", json!({"start": 6, "end": 11})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 6, "focus": 11})).unwrap();
     let text = s.execute("layer.tree", json!({"layer": t})).unwrap()["text"].clone();
     assert_eq!((text["character"]["fontSize"].as_f64(), text["character"]["fauxBold"].as_bool()), (Some(30.0), Some(true)), "{text}");
     assert_eq!(text["paragraph"]["justify"], json!("left"), "{text}");
     assert_eq!(text["range"], json!([6, 11]));
     assert!(text["mixed"].as_array().unwrap().is_empty(), "{text}");
     // At a caret after "Hello": the style typed text takes, changed by a size set at the caret.
-    s.execute("text.setSelection", json!({"start": 5, "end": 5})).unwrap();
+    s.execute("text.setSelection", json!({"anchor": 5, "focus": 5})).unwrap();
     s.execute("layer.setText", json!({"layer": t, "range": [5, 5], "fontSize": 12})).unwrap();
     let text = s.execute("layer.tree", json!({"layer": t})).unwrap()["text"].clone();
     assert_eq!(text["character"]["fontSize"].as_f64(), Some(12.0), "{text}");

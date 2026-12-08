@@ -44,7 +44,7 @@ fn submit(history: &mut MotionDocument, writer: &mut MotionDocument, others: &mu
 }
 
 fn typing(doc: &mut MotionDocument, layer: &Value, text: &str) {
-    run(doc, "text.edit", json!({"layer":layer,"caret":1}));
+    run(doc, "text.edit", json!({"layer":layer,"focus":1}));
     run(doc, "text.insert", json!({"layer":layer,"text":text}));
 }
 
