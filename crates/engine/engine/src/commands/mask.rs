@@ -8,7 +8,7 @@ use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Layer, MaskMode, PropGroup, Uid};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, b_p, bad, has_comp, has_layers, layer_mut, layer_p, merge_p, resolve_layer, str_p};
+use super::{CommandSpec, b_p, bad, has_comp, has_layers, layer_mut, layer_p, merge_p, resolve_layer};
 use crate::{EngineError, Result, Session, VertexRef, cmd};
 
 fn pt(v: Option<&Value>) -> Option<[f64; 2]> {

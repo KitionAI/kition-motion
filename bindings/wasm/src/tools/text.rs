@@ -33,7 +33,7 @@ fn laid_out(session: &Session, id: LayerId) -> Option<(TextLayout, Mat3)> {
 pub(super) fn caret_bounds(session: &Session, id: LayerId, offset: usize) -> Option<[f64; 4]> {
     let (layout, matrix) = laid_out(session, id)?;
     let offset = offset.min(layout.chars);
-    let (a, b) = layout.focus(offset);
+    let (a, b) = layout.caret(offset);
     let maps = with_ctx(session, |ctx| ctx.comp.layer(id).map(|layer| caret_maps(ctx, layer, layout.chars))).flatten()?;
     let point = |p: Point| matrix.apply(maps.get(offset).map_or(vec2(p.x, p.y), |m| m.apply(vec2(p.x, p.y))));
     let (a, b) = (point(a), point(b));
@@ -84,7 +84,7 @@ pub(super) fn overlays(session: &Session, zoom: f64, out: &mut Vec<ToolOverlay>)
     // Where animators (and Path Options) put each caret position: the highlight and the caret
     // follow the characters as they are drawn, not their place before animation.
     let maps = with_ctx(session, |ctx| ctx.comp.layer(edit.layer).map(|l| caret_maps(ctx, l, layout.chars))).flatten().unwrap_or_default();
-    let to_comp = |p: Point, focus: usize| {
+    let to_comp = |p: Point, caret: usize| {
         let moved = maps.get(caret).map_or(vec2(p.x, p.y), |at| at.apply(vec2(p.x, p.y)));
         let q = m.apply(moved);
         [q.x, q.y]
@@ -98,7 +98,7 @@ pub(super) fn overlays(session: &Session, zoom: f64, out: &mut Vec<ToolOverlay>)
             }
         }
     }
-    let (top, bottom) = layout.focus(edit.focus);
+    let (top, bottom) = layout.caret(edit.focus);
     let (a, b) = (to_comp(top, edit.focus), to_comp(bottom, edit.focus));
     out.push(ToolOverlay::Line { ax: a[0], ay: a[1], bx: b[0], by: b[1], color: SELECTION, dashed: false });
     // A second stroke a screen pixel over, so the caret reads at any zoom.
