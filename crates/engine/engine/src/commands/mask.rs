@@ -186,8 +186,8 @@ fn new_mask(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
     let point = pt(p.get("point")).ok_or_else(|| bad("mask.addVertex", "missing `point` [x,y]"))?;
-    let tin = pt(p.get("in")).unwrap_or([0.0; 2]);
-    let tout = pt(p.get("out")).unwrap_or([0.0; 2]);
+    let tin = pt(p.get("inTangent")).unwrap_or([0.0; 2]);
+    let tout = pt(p.get("outTangent")).unwrap_or([0.0; 2]);
     let at = p.get("index").and_then(Value::as_u64).map(|i| i as usize);
     let (_, lid) = layer_p(s, p, "mask.addVertex")?;
     let (uid, i) = edit_path_counted(s, p, "mask.addVertex", |sp| {
@@ -204,7 +204,7 @@ fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn set_vertex(s: &mut Session, p: &Value) -> Result<Value> {
     let i = p.get("index").and_then(Value::as_u64).ok_or_else(|| bad("mask.setVertex", "missing `index`"))? as usize;
-    let (point, tin, tout) = (pt(p.get("point")), pt(p.get("in")), pt(p.get("out")));
+    let (point, tin, tout) = (pt(p.get("point")), pt(p.get("inTangent")), pt(p.get("outTangent")));
     edit_path(s, p, "mask.setVertex", |sp| {
         if i >= sp.vertices.len() {
             return Err(bad("mask.setVertex", "no such vertex"));
@@ -659,8 +659,8 @@ pub fn specs() -> Vec<CommandSpec> {
             has_layers,
             new_mask
         ),
-        cmd!("mask.addVertex", "Add Mask Vertex", [], None, "{layer?, mask, point: [x,y], in?, out?, index?}", has_layers, add_vertex),
-        cmd!("mask.setVertex", "Set Mask Vertex", [], None, "{layer?, mask, index, point?, in?, out?, merge?}", has_layers, set_vertex),
+        cmd!("mask.addVertex", "Add Mask Vertex", [], None, "{layer?, mask, point: [x,y], inTangent?: [x,y], outTangent?: [x,y] (relative to the point), index?}", has_layers, add_vertex),
+        cmd!("mask.setVertex", "Set Mask Vertex", [], None, "{layer?, mask, index, point?, inTangent?: [x,y], outTangent?: [x,y], merge?}", has_layers, set_vertex),
         cmd!("mask.setClosed", "Closed", ["Layer", "Mask and Shape Path"], None, "{layer?, mask, closed?}", has_layers, set_closed),
         cmd!("mask.selectVertices", "Select Mask Vertices", [], None, "{vertices: [{layer, mask, index}], add?, toggle?}", has_comp, select_vertices),
         cmd!(

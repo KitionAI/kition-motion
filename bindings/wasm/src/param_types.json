@@ -3928,14 +3928,8 @@
   }
  },
  "mask.addVertex": {
-  "in": {
-   "type": "number"
-  },
   "mask": {
    "type": "integer"
-  },
-  "out": {
-   "type": "number"
   }
  },
  "mask.convertVertex": {
@@ -4134,17 +4128,11 @@
   }
  },
  "mask.setVertex": {
-  "in": {
-   "type": "number"
-  },
   "mask": {
    "type": "integer"
   },
   "merge": {
    "type": "string"
-  },
-  "out": {
-   "type": "number"
   }
  },
  "material.set": {

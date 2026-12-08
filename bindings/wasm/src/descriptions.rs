@@ -1049,7 +1049,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "marker.set" => "Edit (or with `new: true`, add) a marker. Returns its new index.",
         "mask.addVertex" => {
-            "Adds a vertex at `point` [x, y] (layer pixels) to `mask` on `layer`, at `index` (default the end), with optional tangents `in`/`out`. Returns the new vertex index and selects it."
+            "Adds a vertex at `point` [x, y] (layer pixels) to `mask` on `layer`, at `index` (default the end), with optional tangents `inTangent`/`outTangent` [x, y] (relative to the vertex). Returns the new vertex index and selects it."
         }
         "mask.convertVertex" => {
             "Convert Vertex tool: a corner vertex becomes smooth (tangents along its neighbours, a sixth of their distance each way), a smooth one becomes a corner (no tangents). `smooth` forces one."
@@ -1091,7 +1091,7 @@ pub fn description(id: &str) -> &'static str {
             "Closes (default) or opens (`closed: false`) `mask`'s path on `layer`; an open mask path doesn't cut out the layer but still works for strokes and effects."
         }
         "mask.setVertex" => {
-            "Moves one vertex (`index`) of `mask` to `point` [x, y] and/or sets its `in`/`out` tangents (layer pixels, relative to the vertex), at the current time. Fails on an index the path doesn't have."
+            "Moves one vertex (`index`) of `mask` to `point` [x, y] and/or sets its `inTangent`/`outTangent` [x, y] (layer pixels, relative to the vertex), at the current time. Fails on an index the path doesn't have."
         }
         "material.duplicateAssign" => {
             "Duplicate and Assign Material: the first layer's Material Options are copied onto the other selected layers of the same kind."

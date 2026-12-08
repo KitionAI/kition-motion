@@ -315,7 +315,7 @@ fn pen_tool_draws_edits_and_closes_a_mask() {
     let m = r["mask"].as_u64().unwrap();
     s.execute("mask.addVertex", json!({"layer": l, "mask": m, "point": [90, 10]})).unwrap();
     s.execute("mask.addVertex", json!({"layer": l, "mask": m, "point": [90, 90]})).unwrap();
-    s.execute("mask.setVertex", json!({"layer": l, "mask": m, "index": 2, "in": [0, -20], "out": [0, 20], "merge": "pen"})).unwrap();
+    s.execute("mask.setVertex", json!({"layer": l, "mask": m, "index": 2, "inTangent": [0, -20], "outTangent": [0, 20], "merge": "pen"})).unwrap();
     s.execute("mask.addVertex", json!({"layer": l, "mask": m, "point": [10, 90]})).unwrap();
     s.execute("mask.setClosed", json!({"layer": l, "mask": m, "closed": true})).unwrap();
     let path = |s: &Session| prop(s, l, "masks/#1/path").value.as_path().unwrap().clone();

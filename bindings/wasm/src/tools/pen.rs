@@ -487,7 +487,7 @@ impl MotionDocument {
                 let d = [at[0] - origin[0], at[1] - origin[1]];
                 let mirror = [-d[0], -d[1]];
                 let mut params = json!({ "layer": vertex.layer.0, "mask": vertex.mask, "index": vertex.index, "merge": merge });
-                let (own, other) = if part == VertexPart::Out { ("out", "in") } else { ("in", "out") };
+                let (own, other) = if part == VertexPart::Out { ("outTangent", "inTangent") } else { ("inTangent", "outTangent") };
                 params[own] = json!(d);
                 if !mods.alt {
                     params[other] = json!(mirror);
