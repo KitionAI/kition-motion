@@ -505,8 +505,8 @@ The character settings of a run of text.
 | `tracking` | number |  | required | Thousandths of an em after each character. |
 | `leading` | number | pixels |  | The distance from baseline to baseline; left out: automatic (120% of the size). |
 | `baselineShift` | number | pixels | required | Above 0 moves the text up. |
-| `hScale` | number (≥ 0.01, ≤ 10) | fraction | required | Horizontal scale (1: none). |
-| `vScale` | number (≥ 0.01, ≤ 10) | fraction | required | Vertical scale (1: none). |
+| `horizontalScale` | number (≥ 0.01, ≤ 10) | fraction | required | Horizontal scale (1: none). |
+| `verticalScale` | number (≥ 0.01, ≤ 10) | fraction | required | Vertical scale (1: none). |
 | `tsume` | number (≥ 0, ≤ 1) | fraction | required | The fraction of the space around each character removed. |
 | `fauxBold` | boolean |  | required |  |
 | `fauxItalic` | boolean |  | required |  |
@@ -667,8 +667,8 @@ Everything of a key but its time and its value: its interpolation, eases, tangen
 | `outEase` | array of [`Ease`](#ease) |  | required | The outgoing ease, one per dimension; empty: none. |
 | `continuous` | boolean |  | required | Temporal continuous: the in and out speeds stay equal. |
 | `autoBezier` | boolean |  | required | Temporal auto Bezier. |
-| `spatialIn` | [number, number, number] |  | required | The incoming spatial tangent, relative to the key, in the property's unit (pixels for a position). |
-| `spatialOut` | [number, number, number] |  | required | The outgoing spatial tangent, relative to the key. |
+| `inTangent` | [number, number, number] |  | required | The incoming spatial tangent, relative to the key, in the property's unit (pixels for a position). |
+| `outTangent` | [number, number, number] |  | required | The outgoing spatial tangent, relative to the key, in the property's unit (pixels for a position). |
 | `spatialAuto` | boolean |  | required | The spatial tangents follow the neighbouring keys. |
 | `spatialContinuous` | boolean |  | required | The spatial tangents stay in line. |
 | `roving` | boolean |  | required | Roving: the key takes the time that gives the path an even speed. |
@@ -688,8 +688,8 @@ A key of a property written whole (a composition's Global Light): its time and v
 | `outEase` | array of [`Ease`](#ease) |  | required |  |
 | `continuous` | boolean |  | required |  |
 | `autoBezier` | boolean |  | required |  |
-| `spatialIn` | [number, number, number] |  | required |  |
-| `spatialOut` | [number, number, number] |  | required |  |
+| `inTangent` | [number, number, number] |  | required |  |
+| `outTangent` | [number, number, number] |  | required |  |
 | `spatialAuto` | boolean |  | required |  |
 | `spatialContinuous` | boolean |  | required |  |
 | `roving` | boolean |  | required |  |
@@ -1014,8 +1014,8 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `leading` | number | pixels |  | Left out: automatic. |
 | `justify` | one of `left`, `center`, `right`, `justifyLastLeft`, `justifyLastCenter`, `justifyLastRight`, `justifyAll` |  | required |  |
 | `baselineShift` | number | pixels | required |  |
-| `hScale` | number (≥ 0.01, ≤ 10) | fraction | required | 1: none. |
-| `vScale` | number (≥ 0.01, ≤ 10) | fraction | required | 1: none. |
+| `horizontalScale` | number (≥ 0.01, ≤ 10) | fraction | required | 1: none. |
+| `verticalScale` | number (≥ 0.01, ≤ 10) | fraction | required | 1: none. |
 | `fauxBold` | boolean |  | required |  |
 | `fauxItalic` | boolean |  | required |  |
 | `allCaps` | boolean |  | required |  |

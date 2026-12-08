@@ -73,6 +73,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `format` | `mp4`, `webm`, `mov`, `wav` | `media.transcode`, `media.trim`, `media.concat` |
 | `format` | `h264`, `hevc`, `av1`, `prores`, `webm`, `png`, `jpeg`, `tiff`, `exr`, `gif`, `wav`, `aiff` | `renderQueue.add`, `renderQueue.setOutputModule` |
 | `frameBlending` | `current`, `onForChecked`, `offForAll` | `renderQueue.setRenderSettings` |
+| `frameStart` | `0`, `1` | `file.projectSettings` |
 | `guideLayers` | `current`, `allOff` | `renderQueue.setRenderSettings` |
 | `hdr` | `clip`, `compand`, `toneMap` | `file.projectSettings` |
 | `hold` | `in`, `current`, `out` | `layer.timeStretch` |
@@ -233,10 +234,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` file
 - `file.incrementAndSave` (writes): Saves the project as a new numbered file next to the current one (Intro.kmotion → Intro 2.kmotion) and continues in it. Fails if the project was never saved. No parameters.
 - `file.revert` (writes): Reloads the project from its saved file, discarding every change since the last save. Fails if the project was never saved. No parameters.
-- `file.projectSettings` (writes): Changes project settings: `bitDepth` 8|16|32, colour engine and `workingSpace`, `linearize`, `blendLinear`, HDR handling, `outputSpace`, renderer gpu|software and `timeDisplay` (timecode or frames). Affects every comp's rendering.
+- `file.projectSettings` (writes): Changes project settings: `bitDepth` 8|16|32, colour engine and `workingSpace`, `linearize`, `blendLinear`, HDR handling, `outputSpace`, `gpuAcceleration`, `timeDisplay`, `frameStart` (0 or 1), `audioSampleRate` (Hz) and the project `comment`. Takes back every field it answers, unchanged. Affects every comp's rendering.
+  - `audioSampleRate` integer, 8000 to 192000
   - `bitDepth` integer, one of `8` | `16` | `32`
   - `blendLinear` boolean
   - `colorEngine` string, one of `adobe` | `ocio`
+  - `comment` string
+  - `frameStart` integer, one of `0` | `1`
   - `gpuAcceleration` boolean
   - `hdr` string, one of `clip` | `compand` | `toneMap`
   - `linearize` boolean
@@ -449,7 +453,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `file` file
   - `sampleRate` integer
   - `start` integer or object
-- `media.audioReport` (reads): Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {"seconds": x}) and its beat: tempo, clarity and every beat time. The onset array gives normalized attack strengths. Bin i is at i/onsetRate + onsetLag seconds. Changes nothing in the project.
+- `media.audioReport` (reads): Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {"seconds": x}) and its beat: tempo, clarity and every beat time. The onset array gives attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project.
   - `file` file
   - `minSilence` integer or object
   - `silenceThreshold` number
@@ -570,8 +574,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `fontSize` number, the font size, in pixels
   - `fractions` boolean
   - `frame` object, the paragraph box {x, y, width, height} in layer space; null: point text
-  - `hScale` number, 1 = 100 %
   - `hangingPunctuation` boolean
+  - `horizontalScale` number, 1 = 100 %
   - `indentFirst` number
   - `indentLeft` number
   - `indentRight` number
@@ -597,10 +601,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `titling` boolean
   - `tracking` number
   - `tsume` number, 0 to 1
-  - `vScale` number
   - `variations` object, variable font axes; null resets
   - `vertical` boolean
   - `verticalPosition` string, one of `baseline` | `superscript` | `subscript`
+  - `verticalScale` number
 - `layer.style.add` (writes): Adds a layer style to `layers` (default selected): `style` dropShadow, innerShadow, outerGlow, innerGlow, bevelEmboss, satin, colorOverlay, gradientOverlay or stroke (display names work too). `params` sets its settings in the same step (`{"size": 36, "opacity": 60, "color": "#a5b4fc"}`); a wrong name changes nothing and the error lists the right ones. At 1080p a glow or shadow needs a size of about 30, not the default 5.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string, read by the command beside its listed parameters
@@ -1010,7 +1014,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
   - `side` string, one of `in` | `out`
-  - `speed` number
+  - `speed` number, the speed per second at the key, in the property's own unit (pixels for a position, degrees for a rotation, a ratio for opacity), which a schema cannot name
   - `time` integer or object, ticks|{seconds} (layer time); layer time
 - `keyframe.info` (reads): Returns details of the selected keyframes, or `keys` [{layer, prop, time}]: value, interpolation in and out, ease speed and influence per side and dimension, spatial tangents and roving, with units.
   - `keys` object[], [{layer, prop, time: ticks|{seconds} (layer time)}]; layer time
@@ -1020,14 +1024,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `dimensions` string, one of `one` | `same` | `independent`
   - `frequency` number, keys/s, 5
   - `keys` object[], [{layer, prop: uid | path, time: ticks|{seconds} (layer time)}] (default the selected keyframes); layer time; default the selected keyframes
-  - `magnitude` number
+  - `magnitude` number, the largest deviation, in the property's own unit (pixels for a position, degrees for a rotation, a ratio for opacity), which a schema cannot name
   - `noise` string, one of `smooth` | `jagged`
   - `quality` string, read by the command beside its listed parameters
   - `seed` integer
   - `tolerance` number, read by the command beside its listed parameters
 - `keyframe.smooth` (writes): Smoother: removes keyframes from the selected run (three or more keys on a property) where the curve stays within `tolerance` of the original (property units, default 1), simplifying hand-drawn or tracked motion.
   - `keys` object[], [{layer, prop: uid | path, time: ticks|{seconds} (layer time)}] (default the selected keyframes); layer time; default the selected keyframes
-  - `tolerance` number, property units, 1
+  - `tolerance` number, how far the curve may move, in the property's own unit (pixels for a position, degrees for a rotation, a ratio for opacity), which a schema cannot name; default 1
 - `motion.sketch` (writes): Motion Sketch: `points` are `[t, x, y]` (t = capture time from the start, in ticks) or `[x, y]` (one per frame); recorded from `start` (default the current time).
   - `captureSpeed` number, ratio, 1 = recorded speed
   - `layer` integer or string
@@ -1652,8 +1656,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `timeAnchor` integer or object, comp time
   - `timeOffset` integer or object
   - `timeScale` number
-  - `valueAnchor` number
-  - `valueOffset` number
+  - `valueAnchor` number, the value scaled about, in the property's own unit (pixels for a position, degrees for a rotation, a ratio for opacity), which a schema cannot name
+  - `valueOffset` number, added to each value, in the property's own unit (pixels for a position, degrees for a rotation, a ratio for opacity), which a schema cannot name
   - `valueScale` number
 - `keyframe.setSpatialTangents` (writes): Spatial tangents of one key of a spatial property (motion path handles), `inTangent` and `outTangent`, in pixels relative to the key value. Setting one side only mirrors it to the other unless `break` is true; the key stops being auto Bezier.
   - `break` boolean
@@ -2908,8 +2912,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `fontFamily` string, the font family
   - `fontSize` number, the font size, in pixels
   - `frame` object, the paragraph box {x, y, width, height} in comp space; null: point text
-  - `hScale` number, ratio (1 = 100 %)
   - `hangingPunctuation` boolean
+  - `horizontalScale` number, ratio (1 = 100 %)
   - `indentFirst` number
   - `indentLeft` number
   - `indentRight` number
@@ -2929,9 +2933,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `text` json
   - `tracking` number
   - `tsume` number, 0..1
-  - `vScale` number, ratio (1 = 100 %)
   - `vertical` boolean
   - `verticalPosition` string
+  - `verticalScale` number, ratio (1 = 100 %)
 - `layer.newSolid` (writes): Adds a solid colour layer (`color` a kdm.Color, `{"rgb": "#RRGGBB"}`, default comp-sized `width`/`height`) at the top of the comp. Use for backgrounds or as a base for effects; use a shape layer for vector shapes. Returns the layer.
   - `color` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `comp` integer or string, read by the command beside its listed parameters
@@ -3428,11 +3432,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `keyframe.velocity` (writes): Sets the speed and influence of the selected keyframes: `inSpeed`, `inInfluence` (a fraction 0 to 1 of the segment), `outSpeed`, `outInfluence` (numbers, or arrays per dimension), `continuous` to tie both sides. Use for custom eases; keyframe.easyEase for the standard one.
   - `continuous` boolean
   - `inInfluence` number or array, a fraction 0 to 1 of the segment: a number, or one per dimension
-  - `inSpeed` number or array, a number, or one per dimension
+  - `inSpeed` number or array, incoming speed per second, in the property's own unit (pixels for a position, degrees for a rotation, a ratio for opacity), which a schema cannot name
   - `keys` object[], [{layer, prop: uid | path, time: ticks|{seconds} (layer time)}] (default the selected keyframes); layer time; default the selected keyframes
   - `merge` string, read by the command beside its listed parameters
   - `outInfluence` number or array, a fraction 0 to 1 of the segment: a number, or one per dimension
-  - `outSpeed` number or array, a number, or one per dimension
+  - `outSpeed` number or array, outgoing speed per second, in the property's own unit (pixels for a position, degrees for a rotation, a ratio for opacity), which a schema cannot name
 - `prop.separateDimensions` (writes): Splits a layer's Position into separate X, Y (and Z) properties so each can be keyed on its own (`value` true), or joins them back (false); default toggles. Keyframes are split or merged accordingly.
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
