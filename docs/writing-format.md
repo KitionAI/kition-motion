@@ -142,7 +142,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `range` | `workArea`, `workAreaExtended`, `entireDuration`, `aroundCurrentTime` | `playback.settings.set` |
 | `rateControl` | `bitrate`, `quality` | `renderQueue.setOutputModule` |
 | `renderer` | `classic3d`, `advanced3d` | `comp.new`, `comp.settings`, `comp.renderer` |
-| `renderer` | `gpu`, `software` | `file.projectSettings` |
 | `resolution` | `auto`, `full`, `half`, `third`, `quarter`, `custom` | `playback.settings.set` |
 | `sampling` | `bilinear`, `bicubic` | `layer.sampling` |
 | `scope` | `person`, `agent` | `edit.undo`, `edit.redo` |
@@ -238,10 +237,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `bitDepth` integer, one of `8` | `16` | `32`
   - `blendLinear` boolean
   - `colorEngine` string, one of `adobe` | `ocio`
+  - `gpuAcceleration` boolean
   - `hdr` string, one of `clip` | `compand` | `toneMap`
   - `linearize` boolean
   - `outputSpace` json, srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (left out); left out
-  - `renderer` string, one of `gpu` | `software`
   - `timeDisplay` string, timecode|frames|feet35|feet16
   - `workingGamma` number, default `2.2`, with no working space
   - `workingSpace` json, srgb|rec709|rec2020|displayP3|acesCg|aces2065|null (none); none
@@ -249,7 +248,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
   - `duration` integer or object, ticks|{seconds} (for a still); for a still
   - `index` integer, a position counted from 0 (the first is 0); 1-based stack position; default above the selected layer
-  - `position` number, [x, y] comp px; default the centre
+  - `position` number[], [x, y] comp px; default the centre
   - `source` integer, id|name
   - `time` integer or object, ticks|{seconds} (comp time the layer starts at); comp time the layer starts at
 - `file.close` (writes): File ▸ Close: closes the active composition's tab (or `comp`). The comp stays in the project.
@@ -545,11 +544,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string
   - `mask` integer, index|uid|name
   - `mode` string, one of `none` | `add` | `subtract` | `intersect` | `lighten` | `darken` | `difference`
-- `layer.addShapeItem` (writes): Adds an item to a shape layer's contents: `kind` group, rectangle, ellipse, star, polygon, path, fill, stroke, gradientFill, gradientStroke, trim, repeater, round corners, offset, pucker, twist, zig zag, wiggle or merge; `group` to nest; `index` (1-based) to place it in the group (by default last: a paint added above the existing paints shows in front of them). Returns {uid, path}.
+- `layer.addShapeItem` (writes): Adds an item to a shape layer's contents: `kind` group, rectangle, ellipse, star, polygon, path, fill, stroke, gradientFill, gradientStroke, trimPaths, repeater, roundCorners, offset, pucker, twist, zigzag, wiggle or merge; `group` to nest; `index` (1-based) to place it in the group (by default last: a paint added above the existing paints shows in front of them). Returns {uid, path}.
   - `comp` integer or string, read by the command beside its listed parameters
   - `group` integer, uid|path
   - `index` integer, 1-based place in the group (default last)
-  - `kind` string, group|rectangle|ellipse|star|polygon|path|fill|stroke|gradientFill|gradientStroke|trim|repeater|round|offset|pucker|twist|zigzag|wiggle|merge
+  - `kind` string, group|rectangle|ellipse|star|polygon|path|fill|stroke|gradientFill|gradientStroke|trimPaths|repeater|roundCorners|offset|pucker|twist|zigzag|wiggle|merge
   - `layer` integer or string
 - `layer.setText` (writes): Edits a text layer: replaces `text` (whole or a character `range`) and sets character and paragraph formatting (`font`, `size`, `fill`, `stroke`, `tracking`, `leading`, `justify`, OpenType features, `box`). Keys the source text when animated.
   - `allCaps` boolean
@@ -682,7 +681,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `index` integer, a position counted from 0 (the first is 0); 1-based stack position
   - `name` string
   - `path` file, a .gltf, .glb or .obj file to import
-  - `position` number, [x, y] comp px
+  - `position` number[], [x, y] comp px
   - `source` integer, id or name of a 3D model footage item
   - `time` integer or object, ticks|{seconds} (comp time); comp time
 - `layer.new3dPrimitive` (writes): Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as ratios 0 to 1, `emissive`, shadows). Switches the comp to Advanced 3D.
@@ -750,7 +749,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `enabled` boolean, read by the command beside its listed parameters
   - `layer` integer or string
   - `name` string
-  - `properties` json[], [origin|position|scale|skew|rotation|opacity|transformAll|lineAnchor|lineSpacing|characterOffset|characterValue|blur|fillColor|fillHue|fillSaturation|fillBrightness|fillOpacity|strokeColor|strokeHue|strokeSaturation|strokeBrightness|strokeOpacity|strokeWidth|tracking|perChar3d]
+  - `properties` json[], [origin|position|scale|skew|rotation|opacity|transformAll|lineOrigin|lineSpacing|characterOffset|characterValue|blur|fillColor|fillHue|fillSaturation|fillBrightness|fillOpacity|strokeColor|strokeHue|strokeSaturation|strokeBrightness|strokeOpacity|strokeWidth|tracking|perChar3d]
   - `toggle` string, read by the command beside its listed parameters
 - `layer.addTextAnimatorProperty` (writes): Adds `property` (any layer.addTextAnimator property) to an existing text animator (`animator` uid or index) on `layer`, so it is driven by that animator's selectors.
   - `animator` integer, uid|index
@@ -1656,13 +1655,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `valueAnchor` number
   - `valueOffset` number
   - `valueScale` number
-- `keyframe.setSpatialTangents` (writes): Spatial tangents of one key of a spatial property (motion path handles), relative to the key value. Setting one side only mirrors it to the other unless `break` is true; the key stops being auto Bezier.
+- `keyframe.setSpatialTangents` (writes): Spatial tangents of one key of a spatial property (motion path handles), `inTangent` and `outTangent`, in pixels relative to the key value. Setting one side only mirrors it to the other unless `break` is true; the key stops being auto Bezier.
   - `break` boolean
   - `comp` integer or string, read by the command beside its listed parameters
-  - `in` number[], [dx, dy, dz]
+  - `inTangent` number[], [dx, dy, dz]
   - `layer` integer or string
   - `merge` string
-  - `out` number
+  - `outTangent` number[], [dx, dy, dz]
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
   - `time` integer or object, ticks|{seconds} (layer time); layer time
@@ -2071,7 +2070,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layer` integer or string
   - `merge` string
   - `pin` integer, uid | name
-  - `position` number
+  - `position` number[], [x, y] comp px
   - `rotation` number, °
   - `scale` number, ratio, 1 = 100%
   - `time` json, one of several alternative parameters
@@ -2511,7 +2510,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `addToComp` boolean
   - `index` integer, a position counted from 0 (the first is 0)
   - `paths` file
-  - `position` number, where the layers go, as in layer.addItem
+  - `position` number[], [x, y] comp px; where the layers go, as in layer.addItem
   - `sequence` boolean, default true: a numbered still brings its image sequence
   - `time` json
 - `mediaBrowser.action` (writes): A browser-specific toolbar action (web: Open Folder…, Add Files…).
