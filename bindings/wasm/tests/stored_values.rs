@@ -15,7 +15,7 @@ use std::sync::Arc;
 use kition_kit::KitDocument;
 use kition_motion_engine::color::Label;
 use kition_motion_engine::effects;
-use kition_motion_engine::keyframe::{VerticalPosition, Composer, Ease, Interp, Justify, Kerning, Keyframe, TextDoc, Value as PropValue};
+use kition_motion_engine::keyframe::{Composer, Ease, Interp, Justify, Kerning, Keyframe, TextDoc, Value as PropValue, VerticalPosition};
 use kition_motion_engine::project::props::Expression;
 use kition_motion_engine::project::render_queue::{OutputFormat, OutputModule, RenderQueueItem, RenderSettings, RenderStatus};
 use kition_motion_engine::project::{Footage, FootageKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Project, Proxy};

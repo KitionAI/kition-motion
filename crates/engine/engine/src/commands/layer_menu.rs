@@ -476,7 +476,8 @@ fn mask_remove_all(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn mask_mode(s: &mut Session, p: &Value) -> Result<Value> {
-    let m = super::mask::mask_mode_p(p, "layer.mask.mode")?.ok_or_else(|| bad("layer.mask.mode", "missing `mode` (none, add, subtract, intersect, lighten, darken, difference)"))?;
+    let m = super::mask::mask_mode_p(p, "layer.mask.mode")?
+        .ok_or_else(|| bad("layer.mask.mode", "missing `mode` (none, add, subtract, intersect, lighten, darken, difference)"))?;
     edit_masks(s, p, "Mask Mode", |g, _, _| {
         if let Some((mode, ..)) = mask_kind(g) {
             *mode = m;

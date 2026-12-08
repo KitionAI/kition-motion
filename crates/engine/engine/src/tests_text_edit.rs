@@ -2,7 +2,7 @@
 //! `layer.setText`, text.insert / delete / setSelection / moveCaret, the text clipboard and the
 //! paste-formatting commands, with undo / redo.
 
-use kition_motion_keyframe::{VerticalPosition, Justify, Kerning, TextDoc};
+use kition_motion_keyframe::{Justify, Kerning, TextDoc, VerticalPosition};
 use serde_json::json;
 
 use crate::Session;

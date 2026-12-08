@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub use fonts::{FaceId, Resolved, families, resolve};
-use kition_motion_keyframe::{VerticalPosition, CharStyle, Composer, Direction, Justify, Kerning, ParaStyle, TextDoc};
+use kition_motion_keyframe::{CharStyle, Composer, Direction, Justify, Kerning, ParaStyle, TextDoc, VerticalPosition};
 use kurbo::{Affine, BezPath, Point};
 pub use layout::{Align, Caps, Glyph, Layout, Line, ParagraphStyle, Script, TextStyle, layout as layout_text, layout_rich, measure};
 use skrifa::instance::{LocationRef, Size};

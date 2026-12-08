@@ -310,10 +310,9 @@ fn keyframe_and_vertex_commands_take_their_objects_as_parameters() {
 fn a_wrong_mask_mode_says_what_it_got() {
     let mut s = comp();
     let l = solid(&mut s);
-    for (id, p) in [
-        ("mask.new", json!({"layer": l, "vertices": [[0, 0], [10, 0], [10, 10]], "mode": "Add"})),
-        ("layer.addMask", json!({"layer": l, "mode": 3})),
-    ] {
+    for (id, p) in
+        [("mask.new", json!({"layer": l, "vertices": [[0, 0], [10, 0], [10, 10]], "mode": "Add"})), ("layer.addMask", json!({"layer": l, "mode": 3}))]
+    {
         let e = s.execute(id, p).unwrap_err().to_string();
         assert!(e.contains("none, add, subtract, intersect, lighten, darken, difference") && e.contains("got"), "{id}: {e}");
     }
@@ -336,7 +335,11 @@ fn a_linear_ease_read_goes_back_unchanged() {
     let before = s.project.to_json();
     for side in ["in", "out"] {
         let ease = &info[0][format!("{side}Ease")][0];
-        s.execute("keyframe.setEase", json!({"layer": l, "prop": uid, "time": one, "side": side, "speed": ease["speed"], "influence": ease["influence"]})).unwrap();
+        s.execute(
+            "keyframe.setEase",
+            json!({"layer": l, "prop": uid, "time": one, "side": side, "speed": ease["speed"], "influence": ease["influence"]}),
+        )
+        .unwrap();
     }
     assert_eq!(s.execute("keyframe.info", json!({"keys": keys})).unwrap(), info);
     assert_eq!(s.project.to_json(), before, "the project is as it was");

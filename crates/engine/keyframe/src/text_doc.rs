@@ -1087,7 +1087,10 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
             }
         }
         "verticalPosition" => {
-            s.vertical_position = v.as_str().and_then(VerticalPosition::parse).ok_or_else(|| format!("verticalPosition: one of baseline, superscript, subscript; got {v}"))?
+            s.vertical_position = v
+                .as_str()
+                .and_then(VerticalPosition::parse)
+                .ok_or_else(|| format!("verticalPosition: one of baseline, superscript, subscript; got {v}"))?
         }
         "kerning" => s.kerning = Kerning::parse(v).ok_or("kerning: expected metrics|optical|number")?,
         "ligatures" => s.ligatures = flag(key, v)?,

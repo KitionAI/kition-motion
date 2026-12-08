@@ -669,8 +669,24 @@ pub fn specs() -> Vec<CommandSpec> {
             has_layers,
             new_mask
         ),
-        cmd!("mask.addVertex", "Add Mask Vertex", [], None, "{layer?, mask, point: [x,y], inTangent?: [x,y], outTangent?: [x,y] (relative to the point), index?}", has_layers, add_vertex),
-        cmd!("mask.setVertex", "Set Mask Vertex", [], None, "{layer?, mask, index, point?, inTangent?: [x,y], outTangent?: [x,y], merge?}", has_layers, set_vertex),
+        cmd!(
+            "mask.addVertex",
+            "Add Mask Vertex",
+            [],
+            None,
+            "{layer?, mask, point: [x,y], inTangent?: [x,y], outTangent?: [x,y] (relative to the point), index?}",
+            has_layers,
+            add_vertex
+        ),
+        cmd!(
+            "mask.setVertex",
+            "Set Mask Vertex",
+            [],
+            None,
+            "{layer?, mask, index, point?, inTangent?: [x,y], outTangent?: [x,y], merge?}",
+            has_layers,
+            set_vertex
+        ),
         cmd!("mask.setClosed", "Closed", ["Layer", "Mask and Shape Path"], None, "{layer?, mask, closed?}", has_layers, set_closed),
         cmd!("mask.selectVertices", "Select Mask Vertices", [], None, "{vertices: [{layer, mask, index}], add?, toggle?}", has_comp, select_vertices),
         cmd!(

@@ -1171,7 +1171,6 @@ fn add_mask(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"mask": uid}))
 }
 
-
 fn mask_props(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, "layer.setMask")?;
     let target = p.get("mask").cloned().unwrap_or(json!(1));
