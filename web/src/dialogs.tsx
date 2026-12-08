@@ -556,8 +556,9 @@ function SequenceDialog({ dialog, onDone }: { dialog: Extract<MotionDialog, { ki
       title={t('dialog.sequence')}
       testId="motion-sequence-dialog"
       onSubmit={() => {
-        if (!valid) return
-        void run('layer.sequence', overlap ? { overlap: true, duration: ticks(seconds), transition } : { overlap: false })
+        if (!overlap) void run('layer.sequence', { overlap: false })
+        else if (seconds !== null && seconds > 0) void run('layer.sequence', { overlap: true, duration: ticks(seconds), transition })
+        else return
         onDone()
       }}
       onClose={onDone}

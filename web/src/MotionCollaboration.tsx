@@ -30,14 +30,14 @@ export function MotionCollaboration({ doc, change, views }: { doc: KitEngine; ch
   const view = useView(views)
   const [scene, setScene] = useState<Scene | null>(null)
   const [inProject, setInProject] = useState(false)
-  const [fieldRange, setFieldRange] = useState<{local:number; anchor:number; caret:number} | null>(null)
+  const [fieldRange, setFieldRange] = useState<{local:number; anchor:number; focus:number} | null>(null)
   useEffect(() => {
     const read = () => {
       const field = document.activeElement
       if (!(field instanceof HTMLTextAreaElement) || !field.dataset.textLayer) { setFieldRange(null); return }
       const scalar = (offset: number) => [...field.value.slice(0, offset)].length
       const reverse = field.selectionDirection === 'backward'
-      setFieldRange({ local:Number(field.dataset.textLayer), anchor:scalar(reverse ? field.selectionEnd : field.selectionStart), caret:scalar(reverse ? field.selectionStart : field.selectionEnd) })
+      setFieldRange({ local:Number(field.dataset.textLayer), anchor:scalar(reverse ? field.selectionEnd : field.selectionStart), focus:scalar(reverse ? field.selectionStart : field.selectionEnd) })
     }
     const events = ['selectionchange', 'select', 'input', 'focusin', 'focusout']
     for (const event of events) document.addEventListener(event, read, true)
