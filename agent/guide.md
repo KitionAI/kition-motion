@@ -58,7 +58,7 @@ motion_run {"path":"Intro.kmotion","steps":[
 motion_export {"path":"Intro.kmotion","format":"mp4","to":"Intro.mp4"}
 ```
 
-For an explicit frame review, request `motion_inspect` with `preview: true` and `target: {"range":[0,15],"frames":8}`.
+For an explicit frame review, request `motion_inspect` with `preview: true` and `target: {"range":[{"seconds":0},{"seconds":15}],"frames":8}`.
 
 <!-- extended-guide -->
 
@@ -185,7 +185,8 @@ your draft of the project and leave the file as it is; only the person merges or
 - **Time is in ticks.** Every time and duration a command takes or answers is the shared
   `kdm.Tick`: a whole number of ticks, 254,016,000,000 a second (exact for every frame rate and
   sample rate). A command also takes a time as `{"seconds": 1.5}`, the nearest tick; a plain
-  number is always ticks (`"time": 1.5` is refused, `"time": 2` is two ticks, not two seconds).
+  number is always ticks (`"time": 1.5` is refused, and so is a small whole number such as
+  `"time": 2`, which reads as seconds written bare: write `{"seconds": 2}`).
   Reads always answer ticks: divide by 254016000000 for seconds. Comp time runs from 0 at the
   comp's first frame; a layer's own time (layer time) runs from 0 at the layer's start, which is
   `startTime` into the comp (`inPoint` and `startTime` differ for a trimmed layer). How each time
@@ -194,8 +195,8 @@ your draft of the project and leave the file as it is; only the person merges or
   | Time | Base |
   |---|---|
   | a step's `at.time` | comp seconds, always (a plain number: the call's context, not a command parameter) |
-  | `time` of [`prop.set`](/kits/motion/commands/prop.set/), [`prop.addKey`](/kits/motion/commands/prop.addKey/), [`keyframe.set`](/kits/motion/commands/keyframe.set/) (and its `newTime`), [`keyframe.select`](/kits/motion/commands/keyframe.select/)'s `keys[].time`, [`keyframe.applyEase`](/kits/motion/commands/keyframe.applyEase/)'s `start` and `end` | layer time, or comp time with `timeBase: "comp"` |
-  | `time` of [`keyframe.setEase`](/kits/motion/commands/keyframe.setEase/) and [`keyframe.setSpatialTangents`](/kits/motion/commands/keyframe.setSpatialTangents/) | layer time only |
+  | `time` of [`prop.set`](/kits/motion/commands/prop.set/), [`prop.addKey`](/kits/motion/commands/prop.addKey/), [`keyframe.set`](/kits/motion/commands/keyframe.set/) (and its `newTime`), [`keyframe.select`](/kits/motion/commands/keyframe.select/)'s `keys[].time` | layer time, or comp time with `timeBase: "comp"` |
+  | `time` of [`keyframe.setEase`](/kits/motion/commands/keyframe.setEase/) and [`keyframe.setSpatialTangents`](/kits/motion/commands/keyframe.setSpatialTangents/), `start` and `end` of [`keyframe.applyEase`](/kits/motion/commands/keyframe.applyEase/) | layer time only |
   | `time` of [`prop.get`](/kits/motion/commands/prop.get/) and [`layer.tree`](/kits/motion/commands/layer.tree/); `startTime`, `inPoint` and `outPoint` of [`layer.timing`](/kits/motion/commands/layer.timing/); `start` and `time` of the presets below; a preview's `target.time` and `target.range` | comp time |
   | the `times` of `details.info.layers[].animated` | comp time |
   | a key `prop.get` answers | `time` and `layerTime` in layer time, `compTime` in comp time |
@@ -327,7 +328,7 @@ nothing with a glow or a shadow. Each of these takes one step:
   (`{"kind": "media", "target": {"path": "luts/look.cube"}}`), or `null` for none. Reading a
   setting answers the copy's reference (`{"asset": "kition-asset:…", "mime", "name"}`) or the link.
 - **Gradient shapes.** [`layer.newShape`](/kits/motion/commands/layer.newShape/)
-  `{kind: "roundedRectangle", size: [640, 360], position: [960, 540], fillGradient: ["#6366f1", "#a855f7"],
+  `{kind: "roundedRectangle", size: [640, 360], position: [960, 540], fillGradient: [{"rgb": "#6366f1"}, {"rgb": "#a855f7"}],
   fillAngle: 90}`: the stops spread evenly, and the angle is in degrees (0 runs left to right, 90
   top to bottom); `fillType: "radial"` makes a radial one.
 - **Type.** A title is 8–12 % of the frame height (90–130 px at 1080p) in SemiBold or Bold; body
@@ -343,7 +344,7 @@ lengths such as `frames` and `stagger` are frames of the comp.
 ### Easing
 
 [`keyframe.applyEase`](/kits/motion/commands/keyframe.applyEase/) `{layer, path, preset | bezier:
-[x1,y1,x2,y2], from?, to? (layer s)}` eases every segment between consecutive keys of one property.
+[x1,y1,x2,y2], start?, end? (layer time)}` eases every segment between consecutive keys of one property.
 Curves are CSS `cubic-bezier` values turned into exact keyframe speed and influence.
 [`keyframe.easePresets`](/kits/motion/commands/keyframe.easePresets/) lists them.
 
@@ -388,25 +389,25 @@ words|characters|lines` overrides it).
 
 ### Light
 
-- [`light.spotlight`](/kits/motion/commands/light.spotlight/) `{target, layers?, start?, radius?:
-  [400, 300], frames?: 24, dim?: 0.92, pulse?: 0.06, period?: 2, softness?: 22, spill?: 0.15,
+- [`light.spotlight`](/kits/motion/commands/light.spotlight/) `{targetLayer, layers?, start?, radius?:
+  [400, 300], frames?: 24, dim?: 0.92, pulse?: 0.06, period?: {"seconds": 2}, softness?: 22, spill?: 0.15,
   spillSoftness?: 60}`: a black solid at `dim` opacity above `layers` (default: on top of the comp)
-  with a soft hole that follows the middle of `target` (Circle effects in Silhouette Alpha and a
+  with a soft hole that follows the middle of `targetLayer` (Circle effects in Silhouette Alpha and a
   Gaussian Blur; the radius on a Spot Radius slider, `out` curve, then breathing +6 %).
 - [`light.sheen`](/kits/motion/commands/light.sheen/) `{layer, start?, frames?: 32, angle?: 115,
   width?: 2, soft?: 0.14, core?: 0.5, color?, ease?: swift}`: one specular band swept once across
   the layer, clipped to its alpha (two CC Light Sweep effects driven by a Sheen Progress slider).
   Use it at most once or twice per video, on a resting hero element over a dark background.
 - [`layer.liftShadow`](/kits/motion/commands/layer.liftShadow/) `{layer, elevation?: 3, to?,
-  start?, frames?: 18, keys?: [[s, e]…]}`: an Elevation slider drives a contact shadow (opacity
+  start?, frames?: 18, keys?: [[time, e]…]}`: an Elevation slider drives a contact shadow (opacity
   12 %/(1 + e/24)) and an ambient one (8 % + 22 %·min(e, 64)/64); key elevation 3 → 56 to lift a
   card.
 
 ### Camera
 
-[`camera.move`](/kits/motion/commands/camera.move/) `{preset, target? | point?, start?, frames?,
+[`camera.move`](/kits/motion/commands/camera.move/) `{preset, targetLayer? | point?, start?, frames?,
 layers?, …}` adds a new two-node camera parented to a 3D null at the target point (an orbit rig) and
-makes `layers` (default the target) 3D; the camera starts at `start`.
+makes `layers` (default `targetLayer`) 3D; the camera starts at `start`.
 
 | Preset | Move | Main overrides |
 |---|---|---|
@@ -561,8 +562,8 @@ motion_run {"path": "Promo.kmotion", "steps": [
   {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": {"seconds": 0.2}}},
   {"command": "layer.applyTextPreset", "params": {"layer": 52, "preset": "digitRoll", "start": {"seconds": 1.2}}},
   {"command": "light.sheen", "params": {"layer": 51, "start": {"seconds": 2.4}}},
-  {"command": "light.spotlight", "params": {"target": 52, "start": {"seconds": 3.2}}},
-  {"command": "camera.move", "params": {"preset": "pushHover", "target": 52, "start": {"seconds": 4}, "frames": 54}}
+  {"command": "light.spotlight", "params": {"targetLayer": 52, "start": {"seconds": 3.2}}},
+  {"command": "camera.move", "params": {"preset": "pushHover", "targetLayer": 52, "start": {"seconds": 4}, "frames": 54}}
 ]}
 ```
 
@@ -580,7 +581,7 @@ motion_run {"path": "Promo.kmotion", "steps": [
 The key is at 2 s of comp time (1 s of the layer's own time), and the current time is where the
 person left it. `"params": {"layer": 27, "path": "transform/opacity", "time": {"seconds": 2}, "timeBase":
 "comp", "value": 0}` does the same (`"time": 508032000000` in ticks); without `timeBase` it would
-be 2 s of the layer's time, 3 s of the comp's. A plain `"time": 2` is two ticks, not two seconds.
+be 2 s of the layer's time, 3 s of the comp's. A plain `"time": 2` is refused: write seconds as `{"seconds": 2}`.
 
 ## Example 5: change layers in two comps in one run
 
@@ -605,7 +606,7 @@ on a comp staying open after a run, name it in every step that needs it.
   `motion.empty-comp` until you add a layer.
 - **The stack:** `index` 1 is the top of the stack; a layer added later goes on top.
 - **Keyframe times** are ticks or `{"seconds": x}` (`time: {"seconds": 1}` is one second in;
-  `time: 1` is one tick, and `time: 1.5` is refused), of the layer's own time unless
+  `time: 1` and `time: 1.5` are refused), of the layer's own time unless
   `timeBase: "comp"` (see the table under [Addressing](#addressing-and-coordinates)); a
   preview's `target.time` and `target.range` are comp times, and a step's `at.time` is comp
   seconds, never layer time. Use [`prop.addKey`](/kits/motion/commands/prop.addKey/) with `path` and `value`, one

@@ -40,6 +40,6 @@ solution:
       path: promo.kmotion
       steps:
         - { command: prop.addKey, on: [27], at: { part: { comp: 1 }, time: 2 }, params: { path: transform/opacity, value: 0 } }
-        - { command: prop.set, on: [68], at: { part: { comp: 66 } }, params: { path: transform/opacity, value: 50 } }
+        - { command: prop.set, on: [68], at: { part: { comp: 66 } }, params: { path: transform/opacity, value: 0.5 } }
 since: "2026-11-17"
 timeout_s: 600
