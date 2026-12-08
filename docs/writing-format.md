@@ -58,7 +58,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `direction` | `backward`, `forward` | `text.delete` |
 | `direction` | `forward`, `backward`, `frameForward`, `frameBackward` | `track.analyze`, `track.mask` |
 | `durationMode` | `constant`, `writeOn`, `singleFrame`, `custom` | `paint.stroke` |
-| `edge` | `left`, `hcenter`, `right`, `top`, `vcenter`, `bottom` | `layer.align` |
 | `effects` | `current`, `allOn`, `allOff` | `renderQueue.setRenderSettings` |
 | `eraseMode` | `layerSourcePaint`, `paintOnly`, `lastStrokeOnly` | `paint.stroke` |
 | `falloff` | `none`, `smooth`, `inverseSquareClamped` | `layer.newLight`, `layer.lightSettings` |
@@ -78,6 +77,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `guideLayers` | `current`, `allOff` | `renderQueue.setRenderSettings` |
 | `hdr` | `clip`, `compand`, `toneMap` | `file.projectSettings` |
 | `hold` | `in`, `current`, `out` | `layer.timeStretch` |
+| `horizontal` | `left`, `center`, `right` | `layer.align`, `layer.distribute` |
 | `id` | `classical`, `mediapipe-face` | `face.model.select` |
 | `id` | `classical`, `mobilesam` | `roto.model.select` |
 | `importAs` | `footage`, `composition`, `compositionLayerSizes` | `file.import` |
@@ -104,7 +104,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `method` | `position`, `positionScale`, `positionScaleRotation`, `positionScaleRotationSkew`, `perspective`, `faceOutline`, `faceDetailed` | `track.mask`, `track.maskMethod` |
 | `mode` | `none`, `add`, `subtract`, `intersect`, `lighten`, `darken`, `difference` | `layer.addMask`, `layer.setMask`, `mask.new`, `layer.mask.mode` |
 | `mode` | `off`, `alongPath`, `towardsCamera`, `towardsPointOfInterest` | `layer.autoOrient` |
-| `mode` | `left`, `hcenter`, `right`, `top`, `vcenter`, `bottom` | `layer.distribute` |
 | `mode` | `off`, `frameMix`, `pixelMotion` | `layer.frameBlending` |
 | `mode` | `smooth`, `linear` | `layer.mask.featherFalloff` |
 | `mode` | `sameAsLayer`, `on`, `off` | `layer.mask.motionBlur` |
@@ -121,6 +120,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `op` | `select`, `new`, `duplicate`, `delete`, `rename` | `shortcut.preset` |
 | `opusApplication` | `audio`, `voice` | `renderQueue.setOutputModule` |
 | `orientation` | `vertical`, `horizontal` | `view.addGuide` |
+| `origin` | `topLeft`, `top`, `topRight`, `left`, `center`, `right`, `bottomLeft`, `bottom`, `bottomRight` | `comp.new`, `comp.settings` |
 | `out` | `linear`, `bezier`, `hold` | `keyframe.interpolation` |
 | `pace` | `slow`, `medium`, `fast` | `video.montage` |
 | `page` | `general`, `startup`, `project`, `composition`, `previews`, `appearance`, `grids`, `labels`, `type`, `import`, `export`, `audio`, `disk`, `memory`, `video`, `threeD`, `scripting`, `roto`, `face` | `app.settings` |
@@ -142,8 +142,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `range` | `workArea`, `entire` | `contentFill.set`, `contentFill.generate`, `layer.newContentAwareFill` |
 | `range` | `workArea`, `workAreaExtended`, `entireDuration`, `aroundCurrentTime` | `playback.settings.set` |
 | `rateControl` | `bitrate`, `quality` | `renderQueue.setOutputModule` |
-| `renderer` | `classic3D`, `advanced3D` | `comp.new`, `comp.settings` |
-| `renderer` | `advanced3d`, `classic3d` | `comp.renderer` |
+| `renderer` | `classic3d`, `advanced3d` | `comp.new`, `comp.settings`, `comp.renderer` |
 | `renderer` | `gpu`, `software` | `file.projectSettings` |
 | `resolution` | `auto`, `full`, `half`, `third`, `quarter`, `custom` | `playback.settings.set` |
 | `sampling` | `bilinear`, `bicubic` | `layer.sampling` |
@@ -180,6 +179,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `units` | `pixels`, `percent` | `shape.stroke.taper` |
 | `units` | `pixels`, `cycles` | `shape.stroke.wave` |
 | `variant` | `default`, `subtitle` | `layer.applyTextPreset` |
+| `vertical` | `top`, `center`, `bottom` | `layer.align`, `layer.distribute` |
 | `view` | `alphaBoundary`, `alpha`, `alphaOverlay`, `none` | `roto.options` |
 | `view` | `activeCamera`, `default`, `front`, `left`, `top`, `back`, `right`, `bottom`, `custom1`, `custom2`, `custom3` | `view.set3DView` |
 | `views` | `1`, `2`, `4` | `view.layout` |
@@ -748,8 +748,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `width` number
 - `comp.renderer` (writes): Reads (no arguments) or sets the comp's 3D renderer: `renderer` advanced3d (draws 3D model layers, extrusions) or classic3d. Returns {renderer}.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `renderer` string, one of `advanced3d` | `classic3d`, omit to read
-  - `value` string
+  - `renderer` string, one of `classic3d` | `advanced3d`, omit to read
 - `material.set` (writes): Sets material options on 3D `layers` at `time`: `castsShadows` and `acceptsShadows` (off, on, only), `acceptsLights`, reflections, `baseColor`, `metallic` and `roughness` (ratios 0 to 1, a primitive's), `emissive`, and a card's specular and light transmission. Fails when no given layer has an option named.
   - `acceptsLights` boolean
   - `acceptsShadows` string, one of `off` | `on` | `only`
@@ -2573,18 +2572,19 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `merge` string
   - `x` number
   - `y` number, comp pixels
-- `layer.align` (writes): Aligns `layers` (default selected) by `edge` (left, hcenter, right, top, vcenter, bottom) to the composition (default) or to the selection's bounds, moving their positions. Use layer.distribute to space them evenly.
+- `layer.align` (writes): Aligns `layers` (default selected) to the composition (default) or to the selection's bounds by `horizontal` (left, center, right), `vertical` (top, center, bottom) or both, moving their positions. Use layer.distribute to space them evenly.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `edge` string, one of `left` | `hcenter` | `right` | `top` | `vcenter` | `bottom`
+  - `horizontal` string, one of `left` | `center` | `right`
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
   - `to` string, one of `composition` | `selection`, default composition
-- `layer.distribute` (writes): Spaces three or more `layers` (default selected) evenly between the outermost two by `mode`: left, hcenter, right (horizontal) or top, vcenter, bottom (vertical) edges or centres. Use layer.align to line them up.
+  - `vertical` string, one of `top` | `center` | `bottom`, one or both
+- `layer.distribute` (writes): Spaces three or more `layers` (default selected) evenly between the outermost two by their edges or centres: `horizontal` (left, center, right), `vertical` (top, center, bottom) or both. Use layer.align to line them up.
   - `comp` integer or string, read by the command beside its listed parameters
-  - `edge` string, read by the command beside its listed parameters
+  - `horizontal` string, one of `left` | `center` | `right`
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array
-  - `mode` string, one of `left` | `hcenter` | `right` | `top` | `vcenter` | `bottom`, edges or centres
+  - `vertical` string, one of `top` | `center` | `bottom`, edges or centres; one or both
 - `contentFill.set` (writes): Sets the Content-Aware Fill options used by layer.newContentAwareFill: `method` (object, surface, edgeBlend), `range` (workArea, entire), `alphaExpansion` (px), `lightingCorrection` (none, subtle, moderate, strong), `referenceLayer`, `referenceTime` (s).
   - `alphaExpansion` number, px
   - `lightingCorrection` string, one of `none` | `subtle` | `moderate` | `strong`
@@ -2788,7 +2788,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `comp.new` (writes): Creates a composition (default 1920×1080, 29.97 fps, 10 s) and makes it active: set `name`, `width`, `height`, `frameRate`, `duration` (ticks or {"seconds": x}), `background` (an opaque kdm.Color, {"rgb": "#RRGGBB"}) and `renderer`. Returns its id; add layers to it afterwards.
   - `adaptiveSampleLimit` integer, 16–256
-  - `anchor` integer
   - `background` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `displayStart` integer or object
   - `duration` integer or object, ticks|{seconds}
@@ -2797,16 +2796,16 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `motionBlurSamples` integer
   - `name` string
   - `open` boolean
+  - `origin` string, one of `topLeft` | `top` | `topRight` | `left` | `center` | `right` | `bottomLeft` | `bottom` | `bottomRight`
   - `pixelAspect` number
   - `preserveFrameRate` boolean
   - `preserveResolution` boolean
-  - `renderer` string, one of `classic3D` | `advanced3D`
+  - `renderer` string, one of `classic3d` | `advanced3d`
   - `shutterAngle` number
   - `shutterPhase` number
   - `width` number
-- `comp.settings` (writes): Changes a composition's settings: `name`, `width`/`height` (with `anchor` 0–8 for where content stays), `frameRate`, `duration`, `startTime`, `background` (an opaque kdm.Color, {"rgb": "#RRGGBB"}), shutter angle and phase, motion blur samples, renderer. `comp` defaults to the active one.
+- `comp.settings` (writes): Changes a composition's settings: `name`, `width`/`height` (with `origin`, topLeft … center … bottomRight, for where content stays), `frameRate`, `duration`, `startTime`, `background` (an opaque kdm.Color, {"rgb": "#RRGGBB"}), shutter angle and phase, motion blur samples, renderer. `comp` defaults to the active one.
   - `adaptiveSampleLimit` integer, 16–256
-  - `anchor` integer, 0 to 8; resize anchor, 4 = center
   - `background` object, kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}, opaque
   - `comp` integer or string
   - `displayStart` integer or object
@@ -2815,10 +2814,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `height` number
   - `motionBlurSamples` integer
   - `name` string
+  - `origin` string, one of `topLeft` | `top` | `topRight` | `left` | `center` | `right` | `bottomLeft` | `bottom` | `bottomRight`, where the frame stays on a resize; default center
   - `pixelAspect` number
   - `preserveFrameRate` boolean, nested or in the render queue it shows only its own frames
   - `preserveResolution` boolean, nested, it renders at full size
-  - `renderer` string, one of `classic3D` | `advanced3D`
+  - `renderer` string, one of `classic3d` | `advanced3d`
   - `shutterAngle` number
   - `shutterPhase` number
   - `width` number
