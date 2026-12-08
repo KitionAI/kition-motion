@@ -260,7 +260,7 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
                     blend: blend_mode(ctx, layer, g),
                 });
             }
-            "trim" => {
+            "trimPaths" => {
                 let (s, e, o) = (ctx.f(layer, g, "start", 0.0), ctx.f(layer, g, "end", 1.0), ctx.f(layer, g, "offset", 0.0));
                 // Trim Multiple Shapes: 0 = Simultaneously (each path by the same fractions),
                 // 1 = Individually (one after another, as one continuous length).
@@ -274,7 +274,7 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
                 let a = ctx.f(layer, g, "amount", 0.0);
                 apply(arena, &live, |p| ops::pucker_bloat(p, a));
             }
-            "round" => {
+            "roundCorners" => {
                 let r = ctx.f(layer, g, "radius", 10.0);
                 apply(arena, &live, |p| ops::round_corners(p, r));
             }

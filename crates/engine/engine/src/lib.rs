@@ -703,6 +703,13 @@ impl Session {
 
     /// Run a command by id.
     pub fn execute(&mut self, id: &str, params: Value) -> Result<Value> {
+        self.execute_journaled(id, params, None)
+    }
+
+    /// [`Session::execute`], recording `journaled` in the journal in place of `params` when given:
+    /// a keyframe command given `keys` runs on the selection it names, and the journal keeps the
+    /// call as it was made, `keys` and all, so replaying it acts on the same keys.
+    fn execute_journaled(&mut self, id: &str, params: Value, journaled: Option<Value>) -> Result<Value> {
         let spec = commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
         // A keyframe command given `keys` acts on them, whatever is selected; the selection is
         // left as it was.
@@ -712,12 +719,12 @@ impl Session {
                 return Err(EngineError::BadParams { cmd: id.to_string(), msg: "`keys` names no keyframes".to_string() });
             }
             let selected = std::mem::replace(&mut self.state.selected_keys, keys);
-            let mut rest = params;
+            let mut rest = params.clone();
             if let Some(o) = rest.as_object_mut() {
                 o.remove("keys");
                 o.remove("timeBase");
             }
-            let r = self.execute(id, rest);
+            let r = self.execute_journaled(id, rest, Some(journaled.unwrap_or(params)));
             self.state.selected_keys = selected;
             return r;
         }
@@ -752,7 +759,7 @@ impl Session {
         let r = r?;
         self.learn_observe(id, &params);
         if spec.journal {
-            self.journal.push((id.to_string(), params));
+            self.journal.push((id.to_string(), journaled.unwrap_or(params)));
             if self.journal.len() > 10_000 {
                 self.journal.drain(..1000);
             }

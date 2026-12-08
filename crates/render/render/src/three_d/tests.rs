@@ -487,9 +487,11 @@ fn iris_shape_and_highlights_shape_the_bokeh() {
 fn view_ids_round_trip() {
     for v in View3D::ALL {
         assert_eq!(View3D::from_id(v.id()), Some(v));
-        assert_eq!(View3D::from_id(v.label()), Some(v));
+        // Only the id: a label or another case is not a view's id.
+        assert_eq!(View3D::from_id(v.label()), None, "{}", v.label());
+        assert_eq!(View3D::from_id(&v.id().to_ascii_uppercase()), None, "{}", v.id());
     }
-    assert_eq!(View3D::from_id("Custom View 2"), Some(View3D::Custom2));
+    assert_eq!(View3D::from_id("Custom View 2"), None);
 }
 
 #[test]

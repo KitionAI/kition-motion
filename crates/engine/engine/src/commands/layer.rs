@@ -1254,12 +1254,12 @@ fn add_shape_item(s: &mut Session, p: &Value) -> Result<Value> {
             "path" => build::shape_path(&mut ids, Default::default()),
             "gradientFill" => build::shape_gradient_fill(&mut ids, false, [-100.0, 0.0], [100.0, 0.0], Default::default()),
             "gradientStroke" => build::shape_gradient_stroke(&mut ids, false, [-100.0, 0.0], [100.0, 0.0], Default::default(), 2.0),
-            "trim" => build::shape_trim(&mut ids, 0.0, 1.0, 0.0),
+            "trimPaths" => build::shape_trim(&mut ids, 0.0, 1.0, 0.0),
             "repeater" => build::shape_repeater(&mut ids, 3.0, [100.0, 0.0]),
             k => build::shape_simple_op(&mut ids, k).ok_or_else(|| {
                 bad(
                     "layer.addShapeItem",
-                    format!("`kind` is one of group, rectangle, ellipse, star, polygon, path, fill, stroke, gradientFill, gradientStroke, trim, repeater, round, offset, pucker, twist, zigzag, wiggle, merge; got `{k}`"),
+                    format!("`kind` is one of group, rectangle, ellipse, star, polygon, path, fill, stroke, gradientFill, gradientStroke, trimPaths, repeater, roundCorners, offset, pucker, twist, zigzag, wiggle, merge; got `{k}`"),
                 )
             })?,
         };
@@ -1284,7 +1284,7 @@ fn add_shape_item(s: &mut Session, p: &Value) -> Result<Value> {
         target.children.insert(at, g.into());
         Ok(uid)
     })?;
-    // The new item's property path, ready for prop.set / add_keyframe (`contents/trim#2/end`).
+    // The new item's property path, ready for prop.set / add_keyframe (`contents/trimPaths#2/end`).
     let path = s.project.comp(cid).and_then(|c| c.layer(lid)).and_then(|l| l.props.match_path_of(uid));
     Ok(json!({"uid": uid, "path": path}))
 }
@@ -1678,7 +1678,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add (Shape)",
             [],
             None,
-            "{layer?, kind: group|rectangle|ellipse|star|polygon|path|fill|stroke|gradientFill|gradientStroke|trim|repeater|round|offset|pucker|twist|zigzag|wiggle|merge, group?: uid|path, index?: 1-based place in the group (default last)} → {uid, path}",
+            "{layer?, kind: group|rectangle|ellipse|star|polygon|path|fill|stroke|gradientFill|gradientStroke|trimPaths|repeater|roundCorners|offset|pucker|twist|zigzag|wiggle|merge, group?: uid|path, index?: 1-based place in the group (default last)} → {uid, path}",
             has_layers,
             add_shape_item
         ),

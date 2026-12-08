@@ -82,11 +82,10 @@ impl Kerning {
     pub fn parse(v: &J) -> Option<Kerning> {
         match v {
             J::Number(n) => n.as_f64().map(Kerning::Manual),
-            J::String(s) => match s.to_ascii_lowercase().as_str() {
-                "metrics" | "metric" | "auto" => Some(Kerning::Metrics),
+            J::String(s) => match s.as_str() {
+                "metrics" => Some(Kerning::Metrics),
                 "optical" => Some(Kerning::Optical),
-                "none" | "0" | "manual" => Some(Kerning::Manual(0.0)),
-                s => s.parse::<f64>().ok().map(Kerning::Manual),
+                _ => None,
             },
             _ => None,
         }
@@ -981,9 +980,6 @@ pub fn script_values_out(j: &mut J) {
 fn num(key: &str, v: &J) -> Result<f64, String> {
     v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| format!("{key}: expected a number"))
 }
-fn norm(v: &J) -> Option<String> {
-    v.as_str().map(|s| s.to_ascii_lowercase().replace(['-', ' ', '_'], ""))
-}
 fn flag(key: &str, v: &J) -> Result<bool, String> {
     v.as_bool().or_else(|| v.as_f64().map(|x| x != 0.0)).ok_or_else(|| format!("{key}: expected a boolean"))
 }
@@ -1092,7 +1088,7 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
                 .and_then(VerticalPosition::parse)
                 .ok_or_else(|| format!("verticalPosition: one of baseline, superscript, subscript; got {v}"))?
         }
-        "kerning" => s.kerning = Kerning::parse(v).ok_or("kerning: expected metrics|optical|number")?,
+        "kerning" => s.kerning = Kerning::parse(v).ok_or_else(|| format!("kerning: metrics, optical or a number (manual kerning); got {v}"))?,
         "ligatures" => s.ligatures = flag(key, v)?,
         "tateChuYoko" => s.tate_chu_yoko = flag(key, v)?,
         "verticalRomanUpright" => s.vertical_roman_upright = flag(key, v)?,
@@ -1124,19 +1120,19 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
             }
         }
         "figureStyle" => {
-            s.opentype.figure_style = match norm(v).as_deref() {
+            s.opentype.figure_style = match v.as_str() {
                 Some("default") => FigureStyle::Default,
                 Some("lining") => FigureStyle::Lining,
-                Some("oldstyle") => FigureStyle::OldStyle,
-                _ => return Err("figureStyle: expected default|lining|oldStyle".into()),
+                Some("oldStyle") => FigureStyle::OldStyle,
+                _ => return Err(format!("figureStyle: one of default, lining, oldStyle; got {v}")),
             }
         }
         "figureWidth" => {
-            s.opentype.figure_width = match norm(v).as_deref() {
+            s.opentype.figure_width = match v.as_str() {
                 Some("default") => FigureWidth::Default,
                 Some("proportional") => FigureWidth::Proportional,
                 Some("tabular") => FigureWidth::Tabular,
-                _ => return Err("figureWidth: expected default|proportional|tabular".into()),
+                _ => return Err(format!("figureWidth: one of default, proportional, tabular; got {v}")),
             }
         }
         // Variable font axes: `{wght: 650, wdth: 90}` (null removes an axis), or `{}` / null to
@@ -1417,6 +1413,32 @@ mod tests {
             assert!(apply_char_attr(&mut s, k, v).unwrap(), "{k}");
         }
         assert_eq!(s, d.style_at(0));
+    }
+
+    /// Kerning and the figure settings take only the words they read back as (and kerning a
+    /// number); other spellings are refused with the words.
+    #[test]
+    fn kerning_and_figures_take_only_their_words() {
+        let mut d = TextDoc::plain("abc");
+        for (key, word) in [("kerning", "metrics"), ("kerning", "optical"), ("figureStyle", "oldStyle"), ("figureWidth", "tabular")] {
+            assert!(d.set_attr(key, &J::from(word), None).unwrap(), "{key} {word}");
+            assert_eq!(char_style_json(&d.style_at(0))[key], J::from(word));
+        }
+        assert!(d.set_attr("kerning", &J::from(-20), None).unwrap());
+        assert_eq!(d.style_at(0).kerning, Kerning::Manual(-20.0));
+        for (key, word) in [
+            ("kerning", "auto"),
+            ("kerning", "Metrics"),
+            ("kerning", "none"),
+            ("kerning", "-20"),
+            ("figureStyle", "oldstyle"),
+            ("figureStyle", "old-style"),
+            ("figureWidth", "Tabular"),
+        ] {
+            let error = d.set_attr(key, &J::from(word), None).unwrap_err();
+            assert!(error.starts_with(key) && error.contains(word), "{key} {word}: {error}");
+        }
+        assert_eq!(d.style_at(0).kerning, Kerning::Manual(-20.0));
     }
 
     #[test]

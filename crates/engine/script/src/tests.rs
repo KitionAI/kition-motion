@@ -600,6 +600,35 @@ fn text_document_baseline_flags_reflect_pending_edits_and_applied_value() {
     );
 }
 
+/// A TextDocument's horizontal and vertical scale are the stored ratio (1: none): what a script
+/// sets is stored as it is and reads back the same, and a reset reads 1.
+#[test]
+fn text_document_scale_is_the_stored_ratio() {
+    let mut s = session();
+    let o = ok(
+        &mut s,
+        r#"
+        var comp = app.project.items.addComp("Scale", 64, 64, 1, 1, 24);
+        var src = comp.layers.addText("AB").text.sourceText;
+        var fresh = [src.value.horizontalScale, src.value.verticalScale];
+        var doc = src.value;
+        doc.horizontalScale = 1.2;
+        doc.verticalScale = 0.8;
+        var pending = [doc.horizontalScale, doc.verticalScale];
+        src.setValue(doc);
+        var applied = [src.value.horizontalScale, src.value.verticalScale];
+        doc = src.value;
+        doc.resetCharStyle();
+        var reset = [doc.horizontalScale, doc.verticalScale];
+        [fresh, pending, applied, reset];
+        "#,
+    );
+    assert_eq!(o.result, json!([[1, 1], [1.2, 0.8], [1.2, 0.8], [1, 1]]));
+    let (_, c) = comp_named(&s, "Scale");
+    let KV::Text(d) = &c.layers[0].props.prop("text/sourceText").unwrap().value else { panic!() };
+    assert_eq!((d.style_at(0).h_scale, d.style_at(0).v_scale), (1.2, 0.8));
+}
+
 #[test]
 fn setting_item_selected_false_preserves_other_project_items() {
     let mut s = session();

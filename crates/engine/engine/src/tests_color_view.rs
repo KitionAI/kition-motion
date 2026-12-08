@@ -36,7 +36,7 @@ fn default_3d_view_ignores_camera_layers() {
     assert!((s.view_camera(cid).unwrap().eye.x - 32.0).abs() < 1e-9);
     s.execute("view.threeD.last", json!({})).unwrap();
     assert_eq!(s.state.views3d[&cid].current, View3D::ActiveCamera);
-    assert_eq!(s.execute("view.set3DView", json!({"view": "Default"})).unwrap()["view"], "default");
+    assert_eq!(s.execute("view.set3DView", json!({"view": "default"})).unwrap()["view"], "default");
 }
 
 #[test]

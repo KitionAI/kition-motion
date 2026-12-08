@@ -768,3 +768,29 @@ fn render_backend_says_why_it_renders_on_the_cpu() {
     assert_eq!(why(&mut s), json!("headless: renders on the CPU unless started with --gpu"));
     assert_eq!(s.execute("render.backend", json!({"backend": "cpu"})).unwrap()["why"], json!("the project's renderer is Mercury Software Only"));
 }
+
+/// `render.backend` reads the backend as the word it takes (`gpu` or `cpu`): the value read goes
+/// back unchanged, and `file.projectSettings` takes the stored `gpuAcceleration` it reads. Other
+/// words, and the boolean, are refused with the two words.
+#[test]
+fn render_backend_and_project_settings_take_back_what_they_read() {
+    let mut s = Session::default();
+    for backend in ["cpu", "gpu"] {
+        s.execute("render.backend", json!({"backend": backend})).unwrap();
+        let read = s.execute("render.backend", json!({})).unwrap()["backend"].clone();
+        assert_eq!(read, json!(backend));
+        let before = s.project.settings.clone();
+        assert_eq!(s.execute("render.backend", json!({"backend": read.clone()})).unwrap()["backend"], read);
+        assert_eq!(s.project.settings, before);
+    }
+    for word in [json!("software"), json!("Mercury Software Only"), json!("auto"), json!("GPU"), json!(false)] {
+        let error = s.execute("render.backend", json!({"backend": word})).unwrap_err().to_string();
+        assert!(error.contains("\"gpu\" or \"cpu\""), "{word}: {error}");
+    }
+    assert_eq!(s.execute("render.backend", json!({"renderer": "cpu"})).unwrap()["backend"], json!("gpu"), "`renderer` does not set the backend");
+    let read = s.execute("file.projectSettings", json!({})).unwrap()["gpuAcceleration"].clone();
+    assert_eq!(read, json!(true));
+    s.execute("file.projectSettings", json!({"gpuAcceleration": false})).unwrap();
+    assert_eq!(s.execute("render.backend", json!({})).unwrap()["backend"], json!("cpu"));
+    assert!(s.execute("file.projectSettings", json!({"gpuAcceleration": "gpu"})).is_err());
+}

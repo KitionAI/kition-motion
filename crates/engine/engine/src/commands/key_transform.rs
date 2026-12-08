@@ -110,15 +110,15 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
-/// Spatial tangents of one key of a spatial property (motion path handles), relative to the key
-/// value. Setting one side only mirrors it to the other unless `break` is true; the key stops
+/// Spatial tangents of one key of a spatial property (motion path handles), `inTangent` and
+/// `outTangent`, relative to the key value. Setting one side only mirrors it to the other unless `break` is true; the key stops
 /// being auto Bezier.
 fn spatial_tangents(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid, uid) = prop_ref(s, p, "keyframe.setSpatialTangents")?;
     let t = super::tick_req(p, "time", "keyframe.setSpatialTangents")?;
-    let (tin, tout) = (v3(p.get("in")), v3(p.get("out")));
+    let (tin, tout) = (v3(p.get("inTangent")), v3(p.get("outTangent")));
     if tin.is_none() && tout.is_none() {
-        return Err(bad("keyframe.setSpatialTangents", "pass `in` and/or `out` [dx, dy, dz?]"));
+        return Err(bad("keyframe.setSpatialTangents", "pass `inTangent` and/or `outTangent` as [dx, dy, dz?] (pixels, relative to the key value)"));
     }
     let brk = b_p(p, "break").unwrap_or(false);
     s.edit("Edit Spatial Tangents", merge_p(p), |proj, _| {
@@ -147,7 +147,7 @@ fn spatial_tangents(s: &mut Session, p: &Value) -> Result<Value> {
         k.spatial_in = ni;
         k.spatial_out = no;
         kition_motion_keyframe::retime_roving(&mut pr.keys, true);
-        Ok(json!({"in": ni, "out": no}))
+        Ok(json!({"inTangent": ni, "outTangent": no}))
     })
 }
 
@@ -167,7 +167,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Spatial Tangents",
             [],
             None,
-            "{layer?, path|prop, time: ticks|{seconds} (layer time), in?: [dx,dy,dz?], out?, break?, merge?}",
+            "{layer?, path|prop, time: ticks|{seconds} (layer time), inTangent?: [dx,dy,dz?], outTangent?: [dx,dy,dz?], break?, merge?}",
             has_comp,
             spatial_tangents
         ),

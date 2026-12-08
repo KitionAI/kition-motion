@@ -611,15 +611,15 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(l) = p.get("linearize").and_then(Value::as_bool) {
             proj.settings.linearize = l;
         }
-        if let Some(l) = p.get("blendLinear").or_else(|| p.get("blendColorsUsing1Gamma")).and_then(Value::as_bool) {
+        if let Some(l) = p.get("blendLinear").and_then(Value::as_bool) {
             proj.settings.blend_linear = l;
         }
         use kition_motion_project::{ColorEngine, ColorSpace, HdrMode};
         let cmd = "file.projectSettings";
         if let Some(e) = str_p(p, "colorEngine") {
-            let engine = match e.to_ascii_lowercase().replace([' ', '-', '_'], "").as_str() {
-                "adobe" | "adobemanaged" | "builtin" => ColorEngine::Adobe,
-                "ocio" | "ociomanaged" => ColorEngine::Ocio,
+            let engine = match e {
+                "adobe" => ColorEngine::Adobe,
+                "ocio" => ColorEngine::Ocio,
                 _ => return Err(bad(cmd, format!("colorEngine: adobe|ocio, not `{e}`"))),
             };
             if engine == ColorEngine::Ocio && proj.settings.color_engine != ColorEngine::Ocio {
@@ -658,10 +658,10 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(cmd, "the OCIO built-in config's working spaces are acesCg and aces2065"));
         }
         if let Some(h) = str_p(p, "hdr") {
-            proj.settings.hdr = match h.to_ascii_lowercase().replace([' ', '-', '_'], "").as_str() {
-                "clip" | "off" | "none" => HdrMode::Clip,
+            proj.settings.hdr = match h {
+                "clip" => HdrMode::Clip,
                 "compand" => HdrMode::Compand,
-                "tonemap" | "tonemapped" => HdrMode::ToneMap,
+                "toneMap" => HdrMode::ToneMap,
                 _ => return Err(bad(cmd, format!("hdr: clip|compand|toneMap, not `{h}`"))),
             };
         }
@@ -675,16 +675,10 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
                 other => return Err(bad(cmd, format!("`outputSpace` is one of {ids}, or null to leave it out; got {other}"))),
             };
         }
-        if let Some(r) = p.get("renderer").or_else(|| p.get("gpuAcceleration")) {
-            proj.settings.gpu_acceleration = match r {
-                Value::Bool(b) => *b,
-                Value::String(s) => match kition_motion_render::Backend::parse(s) {
-                    Some(kition_motion_render::Backend::Cpu) => false,
-                    Some(_) => true,
-                    None => return Err(bad("file.projectSettings", format!("renderer: gpu|software, not `{s}`"))),
-                },
-                _ => return Err(bad("file.projectSettings", "renderer: gpu|software")),
-            };
+        if let Some(g) = p.get("gpuAcceleration") {
+            proj.settings.gpu_acceleration = g.as_bool().ok_or_else(|| {
+                bad(cmd, format!("`gpuAcceleration` is true (render on the GPU when one is attached) or false (render on the CPU); got {g}"))
+            })?;
         }
         if let Some(t) = str_p(p, "timeDisplay") {
             proj.settings.time_display = kition_motion_project::TimeDisplayStyle::parse(t)
@@ -698,15 +692,11 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
 /// Video Rendering and Effects: report or set the renderer (Mercury GPU Acceleration when a GPU
 /// adapter exists, else Mercury Software Only).
 fn render_backend(s: &mut Session, p: &Value) -> Result<Value> {
-    if let Some(b) = p.get("backend").or_else(|| p.get("renderer")) {
-        let gpu = match b {
-            Value::Bool(b) => *b,
-            Value::String(v) => match kition_motion_render::Backend::parse(v) {
-                Some(kition_motion_render::Backend::Cpu) => false,
-                Some(_) => true,
-                None => return Err(bad("render.backend", format!("backend: gpu|cpu, not `{v}`"))),
-            },
-            _ => return Err(bad("render.backend", "backend: gpu|cpu")),
+    if let Some(b) = p.get("backend") {
+        let gpu = match b.as_str() {
+            Some("gpu") => true,
+            Some("cpu") => false,
+            _ => return Err(bad("render.backend", format!("`backend` is \"gpu\" or \"cpu\"; got {b}"))),
         };
         if gpu != s.project.settings.gpu_acceleration {
             s.edit("Project Settings", None, |proj, _| {
@@ -731,8 +721,7 @@ pub fn backend_status(s: &Session) -> Value {
         None
     };
     json!({
-        "renderer": if gpu { "Mercury GPU Acceleration" } else { "Mercury Software Only" },
-        "gpuAcceleration": gpu,
+        "backend": if gpu { "gpu" } else { "cpu" },
         "adapter": adapter,
         "active": if gpu && adapter.is_some() { "gpu" } else { "cpu" },
         "why": why,
@@ -770,7 +759,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Project Settings...",
             ["File"],
             Some("Cmd+Alt+Shift+K"),
-            "{bitDepth?: 8|16|32, colorEngine?: adobe|ocio, workingSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|null (none), workingGamma?: 2.2|2.4 (with no working space), linearize?, blendLinear?, hdr?: clip|compand|toneMap, outputSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (left out), renderer?: gpu|software, timeDisplay?: timecode|frames|feet35|feet16}",
+            "{bitDepth?: 8|16|32, colorEngine?: adobe|ocio, workingSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|null (none), workingGamma?: 2.2|2.4 (with no working space), linearize?, blendLinear?, hdr?: clip|compand|toneMap, outputSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (left out), gpuAcceleration?: bool, timeDisplay?: timecode|frames|feet35|feet16}",
             always,
             project_settings
         ),

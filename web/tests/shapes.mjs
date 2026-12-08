@@ -69,8 +69,8 @@ try {
   await kit.getByTestId('motion-shape-add').click()
   await kit.getByTestId('motion-shape-add-menu-operations').hover()
   await kit.getByTestId('motion-shape-add-trim').click()
-  await until(async () => (await items(SHAPE, inner)).includes('trim'))
-  step('Add ▸ Trim Paths in the Properties panel adds it to the shape’s group', (await items(SHAPE, inner)).includes('trim'), JSON.stringify(await items(SHAPE, inner)))
+  await until(async () => (await items(SHAPE, inner)).includes('trimPaths'))
+  step('Add ▸ Trim Paths in the Properties panel adds it to the shape’s group', (await items(SHAPE, inner)).includes('trimPaths'), JSON.stringify(await items(SHAPE, inner)))
   // It opens in the panel (the groups above it open) and is scrolled into view.
   const trimGroup = kit.getByTestId('motion-group-contents.group.contents.trim')
   await trimGroup.waitFor({ timeout: 5000 }).catch(() => null)
@@ -78,8 +78,8 @@ try {
   const trimBox = await trimGroup.boundingBox().catch(() => null)
   step('the new Trim Paths shows open in the panel, scrolled into view', !!trimBox && trimBox.y >= panelBox.y - 1 && trimBox.y < panelBox.y + panelBox.height && (await kit.getByTestId('motion-group-toggle-contents.group.contents.trim').getAttribute('aria-expanded')) === 'true', JSON.stringify({ trimBox, panelBox }))
   await h.undo()
-  await until(async () => !(await items(SHAPE, inner)).includes('trim'))
-  step('one undo takes it away', !(await items(SHAPE, inner)).includes('trim'))
+  await until(async () => !(await items(SHAPE, inner)).includes('trimPaths'))
+  step('one undo takes it away', !(await items(SHAPE, inner)).includes('trimPaths'))
 
   // 2. The timeline's Contents row has an Add menu too.
   await kit.getByTestId(`motion-twirl-layer-${SHAPE}`).click()

@@ -458,7 +458,10 @@ fn custom_rgb(s: &mut Session, p: &Value) -> Result<Value> {
 fn split_locked(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let view = match str_p(p, "view") {
-        Some(v) => kition_motion_render::three_d::View3D::from_id(v).ok_or_else(|| bad("view.splitLockedViewer", format!("unknown view `{v}`")))?,
+        Some(v) => kition_motion_render::three_d::View3D::from_id(v).ok_or_else(|| {
+            let ids = kition_motion_render::three_d::View3D::ALL.map(kition_motion_render::three_d::View3D::id).join(", ");
+            bad("view.splitLockedViewer", format!("`view` is one of {ids}; got `{v}`"))
+        })?,
         None => s.state.views3d.get(&cid).map(|v| v.current).unwrap_or_default(),
     };
     s.state.locked_viewer = Some(LockedViewer { comp: cid, view });

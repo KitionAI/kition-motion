@@ -282,7 +282,7 @@ fn views(s: &mut Session, cid: ItemId) -> &mut Views3D {
 fn view_p(p: &Value, cmd: &str) -> Result<View3D> {
     let v =
         str_p(p, "view").ok_or_else(|| bad(cmd, "missing `view` (activeCamera|default|front|left|top|back|right|bottom|custom1|custom2|custom3)"))?;
-    View3D::from_id(v).ok_or_else(|| bad(cmd, format!("unknown view `{v}`")))
+    View3D::from_id(v).ok_or_else(|| bad(cmd, format!("`view` is one of {}; got `{v}`", View3D::ALL.map(View3D::id).join(", "))))
 }
 
 fn switch_view(s: &mut Session, cid: ItemId, v: View3D) -> Value {
@@ -562,10 +562,10 @@ fn look_at(s: &mut Session, p: &Value, all: bool) -> Result<Value> {
     let fit = w.min(h);
     let cur = s.state.views3d.get(&cid).map(|v| v.current).unwrap_or_default();
     if !comp.has_3d() {
-        // 2D: frame the layers in the viewer (zoom and pan to their comp-space bounds).
-        let rect = [lo.x, lo.y, hi.x, hi.y];
-        super::frontend(s, "view.lookAt", &json!({"rect": rect}))?;
-        return Ok(json!({"rect": rect}));
+        // 2D: frame the layers in the viewer (zoom and pan to the area they cover, comp space).
+        let area = json!({"x": lo.x, "y": lo.y, "width": hi.x - lo.x, "height": hi.y - lo.y});
+        super::frontend(s, "view.lookAt", &json!({"area": area}))?;
+        return Ok(json!({"area": area}));
     }
     if cur != View3D::ActiveCamera {
         let vs = views(s, cid);

@@ -1067,7 +1067,7 @@ Animation
     Stroke Width | layer.addTextAnimator {"properties":["strokeWidth"]}
     ---
     Tracking | layer.addTextAnimator {"properties":["tracking"]}
-    Line Anchor | layer.addTextAnimator {"properties":["lineAnchor"]}
+    Line Anchor | layer.addTextAnimator {"properties":["lineOrigin"]}
     Line Spacing | layer.addTextAnimator {"properties":["lineSpacing"]}
     ---
     Character Offset | layer.addTextAnimator {"properties":["characterOffset"]}

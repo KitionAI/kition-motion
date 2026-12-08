@@ -175,7 +175,7 @@ fn look_at_layers_2d_and_3d() {
     s.drain_events();
     s.execute("layer.select", json!({"layers": [a]})).unwrap();
     let r = s.execute("view.lookAtSelected", json!({})).unwrap();
-    assert_eq!(r["rect"], json!([30.0, 50.0, 70.0, 70.0]));
+    assert_eq!(r["area"], json!({"x": 30.0, "y": 50.0, "width": 40.0, "height": 20.0}));
     assert!(s.drain_events().iter().any(|e| matches!(e, Event::Frontend { command, .. } if command == "view.lookAt")));
     // 3D: a custom view frames the layers; the active camera view moves the camera (undoable).
     s.execute("layer.setSwitch", json!({"layer": a, "switch": "threeD", "value": true})).unwrap();

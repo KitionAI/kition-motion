@@ -177,7 +177,7 @@ fn views_switch_and_override_camera() {
     let cam = s.view_camera(cid).unwrap();
     assert!(cam.ortho);
     assert!((cam.forward().y - 1.0).abs() < 1e-9);
-    s.execute("view.set3DView", json!({"view": "Custom View 2"})).unwrap();
+    s.execute("view.set3DView", json!({"view": "custom2"})).unwrap();
     assert!(!s.view_camera(cid).unwrap().ortho);
     s.execute("view.threeD.last", json!({})).unwrap();
     assert_eq!(s.state.views3d[&cid].current, View3D::Top);

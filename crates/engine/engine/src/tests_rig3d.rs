@@ -130,6 +130,19 @@ fn stereo_rig_configurations_and_convergence() {
     let m = layer_in(&s, cid(&s), r["master"].as_u64().unwrap());
     assert_eq!(m.name, "Master Camera");
     assert!(s.execute("camera.stereoRig", json!({"configuration": "sideways"})).is_err());
+    // Only the words, as written: not the menu labels, another case or the menu index.
+    for (key, value) in [
+        ("configuration", json!("Center & Left")),
+        ("configuration", json!("centerleft")),
+        ("configuration", json!(2)),
+        ("convergenceOf", json!("Camera Zoom Plane")),
+        ("convergenceOf", json!("Zoom")),
+        ("convergenceOf", json!(1)),
+    ] {
+        let params = serde_json::Value::Object([(key.to_owned(), value.clone())].into_iter().collect());
+        let error = s.execute("camera.stereoRig", params).unwrap_err().to_string();
+        assert!(error.contains(&format!("`{key}` is one of")) && error.contains(&value.to_string()), "{key} {value}: {error}");
+    }
 }
 
 /// The eye cameras' expressions reproduce the static values (and follow the master).

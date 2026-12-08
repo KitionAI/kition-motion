@@ -301,7 +301,7 @@ fn cache_scene() -> (Project, ItemId) {
         shape.props.sub_mut("contents").unwrap().children.push(g.into());
     }
     p.next_id = next;
-    shape.props.prop_mut("contents/group#1/contents/trim/end").unwrap().keys =
+    shape.props.prop_mut("contents/group#1/contents/trimPaths/end").unwrap().keys =
         vec![Keyframe::new(Tick::ZERO, Value::Scalar(0.1)), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Scalar(1.0))];
     let mut text = build::layer(&mut p, &comp, "Text", LayerSource::Text, (200, 100), None);
     text.props.prop_mut("text/sourceText").unwrap().value = Value::Text(Box::new(TextDoc { text: "AB".into(), size: 40.0, ..Default::default() }));
@@ -383,7 +383,7 @@ fn edits_invalidate_cached_layers() {
         (
             "shape keyframe moved",
             Box::new(|p, cid| {
-                p.comp_mut(cid).unwrap().layers[1].props.prop_mut("contents/group#1/contents/trim/end").unwrap().keys[1].time =
+                p.comp_mut(cid).unwrap().layers[1].props.prop_mut("contents/group#1/contents/trimPaths/end").unwrap().keys[1].time =
                     Tick::from_seconds_f64(2.0)
             }),
         ),

@@ -400,9 +400,9 @@ impl View3D {
             View3D::Default => "default",
         }
     }
+    /// The view an [`id`](View3D::id) names, exactly as written (not its label).
     pub fn from_id(s: &str) -> Option<View3D> {
-        let k: String = s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
-        View3D::ALL.into_iter().find(|v| v.id().eq_ignore_ascii_case(&k) || v.label().replace(' ', "").eq_ignore_ascii_case(&k))
+        View3D::ALL.into_iter().find(|v| v.id() == s)
     }
     pub fn is_ortho(self) -> bool {
         matches!(self, View3D::Front | View3D::Left | View3D::Top | View3D::Back | View3D::Right | View3D::Bottom)

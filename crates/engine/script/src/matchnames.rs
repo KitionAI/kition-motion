@@ -111,8 +111,8 @@ pub const SHAPE_ITEMS: &[(&str, &str)] = &[
     ("offset", "ADBE Vector Filter - Offset"),
     ("pucker", "ADBE Vector Filter - PB"),
     ("repeater", "ADBE Vector Filter - Repeater"),
-    ("round", "ADBE Vector Filter - RC"),
-    ("trim", "ADBE Vector Filter - Trim"),
+    ("roundCorners", "ADBE Vector Filter - RC"),
+    ("trimPaths", "ADBE Vector Filter - Trim"),
     ("twist", "ADBE Vector Filter - Twist"),
     ("wiggle", "ADBE Vector Filter - Roughen"),
     ("zigzag", "ADBE Vector Filter - Zigzag"),
@@ -164,15 +164,15 @@ const SHAPE_PROPS: &[(&str, &str, &str)] = &[
     ("stroke", "dashes", "ADBE Vector Stroke Dashes"),
     ("stroke", "taper", "ADBE Vector Stroke Taper"),
     ("stroke", "wave", "ADBE Vector Stroke Wave"),
-    ("trim", "start", "ADBE Vector Trim Start"),
-    ("trim", "end", "ADBE Vector Trim End"),
-    ("trim", "offset", "ADBE Vector Trim Offset"),
-    ("trim", "mode", "ADBE Vector Trim Type"),
+    ("trimPaths", "start", "ADBE Vector Trim Start"),
+    ("trimPaths", "end", "ADBE Vector Trim End"),
+    ("trimPaths", "offset", "ADBE Vector Trim Offset"),
+    ("trimPaths", "mode", "ADBE Vector Trim Type"),
     ("repeater", "copies", "ADBE Vector Repeater Copies"),
     ("repeater", "offset", "ADBE Vector Repeater Offset"),
     ("repeater", "composite", "ADBE Vector Repeater Order"),
     ("repeater", "transform", "ADBE Vector Repeater Transform"),
-    ("round", "radius", "ADBE Vector RoundCorner Radius"),
+    ("roundCorners", "radius", "ADBE Vector RoundCorner Radius"),
     ("pucker", "amount", "ADBE Vector PuckerBloat Amount"),
     ("twist", "angle", "ADBE Vector Twist Angle"),
     ("twist", "center", "ADBE Vector Twist Center"),
@@ -353,9 +353,9 @@ pub fn shape_kind(name: &str) -> Option<&'static str> {
         "stroke" => "stroke",
         "gradientfill" => "gradientFill",
         "gradientstroke" => "gradientStroke",
-        "trimpaths" | "trim" => "trim",
+        "trimpaths" => "trimPaths",
         "repeater" => "repeater",
-        "roundcorners" => "round",
+        "roundcorners" => "roundCorners",
         "offsetpaths" => "offset",
         "puckerbloat" | "puckerandbloat" => "pucker",
         "twist" => "twist",
@@ -454,7 +454,7 @@ mod tests {
     #[test]
     fn shape_kinds() {
         assert_eq!(shape_kind("ADBE Vector Shape - Rect"), Some("rectangle"));
-        assert_eq!(shape_kind("Trim Paths"), Some("trim"));
+        assert_eq!(shape_kind("Trim Paths"), Some("trimPaths"));
         assert_eq!(shape_kind("ADBE Vector Graphic - Fill"), Some("fill"));
         assert_eq!(shape_kind("nope"), None);
     }

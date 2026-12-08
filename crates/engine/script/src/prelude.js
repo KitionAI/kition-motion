@@ -925,7 +925,7 @@ Property.prototype.property = function () { return null; };
   P.keySpatialAutoBezier = function (i) { return !!this.__key(i).spatialAutoBezier; };
   P.setSpatialTangentsAtKey = function (i, inT, outT) {
     var k = this.__key(i);
-    __call("keyframe.setSpatialTangents", this.__ref({ time: __sec(k.layerTime), "in": inT, out: outT === undefined ? inT : outT }));
+    __call("keyframe.setSpatialTangents", this.__ref({ time: __sec(k.layerTime), inTangent: inT, outTangent: outT === undefined ? inT : outT }));
   };
   P.setSpatialContinuousAtKey = function (i, b) { this.__keyCmd(i, "keyframe.interpolation", { spatial: b ? "continuousBezier" : "bezier" }); };
   P.setSpatialAutoBezierAtKey = function (i, b) { this.__keyCmd(i, "keyframe.interpolation", { spatial: b ? "autoBezier" : "bezier" }); };

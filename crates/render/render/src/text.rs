@@ -45,9 +45,10 @@ pub struct CharXf {
     /// Tracking (1/1000 em) added before / after the character.
     pub track_before: f64,
     pub track_after: f64,
-    /// Line Anchor (percent) and the selection weight it was set with.
-    pub line_anchor: f64,
-    pub line_anchor_k: f64,
+    /// Line Anchor (`lineOrigin`, the point of the line tracking grows from: 0 its start, 1 its
+    /// end, a ratio) and the selection weight it was set with.
+    pub line_origin: f64,
+    pub line_origin_k: f64,
     pub line_spacing: [f64; 2],
     pub char_offset: f64,
     /// Character Value (code point) and its selection.
@@ -105,8 +106,8 @@ impl Default for CharXf {
             stroke_width: 0.0,
             track_before: 0.0,
             track_after: 0.0,
-            line_anchor: 0.0,
-            line_anchor_k: 0.0,
+            line_origin: 0.0,
+            line_origin_k: 0.0,
             line_spacing: [0.0; 2],
             char_offset: 0.0,
             char_value: None,
@@ -270,7 +271,7 @@ pub fn char_transforms(ctx: &EvalCtx, layer: &Layer, text: &PropGroup, lay: &Tex
         let sw = get1("strokeWidth");
         let tracking = get1("tracking");
         let tracking_type = props.get("trackingType").map(|p| ctx.value(layer, p).as_enum()).unwrap_or(0);
-        let line_anchor = get1("lineAnchor");
+        let line_origin = get1("lineOrigin");
         let line_spacing = props.get("lineSpacing").map(|p| ctx.value(layer, p).as_vec2());
         let char_offset = get1("characterOffset");
         let char_value = get1("characterValue");
@@ -359,11 +360,11 @@ pub fn char_transforms(ctx: &EvalCtx, layer: &Layer, text: &PropGroup, lay: &Tex
                     }
                 }
             }
-            if let Some(a) = line_anchor
-                && k.abs() >= c.line_anchor_k
+            if let Some(a) = line_origin
+                && k.abs() >= c.line_origin_k
             {
-                c.line_anchor = a;
-                c.line_anchor_k = k.abs();
+                c.line_origin = a;
+                c.line_origin_k = k.abs();
             }
             if let Some(l) = line_spacing {
                 c.line_spacing[0] += l[0] * k;
@@ -612,9 +613,9 @@ pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
             pen += x.track_before * em;
             shift[gi] = pen;
             pen += x.track_after * em + vadv[gi];
-            if x.line_anchor_k > la_k {
-                la = x.line_anchor;
-                la_k = x.line_anchor_k;
+            if x.line_origin_k > la_k {
+                la = x.line_origin;
+                la_k = x.line_origin_k;
             }
         }
         let back = pen * la;

@@ -710,7 +710,7 @@ fn text_animator_property(name: &str) -> Option<&'static str> {
         ("ADBE Text Stroke Opacity", "strokeOpacity"),
         ("ADBE Text Stroke Width", "strokeWidth"),
         ("ADBE Text Tracking Amount", "tracking"),
-        ("ADBE Text Line Anchor", "lineAnchor"),
+        ("ADBE Text Line Anchor", "lineOrigin"),
         ("ADBE Text Line Spacing", "lineSpacing"),
         ("ADBE Text Character Offset", "characterOffset"),
         ("ADBE Text Character Replace", "characterValue"),

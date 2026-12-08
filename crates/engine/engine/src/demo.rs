@@ -333,11 +333,11 @@ pub fn demo_project() -> Project {
     p.next_id = next;
     set(&mut rings, "transform/position", Value::Vec3([50.0, 50.0, 0.0]));
     rings.parent = Some(null_id);
-    anim(&mut rings, "contents/group#1/contents/trim/end", keys(&[(0.2, Value::Scalar(0.0)), (1.8, Value::Scalar(1.0))]));
-    anim(&mut rings, "contents/group#2/contents/trim/end", keys(&[(0.5, Value::Scalar(0.0)), (2.3, Value::Scalar(1.0))]));
+    anim(&mut rings, "contents/group#1/contents/trimPaths/end", keys(&[(0.2, Value::Scalar(0.0)), (1.8, Value::Scalar(1.0))]));
+    anim(&mut rings, "contents/group#2/contents/trimPaths/end", keys(&[(0.5, Value::Scalar(0.0)), (2.3, Value::Scalar(1.0))]));
     anim(
         &mut rings,
-        "contents/group#2/contents/trim/offset",
+        "contents/group#2/contents/trimPaths/offset",
         vec![Keyframe::new(t(0.0), Value::Scalar(0.0)), Keyframe::new(t(10.0), Value::Scalar(-240.0))],
     );
 

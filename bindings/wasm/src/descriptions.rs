@@ -665,7 +665,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets the label colour of the selected keyframes: `label` a colour name, 0–16, or none. Returns the label and how many keys changed; it only marks keys, motion is unchanged."
         }
         "keyframe.setSpatialTangents" => {
-            "Spatial tangents of one key of a spatial property (motion path handles), relative to the key value. Setting one side only mirrors it to the other unless `break` is true; the key stops being auto Bezier."
+            "Spatial tangents of one key of a spatial property (motion path handles), `inTangent` and `outTangent`, in pixels relative to the key value. Setting one side only mirrors it to the other unless `break` is true; the key stops being auto Bezier."
         }
         "keyframe.smooth" => {
             "Smoother: removes keyframes from the selected run (three or more keys on a property) where the curve stays within `tolerance` of the original (property units, default 1), simplifying hand-drawn or tracked motion."
@@ -696,7 +696,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a mask to `layer`: `shape` rectangle, ellipse, roundedRectangle, polygon or star; `frame` {x, y, width, height} in layer pixels (default the whole layer); `mode` add, subtract and so on. Use mask commands to edit its path, feather and opacity."
         }
         "layer.addShapeItem" => {
-            "Adds an item to a shape layer's contents: `kind` group, rectangle, ellipse, star, polygon, path, fill, stroke, gradientFill, gradientStroke, trim, repeater, round corners, offset, pucker, twist, zig zag, wiggle or merge; `group` to nest; `index` (1-based) to place it in the group (by default last: a paint added above the existing paints shows in front of them). Returns {uid, path}."
+            "Adds an item to a shape layer's contents: `kind` group, rectangle, ellipse, star, polygon, path, fill, stroke, gradientFill, gradientStroke, trimPaths, repeater, roundCorners, offset, pucker, twist, zigzag, wiggle or merge; `group` to nest; `index` (1-based) to place it in the group (by default last: a paint added above the existing paints shows in front of them). Returns {uid, path}."
         }
         "layer.addTextAnimator" => {
             "Adds a text animator with the given `properties` (position, scale, rotation, opacity, fillColor, tracking, blur, characterOffset…) and a range selector to a text layer; animate the selector to reveal per character. `perChar3d` enables 3D."

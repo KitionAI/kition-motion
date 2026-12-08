@@ -241,7 +241,11 @@ fn reversed_path_direction_cuts_hole_under_non_zero() {
 #[test]
 fn round_corners_clip_corner_pixels() {
     let (p, cid) = shape_comp(|ids| {
-        vec![build::shape_rect(ids, [40.0, 40.0], [0.0, 0.0], 0.0), op(ids, "round", &[("radius", Value::Scalar(20.0))]), build::shape_fill(ids, RED)]
+        vec![
+            build::shape_rect(ids, [40.0, 40.0], [0.0, 0.0], 0.0),
+            op(ids, "roundCorners", &[("radius", Value::Scalar(20.0))]),
+            build::shape_fill(ids, RED),
+        ]
     });
     let img = frame(&p, cid);
     assert!(alpha(&img, 81, 31) < 0.01, "corner rounded off");

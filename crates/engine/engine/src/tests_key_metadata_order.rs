@@ -163,3 +163,18 @@ fn wiggler_answers_whether_it_changed_the_keys() {
     let answer = s.execute_checked("keyframe.wiggle", json!({"frequency": 5, "magnitude": 10})).unwrap();
     assert_eq!(answer["changed"], json!(false), "keys one frame apart leave no room: {answer}");
 }
+
+/// A keyframe command given `keys` is journaled as it was called, `keys` and all, so the journal
+/// replays it on those keys and not on whatever is selected then; the selection is left as it was.
+#[test]
+fn a_command_given_keys_is_journaled_with_its_keys() {
+    let (mut s, layer) = setup();
+    add(&mut s, layer, "transform/opacity", 0, json!(0.0));
+    add(&mut s, layer, "transform/opacity", 1, json!(1.0));
+    let prop = uid(&s, layer, "transform/opacity");
+    s.execute_checked("keyframe.select", json!({"keys": [{"layer": layer, "prop": prop, "time": 0}]})).unwrap();
+    let params = json!({"keys": [{"layer": layer, "prop": prop, "time": {"seconds": 1}}]});
+    s.execute_checked("keyframe.easyEase", params.clone()).unwrap();
+    assert_eq!(s.journal.last(), Some(&("keyframe.easyEase".to_string(), params)));
+    assert_eq!(s.state.selected_keys, vec![key(layer, prop, 0)]);
+}

@@ -190,9 +190,9 @@ pub(crate) fn export_items(ex: &mut Ex, contents: &PropGroup, label: &str) -> Ve
             "stroke" => "st",
             "gradientFill" => "gf",
             "gradientStroke" => "gs",
-            "trim" => "tm",
+            "trimPaths" => "tm",
             "repeater" => "rp",
-            "round" => "rd",
+            "roundCorners" => "rd",
             "offset" => "op",
             "pucker" => "pb",
             "twist" => "tw",
@@ -530,7 +530,7 @@ pub(crate) fn import_items(im: &mut Im, ids: &mut Ids, items: &[Json]) -> Vec<Pr
             }
             "rd" | "op" | "pb" | "tw" | "zz" | "mm" => {
                 let kind = match ty {
-                    "rd" => "round",
+                    "rd" => "roundCorners",
                     "op" => "offset",
                     "pb" => "pucker",
                     "tw" => "twist",

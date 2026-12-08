@@ -172,10 +172,10 @@ fn bounds_of(paths: &[(BezPath, CharXf)]) -> kurbo::Rect {
 }
 
 #[test]
-fn tracking_line_anchor_and_character_offset() {
+fn tracking_line_origin_and_character_offset() {
     let (mut p, cid, comp) = setup(600, 200);
     let mut l = text_layer(&mut p, &comp, doc("ABCD", 40.0));
-    animator(&mut p, &mut l, &["tracking", "lineAnchor"], &["range"]);
+    animator(&mut p, &mut l, &["tracking", "lineOrigin"], &["range"]);
     p.comp_mut(cid).unwrap().layers.push(l);
     let w0 = bounds_of(&glyph_paths(&ctx(&p, cid, 0.0), &p.comp(cid).unwrap().layers[0]));
     set(&mut p.comp_mut(cid).unwrap().layers[0], "text/animators/#1/properties/tracking", Value::Scalar(500.0));
@@ -184,7 +184,7 @@ fn tracking_line_anchor_and_character_offset() {
     assert!((w1.width() - w0.width() - 3.0 * 20.0).abs() < 1.5, "{} {}", w0.width(), w1.width());
     assert!((w1.x0 - w0.x0 - 10.0).abs() < 1.0, "first char shifts by half its tracking: {} {}", w0.x0, w1.x0);
     // Line Anchor 100%: tracking grows to the left.
-    set(&mut p.comp_mut(cid).unwrap().layers[0], "text/animators/#1/properties/lineAnchor", Value::Scalar(1.0));
+    set(&mut p.comp_mut(cid).unwrap().layers[0], "text/animators/#1/properties/lineOrigin", Value::Scalar(1.0));
     let w2 = bounds_of(&glyph_paths(&ctx(&p, cid, 0.0), &p.comp(cid).unwrap().layers[0]));
     assert!((w2.x1 - w0.x1 + 10.0).abs() < 1.0, "{} {}", w0.x1, w2.x1);
 

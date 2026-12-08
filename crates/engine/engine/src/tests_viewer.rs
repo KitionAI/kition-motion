@@ -547,7 +547,7 @@ fn motion_path_key_drag_edits_value_and_tangents() {
     // Tangent drag: out handle set, in mirrored, no longer auto.
     s.execute(
         "keyframe.setSpatialTangents",
-        json!({"layer": lid, "path": "transform/position", "time": {"seconds": 1.0}, "out": [40, 0], "merge": "tg"}),
+        json!({"layer": lid, "path": "transform/position", "time": {"seconds": 1.0}, "outTangent": [40, 0], "merge": "tg"}),
     )
     .unwrap();
     let k = pos(&s).keys[1].clone();
@@ -560,7 +560,7 @@ fn motion_path_key_drag_edits_value_and_tangents() {
     // Alt-drag (break): only the in handle changes.
     s.execute(
         "keyframe.setSpatialTangents",
-        json!({"layer": lid, "path": "transform/position", "time": {"seconds": 1.0}, "in": [0, -30], "break": true}),
+        json!({"layer": lid, "path": "transform/position", "time": {"seconds": 1.0}, "inTangent": [0, -30], "break": true}),
     )
     .unwrap();
     let k = pos(&s).keys[1].clone();

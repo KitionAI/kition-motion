@@ -115,13 +115,11 @@ fn project_inputs(command: &str, params: &Value, answer: &mut Option<Under>) {
                 ("bitDepth", "attrs.settings.bitDepth"),
                 ("linearize", "attrs.settings.linearize"),
                 ("blendLinear", "attrs.settings.blendLinear"),
-                ("blendColorsUsing1Gamma", "attrs.settings.blendLinear"),
                 ("colorEngine", "attrs.settings.colorEngine"),
                 ("workingSpace", "attrs.settings.workingSpace"),
                 ("workingGamma", "attrs.settings.workingGamma"),
                 ("hdr", "attrs.settings.hdr"),
                 ("outputSpace", "attrs.settings.outputSpace"),
-                ("renderer", "attrs.settings.gpuAcceleration"),
                 ("gpuAcceleration", "attrs.settings.gpuAcceleration"),
                 ("timeDisplay", "attrs.settings.timeDisplay"),
             ] {
@@ -134,7 +132,7 @@ fn project_inputs(command: &str, params: &Value, answer: &mut Option<Under>) {
             }
         }
         "file.cycleBitDepth" => names.push("attrs.settings.bitDepth"),
-        "render.backend" if params.get("backend").or_else(|| params.get("renderer")).is_some() => names.push("attrs.settings.gpuAcceleration"),
+        "render.backend" if params.get("backend").is_some() => names.push("attrs.settings.gpuAcceleration"),
         "renderQueue.saveTemplate" | "renderQueue.deleteTemplate" | "renderQueue.setTemplateDefault" => {
             // These handlers clone and replace the template collection, including defaults.
             names.push("attrs.renderTemplates");

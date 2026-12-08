@@ -3,7 +3,7 @@
 //! Camera / Create Environment Light Background Layer.
 
 use kition_motion_color::Label;
-use kition_motion_effects::controls::{STEREO_CONFIGURATIONS, STEREO_CONTROLS, STEREO_CONVERGENCE};
+use kition_motion_effects::controls::STEREO_CONTROLS;
 use kition_motion_geom::{Mat4, Vec3, vec3};
 use kition_motion_keyframe::Value as KV;
 use kition_motion_project::build::{self, Ids};
@@ -152,26 +152,22 @@ fn eye_exprs(src_comp: &str, master: &str, controls: &str, two_node: bool, eye: 
 }
 
 fn stereo_p(p: &Value, cmd: &str) -> Result<StereoParams> {
-    let pick = |k: &str, opts: &[&str], ids: &[&str]| -> Result<Option<u32>> {
+    // One of the words, exactly as written; its place in the list is the effect's menu value.
+    let pick = |k: &str, ids: &[&str]| -> Result<Option<u32>> {
         match p.get(k) {
             None => Ok(None),
-            Some(Value::Number(n)) => Ok(n.as_u64().map(|v| (v as u32).min(opts.len() as u32 - 1))),
-            Some(Value::String(s)) => {
-                let n = s.to_ascii_lowercase().replace([' ', '-', '_', '&', '(', ')'], "");
-                let i = ids
-                    .iter()
-                    .position(|v| v.to_ascii_lowercase() == n)
-                    .or_else(|| opts.iter().position(|o| o.to_ascii_lowercase().replace([' ', '-', '_', '&', '(', ')'], "") == n));
-                i.map(|i| Some(i as u32)).ok_or_else(|| bad(cmd, format!("{k}: {}", ids.join("|"))))
-            }
-            _ => Err(bad(cmd, format!("{k}: {}", ids.join("|")))),
+            Some(v) => v
+                .as_str()
+                .and_then(|word| ids.iter().position(|id| *id == word))
+                .map(|i| Some(i as u32))
+                .ok_or_else(|| bad(cmd, format!("`{k}` is one of {}; got {v}", ids.join(", ")))),
         }
     };
     Ok(StereoParams {
-        configuration: pick("configuration", &STEREO_CONFIGURATIONS, &["stereoPair", "centerRight", "centerLeft"])?.unwrap_or(0),
+        configuration: pick("configuration", &["stereoPair", "centerRight", "centerLeft"])?.unwrap_or(0),
         scene_depth: super::ratio_p(p, "sceneDepth", cmd)?.unwrap_or(0.03),
         convergence: b_p(p, "convergence").unwrap_or(false),
-        convergence_of: pick("convergenceOf", &STEREO_CONVERGENCE, &["pointOfInterest", "zoom"])?.unwrap_or(0),
+        convergence_of: pick("convergenceOf", &["pointOfInterest", "zoom"])?.unwrap_or(0),
         z_offset: f_p(p, "zOffset").unwrap_or(0.0),
     })
 }

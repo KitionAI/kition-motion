@@ -358,7 +358,7 @@ fn path_operators_roundtrip() {
     let (mut p, cid) = setup();
     let l = shape_layer(&mut p, cid, |ids| {
         let mut out = vec![];
-        for (k, (x, y)) in ["round", "offset", "pucker", "twist", "zigzag", "merge"].iter().zip([
+        for (k, (x, y)) in ["roundCorners", "offset", "pucker", "twist", "zigzag", "merge"].iter().zip([
             (30.0, 30.0),
             (90.0, 30.0),
             (150.0, 30.0),
@@ -718,7 +718,7 @@ fn fixture_shapes_and_gradients() {
     let contents = l.props.sub("contents").unwrap();
     let g = contents.groups().next().unwrap();
     let kinds: Vec<&str> = g.sub("contents").unwrap().groups().map(|x| x.match_id.as_str()).collect();
-    assert_eq!(kinds, ["star", "rectangle", "gradientFill", "stroke", "trim"]);
+    assert_eq!(kinds, ["star", "rectangle", "gradientFill", "stroke", "trimPaths"]);
     assert!(not_blank(&q, c, s(0.5)));
 }
 

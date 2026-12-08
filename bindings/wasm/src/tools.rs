@@ -391,7 +391,7 @@ impl MotionDocument {
         use kition_motion_engine::render::three_d::View3D;
         let cid = self.session.active_comp_id().ok_or("no composition is open")?;
         let comp = self.session.project.comp(cid).ok_or("no composition is open")?;
-        let which = View3D::from_id(view).ok_or_else(|| format!("no 3D view `{view}`"))?;
+        let which = View3D::from_id(view).ok_or_else(|| format!("no 3D view `{view}`: one of {}", View3D::ALL.map(View3D::id).join(", ")))?;
         let (w, h) = (f64::from(comp.width.max(1)), f64::from(comp.height.max(1)));
         // The region seen, in composition pixels: the frame, widened or heightened to the pane's shape.
         let region = match aspect.filter(|a| a.is_finite() && *a > 0.0).map(|a| a.clamp(0.05, 20.0)) {

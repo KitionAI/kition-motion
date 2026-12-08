@@ -236,7 +236,7 @@ fn text_shape_mask_matte_parent() {
     let t = s.execute("layer.newText", json!({"text": "Hello", "fontSize": 90})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.addTextAnimator", json!({"layer": t, "properties": ["position", "opacity"]})).unwrap();
     let sh = s.execute("layer.newShape", json!({"kind": "star", "fill": {"rgb": "#ffcc00"}})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.addShapeItem", json!({"layer": sh, "kind": "trim"})).unwrap();
+    s.execute("layer.addShapeItem", json!({"layer": sh, "kind": "trimPaths"})).unwrap();
     s.execute("layer.addMask", json!({"layer": sh, "shape": "ellipse"})).unwrap();
     s.execute("layer.setMask", json!({"layer": sh, "mask": 1, "mode": "subtract", "inverted": true})).unwrap();
     s.execute("layer.setTrackMatte", json!({"layer": sh, "matte": t, "kind": "luma"})).unwrap();

@@ -329,7 +329,7 @@ pub const TEXT_ANIMATOR_KINDS: &[(&str, &str)] = &[
     ("opacity", "Opacity"),
     ("transformAll", "All Transform Properties"),
     ("-", "-"),
-    ("lineAnchor", "Line Anchor"),
+    ("lineOrigin", "Line Anchor"),
     ("lineSpacing", "Line Spacing"),
     ("characterOffset", "Character Offset"),
     ("characterValue", "Character Value"),
@@ -387,7 +387,7 @@ pub fn text_anim_props(ids: &mut Ids, kind: &str, three_d: bool) -> Vec<Property
         "transformAll" => {
             ["origin", "position", "scale", "skew", "rotation", "opacity"].iter().flat_map(|k| text_anim_props(ids, k, three_d)).collect()
         }
-        "lineAnchor" => vec![ids.prop("lineAnchor", "Line Anchor", Value::Scalar(0.0)).with_ui(ParamUi::Ratio)],
+        "lineOrigin" => vec![ids.prop("lineOrigin", "Line Anchor", Value::Scalar(0.0)).with_ui(ParamUi::Ratio)],
         "lineSpacing" => vec![ids.prop("lineSpacing", "Line Spacing", Value::Vec2([0.0, 0.0]))],
         "characterOffset" => vec![char_alignment(ids), char_range(ids), ids.prop("characterOffset", "Character Offset", Value::Scalar(0.0))],
         "characterValue" => vec![char_range(ids), ids.prop("characterValue", "Character Value", Value::Scalar(0.0))],
@@ -597,7 +597,7 @@ pub fn shape_gradient_stroke(ids: &mut Ids, radial: bool, start: [f64; 2], end: 
 }
 
 pub fn shape_trim(ids: &mut Ids, start: f64, end: f64, offset: f64) -> PropGroup {
-    indexed(ids.group("trim", "Trim Paths 1"))
+    indexed(ids.group("trimPaths", "Trim Paths 1"))
         .with(ids.prop("start", "Start", Value::Scalar(start)).with_ui(ratio_slider(1)))
         .with(ids.prop("end", "End", Value::Scalar(end)).with_ui(ratio_slider(1)))
         .with(ids.prop("offset", "Offset", Value::Scalar(offset)).with_ui(ParamUi::Angle))
@@ -622,7 +622,9 @@ pub fn shape_repeater(ids: &mut Ids, copies: f64, offset_pos: [f64; 2]) -> PropG
 
 pub fn shape_simple_op(ids: &mut Ids, kind: &str) -> Option<PropGroup> {
     let g = match kind {
-        "round" => indexed(ids.group("round", "Round Corners 1")).with(ids.prop("radius", "Radius", Value::Scalar(10.0)).with_ui(ParamUi::Pixels)),
+        "roundCorners" => {
+            indexed(ids.group("roundCorners", "Round Corners 1")).with(ids.prop("radius", "Radius", Value::Scalar(10.0)).with_ui(ParamUi::Pixels))
+        }
         "offset" => indexed(ids.group("offset", "Offset Paths 1"))
             .with(ids.prop("amount", "Amount", Value::Scalar(10.0)).with_ui(ParamUi::Pixels))
             .with(ids.prop("join", "Line Join", Value::Enum(0)).with_ui(popup(&["Miter Join", "Round Join", "Bevel Join"])))
