@@ -287,6 +287,21 @@ fn set_ease(s: &mut Session, p: &Value) -> Result<Value> {
         };
         // Start from what the side presents now so untouched dimensions keep their shape.
         let cur: Vec<Ease> = (0..n).map(|d| side_ease(&pr.keys, i, d, spatial, out).unwrap_or_default()).collect();
+        // A linear side reads as the ease of its straight segment (keyframe.info): written back
+        // as read, it stays linear.
+        let side = if out { pr.keys[i].out_interp } else { pr.keys[i].in_interp };
+        if side == Interp::Linear {
+            let scale = pr.keys[i].value.speed_scale();
+            let same = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
+            let unchanged = cur
+                .iter()
+                .enumerate()
+                .filter(|(d, _)| !(dim.is_some_and(|x| x != *d) && n > 1))
+                .all(|(_, e)| speed.is_none_or(|v| same(v * scale, e.speed)) && influence.is_none_or(|v| same(v, e.influence)));
+            if unchanged {
+                return Ok(Value::Null);
+            }
+        }
         let k = &mut pr.keys[i];
         let scale = k.value.speed_scale();
         let list = if out { &mut k.out_ease } else { &mut k.in_ease };

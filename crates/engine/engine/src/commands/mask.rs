@@ -151,6 +151,19 @@ fn edit_path_counted<T>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(
     })
 }
 
+/// The `mode` parameter: a mask mode's word, `None` when left out; another value is refused with
+/// the words and what was given.
+pub(crate) fn mask_mode_p(p: &Value, cmd: &str) -> Result<Option<MaskMode>> {
+    match p.get("mode") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_str()
+            .and_then(MaskMode::from_word)
+            .map(Some)
+            .ok_or_else(|| bad(cmd, format!("`mode` is one of none, add, subtract, intersect, lighten, darken, difference; got {v}"))),
+    }
+}
+
 /// Pen tool: a new (open by default) mask from points.
 fn new_mask(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, "mask.new")?;
@@ -164,10 +177,7 @@ fn new_mask(s: &mut Session, p: &Value) -> Result<Value> {
     ins.resize(n, [0.0; 2]);
     outs.resize(n, [0.0; 2]);
     let path = ShapePath { vertices: v, in_tangents: ins, out_tangents: outs, closed: b_p(p, "closed").unwrap_or(false), feather: Vec::new() };
-    let mode = match str_p(p, "mode") {
-        None => MaskMode::Add,
-        Some(word) => MaskMode::from_word(word).ok_or_else(|| bad("mask.new", "`mode`: none|add|subtract|intersect|lighten|darken|difference"))?,
-    };
+    let mode = mask_mode_p(p, "mask.new")?.unwrap_or(MaskMode::Add);
     let cycle = s.prefs.appearance.cycle_mask_colors;
     let uid = s.edit("New Mask", None, |proj, st| {
         let mut next = proj.next_id;

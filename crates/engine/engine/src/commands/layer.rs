@@ -1154,11 +1154,8 @@ fn add_mask(s: &mut Session, p: &Value) -> Result<Value> {
     };
     // The shape tools' masks: rectangle, ellipse, rounded rectangle, polygon or star.
     let path = super::shape_tool::mask_path(shape, [cx, cy], [rw, rh])
-        .ok_or_else(|| bad("layer.addMask", format!("unknown shape `{shape}`; one of rect, ellipse, rounded, polygon, star")))?;
-    let mode = match str_p(p, "mode") {
-        None => MaskMode::Add,
-        Some(word) => MaskMode::from_word(word).ok_or_else(|| bad("layer.addMask", MASK_MODES))?,
-    };
+        .ok_or_else(|| bad("layer.addMask", format!("`shape` is one of rectangle, ellipse, roundedRectangle, polygon, star; got `{shape}`")))?;
+    let mode = super::mask::mask_mode_p(p, "layer.addMask")?.unwrap_or(MaskMode::Add);
     let cycle = s.prefs.appearance.cycle_mask_colors;
     let uid = s.edit("New Mask", None, |proj, _| {
         let mut next = proj.next_id;
@@ -1174,15 +1171,11 @@ fn add_mask(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"mask": uid}))
 }
 
-const MASK_MODES: &str = "`mode`: none|add|subtract|intersect|lighten|darken|difference";
 
 fn mask_props(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, "layer.setMask")?;
     let target = p.get("mask").cloned().unwrap_or(json!(1));
-    let mode = match str_p(p, "mode") {
-        None => None,
-        Some(word) => Some(MaskMode::from_word(word).ok_or_else(|| bad("layer.setMask", MASK_MODES))?),
-    };
+    let mode = super::mask::mask_mode_p(p, "layer.setMask")?;
     let inverted = b_p(p, "inverted");
     s.edit("Mask Settings", None, |proj, _| {
         let l = layer_mut(proj, cid, lid)?;

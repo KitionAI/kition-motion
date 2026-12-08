@@ -304,3 +304,40 @@ fn keyframe_and_vertex_commands_take_their_objects_as_parameters() {
     let path = props.iter().find(|p| p["path"].as_str().is_some_and(|p| p.starts_with("masks/") && p.ends_with("/path"))).unwrap();
     assert_eq!(path["value"]["vertices"].as_array().unwrap().len(), 3, "{path}");
 }
+
+/// A mask mode that is not one of the words is refused with the words and what was given.
+#[test]
+fn a_wrong_mask_mode_says_what_it_got() {
+    let mut s = comp();
+    let l = solid(&mut s);
+    for (id, p) in [
+        ("mask.new", json!({"layer": l, "vertices": [[0, 0], [10, 0], [10, 10]], "mode": "Add"})),
+        ("layer.addMask", json!({"layer": l, "mode": 3})),
+    ] {
+        let e = s.execute(id, p).unwrap_err().to_string();
+        assert!(e.contains("none, add, subtract, intersect, lighten, darken, difference") && e.contains("got"), "{id}: {e}");
+    }
+}
+
+/// A linear keyframe's ease, as `keyframe.info` reads it (the straight segment's speed, 1/3
+/// influence), written back with `keyframe.setEase` leaves the key linear and the project as it was.
+#[test]
+fn a_linear_ease_read_goes_back_unchanged() {
+    let mut s = comp();
+    let l = solid(&mut s);
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": 0, "value": 0.2})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1}, "value": 0.8})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 2}, "value": 0.5})).unwrap();
+    let uid = s.execute("prop.get", json!({"layer": l, "path": "transform/opacity"})).unwrap()["uid"].clone();
+    let one = kition_motion_time::Tick::from_seconds_f64(1.0).0;
+    let keys = json!([{"layer": l, "prop": uid, "time": one}]);
+    let info = s.execute("keyframe.info", json!({"keys": keys})).unwrap();
+    assert_eq!(info[0]["in"], "linear");
+    let before = s.project.to_json();
+    for side in ["in", "out"] {
+        let ease = &info[0][format!("{side}Ease")][0];
+        s.execute("keyframe.setEase", json!({"layer": l, "prop": uid, "time": one, "side": side, "speed": ease["speed"], "influence": ease["influence"]})).unwrap();
+    }
+    assert_eq!(s.execute("keyframe.info", json!({"keys": keys})).unwrap(), info);
+    assert_eq!(s.project.to_json(), before, "the project is as it was");
+}
