@@ -3,6 +3,7 @@
   "kit": "kit.motion",
   "schemaVersion": 1,
   "root": "Project",
+  "units": { "kbps": { "description": "kilobits per second (a bitrate)" } },
   "types": {
     "Project": {
       "fields": {

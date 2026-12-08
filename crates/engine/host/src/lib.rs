@@ -665,7 +665,7 @@ mod tests {
             .unwrap()["layer"]
             .as_u64()
             .unwrap();
-        let r = s.execute("camera.stereoRig", json!({"sceneDepth": 4})).unwrap();
+        let r = s.execute("camera.stereoRig", json!({"sceneDepth": 0.04})).unwrap();
         let ctl = r["controls"].as_u64().unwrap();
         let left = kition_motion_engine::project::ItemId(r["leftComp"].as_u64().unwrap());
         // The left eye camera's evaluated value (expressions on).

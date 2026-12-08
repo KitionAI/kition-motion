@@ -1069,7 +1069,7 @@ Layer.prototype = {
   get solo() { return this.__info().solo; },
   set solo(v) { this.__switch("solo", v); },
   get locked() { return this.__info().locked; },
-  set locked(v) { this.__switch("lock", v); },
+  set locked(v) { this.__switch("locked", v); },
   get shy() { return this.__info().shy; },
   set shy(v) { this.__switch("shy", v); },
   get audioEnabled() { return this.__info().audioEnabled; },
@@ -1166,7 +1166,7 @@ AVLayer.prototype.constructor = AVLayer;
   def("adjustmentLayer", function () { return this.__info().adjustmentLayer; }, function (v) { this.__switch("adjustment", v); });
   def("guideLayer", function () { return this.__info().guideLayer; }, function (v) { this.__switch("guide", v); });
   def("motionBlur", function () { return this.__info().motionBlur; }, function (v) { this.__switch("motionBlur", v); });
-  def("effectsActive", function () { return this.__info().effectsActive; }, function (v) { this.__switch("fx", v); });
+  def("effectsActive", function () { return this.__info().effectsActive; }, function (v) { this.__switch("effects", v); });
   def("collapseTransformation", function () { return this.__info().collapse; }, function (v) { this.__switch("collapse", v); });
   def("preserveTransparency", function () { return this.__info().preserveTransparency; }, function (v) { this.__switch("preserveTransparency", v); });
   def("quality", function () { return LayerQuality[this.__info().quality.toUpperCase()]; }, function (v) {

@@ -175,7 +175,7 @@ fn audio_lock_and_shy_keep_cached_layers() {
     let t = s.time();
     s.render(cid, t, Default::default());
     let before = s.layer_cache.stats();
-    for sw in ["audio", "lock", "shy"] {
+    for sw in ["audio", "locked", "shy"] {
         s.execute("layer.setSwitch", json!({"layers": ["#1"], "switch": sw, "value": sw != "audio"})).unwrap();
     }
     s.render(cid, t, Default::default());

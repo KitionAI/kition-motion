@@ -36,8 +36,11 @@ fn set_text_with_a_range_creates_runs_and_undoes() {
     assert_eq!(d.style_at(7).fill, [1.0, 0.0, 0.0, 1.0]);
     assert_eq!(d.style_at(7).kerning, Kerning::Optical);
     // Paragraph attributes apply to the paragraphs the range touches; document ones to all.
-    s.execute("layer.setText", json!({"layer": t, "range": [0, 1], "justify": "justifyAll", "indentFirst": 20, "spaceAfter": 6, "direction": "rtl"}))
-        .unwrap();
+    s.execute(
+        "layer.setText",
+        json!({"layer": t, "range": [0, 1], "justify": "justifyAll", "indentFirst": 20, "spaceAfter": 6, "direction": "rightToLeft"}),
+    )
+    .unwrap();
     let d = doc(&s, t);
     assert_eq!((d.justify, d.indent_first, d.space_after), (Justify::JustifyAll, 20.0, 6.0));
     // Unknown attributes and bad values are errors (nothing changes).
@@ -292,7 +295,7 @@ fn edit_state_round_trips_through_serde() {
 #[test]
 fn opentype_features_per_range_render_and_query() {
     let (mut s, t) = session("Office 1/2");
-    s.execute("layer.setText", json!({"layer": t, "range": [7, 10], "fractions": true, "ss01": true})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "range": [7, 10], "fractions": true, "stylisticSets": [1]})).unwrap();
     let d = doc(&s, t);
     assert!(!d.style_at(0).opentype.fractions);
     assert!(d.style_at(8).opentype.fractions && d.style_at(8).opentype.stylistic_set(1));
@@ -353,12 +356,12 @@ fn set_text_schema_accepts_every_opentype_key_and_requires_none() {
     let spec = crate::commands::find("layer.setText").unwrap();
     let schema = crate::commands::params_schema(spec);
     assert_eq!(schema["required"], json!([]));
-    for key in ["discretionaryLigatures", "ss01", "ss02", "ss20", "swash"] {
+    for key in ["discretionaryLigatures", "stylisticSets", "verticalPosition", "swash"] {
         assert!(schema["properties"].get(key).is_some(), "{key} is not in the schema");
     }
     assert!(schema["properties"].get("OpenType").is_none());
     let (mut s, t) = session("Office 1/2");
-    s.execute_checked("layer.setText", json!({"layer": t, "discretionaryLigatures": true, "ss02": true, "ss20": true})).unwrap();
+    s.execute_checked("layer.setText", json!({"layer": t, "discretionaryLigatures": true, "stylisticSets": [2, 20]})).unwrap();
     assert!(doc(&s, t).style_at(0).opentype.stylistic_set(20));
 }
 

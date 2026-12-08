@@ -118,7 +118,7 @@ fn footage_changes_change_the_salt() {
     let k2 = kition_motion_render::disk_cache::comp_content_key(&s.project, cid);
     assert_ne!(k1, k2);
     // Switches that don't change pixels (Audio, Lock, Shy, Hide Shy Layers) don't change it.
-    for sw in ["audio", "lock", "shy"] {
+    for sw in ["audio", "locked", "shy"] {
         s.execute("layer.setSwitch", json!({"layers": ["#1"], "switch": sw, "value": sw != "audio"})).unwrap();
     }
     s.execute("comp.setSwitch", json!({"switch": "hideShy", "value": true})).unwrap();

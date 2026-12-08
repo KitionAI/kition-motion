@@ -298,11 +298,10 @@ fn keyframe_and_vertex_commands_take_their_objects_as_parameters() {
     let mask = s.execute("mask.new", json!({"layer": l, "vertices": [[0, 0], [10, 0], [10, 10], [0, 10]], "closed": true})).unwrap()["mask"].clone();
     s.execute("mask.selectVertices", json!({"vertices": []})).unwrap();
     s.execute("mask.deleteVertices", json!({"vertices": [{"layer": l, "mask": mask, "index": 0}]})).unwrap();
-    let tree = s.execute("layer.tree", json!({"layer": l})).unwrap();
-    let mut props = vec![];
-    collect_props(&tree["properties"], &mut props);
-    let path = props.iter().find(|p| p["path"].as_str().is_some_and(|p| p.starts_with("masks/") && p.ends_with("/path"))).unwrap();
-    assert_eq!(path["value"]["vertices"].as_array().unwrap().len(), 3, "{path}");
+    let layer = s.active_comp().unwrap().layer(kition_motion_project::LayerId(l)).unwrap();
+    let group = layer.masks().unwrap().groups().next().unwrap();
+    let Some(kition_motion_keyframe::Value::Path(path)) = group.get("path").map(|p| p.value.clone()) else { panic!("no mask path") };
+    assert_eq!(path.vertices.len(), 3);
 }
 
 /// A mask mode that is not one of the words is refused with the words and what was given.
