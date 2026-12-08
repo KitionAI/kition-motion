@@ -62,8 +62,8 @@ pub fn command() -> KitCommand {
                     "path": { "type": "string", "description": "A diagnostic's target: `comp:<id>` (or `item:<id>`) names the comp, `comp:<id>/layer:<id>` shows the middle of that layer's time in the comp unless `time` or `range` is given." },
                 },
             },
-            "scale": { "type": "number", "description": "Picture pixels per comp pixel, above 0 and at most 2 (default 1). A contact sheet's frames are each drawn at this scale. Reduced so the picture fits `maxSize`." },
-            "maxSize": { "type": "integer", "description": "The most pixels on the picture's longer side, 16 to 4096 (default 1024)." },
+            "scale": { "type": "number", "unit": "ratio", "description": "Picture pixels per comp pixel, above 0 and at most 2 (default 1). A contact sheet's frames are each drawn at this scale. Reduced so the picture fits `maxSize`." },
+            "maxSize": { "type": "integer", "unit": "px", "description": "The most pixels on the picture's longer side, 16 to 4096 (default 1024)." },
         })),
         output_schema: Some(json!({
             "type": "object",
@@ -71,9 +71,9 @@ pub fn command() -> KitCommand {
             "properties": {
                 "png": { "type": "string", "required": true, "description": "The picture as base64 PNG." },
                 "mimeType": { "type": "string", "required": true },
-                "width": { "type": "integer", "required": true },
-                "height": { "type": "integer", "required": true },
-                "scale": { "type": "number", "required": true, "description": "The scale each frame was drawn at, after `maxSize`." },
+                "width": { "type": "integer", "unit": "px", "required": true },
+                "height": { "type": "integer", "unit": "px", "required": true },
+                "scale": { "type": "number", "unit": "ratio", "required": true, "description": "The scale each frame was drawn at, after `maxSize`." },
                 "comp": { "type": "integer", "required": true, "description": "The composition drawn." },
                 "frames": { "type": "array", "required": true, "items": { "type": "json" }, "description": "Each frame drawn, in reading order: {time (comp time at the frame's start, in ticks), frame (counted from 0), label}." },
                 "columns": { "type": "integer", "required": true },

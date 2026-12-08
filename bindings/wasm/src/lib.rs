@@ -47,6 +47,7 @@ mod rests;
 mod state_members;
 pub mod text;
 mod tools;
+mod units;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -1010,14 +1011,14 @@ const EXPORT_SCHEMA: &str = r##"{
 "format":{"type":"string","enum":["mp4","webm","gif","png","jpg","wav","json","lottie"],"required":true,"description":"The format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (one per frame with `timeSpan`), wav sound, json (Lottie) and lottie (dotLottie)."},
 "path":{"type":"string","description":"Where to write the file (a sequence's frames: `[#####]` in the name, else the frame number before the extension). Absent: the bytes come back in the answer as base64 `data` (`files` for a sequence). Refused to an agent and where the host owns the files."},
 "comp":{"oneOf":[{"type":"integer","description":"item id"},{"type":"string","description":"comp name"}],"description":"The composition, an item id or a name; absent: the active composition."},
-"time":{"oneOf":[{"type":"integer","minimum":0,"description":"ticks, 254016000000 a second"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","minimum":0,"required":true}}}],"description":"Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks, or {\"seconds\": x}); absent: the current time. Not with `timeSpan`."},
-"timeSpan":{"oneOf":[{"type":"string","enum":["comp","workArea"]},{"type":"object","additionalProperties":false,"properties":{"start":{"oneOf":[{"type":"integer","description":"ticks"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","required":true}}}]},"end":{"oneOf":[{"type":"integer","description":"ticks"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","required":true}}}]}}}],"description":"Formats: mp4, webm, gif, wav, png, jpg. The stretch written: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in composition time (kdm.Tick: ticks, or {\"seconds\": x}); for png and jpg, a numbered picture per frame of it (an image sequence)."},
-"scale":{"type":"number","minimum":0.01,"maximum":4,"default":1,"description":"Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`."},
-"width":{"type":"integer","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's width in pixels, with `height` (not with `scale`)."},
-"height":{"type":"integer","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`)."},
-"fps":{"type":"number","minimum":1,"maximum":240,"description":"Formats: mp4, webm, gif, png, jpg. Frames per second of a movie or an image sequence (png and jpg with `timeSpan`); absent: the composition's rate."},
+"time":{"oneOf":[{"type":"integer","unit":"tick","minimum":0,"description":"ticks, 254016000000 a second"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","unit":"seconds","minimum":0,"required":true}}}],"description":"Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks, or {\"seconds\": x}); absent: the current time. Not with `timeSpan`."},
+"timeSpan":{"oneOf":[{"type":"string","enum":["comp","workArea"]},{"type":"object","additionalProperties":false,"properties":{"start":{"oneOf":[{"type":"integer","unit":"tick","description":"ticks"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","unit":"seconds","required":true}}}]},"end":{"oneOf":[{"type":"integer","unit":"tick","description":"ticks"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","unit":"seconds","required":true}}}]}}}],"description":"Formats: mp4, webm, gif, wav, png, jpg. The stretch written: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in composition time (kdm.Tick: ticks, or {\"seconds\": x}); for png and jpg, a numbered picture per frame of it (an image sequence)."},
+"scale":{"type":"number","unit":"ratio","minimum":0.01,"maximum":4,"default":1,"description":"Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`."},
+"width":{"type":"integer","unit":"px","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's width in pixels, with `height` (not with `scale`)."},
+"height":{"type":"integer","unit":"px","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`)."},
+"fps":{"type":"number","unit":"fps","minimum":1,"maximum":240,"description":"Formats: mp4, webm, gif, png, jpg. Frames per second of a movie or an image sequence (png and jpg with `timeSpan`); absent: the composition's rate."},
 "quality":{"type":"integer","minimum":1,"maximum":100,"default":90,"description":"Formats: jpg. The JPEG quality, 1 to 100."},
-"background":{"oneOf":[{"type":"string","enum":["transparent"]},{"type":"object","additionalProperties":false,"properties":{"rgb":{"type":"string","description":"#RRGGBB"},"rgbFloat":{"type":"array","items":{"type":"number"},"description":"[r, g, b], 1 is nominal white"},"gray":{"type":"number"},"preset":{"type":"string"}}}],"description":"Formats: png. \"transparent\" keeps the alpha channel, or an opaque colour (kdm.Color) the picture is flattened onto; absent: the composition's background colour."},
+"background":{"oneOf":[{"type":"string","enum":["transparent"]},{"type":"object","additionalProperties":false,"properties":{"rgb":{"type":"string","description":"#RRGGBB"},"rgbFloat":{"type":"array","items":{"type":"number"},"description":"[r, g, b], 1 is nominal white"},"gray":{"type":"number","unit":"ratio"},"preset":{"type":"string"}}}],"description":"Formats: png. \"transparent\" keeps the alpha channel, or an opaque colour (kdm.Color) the picture is flattened onto; absent: the composition's background colour."},
 "includeExpressions":{"type":"boolean","default":false,"description":"Formats: json, lottie. Keep expressions in the animation."},
 "textAsShapes":{"type":"boolean","default":false,"description":"Formats: json, lottie. Write text layers as shapes."}
 }"##;
@@ -1405,6 +1406,7 @@ impl KitDocument for MotionDocument {
         kition_kit::files::declare(&mut commands, files::FILES);
         commands.push(render::command());
         commands.extend(comments::commands());
+        commands.iter_mut().for_each(units::declare);
         commands
     }
 
@@ -1709,8 +1711,8 @@ impl WithExportSchema for KitCommand {
 pub(crate) fn tick_schema() -> Value {
     json!({
         "oneOf": [
-            { "type": "integer", "description": "ticks, 254016000000 a second" },
-            { "type": "object", "additionalProperties": false, "properties": { "seconds": { "type": "number", "required": true } } }
+            { "type": "integer", "unit": "tick", "description": "ticks, 254016000000 a second" },
+            { "type": "object", "additionalProperties": false, "properties": { "seconds": { "type": "number", "unit": "seconds", "required": true } } }
         ]
     })
 }

@@ -87,7 +87,8 @@
  "camera.dolly": {
   "amount": {
    "description": "px, + = forward",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "merge": {
    "type": "string"
@@ -269,6 +270,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -277,6 +279,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -353,14 +356,16 @@
   },
   "sceneDepth": {
    "description": "ratio of the comp width, default 0.03",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "view3d": {
    "description": "3D Glasses view index (default 5 Balanced Colored Red Blue); default 5 Balanced Colored Red Blue",
    "type": "integer"
   },
   "zOffset": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "command.describe": {
@@ -424,7 +429,8 @@
    "type": "integer"
   },
   "frameRate": {
-   "type": "number"
+   "type": "number",
+   "unit": "fps"
   },
   "motionBlurSamples": {
    "type": "integer"
@@ -433,18 +439,22 @@
    "type": "boolean"
   },
   "pixelAspect": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "shutterAngle": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "shutterPhase": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "displayStart": {
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -453,6 +463,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -571,24 +582,29 @@
    ]
   },
   "frameRate": {
-   "type": "number"
+   "type": "number",
+   "unit": "fps"
   },
   "motionBlurSamples": {
    "type": "integer"
   },
   "pixelAspect": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "shutterAngle": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "shutterPhase": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "displayStart": {
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -597,6 +613,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -659,7 +676,8 @@
   },
   "size": {
    "description": "face pixels (1024); 1024",
-   "type": "integer"
+   "type": "integer",
+   "unit": "px"
   }
  },
  "comp.vr.extractCubemap": {
@@ -676,7 +694,8 @@
    ]
   },
   "faceSize": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "px"
   }
  },
  "comp.vr.setView": {
@@ -689,19 +708,23 @@
    "items": {
     "type": "number"
    },
-   "type": "array"
+   "type": "array",
+   "unit": "deg"
   },
   "pan": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "tilt": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   }
  },
  "contentFill.generate": {
   "alphaExpansion": {
    "description": "(px)",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "method": {
    "description": "object|surface|edgeBlend",
@@ -717,6 +740,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -725,6 +749,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -735,7 +760,8 @@
  "contentFill.set": {
   "alphaExpansion": {
    "description": "px",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "method": {
    "description": "object|surface|edgeBlend",
@@ -758,6 +784,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -766,6 +793,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1215,7 +1243,8 @@
   },
   "resolution": {
    "description": "default 0.5",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "file.executeFile": {
@@ -1240,7 +1269,8 @@
  "file.import": {
   "frameRate": {
    "description": "fps (image sequences; default Settings ▸ Import ▸ Sequence Footage)",
-   "type": "number"
+   "type": "number",
+   "unit": "fps"
   },
   "layer": {
    "description": "name|index (footage of one PSD layer); footage of one PSD layer",
@@ -1253,7 +1283,8 @@
  },
  "file.importPlaceholder": {
   "frameRate": {
-   "type": "number"
+   "type": "number",
+   "unit": "fps"
   }
  },
  "file.interpretFootage": {
@@ -1267,7 +1298,8 @@
    "type": "boolean"
   },
   "pixelAspect": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "startTimecode": {
    "description": "timecode|frame (Override Start); Override Start",
@@ -1323,7 +1355,8 @@
    "type": "boolean"
   },
   "pixelAspect": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "matteColor": {
    "type": "object",
@@ -1357,6 +1390,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1365,6 +1399,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1386,7 +1421,8 @@
  },
  "file.replaceWithPlaceholder": {
   "frameRate": {
-   "type": "number"
+   "type": "number",
+   "unit": "fps"
   }
  },
  "file.useProxy": {
@@ -1410,6 +1446,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1418,6 +1455,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1432,6 +1470,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1440,6 +1479,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1451,6 +1491,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1459,6 +1500,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1472,6 +1514,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1480,6 +1523,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1494,6 +1538,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1502,6 +1547,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1513,6 +1559,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1521,6 +1568,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1534,6 +1582,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1542,6 +1591,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1629,6 +1679,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1637,6 +1688,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1649,7 +1701,8 @@
  },
  "keyframe.nudge": {
   "frames": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "frames"
   },
   "merge": {
    "type": "string"
@@ -1726,9 +1779,6 @@
   },
   "merge": {
    "type": "string"
-  },
-  "out": {
-   "type": "number"
   }
  },
  "keyframe.smooth": {
@@ -1751,6 +1801,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1759,6 +1810,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1770,6 +1822,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1778,6 +1831,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -1785,7 +1839,8 @@
    ]
   },
   "timeScale": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "valueAnchor": {
    "type": "number"
@@ -1794,7 +1849,8 @@
    "type": "number"
   },
   "valueScale": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "keyframe.velocity": {
@@ -1804,10 +1860,12 @@
   "inInfluence": {
    "oneOf": [
     {
-     "type": "number"
+     "type": "number",
+     "unit": "ratio"
     },
     {
      "type": "array",
+     "unit": "ratio",
      "items": {
       "type": "number"
      }
@@ -1832,10 +1890,12 @@
   "outInfluence": {
    "oneOf": [
     {
-     "type": "number"
+     "type": "number",
+     "unit": "ratio"
     },
     {
      "type": "array",
+     "unit": "ratio",
      "items": {
       "type": "number"
      }
@@ -1865,7 +1925,8 @@
   },
   "frequency": {
    "description": "keys/s, 5",
-   "type": "number"
+   "type": "number",
+   "unit": "Hz"
   },
   "magnitude": {
    "type": "number"
@@ -1881,7 +1942,11 @@
   },
   "position": {
    "description": "[x, y] comp px; default the centre",
-   "type": "number"
+   "items": {
+    "type": "number"
+   },
+   "type": "array",
+   "unit": "px"
   }
  },
  "layer.addMarker": {
@@ -1904,7 +1969,7 @@
    "type": "integer"
   },
   "kind": {
-   "description": "group|rectangle|ellipse|star|polygon|path|fill|stroke|gradientFill|gradientStroke|trim|repeater|round|offset|pucker|twist|zigzag|wiggle|merge",
+   "description": "group|rectangle|ellipse|star|polygon|path|fill|stroke|gradientFill|gradientStroke|trimPaths|repeater|roundCorners|offset|pucker|twist|zigzag|wiggle|merge",
    "type": "string"
   }
  },
@@ -1929,6 +1994,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -1937,6 +2003,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -2015,38 +2082,46 @@
   },
   "blur": {
    "description": "px, 1",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "cornerRoundness": {
    "description": "ratio 0-1, 0.5",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "invert": {
    "type": "boolean"
   },
   "minimumArea": {
    "description": "px, 10",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "threshold": {
    "description": "ratio 0-1, 0.5",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "tolerance": {
    "description": "px, 1",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "layer.cameraSettings": {
   "angleOfView": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "aperture": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "blurLevel": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "dof": {
    "type": "boolean"
@@ -2055,10 +2130,12 @@
    "type": "number"
   },
   "focalLength": {
-   "type": "number"
+   "type": "number",
+   "unit": "mm"
   },
   "focusDistance": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "kind": {
    "enum": [
@@ -2072,17 +2149,20 @@
    "items": {
     "type": "number"
    },
-   "type": "array"
+   "type": "array",
+   "unit": "px"
   },
   "position": {
    "description": "[x, y, z]",
    "items": {
     "type": "number"
    },
-   "type": "array"
+   "type": "array",
+   "unit": "px"
   },
   "zoom": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "layer.enableTimeRemap": {
@@ -2127,7 +2207,8 @@
    "items": {
     "type": "number"
    },
-   "type": "array"
+   "type": "array",
+   "unit": "px"
   },
   "ease": {
    "description": "a curve name (snappy, out, smooth, swift, settle, pop, reseat, fly, linear) or [x1, y1, x2, y2]",
@@ -2193,6 +2274,7 @@
      "oneOf": [
       {
        "type": "integer",
+       "unit": "tick",
        "description": "ticks, 254016000000 a second"
       },
       {
@@ -2201,6 +2283,7 @@
        "properties": {
         "seconds": {
          "type": "number",
+         "unit": "seconds",
          "required": true
         }
        }
@@ -2241,7 +2324,8 @@
    "items": {
     "type": "number"
    },
-   "type": "array"
+   "type": "array",
+   "unit": "px"
   }
  },
  "layer.liftShadow": {
@@ -2300,11 +2384,13 @@
    "type": "boolean"
   },
   "coneAngle": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "coneFeather": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "falloff": {
    "description": "the light's Falloff",
@@ -2316,32 +2402,38 @@
    "type": "string"
   },
   "falloffDistance": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "intensity": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "pointOfInterest": {
    "description": "[x, y, z]",
    "items": {
     "type": "number"
    },
-   "type": "array"
+   "type": "array",
+   "unit": "px"
   },
   "position": {
    "description": "[x, y, z]",
    "items": {
     "type": "number"
    },
-   "type": "array"
+   "type": "array",
+   "unit": "px"
   },
   "shadowDarkness": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "shadowDiffusion": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "layer.markersLock": {
@@ -2457,6 +2549,7 @@
     },
     "alpha": {
      "type": "number",
+     "unit": "ratio",
      "minimum": 0,
      "maximum": 1,
      "description": "Opacity, 0 to 1; left out: opaque."
@@ -2469,7 +2562,8 @@
    "type": "boolean"
   },
   "depth": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "px"
   },
   "emissive": {
    "type": "object",
@@ -2495,6 +2589,7 @@
     },
     "alpha": {
      "type": "number",
+     "unit": "ratio",
      "minimum": 0,
      "maximum": 1,
      "description": "Opacity, 0 to 1; left out: opaque."
@@ -2505,11 +2600,13 @@
   },
   "metallic": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "roughness": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "segments": {
    "type": "number"
@@ -2517,11 +2614,13 @@
  },
  "layer.newCamera": {
   "aperture": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "blurLevel": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "dof": {
    "type": "boolean"
@@ -2530,7 +2629,8 @@
    "type": "number"
   },
   "focusDistance": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "lockToZoom": {
    "type": "boolean"
@@ -2551,13 +2651,15 @@
    "type": "string"
   },
   "zoom": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "layer.newContentAwareFill": {
   "alphaExpansion": {
    "description": "(px)",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "method": {
    "description": "object|surface|edgeBlend",
@@ -2573,6 +2675,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -2581,6 +2684,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -2593,11 +2697,13 @@
    "type": "boolean"
   },
   "coneAngle": {
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "coneFeather": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "falloff": {
    "description": "the light's Falloff",
@@ -2609,18 +2715,22 @@
    "type": "string"
   },
   "falloffDistance": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "intensity": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "shadowDarkness": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "shadowDiffusion": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "layer.newModel": {
@@ -2630,7 +2740,11 @@
   },
   "position": {
    "description": "[x, y] comp px",
-   "type": "number"
+   "items": {
+    "type": "number"
+   },
+   "type": "array",
+   "unit": "px"
   }
  },
  "layer.newPrimitive": {
@@ -2664,6 +2778,7 @@
     },
     "alpha": {
      "type": "number",
+     "unit": "ratio",
      "minimum": 0,
      "maximum": 1,
      "description": "Opacity, 0 to 1; left out: opaque."
@@ -2676,7 +2791,8 @@
    "type": "boolean"
   },
   "depth": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "px"
   },
   "emissive": {
    "type": "object",
@@ -2702,6 +2818,7 @@
     },
     "alpha": {
      "type": "number",
+     "unit": "ratio",
      "minimum": 0,
      "maximum": 1,
      "description": "Opacity, 0 to 1; left out: opaque."
@@ -2712,11 +2829,13 @@
   },
   "metallic": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "roughness": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "segments": {
    "type": "number"
@@ -2764,7 +2883,8 @@
   },
   "fillOpacity": {
    "description": "a ratio, 0 to 1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "fillType": {
    "enum": [
@@ -2785,6 +2905,7 @@
    "oneOf": [
     {
      "type": "array",
+     "unit": "px",
      "items": {
       "type": "number"
      },
@@ -2792,6 +2913,7 @@
     },
     {
      "type": "number",
+     "unit": "px",
      "description": "w and h"
     }
    ],
@@ -2838,7 +2960,8 @@
   },
   "strokeOpacity": {
    "description": "a ratio, 0 to 1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "strokeType": {
    "enum": [
@@ -2850,7 +2973,8 @@
    "type": "string"
   },
   "strokeWidth": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "layer.newSolid": {
@@ -2881,7 +3005,8 @@
    "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
   },
   "pixelAspect": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "layer.newText": {
@@ -2895,7 +3020,8 @@
    "type": "boolean"
   },
   "baselineShift": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "composer": {
    "type": "string"
@@ -2945,6 +3071,7 @@
   },
   "fontSize": {
    "type": "number",
+   "unit": "px",
    "description": "the font size, in pixels"
   },
   "frame": {
@@ -2952,18 +3079,22 @@
    "properties": {
     "x": {
      "type": "number",
+     "unit": "px",
      "description": "left edge, in pixels"
     },
     "y": {
      "type": "number",
+     "unit": "px",
      "description": "top edge, in pixels"
     },
     "width": {
      "type": "number",
+     "unit": "px",
      "description": "width, in pixels"
     },
     "height": {
      "type": "number",
+     "unit": "px",
      "description": "height, in pixels"
     }
    },
@@ -2972,19 +3103,23 @@
   },
   "hScale": {
    "description": "ratio (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "hangingPunctuation": {
    "type": "boolean"
   },
   "indentFirst": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "indentLeft": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "indentRight": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "justify": {
    "type": "string"
@@ -3004,7 +3139,8 @@
    ]
   },
   "leading": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "ligatures": {
    "type": "boolean"
@@ -3013,10 +3149,12 @@
    "type": "boolean"
   },
   "spaceAfter": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "spaceBefore": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "stroke": {
    "type": "object",
@@ -3048,18 +3186,21 @@
    "type": "boolean"
   },
   "strokeWidth": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "tracking": {
    "type": "number"
   },
   "tsume": {
    "description": "0..1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "vScale": {
    "description": "ratio (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "vertical": {
    "type": "boolean"
@@ -3098,7 +3239,8 @@
  "layer.sceneEditDetection": {
   "threshold": {
    "description": "0…1, 0.25",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "layer.select": {
@@ -3267,6 +3409,7 @@
   },
   "fontSize": {
    "type": "number",
+   "unit": "px",
    "description": "the font size, in pixels"
   },
   "fractions": {
@@ -3277,18 +3420,22 @@
    "properties": {
     "x": {
      "type": "number",
+     "unit": "px",
      "description": "left edge, in pixels"
     },
     "y": {
      "type": "number",
+     "unit": "px",
      "description": "top edge, in pixels"
     },
     "width": {
      "type": "number",
+     "unit": "px",
      "description": "width, in pixels"
     },
     "height": {
      "type": "number",
+     "unit": "px",
      "description": "height, in pixels"
     }
    },
@@ -3299,13 +3446,16 @@
    "type": "boolean"
   },
   "indentFirst": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "indentLeft": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "indentRight": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "kerning": {
    "description": "metrics|optical|number",
@@ -3324,7 +3474,8 @@
   },
   "leading": {
    "description": "px|\"auto\"",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "ligatures": {
    "type": "boolean"
@@ -3336,10 +3487,12 @@
    "type": "boolean"
   },
   "spaceAfter": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "spaceBefore": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "stroke": {
    "type": "object",
@@ -3371,7 +3524,8 @@
    "type": "boolean"
   },
   "strokeWidth": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "stylisticAlternates": {
    "type": "boolean"
@@ -3436,7 +3590,8 @@
  },
  "layer.settings": {
   "pixelAspect": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "layer.shake": {
@@ -3499,6 +3654,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -3507,6 +3663,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -3521,7 +3678,8 @@
  "layer.style.globalLight": {
   "altitude": {
    "description": "deg, 0..90",
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "comp": {
    "oneOf": [
@@ -3564,7 +3722,8 @@
   },
   "stretch": {
    "description": "ratio: 1 = normal speed, 2 = half speed; one of several alternative parameters",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "layer.timing": {
@@ -3572,6 +3731,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -3580,6 +3740,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -3590,6 +3751,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -3598,6 +3760,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -3611,6 +3774,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -3619,6 +3783,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -3812,13 +3977,15 @@
    "description": "px: a number, or [from, to]",
    "oneOf": [
     {
-     "type": "number"
+     "type": "number",
+     "unit": "px"
     },
     {
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "type": "array",
+     "unit": "px"
     }
    ]
   },
@@ -3849,16 +4016,19 @@
   },
   "jitter": {
    "description": "ratio 0.01-1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "pressure": {
    "description": "ratio 0.01-1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "time": {
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -3867,6 +4037,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -3880,6 +4051,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -3888,6 +4060,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -3950,7 +4123,8 @@
   },
   "tension": {
    "description": "ratio 0-1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "mask.featherPoint.list": {
@@ -3978,7 +4152,8 @@
   },
   "tension": {
    "description": "ratio 0-1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "mask.insertVertex": {
@@ -4012,6 +4187,7 @@
   "bendingResistance": {
    "description": "0 to 1",
    "type": "number",
+   "unit": "ratio",
    "minimum": 0,
    "maximum": 1
   },
@@ -4019,7 +4195,8 @@
    "description": "n|auto",
    "oneOf": [
     {
-     "type": "number"
+     "type": "number",
+     "unit": "fps"
     },
     {
      "type": "string"
@@ -4032,6 +4209,7 @@
   "quality": {
    "description": "0 to 1",
    "type": "number",
+   "unit": "ratio",
    "minimum": 0,
    "maximum": 1
   }
@@ -4058,6 +4236,7 @@
   "bendingResistance": {
    "description": "0 to 1",
    "type": "number",
+   "unit": "ratio",
    "minimum": 0,
    "maximum": 1
   },
@@ -4065,7 +4244,8 @@
    "description": "n|auto",
    "oneOf": [
     {
-     "type": "number"
+     "type": "number",
+     "unit": "fps"
     },
     {
      "type": "string"
@@ -4075,6 +4255,7 @@
   "quality": {
    "description": "0 to 1",
    "type": "number",
+   "unit": "ratio",
    "minimum": 0,
    "maximum": 1
   }
@@ -4141,7 +4322,8 @@
   },
   "ambient": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "appearsInReflections": {
    "type": "boolean"
@@ -4170,6 +4352,7 @@
     },
     "alpha": {
      "type": "number",
+     "unit": "ratio",
      "minimum": 0,
      "maximum": 1,
      "description": "Opacity, 0 to 1; left out: opaque."
@@ -4180,7 +4363,8 @@
   },
   "diffuse": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "emissive": {
    "type": "object",
@@ -4206,6 +4390,7 @@
     },
     "alpha": {
      "type": "number",
+     "unit": "ratio",
      "minimum": 0,
      "maximum": 1,
      "description": "Opacity, 0 to 1; left out: opaque."
@@ -4216,27 +4401,33 @@
   },
   "lightTransmission": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "metal": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "metallic": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "roughness": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "specularIntensity": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "specularShininess": {
    "description": "a ratio, 0 to 1 (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "mediaBrowser.action": {
@@ -4254,8 +4445,12 @@
    "type": "boolean"
   },
   "position": {
-   "description": "where the layers go, as in layer.addItem",
-   "type": "number"
+   "description": "[x, y] comp px; where the layers go, as in layer.addItem",
+   "items": {
+    "type": "number"
+   },
+   "type": "array",
+   "unit": "px"
   },
   "sequence": {
    "description": "default true: a numbered still brings its image sequence",
@@ -4270,7 +4465,8 @@
  "motion.sketch": {
   "captureSpeed": {
    "description": "ratio, 1 = recorded speed",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "points": {
    "description": "[[t, x, y]…] (t = capture time in ticks) | [[x, y]…] (one per frame); t = capture time in ticks; one per frame",
@@ -4281,7 +4477,8 @@
   },
   "smoothing": {
    "description": "px, 1",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "paint.brushPreset": {
@@ -4318,6 +4515,7 @@
     },
     "alpha": {
      "type": "number",
+     "unit": "ratio",
      "minimum": 0,
      "maximum": 1,
      "description": "Opacity, 0 to 1; left out: opaque."
@@ -4345,6 +4543,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -4353,6 +4552,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -4363,6 +4563,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -4371,6 +4572,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -4378,25 +4580,30 @@
    ]
   },
   "customFrames": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "frames"
   },
   "diameter": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "flow": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "flowPressure": {
    "type": "boolean"
   },
   "hardness": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "lockSourceTime": {
    "type": "boolean"
   },
   "minSize": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "mode": {
    "type": "string"
@@ -4408,13 +4615,15 @@
    "type": "boolean"
   },
   "overlayOpacity": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "reset": {
    "type": "boolean"
   },
   "roundness": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "sizePressure": {
    "type": "boolean"
@@ -4443,6 +4652,7 @@
     },
     "alpha": {
      "type": "number",
+     "unit": "ratio",
      "minimum": 0,
      "maximum": 1,
      "description": "Opacity, 0 to 1; left out: opaque."
@@ -4483,6 +4693,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -4491,6 +4702,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -4501,6 +4713,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -4509,6 +4722,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -4516,25 +4730,30 @@
    ]
   },
   "customFrames": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "frames"
   },
   "diameter": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "flow": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "flowPressure": {
    "type": "boolean"
   },
   "hardness": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "lockSourceTime": {
    "type": "boolean"
   },
   "minSize": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "mode": {
    "type": "string"
@@ -4543,7 +4762,8 @@
    "type": "boolean"
   },
   "roundness": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "sizePressure": {
    "type": "boolean"
@@ -4552,6 +4772,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -4560,6 +4781,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -4582,7 +4804,8 @@
   },
   "scale": {
    "description": "ratio | [x, y] (1 = 100 %)",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "path.rotoBezier": {
@@ -4619,7 +4842,8 @@
    "type": "string"
   },
   "customResolution": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "px"
   },
   "fullScreen": {
    "type": "boolean"
@@ -4637,6 +4861,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -4645,6 +4870,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -4656,7 +4882,8 @@
   },
   "skip": {
    "description": "frames skipped between previewed frames, 0 to 99",
-   "type": "integer"
+   "type": "integer",
+   "unit": "frames"
   }
  },
  "prefs.get": {
@@ -4867,7 +5094,8 @@
    "type": "number"
   },
   "expansion": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "mesh": {
    "description": "uid",
@@ -4880,6 +5108,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -4888,6 +5117,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -4902,7 +5132,8 @@
  "puppet.follow": {
   "amount": {
    "description": "ratio, 1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "cascade": {
    "description": "true: the k-th nearest pin trails k × delay",
@@ -4912,6 +5143,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -4920,6 +5152,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -4944,7 +5177,8 @@
    "type": "number"
   },
   "expansion": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "merge": {
    "type": "string"
@@ -4970,12 +5204,14 @@
   "smoothing": {
    "description": "0 to 1, 0.1",
    "type": "number",
+   "unit": "ratio",
    "minimum": 0,
    "maximum": 1
   },
   "speed": {
    "description": "a ratio, 1: the speed of the drag, 2: twice as slow",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "puppet.recordPin": {
@@ -4986,12 +5222,14 @@
   "smoothing": {
    "description": "0 to 1, Record Options",
    "type": "number",
+   "unit": "ratio",
    "minimum": 0,
    "maximum": 1
   },
   "speed": {
    "description": "a ratio, Record Options",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   }
  },
  "puppet.removePin": {
@@ -5011,11 +5249,13 @@
  "puppet.setPin": {
   "amount": {
    "description": "ratio",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "extent": {
    "description": "(px)",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "merge": {
    "type": "string"
@@ -5025,12 +5265,18 @@
    "type": "integer"
   },
   "position": {
-   "type": "number"
+   "description": "[x, y] comp px",
+   "items": {
+    "type": "number"
+   },
+   "type": "array",
+   "unit": "px"
   }
  },
  "render.addOutputModule": {
   "bitrate": {
-   "type": "number"
+   "type": "number",
+   "unit": "kbps"
   },
   "channels": {
    "type": "string"
@@ -5082,7 +5328,8 @@
  },
  "renderQueue.add": {
   "audioBitrate": {
-   "type": "number"
+   "type": "number",
+   "unit": "kbps"
   },
   "audioChannels": {
    "oneOf": [
@@ -5099,7 +5346,8 @@
   },
   "bitrate": {
    "description": "kbps",
-   "type": "number"
+   "type": "number",
+   "unit": "kbps"
   },
   "comp": {
    "description": "id|name",
@@ -5121,6 +5369,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -5129,6 +5378,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -5139,6 +5389,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -5147,6 +5398,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -5159,7 +5411,8 @@
    "type": "object"
   },
   "keyframeInterval": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "frames"
   },
   "level": {
    "type": "number"
@@ -5192,12 +5445,14 @@
    "type": "number"
   },
   "sampleRate": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "Hz"
   },
   "start": {
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -5206,6 +5461,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -5245,11 +5501,13 @@
  "renderQueue.setOutputModule": {
   "audioBitrate": {
    "description": "Opus kbps",
-   "type": "number"
+   "type": "number",
+   "unit": "kbps"
   },
   "bitrate": {
    "description": "kbps",
-   "type": "number"
+   "type": "number",
+   "unit": "kbps"
   },
   "crop": {
    "description": "bool|{useRoi?",
@@ -5276,7 +5534,8 @@
    "type": "object"
   },
   "sampleRate": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "Hz"
   }
  },
  "renderQueue.setRenderSettings": {
@@ -5300,6 +5559,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -5308,6 +5568,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -5318,6 +5579,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -5326,6 +5588,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -5344,6 +5607,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -5352,6 +5616,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -5413,13 +5678,16 @@
    "type": "boolean"
   },
   "diameter": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "overlayOpacity": {
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "refineDiameter": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "roto.propagate": {
@@ -5437,7 +5705,8 @@
   },
   "to": {
    "description": "layer frame: extend the span",
-   "type": "number"
+   "type": "number",
+   "unit": "frames"
   },
   "wait": {
    "description": "block until done",
@@ -5592,7 +5861,8 @@
    "type": "string"
   },
   "strokeWidth": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "shape.newPath": {
@@ -5637,7 +5907,8 @@
   },
   "fillOpacity": {
    "description": "a ratio, 0 to 1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "fillType": {
    "enum": [
@@ -5709,7 +5980,8 @@
   },
   "strokeOpacity": {
    "description": "a ratio, 0 to 1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "strokeType": {
    "enum": [
@@ -5722,7 +5994,8 @@
   },
   "strokeWidth": {
    "description": "default the Tools bar's, shape.toolOptions",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "shape.newShape": {
@@ -5767,7 +6040,8 @@
   },
   "fillOpacity": {
    "description": "a ratio, 0 to 1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "fillType": {
    "enum": [
@@ -5782,6 +6056,7 @@
    "oneOf": [
     {
      "type": "array",
+     "unit": "px",
      "items": {
       "type": "number"
      },
@@ -5789,6 +6064,7 @@
     },
     {
      "type": "number",
+     "unit": "px",
      "description": "w and h"
     }
    ],
@@ -5835,7 +6111,8 @@
   },
   "strokeOpacity": {
    "description": "a ratio, 0 to 1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "strokeType": {
    "enum": [
@@ -5848,20 +6125,24 @@
   },
   "strokeWidth": {
    "description": "default the Tools bar's, shape.toolOptions",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "shape.stroke.taper": {
   "endEase": {
    "description": "ratio",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "endLength": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "endWidth": {
    "description": "ratio",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "prop": {
    "description": "stroke uid",
@@ -5869,14 +6150,17 @@
   },
   "startEase": {
    "description": "ratio",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "startLength": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "startWidth": {
    "description": "ratio",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "units": {
    "description": "pixels|percent",
@@ -5890,21 +6174,24 @@
  "shape.stroke.wave": {
   "amount": {
    "description": "ratio",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "cycles": {
    "type": "number"
   },
   "phase": {
    "description": "°",
-   "type": "number"
+   "type": "number",
+   "unit": "deg"
   },
   "prop": {
    "description": "stroke uid",
    "type": "integer"
   },
   "wavelength": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "shape.toolOptions": {
@@ -5991,7 +6278,8 @@
   },
   "strokeOpacity": {
    "description": "a ratio, 0 to 1",
-   "type": "number"
+   "type": "number",
+   "unit": "ratio"
   },
   "strokeType": {
    "enum": [
@@ -6071,7 +6359,8 @@
   },
   "embedLimit": {
    "description": "megabytes, default 256: footage beyond it stays linked, with a warning",
-   "type": "number"
+   "type": "number",
+   "unit": "MB"
   }
  },
  "text.addSelector": {
@@ -6139,6 +6428,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -6147,6 +6437,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -6157,7 +6448,8 @@
  },
  "time.step": {
   "frames": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "frames"
   }
  },
  "track.analyze": {
@@ -6238,7 +6530,12 @@
  },
  "track.new": {
   "position": {
-   "type": "number"
+   "description": "[x, y] comp px",
+   "items": {
+    "type": "number"
+   },
+   "type": "array",
+   "unit": "px"
   },
   "targetLayer": {
    "description": "layer",
@@ -6260,7 +6557,8 @@
   },
   "blur": {
    "description": "px, 0 = off",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   },
   "enhance": {
    "type": "boolean"
@@ -6271,6 +6569,7 @@
   "threshold": {
    "description": "0 to 1",
    "type": "number",
+   "unit": "ratio",
    "minimum": 0,
    "maximum": 1
   },
@@ -6375,7 +6674,12 @@
  },
  "track.setType": {
   "position": {
-   "type": "number"
+   "description": "[x, y] comp px",
+   "items": {
+    "type": "number"
+   },
+   "type": "array",
+   "unit": "px"
   },
   "tracker": {
    "oneOf": [
@@ -6456,7 +6760,8 @@
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "type": "array",
+     "unit": "px"
     },
     {
      "description": "layer id or 1-based index",
@@ -6502,7 +6807,8 @@
        "description": "kdm.Color: {\"rgb\": \"#RRGGBB\"} or {\"rgbFloat\": [r, g, b]}, opaque"
       },
       "width": {
-       "type": "number"
+       "type": "number",
+       "unit": "px"
       }
      }
     },
@@ -6569,13 +6875,15 @@
    "description": "corner radius px: a number or [from, to]",
    "oneOf": [
     {
-     "type": "number"
+     "type": "number",
+     "unit": "px"
     },
     {
      "items": {
       "type": "number"
      },
-     "type": "array"
+     "type": "array",
+     "unit": "px"
     }
    ]
   }
@@ -6624,7 +6932,8 @@
    "items": {
     "type": "number"
    },
-   "type": "array"
+   "type": "array",
+   "unit": "px"
   },
   "ease": {
    "description": "a curve name (snappy, out, smooth, swift, settle, pop, reseat, fly, linear) or [x1, y1, x2, y2]",
@@ -6727,7 +7036,8 @@
  "view.addGuide": {
   "position": {
    "description": "comp px",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "view.assign3dShortcut": {
@@ -6844,7 +7154,8 @@
   },
   "position": {
    "description": "comp px",
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "view.panelBackground": {
@@ -6905,7 +7216,8 @@
    "type": "string"
   },
   "zoom": {
-   "type": "number"
+   "type": "number",
+   "unit": "px"
   }
  },
  "view.setRegionOfInterest": {
@@ -6914,18 +7226,22 @@
    "properties": {
     "x": {
      "type": "number",
+     "unit": "px",
      "description": "left edge, in pixels"
     },
     "y": {
      "type": "number",
+     "unit": "px",
      "description": "top edge, in pixels"
     },
     "width": {
      "type": "number",
+     "unit": "px",
      "description": "width, in pixels"
     },
     "height": {
      "type": "number",
+     "unit": "px",
      "description": "height, in pixels"
     }
    },
@@ -7055,6 +7371,7 @@
     "oneOf": [
      {
       "type": "integer",
+      "unit": "tick",
       "description": "ticks, 254016000000 a second"
      },
      {
@@ -7063,6 +7380,7 @@
       "properties": {
        "seconds": {
         "type": "number",
+        "unit": "seconds",
         "required": true
        }
       }
@@ -7071,12 +7389,14 @@
    }
   },
   "width": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "px"
   },
   "start": {
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -7085,6 +7405,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -7095,6 +7416,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -7103,6 +7425,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -7112,7 +7435,8 @@
  },
  "media.decodeAudio": {
   "sampleRate": {
-   "type": "integer"
+   "type": "integer",
+   "unit": "Hz"
   },
   "channels": {
    "type": "integer"
@@ -7121,6 +7445,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -7129,6 +7454,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -7139,6 +7465,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -7147,6 +7474,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -7156,12 +7484,14 @@
  },
  "media.audioReport": {
   "silenceThreshold": {
-   "type": "number"
+   "type": "number",
+   "unit": "dB"
   },
   "minSilence": {
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -7170,6 +7500,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -7179,12 +7510,14 @@
  },
  "media.cutsOnBeat": {
   "silenceThreshold": {
-   "type": "number"
+   "type": "number",
+   "unit": "dB"
   },
   "minSilence": {
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -7193,6 +7526,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
@@ -7203,6 +7537,7 @@
    "oneOf": [
     {
      "type": "integer",
+     "unit": "tick",
      "description": "ticks, 254016000000 a second"
     },
     {
@@ -7211,6 +7546,7 @@
      "properties": {
       "seconds": {
        "type": "number",
+       "unit": "seconds",
        "required": true
       }
      }
