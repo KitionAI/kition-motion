@@ -71,7 +71,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `format` | `auto`, `xml`, `fcpxml`, `otio`, `edl`, `aaf`, `omf` | `file.importTimeline` |
 | `format` | `mp4`, `mov` | `media.remux` |
 | `format` | `mp4`, `webm`, `mov`, `wav` | `media.transcode`, `media.trim`, `media.concat` |
-| `format` | `h264`, `hevc`, `av1`, `prores`, `webm`, `png`, `jpeg`, `tiff`, `exr`, `gif`, `wav`, `aiff` | `renderQueue.add`, `renderQueue.setOutputModule` |
+| `format` | `h264`, `hevc`, `av1`, `proRes`, `webm`, `pngSequence`, `jpegSequence`, `tiffSequence`, `exrSequence`, `gif`, `wav`, `aiff` | `renderQueue.add`, `renderQueue.setOutputModule` |
 | `frameBlending` | `current`, `onForChecked`, `offForAll` | `renderQueue.setRenderSettings` |
 | `frameStart` | `0`, `1` | `file.projectSettings` |
 | `guideLayers` | `current`, `allOff` | `renderQueue.setRenderSettings` |
@@ -421,7 +421,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `footage` json, path | item id
   - `full` boolean
   - `montageDuration` integer or object, ticks|{seconds}
-- `video.montage` (writes): Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (or `file` for a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom`, a source time in ticks or {"seconds": x}, to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` (ticks or {"seconds": x}, default 15 s), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[from, to]] source seconds. Rebuilds its own layers on each call; answers the cuts, captions and music stretch.
+- `video.montage` (writes): Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (or `file` for a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom`, a source time in ticks or {"seconds": x}, to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` (ticks or {"seconds": x}, default 15 s), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[start, end]] source times (ticks or {"seconds": x}). Rebuilds its own layers on each call; answers the cuts, captions and music stretch.
   - `analysis` json
   - `avoid` array[]
   - `beatsPerCut` json, 1-8
@@ -843,7 +843,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` string, one of several alternative parameters
   - `prop` json, one of several alternative parameters
   - `time` integer or object, ticks|{seconds} (comp time); comp time
-- `prop.set` (writes): Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as a kdm.Color, `{"rgb": "#RRGGBB"}` or `{"rgbFloat": [r, g, b]}` with `alpha` 0 to 1; a file parameter takes a file's text as `{"text": …, "name": "look.cube"}`, kept by the project, a workspace file as `{"kind": "media", "target": {"path": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer seconds, or comp seconds with `timeBase: comp`; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one).
+- `prop.set` (writes): Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as a kdm.Color, `{"rgb": "#RRGGBB"}` or `{"rgbFloat": [r, g, b]}` with `alpha` 0 to 1; a file parameter takes a file's text as `{"text": …, "name": "look.cube"}`, kept by the project, a workspace file as `{"kind": "media", "target": {"path": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer time, or comp time with `timeBase: comp`; ticks or {"seconds": x}; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one).
   - `comp` integer or string, read by the command beside its listed parameters
   - `layer` integer or string
   - `merge` string
@@ -1142,7 +1142,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `segment` integer
   - `t` number, 0 to 1
   - `tension` number, ratio 0-1
-- `mask.featherPoint.set` (writes): Drag a feather point: move it along the path (`segment`/`t`, or nearest `point`) and/or set its `radius` (signed: negative = inner) and `tension` (%).
+- `mask.featherPoint.set` (writes): Drag a feather point: move it along the path (`segment`/`t`, or nearest `point`) and/or set its `radius` (signed: negative = inner) and `tension` (a ratio 0 to 1).
   - `index` integer, a position counted from 0 (the first is 0)
   - `layer` integer or string
   - `mask` integer
@@ -1291,12 +1291,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `prop` integer, uid
   - `shownProperties` object[], [{layer, prop}]
   - `to` string, one of `start` | `end` | `workStart` | `workEnd` | `layerIn` | `layerOut` | `nextKey` | `previousKey`
-- `renderQueue.remove` (writes): Removes an item from the render queue: `id` or `index`.
-  - `id` integer or string, an id
-  - `index` integer
+- `renderQueue.remove` (writes): Removes an item from the render queue: `id`, or `index` (its place counted from 1, as renderQueue.list reads it).
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
 - `renderQueue.setRender` (writes): Ticks or unticks an item's Render checkbox (`render`, default toggles): only ticked (queued) items render. Returns {render}.
-  - `id` integer or string, an id; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
   - `render` boolean, toggles
   - `wait` boolean, read by the command beside its listed parameters
 - `renderQueue.setRenderSettings` (writes): Changes a Render Queue item's render settings: `quality`, `resolution`, proxies, effects and solo overrides, `colorDepth`, frame blending, motion blur, `timeSpan` (workArea, comp or custom with `start`/`end`, ticks or {"seconds": x}), `frameRate`, or a `template`.
@@ -1309,8 +1309,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `frameBlending` string, one of `current` | `onForChecked` | `offForAll`
   - `frameRate` json, fps|null
   - `guideLayers` string, one of `current` | `allOff`
-  - `id` integer or string, an id; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
   - `layer` integer or string, read by the command beside its listed parameters
   - `layers` array, read by the command beside its listed parameters
   - `motionBlur` boolean, bool|current|onForChecked|offForAll
@@ -1325,7 +1325,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `template` string
   - `timeSpan` string, one of `workArea` | `comp` | `custom`
   - `tracker` integer or string, read by the command beside its listed parameters
-- `renderQueue.setOutputModule` (writes): Changes a Render Queue item's output module: `format` (h264, hevc, av1, prores, webm, image sequences, gif, audio), channels and alpha, quality or bitrate, codec profile, crop, resize, audio settings and post-render action, or a `template`.
+- `renderQueue.setOutputModule` (writes): Changes a Render Queue item's output module: `format` (the stored words: h264, hevc, av1, proRes, webm, pngSequence, jpegSequence, tiffSequence, exrSequence, gif, wav, aiff), channels and alpha, quality or bitrate, codec profile, crop, resize, audio settings and post-render action, or a `template`.
   - `audio` string, one of `auto` | `on` | `off`
   - `audioBitrate` number, Opus kbps
   - `audioChannels` string, one of `mono` | `stereo`
@@ -1338,10 +1338,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `cropLeft` json
   - `cropRight` json
   - `cropTop` json
-  - `format` string, one of `h264` | `hevc` | `av1` | `prores` | `webm` | `png` | `jpeg` | `tiff` | `exr` | `gif` | `wav` | `aiff`
-  - `id` integer or string, an id; one of several alternative parameters
+  - `format` string, one of `h264` | `hevc` | `av1` | `proRes` | `webm` | `pngSequence` | `jpegSequence` | `tiffSequence` | `exrSequence` | `gif` | `wav` | `aiff`
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
   - `includeProjectLink` boolean
-  - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
   - `keyframeInterval` integer, frames; 0 = auto
   - `level` number, auto|4.1
   - `loop` boolean
@@ -1361,18 +1361,18 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `webmBitrate` boolean
   - `webmCodec` string, one of `vp9` | `av1`
 - `renderQueue.setOutput` (writes): Sets where a Render Queue item's output module (`module`, default the first) writes: `path` a file path or a template such as [compName].[fileExtension]. Re-queues a finished item. Returns the item.
-  - `id` integer or string, an id; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
   - `module` integer
   - `output` string, read by the command beside its listed parameters
   - `path` file, file path or template like [compName].[fileExtension]
-- `renderQueue.move` (writes): Moves a Render Queue item (`id` or `index`) to position `to` (1-based); items render in queue order.
-  - `id` integer or string, an id; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
-  - `to` integer, 1-based
-- `renderQueue.duplicate` (writes): Duplicates a render queue item (`id` or `index`) with its render settings and output module.
-  - `id` integer or string, an id; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
+- `renderQueue.move` (writes): Moves a Render Queue item (`id`, or `index`: its place counted from 1) to place `to` (counted from 1); items render in queue order.
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `to` integer, the place to move to counted from 1
+- `renderQueue.duplicate` (writes): Duplicates a render queue item (`id`, or `index`: its place counted from 1) with its render settings and output module.
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
 - `renderQueue.render` (writes): Render a comp frame with the session's footage + expression hosts.
   - `wait` boolean, default true; the UI renders in the background
 - `renderQueue.stop` (writes): Stops the render in progress; finished items keep their output. Returns {stopped}. No parameters.
@@ -1380,8 +1380,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `renderQueue.templates` (reads): Lists the render settings and output module templates with their settings and which ones are the defaults per slot. No parameters.
 - `renderQueue.saveTemplate` (writes): Save a template: from an item's settings (`id`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule).
   - `from` string, template to copy
-  - `id` integer or string, an id; save from this item; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); save from this item; one of several alternative parameters
+  - `id` integer, save from the item at this place in the queue counted from 1; one of several alternative parameters
+  - `index` integer, save from the item at this place in the queue counted from 1; one of several alternative parameters
   - `kind` string, one of `renderSettings` | `outputModule`
   - `module` integer
   - `name` string
@@ -1394,14 +1394,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string
   - `slot` string, one of `movie` | `still` | `preRender` | `movieProxy` | `stillProxy`
 - `renderQueue.applyTemplate` (writes): Apply templates to an item: `renderSettings` and/or `outputModule` (to `module`).
-  - `id` integer or string, an id; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
   - `module` integer
   - `outputModule` string, template name
   - `renderSettings` string, template name
 - `renderQueue.setLog` (writes): Sets a Render Queue item's log level: `log` errorsOnly, plusSettings or plusPerFrameInfo. Returns the item.
-  - `id` integer or string, an id; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); one of several alternative parameters
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; one of several alternative parameters
   - `log` string, one of `errorsOnly` | `plusSettings` | `plusPerFrameInfo`
 - `renderQueue.setNotify` (writes): Turns the notification when the queue finishes on or off (`notify`, default toggles).
   - `notify` boolean, toggles
@@ -1731,8 +1731,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `tracker` integer or string, read by the command beside its listed parameters
 - `view.zoomToFit` (reads): Frontend-only: fits the composition in the viewer. Headless sessions accept it and do nothing. No parameters.
 - `view.zoomToActual` (reads): Frontend-only: shows the composition at 100%, a composition pixel to a screen pixel. Headless sessions accept it and do nothing. No parameters.
-- `view.zoom` (reads): Frontend-only: sets the viewer's zoom to `percent`. Headless sessions accept it and do nothing.
-  - `percent` number, 100 shows a composition pixel as a screen pixel
+- `view.zoom` (reads): Frontend-only: sets the viewer's zoom to `zoom`, a ratio (1 = 100%). Headless sessions accept it and do nothing.
+  - `zoom` number, 1 shows a composition pixel as a screen pixel; 0.5 is 50%
 - `view.panelBackground` (reads): Frontend-only: changes the viewer panel's background colour (not the comp background; use comp.settings for that). Headless sessions do nothing.
   - `color` string, black|darkGray|mediumGray|lightGray|white|custom|#hex
   - `pick` boolean, default `true`
@@ -2066,7 +2066,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `pin` integer, uid | name
   - `position` number[]
   - `time` json, one of several alternative parameters
-- `puppet.setPin` (writes): Sets a puppet pin's values at `time`: `position`, `scale` %, `rotation` °, `amount` %, `extent` px, `inFront`, keyed when animated. Which apply depends on the pin kind.
+- `puppet.setPin` (writes): Sets a puppet pin's values at `time`: `position`, `scale` (a ratio, 1 = 100 %), `rotation` °, `amount` (a ratio 0 to 1), `extent` px, `inFront`, keyed when animated. Which apply depends on the pin kind.
   - `amount` number, ratio
   - `extent` number, (px)
   - `frame` json, one of several alternative parameters
@@ -2819,7 +2819,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `comp` integer or string, read by the command beside its listed parameters
 - `comp.trimToWorkArea` (writes): Shortens the composition to its work area: time before the work area start is cut, layers shift earlier so their content keeps its place, and the duration becomes the work area length.
   - `comp` integer or string
-- `renderQueue.add` (writes): Adds `comp` to the Render Queue with output `format` (h264, hevc, av1, prores, webm, png/jpeg/tiff/exr sequences, gif, wav, aiff), `output` path, `template`, `resolution` and `quality`, or with `export` (file.export's parameters). Start it with renderQueue.render.
+- `renderQueue.add` (writes): Adds `comp` to the Render Queue with output `format` (the stored words: h264, hevc, av1, proRes, webm, pngSequence, jpegSequence, tiffSequence, exrSequence, gif, wav, aiff), `output` path, `template`, `resolution` and `quality`, or with `export` (file.export's parameters). Start it with renderQueue.render.
   - `audio` string, one of `auto` | `on` | `off`
   - `audioBitrate` number
   - `audioChannels` number or string
@@ -2835,7 +2835,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `end` integer or object
   - `export` object, file.export's parameters (format, range, scale, width, height, fps, quality, background, sequence) for a movie, the sound or an image sequence, in place of format, timeSpan, start, end, duration, resolution, resize, frameRate, channels and quality
   - `fieldRender` json
-  - `format` string, one of `h264` | `hevc` | `av1` | `prores` | `webm` | `png` | `jpeg` | `tiff` | `exr` | `gif` | `wav` | `aiff`
+  - `format` string, one of `h264` | `hevc` | `av1` | `proRes` | `webm` | `pngSequence` | `jpegSequence` | `tiffSequence` | `exrSequence` | `gif` | `wav` | `aiff`
   - `frameBlending` json
   - `frameRate` json, fps|null
   - `guideLayers` json
@@ -2871,8 +2871,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `bitrate` number
   - `channels` string
   - `format` string
-  - `id` integer or string, an id; default: the last item; one of several alternative parameters
-  - `index` integer, a position counted from 0 (the first is 0); default: the last item; one of several alternative parameters
+  - `id` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; default the last item; one of several alternative parameters
+  - `index` integer, the item's place in the queue counted from 1 as renderQueue.list reads it; default the last item; one of several alternative parameters
   - `output` string
   - `proresProfile` string
   - `quality` json
@@ -3222,7 +3222,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `zoom` number
 - `camera.fromView` (writes): Layer ▸ Camera ▸ Create Camera from 3D View: a two-node camera matching the current 3D view.
   - `comp` integer or string
-- `camera.stereoRig` (writes): Builds a stereo 3D rig in `comp`: a master camera (the active one or new), left and right eye cameras and comps, a Stereo 3D Controls layer and a 3D Glasses output. `configuration`, `sceneDepth` (% of width) and `convergence` set the rig.
+- `camera.stereoRig` (writes): Builds a stereo 3D rig in `comp`: a master camera (the active one or new), left and right eye cameras and comps, a Stereo 3D Controls layer and a 3D Glasses output. `configuration`, `sceneDepth` (a ratio of the comp width, default 0.03) and `convergence` set the rig.
   - `comp` integer or string
   - `configuration` string, one of `stereoPair` | `centerRight` | `centerLeft`
   - `convergence` boolean
@@ -3886,8 +3886,8 @@ motion_run {"path": "Promo.kmotion", "steps": [
   {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": {"seconds": 0.2}}},
   {"command": "layer.applyTextPreset", "params": {"layer": 52, "preset": "digitRoll", "start": {"seconds": 1.2}}},
   {"command": "light.sheen", "params": {"layer": 51, "start": {"seconds": 2.4}}},
-  {"command": "light.spotlight", "params": {"target": 52, "start": {"seconds": 3.2}}},
-  {"command": "camera.move", "params": {"preset": "pushHover", "target": 52, "start": {"seconds": 4}, "frames": 54}}
+  {"command": "light.spotlight", "params": {"targetLayer": 52, "start": {"seconds": 3.2}}},
+  {"command": "camera.move", "params": {"preset": "pushHover", "targetLayer": 52, "start": {"seconds": 4}, "frames": 54}}
 ]}
 ```
 
@@ -3905,7 +3905,7 @@ motion_run {"path": "Promo.kmotion", "steps": [
 The key is at 2 s of comp time (1 s of the layer's own time), and the current time is where the
 person left it. `"params": {"layer": 27, "path": "transform/opacity", "time": {"seconds": 2}, "timeBase":
 "comp", "value": 0}` does the same (`"time": 508032000000` in ticks); without `timeBase` it would
-be 2 s of the layer's time, 3 s of the comp's. A plain `"time": 2` is two ticks, not two seconds.
+be 2 s of the layer's time, 3 s of the comp's. A plain `"time": 2` is refused: write seconds as `{"seconds": 2}`.
 
 ### Example 5: change layers in two comps in one run
 
