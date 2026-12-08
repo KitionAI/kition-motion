@@ -100,29 +100,30 @@ impl Kerning {
     }
 }
 
-/// Superscript / subscript.
+/// Where characters sit: on the baseline, raised (superscript) or lowered (subscript).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum BaselineOption {
+pub enum VerticalPosition {
     #[default]
-    Normal,
+    Baseline,
     Superscript,
     Subscript,
 }
 
-impl BaselineOption {
+impl VerticalPosition {
     pub fn key(self) -> &'static str {
         match self {
-            BaselineOption::Normal => "normal",
-            BaselineOption::Superscript => "superscript",
-            BaselineOption::Subscript => "subscript",
+            VerticalPosition::Baseline => "baseline",
+            VerticalPosition::Superscript => "superscript",
+            VerticalPosition::Subscript => "subscript",
         }
     }
-    pub fn parse(s: &str) -> Option<BaselineOption> {
-        Some(match s.to_ascii_lowercase().as_str() {
-            "normal" | "none" => BaselineOption::Normal,
-            "superscript" | "super" => BaselineOption::Superscript,
-            "subscript" | "sub" => BaselineOption::Subscript,
+    /// The position whose word is `s`, exactly.
+    pub fn parse(s: &str) -> Option<VerticalPosition> {
+        Some(match s {
+            "baseline" => VerticalPosition::Baseline,
+            "superscript" => VerticalPosition::Superscript,
+            "subscript" => VerticalPosition::Subscript,
             _ => return None,
         })
     }
@@ -133,8 +134,8 @@ impl BaselineOption {
 #[serde(rename_all = "camelCase")]
 pub enum Direction {
     #[default]
-    Ltr,
-    Rtl,
+    LeftToRight,
+    RightToLeft,
 }
 
 /// Line-breaking composer.
@@ -310,7 +311,7 @@ pub struct CharStyle {
     pub faux_italic: bool,
     pub all_caps: bool,
     pub small_caps: bool,
-    pub baseline: BaselineOption,
+    pub vertical_position: VerticalPosition,
     pub kerning: Kerning,
     pub ligatures: bool,
     /// Vertical type: set these characters horizontally within the column (Tate-Chu-Yoko).
@@ -407,7 +408,7 @@ pub struct TextDoc {
     pub box_size: Option<[f64; 2]>,
     pub box_pos: [f64; 2],
     pub tsume: f64,
-    pub baseline: BaselineOption,
+    pub vertical_position: VerticalPosition,
     pub kerning: Kerning,
     #[serde(default = "yes")]
     pub ligatures: bool,
@@ -466,7 +467,7 @@ impl Default for TextDoc {
             box_size: None,
             box_pos: [0.0, 0.0],
             tsume: 0.0,
-            baseline: BaselineOption::Normal,
+            vertical_position: VerticalPosition::Baseline,
             kerning: Kerning::Metrics,
             ligatures: true,
             tate_chu_yoko: false,
@@ -478,7 +479,7 @@ impl Default for TextDoc {
             indent_first: 0.0,
             space_before: 0.0,
             space_after: 0.0,
-            direction: Direction::Ltr,
+            direction: Direction::LeftToRight,
             composer: Composer::EveryLine,
             hanging_punctuation: false,
             vertical: false,
@@ -554,7 +555,7 @@ impl TextDoc {
             faux_italic: self.faux_italic,
             all_caps: self.all_caps,
             small_caps: self.small_caps,
-            baseline: self.baseline,
+            vertical_position: self.vertical_position,
             kerning: self.kerning,
             ligatures: self.ligatures,
             tate_chu_yoko: self.tate_chu_yoko,
@@ -583,7 +584,7 @@ impl TextDoc {
         self.faux_italic = s.faux_italic;
         self.all_caps = s.all_caps;
         self.small_caps = s.small_caps;
-        self.baseline = s.baseline;
+        self.vertical_position = s.vertical_position;
         self.kerning = s.kerning;
         self.ligatures = s.ligatures;
         self.tate_chu_yoko = s.tate_chu_yoko;
@@ -1017,9 +1018,7 @@ pub const CHAR_ATTRS: &[&str] = &[
     "fauxItalic",
     "allCaps",
     "smallCaps",
-    "baseline",
-    "superscript",
-    "subscript",
+    "verticalPosition",
     "kerning",
     "ligatures",
     "tateChuYoko",
@@ -1035,7 +1034,6 @@ pub const CHAR_ATTRS: &[&str] = &[
     "allSmallCaps",
     "figureStyle",
     "figureWidth",
-    "figures",
     "variations",
 ];
 
@@ -1088,12 +1086,8 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
                 s.all_caps = false;
             }
         }
-        "baseline" => s.baseline = v.as_str().and_then(BaselineOption::parse).ok_or("baseline: expected normal|superscript|subscript")?,
-        "superscript" => {
-            s.baseline = if flag(key, v)? { BaselineOption::Superscript } else { BaselineOption::Normal };
-        }
-        "subscript" => {
-            s.baseline = if flag(key, v)? { BaselineOption::Subscript } else { BaselineOption::Normal };
+        "verticalPosition" => {
+            s.vertical_position = v.as_str().and_then(VerticalPosition::parse).ok_or_else(|| format!("verticalPosition: one of baseline, superscript, subscript; got {v}"))?
         }
         "kerning" => s.kerning = Kerning::parse(v).ok_or("kerning: expected metrics|optical|number")?,
         "ligatures" => s.ligatures = flag(key, v)?,
@@ -1142,18 +1136,6 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
                 _ => return Err("figureWidth: expected default|proportional|tabular".into()),
             }
         }
-        "figures" => {
-            let (st, w) = match norm(v).as_deref() {
-                Some("default") => (FigureStyle::Default, FigureWidth::Default),
-                Some("tabularlining") => (FigureStyle::Lining, FigureWidth::Tabular),
-                Some("proportionallining") => (FigureStyle::Lining, FigureWidth::Proportional),
-                Some("tabularoldstyle") => (FigureStyle::OldStyle, FigureWidth::Tabular),
-                Some("proportionaloldstyle") => (FigureStyle::OldStyle, FigureWidth::Proportional),
-                _ => return Err("figures: expected default|tabularLining|proportionalLining|tabularOldstyle|proportionalOldstyle".into()),
-            };
-            s.opentype.figure_style = st;
-            s.opentype.figure_width = w;
-        }
         // Variable font axes: `{wght: 650, wdth: 90}` (null removes an axis), or `{}` / null to
         // reset every axis to its default.
         "variations" => match v {
@@ -1176,10 +1158,6 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
             }
             _ => return Err("variations: expected {tag: number, …}".into()),
         },
-        k if k.len() == 4 && k.starts_with("ss") && k[2..].parse::<u32>().is_ok_and(|n| (1..=20).contains(&n)) => {
-            let n = k[2..].parse::<u32>().unwrap_or(0);
-            s.opentype.set_stylistic_set(n, flag(key, v)?);
-        }
         _ => return Ok(false),
     }
     Ok(true)
@@ -1198,17 +1176,17 @@ pub fn apply_para_attr(p: &mut ParaStyle, key: &str, v: &J) -> Result<bool, Stri
         "spaceBefore" => p.space_before = num(key, v)?,
         "spaceAfter" => p.space_after = num(key, v)?,
         "direction" => {
-            p.direction = match v.as_str().map(str::to_ascii_lowercase).as_deref() {
-                Some("ltr" | "lefttoright" | "left-to-right") => Direction::Ltr,
-                Some("rtl" | "righttoleft" | "right-to-left") => Direction::Rtl,
-                _ => return Err("direction: expected ltr|rtl".into()),
+            p.direction = match v.as_str() {
+                Some("leftToRight") => Direction::LeftToRight,
+                Some("rightToLeft") => Direction::RightToLeft,
+                _ => return Err(format!("direction: one of leftToRight, rightToLeft; got {v}")),
             }
         }
         "composer" => {
-            p.composer = match v.as_str().map(|s| s.to_ascii_lowercase().replace(['-', ' ', '_'], "")).as_deref() {
-                Some("everyline" | "every") => Composer::EveryLine,
-                Some("singleline" | "single") => Composer::SingleLine,
-                _ => return Err("composer: expected everyLine|singleLine".into()),
+            p.composer = match v.as_str() {
+                Some("everyLine") => Composer::EveryLine,
+                Some("singleLine") => Composer::SingleLine,
+                _ => return Err(format!("composer: one of everyLine, singleLine; got {v}")),
             }
         }
         "hangingPunctuation" => p.hanging_punctuation = flag(key, v)?,
@@ -1225,7 +1203,7 @@ pub fn char_style_json(s: &CharStyle) -> J {
         "strokeWidth": s.stroke_width, "applyFill": s.apply_fill, "applyStroke": s.apply_stroke,
         "tracking": s.tracking, "leading": s.leading.map_or(J::from("auto"), J::from), "baselineShift": s.baseline_shift,
         "hScale": s.h_scale, "vScale": s.v_scale, "tsume": s.tsume, "fauxBold": s.faux_bold, "fauxItalic": s.faux_italic,
-        "allCaps": s.all_caps, "smallCaps": s.small_caps, "baseline": s.baseline.key(), "kerning": s.kerning.to_json(),
+        "allCaps": s.all_caps, "smallCaps": s.small_caps, "verticalPosition": s.vertical_position.key(), "kerning": s.kerning.to_json(),
         "ligatures": s.ligatures, "tateChuYoko": s.tate_chu_yoko, "verticalRomanUpright": s.vertical_roman_upright,
         "discretionaryLigatures": s.opentype.discretionary_ligatures, "contextualAlternates": s.opentype.contextual_alternates,
         "stylisticAlternates": s.opentype.stylistic_alternates,
@@ -1244,7 +1222,7 @@ pub fn para_style_json(p: &ParaStyle) -> J {
     serde_json::json!({
         "justify": p.justify.key(), "indentLeft": p.indent_left, "indentRight": p.indent_right, "indentFirst": p.indent_first,
         "spaceBefore": p.space_before, "spaceAfter": p.space_after,
-        "direction": if p.direction == Direction::Rtl { "rtl" } else { "ltr" },
+        "direction": if p.direction == Direction::RightToLeft { "rightToLeft" } else { "leftToRight" },
         "composer": if p.composer == Composer::EveryLine { "everyLine" } else { "singleLine" },
         "hangingPunctuation": p.hanging_punctuation,
     })
@@ -1422,11 +1400,11 @@ mod tests {
         assert!(d.set_attr("fontSize", &J::from(20), Some(0..2)).unwrap());
         assert!(d.set_attr("kerning", &J::from("optical"), None).unwrap());
         assert!(d.set_attr("justify", &J::from("justifyAll"), Some(5..5)).unwrap());
-        assert!(d.set_attr("superscript", &J::from(true), Some(2..3)).unwrap());
+        assert!(d.set_attr("verticalPosition", &J::from("superscript"), Some(2..3)).unwrap());
         assert!(!d.set_attr("nope", &J::from(1), None).unwrap());
         assert!(d.set_attr("fontSize", &J::from("big"), None).is_err());
         assert_eq!(d.style_at(1).size, 20.0);
-        assert_eq!(d.style_at(2).baseline, BaselineOption::Superscript);
+        assert_eq!(d.style_at(2).vertical_position, VerticalPosition::Superscript);
         assert_eq!(d.style_at(6).kerning, Kerning::Optical);
         assert_eq!(d.para(1).justify, Justify::JustifyAll);
         assert_eq!(d.para(0).justify, Justify::Left);
@@ -1454,9 +1432,10 @@ mod tests {
         let mut d = TextDoc::plain("Office 1/2 1st");
         // Untouched documents serialize without an OpenType block.
         assert!(!serde_json::to_string(&d).unwrap().contains("opentype"));
-        d.set_attr("ss02", &J::Bool(true), Some(0..6)).unwrap();
+        d.set_attr("stylisticSets", &serde_json::json!([2]), Some(0..6)).unwrap();
         d.set_attr("fractions", &J::Bool(true), Some(7..10)).unwrap();
-        d.set_attr("figures", &J::from("tabularOldstyle"), None).unwrap();
+        d.set_attr("figureStyle", &J::from("oldStyle"), None).unwrap();
+        d.set_attr("figureWidth", &J::from("tabular"), None).unwrap();
         assert!(d.style_at(0).opentype.stylistic_set(2));
         assert!(!d.style_at(8).opentype.stylistic_set(2));
         assert!(d.style_at(8).opentype.fractions);

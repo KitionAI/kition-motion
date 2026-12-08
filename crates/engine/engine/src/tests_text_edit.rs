@@ -2,7 +2,7 @@
 //! `layer.setText`, text.insert / delete / setSelection / moveCaret, the text clipboard and the
 //! paste-formatting commands, with undo / redo.
 
-use kition_motion_keyframe::{BaselineOption, Justify, Kerning, TextDoc};
+use kition_motion_keyframe::{VerticalPosition, Justify, Kerning, TextDoc};
 use serde_json::json;
 
 use crate::Session;
@@ -50,9 +50,9 @@ fn set_text_with_a_range_creates_runs_and_undoes() {
     s.execute("edit.redo", json!({})).unwrap();
     assert_eq!(doc(&s, t).runs().len(), 2);
     // Without a range everything changes and the runs collapse again.
-    s.execute("layer.setText", json!({"layer": t, "fontSize": 44, "superscript": true})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "fontSize": 44, "verticalPosition": "superscript"})).unwrap();
     let d = doc(&s, t);
-    assert!(d.runs().iter().all(|r| r.style.size == 44.0 && r.style.baseline == BaselineOption::Superscript));
+    assert!(d.runs().iter().all(|r| r.style.size == 44.0 && r.style.vertical_position == VerticalPosition::Superscript));
     // Replacing a range's text keeps the formatting around it.
     s.execute("layer.setText", json!({"layer": t, "range": [0, 5], "text": "Howdy", "fauxBold": true})).unwrap();
     let d = doc(&s, t);

@@ -792,7 +792,7 @@ fn source_text_style_api() {
     // createStyle sets only what's given and keeps the existing runs.
     let d = doc(&f, "thisComp.layer('Title').text.sourceText.createStyle().setTsume(50).setBaselineOption('superscript')");
     assert_eq!(d.text, "Hello");
-    assert!(d.runs().iter().all(|r| r.style.tsume == 0.5 && r.style.baseline == kition_motion_keyframe::BaselineOption::Superscript));
+    assert!(d.runs().iter().all(|r| r.style.tsume == 0.5 && r.style.vertical_position == kition_motion_keyframe::VerticalPosition::Superscript));
     assert_eq!(d.runs().len(), 3);
     // Non-text properties have no style.
     assert!(f.ev(f.a, ROT, "transform.rotation.style.fontSize", 0.0).is_err());

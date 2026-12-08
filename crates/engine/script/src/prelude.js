@@ -434,8 +434,8 @@ var __textKeys = {
   font: "fontFamily", fontStyle: "style", fontSize: "fontSize", fillColor: "fill", strokeColor: "stroke", strokeWidth: "strokeWidth",
   applyFill: "applyFill", applyStroke: "applyStroke", strokeOverFill: "strokeOverFill", tracking: "tracking",
   baselineShift: "baselineShift", horizontalScale: "hScale", verticalScale: "vScale", fauxBold: "fauxBold",
-  fauxItalic: "fauxItalic", allCaps: "allCaps", smallCaps: "smallCaps", tsume: "tsume", superscript: "superscript",
-  subscript: "subscript", ligature: "ligatures", startIndent: "indentLeft", endIndent: "indentRight",
+  fauxItalic: "fauxItalic", allCaps: "allCaps", smallCaps: "smallCaps", tsume: "tsume", superscript: "verticalPosition",
+  subscript: "verticalPosition", ligature: "ligatures", startIndent: "indentLeft", endIndent: "indentRight",
   firstLineIndent: "indentFirst", spaceBefore: "spaceBefore", spaceAfter: "spaceAfter",
 };
 
@@ -513,16 +513,16 @@ TextDocument.prototype = {
   set allCaps(v) { this.__set("allCaps", !!v); },
   get smallCaps() { return this.__style("smallCaps", false); },
   set smallCaps(v) { this.__set("smallCaps", !!v); },
-  get superscript() { return this.__style("baseline", "normal") === "superscript"; },
+  get superscript() { return this.__style("verticalPosition", "baseline") === "superscript"; },
   set superscript(v) {
-    // The pending document reads the same canonical baseline that setValue will apply.
-    if (v) this.__set("baseline", "superscript");
-    else if (this.superscript) this.__set("baseline", "normal");
+    // The pending document reads the same vertical position that setValue will apply.
+    if (v) this.__set("verticalPosition", "superscript");
+    else if (this.superscript) this.__set("verticalPosition", "baseline");
   },
-  get subscript() { return this.__style("baseline", "normal") === "subscript"; },
+  get subscript() { return this.__style("verticalPosition", "baseline") === "subscript"; },
   set subscript(v) {
-    if (v) this.__set("baseline", "subscript");
-    else if (this.subscript) this.__set("baseline", "normal");
+    if (v) this.__set("verticalPosition", "subscript");
+    else if (this.subscript) this.__set("verticalPosition", "baseline");
   },
   get tsume() { return this.__style("tsume", 0); },
   set tsume(v) { this.__set("tsume", __num(v)); },

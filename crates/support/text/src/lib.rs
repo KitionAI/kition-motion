@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub use fonts::{FaceId, Resolved, families, resolve};
-use kition_motion_keyframe::{BaselineOption, CharStyle, Composer, Direction, Justify, Kerning, ParaStyle, TextDoc};
+use kition_motion_keyframe::{VerticalPosition, CharStyle, Composer, Direction, Justify, Kerning, ParaStyle, TextDoc};
 use kurbo::{Affine, BezPath, Point};
 pub use layout::{Align, Caps, Glyph, Layout, Line, ParagraphStyle, Script, TextStyle, layout as layout_text, layout_rich, measure};
 use skrifa::instance::{LocationRef, Size};
@@ -162,9 +162,9 @@ pub fn text_style(s: &CharStyle) -> TextStyle {
         v_scale: s.v_scale as f32,
         tsume: s.tsume as f32,
         script: match s.baseline {
-            BaselineOption::Normal => Script::Normal,
-            BaselineOption::Superscript => Script::Super,
-            BaselineOption::Subscript => Script::Sub,
+            VerticalPosition::Baseline => Script::Normal,
+            VerticalPosition::Superscript => Script::Super,
+            VerticalPosition::Subscript => Script::Sub,
         },
         leading: s.leading.map(|l| l as f32),
         opentype: s.opentype,

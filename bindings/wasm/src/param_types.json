@@ -2894,9 +2894,6 @@
   "applyStroke": {
    "type": "boolean"
   },
-  "baseline": {
-   "type": "string"
-  },
   "baselineShift": {
    "type": "number"
   },
@@ -3053,12 +3050,6 @@
   "strokeWidth": {
    "type": "number"
   },
-  "subscript": {
-   "type": "boolean"
-  },
-  "superscript": {
-   "type": "boolean"
-  },
   "tracking": {
    "type": "number"
   },
@@ -3072,6 +3063,9 @@
   },
   "vertical": {
    "type": "boolean"
+  },
+  "verticalPosition": {
+   "type": "string"
   }
  },
  "layer.nudge": {
@@ -3347,86 +3341,6 @@
   "spaceBefore": {
    "type": "number"
   },
-  "ss01": {
-   "description": "OpenType stylistic set 1",
-   "type": "boolean"
-  },
-  "ss02": {
-   "description": "OpenType stylistic set 2",
-   "type": "boolean"
-  },
-  "ss03": {
-   "description": "OpenType stylistic set 3",
-   "type": "boolean"
-  },
-  "ss04": {
-   "description": "OpenType stylistic set 4",
-   "type": "boolean"
-  },
-  "ss05": {
-   "description": "OpenType stylistic set 5",
-   "type": "boolean"
-  },
-  "ss06": {
-   "description": "OpenType stylistic set 6",
-   "type": "boolean"
-  },
-  "ss07": {
-   "description": "OpenType stylistic set 7",
-   "type": "boolean"
-  },
-  "ss08": {
-   "description": "OpenType stylistic set 8",
-   "type": "boolean"
-  },
-  "ss09": {
-   "description": "OpenType stylistic set 9",
-   "type": "boolean"
-  },
-  "ss10": {
-   "description": "OpenType stylistic set 10",
-   "type": "boolean"
-  },
-  "ss11": {
-   "description": "OpenType stylistic set 11",
-   "type": "boolean"
-  },
-  "ss12": {
-   "description": "OpenType stylistic set 12",
-   "type": "boolean"
-  },
-  "ss13": {
-   "description": "OpenType stylistic set 13",
-   "type": "boolean"
-  },
-  "ss14": {
-   "description": "OpenType stylistic set 14",
-   "type": "boolean"
-  },
-  "ss15": {
-   "description": "OpenType stylistic set 15",
-   "type": "boolean"
-  },
-  "ss16": {
-   "description": "OpenType stylistic set 16",
-   "type": "boolean"
-  },
-  "ss17": {
-   "description": "OpenType stylistic set 17",
-   "type": "boolean"
-  },
-  "ss18": {
-   "description": "OpenType stylistic set 18",
-   "type": "boolean"
-  },
-  "ss19": {
-   "description": "OpenType stylistic set 19",
-   "type": "boolean"
-  },
-  "ss20": {
-   "description": "OpenType stylistic set 20",
-   "type": "boolean"
-  },
   "stroke": {
    "type": "object",
    "properties": {
@@ -3460,12 +3374,6 @@
    "type": "number"
   },
   "stylisticAlternates": {
-   "type": "boolean"
-  },
-  "subscript": {
-   "type": "boolean"
-  },
-  "superscript": {
    "type": "boolean"
   },
   "swash": {
@@ -7003,7 +6911,6 @@
    "type": "boolean"
   }
  },
-
  "view.snapToGrid": {
   "value": {
    "type": "string"

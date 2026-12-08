@@ -294,7 +294,7 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
   const leading = autoLeading ? size * 1.2 : num(c.leading, size * 1.2)
   const kerning = c.kerning === 'optical' ? 'optical' : c.kerning === 'metrics' ? 'metrics' : mixed.has('kerning') ? '' : 'manual'
   const flag = (key: string): boolean | 'mixed' => (mixed.has(key) ? 'mixed' : c[key] === true)
-  const baseline = typeof c.baseline === 'string' ? c.baseline : 'normal'
+  const position = typeof c.verticalPosition === 'string' ? c.verticalPosition : 'baseline'
   // `percent`: the value is a ratio (1 = 100 %), shown and typed in percent.
   const field = (key: string, label: string, value: number, options: { min?: number; max?: number; decimals?: number; unit?: string; speed?: number; testId?: string; percent?: boolean } = {}) => (
     <Item label={label}>
@@ -433,8 +433,9 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
             testId="motion-text-toggles"
             readOnly={readOnly}
             items={TOGGLES.map(([key, icon, label]) => {
-              const pressed = key === 'superscript' ? (mixed.has('baseline') ? 'mixed' : baseline === 'superscript') : key === 'subscript' ? (mixed.has('baseline') ? 'mixed' : baseline === 'subscript') : flag(key)
-              return { id: key, icon, label: t(label), pressed, onPress: () => set({ [key]: pressed !== true }) }
+              const script = key === 'superscript' || key === 'subscript'
+              const pressed = script ? (mixed.has('verticalPosition') ? 'mixed' : position === key) : flag(key)
+              return { id: key, icon, label: t(label), pressed, onPress: () => set(script ? { verticalPosition: pressed === true ? 'baseline' : key } : { [key]: pressed !== true }) }
             })}
           />
         </Item>

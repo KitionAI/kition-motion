@@ -15,7 +15,7 @@ use std::sync::Arc;
 use kition_kit::KitDocument;
 use kition_motion_engine::color::Label;
 use kition_motion_engine::effects;
-use kition_motion_engine::keyframe::{BaselineOption, Composer, Ease, Interp, Justify, Kerning, Keyframe, TextDoc, Value as PropValue};
+use kition_motion_engine::keyframe::{VerticalPosition, Composer, Ease, Interp, Justify, Kerning, Keyframe, TextDoc, Value as PropValue};
 use kition_motion_engine::project::props::Expression;
 use kition_motion_engine::project::render_queue::{OutputFormat, OutputModule, RenderQueueItem, RenderSettings, RenderStatus};
 use kition_motion_engine::project::{Footage, FootageKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Project, Proxy};
@@ -103,7 +103,7 @@ fn title_doc() -> TextDoc {
         box_size: Some([300.0, 120.0]),
         box_pos: [10.0, 20.0],
         tsume: 0.0,
-        baseline: BaselineOption::Superscript,
+        vertical_position: VerticalPosition::Superscript,
         kerning: Kerning::Manual(-20.0),
         ligatures: true,
         tate_chu_yoko: false,
@@ -230,7 +230,7 @@ fn everything_file() -> Vec<u8> {
                 doc.apply_style(0..4, |style| {
                     style.faux_italic = true;
                     style.kerning = Kerning::Optical;
-                    style.baseline = BaselineOption::Subscript;
+                    style.vertical_position = VerticalPosition::Subscript;
                 });
                 doc.apply_para(9..17, |para| {
                     para.justify = Justify::Right;
@@ -561,7 +561,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "boxSize": [300, 120],
                 "boxPos": [10, 20],
                 "tsume": 0,
-                "baseline": "superscript",
+                "verticalPosition": "superscript",
                 "kerning": { "kind": "manual", "amount": -20 },
                 "ligatures": true,
                 "tateChuYoko": false,
@@ -572,7 +572,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "indentFirst": 8,
                 "spaceBefore": 0,
                 "spaceAfter": 6,
-                "direction": "ltr",
+                "direction": "leftToRight",
                 "composer": "singleLine",
                 "hangingPunctuation": false,
                 "vertical": false
