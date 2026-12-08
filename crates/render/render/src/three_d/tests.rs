@@ -262,7 +262,7 @@ fn spot_cone_limits_light() {
     let mut s = solid3(&mut p, &comp, [1.0, 1.0, 1.0], 200, 100, [100.0, 50.0, 0.0]);
     no_specular(&mut s);
     let mut l = light(&mut p, &comp, LightKind::Spot, [100.0, 50.0, -200.0]);
-    set(&mut l, "transform/poi", Value::Vec3([100.0, 50.0, 0.0]));
+    set(&mut l, "transform/pointOfInterest", Value::Vec3([100.0, 50.0, 0.0]));
     set(&mut l, "lightOptions/coneAngle", Value::Scalar(20.0));
     set(&mut l, "lightOptions/coneFeather", Value::Scalar(0.0));
     push(&mut p, cid, l);
@@ -303,7 +303,7 @@ fn caster_shadows_receiver() {
     set(&mut caster, "materialOptions/castsShadows", Value::Enum(1));
     // Parallel light straight along +z: the shadow lands right behind the caster.
     let mut l = light(&mut p, &comp, LightKind::Parallel, [100.0, 50.0, -500.0]);
-    set(&mut l, "transform/poi", Value::Vec3([100.0, 50.0, 0.0]));
+    set(&mut l, "transform/pointOfInterest", Value::Vec3([100.0, 50.0, 0.0]));
     set(&mut l, "lightOptions/castsShadows", Value::Bool(true));
     push(&mut p, cid, l);
     push(&mut p, cid, caster);
@@ -331,7 +331,7 @@ fn shadow_darkness_and_accepts_off() {
     let mut caster = solid3(&mut p, &comp, [1.0, 1.0, 1.0], 400, 200, [100.0, 50.0, 0.0]);
     set(&mut caster, "materialOptions/castsShadows", Value::Enum(2)); // Only: invisible caster
     let mut l = light(&mut p, &comp, LightKind::Parallel, [100.0, 50.0, -500.0]);
-    set(&mut l, "transform/poi", Value::Vec3([100.0, 50.0, 0.0]));
+    set(&mut l, "transform/pointOfInterest", Value::Vec3([100.0, 50.0, 0.0]));
     set(&mut l, "lightOptions/castsShadows", Value::Bool(true));
     set(&mut l, "lightOptions/shadowDarkness", Value::Scalar(0.5));
     push(&mut p, cid, l);
@@ -369,7 +369,7 @@ fn two_node_camera_looks_at_poi() {
     let (mut p, cid, comp) = setup();
     let mut cam = camera(&mut p, &comp);
     // Look at a layer far to the right: it lands in the middle of the frame.
-    set(&mut cam, "transform/poi", Value::Vec3([600.0, 50.0, 0.0]));
+    set(&mut cam, "transform/pointOfInterest", Value::Vec3([600.0, 50.0, 0.0]));
     set(&mut cam, "transform/position", Value::Vec3([600.0, 50.0, -zoom()]));
     let s = solid3(&mut p, &comp, [0.0, 0.0, 1.0], 20, 20, [600.0, 50.0, 0.0]);
     push(&mut p, cid, cam);

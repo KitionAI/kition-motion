@@ -116,7 +116,7 @@ type Inspected = {
         collapse?: boolean
         quality?: string
         effects?: boolean
-        frameBlend?: string
+        frameBlending?: string
         motionBlur?: boolean
         adjustment?: boolean
         threeD?: boolean
@@ -200,7 +200,7 @@ export function describe(info: KitEngineInfo): MotionInfo {
         collapse: layer.switches?.collapse === true,
         quality: (layer.switches?.quality ?? 'best') === 'best',
         effects: layer.switches?.effects !== false,
-        frameBlend: (layer.switches?.frameBlend ?? 'off') !== 'off',
+        frameBlend: (layer.switches?.frameBlending ?? 'off') !== 'off',
         motionBlur: layer.switches?.motionBlur === true,
         adjustment: layer.switches?.adjustment === true,
         threeD: layer.switches?.threeD === true,

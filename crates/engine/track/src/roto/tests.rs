@@ -77,9 +77,9 @@ fn line(kind: StrokeKind, frame: i64, a: [f64; 2], b: [f64; 2], radius: f64) -> 
 pub(crate) fn base_strokes(f: i64) -> Vec<Stroke> {
     let c = center(f);
     vec![
-        line(StrokeKind::Fg, f, [c[0] - 18.0, c[1] - 6.0], [c[0] + 18.0, c[1] + 6.0], 5.0),
-        line(StrokeKind::Bg, f, [c[0] - 50.0, c[1] - 45.0], [c[0] + 50.0, c[1] - 45.0], 5.0),
-        line(StrokeKind::Bg, f, [c[0] + 50.0, c[1] + 45.0], [c[0] - 45.0, c[1] + 45.0], 5.0),
+        line(StrokeKind::Foreground, f, [c[0] - 18.0, c[1] - 6.0], [c[0] + 18.0, c[1] + 6.0], 5.0),
+        line(StrokeKind::Background, f, [c[0] - 50.0, c[1] - 45.0], [c[0] + 50.0, c[1] - 45.0], 5.0),
+        line(StrokeKind::Background, f, [c[0] + 50.0, c[1] + 45.0], [c[0] - 45.0, c[1] + 45.0], 5.0),
     ]
 }
 
@@ -158,8 +158,8 @@ fn a_correction_stroke_fixes_a_bad_frame() {
     // Paint the disk in and the old place out.
     let c0 = center(0);
     let fix = [
-        line(StrokeKind::Fg, 1, [jump[0] - 15.0, jump[1]], [jump[0] + 15.0, jump[1]], 5.0),
-        line(StrokeKind::Bg, 1, [c0[0] - 10.0, c0[1] - 10.0], [c0[0] + 10.0, c0[1] + 10.0], 6.0),
+        line(StrokeKind::Foreground, 1, [jump[0] - 15.0, jump[1]], [jump[0] + 15.0, jump[1]], 5.0),
+        line(StrokeKind::Background, 1, [c0[0] - 10.0, c0[1] - 10.0], [c0[0] + 10.0, c0[1] + 10.0], 6.0),
     ];
     let fr: Vec<&Stroke> = fix.iter().collect();
     let good = propagate(&img0, &seg0, &img1, &fr, &opts, 0.0);
@@ -208,8 +208,8 @@ fn edge_refine_recovers_a_soft_edge_and_decontaminates() {
     let (fgc, bgc) = ([0.9f32, 0.25, 0.1], [0.1f32, 0.3, 0.9]);
     let (img, gt) = soft_frame(c, 10.0, fgc, bgc);
     let mut st = vec![
-        line(StrokeKind::Fg, 0, [c[0] - 15.0, c[1]], [c[0] + 15.0, c[1]], 5.0),
-        line(StrokeKind::Bg, 0, [c[0] - 60.0, c[1] - 55.0], [c[0] + 60.0, c[1] - 55.0], 5.0),
+        line(StrokeKind::Foreground, 0, [c[0] - 15.0, c[1]], [c[0] + 15.0, c[1]], 5.0),
+        line(StrokeKind::Background, 0, [c[0] - 60.0, c[1] - 55.0], [c[0] + 60.0, c[1] - 55.0], 5.0),
     ];
     st.push(ring(0, c, R, 9.0));
     let refs: Vec<&Stroke> = st.iter().collect();
@@ -286,7 +286,7 @@ fn chain_keys_restart_at_correction_frames() {
     assert_eq!(d.base, Some(5));
     assert_eq!(d.span, [0, 25]);
     let k1 = d.chain_keys(1);
-    d.add(line(StrokeKind::Fg, 12, [0.0, 0.0], [1.0, 1.0], 3.0), 20, [0, 30]);
+    d.add(line(StrokeKind::Foreground, 12, [0.0, 0.0], [1.0, 1.0], 3.0), 20, [0, 30]);
     let k2 = d.chain_keys(1);
     for f in 0..=11 {
         assert_eq!(k1[&f], k2[&f], "frame {f}");
@@ -381,7 +381,7 @@ fn a_model_prior_shapes_the_cut_and_bad_models_are_ignored() {
             gt[y * w + x] = inside as u8;
         }
     }
-    let st = [line(StrokeKind::Fg, 0, [50.0, 50.0], [110.0, 50.0], 4.0)];
+    let st = [line(StrokeKind::Foreground, 0, [50.0, 50.0], [110.0, 50.0], 4.0)];
     let refs: Vec<&Stroke> = st.iter().collect();
     let opts = SegOpts::default();
     let classical = segment(&img, &refs, None, &opts, 0.0);

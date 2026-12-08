@@ -161,7 +161,7 @@ pub fn text_style(s: &CharStyle) -> TextStyle {
         h_scale: s.h_scale as f32,
         v_scale: s.v_scale as f32,
         tsume: s.tsume as f32,
-        script: match s.baseline {
+        script: match s.vertical_position {
             VerticalPosition::Baseline => Script::Normal,
             VerticalPosition::Superscript => Script::Super,
             VerticalPosition::Subscript => Script::Sub,
@@ -191,7 +191,7 @@ pub fn paragraph_style(p: &ParaStyle, width: Option<f32>) -> ParagraphStyle {
         width,
         // The chosen direction is the paragraph's base direction (a left-to-right paragraph
         // starting with Arabic or Hebrew still runs left to right, as is usual).
-        rtl: Some(p.direction == Direction::Rtl),
+        rtl: Some(p.direction == Direction::RightToLeft),
         indent_start: p.indent_left as f32,
         indent_end: p.indent_right as f32,
         indent_first: p.indent_first as f32,
@@ -559,7 +559,7 @@ mod tests {
         let text = "\u{0645}\u{0631}\u{062D}\u{0628}\u{0627} abc";
         let ltr = layout_doc(&TextDoc { text: text.into(), size: 30.0, ..Default::default() });
         let mut r = TextDoc { text: text.into(), size: 30.0, ..Default::default() };
-        r.direction = kition_motion_keyframe::text_doc::Direction::Rtl;
+        r.direction = kition_motion_keyframe::text_doc::Direction::RightToLeft;
         let rtl = layout_doc(&r);
         let x_of = |l: &TextLayout, c: char| l.glyphs.iter().find(|g| g.ch == c).map(|g| g.origin.x).unwrap();
         let first_ar = '\u{0645}';

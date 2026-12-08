@@ -219,7 +219,7 @@ fn layer(s: &Session, a: &J) -> R {
         "quality": format!("{:?}", l.switches.quality),
         "samplingQuality": format!("{:?}", l.switches.sampling),
         "effectsActive": l.switches.effects,
-        "frameBlending": format!("{:?}", l.switches.frame_blend),
+        "frameBlending": format!("{:?}", l.switches.frame_blending),
         "motionBlur": l.switches.motion_blur,
         "adjustmentLayer": l.switches.adjustment,
         "threeDLayer": l.switches.three_d,
@@ -390,7 +390,7 @@ fn loose(s: &str) -> String {
 fn alias(k: &str) -> Option<&'static str> {
     Some(match k {
         "anchorpoint" => "origin",
-        "pointofinterest" => "poi",
+        "pointofinterest" => "pointOfInterest",
         "xrotation" => "rotationX",
         "yrotation" => "rotationY",
         "zrotation" => "rotation",

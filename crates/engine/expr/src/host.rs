@@ -249,7 +249,7 @@ fn alias(key: &str) -> &str {
         "xRotation" => "rotationX",
         "yRotation" => "rotationY",
         "zRotation" => "rotation",
-        "pointOfInterest" => "poi",
+        "pointOfInterest" => "pointOfInterest",
         "maskPath" => "path",
         "maskOpacity" => "opacity",
         "maskFeather" => "feather",

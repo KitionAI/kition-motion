@@ -233,7 +233,7 @@ fn motion_sketch_records_position_keys() {
     // Smoothing collapses the straight line to (almost) its end points; 200 % capture speed
     // plays back over twice the time.
     s.execute("edit.undo", json!({})).unwrap();
-    s.execute("motion.sketch", json!({"layer": l, "points": pts, "start": 0, "smoothing": 2, "captureSpeed": 200})).unwrap();
+    s.execute("motion.sketch", json!({"layer": l, "points": pts, "start": 0, "smoothing": 2, "captureSpeed": 2})).unwrap();
     let p = prop(&s, l, "transform/position");
     assert!(p.keys.len() <= 4, "{}", p.keys.len());
     assert!((p.keys.last().unwrap().time.seconds() - 2.0).abs() < 1e-9);

@@ -280,7 +280,7 @@ fn camera_move(s: &mut Session, p: &Value) -> Result<Value> {
         let pos: Vec<(Tick, KV)> = plan.iter().zip(&times).map(|((_, v, _), t)| (*t, eye(v).0)).collect();
         let poi: Vec<(Tick, KV)> = plan.iter().zip(&times).map(|((_, v, _), t)| (*t, eye(v).1)).collect();
         let still = |list: &[(Tick, KV)]| list.windows(2).all(|w| w[0].1 == w[1].1);
-        for (path, list) in [("transform/position", pos), ("transform/poi", poi)] {
+        for (path, list) in [("transform/position", pos), ("transform/pointOfInterest", poi)] {
             let pr = prop(&mut cam, path)?;
             if still(&list) {
                 pr.value = list.first().map(|k| k.1.clone()).unwrap_or(pr.value.clone());

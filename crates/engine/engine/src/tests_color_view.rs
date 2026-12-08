@@ -21,7 +21,7 @@ fn session() -> Session {
 fn default_3d_view_ignores_camera_layers() {
     let mut s = session();
     let cid = s.active_comp_id().unwrap();
-    s.execute("layer.newCamera", json!({"position": [32, 24, -300], "poi": [32, 24, 0]})).unwrap();
+    s.execute("layer.newCamera", json!({"position": [32, 24, -300], "pointOfInterest": [32, 24, 0]})).unwrap();
     assert_eq!(s.execute("view.threeD.default", json!({})).unwrap()["view"], "default");
     let vs = s.state.views3d.get(&cid).unwrap().clone();
     assert_eq!(vs.current, View3D::Default);

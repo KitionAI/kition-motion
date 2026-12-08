@@ -872,7 +872,7 @@ pub fn layer(project: &mut Project, comp: &Comp, name: &str, source: LayerSource
         let zoom = kition_motion_geom::default_camera_zoom(cw);
         tr = ids
             .group("transform", "Transform")
-            .with(ids.prop("poi", "Point of Interest", Value::Vec3([cw / 2.0, ch / 2.0, 0.0])).with_ui(ParamUi::Point3).spatial())
+            .with(ids.prop("pointOfInterest", "Point of Interest", Value::Vec3([cw / 2.0, ch / 2.0, 0.0])).with_ui(ParamUi::Point3).spatial())
             .with(ids.prop("position", "Position", Value::Vec3([cw / 2.0, ch / 2.0, -zoom])).with_ui(ParamUi::Point3).spatial())
             .with(ids.prop("orientation", "Orientation", Value::Vec3([0.0; 3])).with_ui(ParamUi::Angle))
             .with(ids.prop("rotationX", "X Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
@@ -883,7 +883,7 @@ pub fn layer(project: &mut Project, comp: &Comp, name: &str, source: LayerSource
     } else if let LayerSource::Light { kind } = source {
         let mut g = ids.group("transform", "Transform");
         if matches!(kind, LightKind::Spot | LightKind::Parallel) {
-            g.children.push(ids.prop("poi", "Point of Interest", Value::Vec3([cw / 2.0, ch / 2.0, 0.0])).with_ui(ParamUi::Point3).spatial().into());
+            g.children.push(ids.prop("pointOfInterest", "Point of Interest", Value::Vec3([cw / 2.0, ch / 2.0, 0.0])).with_ui(ParamUi::Point3).spatial().into());
         }
         if kind != LightKind::Ambient {
             g.children.push(

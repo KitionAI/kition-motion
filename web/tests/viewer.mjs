@@ -34,7 +34,7 @@ async function viewer() {
   await h.setUp([
     { command: 'prop.setExpression', params: { layer: SHAPE, path: 'transform/opacity', expression: '50' } },
     { command: 'layer.setParent', params: { layers: [SHAPE], parent: TEXT } },
-    { command: 'layer.setSwitch', params: { layers: [SOLID], switch: 'lock', value: true } },
+    { command: 'layer.setSwitch', params: { layers: [SOLID], switch: 'locked', value: true } },
   ])
   await page.evaluate(() => window.devHost.connection().save())
   await h.until(async () => (await page.evaluate(() => window.devHost.files.get('Sample.kmotion')?.version)) > 1)

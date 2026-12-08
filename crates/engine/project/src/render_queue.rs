@@ -888,7 +888,7 @@ impl CodecProfile {
     }
 }
 
-/// HEVC / AV1 rate control: a target bitrate ([`OutputModule::bitrate_kbps`]) or constant
+/// HEVC / AV1 rate control: a target bitrate ([`OutputModule::bitrate`]) or constant
 /// quality ([`VideoCodecOptions::quality`], CRF-like).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1025,8 +1025,8 @@ pub struct OutputModule {
     /// JPEG / WebM quality 1–100.
     pub quality: u8,
     /// H.264 target bitrate (and WebM's when `webm_bitrate`; HEVC / AV1 with [`RateControlMode::Bitrate`]).
-    pub bitrate_kbps: u32,
-    /// WebM: rate control by `bitrate_kbps` instead of `quality`.
+    pub bitrate: u32,
+    /// WebM: rate control by `bitrate` instead of `quality`.
     pub webm_bitrate: bool,
     /// Movies: frames between key frames (0 = automatic, two seconds).
     pub keyframe_interval: u32,
@@ -1045,7 +1045,7 @@ pub struct OutputModule {
     /// WebM video codec.
     pub webm_codec: WebmVideoCodec,
     /// WebM Opus audio bitrate (stereo total), kbit/s.
-    pub opus_bitrate_kbps: u32,
+    pub audio_bitrate: u32,
     pub opus_application: OpusApplication,
     /// Include Project Link: kept for parity; Kition Motion's writers have no place to store a
     /// link back to the project, so it changes nothing in the file.
@@ -1061,7 +1061,7 @@ impl Default for OutputModule {
             alpha_mode: AlphaMode::Straight,
             output: DEFAULT_TEMPLATE.into(),
             quality: 90,
-            bitrate_kbps: 10_000,
+            bitrate: 10_000,
             webm_bitrate: false,
             keyframe_interval: 0,
             prores_profile: ProResProfile::Hq,
@@ -1074,7 +1074,7 @@ impl Default for OutputModule {
             gif_loop: true,
             codec: VideoCodecOptions::default(),
             webm_codec: WebmVideoCodec::Vp9,
-            opus_bitrate_kbps: 192,
+            audio_bitrate: 192,
             opus_application: OpusApplication::Audio,
             include_project_link: true,
         }
@@ -1119,9 +1119,9 @@ impl OutputModule {
             v.insert(3, ("Color", format!("{:?}", self.alpha_mode)));
         }
         match self.format {
-            OutputFormat::H264 => v.push(("Bitrate", format!("{} kbps", self.bitrate_kbps))),
+            OutputFormat::H264 => v.push(("Bitrate", format!("{} kbps", self.bitrate))),
             OutputFormat::ProRes => v.push(("Codec", self.prores_profile.label().into())),
-            OutputFormat::WebM if self.webm_bitrate => v.push(("Bitrate", format!("{} kbps", self.bitrate_kbps))),
+            OutputFormat::WebM if self.webm_bitrate => v.push(("Bitrate", format!("{} kbps", self.bitrate))),
             OutputFormat::WebM | OutputFormat::JpegSequence => v.push(("Quality", self.quality.to_string())),
             _ => {}
         }
@@ -1193,7 +1193,7 @@ impl OutputModule {
     fn codec_summary(&self) -> String {
         let c = &self.codec;
         let rate = match c.rate_control {
-            RateControlMode::Bitrate => format!("{} kbps", self.bitrate_kbps),
+            RateControlMode::Bitrate => format!("{} kbps", self.bitrate),
             RateControlMode::Quality => format!("Quality {}", c.quality),
         };
         let gop = if self.keyframe_interval == 0 { "auto".to_string() } else { self.keyframe_interval.to_string() };
@@ -1206,14 +1206,14 @@ impl OutputModule {
         }
         let ch = self.channels.label();
         match self.format {
-            OutputFormat::H264 => format!("H.264 · {} kbps", self.bitrate_kbps),
+            OutputFormat::H264 => format!("H.264 · {} kbps", self.bitrate),
             OutputFormat::ProRes => format!(
                 "{} · {ch}",
                 if self.channels == Channels::Rgba && !self.prores_profile.is_4444() { "Apple ProRes 4444" } else { self.prores_profile.label() }
             ),
             OutputFormat::Hevc | OutputFormat::Av1 => format!("{} · {}", self.format.label(), self.codec_summary()),
             OutputFormat::WebM if self.webm_codec == WebmVideoCodec::Av1 => {
-                format!("WebM (AV1 + Opus {} kbps) · {}", self.opus_bitrate_kbps, self.codec_summary())
+                format!("WebM (AV1 + Opus {} kbps) · {}", self.audio_bitrate, self.codec_summary())
             }
             f => format!("{} · {ch}", f.label()),
         }
@@ -1735,7 +1735,7 @@ mod tests {
         h.keyframe_interval = 0;
         assert_eq!(h.summary(), "HEVC (H.265) · Main · 10000 kbps · Level Auto · Key every auto");
         // Older projects (no codec fields) load with the defaults.
-        let old: OutputModule = serde_json::from_str(r#"{"format":"h264","bitrateKbps":5000}"#).unwrap();
-        assert_eq!((old.codec, old.webm_codec, old.opus_bitrate_kbps), (VideoCodecOptions::default(), WebmVideoCodec::Vp9, 192));
+        let old: OutputModule = serde_json::from_str(r#"{"format":"h264","bitrate":5000}"#).unwrap();
+        assert_eq!((old.codec, old.webm_codec, old.audio_bitrate), (VideoCodecOptions::default(), WebmVideoCodec::Vp9, 192));
     }
 }

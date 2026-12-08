@@ -9606,7 +9606,7 @@
    "target": [
     "attrs.source",
     "attrs.autoOrient",
-    "transform/poi"
+    "transform/pointOfInterest"
    ]
   }
  },
@@ -15348,7 +15348,7 @@
   "path": "append to existing instance or create Rotoscope Brush",
   "params": {
    "layer": "{A}",
-   "kind": "fg",
+   "kind": "foreground",
    "points": [
     [
      20,
@@ -15392,7 +15392,7 @@
     "roto.stroke",
     {
      "layer": "{A}",
-     "kind": "fg",
+     "kind": "foreground",
      "points": [
       [
        20,
@@ -15437,7 +15437,7 @@
     "roto.stroke",
     {
      "layer": "{A}",
-     "kind": "fg",
+     "kind": "foreground",
      "points": [
       [
        20,
@@ -15478,7 +15478,7 @@
     "roto.stroke",
     {
      "layer": "{A}",
-     "kind": "fg",
+     "kind": "foreground",
      "points": [
       [
        20,
@@ -15521,7 +15521,7 @@
     "roto.stroke",
     {
      "layer": "{A}",
-     "kind": "fg",
+     "kind": "foreground",
      "points": [
       [
        20,
@@ -15562,7 +15562,7 @@
     "roto.stroke",
     {
      "layer": "{A}",
-     "kind": "fg",
+     "kind": "foreground",
      "points": [
       [
        20,
@@ -15603,14 +15603,14 @@
   "path": "filter all/by frame/by kind and move base when needed",
   "params": {
    "layer": "{A}",
-   "kind": "fg"
+   "kind": "foreground"
   },
   "setup": [
    [
     "roto.stroke",
     {
      "layer": "{A}",
-     "kind": "fg",
+     "kind": "foreground",
      "points": [
       [
        20,
@@ -15648,7 +15648,7 @@
     "roto.stroke",
     {
      "layer": "{A}",
-     "kind": "fg",
+     "kind": "foreground",
      "points": [
       [
        20,
@@ -15712,7 +15712,7 @@
     "roto.stroke",
     {
      "layer": "{A}",
-     "kind": "fg",
+     "kind": "foreground",
      "points": [
       [
        20,

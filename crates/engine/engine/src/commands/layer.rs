@@ -386,7 +386,9 @@ fn set_switch(s: &mut Session, p: &Value) -> Result<Value> {
         let mut last = false;
         // Toggle relative to the first layer so a multi-selection ends up consistent.
         let first = comp.layers.iter().find(|l| ids.contains(&l.id)).map(|l| switch_value(l, &name)).unwrap_or(Some(false));
-        let Some(first) = first else { return Err(bad("layer.setSwitch", format!("unknown switch `{name}`"))) };
+        let Some(first) = first else {
+            return Err(bad("layer.setSwitch", format!("`switch` is one of {}; got `{name}`", SWITCHES.join(", "))));
+        };
         let target = v.unwrap_or(!first);
         for l in comp.layers.iter_mut().filter(|l| ids.contains(&l.id)) {
             set_switch_value(l, &name, target);
@@ -397,21 +399,39 @@ fn set_switch(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!(r))
 }
 
+/// The words `layer.setSwitch` takes.
+const SWITCHES: [&str; 14] = [
+    "video",
+    "audio",
+    "solo",
+    "locked",
+    "shy",
+    "collapse",
+    "quality",
+    "effects",
+    "frameBlending",
+    "motionBlur",
+    "adjustment",
+    "threeD",
+    "guide",
+    "preserveTransparency",
+];
+
 fn switch_value(l: &Layer, name: &str) -> Option<bool> {
     let sw = &l.switches;
     Some(match name {
-        "video" | "eye" => sw.video,
+        "video" => sw.video,
         "audio" => sw.audio,
         "solo" => sw.solo,
-        "lock" | "locked" => sw.locked,
+        "locked" => sw.locked,
         "shy" => sw.shy,
         "collapse" => sw.collapse,
         "quality" => sw.quality == Quality::Best,
-        "fx" | "effects" => sw.effects,
-        "frameBlend" => sw.frame_blend != FrameBlend::Off,
+        "effects" => sw.effects,
+        "frameBlending" => sw.frame_blending != FrameBlend::Off,
         "motionBlur" => sw.motion_blur,
         "adjustment" => sw.adjustment,
-        "threeD" | "3d" | "3D" => sw.three_d,
+        "threeD" => sw.three_d,
         "guide" => sw.guide,
         "preserveTransparency" => l.preserve_transparency,
         _ => return None,
@@ -421,18 +441,18 @@ fn switch_value(l: &Layer, name: &str) -> Option<bool> {
 fn set_switch_value(l: &mut Layer, name: &str, v: bool) {
     let sw = &mut l.switches;
     match name {
-        "video" | "eye" => sw.video = v,
+        "video" => sw.video = v,
         "audio" => sw.audio = v,
         "solo" => sw.solo = v,
-        "lock" | "locked" => sw.locked = v,
+        "locked" => sw.locked = v,
         "shy" => sw.shy = v,
         "collapse" => sw.collapse = v,
         "quality" => sw.quality = if v { Quality::Best } else { Quality::Draft },
-        "fx" | "effects" => sw.effects = v,
-        "frameBlend" => sw.frame_blend = if v { FrameBlend::FrameMix } else { FrameBlend::Off },
+        "effects" => sw.effects = v,
+        "frameBlending" => sw.frame_blending = if v { FrameBlend::FrameMix } else { FrameBlend::Off },
         "motionBlur" => sw.motion_blur = v,
         "adjustment" => sw.adjustment = v,
-        "threeD" | "3d" | "3D" => {
+        "threeD" => {
             if sw.three_d && !v {
                 drop_3d_values(l);
             }
@@ -1572,7 +1592,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Layer Switch",
             [],
             None,
-            "{layers?, switch: video|audio|solo|lock|shy|collapse|quality|fx|frameBlend|motionBlur|adjustment|threeD|guide|preserveTransparency, value?, merge?}",
+            "{layers?, switch: video|audio|solo|locked|shy|collapse|quality|effects|frameBlending|motionBlur|adjustment|threeD|guide|preserveTransparency, value?, merge?}",
             has_layers,
             set_switch
         ),

@@ -352,7 +352,7 @@
    ]
   },
   "sceneDepth": {
-   "description": "% of comp width, default 3",
+   "description": "ratio of the comp width, default 0.03",
    "type": "number"
   },
   "view3d": {
@@ -2018,7 +2018,7 @@
    "type": "number"
   },
   "cornerRoundness": {
-   "description": "%, 50",
+   "description": "ratio 0-1, 0.5",
    "type": "number"
   },
   "invert": {
@@ -2029,7 +2029,7 @@
    "type": "number"
   },
   "threshold": {
-   "description": "%, 50",
+   "description": "ratio 0-1, 0.5",
    "type": "number"
   },
   "tolerance": {
@@ -2067,7 +2067,7 @@
    ],
    "type": "string"
   },
-  "poi": {
+  "pointOfInterest": {
    "description": "[x, y, z]",
    "items": {
     "type": "number"
@@ -2322,7 +2322,7 @@
    "description": "a ratio, 0 to 1 (1 = 100 %)",
    "type": "number"
   },
-  "poi": {
+  "pointOfInterest": {
    "description": "[x, y, z]",
    "items": {
     "type": "number"
@@ -3848,11 +3848,11 @@
    "type": "integer"
   },
   "jitter": {
-   "description": "1-100",
+   "description": "ratio 0.01-1",
    "type": "number"
   },
   "pressure": {
-   "description": "1-100",
+   "description": "ratio 0.01-1",
    "type": "number"
   },
   "time": {
@@ -3949,7 +3949,7 @@
    "type": "integer"
   },
   "tension": {
-   "description": "%",
+   "description": "ratio 0-1",
    "type": "number"
   }
  },
@@ -3977,7 +3977,7 @@
    "type": "number"
   },
   "tension": {
-   "description": "%",
+   "description": "ratio 0-1",
    "type": "number"
   }
  },
@@ -4269,7 +4269,7 @@
  },
  "motion.sketch": {
   "captureSpeed": {
-   "description": "%, 100",
+   "description": "ratio, 1 = recorded speed",
    "type": "number"
   },
   "points": {
@@ -4342,10 +4342,40 @@
    "type": "number"
   },
   "cloneTime": {
-   "type": "number"
+   "oneOf": [
+    {
+     "type": "integer",
+     "description": "ticks, 254016000000 a second"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "seconds": {
+       "type": "number",
+       "required": true
+      }
+     }
+    }
+   ]
   },
   "cloneTimeShift": {
-   "type": "number"
+   "oneOf": [
+    {
+     "type": "integer",
+     "description": "ticks, 254016000000 a second"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "seconds": {
+       "type": "number",
+       "required": true
+      }
+     }
+    }
+   ]
   },
   "customFrames": {
    "type": "integer"
@@ -4468,8 +4498,22 @@
    ]
   },
   "cloneTimeShift": {
-   "description": "(s)",
-   "type": "number"
+   "oneOf": [
+    {
+     "type": "integer",
+     "description": "ticks, 254016000000 a second"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "seconds": {
+       "type": "number",
+       "required": true
+      }
+     }
+    }
+   ]
   },
   "customFrames": {
    "type": "integer"
@@ -4537,7 +4581,7 @@
    "type": "integer"
   },
   "scale": {
-   "description": "% | [x%, y%]",
+   "description": "ratio | [x, y] (1 = 100 %)",
    "type": "number"
   }
  },
@@ -4857,7 +4901,7 @@
  },
  "puppet.follow": {
   "amount": {
-   "description": "%, 100",
+   "description": "ratio, 1",
    "type": "number"
   },
   "cascade": {
@@ -4966,7 +5010,7 @@
  },
  "puppet.setPin": {
   "amount": {
-   "description": "%",
+   "description": "ratio",
    "type": "number"
   },
   "extent": {
@@ -5809,14 +5853,14 @@
  },
  "shape.stroke.taper": {
   "endEase": {
-   "description": "(%)",
+   "description": "ratio",
    "type": "number"
   },
   "endLength": {
    "type": "number"
   },
   "endWidth": {
-   "description": "(%)",
+   "description": "ratio",
    "type": "number"
   },
   "prop": {
@@ -5824,14 +5868,14 @@
    "type": "integer"
   },
   "startEase": {
-   "description": "(%)",
+   "description": "ratio",
    "type": "number"
   },
   "startLength": {
    "type": "number"
   },
   "startWidth": {
-   "description": "(%)",
+   "description": "ratio",
    "type": "number"
   },
   "units": {
@@ -5845,7 +5889,7 @@
  },
  "shape.stroke.wave": {
   "amount": {
-   "description": "%",
+   "description": "ratio",
    "type": "number"
   },
   "cycles": {
@@ -7111,7 +7155,7 @@
   }
  },
  "media.audioReport": {
-  "silenceDb": {
+  "silenceThreshold": {
    "type": "number"
   },
   "minSilence": {
@@ -7134,7 +7178,7 @@
   }
  },
  "media.cutsOnBeat": {
-  "silenceDb": {
+  "silenceThreshold": {
    "type": "number"
   },
   "minSilence": {

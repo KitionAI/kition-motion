@@ -94,8 +94,8 @@ fn apply_camera(l: &mut Layer, comp: &Comp, p: &Value, t: Tick, cmd: &str) -> Re
     if let Some(pos) = v3_p(p, "position") {
         set_at(l, "transform/position", t, KV::Vec3(pos));
     }
-    if let Some(poi) = v3_p(p, "poi").or_else(|| v3_p(p, "pointOfInterest")) {
-        set_at(l, "transform/poi", t, KV::Vec3(poi));
+    if let Some(poi) = v3_p(p, "pointOfInterest") {
+        set_at(l, "transform/pointOfInterest", t, KV::Vec3(poi));
     }
     if let Some(two) = two_node_p(p) {
         let was = l.auto_orient == AutoOrient::TowardsPointOfInterest;
@@ -107,11 +107,11 @@ fn apply_camera(l: &mut Layer, comp: &Comp, p: &Value, t: Tick, cmd: &str) -> Re
                 let o = get_at(l, "transform/orientation", t).map(|v| v.as_vec3()).unwrap_or([0.0; 3]);
                 let fwd = Mat4::orientation(Vec3::from(o)).apply_vec(vec3(0.0, 0.0, 1.0));
                 let poi = pos + fwd * zoom;
-                set_at(l, "transform/poi", t, KV::Vec3([poi.x, poi.y, poi.z]));
+                set_at(l, "transform/pointOfInterest", t, KV::Vec3([poi.x, poi.y, poi.z]));
                 set_at(l, "transform/orientation", t, KV::Vec3([0.0; 3]));
                 l.auto_orient = AutoOrient::TowardsPointOfInterest;
             } else {
-                let poi = Vec3::from(get_at(l, "transform/poi", t).map(|v| v.as_vec3()).unwrap_or([0.0; 3]));
+                let poi = Vec3::from(get_at(l, "transform/pointOfInterest", t).map(|v| v.as_vec3()).unwrap_or([0.0; 3]));
                 set_at(l, "transform/orientation", t, KV::Vec3(orientation_for(poi - pos)));
                 l.auto_orient = AutoOrient::Off;
             }
@@ -195,8 +195,8 @@ fn apply_light(l: &mut Layer, p: &Value, t: Tick, cmd: &str) -> Result<()> {
     if let Some(pos) = v3_p(p, "position") {
         set_at(l, "transform/position", t, KV::Vec3(pos));
     }
-    if let Some(poi) = v3_p(p, "poi").or_else(|| v3_p(p, "pointOfInterest")) {
-        set_at(l, "transform/poi", t, KV::Vec3(poi));
+    if let Some(poi) = v3_p(p, "pointOfInterest") {
+        set_at(l, "transform/pointOfInterest", t, KV::Vec3(poi));
     }
     Ok(())
 }
@@ -240,7 +240,7 @@ fn light_settings(s: &mut Session, p: &Value) -> Result<Value> {
             l.props = fresh.props;
             for path in [
                 "transform/position",
-                "transform/poi",
+                "transform/pointOfInterest",
                 "transform/orientation",
                 "transform/rotationX",
                 "transform/rotationY",
@@ -342,7 +342,7 @@ fn reset_view(s: &mut Session, p: &Value) -> Result<Value> {
         let l = layer_mut(proj, cid, cam)?;
         let zoom = get_at(l, "cameraOptions/zoom", t).map(|v| v.as_f64()).unwrap_or(kition_motion_geom::default_camera_zoom(w));
         set_at(l, "transform/position", t, KV::Vec3([w / 2.0, h / 2.0, -zoom]));
-        set_at(l, "transform/poi", t, KV::Vec3([w / 2.0, h / 2.0, 0.0]));
+        set_at(l, "transform/pointOfInterest", t, KV::Vec3([w / 2.0, h / 2.0, 0.0]));
         set_at(l, "transform/orientation", t, KV::Vec3([0.0; 3]));
         Ok(())
     })?;
@@ -362,7 +362,7 @@ fn set_view_camera(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(e) = v3_p(p, "eye") {
         c.eye = e;
     }
-    if let Some(e) = v3_p(p, "poi") {
+    if let Some(e) = v3_p(p, "pointOfInterest") {
         c.poi = e;
     }
     if let Some(z) = f_p(p, "zoom") {
@@ -425,7 +425,7 @@ fn camera_tool(s: &mut Session, p: &Value, op: ToolOp, cmd: &str, label: &str) -
         apply(&mut r, false);
         let nc = ViewCam { eye: camera::arr(r.eye), poi: camera::arr(r.poi), zoom: r.zoom, ..vc };
         vs.cams.insert(cur, nc);
-        return Ok(json!({"view": cur.id(), "eye": nc.eye, "poi": nc.poi, "zoom": nc.zoom}));
+        return Ok(json!({"view": cur.id(), "eye": nc.eye, "pointOfInterest": nc.poi, "zoom": nc.zoom}));
     }
     let t = s.state.times.get(&cid).copied().unwrap_or(Tick::ZERO);
     let cam = match p.get("layer") {
@@ -443,7 +443,7 @@ fn camera_tool(s: &mut Session, p: &Value, op: ToolOp, cmd: &str, label: &str) -
         let rx = get_at(l, "transform/rotationX", t).map(|v| v.as_f64()).unwrap_or(0.0);
         let ry = get_at(l, "transform/rotationY", t).map(|v| v.as_f64()).unwrap_or(0.0);
         let poi = if two {
-            Vec3::from(get_at(l, "transform/poi", t).map(|v| v.as_vec3()).unwrap_or([w / 2.0, h / 2.0, 0.0]))
+            Vec3::from(get_at(l, "transform/pointOfInterest", t).map(|v| v.as_vec3()).unwrap_or([w / 2.0, h / 2.0, 0.0]))
         } else {
             let fwd = (Mat4::orientation(Vec3::from(o)) * Mat4::rotate_y(ry) * Mat4::rotate_x(rx)).apply_vec(vec3(0.0, 0.0, 1.0));
             pos + fwd * zoom
@@ -452,13 +452,13 @@ fn camera_tool(s: &mut Session, p: &Value, op: ToolOp, cmd: &str, label: &str) -
         apply(&mut rig, true);
         set_at(l, "transform/position", t, KV::Vec3(camera::arr(rig.eye)));
         if two {
-            set_at(l, "transform/poi", t, KV::Vec3(camera::arr(rig.poi)));
+            set_at(l, "transform/pointOfInterest", t, KV::Vec3(camera::arr(rig.poi)));
         } else {
             set_at(l, "transform/orientation", t, KV::Vec3(orientation_for(rig.poi - rig.eye)));
             set_at(l, "transform/rotationX", t, KV::Scalar(0.0));
             set_at(l, "transform/rotationY", t, KV::Scalar(0.0));
         }
-        Ok(json!({"layer": cam.0, "position": camera::arr(rig.eye), "poi": camera::arr(rig.poi)}))
+        Ok(json!({"layer": cam.0, "position": camera::arr(rig.eye), "pointOfInterest": camera::arr(rig.poi)}))
     })?;
     Ok(r)
 }
@@ -502,7 +502,7 @@ fn auto_orient(s: &mut Session, p: &Value) -> Result<Value> {
             let ok = match mode {
                 AutoOrient::Off | AutoOrient::AlongPath => true,
                 AutoOrient::TowardsCamera => !rig,
-                AutoOrient::TowardsPointOfInterest => rig && l.transform().is_some_and(|t| t.get("poi").is_some()),
+                AutoOrient::TowardsPointOfInterest => rig && l.transform().is_some_and(|t| t.get("pointOfInterest").is_some()),
             };
             if !ok {
                 return Err(bad("layer.autoOrient", format!("`{raw}` is not available for layer `{}`", l.name)));
@@ -579,7 +579,7 @@ fn look_at(s: &mut Session, p: &Value, all: bool) -> Result<Value> {
         }
         vc.poi = camera::arr(c);
         vs.cams.insert(cur, vc);
-        return Ok(json!({"view": cur.id(), "eye": vc.eye, "poi": vc.poi, "zoom": vc.zoom}));
+        return Ok(json!({"view": cur.id(), "eye": vc.eye, "pointOfInterest": vc.poi, "zoom": vc.zoom}));
     }
     let cam =
         comp.active_camera(t).map(|l| l.id).ok_or_else(|| bad(cmd, "the comp has no camera layer: switch to a 3D view (View ▸ Switch 3D View)"))?;
@@ -589,7 +589,7 @@ fn look_at(s: &mut Session, p: &Value, all: bool) -> Result<Value> {
         let zoom = get_at(l, "cameraOptions/zoom", t).map(|v| v.as_f64()).unwrap_or(1000.0);
         let two = camera::is_two_node(l);
         let fwd = if two {
-            let poi = Vec3::from(get_at(l, "transform/poi", t).map(|v| v.as_vec3()).unwrap_or([w / 2.0, h / 2.0, 0.0]));
+            let poi = Vec3::from(get_at(l, "transform/pointOfInterest", t).map(|v| v.as_vec3()).unwrap_or([w / 2.0, h / 2.0, 0.0]));
             (poi - pos).normalize()
         } else {
             let o = get_at(l, "transform/orientation", t).map(|v| v.as_vec3()).unwrap_or([0.0; 3]);
@@ -598,9 +598,9 @@ fn look_at(s: &mut Session, p: &Value, all: bool) -> Result<Value> {
         let eye = c - fwd * (zoom * r * 2.2 / fit);
         set_at(l, "transform/position", t, KV::Vec3(camera::arr(eye)));
         if two {
-            set_at(l, "transform/poi", t, KV::Vec3(camera::arr(c)));
+            set_at(l, "transform/pointOfInterest", t, KV::Vec3(camera::arr(c)));
         }
-        Ok(json!({"layer": cam.0, "position": camera::arr(eye), "poi": camera::arr(c)}))
+        Ok(json!({"layer": cam.0, "position": camera::arr(eye), "pointOfInterest": camera::arr(c)}))
     })
 }
 
@@ -620,7 +620,7 @@ fn camera_from_view(s: &mut Session, p: &Value) -> Result<Value> {
     let eye = if vc.ortho { poi - fwd * zoom } else { Vec3::from(vc.eye) };
     let t = s.state.times.get(&cid).copied().unwrap_or(Tick::ZERO);
     let name = comp.unique_layer_name("Camera 1");
-    let params = json!({"position": camera::arr(eye), "poi": camera::arr(poi), "zoom": zoom});
+    let params = json!({"position": camera::arr(eye), "pointOfInterest": camera::arr(poi), "zoom": zoom});
     let id = s.edit("Create Camera from 3D View", None, |proj, st| {
         let mut l = build::layer(proj, &comp, &name, LayerSource::Camera, (comp.width, comp.height), None);
         apply_camera(&mut l, &comp, &params, t, "camera.fromView")?;
@@ -646,7 +646,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Light...",
             ["Layer", "New"],
             Some("Cmd+Alt+Shift+L"),
-            "{kind?: parallel|spot|point|ambient|environment (default spot; Environment lights and reflects from an equirectangular image layer: prop.set its lightOptions/source to that layer's id, or leave it empty for the comp's Environment Layer, see layer.environment), name?, color?, intensity?, coneAngle?, coneFeather?, falloff?: none|smooth|inverseSquareClamped, radius?, falloffDistance?, castsShadows?, shadowDarkness?, shadowDiffusion?, position?: [x,y,z], poi?: [x,y,z]}",
+            "{kind?: parallel|spot|point|ambient|environment (default spot; Environment lights and reflects from an equirectangular image layer: prop.set its lightOptions/source to that layer's id, or leave it empty for the comp's Environment Layer, see layer.environment), name?, color?, intensity?, coneAngle?, coneFeather?, falloff?: none|smooth|inverseSquareClamped, radius?, falloffDistance?, castsShadows?, shadowDarkness?, shadowDiffusion?, position?: [x,y,z], pointOfInterest?: [x,y,z]}",
             has_comp,
             new_light
         ),
@@ -655,7 +655,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Camera...",
             ["Layer", "New"],
             Some("Cmd+Alt+Shift+C"),
-            "{name?, kind?: oneNode|twoNode (default twoNode), preset?: lens15mm|lens20mm|lens24mm|lens28mm|lens35mm|lens50mm|lens80mm|lens135mm|lens200mm, zoom?, focalLength?: mm, angleOfView?: deg, dof?, focusDistance?, aperture?, fStop?, blurLevel?, lockToZoom?, position?: [x,y,z], poi?: [x,y,z]}",
+            "{name?, kind?: oneNode|twoNode (default twoNode), preset?: lens15mm|lens20mm|lens24mm|lens28mm|lens35mm|lens50mm|lens80mm|lens135mm|lens200mm, zoom?, focalLength?: mm, angleOfView?: deg, dof?, focusDistance?, aperture?, fStop?, blurLevel?, lockToZoom?, position?: [x,y,z], pointOfInterest?: [x,y,z]}",
             has_comp,
             new_camera
         ),
@@ -664,7 +664,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Camera Settings...",
             ["Layer", "Camera"],
             None,
-            "{layer?, name?, kind?: oneNode|twoNode, preset?: lens15mm|lens20mm|lens24mm|lens28mm|lens35mm|lens50mm|lens80mm|lens135mm|lens200mm, zoom?, focalLength?, angleOfView?, dof?, focusDistance?, aperture?, fStop?, blurLevel?, position?, poi?}",
+            "{layer?, name?, kind?: oneNode|twoNode, preset?: lens15mm|lens20mm|lens24mm|lens28mm|lens35mm|lens50mm|lens80mm|lens135mm|lens200mm, zoom?, focalLength?, angleOfView?, dof?, focusDistance?, aperture?, fStop?, blurLevel?, position?, pointOfInterest?}",
             has_comp,
             camera_settings
         ),
@@ -673,7 +673,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Light Settings...",
             [],
             None,
-            "{layer?, name?, kind?: parallel|spot|point|ambient|environment, color?, intensity?, coneAngle?, coneFeather?, falloff?: none|smooth|inverseSquareClamped, radius?, falloffDistance?, castsShadows?, shadowDarkness?, shadowDiffusion?, position?, poi?}",
+            "{layer?, name?, kind?: parallel|spot|point|ambient|environment, color?, intensity?, coneAngle?, coneFeather?, falloff?: none|smooth|inverseSquareClamped, radius?, falloffDistance?, castsShadows?, shadowDarkness?, shadowDiffusion?, position?, pointOfInterest?}",
             has_comp,
             light_settings
         ),
@@ -704,7 +704,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("view.lookAtAll", "Look at All Layers", ["View"], None, "{comp?}", has_comp, |s, p| look_at(s, p, true)),
         cmd!("camera.fromView", "Create Camera from 3D View", ["Layer", "Camera"], None, "{comp?}", has_comp, camera_from_view),
         cmd!("view.reset3DView", "Reset 3D View", ["View"], None, "{comp?}", has_comp, reset_view),
-        cmd!("view.set3DViewCamera", "Set 3D View Camera", [], None, "{view, eye?: [x,y,z], poi?: [x,y,z], zoom?}", has_comp, set_view_camera),
+        cmd!("view.set3DViewCamera", "Set 3D View Camera", [], None, "{view, eye?: [x,y,z], pointOfInterest?: [x,y,z], zoom?}", has_comp, set_view_camera),
         cmd!(
             "camera.orbit",
             "Orbit Camera",

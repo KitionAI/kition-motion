@@ -471,7 +471,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "quality": "best",
                 "sampling": "bilinear",
                 "effects": true,
-                "frameBlend": "off",
+                "frameBlending": "off",
                 "motionBlur": false,
                 "adjustment": false,
                 "threeD": false,
@@ -642,7 +642,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "alphaMode": "straight",
                 "output": "renders/shot.mov",
                 "quality": 90,
-                "bitrateKbps": 10000,
+                "bitrate": 10000,
                 "webmBitrate": false,
                 "keyframeInterval": 0,
                 "proresProfile": "hq",
@@ -655,7 +655,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "gifLoop": true,
                 "codec": { "profile": "main", "rateControl": "bitrate", "quality": 70 },
                 "webmCodec": "vp9",
-                "opusBitrateKbps": 192,
+                "audioBitrate": 192,
                 "opusApplication": "audio",
                 "includeProjectLink": true
             }

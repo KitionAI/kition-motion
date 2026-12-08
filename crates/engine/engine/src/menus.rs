@@ -321,11 +321,11 @@ pub fn checked(s: &Session, command: &str, params: &Value) -> Option<bool> {
             let sw = &l.switches;
             Some(match pstr("switch")? {
                 "shy" => sw.shy,
-                "lock" => sw.locked,
+                "locked" => sw.locked,
                 "audio" => sw.audio,
                 "video" => sw.video,
                 "solo" => sw.solo,
-                "fx" => sw.effects,
+                "effects" => sw.effects,
                 "collapse" => sw.collapse,
                 "motionBlur" => sw.motion_blur,
                 "adjustment" => sw.adjustment,
@@ -347,7 +347,7 @@ pub fn checked(s: &Session, command: &str, params: &Value) -> Option<bool> {
         }
         "layer.frameBlending" => {
             use kition_motion_project::FrameBlend::*;
-            let q = layer?.switches.frame_blend;
+            let q = layer?.switches.frame_blending;
             Some(matches!((pstr("mode")?, q), ("off", Off) | ("frameMix", FrameMix) | ("pixelMotion", PixelMotion)))
         }
         "layer.trackMatte" => {
@@ -825,11 +825,11 @@ Layer
     Disable Expressions | layer.expressions {"enabled":false}
     ---
     Shy | layer.setSwitch {"switch":"shy"}
-    Lock | layer.setSwitch {"switch":"lock"} | Cmd+L
+    Lock | layer.setSwitch {"switch":"locked"} | Cmd+L
     Audio | layer.setSwitch {"switch":"audio"}
     Video | layer.setSwitch {"switch":"video"}
     Solo | layer.setSwitch {"switch":"solo"}
-    Effect | layer.setSwitch {"switch":"fx"}
+    Effect | layer.setSwitch {"switch":"effects"}
     Collapse | layer.setSwitch {"switch":"collapse"}
     Motion Blur | layer.setSwitch {"switch":"motionBlur"}
     Adjustment Layer | layer.setSwitch {"switch":"adjustment"}

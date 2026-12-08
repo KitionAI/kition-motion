@@ -351,7 +351,7 @@
         "effects": {
          "type": "boolean"
         },
-        "frameBlend": {
+        "frameBlending": {
          "type": "string"
         },
         "guide": {
@@ -2021,7 +2021,7 @@
      "effects": {
       "type": "boolean"
      },
-     "frameBlend": {
+     "frameBlending": {
       "type": "string"
      },
      "guide": {
@@ -3749,7 +3749,7 @@
         "audioSampleRate": {
          "type": "integer"
         },
-        "bitrateKbps": {
+        "bitrate": {
          "type": "integer"
         },
         "channels": {
@@ -3779,7 +3779,7 @@
         "opusApplication": {
          "type": "string"
         },
-        "opusBitrateKbps": {
+        "audioBitrate": {
          "type": "integer"
         },
         "output": {
@@ -5482,10 +5482,10 @@
    "hasAudio": {
     "type": "boolean"
    },
-   "peakDb": {
+   "peak": {
     "type": "json"
    },
-   "rmsDb": {
+   "rms": {
     "type": "json"
    },
    "silences": {
@@ -5548,7 +5548,7 @@
    "hasAudio": {
     "type": "json"
    },
-   "medianOffsetMs": {
+   "medianOffset": {
     "type": "json"
    },
    "offsets": {

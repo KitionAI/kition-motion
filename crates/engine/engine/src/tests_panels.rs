@@ -569,7 +569,7 @@ fn mask_paths(s: &Session, cid: ItemId, lid: LayerId, lt: Tick) -> Vec<kition_mo
 #[test]
 fn auto_trace_matches_shapes() {
     let (mut s, cid, clip, _) = setup(80, 60, 0.4, disc_frame);
-    let r = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "alpha", "tolerance": 0.5, "cornerRoundness": 30})).unwrap();
+    let r = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "alpha", "tolerance": 0.5, "cornerRoundness": 0.3})).unwrap();
     assert_eq!(r["masks"], json!(2));
     let iou = iou_with(&mask_paths(&s, cid, clip, Tick::ZERO), &disc_frame(0));
     assert!(iou > 0.95, "IoU {iou}");
@@ -586,7 +586,7 @@ fn auto_trace_matches_shapes() {
     }
     // Luminance with Invert traces the background instead (one outline with holes).
     s.undo();
-    let r = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "luminance", "invert": true, "threshold": 50})).unwrap();
+    let r = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "luminance", "invert": true, "threshold": 0.5})).unwrap();
     assert!(r["masks"].as_u64().unwrap() >= 1);
 }
 

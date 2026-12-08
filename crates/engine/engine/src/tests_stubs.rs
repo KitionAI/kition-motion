@@ -183,7 +183,7 @@ fn look_at_layers_2d_and_3d() {
     let cid = s.active_comp_id().unwrap();
     s.execute("view.threeD.custom1", json!({})).unwrap();
     let r = s.execute("view.lookAtAll", json!({})).unwrap();
-    let poi = r["poi"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+    let poi = r["pointOfInterest"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
     assert!((poi[0] - 50.0).abs() < 1e-6 && (poi[1] - 60.0).abs() < 1e-6, "{r}");
     s.execute("view.threeD.activeCamera", json!({})).unwrap();
     let cam = s.active_comp().unwrap().layers.iter().find(|l| l.is_camera()).unwrap().id;
@@ -191,7 +191,7 @@ fn look_at_layers_2d_and_3d() {
     s.execute("layer.select", json!({"layers": [a]})).unwrap();
     s.execute("view.lookAtSelected", json!({})).unwrap();
     let c = s.project.comp(cid).unwrap().layer(cam).unwrap();
-    assert_eq!(c.props.prop("transform/poi").unwrap().value.as_vec3()[..2], [50.0, 60.0]);
+    assert_eq!(c.props.prop("transform/pointOfInterest").unwrap().value.as_vec3()[..2], [50.0, 60.0]);
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.comp(cid).unwrap().layer(cam).unwrap().props.prop("transform/position").unwrap().value, before);
 }

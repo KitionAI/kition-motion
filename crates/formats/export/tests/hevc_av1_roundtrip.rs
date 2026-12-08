@@ -201,7 +201,7 @@ fn hevc_main10_bitrate_mode() {
     let mut om = module(OutputFormat::Hevc, 0);
     om.codec.profile = CodecProfile::Main10;
     om.codec.rate_control = RateControlMode::Bitrate;
-    om.bitrate_kbps = 2_000;
+    om.bitrate = 2_000;
     om.codec.level = Some(31);
     let path = d.join("comp10.mp4");
     run(&p, cid, &NoFootage, &om, &path);
@@ -242,7 +242,7 @@ fn av1_webm_with_opus() {
     om.webm_codec = WebmVideoCodec::Av1;
     om.codec.profile = CodecProfile::Main10;
     om.audio = AudioOutput::Auto;
-    om.opus_bitrate_kbps = 96;
+    om.audio_bitrate = 96;
     let path = d.join("comp.webm");
     let r = run(&p, cid, &pool, &om, &path);
     assert!(r.audio);
@@ -269,7 +269,7 @@ fn webm_low_bitrate_opus_modes() {
     for (kbps, app, name) in [(24u32, OpusApplication::Voip, "voice24.webm"), (40, OpusApplication::Audio, "audio40.webm")] {
         let mut om = OutputModule::for_format(OutputFormat::WebM);
         om.audio = AudioOutput::On;
-        om.opus_bitrate_kbps = kbps;
+        om.audio_bitrate = kbps;
         om.opus_application = app;
         let path = d.join(name);
         assert!(run(&p, cid, &pool, &om, &path).audio);

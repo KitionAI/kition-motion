@@ -406,7 +406,7 @@ mod tests {
             vec![(kition_motion_time::Tick::ZERO, [0.0; 3]), (s.time(), [10.0, 0.0, 0.0])]
         );
         // A locked layer doesn't move.
-        s.execute("layer.setSwitch", json!({"layers": [child], "switch": "lock", "value": true})).unwrap();
+        s.execute("layer.setSwitch", json!({"layers": [child], "switch": "locked", "value": true})).unwrap();
         assert!(s.execute("layer.nudge", json!({"layers": [child], "x": 1.0})).is_err());
         assert_eq!(pos(&s, child), [10.5, 10.0, 0.0]);
     }

@@ -48,7 +48,7 @@ fn line(view: &CameraState, w: f64, h: f64, a: Vec3, b: Vec3, color: [u8; 4], da
 /// A layer's position in the world and its point of interest (cameras and lights).
 fn place(ctx: &EvalCtx, layer: &Layer) -> (Vec3, Option<Vec3>) {
     let eye = ctx.world_matrix(layer).apply(vec3(0.0, 0.0, 0.0));
-    let poi = layer.transform().and_then(|tr| tr.get("poi").map(|_| Vec3::from(ctx.v3(layer, tr, "poi", [0.0; 3]))));
+    let poi = layer.transform().and_then(|tr| tr.get("pointOfInterest").map(|_| Vec3::from(ctx.v3(layer, tr, "pointOfInterest", [0.0; 3]))));
     (eye, poi)
 }
 

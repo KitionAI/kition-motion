@@ -98,7 +98,7 @@ fn go(s: &mut Session, p: &Value) -> Result<Value> {
         "workEnd" => comp.work_area.1 - comp.frame_duration(),
         "layerIn" => sel_layer.map(|l| l.in_point).unwrap_or(t),
         "layerOut" => sel_layer.map(|l| l.out_point - comp.frame_duration()).unwrap_or(t),
-        "nextKey" | "prevKey" if visible.is_some() => {
+        "nextKey" | "previousKey" if visible.is_some() => {
             // What the Timeline shows: keys of its revealed properties, layer and comp markers
             // and the work area (the usual "visible items").
             let mut times: Vec<Tick> = comp.markers.iter().map(|m| m.time).collect();
@@ -115,7 +115,7 @@ fn go(s: &mut Session, p: &Value) -> Result<Value> {
             }
             step_to(times, t, comp.frame_duration(), to == "nextKey")
         }
-        "nextKey" | "prevKey" => {
+        "nextKey" | "previousKey" => {
             // Keyframes (of visible/selected layers), markers and the work area, in comp time.
             let mut times: Vec<Tick> = comp.markers.iter().map(|m| m.time).collect();
             let layers: Vec<_> = if s.state.selected_layers.is_empty() {
@@ -146,7 +146,7 @@ fn go(s: &mut Session, p: &Value) -> Result<Value> {
             }
             step_to(times, t, comp.frame_duration(), to == "nextKey")
         }
-        _ => return Err(super::bad("time.go", "to: start|end|workStart|workEnd|layerIn|layerOut|nextKey|prevKey")),
+        _ => return Err(super::bad("time.go", "to: start|end|workStart|workEnd|layerIn|layerOut|nextKey|previousKey")),
     };
     s.set_time(target);
     Ok(report(s))
@@ -191,14 +191,14 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!("time.previousKey", "Go to Previous Keyframe or Marker", [], Some("J"), "{shownProperties?: [{layer, prop}]}", has_comp, |s, p| go(
             s,
-            &with_to(p, "prevKey")
+            &with_to(p, "previousKey")
         )),
         cmd!(
             "time.go",
             "Go To",
             [],
             None,
-            "{to: start|end|workStart|workEnd|layerIn|layerOut|nextKey|prevKey, prop?: uid, shownProperties?: [{layer, prop}]}",
+            "{to: start|end|workStart|workEnd|layerIn|layerOut|nextKey|previousKey, prop?: uid, shownProperties?: [{layer, prop}]}",
             has_comp,
             go
         ),

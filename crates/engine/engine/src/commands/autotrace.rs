@@ -86,13 +86,13 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let invert = b_p(p, "invert").unwrap_or(false);
     let blur = f_p(p, "blur").unwrap_or(1.0).max(0.0);
     let o = TraceOpts {
-        threshold: (f_p(p, "threshold").unwrap_or(50.0) / 100.0).clamp(0.0, 1.0) as f32,
+        threshold: super::ratio_p(p, "threshold", c)?.unwrap_or(0.5) as f32,
         tolerance: f_p(p, "tolerance").unwrap_or(1.0).max(0.01),
         min_area: f_p(p, "minimumArea").unwrap_or(10.0).max(0.0),
-        corner_roundness: (f_p(p, "cornerRoundness").unwrap_or(50.0) / 100.0).clamp(0.0, 1.0),
+        corner_roundness: super::ratio_p(p, "cornerRoundness", c)?.unwrap_or(0.5),
     };
     let fr = comp.frame_rate;
-    let work_area = matches!(str_p(p, "timeSpan"), Some("workArea" | "work area" | "work_area"));
+    let work_area = matches!(str_p(p, "timeSpan"), Some("workArea"));
     let times: Vec<Tick> = if work_area {
         let a = comp.work_area.0.max(layer.in_point);
         let b = comp.work_area.1.min(layer.out_point);
@@ -206,7 +206,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Auto-trace...",
         ["Layer"],
         None,
-        "{layer?, timeSpan?: currentFrame|workArea, channel?: alpha|red|green|blue|luminance, invert?, blur? (px, 1), tolerance? (px, 1), threshold? (%, 50), minimumArea? (px, 10), cornerRoundness? (%, 50), applyToNewLayer?}",
+        "{layer?, timeSpan?: currentFrame|workArea, channel?: alpha|red|green|blue|luminance, invert?, blur? (px, 1), tolerance? (px, 1), threshold?: ratio 0-1 (0.5), minimumArea? (px, 10), cornerRoundness?: ratio 0-1 (0.5), applyToNewLayer?}",
         has_layers,
         run
     )]

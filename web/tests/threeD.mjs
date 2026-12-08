@@ -106,10 +106,10 @@ try {
   await h.focusEditor()
   await page.keyboard.press('KeyC')
   await until(async () => (await activeTool()) === 'track')
-  const poiBefore = await value(camera.id, 'transform/poi')
+  const poiBefore = await value(camera.id, 'transform/pointOfInterest')
   await dragCanvas(0, 80)
   await until(async () => !same(await eye(), start0))
-  const [moved, poiAfter] = [await eye(), await value(camera.id, 'transform/poi')]
+  const [moved, poiAfter] = [await eye(), await value(camera.id, 'transform/pointOfInterest')]
   step('C again picks Pan, and a drag moves the camera and its point of interest together', (await activeTool()) === 'track' && Math.abs(moved[1] - start0[1] - (poiAfter[1] - poiBefore[1])) < 1e-6 && Math.abs(moved[1] - start0[1]) > 1, `${JSON.stringify(moved)} poi ${JSON.stringify(poiAfter)}`)
   await h.undo()
   await until(async () => same(await eye(), start0))

@@ -130,7 +130,7 @@ pub(crate) fn opus_encoder(job: &Cx) -> kition_motion_opusenc::OpusEncoder {
         kition_motion_project::render_queue::OpusApplication::Audio => kition_motion_opusenc::Application::Audio,
         kition_motion_project::render_queue::OpusApplication::Voip => kition_motion_opusenc::Application::Voip,
     };
-    kition_motion_opusenc::OpusEncoder::with_application(channels, job.output.opus_bitrate_kbps.clamp(6, 510) * 1000, app)
+    kition_motion_opusenc::OpusEncoder::with_application(channels, job.output.audio_bitrate.clamp(6, 510) * 1000, app)
 }
 
 pub(crate) async fn webm(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_>) -> Result<Report> {
@@ -148,7 +148,7 @@ pub(crate) async fn webm(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut Sta
         quality,
         full_range: false,
         keyframe_interval: if job.output.keyframe_interval > 0 { job.output.keyframe_interval } else { (fps * 2.0).round().max(1.0) as u32 },
-        target_kbps: job.output.webm_bitrate.then_some(job.output.bitrate_kbps.max(50)),
+        target_kbps: job.output.webm_bitrate.then_some(job.output.bitrate.max(50)),
         frame_rate: fps,
         loop_filter: true,
     };

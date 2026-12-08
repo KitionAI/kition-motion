@@ -520,7 +520,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "time.go",
-        "path=next-prev-visible; resolves=active comp,nextKey/prevKey with visible literal uid pairs; reads=CTI,visible property keys/timing,comp markers/work_area/hide_shy,nonhidden layer markers/shy/timing,frame_rate/duration,sync preference/graph; holds=none(document write); checks=has_comp; writes=editor nearest time after/before half frame; source=commands/time.rs:go,step_to",
+        "path=next-prev-visible; resolves=active comp,nextKey/previousKey with visible literal uid pairs; reads=CTI,visible property keys/timing,comp markers/work_area/hide_shy,nonhidden layer markers/shy/timing,frame_rate/duration,sync preference/graph; holds=none(document write); checks=has_comp; writes=editor nearest time after/before half frame; source=commands/time.rs:go,step_to",
     ),
     (
         "time.go",

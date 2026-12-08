@@ -46,9 +46,9 @@ fn layer_quality_sampling_frame_blending_and_undo() {
     s.execute("layer.sampling", json!({"sampling": "bicubic"})).unwrap();
     s.execute("layer.frameBlending", json!({"mode": "pixelMotion"})).unwrap();
     let l = layer(&s, a);
-    assert_eq!((l.switches.quality, l.switches.sampling, l.switches.frame_blend), (Quality::Wireframe, Sampling::Bicubic, FrameBlend::PixelMotion));
+    assert_eq!((l.switches.quality, l.switches.sampling, l.switches.frame_blending), (Quality::Wireframe, Sampling::Bicubic, FrameBlend::PixelMotion));
     s.execute("edit.undo", json!({})).unwrap();
-    assert_eq!(layer(&s, a).switches.frame_blend, FrameBlend::Off);
+    assert_eq!(layer(&s, a).switches.frame_blending, FrameBlend::Off);
     assert!(s.execute("layer.quality", json!({"quality": "fancy"})).is_err());
 }
 
@@ -62,7 +62,7 @@ fn layer_switches_menu() {
     assert!(!layer(&s, a).switches.video && layer(&s, b).switches.video);
     s.execute("layer.showAllVideo", json!({})).unwrap();
     assert!(layer(&s, a).switches.video);
-    s.execute("layer.setSwitch", json!({"layers": [a, b], "switch": "lock"})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [a, b], "switch": "locked"})).unwrap();
     assert!(layer(&s, a).switches.locked);
     s.execute("layer.unlockAll", json!({})).unwrap();
     assert!(!layer(&s, a).switches.locked && !layer(&s, b).switches.locked);
@@ -864,7 +864,7 @@ fn locked_layers_are_not_selected_deleted_or_moved() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
     let b = solid(&mut s, "#00ff00");
-    s.execute("layer.setSwitch", json!({"layers": [b], "switch": "lock", "value": true})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [b], "switch": "locked", "value": true})).unwrap();
     assert!(layer(&s, b).switches.locked);
     s.execute("edit.selectAll", json!({})).unwrap();
     assert_eq!(s.state.selected_layers.iter().map(|l| l.0).collect::<Vec<_>>(), vec![a]);
@@ -1225,7 +1225,7 @@ fn key_selection_toggles_and_skips_locked_layers_and_hold_restores_bezier() {
     let kf = layer(&s, a).props.prop("transform/opacity").unwrap().keys[1].clone();
     assert_eq!(kf.out_interp, kition_motion_keyframe::Interp::Bezier);
     // Locked: its keys can't be selected.
-    s.execute("layer.setSwitch", json!({"layers": [a], "switch": "lock", "value": true})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [a], "switch": "locked", "value": true})).unwrap();
     s.execute("keyframe.select", json!({"keys": [k(0.0)]})).unwrap();
     assert!(s.state.selected_keys.is_empty());
     s.execute("keyframe.selectAll", json!({"layers": [a]})).unwrap();

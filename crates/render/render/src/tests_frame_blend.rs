@@ -84,7 +84,7 @@ fn setup(mode: FrameBlend, size: (u32, u32)) -> (Project, ItemId) {
     };
     let fid = p.add_item("clip", Label::Aqua, None, ItemKind::Footage(f));
     let mut l = build::layer(&mut p, &comp, "clip", LayerSource::Footage { item: fid }, size, None);
-    l.switches.frame_blend = mode;
+    l.switches.frame_blending = mode;
     p.comp_mut(cid).unwrap().layers.push(l);
     (p, cid)
 }
@@ -155,7 +155,7 @@ fn time_stretched_precomp_frame_mixes() {
     let mut pre = build::layer(&mut p, &outer, "Inner", LayerSource::Comp { item: iid }, (400, 20), None);
     pre.stretch = 2.0;
     pre.out_point = Tick::from_seconds_f64(4.0);
-    pre.switches.frame_blend = FrameBlend::FrameMix;
+    pre.switches.frame_blending = FrameBlend::FrameMix;
     p.comp_mut(cid).unwrap().layers.push(pre);
     // Outer frame 1 → inner frame 0.5: solids at 10..20 (frame 0) and 20..30 (frame 1), half each.
     let img = crate::render_frame(&p, cid, FrameRate::FPS_30.tick_of(1), 1.0);
@@ -163,7 +163,7 @@ fn time_stretched_precomp_frame_mixes() {
         assert!((img.get(x, 10)[3] - 0.5).abs() < 5e-3, "x {x}: {:?}", img.get(x, 10));
     }
     // Without frame blending the nested comp renders at the in-between time: one solid, 15..25.
-    p.comp_mut(cid).unwrap().layers[0].switches.frame_blend = FrameBlend::Off;
+    p.comp_mut(cid).unwrap().layers[0].switches.frame_blending = FrameBlend::Off;
     let img = crate::render_frame(&p, cid, FrameRate::FPS_30.tick_of(1), 1.0);
     assert!(
         img.get(12, 10)[3] < 1e-3 && (img.get(17, 10)[3] - 1.0).abs() < 1e-3 && (img.get(22, 10)[3] - 1.0).abs() < 1e-3 && img.get(27, 10)[3] < 1e-3

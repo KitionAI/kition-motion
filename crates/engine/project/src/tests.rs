@@ -80,7 +80,7 @@ fn camera_and_light_layers_build() {
     let comp = p.comp(cid).unwrap().clone();
     let cam = build::layer(&mut p, &comp, "Camera 1", LayerSource::Camera, (0, 0), None);
     assert!(cam.props.prop("cameraOptions/zoom").is_some());
-    assert!(cam.props.prop("transform/poi").is_some());
+    assert!(cam.props.prop("transform/pointOfInterest").is_some());
     let light = build::layer(&mut p, &comp, "Light 1", LayerSource::Light { kind: crate::LightKind::Spot }, (0, 0), None);
     assert!(light.props.prop("lightOptions/coneAngle").is_some());
 }

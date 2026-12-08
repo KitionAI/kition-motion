@@ -121,7 +121,7 @@ fn probe(row: &Row, comp: u64, layer: u64) -> Option<Probe> {
         ),
         "layer.quality" => (json!({"layer":layer,"quality":"best"}), premise(json!(layer), &["switches.quality"])),
         "layer.sampling" => (json!({"layer":layer,"sampling":"bilinear"}), premise(json!(layer), &["switches.sampling"])),
-        "layer.frameBlending" => (json!({"layer":layer,"mode":"off"}), premise(json!(layer), &["switches.frameBlend"])),
+        "layer.frameBlending" => (json!({"layer":layer,"mode":"off"}), premise(json!(layer), &["switches.frameBlending"])),
         "comp.workArea" => (
             match row.path {
                 "set begin at CTI" => json!({"comp":comp,"set":"begin"}),

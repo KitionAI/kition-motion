@@ -91,7 +91,7 @@ fn probes_encodings_and_reads_source_frames_and_audio_without_editing_the_docume
 
     let input = json!({"file":"score.mp4"});
     let sound = doc.execute("media.audioReport", input.clone()).unwrap();
-    assert!(sound["peakDb"].as_f64().unwrap() > -30.);
+    assert!(sound["peak"].as_f64().unwrap() > -30.);
     assert!(sound["beats"].as_array().unwrap().len() >= 8);
     assert!((sound["bpm"].as_f64().unwrap() - 120.).abs() < 4.);
     let onset = sound["onset"].as_array().unwrap();

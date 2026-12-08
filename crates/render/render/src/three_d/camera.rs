@@ -175,7 +175,7 @@ pub fn default_camera(comp_w: f64, comp_h: f64) -> CameraState {
 
 /// Whether a camera layer is two-node (auto-orients towards its Point of Interest).
 pub fn is_two_node(layer: &Layer) -> bool {
-    layer.auto_orient == AutoOrient::TowardsPointOfInterest && layer.transform().is_some_and(|t| t.get("poi").is_some())
+    layer.auto_orient == AutoOrient::TowardsPointOfInterest && layer.transform().is_some_and(|t| t.get("pointOfInterest").is_some())
 }
 
 /// Rotation of a camera/light layer from its Orientation and X/Y/Z Rotation (layer → parent).
@@ -211,7 +211,7 @@ pub fn rig_rotation(ctx: &EvalCtx, layer: &Layer) -> Mat4 {
         Some(tr) => {
             let (w, h) = (ctx.comp.width as f64, ctx.comp.height as f64);
             let pos = Vec3::from(ctx.v3(layer, tr, "position", [w / 2.0, h / 2.0, -1000.0]));
-            let poi = Vec3::from(ctx.v3(layer, tr, "poi", [w / 2.0, h / 2.0, 0.0]));
+            let poi = Vec3::from(ctx.v3(layer, tr, "pointOfInterest", [w / 2.0, h / 2.0, 0.0]));
             basis_rotation(poi - pos, vec3(0.0, 1.0, 0.0)) * rot
         }
         None => rot,
@@ -413,6 +413,7 @@ impl View3D {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ViewCam {
     pub eye: [f64; 3],
+    #[serde(rename = "pointOfInterest")]
     pub poi: [f64; 3],
     pub down: [f64; 3],
     pub zoom: f64,

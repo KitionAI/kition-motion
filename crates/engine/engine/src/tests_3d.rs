@@ -57,7 +57,7 @@ fn new_camera_with_preset_undo_redo() {
 #[test]
 fn camera_settings_one_node_keeps_view() {
     let mut s = session();
-    let id = s.execute("layer.newCamera", json!({"poi": [100, 50, 0], "position": [320, 180, -400]})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.newCamera", json!({"pointOfInterest": [100, 50, 0], "position": [320, 180, -400]})).unwrap()["layer"].as_u64().unwrap();
     let cid = s.active_comp_id().unwrap();
     let fwd = |s: &Session| {
         let c = s.project.comp(cid).unwrap();
@@ -204,7 +204,7 @@ fn camera_tools_edit_active_camera_with_undo() {
     assert!(s.execute("camera.orbit", json!({"yaw": 10})).is_err());
     let id = s.execute("layer.newCamera", json!({})).unwrap()["layer"].as_u64().unwrap();
     let p0 = prop(&s, id, "transform/position").as_vec3();
-    let poi = prop(&s, id, "transform/poi").as_vec3();
+    let poi = prop(&s, id, "transform/pointOfInterest").as_vec3();
     let dist = |a: [f64; 3], b: [f64; 3]| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
     // A drag = several merged steps → one undo.
     let undo_len = s.history.undo.len();
@@ -216,7 +216,7 @@ fn camera_tools_edit_active_camera_with_undo() {
     assert!((dist(p1, poi) - dist(p0, poi)).abs() < 1e-6, "orbit keeps the distance to the POI");
     assert!(dist(p1, p0) > 10.0);
     s.execute("camera.pan", json!({"dx": 50, "dy": 0})).unwrap();
-    let poi2 = prop(&s, id, "transform/poi").as_vec3();
+    let poi2 = prop(&s, id, "transform/pointOfInterest").as_vec3();
     assert!(dist(poi2, poi) > 1.0, "pan moves the POI too");
     s.execute("camera.dolly", json!({"amount": 100})).unwrap();
     s.undo();

@@ -52,9 +52,9 @@ use maxflow::{Graph, Segment};
 #[serde(rename_all = "camelCase")]
 pub enum StrokeKind {
     /// Rotoscope Brush (green): foreground.
-    Fg,
+    Foreground,
     /// Rotoscope Brush with Alt (red): background.
-    Bg,
+    Background,
     /// Edge Refine tool: mark a band for edge matting.
     Refine,
     /// Edge Refine tool with Alt: remove from the band.
@@ -63,16 +63,16 @@ pub enum StrokeKind {
 
 impl StrokeKind {
     pub fn from_name(s: &str) -> Option<StrokeKind> {
-        Some(match s.to_ascii_lowercase().as_str() {
-            "fg" | "foreground" => StrokeKind::Fg,
-            "bg" | "background" => StrokeKind::Bg,
-            "refine" | "edgerefine" => StrokeKind::Refine,
-            "refineerase" | "refine-erase" | "erase" => StrokeKind::RefineErase,
+        Some(match s {
+            "foreground" => StrokeKind::Foreground,
+            "background" => StrokeKind::Background,
+            "refine" => StrokeKind::Refine,
+            "refineErase" => StrokeKind::RefineErase,
             _ => return None,
         })
     }
     pub fn is_segmentation(self) -> bool {
-        matches!(self, StrokeKind::Fg | StrokeKind::Bg)
+        matches!(self, StrokeKind::Foreground | StrokeKind::Background)
     }
 }
 
@@ -592,8 +592,8 @@ pub fn segment(img: &Image, strokes: &[&Stroke], prior: Option<&Prior>, opts: &S
         return FrameSeg::empty(w, h);
     }
     let rgb = rgb_of(img);
-    let fgs = rasterize(strokes, &[StrokeKind::Fg], opts.scale, w, h);
-    let bgs = rasterize(strokes, &[StrokeKind::Bg], opts.scale, w, h);
+    let fgs = rasterize(strokes, &[StrokeKind::Foreground], opts.scale, w, h);
+    let bgs = rasterize(strokes, &[StrokeKind::Background], opts.scale, w, h);
     let hard: Vec<u8> = fgs
         .iter()
         .zip(&bgs)
@@ -626,7 +626,7 @@ pub fn segment(img: &Image, strokes: &[&Stroke], prior: Option<&Prior>, opts: &S
             if bgc.is_empty() {
                 // No background strokes: what is far from the foreground strokes.
                 let d = matting::distance(&fgs, w, h);
-                let r = strokes.iter().filter(|s| s.kind == StrokeKind::Fg).map(|s| s.radius).fold(1.0, f64::max) * opts.scale;
+                let r = strokes.iter().filter(|s| s.kind == StrokeKind::Foreground).map(|s| s.radius).fold(1.0, f64::max) * opts.scale;
                 let far = (4.0 * r).max(0.25 * w.max(h) as f64) as f32;
                 bgc = samples(&rgb, |i| d[i] > far);
                 if bgc.is_empty() {
@@ -848,7 +848,7 @@ fn points_along(s: &Stroke, scale: f64, max: usize) -> Vec<[f32; 2]> {
 /// A model's prompt from the strokes: points along the foreground and background strokes.
 fn stroke_prompt(strokes: &[&Stroke], scale: f64) -> Prompt {
     let mut points = vec![];
-    for (kind, fg) in [(StrokeKind::Fg, true), (StrokeKind::Bg, false)] {
+    for (kind, fg) in [(StrokeKind::Foreground, true), (StrokeKind::Background, false)] {
         let ss: Vec<&&Stroke> = strokes.iter().filter(|s| s.kind == kind).collect();
         let per = (16 / ss.len().max(1)).max(1);
         for s in ss {

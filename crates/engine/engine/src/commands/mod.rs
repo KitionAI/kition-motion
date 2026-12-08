@@ -429,6 +429,18 @@ pub(crate) fn has_layers(s: &Session) -> std::result::Result<(), String> {
     has_comp(s)?;
     if s.state.selected_layers.is_empty() { Err("select a layer first".into()) } else { Ok(()) }
 }
+/// A ratio parameter 0 to 1 (1 is 100 %): left out, `None`; outside 0–1 it is refused, naming the
+/// ratio a percent means.
+pub(crate) fn ratio_p(p: &Value, k: &str, cmd: &str) -> Result<Option<f64>> {
+    let Some(v) = p.get(k).filter(|v| !v.is_null()) else { return Ok(None) };
+    let x = v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(cmd, format!("`{k}` is a ratio 0 to 1 (1 is 100 %); got {v}")))?;
+    if !(0.0..=1.0).contains(&x) {
+        let hint = if (0.0..=1.0).contains(&(x / 100.0)) { format!("; {x} % is {}", x / 100.0) } else { String::new() };
+        return Err(bad(cmd, format!("`{k}` is {x}: it is a ratio 0 to 1 (1 is 100 %){hint}")));
+    }
+    Ok(Some(x))
+}
+
 pub(crate) fn has_keys(s: &Session) -> std::result::Result<(), String> {
     has_comp(s)?;
     if s.state.selected_keys.is_empty() { Err("select keyframes first".into()) } else { Ok(()) }

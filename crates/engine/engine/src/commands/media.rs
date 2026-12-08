@@ -205,10 +205,10 @@ fn sound(s: &Session, footage: &Footage, p: &Value, cmd: &str) -> Result<Value> 
     if duration <= 0. || duration > LONGEST_EDIT {
         return Err(bad(cmd, "Analyze positive durations up to ten minutes."));
     }
-    let threshold = f_p(p, "silenceDb").unwrap_or(-40.);
+    let threshold = f_p(p, "silenceThreshold").unwrap_or(-40.);
     let least = tick_p(p, "minSilence", cmd)?.map_or(0.25, Tick::seconds);
     if threshold > 0. || least < 0. {
-        return Err(bad(cmd, "Use a nonpositive silenceDb and a nonnegative minSilence."));
+        return Err(bad(cmd, "Use a nonpositive silenceThreshold (dBFS) and a nonnegative minSilence."));
     }
     let frames = (duration * f64::from(RATE)).round().max(1.) as usize;
     let mut samples = samples(s, footage, 0, frames, RATE, 2, cmd)?;
@@ -224,8 +224,8 @@ fn sound(s: &Session, footage: &Footage, p: &Value, cmd: &str) -> Result<Value> 
     let beat = beats_in(&env);
     let mut report = json!({
         "hasAudio": true,
-        "peakDb": round2(20. * (peak + 1e-12).log10()),
-        "rmsDb": round2(20. * (rms + 1e-12).log10()),
+        "peak": round2(20. * (peak + 1e-12).log10()),
+        "rms": round2(20. * (rms + 1e-12).log10()),
         "silences": quiet,
         "bpm": beat.as_ref().map(|b| b.1),
         "clarity": beat.as_ref().map(|b| round2(b.2)),
@@ -359,13 +359,13 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "media.audioReport",
             "Media Audio Report",
-            "{file: path, silenceDb?: dBFS (-40), minSilence?: ticks|{seconds} (0.25 s)}",
+            "{file: path, silenceThreshold?: dBFS (-40), minSilence?: ticks|{seconds} (0.25 s)}",
             audio_report
         ),
         query!(
             "media.cutsOnBeat",
             "Check Cuts On Beat",
-            "{file: path, tolerance?: ticks|{seconds} (one frame), silenceDb?, minSilence?: ticks|{seconds}}",
+            "{file: path, tolerance?: ticks|{seconds} (one frame), silenceThreshold?: dBFS (-40), minSilence?: ticks|{seconds}}",
             cuts_on_beat
         ),
     ]

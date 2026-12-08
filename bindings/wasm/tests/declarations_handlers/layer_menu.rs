@@ -27,7 +27,7 @@ pub(super) const ROWS: &[Row] = &[
         resolves: &["layers_p"],
         reads: &[],
         checks: &["mode recognized"],
-        writes: &["target.switches.frameBlend"],
+        writes: &["target.switches.frameBlending"],
         state: &["active_comp if omitted", "selected_layers if omitted"],
         source: "crates/engine/engine/src/commands/layer_menu.rs:90",
     },

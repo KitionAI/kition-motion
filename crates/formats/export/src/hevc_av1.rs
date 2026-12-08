@@ -73,7 +73,7 @@ pub(crate) fn hevc_config(w: u32, h: u32, rate: FrameRate, om: &OutputModule) ->
     };
     cfg.level_idc = o.hevc_level_idc();
     cfg.rate = match o.rate_control {
-        RateControlMode::Bitrate => he::RateControl::Bitrate { kbps: om.bitrate_kbps.max(50) },
+        RateControlMode::Bitrate => he::RateControl::Bitrate { kbps: om.bitrate.max(50) },
         RateControlMode::Quality => he::RateControl::ConstantQp(o.hevc_qp()),
     };
     cfg.keyint = om.keyint(rate.as_f64());
@@ -125,7 +125,7 @@ pub(crate) fn av1_config(w: u32, h: u32, rate: FrameRate, om: &OutputModule) -> 
     cfg.bit_depth = o.profile.bit_depth();
     cfg.level_idx = o.av1_level_idx();
     cfg.rate = match o.rate_control {
-        RateControlMode::Bitrate => ae::RateControl::Bitrate { kbps: om.bitrate_kbps.max(50) },
+        RateControlMode::Bitrate => ae::RateControl::Bitrate { kbps: om.bitrate.max(50) },
         RateControlMode::Quality => ae::RateControl::ConstantQ(o.av1_qindex()),
     };
     cfg.keyint = om.keyint(rate.as_f64());
@@ -196,7 +196,7 @@ mod tests {
         assert_eq!((a.bit_depth, a.level_idx, a.keyint), (10, Some(9), 12));
         om.codec.rate_control = RateControlMode::Bitrate;
         om.keyframe_interval = 0;
-        om.bitrate_kbps = 3000;
+        om.bitrate = 3000;
         let a = av1_config(64, 32, rate, &om);
         assert_eq!((a.rate, a.keyint), (kition_motion_av1enc::RateControl::Bitrate { kbps: 3000 }, 60));
     }

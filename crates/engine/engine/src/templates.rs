@@ -378,7 +378,7 @@ fn text_orbit(s: &mut Session) -> Result<()> {
     ex(s, "layer.setSwitch", json!({"layers": [sub.0], "switch": "threeD", "value": true}))?;
     set(s, sub, "transform/position", KV::Vec3([960.0, 640.0, -120.0]));
     let cam =
-        layer_of(&ex(s, "layer.newCamera", json!({"name": "Orbit Camera", "kind": "twoNode", "preset": "lens35mm", "poi": [960.0, 560.0, 0.0]}))?)?;
+        layer_of(&ex(s, "layer.newCamera", json!({"name": "Orbit Camera", "kind": "twoNode", "preset": "lens35mm", "pointOfInterest": [960.0, 560.0, 0.0]}))?)?;
     // A circle around the title (radius 1500) in eight eased steps.
     let n = 8;
     let list: Vec<(f64, KV)> = (0..=n)
@@ -392,7 +392,7 @@ fn text_orbit(s: &mut Session) -> Result<()> {
         if let Some(p) = ly.props.prop_mut("transform/position") {
             p.keys = list.iter().map(|(t, v)| Keyframe::new(rate.snap_nearest(Tick::from_seconds_f64(*t)), v.clone())).collect();
         }
-        if let Some(p) = ly.props.prop_mut("transform/poi") {
+        if let Some(p) = ly.props.prop_mut("transform/pointOfInterest") {
             p.value = KV::Vec3([960.0, 560.0, 0.0]);
         }
     });

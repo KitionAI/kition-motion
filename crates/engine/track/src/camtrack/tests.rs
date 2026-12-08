@@ -404,7 +404,7 @@ fn solve_saved_tracks() {
         let cams: Vec<(super::geometry::Pose, f64)> = v
             .iter()
             .map(|c| {
-                let (pos, poi) = (g(&c["pos"]), g(&c["poi"]));
+                let (pos, poi) = (g(&c["pos"]), g(&c["pointOfInterest"]));
                 let fwd = normalize(sub(poi, pos));
                 let d0 = [0.0, 1.0, 0.0];
                 let down = normalize(sub(d0, scale(fwd, dot(d0, fwd))));

@@ -527,7 +527,7 @@ fn feather_add(s: &mut Session, p: &Value) -> Result<Value> {
     let t = super::f_p(p, "t").map(|v| v.clamp(0.0, 1.0));
     let q = pt(p.get("point"));
     let radius = super::f_p(p, "radius");
-    let tension = super::f_p(p, "tension").unwrap_or(0.0).clamp(0.0, 100.0) / 100.0;
+    let tension = super::ratio_p(p, "tension", "mask.featherPoint.add")?.unwrap_or(0.0);
     let (uid, i) = edit_path(s, p, c, |sp| {
         let (seg, t, r) = match (seg, q) {
             (Some(seg), _) => {
@@ -549,14 +549,14 @@ fn feather_add(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Drag a feather point: move it along the path (`segment`/`t`, or nearest `point`) and/or set
-/// its `radius` (signed: negative = inner) and `tension` (%).
+/// its `radius` (signed: negative = inner) and `tension` (a ratio 0 to 1).
 fn feather_set(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "mask.featherPoint.set";
     let seg = p.get("segment").and_then(Value::as_u64).map(|v| v as usize);
     let t = super::f_p(p, "t").map(|v| v.clamp(0.0, 1.0));
     let q = pt(p.get("point"));
     let radius = super::f_p(p, "radius");
-    let tension = super::f_p(p, "tension").map(|v| v.clamp(0.0, 100.0) / 100.0);
+    let tension = super::ratio_p(p, "tension", "mask.featherPoint.set")?;
     let toward = pt(p.get("toward"));
     let (_, out) = edit_path(s, p, c, |sp| {
         let i = feather_index(p, sp, c)?;
@@ -618,7 +618,7 @@ fn feather_list(s: &mut Session, p: &Value) -> Result<Value> {
     let g = path_group(&mut props, &key).ok_or_else(|| bad(c, "no such mask"))?;
     let Some(KV::Path(sp)) = g.get("path").map(|pr| pr.value_at(lt)) else { return Err(bad(c, "mask has no path")) };
     Ok(
-        json!({"points": sp.feather.iter().map(|f| json!({"segment": f.segment, "t": f.t, "radius": f.radius, "tension": f.tension * 100.0})).collect::<Vec<_>>()}),
+        json!({"points": sp.feather.iter().map(|f| json!({"segment": f.segment, "t": f.t, "radius": f.radius, "tension": f.tension})).collect::<Vec<_>>()}),
     )
 }
 
@@ -722,7 +722,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Mask Feather Point",
             [],
             None,
-            "{layer?, mask, segment?, t?: 0..1, point?: [x,y] (layer space), radius? (px, negative = inner), tension? (%)} → {index}",
+            "{layer?, mask, segment?, t?: 0..1, point?: [x,y] (layer space), radius? (px, negative = inner), tension?: ratio 0-1} → {index}",
             has_comp,
             feather_add
         ),
@@ -731,7 +731,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Move Mask Feather Point",
             [],
             None,
-            "{layer?, mask, index, segment?, t?, point? (slide along the path), radius?, toward?: [x,y] (radius from the drag point, layer space), tension? (%), merge?}",
+            "{layer?, mask, index, segment?, t?, point? (slide along the path), radius?, toward?: [x,y] (radius from the drag point, layer space), tension?: ratio 0-1, merge?}",
             has_comp,
             feather_set
         ),

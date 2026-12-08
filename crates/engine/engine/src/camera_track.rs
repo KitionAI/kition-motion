@@ -731,7 +731,7 @@ pub(crate) fn write_camera(l: &mut Layer, pl: &Placed) {
     }
     // A one-node camera has no Point of Interest.
     if let Some(tr) = l.props.sub_mut("transform") {
-        tr.children.retain(|c| !matches!(c, kition_motion_project::Node::Prop(p) if p.match_id == "poi"));
+        tr.children.retain(|c| !matches!(c, kition_motion_project::Node::Prop(p) if p.match_id == "pointOfInterest"));
     }
     for rot in ["transform/rotationX", "transform/rotationY", "transform/rotation"] {
         if let Some(pr) = l.props.prop_mut(rot) {

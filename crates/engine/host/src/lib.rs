@@ -182,7 +182,7 @@ mod tests {
         let poi = {
             let l = s.active_comp().unwrap().layer(kition_motion_engine::project::LayerId(cam)).unwrap();
             let p = l.props.prop("transform/position").unwrap().value.as_vec3();
-            let q = l.props.prop("transform/poi").unwrap().value.as_vec3();
+            let q = l.props.prop("transform/pointOfInterest").unwrap().value.as_vec3();
             ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt()
         };
         assert!((focus(&s) - poi).abs() < 1e-6, "{} vs {poi}", focus(&s));
@@ -661,7 +661,7 @@ mod tests {
         s.execute("comp.new", json!({"name": "Shot", "width": 640, "height": 360, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
         let src = s.active_comp_id().unwrap();
         let cam =
-            s.execute("layer.newCamera", json!({"name": "Main", "position": [320, 180, -800], "poi": [320, 180, 0], "zoom": 900})).unwrap()["layer"]
+            s.execute("layer.newCamera", json!({"name": "Main", "position": [320, 180, -800], "pointOfInterest": [320, 180, 0], "zoom": 900})).unwrap()["layer"]
                 .as_u64()
                 .unwrap();
         let r = s.execute("camera.stereoRig", json!({"sceneDepth": 4})).unwrap();
@@ -684,16 +684,16 @@ mod tests {
         let close = |a: [f64; 3], b: [f64; 3]| (0..3).all(|i| (a[i] - b[i]).abs() < 1e-6);
         let d = 0.04 * 640.0;
         assert!(close(v3(&s, "transform/position"), [320.0 - d / 2.0, 180.0, -800.0]), "{:?}", v3(&s, "transform/position"));
-        assert!(close(v3(&s, "transform/poi"), [320.0 - d / 2.0, 180.0, 0.0]), "{:?}", v3(&s, "transform/poi"));
+        assert!(close(v3(&s, "transform/pointOfInterest"), [320.0 - d / 2.0, 180.0, 0.0]), "{:?}", v3(&s, "transform/pointOfInterest"));
         // Moving the master moves the eyes.
         s.execute("comp.open", json!({"comp": src.0})).unwrap();
         s.execute("prop.set", json!({"layer": cam, "path": "transform/position", "value": [300, 180, -800]})).unwrap();
-        s.execute("prop.set", json!({"layer": cam, "path": "transform/poi", "value": [300, 180, 0]})).unwrap();
+        s.execute("prop.set", json!({"layer": cam, "path": "transform/pointOfInterest", "value": [300, 180, 0]})).unwrap();
         assert!(close(v3(&s, "transform/position"), [300.0 - d / 2.0, 180.0, -800.0]), "{:?}", v3(&s, "transform/position"));
         // Controls: Center & Left puts the left eye a full separation left; convergence toes in.
         s.execute("prop.set", json!({"layer": ctl, "path": "effects/#1/configuration", "value": "centerLeft"})).unwrap();
         s.execute("prop.set", json!({"layer": ctl, "path": "effects/#1/convergence", "value": true})).unwrap();
         assert!(close(v3(&s, "transform/position"), [300.0 - d, 180.0, -800.0]), "{:?}", v3(&s, "transform/position"));
-        assert!(close(v3(&s, "transform/poi"), [300.0, 180.0, 0.0]), "{:?}", v3(&s, "transform/poi"));
+        assert!(close(v3(&s, "transform/pointOfInterest"), [300.0, 180.0, 0.0]), "{:?}", v3(&s, "transform/pointOfInterest"));
     }
 }

@@ -163,7 +163,7 @@ fn ffmpeg_check(path: &Path, tol: f32) {
 fn h264_mp4_roundtrip() {
     let d = out_dir("h264");
     let (p, cid) = project(None);
-    let om = OutputModule { bitrate_kbps: 4000, ..OutputModule::for_format(OutputFormat::H264) };
+    let om = OutputModule { bitrate: 4000, ..OutputModule::for_format(OutputFormat::H264) };
     let path = d.join("comp.mp4");
     let r = run(&p, cid, &NoFootage, &om, &path);
     assert!(r.bytes > 100 && !r.audio);

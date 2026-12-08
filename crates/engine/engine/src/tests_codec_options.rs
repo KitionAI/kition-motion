@@ -31,7 +31,7 @@ fn hevc_and_av1_output_module_options() {
     let id = a["id"].clone();
     s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "av1", "level": null, "rateControl": "bitrate", "bitrate": 3000})).unwrap();
     let om = &s.project.render_queue[0].output;
-    assert_eq!((om.format, om.codec.level, om.codec.rate_control, om.bitrate_kbps), (OutputFormat::Av1, None, RateControlMode::Bitrate, 3000));
+    assert_eq!((om.format, om.codec.level, om.codec.rate_control, om.bitrate), (OutputFormat::Av1, None, RateControlMode::Bitrate, 3000));
     assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "channels": "rgba"})).is_err(), "AV1 MP4 has no alpha");
     assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "profile": "high"})).is_err());
     assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "level": "0.5"})).is_err());
@@ -43,7 +43,7 @@ fn hevc_and_av1_output_module_options() {
     s.execute("renderQueue.setOutputModule", json!({"id": id, "webmCodec": "av1", "audioBitrate": 24, "opusApplication": "voice"})).unwrap();
     let om = &s.project.render_queue[0].output;
     assert_eq!(
-        (om.webm_codec, om.channels, om.opus_bitrate_kbps, om.opus_application),
+        (om.webm_codec, om.channels, om.audio_bitrate, om.opus_application),
         (WebmVideoCodec::Av1, Channels::Rgb, 24, OpusApplication::Voip)
     );
     assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "webmCodec": "theora"})).is_err());

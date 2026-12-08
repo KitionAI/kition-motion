@@ -226,7 +226,7 @@ fn premise_of(session: &Session, layer: &Layer, command: &str, params: &Value) -
         "layer.setBlendMode" => Some("attrs.blendMode"),
         "layer.quality" => Some("switches.quality"),
         "layer.sampling" => Some("switches.sampling"),
-        "layer.frameBlending" => Some("switches.frameBlend"),
+        "layer.frameBlending" => Some("switches.frameBlending"),
         _ => None,
     };
     if let Some(field) = assigned_field {
@@ -237,15 +237,15 @@ fn premise_of(session: &Session, layer: &Layer, command: &str, params: &Value) -
         // a toggle reads it on the first target in stack order, so a toggle of several layers keeps
         // its general premise. 3D also rewrites transform values (`drop_3d_values`).
         let field = match params.get("switch")?.as_str()? {
-            "video" | "eye" => "switches.video",
+            "video" => "switches.video",
             "audio" => "switches.audio",
             "solo" => "switches.solo",
-            "lock" | "locked" => "switches.locked",
+            "locked" => "switches.locked",
             "shy" => "switches.shy",
             "collapse" => "switches.collapse",
             "quality" => "switches.quality",
-            "fx" | "effects" => "switches.effects",
-            "frameBlend" => "switches.frameBlend",
+            "effects" => "switches.effects",
+            "frameBlending" => "switches.frameBlending",
             "motionBlur" => "switches.motionBlur",
             "adjustment" => "switches.adjustment",
             "guide" => "switches.guide",

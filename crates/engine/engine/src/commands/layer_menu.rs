@@ -97,7 +97,7 @@ fn frame_blending(s: &mut Session, p: &Value) -> Result<Value> {
     };
     s.edit("Frame Blending", None, |proj, _| {
         for l in proj.comp_mut(cid).ok_or(EngineError::NoComp)?.layers.iter_mut().filter(|l| ids.contains(&l.id)) {
-            l.switches.frame_blend = m;
+            l.switches.frame_blending = m;
         }
         Ok(())
     })?;

@@ -78,7 +78,7 @@ fn focus_distance(ctx: &EvalCtx, cam: &Layer) -> f64 {
     if camera::is_two_node(cam)
         && let Some(tr) = cam.transform()
     {
-        let poi = Vec3::from(ctx.v3(cam, tr, "poi", [0.0; 3]));
+        let poi = Vec3::from(ctx.v3(cam, tr, "pointOfInterest", [0.0; 3]));
         let poi = camera::parent_world(ctx, cam).apply(poi);
         return (poi - st.eye).length().max(1.0);
     }
@@ -113,7 +113,7 @@ pub fn eye_offsets(configuration: u32) -> [f64; 2] {
 /// camera's eye, axes, focus distance and zoom.
 pub fn eye_camera(sp: &StereoParams, eye: usize, comp_w: f64, master: (Vec3, Vec3, Vec3), focus: f64, zoom: f64) -> (Vec3, Vec3) {
     let (e, fwd, right) = master;
-    let d = sp.scene_depth / 100.0 * comp_w;
+    let d = sp.scene_depth * comp_w;
     let pos = e + right * (eye_offsets(sp.configuration)[eye.min(1)] * d);
     let poi = if sp.convergence {
         let dc = if sp.convergence_of == 1 { zoom } else { focus } + sp.z_offset;
@@ -132,7 +132,7 @@ fn eye_exprs(src_comp: &str, master: &str, controls: &str, two_node: bool, eye: 
     let k2 = eye_offsets(2)[eye.min(1)];
     let head = format!(
         "var src = comp({c});\nvar m = src.layer({m});\nvar fx = src.layer({x}).effect(\"Stereo 3D Controls\");\n\
-         var d = fx(\"Stereo Scene Depth\").value / 100 * src.width;\nvar cfg = fx(\"Configuration\").value;\n\
+         var d = fx(\"Stereo Scene Depth\").value * src.width;\nvar cfg = fx(\"Configuration\").value;\n\
          var k = cfg == 2 ? {k1} : (cfg == 3 ? {k2} : {k});\n\
          var E = m.toWorld([0, 0, 0]);\nvar F = normalize(m.toWorldVec([0, 0, 1]));\n\
          var eye = add(E, mul(normalize(m.toWorldVec([1, 0, 0])), k * d));\n",
@@ -168,9 +168,9 @@ fn stereo_p(p: &Value, cmd: &str) -> Result<StereoParams> {
     };
     Ok(StereoParams {
         configuration: pick("configuration", &STEREO_CONFIGURATIONS, &["stereoPair", "centerRight", "centerLeft"])?.unwrap_or(0),
-        scene_depth: f_p(p, "sceneDepth").unwrap_or(3.0).clamp(0.0, 100.0),
+        scene_depth: super::ratio_p(p, "sceneDepth", cmd)?.unwrap_or(0.03),
         convergence: b_p(p, "convergence").unwrap_or(false),
-        convergence_of: pick("convergenceOf", &STEREO_CONVERGENCE, &["poi", "zoom"])?.unwrap_or(0),
+        convergence_of: pick("convergenceOf", &STEREO_CONVERGENCE, &["pointOfInterest", "zoom"])?.unwrap_or(0),
         z_offset: f_p(p, "zOffset").unwrap_or(0.0),
     })
 }
@@ -259,12 +259,12 @@ fn stereo_rig(s: &mut Session, p: &Value) -> Result<Value> {
             let (pos, poi) = eye_camera(&sp, eye, w, (e, fwd, right), focus, zoom);
             let mut cam = build::layer(proj, &ec, &format!("{label} Eye Camera"), LayerSource::Camera, (src.width, src.height), None);
             set(&mut cam, "transform/position", KV::Vec3(arr(pos)));
-            set(&mut cam, "transform/poi", KV::Vec3(arr(poi)));
+            set(&mut cam, "transform/pointOfInterest", KV::Vec3(arr(poi)));
             set(&mut cam, "cameraOptions/zoom", KV::Scalar(zoom));
             set(&mut cam, "cameraOptions/focusDistance", KV::Scalar(focus));
             let (pe, poe, ze) = eye_exprs(&src_name, &master.name, &controls_name, two, eye);
             set_expr(&mut cam, "transform/position", pe);
-            set_expr(&mut cam, "transform/poi", poe);
+            set_expr(&mut cam, "transform/pointOfInterest", poe);
             set_expr(&mut cam, "cameraOptions/zoom", ze);
             cam.auto_orient = AutoOrient::TowardsPointOfInterest;
             let comp = proj.comp_mut(eid).ok_or(EngineError::NoComp)?;
@@ -338,7 +338,7 @@ fn orbit_null(s: &mut Session, p: &Value) -> Result<Value> {
         c.layers.insert(at, null);
         let l = c.layer_mut(cam_id).ok_or(EngineError::NoComp)?;
         l.parent = Some(nid);
-        for path in ["transform/position", "transform/poi"] {
+        for path in ["transform/position", "transform/pointOfInterest"] {
             if let Some(pr) = l.props.prop_mut(path) {
                 pr.value = KV::Vec3(to_null(pr.value.as_vec3()));
                 for k in &mut pr.keys {
@@ -392,7 +392,7 @@ fn control_light(s: &mut Session, p: &Value) -> Result<Value> {
             if on {
                 l.parent = Some(cam_id);
                 set(l, "transform/position", KV::Vec3([0.0; 3]));
-                set(l, "transform/poi", KV::Vec3([0.0, 0.0, 1000.0]));
+                set(l, "transform/pointOfInterest", KV::Vec3([0.0, 0.0, 1000.0]));
                 set(l, "transform/orientation", KV::Vec3([0.0; 3]));
                 for k in ["transform/rotationX", "transform/rotationY", "transform/rotation"] {
                     set(l, k, KV::Scalar(0.0));
@@ -401,8 +401,8 @@ fn control_light(s: &mut Session, p: &Value) -> Result<Value> {
             } else if l.parent == Some(cam_id) {
                 l.parent = None;
                 set(l, "transform/position", KV::Vec3(arr(*e)));
-                set(l, "transform/poi", KV::Vec3(arr(*e + *f * w.max(h))));
-                if l.transform().is_some_and(|t| t.get("poi").is_some()) {
+                set(l, "transform/pointOfInterest", KV::Vec3(arr(*e + *f * w.max(h))));
+                if l.transform().is_some_and(|t| t.get("pointOfInterest").is_some()) {
                     l.auto_orient = AutoOrient::TowardsPointOfInterest;
                 }
             }
@@ -483,7 +483,7 @@ fn from_model(s: &mut Session, p: &Value, lights: bool) -> Result<Value> {
                 FromModel::Camera { name, eye, fwd, zoom } => {
                     let mut l = build::layer(proj, &c, &c.unique_layer_name(name), LayerSource::Camera, (c.width, c.height), None);
                     set(&mut l, "transform/position", KV::Vec3(arr(*eye)));
-                    set(&mut l, "transform/poi", KV::Vec3(arr(*eye + *fwd * *zoom)));
+                    set(&mut l, "transform/pointOfInterest", KV::Vec3(arr(*eye + *fwd * *zoom)));
                     set(&mut l, "cameraOptions/zoom", KV::Scalar(*zoom));
                     set(&mut l, "cameraOptions/focusDistance", KV::Scalar(*zoom));
                     l
@@ -496,7 +496,7 @@ fn from_model(s: &mut Session, p: &Value, lights: bool) -> Result<Value> {
                     };
                     let mut l = build::layer(proj, &c, &c.unique_layer_name(name), LayerSource::Light { kind }, (c.width, c.height), None);
                     set(&mut l, "transform/position", KV::Vec3(arr(*eye)));
-                    set(&mut l, "transform/poi", KV::Vec3(arr(*eye + *fwd * c.width.max(c.height) as f64)));
+                    set(&mut l, "transform/pointOfInterest", KV::Vec3(arr(*eye + *fwd * c.width.max(c.height) as f64)));
                     let col = light.color;
                     set(&mut l, "lightOptions/color", KV::Color([col[0], col[1], col[2], 1.0]));
                     // Intensity: 1 unit of the file (lux / candela) = 100%.
@@ -575,7 +575,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Create Stereo 3D Rig",
             ["Layer", "Camera"],
             None,
-            "{comp?, configuration?: stereoPair|centerRight|centerLeft, sceneDepth? (% of comp width, default 3), convergence?: bool, convergenceOf?: poi|zoom, zOffset?, view3d?: 3D Glasses view index (default 5 Balanced Colored Red Blue)}",
+            "{comp?, configuration?: stereoPair|centerRight|centerLeft, sceneDepth?: ratio of the comp width (default 0.03), convergence?: bool, convergenceOf?: pointOfInterest|zoom, zOffset?, view3d?: 3D Glasses view index (default 5 Balanced Colored Red Blue)}",
             has_comp,
             stereo_rig
         ),

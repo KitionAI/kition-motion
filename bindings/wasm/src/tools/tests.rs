@@ -86,7 +86,7 @@ fn tools_click_selects_the_topmost_layer_shift_click_toggles_and_empty_canvas_de
     assert!(selected(&doc).is_empty());
     // A locked layer is not picked; the one under it is.
     doc.execute("prop.set", json!({ "layer": bottom, "path": "transform/position", "value": [960, 540, 0] })).unwrap();
-    doc.execute("layer.setSwitch", json!({ "layers": [top], "switch": "lock" })).unwrap();
+    doc.execute("layer.setSwitch", json!({ "layers": [top], "switch": "locked" })).unwrap();
     click(&mut doc, 960.0, 540.0, ToolMods::default());
     assert_eq!(selected(&doc), vec![bottom]);
 }
@@ -559,7 +559,7 @@ fn tools_orbit_turns_gently_and_with_shift_about_one_axis_only() {
     doc.execute("layer.setSwitch", json!({ "layers": [layer], "switch": "threeD", "value": true })).unwrap();
     let camera = doc.execute("layer.newCamera", json!({})).unwrap()["layer"].as_u64().unwrap();
     let eye = |doc: &mut MotionDocument| value(doc, camera, "transform/position");
-    let poi = value(&mut doc, camera, "transform/poi");
+    let poi = value(&mut doc, camera, "transform/pointOfInterest");
     let start = eye(&mut doc);
     doc.select_tool("orbit", 1.0).unwrap();
     // A 150-pixel drag across turns the camera about 24° around its point of interest (not to its side).

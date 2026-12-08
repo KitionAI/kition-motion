@@ -22,7 +22,7 @@ fn sphere(roughness: f64) -> Vec<u8> {
         json!({ "kind": "sphere", "radius": 90, "position": [160, 120, 0], "baseColor": {"rgb": "#d98a4e"}, "roughness": roughness }),
     );
     let key = run(&mut doc, "layer.newLight", json!({ "kind": "parallel", "intensity": 1.3 }))["layer"].clone();
-    run(&mut doc, "layer.lightSettings", json!({ "layer": key, "position": [20, 30, -420], "poi": [160, 120, 0] }));
+    run(&mut doc, "layer.lightSettings", json!({ "layer": key, "position": [20, 30, -420], "pointOfInterest": [160, 120, 0] }));
     doc.render(0.0, 0.0, 1.0, 320, 240).unwrap()
 }
 

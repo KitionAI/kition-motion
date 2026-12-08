@@ -218,7 +218,7 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
     set(&mut cam, "cameraOptions/dof", Value::Bool(true));
     set(&mut cam, "cameraOptions/aperture", Value::Scalar(40.0));
     set(&mut cam, "cameraOptions/blurLevel", Value::Scalar(1.0));
-    set(&mut cam, "transform/poi", Value::Vec3([960.0, 560.0, 150.0]));
+    set(&mut cam, "transform/pointOfInterest", Value::Vec3([960.0, 560.0, 150.0]));
     anim(
         &mut cam,
         "transform/position",
@@ -233,7 +233,7 @@ fn showcase_3d(p: &mut Project, solids: ItemId) -> Comp {
     // Key light: warm spot casting soft shadows. Fill: cool ambient.
     let mut key = build::layer(p, &c, "Key Light", LayerSource::Light { kind: kition_motion_project::LightKind::Spot }, (1920, 1080), None);
     set(&mut key, "transform/position", Value::Vec3([500.0, -500.0, -700.0]));
-    set(&mut key, "transform/poi", Value::Vec3([960.0, 600.0, 300.0]));
+    set(&mut key, "transform/pointOfInterest", Value::Vec3([960.0, 600.0, 300.0]));
     set(&mut key, "lightOptions/intensity", Value::Scalar(1.5));
     set(&mut key, "lightOptions/color", Value::Color(hex("#FFE6C7")));
     set(&mut key, "lightOptions/coneAngle", Value::Scalar(110.0));

@@ -111,7 +111,7 @@ fn painted(path: fn(u32) -> [f64; 2], name: &str) -> (Session, LayerId, u64) {
     assert_eq!(r["base"], 0);
     assert_eq!(r["span"], json!([0, 20]));
     for (a, b) in [([c[0] - 60.0, c[1] - 58.0], [c[0] + 70.0, c[1] - 58.0]), ([c[0] + 70.0, c[1] + 58.0], [c[0] - 60.0, c[1] + 58.0])] {
-        s.execute_checked("roto.stroke", json!({"layer": clip.0, "kind": "bg", "points": line(a, b), "radius": 6})).unwrap();
+        s.execute_checked("roto.stroke", json!({"layer": clip.0, "kind": "background", "points": line(a, b), "radius": 6})).unwrap();
     }
     (s, clip, uid)
 }
@@ -222,7 +222,7 @@ fn correction_strokes_restart_propagation() {
     s.execute("roto.stroke", json!({"layer": clip.0, "frame": 8, "points": line([c[0] - 20.0, c[1]], [c[0] + 20.0, c[1]]), "radius": 6})).unwrap();
     s.execute(
         "roto.stroke",
-        json!({"layer": clip.0, "frame": 8, "kind": "bg", "points": line([old[0] - 15.0, old[1] - 15.0], [old[0] + 15.0, old[1] + 15.0]), "radius": 8}),
+        json!({"layer": clip.0, "frame": 8, "kind": "background", "points": line([old[0] - 15.0, old[1] - 15.0], [old[0] + 15.0, old[1] + 15.0]), "radius": 8}),
     )
     .unwrap();
     let st = s.execute("roto.status", json!({"layer": clip.0})).unwrap();

@@ -92,7 +92,7 @@ fn apply(
         let mut done = vec![];
         let mut paths = vec!["transform/position"];
         if cam {
-            paths.push("transform/poi");
+            paths.push("transform/pointOfInterest");
         }
         for path in paths {
             if let Some(pr) = l.props.prop_mut(path) {

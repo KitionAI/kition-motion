@@ -739,7 +739,7 @@ pub fn description(id: &str) -> &'static str {
             "Decodes the primary audio stream of a workspace file to PCM16 WAV, returned as base64 in data. Set sampleRate (8000–192000 Hz, default 22050), channels (1 or 2, default mono) and optional `start` and `end` (ticks or {\"seconds\": x}). Choose a range for results exceeding 4194304 samples."
         }
         "media.audioReport" => {
-            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceDb`, default -40, for at least `minSilence`, ticks or {\"seconds\": x}) and its beat: tempo, clarity and every beat time. The onset array gives normalized attack strengths. Bin i is at i/onsetRate + onsetLag seconds. Changes nothing in the project."
+            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {\"seconds\": x}) and its beat: tempo, clarity and every beat time. The onset array gives normalized attack strengths. Bin i is at i/onsetRate + onsetLag seconds. Changes nothing in the project."
         }
         "media.cutsOnBeat" => {
             "Checks a finished edit (`file`, a movie in the workspace): finds every cut frame by frame and the beat of its own soundtrack, and answers each cut's offset from the nearest beat (ms), the median offset, the share of cuts within `tolerance` (default one frame), black stretches and silences. Changes nothing in the project."
@@ -915,7 +915,7 @@ pub fn description(id: &str) -> &'static str {
             "Parents `layers` (default selected) to `parent` (a layer, or null to unparent) so they follow its transform. By default their transforms are compensated so nothing moves now (`compensate: false` to keep raw values). Cycles are refused."
         }
         "layer.setSwitch" => {
-            "Sets or toggles a layer switch on `layers`: `switch` video, audio, solo, lock, shy, collapse, quality, fx, frameBlend, motionBlur, adjustment, threeD, guide or preserveTransparency; `value` true/false, omitted to toggle."
+            "Sets or toggles a layer switch on `layers`: `switch` video, audio, solo, locked, shy, collapse, quality, effects, frameBlending, motionBlur, adjustment, threeD, guide or preserveTransparency; `value` true/false, omitted to toggle."
         }
         "layer.setText" => {
             "Edits a text layer: replaces `text` (whole or a character `range`) and sets character and paragraph formatting (`font`, `size`, `fill`, `stroke`, `tracking`, `leading`, `justify`, OpenType features, `box`). Keys the source text when animated."
@@ -1374,7 +1374,7 @@ pub fn description(id: &str) -> &'static str {
             "Returns the Rotoscope Brush state for `layer`: running and progress, base frame, span, stroke count and frames, frozen, frame limits; for `frame` also its matte coverage, with `matte` the RLE matte and `compareTo` an IoU against another matte."
         }
         "roto.stroke" => {
-            "Paints a Rotoscope Brush stroke on `layer` at layer `frame` (default now): `kind` fg (foreground, default), bg, refine or refineErase, `points` [[x, y]] in layer pixels, `radius`. Adds the Rotoscope Brush effect if needed, then segments the frame."
+            "Paints a Rotoscope Brush stroke on `layer` at layer `frame` (default now): `kind` foreground (default), background, refine or refineErase, `points` [[x, y]] in layer pixels, `radius`. Adds the Rotoscope Brush effect if needed, then segments the frame."
         }
         "roto.unfreeze" => {
             "Unfreezes a layer's Rotoscope Brush so its strokes and span can be edited again (frozen mattes are cached and not recomputed). Returns {frozen: false}."
@@ -1494,7 +1494,7 @@ pub fn description(id: &str) -> &'static str {
         "time.end" => "Moves the current time to the last frame of the composition.",
         "time.forward10" => "Moves the current time 10 frames later.",
         "time.go" => {
-            "Moves the current time `to` start, end, workStart, workEnd, layerIn/layerOut (the selected layer), or nextKey/prevKey (keyframes of `prop` or the visible properties, markers and the work area)."
+            "Moves the current time `to` start, end, workStart, workEnd, layerIn/layerOut (the selected layer), or nextKey/previousKey (keyframes of `prop` or the visible properties, markers and the work area)."
         }
         "time.layerIn" => "Moves the current time to the selected layer's In point.",
         "time.layerOut" => "Moves the current time to the selected layer's last frame (its Out point).",
@@ -1658,7 +1658,7 @@ pub fn description(id: &str) -> &'static str {
             "Switches which view a comp's viewer looks through: activeCamera, default, front, left, top, back, right, bottom or custom1-3. Viewer state only; does not move camera layers."
         }
         "view.set3DViewCamera" => {
-            "Sets the eye [x,y,z], poi [x,y,z] and zoom of a non-camera 3D view (default, orthographic or custom1-3). For the Active Camera view, edit the camera layer's transform instead."
+            "Sets the eye [x,y,z], pointOfInterest [x,y,z] and zoom of a non-camera 3D view (default, orthographic or custom1-3). For the Active Camera view, edit the camera layer's transform instead."
         }
         "view.setRegionOfInterest" => {
             "Limits viewer previews to `frame` {x, y, width, height} in comp pixels (width and height positive); pass null or omit it to clear. Renders are unaffected. Returns the frame or null."

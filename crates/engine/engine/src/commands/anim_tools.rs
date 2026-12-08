@@ -418,8 +418,12 @@ fn sketch(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(c, "need at least two points"));
     }
     rec.sort_by(|a, b| a.0.total_cmp(&b.0));
-    // Capture speed: 100 % plays back at the recorded speed; 200 % plays back twice as slow.
-    let speed = f_p(p, "captureSpeed").unwrap_or(100.0).max(1.0) / 100.0;
+    // Capture speed, a ratio: 1 plays back at the recorded speed; 2 plays back twice as slow.
+    let speed = match f_p(p, "captureSpeed") {
+        None => 1.0,
+        Some(v) if (0.01..=100.0).contains(&v) => v,
+        Some(v) => return Err(bad(c, format!("`captureSpeed` is a ratio (1 is 100 %, 2 twice as slow), 0.01 to 100; got {v}"))),
+    };
     let smoothing = f_p(p, "smoothing").unwrap_or(1.0).max(0.0);
     let start = super::tick_p(p, "start", c)?.unwrap_or_else(|| s.time());
     let f0 = fr.frame_at(start);
@@ -484,7 +488,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Motion Sketch",
             [],
             None,
-            "{layer?, points: [[t, x, y]…] (t = capture time from the start: ticks|{seconds}) | [[x, y]…] (one per frame), start?: ticks|{seconds} (comp time, default the current time), captureSpeed? (%, 100), smoothing? (px, 1)}",
+            "{layer?, points: [[t, x, y]…] (t = capture time from the start: ticks|{seconds}) | [[x, y]…] (one per frame), start?: ticks|{seconds} (comp time, default the current time), captureSpeed?: ratio (1 = 100 %, 2 = twice as slow; default 1), smoothing? (px, 1)}",
             has_comp,
             sketch
         ),

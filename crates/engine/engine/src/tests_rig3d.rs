@@ -46,7 +46,7 @@ fn frame(s: &Session, id: u64) -> (Vec3, Vec3) {
 }
 
 fn camera(s: &mut Session) -> u64 {
-    s.execute("layer.newCamera", json!({"name": "Cam", "position": [320, 180, -800], "poi": [320, 180, 0], "zoom": 900})).unwrap()["layer"]
+    s.execute("layer.newCamera", json!({"name": "Cam", "position": [320, 180, -800], "pointOfInterest": [320, 180, 0], "zoom": 900})).unwrap()["layer"]
         .as_u64()
         .unwrap()
 }
@@ -57,7 +57,7 @@ fn stereo_rig_builds_eye_comps_and_glasses() {
     let src = cid(&s);
     let cam = camera(&mut s);
     let items_before = s.project.items.len();
-    let r = s.execute("camera.stereoRig", json!({"sceneDepth": 4})).unwrap();
+    let r = s.execute("camera.stereoRig", json!({"sceneDepth": 0.04})).unwrap();
     assert_eq!(s.project.items.len(), items_before + 3, "left, right and stereo comps");
     assert_eq!(r["master"].as_u64(), Some(cam));
     // Controls on a hidden null in the source comp.
@@ -66,7 +66,7 @@ fn stereo_rig_builds_eye_comps_and_glasses() {
     assert!(!ctl.switches.video);
     let fx = ctl.effects().unwrap().groups().next().unwrap().clone();
     assert!(matches!(&fx.kind, GroupKind::Effect { effect } if effect == kition_motion_effects::controls::STEREO_CONTROLS));
-    assert_eq!(fx.get("sceneDepth").unwrap().value, KV::Scalar(4.0));
+    assert_eq!(fx.get("sceneDepth").unwrap().value, KV::Scalar(0.04));
     // Eye comps: an eye camera (two-node, linked by expressions) and the collapsed source comp.
     let d = 0.04 * 640.0;
     for (key, name, x) in [("leftComp", "Scene Left Eye", 320.0 - d / 2.0), ("rightComp", "Scene Right Eye", 320.0 + d / 2.0)] {
@@ -79,9 +79,9 @@ fn stereo_rig_builds_eye_comps_and_glasses() {
         assert!(cam.is_camera() && kition_motion_render::three_d::camera::is_two_node(cam));
         assert!(close3(v3(cam, "transform/position"), [x, 180.0, -800.0], 1e-6), "{:?}", v3(cam, "transform/position"));
         // Parallel eyes (no convergence): each looks straight ahead.
-        assert!(close3(v3(cam, "transform/poi"), [x, 180.0, 0.0], 1e-6), "{:?}", v3(cam, "transform/poi"));
+        assert!(close3(v3(cam, "transform/pointOfInterest"), [x, 180.0, 0.0], 1e-6), "{:?}", v3(cam, "transform/pointOfInterest"));
         assert_eq!(cam.props.prop("cameraOptions/zoom").unwrap().value, KV::Scalar(900.0));
-        for p in ["transform/position", "transform/poi", "cameraOptions/zoom"] {
+        for p in ["transform/position", "transform/pointOfInterest", "cameraOptions/zoom"] {
             let e = cam.props.prop(p).unwrap().expr.clone().unwrap();
             assert!(e.text.contains("comp(\"Scene\")") && e.text.contains("Cam"), "{p}: {}", e.text);
         }
@@ -115,15 +115,15 @@ fn stereo_rig_builds_eye_comps_and_glasses() {
 fn stereo_rig_configurations_and_convergence() {
     let mut s = session();
     camera(&mut s);
-    let r = s.execute("camera.stereoRig", json!({"configuration": "centerRight", "sceneDepth": 5, "convergence": true})).unwrap();
+    let r = s.execute("camera.stereoRig", json!({"configuration": "centerRight", "sceneDepth": 0.05, "convergence": true})).unwrap();
     let d = 0.05 * 640.0;
     let eye = |key: &str| s.project.comp(ItemId(r[key].as_u64().unwrap())).unwrap().layers[0].clone();
     let (l, rr) = (eye("leftComp"), eye("rightComp"));
     assert!(close3(v3(&l, "transform/position"), [320.0, 180.0, -800.0], 1e-6));
     assert!(close3(v3(&rr, "transform/position"), [320.0 + d, 180.0, -800.0], 1e-6));
     // Converged on the master's point of interest.
-    assert!(close3(v3(&l, "transform/poi"), [320.0, 180.0, 0.0], 1e-6));
-    assert!(close3(v3(&rr, "transform/poi"), [320.0, 180.0, 0.0], 1e-6));
+    assert!(close3(v3(&l, "transform/pointOfInterest"), [320.0, 180.0, 0.0], 1e-6));
+    assert!(close3(v3(&rr, "transform/pointOfInterest"), [320.0, 180.0, 0.0], 1e-6));
     // A comp without a camera gets a Master Camera.
     let mut s = session();
     let r = s.execute("camera.stereoRig", json!({"configuration": "centerLeft"})).unwrap();
@@ -136,7 +136,7 @@ fn stereo_rig_configurations_and_convergence() {
 #[test]
 fn stereo_rig_maths() {
     use crate::commands::rig3d::{StereoParams, eye_camera};
-    let sp = StereoParams { configuration: 0, scene_depth: 10.0, convergence: false, convergence_of: 0, z_offset: 0.0 };
+    let sp = StereoParams { configuration: 0, scene_depth: 0.1, convergence: false, convergence_of: 0, z_offset: 0.0 };
     let master = (vec3(0.0, 0.0, -100.0), vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0));
     let (p0, q0) = eye_camera(&sp, 0, 1000.0, master, 100.0, 500.0);
     assert!(close3([p0.x, p0.y, p0.z], [-50.0, 0.0, -100.0], 1e-9) && close3([q0.x, q0.y, q0.z], [-50.0, 0.0, 0.0], 1e-9));
@@ -182,7 +182,7 @@ fn control_light_with_camera_follows_and_releases() {
     let mut s = session();
     let cam = camera(&mut s);
     let light =
-        s.execute("layer.newLight", json!({"kind": "spot", "position": [0, 0, -500], "poi": [100, 100, 0]})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.newLight", json!({"kind": "spot", "position": [0, 0, -500], "pointOfInterest": [100, 100, 0]})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [light]})).unwrap();
     let r = s.execute("light.controlWithCamera", json!({})).unwrap();
     assert_eq!(r["controlled"], true);

@@ -223,7 +223,7 @@
             "quality": { "values": ["best", "draft", "wireframe"] },
             "sampling": { "values": ["bilinear", "bicubic"] },
             "effects": { "kind": "boolean" },
-            "frameBlend": { "values": ["off", "frameMix", "pixelMotion"] },
+            "frameBlending": { "values": ["off", "frameMix", "pixelMotion"] },
             "motionBlur": { "kind": "boolean" },
             "adjustment": { "kind": "boolean" },
             "threeD": { "kind": "boolean" },
@@ -1105,8 +1105,8 @@
         "alphaMode": { "values": ["straight", "premultiplied"] },
         "output": { "kind": "string", "description": "Where the render writes: a path or a file name template. A destination, not a link." },
         "quality": { "kind": "integer", "minimum": 0, "maximum": 100, "description": "The encoder's quality, 1 to 100." },
-        "bitrateKbps": { "kind": "integer", "minimum": 0, "description": "Kilobits per second." },
-        "webmBitrate": { "kind": "boolean", "description": "WebM: by `bitrateKbps` rather than `quality`." },
+        "bitrate": { "kind": "integer", "minimum": 0, "unit": "kbps", "description": "Kilobits per second." },
+        "webmBitrate": { "kind": "boolean", "description": "WebM: by `bitrate` rather than `quality`." },
         "keyframeInterval": { "kind": "integer", "minimum": 0, "description": "Frames between key frames; 0: automatic." },
         "proresProfile": { "values": ["proxy", "lt", "standard", "hq", "p4444", "p4444Xq"] },
         "crop": {
@@ -1152,7 +1152,7 @@
           }
         },
         "webmCodec": { "values": ["vp9", "av1"] },
-        "opusBitrateKbps": { "kind": "integer", "minimum": 0, "description": "Kilobits per second." },
+        "audioBitrate": { "kind": "integer", "minimum": 0, "unit": "kbps", "description": "Kilobits per second." },
         "opusApplication": { "values": ["audio", "voip"] },
         "includeProjectLink": { "kind": "boolean" }
       },

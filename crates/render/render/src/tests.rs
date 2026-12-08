@@ -223,7 +223,7 @@ fn particle_world_scene(pan: f64) -> (Project, ItemId) {
     let vals = [("birthRate", Value::Scalar(2.0)), ("particle/particleType", Value::Enum(2)), ("particle/birthSize", Value::Scalar(0.1))];
     add_effect(&mut p, &mut l, "ec.sim.ccparticleworld", [200.0, 100.0], &vals);
     let mut cam = build::layer(&mut p, &comp, "Camera", LayerSource::Camera, (200, 100), None);
-    for path in ["transform/position", "transform/poi"] {
+    for path in ["transform/position", "transform/pointOfInterest"] {
         let pr = cam.props.prop_mut(path).unwrap();
         let Value::Vec3(v) = pr.value else { panic!("{path}: {:?}", pr.value) };
         pr.value = Value::Vec3([v[0] + pan, v[1], v[2]]);

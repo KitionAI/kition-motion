@@ -2185,7 +2185,7 @@ pub fn interpret_pixels(img: &Image, f: &Footage, space: kition_motion_color::Co
 }
 
 fn frame_blend_mode(ctx: &EvalCtx, layer: &Layer) -> FrameBlend {
-    if ctx.comp.enable_frame_blending { layer.switches.frame_blend } else { FrameBlend::Off }
+    if ctx.comp.enable_frame_blending { layer.switches.frame_blending } else { FrameBlend::Off }
 }
 
 /// Position of source time `t` among frames at `rate`: the frame at or before `t` and the

@@ -316,10 +316,10 @@ fn render_queue_uses_default_folder_bit_depth_names_and_segments() {
     s.prefs.export.segment_movies = true;
     s.prefs.export.segment_movie_size = 1;
     item.output.format = OutputFormat::H264;
-    item.output.bitrate_kbps = 4000; // 50 kB per frame at 10 fps
+    item.output.bitrate = 4000; // 50 kB per frame at 10 fps
     let segs = s.segments(&item, "/o/Main.mp4");
     assert_eq!(segs.len(), 1, "20 frames × 50 kB fit in 1 MB");
-    item.output.bitrate_kbps = 8000; // 100 kB per frame: 10 frames per MB
+    item.output.bitrate = 8000; // 100 kB per frame: 10 frames per MB
     let segs = s.segments(&item, "/o/Main.mp4");
     assert_eq!(segs.iter().map(|(_, p)| PathBuf::from(p)).collect::<Vec<_>>(), [PathBuf::from("/o/Main_001.mp4"), PathBuf::from("/o/Main_002.mp4")]);
 }

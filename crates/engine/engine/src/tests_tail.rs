@@ -150,7 +150,7 @@ fn variable_mask_feather_points() {
     let soft = alpha_at(&s, 100, 39, 0.0);
     assert!((soft - 0.475).abs() < 0.06, "{soft}");
     // An inner point dragged inside the bottom edge.
-    s.execute("mask.featherPoint.add", json!({"layer": l, "mask": m, "point": [100, 130], "tension": 100})).unwrap();
+    s.execute("mask.featherPoint.add", json!({"layer": l, "mask": m, "point": [100, 130], "tension": 1})).unwrap();
     let pts = s.execute("mask.featherPoint.list", json!({"layer": l, "mask": m})).unwrap();
     assert!((pts["points"][1]["radius"].as_f64().unwrap() + 20.0).abs() < 1e-3, "{pts}");
     assert!((alpha_at(&s, 100, 140, 0.0) - 0.475).abs() < 0.08, "{}", alpha_at(&s, 100, 140, 0.0));

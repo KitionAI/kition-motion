@@ -174,7 +174,7 @@ pub fn builtin_output_modules() -> Vec<OutputModule> {
     v.push(lla);
     for mbps in [5u32, 15, 40] {
         let mut h = om(&format!("H.264 - Match Render Settings - {mbps} Mbps"), OutputFormat::H264);
-        h.bitrate_kbps = mbps * 1000;
+        h.bitrate = mbps * 1000;
         v.push(h);
     }
     let mut alpha = om("Alpha Only", OutputFormat::ProRes);

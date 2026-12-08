@@ -255,7 +255,7 @@ fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<
         om.quality = q.clamp(1.0, 100.0) as u8;
     }
     if let Some(b) = f_p(p, "bitrate") {
-        om.bitrate_kbps = b.clamp(50.0, 500_000.0) as u32;
+        om.bitrate = b.clamp(50.0, 500_000.0) as u32;
     }
     if let Some(b) = b_p(p, "webmBitrate") {
         om.webm_bitrate = b;
@@ -448,7 +448,7 @@ fn apply_codec_options(om: &mut OutputModule, p: &Value, cmd: &str) -> Result<bo
         om.codec.quality = q.clamp(1.0, 100.0) as u8;
     }
     if let Some(b) = f_p(p, "audioBitrate") {
-        om.opus_bitrate_kbps = b.clamp(6.0, 510.0) as u32;
+        om.audio_bitrate = b.clamp(6.0, 510.0) as u32;
         any = true;
     }
     if let Some(a) = str_p(p, "opusApplication") {

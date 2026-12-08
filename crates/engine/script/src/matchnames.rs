@@ -38,7 +38,7 @@ const LAYER_GROUPS: &[(&str, &str)] = &[
 const TRANSFORM: &[(&str, &str)] = &[
     ("origin", "ADBE Anchor Point"),
     // Cameras and lights store the Point of Interest where AVLayers keep the Anchor Point.
-    ("poi", "ADBE Anchor Point"),
+    ("pointOfInterest", "ADBE Anchor Point"),
     ("position", "ADBE Position"),
     ("positionX", "ADBE Position_0"),
     ("positionY", "ADBE Position_1"),

@@ -4,7 +4,7 @@
 use kition_motion_keyframe::Value;
 use kition_motion_project::ParamUi;
 
-use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, slider};
+use crate::{Buf, EffectCtx, EffectSpec, col, num, p, popup, ratio, slider};
 
 /// Id of the Stereo 3D Controls effect (Layer ▸ Camera ▸ Create Stereo 3D Rig).
 pub const STEREO_CONTROLS: &str = "ec.control.stereo3d";
@@ -37,7 +37,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Stereo 3D Controls",
             vec![
                 p("configuration", "Configuration", Value::Enum(0), popup(&STEREO_CONFIGURATIONS)),
-                p("sceneDepth", "Stereo Scene Depth", num(3.0), slider(0.0, 100.0, 0.0, 10.0, 2)),
+                p("sceneDepth", "Stereo Scene Depth", num(0.03), ratio(0.0, 1.0, 0.0, 0.1, 2)),
                 p("convergence", "Enable Convergence", Value::Bool(false), ParamUi::Checkbox),
                 p("convergenceOf", "Convergence Of", Value::Enum(0), popup(&STEREO_CONVERGENCE)),
                 p("zOffset", "Convergence Z Offset", num(0.0), slider(-100_000.0, 100_000.0, -2000.0, 2000.0, 1)),

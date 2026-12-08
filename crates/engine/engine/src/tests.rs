@@ -428,7 +428,7 @@ fn time_navigation_per_property() {
     assert_eq!(s.time(), snap(expect));
     // Going back from past the last key lands on the last key.
     s.set_time(comp.duration);
-    s.execute("time.go", json!({"to": "prevKey", "prop": uid})).unwrap();
+    s.execute("time.go", json!({"to": "previousKey", "prop": uid})).unwrap();
     assert_eq!(s.time(), snap(*times.iter().max().unwrap()));
 }
 

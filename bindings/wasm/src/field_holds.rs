@@ -154,7 +154,7 @@ pub(crate) fn premise(_session: &Session, layer: &Layer, command: &str, params: 
             let fields: &[&str] = match mode.as_str() {
                 "off" | "alongpath" | "orientalongpath" => &["attrs.autoOrient"],
                 "towardscamera" | "orienttowardscamera" => &["attrs.autoOrient", "attrs.source"],
-                "towardspointofinterest" | "towardspoi" | "orienttowardspointofinterest" => &["attrs.autoOrient", "attrs.source", "transform/poi"],
+                "towardspointofinterest" | "towardspoi" | "orienttowardspointofinterest" => &["attrs.autoOrient", "attrs.source", "transform/pointOfInterest"],
                 _ => return None,
             };
             Some(held(layer, fields.iter().copied(), false))
