@@ -130,9 +130,10 @@ fn eye_exprs(src_comp: &str, master: &str, controls: &str, two_node: bool, eye: 
     let k = eye_offsets(0)[eye.min(1)];
     let k1 = eye_offsets(1)[eye.min(1)];
     let k2 = eye_offsets(2)[eye.min(1)];
+    // An expression reads a ratio in percent, as the effect shows it (Stereo Scene Depth 0.03 is 3).
     let head = format!(
         "var src = comp({c});\nvar m = src.layer({m});\nvar fx = src.layer({x}).effect(\"Stereo 3D Controls\");\n\
-         var d = fx(\"Stereo Scene Depth\").value * src.width;\nvar cfg = fx(\"Configuration\").value;\n\
+         var d = fx(\"Stereo Scene Depth\").value / 100 * src.width;\nvar cfg = fx(\"Configuration\").value;\n\
          var k = cfg == 2 ? {k1} : (cfg == 3 ? {k2} : {k});\n\
          var E = m.toWorld([0, 0, 0]);\nvar F = normalize(m.toWorldVec([0, 0, 1]));\n\
          var eye = add(E, mul(normalize(m.toWorldVec([1, 0, 0])), k * d));\n",

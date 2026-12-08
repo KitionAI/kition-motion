@@ -3720,8 +3720,8 @@
    [
     "text.setSelection",
     {
-     "start": 0,
-     "end": 1
+     "anchor": 0,
+     "focus": 1
     }
    ]
   ],
@@ -7944,8 +7944,8 @@
   "path": "editor selection",
   "params": {
    "layer": "{B}",
-   "start": 0,
-   "end": 2
+   "anchor": 0,
+   "focus": 2
   },
   "target": "fields",
   "comp": "none",
@@ -8127,7 +8127,7 @@
     {
      "layer": "{B}",
      "anchor": 1,
-     "caret": 1
+     "focus": 1
     }
    ]
   ],
@@ -8168,8 +8168,8 @@
     "text.setSelection",
     {
      "layer": "{B}",
-     "start": 0,
-     "end": 3
+     "anchor": 0,
+     "focus": 3
     }
    ]
   ],
