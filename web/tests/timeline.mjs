@@ -208,7 +208,7 @@ try {
   const animated = {
     position: await kit.getByTestId(`motion-prop-row-${SHAPE}-transform.position`).count(),
     scale: await kit.getByTestId(`motion-prop-row-${SHAPE}-transform.scale`).count(),
-    anchor: await kit.getByTestId(`motion-prop-row-${SHAPE}-transform.anchor`).count(),
+    anchor: await kit.getByTestId(`motion-prop-row-${SHAPE}-transform.origin`).count(),
     groups: await kit.getByTestId(`motion-layer-block-${SHAPE}`).locator('[data-testid^="motion-group-"]').count(),
   }
   step('U shows only the animated properties of the selected layer', animated.position === 1 && animated.scale === 1 && animated.anchor === 0 && animated.groups === 0, JSON.stringify(animated))
@@ -261,7 +261,7 @@ try {
   await until(async () => near(secs((await details()).time), 1, 0.02))
   step('J jumps to the previous keyframe', near(secs((await details()).time), 1, 0.02), String(secs((await details()).time)))
   // A marquee from the empty Anchor Point track down across Position's keyframes at 0 and 1.
-  const anchor = await track(`motion-prop-row-${SHAPE}-transform.anchor`)
+  const anchor = await track(`motion-prop-row-${SHAPE}-transform.origin`)
   lane = await track(`motion-prop-row-${SHAPE}-transform.position`)
   await drag({ x: anchor.at(0) + 4, y: anchor.cy }, { x: lane.at(1.5), y: lane.cy + 6 })
   const marked = kit.getByTestId(`motion-key-${SHAPE}-transform.position-1000`)

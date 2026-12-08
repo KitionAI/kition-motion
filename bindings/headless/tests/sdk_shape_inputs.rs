@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 /// A comp with a shape layer parented to a null: (bytes, shape, null).
 fn parented_shape() -> (Vec<u8>, u64, u64) {
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
-    let shape = doc.execute("layer.newShape", json!({"kind":"rect","name":"Shape"})).unwrap()["layer"].as_u64().unwrap();
+    let shape = doc.execute("layer.newShape", json!({"kind":"rectangle","name":"Shape"})).unwrap()["layer"].as_u64().unwrap();
     let parent = doc.execute("layer.newNull", json!({"name":"Null"})).unwrap()["layer"].as_u64().unwrap();
     doc.execute("layer.setParent", json!({"layers":[shape],"parent":parent})).unwrap();
     (doc.save(None).unwrap(), shape, parent)
@@ -33,7 +33,7 @@ fn comp_field(f: &Fixture, comp: u64, field: &str, value: Value) {
 #[tokio::test]
 async fn a_default_shape_position_holds_the_frame_size_but_ignores_background() {
     let (bytes, shape, _) = parented_shape();
-    let params = json!({"layer":shape,"kind":"rect","size":[20,20],"space":"layer"});
+    let params = json!({"layer":shape,"kind":"rectangle","size":[20,20],"space":"layer"});
     let refused = stale_run(&bytes, |f, comp| comp_field(f, comp, "width", json!(640)), "shape.newShape", params.clone()).await;
     assert_eq!(refused.expect_err("default position used an unread frame size")["error"]["code"], "conflict");
     let applied = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!({"rgb": "#FF0000"})), "shape.newShape", params).await;
@@ -44,7 +44,7 @@ async fn a_default_shape_position_holds_the_frame_size_but_ignores_background() 
 async fn comp_space_shapes_hold_the_parent_transform_but_ignore_its_opacity() {
     let (bytes, shape, parent) = parented_shape();
     for (command, params) in [
-        ("shape.newShape", json!({"layer":shape,"kind":"rect","size":[20,20],"position":[40,40]})),
+        ("shape.newShape", json!({"layer":shape,"kind":"rectangle","size":[20,20],"position":[40,40]})),
         ("shape.newPath", json!({"layer":shape,"space":"comp","vertices":[[10,10],[40,10],[40,40]]})),
     ] {
         let refused = stale_run(

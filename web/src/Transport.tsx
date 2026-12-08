@@ -9,7 +9,7 @@ import { CompSwitcher } from './CompSwitcher'
 export const OWN_NEW_LAYERS: ReadonlySet<string> = new Set(['layer.newText', 'layer.newSolid', 'layer.newCamera', 'layer.newLight', 'layer.newShape', 'layer.newNull', 'layer.newAdjustment'])
 export const NEW_LAYERS = [
   { id: 'text', command: 'layer.newText', params: { text: 'Text' } },
-  { id: 'shape', command: 'layer.newShape', params: { kind: 'rect' } },
+  { id: 'shape', command: 'layer.newShape', params: { kind: 'rectangle' } },
   { id: 'solid', command: 'layer.newSolid', params: {} },
   { id: 'null', command: 'layer.newNull', params: {} },
   { id: 'adjustment', command: 'layer.newAdjustment', params: {} },

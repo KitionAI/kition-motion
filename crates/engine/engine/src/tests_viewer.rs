@@ -339,7 +339,7 @@ fn shape_pen_builds_shape_group_and_renders() {
 fn shape_tools_draw_into_the_selected_shape_layer() {
     let mut s = comp();
     // Nothing selected: a new shape layer centred on the shape.
-    let r = s.execute("shape.newShape", json!({"kind": "rect", "size": [100, 60], "position": [200, 100], "fill": {"rgb": "#FF0000"}})).unwrap();
+    let r = s.execute("shape.newShape", json!({"kind": "rectangle", "size": [100, 60], "position": [200, 100], "fill": {"rgb": "#FF0000"}})).unwrap();
     let lid = r["layer"].as_u64().unwrap();
     let l = layer(&s, lid);
     assert_eq!(l.name, "Shape Layer 1");
@@ -358,7 +358,7 @@ fn shape_tools_draw_into_the_selected_shape_layer() {
     assert_eq!(g.sub("transform").unwrap().get("position").unwrap().value.components(), [50.0, 30.0]);
     assert_eq!(g.sub("contents").unwrap().groups().next().unwrap().get("size").unwrap().value.components(), [20.0, 10.0]);
     // A second rectangle is "Rectangle 2"; it renders where it was drawn.
-    s.execute("shape.newShape", json!({"kind": "rect", "size": [40, 40], "position": [500, 300], "fill": {"rgb": "#00FF00"}})).unwrap();
+    s.execute("shape.newShape", json!({"kind": "rectangle", "size": [40, 40], "position": [500, 300], "fill": {"rgb": "#00FF00"}})).unwrap();
     let names: Vec<String> = layer(&s, lid).props.sub("contents").unwrap().groups().map(|g| g.name.clone()).collect();
     assert_eq!(names, ["Rectangle 2", "Ellipse 1", "Rectangle 1"]);
     let img = s.render(s.active_comp_id().unwrap(), Tick::ZERO, Default::default());
@@ -398,27 +398,27 @@ fn shape_tool_options_paint_new_shapes() {
     let lid = r["layer"].as_u64().unwrap();
     let items = |s: &Session, g: u64| layer(s, lid).props.find_group(g).unwrap().sub("contents").unwrap().clone();
     let g = items(&s, r["group"].as_u64().unwrap());
-    assert_eq!(g.groups().map(|x| x.match_id.as_str()).collect::<Vec<_>>(), ["ellipse", "stroke", "gfill"]);
+    assert_eq!(g.groups().map(|x| x.match_id.as_str()).collect::<Vec<_>>(), ["ellipse", "stroke", "gradientFill"]);
     let at = |g: &kition_motion_project::PropGroup, item: &str, prop: &str| {
         g.groups().find(|x| x.match_id == item).unwrap().get(prop).unwrap().value.clone()
     };
     let multiply = kition_motion_color::BlendMode::ALL.iter().position(|m| *m == kition_motion_color::BlendMode::Multiply).unwrap() as u32;
-    assert_eq!(at(&g, "gfill", "type"), KV::Enum(1));
-    assert_eq!(at(&g, "gfill", "blend"), KV::Enum(multiply));
-    assert_eq!(at(&g, "gfill", "opacity").as_f64(), 0.5);
-    assert_eq!(at(&g, "gfill", "end").components(), [50.0, 0.0], "out from the centre");
+    assert_eq!(at(&g, "gradientFill", "type"), KV::Enum(1));
+    assert_eq!(at(&g, "gradientFill", "blend"), KV::Enum(multiply));
+    assert_eq!(at(&g, "gradientFill", "opacity").as_f64(), 0.5);
+    assert_eq!(at(&g, "gradientFill", "end").components(), [50.0, 0.0], "out from the centre");
     assert_eq!(at(&g, "stroke", "color").components(), [1.0, 0.0, 0.0, 1.0]);
     assert_eq!(at(&g, "stroke", "width").as_f64(), 4.0);
     // No fill and a linear gradient stroke, across a Pen path's points.
     s.execute("shape.toolOptions", json!({"fill": false, "strokeType": "linear"})).unwrap();
     let r = s.execute("shape.newPath", json!({"layer": lid, "vertices": [[10, 20], [110, 40]], "space": "layer"})).unwrap();
     let g = items(&s, r["group"].as_u64().unwrap());
-    assert_eq!(g.groups().map(|x| x.match_id.as_str()).collect::<Vec<_>>(), ["path", "gstroke"]);
-    assert_eq!((at(&g, "gstroke", "start").components(), at(&g, "gstroke", "end").components()), (vec![10.0, 30.0], vec![110.0, 30.0]));
+    assert_eq!(g.groups().map(|x| x.match_id.as_str()).collect::<Vec<_>>(), ["path", "gradientStroke"]);
+    assert_eq!((at(&g, "gradientStroke", "start").components(), at(&g, "gradientStroke", "end").components()), (vec![10.0, 30.0], vec![110.0, 30.0]));
     // A command's own paint wins over the Tools bar's.
-    let r = s.execute("shape.newShape", json!({"kind": "rect", "fill": {"rgb": "#00ff00"}, "strokeWidth": 0})).unwrap();
+    let r = s.execute("shape.newShape", json!({"kind": "rectangle", "fill": {"rgb": "#00ff00"}, "strokeWidth": 0})).unwrap();
     let g = items(&s, r["group"].as_u64().unwrap());
-    assert_eq!(g.groups().map(|x| x.match_id.as_str()).collect::<Vec<_>>(), ["rect", "fill"]);
+    assert_eq!(g.groups().map(|x| x.match_id.as_str()).collect::<Vec<_>>(), ["rectangle", "fill"]);
     assert_eq!(at(&g, "fill", "color").components(), [0.0, 1.0, 0.0, 1.0]);
     // Bad values are errors that leave the options as they were; reset restores the defaults.
     let before = s.state.shape_tool.clone();
@@ -435,11 +435,11 @@ fn shape_tool_options_paint_new_shapes() {
 fn masks_of_every_shape_tool_kind() {
     let mut s = comp();
     let sol = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
-    for (kind, n) in [("rect", 4), ("ellipse", 4), ("rounded", 8), ("polygon", 6), ("star", 10)] {
+    for (kind, n) in [("rectangle", 4), ("ellipse", 4), ("roundedRectangle", 8), ("polygon", 6), ("star", 10)] {
         let m = s.execute("layer.addMask", json!({"layer": sol, "shape": kind, "frame": {"x": 100, "y": 100, "width": 80, "height": 80}})).unwrap()["mask"].as_u64().unwrap();
         let path = layer(&s, sol).props.find_group(m).unwrap().get("path").unwrap().value.as_path().unwrap().clone();
         assert!(path.closed, "{kind}");
-        assert!(if kind == "rounded" { path.vertices.len() >= n } else { path.vertices.len() == n }, "{kind}: {}", path.vertices.len());
+        assert!(if kind == "roundedRectangle" { path.vertices.len() >= n } else { path.vertices.len() == n }, "{kind}: {}", path.vertices.len());
         assert!(path.vertices.iter().all(|v| (100.0..=180.0).contains(&v[0]) && (100.0..=180.0).contains(&v[1])), "{kind}: inside the box");
     }
     assert!(s.execute("layer.addMask", json!({"layer": sol, "shape": "blob"})).is_err());

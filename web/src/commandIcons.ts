@@ -258,7 +258,7 @@ registerCommandIcons({
   'layer.style.removeAll': EraserIcon,
   'Layer/Transform': MoveIcon,
   'transform-reset': RotateCcwIcon,
-  'layer.centerAnchor': CrosshairIcon,
+  'layer.centerOrigin': CrosshairIcon,
   fit: MaximizeIcon,
   'fit-width': MoveHorizontalIcon,
   'fit-height': MoveVerticalIcon,

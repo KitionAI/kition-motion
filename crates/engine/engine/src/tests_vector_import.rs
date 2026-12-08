@@ -159,7 +159,7 @@ fn psd_retain_layer_sizes() {
     assert_eq!((f.width, f.height), (30, 30));
     assert!(f.layer.as_ref().unwrap().layer_size);
     assert_eq!(base.props.prop("transform/position").unwrap().value.as_vec2(), [70.0, 40.0]);
-    assert_eq!(base.props.prop("transform/anchor").unwrap().value.as_vec2(), [15.0, 15.0]);
+    assert_eq!(base.props.prop("transform/origin").unwrap().value.as_vec2(), [15.0, 15.0]);
     // Vector mask vertices are in the layer's own space.
     let vm = c.layer_by_name("Vector Masked").unwrap();
     let Some(KV::Path(p)) = vm.masks().unwrap().groups().next().unwrap().get("path").map(|p| p.value.clone()) else { panic!() };

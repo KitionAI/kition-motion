@@ -540,7 +540,7 @@ impl Importer<'_> {
         let lc = l.clone();
         let Some(tr) = l.transform_mut() else { return };
         // Position / anchor (NaN = centred).
-        for (src, dst) in [("position", "position"), ("anchor", "anchor")] {
+        for (src, dst) in [("position", "position"), ("anchor", "origin")] {
             let Some(p) = m.param(src) else { continue };
             let v2 = |v: &fp::ParamValue| v.as_vec2().filter(|v| v.x.is_finite() && v.y.is_finite()).map(|v| Value::Vec3([v.x, v.y, 0.0]));
             if let Some(dp) = tr.get_mut(dst) {

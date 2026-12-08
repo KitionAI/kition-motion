@@ -447,7 +447,7 @@ fn set_switch_value(l: &mut Layer, name: &str, v: bool) {
 /// Turning the 3D switch off discards Z values, Orientation and X/Y Rotation (as is usual).
 fn drop_3d_values(l: &mut Layer) {
     let Some(tr) = l.transform_mut() else { return };
-    for (m, keep) in [("position", 0.0), ("anchor", 0.0), ("scale", 1.0)] {
+    for (m, keep) in [("position", 0.0), ("origin", 0.0), ("scale", 1.0)] {
         if let Some(pr) = tr.get_mut(m) {
             let flat = |v: &mut KV| {
                 if let KV::Vec3(a) = v {
@@ -759,7 +759,7 @@ pub(crate) fn parent_fixes(s: &Session, cid: ItemId, ids: &[LayerId], parent: Op
             // Parent transforms do not inherit the parent's source pixel-aspect stretch.
             let world = ectx.world_matrix(layer);
             let par = ectx.par_ratio(layer);
-            let a = layer.transform().map(|tr| ectx.v3(layer, tr, "anchor", [0.0; 3])).unwrap_or([0.0; 3]);
+            let a = layer.transform().map(|tr| ectx.v3(layer, tr, "origin", [0.0; 3])).unwrap_or([0.0; 3]);
             let anchor = kition_motion_geom::vec3(a[0], a[1], if layer.is_3d() { a[2] } else { 0.0 });
             world
                 * kition_motion_geom::Mat4::translate(anchor)
@@ -1146,7 +1146,7 @@ fn add_mask(s: &mut Session, p: &Value) -> Result<Value> {
     let layer = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?.clone();
     let (w, h) = kition_motion_render::source_size(&s.project, &layer);
     let (w, h) = if w == 0 { (400.0, 300.0) } else { (w as f64, h as f64) };
-    let shape = str_p(p, "shape").unwrap_or("rect");
+    let shape = str_p(p, "shape").unwrap_or("rectangle");
     let r = super::frame_p(p, "layer.addMask")?;
     let (cx, cy, rw, rh) = match r {
         Some([x, y, rw, rh]) => (x + rw / 2.0, y + rh / 2.0, rw, rh),
@@ -1233,18 +1233,23 @@ fn add_shape_item(s: &mut Session, p: &Value) -> Result<Value> {
         let mut ids = Ids(&mut next);
         let g = match kind.as_str() {
             "group" => build::shape_group(&mut ids, "Group 1", vec![]),
-            "rect" | "rectangle" => build::shape_rect(&mut ids, [200.0, 200.0], [0.0, 0.0], 0.0),
+            "rectangle" => build::shape_rect(&mut ids, [200.0, 200.0], [0.0, 0.0], 0.0),
             "ellipse" => build::shape_ellipse(&mut ids, [200.0, 200.0], [0.0, 0.0]),
             "star" => build::shape_star(&mut ids, true, 5.0, [0.0, 0.0], 100.0, 50.0),
             "polygon" => build::shape_star(&mut ids, false, 5.0, [0.0, 0.0], 100.0, 0.0),
             "fill" => build::shape_fill(&mut ids, [1.0, 0.0, 0.0, 1.0]),
             "stroke" => build::shape_stroke(&mut ids, [1.0, 1.0, 1.0, 1.0], 2.0),
             "path" => build::shape_path(&mut ids, Default::default()),
-            "gfill" | "gradientFill" => build::shape_gradient_fill(&mut ids, false, [-100.0, 0.0], [100.0, 0.0], Default::default()),
-            "gstroke" | "gradientStroke" => build::shape_gradient_stroke(&mut ids, false, [-100.0, 0.0], [100.0, 0.0], Default::default(), 2.0),
-            "trim" | "trimPaths" => build::shape_trim(&mut ids, 0.0, 1.0, 0.0),
+            "gradientFill" => build::shape_gradient_fill(&mut ids, false, [-100.0, 0.0], [100.0, 0.0], Default::default()),
+            "gradientStroke" => build::shape_gradient_stroke(&mut ids, false, [-100.0, 0.0], [100.0, 0.0], Default::default(), 2.0),
+            "trim" => build::shape_trim(&mut ids, 0.0, 1.0, 0.0),
             "repeater" => build::shape_repeater(&mut ids, 3.0, [100.0, 0.0]),
-            k => build::shape_simple_op(&mut ids, k).ok_or_else(|| bad("layer.addShapeItem", format!("unknown kind `{k}`")))?,
+            k => build::shape_simple_op(&mut ids, k).ok_or_else(|| {
+                bad(
+                    "layer.addShapeItem",
+                    format!("`kind` is one of group, rectangle, ellipse, star, polygon, path, fill, stroke, gradientFill, gradientStroke, trim, repeater, round, offset, pucker, twist, zigzag, wiggle, merge; got `{k}`"),
+                )
+            })?,
         };
         let uid = g.uid;
         proj.next_id = next;
@@ -1381,7 +1386,7 @@ pub(crate) fn update_position(tr: &mut PropGroup, lt: Tick, f: impl Fn([f64; 3])
 /// (`w`×`h`), the position at the comp's (`cw`×`ch`), 100% scale and opacity, no rotation.
 pub(crate) fn transform_default(m: &str, (w, h): (f64, f64), (cw, ch): (f64, f64)) -> Option<KV> {
     Some(match m {
-        "anchor" => KV::Vec3([w / 2.0, h / 2.0, 0.0]),
+        "origin" => KV::Vec3([w / 2.0, h / 2.0, 0.0]),
         "position" => KV::Vec3([cw / 2.0, ch / 2.0, 0.0]),
         "positionX" => KV::Scalar(cw / 2.0),
         "positionY" => KV::Scalar(ch / 2.0),
@@ -1415,7 +1420,7 @@ fn transform_op(s: &mut Session, p: &Value) -> Result<Value> {
             };
             match op.as_str() {
                 "reset" => {
-                    for m in ["anchor", "scale", "rotation", "rotationX", "rotationY", "orientation", "opacity"] {
+                    for m in ["origin", "scale", "rotation", "rotationX", "rotationY", "orientation", "opacity"] {
                         if let Some(v) = transform_default(m, (w, h), (cw, ch)) {
                             set(tr, m, v);
                         }
@@ -1431,10 +1436,10 @@ fn transform_op(s: &mut Session, p: &Value) -> Result<Value> {
                         _ => (cw / w, ch / h),
                     };
                     let z = |m: &str, d: f64| tr.get(m).map(|p| p.value_at(lt).as_vec3()[2]).unwrap_or(d);
-                    let (sz, az) = (z("scale", 1.0), z("anchor", 0.0));
+                    let (sz, az) = (z("scale", 1.0), z("origin", 0.0));
                     set(tr, "scale", KV::Vec3([sx, sy, sz]));
                     update_position(tr, lt, |p| [cw / 2.0, ch / 2.0, p[2]]);
-                    set(tr, "anchor", KV::Vec3([w / 2.0, h / 2.0, az]));
+                    set(tr, "origin", KV::Vec3([w / 2.0, h / 2.0, az]));
                 }
                 "flipH" | "flipV" => {
                     let cur = tr.get("scale").map(|p| p.value_at(lt).as_vec3()).unwrap_or([1.0; 3]);
@@ -1544,7 +1549,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shape Layer",
             ["Layer", "New"],
             None,
-            "{kind?: rect|rounded|ellipse|star|polygon|none, name?, size?, fill?, fillType?, fillBlend?, fillOpacity?, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth?, position?}",
+            "{kind?: rectangle|roundedRectangle|ellipse|star|polygon|none, name?, size?, fill?, fillType?, fillBlend?, fillOpacity?, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth?, position?}",
             has_comp,
             new_shape
         ),
@@ -1643,7 +1648,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Mask",
             ["Layer", "Mask"],
             Some("Cmd+Shift+N"),
-            "{layer?, shape?: rect|ellipse|rounded|polygon|star, frame?: {x, y, width, height} (layer space; a polygon or star fits its width), mode?: none|add|subtract|intersect|lighten|darken|difference}",
+            "{layer?, shape?: rectangle|ellipse|roundedRectangle|polygon|star, frame?: {x, y, width, height} (layer space; a polygon or star fits its width), mode?: none|add|subtract|intersect|lighten|darken|difference}",
             has_mask_layer,
             add_mask
         ),
@@ -1661,7 +1666,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add (Shape)",
             [],
             None,
-            "{layer?, kind: group|rect|ellipse|star|polygon|path|fill|stroke|gfill|gstroke|trim|repeater|round|offset|pucker|twist|zigzag|wiggle|merge, group?: uid|path, index?: 1-based place in the group (default last)} → {uid, path}",
+            "{layer?, kind: group|rectangle|ellipse|star|polygon|path|fill|stroke|gradientFill|gradientStroke|trim|repeater|round|offset|pucker|twist|zigzag|wiggle|merge, group?: uid|path, index?: 1-based place in the group (default last)} → {uid, path}",
             has_layers,
             add_shape_item
         ),
@@ -1701,7 +1706,7 @@ mod parent_chain_tests {
         let b = s.execute("layer.newSolid", json!({"name":"B"})).unwrap()["layer"].as_u64().unwrap();
         let c = s.execute("layer.newSolid", json!({"name":"C"})).unwrap()["layer"].as_u64().unwrap();
         for id in [a, b, c] {
-            s.execute("prop.set", json!({"layer":id,"path":"transform/anchor","value":[0,0,0]})).unwrap();
+            s.execute("prop.set", json!({"layer":id,"path":"transform/origin","value":[0,0,0]})).unwrap();
         }
         s.execute("prop.set", json!({"layer":a,"path":"transform/position","value":[100,200,0]})).unwrap();
         s.execute("prop.set", json!({"layer":c,"path":"transform/position","value":[10,20,0]})).unwrap();

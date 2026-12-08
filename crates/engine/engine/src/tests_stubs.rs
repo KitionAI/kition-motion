@@ -97,7 +97,7 @@ fn set_first_vertex_and_free_transform() {
 #[test]
 fn group_and_ungroup_shapes() {
     let mut s = comp();
-    let l = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
+    let l = s.execute("layer.newShape", json!({"kind": "rectangle"})).unwrap()["layer"].as_u64().unwrap();
     let contents = layer(&s, l).props.sub("contents").unwrap().clone();
     let outer = contents.groups().next().unwrap().clone();
     let inner: Vec<u64> = outer.sub("contents").unwrap().groups().map(|g| g.uid).collect();

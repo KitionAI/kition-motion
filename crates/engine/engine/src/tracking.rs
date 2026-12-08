@@ -554,7 +554,7 @@ pub fn apply(p: &mut Project, cid: ItemId, src: LayerId, tracker: Uid, dims: Dim
         match settings.kind {
             TrackKind::Stabilize => {
                 if settings.track_position {
-                    let old = ctx.v3(&target, ttr, "anchor", [0.0; 3]);
+                    let old = ctx.v3(&target, ttr, "origin", [0.0; 3]);
                     anchor_keys.push((tt, dims.mix(old, pts[0])));
                     let oldp = ctx.position(&target, ttr);
                     pos_keys.push((tt, dims.mix(oldp, stab_pos)));
@@ -619,7 +619,7 @@ pub fn apply(p: &mut Project, cid: ItemId, src: LayerId, tracker: Uid, dims: Dim
     }
     let tr = layer.transform_mut().ok_or("no transform")?;
     for (t, v) in anchor_keys {
-        key(tr, "anchor", t, Value::Vec3(v));
+        key(tr, "origin", t, Value::Vec3(v));
     }
     let separated = tr.get("positionX").is_some();
     for (t, v) in pos_keys {

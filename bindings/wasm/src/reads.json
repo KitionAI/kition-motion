@@ -212,7 +212,7 @@
   "layer.autoOrient": ["part", "selection"],
   "layer.autoTrace": ["part", "selection", "time"],
   "layer.cameraSettings": ["part", "selection", "time"],
-  "layer.centerAnchor": ["part", "selection", "time"],
+  "layer.centerOrigin": ["part", "selection", "time"],
   "layer.channels": ["part", "selection", "time"],
   "layer.add": ["part", "selection", "time"],
   "layer.deleteAllMarkers": ["part", "selection"],

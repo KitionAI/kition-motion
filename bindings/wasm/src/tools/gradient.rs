@@ -19,7 +19,7 @@ const REACH: f64 = 7.0;
 /// How deep shape groups are searched.
 const MAX_DEPTH: usize = 32;
 
-/// One gradient point: its layer, the property path (`contents/…/gfill/start`), and where it is now.
+/// One gradient point: its layer, the property path (`contents/…/gradientFill/start`), and where it is now.
 pub(crate) struct GradientPoint {
     pub layer: LayerId,
     pub path: String,
@@ -33,7 +33,7 @@ fn gradients<'a>(g: &'a PropGroup, depth: usize, out: &mut Vec<&'a PropGroup>) {
         return;
     }
     for sub in g.groups() {
-        if matches!(sub.match_id.as_str(), "gfill" | "gstroke") {
+        if matches!(sub.match_id.as_str(), "gradientFill" | "gradientStroke") {
             out.push(sub);
         } else if sub.match_id == "group"
             && let Some(inner) = sub.sub("contents")

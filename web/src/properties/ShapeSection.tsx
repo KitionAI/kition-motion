@@ -5,17 +5,17 @@ import { PropertyChildren, PropertyGroup, PropertyRow, usePanel } from './Proper
 import { ShapeAddMenu } from './ShapeItems'
 
 /** The shapes a simple shape layer draws (a Bezier path too: one the Pen drew, or a shape converted). */
-const SHAPES = new Set(['rect', 'ellipse', 'star', 'path'])
+const SHAPES = new Set(['rectangle', 'ellipse', 'star', 'path'])
 
 /** Paints, solid and gradient. */
-const FILLS = new Set(['fill', 'gfill'])
-const STROKES = new Set(['stroke', 'gstroke'])
+const FILLS = new Set(['fill', 'gradientFill'])
+const STROKES = new Set(['stroke', 'gradientStroke'])
 
 /** The paint that shows: the top-most one that is on (paints added later sit above the others). */
 const topPaint = (items: readonly TreeNode[], kinds: ReadonlySet<string>) => items.find((item) => kinds.has(item.match ?? '') && item.enabled !== false) ?? items.find((item) => kinds.has(item.match ?? ''))
 
 /** Contents items that make a shape layer more than one shape with a fill and a stroke. */
-const PATHS = new Set(['rect', 'ellipse', 'star', 'path', 'group'])
+const PATHS = new Set(['rectangle', 'ellipse', 'star', 'path', 'group'])
 
 /** A shape layer drawn as one rectangle, ellipse, polygon, star or path group: the parts the Shape section shows. */
 type Simple = { group: TreeNode; shape: TreeNode; fill?: TreeNode; stroke?: TreeNode }
@@ -47,9 +47,9 @@ function quickRows({ shape, fill, stroke }: Simple, t: (key: string) => string):
     [child(shape, 'outerRadius'), shape, t('shape.outerRadius')],
     [child(shape, 'innerRadius'), shape, t('shape.innerRadius')],
     // A gradient on top: its colours (the gradient editor), not a colour it covers.
-    fill?.match === 'gfill' ? [child(fill, 'colors'), fill, t('shape.fillGradient')] : [child(fill, 'color'), fill, t('shape.fillColor')],
+    fill?.match === 'gradientFill' ? [child(fill, 'colors'), fill, t('shape.fillGradient')] : [child(fill, 'color'), fill, t('shape.fillColor')],
     [child(fill, 'opacity'), fill, t('shape.fillOpacity')],
-    stroke?.match === 'gstroke' ? [child(stroke, 'colors'), stroke, t('shape.strokeGradient')] : [child(stroke, 'color'), stroke, t('shape.strokeColor')],
+    stroke?.match === 'gradientStroke' ? [child(stroke, 'colors'), stroke, t('shape.strokeGradient')] : [child(stroke, 'color'), stroke, t('shape.strokeColor')],
     [child(stroke, 'width'), stroke, t('shape.strokeWidth')],
   ]
 }

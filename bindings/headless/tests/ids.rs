@@ -249,9 +249,9 @@ async fn named_after_setting(f: &Fixture, layer: u64, uid: u64, value: Value) ->
 /// A receipt's `named` (kition-sdk's rule over a Node's `meta.match`, the Node's `pathName`) is
 /// the path `prop.*` commands take for the same property: the second of two Gaussian Blurs
 /// (`effects/#2/…`: an effect's match id holds `.`, so the SDK names it by its place) and the
-/// second of two rectangles (`contents/rect#2/size`). WRONG where a shape group's display name is
+/// second of two rectangles (`contents/rectangle#2/size`). WRONG where a shape group's display name is
 /// a sibling's match id: with a group renamed `rect` first in `contents`, `named` still says
-/// `contents/rect#2/size` for the second rectangle, and motion reads that path as the first
+/// `contents/rectangle#2/size` for the second rectangle, and motion reads that path as the first
 /// rectangle's size: its path reading (`kition-motion-project` `props.rs`, `child_index`) counts
 /// a sibling whose display name matches, case-insensitively, as one of that match id; the SDK
 /// counts match ids only (`kition-kdm` `tool_ids.rs`, `path_names`), as motion's own
@@ -273,12 +273,12 @@ async fn named_paths_are_the_paths_prop_commands_take_but_wrongly_not_beside_a_g
     // Two rectangles: the second one's size.
     let mut rects = Vec::new();
     for _ in 0..2 {
-        let ran = f.ok("run", json!({ "steps": [{ "command": "layer.addShapeItem", "params": { "layer": layer, "kind": "rect" } }] })).await;
+        let ran = f.ok("run", json!({ "steps": [{ "command": "layer.addShapeItem", "params": { "layer": layer, "kind": "rectangle" } }] })).await;
         rects.push(ran["completed"][0]["result"].clone());
     }
     println!("named: rectangles added: {rects:?}");
     let second_rect =
-        rects.iter().find(|rect| rect["path"].as_str().is_some_and(|path| path.ends_with("rect#2"))).unwrap_or_else(|| panic!("{rects:?}"));
+        rects.iter().find(|rect| rect["path"].as_str().is_some_and(|path| path.ends_with("rectangle#2"))).unwrap_or_else(|| panic!("{rects:?}"));
     let size = uid_at(&f, layer, &format!("{}/size", second_rect["path"].as_str().unwrap())).await.unwrap();
     let named = named_after_setting(&f, layer, size, json!([40, 40])).await;
     println!("named: second rectangle's size: {named}");
@@ -289,7 +289,7 @@ async fn named_paths_are_the_paths_prop_commands_take_but_wrongly_not_beside_a_g
     f.ok(
         "run",
         json!({ "steps": [
-        { "command": "prop.renameGroup", "params": { "layer": layer, "prop": group, "name": "rect" } },
+        { "command": "prop.renameGroup", "params": { "layer": layer, "prop": group, "name": "rectangle" } },
         { "command": "prop.moveGroup", "params": { "layer": layer, "prop": group, "index": 1 } },
     ] }),
     )
@@ -297,7 +297,7 @@ async fn named_paths_are_the_paths_prop_commands_take_but_wrongly_not_beside_a_g
     let named = named_after_setting(&f, layer, size, json!([50, 50])).await;
     let read = uid_at(&f, layer, &named).await;
     println!("named: second rectangle's size beside a group named `rect`: {named}; motion reads it as property {read:?}, the size is {size}");
-    assert_eq!(named.split('.').next(), Some("contents/rect#2/size"), "{named}");
+    assert_eq!(named.split('.').next(), Some("contents/rectangle#2/size"), "{named}");
     assert_ne!(read, Some(size), "motion reads the path as another property");
     f.shutdown().await;
 }

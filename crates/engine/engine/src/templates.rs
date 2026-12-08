@@ -235,7 +235,7 @@ fn lower_third(s: &mut Session) -> Result<()> {
     comp(s, "Lower Third", 1920, 1080, 6.0, "#101218")?;
     let bg = solid(s, "Preview Background (delete over footage)", "#000000")?;
     gradient(s, bg, [960.0, 200.0], [960.0, 1080.0], "#2B3550", "#0B0D14", false)?;
-    let bar = shape(s, "Accent Bar", "rect", [760.0, 150.0], "#3D8BFF", [0.0, 0.0])?;
+    let bar = shape(s, "Accent Bar", "rectangle", [760.0, 150.0], "#3D8BFF", [0.0, 0.0])?;
     keys(s, bar, "transform/position", &[(0.0, p3(-420.0, 860.0)), (0.7, p3(520.0, 860.0)), (5.0, p3(520.0, 860.0)), (5.6, p3(-420.0, 860.0))]);
     let name = text(s, "Alex Rivera", [520.0, 845.0], 64.0, "#FFFFFF")?;
     keys(s, name, "transform/opacity", &[(0.4, op(0.0)), (0.9, op(100.0)), (4.9, op(100.0)), (5.4, op(0.0))]);
@@ -314,7 +314,7 @@ fn vertical_story(s: &mut Session) -> Result<()> {
     comp(s, "Vertical Story", 1080, 1920, 8.0, "#120E24")?;
     let bg = solid(s, "Background", "#000000")?;
     gradient(s, bg, [540.0, 0.0], [540.0, 1920.0], "#FF8A3D", "#4A1FB8", false)?;
-    let card = shape(s, "Card", "rounded", [880.0, 820.0], "#FFFFFF", [540.0, 860.0])?;
+    let card = shape(s, "Card", "roundedRectangle", [880.0, 820.0], "#FFFFFF", [540.0, 860.0])?;
     set(s, card, "transform/opacity", op(18.0));
     keys(s, card, "transform/position", &[(0.0, p3(540.0, 1100.0)), (0.8, p3(540.0, 860.0))]);
     let head = text(s, "NEW\nDROP", [540.0, 800.0], 200.0, "#FFFFFF")?;

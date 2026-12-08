@@ -693,10 +693,10 @@ pub fn description(id: &str) -> &'static str {
             "Adds a marker with `comment` at `time` (comp time, ticks or {\"seconds\": x}; default now) to `layers` (default selected), replacing a marker at that time; layers with locked markers are skipped. Returns `time` and `markers`: each added marker's `layer`, `index` (as marker.list shows it) and `time`."
         }
         "layer.addMask" => {
-            "Adds a mask to `layer`: `shape` rect, ellipse, rounded, polygon or star; `rect` [x, y, w, h] in layer pixels (default the whole layer); `mode` add, subtract and so on. Use mask commands to edit its path, feather and opacity."
+            "Adds a mask to `layer`: `shape` rectangle, ellipse, roundedRectangle, polygon or star; `frame` {x, y, width, height} in layer pixels (default the whole layer); `mode` add, subtract and so on. Use mask commands to edit its path, feather and opacity."
         }
         "layer.addShapeItem" => {
-            "Adds an item to a shape layer's contents: `kind` group, rect, ellipse, star, polygon, path, fill, stroke, gradient fill/stroke, trim, repeater, round corners, offset, pucker, twist, zig zag, wiggle or merge; `group` to nest; `index` (1-based) to place it in the group (by default last: a paint added above the existing paints shows in front of them). Returns {uid, path}."
+            "Adds an item to a shape layer's contents: `kind` group, rectangle, ellipse, star, polygon, path, fill, stroke, gradientFill, gradientStroke, trim, repeater, round corners, offset, pucker, twist, zig zag, wiggle or merge; `group` to nest; `index` (1-based) to place it in the group (by default last: a paint added above the existing paints shows in front of them). Returns {uid, path}."
         }
         "layer.addTextAnimator" => {
             "Adds a text animator with the given `properties` (position, scale, rotation, opacity, fillColor, tracking, blur, characterOffset…) and a range selector to a text layer; animate the selector to reveal per character. `perChar3d` enables 3D."
@@ -768,8 +768,8 @@ pub fn description(id: &str) -> &'static str {
         "layer.cameraSettings" => {
             "Changes a camera layer: `name`, `type` (one- or two-node), `preset` or `zoom`/`focalLength`/`angleOfView`, depth of field (`dof`, `focusDistance`, `aperture`/`fStop`, `blurLevel`), `position` and point of interest `poi`, keyed at the current time."
         }
-        "layer.centerAnchor" => {
-            "Moves the anchor point of `layers` (default selected) to the centre of their visible content and compensates position, so nothing moves on screen; rotation and scale then pivot around the content's centre."
+        "layer.centerOrigin" => {
+            "Moves the `origin` (the point rotation and scale pivot around) of `layers` (default selected) to the centre of their visible content and compensates position, so nothing moves on screen; rotation and scale then pivot around the content's centre."
         }
         "layer.channels" => {
             "Returns the layers and channels of a multi-layer OpenEXR footage `layer` and what each EXR layer maps to red, green, blue and alpha; these are the names EXtractoR's channel parameters take. Empty for other layers."
@@ -833,7 +833,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets a mask property at the current time: `field` feather (pixels, one number or [x, y]), opacity (a ratio, 0 to 1) or expansion (pixels), `value`. Keys it if the property is animated."
         }
         "layer.mask.shape" => {
-            "Sets a mask's path to a `shape` rect or ellipse filling `rect` [x, y, w, h] in layer pixels, for `mask` (default selected) on `layer`."
+            "Sets a mask's path to a `shape` rectangle or ellipse filling `frame` {x, y, width, height} in layer pixels, for `mask` (default selected) on `layer`."
         }
         "layer.mask.unlockAll" => "Unlocks every mask on `layers` (default selected).",
         "layer.new3dPrimitive" => {
@@ -859,7 +859,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a 3D primitive layer: `kind` cube, sphere, plane, torus, cone or cylinder with size options, `position` [x, y, z] and material (`baseColor`, `metallic` and `roughness` as ratios 0 to 1, `emissive`, shadows). Switches the comp to Advanced 3D."
         }
         "layer.newShape" => {
-            "Adds a new shape layer with one shape: `kind` rect, rounded, ellipse, polygon or star (none for an empty layer) of `size` [w, h] (default 300 × 300), centred at `position`. Paint: `fill` (default blue) or `fillGradient` (two or more colours, `fillAngle` in degrees, `fillType: radial` for a radial one), and `stroke` with `strokeWidth`; the Tools bar's paint is not used. Returns the layer."
+            "Adds a new shape layer with one shape: `kind` rectangle, roundedRectangle, ellipse, polygon or star (none for an empty layer) of `size` [w, h] (default 300 × 300), centred at `position`. Paint: `fill` (default blue) or `fillGradient` (two or more colours, `fillAngle` in degrees, `fillType: radial` for a radial one), and `stroke` with `strokeWidth`; the Tools bar's paint is not used. Returns the layer."
         }
         "layer.newSolid" => {
             "Adds a solid colour layer (`color` a kdm.Color, `{\"rgb\": \"#RRGGBB\"}`, default comp-sized `width`/`height`) at the top of the comp. Use for backgrounds or as a base for effects; use a shape layer for vector shapes. Returns the layer."
@@ -924,7 +924,7 @@ pub fn description(id: &str) -> &'static str {
             "Uses `matte` (a layer, or null to remove) as `layer`'s track matte: `kind` alpha (default), alphaInverted, luma or lumaInverted. The matte layer's video is hidden and it shapes the layer's visibility."
         }
         "layer.setTransform" => {
-            "Sets a transform property of `layers` at the current time: `prop` anchor, position, scale, orientation, rotation or opacity, `value` a number or [x, y(, z)]. Keys it if animated. For any property path use prop.set."
+            "Sets a transform property of `layers` at the current time: `prop` origin, position, scale, orientation, rotation or opacity, `value` a number or [x, y(, z)]. Keys it if animated. For any property path use prop.set."
         }
         "layer.settings" => {
             "Layer ▸ Layer Settings: cameras and lights open their own settings; solids (and adjustment layers, which are solids) edit their Solid Settings."
@@ -1143,7 +1143,7 @@ pub fn description(id: &str) -> &'static str {
             "Turns RotoBezier masks back into ordinary Bezier masks with editable tangents (for `mask` or the selected ones on `layer`). The shape stays the same. On a shape layer, `shape` (the uid of a Rectangle, Ellipse or Polystar Path; without `shape` and `mask`, every one of a layer with no mask to act on) becomes a Path item with the same outline at the current time, whose vertices mask.setVertex and the like then edit (keyframes and expressions of the shape's size, position and radii are dropped); answers {paths: [uid]}."
         }
         "path.freeTransform" => {
-            "Free Transform Points: scale / rotate / move the selected vertices (or whole masks) about an anchor (default: the centre of their bounding box), at the current time."
+            "Free Transform Points: scale / rotate / move the selected vertices (or whole masks) about `origin` [x, y] (default: the centre of their bounding box), at the current time."
         }
         "path.groupShapes" => {
             "Puts the shape items `props` (default the selected ones; in one group of a shape layer's contents) into a new group, so they share a transform. Fails when they are in different groups."

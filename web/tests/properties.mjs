@@ -163,13 +163,13 @@ try {
   await roundness.click()
   await roundness.fill('40')
   await roundness.press('Enter')
-  await until(async () => near(await value(SHAPE, 'contents/group/contents/rect/roundness'), 40))
-  step('roundness is set', near(await value(SHAPE, 'contents/group/contents/rect/roundness'), 40))
+  await until(async () => near(await value(SHAPE, 'contents/group/contents/rectangle/roundness'), 40))
+  step('roundness is set', near(await value(SHAPE, 'contents/group/contents/rectangle/roundness'), 40))
   await undo()
-  await until(async () => near(await value(SHAPE, 'contents/group/contents/rect/roundness'), 0))
+  await until(async () => near(await value(SHAPE, 'contents/group/contents/rectangle/roundness'), 0))
   await undo()
   await until(async () => hex(await value(SHAPE, FILL)) !== '#22cc44')
-  step('undo restores roundness and fill', near(await value(SHAPE, 'contents/group/contents/rect/roundness'), 0) && hex(await value(SHAPE, FILL)) !== '#22cc44')
+  step('undo restores roundness and fill', near(await value(SHAPE, 'contents/group/contents/rectangle/roundness'), 0) && hex(await value(SHAPE, FILL)) !== '#22cc44')
   // A drop-down's labels come from the engine's tree (layer.tree `options`), translated.
   for (const group of ['contents', 'contents.group', 'contents.group.contents', 'contents.group.contents.fill']) {
     const toggle = kit.getByTestId(`motion-group-toggle-${group}`).first()

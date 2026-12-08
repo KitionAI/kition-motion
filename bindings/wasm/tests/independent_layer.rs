@@ -876,7 +876,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
         "path=separated-position; resolves=comp,layers; reads=layer timing,positionX/Y/Z values/keys,separation presence,combined position; holds=editor.currentTime,selectedLayers; checks=value coercible; writes=positionX/Y/Z and combined position at time; source=layer_menu.rs:set_transform; layer.rs:update_position",
     ),
     (
-        "layer.centerAnchor",
+        "layer.centerOrigin",
         "path=content-center; resolves=comp,layers; reads=layer.locked,source/content bounds,timing,anchor/scale/rotation evaluated,position values/all keys/separation; holds=editor.currentTime,selectedLayers; checks=not all locked,content bounds available; writes=anchor at time,position values/all keys shifted,result count; source=layer_menu.rs:center_anchor; render:content_bounds",
     ),
     (
@@ -1184,7 +1184,7 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("layer.unlockAll", "p", "", "comp:Item"),
     ("layer.expressions", "ps", "layers", "comp:Item layer:Layer"),
     ("layer.setTransform", "pst", "layers", "comp:Item layer:Layer"),
-    ("layer.centerAnchor", "pst", "layers", "comp:Item layer:Layer"),
+    ("layer.centerOrigin", "pst", "layers", "comp:Item layer:Layer"),
     ("layer.mask.shape", "pst", "layer", "comp:Item layers:Layer"),
     ("layer.mask.set", "pst", "layer", "comp:Item layers:Layer"),
     ("layer.mask.reset", "pst", "layer", "comp:Item layers:Layer"),

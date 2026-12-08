@@ -75,7 +75,7 @@ behind `bindings/wasm`.
 | Layer | Crate (`kition-motion-…`) | Responsibility |
 |---|---|---|
 | L0 | `time` | `Tick` (254 016 000 000 per second), rational frame rates incl. NTSC, SMPTE and drop-frame timecode |
-| L0 | `geom` | Vectors, matrices, quaternions, the layer transform (anchor, position, scale, orientation, rotation) |
+| L0 | `geom` | Vectors, matrices, quaternions, the layer transform (origin, position, scale, orientation, rotation) |
 | L0 | `color` | sRGB and linear, HSL/HSV, luminance, the 38 blend modes, label colors |
 | L0 | `vp9enc` | VP9 encoder (profile 0, 8-bit 4:2:0, key and inter frames with motion search, loop filter and rate control; lossless at quality 100) for WebM export, from the VP9 bitstream specification |
 | L0 | `opusenc` | Opus encoder: RFC 6716 SILK (NB/MB/WB), hybrid (SWB/FB) and CELT (FB) modes chosen by bitrate and application (audio / voice), 48 kHz 20 ms packets, mono/stereo, and the RFC 7845 `OpusHead`, for WebM export audio |
@@ -231,7 +231,7 @@ Units:
 | --- | --- |
 | A time or a duration (a layer's `startTime`, `inPoint`, `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `workArea`, `displayStart`, `posterTime`, a footage item's `duration`, a render's custom time span, a comment anchor's `time`) | ticks, 254 016 000 000 per second (`kition_motion_time::TICKS_PER_SECOND`), exact for every frame and sample rate, as Kition Film stores them: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours); a project with a time beyond that is not written. Commands also take `{"seconds": x}` (the nearest tick) and always answer ticks |
 | A frame rate | a rational `{"num":30,"den":1}` |
-| A composition's or a solid's size, a layer's position and anchor, a mask's vertices and feather, a guide's position, a text's size, leading, baseline shift and box, an Output Module's crop and resize | pixels of the composition (or of the layer, for a mask and a layer's anchor) |
+| A composition's or a solid's size, a layer's position and origin, a mask's vertices and feather, a guide's position, a text's size, leading, baseline shift and box, an Output Module's crop and resize | pixels of the composition (or of the layer, for a mask and a layer's origin) |
 | A pixel aspect ratio | a number, a pixel's width over its height |
 | An angle (a rotation, an orientation, a composition's shutter angle and phase, the global light's angle and altitude) | degrees |
 | Every colour (a composition's background, a footage item's matte colour, a mask's outline colour, a solid's colour, a text's fill and stroke, a property's colour value, a gradient's stops) | the shared `kdm.Color`: `{"rgb": "#RRGGBB"}` on the 8-bit grid, `{"rgbFloat": [r, g, b]}` otherwise (over-range in a 16 or 32 bpc project), `alpha` 0 … 1 when not opaque; expressions and scripts see `[r, g, b, a]` as fractions, 1 being nominal white |

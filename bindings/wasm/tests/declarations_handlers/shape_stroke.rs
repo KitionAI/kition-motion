@@ -84,7 +84,7 @@ pub(super) const ROWS: &[Row] = &[
         resolves: &["comp id/name/default active", "layers explicit id/index/name list else selected", "targets filtered to Shape"],
         reads: &[
             "layer source eligibility",
-            "contents group topology and fill/stroke/gstroke/path membership",
+            "contents group topology and fill/stroke/gradientStroke/path membership",
             "first fill position names insertion gap if adding stroke",
             "supplied property keys membership/hold_only/destination interpolation",
             "layer start_time/stretch",

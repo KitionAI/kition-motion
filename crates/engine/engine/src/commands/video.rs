@@ -313,7 +313,7 @@ impl Frame<'_> {
             Some(Kv::Vec3(v)) => [v[0], v[1]],
             _ => [0., 0.],
         };
-        let (anchor, at) = (vec("transform/anchor"), vec("transform/position"));
+        let (anchor, at) = (vec("transform/origin"), vec("transform/position"));
         let b = layout_doc(&doc).bounds;
         let pad = doc.size * 0.38;
         let size = [b[2] - b[0] + pad * 2., b[3] - b[1] + pad * 1.4];
@@ -406,7 +406,7 @@ impl Frame<'_> {
         let middle = [(bounds[2] + bounds[0]) * 0.5, (bounds[3] + bounds[1]) * 0.5];
         let x = if center { w * 0.5 } else { w * if item { 0.30 } else { 0.10 } + middle[0] - bounds[0] };
         let y = h * (top + height * 0.5);
-        if let Some(anchor) = layer.props.prop_mut("transform/anchor") {
+        if let Some(anchor) = layer.props.prop_mut("transform/origin") {
             anchor.value = Kv::Vec3([middle[0], middle[1], 0.]);
         }
         if let Some(p) = layer.props.prop_mut("text/sourceText") {
@@ -474,7 +474,7 @@ impl Frame<'_> {
         let span = self.end - self.start;
         let mut camera = self.layer("Camera", LayerSource::Null, 0.);
         let centre = Kv::Vec3([w * 0.5, h * 0.5, 0.]);
-        for path in ["transform/anchor", "transform/position"] {
+        for path in ["transform/origin", "transform/position"] {
             if let Some(p) = camera.props.prop_mut(path) {
                 p.value = centre.clone();
             }
@@ -646,7 +646,7 @@ impl Frame<'_> {
         if let Some(p) = layer.props.prop_mut("text/sourceText") {
             p.value = Kv::Text(Box::new(doc));
         }
-        if let Some(p) = layer.props.prop_mut("transform/anchor") {
+        if let Some(p) = layer.props.prop_mut("transform/origin") {
             p.value = Kv::Vec3([bounds[2], bounds[1], 0.]);
         }
         if let Some(p) = layer.props.prop_mut("transform/position") {
@@ -781,7 +781,7 @@ impl Frame<'_> {
                 Some(Kv::Vec3(v)) => [v[0], v[1]],
                 _ => [0., 0.],
             };
-            let (anchor, at) = (vec(layer, "transform/anchor"), vec(layer, "transform/position"));
+            let (anchor, at) = (vec(layer, "transform/origin"), vec(layer, "transform/position"));
             let mut under = None;
             if let Some(Kv::Text(doc)) = layer.props.prop_mut("text/sourceText").map(|p| &mut p.value) {
                 if recolour {
@@ -802,7 +802,7 @@ impl Frame<'_> {
             if let Some((left, length, thick)) = under {
                 let sweep = if s.component == Component::Hook { 0.45 } else { self.beat };
                 let bar = self.shape("Highlight", [left[0] + length * 0.5, left[1]], [length, thick], accent, None);
-                if let Some(p) = bar.props.prop_mut("transform/anchor") {
+                if let Some(p) = bar.props.prop_mut("transform/origin") {
                     p.value = Kv::Vec3([-length * 0.5, 0., 0.]);
                 }
                 if let Some(p) = bar.props.prop_mut("transform/position") {
@@ -972,7 +972,7 @@ impl Frame<'_> {
         let progress = self.shape("Progress", [w * 0.10 + fill * 0.5, h * 0.885], [fill, unit * 0.008], accent, None);
         let grown = before.max(unit * 0.008) / fill;
         animate(progress, "transform/scale", Kv::Vec3([grown, 1., 1.]), Kv::Vec3([1., 1., 1.]), 0.3);
-        if let Some(p) = progress.props.prop_mut("transform/anchor") {
+        if let Some(p) = progress.props.prop_mut("transform/origin") {
             p.value = Kv::Vec3([-fill * 0.5, 0., 0.]);
         }
         if let Some(p) = progress.props.prop_mut("transform/position") {

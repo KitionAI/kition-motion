@@ -155,7 +155,7 @@ try {
   await until(async () => (await layers()).length === before.length + 1)
   const rect = await newest(before)
   step('a drag draws a rectangle layer', rect?.kind === 'shape' || rect?.name?.startsWith('Shape'), JSON.stringify(rect))
-  const rectSize = await value(rect.id, 'contents/group/contents/rect/size')
+  const rectSize = await value(rect.id, 'contents/group/contents/rectangle/size')
   step('the rectangle is the size dragged (300 × 200)', nearAll(rectSize, [300, 200], 2), JSON.stringify(rectSize))
   const rectPos = await value(rect.id, 'transform/position')
   step('and centred where it was dragged (850, 200)', nearAll(rectPos, [850, 200], 2), JSON.stringify(rectPos))

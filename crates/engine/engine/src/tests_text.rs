@@ -43,7 +43,7 @@ fn animate_text_adds_animators_with_companion_properties() {
     s.execute("layer.addTextAnimator", json!({"layer": t, "property": "transformAll"})).unwrap();
     let tg = text_group(&s);
     let last = tg.sub("animators").unwrap().groups().last().unwrap().clone();
-    assert_eq!(matches(last.sub("properties").unwrap()), ["anchor", "position", "scale", "skew", "skewAxis", "rotation", "opacity"]);
+    assert_eq!(matches(last.sub("properties").unwrap()), ["origin", "position", "scale", "skew", "skewAxis", "rotation", "opacity"]);
     // Rendering with every property present works.
     let cid = s.active_comp_id().unwrap();
     let _ = s.render(cid, s.time(), Default::default());

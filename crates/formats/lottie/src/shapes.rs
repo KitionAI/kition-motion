@@ -162,7 +162,7 @@ fn stroke_fields(o: &mut Out) {
 fn shape_transform(ex: &mut Ex, tr: &PropGroup, label: &str) -> Json {
     let mut o = Out { ex, g: tr, o: Map::new(), label: format!("{label} ▸ Transform") };
     o.raw("ty", json!("tr"));
-    o.put("a", "anchor", &anim::arr2);
+    o.put("a", "origin", &anim::arr2);
     o.put("p", "position", &anim::arr2);
     o.put("s", "scale", &anim::arr2);
     o.put("r", "rotation", &anim::num);
@@ -182,14 +182,14 @@ pub(crate) fn export_items(ex: &mut Ex, contents: &PropGroup, label: &str) -> Ve
         let lbl = format!("{label} ▸ {}", g.name);
         let ty = match g.match_id.as_str() {
             "group" => "gr",
-            "rect" => "rc",
+            "rectangle" => "rc",
             "ellipse" => "el",
             "star" => "sr",
             "path" => "sh",
             "fill" => "fl",
             "stroke" => "st",
-            "gfill" => "gf",
-            "gstroke" => "gs",
+            "gradientFill" => "gf",
+            "gradientStroke" => "gs",
             "trim" => "tm",
             "repeater" => "rp",
             "round" => "rd",
@@ -393,7 +393,7 @@ fn import_stroke(im: &Im, j: &Json, g: &mut PropGroup) {
 }
 
 fn import_shape_transform(im: &Im, j: &Json, tr: &mut PropGroup) {
-    set(im, tr, "anchor", j.get("a"), &anim::to_vec2);
+    set(im, tr, "origin", j.get("a"), &anim::to_vec2);
     set(im, tr, "position", j.get("p"), &anim::to_vec2);
     set(im, tr, "scale", j.get("s"), &anim::to_vec2);
     set(im, tr, "rotation", j.get("r"), &anim::to_scalar);

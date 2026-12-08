@@ -166,7 +166,7 @@ impl<'a> EvalCtx<'a> {
             // Children of cameras/lights follow their position and full rotation.
             return Mat4::translate(Vec3::from(pos)) * crate::three_d::camera::rig_rotation(self, layer);
         }
-        let anchor = self.v3(layer, tr, "anchor", [0.0; 3]);
+        let anchor = self.v3(layer, tr, "origin", [0.0; 3]);
         let mut scale = self.v3(layer, tr, "scale", [1.0; 3]);
         scale[0] *= par;
         if !three {
@@ -225,7 +225,7 @@ impl<'a> EvalCtx<'a> {
         if layer.is_3d() {
             let (cam, _, _) = self.camera();
             let full = cam * world;
-            let anchor = layer.transform().map(|tr| self.v3(layer, tr, "anchor", [0.0; 3])).unwrap_or([0.0; 3]);
+            let anchor = layer.transform().map(|tr| self.v3(layer, tr, "origin", [0.0; 3])).unwrap_or([0.0; 3]);
             let a = world.apply(Vec3::from(anchor));
             let depth = cam.0[3][0] * a.x + cam.0[3][1] * a.y + cam.0[3][2] * a.z + cam.0[3][3];
             (full.plane_to_mat3(), depth)

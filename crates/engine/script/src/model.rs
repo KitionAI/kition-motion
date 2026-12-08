@@ -389,7 +389,7 @@ fn loose(s: &str) -> String {
 /// Target-app aliases for our match ids (attribute names scripts use).
 fn alias(k: &str) -> Option<&'static str> {
     Some(match k {
-        "anchorpoint" => "anchor",
+        "anchorpoint" => "origin",
         "pointofinterest" => "poi",
         "xrotation" => "rotationX",
         "yrotation" => "rotationY",
@@ -692,7 +692,7 @@ fn resolve_add(s: &Session, a: &J) -> R {
 /// name or a display name.
 fn text_animator_property(name: &str) -> Option<&'static str> {
     const MATCH_NAMES: &[(&str, &str)] = &[
-        ("ADBE Text Anchor Point 3D", "anchor"),
+        ("ADBE Text Anchor Point 3D", "origin"),
         ("ADBE Text Position 3D", "position"),
         ("ADBE Text Scale 3D", "scale"),
         ("ADBE Text Skew", "skew"),
@@ -723,7 +723,7 @@ fn text_animator_property(name: &str) -> Option<&'static str> {
     MATCH_NAMES
         .iter()
         .map(|(_, k)| *k)
-        .find(|k| loose(k) == n || (n == "anchorpoint" && *k == "anchor") || (n == "trackingamount" && *k == "tracking"))
+        .find(|k| loose(k) == n || (n == "anchorpoint" && *k == "origin") || (n == "trackingamount" && *k == "tracking"))
 }
 
 /// `app.findMenuCommandId(name)`: 1-based index of the command whose label matches (menu items

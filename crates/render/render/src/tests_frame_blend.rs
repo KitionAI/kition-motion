@@ -145,7 +145,7 @@ fn time_stretched_precomp_frame_mixes() {
     let sid = p.add_item("S", Label::Red, None, ItemKind::Solid(Solid { color: [1.0; 3], width: 10, height: 20, pixel_aspect: 1.0 }));
     let mut l = build::layer(&mut p, &inner, "S", LayerSource::Solid { item: sid }, (10, 20), None);
     // Anchor at the left edge: x = 10 + 10 per frame.
-    l.props.prop_mut("transform/anchor").unwrap().value = Value::Vec3([0.0, 10.0, 0.0]);
+    l.props.prop_mut("transform/origin").unwrap().value = Value::Vec3([0.0, 10.0, 0.0]);
     l.props.prop_mut("transform/position").unwrap().keys =
         vec![Keyframe::new(Tick::ZERO, Value::Vec3([10.0, 10.0, 0.0])), Keyframe::new(Tick::from_seconds_f64(1.0), Value::Vec3([310.0, 10.0, 0.0]))];
     inner.layers.push(l);

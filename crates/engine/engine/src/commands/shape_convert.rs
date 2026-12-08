@@ -18,7 +18,7 @@ const C: &str = "path.convertToBezier";
 const MAX_DEPTH: usize = 64;
 
 /// The parametric shapes this converts, by their match name.
-const PARAMETRIC: [&str; 3] = ["rect", "ellipse", "star"];
+const PARAMETRIC: [&str; 3] = ["rectangle", "ellipse", "star"];
 
 /// Whether `g` is a Rectangle, Ellipse or Polystar Path item.
 pub(crate) fn is_parametric(g: &PropGroup) -> bool {
@@ -105,7 +105,7 @@ pub(crate) fn convert(s: &mut Session, p: &Value) -> Result<Value> {
     for uid in &items {
         let Some(g) = contents.find_group(*uid) else { continue };
         let shape = match g.match_id.as_str() {
-            "rect" => kition_motion_path::rect(
+            "rectangle" => kition_motion_path::rect(
                 ctx.v2(layer, g, "size", [100.0; 2]),
                 ctx.v2(layer, g, "position", [0.0; 2]),
                 ctx.f(layer, g, "roundness", 0.0),

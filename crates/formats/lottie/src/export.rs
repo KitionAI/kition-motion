@@ -174,7 +174,7 @@ impl Doc<'_> {
         let Some(tr) = l.transform() else { return json!({}) };
         let label = format!("{} ▸ Transform", l.name);
         let three = l.is_3d();
-        if let Some(a) = self.prop(tr, "anchor", &anim::arr3, &label) {
+        if let Some(a) = self.prop(tr, "origin", &anim::arr3, &label) {
             ks.insert("a".into(), a);
         }
         if tr.get("positionX").is_some() {

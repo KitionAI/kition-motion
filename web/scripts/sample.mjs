@@ -11,7 +11,7 @@ const run = (command, params = {}) => doc.execute(command, JSON.stringify(params
 const top = () => JSON.parse(doc.inspect()).info.layers[0].id
 run('comp.settings', { duration: { seconds: 3 } })
 run('layer.newSolid', { name: 'Night', color: '#1d2b64' })
-run('layer.newShape', { kind: 'rect' })
+run('layer.newShape', { kind: 'rectangle' })
 const shape = top()
 run('prop.addKey', { layer: shape, path: 'transform/position', time: 0, value: [200, 360] })
 run('prop.addKey', { layer: shape, path: 'transform/position', time: { seconds: 2.5 }, value: [1080, 360] })

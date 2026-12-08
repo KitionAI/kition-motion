@@ -913,7 +913,7 @@
   "command": "layer.newShape",
   "path": "create shape with parameter paint (not editor paint)",
   "params": {
-   "kind": "rect"
+   "kind": "rectangle"
   },
   "target": "none",
   "comp": "fields",
@@ -1612,7 +1612,7 @@
   "path": "default rectangle derived from source",
   "params": {
    "layer": "{A}",
-   "shape": "rect"
+   "shape": "rectangle"
   },
   "target": "fields",
   "comp": "none",
@@ -2965,7 +2965,7 @@
    "comp": "{comp}",
    "width": 400,
    "height": 200,
-   "anchor": 4
+   "origin": "center"
   },
   "target": "fields",
   "comp": "fields",
@@ -6579,7 +6579,7 @@
  },
  {
   "id": "layer_menu/9",
-  "command": "layer.centerAnchor",
+  "command": "layer.centerOrigin",
   "path": "content-bounds center and preserve picture",
   "params": {
    "layers": [
@@ -9346,7 +9346,7 @@
   "path": "existing shape layer, comp space",
   "params": {
    "layer": "{S}",
-   "kind": "rect",
+   "kind": "rectangle",
    "size": [
     40,
     40
@@ -9383,7 +9383,7 @@
   "path": "existing shape layer, layer space",
   "params": {
    "layer": "{S}",
-   "kind": "rect",
+   "kind": "rectangle",
    "size": [
     40,
     40
@@ -9405,7 +9405,7 @@
   "command": "shape.newShape",
   "path": "create new shape layer",
   "params": {
-   "kind": "rect",
+   "kind": "rectangle",
    "size": [
     40,
     40

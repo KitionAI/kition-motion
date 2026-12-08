@@ -297,7 +297,7 @@ fn modified(pr: &Property, group: &str, default_anchor: [f64; 2], comp_center: [
     let v = &pr.value;
     let near = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6);
     match (group, pr.match_id.as_str()) {
-        ("transform", "anchor") => !near(&v.as_vec2(), &default_anchor),
+        ("transform", "origin") => !near(&v.as_vec2(), &default_anchor),
         ("transform", "position") => !near(&v.as_vec2(), &comp_center) || v.as_vec3()[2].abs() > 1e-6,
         // Scale and Opacity are ratios: 1e-8 is 1e-6 %.
         ("transform", "scale") => v.as_vec3().iter().any(|x| (x - 1.0).abs() >= 1e-8),

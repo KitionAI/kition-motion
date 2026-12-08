@@ -499,7 +499,7 @@ fn create_vr_environment(s: &mut Session, p: &Value) -> Result<Value> {
             let mid = [src.width as f64 / 2.0, src.height as f64 / 2.0, 0.0];
             s.execute("layer.setSwitch", json!({"comp": fc, "layers": [pre], "switch": "threeD", "value": true}))?;
             s.execute("layer.setSwitch", json!({"comp": fc, "layers": [pre], "switch": "collapse", "value": true}))?;
-            s.execute("prop.set", json!({"comp": fc, "layer": pre, "path": "transform/anchor", "value": mid}))?;
+            s.execute("prop.set", json!({"comp": fc, "layer": pre, "path": "transform/origin", "value": mid}))?;
             s.execute("prop.set", json!({"comp": fc, "layer": pre, "path": "transform/position", "value": mid}))?;
             let lights: Vec<kition_motion_project::Layer> = src.layers.iter().filter(|l| l.is_light()).cloned().collect();
             if !lights.is_empty() {

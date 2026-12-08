@@ -28,7 +28,7 @@ fn design_check_without_false_positives() {
     run(
         &mut doc,
         "shape.newShape",
-        json!({ "name": "Card", "kind": "rect", "size": [600, 300], "position": [640, 360], "fill": {"rgb": "#ffffff"} }),
+        json!({ "name": "Card", "kind": "rectangle", "size": [600, 300], "position": [640, 360], "fill": {"rgb": "#ffffff"} }),
     );
     let on_card = run(
         &mut doc,
@@ -94,7 +94,7 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let plate = run(
         &mut doc,
         "layer.newShape",
-        json!({ "name": "Plate", "kind": "rect", "size": [720, 150], "position": [460, 585], "fill": {"rgb": "#0e1a22"} }),
+        json!({ "name": "Plate", "kind": "rectangle", "size": [720, 150], "position": [460, 585], "fill": {"rgb": "#0e1a22"} }),
     )["layer"]
         .clone();
     run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/position", "time": { "seconds": 0.3 }, "value": [-380, 585, 0] }));
@@ -120,7 +120,7 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let badge = run(
         &mut doc,
         "layer.newShape",
-        json!({ "name": "Badge", "kind": "rounded", "size": [400, 200], "position": [1000, 360], "fill": {"rgb": "#ff2d55"} }),
+        json!({ "name": "Badge", "kind": "roundedRectangle", "size": [400, 200], "position": [1000, 360], "fill": {"rgb": "#ff2d55"} }),
     )["layer"]
         .clone();
     assert!(badge.is_u64());

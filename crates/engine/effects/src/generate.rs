@@ -158,7 +158,7 @@ fn cell_size(ctx: &EffectCtx, b: &Buf, anchor: (f64, f64)) -> (f64, f64) {
 }
 
 fn checkerboard(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let anchor = b.to_px(ctx.params.v2("anchor"));
+    let anchor = b.to_px(ctx.params.v2("origin"));
     let (w, h) = cell_size(ctx, &b, anchor);
     // Feather softens the transitions; 0 keeps a half-pixel antialiased edge.
     let fw = (ctx.params.f("feather/featherWidth") * b.scale).max(1.0);
@@ -186,7 +186,7 @@ fn checkerboard(ctx: &EffectCtx, mut b: Buf) -> Buf {
 }
 
 fn grid(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let anchor = b.to_px(ctx.params.v2("anchor"));
+    let anchor = b.to_px(ctx.params.v2("origin"));
     let (w, h) = cell_size(ctx, &b, anchor);
     let border = (ctx.params.f("border") * b.scale).max(0.0);
     let fw = (ctx.params.f("feather/featherWidth") * b.scale).max(1.0);
@@ -338,7 +338,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Checkerboard",
             "Generate",
             vec![
-                p("anchor", "Anchor", pt(0.0, 0.0), ParamUi::Point),
+                p("origin", "Anchor", pt(0.0, 0.0), ParamUi::Point),
                 p("sizeFrom", "Size From", Value::Enum(1), popup(&SIZE_FROM)),
                 p("corner", "Corner", pt(0.1, 0.1), ParamUi::Point),
                 p("width", "Width", num(64.0), slider(1.0, 4000.0, 1.0, 400.0, 1)),
@@ -356,7 +356,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "Grid",
             "Generate",
             vec![
-                p("anchor", "Anchor", pt(0.0, 0.0), ParamUi::Point),
+                p("origin", "Anchor", pt(0.0, 0.0), ParamUi::Point),
                 p("sizeFrom", "Size From", Value::Enum(1), popup(&SIZE_FROM)),
                 p("corner", "Corner", pt(0.1, 0.1), ParamUi::Point),
                 p("width", "Width", num(64.0), slider(1.0, 4000.0, 1.0, 400.0, 1)),

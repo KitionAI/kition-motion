@@ -772,7 +772,7 @@ impl<'a> Renderer<'a> {
         }
         let (l2c, _) = ctx.layer_to_comp(layer);
         let m = self.outer.map_or(l2c, |o| o * l2c);
-        let a = layer.transform().map(|tr| ctx.v3(layer, tr, "anchor", [0.0; 3])).unwrap_or([0.0; 3]);
+        let a = layer.transform().map(|tr| ctx.v3(layer, tr, "origin", [0.0; 3])).unwrap_or([0.0; 3]);
         let p0 = m.apply(vec2(a[0], a[1]));
         let px = m.apply(vec2(a[0] + 1.0, a[1]));
         let py = m.apply(vec2(a[0], a[1] + 1.0));

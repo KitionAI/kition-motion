@@ -177,7 +177,7 @@ export const KIT_RUNS: Readonly<Record<string, readonly [command: string, params
 
 /** Engine rows that are hidden, like `KIT_RUNS`, where they would change nothing. */
 export const TRIED_ROWS: Readonly<Record<string, Record<string, unknown>>> = {
-  'layer.centerAnchor': {},
+  'layer.centerOrigin': {},
   // Add Expression acts on the properties selected in the timeline: hidden until one is.
   'prop.setExpression': {},
   'layer.freezeFrame': {},
@@ -370,7 +370,7 @@ const MENUS = (overlays: Overlays, alignTo: AlignTo, skipFrames: boolean, remapO
         'Transform',
         [
           ['Reset', 'kit:transform-reset'],
-          ['Center Anchor Point in Layer Content', 'layer.centerAnchor'],
+          ['Center Anchor Point in Layer Content', 'layer.centerOrigin'],
           SEPARATOR,
           ['Fit to Comp', 'kit:fit', 'Cmd+Alt+F'],
           ['Fit to Comp Width', 'kit:fit-width'],

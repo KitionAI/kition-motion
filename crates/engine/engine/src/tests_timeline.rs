@@ -598,7 +598,7 @@ fn reset_gives_a_property_its_default() {
     s.execute("effect.apply", json!({"layer": l, "effect": "Gaussian Blur"})).unwrap();
     let blur = prop(&s, l, "effects/#1/blurriness").value;
     let set = [
-        ("transform/anchor", json!([10, 20, 0])),
+        ("transform/origin", json!([10, 20, 0])),
         ("transform/position", json!([10, 20, 0])),
         ("transform/scale", json!([0.5, 0.7, 1])),
         ("transform/rotation", json!(30)),
@@ -614,7 +614,7 @@ fn reset_gives_a_property_its_default() {
         s.execute("prop.reset", json!({"layer": l, "path": path})).unwrap();
     }
     let v = |s: &Session, path: &str| prop(s, l, path).value;
-    assert_eq!(v(&s, "transform/anchor"), KV::Vec3([50.0, 50.0, 0.0]), "the solid's centre");
+    assert_eq!(v(&s, "transform/origin"), KV::Vec3([50.0, 50.0, 0.0]), "the solid's centre");
     assert_eq!(v(&s, "transform/position"), KV::Vec3([200.0, 150.0, 0.0]), "the comp's centre");
     assert_eq!(v(&s, "transform/scale"), KV::Vec3([1.0; 3]));
     assert_eq!(v(&s, "transform/rotation"), KV::Scalar(0.0));

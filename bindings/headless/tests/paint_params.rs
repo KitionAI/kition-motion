@@ -35,10 +35,13 @@ fn the_agent_paints_shapes_and_text_in_every_form_the_engine_reads() {
         ("layer.newShape", json!({ "kind": "ellipse", "size": 520, "fill": false, "stroke": {"rgb": "#2f7bff"}, "strokeWidth": 14 })),
         (
             "layer.newShape",
-            json!({ "kind": "rounded", "size": [472, 350], "fill": {"rgb": "#FFFFFF"}, "fillType": "solid", "stroke": {"rgb": "#000000"}, "strokeWidth": 2 }),
+            json!({ "kind": "roundedRectangle", "size": [472, 350], "fill": {"rgb": "#FFFFFF"}, "fillType": "solid", "stroke": {"rgb": "#000000"}, "strokeWidth": 2 }),
         ),
-        ("layer.newShape", json!({ "kind": "rect", "fillType": "radial", "strokeType": "linear", "stroke": {"rgb": "#ffffff"}, "strokeWidth": 4 })),
-        ("shape.newShape", json!({ "kind": "rect", "size": 100, "fill": {"rgb": "#ff0000"}, "fillType": "linear", "stroke": false })),
+        (
+            "layer.newShape",
+            json!({ "kind": "rectangle", "fillType": "radial", "strokeType": "linear", "stroke": {"rgb": "#ffffff"}, "strokeWidth": 4 }),
+        ),
+        ("shape.newShape", json!({ "kind": "rectangle", "size": 100, "fill": {"rgb": "#ff0000"}, "fillType": "linear", "stroke": false })),
         ("shape.toolOptions", json!({ "fill": {"rgb": "#00ff00"}, "stroke": {"rgb": "#0000FF"} })),
         ("layer.newText", json!({ "text": "3", "fill": {"rgb": "#FFFFFF"}, "stroke": {"rgb": "#000000"}, "strokeWidth": 2 })),
     ];

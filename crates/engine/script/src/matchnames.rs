@@ -36,7 +36,7 @@ const LAYER_GROUPS: &[(&str, &str)] = &[
 ];
 
 const TRANSFORM: &[(&str, &str)] = &[
-    ("anchor", "ADBE Anchor Point"),
+    ("origin", "ADBE Anchor Point"),
     // Cameras and lights store the Point of Interest where AVLayers keep the Anchor Point.
     ("poi", "ADBE Anchor Point"),
     ("position", "ADBE Position"),
@@ -99,14 +99,14 @@ const MATERIAL: &[(&str, &str)] = &[
 /// Shape items (Contents ▸ Add): our match id → target-app match name.
 pub const SHAPE_ITEMS: &[(&str, &str)] = &[
     ("group", "ADBE Vector Group"),
-    ("rect", "ADBE Vector Shape - Rect"),
+    ("rectangle", "ADBE Vector Shape - Rect"),
     ("ellipse", "ADBE Vector Shape - Ellipse"),
     ("star", "ADBE Vector Shape - Star"),
     ("path", "ADBE Vector Shape - Group"),
     ("fill", "ADBE Vector Graphic - Fill"),
     ("stroke", "ADBE Vector Graphic - Stroke"),
-    ("gfill", "ADBE Vector Graphic - G-Fill"),
-    ("gstroke", "ADBE Vector Graphic - G-Stroke"),
+    ("gradientFill", "ADBE Vector Graphic - G-Fill"),
+    ("gradientStroke", "ADBE Vector Graphic - G-Stroke"),
     ("merge", "ADBE Vector Filter - Merge"),
     ("offset", "ADBE Vector Filter - Offset"),
     ("pucker", "ADBE Vector Filter - PB"),
@@ -123,17 +123,17 @@ const SHAPE_PROPS: &[(&str, &str, &str)] = &[
     ("group", "blend", "ADBE Vector Blend Mode"),
     ("group", "contents", "ADBE Vectors Group"),
     ("group", "transform", "ADBE Vector Transform Group"),
-    ("transform", "anchor", "ADBE Vector Anchor"),
+    ("transform", "origin", "ADBE Vector Anchor"),
     ("transform", "position", "ADBE Vector Position"),
     ("transform", "scale", "ADBE Vector Scale"),
     ("transform", "skew", "ADBE Vector Skew"),
     ("transform", "skewAxis", "ADBE Vector Skew Axis"),
     ("transform", "rotation", "ADBE Vector Rotation"),
     ("transform", "opacity", "ADBE Vector Group Opacity"),
-    ("rect", "direction", "ADBE Vector Shape Direction"),
-    ("rect", "size", "ADBE Vector Rect Size"),
-    ("rect", "position", "ADBE Vector Rect Position"),
-    ("rect", "roundness", "ADBE Vector Rect Roundness"),
+    ("rectangle", "direction", "ADBE Vector Shape Direction"),
+    ("rectangle", "size", "ADBE Vector Rect Size"),
+    ("rectangle", "position", "ADBE Vector Rect Position"),
+    ("rectangle", "roundness", "ADBE Vector Rect Roundness"),
     ("ellipse", "direction", "ADBE Vector Shape Direction"),
     ("ellipse", "size", "ADBE Vector Ellipse Size"),
     ("ellipse", "position", "ADBE Vector Ellipse Position"),
@@ -344,15 +344,15 @@ pub fn shape_kind(name: &str) -> Option<&'static str> {
     }
     let n: String = name.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_ascii_lowercase();
     Some(match n.as_str() {
-        "rectangle" | "rectanglepath" => "rect",
+        "rectangle" | "rectanglepath" => "rectangle",
         "ellipsepath" => "ellipse",
         "polystar" | "polystarpath" => "star",
         "polygon" => "polygon",
         "group" | "vectorgroup" => "group",
         "fill" => "fill",
         "stroke" => "stroke",
-        "gradientfill" => "gfill",
-        "gradientstroke" => "gstroke",
+        "gradientfill" => "gradientFill",
+        "gradientstroke" => "gradientStroke",
         "trimpaths" | "trim" => "trim",
         "repeater" => "repeater",
         "roundcorners" => "round",
@@ -453,7 +453,7 @@ mod tests {
 
     #[test]
     fn shape_kinds() {
-        assert_eq!(shape_kind("ADBE Vector Shape - Rect"), Some("rect"));
+        assert_eq!(shape_kind("ADBE Vector Shape - Rect"), Some("rectangle"));
         assert_eq!(shape_kind("Trim Paths"), Some("trim"));
         assert_eq!(shape_kind("ADBE Vector Graphic - Fill"), Some("fill"));
         assert_eq!(shape_kind("nope"), None);

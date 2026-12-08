@@ -93,7 +93,7 @@ fn animated_shape_content_is_motion_blurred() {
             id(&s.execute("comp.new", json!({"name": "S", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 2}})).unwrap(), "comp");
         s.execute("comp.setSwitch", json!({"switch": "motionBlur", "value": true})).unwrap();
         let l = id(
-            &s.execute("layer.newShape", json!({"kind": "rect", "size": [20, 20], "fill": {"rgb": "#ffffff"}, "position": [80, 45]})).unwrap(),
+            &s.execute("layer.newShape", json!({"kind": "rectangle", "size": [20, 20], "fill": {"rgb": "#ffffff"}, "position": [80, 45]})).unwrap(),
             "layer",
         );
         s.execute("layer.setSwitch", json!({"layers": [l], "switch": "motionBlur", "value": blur})).unwrap();

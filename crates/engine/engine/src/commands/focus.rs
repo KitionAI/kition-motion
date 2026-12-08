@@ -70,7 +70,7 @@ pub(crate) fn focus_depth(s: &Session, cid: ItemId, cam: LayerId, target: LayerI
     let c = ctx.comp.layer(cam)?;
     let t = ctx.comp.layer(target)?;
     let cs = kition_motion_render::three_d::camera::layer_camera(&ctx, c);
-    let a = t.transform().map(|tr| ctx.v3(t, tr, "anchor", [0.0; 3])).unwrap_or([0.0; 3]);
+    let a = t.transform().map(|tr| ctx.v3(t, tr, "origin", [0.0; 3])).unwrap_or([0.0; 3]);
     Some(cs.depth(ctx.world_matrix(t).apply(vec3(a[0], a[1], a[2]))))
 }
 

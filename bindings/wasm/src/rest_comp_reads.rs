@@ -120,7 +120,7 @@ fn reads_source_size(command: &str, params: &Value) -> bool {
     match command {
         // Effect point defaults keep their own declaration, which holds the source only for an
         // effect whose defaults derive from it (headless independent_layer).
-        "layer.centerAnchor"
+        "layer.centerOrigin"
         | "layer.mask.reset"
         | "liquify.stroke"
         | "paint.stroke"

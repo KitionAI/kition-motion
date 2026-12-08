@@ -3,7 +3,7 @@ id: regressions/issue-agent-near-misses
 feature: motion.agent.act
 intent: >-
   A property path written another way names the property meant (`transform/anchorPoint` ->
-  `transform/anchor`), a shape's `size` is never quietly the default, and an unknown layer lists
+  `transform/origin`), a shape's `size` is never quietly the default, and an unknown layer lists
   the composition's layers by id and name, since ids are not positions.
 layer: gate
 source:

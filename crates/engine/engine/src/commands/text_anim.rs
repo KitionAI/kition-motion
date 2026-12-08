@@ -194,7 +194,7 @@ fn set_animators_3d(ids: &mut Ids, l: &mut Layer, on: bool) {
         let Some(props) = a.sub_mut("properties") else { continue };
         for c in props.children.iter_mut() {
             if let Node::Prop(p) = c
-                && matches!(p.match_id.as_str(), "anchor" | "position" | "scale")
+                && matches!(p.match_id.as_str(), "origin" | "position" | "scale")
             {
                 p.shown_dims = if on { 3 } else { 2 };
                 if let KV::Vec2(v) = p.value {
@@ -506,7 +506,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Animate Text",
             [],
             None,
-            "{layer?, properties: [anchor|position|scale|skew|rotation|opacity|transformAll|lineAnchor|lineSpacing|characterOffset|characterValue|blur|fillColor|fillHue|fillSaturation|fillBrightness|fillOpacity|strokeColor|strokeHue|strokeSaturation|strokeBrightness|strokeOpacity|strokeWidth|tracking|perChar3d], name?}",
+            "{layer?, properties: [origin|position|scale|skew|rotation|opacity|transformAll|lineAnchor|lineSpacing|characterOffset|characterValue|blur|fillColor|fillHue|fillSaturation|fillBrightness|fillOpacity|strokeColor|strokeHue|strokeSaturation|strokeBrightness|strokeOpacity|strokeWidth|tracking|perChar3d], name?}",
             has_text_layer,
             add_animator
         ),

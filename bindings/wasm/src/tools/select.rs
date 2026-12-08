@@ -364,7 +364,7 @@ impl MotionDocument {
                 if w < SMALLEST_SHAPE || h < SMALLEST_SHAPE {
                     return None;
                 }
-                let kind = if st.tool == Tool::Ellipse { "ellipse" } else { "rect" };
+                let kind = if st.tool == Tool::Ellipse { "ellipse" } else { "rectangle" };
                 // A new layer, never a shape added into the selected shape layer.
                 if !self.session.state.selected_layers.is_empty() {
                     let _ = self.tool_run("edit.deselectAll", json!({}));

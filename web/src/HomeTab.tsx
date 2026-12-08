@@ -33,7 +33,7 @@ export function HomeTab({ info, onCommand, wholeWorkArea, lastEffect }: { info: 
           ))}
         </RibbonMenu>
         <CommandButton command="layer.newText" icon={Type} onRun={onCommand} />
-        <CommandButton command="layer.newShape" params={{ kind: 'rect' }} icon={Square} onRun={onCommand} />
+        <CommandButton command="layer.newShape" params={{ kind: 'rectangle' }} icon={Square} onRun={onCommand} />
         <CommandButton command="layer.precompose" icon={Layers} />
         <CommandButton command="layer.addMask" icon={SquareDashed} />
       </RibbonGroup>

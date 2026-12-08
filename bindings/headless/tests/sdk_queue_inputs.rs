@@ -36,7 +36,10 @@ async fn height_only_resize_holds_its_compositions_dimensions() {
     for dimensions in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("comp.settings", if dimensions { json!({"width":640,"origin":"topLeft"}) } else { json!({"background": {"rgb":"#ff0000"}}) })]);
+        f.colleague(&[(
+            "comp.settings",
+            if dimensions { json!({"width":640,"origin":"topLeft"}) } else { json!({"background": {"rgb":"#ff0000"}}) },
+        )]);
         let saved = std::fs::read(f.file()).unwrap();
         let answer=f.call("run",json!({"basis":basis,"steps":[{"command":"renderQueue.setOutputModule","params":{"id":item,"resize":{"enabled":true,"lockAspect":true,"height":90}}}]})).await;
         if dimensions {

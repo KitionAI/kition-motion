@@ -253,7 +253,7 @@ pub fn char_transforms(ctx: &EvalCtx, layer: &Layer, text: &PropGroup, lay: &Tex
         let get1 = |m: &str| props.get(m).map(|p| ctx.value(layer, p).as_f64());
         let c3 = |v: Vec<f64>, d: f64| [v.first().copied().unwrap_or(d), v.get(1).copied().unwrap_or(d), v.get(2).copied().unwrap_or(d)];
         let pos = get("position").map(|v| c3(v, 0.0));
-        let anchor = get("anchor").map(|v| c3(v, 0.0));
+        let anchor = get("origin").map(|v| c3(v, 0.0));
         let scale = get("scale").map(|v| c3(v, 1.0));
         let rot = get1("rotation");
         let rx = get1("rotationX");

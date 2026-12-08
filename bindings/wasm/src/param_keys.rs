@@ -137,7 +137,7 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("layer.arrange", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("layer.autoOrient", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("layer.cameraSettings", &[("comp", Kind::Integer)]),
-    ("layer.centerAnchor", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
+    ("layer.centerOrigin", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("layer.channels", &[("comp", Kind::Integer), ("channel", Kind::String), ("toggle", Kind::String), ("colorized", Kind::Boolean)]),
     ("layer.add", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),
     ("layer.deleteAllMarkers", &[("layer", Kind::Integer), ("comp", Kind::Integer)]),

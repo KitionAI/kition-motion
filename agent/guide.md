@@ -154,7 +154,7 @@ your draft of the project and leave the file as it is; only the person merges or
   comp's layers.
 - **Layers** stack in a comp: `index` 1 is the **top** layer, and stack positions count from 1.
   Each layer has a numeric `id`, a `type` (Solid, Text, Shape, Footage, Comp, …), `in` and `out`
-  points, and transform properties (anchor, position, scale, rotation, opacity).
+  points, and transform properties (origin, position, scale, rotation, opacity).
 - Name layers by their numeric **`id`** (`layer: 51`, `layers: [51]`, or a step's `on: [51]`),
   and the comp by its id (`comp: 1`, or a step's `at.part: {"comp": 1}`; without either, a command
   acts in the comp open in the editor). An id may also be written as the string a receipt prints
@@ -327,7 +327,7 @@ nothing with a glow or a shadow. Each of these takes one step:
   (`{"kind": "media", "target": {"path": "luts/look.cube"}}`), or `null` for none. Reading a
   setting answers the copy's reference (`{"asset": "kition-asset:…", "mime", "name"}`) or the link.
 - **Gradient shapes.** [`layer.newShape`](/kits/motion/commands/layer.newShape/)
-  `{kind: "rounded", size: [640, 360], position: [960, 540], fillGradient: ["#6366f1", "#a855f7"],
+  `{kind: "roundedRectangle", size: [640, 360], position: [960, 540], fillGradient: ["#6366f1", "#a855f7"],
   fillAngle: 90}`: the stops spread evenly, and the angle is in degrees (0 runs left to right, 90
   top to bottom); `fillType: "radial"` makes a radial one.
 - **Type.** A title is 8–12 % of the frame height (90–130 px at 1080p) in SemiBold or Bold; body
@@ -677,7 +677,7 @@ value, a keyframe added, moved or changed, an effect or a mask) is told as a cha
 (`transform/opacity.value.value`; the part before the first `.` is the property's `path`;
 `effects/#2/blurriness` for the second effect). One exception:
 in a shape layer where a group's display name is the match id of a sibling (a group renamed
-`rect` before two rectangles), `named` counts siblings by match id only and the commands also by
+`rectangle` before two rectangles), `named` counts siblings by match id only and the commands also by
 display name, so check with `prop.get` before you write by such a path. A layer's own timing is
 `startTime`, `inPoint` and `outPoint` (ticks, 254016000000 a second): shifting a layer in time
 changes those three fields, not its keyframes (they are in layer time), so the receipt does not

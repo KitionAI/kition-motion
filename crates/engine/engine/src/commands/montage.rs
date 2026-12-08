@@ -1556,7 +1556,7 @@ impl Builder<'_> {
         });
         let b = layout_doc(&doc).bounds;
         let mut layer = self.layer(name, LayerSource::Text, (self.comp.width, self.comp.height), start, end);
-        set(&mut layer, "transform/anchor", Kv::Vec3([(b[0] + b[2]) * 0.5, (b[1] + b[3]) * 0.5, 0.]));
+        set(&mut layer, "transform/origin", Kv::Vec3([(b[0] + b[2]) * 0.5, (b[1] + b[3]) * 0.5, 0.]));
         set(&mut layer, "text/sourceText", Kv::Text(Box::new(doc.clone())));
         if let Some(spec) = kition_motion_effects::find("ec.perspective.dropshadow") {
             let mut fx = kition_motion_effects::instantiate(spec, &mut build::Ids(&mut self.project.next_id), spec.name, [0., 0.]);

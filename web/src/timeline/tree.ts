@@ -60,7 +60,7 @@ const AUDIO = 'audio'
  * X and Y Rotation (a 2D layer hides those, see `shown`).
  */
 export const SOLO_PATHS: Record<string, readonly string[]> = {
-  KeyA: ['transform/anchor'],
+  KeyA: ['transform/origin'],
   KeyP: ['transform/position'],
   KeyS: ['transform/scale'],
   KeyR: ['transform/orientation', 'transform/rotationX', 'transform/rotationY', 'transform/rotation'],

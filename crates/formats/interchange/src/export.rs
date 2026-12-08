@@ -571,7 +571,7 @@ impl Exporter<'_> {
                 );
             }
         }
-        if let Some(p) = tr.get("anchor") {
+        if let Some(p) = tr.get("origin") {
             let def = [sw as f64 / 2.0, sh as f64 / 2.0];
             if p.is_animated() || differs(&p.value, def) {
                 m.params.insert(

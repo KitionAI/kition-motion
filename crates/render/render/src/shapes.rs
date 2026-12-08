@@ -60,7 +60,7 @@ fn mat_path(path: &BezPath, m: &Mat3) -> BezPath {
 }
 
 fn group_matrix(ctx: &EvalCtx, layer: &Layer, tr: &PropGroup) -> (Mat3, f32) {
-    let anchor = ctx.v2(layer, tr, "anchor", [0.0; 2]);
+    let anchor = ctx.v2(layer, tr, "origin", [0.0; 2]);
     let pos = ctx.v2(layer, tr, "position", [0.0; 2]);
     let scale = ctx.v2(layer, tr, "scale", [1.0; 2]);
     let rot = ctx.f(layer, tr, "rotation", 0.0);
@@ -185,7 +185,7 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
             continue;
         }
         match g.match_id.as_str() {
-            "rect" => {
+            "rectangle" => {
                 let size = ctx.v2(layer, g, "size", [100.0; 2]);
                 let pos = ctx.v2(layer, g, "position", [0.0; 2]);
                 let p = kition_motion_path::rect(size, pos, ctx.f(layer, g, "roundness", 0.0));
@@ -238,12 +238,12 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
                     blend: blend_mode(ctx, layer, g),
                 });
             }
-            "gfill" | "gstroke" => {
+            "gradientFill" | "gradientStroke" => {
                 let gr = match ctx.group_value(layer, g, "colors") {
                     Some(Value::Gradient(gr)) => gr,
                     _ => Gradient::default(),
                 };
-                let stroke = (g.match_id == "gstroke").then(|| stroke_style(ctx, layer, g));
+                let stroke = (g.match_id == "gradientStroke").then(|| stroke_style(ctx, layer, g));
                 draws.push(Draw {
                     paint: Paint::Gradient {
                         g: gr,
@@ -338,7 +338,7 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
                 let offset = ctx.f(layer, g, "offset", 0.0);
                 let n = copies.ceil() as usize;
                 let Some(tr) = g.sub("transform") else { continue };
-                let anchor = ctx.v2(layer, tr, "anchor", [0.0; 2]);
+                let anchor = ctx.v2(layer, tr, "origin", [0.0; 2]);
                 let pos = ctx.v2(layer, tr, "position", [100.0, 0.0]);
                 let scale = ctx.v2(layer, tr, "scale", [1.0; 2]);
                 let rot = ctx.f(layer, tr, "rotation", 0.0);

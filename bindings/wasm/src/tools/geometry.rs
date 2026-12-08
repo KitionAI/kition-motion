@@ -86,7 +86,7 @@ pub(crate) fn layer_box(ctx: &EvalCtx, layer: &Layer) -> Option<LayerBox> {
         Some(camera) => (camera.projection(f64::from(ctx.comp.width), f64::from(ctx.comp.height)) * ctx.world_matrix(layer)).plane_to_mat3(),
         None => ctx.layer_to_comp(layer).0,
     };
-    let anchor = layer.transform().map(|tr| ctx.v3(layer, tr, "anchor", [0.0; 3])).unwrap_or([0.0; 3]);
+    let anchor = layer.transform().map(|tr| ctx.v3(layer, tr, "origin", [0.0; 3])).unwrap_or([0.0; 3]);
     Some(LayerBox { id: layer.id, bounds, m, anchor: [anchor[0], anchor[1]], flat: !layer.is_3d() })
 }
 

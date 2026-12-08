@@ -141,7 +141,7 @@ fn clipped_items(ids: &mut Ids, s: &kition_motion_svg::Shape, m: Affine, clips: 
         return items;
     }
     let (geom, paint): (Vec<PropGroup>, Vec<PropGroup>) =
-        items.into_iter().partition(|g| !matches!(g.match_id.as_str(), "fill" | "stroke" | "gfill" | "gstroke"));
+        items.into_iter().partition(|g| !matches!(g.match_id.as_str(), "fill" | "stroke" | "gradientFill" | "gradientStroke"));
     let mut inner = geom;
     inner.extend(merge_item(ids, 0));
     let mut out = vec![build::shape_group(ids, "Clipped Path", inner)];
@@ -452,7 +452,7 @@ pub fn image_layer(proj: &mut Project, comp: &Comp, item: ItemId, img: &VectorIm
             p.value = v;
         }
     };
-    set(&mut l, "transform/anchor", Value::Vec3([0.0, 0.0, 0.0]));
+    set(&mut l, "transform/origin", Value::Vec3([0.0, 0.0, 0.0]));
     set(&mut l, "transform/position", Value::Vec3([c[4], c[5], 0.0]));
     set(&mut l, "transform/scale", Value::Vec3([sx, sy, 1.0]));
     set(&mut l, "transform/rotation", Value::Scalar(theta.to_degrees()));

@@ -215,7 +215,7 @@ fn layer_box(ctx: &EvalCtx, layer: &Layer, m: &Mat3) -> Option<BoxPoints> {
 
 /// A layer's anchor point (`m`: layer → comp).
 fn anchor_feature(ctx: &EvalCtx, layer: &Layer, m: &Mat3) -> Option<[f64; 2]> {
-    let a = ctx.v3(layer, layer.transform()?, "anchor", [0.0; 3]);
+    let a = ctx.v3(layer, layer.transform()?, "origin", [0.0; 3]);
     let q = m.apply(vec2(a[0], a[1]));
     Some([q.x, q.y])
 }

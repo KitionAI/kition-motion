@@ -31,7 +31,7 @@ pub(crate) fn matrix(session: &Session, cid: ItemId, comp: &Comp, start: LayerId
                     "switches.threeD",
                     "attrs.autoOrient",
                     "parent",
-                    "transform/anchor",
+                    "transform/origin",
                     "transform/position",
                     "transform/positionX",
                     "transform/positionY",
@@ -114,7 +114,7 @@ pub(crate) fn pixels(session: &Session, source: ItemId, answer: &mut Under) -> R
                                 "props",
                                 "transform/opacity",
                                 "transform/position",
-                                "transform/anchor",
+                                "transform/origin",
                                 "transform/scale",
                                 "transform/rotation",
                             ])

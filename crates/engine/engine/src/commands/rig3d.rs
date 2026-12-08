@@ -330,7 +330,7 @@ fn orbit_null(s: &mut Session, p: &Value) -> Result<Value> {
         null.switches.video = true;
         set(&mut null, "transform/position", KV::Vec3(arr(target)));
         // World → null space (a translated, unrotated, unscaled null: p − P + anchor).
-        let anchor = Vec3::from(null.props.prop("transform/anchor").map(|a| a.value.as_vec3()).unwrap_or([0.0; 3]));
+        let anchor = Vec3::from(null.props.prop("transform/origin").map(|a| a.value.as_vec3()).unwrap_or([0.0; 3]));
         let to_null = |v: [f64; 3]| arr(Vec3::from(v) - target + anchor);
         let nid = null.id;
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;

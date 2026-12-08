@@ -1396,7 +1396,7 @@ fn geometry_null_matrix_premise(id: u64) -> kition_kit::Premise {
             "transform/positionX",
             "transform/position",
             "transform/rotation",
-            "transform/anchor",
+            "transform/origin",
             "transform/scale",
         ])
         .positions(["startTime"])
@@ -1504,7 +1504,7 @@ fn geometry_auto_trace_requires_nested_render_source() {
                 "sourceItem",
                 "transform/opacity",
                 "transform/position",
-                "transform/anchor",
+                "transform/origin",
                 "transform/scale",
                 "transform/rotation",
             ])

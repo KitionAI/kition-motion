@@ -14,7 +14,7 @@ export const ANIMATOR_PROPERTIES: ReadonlyArray<readonly [property: string, labe
   ['scale', 'Scale'],
   ['rotation', 'Rotation'],
   ['opacity', 'Opacity'],
-  ['anchor', 'Anchor Point'],
+  ['origin', 'Anchor Point'],
   ['skew', 'Skew'],
   ['transformAll', 'All Transform Properties'],
   '---',

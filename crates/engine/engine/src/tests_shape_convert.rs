@@ -39,7 +39,7 @@ fn a_shape_path_whose_uid_is_a_mask_index_is_edited_not_the_mask() {
     // The shape layer is made first, so its Path item's uid is small; masks added after it get
     // larger uids, and enough of them make the Path's uid a valid 1-based mask index too.
     s.execute("comp.new", json!({"name": "Test", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
-    let layer = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
+    let layer = s.execute("layer.newShape", json!({"kind": "rectangle"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("path.convertToBezier", json!({"layer": layer})).unwrap();
     let path = items(&mut s, layer, "path").into_iter().find(|item| item["children"].is_array()).expect("a Path item");
     let uid = path["uid"].as_u64().unwrap();
@@ -64,13 +64,13 @@ fn a_shape_path_whose_uid_is_a_mask_index_is_edited_not_the_mask() {
 #[test]
 fn rectangles_ellipses_and_polystars_become_bezier_paths_with_the_same_outline() {
     let mut s = comp();
-    for (kind, vertices) in [("rect", 4), ("ellipse", 4), ("star", 10), ("polygon", 6)] {
+    for (kind, vertices) in [("rectangle", 4), ("ellipse", 4), ("star", 10), ("polygon", 6)] {
         let layer = s.execute("layer.newShape", json!({"kind": kind})).unwrap()["layer"].as_u64().unwrap();
-        let shapes = items(&mut s, layer, "rect").len() + items(&mut s, layer, "ellipse").len() + items(&mut s, layer, "star").len();
+        let shapes = items(&mut s, layer, "rectangle").len() + items(&mut s, layer, "ellipse").len() + items(&mut s, layer, "star").len();
         assert_eq!(shapes, 1, "{kind}: one parametric shape to start with");
         let made = s.execute("path.convertToBezier", json!({"layer": layer})).unwrap();
         let uid = made["paths"][0].as_u64().expect("a new Path item");
-        let left = items(&mut s, layer, "rect").len() + items(&mut s, layer, "ellipse").len() + items(&mut s, layer, "star").len();
+        let left = items(&mut s, layer, "rectangle").len() + items(&mut s, layer, "ellipse").len() + items(&mut s, layer, "star").len();
         assert_eq!(left, 0, "{kind}: no parametric shape left");
         let item = items(&mut s, layer, "path").into_iter().find(|item| item["uid"] == uid).expect("the Path item");
         let inner = item["children"].as_array().unwrap().iter().find(|child| child["match"] == "path").unwrap()["uid"].as_u64().unwrap();
@@ -78,7 +78,7 @@ fn rectangles_ellipses_and_polystars_become_bezier_paths_with_the_same_outline()
         assert_eq!(path["vertices"].as_array().map(Vec::len), Some(vertices), "{kind}: {path}");
         assert_eq!(path["closed"], true);
         s.execute("edit.undo", json!({})).unwrap();
-        let back = items(&mut s, layer, "rect").len() + items(&mut s, layer, "ellipse").len() + items(&mut s, layer, "star").len();
+        let back = items(&mut s, layer, "rectangle").len() + items(&mut s, layer, "ellipse").len() + items(&mut s, layer, "star").len();
         assert_eq!(back, 1, "{kind}: one undo brings the shape back");
     }
 }
@@ -88,7 +88,7 @@ fn converting_something_else_is_refused_without_a_change() {
     let mut s = comp();
     let solid = s.execute("layer.newSolid", json!({"name": "S", "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
     assert!(s.execute("path.convertToBezier", json!({"layer": solid})).is_err());
-    let layer = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
+    let layer = s.execute("layer.newShape", json!({"kind": "rectangle"})).unwrap()["layer"].as_u64().unwrap();
     let fill = items(&mut s, layer, "fill")[0]["uid"].as_u64().unwrap();
     let revision = s.revision;
     assert!(s.execute("path.convertToBezier", json!({"layer": layer, "shape": fill})).is_err());

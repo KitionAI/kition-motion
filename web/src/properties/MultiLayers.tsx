@@ -15,11 +15,11 @@ import { ticks } from '../ticks'
 type Common = { path: string; name: string; values: Array<{ layer: number; parts: number[]; whole: number[] | number; /** Whether the layer's property has keyframes. */ animated: boolean }>; decimals: number; unit?: string; min?: number; max?: number; /** The parts are a ratio's, shown in percent. */ percent?: boolean }
 
 /** The Transform properties several layers are edited by together, in the panel's order. */
-const ORDER = ['anchor', 'position', 'scale', 'orientation', 'rotationX', 'rotationY', 'rotation', 'opacity']
+const ORDER = ['origin', 'position', 'scale', 'orientation', 'rotationX', 'rotationY', 'rotation', 'opacity']
 /** The ones only a 3D layer has a use for: shown when every selected layer is 3D. */
 const THREE_D_ONLY = new Set(['orientation', 'rotationX', 'rotationY'])
 /** Units by property, when its own say nothing: Anchor Point and Position in pixels, Orientation in degrees. */
-const UNITS: Record<string, string> = { anchor: 'px', position: 'px', orientation: '°' }
+const UNITS: Record<string, string> = { origin: 'px', position: 'px', orientation: '°' }
 
 /** Whether every value of part `index` is the same (to the field's decimals). */
 const same = (values: Common['values'], index: number, decimals: number) => {

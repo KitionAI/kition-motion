@@ -835,7 +835,7 @@ Layer
     Adjustment Layer | layer.setSwitch {"switch":"adjustment"}
   Transform
     Reset | layer.transform {"op":"reset"}
-    Anchor Point... | layer.setTransform {"prop":"anchor"}
+    Anchor Point... | layer.setTransform {"prop":"origin"}
     Position... | layer.setTransform {"prop":"position"} | Cmd+Shift+P
     Scale... | layer.setTransform {"prop":"scale"}
     Orientation... | layer.setTransform {"prop":"orientation"} | Cmd+Alt+Shift+R
@@ -845,7 +845,7 @@ Layer
     Flip Horizontal | layer.transform {"op":"flipH"}
     Flip Vertical | layer.transform {"op":"flipV"}
     Center In View | layer.transform {"op":"center"} | Cmd+Home
-    Center Anchor Point in Layer Content | layer.centerAnchor
+    Center Anchor Point in Layer Content | layer.centerOrigin
     Fit to Comp | layer.transform {"op":"fit"} | Cmd+Alt+F
     Fit to Comp Width | layer.transform {"op":"fitWidth"} | Cmd+Alt+Shift+H
     Fit to Comp Height | layer.transform {"op":"fitHeight"} | Cmd+Alt+Shift+G
@@ -1043,7 +1043,7 @@ Animation
   Animate Text
     Enable Per-character 3D | layer.enablePerChar3D {"toggle":true}
     ---
-    Anchor Point | layer.addTextAnimator {"properties":["anchor"]}
+    Anchor Point | layer.addTextAnimator {"properties":["origin"]}
     Position | layer.addTextAnimator {"properties":["position"]}
     Scale | layer.addTextAnimator {"properties":["scale"]}
     Skew | layer.addTextAnimator {"properties":["skew"]}

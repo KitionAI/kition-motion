@@ -232,7 +232,7 @@ fn transform(im: &Im, ks: &Json, tr: &mut PropGroup, next: &mut u64) {
             import_prop(im, j, p, conv);
         }
     };
-    set(tr, "anchor", ks.get("a"), &|v| anim::to_vec3(v, 0.0));
+    set(tr, "origin", ks.get("a"), &|v| anim::to_vec3(v, 0.0));
     set(tr, "scale", ks.get("s"), &|v| anim::to_vec3(v, 100.0));
     set(tr, "rotation", ks.get("r").or(ks.get("rz")), &anim::to_scalar);
     set(tr, "rotationX", ks.get("rx"), &anim::to_scalar);

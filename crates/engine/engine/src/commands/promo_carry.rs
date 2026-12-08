@@ -313,7 +313,7 @@ fn shape_roundness(ctx: &EvalCtx, l: &Layer) -> f64 {
     fn find(g: &kition_motion_project::PropGroup) -> Option<&Property> {
         for c in &g.children {
             if let kition_motion_project::Node::Group(sub) = c {
-                if sub.match_id == "rect" {
+                if sub.match_id == "rectangle" {
                     return sub.get("roundness");
                 }
                 if let Some(p) = find(sub) {
@@ -349,7 +349,7 @@ fn placement(ctx: &EvalCtx, l: &Layer, cmd: &str) -> Result<Placement> {
     }
     let sc = tr3(ctx, l, "scale", [1.0; 3]);
     Ok(Placement {
-        anchor: tr3(ctx, l, "anchor", [0.0; 3]),
+        anchor: tr3(ctx, l, "origin", [0.0; 3]),
         position: tr3(ctx, l, "position", [0.0; 3]),
         scale: sc,
         local: local_rect(ctx, l),

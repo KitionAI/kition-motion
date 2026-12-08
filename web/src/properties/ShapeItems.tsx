@@ -15,7 +15,7 @@ export const SHAPE_MENUS: ReadonlyArray<{ id: string; label: string; kinds: Read
     label: 'Shapes: Rectangle, Ellipse, Star, Path',
     kinds: [
       ['group', 'Group (empty)'],
-      ['rect', 'Rectangle'],
+      ['rectangle', 'Rectangle'],
       ['ellipse', 'Ellipse'],
       ['star', 'Polystar'],
       ['path', 'Path'],
@@ -27,8 +27,8 @@ export const SHAPE_MENUS: ReadonlyArray<{ id: string; label: string; kinds: Read
     kinds: [
       ['fill', 'Fill'],
       ['stroke', 'Stroke'],
-      ['gfill', 'Gradient Fill'],
-      ['gstroke', 'Gradient Stroke'],
+      ['gradientFill', 'Gradient Fill'],
+      ['gradientStroke', 'Gradient Stroke'],
     ],
   },
   { id: 'operations', label: 'Path Operations: Merge, Trim, Repeater…', kinds: [] },
@@ -53,7 +53,7 @@ const MENUS = SHAPE_MENUS.map((menu) => (menu.id === 'operations' ? { ...menu, k
  * shape, paint or path operator at the end of that group, one undo step (`layer.addShapeItem`).
  */
 /** The paints: one added goes above the group's existing paints, so it shows in front of them. */
-const PAINTS = new Set(['fill', 'stroke', 'gfill', 'gstroke'])
+const PAINTS = new Set(['fill', 'stroke', 'gradientFill', 'gradientStroke'])
 
 export function ShapeAddMenu({ layer, group, items, testId, readOnly, compact = false }: { layer: number; group?: number; items?: readonly TreeNode[]; testId: string; readOnly: boolean; compact?: boolean }) {
   const { run, t, phrase } = useKitEditor()
@@ -150,7 +150,7 @@ export function ShapeItemActions({ layer, uid, enabled, index, count, name, test
 }
 
 /** The shape items Convert to Bezier Path turns into a Path item (`path.convertToBezier` with `shape`). */
-export const PARAMETRIC_SHAPES = new Set(['rect', 'ellipse', 'star'])
+export const PARAMETRIC_SHAPES = new Set(['rectangle', 'ellipse', 'star'])
 
 /**
  * The right-click menu of a Rectangle, Ellipse or Polystar Path item (its group header in the

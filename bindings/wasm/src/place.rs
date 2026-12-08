@@ -616,7 +616,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
                 vec!["parent".to_owned(), "attrs.stretch".to_owned(), "switches".to_owned(), "attrs.autoOrient".to_owned(), "sourceItem".to_owned()];
             if let Some(transform) = layer.transform() {
                 for property in [
-                    "anchor",
+                    "origin",
                     "position",
                     "positionX",
                     "positionY",
@@ -688,7 +688,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
                 ];
                 if let Some(transform) = layer.transform() {
                     for name in [
-                        "anchor",
+                        "origin",
                         "position",
                         "positionX",
                         "positionY",

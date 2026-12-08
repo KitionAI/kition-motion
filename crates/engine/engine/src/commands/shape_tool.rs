@@ -16,7 +16,7 @@ use super::{CommandSpec, always, b_p, bad, comp_id, has_comp, layer_mut, str_p};
 use crate::{EditorState, EngineError, Result, Session, cmd};
 
 /// The shape tools' kinds, as `shape.newShape` / `layer.newShape` name them.
-const KINDS: [&str; 5] = ["rect", "rounded", "ellipse", "polygon", "star"];
+const KINDS: [&str; 5] = ["rectangle", "roundedRectangle", "ellipse", "polygon", "star"];
 
 /// Fill Options / Stroke Options: what new shapes are painted with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -233,8 +233,8 @@ fn polystar_of(kind: &str, size: [f64; 2]) -> Option<(bool, f64, f64, f64)> {
 /// with `paint` ("Rectangle 1", "Ellipse 1" or "Polystar 1"). None for another kind.
 pub(crate) fn shape_group(ids: &mut Ids, kind: &str, size: [f64; 2], paint: &ShapeTool) -> Option<PropGroup> {
     let (path, gname) = match kind {
-        "rect" | "rectangle" => (build::shape_rect(ids, size, [0.0, 0.0], 0.0), "Rectangle 1"),
-        "rounded" | "roundedRect" => (build::shape_rect(ids, size, [0.0, 0.0], roundness(size)), "Rectangle 1"),
+        "rectangle" => (build::shape_rect(ids, size, [0.0, 0.0], 0.0), "Rectangle 1"),
+        "roundedRectangle" => (build::shape_rect(ids, size, [0.0, 0.0], roundness(size)), "Rectangle 1"),
         "ellipse" => (build::shape_ellipse(ids, size, [0.0, 0.0]), "Ellipse 1"),
         k => {
             let (star, points, outer, inner) = polystar_of(k, size)?;
@@ -251,9 +251,9 @@ pub(crate) fn shape_group(ids: &mut Ids, kind: &str, size: [f64; 2], paint: &Sha
 /// drag ghost) cannot drift from what `shape.newShape` / `layer.addMask` commit.
 pub fn mask_path(kind: &str, centre: [f64; 2], size: [f64; 2]) -> Option<ShapePath> {
     let bez = match kind {
-        "rect" | "rectangle" => return Some(ShapePath::rect(centre, size[0], size[1])),
+        "rectangle" => return Some(ShapePath::rect(centre, size[0], size[1])),
         "ellipse" => return Some(ShapePath::ellipse(centre, size[0], size[1])),
-        "rounded" | "roundedRect" => kition_motion_path::rect(size, centre, roundness(size)),
+        "roundedRectangle" => kition_motion_path::rect(size, centre, roundness(size)),
         k => {
             let (star, points, outer, inner) = polystar_of(k, size)?;
             kition_motion_path::polystar(star, points, centre, 0.0, inner, outer, 0.0, 0.0)
@@ -345,7 +345,7 @@ fn new_shape(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "shape.newShape";
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let kind = str_p(p, "kind").unwrap_or("rect");
+    let kind = str_p(p, "kind").unwrap_or("rectangle");
     if !KINDS.contains(&kind) {
         return Err(bad(c, format!("unknown kind `{kind}`; one of: {}", KINDS.join(", "))));
     }
@@ -366,7 +366,7 @@ fn new_shape(s: &mut Session, p: &Value) -> Result<Value> {
         None => ([0.0, 0.0], size),
     };
     let label = match kind {
-        "rounded" => "Rounded Rectangle Tool",
+        "roundedRectangle" => "Rounded Rectangle Tool",
         "ellipse" => "Ellipse Tool",
         "polygon" => "Polygon Tool",
         "star" => "Star Tool",
@@ -408,7 +408,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shape Tool",
             [],
             None,
-            "{layer?, kind?: rect|rounded|ellipse|polygon|star, size?: [w,h], position?: [x,y] (the centre), space?: comp|layer, name? (a new layer's), fill?, fillType?, fillBlend?, fillOpacity?, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth? (default the Tools bar's, shape.toolOptions)} → {layer, group}",
+            "{layer?, kind?: rectangle|roundedRectangle|ellipse|polygon|star, size?: [w,h], position?: [x,y] (the centre), space?: comp|layer, name? (a new layer's), fill?, fillType?, fillBlend?, fillOpacity?, fillGradient?: [kdm.Color…], fillAngle? (deg), stroke?, strokeType?, strokeBlend?, strokeOpacity?, strokeGradient?, strokeAngle?, strokeWidth? (default the Tools bar's, shape.toolOptions)} → {layer, group}",
             has_comp,
             new_shape
         ),

@@ -423,9 +423,6 @@
    "description": "16–256",
    "type": "integer"
   },
-  "anchor": {
-   "type": "integer"
-  },
   "frameRate": {
    "type": "number"
   },
@@ -1742,7 +1739,7 @@
  },
  "keyframe.toggleTransform": {
   "prop": {
-   "description": "anchor|position|scale|rotation|opacity",
+   "description": "origin|position|scale|rotation|opacity",
    "type": "string"
   }
  },
@@ -1907,7 +1904,7 @@
    "type": "integer"
   },
   "kind": {
-   "description": "group|rect|ellipse|star|polygon|path|fill|stroke|gfill|gstroke|trim|repeater|round|offset|pucker|twist|zigzag|wiggle|merge",
+   "description": "group|rectangle|ellipse|star|polygon|path|fill|stroke|gradientFill|gradientStroke|trim|repeater|round|offset|pucker|twist|zigzag|wiggle|merge",
    "type": "string"
   }
  },
@@ -3501,7 +3498,7 @@
  },
  "layer.setTransform": {
   "prop": {
-   "description": "anchor|position|scale|orientation|rotation|opacity",
+   "description": "origin|position|scale|orientation|rotation|opacity",
    "type": "string"
   },
   "value": {

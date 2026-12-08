@@ -245,7 +245,7 @@ fn compact(s: &str) -> String {
 /// Target-app attribute names that differ from our match ids.
 fn alias(key: &str) -> &str {
     match key {
-        "anchorPoint" => "anchor",
+        "anchorPoint" => "origin",
         "xRotation" => "rotationX",
         "yRotation" => "rotationY",
         "zRotation" => "rotation",

@@ -53,7 +53,7 @@ pub fn shape_blend_ui() -> ParamUi {
 
 /// Layer Transform group. Values are always 3D; 2D layers show two dimensions.
 pub fn transform(ids: &mut Ids, anchor: [f64; 2], position: [f64; 2]) -> PropGroup {
-    let mut a = ids.prop("anchor", "Anchor Point", Value::Vec3([anchor[0], anchor[1], 0.0])).with_ui(ParamUi::Point).spatial();
+    let mut a = ids.prop("origin", "Anchor Point", Value::Vec3([anchor[0], anchor[1], 0.0])).with_ui(ParamUi::Point).spatial();
     a.shown_dims = 2;
     let mut p = ids.prop("position", "Position", Value::Vec3([position[0], position[1], 0.0])).with_ui(ParamUi::Point).spatial();
     p.shown_dims = 2;
@@ -321,7 +321,7 @@ pub fn text_selector(ids: &mut Ids, kind: &str, name: &str) -> Option<PropGroup>
 /// Animation ▸ Animate Text entries: (`layer.addTextAnimator` property kind, menu label);
 /// `"-"` is a separator.
 pub const TEXT_ANIMATOR_KINDS: &[(&str, &str)] = &[
-    ("anchor", "Anchor Point"),
+    ("origin", "Anchor Point"),
     ("position", "Position"),
     ("scale", "Scale"),
     ("skew", "Skew"),
@@ -365,7 +365,7 @@ fn hsb_ratio(ids: &mut Ids, m: &str, name: &str) -> Property {
 /// Rotation with Rotation when per-character 3D is on). `three_d` shows Z components.
 pub fn text_anim_props(ids: &mut Ids, kind: &str, three_d: bool) -> Vec<Property> {
     match kind {
-        "anchor" => vec![vec3_prop(ids, "anchor", "Anchor Point", [0.0; 3], ParamUi::Point, three_d)],
+        "origin" => vec![vec3_prop(ids, "origin", "Anchor Point", [0.0; 3], ParamUi::Point, three_d)],
         "position" => vec![vec3_prop(ids, "position", "Position", [0.0; 3], ParamUi::Point, three_d)],
         "scale" => vec![vec3_prop(ids, "scale", "Scale", [1.0; 3], ParamUi::Ratio, three_d)],
         "skew" => vec![
@@ -385,7 +385,7 @@ pub fn text_anim_props(ids: &mut Ids, kind: &str, three_d: bool) -> Vec<Property
         }
         "opacity" => vec![ids.prop("opacity", "Opacity", Value::Scalar(1.0)).with_ui(opacity_ui())],
         "transformAll" => {
-            ["anchor", "position", "scale", "skew", "rotation", "opacity"].iter().flat_map(|k| text_anim_props(ids, k, three_d)).collect()
+            ["origin", "position", "scale", "skew", "rotation", "opacity"].iter().flat_map(|k| text_anim_props(ids, k, three_d)).collect()
         }
         "lineAnchor" => vec![ids.prop("lineAnchor", "Line Anchor", Value::Scalar(0.0)).with_ui(ParamUi::Ratio)],
         "lineSpacing" => vec![ids.prop("lineSpacing", "Line Spacing", Value::Vec2([0.0, 0.0]))],
@@ -440,7 +440,7 @@ pub fn contents(ids: &mut Ids) -> PropGroup {
 /// Shape group transform (2D).
 pub fn shape_transform(ids: &mut Ids) -> PropGroup {
     ids.group("transform", "Transform")
-        .with(ids.prop("anchor", "Anchor Point", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point))
+        .with(ids.prop("origin", "Anchor Point", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point))
         .with(ids.prop("position", "Position", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point))
         .with(ids.prop("scale", "Scale", Value::Vec2([1.0, 1.0])).with_ui(ParamUi::Ratio))
         .with(ids.prop("skew", "Skew", Value::Scalar(0.0)).with_ui(slider(-85.0, 85.0, -85.0, 85.0, 1)))
@@ -465,7 +465,7 @@ pub fn shape_group(ids: &mut Ids, name: &str, items: Vec<PropGroup>) -> PropGrou
 }
 
 pub fn shape_rect(ids: &mut Ids, size: [f64; 2], position: [f64; 2], roundness: f64) -> PropGroup {
-    indexed(ids.group("rect", "Rectangle Path 1"))
+    indexed(ids.group("rectangle", "Rectangle Path 1"))
         .with(ids.prop("direction", "Path Direction", Value::Enum(0)).with_ui(ParamUi::hidden_popup(&PATH_DIRECTIONS)))
         .with(ids.prop("size", "Size", Value::Vec2(size)).with_ui(ParamUi::Pixels))
         .with(ids.prop("position", "Position", Value::Vec2(position)).with_ui(ParamUi::Point))
@@ -558,7 +558,7 @@ pub fn stroke_wave(ids: &mut Ids) -> PropGroup {
 pub const EXTRA_DASHES: [(&str, &str); 2] = [("dash2", "gap2"), ("dash3", "gap3")];
 
 pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f64; 2], g: Gradient) -> PropGroup {
-    indexed(ids.group("gfill", "Gradient Fill 1"))
+    indexed(ids.group("gradientFill", "Gradient Fill 1"))
         .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("rule", "Fill Rule", Value::Enum(0)).with_ui(popup(&["Non-Zero Winding", "Even-Odd"])))
         .with(ids.prop("type", "Type", Value::Enum(radial as u32)).with_ui(popup(&["Linear", "Radial"])))
@@ -572,7 +572,7 @@ pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f
 
 /// Gradient Stroke: a stroke painted with a linear or radial gradient.
 pub fn shape_gradient_stroke(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f64; 2], g: Gradient, width: f64) -> PropGroup {
-    indexed(ids.group("gstroke", "Gradient Stroke 1"))
+    indexed(ids.group("gradientStroke", "Gradient Stroke 1"))
         .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("composite", "Composite", Value::Enum(0)).with_ui(popup(&["Below Previous in Same Group", "Above Previous in Same Group"])))
         .with(ids.prop("type", "Type", Value::Enum(radial as u32)).with_ui(popup(&["Linear", "Radial"])))
@@ -607,7 +607,7 @@ pub fn shape_trim(ids: &mut Ids, start: f64, end: f64, offset: f64) -> PropGroup
 pub fn shape_repeater(ids: &mut Ids, copies: f64, offset_pos: [f64; 2]) -> PropGroup {
     let tr = ids
         .group("transform", "Transform")
-        .with(ids.prop("anchor", "Anchor Point", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point))
+        .with(ids.prop("origin", "Anchor Point", Value::Vec2([0.0, 0.0])).with_ui(ParamUi::Point))
         .with(ids.prop("position", "Position", Value::Vec2(offset_pos)).with_ui(ParamUi::Point))
         .with(ids.prop("scale", "Scale", Value::Vec2([1.0, 1.0])).with_ui(ParamUi::Ratio))
         .with(ids.prop("rotation", "Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle))

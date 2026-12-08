@@ -130,10 +130,10 @@ try {
   await kit.getByTestId('motion-shape-add').click()
   await kit.getByTestId('motion-shape-add-menu-paints').hover()
   await kit.getByTestId('motion-shape-add-gfill').click()
-  await until(async () => (await items(SHAPE, inner)).includes('gfill'))
+  await until(async () => (await items(SHAPE, inner)).includes('gradientFill'))
   const painted = await items(SHAPE, inner)
-  step('a new Gradient Fill goes above the existing Fill, so it shows in front', painted.indexOf('gfill') >= 0 && painted.indexOf('gfill') < painted.indexOf('fill'), JSON.stringify(painted))
-  const colors = `${inner}/gfill/colors`
+  step('a new Gradient Fill goes above the existing Fill, so it shows in front', painted.indexOf('gradientFill') >= 0 && painted.indexOf('gradientFill') < painted.indexOf('fill'), JSON.stringify(painted))
+  const colors = `${inner}/gradientFill/colors`
   const stops = async () => find(await tree(SHAPE), colors)?.value?.value?.colors ?? []
   for (const toggle of ['contents', 'contents.group', 'contents.group.contents', 'contents.group.contents.gfill']) {
     const button = kit.getByTestId(`motion-group-toggle-${toggle}`).first()
@@ -179,8 +179,8 @@ try {
   await kit.getByTestId('motion-shape-add').click()
   await kit.getByTestId('motion-shape-add-menu-paints').hover()
   await kit.getByTestId('motion-shape-add-gfill').click()
-  await until(async () => (await items(rect, inner)).includes('gfill'))
-  const startPath = `${inner}/gfill/start`
+  await until(async () => (await items(rect, inner)).includes('gradientFill'))
+  const startPath = `${inner}/gradientFill/start`
   const startAt = (await h.query('prop.get', { layer: rect, path: startPath })).value
   const position = (await h.query('prop.get', { layer: rect, path: 'transform/position' })).value
   // The group sits at the layer's origin, the layer's origin at its position: the point is position + start.
@@ -261,10 +261,10 @@ try {
   await rectHead.click({ button: 'right', position: { x: 30, y: 8 } })
   await kit.getByTestId(`motion-item-menu-${inner.replaceAll('/', '.')}.rect-convert`).click()
   await until(async () => (await items(rect, inner)).includes('path'))
-  step('转换为贝塞尔曲线路径 in the Rectangle Path’s menu makes it a Path', (await items(rect, inner)).includes('path') && !(await items(rect, inner)).includes('rect'), JSON.stringify(await items(rect, inner)))
+  step('转换为贝塞尔曲线路径 in the Rectangle Path’s menu makes it a Path', (await items(rect, inner)).includes('path') && !(await items(rect, inner)).includes('rectangle'), JSON.stringify(await items(rect, inner)))
   const corners = await shapePath(rect)
   const origin = (await h.query('prop.get', { layer: rect, path: 'transform/position' })).value
-  const anchor = (await h.query('prop.get', { layer: rect, path: 'transform/anchor' })).value
+  const anchor = (await h.query('prop.get', { layer: rect, path: 'transform/origin' })).value
   const corner = [origin[0] - anchor[0] + corners.vertices[0][0], origin[1] - anchor[1] + corners.vertices[0][1]]
   await kit.getByTestId('motion-tool-selection').click()
   await click(...corner)
@@ -275,8 +275,8 @@ try {
   await h.undo()
   await until(async () => near((await shapePath(rect))?.vertices?.[0]?.[0], corners.vertices[0][0], 0.5))
   await h.undo()
-  await until(async () => (await items(rect, inner)).includes('rect'))
-  step('two undos bring the Rectangle Path back', (await items(rect, inner)).includes('rect'))
+  await until(async () => (await items(rect, inner)).includes('rectangle'))
+  step('two undos bring the Rectangle Path back', (await items(rect, inner)).includes('rectangle'))
   // The row shows once the editor has asked the engine that it would change something (a moment after the undo).
   const submenu = kit.locator('[role=menu] [role=menuitem]', { hasText: '蒙版和形状路径' }).first()
   await until(async () => {
@@ -288,7 +288,7 @@ try {
   await submenu.hover()
   await kit.locator('[role=menu] [data-testid="motion-cmd-path.convertToBezier"]').first().click()
   await until(async () => (await items(rect, inner)).includes('path'))
-  step('Layer ▸ 蒙版和形状路径 ▸ 转换为贝塞尔曲线路径 converts it too', (await items(rect, inner)).includes('path') && !(await items(rect, inner)).includes('rect'), JSON.stringify(await items(rect, inner)))
+  step('Layer ▸ 蒙版和形状路径 ▸ 转换为贝塞尔曲线路径 converts it too', (await items(rect, inner)).includes('path') && !(await items(rect, inner)).includes('rectangle'), JSON.stringify(await items(rect, inner)))
 
   // 8. The Pen on a shape layer: its hint says the path joins the layer; with Draw mask on it masks it.
   await kit.getByTestId('motion-tool-selection').click()

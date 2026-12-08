@@ -321,7 +321,7 @@ pub fn stroke_group(ids: &mut Ids, name: &str, s: &StrokeSpec) -> PropGroup {
 
     let first = s.points.first().copied().unwrap_or([0.0; 2]);
     let mut t = ids.group("transform", &format!("Transform: {name}"));
-    t.children.push(ids.prop("anchor", "Anchor Point", Value::Vec2(first)).with_ui(ParamUi::Point).spatial().into());
+    t.children.push(ids.prop("origin", "Anchor Point", Value::Vec2(first)).with_ui(ParamUi::Point).spatial().into());
     t.children.push(ids.prop("position", "Position", Value::Vec2(first)).with_ui(ParamUi::Point).spatial().into());
     t.children.push(ids.prop("scale", "Scale", Value::Vec2([1.0, 1.0])).with_ui(ParamUi::Ratio).into());
     t.children.push(ids.prop("rotation", "Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle).into());
@@ -465,7 +465,7 @@ pub fn parse(params: &Params) -> Vec<Stroke> {
             clone_time_shift: ft(params, &ok("clone_time_shift"), Tick::ZERO),
             lock_time: params.get(&ok("lock_time")).is_some_and(Value::as_bool),
             clone_time: ft(params, &ok("clone_time"), Tick::ZERO),
-            anchor: params.get(&tk("anchor")).map(Value::as_vec2).unwrap_or(first),
+            anchor: params.get(&tk("origin")).map(Value::as_vec2).unwrap_or(first),
             position: params.get(&tk("position")).map(Value::as_vec2).unwrap_or(first),
             scale,
             rotation: fd(params, &tk("rotation"), 0.0),

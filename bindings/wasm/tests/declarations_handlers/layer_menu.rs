@@ -106,7 +106,7 @@ pub(super) const ROWS: &[Row] = &[
         source: "crates/engine/engine/src/commands/layer_menu.rs:212; crates/engine/engine/src/commands/layer.rs:1302",
     },
     Row {
-        command: "layer.centerAnchor",
+        command: "layer.centerOrigin",
         path: "content-bounds center and preserve picture",
         resolves: &["layers_p unlocked subset", "source items for bounds; text path options may reference masks"],
         reads: &[

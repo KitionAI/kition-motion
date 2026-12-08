@@ -163,7 +163,7 @@ pub(crate) fn premise(_session: &Session, layer: &Layer, command: &str, params: 
         // whether it is separated (X, Y and Z then hold the picture and are written too).
         "layer.setTransform" => {
             let member = match params.get("prop")?.as_str()? {
-                "anchor" | "anchorPoint" => "anchor",
+                "origin" => "origin",
                 "position" => "position",
                 "scale" => "scale",
                 "orientation" => "orientation",

@@ -91,12 +91,12 @@ fn transform_dialog_values_and_center_anchor() {
     assert!(s.execute("layer.setTransform", json!({"prop": "skew", "value": 1})).is_err());
 
     // Move the anchor off-centre, then Center Anchor Point keeps the layer in place.
-    s.execute("layer.setTransform", json!({"prop": "anchor", "value": [0, 0]})).unwrap();
+    s.execute("layer.setTransform", json!({"prop": "origin", "value": [0, 0]})).unwrap();
     s.execute("layer.setTransform", json!({"prop": "rotation", "value": 0})).unwrap();
     let before = layer(&s, a).props.prop("transform/position").unwrap().value.as_vec3();
-    s.execute("layer.centerAnchor", json!({})).unwrap();
+    s.execute("layer.centerOrigin", json!({})).unwrap();
     let l = layer(&s, a);
-    assert_eq!(l.props.prop("transform/anchor").unwrap().value.as_vec2(), [100.0, 50.0]);
+    assert_eq!(l.props.prop("transform/origin").unwrap().value.as_vec2(), [100.0, 50.0]);
     let after = l.props.prop("transform/position").unwrap().value.as_vec3();
     assert!((after[0] - before[0] - 100.0).abs() < 1e-6 && (after[1] - before[1] - 50.0).abs() < 1e-6, "{before:?} → {after:?}");
 
@@ -607,7 +607,7 @@ fn animation_menu_keys_presets_text() {
 
     // Text: animate, add selector, reveal, remove all.
     let t = s.execute("layer.newText", json!({"text": "Hi"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.addTextAnimator", json!({"properties": ["anchor", "position", "scale", "skew", "rotation", "opacity"]})).unwrap();
+    s.execute("layer.addTextAnimator", json!({"properties": ["origin", "position", "scale", "skew", "rotation", "opacity"]})).unwrap();
     s.execute("text.addSelector", json!({"kind": "range"})).unwrap();
     let anim = layer(&s, t).props.group("text/animators").unwrap().groups().next().unwrap().clone();
     assert_eq!(anim.sub("selectors").unwrap().children.len(), 2);
@@ -940,10 +940,10 @@ fn transform_commands_keep_depth_and_follow_separated_dimensions() {
     s.execute("layer.transform", json!({"layers": [b], "op": "reset"})).unwrap();
     assert_eq!(pos(&s, b)[..2], [320.0, 180.0]);
     // Center Anchor Point moves separated X / Y Position too, so the layer stays put.
-    s.execute("prop.set", json!({"layer": b, "path": "transform/anchor", "value": [0, 0]})).unwrap();
+    s.execute("prop.set", json!({"layer": b, "path": "transform/origin", "value": [0, 0]})).unwrap();
     s.execute("prop.set", json!({"layer": b, "path": "transform/positionX", "value": 100})).unwrap();
     s.execute("prop.set", json!({"layer": b, "path": "transform/positionY", "value": 50})).unwrap();
-    s.execute("layer.centerAnchor", json!({"layers": [b]})).unwrap();
+    s.execute("layer.centerOrigin", json!({"layers": [b]})).unwrap();
     assert_eq!(pos(&s, b)[..2], [200.0, 100.0], "the 200×100 solid's centre");
 }
 
@@ -1366,7 +1366,7 @@ fn contents_item(s: &Session, id: u64, name: &str) -> u64 {
 #[test]
 fn shape_contents_copy_cut_and_paste_between_shape_layers() {
     let mut s = comp();
-    let a = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newShape", json!({"kind": "rectangle"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("shape.newShape", json!({"layer": a, "kind": "ellipse"})).unwrap();
     let b = s.execute("layer.newShape", json!({"kind": "star", "name": "B"})).unwrap()["layer"].as_u64().unwrap();
     let n = s.active_comp().unwrap().layers.len();
@@ -1411,7 +1411,7 @@ fn shape_contents_copy_cut_and_paste_between_shape_layers() {
 #[test]
 fn duplicate_with_shape_items_selected_duplicates_them_in_place() {
     let mut s = comp();
-    let a = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
+    let a = s.execute("layer.newShape", json!({"kind": "rectangle"})).unwrap()["layer"].as_u64().unwrap();
     let n = s.active_comp().unwrap().layers.len();
     let rect = contents_item(&s, a, "Rectangle 1");
     s.execute("prop.select", json!({"layer": a, "prop": rect})).unwrap();

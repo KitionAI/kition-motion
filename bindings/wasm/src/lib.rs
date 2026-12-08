@@ -194,7 +194,7 @@ impl Importer for LentImporter {
 }
 
 /// The transform properties a properties panel shows, in the timeline's order.
-const TRANSFORM: [&str; 5] = ["transform/anchor", "transform/position", "transform/scale", "transform/rotation", "transform/opacity"];
+const TRANSFORM: [&str; 5] = ["transform/origin", "transform/position", "transform/scale", "transform/rotation", "transform/opacity"];
 
 /// One open Kition Motion project.
 pub struct MotionDocument {
@@ -975,7 +975,7 @@ pub const MAX_SAMPLES: u32 = 2000;
 /// The commands [`MotionDocument::would_change`] tries: layer and keyframe edits that change
 /// only the project, never a file or the history beyond the copy.
 pub const TRIED_COMMANDS: &[&str] = &[
-    "layer.centerAnchor",
+    "layer.centerOrigin",
     "layer.transform",
     "layer.timing",
     "layer.freezeFrame",

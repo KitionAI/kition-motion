@@ -1159,7 +1159,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     // The property's name as the timeline shows it (in the editor's language); a 2D layer's
     // Position, Anchor Point or Scale shows x and y only, as the timeline does.
     const layer = state.layers.find((each) => each.id === key.layer)
-    const flat = layer != null && !isThreeD(layer) && /^transform\/(position|anchor|scale)$/.test(key.path) && Array.isArray(key.value) && key.value.length === 3
+    const flat = layer != null && !isThreeD(layer) && /^transform\/(position|origin|scale)$/.test(key.path) && Array.isArray(key.value) && key.value.length === 3
     setDialog({ kind: 'keyValue', layer: key.layer, path: key.path, name: phrase(key.name ?? key.path), time: key.compTime, value: key.value, fps: state.comp.fps, duration: state.comp.duration, ...(flat ? { shown: 2 } : {}), ...(key.units === 'ratio/sec' ? { percent: true } : {}) })
   }
   /** Time Stretch, from the first selected layer's stretch (a ratio, shown in percent) and length. */
@@ -1490,7 +1490,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       if (!comp) return
       void run('layer.newLight', { kind: 'point', name: unusedLayerName(t('layerName.light')), position: [comp.width / 2, comp.height * 0.3, -comp.width * 2] })
     },
-    'layer.newShape': () => void run('layer.newShape', { kind: 'rect', name: unusedLayerName(t('layerName.shape')) }),
+    'layer.newShape': () => void run('layer.newShape', { kind: 'rectangle', name: unusedLayerName(t('layerName.shape')) }),
     // A new text layer says “Text” in the editor's language (its name follows its text).
     'layer.newText': () => void run('layer.newText', { text: t('layerName.text') }),
     // Layer ▸ Label: the selected layers' colour label (one undo step).

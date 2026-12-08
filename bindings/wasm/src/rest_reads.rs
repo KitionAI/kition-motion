@@ -266,7 +266,7 @@ fn setting_inputs(session: &Session, command: &str, params: &Value, cid: ItemId,
                 }
             } else if !matches!(layer.source, LayerSource::Camera | LayerSource::Light { .. }) {
                 match property.match_id.as_str() {
-                    "anchor" => {
+                    "origin" => {
                         source_size(session, layer, answer);
                     }
                     "position" | "positionX" | "positionY" => names.extend(["comp.attrs.width", "comp.attrs.height"]),

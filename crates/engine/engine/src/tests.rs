@@ -314,7 +314,7 @@ fn a_drop_down_reads_and_writes_its_option_word() {
 fn toolbar_fill_and_stroke_paint_selected_shape_layers() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"width": 400, "height": 300, "duration": {"seconds": 2}})).unwrap();
-    let sh = s.execute("layer.newShape", json!({"kind": "rect", "fill": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
+    let sh = s.execute("layer.newShape", json!({"kind": "rectangle", "fill": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     let paint = |s: &mut Session| s.execute("shape.fillStroke", json!({})).unwrap();
     assert_eq!(paint(&mut s)["stroke"], serde_json::Value::Null, "drawn without a stroke");
     s.execute("shape.fillStroke", json!({"stroke": {"rgb": "#00ff00"}, "strokeWidth": 6})).unwrap();
@@ -327,13 +327,13 @@ fn toolbar_fill_and_stroke_paint_selected_shape_layers() {
     let l = s.active_comp().unwrap().layer(kition_motion_project::LayerId(sh)).unwrap().clone();
     let group = l.props.group("contents/group").unwrap();
     let order: Vec<&str> = group.sub("contents").unwrap().groups().map(|g| g.match_id.as_str()).collect();
-    assert_eq!(order, ["rect", "stroke", "fill"]);
+    assert_eq!(order, ["rectangle", "stroke", "fill"]);
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(paint(&mut s)["strokeWidth"].as_f64(), Some(6.0));
     // Only shape layers.
     s.execute("layer.newSolid", json!({"color": {"rgb": "#808080"}})).unwrap();
     assert!(s.execute("shape.fillStroke", json!({"fill": {"rgb": "#ffffff"}})).is_err());
-    for kind in ["path", "gstroke"] {
+    for kind in ["path", "gradientStroke"] {
         let r = s.execute("layer.addShapeItem", json!({"layer": sh, "kind": kind})).unwrap();
         assert!(r["path"].as_str().is_some_and(|p| p.starts_with("contents/")), "{r}");
     }
@@ -348,7 +348,7 @@ fn selecting_a_mask_selects_its_points() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"width": 400, "height": 300, "duration": {"seconds": 2}})).unwrap();
     let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#808080"}})).unwrap()["layer"].as_u64().unwrap();
-    let m1 = s.execute("layer.addMask", json!({"layer": l, "shape": "rect"})).unwrap()["mask"].as_u64().unwrap();
+    let m1 = s.execute("layer.addMask", json!({"layer": l, "shape": "rectangle"})).unwrap()["mask"].as_u64().unwrap();
     let m2 = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
     let points = |s: &Session, m: u64| s.state.selected_vertices.iter().filter(|v| v.mask == m).count();
     s.execute("prop.select", json!({"layer": l, "prop": m1, "selectKeys": false})).unwrap();
@@ -472,7 +472,8 @@ fn near_misses_are_named_and_sizes_read_both_ways() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "C", "width": 1920, "height": 1080, "frameRate": 30, "duration": {"seconds": 6}})).unwrap();
     let ring = s.execute("layer.newShape", json!({"kind": "ellipse", "size": 520, "name": "Ring"})).unwrap()["layer"].as_u64().unwrap();
-    let card = s.execute("layer.newShape", json!({"kind": "rounded", "size": [472, 350], "name": "Card"})).unwrap()["layer"].as_u64().unwrap();
+    let card =
+        s.execute("layer.newShape", json!({"kind": "roundedRectangle", "size": [472, 350], "name": "Card"})).unwrap()["layer"].as_u64().unwrap();
     for (layer, size) in [(ring, "[520.0,520.0]"), (card, "[472.0,350.0]")] {
         let tree = s.execute("layer.tree", json!({"layer": layer})).unwrap().to_string();
         assert!(tree.contains(size), "{layer}: {tree}");
@@ -481,7 +482,7 @@ fn near_misses_are_named_and_sizes_read_both_ways() {
     assert!(err.contains("`size`: [w, h] or one number"), "{err}");
 
     let err = s.execute("prop.set", json!({"layer": ring, "path": "transform/anchorPoint", "value": [0, 0]})).unwrap_err().to_string();
-    assert!(err.contains("did you mean `transform/anchor` (Anchor Point)?"), "{err}");
+    assert!(err.contains("did you mean `transform/origin` (Anchor Point)?"), "{err}");
     let err = s.execute("prop.get", json!({"layer": ring, "path": "transform/nothingLikeIt"})).unwrap_err().to_string();
     assert!(err.contains("no property") && !err.contains("did you mean"), "{err}");
 

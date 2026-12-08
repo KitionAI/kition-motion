@@ -166,7 +166,7 @@ fn expressions(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn transform_member(prop: &str) -> Option<&'static str> {
     Some(match prop {
-        "anchor" | "anchorPoint" => "anchor",
+        "origin" => "origin",
         "position" => "position",
         "scale" => "scale",
         "orientation" => "orientation",
@@ -179,11 +179,11 @@ fn transform_member(prop: &str) -> Option<&'static str> {
 fn set_transform(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let prop = str_p(p, "prop").ok_or_else(|| bad("layer.setTransform", "missing `prop`"))?;
-    let m = transform_member(prop).ok_or_else(|| bad("layer.setTransform", "prop: anchor|position|scale|orientation|rotation|opacity"))?;
+    let m = transform_member(prop).ok_or_else(|| bad("layer.setTransform", "prop: origin|position|scale|orientation|rotation|opacity"))?;
     let v = p.get("value").ok_or_else(|| bad("layer.setTransform", "missing `value`"))?.clone();
     let t = s.time();
     let label = match m {
-        "anchor" => "Anchor Point",
+        "origin" => "Anchor Point",
         "position" => "Position",
         "scale" => "Scale",
         "orientation" => "Orientation",
@@ -237,7 +237,7 @@ fn set_transform(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn center_anchor(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
-    let ids = super::unlocked(s, cid, ids, "layer.centerAnchor")?;
+    let ids = super::unlocked(s, cid, ids, "layer.centerOrigin")?;
     let t = s.time();
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, t);
@@ -254,13 +254,13 @@ fn center_anchor(s: &mut Session, p: &Value) -> Result<Value> {
             let lt = l.layer_time(t);
             let Some(tr) = l.transform_mut() else { continue };
             let get = |tr: &kition_motion_project::PropGroup, m: &str, d: [f64; 3]| tr.get(m).map(|p| p.value_at(lt).as_vec3()).unwrap_or(d);
-            let anchor = get(tr, "anchor", [0.0; 3]);
+            let anchor = get(tr, "origin", [0.0; 3]);
             let scale = get(tr, "scale", [1.0; 3]);
             let rot = tr.get("rotation").map(|p| p.value_at(lt).as_f64()).unwrap_or(0.0).to_radians();
             let (dx, dy) = ((c[0] - anchor[0]) * scale[0], (c[1] - anchor[1]) * scale[1]);
             let (sn, cs) = rot.sin_cos();
             let shift = [dx * cs - dy * sn, dx * sn + dy * cs];
-            if let Some(a) = tr.get_mut("anchor") {
+            if let Some(a) = tr.get_mut("origin") {
                 a.set_value_at(lt, KV::Vec3([c[0], c[1], anchor[2]]));
             }
             // Shift every key so the layer stays put over its whole animation (X and Y Position
@@ -342,7 +342,7 @@ fn edit_masks(
     let (cid, targets) = target_masks(s, p)?;
     if targets.is_empty() {
         return Err(EngineError::Other(format!(
-            "{label}: no masks to change (the layer has none, or `mask` matched none): add one with layer.addMask {{layer, shape?: rect|ellipse, rect?: [x,y,w,h]}}"
+            "{label}: no masks to change (the layer has none, or `mask` matched none): add one with layer.addMask {{layer, shape?: rectangle|ellipse, frame?: {{x, y, width, height}}}}"
         )));
     }
     let t = s.time();
@@ -808,12 +808,12 @@ pub fn specs() -> Vec<CommandSpec> {
             "Transform Value",
             [],
             None,
-            "{layers?, prop: anchor|position|scale|orientation|rotation|opacity, value}",
+            "{layers?, prop: origin|position|scale|orientation|rotation|opacity, value}",
             has_layers,
             set_transform
         ),
         cmd!(
-            "layer.centerAnchor",
+            "layer.centerOrigin",
             "Center Anchor Point in Layer Content",
             ["Layer", "Transform"],
             Some("Cmd+Alt+Home"),
@@ -826,7 +826,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Mask Shape...",
             ["Layer", "Mask"],
             Some("Cmd+Shift+M"),
-            "{layer?, mask?, frame: {x, y, width, height}, shape?: rect|ellipse}",
+            "{layer?, mask?, frame: {x, y, width, height}, shape?: rectangle|ellipse}",
             has_masks,
             mask_shape
         ),

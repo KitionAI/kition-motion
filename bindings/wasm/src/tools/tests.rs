@@ -413,7 +413,7 @@ fn tools_the_pen_with_no_layer_selected_draws_a_new_shape_layer_in_one_undo_step
 #[test]
 fn tools_the_pen_on_a_shape_layer_draws_a_mask_when_its_option_says_so() {
     let mut doc = doc();
-    let shape = doc.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
+    let shape = doc.execute("layer.newShape", json!({"kind": "rectangle"})).unwrap()["layer"].as_u64().unwrap();
     doc.execute("layer.select", json!({"layers": [shape]})).unwrap();
     // Path items (groups whose match is `path`), not a mask's Mask Path property.
     fn items(node: &Value) -> usize {
@@ -506,10 +506,10 @@ fn tools_shape_path_vertices_select_move_convert_add_and_delete_in_one_undo_step
 #[test]
 fn tools_a_gradient_fills_start_point_drags_on_the_canvas_in_one_undo_step() {
     let mut doc = doc();
-    let made = doc.execute("shape.newShape", json!({ "kind": "rect", "size": [400, 200], "position": [960, 540] })).unwrap();
+    let made = doc.execute("shape.newShape", json!({ "kind": "rectangle", "size": [400, 200], "position": [960, 540] })).unwrap();
     let layer = made["layer"].as_u64().unwrap();
     let group = made["group"].as_u64().unwrap();
-    let added = doc.execute("layer.addShapeItem", json!({ "layer": layer, "kind": "gfill", "group": group })).unwrap();
+    let added = doc.execute("layer.addShapeItem", json!({ "layer": layer, "kind": "gradientFill", "group": group })).unwrap();
     let path = format!("{}/start", added["path"].as_str().unwrap());
     doc.execute("layer.select", json!({ "layers": [layer] })).unwrap();
     let points = super::gradient::points(&doc.session);

@@ -41,7 +41,7 @@ fn the_tree_gives_drop_down_labels_and_the_text_style() {
     let options = node(&tree["properties"], "text/pathOptions/path").unwrap()["options"].as_array().unwrap().clone();
     assert_eq!(options.len(), 2, "None and the new mask: {options:?}");
 
-    let shape = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
+    let shape = s.execute("layer.newShape", json!({"kind": "rectangle"})).unwrap()["layer"].as_u64().unwrap();
     let tree = s.execute("layer.tree", json!({"layer": shape})).unwrap().to_string();
     assert!(
         tree.contains(r#""options":[{"label":"Non-Zero Winding","value":"nonZeroWinding"},{"label":"Even-Odd","value":"evenOdd"}]"#),

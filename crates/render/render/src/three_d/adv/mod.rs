@@ -305,7 +305,7 @@ fn far_to_near<'p>(r: &Renderer, ctx: &EvalCtx, special: Vec<&'p Layer>) -> Vec<
     let mut order: Vec<(f64, &Layer)> = special
         .into_iter()
         .map(|l| {
-            let anchor = l.transform().map_or([0.0; 3], |tr| ctx.v3(l, tr, "anchor", [0.0; 3]));
+            let anchor = l.transform().map_or([0.0; 3], |tr| ctx.v3(l, tr, "origin", [0.0; 3]));
             (cam.depth(ctx.world_matrix(l).apply(kition_motion_geom::Vec3::from(anchor))), l)
         })
         .collect();

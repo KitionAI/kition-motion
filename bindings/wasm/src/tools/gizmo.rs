@@ -267,7 +267,7 @@ fn handles(session: &Session, zoom: f64) -> Option<Handles> {
         let anchor = if layer.is_camera() || layer.is_light() {
             [0.0; 3]
         } else {
-            layer.transform().map(|tr| ctx.v3(layer, tr, "anchor", [0.0; 3])).unwrap_or([0.0; 3])
+            layer.transform().map(|tr| ctx.v3(layer, tr, "origin", [0.0; 3])).unwrap_or([0.0; 3])
         };
         let origin = ctx.world_matrix(layer).apply(Vec3::from(anchor));
         let (w, h) = (f64::from(ctx.comp.width), f64::from(ctx.comp.height));

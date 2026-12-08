@@ -237,11 +237,11 @@ fn free_transform(s: &mut Session, p: &Value) -> Result<Value> {
         .map(|a| [a.first().and_then(Value::as_f64).unwrap_or(0.0), a.get(1).and_then(Value::as_f64).unwrap_or(0.0)]);
     let off = off.unwrap_or([0.0; 2]);
     let anchor = p
-        .get("anchor")
+        .get("origin")
         .and_then(Value::as_array)
         .map(|a| [a.first().and_then(Value::as_f64).unwrap_or(0.0), a.get(1).and_then(Value::as_f64).unwrap_or(0.0)]);
     if scale == [1.0, 1.0] && rot == 0.0 && off == [0.0, 0.0] {
-        return Err(bad("path.freeTransform", "pass scale (a ratio, 1 = 100 %, or [x, y]), rotation (deg) and/or offset [dx, dy]; anchor? [x, y]"));
+        return Err(bad("path.freeTransform", "pass scale (a ratio, 1 = 100 %, or [x, y]), rotation (deg) and/or offset [dx, dy]; origin? [x, y]"));
     }
     let (cid, targets) = masks_for(s, p)?;
     let selected: Vec<VertexRef> = s.state.selected_vertices.clone();
@@ -303,8 +303,24 @@ fn free_transform(s: &mut Session, p: &Value) -> Result<Value> {
 // ---------------------------------------------------------------- shape groups
 
 const SHAPE_ITEMS: &[&str] = &[
-    "group", "rect", "ellipse", "star", "path", "fill", "stroke", "gfill", "gstroke", "trim", "repeater", "round", "offset", "pucker", "twist",
-    "zigzag", "wiggle", "merge",
+    "group",
+    "rectangle",
+    "ellipse",
+    "star",
+    "path",
+    "fill",
+    "stroke",
+    "gradientFill",
+    "gradientStroke",
+    "trim",
+    "repeater",
+    "round",
+    "offset",
+    "pucker",
+    "twist",
+    "zigzag",
+    "wiggle",
+    "merge",
 ];
 
 /// Selected shape items (contents entries) of shape layers: (layer, uid).
@@ -393,9 +409,9 @@ fn offset_items(g: &mut PropGroup, d: [f64; 2]) {
         _ => {}
     };
     let props: &[&str] = match g.match_id.as_str() {
-        "rect" | "ellipse" | "star" => &["position"],
+        "rectangle" | "ellipse" | "star" => &["position"],
         "path" => &["path"],
-        "gfill" | "gstroke" => &["start", "end"],
+        "gradientFill" | "gradientStroke" => &["start", "end"],
         "twist" => &["center"],
         _ => &[],
     };
@@ -442,7 +458,7 @@ fn ungroup_shapes(s: &mut Session, p: &Value) -> Result<Value> {
             let animated = tr.is_some_and(|t| t.any_animated());
             let v2 = |m: &str, d: [f64; 2]| get(m).map(|p| p.value.as_vec2()).unwrap_or(d);
             let f = |m: &str, d: f64| get(m).map(|p| p.value.as_f64()).unwrap_or(d);
-            let (a, pos, sc) = (v2("anchor", [0.0; 2]), v2("position", [0.0; 2]), v2("scale", [1.0; 2]));
+            let (a, pos, sc) = (v2("origin", [0.0; 2]), v2("position", [0.0; 2]), v2("scale", [1.0; 2]));
             if animated || sc != [1.0, 1.0] || f("rotation", 0.0) != 0.0 || f("skew", 0.0) != 0.0 || f("opacity", 1.0) != 1.0 {
                 return Err(bad(
                     "path.ungroupShapes",
@@ -505,7 +521,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Free Transform Points",
             ["Layer", "Mask and Shape Path"],
             None,
-            "{layer?, mask?, scale?: ratio | [x, y] (1 = 100 %), rotation?: deg, offset?: [dx, dy], anchor?: [x, y]}",
+            "{layer?, mask?, scale?: ratio | [x, y] (1 = 100 %), rotation?: deg, offset?: [dx, dy], origin?: [x, y]}",
             has_layers,
             free_transform
         ),

@@ -714,7 +714,7 @@
         },
         "boxPos": {
           "tuple": [{ "kind": "number", "unit": "px" }, { "kind": "number", "unit": "px" }],
-          "description": "The box's top-left corner, relative to the layer's anchor."
+          "description": "The box's top-left corner, relative to the layer's origin (the transform's `origin`)."
         },
         "tsume": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The fraction of the space around each character removed." },
         "baseline": { "values": ["normal", "superscript", "subscript"] },

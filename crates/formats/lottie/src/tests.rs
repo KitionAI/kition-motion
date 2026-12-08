@@ -418,7 +418,7 @@ fn layers_parenting_timing_mattes_masks_and_blend_modes() {
     let null_id = null.id;
     let mut child = solid_layer(&mut p, cid, [1.0, 1.0, 0.0], 40, 20);
     child.parent = Some(null_id);
-    child.props.prop_mut("transform/anchor").unwrap().value = Value::Vec3([0.0, 0.0, 0.0]);
+    child.props.prop_mut("transform/origin").unwrap().value = Value::Vec3([0.0, 0.0, 0.0]);
     child.props.prop_mut("transform/scale").unwrap().value = Value::Vec3([1.5, 0.8, 1.0]);
     child.in_point = s(0.2);
     child.out_point = s(1.8);
@@ -718,7 +718,7 @@ fn fixture_shapes_and_gradients() {
     let contents = l.props.sub("contents").unwrap();
     let g = contents.groups().next().unwrap();
     let kinds: Vec<&str> = g.sub("contents").unwrap().groups().map(|x| x.match_id.as_str()).collect();
-    assert_eq!(kinds, ["star", "rect", "gfill", "stroke", "trim"]);
+    assert_eq!(kinds, ["star", "rectangle", "gradientFill", "stroke", "trim"]);
     assert!(not_blank(&q, c, s(0.5)));
 }
 

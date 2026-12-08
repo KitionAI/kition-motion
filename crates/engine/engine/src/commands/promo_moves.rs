@@ -239,7 +239,7 @@ fn hop(s: &mut Session, p: &Value) -> Result<Value> {
     let ring = pos(p, "ringFrames", 16.0, C)?.max(1.0);
     let ctx = ctx_at(s, cid, &comp, start);
     let p0 = tr3(&ctx, &layer, "position", [0.0; 3]);
-    let anchor = tr3(&ctx, &layer, "anchor", [0.0; 3]);
+    let anchor = tr3(&ctx, &layer, "origin", [0.0; 3]);
     let sc = tr3(&ctx, &layer, "scale", [1.0; 3]);
     // The bottom of the content stays on the ground while it squashes.
     let bottom = (local_rect(&ctx, &layer)[3] - anchor[1]) * sc[1];

@@ -381,12 +381,12 @@ fn blend_modes_and_occlusion_in_advanced_3d() {
         l.switches.three_d = true;
         l.blend_mode = kition_motion_color::BlendMode::Multiply;
         set(l, "transform/position", Value::Vec3([60.0, 45.0, -20.0]));
-        set(l, "transform/anchor", Value::Vec3([30.0, 20.0, 0.0]));
+        set(l, "transform/origin", Value::Vec3([30.0, 20.0, 0.0]));
     });
     add(&mut p, cid, LayerSource::Solid { item: blue }, |l| {
         l.switches.three_d = true;
         set(l, "transform/position", Value::Vec3([45.0, 45.0, -40.0]));
-        set(l, "transform/anchor", Value::Vec3([10.0, 10.0, 0.0]));
+        set(l, "transform/origin", Value::Vec3([10.0, 10.0, 0.0]));
     });
     let img = render(&p, cid);
     let at = |x: usize, y: usize| img.data[y * 120 + x];
@@ -417,7 +417,7 @@ fn track_mattes_in_advanced_3d() {
         l.switches.video = false;
         // A 3D matte is seen through the camera.
         set(l, "transform/position", Value::Vec3([30.0, 30.0, 0.0]));
-        set(l, "transform/anchor", Value::Vec3([20.0, 15.0, 0.0]));
+        set(l, "transform/origin", Value::Vec3([20.0, 15.0, 0.0]));
     });
     let matte = p.comp(cid).unwrap().layers[0].id;
     p.comp_mut(cid).unwrap().layers[1].track_matte =

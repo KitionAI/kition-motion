@@ -263,7 +263,7 @@ fn camera_move(s: &mut Session, p: &Value) -> Result<Value> {
         let mut cam = build::layer(proj, &comp, &cam_name, LayerSource::Camera, (comp.width, comp.height), None);
         let mut rig = build::layer(proj, &comp, &rig_name, LayerSource::Null, (comp.width, comp.height), None);
         rig.switches.three_d = true;
-        let anchor = rig.props.prop("transform/anchor").map(|a| a.value.as_vec3()).unwrap_or([0.0; 3]);
+        let anchor = rig.props.prop("transform/origin").map(|a| a.value.as_vec3()).unwrap_or([0.0; 3]);
         set_static(&mut rig, "transform/position", KV::Vec3([point[0], point[1], 0.0]));
         let zoom = cam.props.prop("cameraOptions/zoom").map(|z| z.value.as_f64()).unwrap_or_else(|| kition_motion_geom::default_camera_zoom(cw));
         cam.parent = Some(rig.id);

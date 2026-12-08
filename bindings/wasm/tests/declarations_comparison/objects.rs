@@ -38,7 +38,7 @@ pub(super) fn fixture() -> Vec<u8> {
     let b = id(&d.execute("layer.newText", json!({"text":"Title"})).unwrap(), "layer");
     let n = id(&d.execute("layer.newNull", json!({"name":"Null"})).unwrap(), "layer");
     d.execute("layer.setParent", json!({"layers":[b],"parent":n})).unwrap();
-    let s = id(&d.execute("layer.newShape", json!({"kind":"rect","name":"Shape"})).unwrap(), "layer");
+    let s = id(&d.execute("layer.newShape", json!({"kind":"rectangle","name":"Shape"})).unwrap(), "layer");
     let k = id(&d.execute("layer.newCamera", json!({"name":"Camera"})).unwrap(), "layer");
     let g = id(&d.execute("layer.newLight", json!({"name":"Light"})).unwrap(), "layer");
     d.execute("comp.addMarker", json!({"time":{"seconds":1},"comment":"Beat"})).unwrap();

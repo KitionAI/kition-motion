@@ -202,7 +202,7 @@ fn match_names_and_lookups() {
     );
     let (_, c) = comp_named(&s, "M");
     let sh = c.layers.iter().find(|l| l.props.sub("contents").is_some()).unwrap();
-    assert_eq!(sh.props.prop("contents/#1/contents/rect/size").unwrap().value, KV::Vec2([50.0, 60.0]));
+    assert_eq!(sh.props.prop("contents/#1/contents/rectangle/size").unwrap().value, KV::Vec2([50.0, 60.0]));
     assert_eq!(sh.props.prop("contents/#1/contents/fill/color").unwrap().value, KV::Color([1.0, 0.0, 0.0, 1.0]));
 }
 

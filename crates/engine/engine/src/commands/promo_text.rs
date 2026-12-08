@@ -399,7 +399,7 @@ fn left_align_in_place(l: &mut Layer, doc: &TextDoc, lay: &TextLayout) {
             }
         }
     }
-    if let Some(pr) = l.props.prop_mut("transform/anchor") {
+    if let Some(pr) = l.props.prop_mut("transform/origin") {
         let shift = |v: &KV| {
             let mut c = v.components();
             if let Some(x0) = c.first_mut() {

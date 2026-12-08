@@ -273,7 +273,7 @@ pub fn transform_shutter(ctx: &EffectCtx) -> Option<(f64, f64, u32)> {
 }
 
 fn transform_matrix(pr: &crate::Params, b: &Buf) -> Mat3 {
-    let anchor = b.to_px(pr.v2("anchor"));
+    let anchor = b.to_px(pr.v2("origin"));
     let pos = b.to_px(pr.v2("position"));
     let sh = pr.f("scaleHeight");
     let sw = if pr.b("uniform") { sh } else { pr.f("scaleWidth") };
@@ -285,7 +285,7 @@ fn transform_matrix(pr: &crate::Params, b: &Buf) -> Mat3 {
 }
 
 fn transform(ctx: &EffectCtx, mut b: Buf) -> Buf {
-    let anchor = b.to_px(ctx.params.v2("anchor"));
+    let anchor = b.to_px(ctx.params.v2("origin"));
     let pos = b.to_px(ctx.params.v2("position"));
     let uniform = ctx.params.b("uniform");
     let sh = ctx.params.f("scaleHeight");
@@ -446,7 +446,7 @@ pub fn specs() -> Vec<EffectSpec> {
             "ec.distort.transform",
             "Transform",
             vec![
-                p("anchor", "Anchor Point", pt(0.5, 0.5), ParamUi::Point),
+                p("origin", "Anchor Point", pt(0.5, 0.5), ParamUi::Point),
                 p("position", "Position", pt(0.5, 0.5), ParamUi::Point),
                 p("uniform", "Uniform Scale", Value::Bool(true), ParamUi::Checkbox),
                 p("scaleHeight", "Scale Height", num(1.0), ratio(-100.0, 100.0, 0.0, 6.0, 1)),

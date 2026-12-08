@@ -120,7 +120,7 @@ fn doc_from(j: &Json, fonts: &[(String, String, String)]) -> TextDoc {
 
 /// Lottie text animator property key → (animator kind, match id).
 const ANIM_PROPS: &[(&str, &str, &str)] = &[
-    ("a", "anchor", "anchor"),
+    ("a", "origin", "origin"),
     ("p", "position", "position"),
     ("s", "scale", "scale"),
     ("sk", "skew", "skew"),

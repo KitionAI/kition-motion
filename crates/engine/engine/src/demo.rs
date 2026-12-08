@@ -299,7 +299,7 @@ pub fn demo_project() -> Project {
 
     // Controller null drives the rings' rotation.
     let mut null = build::layer(&mut p, &comp, "Controller", LayerSource::Null, (100, 100), None);
-    set(&mut null, "transform/anchor", Value::Vec3([50.0, 50.0, 0.0]));
+    set(&mut null, "transform/origin", Value::Vec3([50.0, 50.0, 0.0]));
     set(&mut null, "transform/position", Value::Vec3([960.0, 540.0, 0.0]));
     anim(&mut null, "transform/rotation", vec![Keyframe::new(t(0.0), Value::Scalar(-30.0)), Keyframe::new(t(10.0), Value::Scalar(60.0))]);
     let null_id = null.id;

@@ -293,7 +293,7 @@ mod tests {
     fn shape_layers_align_by_their_visual_edges() {
         let mut s = session();
         let shape = |s: &mut Session, extra: Value| {
-            let mut p = json!({"kind": "rect", "size": [100, 100], "fill": {"rgb": "#ff0000"}});
+            let mut p = json!({"kind": "rectangle", "size": [100, 100], "fill": {"rgb": "#ff0000"}});
             p.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
             s.execute("layer.newShape", p).unwrap()["layer"].as_u64().unwrap()
         };

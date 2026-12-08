@@ -41,7 +41,7 @@ fn scene(collapse: bool, flatten: bool) -> (Project, ItemId) {
     b.blend_mode = BlendMode::Add;
     let bg = solid(&mut p, &outer, [0.3, 0.3, 0.3], (200, 100), [100.0, 50.0, 0.0]);
     let xf = |l: &mut Layer| {
-        set(l, "transform/anchor", Value::Vec3([50.0, 50.0, 0.0]));
+        set(l, "transform/origin", Value::Vec3([50.0, 50.0, 0.0]));
         set(l, "transform/position", Value::Vec3([100.0, 50.0, 0.0]));
         set(l, "transform/scale", Value::Vec3([1.5, 1.5, 1.0]));
         set(l, "transform/rotation", Value::Scalar(20.0));
@@ -158,7 +158,7 @@ fn continuously_rasterized_shape_stays_sharp_when_scaled_up() {
         let g = build::shape_group(&mut ids, "Rectangle 1", vec![rect, fill]);
         p.next_id = next;
         l.props.sub_mut("contents").unwrap().children.push(g.into());
-        set(&mut l, "transform/anchor", Value::Vec3([0.0, 0.0, 0.0]));
+        set(&mut l, "transform/origin", Value::Vec3([0.0, 0.0, 0.0]));
         set(&mut l, "transform/position", Value::Vec3([100.3, 100.3, 0.0]));
         set(&mut l, "transform/scale", Value::Vec3([8.0, 8.0, 1.0]));
         l.switches.collapse = cr;
@@ -245,7 +245,7 @@ fn text_scaled_up_stays_sharp_without_the_switch() {
         let comp = Comp::new(240, 160, FrameRate::FPS_30, Tick::from_seconds_f64(2.0));
         let mut l = build::layer(&mut p, &comp, "Text", LayerSource::Text, (240, 160), None);
         l.props.prop_mut("text/sourceText").unwrap().value = Value::Text(Box::new(TextDoc { text: "HE".into(), size, ..Default::default() }));
-        set(&mut l, "transform/anchor", Value::Vec3([0.0, 0.0, 0.0]));
+        set(&mut l, "transform/origin", Value::Vec3([0.0, 0.0, 0.0]));
         set(&mut l, "transform/position", Value::Vec3([40.0, 120.0, 0.0]));
         set(&mut l, "transform/scale", Value::Vec3([scale, scale, 1.0]));
         assert!(!l.switches.collapse);

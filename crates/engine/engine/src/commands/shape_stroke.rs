@@ -14,7 +14,7 @@ use super::{CommandSpec, bad, f_p, has_layers, layer_mut, layer_p, layers_p, mer
 use crate::{EngineError, Result, Session, cmd};
 
 fn is_stroke(g: &PropGroup) -> bool {
-    matches!(g.match_id.as_str(), "stroke" | "gstroke")
+    matches!(g.match_id.as_str(), "stroke" | "gradientStroke")
 }
 
 /// `{layer?, prop?: stroke uid}` → the stroke; without `prop`, the first stroke of the layer (a
@@ -206,7 +206,7 @@ fn wave(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Path items a Fill or Stroke paints in their group.
-const PATHS: [&str; 4] = ["rect", "ellipse", "star", "path"];
+const PATHS: [&str; 4] = ["rectangle", "ellipse", "star", "path"];
 
 /// Shape groups nest; deeper contents are left alone (never-crash recursion bound).
 pub(crate) const MAX_DEPTH: usize = 64;
@@ -253,7 +253,7 @@ fn paint(
         let at = c
             .children
             .iter()
-            .position(|n| matches!(n, Node::Group(g) if matches!(g.match_id.as_str(), "fill" | "gfill")))
+            .position(|n| matches!(n, Node::Group(g) if matches!(g.match_id.as_str(), "fill" | "gradientFill")))
             .unwrap_or(c.children.len());
         c.children.insert(at, build::shape_stroke(ids, stroke.unwrap_or([1.0; 4]), width.unwrap_or(2.0)).into());
     }
@@ -270,7 +270,7 @@ fn paint(
                 set(g, "color", stroke.map(KV::Color));
                 set(g, "width", width.map(KV::Scalar));
             }
-            "gstroke" => set(g, "width", width.map(KV::Scalar)),
+            "gradientStroke" => set(g, "width", width.map(KV::Scalar)),
             "group" => {
                 if let Some(sub) = g.sub_mut("contents") {
                     paint(sub, ids, lt, fill, stroke, width, add_stroke, depth + 1);
