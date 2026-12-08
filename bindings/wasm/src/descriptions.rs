@@ -137,7 +137,7 @@ pub fn description(id: &str) -> &'static str {
             "Returns the 3D Camera Tracker state: running, progress and banner text, and for `layer`/`effect` whether it is pending, analyzed and solved. Read it after camera.analyze before creating layers."
         }
         "camera.stereoRig" => {
-            "Builds a stereo 3D rig in `comp`: a master camera (the active one or new), left and right eye cameras and comps, a Stereo 3D Controls layer and a 3D Glasses output. `configuration`, `sceneDepth` (% of width) and `convergence` set the rig."
+            "Builds a stereo 3D rig in `comp`: a master camera (the active one or new), left and right eye cameras and comps, a Stereo 3D Controls layer and a 3D Glasses output. `configuration`, `sceneDepth` (a ratio of the comp width, default 0.03) and `convergence` set the rig."
         }
         "command.describe" => {
             "Returns one command in full: id, label, menu path, shortcut, parameter notes, the JSON Schema of its parameters, whether it is undoable, and whether it is enabled now (with the reason when not)."
@@ -745,7 +745,7 @@ pub fn description(id: &str) -> &'static str {
             "Checks a finished edit (`file`, a movie in the workspace): finds every cut frame by frame and the beat of its own soundtrack, and answers each cut's offset from the nearest beat (ms), the median offset, the share of cuts within `tolerance` (default one frame), black stretches and silences. Changes nothing in the project."
         }
         "video.montage" => {
-            "Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (or `file` for a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom`, a source time in ticks or {\"seconds\": x}, to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` (ticks or {\"seconds\": x}, default 15 s), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[from, to]] source seconds. Rebuilds its own layers on each call; answers the cuts, captions and music stretch."
+            "Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (or `file` for a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom`, a source time in ticks or {\"seconds\": x}, to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` (ticks or {\"seconds\": x}, default 15 s), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[start, end]] source times (ticks or {\"seconds\": x}). Rebuilds its own layers on each call; answers the cuts, captions and music stretch."
         }
         "video.storyboard" => {
             "Create a beat-timed short video with a generated soundtrack from scenes [{component,text,subtitle?,items?,accent?,duration?}], theme (midnight, paper, signal, anime or warm), bpm, total `duration` (ticks or {\"seconds\": x}) and an optional corner tag. Scene timing is fitted to the reading time and the total; `warnings` lists each change. Returns editable headline ids. Set replace to rebuild generated scenes."
@@ -1067,7 +1067,7 @@ pub fn description(id: &str) -> &'static str {
             "Deletes a variable-width feather point (`index`) from `mask`, or all of them with `all: true`. Returns how many remain."
         }
         "mask.featherPoint.set" => {
-            "Drag a feather point: move it along the path (`segment`/`t`, or nearest `point`) and/or set its `radius` (signed: negative = inner) and `tension` (%)."
+            "Drag a feather point: move it along the path (`segment`/`t`, or nearest `point`) and/or set its `radius` (signed: negative = inner) and `tension` (a ratio 0 to 1)."
         }
         "mask.insertVertex" => "Add Vertex tool: insert a vertex on segment `segment` at parameter `t` (default 0.5).",
         "mask.interpolate" => {
@@ -1251,7 +1251,7 @@ pub fn description(id: &str) -> &'static str {
             "Splits a layer's Position into separate X, Y (and Z) properties so each can be keyed on its own (`value` true), or joins them back (false); default toggles. Keyframes are split or merged accordingly."
         }
         "prop.set" => {
-            "Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as a kdm.Color, `{\"rgb\": \"#RRGGBB\"}` or `{\"rgbFloat\": [r, g, b]}` with `alpha` 0 to 1; a file parameter takes a file's text as `{\"text\": …, \"name\": \"look.cube\"}`, kept by the project, a workspace file as `{\"kind\": \"media\", \"target\": {\"path\": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer seconds, or comp seconds with `timeBase: comp`; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one)."
+            "Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as a kdm.Color, `{\"rgb\": \"#RRGGBB\"}` or `{\"rgbFloat\": [r, g, b]}` with `alpha` 0 to 1; a file parameter takes a file's text as `{\"text\": …, \"name\": \"look.cube\"}`, kept by the project, a workspace file as `{\"kind\": \"media\", \"target\": {\"path\": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer time, or comp time with `timeBase: comp`; ticks or {\"seconds\": x}; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one)."
         }
         "prop.setExpression" => {
             "`{layer?, path|prop, ...}` for one property, or (Animation > Add Expression) no `path`/`prop` for the properties selected in the timeline, all in one undo step."
@@ -1291,7 +1291,7 @@ pub fn description(id: &str) -> &'static str {
             "Select pins (the viewer's click / Shift-click on a pin). Plain: only these pins; `add`: add them; `toggle`: flip each. An empty `pins` deselects every pin."
         }
         "puppet.setPin" => {
-            "Sets a puppet pin's values at `time`: `position`, `scale` %, `rotation` °, `amount` %, `extent` px, `inFront`, keyed when animated. Which apply depends on the pin kind."
+            "Sets a puppet pin's values at `time`: `position`, `scale` (a ratio, 1 = 100 %), `rotation` °, `amount` (a ratio 0 to 1), `extent` px, `inFront`, keyed when animated. Which apply depends on the pin kind."
         }
         "render.addOutputModule" => {
             "Composition ▸ Add Output Module: another output module on a render item (the same frames are encoded once more)."
