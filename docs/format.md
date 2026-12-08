@@ -400,7 +400,7 @@ tool id `` + `id`.
 | `quality` | one of `best`, `draft`, `wireframe` |  | required |  |
 | `sampling` | one of `bilinear`, `bicubic` |  | required |  |
 | `effects` | boolean |  | required |  |
-| `frameBlend` | one of `off`, `frameMix`, `pixelMotion` |  | required |  |
+| `frameBlending` | one of `off`, `frameMix`, `pixelMotion` |  | required |  |
 | `motionBlur` | boolean |  | required |  |
 | `adjustment` | boolean |  | required |  |
 | `threeD` | boolean |  | required |  |
@@ -512,7 +512,7 @@ The character settings of a run of text.
 | `fauxItalic` | boolean |  | required |  |
 | `allCaps` | boolean |  | required |  |
 | `smallCaps` | boolean |  | required |  |
-| `baseline` | one of `normal`, `superscript`, `subscript` |  | required |  |
+| `verticalPosition` | one of `baseline`, `superscript`, `subscript` |  | required |  |
 | `kerning` | [`Kerning`](#kerning) |  | required |  |
 | `ligatures` | boolean |  | required |  |
 | `tateChuYoko` | boolean |  | required | Horizontal characters in vertical text. |
@@ -750,8 +750,8 @@ What a render writes and how.
 | `alphaMode` | one of `straight`, `premultiplied` |  | required |  |
 | `output` | string |  | required | Where the render writes: a path or a file name template. A destination, not a link. |
 | `quality` | integer (≥ 0, ≤ 100) |  | required | The encoder's quality, 1 to 100. |
-| `bitrateKbps` | integer (≥ 0) |  | required | Kilobits per second. |
-| `webmBitrate` | boolean |  | required | WebM: by `bitrateKbps` rather than `quality`. |
+| `bitrate` | integer (≥ 0) | [`kbps`](#domain-units) | required | Kilobits per second. |
+| `webmBitrate` | boolean |  | required | WebM: by `bitrate` rather than `quality`. |
 | `keyframeInterval` | integer (≥ 0) |  | required | Frames between key frames; 0: automatic. |
 | `proresProfile` | one of `proxy`, `lt`, `standard`, `hq`, `p4444`, `p4444Xq` |  | required |  |
 | `crop` | object: `enabled`, `useRoi`, `roi`, `top`, `left`, `bottom`, `right` |  | required |  |
@@ -763,7 +763,7 @@ What a render writes and how.
 | `gifLoop` | boolean |  | required |  |
 | `codec` | object: `profile`, `level`, `rateControl`, `quality` |  | required |  |
 | `webmCodec` | one of `vp9`, `av1` |  | required |  |
-| `opusBitrateKbps` | integer (≥ 0) |  | required | Kilobits per second. |
+| `audioBitrate` | integer (≥ 0) | [`kbps`](#domain-units) | required | Kilobits per second. |
 | `opusApplication` | one of `audio`, `voip` |  | required |  |
 | `includeProjectLink` | boolean |  | required |  |
 
@@ -810,7 +810,7 @@ The paragraph settings of one paragraph.
 | `indentFirst` | number | pixels | required | The first line's extra indent. |
 | `spaceBefore` | number | pixels | required |  |
 | `spaceAfter` | number | pixels | required |  |
-| `direction` | one of `ltr`, `rtl` |  | required |  |
+| `direction` | one of `leftToRight`, `rightToLeft` |  | required |  |
 | `composer` | one of `everyLine`, `singleLine` |  | required |  |
 | `hangingPunctuation` | boolean |  | required |  |
 
@@ -1021,9 +1021,9 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `allCaps` | boolean |  | required |  |
 | `smallCaps` | boolean |  | required |  |
 | `boxSize` | [number, number] |  |  | Paragraph text: the box's width and height; left out: point text. |
-| `boxPos` | [number, number] |  | required | The box's top-left corner, relative to the layer's anchor. |
+| `boxPos` | [number, number] |  | required | The box's top-left corner, relative to the layer's origin (the transform's `origin`). |
 | `tsume` | number (≥ 0, ≤ 1) | fraction | required | The fraction of the space around each character removed. |
-| `baseline` | one of `normal`, `superscript`, `subscript` |  | required |  |
+| `verticalPosition` | one of `baseline`, `superscript`, `subscript` |  | required |  |
 | `kerning` | [`Kerning`](#kerning) |  | required |  |
 | `ligatures` | boolean |  | required |  |
 | `tateChuYoko` | boolean |  | required |  |
@@ -1035,7 +1035,7 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `indentFirst` | number | pixels | required |  |
 | `spaceBefore` | number | pixels | required |  |
 | `spaceAfter` | number | pixels | required |  |
-| `direction` | one of `ltr`, `rtl` |  | required |  |
+| `direction` | one of `leftToRight`, `rightToLeft` |  | required |  |
 | `composer` | one of `everyLine`, `singleLine` |  | required |  |
 | `hangingPunctuation` | boolean |  | required |  |
 | `vertical` | boolean |  | required | Vertical text. |
@@ -1102,6 +1102,14 @@ A motion tracker's settings.
 | `threshold` | number (≥ 0, ≤ 1) | fraction | required | The lowest confidence kept, 0 to 1. |
 | `action` | one of `continue`, `stop`, `extrapolate`, `adapt` |  | required | What a frame below the threshold does. |
 | `trackShape` | boolean |  | required |  |
+
+## Domain units
+
+The units of the kit's domain the schema declares (`units`), beside KitModel M29's; a `unit` names one of them:
+
+| Unit | What it is |
+| --- | --- |
+| `kbps` | kilobits per second (a bitrate) |
 
 ## Shared types
 
