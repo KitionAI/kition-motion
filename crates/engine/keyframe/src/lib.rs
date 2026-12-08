@@ -761,7 +761,10 @@ mod tests {
     #[test]
     fn gradients_coerce_from_plain_json() {
         let g = Value::Gradient(Gradient::default());
-        let plain = serde_json::json!({"colors": [[0, {"rgbFloat": [0, 0.5, 1]}], [1, {"rgb": "#FFFF00"}]], "opacities": [[0, 1], [1, 0.5]]});
+        let plain = serde_json::json!({
+            "colors": [{"position": 0, "color": {"rgbFloat": [0, 0.5, 1]}}, {"position": 1, "color": {"rgb": "#FFFF00"}}],
+            "opacities": [{"position": 0, "opacity": 1}, {"position": 1, "opacity": 0.5}]
+        });
         let Some(Value::Gradient(a)) = g.coerce_json(&plain) else { panic!("object form") };
         assert_eq!(a.colors, vec![(0.0, [0.0, 0.5, 1.0, 1.0]), (1.0, [1.0, 1.0, 0.0, 1.0])]);
         assert_eq!(a.opacities, vec![(0.0, 1.0), (1.0, 0.5)]);
@@ -774,6 +777,25 @@ mod tests {
         assert_eq!(g.coerce_json(&g.to_json()), Some(g.clone()));
         assert_eq!(g.coerce_json(&serde_json::json!(5)), None);
         assert_eq!(g.coerce_json(&serde_json::json!(["#ff0000", "#00ff00"])), None, "a colour is a kdm.Color");
+    }
+
+    /// A gradient as `layer.tree` reads it (the stored value without its `kind`) is taken back
+    /// unchanged.
+    #[test]
+    fn a_gradient_read_back_round_trips() {
+        let g = Value::Gradient(Gradient {
+            colors: vec![(0.0, [0.0, 0.5, 1.0, 1.0]), (0.4, [1.0, 0.25, 0.0, 1.0]), (1.0, [1.0, 1.0, 0.0, 1.0])],
+            opacities: vec![(0.0, 1.0), (0.6, 0.25), (1.0, 0.5)],
+        });
+        let read = g.to_json()["value"].clone();
+        assert_eq!(read["colors"][1]["position"], serde_json::json!(0.4), "{read}");
+        assert!(read["opacities"][1]["opacity"].is_number(), "{read}");
+        assert_eq!(g.coerce_json(&read), Some(g.clone()));
+        assert_eq!(
+            g.coerce_json(&serde_json::json!({"colors": [[0, {"rgb": "#FF0000"}], [1, {"rgb": "#00FF00"}]]})),
+            None,
+            "a stop is {{position, color}}"
+        );
     }
 
     #[test]

@@ -111,7 +111,7 @@ try {
   await h.until(async () => (await folderOf(movie.id).count()) === 1)
   h.step('(set-up) a new job is a movie (H.264) into the project’s folder', movie.output?.format === 'h264' && (await folderOf(movie.id).getAttribute('data-folder')) === '' && ((await folderOf(movie.id).textContent()) ?? '').includes('项目文件夹'), `${movie.output?.format} · ${await folderOf(movie.id).textContent()}`)
   await openSettings(movie.id)
-  const toPng = await pickFormat('png')
+  const toPng = await pickFormat('pngSequence')
   h.step(`switched to PNG sequence, the movie job’s folder box becomes ${own}`, toPng === own, JSON.stringify(toPng))
   // Two frames, at a quarter of the size.
   await kit.getByTestId('motion-job-span').selectOption('custom')
@@ -145,21 +145,21 @@ try {
   h.step(`OK: the GIF is written as ${sequence.compName}.gif in the project’s folder, not in a _序列 folder`, (await folderOf(sequence.id).getAttribute('data-folder')) === '' && ((await folderOf(sequence.id).textContent()) ?? '').includes('项目文件夹') && !gifOut.includes('/') && gifOut.endsWith('.gif'), `${gifOut} · ${await folderOf(sequence.id).textContent()}`)
   // Back to a sequence (not saved): a folder of its own that no other job writes to.
   await openSettings(sequence.id)
-  const back = await pickFormat('png')
+  const back = await pickFormat('pngSequence')
   h.step(`switched back to PNG sequence it gets ${own} 2 (${own} is the first job’s)`, back === `${own} 2`, JSON.stringify(back))
   await closeWith('motion-job-dialog-cancel')
 
   // A folder the person typed is never changed by a change of format.
   await openSettings(sequence.id)
   await folderField().fill('mine')
-  const typedPng = await pickFormat('png')
+  const typedPng = await pickFormat('pngSequence')
   const typedMovie = await pickFormat('h264')
   h.step('a typed folder (mine) stays through PNG sequence and H.264', typedPng === 'mine' && typedMovie === 'mine', `${typedPng} / ${typedMovie}`)
   await pickFormat('gif')
   await closeWith('motion-job-dialog-ok')
   await h.until(async () => (await folderOf(sequence.id).getAttribute('data-folder')) === 'mine')
   await openSettings(sequence.id)
-  const keptPng = await pickFormat('png')
+  const keptPng = await pickFormat('pngSequence')
   h.step('opened again, the job’s own folder (mine) stays when it becomes a sequence', keptPng === 'mine', JSON.stringify(keptPng))
   await closeWith('motion-job-dialog-cancel')
   h.step('Cancel changes nothing', (await folderOf(sequence.id).getAttribute('data-folder')) === 'mine' && (await job(sequence.id))?.output?.format === 'gif', `${await folderOf(sequence.id).getAttribute('data-folder')} · ${(await job(sequence.id))?.output?.format}`)

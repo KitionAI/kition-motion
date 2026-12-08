@@ -45,8 +45,14 @@ fn item_index(s: &Session, p: &Value, cmd: &str) -> Result<usize> {
     if let Some(id) = p.get("id").and_then(Value::as_u64) {
         return q.iter().position(|i| i.id == id).ok_or_else(|| bad(cmd, format!("no render queue item {id}")));
     }
-    if let Some(n) = p.get("index").and_then(Value::as_u64) {
-        return (n as usize).checked_sub(1).filter(|i| *i < q.len()).ok_or_else(|| bad(cmd, format!("no render queue item #{n}")));
+    if let Some(v) = p.get("index") {
+        let n = v.as_u64().ok_or_else(|| bad(cmd, format!("index: got {v}; give the item's place in the queue, a whole number counted from 1")))?;
+        if n == 0 {
+            return Err(bad(cmd, "index: got 0; places in the render queue start at 1, as renderQueue.list reads them"));
+        }
+        return Some(n as usize - 1)
+            .filter(|i| *i < q.len())
+            .ok_or_else(|| bad(cmd, format!("index: got {n}; the render queue has {} item(s), places 1 to {}", q.len(), q.len())));
     }
     if q.len() == 1 {
         return Ok(0);
@@ -210,7 +216,17 @@ fn apply_om_template(om: &mut OutputModule, t: &OutputModule) {
 }
 
 /// The `format` parameter's values.
-const FORMATS: &str = "format: h264|hevc|av1|prores|webm|png|jpeg|tiff|exr|gif|wav|aiff";
+/// The `format` parameter: the stored word, exactly (`pngSequence`).
+fn format_p(p: &Value, cmd: &str) -> Result<Option<OutputFormat>> {
+    match p.get("format") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_str()
+            .and_then(OutputFormat::from_word)
+            .map(Some)
+            .ok_or_else(|| bad(cmd, format!("format: got {v}; give one of {}", OutputFormat::words()))),
+    }
+}
 
 /// Apply Output Module parameters (`template` first). `roi`: the viewer's region of interest
 /// (captured by `crop.useRoi`).
@@ -222,8 +238,7 @@ fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<
         any = true;
     }
     let before = om.clone();
-    if let Some(f) = str_p(p, "format") {
-        let f = OutputFormat::from_name(f).ok_or_else(|| bad(cmd, FORMATS))?;
+    if let Some(f) = format_p(p, cmd)? {
         om.set_format(f);
     }
     // Before Channels: the WebM codec decides whether alpha can be written, so an explicit
@@ -590,8 +605,7 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     let templates = s.project.render_templates.clone();
     it.settings = templates.default_render_settings(TemplateSlot::Movie);
     it.output = templates.default_output_module(TemplateSlot::Movie);
-    if let Some(f) = str_p(p, "format") {
-        let f = OutputFormat::from_name(f).ok_or_else(|| bad("renderQueue.add", FORMATS))?;
+    if let Some(f) = format_p(p, "renderQueue.add")? {
         if f != it.output.format {
             it.output = OutputModule::for_format(f);
         }
@@ -712,8 +726,16 @@ fn set_output(s: &mut Session, p: &Value) -> Result<Value> {
 fn move_item(s: &mut Session, p: &Value) -> Result<Value> {
     let i = item_index(s, p, "renderQueue.move")?;
     let n = s.project.render_queue.len();
-    let to = p.get("to").and_then(Value::as_u64).ok_or_else(|| bad("renderQueue.move", "pass `to` (1-based position)"))? as usize;
-    let to = to.clamp(1, n) - 1;
+    let to = match p.get("to") {
+        None => return Err(bad("renderQueue.move", "pass `to`, the place to move to, counted from 1")),
+        Some(v) => {
+            v.as_u64().ok_or_else(|| bad("renderQueue.move", format!("to: got {v}; give a place in the queue, a whole number counted from 1")))?
+        }
+    };
+    if to == 0 {
+        return Err(bad("renderQueue.move", "to: got 0; places in the render queue start at 1, as renderQueue.list reads them"));
+    }
+    let to = (to as usize).min(n) - 1;
     s.edit("Reorder Render Queue", None, |proj, _| {
         let it = proj.render_queue.remove(i);
         proj.render_queue.insert(to, it);
@@ -808,8 +830,7 @@ fn add_output_module(s: &mut Session, p: &Value) -> Result<Value> {
     let it = &s.project.render_queue[i];
     let n = it.extra_outputs.len() + 2;
     let mut om = it.output.clone();
-    if let Some(f) = str_p(p, "format") {
-        let f = OutputFormat::from_name(f).ok_or_else(|| bad("render.addOutputModule", FORMATS))?;
+    if let Some(f) = format_p(p, "render.addOutputModule")? {
         om = OutputModule::for_format(f);
     }
     if str_p(p, "output").is_none() && str_p(p, "path").is_none() {
@@ -1068,18 +1089,34 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add to Render Queue",
             ["Composition"],
             Some("Cmd+M"),
-            "{comp?: id|name, export?: file.export parameters, template?: Render Settings template, format?: h264|hevc|av1|prores|webm|png|jpeg|tiff|exr|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
+            "{comp?: id|name, export?: file.export parameters, template?: Render Settings template, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
             can_add,
             add
         ),
-        cmd!("renderQueue.remove", "Remove from Render Queue", [], None, "{id?, index?: n}", has_items, remove),
-        cmd!("renderQueue.setRender", "Render Queue: Render Checkbox", [], None, "{id?|index?, render?: bool (toggles)}", has_items, set_render),
+        cmd!(
+            "renderQueue.remove",
+            "Remove from Render Queue",
+            [],
+            None,
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it)}",
+            has_items,
+            remove
+        ),
+        cmd!(
+            "renderQueue.setRender",
+            "Render Queue: Render Checkbox",
+            [],
+            None,
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), render?: bool (toggles)}",
+            has_items,
+            set_render
+        ),
         cmd!(
             "renderQueue.setRenderSettings",
             "Render Settings...",
             [],
             None,
-            "{id?|index?, template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: 8|16|32|null (bits per channel; null: the project's depth), frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: 8|16|32|null (bits per channel; null: the project's depth), frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
             has_items,
             set_render_settings
         ),
@@ -1088,7 +1125,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Output Module Settings...",
             [],
             None,
-            "{id?|index?, module?: n (1 = first), template?: name, format?: h264|hevc|av1|prores|webm|png|jpeg|tiff|exr|gif|wav|aiff, channels?: rgb|rgba|alpha, color?: straight|premultiplied, quality?: 1-100, bitrate?: kbps, webmBitrate?: bool, keyframeInterval?: frames (0 = auto), proresProfile?: proxy|lt|standard|hq|4444|4444xq, profile?: main|main10 (HEVC/AV1), level?: auto|4.1, rateControl?: bitrate|quality, webmCodec?: vp9|av1, audioBitrate?: Opus kbps, opusApplication?: audio|voice, crop?: bool|{useRoi?, roi?, top?, left?, bottom?, right?}, cropTop?, cropLeft?, cropBottom?, cropRight?, resize?: bool|{preset?, width?, height?, lockAspect?, quality?: low|high}, resizeWidth?, resizeHeight?, postRenderAction?: none|import|importAndReplace|setProxy, includeProjectLink?: bool, audio?: auto|on|off, sampleRate?, audioChannels?: mono|stereo, audioFormat?: 16|24|32, loop?: bool, output?}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), module?: n (1 = first), template?: name, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, channels?: rgb|rgba|alpha, color?: straight|premultiplied, quality?: 1-100, bitrate?: kbps, webmBitrate?: bool, keyframeInterval?: frames (0 = auto), proresProfile?: proxy|lt|standard|hq|4444|4444xq, profile?: main|main10 (HEVC/AV1), level?: auto|4.1, rateControl?: bitrate|quality, webmCodec?: vp9|av1, audioBitrate?: Opus kbps, opusApplication?: audio|voice, crop?: bool|{useRoi?, roi?, top?, left?, bottom?, right?}, cropTop?, cropLeft?, cropBottom?, cropRight?, resize?: bool|{preset?, width?, height?, lockAspect?, quality?: low|high}, resizeWidth?, resizeHeight?, postRenderAction?: none|import|importAndReplace|setProxy, includeProjectLink?: bool, audio?: auto|on|off, sampleRate?, audioChannels?: mono|stereo, audioFormat?: 16|24|32, loop?: bool, output?}",
             has_items,
             set_output_module
         ),
@@ -1097,7 +1134,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Output To...",
             [],
             None,
-            "{id?|index?, module?: n, path: file path or template like [compName].[fileExtension]}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), module?: n, path: file path or template like [compName].[fileExtension]}",
             has_items,
             set_output
         ),
@@ -1106,14 +1143,30 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Output Module",
             ["Composition"],
             None,
-            "{id?|index? (default: the last item), format?, output?, channels?, quality?, bitrate?, proresProfile?, audio?}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it; default the last item), format?, output?, channels?, quality?, bitrate?, proresProfile?, audio?}",
             has_items,
             add_output_module
         ),
         cmd!("render.preRender", "Pre-render...", ["Composition"], None, "{comp?, output?: path|template, format?}", can_add, pre_render),
         cmd!("render.saveCurrentPreview", "Save Current Preview...", ["Composition"], None, "{comp?, path}", has_comp, save_current_preview),
-        cmd!("renderQueue.move", "Move in Render Queue", [], None, "{id?|index?, to: n (1-based)}", has_items, move_item),
-        cmd!("renderQueue.duplicate", "Duplicate Render Item", [], None, "{id?|index?}", has_items, duplicate),
+        cmd!(
+            "renderQueue.move",
+            "Move in Render Queue",
+            [],
+            None,
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), to: n (the place to move to counted from 1)}",
+            has_items,
+            move_item
+        ),
+        cmd!(
+            "renderQueue.duplicate",
+            "Duplicate Render Item",
+            [],
+            None,
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it)}",
+            has_items,
+            duplicate
+        ),
         cmd!("renderQueue.render", "Render", [], None, "{wait?: bool (default true; the UI renders in the background)}", has_queued, render),
         cmd!("renderQueue.stop", "Stop Rendering", [], None, "{}", rendering, stop),
         query!("renderQueue.list", "Render Queue Items", "{}", list),
@@ -1123,7 +1176,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save Template...",
             [],
             None,
-            "{kind: renderSettings|outputModule, name, id?|index? (save from this item), from?: template to copy, module?, params?: {setRenderSettings / setOutputModule keys}}",
+            "{kind: renderSettings|outputModule, name, id?|index?: n (save from the item at this place in the queue counted from 1), from?: template to copy, module?, params?: {setRenderSettings / setOutputModule keys}}",
             always,
             save_template
         ),
@@ -1142,11 +1195,19 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Template",
             [],
             None,
-            "{id?|index?, renderSettings?: template name, outputModule?: template name, module?: n}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), renderSettings?: template name, outputModule?: template name, module?: n}",
             has_items,
             apply_template
         ),
-        cmd!("renderQueue.setLog", "Render Queue: Log", [], None, "{id?|index?, log: errorsOnly|plusSettings|plusPerFrameInfo}", has_items, set_log),
+        cmd!(
+            "renderQueue.setLog",
+            "Render Queue: Log",
+            [],
+            None,
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), log: errorsOnly|plusSettings|plusPerFrameInfo}",
+            has_items,
+            set_log
+        ),
         cmd!("renderQueue.setNotify", "Notify When Done", [], None, "{notify?: bool (toggles)}", always, set_notify),
         cmd!(
             "renderQueue.setOverflowFolders",

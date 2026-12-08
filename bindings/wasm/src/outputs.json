@@ -2648,8 +2648,8 @@
      },
      "interval": {
       "type": "integer",
-      "unit": "minutes",
-      "description": "minutes"
+      "unit": "ms",
+      "description": "Save Every: whole milliseconds, 60000 to 14400000 (1 to 240 minutes)"
      },
      "location": {
       "type": "string"

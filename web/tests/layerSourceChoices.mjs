@@ -299,7 +299,7 @@ try {
   await h.until(async () => (await jobs()).length === 1)
   const first = (await jobs())[0]
   await dialog(first.id, async () => {
-    await kit.getByTestId('motion-job-format').selectOption('png')
+    await kit.getByTestId('motion-job-format').selectOption('pngSequence')
     await kit.getByTestId('motion-job-folder').fill('job-png')
   })
   await h.until(async () => (await folderOf(first.id).getAttribute('data-folder')) === 'job-png')

@@ -292,7 +292,7 @@ impl Session {
             self.autosave.last = Some(now);
             return None;
         }
-        let interval = a.interval.max(1) as f64 * 60.0;
+        let interval = f64::from(a.interval.max(60_000)) / 1000.0;
         let last = *self.autosave.last.get_or_insert(now);
         if now - last < interval {
             return None;

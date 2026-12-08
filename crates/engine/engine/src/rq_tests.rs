@@ -67,9 +67,9 @@ fn add_configure_render() {
         .unwrap();
     assert_eq!(r["frames"], 10);
     assert_eq!(r["width"], 960);
-    let r = s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "png", "channels": "rgba"})).unwrap();
+    let r = s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "pngSequence", "channels": "rgba"})).unwrap();
     assert!(r["outputPath"].as_str().unwrap().ends_with("_[#####].png"), "{r}");
-    assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "jpeg", "channels": "rgba"})).is_err());
+    assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "format": "jpegSequence", "channels": "rgba"})).is_err());
     let r = s.execute("renderQueue.setOutput", json!({"id": id, "path": "/tmp/rq/out.mov"})).unwrap();
     assert_eq!(r["output"]["format"], "proRes", "Output To with .mov switches to ProRes");
     assert_eq!(std::path::Path::new(r["outputPath"].as_str().unwrap()), std::path::absolute("/tmp/rq/out.mov").unwrap());
@@ -107,7 +107,7 @@ fn add_configure_render() {
 #[test]
 fn persists_in_project_file() {
     let (mut s, _) = rq_session();
-    s.execute("renderQueue.add", json!({"format": "tiff", "output": "[compName]/[compName]_[####].tif", "quality": "draft"})).unwrap();
+    s.execute("renderQueue.add", json!({"format": "tiffSequence", "output": "[compName]/[compName]_[####].tif", "quality": "draft"})).unwrap();
     let json = s.project.to_json();
     let p = kition_motion_project::Project::from_json(&json).unwrap();
     assert_eq!(p.render_queue, s.project.render_queue);

@@ -163,7 +163,7 @@ try {
   const first = (await jobs())[0]
   await kit.getByTestId(`motion-queue-item-${first.id}-settings`).click()
   await kit.getByTestId('motion-job-dialog').waitFor()
-  await kit.getByTestId('motion-job-format').selectOption('png')
+  await kit.getByTestId('motion-job-format').selectOption('pngSequence')
   await kit.getByTestId('motion-job-folder').fill('job-png')
   await kit.getByTestId('motion-job-dialog-ok').click()
   await h.until(async () => (await kit.getByTestId('motion-job-dialog').count()) === 0)

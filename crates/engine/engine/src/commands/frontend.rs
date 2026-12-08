@@ -65,7 +65,7 @@ pub fn specs() -> Vec<CommandSpec> {
         fe!("view.zoomOut", "Zoom Out", ["View"], Some(","), "{}", has_comp),
         fe!("view.zoomToFit", "Fit in Window", [], None, "{}", has_comp),
         fe!("view.zoomToActual", "Zoom 100%", [], None, "{}", has_comp),
-        fe!("view.zoom", "Zoom", [], None, "{percent: number (100 shows a composition pixel as a screen pixel)}", has_comp),
+        fe!("view.zoom", "Zoom", [], None, "{zoom: ratio (1 shows a composition pixel as a screen pixel; 0.5 is 50%)}", has_comp),
         fe!("view.res.full", "Full", ["View", "Resolution"], Some("Cmd+J"), "{}", has_comp),
         fe!("view.res.half", "Half", ["View", "Resolution"], Some("Cmd+Shift+J"), "{}", has_comp),
         fe!("view.res.third", "Third", ["View", "Resolution"], None, "{}", has_comp),

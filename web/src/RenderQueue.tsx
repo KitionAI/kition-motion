@@ -21,20 +21,20 @@ import { failed, failedReason } from './errors'
  * started or waiting in this one. The jobs of the run cannot be moved or removed until it ends.
  */
 
-/** The formats a job renders here: movies in one file, PNG and JPEG sequences (a numbered file per frame) and WAV sound. Engine name (`renderQueue.add`), the item's serialized name, extension. */
+/** The formats a job renders here: movies in one file, PNG and JPEG sequences (a numbered file per frame) and WAV sound. The stored word (what `renderQueue.add`/`setOutputModule` take and `renderQueue.list` reads), extension. */
 export const QUEUE_FORMATS = [
-  { id: 'h264', item: 'h264', extension: 'mp4' },
-  { id: 'webm', item: 'webm', extension: 'webm' },
-  { id: 'gif', item: 'gif', extension: 'gif' },
-  { id: 'png', item: 'pngSequence', extension: 'png' },
-  { id: 'jpeg', item: 'jpegSequence', extension: 'jpg' },
-  { id: 'wav', item: 'wav', extension: 'wav' },
+  { id: 'h264', extension: 'mp4' },
+  { id: 'webm', extension: 'webm' },
+  { id: 'gif', extension: 'gif' },
+  { id: 'pngSequence', extension: 'png' },
+  { id: 'jpegSequence', extension: 'jpg' },
+  { id: 'wav', extension: 'wav' },
 ] as const
 
 export type QueueFormat = (typeof QUEUE_FORMATS)[number]['id']
 
 /** The job formats written as a numbered file per frame. */
-const SEQUENCES: ReadonlySet<string> = new Set(['png', 'jpeg'])
+const SEQUENCES: ReadonlySet<string> = new Set(['pngSequence', 'jpegSequence'])
 
 /** A job's settings, as the job dialog edits them and presets keep them. */
 export type JobSettings = {
@@ -140,7 +140,7 @@ function outputParams(settings: JobSettings, compName: string) {
     resize: settings.size === 'custom' ? { enabled: true, width: settings.width, height: settings.height, lockAspect: false } : false,
     // A sequence: the frame number after the name (`Comp 1_00000.png`, …).
     output: [settings.folder, SEQUENCES.has(settings.format) ? sequenceName(name, extension) : `${name}.${extension}`].filter(Boolean).join('/'),
-    ...(settings.format === 'png' ? { channels: settings.alpha ? 'rgba' : 'rgb' } : {}),
+    ...(settings.format === 'pngSequence' ? { channels: settings.alpha ? 'rgba' : 'rgb' } : {}),
   }
 }
 
@@ -157,12 +157,12 @@ function exportParams(settings: JobSettings): ExportParams {
     ...(pictures && settings.size === 'custom' ? { width: settings.width, height: settings.height } : {}),
     ...(pictures && settings.size !== 'custom' && settings.size !== 'full' ? { scale: SCALES[settings.size] } : {}),
     ...(pictures && settings.frameRate !== null ? { fps: settings.frameRate } : {}),
-    ...(settings.format === 'png' && settings.alpha ? { background: 'transparent' } : {}),
+    ...(settings.format === 'pngSequence' && settings.alpha ? { background: 'transparent' } : {}),
   }
 }
 
-/** A job's format id, from the item's serialized format. */
-const formatOf = (item: QueueItem) => QUEUE_FORMATS.find((format) => format.item === item.output?.format)
+/** A job's format, from the item's stored format. */
+const formatOf = (item: QueueItem) => QUEUE_FORMATS.find((format) => format.id === item.output?.format)
 
 /** A job's output, folder and file, with `[compName]` and `[fileExtension]` filled in. */
 export function outputOf(item: QueueItem) {
@@ -769,7 +769,7 @@ function JobDialog({ item, comp, queued, onClose }: { item: QueueItem | null; co
             </Select>
           )}
         </Field>
-        {settings.format === 'png' ? <Checkbox label={t('export.alpha')} checked={settings.alpha} onChange={(alpha) => set({ alpha })} testId="motion-job-alpha" /> : null}
+        {settings.format === 'pngSequence' ? <Checkbox label={t('export.alpha')} checked={settings.alpha} onChange={(alpha) => set({ alpha })} testId="motion-job-alpha" /> : null}
         <Field label={t('export.size')}>
           {({ id }) => (
             <Select id={id} value={settings.size} onChange={(event) => set({ size: event.target.value as JobSettings['size'] })} data-testid="motion-job-size">

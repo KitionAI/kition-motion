@@ -143,8 +143,9 @@ page!(ProjectPrefs {
 
 page!(AutoSave {
     enabled: bool = true,
-    /// Save Every, in minutes.
-    interval: u32 = 20,
+    /// Save Every: a wall-clock span in whole milliseconds (1 to 240 minutes; the Settings page
+    /// shows minutes).
+    interval: u32 = 1_200_000,
     max_versions: u32 = 5,
     /// `nextToProject` (an "Kition Motion Auto-Save" folder beside the project) or `custom`.
     location: String = "nextToProject".into(),
@@ -524,7 +525,7 @@ impl Prefs {
         g.path_point_size = g.path_point_size.clamp(3, 20);
         g.recent_items = g.recent_items.clamp(1, 30);
         let a = &mut self.auto_save;
-        a.interval = a.interval.clamp(1, 240);
+        a.interval = a.interval.clamp(60_000, 14_400_000);
         a.max_versions = a.max_versions.clamp(1, 99);
         if !is_choice(VIDEO_DEVICES, &self.video.device) {
             self.video.device = Video::default().device;
@@ -1079,7 +1080,7 @@ pub fn pages() -> Vec<Page> {
                 s("project.templatePath", "Template Project", Kind::Path, true),
                 Section("Auto-Save"),
                 s("autoSave.enabled", "Automatically Save Projects", B, true),
-                s("autoSave.interval", "Save Every", Kind::Int(1, 240, "min"), true),
+                s("autoSave.interval", "Save Every", Kind::Int(60_000, 14_400_000, "ms"), true),
                 s("autoSave.maxVersions", "Maximum Project Versions", Kind::Int(1, 99, ""), true),
                 s(
                     "autoSave.location",

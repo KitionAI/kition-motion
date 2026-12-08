@@ -335,7 +335,7 @@ mod tests {
         .unwrap();
         s.execute(
             "renderQueue.add",
-            json!({"format": "png", "output": format!("{dir}/seq_[##].png"), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }}),
+            json!({"format": "pngSequence", "output": format!("{dir}/seq_[##].png"), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }}),
         )
         .unwrap();
         s.execute("renderQueue.render", json!({"wait": true})).unwrap();
@@ -367,7 +367,7 @@ mod tests {
         let path = r["outputPath"].as_str().unwrap().to_string();
         assert!(path.ends_with("_240x134.mp4"), "{path}");
         // A second item: PNG sequence, rendered in the background.
-        s.execute("renderQueue.add", json!({"format": "png", "output": dir.join("seq_[###].png").to_string_lossy(), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.2 }})).unwrap();
+        s.execute("renderQueue.add", json!({"format": "pngSequence", "output": dir.join("seq_[###].png").to_string_lossy(), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.2 }})).unwrap();
         let r = s.execute("renderQueue.render", json!({"wait": false})).unwrap();
         assert_eq!(r["items"].as_array().unwrap().len(), 2);
         let t0 = std::time::Instant::now();
@@ -555,7 +555,7 @@ mod tests {
         for (name, using) in [("all", "use_all_[#].png"), ("none", "use_none_[#].png")] {
             s.execute(
                 "renderQueue.add",
-                json!({"comp": out.0, "format": "png", "output": p(using), "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }, "proxyUse": name}),
+                json!({"comp": out.0, "format": "pngSequence", "output": p(using), "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }, "proxyUse": name}),
             )
             .unwrap();
         }

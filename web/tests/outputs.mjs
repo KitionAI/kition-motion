@@ -104,7 +104,7 @@ try {
   await kit.getByTestId('motion-queue-panel').waitFor()
   await kit.getByTestId(`motion-queue-item-${job.id}-settings`).click()
   await kit.getByTestId('motion-job-dialog').waitFor()
-  await kit.getByTestId('motion-job-format').selectOption('png')
+  await kit.getByTestId('motion-job-format').selectOption('pngSequence')
   h.step('the job’s PNG keeps transparency', (await kit.getByTestId('motion-job-alpha').count()) === 1)
   await kit.getByTestId('motion-job-size').selectOption('quarter')
   await kit.getByTestId('motion-job-name').fill('镜头')

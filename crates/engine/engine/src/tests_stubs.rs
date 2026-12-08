@@ -275,7 +275,7 @@ fn add_output_module_encodes_twice() {
     let (mut s, ex) = rq();
     assert!(!s.is_enabled("render.addOutputModule"));
     s.execute("renderQueue.add", json!({"output": "/tmp/om/main.mp4"})).unwrap();
-    let r = s.execute("render.addOutputModule", json!({"format": "png"})).unwrap();
+    let r = s.execute("render.addOutputModule", json!({"format": "pngSequence"})).unwrap();
     assert_eq!(r["module"], 2);
     assert_eq!(r["outputModules"], 2);
     let extra = r["extraOutputs"][0]["outputPath"].as_str().unwrap().to_string();
@@ -380,7 +380,7 @@ fn templates_save_apply_default_and_persist() {
     assert_eq!(r["settings"]["fieldRender"], "upperFirst");
     s.execute(
         "renderQueue.setOutputModule",
-        json!({"id": a["id"], "format": "png", "channels": "rgba", "color": "premultiplied", "crop": {"top": 2, "bottom": 2}, "resize": {"width": 320, "height": 200, "lockAspect": false, "quality": "low"}}),
+        json!({"id": a["id"], "format": "pngSequence", "channels": "rgba", "color": "premultiplied", "crop": {"top": 2, "bottom": 2}, "resize": {"width": 320, "height": 200, "lockAspect": false, "quality": "low"}}),
     )
     .unwrap();
     s.execute("renderQueue.saveTemplate", json!({"kind": "renderSettings", "name": "Interlaced 16", "id": a["id"]})).unwrap();

@@ -44,7 +44,7 @@ pub fn description(id: &str) -> &'static str {
         "view.zoomToActual" => {
             "Frontend-only: shows the composition at 100%, a composition pixel to a screen pixel. Headless sessions accept it and do nothing."
         }
-        "view.zoom" => "Frontend-only: sets the viewer's zoom to `percent`. Headless sessions accept it and do nothing.",
+        "view.zoom" => "Frontend-only: sets the viewer's zoom to `zoom`, a ratio (1 = 100%). Headless sessions accept it and do nothing.",
         "app.gpuInfo" => {
             "Editor window only: shows the GPU information dialog. Headless sessions accept it and change nothing; app.capabilities reports whether GPU rendering is on."
         }
@@ -1304,19 +1304,23 @@ pub fn description(id: &str) -> &'static str {
         }
         "render.saveCurrentPreview" => "Composition ▸ Save Current Preview…: render the work area of the comp straight to a movie file.",
         "renderQueue.add" => {
-            "Adds `comp` to the Render Queue with output `format` (h264, hevc, av1, prores, webm, png/jpeg/tiff/exr sequences, gif, wav, aiff), `output` path, `template`, `resolution` and `quality`, or with `export` (file.export's parameters). Start it with renderQueue.render."
+            "Adds `comp` to the Render Queue with output `format` (the stored words: h264, hevc, av1, proRes, webm, pngSequence, jpegSequence, tiffSequence, exrSequence, gif, wav, aiff), `output` path, `template`, `resolution` and `quality`, or with `export` (file.export's parameters). Start it with renderQueue.render."
         }
         "renderQueue.applyTemplate" => "Apply templates to an item: `renderSettings` and/or `outputModule` (to `module`).",
         "renderQueue.deleteTemplate" => "Deletes a render settings or output module template (`kind`, `name`) from the project's templates.",
-        "renderQueue.duplicate" => "Duplicates a render queue item (`id` or `index`) with its render settings and output module.",
+        "renderQueue.duplicate" => {
+            "Duplicates a render queue item (`id`, or `index`: its place counted from 1) with its render settings and output module."
+        }
         "renderQueue.formats" => {
             "Lists the output formats with id, label, extension and whether each is a sequence, supports alpha and audio, and is available in this build, plus the video codec profiles and levels."
         }
         "renderQueue.list" => {
             "Returns the Render Queue: each item's index, comp, status, render checkbox, settings, output modules and paths, plus whether rendering is running and its progress."
         }
-        "renderQueue.move" => "Moves a Render Queue item (`id` or `index`) to position `to` (1-based); items render in queue order.",
-        "renderQueue.remove" => "Removes an item from the render queue: `id` or `index`.",
+        "renderQueue.move" => {
+            "Moves a Render Queue item (`id`, or `index`: its place counted from 1) to place `to` (counted from 1); items render in queue order."
+        }
+        "renderQueue.remove" => "Removes an item from the render queue: `id`, or `index` (its place counted from 1, as renderQueue.list reads it).",
         "renderQueue.render" => "Render a comp frame with the session's footage + expression hosts.",
         "renderQueue.saveTemplate" => {
             "Save a template: from an item's settings (`id`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule)."
@@ -1327,7 +1331,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets where a Render Queue item's output module (`module`, default the first) writes: `path` a file path or a template such as [compName].[fileExtension]. Re-queues a finished item. Returns the item."
         }
         "renderQueue.setOutputModule" => {
-            "Changes a Render Queue item's output module: `format` (h264, hevc, av1, prores, webm, image sequences, gif, audio), channels and alpha, quality or bitrate, codec profile, crop, resize, audio settings and post-render action, or a `template`."
+            "Changes a Render Queue item's output module: `format` (the stored words: h264, hevc, av1, proRes, webm, pngSequence, jpegSequence, tiffSequence, exrSequence, gif, wav, aiff), channels and alpha, quality or bitrate, codec profile, crop, resize, audio settings and post-render action, or a `template`."
         }
         "renderQueue.setOverflowFolders" => {
             "Sets the folders used in order when the output volume is full (`folders`, an empty list turns overflow off)."

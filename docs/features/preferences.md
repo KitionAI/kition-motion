@@ -177,7 +177,7 @@ from?, newName?}`, `shortcut.export {preset?, path?}`, `shortcut.import {path? |
 ## Auto-save and crash recovery
 
 The engine's auto-save (`kition_motion_engine::autosave`) writes a project with unsaved changes
-every *n* minutes (`autoSave.interval`) to a `Kition Motion Auto-Save` folder next to it (or
+every *n* minutes (`autoSave.interval`, whole milliseconds) to a `Kition Motion Auto-Save` folder next to it (or
 `autoSave.folder`) as `<name> auto-save N.kmotion`, rotating through slots 1…`autoSave.maxVersions`
 and overwriting the oldest; writes are atomic (a temporary file, flushed, then renamed over the
 target). Its crash recovery keeps a `session.lock` sentinel in the settings store, naming the open

@@ -73,8 +73,8 @@ impl Format {
             Format::Mp4 => Some("h264"),
             Format::Webm => Some("webm"),
             Format::Gif => Some("gif"),
-            Format::Png => Some("png"),
-            Format::Jpg => Some("jpeg"),
+            Format::Png => Some("pngSequence"),
+            Format::Jpg => Some("jpegSequence"),
             Format::Wav => Some("wav"),
             Format::Json | Format::Lottie => None,
         }

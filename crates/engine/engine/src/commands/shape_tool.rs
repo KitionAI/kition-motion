@@ -136,7 +136,7 @@ pub(crate) fn paint_p(p: &Value, base: &ShapeTool, cmd: &str) -> Result<ShapeToo
                 return Err(bad(
                     cmd,
                     format!(
-                        "`{key}Gradient`: two or more colours (kdm.Color) [{{\"rgb\": \"#RRGGBB\"}}, …], or {{colors: [[at, colour]…], opacities?}}"
+                        "`{key}Gradient`: two or more colours (kdm.Color) [{{\"rgb\": \"#RRGGBB\"}}, …], or {{colors: [{{position, color}}…], opacities?: [{{position, opacity}}…]}}"
                     ),
                 ));
             };

@@ -193,44 +193,52 @@ fn sample_stops<T: Copy>(stops: &[(f64, T)], t: f64, lerp: impl Fn(T, T, f64) ->
     stops.last().map(|s| s.1)
 }
 
-/// A gradient written the way people (and agents) write it: `{colors: [[pos, color]…],
-/// opacities?: [[pos, alpha]…]}`, `[[pos, color]…]` or `[color, color…]` (evenly spaced), where a
-/// colour is a `kdm.Color` (`{"rgb": "#RRGGBB"}`, `{"rgbFloat": [r, g, b]}`, with `alpha` 0 to 1).
-/// Opacity stops default to the colours' alpha.
+/// A gradient as `layer.tree` and `prop.get` read it, without the `kind` tag: `{colors:
+/// [{position, color}…], opacities?: [{position, opacity}…]}`, positions and opacities 0 to 1 and
+/// each colour a `kdm.Color` (`{"rgb": "#RRGGBB"}`, `{"rgbFloat": [r, g, b]}`, with `alpha` 0 to 1);
+/// or a list of two or more colours spread evenly, `[color, color…]`. Opacity stops default to
+/// the colours' alpha.
 fn gradient_json(j: &serde_json::Value) -> Option<Gradient> {
     use serde_json::Value as J;
     fn color(c: &J) -> Option<[f32; 4]> {
         kition_motion_color::kdm::param(c).ok()
     }
-    fn stops(a: &[J]) -> Option<Vec<(f64, [f32; 4])>> {
-        let n = a.len();
-        if n < 2 {
-            return None;
-        }
-        a.iter()
-            .enumerate()
-            .map(|(i, s)| match s.as_array() {
-                Some(p) if p.len() == 2 && p[0].is_number() => Some((p[0].as_f64()?, color(&p[1])?)),
-                _ => Some((i as f64 / (n - 1) as f64, color(s)?)),
-            })
-            .collect()
+    fn position(o: &serde_json::Map<String, J>) -> Option<f64> {
+        o.get("position")?.as_f64().filter(|p| p.is_finite())
     }
     let (colors, opacities) = match j {
-        J::Array(a) => (stops(a)?, None),
+        J::Array(a) => {
+            if a.len() < 2 {
+                return None;
+            }
+            let last = (a.len() - 1) as f64;
+            (a.iter().enumerate().map(|(i, c)| Some((i as f64 / last, color(c)?))).collect::<Option<Vec<_>>>()?, None)
+        }
         J::Object(o) => {
-            let colors = stops(o.get("colors")?.as_array()?)?;
-            let op = match o.get("opacities") {
+            let stops = o.get("colors")?.as_array()?;
+            if stops.len() < 2 {
+                return None;
+            }
+            let colors = stops
+                .iter()
+                .map(|s| {
+                    let s = s.as_object()?;
+                    Some((position(s)?, color(s.get("color")?)?))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            let opacities = match o.get("opacities") {
+                None => None,
                 Some(J::Array(a)) => Some(
                     a.iter()
                         .map(|s| {
-                            let p = s.as_array()?;
-                            Some((p.first()?.as_f64()?, p.get(1)?.as_f64()? as f32))
+                            let s = s.as_object()?;
+                            Some((position(s)?, s.get("opacity")?.as_f64()? as f32))
                         })
                         .collect::<Option<Vec<_>>>()?,
                 ),
-                _ => None,
+                Some(_) => return None,
             };
-            (colors, op)
+            (colors, opacities)
         }
         _ => return None,
     };

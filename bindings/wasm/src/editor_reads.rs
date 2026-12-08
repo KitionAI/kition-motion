@@ -287,7 +287,7 @@ mod tests {
         let mut doc = doc();
         doc.execute(
             "renderQueue.add",
-            json!({ "format": "png", "channels": "rgba", "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }, "output": "seq/Shot_[#####].png" }),
+            json!({ "format": "pngSequence", "channels": "rgba", "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }, "output": "seq/Shot_[#####].png" }),
         )
         .unwrap();
         doc.execute(

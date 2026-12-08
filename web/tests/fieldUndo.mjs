@@ -229,7 +229,7 @@ try {
     }
     // A movie job made a PNG sequence: its folder box shows the sequence folder, and OK keeps it in the job.
     await openSettings(movie.id)
-    const box = await pickFormat('png')
+    const box = await pickFormat('pngSequence')
     await ok()
     await h.until(async () => (await job(movie.id))?.output?.format === 'pngSequence')
     h.step(`${locale}: made a PNG sequence, the job keeps its folder ${comp}${own}/ (written in the project)`, box === `${comp}${own}` && (await stored(movie.id)).startsWith(`${comp}${own}/`), `${box} · ${await stored(movie.id)}`)

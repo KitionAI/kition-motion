@@ -65,7 +65,7 @@ fn an_explicit_format_wins_over_the_output_extension() {
         ("av1", "/out/x.mp4", OutputFormat::Av1, "/out/x.mp4"),
         ("hevc", "/out/x.mov", OutputFormat::Hevc, "/out/x.mp4"),
         ("av1", "/out/x.webm", OutputFormat::Av1, "/out/x.mp4"),
-        ("prores", "/out/x.mp4", OutputFormat::ProRes, "/out/x.mov"),
+        ("proRes", "/out/x.mp4", OutputFormat::ProRes, "/out/x.mov"),
     ];
     for (k, (format, out, want, path)) in cases.into_iter().enumerate() {
         s.execute("renderQueue.add", json!({"format": format, "output": out})).unwrap();
@@ -80,7 +80,7 @@ fn an_explicit_format_wins_over_the_output_extension() {
     // the name as given (the CLI passes the extension as the format).
     s.execute("renderQueue.add", json!({"output": "/out/y.mov"})).unwrap();
     assert_eq!(s.project.render_queue.last().unwrap().output.format, OutputFormat::ProRes);
-    s.execute("renderQueue.add", json!({"format": "png", "output": "/out/still.png"})).unwrap();
+    s.execute("renderQueue.add", json!({"format": "pngSequence", "output": "/out/still.png"})).unwrap();
     let om = &s.project.render_queue.last().unwrap().output;
     assert_eq!((om.format, om.output.as_str()), (OutputFormat::PngSequence, "/out/still.png"));
 }
@@ -94,7 +94,7 @@ fn output_to_keeps_a_format_that_writes_the_extension() {
         ("hevc", "/out/x.mp4", OutputFormat::Hevc, "/out/x.mp4"),
         ("av1", "/out/x.mp4", OutputFormat::Av1, "/out/x.mp4"),
         ("h264", "/out/x.mov", OutputFormat::ProRes, "/out/x.mov"),
-        ("prores", "/out/x.mp4", OutputFormat::H264, "/out/x.mp4"),
+        ("proRes", "/out/x.mp4", OutputFormat::H264, "/out/x.mp4"),
         ("h264", "/out/x.mp4", OutputFormat::H264, "/out/x.mp4"),
     ];
     for (format, out, want, path) in cases {
@@ -102,7 +102,7 @@ fn output_to_keeps_a_format_that_writes_the_extension() {
         let r = s.execute("renderQueue.setOutput", json!({"id": a["id"], "path": out})).unwrap();
         let om = &s.project.render_queue.last().unwrap().output;
         assert_eq!((om.format, om.output.as_str()), (want, path), "{format} → {out}");
-        if OutputFormat::from_name(format) == Some(want) {
+        if OutputFormat::from_word(format) == Some(want) {
             assert_eq!(r["outputModuleSummary"], a["outputModuleSummary"], "{format} → {out}: the module is unchanged");
         }
     }

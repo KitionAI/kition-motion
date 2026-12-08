@@ -165,7 +165,7 @@ fn everything_file() -> Vec<u8> {
     );
     run(&mut doc, "layer.addMarker", json!({ "layers": [title], "time": { "seconds": 0.5 }, "comment": "Beat" }));
     run(&mut doc, "layer.precompose", json!({ "layers": [null_layer], "name": "Inner" }));
-    run(&mut doc, "renderQueue.add", json!({ "comp": comp, "format": "prores" }));
+    run(&mut doc, "renderQueue.add", json!({ "comp": comp, "format": "proRes" }));
 
     let mut project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let comp = ItemId(comp);

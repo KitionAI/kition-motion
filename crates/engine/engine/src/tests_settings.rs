@@ -544,7 +544,7 @@ fn autosave_tick_waits_for_the_interval_and_changes() {
     s.execute("file.saveAs", json!({"path": d.join("T.kmotion").to_string_lossy()})).unwrap();
     s.execute(
         "prefs.set",
-        json!({"values": {"autoSave.interval": 1, "autoSave.location": "custom", "autoSave.folder": d.join("custom").to_string_lossy()}}),
+        json!({"values": {"autoSave.interval": 60_000, "autoSave.location": "custom", "autoSave.folder": d.join("custom").to_string_lossy()}}),
     )
     .unwrap();
     assert!(s.autosave_tick(1000.0).is_none(), "the first tick starts the clock");

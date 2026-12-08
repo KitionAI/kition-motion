@@ -583,8 +583,34 @@ impl OutputFormat {
         let even = |v: u32| if v < 2 { 2 } else { v & !1 };
         if matches!(self, OutputFormat::H264 | OutputFormat::Hevc) { (even(w), even(h)) } else { (w, h) }
     }
-    /// Parse a format name: `h264`, `mp4`, `prores`, `mov`, `png`, `jpeg`/`jpg`, `tiff`/`tif`,
-    /// `exr`, `gif`, or a label.
+    /// The stored word (`pngSequence`), as an item reads it and the commands' `format` takes it.
+    pub fn word(self) -> &'static str {
+        match self {
+            OutputFormat::H264 => "h264",
+            OutputFormat::ProRes => "proRes",
+            OutputFormat::PngSequence => "pngSequence",
+            OutputFormat::JpegSequence => "jpegSequence",
+            OutputFormat::TiffSequence => "tiffSequence",
+            OutputFormat::ExrSequence => "exrSequence",
+            OutputFormat::Gif => "gif",
+            OutputFormat::WebM => "webm",
+            OutputFormat::Wav => "wav",
+            OutputFormat::Aiff => "aiff",
+            OutputFormat::Hevc => "hevc",
+            OutputFormat::Av1 => "av1",
+        }
+    }
+    /// The format a stored word names, exactly (`pngSequence`; not `png` or a label).
+    pub fn from_word(s: &str) -> Option<OutputFormat> {
+        OutputFormat::ALL.into_iter().find(|f| f.word() == s)
+    }
+    /// The stored words, `|`-separated, for an error that lists them.
+    pub fn words() -> String {
+        OutputFormat::ALL.map(OutputFormat::word).join("|")
+    }
+    /// Guess a format from a file extension or a loose name: `h264`, `mp4`, `prores`, `mov`,
+    /// `png`, `jpeg`/`jpg`, `tiff`/`tif`, `exr`, `gif`, or a label. Parameters take
+    /// [`OutputFormat::from_word`].
     pub fn from_name(s: &str) -> Option<OutputFormat> {
         let n = s.trim().to_ascii_lowercase().replace([' ', '.', '-', '_'], "");
         Some(match n.as_str() {
@@ -1699,6 +1725,15 @@ mod tests {
         assert_eq!(s.frame_count(&c), 30);
         assert_eq!(s.first_frame(&c), 30);
         assert!(s.frame_time(&c, 0) >= Tick::from_seconds_f64(1.0));
+    }
+
+    #[test]
+    fn format_words_are_the_stored_words() {
+        for f in OutputFormat::ALL {
+            assert_eq!(serde_json::to_value(f).unwrap(), serde_json::json!(f.word()));
+            assert_eq!(OutputFormat::from_word(f.word()), Some(f));
+        }
+        assert_eq!(OutputFormat::from_word("png"), None, "a parameter takes the stored word, pngSequence");
     }
 
     #[test]
