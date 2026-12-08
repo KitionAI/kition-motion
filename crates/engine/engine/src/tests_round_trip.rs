@@ -268,3 +268,39 @@ fn text_settings_go_back_to_layer_set_text() {
     assert_eq!(read(&mut s), text);
     assert_eq!(s.project.to_json(), before, "the project is as it was");
 }
+
+/// The keyframe commands take the keys they act on as `keys`, in the form `keyframe.info` reads
+/// them; the selection is only the default and stays as it was. `mask.deleteVertices` takes
+/// `vertices` with no vertex selected.
+#[test]
+fn keyframe_and_vertex_commands_take_their_objects_as_parameters() {
+    let mut s = comp();
+    let l = solid(&mut s);
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": 0, "value": 0.2})).unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1}, "value": 0.8})).unwrap();
+    s.execute("keyframe.select", json!({"keys": []})).unwrap();
+    let uid = s.execute("prop.get", json!({"layer": l, "path": "transform/opacity"})).unwrap()["uid"].clone();
+    let first = json!([{"layer": l, "prop": uid, "time": 0}]);
+    let info = s.execute("keyframe.info", json!({"keys": first})).unwrap();
+    let keys: Vec<Value> = info.as_array().unwrap().iter().map(|k| json!({"layer": k["layer"], "prop": k["prop"], "time": k["time"]})).collect();
+    s.execute("keyframe.toggleHold", json!({"keys": keys})).unwrap();
+    assert_eq!(s.execute("keyframe.info", json!({"keys": keys})).unwrap()[0]["out"], "hold");
+    assert!(s.state.selected_keys.is_empty(), "the selection stays as it was");
+    s.execute("keyframe.delete", json!({"keys": [{"layer": l, "path": "transform/opacity", "time": {"seconds": 1}}]})).unwrap();
+    let tree = s.execute("layer.tree", json!({"layer": l})).unwrap();
+    let mut props = vec![];
+    collect_props(&tree["properties"], &mut props);
+    let opacity = props.iter().find(|p| p["path"] == "transform/opacity").unwrap();
+    assert_eq!(opacity["keys"].as_array().unwrap().len(), 1);
+    let e = s.execute("keyframe.delete", json!({"keys": {"layer": l}})).unwrap_err().to_string();
+    assert!(e.contains("keyframe.info"), "{e}");
+    // Vertices.
+    let mask = s.execute("mask.new", json!({"layer": l, "vertices": [[0, 0], [10, 0], [10, 10], [0, 10]], "closed": true})).unwrap()["mask"].clone();
+    s.execute("mask.selectVertices", json!({"vertices": []})).unwrap();
+    s.execute("mask.deleteVertices", json!({"vertices": [{"layer": l, "mask": mask, "index": 0}]})).unwrap();
+    let tree = s.execute("layer.tree", json!({"layer": l})).unwrap();
+    let mut props = vec![];
+    collect_props(&tree["properties"], &mut props);
+    let path = props.iter().find(|p| p["path"].as_str().is_some_and(|p| p.starts_with("masks/") && p.ends_with("/path"))).unwrap();
+    assert_eq!(path["value"]["vertices"].as_array().unwrap().len(), 3, "{path}");
+}

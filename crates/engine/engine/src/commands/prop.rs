@@ -38,7 +38,7 @@ pub(crate) fn prop_ref(s: &Session, p: &Value, cmd: &str) -> Result<(ItemId, Lay
 }
 
 /// The property in the group `path` is under whose id or display name is what `path` ends with,
-/// written another way (agent runs: `transform/anchorPoint` for `transform/anchor`, "Anchor
+/// written another way (agent runs: `transform/anchorPoint` for `transform/origin`, "Anchor
 /// Point"): case, spaces and punctuation aside, equal or one starting with the other. Its path and
 /// display name.
 fn near_prop(props: &PropGroup, path: &str) -> Option<(String, String)> {
@@ -573,7 +573,7 @@ fn toggle_key_at(pr: &mut Property, lt: Tick) -> bool {
 /// Rotation on a 3D layer covers Orientation and X / Y / Z Rotation.
 fn toggle_transform_key(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "keyframe.toggleTransform";
-    let which = str_p(p, "prop").ok_or_else(|| bad(C, "missing `prop` (anchor | position | scale | rotation | opacity)"))?.to_string();
+    let which = str_p(p, "prop").ok_or_else(|| bad(C, "missing `prop` (origin | position | scale | rotation | opacity)"))?.to_string();
     let (cid, layers) = layers_p(s, p)?;
     let t = s.time_of(cid);
     let mut added = vec![];
@@ -584,14 +584,14 @@ fn toggle_transform_key(s: &mut Session, p: &Value) -> Result<Value> {
             let three = l.is_3d();
             let Some(tr) = l.props.sub_mut("transform") else { continue };
             let ids: Vec<&str> = match which.as_str() {
-                "anchor" => vec!["anchor"],
+                "origin" => vec!["origin"],
                 "position" if tr.get("positionX").is_some() => vec!["positionX", "positionY", "positionZ"],
                 "position" => vec!["position"],
                 "scale" => vec!["scale"],
                 "rotation" if three => vec!["orientation", "rotationX", "rotationY", "rotation"],
                 "rotation" => vec!["rotation"],
                 "opacity" => vec!["opacity"],
-                other => return Err(bad(C, format!("unknown prop `{other}` (anchor | position | scale | rotation | opacity)"))),
+                other => return Err(bad(C, format!("unknown prop `{other}` (origin | position | scale | rotation | opacity)"))),
             };
             for id in ids.into_iter().filter(|id| three || *id != "positionZ") {
                 if let Some(pr) = tr.get_mut(id) {
@@ -785,6 +785,40 @@ fn path_points(l: &Layer, uid: Uid, lt: Tick) -> Option<(Uid, usize)> {
 
 // ---------------------------------------------------------------- keyframes
 
+/// The keyframes `keys` names: `[{layer, prop: uid | path, time}]` (`time` in layer time unless
+/// `timeBase` is `comp`, ticks or `{"seconds": x}`; snapped to the stored key nearest it), the
+/// form `keyframe.info` reads a key in; without `keys`, the selected keyframes.
+pub(crate) fn key_refs(s: &Session, p: &Value, cmd: &str) -> Result<Vec<KeyRef>> {
+    let keys = match p.get("keys") {
+        Some(Value::Array(keys)) => keys,
+        Some(v) => return Err(bad(cmd, format!("`keys` is a list [{{layer, prop: uid | path, time}}], as keyframe.info reads them; got {v}"))),
+        None => return Ok(s.state.selected_keys.clone()),
+    };
+    let base = KeyTimeBase::from_params(p, cmd)?;
+    let comp = s.active_comp().ok_or(EngineError::NoComp)?;
+    let mut sel = vec![];
+    for k in keys {
+        // `{layer, prop: uid | path, time}` (or `path`); anything that matches nothing is an
+        // error rather than a silently empty selection.
+        let lv = k.get("layer").ok_or_else(|| bad(cmd, format!("{k}: missing `layer`")))?;
+        let l = super::resolve_layer(comp, lv).ok_or_else(|| bad(cmd, format!("no layer {lv}")))?;
+        let ly = comp.layer(l).ok_or(EngineError::NoComp)?;
+        let pr = match (k.get("prop"), k.get("path").and_then(Value::as_str)) {
+            (Some(Value::Number(n)), _) => n.as_u64().and_then(|u| ly.props.find(u)),
+            (Some(Value::String(path)), _) => find_prop(&ly.props, path),
+            (None, Some(path)) => find_prop(&ly.props, path),
+            _ => return Err(bad(cmd, format!("{k}: give `prop` (uid) or `path`"))),
+        }
+        .ok_or_else(|| bad(cmd, format!("{k}: no such property on layer {lv}")))?;
+        let t = key_time(ly, comp.frame_rate, k, "time", base, cmd, false)?.ok_or_else(|| bad(cmd, format!("{k}: missing `time`")))?;
+        // Snap to the stored key time.
+        let kt =
+            pr.keys.iter().map(|k| k.time).min_by_key(|kt| (kt.0 - t.0).abs()).ok_or_else(|| bad(cmd, format!("`{}` has no keyframes", pr.name)))?;
+        sel.push(KeyRef { layer: l, prop: pr.uid, time: kt });
+    }
+    Ok(sel)
+}
+
 fn select_keys(s: &mut Session, p: &Value) -> Result<Value> {
     // A guessed or misspelled parameter (`times`, `layer` + `path` at the top level) would
     // otherwise select nothing and leave the next key command disabled: reject it with the
@@ -792,37 +826,12 @@ fn select_keys(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(spec) = super::find("keyframe.select") {
         super::check_params(spec, p)?;
     }
-    let keys = match p.get("keys") {
-        Some(Value::Array(keys)) => keys,
-        _ => return Err(bad("keyframe.select", "missing `keys`: [{layer, prop: uid | path, time}] (an empty list clears the selection)")),
-    };
-    let base = KeyTimeBase::from_params(p, "keyframe.select")?;
-    let comp = s.active_comp().ok_or(EngineError::NoComp)?;
-    let mut sel = vec![];
-    for k in keys {
-        // `{layer, prop: uid | path, time}` (or `path`); anything that matches nothing is an
-        // error rather than a silently empty selection.
-        let lv = k.get("layer").ok_or_else(|| bad("keyframe.select", format!("{k}: missing `layer`")))?;
-        let l = super::resolve_layer(comp, lv).ok_or_else(|| bad("keyframe.select", format!("no layer {lv}")))?;
-        let ly = comp.layer(l).ok_or(EngineError::NoComp)?;
-        let pr = match (k.get("prop"), k.get("path").and_then(Value::as_str)) {
-            (Some(Value::Number(n)), _) => n.as_u64().and_then(|u| ly.props.find(u)),
-            (Some(Value::String(path)), _) => find_prop(&ly.props, path),
-            (None, Some(path)) => find_prop(&ly.props, path),
-            _ => return Err(bad("keyframe.select", format!("{k}: give `prop` (uid) or `path`"))),
-        }
-        .ok_or_else(|| bad("keyframe.select", format!("{k}: no such property on layer {lv}")))?;
-        let t = key_time(ly, comp.frame_rate, k, "time", base, "keyframe.select", false)?
-            .ok_or_else(|| bad("keyframe.select", format!("{k}: missing `time`")))?;
-        // Snap to the stored key time.
-        let kt = pr
-            .keys
-            .iter()
-            .map(|k| k.time)
-            .min_by_key(|kt| (kt.0 - t.0).abs())
-            .ok_or_else(|| bad("keyframe.select", format!("`{}` has no keyframes", pr.name)))?;
-        sel.push(KeyRef { layer: l, prop: pr.uid, time: kt });
+    if !matches!(p.get("keys"), Some(Value::Array(_))) {
+        return Err(bad("keyframe.select", "missing `keys`: [{layer, prop: uid | path, time}] (an empty list clears the selection)"));
     }
+    let sel = key_refs(s, p, "keyframe.select")?;
+    let comp = s.active_comp().ok_or(EngineError::NoComp)?;
+    let mut sel = sel;
     // Keys of locked layers can't be selected (so nothing edits them).
     sel.retain(|k| comp.layer(k.layer).is_some_and(|l| !l.switches.locked));
     if b_p(p, "toggle").unwrap_or(false) {
@@ -1313,7 +1322,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add or Remove Transform Keyframe",
             [],
             None,
-            "{layers?, prop: anchor|position|scale|rotation|opacity} (Alt+Shift+A/P/S/R/T)",
+            "{layers?, prop: origin|position|scale|rotation|opacity} (Alt+Shift+A/P/S/R/T)",
             has_layers,
             toggle_transform_key
         ),

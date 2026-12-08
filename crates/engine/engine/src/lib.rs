@@ -704,9 +704,26 @@ impl Session {
     /// Run a command by id.
     pub fn execute(&mut self, id: &str, params: Value) -> Result<Value> {
         let spec = commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
+        // A keyframe command given `keys` acts on them, whatever is selected; the selection is
+        // left as it was.
+        if params.get("keys").is_some() && commands::KEY_COMMANDS.contains(&id) {
+            let keys = commands::key_refs(self, &params, id)?;
+            if keys.is_empty() {
+                return Err(EngineError::BadParams { cmd: id.to_string(), msg: "`keys` names no keyframes".to_string() });
+            }
+            let selected = std::mem::replace(&mut self.state.selected_keys, keys);
+            let mut rest = params;
+            if let Some(o) = rest.as_object_mut() {
+                o.remove("keys");
+                o.remove("timeBase");
+            }
+            let r = self.execute(id, rest);
+            self.state.selected_keys = selected;
+            return r;
+        }
         if let Err(why) = (spec.enabled)(self) {
             // Explicit targets (agents, scripts) don't need a UI selection.
-            let explicit = (["layer", "layers", "prop", "keys"].iter().any(|k| params.get(k).is_some()) && commands::has_comp(self).is_ok())
+            let explicit = (["layer", "layers", "prop", "keys", "vertices"].iter().any(|k| params.get(k).is_some()) && commands::has_comp(self).is_ok())
                 || ["id", "ids", "source"].iter().any(|k| params.get(k).is_some())
                 // An explicit composition (the enablement looks at the active one).
                 || params.get("comp").is_some_and(|c| !c.is_null() && self.resolve_comp(Some(c)).is_ok());

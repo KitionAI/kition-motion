@@ -53,6 +53,7 @@ mod promo_light;
 mod promo_moves;
 pub(crate) mod promo_text;
 mod prop;
+pub(crate) use prop::key_refs;
 pub mod template_props;
 mod transforms;
 mod video;
@@ -233,9 +234,45 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(crate::learn::specs());
         v.extend(crate::templates::specs());
         v.extend(crate::preview::specs());
+        // The keyframe commands name their keys with `keys`; the selection is only the default.
+        for spec in v.iter_mut().filter(|spec| KEY_COMMANDS.contains(&spec.id)) {
+            let inner = spec.params.trim().trim_start_matches('{').trim_end_matches('}').trim();
+            let sep = if inner.is_empty() { "" } else { ", " };
+            spec.params = Box::leak(format!("{{{inner}{sep}{KEYS_PARAM}}}").into_boxed_str());
+        }
         v
     })
 }
+
+/// The commands that act on keyframes: `keys` names them in the form `keyframe.info` reads a key
+/// (`[{layer, prop: uid | path, time}]`, layer time), else they act on the selected keyframes.
+pub const KEY_COMMANDS: &[&str] = &[
+    "keyframe.copy",
+    "keyframe.delete",
+    "keyframe.easyEase",
+    "keyframe.easyEaseIn",
+    "keyframe.easyEaseOut",
+    "keyframe.exponentialScale",
+    "keyframe.interpolation",
+    "keyframe.move",
+    "keyframe.nudge",
+    "keyframe.nudgeBackward",
+    "keyframe.nudgeBackward10",
+    "keyframe.nudgeForward",
+    "keyframe.nudgeForward10",
+    "keyframe.selectEqual",
+    "keyframe.selectFollowing",
+    "keyframe.selectPrevious",
+    "keyframe.setLabel",
+    "keyframe.smooth",
+    "keyframe.timeReverse",
+    "keyframe.toggleHold",
+    "keyframe.transform",
+    "keyframe.velocity",
+    "keyframe.wiggle",
+];
+
+const KEYS_PARAM: &str = "keys?: [{layer, prop: uid | path, time: ticks|{seconds} (layer time)}] (default the selected keyframes)";
 
 /// Set `footage` as the proxy of `item` (File ▸ Create Proxy's post-render action).
 pub(crate) fn proxy_set(s: &mut Session, item: ItemId, footage: kition_motion_project::Footage) -> Result<()> {
