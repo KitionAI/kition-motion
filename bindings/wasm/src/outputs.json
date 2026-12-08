@@ -258,7 +258,8 @@
       "unit": "ratio"
      },
      "gray": {
-      "type": "number"
+      "type": "number",
+      "unit": "ratio"
      },
      "preset": {
       "type": "string"
@@ -270,7 +271,8 @@
       "items": {
        "type": "number"
       },
-      "type": "array"
+      "type": "array",
+      "unit": "ratio"
      }
     },
     "type": "object"
@@ -692,7 +694,8 @@
         "unit": "ratio"
        },
        "gray": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "preset": {
         "type": "string"
@@ -704,7 +707,8 @@
         "items": {
          "type": "number"
         },
-        "type": "array"
+        "type": "array",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -740,7 +744,8 @@
         "unit": "ratio"
        },
        "gray": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "preset": {
         "type": "string"
@@ -752,7 +757,8 @@
         "items": {
          "type": "number"
         },
-        "type": "array"
+        "type": "array",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -883,7 +889,8 @@
         "unit": "ratio"
        },
        "gray": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "preset": {
         "type": "string"
@@ -895,7 +902,8 @@
         "items": {
          "type": "number"
         },
-        "type": "array"
+        "type": "array",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -912,7 +920,8 @@
         "unit": "ratio"
        },
        "gray": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "preset": {
         "type": "string"
@@ -924,7 +933,8 @@
         "items": {
          "type": "number"
         },
-        "type": "array"
+        "type": "array",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -987,7 +997,8 @@
           "unit": "ratio"
          },
          "gray": {
-          "type": "number"
+          "type": "number",
+          "unit": "ratio"
          },
          "preset": {
           "type": "string"
@@ -999,7 +1010,8 @@
           "items": {
            "type": "number"
           },
-          "type": "array"
+          "type": "array",
+          "unit": "ratio"
          }
         },
         "type": "object"
@@ -1028,7 +1040,8 @@
           "unit": "ratio"
          },
          "gray": {
-          "type": "number"
+          "type": "number",
+          "unit": "ratio"
          },
          "preset": {
           "type": "string"
@@ -1040,7 +1053,8 @@
           "items": {
            "type": "number"
           },
-          "type": "array"
+          "type": "array",
+          "unit": "ratio"
          }
         },
         "type": "object"
@@ -2199,7 +2213,8 @@
        "type": "json"
       },
       "modified": {
-       "type": "integer"
+       "description": "ISO 8601 date-time; null when not known",
+       "type": "json"
       },
       "name": {
        "type": "string"
@@ -2266,7 +2281,8 @@
        "type": "json"
       },
       "modified": {
-       "type": "integer"
+       "description": "ISO 8601 date-time; null when not known",
+       "type": "json"
       },
       "name": {
        "type": "string"
@@ -2829,7 +2845,8 @@
         "unit": "ratio"
        },
        "gray": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "preset": {
         "type": "string"
@@ -2841,7 +2858,8 @@
         "items": {
          "type": "number"
         },
-        "type": "array"
+        "type": "array",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -2864,7 +2882,8 @@
         "unit": "ratio"
        },
        "gray": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "preset": {
         "type": "string"
@@ -2876,7 +2895,8 @@
         "items": {
          "type": "number"
         },
-        "type": "array"
+        "type": "array",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -2938,7 +2958,8 @@
          "unit": "ratio"
         },
         "gray": {
-         "type": "number"
+         "type": "number",
+         "unit": "ratio"
         },
         "preset": {
          "type": "string"
@@ -2950,7 +2971,8 @@
          "items": {
           "type": "number"
          },
-         "type": "array"
+         "type": "array",
+         "unit": "ratio"
         }
        },
        "type": "object"
@@ -4113,7 +4135,8 @@
         "unit": "ratio"
        },
        "gray": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "preset": {
         "type": "string"
@@ -4125,7 +4148,8 @@
         "items": {
          "type": "number"
         },
-        "type": "array"
+        "type": "array",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -4142,7 +4166,8 @@
         "unit": "ratio"
        },
        "gray": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "preset": {
         "type": "string"
@@ -4154,7 +4179,8 @@
         "items": {
          "type": "number"
         },
-        "type": "array"
+        "type": "array",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -5641,7 +5667,9 @@
     "items": {
      "type": "number"
     },
-    "type": "array"
+    "type": "array",
+    "unit": "tick",
+    "description": "each beat's time in the file"
    },
    "bpm": {
     "type": "json"
@@ -5672,19 +5700,27 @@
     "type": "array"
    },
    "analysisRate": {
-    "type": "integer"
+    "type": "integer",
+    "unit": "Hz",
+    "description": "the sample rate the sound is analysed at"
    },
    "onsetRate": {
-    "type": "number"
+    "type": "number",
+    "unit": "Hz",
+    "description": "onset bins per second"
    },
    "onsetLag": {
-    "type": "number"
+    "type": "integer",
+    "unit": "tick",
+    "description": "the time of the first onset bin"
    },
    "onset": {
     "type": "array",
+    "unit": "ratio",
     "items": {
      "type": "number"
-    }
+    },
+    "description": "each bin's attack strength, 0 to 1"
    }
   },
   "type": "object"
@@ -5696,7 +5732,8 @@
     "items": {
      "type": "number"
     },
-    "type": "array"
+    "type": "array",
+    "unit": "tick"
    },
    "blackSpans": {
     "items": {
@@ -5711,7 +5748,8 @@
     "items": {
      "type": "number"
     },
-    "type": "array"
+    "type": "array",
+    "unit": "tick"
    },
    "duration": {
     "type": "integer",
@@ -5734,7 +5772,9 @@
     "items": {
      "type": "integer"
     },
-    "type": "array"
+    "type": "array",
+    "unit": "tick",
+    "description": "each cut's distance from its nearest beat"
    },
    "onBeat": {
     "type": "json"
@@ -5743,7 +5783,8 @@
     "type": "json"
    },
    "tolerance": {
-    "type": "integer"
+    "type": "integer",
+    "unit": "tick"
    }
   },
   "type": "object"

@@ -186,7 +186,8 @@ pub struct Entry {
     pub path: String,
     pub is_dir: bool,
     pub size: u64,
-    /// Seconds since the Unix epoch.
+    /// Seconds since the Unix epoch; read as an ISO 8601 UTC date-time ([`iso_date`]).
+    #[serde(serialize_with = "iso_or_null")]
     pub modified: Option<u64>,
     /// Footage kind guessed from the extension (`video`, `image`, `audio`, `data`, `model`,
     /// `project`), `None` for other files and folders.
@@ -258,6 +259,14 @@ pub fn list(dir: &str, importable_only: bool) -> Result<Vec<Entry>, String> {
 /// The parent folder of `dir`.
 pub fn parent(dir: &str) -> Option<String> {
     std::path::Path::new(dir).parent().map(|p| p.to_string_lossy().to_string()).filter(|p| !p.is_empty())
+}
+
+/// An entry's date as it is read: an ISO 8601 date-time, or null when it is not known.
+fn iso_or_null<S: serde::Serializer>(secs: &Option<u64>, to: S) -> Result<S::Ok, S::Error> {
+    match secs {
+        Some(secs) => to.serialize_str(&iso_date(*secs)),
+        None => to.serialize_none(),
+    }
 }
 
 /// Format seconds since the epoch as an ISO 8601 UTC date-time.
@@ -427,6 +436,9 @@ mod tests {
         assert_eq!(names(&t, "/Folders/Shoot/", true), ["B", "a.wav"]);
         let e = &t.list("/Browser Storage", false).unwrap()[0];
         assert_eq!((e.path.as_str(), e.size, e.modified, e.kind, e.is_dir), ("/clip.mov", 10, Some(5), Some("video"), false));
+        // Read out, the date is an ISO 8601 date-time, not seconds.
+        assert_eq!(serde_json::to_value(e).unwrap()["modified"], serde_json::json!(iso_date(5)));
+        assert_eq!(serde_json::to_value(&t.list("/Folders", false).unwrap()[1]).unwrap()["modified"], serde_json::Value::Null);
         let d = &t.list("/Folders", false).unwrap()[1];
         assert_eq!((d.path.as_str(), d.is_dir), ("/Folders/Shoot", true));
         assert_eq!(t.import_path("/Browser Storage/clip.mov"), Some("/clip.mov"));

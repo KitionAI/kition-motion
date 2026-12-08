@@ -32,7 +32,7 @@ fn the_keys_the_notation_lost_are_parameters() {
     let cases: &[(&str, &[&str])] = &[
         ("comp.settings", &["origin"]),
         ("layer.newSolid", &["color"]),
-        ("layer.setText", &["hScale", "vScale", "tsume"]),
+        ("layer.setText", &["horizontalScale", "verticalScale", "tsume"]),
         ("camera.orbit", &["yaw", "dx", "pitch", "dy"]),
         ("layer.newModel", &["path"]),
         ("keyframe.interpolation", &["in", "out"]),
@@ -57,7 +57,7 @@ fn a_call_with_the_keys_is_not_refused() {
     assert!(solid.get("layer").is_some(), "{solid}");
     let text = doc.execute("layer.newText", json!({ "text": "Hi" })).unwrap();
     let layer = text["layer"].clone();
-    doc.execute("layer.setText", json!({ "layer": layer, "hScale": 1.2, "vScale": 0.9, "tsume": 0.5 })).unwrap();
+    doc.execute("layer.setText", json!({ "layer": layer, "horizontalScale": 1.2, "verticalScale": 0.9, "tsume": 0.5 })).unwrap();
     doc.execute("shape.toolOptions", json!({ "fillOpacity": 0.5 })).unwrap();
     let rgb = doc
         .execute("view.customRgb", json!({ "red": [0.64, 0.33], "green": [0.30, 0.60], "blue": [0.15, 0.06], "white": [0.3127, 0.3290] }))

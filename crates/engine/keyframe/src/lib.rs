@@ -80,9 +80,9 @@ pub struct Keyframe {
     #[serde(default)]
     pub auto_bezier: bool,
     /// Spatial tangents relative to the key value (spatial properties only).
-    #[serde(default)]
+    #[serde(default, rename = "inTangent")]
     pub spatial_in: [f64; 3],
-    #[serde(default)]
+    #[serde(default, rename = "outTangent")]
     pub spatial_out: [f64; 3],
     /// Spatial auto-Bezier: tangents computed from neighbours.
     #[serde(default = "yes")]

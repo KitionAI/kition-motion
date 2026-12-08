@@ -489,7 +489,7 @@ pub fn description(id: &str) -> &'static str {
             "Opens a recent project, replacing the current one: `path`, or `index` into the recent list (default the newest). A project that no longer exists is dropped from the list and the call fails."
         }
         "file.projectSettings" => {
-            "Changes project settings: `bitDepth` 8|16|32, colour engine and `workingSpace`, `linearize`, `blendLinear`, HDR handling, `outputSpace`, renderer gpu|software and `timeDisplay` (timecode or frames). Affects every comp's rendering."
+            "Changes project settings: `bitDepth` 8|16|32, colour engine and `workingSpace`, `linearize`, `blendLinear`, HDR handling, `outputSpace`, `gpuAcceleration`, `timeDisplay`, `frameStart` (0 or 1), `audioSampleRate` (Hz) and the project `comment`. Takes back every field it answers, unchanged. Affects every comp's rendering."
         }
         "file.recoveryInfo" => {
             "Returns auto-save status: the last auto-save path, the newest auto-save on disk, the auto-save folder and the recent projects list. Changes nothing."
@@ -739,7 +739,7 @@ pub fn description(id: &str) -> &'static str {
             "Decodes the primary audio stream of a workspace file to PCM16 WAV, returned as base64 in data. Set sampleRate (8000–192000 Hz, default 22050), channels (1 or 2, default mono) and optional `start` and `end` (ticks or {\"seconds\": x}). Choose a range for results exceeding 4194304 samples."
         }
         "media.audioReport" => {
-            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {\"seconds\": x}) and its beat: tempo, clarity and every beat time. The onset array gives normalized attack strengths. Bin i is at i/onsetRate + onsetLag seconds. Changes nothing in the project."
+            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {\"seconds\": x}) and its beat: tempo, clarity and every beat time. The onset array gives attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project."
         }
         "media.cutsOnBeat" => {
             "Checks a finished edit (`file`, a movie in the workspace): finds every cut frame by frame and the beat of its own soundtrack, and answers each cut's offset from the nearest beat (ms), the median offset, the share of cuts within `tolerance` (default one frame), black stretches and silences. Changes nothing in the project."

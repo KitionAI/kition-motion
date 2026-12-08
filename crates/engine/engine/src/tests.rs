@@ -459,8 +459,11 @@ fn set_text_paragraph_fill_and_leading() {
     assert_eq!((d.leading, d.apply_fill, d.apply_stroke), (Some(50.0), false, true));
     s.execute("layer.setText", json!({"layer": t, "leading": "auto"})).unwrap();
     assert_eq!(doc(&s).leading, None);
-    s.execute("layer.setText", json!({"layer": t, "hScale": 1.2, "vScale": 0.8, "baselineShift": 4, "smallCaps": true, "strokeOverFill": true}))
-        .unwrap();
+    s.execute(
+        "layer.setText",
+        json!({"layer": t, "horizontalScale": 1.2, "verticalScale": 0.8, "baselineShift": 4, "smallCaps": true, "strokeOverFill": true}),
+    )
+    .unwrap();
     let d = doc(&s);
     assert_eq!((d.h_scale, d.v_scale, d.baseline_shift, d.small_caps, d.stroke_over_fill), (1.2, 0.8, 4.0, true, true));
 }

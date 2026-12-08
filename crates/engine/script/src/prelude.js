@@ -433,7 +433,7 @@ MarkerValue.prototype.setParameters = function (o) {
 var __textKeys = {
   font: "fontFamily", fontStyle: "style", fontSize: "fontSize", fillColor: "fill", strokeColor: "stroke", strokeWidth: "strokeWidth",
   applyFill: "applyFill", applyStroke: "applyStroke", strokeOverFill: "strokeOverFill", tracking: "tracking",
-  baselineShift: "baselineShift", horizontalScale: "hScale", verticalScale: "vScale", fauxBold: "fauxBold",
+  baselineShift: "baselineShift", horizontalScale: "horizontalScale", verticalScale: "verticalScale", fauxBold: "fauxBold",
   fauxItalic: "fauxItalic", allCaps: "allCaps", smallCaps: "smallCaps", tsume: "tsume", superscript: "verticalPosition",
   subscript: "verticalPosition", ligature: "ligatures", startIndent: "indentLeft", endIndent: "indentRight",
   firstLineIndent: "indentFirst", spaceBefore: "spaceBefore", spaceAfter: "spaceAfter",
@@ -501,10 +501,10 @@ TextDocument.prototype = {
   },
   get baselineShift() { return this.__style("baselineShift", 0); },
   set baselineShift(v) { this.__set("baselineShift", __num(v)); },
-  get horizontalScale() { return this.__style("hScale", 100) / 100; },
-  set horizontalScale(v) { this.__set("hScale", __num(v) * 100); },
-  get verticalScale() { return this.__style("vScale", 100) / 100; },
-  set verticalScale(v) { this.__set("vScale", __num(v) * 100); },
+  get horizontalScale() { return this.__style("horizontalScale", 100) / 100; },
+  set horizontalScale(v) { this.__set("horizontalScale", __num(v) * 100); },
+  get verticalScale() { return this.__style("verticalScale", 100) / 100; },
+  set verticalScale(v) { this.__set("verticalScale", __num(v) * 100); },
   get fauxBold() { return this.__style("fauxBold", false); },
   set fauxBold(v) { this.__set("fauxBold", !!v); },
   get fauxItalic() { return this.__style("fauxItalic", false); },
@@ -546,7 +546,7 @@ TextDocument.prototype = {
   set spaceAfter(v) { this.__set("spaceAfter", __num(v)); },
   resetCharStyle: function () {
     var d = { fontFamily: "Inter", style: "Regular", fontSize: 72, fill: [1, 1, 1, 1], stroke: [0, 0, 0, 1], strokeWidth: 0, applyFill: true,
-      applyStroke: false, tracking: 0, leading: "auto", baselineShift: 0, hScale: 100, vScale: 100, tsume: 0, fauxBold: false,
+      applyStroke: false, tracking: 0, leading: "auto", baselineShift: 0, horizontalScale: 100, verticalScale: 100, tsume: 0, fauxBold: false,
       fauxItalic: false, allCaps: false, smallCaps: false };
     for (var k in d) this.__changed[k] = d[k];
   },
@@ -919,8 +919,8 @@ Property.prototype.property = function () { return null; };
   P.setTemporalAutoBezierAtKey = function (i, b) { this.__keyCmd(i, "keyframe.interpolation", { autoBezier: !!b }); };
   P.keyRoving = function (i) { return !!this.__key(i).roving; };
   P.setRovingAtKey = function (i, b) { this.__keyCmd(i, "keyframe.interpolation", { roving: !!b }); };
-  P.keyInSpatialTangent = function (i) { return this.__key(i).spatialIn.slice(0, this.__info().dims); };
-  P.keyOutSpatialTangent = function (i) { return this.__key(i).spatialOut.slice(0, this.__info().dims); };
+  P.keyInSpatialTangent = function (i) { return this.__key(i).inTangent.slice(0, this.__info().dims); };
+  P.keyOutSpatialTangent = function (i) { return this.__key(i).outTangent.slice(0, this.__info().dims); };
   P.keySpatialContinuous = function (i) { return !!this.__key(i).spatialContinuous; };
   P.keySpatialAutoBezier = function (i) { return !!this.__key(i).spatialAutoBezier; };
   P.setSpatialTangentsAtKey = function (i, inT, outT) {

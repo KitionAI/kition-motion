@@ -425,8 +425,8 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
           </span>
         </Item>
         {field('baselineShift', t('text.baselineShift'), num(c.baselineShift), { min: -5000, max: 5000, unit: 'px' })}
-        {field('hScale', t('text.hScale'), num(c.hScale, 1), { min: 1, max: 1000, unit: '%', percent: true })}
-        {field('vScale', t('text.vScale'), num(c.vScale, 1), { min: 1, max: 1000, unit: '%', percent: true })}
+        {field('horizontalScale', t('text.horizontalScale'), num(c.horizontalScale, 1), { min: 1, max: 1000, unit: '%', percent: true })}
+        {field('verticalScale', t('text.verticalScale'), num(c.verticalScale, 1), { min: 1, max: 1000, unit: '%', percent: true })}
         <Item label={t('text.styles')} wide>
           <ToggleRow
             label={t('text.styles')}

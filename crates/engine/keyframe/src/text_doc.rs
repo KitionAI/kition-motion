@@ -301,8 +301,10 @@ pub struct CharStyle {
     /// Pixels, positive = up.
     pub baseline_shift: f64,
     /// Horizontal scale, a ratio (1: none).
+    #[serde(rename = "horizontalScale")]
     pub h_scale: f64,
     /// Vertical scale, a ratio (1: none).
+    #[serde(rename = "verticalScale")]
     pub v_scale: f64,
     /// Tsume: the fraction (0–1) of the space around each character removed.
     pub tsume: f64,
@@ -396,7 +398,9 @@ pub struct TextDoc {
     pub leading: Option<f64>,
     pub justify: Justify,
     pub baseline_shift: f64,
+    #[serde(rename = "horizontalScale")]
     pub h_scale: f64,
+    #[serde(rename = "verticalScale")]
     pub v_scale: f64,
     pub faux_bold: bool,
     pub faux_italic: bool,
@@ -880,11 +884,11 @@ impl TextDoc {
     pub fn set_attr(&mut self, key: &str, v: &J, r: Option<Range<usize>>) -> Result<bool, String> {
         match key {
             "strokeOverFill" => {
-                self.stroke_over_fill = v.as_bool().ok_or("strokeOverFill: expected a boolean")?;
+                self.stroke_over_fill = flag(key, v)?;
                 return Ok(true);
             }
             "vertical" => {
-                self.vertical = v.as_bool().ok_or("vertical: expected a boolean")?;
+                self.vertical = flag(key, v)?;
                 return Ok(true);
             }
             "frame" => {
@@ -936,7 +940,7 @@ fn color_json(v: &J) -> Result<[f32; 4], String> {
 const COLOR_ATTRS: &[&str] = &["fill", "stroke"];
 
 /// Attribute keys whose value is a ratio (1 = 100 %), which expressions and scripts give in percent.
-const PERCENT_ATTRS: &[&str] = &["hScale", "vScale", "tsume"];
+const PERCENT_ATTRS: &[&str] = &["horizontalScale", "verticalScale", "tsume"];
 
 /// An attribute value as an expression or a script writes it: a colour `[r, g, b, a]` becomes the
 /// `kdm.Color` [`TextDoc::set_attr`] takes, a percent the ratio it takes; any other value is
@@ -981,7 +985,7 @@ fn num(key: &str, v: &J) -> Result<f64, String> {
     v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| format!("{key}: expected a number"))
 }
 fn flag(key: &str, v: &J) -> Result<bool, String> {
-    v.as_bool().or_else(|| v.as_f64().map(|x| x != 0.0)).ok_or_else(|| format!("{key}: expected a boolean"))
+    v.as_bool().ok_or_else(|| format!("{key}: true or false; got {v}"))
 }
 
 /// A paragraph box `{x, y, width, height}` as `[x, y, width, height]`.
@@ -1007,8 +1011,8 @@ pub const CHAR_ATTRS: &[&str] = &[
     "tracking",
     "leading",
     "baselineShift",
-    "hScale",
-    "vScale",
+    "horizontalScale",
+    "verticalScale",
     "tsume",
     "fauxBold",
     "fauxItalic",
@@ -1064,8 +1068,8 @@ pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, Stri
             }
         }
         "baselineShift" => s.baseline_shift = num(key, v)?,
-        "hScale" => s.h_scale = num(key, v)?.clamp(0.01, 10.0),
-        "vScale" => s.v_scale = num(key, v)?.clamp(0.01, 10.0),
+        "horizontalScale" => s.h_scale = num(key, v)?.clamp(0.01, 10.0),
+        "verticalScale" => s.v_scale = num(key, v)?.clamp(0.01, 10.0),
         "tsume" => s.tsume = num(key, v)?.clamp(0.0, 1.0),
         "fauxBold" => s.faux_bold = flag(key, v)?,
         "fauxItalic" => s.faux_italic = flag(key, v)?,
@@ -1201,7 +1205,7 @@ pub fn char_style_json(s: &CharStyle) -> J {
         "fontFamily": s.font, "style": s.style, "fontSize": s.size, "fill": c(s.fill), "stroke": c(s.stroke),
         "strokeWidth": s.stroke_width, "applyFill": s.apply_fill, "applyStroke": s.apply_stroke,
         "tracking": s.tracking, "leading": s.leading.map_or(J::from("auto"), J::from), "baselineShift": s.baseline_shift,
-        "hScale": s.h_scale, "vScale": s.v_scale, "tsume": s.tsume, "fauxBold": s.faux_bold, "fauxItalic": s.faux_italic,
+        "horizontalScale": s.h_scale, "verticalScale": s.v_scale, "tsume": s.tsume, "fauxBold": s.faux_bold, "fauxItalic": s.faux_italic,
         "allCaps": s.all_caps, "smallCaps": s.small_caps, "verticalPosition": s.vertical_position.key(), "kerning": s.kerning.to_json(),
         "ligatures": s.ligatures, "tateChuYoko": s.tate_chu_yoko, "verticalRomanUpright": s.vertical_roman_upright,
         "discretionaryLigatures": s.opentype.discretionary_ligatures, "contextualAlternates": s.opentype.contextual_alternates,
@@ -1363,7 +1367,7 @@ mod tests {
         // A document saved before style runs existed (no new fields).
         let old = r##"{"text":"Old","fontFamily":"Inter","style":"Bold","fontSize":50.0,"fill":{"rgb":"#FF0000"},"stroke":{"rgb":"#000000"},
             "strokeWidth":0.0,"applyFill":true,"applyStroke":false,"strokeOverFill":true,"tracking":10.0,
-            "justify":"center","baselineShift":0.0,"hScale":1.0,"vScale":1.0,"fauxBold":false,
+            "justify":"center","baselineShift":0.0,"horizontalScale":1.0,"verticalScale":1.0,"fauxBold":false,
             "fauxItalic":false,"allCaps":false,"smallCaps":false,"boxSize":[300.0,200.0],"boxPos":[0.0,0.0]}"##;
         let d: TextDoc = serde_json::from_str(old).unwrap();
         assert!(d.is_uniform());
@@ -1439,6 +1443,25 @@ mod tests {
             assert!(error.starts_with(key) && error.contains(word), "{key} {word}: {error}");
         }
         assert_eq!(d.style_at(0).kerning, Kerning::Manual(-20.0));
+    }
+
+    /// A switch takes true or false only: not a number, not a word.
+    #[test]
+    fn switches_take_only_booleans() {
+        let mut d = TextDoc::plain("abc");
+        assert!(d.set_attr("fauxBold", &J::from(true), None).unwrap());
+        assert!(d.style_at(0).faux_bold);
+        for (key, value) in [
+            ("fauxBold", J::from(0)),
+            ("allCaps", J::from(1)),
+            ("ligatures", J::from("true")),
+            ("strokeOverFill", J::from(1)),
+            ("vertical", J::from(0)),
+        ] {
+            let error = d.set_attr(key, &value, None).unwrap_err();
+            assert_eq!(error, format!("{key}: true or false; got {value}"));
+        }
+        assert!(d.style_at(0).faux_bold);
     }
 
     #[test]

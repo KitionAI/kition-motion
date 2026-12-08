@@ -136,8 +136,9 @@ fn every_layer_tree_value_goes_back_to_prop_set_unchanged() {
     s.execute("prop.set", json!({"layer": solid, "path": "effects/#1/center", "value": [20.5, 10.25]})).unwrap();
     s.execute("prop.set", json!({"layer": solid, "path": "effects/#3/direction", "value": 33.3})).unwrap();
     s.execute("prop.set", json!({"layer": solid, "path": "transform/rotation", "value": 12.7})).unwrap();
-    let text =
-        s.execute("layer.newText", json!({"text": "Hello", "fontSize": 30.5, "tracking": 25, "hScale": 0.9})).unwrap()["layer"].as_u64().unwrap();
+    let text = s.execute("layer.newText", json!({"text": "Hello", "fontSize": 30.5, "tracking": 25, "horizontalScale": 0.9})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     let shape =
         s.execute("layer.newShape", json!({"kind": "star", "size": [40, 30], "fill": {"rgb": "#102030"}})).unwrap()["layer"].as_u64().unwrap();
     let camera = s.execute("layer.newCamera", json!({"name": "Cam"})).unwrap()["layer"].as_u64().unwrap();
@@ -248,7 +249,7 @@ fn text_settings_go_back_to_layer_set_text() {
     let l = s
         .execute(
             "layer.newText",
-            json!({"text": "Two\nlines", "fontSize": 30.5, "tracking": 25, "leading": 41.5, "hScale": 0.9, "tsume": 0.3, "fill": {"rgb": "#C04020"}, "baselineShift": 1.5, "justify": "center", "indentLeft": 4.5, "spaceAfter": 2}),
+            json!({"text": "Two\nlines", "fontSize": 30.5, "tracking": 25, "leading": 41.5, "horizontalScale": 0.9, "tsume": 0.3, "fill": {"rgb": "#C04020"}, "baselineShift": 1.5, "justify": "center", "indentLeft": 4.5, "spaceAfter": 2}),
         )
         .unwrap()["layer"]
         .as_u64()

@@ -608,14 +608,33 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
                 .and_then(kition_motion_project::BitDepth::from_bits)
                 .ok_or_else(|| bad("file.projectSettings", format!("bitDepth: got {v}; give the bits per channel as the integer 8, 16 or 32")))?;
         }
-        if let Some(l) = p.get("linearize").and_then(Value::as_bool) {
-            proj.settings.linearize = l;
-        }
-        if let Some(l) = p.get("blendLinear").and_then(Value::as_bool) {
-            proj.settings.blend_linear = l;
-        }
         use kition_motion_project::{ColorEngine, ColorSpace, HdrMode};
         let cmd = "file.projectSettings";
+        let flag = |key: &str| -> Result<Option<bool>> {
+            p.get(key).map(|v| v.as_bool().ok_or_else(|| bad(cmd, format!("`{key}` is true or false; got {v}")))).transpose()
+        };
+        if let Some(l) = flag("linearize")? {
+            proj.settings.linearize = l;
+        }
+        if let Some(l) = flag("blendLinear")? {
+            proj.settings.blend_linear = l;
+        }
+        if let Some(v) = p.get("frameStart") {
+            proj.settings.frame_start = match v.as_i64() {
+                Some(n @ (0 | 1)) => n,
+                _ => return Err(bad(cmd, format!("`frameStart` is 0 or 1 (the number of the first frame); got {v}"))),
+            };
+        }
+        if let Some(v) = p.get("audioSampleRate") {
+            proj.settings.audio_sample_rate = v
+                .as_u64()
+                .filter(|rate| (8_000..=192_000).contains(rate))
+                .and_then(|rate| u32::try_from(rate).ok())
+                .ok_or_else(|| bad(cmd, format!("`audioSampleRate` is a whole number of Hz from 8000 to 192000, such as 48000; got {v}")))?;
+        }
+        if let Some(v) = p.get("comment") {
+            proj.settings.comment = v.as_str().ok_or_else(|| bad(cmd, format!("`comment` is a string; got {v}")))?.to_owned();
+        }
         if let Some(e) = str_p(p, "colorEngine") {
             let engine = match e {
                 "adobe" => ColorEngine::Adobe,
@@ -680,9 +699,11 @@ fn project_settings(s: &mut Session, p: &Value) -> Result<Value> {
                 bad(cmd, format!("`gpuAcceleration` is true (render on the GPU when one is attached) or false (render on the CPU); got {g}"))
             })?;
         }
-        if let Some(t) = str_p(p, "timeDisplay") {
-            proj.settings.time_display = kition_motion_project::TimeDisplayStyle::parse(t)
-                .ok_or_else(|| bad("file.projectSettings", format!("timeDisplay: timecode|frames|feet35|feet16, not `{t}`")))?;
+        if let Some(t) = p.get("timeDisplay") {
+            proj.settings.time_display = t
+                .as_str()
+                .and_then(kition_motion_project::TimeDisplayStyle::parse)
+                .ok_or_else(|| bad(cmd, format!("`timeDisplay` is one of timecode, frames, feet35, feet16; got {t}")))?;
         }
         Ok(())
     })?;
@@ -759,7 +780,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Project Settings...",
             ["File"],
             Some("Cmd+Alt+Shift+K"),
-            "{bitDepth?: 8|16|32, colorEngine?: adobe|ocio, workingSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|null (none), workingGamma?: 2.2|2.4 (with no working space), linearize?, blendLinear?, hdr?: clip|compand|toneMap, outputSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (left out), gpuAcceleration?: bool, timeDisplay?: timecode|frames|feet35|feet16}",
+            "{bitDepth?: 8|16|32, colorEngine?: adobe|ocio, workingSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|null (none), workingGamma?: 2.2|2.4 (with no working space), linearize?, blendLinear?, hdr?: clip|compand|toneMap, outputSpace?: srgb|rec709|rec2020|displayP3|acesCg|aces2065|rec2100Pq|rec2100Hlg|null (left out), gpuAcceleration?: bool, timeDisplay?: timecode|frames|feet35|feet16, frameStart?: 0|1, audioSampleRate?: Hz, comment?: string}",
             always,
             project_settings
         ),

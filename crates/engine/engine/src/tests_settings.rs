@@ -794,3 +794,40 @@ fn render_backend_and_project_settings_take_back_what_they_read() {
     assert_eq!(s.execute("render.backend", json!({})).unwrap()["backend"], json!("cpu"));
     assert!(s.execute("file.projectSettings", json!({"gpuAcceleration": "gpu"})).is_err());
 }
+
+/// Every field `file.projectSettings` answers goes back to it unchanged: the whole readout of a
+/// project with no default left, written to a project with the defaults, reads back the same.
+#[test]
+fn project_settings_take_back_their_whole_readout() {
+    let mut s = Session::default();
+    let set = json!({
+        "bitDepth": 32, "workingSpace": "rec2020", "workingGamma": 2.4, "linearize": true, "blendLinear": true, "hdr": "compand",
+        "outputSpace": "rec2100Pq", "gpuAcceleration": false, "timeDisplay": "feet16", "frameStart": 1, "audioSampleRate": 44_100,
+        "comment": "Graded for HDR",
+    });
+    let read = s.execute("file.projectSettings", set).unwrap();
+    let defaults = Session::default().execute("file.projectSettings", json!({})).unwrap();
+    for (key, value) in read.as_object().unwrap() {
+        if key != "colorEngine" {
+            assert_ne!(Some(value), defaults.get(key), "`{key}` is still its default: the readout is not tested whole");
+        }
+    }
+    let mut other = Session::default();
+    assert_eq!(other.execute("file.projectSettings", read.clone()).unwrap(), read);
+    assert_eq!(other.project.settings, s.project.settings);
+    // The same with the OCIO engine, which needs an ACES working space.
+    let read = s.execute("file.projectSettings", json!({"colorEngine": "ocio", "workingSpace": "acesCg"})).unwrap();
+    assert_eq!(Session::default().execute("file.projectSettings", read.clone()).unwrap(), read);
+    // A value of the wrong form is refused with the form.
+    for (key, value, form) in [
+        ("frameStart", json!(2), "0 or 1"),
+        ("audioSampleRate", json!(48_000.5), "whole number of Hz"),
+        ("comment", json!(3), "a string"),
+        ("linearize", json!(1), "true or false"),
+        ("timeDisplay", json!("35mm"), "feet35"),
+    ] {
+        let params = serde_json::Value::Object([(key.to_owned(), value.clone())].into_iter().collect());
+        let error = s.execute("file.projectSettings", params).unwrap_err().to_string();
+        assert!(error.contains(key) && error.contains(form), "{key} {value}: {error}");
+    }
+}

@@ -173,13 +173,13 @@ impl TimeDisplayStyle {
             TimeDisplayStyle::Feet16 => "feet16",
         }
     }
+    /// The style a word names, exactly as it is stored.
     pub fn parse(s: &str) -> Option<TimeDisplayStyle> {
-        let k: String = s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
-        match k.as_str() {
+        match s {
             "timecode" => Some(TimeDisplayStyle::Timecode),
             "frames" => Some(TimeDisplayStyle::Frames),
-            "feet35" | "feetframes" | "feetandframes" | "feet35mm" | "35mm" | "feetframes35mm" => Some(TimeDisplayStyle::Feet35),
-            "feet16" | "feet16mm" | "16mm" | "feetframes16mm" => Some(TimeDisplayStyle::Feet16),
+            "feet35" => Some(TimeDisplayStyle::Feet35),
+            "feet16" => Some(TimeDisplayStyle::Feet16),
             _ => None,
         }
     }

@@ -122,6 +122,9 @@ fn project_inputs(command: &str, params: &Value, answer: &mut Option<Under>) {
                 ("outputSpace", "attrs.settings.outputSpace"),
                 ("gpuAcceleration", "attrs.settings.gpuAcceleration"),
                 ("timeDisplay", "attrs.settings.timeDisplay"),
+                ("frameStart", "attrs.settings.frameStart"),
+                ("audioSampleRate", "attrs.settings.audioSampleRate"),
+                ("comment", "attrs.settings.comment"),
             ] {
                 if params.get(parameter).is_some() {
                     names.push(field);

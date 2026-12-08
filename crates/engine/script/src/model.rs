@@ -543,7 +543,7 @@ fn keys(s: &Session, a: &J) -> R {
                 "inInterp": interp(k.in_interp), "outInterp": interp(k.out_interp),
                 "inEase": ease(i, false), "outEase": ease(i, true),
                 "continuous": k.continuous, "autoBezier": k.auto_bezier, "roving": k.roving,
-                "spatialIn": spatial_in, "spatialOut": spatial_out,
+                "inTangent": spatial_in, "outTangent": spatial_out,
                 "spatialContinuous": k.spatial_continuous, "spatialAutoBezier": k.spatial_auto,
                 "selected": sel.contains(&k.time),
             })

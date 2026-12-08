@@ -516,13 +516,13 @@
         "outEase": { "items": { "type": "Ease" }, "description": "The outgoing ease, one per dimension; empty: none." },
         "continuous": { "kind": "boolean", "description": "Temporal continuous: the in and out speeds stay equal." },
         "autoBezier": { "kind": "boolean", "description": "Temporal auto Bezier." },
-        "spatialIn": {
+        "inTangent": {
           "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }],
           "description": "The incoming spatial tangent, relative to the key, in the property's unit (pixels for a position)."
         },
-        "spatialOut": {
+        "outTangent": {
           "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }],
-          "description": "The outgoing spatial tangent, relative to the key."
+          "description": "The outgoing spatial tangent, relative to the key, in the property's unit (pixels for a position)."
         },
         "spatialAuto": { "kind": "boolean", "description": "The spatial tangents follow the neighbouring keys." },
         "spatialContinuous": { "kind": "boolean", "description": "The spatial tangents stay in line." },
@@ -541,8 +541,8 @@
         "outEase": { "items": { "type": "Ease" } },
         "continuous": { "kind": "boolean" },
         "autoBezier": { "kind": "boolean" },
-        "spatialIn": { "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }] },
-        "spatialOut": { "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }] },
+        "inTangent": { "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }] },
+        "outTangent": { "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }] },
         "spatialAuto": { "kind": "boolean" },
         "spatialContinuous": { "kind": "boolean" },
         "roving": { "kind": "boolean" },
@@ -647,8 +647,8 @@
           "description": "The distance from baseline to baseline; left out: automatic (120% of the size)."
         },
         "baselineShift": { "kind": "number", "unit": "px", "description": "Above 0 moves the text up." },
-        "hScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "Horizontal scale (1: none)." },
-        "vScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "Vertical scale (1: none)." },
+        "horizontalScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "Horizontal scale (1: none)." },
+        "verticalScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "Vertical scale (1: none)." },
         "tsume": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The fraction of the space around each character removed." },
         "fauxBold": { "kind": "boolean" },
         "fauxItalic": { "kind": "boolean" },
@@ -702,8 +702,8 @@
         "leading": { "kind": "number", "unit": "px", "optional": true, "description": "Left out: automatic." },
         "justify": { "values": ["left", "center", "right", "justifyLastLeft", "justifyLastCenter", "justifyLastRight", "justifyAll"] },
         "baselineShift": { "kind": "number", "unit": "px" },
-        "hScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "1: none." },
-        "vScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "1: none." },
+        "horizontalScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "1: none." },
+        "verticalScale": { "kind": "number", "unit": "ratio", "minimum": 0.01, "maximum": 10, "description": "1: none." },
         "fauxBold": { "kind": "boolean" },
         "fauxItalic": { "kind": "boolean" },
         "allCaps": { "kind": "boolean" },
