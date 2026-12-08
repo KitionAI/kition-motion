@@ -170,7 +170,9 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         Err(_) => layer_p(s, p, cmd)?,
     };
     let kind = match str_p(p, "kind") {
-        Some(k) => StrokeKind::from_name(k).ok_or_else(|| bad(cmd, format!("`kind` is one of foreground, background, refine, refineErase; got `{k}`")))?,
+        Some(k) => {
+            StrokeKind::from_name(k).ok_or_else(|| bad(cmd, format!("`kind` is one of foreground, background, refine, refineErase; got `{k}`")))?
+        }
         None => StrokeKind::Foreground,
     };
     let points = points_p(p, cmd)?;
@@ -328,7 +330,9 @@ fn clear_strokes(s: &mut Session, p: &Value) -> Result<Value> {
     let mut d = data_of(g);
     let frame = f_p(p, "frame").map(|f| f.round() as i64);
     let kind = match str_p(p, "kind") {
-        Some(k) => Some(StrokeKind::from_name(k).ok_or_else(|| bad(cmd, format!("`kind` is one of foreground, background, refine, refineErase; got `{k}`")))?),
+        Some(k) => Some(
+            StrokeKind::from_name(k).ok_or_else(|| bad(cmd, format!("`kind` is one of foreground, background, refine, refineErase; got `{k}`")))?,
+        ),
         None => None,
     };
     let n0 = d.strokes.len();

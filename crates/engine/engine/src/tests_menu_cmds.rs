@@ -46,7 +46,10 @@ fn layer_quality_sampling_frame_blending_and_undo() {
     s.execute("layer.sampling", json!({"sampling": "bicubic"})).unwrap();
     s.execute("layer.frameBlending", json!({"mode": "pixelMotion"})).unwrap();
     let l = layer(&s, a);
-    assert_eq!((l.switches.quality, l.switches.sampling, l.switches.frame_blending), (Quality::Wireframe, Sampling::Bicubic, FrameBlend::PixelMotion));
+    assert_eq!(
+        (l.switches.quality, l.switches.sampling, l.switches.frame_blending),
+        (Quality::Wireframe, Sampling::Bicubic, FrameBlend::PixelMotion)
+    );
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(layer(&s, a).switches.frame_blending, FrameBlend::Off);
     assert!(s.execute("layer.quality", json!({"quality": "fancy"})).is_err());

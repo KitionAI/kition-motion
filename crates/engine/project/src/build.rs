@@ -883,7 +883,9 @@ pub fn layer(project: &mut Project, comp: &Comp, name: &str, source: LayerSource
     } else if let LayerSource::Light { kind } = source {
         let mut g = ids.group("transform", "Transform");
         if matches!(kind, LightKind::Spot | LightKind::Parallel) {
-            g.children.push(ids.prop("pointOfInterest", "Point of Interest", Value::Vec3([cw / 2.0, ch / 2.0, 0.0])).with_ui(ParamUi::Point3).spatial().into());
+            g.children.push(
+                ids.prop("pointOfInterest", "Point of Interest", Value::Vec3([cw / 2.0, ch / 2.0, 0.0])).with_ui(ParamUi::Point3).spatial().into(),
+            );
         }
         if kind != LightKind::Ambient {
             g.children.push(

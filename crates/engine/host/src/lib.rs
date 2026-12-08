@@ -660,10 +660,11 @@ mod tests {
         let mut s = super::session();
         s.execute("comp.new", json!({"name": "Shot", "width": 640, "height": 360, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
         let src = s.active_comp_id().unwrap();
-        let cam =
-            s.execute("layer.newCamera", json!({"name": "Main", "position": [320, 180, -800], "pointOfInterest": [320, 180, 0], "zoom": 900})).unwrap()["layer"]
-                .as_u64()
-                .unwrap();
+        let cam = s
+            .execute("layer.newCamera", json!({"name": "Main", "position": [320, 180, -800], "pointOfInterest": [320, 180, 0], "zoom": 900}))
+            .unwrap()["layer"]
+            .as_u64()
+            .unwrap();
         let r = s.execute("camera.stereoRig", json!({"sceneDepth": 4})).unwrap();
         let ctl = r["controls"].as_u64().unwrap();
         let left = kition_motion_engine::project::ItemId(r["leftComp"].as_u64().unwrap());

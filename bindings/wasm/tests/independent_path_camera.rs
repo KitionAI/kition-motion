@@ -43,8 +43,9 @@ fn look_at_converts_comp_time_to_layer_time_once() {
         let comp =
             ItemId(session.execute("comp.new", json!({"name":"Camera","width":64,"height":64,"frameRate":30})).unwrap()["comp"].as_u64().unwrap());
         let target = session.execute("layer.newSolid", json!({})).unwrap()["layer"].as_u64().unwrap();
-        let camera =
-            LayerId(session.execute("layer.newCamera", json!({"position":[32,32,-1000],"pointOfInterest":[32,32,0]})).unwrap()["layer"].as_u64().unwrap());
+        let camera = LayerId(
+            session.execute("layer.newCamera", json!({"position":[32,32,-1000],"pointOfInterest":[32,32,0]})).unwrap()["layer"].as_u64().unwrap(),
+        );
         session.execute("layer.timing", json!({"layers":[camera.0],"startTime":{"seconds":1}})).unwrap();
         for path in ["transform/position", "transform/pointOfInterest"] {
             for time in [1, 5] {

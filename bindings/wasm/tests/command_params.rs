@@ -31,7 +31,8 @@ fn grouped_effect_params_camera_light_and_paths() {
     let prefix = noise["paths"][0].as_str().unwrap().to_owned();
     assert_eq!(value(&mut doc, &solid, &format!("{prefix}/transform/scale")), json!(250.0));
 
-    let camera = run(&mut doc, "layer.newCamera", json!({ "name": "Cam", "position": [640, 360, -1200], "pointOfInterest": [640, 360, 0] }))["layer"].clone();
+    let camera =
+        run(&mut doc, "layer.newCamera", json!({ "name": "Cam", "position": [640, 360, -1200], "pointOfInterest": [640, 360, 0] }))["layer"].clone();
     assert_eq!(value(&mut doc, &camera, "transform/position"), json!([640.0, 360.0, -1200.0]));
     let light = run(&mut doc, "layer.newLight", json!({ "kind": "point", "position": [100, 200, -300] }))["layer"].clone();
     assert_eq!(value(&mut doc, &light, "transform/position"), json!([100.0, 200.0, -300.0]));

@@ -181,8 +181,9 @@ fn orbit_null_parents_the_camera_at_its_point_of_interest() {
 fn control_light_with_camera_follows_and_releases() {
     let mut s = session();
     let cam = camera(&mut s);
-    let light =
-        s.execute("layer.newLight", json!({"kind": "spot", "position": [0, 0, -500], "pointOfInterest": [100, 100, 0]})).unwrap()["layer"].as_u64().unwrap();
+    let light = s.execute("layer.newLight", json!({"kind": "spot", "position": [0, 0, -500], "pointOfInterest": [100, 100, 0]})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     s.execute("layer.select", json!({"layers": [light]})).unwrap();
     let r = s.execute("light.controlWithCamera", json!({})).unwrap();
     assert_eq!(r["controlled"], true);

@@ -704,7 +704,15 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("view.lookAtAll", "Look at All Layers", ["View"], None, "{comp?}", has_comp, |s, p| look_at(s, p, true)),
         cmd!("camera.fromView", "Create Camera from 3D View", ["Layer", "Camera"], None, "{comp?}", has_comp, camera_from_view),
         cmd!("view.reset3DView", "Reset 3D View", ["View"], None, "{comp?}", has_comp, reset_view),
-        cmd!("view.set3DViewCamera", "Set 3D View Camera", [], None, "{view, eye?: [x,y,z], pointOfInterest?: [x,y,z], zoom?}", has_comp, set_view_camera),
+        cmd!(
+            "view.set3DViewCamera",
+            "Set 3D View Camera",
+            [],
+            None,
+            "{view, eye?: [x,y,z], pointOfInterest?: [x,y,z], zoom?}",
+            has_comp,
+            set_view_camera
+        ),
         cmd!(
             "camera.orbit",
             "Orbit Camera",

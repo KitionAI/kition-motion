@@ -42,10 +42,7 @@ fn hevc_and_av1_output_module_options() {
     assert_eq!(s.project.render_queue[0].output.channels, Channels::Rgba);
     s.execute("renderQueue.setOutputModule", json!({"id": id, "webmCodec": "av1", "audioBitrate": 24, "opusApplication": "voice"})).unwrap();
     let om = &s.project.render_queue[0].output;
-    assert_eq!(
-        (om.webm_codec, om.channels, om.audio_bitrate, om.opus_application),
-        (WebmVideoCodec::Av1, Channels::Rgb, 24, OpusApplication::Voip)
-    );
+    assert_eq!((om.webm_codec, om.channels, om.audio_bitrate, om.opus_application), (WebmVideoCodec::Av1, Channels::Rgb, 24, OpusApplication::Voip));
     assert!(s.execute("renderQueue.setOutputModule", json!({"id": id, "webmCodec": "theora"})).is_err());
 
     // The formats query lists the new formats and option values.
