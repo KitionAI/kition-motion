@@ -577,7 +577,7 @@ fn a_composition_items_folder_parent_belongs_to_project_items() {
     let command = kition_kit::KitCommand { id: "project.delete".to_owned(), ..Default::default() };
     let answer =
         Under { premises: vec![kition_kit::Premise::on(json!(COMP)).fields(["parent"]).positions(Vec::<String>::new())], ..Default::default() };
-    let actual = held(&command, &json!({"items":[3]}), &[], &answer);
+    let actual = held(&command, &json!({"ids":[3]}), &[], &answer);
     assert_eq!(actual.comp, None);
     assert!(actual.classes.contains("items"));
 }

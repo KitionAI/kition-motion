@@ -1,6 +1,6 @@
 //! Regression: effect.apply takes the grouped parameters effect.list
 //! lists (`positionsColors/color1`, Fractal Noise `transform/scale`); layer.newCamera and
-//! layer.newLight take their documented `position` and `poi`; shape.newPath makes a new shape
+//! layer.newLight take their documented `position` and `pointOfInterest`; shape.newPath makes a new shape
 //! layer named `name` unless `layer` names one.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
