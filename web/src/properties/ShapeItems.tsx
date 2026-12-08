@@ -66,7 +66,7 @@ export function ShapeAddMenu({ layer, group, items, testId, readOnly, compact = 
     // The new item opens in the panel and scrolls into view.
     try {
       const path = (JSON.parse(answer ?? 'null') as { path?: string } | null)?.path
-      if (path) reveal('Shape', path)
+      if (path) reveal('shape', path)
     } catch {
       // No path in the answer: nothing to reveal.
     }

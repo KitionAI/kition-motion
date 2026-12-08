@@ -24,7 +24,7 @@ export function remember(key: string, open: boolean) {
 }
 
 /**
- * Whether the section or group `key` is open, remembered per layer type (`Text`, `Shape`) for the
+ * Whether the section or group `key` is open, remembered per layer kind (`text`, `shape`) for the
  * session; `byDefault` until the person toggles it.
  */
 export function useOpen(scope: string, key: string, byDefault: boolean) {

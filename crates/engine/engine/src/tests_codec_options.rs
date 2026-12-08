@@ -121,9 +121,9 @@ fn output_to_ends_in_the_format_extension_once() {
     let mut s = session();
     let cases = [
         ("h264", "/out/Comp 1.mov.kmotion", OutputFormat::ProRes, "/out/Comp 1.mov"),
-        ("png", "/out/Comp 1_[#####].png.kmotion", OutputFormat::PngSequence, "/out/Comp 1_[#####].png"),
-        ("prores", "/out/Comp 2.mov.mov", OutputFormat::ProRes, "/out/Comp 2.mov"),
-        ("prores", "/out/render", OutputFormat::ProRes, "/out/render.mov"),
+        ("pngSequence", "/out/Comp 1_[#####].png.kmotion", OutputFormat::PngSequence, "/out/Comp 1_[#####].png"),
+        ("proRes", "/out/Comp 2.mov.mov", OutputFormat::ProRes, "/out/Comp 2.mov"),
+        ("proRes", "/out/render", OutputFormat::ProRes, "/out/render.mov"),
     ];
     for (format, out, want, path) in cases {
         let a = s.execute("renderQueue.add", json!({"format": format})).unwrap();
@@ -133,7 +133,7 @@ fn output_to_ends_in_the_format_extension_once() {
         assert!(r["outputPath"].as_str().unwrap().ends_with(&path[5..]), "{r}");
     }
     s.execute("comp.new", json!({"name": "Comp 2.mov", "width": 64, "height": 36, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
-    for (format, name) in [("prores", "Comp 2.mov"), ("h264", "Comp 2.mov.mp4"), ("png", "Comp 2.mov_[#####].png")] {
+    for (format, name) in [("proRes", "Comp 2.mov"), ("h264", "Comp 2.mov.mp4"), ("pngSequence", "Comp 2.mov_[#####].png")] {
         let a = s.execute("renderQueue.add", json!({"format": format})).unwrap();
         let path = a["outputPath"].as_str().unwrap();
         assert_eq!(std::path::Path::new(path).file_name().unwrap().to_string_lossy(), name, "{format}: {path}");

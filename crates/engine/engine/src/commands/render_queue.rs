@@ -605,10 +605,10 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     let templates = s.project.render_templates.clone();
     it.settings = templates.default_render_settings(TemplateSlot::Movie);
     it.output = templates.default_output_module(TemplateSlot::Movie);
-    if let Some(f) = format_p(p, "renderQueue.add")? {
-        if f != it.output.format {
-            it.output = OutputModule::for_format(f);
-        }
+    if let Some(f) = format_p(p, "renderQueue.add")?
+        && f != it.output.format
+    {
+        it.output = OutputModule::for_format(f);
     }
     apply_settings(&mut it.settings, &templates, p, "renderQueue.add")?;
     // "template" belongs to Render Settings on add, not Output Module.

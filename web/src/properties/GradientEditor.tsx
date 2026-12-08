@@ -38,7 +38,7 @@ export function gradientStops(value: unknown): Stop[] {
 /** Stops as `prop.set` takes a gradient: colours and opacities at their places. */
 function gradientValue(stops: readonly Stop[]) {
   const sorted = [...stops].sort((a, b) => a.at - b.at)
-  return { colors: sorted.map((stop) => [stop.at, kdmColor(stop.hex)]), opacities: sorted.map((stop) => [stop.at, stop.alpha]) }
+  return { colors: sorted.map((stop) => ({ position: stop.at, color: kdmColor(stop.hex) })), opacities: sorted.map((stop) => ({ position: stop.at, opacity: stop.alpha })) }
 }
 
 /** The colour between stops at `at`, for a stop added there. */

@@ -121,7 +121,7 @@ export function PropertiesPanel({ info, onAddEffect, typingOnCanvas = false, ali
     const before = known.current
     known.current = ids
     if (before && wanted && wanted.kind === 'text' && !before.has(wanted.id) && !onCanvas.current) {
-      remember('Text:text', true)
+      remember('text:text', true)
       setFresh(wanted.id)
     }
   }, [info.layers, wanted])

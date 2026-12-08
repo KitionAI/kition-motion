@@ -619,7 +619,7 @@ mod tests {
         assert!(request.rendered());
         assert_eq!(request.file_name("Shot"), "Shot_[#####].png");
         let params = request.queue_params(Some("Shot_[#####].png")).unwrap();
-        assert_eq!((params["format"].as_str(), params["channels"].as_str()), (Some("png"), Some("rgba")));
+        assert_eq!((params["format"].as_str(), params["channels"].as_str()), (Some("pngSequence"), Some("rgba")));
         assert_eq!(parse(json!({ "format": "png", "timeSpan": "comp" })).unwrap().queue_params(None).unwrap()["channels"], "rgb");
         assert_eq!(parse(json!({ "format": "jpg", "timeSpan": "workArea", "quality": 70 })).unwrap().queue_params(None).unwrap()["quality"], 70);
         assert_eq!(parse(json!({ "format": "wav" })).unwrap().queue_params(None).unwrap()["format"], "wav");
