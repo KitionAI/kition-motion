@@ -36,6 +36,18 @@
     "summary": "A layer lies outside its composition's duration, so it never shows."
   },
   {
+    "code": "motion.text-offscreen",
+    "fixture": "check-text-offscreen.kmotion",
+    "severity": "warning",
+    "summary": "Text at rest runs past an edge of the frame, so part of it is cut off."
+  },
+  {
+    "code": "motion.text-covered",
+    "fixture": "check-text-covered.kmotion",
+    "severity": "warning",
+    "summary": "A layer drawn over text at rest hides part of it."
+  },
+  {
     "code": "motion.empty-comp",
     "fixture": "check-empty-comp.kmotion",
     "severity": "info",

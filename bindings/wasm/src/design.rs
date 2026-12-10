@@ -132,6 +132,110 @@ fn animated(layer: &Layer) -> bool {
     moves || layer.props.group("text/animators").is_some_and(|g| !g.children.is_empty())
 }
 
+/// Whether the layer or a layer it is parented to moves: text parented to a card that slides in
+/// moves with it.
+fn moves(comp: &Comp, layer: &Layer) -> bool {
+    let mut next = Some(layer);
+    for _ in 0..=comp.layers.len() {
+        let Some(current) = next else { return false };
+        if animated(current) {
+            return true;
+        }
+        next = current.parent.and_then(|parent| comp.layer(parent));
+    }
+    false
+}
+
+/// The layer's content box in composition pixels at the context's time: the corners of its
+/// content bounds through its transform, as `[left, top, right, bottom]`.
+fn comp_box(ctx: &kition_motion_engine::render::EvalCtx, layer: &Layer) -> Option<[f64; 4]> {
+    let [x0, y0, x1, y1] = kition_motion_engine::render::content_bounds(ctx, layer)?;
+    let matrix = ctx.layer_to_comp(layer).0;
+    let corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(|[x, y]| matrix.apply(kition_motion_engine::geom::vec2(x, y)));
+    let fold = |pick: fn(&kition_motion_engine::geom::Vec2) -> f64, min: bool| {
+        corners.iter().map(pick).fold(if min { f64::INFINITY } else { f64::NEG_INFINITY }, |a, b| if min { a.min(b) } else { a.max(b) })
+    };
+    Some([fold(|p| p.x, true), fold(|p| p.y, true), fold(|p| p.x, false), fold(|p| p.y, false)])
+}
+
+/// Times to look at a layer: 25 evenly over the part of its span inside the composition, the last
+/// one a frame before it ends.
+fn samples(comp: &Comp, layer: &Layer) -> Vec<Tick> {
+    let start = layer.in_point.max(Tick::ZERO);
+    let end = layer.out_point.min(comp.duration);
+    if end <= start {
+        return vec![];
+    }
+    let span = (end.0 - start.0 - comp.frame_duration().0).max(0);
+    let mut times: Vec<Tick> = (0..=24).map(|i| Tick(start.0 + span * i / 24)).collect();
+    times.dedup();
+    times
+}
+
+/// Whether two boxes differ by less than half a pixel: the layer is at rest there.
+fn same_box(a: [f64; 4], b: [f64; 4]) -> bool {
+    a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.5)
+}
+
+fn area(b: [f64; 4]) -> f64 {
+    (b[2] - b[0]).max(0.0) * (b[3] - b[1]).max(0.0)
+}
+
+/// Text at rest that the frame cuts: part of it inside the frame and part outside (text parked
+/// wholly outside before an entrance, or passing an edge while it moves, is not reported). The
+/// first such time and the edges it crosses.
+fn cut_by_frame(project: &Project, comp_id: ItemId, comp: &Comp, layer: &Layer) -> Option<(Tick, Vec<&'static str>, f64)> {
+    let (w, h) = (f64::from(comp.width), f64::from(comp.height));
+    let frame = comp.frame_duration();
+    for at in samples(comp, layer) {
+        let ctx = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, at);
+        let Some(b) = comp_box(&ctx, layer) else { continue };
+        let next = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, Tick(at.0 + frame.0));
+        if !comp_box(&next, layer).is_some_and(|n| same_box(b, n)) {
+            continue;
+        }
+        let inside = b[2] > 0.0 && b[0] < w && b[3] > 0.0 && b[1] < h;
+        let over = [(-b[0], "left"), (-b[1], "top"), (b[2] - w, "right"), (b[3] - h, "bottom")];
+        let edges: Vec<&'static str> = over.iter().filter(|(by, _)| *by > 0.5).map(|(_, edge)| *edge).collect();
+        if inside && !edges.is_empty() {
+            return Some((at, edges, over.iter().map(|(by, _)| *by).fold(0.0, f64::max)));
+        }
+    }
+    None
+}
+
+/// A layer drawn over text at rest that hides part of it: the first such layer and time. Layers
+/// that draw nothing of their own (adjustment, guide, hidden, transparent) do not count.
+fn covering<'a>(project: &Project, comp_id: ItemId, comp: &'a Comp, text: &Layer) -> Option<(&'a Layer, Tick)> {
+    let above: Vec<&Layer> = comp.layers.iter().take_while(|l| l.id != text.id).collect();
+    if above.is_empty() {
+        return None;
+    }
+    let frame = comp.frame_duration();
+    for at in samples(comp, text) {
+        let ctx = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, at);
+        let next = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, Tick(at.0 + frame.0));
+        let Some(t) = comp_box(&ctx, text) else { continue };
+        if area(t) <= 0.0 || !comp_box(&next, text).is_some_and(|n| same_box(t, n)) {
+            continue;
+        }
+        for layer in &above {
+            if !layer.is_active_at(at) || !layer.switches.video || layer.switches.adjustment || layer.switches.guide || ctx.opacity(layer) < 0.05 {
+                continue;
+            }
+            let Some(o) = comp_box(&ctx, layer) else { continue };
+            if !comp_box(&next, layer).is_some_and(|n| same_box(o, n)) {
+                continue;
+            }
+            let shared = [t[0].max(o[0]), t[1].max(o[1]), t[2].min(o[2]), t[3].min(o[3])];
+            if area(shared) >= area(t) * 0.05 {
+                return Some((layer, at));
+            }
+        }
+    }
+    None
+}
+
 /// Whether two layers are on screen together at some time.
 fn together(a: &Layer, b: &Layer) -> bool {
     a.in_point < b.out_point && b.in_point < a.out_point
@@ -338,7 +442,7 @@ pub fn review(project: &Project, comp: &Comp) -> Vec<Value> {
         };
         out.push(advice(
             "design.flat-background",
-            "The frame is flat: a plain colour or a plain linear gradient, with no vignette, radial light or grain. Judges call such frames flat and template-like. \
+            "The frame is flat: a plain colour or a plain linear gradient, with no vignette, radial light or grain, which reads as plain and template-like. \
              Give the background depth: a radial ramp of its own colour, lighter behind the subject and darker at the edges, or a vignette. The commands below run as written."
                 .into(),
             &try_,
@@ -408,7 +512,7 @@ pub fn review(project: &Project, comp: &Comp) -> Vec<Value> {
             &["layer.setText {layer, size, style: Bold}"],
         ));
     }
-    let still: Vec<&str> = texts.iter().filter(|(l, _)| !animated(l)).map(|(l, _)| l.name.as_str()).collect();
+    let still: Vec<&str> = texts.iter().filter(|(l, _)| !moves(comp, l)).map(|(l, _)| l.name.as_str()).collect();
     if !still.is_empty() {
         out.push(advice(
             "design.static-text",
@@ -530,6 +634,38 @@ pub fn diagnostics(project: &Project, comp_id: ItemId, comp: &Comp) -> Vec<Diagn
                     );
                 }
             }
+            if let Some((at, edges, by)) = cut_by_frame(project, comp_id, comp, layer) {
+                out.push(
+                    Diagnostic::new(
+                        "motion.text-offscreen",
+                        Severity::Warning,
+                        format!(
+                            "\"{}\" runs past the frame's {} edge{} by {by:.0} px at {:.2} s, so part of it is cut off; shorten it, make it smaller, or move it inside the frame.",
+                            layer.name,
+                            edges.join(" and "),
+                            if edges.len() == 1 { "" } else { "s" },
+                            at.seconds()
+                        ),
+                    )
+                    .on(on(layer)),
+                );
+            }
+            if let Some((over, at)) = covering(project, comp_id, comp, layer) {
+                out.push(
+                    Diagnostic::new(
+                        "motion.text-covered",
+                        Severity::Warning,
+                        format!(
+                            "\"{}\" (layer {}) is drawn over \"{}\" at {:.2} s and hides part of it; move one of them, or put the text above it.",
+                            over.name,
+                            over.id.0,
+                            layer.name,
+                            at.seconds()
+                        ),
+                    )
+                    .on(on(layer)),
+                );
+            }
             let simultaneous = texts.iter().filter(|(l, _)| l.switches.video && l.is_active_at(at)).count();
             if simultaneous > 6 {
                 out.push(
@@ -591,7 +727,7 @@ pub fn diagnostics(project: &Project, comp_id: ItemId, comp: &Comp) -> Vec<Diagn
                 .on(on(layer)),
             );
         }
-        if !animated(layer) {
+        if !moves(comp, layer) {
             let preset = if is_title {
                 json!({ "layer": layer.id.0, "preset": "blurSlide" })
             } else {

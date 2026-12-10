@@ -99,6 +99,17 @@ fn fixture(code: &str) -> MotionDocument {
             run(&mut document, "comp.settings", json!({"width":180,"height":320}));
             run(&mut document, "layer.newText", json!({"text":"Headline","position":[2,10]}));
         }
+        "motion.text-offscreen" => {
+            run(
+                &mut document,
+                "layer.newText",
+                json!({ "text": "A headline far too long for this frame", "fontSize": 40, "fill": {"rgb": "#ffffff"} }),
+            );
+        }
+        "motion.text-covered" => {
+            run(&mut document, "layer.newText", json!({ "text": "Launch", "fontSize": 24, "fill": {"rgb": "#ffffff"} }));
+            run(&mut document, "layer.newSolid", json!({ "name": "Sticker", "color": {"rgb": "#e63946"}, "width": 60, "height": 40 }));
+        }
         "motion.dense-text" => {
             for i in 1..=7 {
                 run(&mut document, "layer.newText", json!({"text":format!("Label {i}")}));

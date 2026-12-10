@@ -7,6 +7,65 @@ solid, text and shape layers, apply effects, layer styles and text animation pre
 keyframes, move cameras, build transitions, check the project for missing footage, broken parents
 and mattes and for type that reads poorly on video, and export the active composition to MP4 or the kit's other formats.
 
+<!-- agent-start -->
+## Start here
+
+Motion edits motion graphics projects (`.kmotion`). Name a layer by the `id` an answer gave
+(`"#2"` is the second layer from the top; a number no layer has is read as a stack position, so
+use ids). Times are ticks or `{"seconds": x}`; opacity and scale are ratios (`1` is 100 %); a colour is `{"rgb": "#RRGGBB"}`.
+A command's members come from `motion_commands {"path": …, "query": "<command id>"}`.
+
+### Build a scene from layers
+
+1. `motion_create {"path": "Intro.kmotion", "size": {"width": 1920, "height": 1080}}`.
+2. One `motion_run` per scene: `layer.newSolid`, `layer.newShape` (`kind`, `position`, `size`),
+   `layer.newText` (`text`, `fontFamily`, `fontSize`, `style`, `fill`, `position`), then
+   `prop.addKey {layer, path, time, value}` for each keyframe (`transform/position`,
+   `transform/scale`, `transform/opacity`, `transform/rotation`) and
+   `keyframe.applyEase {layer, path, preset, start, end}` (`keyframe.easePresets` lists the presets).
+   `"as": "title"` names a step's layer; a later step writes `"$title"` for its id.
+   `layer.setParent {layers, parent}` makes a label follow its card.
+3. Look: `motion_inspect {"path": …, "preview": true, "target": {"time": {"seconds": 2}}}` shows one
+   frame; `"target": {"range": [{"seconds": 0}, {"seconds": 4}], "frames": 8}` a contact sheet. Then
+   `motion_check`, and `motion_export {"path": …, "format": "mp4", "to": "Intro.mp4"}`.
+
+```json
+motion_run {"path": "Intro.kmotion", "steps": [
+  {"command": "comp.settings", "params": {"frameRate": 30, "duration": {"seconds": 6}}},
+  {"command": "layer.newSolid", "params": {"name": "Background", "color": {"rgb": "#101820"}}},
+  {"command": "layer.newShape", "as": "card", "params": {"kind": "roundedRectangle", "fill": {"rgb": "#F2C14E"}, "position": [960, 700], "size": [520, 220]}},
+  {"command": "layer.newText", "as": "label", "params": {"text": "Create", "fontSize": 72, "style": "Bold", "fill": {"rgb": "#101820"}, "position": [960, 725]}},
+  {"command": "layer.setParent", "params": {"layers": ["$label"], "parent": "$card"}},
+  {"command": "prop.addKey", "params": {"layer": "$card", "path": "transform/position", "time": {"seconds": 0.5}, "value": [960, 1300]}},
+  {"command": "prop.addKey", "params": {"layer": "$card", "path": "transform/position", "time": {"seconds": 1.1}, "value": [960, 700]}},
+  {"command": "keyframe.applyEase", "params": {"layer": "$card", "path": "transform/position", "preset": "settle", "start": {"seconds": 0.5}, "end": {"seconds": 1.1}}},
+  {"command": "layer.newText", "as": "title", "params": {"text": "Kition Motion", "fontSize": 120, "style": "Bold", "fill": {"rgb": "#FFFFFF"}, "position": [960, 380]}},
+  {"command": "prop.addKey", "params": {"layer": "$title", "path": "transform/opacity", "time": {"seconds": 0}, "value": 0}},
+  {"command": "prop.addKey", "params": {"layer": "$title", "path": "transform/opacity", "time": {"seconds": 0.6}, "value": 1}}
+]}
+```
+
+### Change an existing project
+
+1. `motion_inspect {"path": …}` lists each layer's `id`, `name`, `kind`, `parent` and which
+   properties are `animated` at which `times`.
+2. Text: `layer.setText {layer, text, fontSize, style, fill}`. A value: `prop.set {layer, path,
+   value}`; at a time: `prop.addKey`. Keyframes have no ids: `keyframe.select {keys: [{layer, path,
+   time}]}`, then in the same run `keyframe.move {delta}` or `keyframe.easyEase {}`.
+3. A whole scene faster or slower: `layer.timeStretch {layers, stretch}`, then `comp.settings
+   {duration}`; leave the music layer out of `layers`.
+
+### When something is wrong
+
+| You see | Do |
+|---|---|
+| `` `value` 100 is outside Opacity `` | ratios: `1` is 100 % |
+| `the property has no keyframes` | `prop.addKey` makes the first one; `keyframe.set` changes one |
+| `motion.text-offscreen` | shorten the text, make it smaller, or move it inside the frame |
+| `motion.text-covered` | move the layer that covers the text, or put the text above it |
+| `conflict` | read `others`; send again with the new `revision` |
+<!-- /agent-start -->
+
 ## Cutting a video from footage
 
 First call `mcp__kition__motion_media` with `{"command":"analyze","file":"source.mp4"}` for

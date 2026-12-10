@@ -1043,7 +1043,10 @@ fn footage_item(s: &mut Session, params: &Value, cmd: &str, import: bool) -> Res
             let id = ItemId(n.as_u64().unwrap_or(u64::MAX));
             match s.project.item(id).map(|i| &i.kind) {
                 Some(ItemKind::Footage(f)) if movie(f) => Ok((Some(id), f.clone())),
-                _ => Err(bad(cmd, format!("Item {id:?} is not a movie in the project"))),
+                Some(ItemKind::Footage(f)) if f.has_audio => {
+                    Err(bad(cmd, format!("item {} is sound without pictures; `media.audioReport {{file}}` reads its loudness and beats", id.0)))
+                }
+                _ => Err(bad(cmd, format!("item {} is not a movie in the project", id.0))),
             }
         }
         Some(Value::String(path)) => {

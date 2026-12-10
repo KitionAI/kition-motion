@@ -45,3 +45,35 @@ fn the_guides_first_example_runs_as_written_and_leaves_no_design_advice() {
     // motion_check, which agents call before they export, reports the same advice: none here.
     assert_eq!(doc.check(), vec![]);
 }
+
+/// Replaces each `"$name"` in `value` with the layer id a step named `name` answered.
+fn named(value: &Value, names: &std::collections::HashMap<String, Value>) -> Value {
+    match value {
+        Value::String(text) => text.strip_prefix('$').and_then(|name| names.get(name)).cloned().unwrap_or_else(|| value.clone()),
+        Value::Array(items) => Value::Array(items.iter().map(|item| named(item, names)).collect()),
+        Value::Object(members) => Value::Object(members.iter().map(|(key, item)| (key.clone(), named(item, names))).collect()),
+        other => other.clone(),
+    }
+}
+
+/// The start section's example (the opening every agent gets) runs as written, its `$name`
+/// references resolved as the run tool resolves them, and leaves no warning or error: no text cut
+/// by the frame or covered by another layer.
+#[test]
+fn the_guides_start_example_runs_as_written_and_leaves_no_warning() {
+    let calls = runs("## Start here");
+    assert_eq!(calls.len(), 1);
+    let mut doc = MotionDocument::create("Intro.kmotion", 1920, 1080).unwrap();
+    let mut names = std::collections::HashMap::new();
+    for step in calls[0]["steps"].as_array().unwrap() {
+        let command = step["command"].as_str().unwrap();
+        let params = named(&step["params"], &names);
+        let answer = doc.execute(command, params.clone()).unwrap_or_else(|e| panic!("{command} {params}: {e}"));
+        if let Some(name) = step["as"].as_str() {
+            names.insert(name.to_owned(), answer["layer"].clone());
+        }
+    }
+    assert_eq!(names.len(), 3);
+    let serious: Vec<_> = doc.check().into_iter().filter(|d| d.severity != kition_kit::diagnostics::Severity::Info).collect();
+    assert!(serious.is_empty(), "{serious:?}");
+}

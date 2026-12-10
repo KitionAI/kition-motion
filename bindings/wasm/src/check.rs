@@ -39,6 +39,8 @@ pub const CATALOGUE: &[Entry] = &[
     entry("motion.missing-matte", Severity::Error, "A layer uses a track matte layer that no longer exists."),
     entry("motion.zero-duration", Severity::Warning, "A layer ends where it starts, so it never shows."),
     entry("motion.outside-comp", Severity::Warning, "A layer lies outside its composition's duration, so it never shows."),
+    entry("motion.text-offscreen", Severity::Warning, "Text at rest runs past an edge of the frame, so part of it is cut off."),
+    entry("motion.text-covered", Severity::Warning, "A layer drawn over text at rest hides part of it."),
     entry("motion.empty-comp", Severity::Info, "A composition has no layers, so it renders only its background."),
     entry(
         "motion.flat-background",
@@ -345,5 +347,84 @@ mod tests {
         let truncated: Vec<_> = found.iter().filter(|d| d.code == "motion.truncated").collect();
         assert_eq!(truncated.len(), 1);
         assert!(truncated[0].message.starts_with("3 more `motion.missing-parent`"));
+    }
+
+    fn texts_check(document: &MotionDocument, code: &str) -> Vec<String> {
+        document.check().into_iter().filter(|d| d.code == code).map(|d| d.message).collect()
+    }
+
+    /// Text at rest cut by the frame's edge is a warning in a landscape frame too; text that
+    /// slides in from outside the frame and comes to rest inside it is not.
+    #[test]
+    fn text_cut_by_the_frame_is_reported_and_an_entrance_from_outside_is_not() {
+        let mut document = MotionDocument::create("Wide.kmotion", 1920, 1080).expect("project");
+        solid(&mut document);
+        let title = document
+            .execute(
+                "layer.newText",
+                json!({ "text": "Kition Motion makes motion graphics an agent can edit", "fontSize": 120, "fill": {"rgb": "#ffffff"} }),
+            )
+            .unwrap()["layer"]
+            .clone();
+        let found = texts_check(&document, "motion.text-offscreen");
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("left and right edges"), "{found:?}");
+        assert!(document.check().iter().any(|d| d.code == "motion.text-offscreen" && d.severity == Severity::Warning));
+        document.execute("layer.setText", json!({ "layer": title, "text": "Kition Motion" })).unwrap();
+        assert!(texts_check(&document, "motion.text-offscreen").is_empty());
+        let label = document.execute("layer.newText", json!({ "text": "Create", "fontSize": 56, "position": [480, 760] })).unwrap()["layer"].clone();
+        document
+            .execute("prop.addKey", json!({ "layer": label, "path": "transform/position", "time": {"seconds": 1}, "value": [480, 1300] }))
+            .unwrap();
+        document
+            .execute("prop.addKey", json!({ "layer": label, "path": "transform/position", "time": {"seconds": 2}, "value": [480, 760] }))
+            .unwrap();
+        assert!(texts_check(&document, "motion.text-offscreen").is_empty(), "an entrance from below the frame is no cut");
+    }
+
+    /// A layer drawn over text at rest that hides part of it is a warning, naming the layer and
+    /// the time; a card under its label is not.
+    #[test]
+    fn a_layer_over_text_is_reported_and_a_card_under_its_label_is_not() {
+        let mut document = MotionDocument::create("Wide.kmotion", 1920, 1080).expect("project");
+        solid(&mut document);
+        let card = document
+            .execute("layer.newShape", json!({ "kind": "roundedRectangle", "fill": {"rgb": "#f2c14e"}, "position": [480, 760], "size": [400, 240] }))
+            .unwrap()["layer"]
+            .clone();
+        let label = document
+            .execute("layer.newText", json!({ "text": "Create", "fontSize": 56, "position": [480, 780], "fill": {"rgb": "#101820"} }))
+            .unwrap()["layer"]
+            .clone();
+        document.execute("layer.setParent", json!({ "layers": [label], "parent": card })).unwrap();
+        assert!(texts_check(&document, "motion.text-covered").is_empty());
+        document.execute("layer.newText", json!({ "text": "Kition Motion", "fontSize": 120, "position": [960, 420] })).unwrap();
+        let logo = document
+            .execute(
+                "layer.newShape",
+                json!({ "kind": "ellipse", "name": "Logo", "fill": {"rgb": "#3ddc97"}, "position": [960, 380], "size": [140, 140] }),
+            )
+            .unwrap()["layer"]
+            .clone();
+        let found = texts_check(&document, "motion.text-covered");
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("\"Logo\"") && found[0].contains(&format!("layer {logo}")) && found[0].contains("\"Kition Motion\""), "{found:?}");
+    }
+
+    /// Text parented to a layer that moves moves with it: no `motion.static-text`.
+    #[test]
+    fn text_on_a_moving_parent_is_not_static() {
+        let mut document = MotionDocument::create("Wide.kmotion", 1920, 1080).expect("project");
+        solid(&mut document);
+        let card =
+            document.execute("layer.newShape", json!({ "kind": "rectangle", "position": [480, 760], "size": [400, 240] })).unwrap()["layer"].clone();
+        let label = document.execute("layer.newText", json!({ "text": "Create", "fontSize": 56, "position": [480, 780] })).unwrap()["layer"].clone();
+        document.execute("layer.setParent", json!({ "layers": [label], "parent": card })).unwrap();
+        assert_eq!(texts_check(&document, "motion.static-text").len(), 1);
+        document
+            .execute("prop.addKey", json!({ "layer": card, "path": "transform/position", "time": {"seconds": 0}, "value": [480, 1300] }))
+            .unwrap();
+        document.execute("prop.addKey", json!({ "layer": card, "path": "transform/position", "time": {"seconds": 1}, "value": [480, 760] })).unwrap();
+        assert!(texts_check(&document, "motion.static-text").is_empty());
     }
 }
