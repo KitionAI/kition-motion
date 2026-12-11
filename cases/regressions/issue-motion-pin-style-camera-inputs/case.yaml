@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-style-camera-inputs
 feature: motion.agent.premises
-intent: New styles guard copied global light and angle-based camera zoom guards width while unrelated fields remain independent.
+intent: "Layer styles and camera settings are the person's editor's: an agent's call is refused, the file as the colleague left it; what they hold is asserted on the editor's path."
 layer: gate
 source:
   kind: synthetic

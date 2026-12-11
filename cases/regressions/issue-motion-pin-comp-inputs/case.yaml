@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-comp-inputs
 feature: motion.agent.premises
-intent: Centering guards composition size without holding its background.
+intent: "Centering is the person's editor's: an agent's call is refused naming prop.set; that it holds the composition size and not its background is asserted on the editor's path."
 layer: gate
 source:
   kind: synthetic

@@ -4,8 +4,9 @@ feature: motion.agent.premises
 dimension: [function, data-safety]
 layer: gate
 intent: >-
-  prop.set premise time equals its actual frame-snapped explicit destination and holds the
-  composition frame rate. Separate waiting_for_sdk assertions remain intentional failures.
+  prop.set premise time equals its actual frame-snapped explicit destination; an agent's key
+  list holds the composition frame rate its times snap to, and its value at a time (the
+  editor's form) is refused naming the key list.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: owned }
 input: []

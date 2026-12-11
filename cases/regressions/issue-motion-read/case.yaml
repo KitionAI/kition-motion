@@ -3,7 +3,7 @@ id: regressions/issue-motion-read
 feature: motion.agent.premises
 dimension: [ai, collab, data-safety]
 layer: gate
-intent: Source-derived assigned fields and result dependencies refuse relevant saved-file edits and accept unrelated edits.
+intent: A parent and a composition background an agent assigns refuse relevant saved-file edits and accept unrelated edits; the editor's project comment, guide, camera-link, item-delete, work-area and layer field commands are refused to an agent naming the kept way, the file unchanged.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: owned }
 input: []

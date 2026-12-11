@@ -1,7 +1,8 @@
 format: 1
 id: regressions/issue-motion-pin-retarget-inputs
 feature: motion.agent.premises
-intent: Source replacement protects existing and historical user references while preserving user opacity.
+intent: >-
+  Source replacement with a solid or a placeholder is the person's editor's: an agent's step is refused before anything runs, naming the kept way, and the file keeps the outside change.
 layer: gate
 source:
   kind: synthetic

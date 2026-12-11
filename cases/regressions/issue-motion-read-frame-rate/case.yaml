@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-frame-rate
 feature: motion.agent.premises
 dimension: [ai, collab]
 layer: gate
-intent: Layer timing that snaps to the composition's frame grid is refused after a colleague changes the frame rate, and applies after an unrelated composition change.
+intent: The hop recipe, counting in the composition's frames, is refused after a colleague changes the frame rate and applies after an unrelated composition change; the editor's snapped timing, stretch and reverse are refused to an agent naming the kept way.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []

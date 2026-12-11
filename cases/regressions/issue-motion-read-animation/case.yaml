@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-animation
 feature: motion.agent.premises
 dimension: [ai, data-safety]
 layer: gate
-intent: Direct key edits refuse changed frame grids, neighbor clamp bounds and overwritten roving flags, while property expressions and easing accept unrelated edits.
+intent: A property expression an agent sets holds its expression and accepts an unrelated value change; the editor's key edits, eases and pick whips are refused to an agent naming the kept way, the file unchanged.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: owned }
 input: []

@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-composition
 feature: motion.agent.premises
 dimension: [ai, collab]
 layer: gate
-intent: Composition edits hold assigned fields and the child position or timing fields they rewrite, while accepting unrelated changes.
+intent: An agent's composition settings hold assigned fields and the child position fields they rewrite, while accepting unrelated changes; the settings and composition commands that are the person's editor's (since 2026-12-11) are refused to an agent, the file as the colleague saved it.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []

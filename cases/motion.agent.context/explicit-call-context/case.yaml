@@ -2,13 +2,15 @@ format: 1
 id: motion.agent.context/explicit-call-context
 feature: motion.agent.context
 intent: >-
-  An agent's step names its comp (`at.part` {comp}), its time (`at.time`, comp seconds, on the
-  comp's frames as file.render draws them) and its layers (`on`, layer ids): a selection command
-  changes exactly the layers named, a key lands at that comp time on a layer whose own time is
-  offset, two steps act in two comps, and afterwards the open comp, the current time and the
-  selection are as the person left them. Unknown comps and layers, out-of-range times, stack
-  positions and `#n` in `on` are refused with what is valid, and an agent's command given its
-  layers, comp or time leaves the editor as it was, also when it fails.
+  The host's call context names a call's comp (`at.part` {comp}), its time (`at.time`, comp
+  seconds, on the comp's frames as file.render draws them) and its layers (`on`, layer ids) without
+  an edit, and restoring the editor state puts the open comp, the current time and the selection
+  back as the person left them. Unknown comps and layers, out-of-range times, stack positions and
+  `#n` in `on` are refused with what is valid. An agent names what it acts on in the command's own
+  members: its command given its layers leaves the editor as it was, also when it fails, and two of
+  its steps act in two comps; an agent's call of a command that acts on the selection or the current
+  time (layer.setSwitch, prop.addKey, edit.splitLayer, layer.newSolid, time.set) is refused as the
+  editor's, naming the kept way, and the file is unchanged.
 layer: gate
 source:
   kind: synthetic

@@ -2,10 +2,11 @@ format: 1
 id: regressions/issue-agent-paint-params
 feature: motion.agent.act
 intent: >-
-  An agent's shape and text colours pass the parameter checks in every form the engine reads
-  (`#rrggbb`, `[r, g, b]`, `false` for none, a paint type by name), and a shape's `size` is
-  `[w, h]` or one number. The schemas typed `stroke` as a whole number, so no stroke colour could
-  be given, and a number `size` passed the check but drew the default 300 x 300.
+  The person's shape and text colours pass the parameter checks in every form the engine reads
+  (`#rrggbb`, `[r, g, b]`, `false` for none, a paint type by name), and a shape's `size` is `[w, h]`
+  or one number; the schemas typed `stroke` as a whole number, so no stroke colour could pass. Since
+  2026-12-11 (one way per thing) the agent's calls of these editor commands are refused naming the
+  kept way (`layer.add`).
 layer: gate
 source:
   kind: probe

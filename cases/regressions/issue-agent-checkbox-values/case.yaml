@@ -2,8 +2,9 @@ format: 1
 id: regressions/issue-agent-checkbox-values
 feature: motion.agent.act
 intent: >-
-  An agent sets a checkbox property with `true` / `false` and a one-dimensional keyframe speed
-  with one number; the parameter schemas refused both although the engine reads them.
+  An agent sets a checkbox property with `true` / `false` (`prop.set {id, property, value}`); the
+  parameter schemas refused it although the engine reads it. A keyframe's speed (`keyframe.velocity`)
+  is the editor's since 2026-12-11: an agent's call is refused naming the kept way.
 layer: gate
 source:
   kind: probe
@@ -14,7 +15,7 @@ steps:
   - cargo-test:
       package: kition-motion
       test: property_values
-      filter: the_agent_sets_checkboxes_and_one_number_speeds
+      filter: the_agent_sets_checkboxes_and_keyframe_speeds_are_refused_naming_the_kept_way
 expected:
   - actual: out:exit
     compare: exit

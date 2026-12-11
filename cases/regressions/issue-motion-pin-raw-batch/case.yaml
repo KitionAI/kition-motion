@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-motion-pin-raw-batch
 feature: motion.model.objects
 intent: >-
-  Declared raw assignments apply after an unrelated file edit, refuse another writer's
-  change of the assigned field, and preserve the outside edit.
+  Motion offers no raw object-model batch to an agent: raw assignments of a layer's or a marker's field are refused before anything runs, naming the kept way (motion_run steps), and the file keeps the outside edit; composition membership and resize inputs stay out of receipts.
 layer: gate
 source:
   kind: synthetic

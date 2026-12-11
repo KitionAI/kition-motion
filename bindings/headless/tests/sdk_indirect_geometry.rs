@@ -15,8 +15,21 @@ fn prop(value: &Value, name: &str) -> Option<u64> {
     }
 }
 
+/// An agent's step in a command kept for the person's editor is refused as invalid, saying `says`;
+/// the file is as `saved`.
+fn refused_saying(answer: Result<Value, Value>, says: &str, file: &std::path::Path, saved: &[u8]) {
+    let refused = answer.expect_err("closed to an agent");
+    assert!(matches!(refused["error"]["code"].as_str(), Some("unknown-command" | "invalid-params")), "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(says), "the refusal says {says}: {refused}");
+    assert_eq!(std::fs::read(file).unwrap(), saved, "nothing ran");
+}
+
+/// Applying a track (track.apply) is a person's tool (decision 2026-12-11): after a colleague
+/// scales the target's parent, or changes its opacity, the agent's call is refused as such and the
+/// file keeps their change. That it holds the stored target's parent matrix is asserted on the
+/// editor's path (declarations_independent.rs geometry::geometry_track_apply_requires_stored_target_and_parent_chain).
 #[tokio::test]
-async fn applied_track_holds_the_stored_targets_parent_matrix() {
+async fn track_apply_is_refused_to_an_agent_as_the_persons_tool() {
     let mut d = MotionDocument::open(FILE, &project(1)).unwrap();
     let source = layer_ids(&d.inspect().unwrap()["info"])[0];
     let target = d.execute("layer.newNull", json!({"name":"Target"})).unwrap()["layer"].as_u64().unwrap();
@@ -43,19 +56,21 @@ async fn applied_track_holds_the_stored_targets_parent_matrix() {
         let answer = f
             .call("run", json!({"basis":basis,"steps":[{"command":"track.apply","params":{"layer":source,"tracker":tracker,"dimensions":"xy"}}]}))
             .await;
-        if matrix {
-            assert_eq!(answer.expect_err("track output must not be recomputed through a changed parent")["error"]["code"], "conflict");
-            assert_eq!(std::fs::read(f.file()).unwrap(), saved);
-        } else {
-            assert!(answer.is_ok(), "{answer:?}");
+        refused_saying(answer, "a person's tool", &f.file(), &saved);
+        if !matrix {
             assert_eq!(opacity_on_disk(&f.file(), parent), 0.23);
         }
         f.shutdown().await;
     }
 }
 
+/// Auto-trace is the person's editor's: an agent writes masks with mask.add and mask.set (decision
+/// 2026-12-11). After a colleague recolours the nested pixels, or comments the nested layer, the
+/// agent's call is refused naming mask.add. That it holds the nested pixels is asserted on the
+/// editor's path (declarations_independent.rs geometry::geometry_auto_trace_requires_nested_render_source),
+/// and that it ignores the comment in `closed_premises_inputs.rs`.
 #[tokio::test]
-async fn auto_trace_holds_nested_pixels_but_ignores_a_nested_comment() {
+async fn auto_trace_is_refused_to_an_agent_naming_the_kept_way() {
     let mut d = MotionDocument::open(FILE, &project(0)).unwrap();
     let outer = d.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let inner = d.execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":{"seconds": 2}})).unwrap()["comp"].as_u64().unwrap();
@@ -79,12 +94,7 @@ async fn auto_trace_holds_nested_pixels_but_ignores_a_nested_comment() {
                 json!({"basis":basis,"steps":[{"command":"layer.autoTrace","params":{"layer":layer,"channel":"red","blur":0,"minimumArea":0}}]}),
             )
             .await;
-        if pixels {
-            assert_eq!(answer.expect_err("auto trace must not use unread changed nested pixels")["error"]["code"], "conflict");
-            assert_eq!(std::fs::read(f.file()).unwrap(), saved);
-        } else {
-            assert!(answer.is_ok(), "{answer:?}");
-        }
+        refused_saying(answer, "mask.add", &f.file(), &saved);
         f.shutdown().await;
     }
 }

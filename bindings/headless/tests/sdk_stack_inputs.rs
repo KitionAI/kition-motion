@@ -40,40 +40,56 @@ fn video_off(f: &Fixture, layer: u64) {
 async fn bring_forward_holds_the_layer_it_passes() {
     // Top first: L3, L2, L1, L0. Bringing L0 forward passes L1; swapping L2 and L1 keeps L0 where
     // it is but puts L2 next to it.
-    let forward = |ids: &[u64]| json!({"layers":[ids[3]],"to":"forward"});
+    let forward = |ids: &[u64]| json!({"ids":[layer(ids[3])]});
     let passed =
-        stale(4, |f, ids| drop(f.colleague(&[("layer.arrange", json!({"layers":[ids[1]],"to":"backward"}))])), "layer.arrange", forward).await;
+        stale(4, |f, ids| drop(f.colleague(&[("layer.arrange", json!({"layers":[ids[1]],"to":"backward"}))])), "arrange.bringForward", forward).await;
     assert_eq!(passed.expect_err("forward would pass a different layer")["error"]["code"], "conflict");
     let above =
-        stale(4, |f, ids| drop(f.colleague(&[("layer.arrange", json!({"layers":[ids[0]],"to":"backward"}))])), "layer.arrange", forward).await;
+        stale(4, |f, ids| drop(f.colleague(&[("layer.arrange", json!({"layers":[ids[0]],"to":"backward"}))])), "arrange.bringForward", forward).await;
     assert!(above.is_ok(), "a reorder above the passed layer is independent: {above:?}");
-    let backward = |ids: &[u64]| json!({"layers":[ids[0]],"to":"backward"});
+    let backward = |ids: &[u64]| json!({"ids":[layer(ids[0])]});
     let below =
-        stale(4, |f, ids| drop(f.colleague(&[("layer.arrange", json!({"layers":[ids[2]],"to":"forward"}))])), "layer.arrange", backward).await;
+        stale(4, |f, ids| drop(f.colleague(&[("layer.arrange", json!({"layers":[ids[2]],"to":"forward"}))])), "arrange.sendBackward", backward).await;
     assert_eq!(below.expect_err("backward would pass a different layer")["error"]["code"], "conflict");
 }
 
+/// An agent's step in a command kept for the person's editor is refused as invalid, naming the kept
+/// way (layer.set); [`stale`] checks the file is unchanged.
+fn refused_naming_layer_set(answer: Result<Value, Value>, what: &str) {
+    let refused = answer.expect_err("closed to an agent");
+    assert!(matches!(refused["error"]["code"].as_str(), Some("unknown-command" | "invalid-params")), "{what}: {refused}");
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("layer.set"), "{what}: {refused}");
+}
+
+/// A matte taken from the layer above (layer.trackMatte `op`) is the person's editor's: an agent
+/// names the matte layer with layer.set {trackMatte} (decision 2026-12-11). After each change the
+/// agent's call is refused naming layer.set; that it holds the layer above and its video switch is
+/// asserted on the editor's path (`closed_premises_inputs.rs`).
 #[tokio::test]
-async fn a_matte_from_the_layer_above_holds_that_layer_and_its_video_switch() {
+async fn a_matte_from_the_layer_above_is_refused_to_an_agent_naming_the_kept_way() {
     for op in ["above", "alpha"] {
         let params = |ids: &[u64]| json!({"layers":[ids[2]],"op":op});
         let moved =
             stale(3, |f, ids| drop(f.colleague(&[("layer.arrange", json!({"layers":[ids[0]],"index":2}))])), "layer.trackMatte", params).await;
-        assert_eq!(moved.expect_err("another layer is above now")["error"]["code"], "conflict", "{op}");
+        refused_naming_layer_set(moved, op);
         let hidden = stale(3, |f, ids| video_off(f, ids[1]), "layer.trackMatte", params).await;
-        assert_eq!(hidden.expect_err("the matte's video switch is assigned")["error"]["code"], "conflict", "{op}");
+        refused_naming_layer_set(hidden, op);
         let unrelated = stale(3, |f, ids| drop(f.colleague(&[opacity(ids[1], 0.23)])), "layer.trackMatte", params).await;
-        assert!(unrelated.is_ok(), "{op}: {unrelated:?}");
+        refused_naming_layer_set(unrelated, op);
     }
 }
 
+/// Hide Other Video is the person's editor's: an agent switches each layer's video with layer.set
+/// {switches} (decision 2026-12-11). After each change the agent's call is refused naming
+/// layer.set; that it holds every other video switch and new layers is asserted on the editor's
+/// path (`closed_premises_inputs.rs`).
 #[tokio::test]
-async fn hide_other_video_holds_every_other_video_switch_and_new_layers() {
+async fn hide_other_video_is_refused_to_an_agent_naming_the_kept_way() {
     let params = |ids: &[u64]| json!({"layers":[ids[0]]});
     let switched = stale(3, |f, ids| video_off(f, ids[2]), "layer.hideOtherVideo", params).await;
-    assert_eq!(switched.expect_err("another layer's video switch is assigned")["error"]["code"], "conflict");
+    refused_naming_layer_set(switched, "switched");
     let added = stale(3, |f, _| drop(f.colleague(&[("layer.newSolid", json!({"name":"New"}))])), "layer.hideOtherVideo", params).await;
-    assert_eq!(added.expect_err("a new layer would be hidden unseen")["error"]["code"], "conflict");
+    refused_naming_layer_set(added, "added");
     let unrelated = stale(3, |f, ids| drop(f.colleague(&[opacity(ids[2], 0.23)])), "layer.hideOtherVideo", params).await;
-    assert!(unrelated.is_ok(), "{unrelated:?}");
+    refused_naming_layer_set(unrelated, "unrelated");
 }

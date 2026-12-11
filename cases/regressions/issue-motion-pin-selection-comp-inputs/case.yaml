@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-selection-comp-inputs
 feature: motion.agent.premises
-intent: Compositions queued from Project selection retain queue allocation and default templates while unrelated opacity remains independent.
+intent: "Compositions from the Project selection are the person's editor's: an agent's call is refused as the person's selection and unrelated opacity stays."
 layer: gate
 source:
   kind: synthetic

@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-replace-item-data
 feature: motion.agent.premises
-intent: Source replacement holds the replaced item's data, so a colleague's resize of it refuses the replacement while a resize of another item lets it apply.
+intent: "Source replacement is the person's editor's: an agent's call is refused whichever item a colleague resized, and the colleague's resize stays."
 layer: gate
 source:
   kind: synthetic

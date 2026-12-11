@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-resolver-premises
 feature: motion.agent.premises
-intent: Object parameters follow the engine's resolvers, including names and nested layer references, so a stale write cannot select a changed object.
+intent: "Object parameters follow the engine's resolvers: a stale agent write by id (layer.set parent, prop.set of a layer reference, transition.iris center) cannot select a changed object, and the person's editor's forms (parent or keys by stack index or name, keyframe.select) are refused to an agent naming the kept way."
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: a review of what the agent tools' writes rest on, license: owned }

@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-motion-pin-content-regions
 feature: motion.agent.premises
 intent: >-
-  Removing an effect by uid and setting a marker by index hold that effect or marker only (content premises on private derived facts): a sibling deleted or a marker added since applies; the named one edited since refuses.
+  Removing an effect by uid holds that effect only: a sibling deleted since applies, the named one edited since refuses. Setting a marker by index is the person's editor's: an agent's marker.set is refused before anything runs, naming the kept way.
 layer: gate
 source:
   kind: synthetic

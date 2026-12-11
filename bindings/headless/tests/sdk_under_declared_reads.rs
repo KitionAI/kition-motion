@@ -68,16 +68,14 @@ fn the_commands_declare_what_their_code_reads() {
     }
 }
 
-/// The agent's tutorial at its second step, "Type a title", whose Show Me types into the active
+/// The tutorial at its second step, "Type a title", whose Show Me types into the active
 /// composition, with nothing selected (so that opening another composition changes only the
-/// active one); the basis after it.
+/// active one); the agent's basis after it. The tutorial is the person's editor's, so the person
+/// starts it.
 async fn at_type_a_title(fixture: &Fixture) -> (u64, String, u64) {
-    let steps = json!([
-        {"command":"learn.start","params":{"id":"animate-title"}},
-        {"command":"learn.step","params":{"action":"next"}},
-        {"command":"edit.deselectAll","params":{}}
-    ]);
-    fixture.ok("run", json!({ "steps": steps })).await;
+    person(fixture, "learn.start", json!({"id":"animate-title"})).await;
+    person(fixture, "learn.step", json!({"action":"next"})).await;
+    person(fixture, "edit.deselectAll", json!({})).await;
     let (info, comp, basis) = fixture.inspect().await;
     (comp, basis, layer_ids(&info)[0])
 }
@@ -98,26 +96,76 @@ fn titles(fixture: &Fixture) -> (usize, usize) {
     (count("Main"), count("Other"))
 }
 
+/// Show Me reads the active composition, so a person opening another one refused it as `changed`
+/// on `part`. `learn.step` is the person's editor's: the agent's step (in the old form, with `on`
+/// and `at`) is refused before anything runs, and nothing is typed. The declaration is still
+/// checked on the editor's own path (`the_commands_declare_what_their_code_reads` above).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_person_opening_another_comp_refuses_show_me_as_changed_part() {
+async fn show_me_after_a_person_opens_another_comp_is_refused_to_an_agent() {
     let fixture = Fixture::from_bytes(&two_comps(), Default::default());
     let (_, basis, layer) = at_type_a_title(&fixture).await;
     person(&fixture, "comp.open", json!({"comp": "Other"})).await;
+    let saved = std::fs::read(fixture.file()).unwrap();
     let answer = fixture.call("run", json!({"basis":basis,"steps":[show_me(layer, json!({"time": 0}))]})).await;
-    let refused = answer.expect_err("Show Me would type into the composition the person opened");
-    assert_changed(&refused, "part");
-    assert!(refused["conflicts"].as_array().unwrap().iter().all(|conflict| conflict["now"]["state"] == "part"), "{refused}");
-    assert_eq!(titles(&fixture), (0, 0), "nothing was typed: {refused}");
+    assert_refused_to_an_agent(&answer, "learn.step");
+    assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
+    assert_eq!(titles(&fixture), (0, 0), "nothing was typed: {answer:?}");
     fixture.shutdown().await;
 }
 
+/// Show Me given its composition typed the title there, after a person opened another. The agent's
+/// step is refused before anything runs, and nothing is typed. On the editor's own path Show Me
+/// types the title into the composition it runs in (bindings/wasm/tests/closed_premises_reads.rs
+/// `show_me_types_the_title_into_the_open_composition`).
 #[tokio::test(flavor = "multi_thread")]
-async fn show_me_applies_in_the_comp_its_step_gives() {
+async fn show_me_in_the_comp_its_step_gives_is_refused_to_an_agent() {
     let fixture = Fixture::from_bytes(&two_comps(), Default::default());
     let (main, basis, layer) = at_type_a_title(&fixture).await;
     person(&fixture, "comp.open", json!({"comp": "Other"})).await;
+    let saved = std::fs::read(fixture.file()).unwrap();
     let answer = fixture.call("run", json!({"basis":basis,"steps":[show_me(layer, json!({"part": {"comp": main}, "time": 0}))]})).await;
-    assert!(answer.is_ok(), "the step gives its composition, yet the person's comp.open refused it: {answer:?}");
-    assert_eq!(titles(&fixture), (1, 0), "the title is typed into Main, the composition the step gave: {answer:?}");
+    assert_refused_to_an_agent(&answer, "learn.step");
+    assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
+    assert_eq!(titles(&fixture), (0, 0), "nothing was typed: {answer:?}");
     fixture.shutdown().await;
+}
+
+/// What `kit.json` `agent.editorOnly` says an agent uses instead of `command`: its own entry, or
+/// its family's (`<family>.*`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let closed = manifest["agent"]["editorOnly"].as_object().unwrap();
+    let family =
+        closed.iter().filter(|(key, _)| key.strip_suffix('*').is_some_and(|family| command.starts_with(family))).max_by_key(|(key, _)| key.len());
+    closed
+        .get(command)
+        .or(family.map(|(_, instead)| instead))
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is no command kept for a person"))
+        .to_owned()
+}
+
+/// The agent's step naming `command`, a command kept for the person's editor, was refused before
+/// anything ran, the refusal naming the command and the kept way.
+fn assert_refused_naming_the_kept_way(answer: &Result<Value, Value>, command: &str) {
+    let refused = answer.as_ref().err().unwrap_or_else(|| panic!("{command} ran for an agent: {answer:?}"));
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains(&format!("`{command}` is the editor's")), "{command}: {refused}");
+    assert!(message.contains(&kept_way(command)), "{command}: the refusal does not name the kept way: {refused}");
+    assert!(message.contains("Nothing was run"), "{command}: {refused}");
+}
+
+/// The agent's step in the old form was refused before anything ran: either for `command`, a
+/// command kept for the person's editor ([`assert_refused_naming_the_kept_way`]), or for the step's
+/// `on`/`at`, which no command an agent runs takes.
+fn assert_refused_to_an_agent(answer: &Result<Value, Value>, command: &str) {
+    let refused = answer.as_ref().err().unwrap_or_else(|| panic!("{command} ran for an agent: {answer:?}"));
+    if refused["error"]["code"] == "unknown-command" {
+        assert_refused_naming_the_kept_way(answer, command);
+    } else {
+        assert_eq!(refused["error"]["code"], "invalid-params", "{command}: {refused}");
+        let message = refused["error"]["message"].as_str().unwrap_or_default();
+        assert!(message.contains("`on`") || message.contains("`at`"), "{command}: {refused}");
+    }
 }

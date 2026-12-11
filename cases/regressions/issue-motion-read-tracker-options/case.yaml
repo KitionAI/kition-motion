@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-tracker-options
 feature: motion.agent.premises
 dimension: [ai, collab]
 layer: gate
-intent: An absolute tracker blur edit refuses a colleague's blur change and preserves independent opacity and threshold changes.
+intent: An agent's tracker blur edit is refused as a person's tool (since 2026-12-11), after a colleague's blur, threshold or opacity change alike, and the colleague's changes stay as saved.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []

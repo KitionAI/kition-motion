@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-stack-inputs
 feature: motion.agent.premises
-intent: Bring Forward and Send Backward hold the layer they pass, a matte taken from the stack holds that layer and its video switch, and Hide Other Video holds every other video switch and layer membership; unrelated edits apply.
+intent: Bring Forward and Send Backward hold the layer they pass; a matte taken from the stack and Hide Other Video are the person's editor's and refused to an agent naming layer.set.
 layer: gate
 source:
   kind: synthetic

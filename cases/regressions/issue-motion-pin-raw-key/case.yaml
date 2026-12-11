@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-motion-pin-raw-key
 feature: motion.model.objects
 intent: >-
-  A raw key value assignment refuses another writer's change to the assigned value,
-  and keeps the same key through an unrelated insertion, ease change, or layer rename.
+  Motion offers no raw object-model batch to an agent: a raw key value assignment is refused before anything runs, naming the kept way (motion_run steps), whatever another writer changed, and the file is as they left it; the key the agent read keeps its id through the outside change.
 layer: gate
 source:
   kind: synthetic
@@ -14,7 +13,7 @@ steps:
   - cargo-test:
       package: kition-motion
       test: sdk_raw_batch
-      filter: raw_key_value_holds_its_field
+      filter: raw_key_value_assignment_is_refused
 expected:
   - actual: out:cargo-test
     compare: exit

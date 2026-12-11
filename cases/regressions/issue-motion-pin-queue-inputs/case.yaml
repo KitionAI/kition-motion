@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-queue-inputs
 feature: motion.agent.premises
-intent: Output-module duplication guards the copied module and preserves unrelated opacity.
+intent: "Output-module duplication and resizing are the person's editor's: an agent's call is refused naming motion_export and the colleague's opacity stays."
 layer: gate
 source:
   kind: synthetic

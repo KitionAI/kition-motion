@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-motion-pin-key-history
 feature: motion.agent.premises
 intent: >-
-  Writes refuse deletion of a consumed key with changed, while allowing a distant insertion.
-  An effect addressed by its name refuses a proven rename with relocated.
+  Adding or setting a key by time and removing an effect by name are the person's editor's: an agent's prop.addKey, keyframe.set, prop.set by time and effect.remove by name are refused before anything runs, naming the kept way, and the file keeps the colleague's edit.
 layer: gate
 source:
   kind: synthetic

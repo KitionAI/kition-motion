@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-reread-deleted
 feature: motion.agent.premises
-intent: A stale write reports deleted across an intervening reread and replayed creation retains the returned object reference.
+intent: A stale write reports deleted across an intervening reread; a raw batch key creation is refused to an agent naming motion_run.
 layer: gate
 source:
   kind: synthetic

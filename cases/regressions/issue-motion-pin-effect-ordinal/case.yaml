@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-effect-ordinal
 feature: motion.agent.premises
-intent: An effect ordinal refuses when an earlier deletion redirects its recipient, and accepts an unrelated edit.
+intent: An agent's effect removal by ordinal is refused naming edit.delete, the file as the colleague left it; what the ordinal holds is asserted on the editor's path.
 layer: gate
 source:
   kind: synthetic

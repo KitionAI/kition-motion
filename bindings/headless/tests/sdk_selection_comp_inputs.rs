@@ -12,8 +12,13 @@ fn seed() -> (Vec<u8>, u64) {
     (doc.save(None).unwrap(), source)
 }
 
+/// A composition from the Project selection (project.select, comp.newFromSelection) is the
+/// person's editor's (decision 2026-12-11): after a colleague's queue, template or opacity change
+/// the agent's call is refused as the person's selection, and the file keeps their change. That it
+/// holds the queue allocation and the default templates is asserted on the editor's path
+/// (`closed_premises_inputs.rs`).
 #[tokio::test]
-async fn comp_from_selection_holds_queue_allocation_and_templates() {
+async fn comp_from_selection_is_refused_to_an_agent_as_the_persons_selection() {
     let (bytes, source) = seed();
     for change in ["queue", "template", "opacity"] {
         let f = Fixture::from_bytes(&bytes, Default::default());
@@ -43,12 +48,12 @@ async fn comp_from_selection_holds_queue_allocation_and_templates() {
                 ]}),
             )
             .await;
+        let refused = answer.expect_err("closed to an agent");
+        assert!(matches!(refused["error"]["code"].as_str(), Some("unknown-command" | "invalid-params")), "{refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("the selection is the person's"), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), saved);
         if change == "opacity" {
-            assert!(answer.is_ok(), "{answer:?}");
             assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
-        } else {
-            assert_eq!(answer.expect_err("queued composition consumed unread queue inputs")["error"]["code"], "conflict");
-            assert_eq!(std::fs::read(f.file()).unwrap(), saved);
         }
         f.shutdown().await;
     }

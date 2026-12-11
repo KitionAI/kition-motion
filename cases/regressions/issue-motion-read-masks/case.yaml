@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-masks
 feature: motion.agent.premises
 dimension: [ai, data-safety]
 layer: gate
-intent: Scalar mask writes refuse changes to their assigned fields and selector resolution while accepting unrelated changes to their layer.
+intent: The editor's scalar mask commands are refused to an agent naming the kept way (mask.add and mask.set), the file as others left it, whatever changed since the agent's basis.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: owned }
 input: []

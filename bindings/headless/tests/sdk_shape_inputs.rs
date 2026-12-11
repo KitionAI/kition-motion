@@ -30,18 +30,30 @@ fn comp_field(f: &Fixture, comp: u64, field: &str, value: Value) {
     rewrite(&f.file(), |project| project["items"][comp.to_string()]["kind"]["data"][field] = value);
 }
 
+/// A new shape at the default position took the frame's centre, holding the frame size.
+/// `shape.newShape` is the person's tool (an agent adds a shape layer with `layer.add {kind:
+/// "shape"}`): the agent's step is refused before anything runs, naming the kept way, after another
+/// program changed the frame's width or its background alike; the file is as they left it. The
+/// editor's own path still holds the frame size and not the background
+/// (bindings/wasm/tests/closed_premises_reads.rs `shape_tools_hold_the_frame_and_the_parent_transform`).
 #[tokio::test]
-async fn a_default_shape_position_holds_the_frame_size_but_ignores_background() {
+async fn a_default_shape_position_is_refused_to_an_agent_naming_the_kept_way() {
     let (bytes, shape, _) = parented_shape();
     let params = json!({"layer":shape,"kind":"rectangle","size":[20,20],"space":"layer"});
     let refused = stale_run(&bytes, |f, comp| comp_field(f, comp, "width", json!(640)), "shape.newShape", params.clone()).await;
-    assert_eq!(refused.expect_err("default position used an unread frame size")["error"]["code"], "conflict");
-    let applied = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!({"rgb": "#FF0000"})), "shape.newShape", params).await;
-    assert!(applied.is_ok(), "{applied:?}");
+    assert_refused_naming_the_kept_way(&refused, "shape.newShape");
+    let other = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!({"rgb": "#FF0000"})), "shape.newShape", params).await;
+    assert_refused_naming_the_kept_way(&other, "shape.newShape");
 }
 
+/// Shapes drawn in composition space were mapped through the layer's parent, holding its transform.
+/// `shape.newShape` and `shape.newPath` are the person's tools: the agent's step is refused before
+/// anything runs, naming the kept way, after a colleague moved the parent or changed its opacity
+/// alike; the file is as they left it (`stale_run`). The editor's own path still holds the parent's
+/// transform and not its opacity (bindings/wasm/tests/closed_premises_reads.rs
+/// `shape_tools_hold_the_frame_and_the_parent_transform`).
 #[tokio::test]
-async fn comp_space_shapes_hold_the_parent_transform_but_ignore_its_opacity() {
+async fn comp_space_shapes_are_refused_to_an_agent_naming_the_kept_way() {
     let (bytes, shape, parent) = parented_shape();
     for (command, params) in [
         ("shape.newShape", json!({"layer":shape,"kind":"rectangle","size":[20,20],"position":[40,40]})),
@@ -56,8 +68,8 @@ async fn comp_space_shapes_hold_the_parent_transform_but_ignore_its_opacity() {
             params.clone(),
         )
         .await;
-        assert_eq!(refused.expect_err("comp-space input mapped through an unread parent")["error"]["code"], "conflict", "{command}");
-        let applied = stale_run(
+        assert_refused_naming_the_kept_way(&refused, command);
+        let other = stale_run(
             &bytes,
             |f, _| {
                 f.colleague(&[opacity(parent, 0.23)]);
@@ -66,12 +78,18 @@ async fn comp_space_shapes_hold_the_parent_transform_but_ignore_its_opacity() {
             params,
         )
         .await;
-        assert!(applied.is_ok(), "{command}: {applied:?}");
+        assert_refused_naming_the_kept_way(&other, command);
     }
 }
 
+/// A new pen layer was made at the composition's size and duration, holding them.
+/// `shape.newPath` is the person's tool: the agent's step is refused before anything runs, naming
+/// the kept way, after another program changed the duration, the height or the background alike;
+/// the file is as they left it (`stale_run`). The editor's own path still holds the size and
+/// duration and not the background (bindings/wasm/tests/closed_premises_reads.rs
+/// `shape_tools_hold_the_frame_and_the_parent_transform`).
 #[tokio::test]
-async fn a_new_pen_layer_holds_the_frame_size_and_duration_but_ignores_background() {
+async fn a_new_pen_layer_is_refused_to_an_agent_naming_the_kept_way() {
     let bytes = project(1);
     let params = json!({"name":"Pen","vertices":[[10,10],[40,10],[40,40]]});
     for field in ["duration", "height"] {
@@ -84,8 +102,34 @@ async fn a_new_pen_layer_holds_the_frame_size_and_duration_but_ignores_backgroun
             params.clone(),
         )
         .await;
-        assert_eq!(refused.expect_err("a new shape layer used an unread composition attribute")["error"]["code"], "conflict", "{field}");
+        assert_refused_naming_the_kept_way(&refused, "shape.newPath");
     }
-    let applied = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!({"rgb": "#FF0000"})), "shape.newPath", params).await;
-    assert!(applied.is_ok(), "{applied:?}");
+    let other = stale_run(&bytes, |f, comp| comp_field(f, comp, "background", json!({"rgb": "#FF0000"})), "shape.newPath", params).await;
+    assert_refused_naming_the_kept_way(&other, "shape.newPath");
+}
+
+/// What `kit.json` `agent.editorOnly` says an agent uses instead of `command`: its own entry, or
+/// its family's (`<family>.*`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let closed = manifest["agent"]["editorOnly"].as_object().unwrap();
+    let family =
+        closed.iter().filter(|(key, _)| key.strip_suffix('*').is_some_and(|family| command.starts_with(family))).max_by_key(|(key, _)| key.len());
+    closed
+        .get(command)
+        .or(family.map(|(_, instead)| instead))
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is no command kept for a person"))
+        .to_owned()
+}
+
+/// The agent's step naming `command`, a command kept for the person's editor, was refused before
+/// anything ran, the refusal naming the command and the kept way.
+fn assert_refused_naming_the_kept_way(answer: &Result<Value, Value>, command: &str) {
+    let refused = answer.as_ref().err().unwrap_or_else(|| panic!("{command} ran for an agent: {answer:?}"));
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains(&format!("`{command}` is the editor's")), "{command}: {refused}");
+    assert!(message.contains(&kept_way(command)), "{command}: the refusal does not name the kept way: {refused}");
+    assert!(message.contains("Nothing was run"), "{command}: {refused}");
 }

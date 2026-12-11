@@ -5,10 +5,12 @@ intent: >-
   The premise guard when another program changes the .kmotion file between an agent's inspect
   and its write, and when another agent of the same server does: an unrelated layer's change
   applies and is named alone in others (transform/opacity); the target's change is refused
-  changed; a layer put above the target or the target shifted in time refuses a write by id as
-  relocated; its deletion as deleted; a comp marker edit after a retime is refused; 50 rounds
-  under premise and epoch; write timings. Writes by stack position and by time are guarded by
-  their place (motion.agent.places).
+  changed; a layer put above the target applies a write by id that does not depend on the stack
+  (`layer.set {start}`, an opacity with no keys) and the file is the merge; the target shifted in
+  time refuses `layer.set {start}` as relocated; its deletion as deleted; 50 rounds under premise
+  and epoch; write timings. A key at a time, a comp marker edit, and writes by stack position are
+  forms an agent no longer has (one way per thing, 2026-12-11): refused naming the kept way or the
+  id form, nothing written.
 layer: gate
 source:
   kind: synthetic

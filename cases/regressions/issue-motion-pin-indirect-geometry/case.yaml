@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-indirect-geometry
 feature: motion.agent.premises
-intent: Track application holds target-parent matrices and auto trace holds nested source pixels, while unrelated opacity and comments apply.
+intent: "Track application and auto trace are the person's editor's: an agent's call is refused while the colleague's opacity or comment stays; their premises are asserted on the editor's path."
 layer: gate
 source:
   kind: synthetic

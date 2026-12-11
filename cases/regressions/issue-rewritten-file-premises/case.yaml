@@ -1,7 +1,11 @@
 format: 1
 id: regressions/issue-rewritten-file-premises
 feature: motion.agent.premises
-intent: Time, key, marker, effect and layer addresses retain the observed premises across independently rewritten files and allow unrelated edits.
+intent: >-
+  Over independently rewritten files, the layer and effect addressed by id (`layer.set {name}`,
+  `edit.delete` of an effect) keep the observed premises and allow unrelated edits; time, key,
+  marker, index, name and object-model addresses, which an agent no longer has since 2026-12-11,
+  are refused naming the kept way and write nothing.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: a review of what timed writes rest on, license: owned }

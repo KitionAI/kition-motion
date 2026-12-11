@@ -2,8 +2,9 @@ format: 1
 id: regressions/issue-motion-pin-exact-key
 feature: motion.agent.premises
 intent: >-
-  An exact-time key edit allows an unconsumed insertion in a large key history,
-  including another agent's edit, and refuses deletion of the addressed key with changed.
+  An agent's exact-time ease edit in a large key history (keyframe.setEase, the person's
+  editor's since 2026-12-11) is refused naming prop.set's whole key list, after an insertion
+  (including another agent's) or the addressed key's deletion alike, the file as left.
 layer: gate
 source:
   kind: synthetic

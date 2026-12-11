@@ -4,8 +4,9 @@ feature: motion.agent.premises
 dimension: [function, data-safety]
 layer: gate
 intent: >-
-  An ease edit at the nearest key refuses after another writer deletes that key or inserts
-  a closer one, and accepts distant key and unrelated property changes that preserve its inputs.
+  An agent's edit at the nearest key (keyframe.setEase, keyframe.set: the person's editor's since
+  2026-12-11) is refused naming prop.set's whole key list, whatever another writer changed, and
+  the file stays as that writer saved it.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: owned }
 input: []

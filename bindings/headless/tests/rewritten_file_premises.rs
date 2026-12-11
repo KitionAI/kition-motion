@@ -69,7 +69,7 @@ async fn observed(bytes: &[u8]) -> (Fixture, u64, String) {
     for attempt in 0..3 {
         let f = Fixture::from_bytes(bytes, Default::default());
         match f.call("inspect", json!({})).await {
-            Ok(seen) => return (f, seen["details"]["comp"]["id"].as_u64().unwrap(), revision(&seen)),
+            Ok(seen) => return (f, number(&seen["details"]["comps"][0]["id"]), revision(&seen)),
             Err(error) => assert!(attempt < 2 && error["error"]["code"] == "unavailable" && error.to_string().contains("private folder"), "{error}"),
         }
         f.shutdown().await;
@@ -360,6 +360,31 @@ fn change(f: &Fixture, comp: u64, layer: u64, effects: &[u64], row: &str, change
     });
 }
 
+/// The rows whose step an agent still writes, in the agent's commands (one way per thing,
+/// 2026-12-11): a layer renamed by its id (`layer.set {ids, name}`), an effect deleted by its id
+/// (`edit.delete {ids: ["effect:<n>"]}`). Every other row's step is a form an agent no longer has
+/// (a key by its time or index, the current time, a layer by its stack position or name, the work
+/// area, markers, an effect by its index or name, a key range by the selection).
+fn kept_steps(row: &str, layer: u64, effects: &[u64]) -> Option<Vec<Value>> {
+    match row {
+        "layer-id" => Some(vec![json!({"command":"layer.set","params":{"ids":[format!("layer:{layer}")],"name":"Mine"}})]),
+        "effect-id" => Some(vec![json!({"command":"edit.delete","params":{"ids":[format!("effect:{}", effects[1])]}})]),
+        _ => None,
+    }
+}
+
+/// What the refusal of a row's closed form says: the editor's command and the kept way, or the id
+/// form of a layer.
+fn assert_closed_form_refused(row: &str, refused: &Value) {
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    let ok = match refused["error"]["code"].as_str() {
+        Some("unknown-command") => message.contains("is the editor's, not an agent's command") && message.contains("Nothing was run"),
+        Some("invalid-params") => message.contains("it takes `id`"),
+        _ => false,
+    };
+    assert!(ok, "{row}: {refused}");
+}
+
 fn steps(row: &str, layer: u64, effects: &[u64]) -> Vec<Value> {
     let command = |id: &str, params: Value| json!({"command":id,"params":params});
     let key = |id: &str, t: f64| command(id, json!({"layer":layer,"path":OPACITY,"time":{"seconds": t},"value":0.77}));
@@ -466,10 +491,18 @@ fn merge_of(row: &str, comp: u64, layer: u64, saved: &[u8], now: &[u8]) -> Optio
     Some(if found.is_empty() { Ok(()) } else { Err(found.join("; ")) })
 }
 
+/// Every row of address forms after every independent edit of the saved file. The two rows an
+/// agent still writes (`kept_steps`) keep the necessity rule ([`expected`]): applied, refused as
+/// `relocated` or `changed`, and an applied write is the merge of both edits. Every other row's
+/// step is a form an agent no longer has (one way per thing, 2026-12-11): after every edit it is
+/// refused naming the kept way, and the file is as the other writer left it. Those forms' premises
+/// stay asserted on the editor's path (`bindings/wasm/tests/independent_animation.rs`,
+/// `independent_layer.rs`, `independent_key_time.rs`, `places.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn dense_time_matrix() {
+async fn dense_time_matrix_refuses_the_closed_forms_to_an_agent() {
     let (bytes, layer, effects) = seed();
     let mut counts = [0_usize; 4];
+    let mut closed = 0_usize;
     let mut failures = Vec::new();
     for row in ROWS {
         for change_kind in CHANGES {
@@ -478,7 +511,15 @@ async fn dense_time_matrix() {
             let (f, comp, basis) = observed(&bytes).await;
             change(&f, comp, layer, &effects, row, change_kind);
             let saved = std::fs::read(f.file()).unwrap();
-            let answer = f.call("run", json!({"basis":basis,"steps":steps(row,layer,&effects)})).await;
+            let Some(kept) = kept_steps(row, layer, &effects) else {
+                let refused = f.call("run", json!({"basis":basis,"steps":steps(row,layer,&effects)})).await.expect_err(row);
+                assert_closed_form_refused(row, &refused);
+                assert_eq!(std::fs::read(f.file()).unwrap(), saved, "refusal saved {row}/{change_kind}");
+                closed += 1;
+                f.shutdown().await;
+                continue;
+            };
+            let answer = f.call("run", json!({"basis":basis,"steps":kept})).await;
             counts[0] += 1;
             let reason = if want == 'R' { "relocated" } else { "changed" };
             let mismatch = match (&answer, want) {
@@ -524,23 +565,29 @@ async fn dense_time_matrix() {
             f.shutdown().await;
         }
     }
-    println!("COUNTS motion cells/wrong-writes/false-refusals/wrong-reasons {counts:?}");
-    assert_eq!(counts, [660, 0, 0, 0], "SDK behavior changed: review the cells");
+    println!("COUNTS motion cells/wrong-writes/false-refusals/wrong-reasons {counts:?}, closed forms refused {closed}");
+    assert_eq!(counts, [60, 0, 0, 0], "SDK behavior changed: review the cells");
+    assert_eq!(closed, 600, "every closed form refused after every edit");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 async fn key_model(f: &Fixture, layer: u64) -> Value {
-    let groups = f.ok("query", json!({"objects":[layer],"follow":"props.children"})).await;
+    let groups = f.ok("query", json!({"objects":[format!("layer:{layer}")],"follow":"props.children"})).await;
     let transform = groups["objects"].as_array().unwrap().iter().find(|o| o["fields"]["meta"]["match"] == "transform").unwrap()["id"].clone();
     let props = f.ok("query", json!({"objects":[transform],"follow":"children"})).await;
     props["objects"].as_array().unwrap().iter().find(|o| o["fields"]["meta"]["match"] == "opacity").unwrap().clone()
 }
 
+/// Raw object-model writes of keys and markers (`motion_batch`) after every independent edit.
+/// Motion offers an agent no object-model writes (`kit.json` declares no `agent.batch`; one way
+/// per thing, 2026-12-11): the objects are still read as before (`motion_query`: the property, its
+/// keys, the markers), and every cell's batch, the structural control included, is refused naming
+/// the kept way (`motion_run` steps), the file as the other writer left it. The necessity rules
+/// the cells declared are kept below as they were declared; they are no longer reached.
 #[tokio::test(flavor = "multi_thread")]
-async fn model_time_matrix_waiting_for_sdk() {
+async fn model_time_matrix_refuses_object_model_writes_to_an_agent() {
     // Raw operations use batchOps contracts and isolated prefix state. The necessity rules
-    // below are declared before the outside edit. Every cell, structural control included,
-    // must match its intended result (no cell waits for an SDK fix).
+    // below are declared before the outside edit.
     const FORMS: [(&str, &str); 11] = [
         ("key-id", "...................................."),
         ("key-index", "...................................."),
@@ -566,7 +613,6 @@ async fn model_time_matrix_waiting_for_sdk() {
     };
     let mut counts = [0_usize; 4];
     let mut sdk_changes = Vec::new();
-    let mut invalid_controls = Vec::new();
     for (row, pinned) in FORMS {
         assert_eq!(pinned.len(), CHANGES.len() + EXTRA.len() + 1);
         for (column, edit) in std::iter::once("none").chain(CHANGES).chain(EXTRA).enumerate() {
@@ -599,7 +645,7 @@ async fn model_time_matrix_waiting_for_sdk() {
             }
             let (f, comp, _) = observed(if row.starts_with("key-move") { &trailing } else { &bytes }).await;
             let property = key_model(&f, layer).await;
-            let comp_loaded = f.ok("query", json!({"objects":[comp]})).await;
+            let comp_loaded = f.ok("query", json!({"objects":[format!("item:{comp}")]})).await;
             let comp_owner = comp_loaded["objects"][0]["fields"]["comp"].clone();
             let owner = property["id"].as_str().unwrap();
             let key = property["fields"]["keys"][1].clone();
@@ -607,7 +653,7 @@ async fn model_time_matrix_waiting_for_sdk() {
             let data = loaded["objects"][0]["fields"]["data"].clone();
             let (_, _, basis) = f.inspect().await;
             let fields = json!({"time":SECOND*9/2,"value":{"kind":"scalar","value":0.77},"data":data});
-            let marker_owner = if row == "comp-markers" { comp_owner.clone() } else { json!(layer) };
+            let marker_owner = if row == "comp-markers" { comp_owner.clone() } else { json!(format!("layer:{layer}")) };
             let marker = f.ok("query", json!({"objects":[marker_owner]})).await["objects"][0]["fields"]["markers"][1].clone();
             let base_row = row.strip_suffix("-current-parent").unwrap_or(row);
             let mut ops = match base_row {
@@ -642,68 +688,38 @@ async fn model_time_matrix_waiting_for_sdk() {
             }
             let saved = std::fs::read(f.file()).unwrap();
             let answer = f.call("batch", json!({"basis":basis,"ops":ops})).await;
-            if edit == "none" && answer.is_err() {
-                invalid_controls.push(format!("invalid model control {row}: {answer:?}"));
-            }
             counts[0] += 1;
-            let reason = match want {
-                'R' => "relocated",
-                'D' => "deleted",
-                _ => "changed",
-            };
-            let mismatch = match (&answer, want) {
-                (Ok(_), 'A') => None,
-                (Ok(_), _) => {
-                    counts[1] += 1;
-                    Some("wrong-write")
-                }
-                (Err(_), 'A') => {
-                    counts[2] += 1;
-                    Some("false-refusal")
-                }
-                (Err(e), _)
-                    if e["error"]["code"] == "conflict" && e["conflicts"].as_array().is_some_and(|cs| cs.iter().any(|c| c["reason"] == reason)) =>
+            let _ = want;
+            match &answer {
+                Err(e)
+                    if e["error"]["code"] == "unsupported"
+                        && e["error"]["message"]
+                            .as_str()
+                            .is_some_and(|m| m.contains("does not offer `motion_batch`") && m.contains("write through motion_run steps")) =>
                 {
-                    None
+                    counts[1] += 1;
                 }
-                (Err(_), _) => {
-                    counts[3] += 1;
-                    Some("wrong-reason")
-                }
-            };
-            if answer.is_err() {
-                assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+                _ => sdk_changes.push(format!("not refused as the agent's object-model write at {row}/{edit}: {answer:?}")),
             }
-            println!("MATRIX motion/model/{row}/{edit} {want} {}", mismatch.unwrap_or("PASS"));
-            let observed = match mismatch {
-                Some("wrong-write") => b'W',
-                Some("false-refusal") => b'F',
-                Some("wrong-reason") => b'E',
-                _ => b'.',
-            };
-            if pinned.as_bytes()[column] != observed {
-                sdk_changes.push(format!("SDK behavior changed at {row}/{edit}: {answer:?}"));
-            }
-            if mismatch.is_some() {
-                assert!(
-                    answer.as_ref().err().is_none_or(|e| matches!(e["error"]["code"].as_str(), Some("conflict" | "not-found" | "invalid-value"))),
-                    "unexpected batch failure {row}/{edit}: {answer:?}"
-                );
-                println!("WAITING-SDK motion/model/{row}/{edit}: generic batch premise: {answer:?}");
-            }
+            assert_eq!(std::fs::read(f.file()).unwrap(), saved, "{row}/{edit}: nothing written");
+            let _ = (pinned, column);
+            println!("MATRIX motion/model/{row}/{edit} refused");
             f.shutdown().await;
         }
     }
-    println!("COUNTS motion/model cells/wrong-writes/false-refusals/wrong-reasons {counts:?}");
-    assert!(invalid_controls.is_empty(), "{}", invalid_controls.join("\n"));
-    assert_eq!(counts, [396, 0, 0, 0], "SDK batch behavior changed: review the cells");
+    println!("COUNTS motion/model cells/refused {counts:?}");
+    assert_eq!(counts, [396, 396, 0, 0], "every cell's batch refused");
     assert!(sdk_changes.is_empty(), "{}", sdk_changes.join("\n"));
 }
 
+/// The remaining edits ([`EXTRA`]) over every row, as [`dense_time_matrix_refuses_the_closed_forms_to_an_agent`]:
+/// the rows an agent still writes keep their expected outcome; every other row's form is refused
+/// naming the kept way, the file as the other writer left it.
 #[tokio::test(flavor = "multi_thread")]
-async fn remaining_time_and_effect_name_matrix() {
+async fn remaining_time_and_effect_name_matrix_refuses_the_closed_forms_to_an_agent() {
     let (bytes, layer, effects) = seed();
     let mut counts = [0_usize; 4];
+    let mut closed = 0_usize;
     let mut failures = Vec::new();
     for row in ROWS {
         for edit in EXTRA {
@@ -712,7 +728,15 @@ async fn remaining_time_and_effect_name_matrix() {
             let (f, comp, basis) = observed(&bytes).await;
             change(&f, comp, layer, &effects, row, edit);
             let saved = std::fs::read(f.file()).unwrap();
-            let answer = f.call("run", json!({"basis":basis,"steps":steps(row,layer,&effects)})).await;
+            let Some(kept) = kept_steps(row, layer, &effects) else {
+                let refused = f.call("run", json!({"basis":basis,"steps":steps(row,layer,&effects)})).await.expect_err(row);
+                assert_closed_form_refused(row, &refused);
+                assert_eq!(std::fs::read(f.file()).unwrap(), saved, "refusal saved {row}/{edit}");
+                closed += 1;
+                f.shutdown().await;
+                continue;
+            };
+            let answer = f.call("run", json!({"basis":basis,"steps":kept})).await;
             counts[0] += 1;
             let reason = if want == 'R' { "relocated" } else { "changed" };
             let mismatch = match (&answer, want) {
@@ -745,8 +769,9 @@ async fn remaining_time_and_effect_name_matrix() {
             f.shutdown().await;
         }
     }
-    println!("COUNTS motion/extra cells/wrong-writes/false-refusals/wrong-reasons {counts:?}");
-    assert_eq!(counts, [110, 0, 0, 0]);
+    println!("COUNTS motion/extra cells/wrong-writes/false-refusals/wrong-reasons {counts:?}, closed forms refused {closed}");
+    assert_eq!(counts, [10, 0, 0, 0]);
+    assert_eq!(closed, 100, "every closed form refused after every edit");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

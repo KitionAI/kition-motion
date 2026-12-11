@@ -1,7 +1,11 @@
 format: 1
 id: regressions/issue-insertion-gaps
 feature: motion.agent.premises
-intent: Reordering holds the destination gap while authored property edits permit independent changes in render consumers.
+intent: >-
+  Authored property edits by id permit independent changes in render consumers and hold their
+  ancestors' transforms; the editor's gap and index forms (`layer.arrange {index}`,
+  `effect.reorder`, `keyframe.set` moves, the Render Queue) and object-model writes are refused to an
+  agent naming the kept way since 2026-12-11, writing nothing.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: a review of what the agent tools' writes rest on, license: owned }

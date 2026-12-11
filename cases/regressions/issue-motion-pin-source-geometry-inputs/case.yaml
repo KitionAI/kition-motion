@@ -1,7 +1,8 @@
 format: 1
 id: regressions/issue-motion-pin-source-geometry-inputs
 feature: motion.agent.premises
-intent: Alignment retains source bounds and compensated parenting retains source pixel aspect, independently of source color.
+intent: >-
+  Alignment is the person's editor's: an agent's layer.align is refused before anything runs, naming the kept way. Parenting with layer.set keeps the layer in place, retaining the parent's source pixel aspect, independently of its colour.
 layer: gate
 source:
   kind: synthetic

@@ -3,7 +3,8 @@ id: regressions/issue-acts-under-declared-reads
 feature: motion.agent.premises
 dimension: [ai, collab]
 layer: gate
-intent: Commands whose code reads editor state their declarations missed declare it (learn.step reads the active composition; mediaBrowser.import the layer selection and the current time; the script window and script panel commands what their JavaScript reads), so a person opening another composition refuses an agent's Show Me that does not give its own; and the declarations differ from the source scan only by the reviewed, listed differences.
+intent: >-
+  Commands whose code reads editor state their declarations missed declare it (learn.step reads the active composition; mediaBrowser.import the layer selection and the current time; the script window and script panel commands what their JavaScript reads); an agent's Show Me is refused before anything runs, and nothing is typed; and the declarations differ from the source scan only by the reviewed, listed differences.
 since: "2026-11-21"
 source: { kind: synthetic, from: acts-known-differences, license: Apache-2.0 }
 input: []

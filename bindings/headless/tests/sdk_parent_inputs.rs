@@ -3,10 +3,17 @@ mod common;
 use common::*;
 use kition_kit::KitDocument;
 use kition_motion_kit::MotionDocument;
-use serde_json::json;
+use serde_json::{Value, json};
 
+/// A nudge in composition pixels moved a parented layer through its parent's transform, holding
+/// that transform. `layer.nudge` is the person's editor's (an agent sets Position with `prop.set`):
+/// the agent's step is refused before anything runs, naming the kept way, after a colleague's
+/// change of the parent's scale or opacity alike; the file is as they left it. The editor's own
+/// path still holds the parent's transform and moves the layer by half the composition pixels
+/// under a parent scaled 2x (bindings/wasm/tests/closed_premises_reads.rs
+/// `comp_space_nudge_holds_the_parent_transform_and_moves_through_it`).
 #[tokio::test]
-async fn comp_space_nudge_holds_parent_transform_and_allows_parent_opacity() {
+async fn comp_space_nudge_is_refused_to_an_agent_naming_the_kept_way() {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let child = layer_ids(&document.inspect().unwrap()["info"])[0];
     let parent = document.execute("layer.newNull", json!({"name":"Parent"})).unwrap()["layer"].as_u64().unwrap();
@@ -24,15 +31,39 @@ async fn comp_space_nudge_holds_parent_transform_and_allows_parent_opacity() {
         }]);
         let saved = std::fs::read(fixture.file()).unwrap();
         let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":"layer.nudge","params":{"layers":[child],"x":10}}]})).await;
-        if transform_changed {
-            assert_conflict(&answer.unwrap_err(), &parent.to_string(), "changed");
-            assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
-        } else {
-            assert!(answer.is_ok(), "parent opacity is not used by a comp-space nudge: {answer:?}");
-            let position = value_on_disk(&fixture.file(), child, "transform/position");
-            assert_eq!(position[0].as_f64().unwrap(), before[0].as_f64().unwrap() + 5.0);
+        assert_refused_naming_the_kept_way(&answer, "layer.nudge");
+        assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
+        let position = value_on_disk(&fixture.file(), child, "transform/position");
+        assert_eq!(position[0].as_f64().unwrap(), before[0].as_f64().unwrap(), "nothing was nudged");
+        if !transform_changed {
             assert_eq!(opacity_on_disk(&fixture.file(), parent), 0.23);
         }
         fixture.shutdown().await;
     }
+}
+
+/// What `kit.json` `agent.editorOnly` says an agent uses instead of `command`: its own entry, or
+/// its family's (`<family>.*`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let closed = manifest["agent"]["editorOnly"].as_object().unwrap();
+    let family =
+        closed.iter().filter(|(key, _)| key.strip_suffix('*').is_some_and(|family| command.starts_with(family))).max_by_key(|(key, _)| key.len());
+    closed
+        .get(command)
+        .or(family.map(|(_, instead)| instead))
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is no command kept for a person"))
+        .to_owned()
+}
+
+/// The agent's step naming `command`, a command kept for the person's editor, was refused before
+/// anything ran, the refusal naming the command and the kept way.
+fn assert_refused_naming_the_kept_way(answer: &Result<Value, Value>, command: &str) {
+    let refused = answer.as_ref().err().unwrap_or_else(|| panic!("{command} ran for an agent: {answer:?}"));
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains(&format!("`{command}` is the editor's")), "{command}: {refused}");
+    assert!(message.contains(&kept_way(command)), "{command}: the refusal does not name the kept way: {refused}");
+    assert!(message.contains("Nothing was run"), "{command}: {refused}");
 }

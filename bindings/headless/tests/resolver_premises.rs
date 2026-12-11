@@ -5,6 +5,16 @@ use common::*;
 use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
+/// An agent's step in a command or form kept for the person's editor is refused as invalid,
+/// naming `kept` (the way an agent writes it), and the file is as it was.
+async fn refused_naming(f: &Fixture, basis: &str, steps: Value, kept: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.call("run", json!({"basis": basis, "steps": steps})).await.expect_err("closed to an agent");
+    assert!(matches!(error["error"]["code"].as_str(), Some("unknown-command" | "invalid-params")), "{error}");
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(kept), "the refusal names {kept}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing ran");
+}
+
 #[test]
 fn resolver_declarations() {
     let doc = kition_motion_kit::MotionDocument::open(FILE, &project(2)).unwrap();
@@ -49,85 +59,81 @@ fn resolver_declarations() {
     println!("object marks: {marks}");
 }
 
+/// A parent named by its place in the stack (`"#1"`) through layer.setParent is the person's
+/// editor's: an agent names the parent by id with layer.set (decision 2026-12-11). What the
+/// indexed parent holds is asserted on the editor's path (`closed_premises_inputs.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_secondary_stack_reference_holds_the_layer() {
+async fn a_parent_by_stack_index_is_refused_to_an_agent_naming_the_kept_way() {
     for changed in [true, false] {
         let f = Fixture::new(3);
         let (info, _, basis) = f.inspect().await;
         let layers = layer_ids(&info);
         f.colleague(&[("layer.rename", json!({"layer": if changed {layers[0]} else {layers[1]}, "name": "Theirs"}))]);
-        let answer = f
-            .call(
-                "run",
-                json!({"basis": basis, "steps": [{"command": "layer.setParent", "params": {"layers": [layers[2]], "parent": "#1", "compensate": false}}]}),
-            )
-            .await;
-        if changed {
-            assert_conflict(&answer.expect_err("indexed parent changed"), &layers[0].to_string(), "changed");
-        } else {
-            answer.unwrap();
-        }
+        let step = json!([{"command": "layer.setParent", "params": {"layers": [layers[2]], "parent": "#1", "compensate": false}}]);
+        refused_naming(&f, &basis, step, "layer.set").await;
         f.shutdown().await;
     }
 }
 
+/// A parent named by its name (`"L1"`) through layer.setParent is the person's editor's: an
+/// agent names the parent by id with layer.set (decision 2026-12-11). What the named parent holds
+/// is asserted on the editor's path (`closed_premises_inputs.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_named_parent_keeps_the_observed_name_target() {
+async fn a_parent_by_name_is_refused_to_an_agent_naming_the_kept_way() {
     for changed in [true, false] {
         let f = Fixture::new(3);
         let (info, _, basis) = f.inspect().await;
         let layers = layer_ids(&info);
         f.colleague(&[("layer.rename", json!({"layer": layers[1], "name": if changed {"Gone"} else {"L1"}}))]);
-        let answer = f
-            .call("run", json!({"basis": basis, "steps": [{"command": "layer.setParent", "params": {"layers": [layers[0]], "parent": "L1"}}]}))
-            .await;
-        if changed {
-            let error = answer.expect_err("renamed parent");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-            assert_conflict(&error, &layers[1].to_string(), "relocated");
-        } else {
-            answer.unwrap();
-        }
+        let step = json!([{"command": "layer.setParent", "params": {"layers": [layers[0]], "parent": "L1"}}]);
+        refused_naming(&f, &basis, step, "layer.set").await;
         f.shutdown().await;
     }
 }
 
+/// Keys selected by `{layer, path, time}` and deleted (keyframe.select, keyframe.delete) are the
+/// person's editor's: an agent writes a property's whole key list with prop.set (decision
+/// 2026-12-11). What the key reference holds is asserted on the editor's path
+/// (`closed_premises_inputs.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn nested_key_references_hold_the_layer() {
+async fn selected_keys_deleted_by_reference_are_refused_to_an_agent_naming_the_kept_way() {
     let f = Fixture::new(2);
     let (info, _, _) = f.inspect().await;
-    let layer = layer_ids(&info)[0];
-    f.ok("run", json!({"steps": [{"command": "prop.addKey", "params": {"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 0.2}}]}))
-        .await;
+    let layer_id = layer_ids(&info)[0];
+    f.ok(
+        "run",
+        json!({"steps": [{"command": "prop.set", "params": {"id": layer(layer_id), "property": OPACITY, "keys": [{"time": 1, "value": 0.2}]}}]}),
+    )
+    .await;
     let (_, _, basis) = f.inspect().await;
-    f.colleague(&[("prop.set", json!({"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}))]);
-    let error = f.refused("run", json!({"basis": basis, "steps": [{"command": "keyframe.select", "params": {"keys": [{"layer": layer, "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]})).await;
-    assert_conflict(&error, &layer.to_string(), "changed");
+    f.colleague(&[("prop.set", json!({"layer": layer_id, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}))]);
+    let steps = json!([{"command": "keyframe.select", "params": {"keys": [{"layer": layer_id, "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]);
+    refused_naming(&f, &basis, steps, "prop.set").await;
     f.shutdown().await;
 }
 
+/// Keys selected on a layer named by its place in the stack (`"#1"`) are the person's editor's:
+/// an agent names the layer by id and writes its whole key list with prop.set (decision
+/// 2026-12-11). What the indexed layer holds is asserted on the editor's path
+/// (`closed_premises_inputs.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn nested_stack_references_hold_what_the_index_names() {
+async fn selected_keys_by_stack_index_are_refused_to_an_agent_naming_the_kept_way() {
     for changed in [true, false] {
         let f = Fixture::new(2);
         let (info, _, _) = f.inspect().await;
-        let layer = layer_ids(&info)[0];
+        let layer_id = layer_ids(&info)[0];
         f.ok(
             "run",
-            json!({"steps": [{"command": "prop.addKey", "params": {"layer": layer, "path": OPACITY, "time": {"seconds": 1}, "value": 0.2}}]}),
+            json!({"steps": [{"command": "prop.set", "params": {"id": layer(layer_id), "property": OPACITY, "keys": [{"time": 1, "value": 0.2}]}}]}),
         )
         .await;
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[(
             "prop.set",
-            json!({"layer": if changed {layer} else {layer_ids(&info)[1]}, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}),
+            json!({"layer": if changed {layer_id} else {layer_ids(&info)[1]}, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}),
         )]);
-        let answer = f.call("run", json!({"basis": basis, "steps": [{"command": "keyframe.select", "params": {"keys": [{"layer": "#1", "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]})).await;
-        if changed {
-            assert_conflict(&answer.expect_err("indexed layer changed"), &layer.to_string(), "changed");
-        } else {
-            answer.unwrap();
-        }
+        let steps = json!([{"command": "keyframe.select", "params": {"keys": [{"layer": "#1", "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]);
+        refused_naming(&f, &basis, steps, "prop.set").await;
         f.shutdown().await;
     }
 }
@@ -138,7 +144,7 @@ async fn compensation_keeps_the_old_parent_transform() {
         let f = Fixture::new(3);
         let (info, _, _) = f.inspect().await;
         let layers = layer_ids(&info);
-        f.ok("run", json!({"steps": [{"command": "layer.setParent", "params": {"layers": [layers[0]], "parent": layers[1]}}]})).await;
+        f.ok("run", json!({"steps": [{"command": "layer.set", "params": {"ids": [layer(layers[0])], "parent": layer(layers[1])}}]})).await;
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[if changed {
             ("prop.set", json!({"layer": layers[1], "path": "transform/position", "value": [40, 50, 0]}))
@@ -146,10 +152,13 @@ async fn compensation_keeps_the_old_parent_transform() {
             ("layer.rename", json!({"layer": layers[1], "name": "Other name"}))
         }]);
         let answer = f
-            .call("run", json!({"basis": basis, "steps": [{"command": "layer.setParent", "params": {"layers": [layers[0]], "parent": layers[2]}}]}))
+            .call(
+                "run",
+                json!({"basis": basis, "steps": [{"command": "layer.set", "params": {"ids": [layer(layers[0])], "parent": layer(layers[2])}}]}),
+            )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("old parent changed"), &layers[1].to_string(), "changed");
+            assert_conflict(&answer.expect_err("old parent changed"), &format!("layer:{}", layers[1]), "changed");
         } else {
             answer.unwrap();
         }
@@ -161,15 +170,11 @@ async fn compensation_keeps_the_old_parent_transform() {
 async fn stored_float_precision_is_in_the_receipt() {
     let f = Fixture::new(1);
     f.inspect().await;
-    let loaded = f.ok("query", json!({"objects": [1]})).await;
-    let held = &loaded["objects"][0]["fields"]["comp"];
+    // The composition's background written with comp.settings (motion_batch is not offered).
     let ran = f
-        .ok(
-            "batch",
-            json!({"ops": [{"op": "map.set", "target": held, "field": "attrs", "key": "background", "value": {"rgbFloat": [0.123456789, 0.2, 0.3]}}], "changes": "all"}),
-        )
+        .ok("run", json!({"steps": [{"command": "comp.settings", "params": {"id": item(1), "background": {"rgbFloat": [0.123456789, 0.2, 0.3]}}}]}))
         .await;
-    let after = &entry(&ran["changes"]["changed"], "1")["edits"][0]["after"];
+    let after = &entry(&ran["changes"]["changed"], "item:1")["edits"][0]["after"];
     let file: Value = kdm_model::file::project_json(&std::fs::read(f.file()).unwrap()).unwrap();
     let comp = &file["items"]["1"]["kind"]["data"];
     assert_eq!(comp["background"], json!({"rgbFloat": [0.12345679, 0.2, 0.3]}), "the background is stored at 32-bit precision");
@@ -184,11 +189,12 @@ async fn iris_center_holds_a_layer_but_not_point_coordinates() {
         let (info, _, basis) = f.inspect().await;
         let layers = layer_ids(&info);
         f.colleague(&[("prop.set", json!({"layer": layers[1], "path": "transform/position", "value": [10, 20, 0]}))]);
-        let center = if center_is_layer { json!(layers[1]) } else { json!([layers[1], 30]) };
-        let answer =
-            f.call("run", json!({"basis": basis, "steps": [{"command": "transition.iris", "params": {"layer": layers[0], "center": center}}]})).await;
+        let center = if center_is_layer { layer(layers[1]) } else { json!([layers[1], 30]) };
+        let answer = f
+            .call("run", json!({"basis": basis, "steps": [{"command": "transition.iris", "params": {"layer": layer(layers[0]), "center": center}}]}))
+            .await;
         if center_is_layer {
-            assert_conflict(&answer.expect_err("center changed"), &layers[1].to_string(), "changed");
+            assert_conflict(&answer.expect_err("center changed"), &format!("layer:{}", layers[1]), "changed");
         } else {
             answer.unwrap();
         }
@@ -202,18 +208,19 @@ async fn a_layer_control_value_holds_its_referenced_layer() {
         let f = Fixture::new(2);
         let (info, _, _) = f.inspect().await;
         let layers = layer_ids(&info);
-        f.ok("run", json!({"steps": [{"command": "layer.newLight", "params": {"kind": "environment", "name": "Environment"}}]})).await;
+        // An environment light, which no kind of layer.add makes, made in the person's editor.
+        f.colleague(&[("layer.newLight", json!({"kind": "environment", "name": "Environment"}))]);
         let (info, _, basis) = f.inspect().await;
         let light = layer_ids(&info)[0];
         f.colleague(&[("layer.rename", json!({"layer": if changed {layers[0]} else {layers[1]}, "name": "Theirs"}))]);
         let answer = f
             .call(
                 "run",
-                json!({"basis": basis, "steps": [{"command": "prop.set", "params": {"layer": light, "path": "lightOptions/source", "value": layers[0]}}]}),
+                json!({"basis": basis, "steps": [{"command": "prop.set", "params": {"id": layer(light), "property": "lightOptions/source", "value": layer(layers[0])}}]}),
             )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("referenced layer changed"), &layers[0].to_string(), "changed");
+            assert_conflict(&answer.expect_err("referenced layer changed"), &format!("layer:{}", layers[0]), "changed");
         } else {
             answer.unwrap();
         }

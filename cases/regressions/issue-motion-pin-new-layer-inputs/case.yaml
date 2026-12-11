@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-new-layer-inputs
 feature: motion.agent.premises
-intent: New lights, cameras, spotlights, outlines and path nulls hold the composition attributes they build from, path nulls hold sibling names and the parent chain, and next or previous selection holds hidden shy layers; unrelated edits apply.
+intent: Spotlights and lift-shadow ramps hold the composition attributes they build from; new lights' settings, cameras from the view, masks from text, path nulls and next or previous selection are the person's editor's and refused to an agent, their premises asserted on the editor's path.
 layer: gate
 source:
   kind: synthetic

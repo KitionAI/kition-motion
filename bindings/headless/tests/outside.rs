@@ -35,6 +35,39 @@ fn new_solid_on_top() -> (&'static str, Value) {
     ("layer.newSolid", json!({ "name": "Inserted", "color": {"rgb": "#ffffff"} }))
 }
 
+/// Layer `n` as answers name it (`layer:<n>`).
+fn named(n: u64) -> String {
+    format!("layer:{n}")
+}
+
+/// The agent's step moving layer `n` to start at `start` seconds (its In and Out move with it).
+fn set_start(n: u64, start: f64) -> Value {
+    json!({ "command": "layer.set", "params": { "ids": [layer(n)], "start": start } })
+}
+
+/// The agent's step renaming layer `n`.
+fn rename(n: u64, name: &str) -> Value {
+    json!({ "command": "layer.set", "params": { "ids": [layer(n)], "name": name } })
+}
+
+/// A refusal of an editor's command an agent called (decision 2026-12-11, one way per thing): it
+/// names the command and the kept way, and nothing ran.
+fn assert_editors_command(refused: &Value, command: &str, kept: &str) {
+    assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains(&format!("`{command}` is the editor's")) && message.contains(kept), "{refused}");
+    assert!(message.contains("Nothing was run"), "{refused}");
+}
+
+/// A refusal of a layer named by its stack position (`"#3"`) or its name: an agent names a layer
+/// by its id, and the refusal says the form; nothing was saved.
+fn assert_layer_by_id_only(refused: &Value, given: &str) {
+    assert_eq!(refused["error"]["code"], "command-failed", "{refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("takes a layer by its id, `layer:<n>`") && message.contains(given), "{refused}");
+    assert_eq!(refused["saved"], json!(false), "{refused}");
+}
+
 // ---- 1. An unrelated layer's property ----
 
 /// The colleague changes another layer's opacity; the agent's write with `basis` applies, and
@@ -48,10 +81,10 @@ async fn a_colleagues_change_of_another_layer_applies_and_others_names_that_laye
     let (mine, theirs) = (layers[2], layers[5]);
     f.colleague(&[opacity(theirs, 0.3)]);
     let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_eq!(ids(&ran["changes"]["changed"]), [mine.to_string()], "{ran}");
+    assert_eq!(ids(&ran["changes"]["changed"]), [named(mine)], "{ran}");
     let others = &ran["others"];
     assert_eq!(others["by"], json!(["outside"]), "{ran}");
-    assert_eq!(ids(&others["changed"]), [theirs.to_string()], "{others}");
+    assert_eq!(ids(&others["changed"]), [named(theirs)], "{others}");
     for list in ["created", "moved", "deleted"] {
         assert!(ids(&others[list]).is_empty(), "{others}");
     }
@@ -76,8 +109,8 @@ async fn a_colleagues_change_of_the_target_is_refused_as_changed_and_the_retry_a
     f.colleague(&[opacity(mine, 0.3)]);
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "changed");
-    assert_eq!(ids(&refused["others"]["changed"]), [mine.to_string()], "{refused}");
+    assert_conflict(&refused, &named(mine), "changed");
+    assert_eq!(ids(&refused["others"]["changed"]), [named(mine)], "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     println!("refused changed; others {} bytes", refused["others"].to_string().len());
     let (_, _, basis) = f.inspect().await;
@@ -98,8 +131,8 @@ async fn another_agents_change_of_the_target_is_refused_as_changed_and_the_retry
     f.call_by("agent-other", "run", json!({ "steps": [set_opacity(mine, 0.3)] })).await;
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "changed");
-    assert_eq!(ids(&refused["others"]["changed"]), [mine.to_string()], "{refused}");
+    assert_conflict(&refused, &named(mine), "changed");
+    assert_eq!(ids(&refused["others"]["changed"]), [named(mine)], "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     println!("refusal's others {} bytes: {}", refused["others"].to_string().len(), refused["others"]);
     let (_, _, basis) = f.inspect().await;
@@ -128,8 +161,8 @@ fn shifted_by_one_second(before: &[u8], after: &[u8], comp: u64, layer: u64) -> 
 /// The colleague adds a solid on top of the comp: the target keeps its id and moves from stack
 /// position 3 to 4. The kit states what `prop.set` of a property with no keys needs (that
 /// property, no position), so setting the target's opacity by id applies, `others` saying the
-/// insert. `layer.timing {delta}` reads the layer's start, In and Out, never its place in the
-/// stack: it applies too, and the saved file is the merge of both edits (it was
+/// insert. Moving the target in time (`layer.set {start}`, a second later) reads the layer's
+/// start, In and Out, never its place in the stack: it applies too, and the saved file is the merge of both edits (it was
 /// refused as `relocated` while the kit held the stack position).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_layer_inserted_above_the_target_refuses_only_a_write_by_id_that_depends_on_the_stack() {
@@ -139,8 +172,8 @@ async fn a_layer_inserted_above_the_target_refuses_only_a_write_by_id_that_depen
     f.colleague(&[new_solid_on_top()]);
     assert_eq!(layers_on_disk(&f.file())[3], mine, "the target is fourth from the top now");
     let before = std::fs::read(f.file()).unwrap();
-    let timing = json!({ "command": "layer.timing", "params": { "layers": [mine], "delta": {"seconds": 1.0} } });
-    let timed = f.ok("run", json!({ "basis": basis, "steps": [timing] })).await;
+    // The target starts at 0 s: starting it at 1 s shifts it a second, as `layer.timing {delta: 1}` did.
+    let timed = f.ok("run", json!({ "basis": basis, "steps": [set_start(mine, 1.0)] })).await;
     assert_eq!(shifted_by_one_second(&before, &std::fs::read(f.file()).unwrap(), comp, mine), "the merge of both edits");
     assert_eq!(layers_on_disk(&f.file())[3], mine, "the colleague's solid kept on top");
     let ran = f.ok("run", json!({ "basis": revision(&timed), "steps": [set_opacity(mine, 0.5)] })).await;
@@ -149,25 +182,23 @@ async fn a_layer_inserted_above_the_target_refuses_only_a_write_by_id_that_depen
     f.shutdown().await;
 }
 
-/// The same insert, and a write naming the target by its stack position, `layer: "#3"`, where the
-/// agent's inspect showed it: refused as `relocated`, naming the layer `#3` named at `basis` (the
-/// target, now at index 3) and the one it names now; the saved file proves nothing was written.
-/// Before the fix it was applied to the layer now third.
+/// The same insert, and a write naming the target by its stack position, `"#3"`, where the
+/// agent's inspect showed it: an agent names a layer by its id only (one way per thing,
+/// 2026-12-11), so the step is refused saying the id form, and the saved file proves nothing was
+/// written. What `"#3"` rests on (the layer there now and its window) stays asserted on the
+/// editor's path: `bindings/wasm/tests/places.rs::a_stack_position_names_the_layer_there_now_and_its_window`.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_write_by_stack_position_after_an_insert_above_is_refused_as_relocated() {
+async fn a_write_by_stack_position_after_an_insert_above_is_refused_to_an_agent_naming_the_id_form() {
     let f = Fixture::new(LAYERS);
-    let (info, comp, basis) = f.inspect().await;
+    let (info, _, basis) = f.inspect().await;
     let layers = layer_ids(&info);
     let (mine, above) = (layers[2], layers[1]);
     f.colleague(&[new_solid_on_top()]);
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity("#3", 0.5)] })).await;
-    let conflict = assert_conflict(&refused, &mine.to_string(), "relocated");
-    assert_eq!((conflict["now"]["parent"].clone(), conflict["now"]["index"].clone()), (json!(comp), json!(3)), "{refused}");
-    assert_eq!(conflict["place"]["under"], json!([above]), "what #3 names now: {refused}");
+    assert_layer_by_id_only(&refused, "#3");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     assert_eq!((opacity_on_disk(&f.file(), mine), opacity_on_disk(&f.file(), above)), (1.0, 1.0), "the saved file");
-    println!("refused relocated: {}", refused["conflicts"]);
     f.shutdown().await;
 }
 
@@ -191,7 +222,7 @@ async fn on_with_a_stack_position_is_refused_as_invalid_params() {
 }
 
 /// The same through another agent of the same server adding a solid on top: this agent's
-/// `layer.timing` of the target by id applies, the saved file the merge of both edits
+/// `layer.set {start}` of the target by id applies, the saved file the merge of both edits
 /// (the stack position is not read; it was refused as `relocated`), and its
 /// opacity by id applies (the kit states no position for it; it was once refused).
 #[tokio::test(flavor = "multi_thread")]
@@ -199,11 +230,11 @@ async fn another_agents_layer_above_the_target_refuses_only_a_write_by_id_that_d
     let f = Fixture::new(LAYERS);
     let (info, comp, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
-    let (command, params) = new_solid_on_top();
-    f.call_by("agent-other", "run", json!({ "steps": [{ "command": command, "params": params, "at": { "part": { "comp": comp } } }] })).await;
+    let solid = json!({ "comp": item(comp), "kind": "solid", "name": "Inserted", "color": {"rgb": "#ffffff"} });
+    f.call_by("agent-other", "run", json!({ "steps": [{ "command": "layer.add", "params": solid }] })).await;
     let before = std::fs::read(f.file()).unwrap();
-    let timing = json!({ "command": "layer.timing", "params": { "layers": [mine], "delta": {"seconds": 1.0} } });
-    let timed = f.ok("run", json!({ "basis": basis, "steps": [timing] })).await;
+    // The target starts at 0 s: starting it at 1 s shifts it a second, as `layer.timing {delta: 1}` did.
+    let timed = f.ok("run", json!({ "basis": basis, "steps": [set_start(mine, 1.0)] })).await;
     assert_eq!(shifted_by_one_second(&before, &std::fs::read(f.file()).unwrap(), comp, mine), "the merge of both edits");
     f.ok("run", json!({ "basis": revision(&timed), "steps": [set_opacity(mine, 0.5)] })).await;
     assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
@@ -216,10 +247,10 @@ async fn another_agent_deleting_the_target_is_refused_as_deleted() {
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
-    f.call_by("agent-other", "run", json!({ "steps": [{ "command": "edit.delete", "params": { "layers": [mine] } }] })).await;
+    f.call_by("agent-other", "run", json!({ "steps": [{ "command": "edit.delete", "params": { "ids": [layer(mine)] } }] })).await;
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "deleted");
+    assert_conflict(&refused, &named(mine), "deleted");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
 }
@@ -237,20 +268,22 @@ async fn a_colleague_deleting_the_target_is_refused_as_deleted() {
     assert!(!layers_on_disk(&f.file()).contains(&mine));
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "deleted");
+    assert_conflict(&refused, &named(mine), "deleted");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
 }
 
 // ---- 5. A write at a time after a retime ----
 
-/// The colleague shifts the target layer one second later. The schema marks a layer's
-/// `startTime`, `inPoint` and `outPoint` as its position (`"position": true`):
-/// the shift is a move, and `prop.addKey` (not position-independent: where its key lands in layer
-/// time depends on the start) by id at `at.time` 2 s is refused as `relocated`, `now` giving the
-/// layer's new start; nothing written. Before the fix it was applied unchecked.
+/// The colleague shifts the target layer one second later; the agent keys the target's opacity
+/// with `prop.addKey` at `at.time` 2 s, by id. A key at a time is the editor's (one way per thing,
+/// 2026-12-11): the step is refused naming the kept way, the whole key list of `prop.set`, and
+/// nothing is written. What a key at a time rests on (the key at that time, the layer's start) stays
+/// asserted on the editor's path: `bindings/wasm/tests/independent_key_time.rs` and the
+/// `prop.addKey` rows of `independent_animation.rs`
+/// (`independent_animation_declarations_match_engine_reading`).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_key_at_a_time_on_a_layer_shifted_in_time_is_refused_as_relocated() {
+async fn a_key_at_a_time_on_a_layer_shifted_in_time_is_refused_to_an_agent_naming_the_kept_way() {
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
@@ -258,12 +291,20 @@ async fn a_key_at_a_time_on_a_layer_shifted_in_time_is_refused_as_relocated() {
     let before = std::fs::read(f.file()).unwrap();
     let key = json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "value": 0.2 }, "at": { "time": 2.0 } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [key] })).await;
-    let conflict = assert_conflict(&refused, &mine.to_string(), "relocated");
-    assert!(conflict["now"].get("startTime").is_some(), "{refused}");
+    assert_editors_command(&refused, "prop.addKey", "prop.set {id, property, keys");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     assert!(keys_on_disk(&f.file(), mine, OPACITY).is_empty());
-    println!("refused relocated, now {}", conflict["now"]);
     f.shutdown().await;
+}
+
+/// A call by another agent of the same server (`agent-other`), refused or not.
+async fn call_by_other(f: &Fixture, action: &str, mut input: Value) -> Result<Value, Value> {
+    input["path"] = json!(FILE);
+    match kition_kits::tools::call_as(&f.kits, &format!("motion_{action}"), &input, f.options, "agent-other").await {
+        Some(Ok(output)) => Ok(output.output),
+        Some(Err(error)) => Err(error.structured()),
+        None => panic!("motion_{action} is no tool"),
+    }
 }
 
 /// The comp's markers, as `(comp seconds, comment)`, in the file.
@@ -273,20 +314,21 @@ fn comp_markers_on_disk(f: &Fixture, comp: u64) -> Vec<(f64, String)> {
     markers.iter().map(|m| (m["time"].as_i64().unwrap() as f64 / 254_016_000_000.0, m["comment"].as_str().unwrap_or_default().to_owned())).collect()
 }
 
-/// A command that addresses by time alone: `marker.set {at}` edits the comp marker at a comp time,
-/// with `at.part {comp}` and no other target, so it acts on the comp. The agent saw
-/// marker `A` at 2 s and `B` at 3 s; the colleague moves both a second earlier; the agent's rename
-/// of the marker at 2 s (meaning `A`) is refused as `changed` on the comp's item, nothing
-/// written. Before the fix it was applied to `B`.
+/// A command that addresses by time alone: `marker.set {at}` edits the comp marker at a comp time.
+/// The comp has marker `A` at 2 s and `B` at 3 s (the person's editor made them); the colleague
+/// moves both a second earlier; the agent's rename of the marker at 2 s is refused: markers are the
+/// person's editor's this round (one way per thing, 2026-12-11), the refusal says so, and nothing
+/// is written. What the edit rests on (the comp's markers, `comp.markers`) stays asserted on the
+/// editor's path: `bindings/wasm/tests/places.rs::a_time_names_what_the_command_acts_on_there` and
+/// the `marker.set` rows of `independent_animation.rs`.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_marker_edit_by_time_after_a_retime_is_refused() {
+async fn a_marker_edit_by_time_after_a_retime_is_refused_to_an_agent_naming_the_kept_way() {
     let f = Fixture::new(LAYERS);
     let (_, comp, _) = f.inspect().await;
-    let setup = json!([
-        { "command": "marker.set", "params": { "new": true, "time": {"seconds": 2.0}, "comment": "A" }, "at": { "part": { "comp": comp } } },
-        { "command": "marker.set", "params": { "new": true, "time": {"seconds": 3.0}, "comment": "B" }, "at": { "part": { "comp": comp } } },
+    f.colleague(&[
+        ("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 2.0}, "comment": "A" })),
+        ("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 3.0}, "comment": "B" })),
     ]);
-    f.ok("run", json!({ "steps": setup })).await;
     let (_, _, basis) = f.inspect().await;
     f.colleague(&[
         ("marker.set", json!({ "comp": comp, "at": {"seconds": 2.0}, "time": {"seconds": 1.0} })),
@@ -296,37 +338,35 @@ async fn a_marker_edit_by_time_after_a_retime_is_refused() {
     let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" }, "at": { "part": { "comp": comp } } });
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-    assert_conflict(&refused, &comp.to_string(), "changed");
+    assert_editors_command(&refused, "marker.set", "markers are the person's editor's");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
-    println!("refused; others {} bytes: {}", refused["others"].to_string().len(), refused["others"]["changed"]);
     f.shutdown().await;
 }
 
-/// The same marker edit between two agents of one server: refused as `changed` on the comp's item,
-/// nothing written. Before the fix it was applied to `B` (the part was checked for deletion alone).
+/// The same marker edit between two agents of one server: the other agent's moves of the markers
+/// and this agent's edit by time are each refused (markers are the person's editor's), and the file
+/// keeps the markers as the person's editor made them.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_marker_edit_by_time_after_another_agents_retime_is_refused() {
+async fn a_marker_edit_by_time_after_another_agents_retime_is_refused_to_both_agents_naming_the_kept_way() {
     let f = Fixture::new(LAYERS);
     let (_, comp, _) = f.inspect().await;
-    let setup = json!([
-        { "command": "marker.set", "params": { "new": true, "time": {"seconds": 2.0}, "comment": "A" }, "at": { "part": { "comp": comp } } },
-        { "command": "marker.set", "params": { "new": true, "time": {"seconds": 3.0}, "comment": "B" }, "at": { "part": { "comp": comp } } },
+    f.colleague(&[
+        ("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 2.0}, "comment": "A" })),
+        ("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 3.0}, "comment": "B" })),
     ]);
-    f.ok("run", json!({ "steps": setup })).await;
     let (_, _, basis) = f.inspect().await;
     let moves = json!([
         { "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 2.0}, "time": {"seconds": 1.0} } },
         { "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 3.0}, "time": {"seconds": 2.0} } },
     ]);
-    f.call_by("agent-other", "run", json!({ "steps": moves })).await;
-    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" }, "at": { "part": { "comp": comp } } });
     let before = std::fs::read(f.file()).unwrap();
+    let theirs = call_by_other(&f, "run", json!({ "steps": moves })).await.expect_err("markers are the person's editor's");
+    assert_editors_command(&theirs, "marker.set", "markers are the person's editor's");
+    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" }, "at": { "part": { "comp": comp } } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-    assert_conflict(&refused, &comp.to_string(), "changed");
-    let changed = entry(&refused["others"]["changed"], &comp.to_string());
-    println!("refused; others {} bytes, fields {}", refused["others"].to_string().len(), changed["fields"]);
+    assert_editors_command(&refused, "marker.set", "markers are the person's editor's");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
-    assert_eq!(comp_markers_on_disk(&f, comp), [(1.0, "A".to_owned()), (2.0, "B".to_owned())]);
+    assert_eq!(comp_markers_on_disk(&f, comp), [(2.0, "A".to_owned()), (3.0, "B".to_owned())]);
     f.shutdown().await;
 }
 
@@ -351,7 +391,7 @@ async fn epoch_refuses_an_unrelated_change_and_off_overwrites_the_targets() {
     let mine = layer_ids(&info)[2];
     f.colleague(&[opacity(mine, 0.3)]);
     let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_eq!(ids(&ran["others"]["changed"]), [mine.to_string()], "{ran}");
+    assert_eq!(ids(&ran["others"]["changed"]), [named(mine)], "{ran}");
     assert_eq!(opacity_on_disk(&f.file(), mine), 0.5, "the colleague's 0.3 overwritten");
     f.shutdown().await;
 }
@@ -417,7 +457,7 @@ async fn fifty_unrelated_file_changes_refuse_no_write_under_premise_and_every_wr
                 .await
             {
                 Ok(ran) => {
-                    assert_eq!(ids(&ran["others"]["changed"]), [theirs.to_string()], "{theirs}: {ran}");
+                    assert_eq!(ids(&ran["others"]["changed"]), [named(theirs)], "{theirs}: {ran}");
                     assert!(ran["others"].get("unnamed").is_none(), "{ran}");
                     basis = revision(&ran);
                 }
@@ -437,9 +477,10 @@ async fn fifty_unrelated_file_changes_refuse_no_write_under_premise_and_every_wr
 
 // ---- 9. Position-independent commands ----
 
-/// A layer inserted above the target, and the target shifted a second later: a write by id with a
-/// command declared position-independent (`layer.rename`) applies after both, `others` saying
-/// what moved; one that is not (`prop.set`) is refused as `relocated` after both.
+/// A layer inserted above the target, and the target shifted a second later: a rename by id
+/// (`layer.set {name}`, which reads no position) applies after both, `others` saying what moved;
+/// moving the target in time (`layer.set {start}`, as the agent saw it at 0 s, half a second
+/// later) is refused as `relocated` after the shift and applies after the insert.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_move_refuses_a_write_by_id_only_when_the_call_depends_on_position() {
     for (move_, theirs) in
@@ -449,8 +490,8 @@ async fn a_move_refuses_a_write_by_id_only_when_the_call_depends_on_position() {
         let (info, _, basis) = f.inspect().await;
         let mine = layer_ids(&info)[2];
         f.colleague(std::slice::from_ref(&theirs));
-        let ran = f.ok("run", json!({ "basis": basis, "steps": [{ "command": "layer.rename", "params": { "layer": mine, "name": "Mine" } }] })).await;
-        assert_eq!(ids(&ran["changes"]["changed"]), [mine.to_string()], "{move_}: {ran}");
+        let ran = f.ok("run", json!({ "basis": basis, "steps": [rename(mine, "Mine")] })).await;
+        assert_eq!(ids(&ran["changes"]["changed"]), [named(mine)], "{move_}: {ran}");
         assert!(ran["others"].is_object(), "{move_}: others says the move: {ran}");
         println!("{move_}: rename applied; others {}", ran["others"]);
         // The kit states that an opacity with no keys needs no position: applied
@@ -458,10 +499,10 @@ async fn a_move_refuses_a_write_by_id_only_when_the_call_depends_on_position() {
         // layer's start, In and Out, not its stack place: refused after the
         // shift, applied after the insert above with the result the merge of both edits.
         let before = std::fs::read(f.file()).unwrap();
-        let timing = json!({ "basis": basis, "steps": [{ "command": "layer.timing", "params": { "layers": [mine], "delta": {"seconds": 0.5} } }] });
+        let timing = json!({ "basis": basis, "steps": [set_start(mine, 0.5)] });
         if move_ == "shift in time" {
             let refused = f.refused("run", timing).await;
-            assert_conflict(&refused, &mine.to_string(), "relocated");
+            assert_conflict(&refused, &named(mine), "relocated");
         } else {
             f.ok("run", timing).await;
             let mut want: Value = kdm_model::file::project_json(&before).unwrap();
@@ -490,14 +531,11 @@ const KEY_TIMES: [f64; 4] = [1.0, 2.0, 3.0, 4.0];
 /// The time the agent keys at (`at.time`): where its inspect showed the second key.
 const T: f64 = 2.0;
 
-/// Steps giving layer `layer` an opacity key at each of [`KEY_TIMES`], valued 0.1, 0.2, 0.3, 0.4.
-fn target_keys(layer: impl Into<Value> + Clone) -> Value {
-    Value::Array(
-        KEY_TIMES
-            .iter()
-            .map(|t| json!({ "command": "prop.addKey", "params": { "layer": layer.clone().into(), "path": OPACITY, "time": {"seconds": t}, "value": t / 10.0 } }))
-            .collect(),
-    )
+/// The step giving layer `n` an opacity key at each of [`KEY_TIMES`], valued 0.1, 0.2, 0.3, 0.4:
+/// the property's whole key list (`prop.set {keys}`, times in seconds).
+fn target_keys(n: u64) -> Value {
+    let keys: Vec<Value> = KEY_TIMES.iter().map(|t| json!({ "time": t, "value": t / 10.0 })).collect();
+    json!([{ "command": "prop.set", "params": { "id": layer(n), "property": OPACITY, "keys": keys } }])
 }
 
 /// The agent's keyframe write: opacity 0.77 at comp time [`T`] (`at.time`) on `layer`, by id or `"#n"`.
@@ -513,26 +551,17 @@ fn key_on_disk_at(file: &std::path::Path, layer: u64, t: f64) -> Option<f64> {
 /// The colleague changes, after the agent's inspect, (a) the target's time (shifted 1 s), (b) the
 /// key at `T` (moved to 2.5 s), (c) another key of the same property (the one at 3 s, to 99), (d)
 /// another property of the target (rotation 45), (e) another layer (its opacity), or nothing; the
-/// agent then keys the target's opacity at `at.time` `T` with `basis`, naming the layer by id and,
-/// on a fresh project, by its stack position `"#3"`. A refusal is necessary when what the write
-/// acts on changed: the key at `T` (its presence or value: (a) moves the key at 1 s to 2 s, (b)
-/// moves the key at 2 s away). Outcomes asserted, and printed as a table:
-///
-/// | change | by id | by `#3` | necessary |
-/// |---|---|---|---|
-/// | (a) shift | relocated | relocated | yes |
-/// | (b) the key at T moved | changed | changed | yes |
-/// | (c) another key | applied | applied | no |
-/// | (d) another property | applied | applied | no |
-/// | (e) another layer | applied | applied | no |
-/// | nothing | applied | applied | no |
-///
-/// The kit states what a key at a time needs: the key at
-/// that time, named by its time (`transform/opacity.keys[time=…]`, followed across others' saves),
-/// the layer's `startTime` and stretch; the layer `"#3"` names carries the same premise as by id.
-/// So (c) applies: the key at `T` did not change. (Before: refused, the whole property held.)
+/// agent then keys the target's opacity at `at.time` `T` with `basis` (`prop.addKey`), naming the
+/// layer by id and, on a fresh project, by its stack position `"#3"`. A key at a time is the
+/// editor's (one way per thing, 2026-12-11): after every change, by id and by `"#3"`, the step is
+/// refused naming the kept way (the whole key list of `prop.set`), and the file is as the colleague
+/// left it. What a key at a time rests on (the key at that time, named by its time, the layer's
+/// `startTime` and stretch) stays asserted on the editor's path:
+/// `bindings/wasm/tests/independent_key_time.rs` and the `prop.addKey` rows of
+/// `independent_animation.rs`; the stack position's premise:
+/// `places.rs::a_stack_position_names_the_layer_there_now_and_its_window`.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_key_at_a_time_is_refused_after_a_change_of_its_property_or_the_layers_start() {
+async fn a_key_at_a_time_after_a_change_of_its_property_or_the_layers_start_is_refused_to_an_agent_naming_the_kept_way() {
     let changes: [(&str, bool); 6] = [
         ("(a) shift", true),
         ("(b) the key at T moved", true),
@@ -541,7 +570,6 @@ async fn a_key_at_a_time_is_refused_after_a_change_of_its_property_or_the_layers
         ("(e) another layer", false),
         ("nothing", false),
     ];
-    println!("change | by | answer | necessary | key at T on disk");
     for (change, necessary) in changes {
         for by in ["id", "#3"] {
             let f = Fixture::new(LAYERS);
@@ -564,43 +592,31 @@ async fn a_key_at_a_time_is_refused_after_a_change_of_its_property_or_the_layers
             let seen = key_on_disk_at(&f.file(), mine, T);
             assert_eq!(seen != Some(0.2), necessary, "{change}: the key at T on disk is {seen:?}");
             let target = if by == "id" { json!(mine) } else { json!("#3") };
-            let answer = f.call("run", json!({ "basis": basis, "steps": [key_at_t(target)] })).await;
-            let told = match &answer {
-                Ok(_) => "applied".to_owned(),
-                Err(refused) => {
-                    assert_eq!(refused["error"]["code"], "conflict", "{change} by {by}: {refused}");
-                    refused["conflicts"].as_array().unwrap().iter().map(|c| c["reason"].as_str().unwrap().to_owned()).collect::<Vec<_>>().join("+")
-                }
-            };
-            let wanted = match change {
-                "(a) shift" => "relocated",
-                "(b) the key at T moved" => "changed",
-                _ => "applied",
-            };
-            println!("{change} | {by} | {told} | {necessary} | {:?}", key_on_disk_at(&f.file(), mine, T));
-            assert_eq!(told, wanted, "{change} by {by}: {answer:?}");
-            if told == "applied" {
-                assert_eq!(key_on_disk_at(&f.file(), mine, T), Some(0.77), "{change} by {by}");
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let refused = f.refused("run", json!({ "basis": basis, "steps": [key_at_t(target)] })).await;
+            assert_editors_command(&refused, "prop.addKey", "prop.set {id, property, keys");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change} by {by}: nothing written");
+            assert_eq!(key_on_disk_at(&f.file(), mine, T), seen, "{change} by {by}");
             f.shutdown().await;
         }
     }
 }
 
 /// The colleague sets the target's opacity to 0.3; the agent, by stack position `"#3"` with
-/// `basis`, sets it to 0.5. WRONG: applied over the colleague's 0.3. A place's premise is that it
-/// names the same layer and that the layer was not moved (kition-sdk `tools/guard.rs`, the place
-/// steps of `conflicts`: created, moved, position fields; `Premises::params` leaves a value in the
-/// index spelling out of the targets), not the layer's content. Wanted: refused as `changed`, as
-/// by id (section 2).
+/// `basis`, sets it to 0.5. An agent names a layer by its id only (one way per thing, 2026-12-11):
+/// the step is refused saying the id form, and the colleague's 0.3 is kept. (By id, the same write
+/// is refused as `changed`: section 2.) The stack position's premise stays asserted on the editor's
+/// path: `places.rs::a_stack_position_names_the_layer_there_now_and_its_window`.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_write_by_stack_position_after_a_colleagues_change_of_that_layer_is_refused_as_changed() {
+async fn a_write_by_stack_position_after_a_colleagues_change_of_that_layer_is_refused_to_an_agent_naming_the_id_form() {
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
     f.colleague(&[opacity(mine, 0.3)]);
+    let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity("#3", 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "changed");
+    assert_layer_by_id_only(&refused, "#3");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     assert_eq!(opacity_on_disk(&f.file(), mine), 0.3, "the colleague's 0.3 kept");
     f.shutdown().await;
 }
@@ -608,12 +624,17 @@ async fn a_write_by_stack_position_after_a_colleagues_change_of_that_layer_is_re
 // ---- 11. False refusals by place ----
 
 /// Fifty rounds as in section 8, each write by a place: (#) `prop.set` on `"#8"`, the target's stack
-/// position; (T) a keyframe on the target by id at `at.time` 2 s; (M) a comp marker added at
-/// `at.time` 2 s (`comp.addMarker`, no layer: a write by time alone, which the kit cannot answer
-/// `under` for, markers having no ids). The colleague changes the opacity of another layer each
-/// round. Premise refuses none of either; epoch every one.
+/// position; (T) a keyframe on the target by id at `at.time` 2 s (`prop.addKey`); (M) a comp marker
+/// added at `at.time` 2 s (`comp.addMarker`). The colleague changes the opacity of another layer
+/// each round. None of these forms is an agent's (one way per thing, 2026-12-11): under the premise
+/// guard every round's write is refused naming the id form or the kept way; under epoch every one
+/// is refused too (a `prop.set` by `"#8"` first as a `conflict`, the guard refusing any write after
+/// another's before the kit reads the form); the file stays as the colleague left it. Their premises stay asserted on the editor's path:
+/// `places.rs::a_stack_position_names_the_layer_there_now_and_its_window` (`"#n"`),
+/// `places.rs::a_time_names_what_the_command_acts_on_there` (`comp.addMarker`, comp.markers),
+/// `independent_key_time.rs` (a key at a time).
 #[tokio::test(flavor = "multi_thread")]
-async fn fifty_unrelated_file_changes_refuse_no_write_by_place_under_premise_and_every_one_under_epoch() {
+async fn writes_by_place_are_refused_to_an_agent_in_every_round_under_premise_and_epoch() {
     const ROUNDS: u64 = 50;
     for (write, name) in [('#', "by stack position"), ('T', "a key at a time"), ('M', "a marker at a time")] {
         let mut counts = Vec::new();
@@ -638,20 +659,27 @@ async fn fifty_unrelated_file_changes_refuse_no_write_by_place_under_premise_and
                         json!({ "command": "comp.addMarker", "params": { "comment": format!("m{round}") }, "at": { "part": { "comp": comp }, "time": 2.0 } })
                     }
                 };
-                match f.call("run", json!({ "basis": basis, "steps": [step] })).await {
-                    Ok(ran) => basis = revision(&ran),
-                    Err(error) => {
-                        assert_eq!(error["error"]["code"], "conflict", "{error}");
-                        refused += 1;
-                        basis = revision(&error);
+                let before = std::fs::read(f.file()).unwrap();
+                let error = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
+                if error["error"]["code"] == "conflict" {
+                    assert!(guard == Guard::Epoch && write == '#', "{name} under {mode}: {error}");
+                    basis = revision(&error);
+                } else {
+                    match write {
+                        '#' => assert_layer_by_id_only(&error, "#8"),
+                        'T' => assert_editors_command(&error, "prop.addKey", "prop.set {id, property, keys"),
+                        _ => assert_editors_command(&error, "comp.addMarker", "markers are the person's editor's"),
                     }
+                    assert!(!(guard == Guard::Epoch && write == '#'), "{name} under {mode}: epoch refuses by the guard first: {error}");
                 }
+                assert_eq!(std::fs::read(f.file()).unwrap(), before, "{name}, round {round}: nothing written");
+                refused += 1;
             }
-            println!("{name}: --guard {mode}: {refused} of {ROUNDS} writes refused after an unrelated file change");
+            println!("{name}: --guard {mode}: {refused} of {ROUNDS} writes refused to an agent");
             counts.push(refused);
             f.shutdown().await;
         }
-        assert_eq!(counts, [0, ROUNDS], "{name}: premise refuses none, epoch every one");
+        assert_eq!(counts, [ROUNDS, ROUNDS], "{name}: refused in every round, under premise and epoch");
     }
 }
 
@@ -679,16 +707,18 @@ enum Theirs {
 /// Fifty rounds of mixed editing, each on a fresh 12-layer comp whose sixth layer from the top is
 /// the target, with opacity keys at 1, 2, 3, 4 s: the agent inspects; the colleague makes one
 /// change ([`Theirs`], picked by a fixed, printed seed); the agent, each with the revision of its
-/// inspect, (A) renames the target by id (`layer.rename`, declared position-independent), (B)
+/// inspect, (A) renames the target by id (`layer.set {name}`, which reads no position), (B)
 /// sets the rotation of `"#6"` (the target's stack position), (C) keys the target's opacity by id
-/// at `at.time` 2 s (where its second key was). A refusal is necessary when what the write acts on
-/// changed: (A) the target deleted or renamed (never in this mix); (B) `"#6"` naming another layer
-/// than the target, or the target's rotation changed; (C) the target's opacity key at comp time
-/// 2 s gone or changed (a shift of the target or a move of that key). Prints the table (their
-/// change, write, rounds, applied, refused necessary, refused needlessly, applied wrongly, the
-/// reasons); asserts no write is applied wrongly.
+/// at `at.time` 2 s (`prop.addKey`, where its second key was). A refusal of (A) is necessary when
+/// the target was deleted or renamed (never in this mix). (B) and (C) are forms an agent no longer
+/// has (one way per thing, 2026-12-11): each is refused in every round naming the id form or the
+/// kept way, nothing written; their premises stay asserted on the editor's path
+/// (`places.rs::a_stack_position_names_the_layer_there_now_and_its_window`,
+/// `independent_key_time.rs`). Prints the table (their change, write, rounds, applied, refused
+/// necessary, refused needlessly, applied wrongly, the reasons); asserts no write is applied
+/// wrongly.
 #[tokio::test(flavor = "multi_thread")]
-async fn fifty_rounds_of_mixed_editing() {
+async fn fifty_rounds_of_mixed_editing_refuse_the_closed_forms_to_an_agent() {
     use std::collections::BTreeMap;
     const ROUNDS: usize = 50;
     const N: usize = 12;
@@ -739,17 +769,15 @@ async fn fifty_rounds_of_mixed_editing() {
         f.colleague(&theirs);
         let now_sixth = layers_on_disk(&f.file()).get(MINE).copied();
         let (now_key, now_rotation) = (key_on_disk_at(&f.file(), mine, T), rotation(&f.file()));
-        let a = f.call("run", json!({ "basis": basis, "steps": [{ "command": "layer.rename", "params": { "layer": mine, "name": "A" } }] })).await;
-        let b = f
-            .call(
-                "run",
-                json!({ "basis": basis, "steps": [{ "command": "prop.set", "params": { "layer": "#6", "path": "transform/rotation", "value": 15 } }] }),
-            )
-            .await;
-        let c = f.call("run", json!({ "basis": basis, "steps": [key_at_t(mine)] })).await;
-        for (write, answer, necessary) in
-            [('A', a, false), ('B', b, now_sixth != Some(mine) || seen_rotation != now_rotation), ('C', c, seen_key != now_key)]
-        {
+        let a = f.call("run", json!({ "basis": basis, "steps": [rename(mine, "A")] })).await;
+        let before = std::fs::read(f.file()).unwrap();
+        let b = f.refused("run", json!({ "basis": basis, "steps": [{ "command": "prop.set", "params": { "id": "#6", "property": "transform/rotation", "value": 15 } }] })).await;
+        assert_layer_by_id_only(&b, "#6");
+        let c = f.refused("run", json!({ "basis": basis, "steps": [key_at_t(mine)] })).await;
+        assert_editors_command(&c, "prop.addKey", "prop.set {id, property, keys");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{theirs:?}: B and C wrote nothing");
+        let _ = (now_sixth, seen_rotation, now_rotation, seen_key, now_key);
+        for (write, answer, necessary) in [('A', a, false)] {
             let cell = table.entry((kind, write)).or_default();
             cell.0 += 1;
             match answer {
@@ -833,7 +861,7 @@ async fn timings_of_a_write() {
             f.ok("inspect", json!({})).await;
             inspect.push(start.elapsed().as_secs_f64() * 1000.0);
             let start = Instant::now();
-            f.ok("query", json!({ "objects": [mine] })).await;
+            f.ok("query", json!({ "objects": [layer(mine)] })).await;
             load.push(start.elapsed().as_secs_f64() * 1000.0);
         }
         println!(
@@ -855,11 +883,16 @@ async fn timings_of_a_write() {
 /// 2, 3, 4 s), ten rounds each on a fresh 12-layer comp, with section 12's writes: (A) rename by id, (B)
 /// rotation of `"#6"`, (C) an opacity key by id at `at.time` 2 s. The changes: its rotation set to
 /// 45 (what B writes); an opacity key inserted at 1.5 s, before the key at 2 s;
-/// its time stretched to 200 % (its keys at twice their comp times). A refusal is
-/// necessary as in section 12: (B) the rotation changed or `"#6"` names another layer; (C) the opacity
-/// key at comp time 2 s gone or changed.
+/// its time stretched to 200 % (its keys at twice their comp times). (A) is `layer.set {name}`, and
+/// is never refused needlessly nor applied wrongly. (B) and (C) are forms an agent no longer has
+/// (one way per thing, 2026-12-11): refused in every round naming the id form or the kept way,
+/// nothing written; the table counts each refusal as necessary or needless by section 12's rule
+/// ((B) the rotation changed or `"#6"` names another layer; (C) the opacity key at comp time 2 s
+/// gone or changed). Their premises stay asserted on the editor's path
+/// (`places.rs::a_stack_position_names_the_layer_there_now_and_its_window`,
+/// `independent_key_time.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn changes_of_the_target_under_its_place() {
+async fn changes_of_the_target_under_its_place_refuse_the_closed_forms_to_an_agent() {
     const N: usize = 12;
     const MINE: usize = 5;
     println!("their change | write | rounds | applied | refused, necessary | refused, needless | applied, wrongly");
@@ -881,17 +914,20 @@ async fn changes_of_the_target_under_its_place() {
             }]);
             let now_sixth = layers_on_disk(&f.file()).get(MINE).copied();
             let (now_key, now_rotation) = (key_on_disk_at(&f.file(), mine, T), rotation(&f.file()));
-            let a =
-                f.call("run", json!({ "basis": basis, "steps": [{ "command": "layer.rename", "params": { "layer": mine, "name": "A" } }] })).await;
+            let a = f.call("run", json!({ "basis": basis, "steps": [rename(mine, "A")] })).await;
+            let before = std::fs::read(f.file()).unwrap();
             let b = f
-                .call(
-                    "run",
-                    json!({ "basis": basis, "steps": [{ "command": "prop.set", "params": { "layer": "#6", "path": "transform/rotation", "value": 15 } }] }),
-                )
+                .refused("run", json!({ "basis": basis, "steps": [{ "command": "prop.set", "params": { "id": "#6", "property": "transform/rotation", "value": 15 } }] }))
                 .await;
-            let c = f.call("run", json!({ "basis": basis, "steps": [key_at_t(mine)] })).await;
-            let needed = [false, now_sixth != Some(mine) || seen_rotation != now_rotation, seen_key != now_key];
-            for (cell, (answer, necessary)) in counts.iter_mut().zip([a, b, c].into_iter().zip(needed)) {
+            assert_layer_by_id_only(&b, "#6");
+            let c = f.refused("run", json!({ "basis": basis, "steps": [key_at_t(mine)] })).await;
+            assert_editors_command(&c, "prop.addKey", "prop.set {id, property, keys");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}: B and C wrote nothing");
+            counts[1].2 += usize::from(!(now_sixth != Some(mine) || seen_rotation != now_rotation));
+            counts[1].1 += usize::from(now_sixth != Some(mine) || seen_rotation != now_rotation);
+            counts[2].2 += usize::from(seen_key == now_key);
+            counts[2].1 += usize::from(seen_key != now_key);
+            for (cell, (answer, necessary)) in counts.iter_mut().zip([a].into_iter().zip([false])) {
                 match (answer, necessary) {
                     (Ok(_), true) => cell.3 += 1,
                     (Ok(_), false) => cell.0 += 1,
@@ -922,14 +958,12 @@ async fn zz_receipt_sizes() {
         let (info, _, basis) = f.inspect().await;
         let layers = layer_ids(&info);
         f.colleague(&[("layer.arrange", json!({ "layers": [layers[count - 1]], "to": "front" }))]);
-        let ran =
-            f.ok("run", json!({ "basis": basis, "steps": [{ "command": "layer.rename", "params": { "layer": layers[1], "name": "x" } }] })).await;
+        let ran = f.ok("run", json!({ "basis": basis, "steps": [rename(layers[1], "x")] })).await;
         println!("SIZES move bottom to top of {count}: others {} bytes: {}", ran["others"].to_string().len(), ran["others"]);
         let basis = revision(&ran);
         if count == 5 {
             f.colleague(&[new_solid_on_top()]);
-            let ran =
-                f.ok("run", json!({ "basis": basis, "steps": [{ "command": "layer.rename", "params": { "layer": layers[1], "name": "y" } }] })).await;
+            let ran = f.ok("run", json!({ "basis": basis, "steps": [rename(layers[1], "y")] })).await;
             println!("SIZES created solid: others {} bytes: {}", ran["others"].to_string().len(), ran["others"]["created"]);
         }
         f.shutdown().await;
@@ -938,15 +972,11 @@ async fn zz_receipt_sizes() {
         let f = Fixture::new(2);
         let (info, _, _) = f.inspect().await;
         let mine = layer_ids(&info)[0];
-        let steps: Vec<Value> = (0..count)
-            .map(|k| json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "time": {"seconds": k as f64 * 0.04}, "value": (k % 100) as f64 / 100.0 } }))
-            .collect();
-        f.ok("run", json!({ "steps": steps })).await;
+        let keys: Vec<Value> = (0..count).map(|k| json!({ "time": k as f64 * 0.04, "value": (k % 100) as f64 / 100.0 })).collect();
+        f.ok("run", json!({ "steps": [{ "command": "prop.set", "params": { "id": layer(mine), "property": OPACITY, "keys": keys } }] })).await;
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[("keyframe.selectAll", json!({ "layers": [mine] })), ("keyframe.move", json!({ "delta": {"seconds": 0.5} }))]);
-        let ran = f
-            .ok("run", json!({ "basis": basis, "steps": [{ "command": "layer.rename", "params": { "layer": layer_ids(&info)[1], "name": "x" } }] }))
-            .await;
+        let ran = f.ok("run", json!({ "basis": basis, "steps": [rename(layer_ids(&info)[1], "x")] })).await;
         let others = ran["others"].to_string();
         println!("SIZES every key moved 0.5 s, {count} keys: others {} bytes: {}", others.len(), &others[..others.len().min(600)]);
         f.shutdown().await;

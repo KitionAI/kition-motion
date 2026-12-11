@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-motion-pin-parent-inputs
 feature: motion.agent.premises
 intent: >-
-  A comp-space nudge refuses a parent's changed transform, while allowing an
-  unrelated opacity change on that same parent and preserving both edits.
+  A composition-space nudge is the person's editor's: an agent's layer.nudge is refused before anything runs, naming the kept way, after a change of the parent's transform or opacity alike, and nothing is moved.
 layer: gate
 source:
   kind: synthetic

@@ -1,7 +1,8 @@
 format: 1
 id: regressions/issue-motion-pin-project-replacement
 feature: motion.agent.premises
-intent: Project replacement refuses an intervening unread settings change and saves an accepted fresh replacement to the host file.
+intent: >-
+  Replacing the project is the person's editor's: an agent's file.newProject is refused before anything runs, naming the kept way, with or without an intervening settings change, and the file is unchanged.
 layer: gate
 source:
   kind: synthetic

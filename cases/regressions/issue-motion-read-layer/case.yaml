@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-layer
 feature: motion.agent.premises
 dimension: [ai, collab, data-safety]
 layer: gate
-intent: Layer writes hold referenced source defaults and accept unrelated saved-file changes.
+intent: An effect an agent applies holds the source defaults it reads and accepts unrelated saved-file changes; the editor's solid settings, slip and time remap are refused to an agent naming the kept way, the file unchanged.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: owned }
 input: []

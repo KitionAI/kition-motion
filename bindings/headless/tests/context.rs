@@ -163,11 +163,15 @@ fn params_of(value: &Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-/// A key added at `at.time` 2 s on a layer named by id lands at 2 s of comp time; the person's
-/// current time and selection stay, the context requests are no edit, and the details the agent
-/// reads change only by the key.
+/// Setting the context's time (2 s) is no edit and changes nothing the agent reads, and restoring
+/// it gives the person back their current time and selection. A key added at that time
+/// (`prop.addKey` with the context's time) is the editor's (one way per thing, 2026-12-11; an
+/// agent writes a property's whole key list with `prop.set`): the kit refuses it to the agent
+/// naming the kept way, the person's current time and selection stay, and what the agent reads is
+/// unchanged. Where a key at a time lands (comp time through the layer's start) stays asserted on
+/// the editor's path: `bindings/wasm/tests/independent_key_time.rs`.
 #[test]
-fn a_key_at_a_time_leaves_the_current_time_alone() {
+fn a_key_at_a_time_is_refused_to_an_agent_and_leaves_the_current_time_alone() {
     let (mut kit, id, root) = open("key-at-time");
     let described = kit.describe(&id).unwrap().state;
     let [blue, red] = ids(&described, &["Blue", "Red"]).try_into().unwrap();
@@ -184,19 +188,28 @@ fn a_key_at_a_time_leaves_the_current_time_alone() {
     assert_eq!(seen(&mut kit, &id), before);
     let ran =
         motion_run(&mut kit, &id, &[(json!({ "time": 2.0 }), "prop.addKey", json!({ "layer": red, "path": "transform/opacity", "value": 0.4 }))]);
-    assert!(ran.is_ok(), "{ran:?}");
+    let (index, error) = ran.expect_err("a key at a time is the editor's");
+    assert_eq!(index, 0);
+    assert!(
+        error.contains("command disabled") && error.contains("`prop.addKey` is the editor's") && error.contains("prop.set {id, property, keys"),
+        "{error}"
+    );
     assert_eq!(seen(&mut kit, &id), before, "the current time and the selection are the person's");
-    let after = kit.describe(&id).unwrap().state;
-    let row = after["info"]["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == red).unwrap().clone();
-    assert_eq!(row["animated"][0]["times"], json!([2 * 254_016_000_000_i64]), "{row}");
+    assert!(!kit.document(&id).unwrap().dirty, "nothing was written");
+    assert_eq!(kit.describe(&id).unwrap().state, described, "what the agent reads is unchanged");
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// One run changes a layer in each of the two comps, naming each comp with `at.part`; afterwards
-/// the open comp, its time and the selection are as before, and a later failing step puts the
-/// editor state back as it was before the run.
+/// One run that names each of the two comps with `at.part` and a layer with `on`, setting a
+/// switch (`layer.setSwitch`), then a run whose second step fails. Naming a call's comp and layers
+/// by context, and `layer.setSwitch`, are the editor's (one way per thing, 2026-12-11; an agent
+/// names layers by id in `layer.set {ids, switches}`): the first step is refused naming the kept
+/// way, nothing is written, and the open comp, its time, the selection and the whole editor state
+/// are as before each run. How a call's context names its comp and layers stays asserted on the
+/// editor's path: `bindings/wasm/tests/independent_model_context.rs` and
+/// `bindings/wasm/tests/places.rs`.
 #[test]
-fn two_comps_in_one_run_and_a_failing_step_leave_the_editor_as_it_was() {
+fn two_comps_named_by_context_are_refused_to_an_agent_and_leave_the_editor_as_it_was() {
     let (mut kit, id, root) = open("two-comps");
     let described = kit.describe(&id).unwrap().state;
     let main = described["comp"]["id"].clone();
@@ -216,13 +229,12 @@ fn two_comps_in_one_run_and_a_failing_step_leave_the_editor_as_it_was() {
             (json!({ "part": { "comp": other }, "on": [green_id] }), "layer.setSwitch", shy.clone()),
         ],
     );
-    assert!(ran.is_ok(), "{ran:?}");
+    let (index, error) = ran.expect_err("layer.setSwitch is the editor's");
+    assert_eq!(index, 0);
+    assert!(error.contains("`layer.setSwitch` is the editor's") && error.contains("layer.set {ids"), "{error}");
     assert_eq!(seen(&mut kit, &id), before);
-    for (comp, layer) in [(&main, &blue), (&other, &green_id)] {
-        let info = run(&mut kit, &id, "comp.info", json!({ "comp": comp }), Origin::Agent);
-        let row = info["layers"].as_array().unwrap().iter().find(|row| row["id"] == *layer).unwrap().clone();
-        assert_eq!(row["switches"]["shy"], json!(true), "{row}");
-    }
+    assert!(!kit.document(&id).unwrap().dirty, "nothing was written");
+    assert_eq!(kit.describe(&id).unwrap().state, described, "what the agent reads is unchanged");
     let state = kit.context_get(&id).unwrap();
     let failed = motion_run(
         &mut kit,
@@ -232,7 +244,7 @@ fn two_comps_in_one_run_and_a_failing_step_leave_the_editor_as_it_was() {
             (json!({ "part": { "comp": main }, "time": 3 }), "effect.apply", json!({ "effect": "No Such Effect", "layers": [blue] })),
         ],
     );
-    assert_eq!(failed.map_err(|(index, _)| index), Err(1), "the second step fails");
+    assert_eq!(failed.map_err(|(index, _)| index), Err(0), "the first step is refused");
     assert_eq!(kit.context_get(&id).unwrap(), state, "a failed run leaves the editor state as before it");
     let _ = std::fs::remove_dir_all(root);
 }

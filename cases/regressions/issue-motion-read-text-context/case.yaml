@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-text-context
 feature: motion.agent.premises
 dimension: [ai, collab, data-safety]
 layer: gate
-intent: Text session commands declare their mode, and saving and restoring call context preserves the text target, range and pending style while sanitizing removed targets. External source-text changes refuse the write; another layer's unrelated edit remains applicable.
+intent: Text session commands declare their mode, and saving and restoring call context preserves the text target, range and pending style while sanitizing removed targets. An agent's text-session commands are refused; its layer.setText range write refuses after external source-text changes, and another layer's unrelated edit remains applicable.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []

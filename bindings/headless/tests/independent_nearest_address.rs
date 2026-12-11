@@ -16,7 +16,15 @@ fn fixture() -> (Vec<u8>, u64, u64) {
     (document.save(None).unwrap(), layer, property)
 }
 
-async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
+/// What an agent uses instead of a keyframe command (`agent.editorOnly`).
+const KEYS: &str = "prop.set {id, property, keys";
+
+/// An agent's `command` (`keyframe.setEase` or `keyframe.set`, the property `named` by path or
+/// by uid, at a time near the key at 1 s) after a colleague's `change`: closed to agents since
+/// 2026-12-11, it is refused before anything runs naming the whole key list of `prop.set`, and
+/// the file stays as the colleague left it, whether the old write would have been refused
+/// (`refuse`) or applied.
+async fn refused_after(command: &str, change: &str, named: bool, refuse: bool) {
     let (bytes, layer, property) = fixture();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
     let (_, _, basis) = fixture.inspect().await;
@@ -58,69 +66,57 @@ async fn apply_after(command: &str, change: &str, named: bool, refuse: bool) {
         params["prop"] = json!(property);
     }
     let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-    if refuse {
-        let refusal = answer.unwrap_err();
-        assert_eq!(refusal["error"]["code"], "conflict", "{refusal}");
-        assert_eq!(std::fs::read(fixture.file()).unwrap(), before, "refused write changed the saved file");
-    } else {
-        assert!(answer.is_ok(), "{answer:?}");
-        let saved: Value = kdm_model::file::project_json(&std::fs::read(fixture.file()).unwrap()).unwrap();
-        fn property_with_uid(value: &Value, uid: u64) -> Option<&Value> {
-            if value["uid"] == json!(uid) {
-                return Some(value);
-            }
-            match value {
-                Value::Object(fields) => fields.values().find_map(|value| property_with_uid(value, uid)),
-                Value::Array(values) => values.iter().find_map(|value| property_with_uid(value, uid)),
-                _ => None,
-            }
-        }
-        let keys = property_with_uid(&saved, property).unwrap()["keys"].as_array().unwrap();
-        let nearest = keys.iter().find(|key| key["time"] == json!(254_016_000_000_i64)).unwrap();
-        if command == "keyframe.setEase" {
-            assert_eq!(nearest["outEase"][0]["speed"], json!(0.02), "{nearest}");
-        } else {
-            assert_eq!(nearest["value"]["value"], json!(0.77), "{nearest}");
-        }
-    }
+    let refusal = answer.unwrap_err();
+    assert_eq!(refusal["error"]["code"], "unknown-command", "{change} ({refuse}): {refusal}");
+    let message = refusal["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains(&format!("`{command}` is the editor's")) && message.contains(KEYS), "{refusal}");
+    assert_eq!(std::fs::read(fixture.file()).unwrap(), before, "refused write changed the saved file");
     fixture.shutdown().await;
 }
 
+/// Editor-path premise: `closed_premises_context.rs::nearest_key_writes_hold_the_nearest_key_and_the_gap_before_a_nearer_one`;
+/// effect: `::nearest_key_writes_land_on_the_nearest_key`.
 #[tokio::test]
-async fn nearest_key_address_refuses_deleted_or_replaced_destination() {
+async fn nearest_key_address_after_a_deleted_or_replaced_destination_is_refused_to_an_agent_naming_the_kept_way() {
     for command in ["keyframe.setEase", "keyframe.set"] {
         for named in [false, true] {
-            apply_after(command, "delete", named, true).await;
-            apply_after(command, "nearer", named, true).await;
+            refused_after(command, "delete", named, true).await;
+            refused_after(command, "nearer", named, true).await;
         }
     }
 }
 
+/// Premise and effect on the editor's path: as above.
 #[tokio::test]
-async fn named_stored_ease_accepts_changes_that_keep_its_destination_and_inputs() {
+async fn named_stored_ease_after_changes_that_keep_its_destination_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["distant", "distant-value", "distant-delete", "other-property"] {
-        apply_after("keyframe.setEase", change, true, false).await;
+        refused_after("keyframe.setEase", change, true, false).await;
     }
 }
 
+/// Premise and effect on the editor's path: as above.
 #[tokio::test]
-async fn uid_stored_ease_accepts_changes_that_keep_its_destination_and_inputs() {
+async fn uid_stored_ease_after_changes_that_keep_its_destination_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["distant", "distant-value", "distant-delete", "other-property"] {
-        apply_after("keyframe.setEase", change, false, false).await;
+        refused_after("keyframe.setEase", change, false, false).await;
     }
 }
 
+/// Premise and effect on the editor's path: as above.
 #[tokio::test]
-async fn nearest_key_value_accepts_changes_that_keep_its_destination_and_inputs() {
+async fn nearest_key_value_after_changes_that_keep_its_destination_is_refused_to_an_agent_naming_the_kept_way() {
     for named in [false, true] {
         for change in ["distant", "distant-value", "distant-delete", "other-property"] {
-            apply_after("keyframe.set", change, named, false).await;
+            refused_after("keyframe.set", change, named, false).await;
         }
     }
 }
 
+/// An agent's `keyframe.setEase` naming the property by path after another program swapped two
+/// equal-named properties: refused naming `prop.set`'s key list, the file as the other program
+/// left it. Premise on the editor's path: as above.
 #[tokio::test]
-async fn nearest_named_property_refuses_when_equal_named_siblings_trade_places() {
+async fn nearest_named_property_after_equal_named_siblings_trade_places_is_refused_to_an_agent_naming_the_kept_way() {
     let (bytes, layer, property) = fixture();
     fn transform_children(project: &mut Value) -> &mut Vec<Value> {
         let comp = project["items"].as_object_mut().unwrap().values_mut().find(|item| item["kind"]["data"]["layers"].is_array()).unwrap();
@@ -144,7 +140,9 @@ async fn nearest_named_property_refuses_when_equal_named_siblings_trade_places()
             json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 1.2},"side":"out","speed":0.02}}]}),
         )
         .await;
-    assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");
+    let refusal = answer.unwrap_err();
+    assert_eq!(refusal["error"]["code"], "unknown-command", "{refusal}");
+    assert!(refusal["error"]["message"].as_str().unwrap_or_default().contains(KEYS), "{refusal}");
     assert_eq!(std::fs::read(fixture.file()).unwrap(), before);
     fixture.shutdown().await;
 }

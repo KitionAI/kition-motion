@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-undeclared-time
 feature: motion.agent.premises
-intent: Commands whose code reads the current time declare it, so a person moving only the current time refuses an agent's edit.selectAll that gives its part but not its time as changed on time, while no change or a given time lets it apply.
+intent: Commands whose code reads the current time declare it; edit.selectAll is the person's editor's, so an agent's edit.selectAll is refused as the person's selection whether the time moved or was given.
 layer: gate
 source:
   kind: synthetic

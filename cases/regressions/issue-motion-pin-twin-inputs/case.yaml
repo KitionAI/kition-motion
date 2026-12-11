@@ -1,7 +1,8 @@
 format: 1
 id: regressions/issue-motion-pin-twin-inputs
 feature: motion.agent.premises
-intent: A selected edit holds the same property and lock of every selected twin layer it also writes; another twin property applies.
+intent: >-
+  A selected edit of every selected twin layer is the person's: an agent's run that selects layers is refused before anything runs, naming the kept way, and the twins keep the colleague's values.
 layer: gate
 source:
   kind: synthetic

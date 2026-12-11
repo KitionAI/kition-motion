@@ -2,8 +2,9 @@ format: 1
 id: regressions/issue-motion-pin-mask-members
 feature: motion.agent.premises
 intent: >-
-  All-mask assignments hold membership through outside and other-agent deletions, keep private
-  facts out of receipts, and allow independent geometry changes and member reordering.
+  Another agent's mask deletion keeps private guard facts out of its receipt, and an all-mask
+  assignment (the editor's command) is refused to an agent naming the kept way, the file unchanged,
+  after outside and other-agent changes alike.
 layer: gate
 source:
   kind: synthetic

@@ -72,42 +72,51 @@ fn rename_comp(file: &std::path::Path) {
     rewrite(file, |project| project["items"][COMP]["name"] = json!("Other"));
 }
 
-/// Composition attributes: the frame rate a sheen counts its frames in, and the frame a reset
-/// Position takes its centre from, refuse when changed; the composition's name does not.
+/// Composition attributes: the frame rate a sheen counts its frames in refuses when changed; the
+/// composition's name does not. A reset of Position took its centre from the frame: `prop.reset`
+/// is the person's editor's (an agent sets the value with `prop.set`), so the agent's step is
+/// refused before anything runs, naming the kept way, whatever another program changed (the frame,
+/// the name; Position or Opacity), and the file is as they left it (`stale`). The editor's own path
+/// still holds the frame for Position and not for Opacity (bindings/wasm/tests/closed_premises_reads.rs
+/// `a_reset_position_holds_the_frame_and_a_reset_opacity_does_not`).
 #[tokio::test]
-async fn composition_attributes_a_step_reads_refuse_and_others_apply() {
+async fn composition_attributes_a_sheen_reads_refuse_and_a_reset_is_refused_to_an_agent() {
     let (ids, _) = solids();
-    let sheen = json!({"command":"light.sheen","params":{"layer":ids[0]}});
+    let sheen = json!({"command":"light.sheen","params":{"id":layer(ids[0])}});
     let rerated = stale(&[], |file| drop(colleague(file, &[("comp.settings", json!({"frameRate":24}))])), sheen.clone()).await;
     conflict(rerated, "light.sheen counts frames at the frame rate");
     let renamed = stale(&[], rename_comp, sheen).await;
     assert!(renamed.is_ok(), "{renamed:?}");
     let reset = json!({"command":"prop.reset","params":{"layer":ids[0],"path":"transform/position"}});
-    conflict(stale(&[], reframe, reset.clone()).await, "a reset Position is the frame's centre");
+    assert_refused_naming_the_kept_way(&stale(&[], reframe, reset.clone()).await, "prop.reset");
     let renamed = stale(&[], rename_comp, reset).await;
-    assert!(renamed.is_ok(), "{renamed:?}");
-    // Opacity's default is a constant: the frame does not enter it.
+    assert_refused_naming_the_kept_way(&renamed, "prop.reset");
     let opacity = json!({"command":"prop.reset","params":{"layer":ids[0],"path":"transform/opacity"}});
     let reframed = stale(&[], reframe, opacity).await;
-    assert!(reframed.is_ok(), "{reframed:?}");
+    assert_refused_naming_the_kept_way(&reframed, "prop.reset");
 }
 
-/// Project items: comp.new picks the first free name among every item's, a new solid files into
-/// the first folder named Solids, and project.rename assigns the selected item's name.
+/// Project items: comp.new picks the first free name among every item's, and a new solid files
+/// into the first folder named Solids: each refuses when that changed, and applies after an
+/// unrelated change. project.rename without `id` renamed the selected item: the selection is the
+/// person's, so the agent's run naming `project.select` is refused before anything runs, naming the
+/// kept way, after another program renamed that item or another one alike. The editor's own path
+/// still holds the selected item's name (bindings/wasm/tests/closed_premises_reads.rs
+/// `renaming_the_selected_item_holds_its_name`).
 #[tokio::test]
-async fn project_items_a_step_reads_refuse_and_others_apply() {
+async fn project_items_a_step_reads_refuse_and_others_apply_and_renaming_the_selection_is_refused_to_an_agent() {
     let (_, item) = solids();
     let recolour = move |file: &std::path::Path| {
         rewrite(file, |project| project["items"][item.to_string()]["kind"]["data"]["color"] = json!({"rgb": "#0000FF"}))
     };
     // `Main` is taken, so the new comp is `Main 2` unless another item took that name since.
-    let new_comp = json!({"command":"comp.new","params":{"name":"Main","open":false}});
+    let new_comp = json!({"command":"comp.new","params":{"name":"Main"}});
     let taken = stale(&[], move |file| rewrite(file, |project| project["items"][item.to_string()]["name"] = json!("Main 2")), new_comp.clone()).await;
     conflict(taken, "the free name changed");
     let recoloured = stale(&[], recolour, new_comp).await;
     assert!(recoloured.is_ok(), "{recoloured:?}");
     // The Solids folder a new solid files into.
-    let solid = json!({"command":"layer.newSolid","params":{"name":"Late"}});
+    let solid = json!({"command":"layer.add","params":{"comp":common::item(COMP.parse().unwrap()),"kind":"solid","name":"Late"}});
     let folder = {
         let project: Value = kdm_model::file::project_json(&project(2)).unwrap();
         project["items"].as_object().unwrap().iter().find(|(_, item)| item["name"] == "Solids").map(|(id, _)| id.clone()).unwrap()
@@ -127,31 +136,35 @@ async fn project_items_a_step_reads_refuse_and_others_apply() {
             }
         });
         let steps = json!([{"command":"project.select","params":{"ids":[item]}},{"command":"project.rename","params":{"name":"Mine"}}]);
+        let saved = std::fs::read(f.file()).unwrap();
         let answer = f.call("run", json!({"basis":basis,"steps":steps})).await;
+        assert_eq!(std::fs::read(f.file()).unwrap(), saved);
         f.shutdown().await;
         answer
     };
-    conflict(rename(item, json!({"name":"Theirs"})).await, "the selected item's name changed");
-    // Another item's name is not read (project.select itself holds the items it selects).
+    assert_refused_naming_the_kept_way(&rename(item, json!({"name":"Theirs"})).await, "project.select");
     let other = rename(1, json!({"name":"Other"})).await;
-    assert!(other.is_ok(), "{other:?}");
+    assert_refused_naming_the_kept_way(&other, "project.select");
 }
 
-/// Other layers: a selection by id holds that the layer exists; parenting with compensation
-/// holds the new parent's ancestors' transforms; an unrelated rename applies.
+/// Other layers: a selection by id held that the layer exists; the selection is the person's, so
+/// the agent's `layer.select` is refused before anything runs, naming the kept way, after a
+/// colleague deleted that layer or renamed another alike (the editor's own path still holds the
+/// selected layer: bindings/wasm/tests/closed_premises_reads.rs `selecting_a_layer_holds_that_it_exists`).
+/// Parenting keeps the layer in place, so it holds the new parent's ancestors' transforms; an
+/// unrelated rename applies.
 #[tokio::test]
-async fn other_layers_a_step_reads_refuse_and_others_apply() {
+async fn other_layers_parenting_reads_refuse_and_others_apply_and_selecting_is_refused_to_an_agent() {
     let (ids, _) = solids();
     let select = json!({"command":"layer.select","params":{"layers":[ids[1]]}});
     let deleted = stale(&[], |file| drop(colleague(file, &[("edit.delete", json!({"layers":[ids[1]]}))])), select.clone()).await;
-    conflict(deleted, "the selected layer was deleted");
+    assert_refused_naming_the_kept_way(&deleted, "layer.select");
     let renamed = stale(&[], |file| drop(colleague(file, &[("layer.rename", json!({"layer":ids[0],"name":"Other"}))])), select).await;
-    assert!(renamed.is_ok(), "{renamed:?}");
+    assert_refused_naming_the_kept_way(&renamed, "layer.select");
     // A null parented to the top solid: parenting the bottom solid to the null keeps it in place
     // through the null's parent's transform.
-    // The null is the agent's selection once made: `layer.setParent` without `layers` parents it.
-    let setup = [("layer.newNull", json!({"name":"Null"})), ("layer.setParent", json!({"parent":ids[0]}))];
-    let parent = |parent_null: u64| json!({"command":"layer.setParent","params":{"layers":[ids[1]],"parent":parent_null}});
+    let setup = [("layer.add", json!({"comp":common::item(COMP.parse().unwrap()),"kind":"null","name":"Null","parent":layer(ids[0])}))];
+    let parent = |parent_null: u64| json!({"command":"layer.set","params":{"ids":[layer(ids[1])],"parent":layer(parent_null)}});
     let moved =
         stale_on(&setup, |file| drop(colleague(file, &[("prop.set", json!({"layer":ids[0],"path":"transform/position","value":[10,20]}))])), parent)
             .await;
@@ -165,45 +178,57 @@ fn opacity_of(layer: u64) -> impl FnOnce(&std::path::Path) {
 }
 
 /// A new layer named among its siblings (camera.orbitNull's null), and the active camera the 3D
-/// view commands find by scanning the stack.
+/// view commands find by scanning the stack, were held. These are the person's tools and editor:
+/// the agent's step is refused before anything runs, naming the kept way, after a colleague took
+/// the null's name, added a camera above or faded another layer alike; the file is as they left it
+/// (`stale`, `stale_on`). The editor's own path still holds the sibling names and the layer stack
+/// (bindings/wasm/tests/closed_premises_reads.rs `orbit_null_and_3d_view_hold_names_and_the_stack`).
 #[tokio::test]
-async fn names_and_the_active_camera_a_step_finds_refuse_and_others_apply() {
+async fn names_and_the_active_camera_steps_are_refused_to_an_agent_naming_the_kept_way() {
     let (ids, _) = solids();
-    let setup = [("layer.newCamera", json!({"name":"Cam"}))];
+    let setup = [("layer.add", json!({"comp":common::item(COMP.parse().unwrap()),"kind":"camera","name":"Cam"}))];
     let orbit = |camera: u64| json!({"command":"camera.orbitNull","params":{"layer":camera}});
     let taken = stale_on(&setup, |file| drop(colleague(file, &[("layer.rename", json!({"layer":ids[1],"name":"Cam Orbit Null"}))])), orbit).await;
-    conflict(taken, "the null's name was taken");
+    assert_refused_naming_the_kept_way(&taken, "camera.orbitNull");
     let faded = stale_on(&setup, opacity_of(ids[1]), orbit).await;
-    assert!(faded.is_ok(), "{faded:?}");
+    assert_refused_naming_the_kept_way(&faded, "camera.orbitNull");
     for command in ["view.reset3DView", "view.lookAtAll"] {
         let step = json!({"command":command,"params":{}});
         let above = stale(&setup, |file| drop(colleague(file, &[("layer.newCamera", json!({"name":"Other"}))])), step.clone()).await;
-        conflict(above, "another camera became active");
+        assert_refused_naming_the_kept_way(&above, command);
         let faded = stale(&setup, opacity_of(ids[1]), step).await;
-        assert!(faded.is_ok(), "{command}: {faded:?}");
+        assert_refused_naming_the_kept_way(&faded, command);
     }
 }
 
-/// An enabled expression may read any layer: converting it to keyframes holds every layer; a
-/// project setting it cannot read applies.
+/// An enabled expression may read any layer: converting it to keyframes held every layer.
+/// `prop.convertExpressionToKeyframes` is the person's editor's (an agent writes the keys with
+/// `prop.set {keys}`): the agent's step is refused before anything runs, naming the kept way, after
+/// a colleague changed a referenced layer or a project setting changed alike; the file is as they
+/// left it (`stale`). The editor's own path still holds the layers the expression may read
+/// (bindings/wasm/tests/closed_premises_reads.rs `converting_an_expression_holds_the_layers_it_reads`).
 #[tokio::test]
-async fn an_expression_closure_refuses_a_referenced_layer_and_applies_a_project_setting() {
+async fn converting_an_expression_to_keyframes_is_refused_to_an_agent_naming_the_kept_way() {
     let (ids, _) = solids();
     let expression = "thisComp.layer(\"L0\").transform.opacity";
-    let setup = [("prop.setExpression", json!({"layer":ids[0],"path":"transform/opacity","expression":expression}))];
+    let setup = [("prop.setExpression", json!({"id":layer(ids[0]),"property":"transform/opacity","expression":expression}))];
     let convert = json!({"command":"prop.convertExpressionToKeyframes","params":{"layer":ids[0],"path":"transform/opacity"}});
-    conflict(stale(&setup, opacity_of(ids[1]), convert.clone()).await, "the referenced layer changed");
+    assert_refused_naming_the_kept_way(&stale(&setup, opacity_of(ids[1]), convert.clone()).await, "prop.convertExpressionToKeyframes");
     let setting = stale(&setup, |file| rewrite(file, |project| project["settings"]["timeDisplay"] = json!("frames")), convert).await;
-    assert!(setting.is_ok(), "{setting:?}");
+    assert_refused_naming_the_kept_way(&setting, "prop.convertExpressionToKeyframes");
 }
 
-/// engine.batch holds each literal step's own inputs: layer.newText builds its layer in the frame.
+/// engine.batch held each literal step's own inputs (layer.newText builds its layer in the frame).
+/// An agent's steps are motion_run's: its `engine.batch` is refused before anything runs, naming the
+/// kept way, after another program changed the frame or the name alike; the file is as they left it
+/// (`stale`). The editor's own path still holds the steps' inputs
+/// (bindings/wasm/tests/closed_premises_reads.rs `a_batch_holds_its_steps_inputs_on_the_editors_path`).
 #[tokio::test]
-async fn a_batch_holds_its_steps_inputs() {
+async fn a_batch_is_refused_to_an_agent_naming_the_kept_way() {
     let batch = json!({"command":"engine.batch","params":{"steps":[{"command":"layer.newText","params":{"text":"Hi"}}]}});
-    conflict(stale(&[], reframe, batch.clone()).await, "the new text layer is centred in the frame");
+    assert_refused_naming_the_kept_way(&stale(&[], reframe, batch.clone()).await, "engine.batch");
     let renamed = stale(&[], rename_comp, batch).await;
-    assert!(renamed.is_ok(), "{renamed:?}");
+    assert_refused_naming_the_kept_way(&renamed, "engine.batch");
 }
 
 /// Undo restores the agent's previous state rebased on outside rereads: what it assigns is what
@@ -214,7 +239,7 @@ async fn undo_never_reverts_a_colleagues_later_edit() {
     let (ids, _) = solids();
     for (layer, colleague_changed_mine) in [(ids[0], true), (ids[1], false)] {
         let f = Fixture::new(2);
-        f.ok("run", json!({"steps":[{"command":"prop.set","params":{"layer":ids[0],"path":OPACITY,"value":0.37}}]})).await;
+        f.ok("run", json!({"steps":[set_opacity(ids[0], 0.37)]})).await;
         let (_, _, basis) = f.inspect().await;
         opacity_of(layer)(&f.file());
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.undo","params":{}}]})).await;
@@ -227,12 +252,15 @@ async fn undo_never_reverts_a_colleagues_later_edit() {
     }
 }
 
-/// comp.cropToLayerBounds shifts every unparented layer's Position by the crop offset: another
-/// layer's Position refuses, its opacity applies.
+/// comp.cropToLayerBounds shifted every unparented layer's Position by the crop offset, holding
+/// them. It is the person's editor's: the agent's step is refused before anything runs, naming the
+/// kept way, after a colleague changed another layer's Position or its opacity alike; the file is
+/// as they left it (`stale`). The editor's own path still holds every Position it shifts
+/// (bindings/wasm/tests/closed_premises_reads.rs `cropping_to_layer_bounds_holds_every_position`).
 #[tokio::test]
-async fn cropping_to_layer_bounds_holds_every_position_it_shifts() {
+async fn cropping_to_layer_bounds_is_refused_to_an_agent_naming_the_kept_way() {
     let (ids, _) = solids();
-    let setup = [("prop.set", json!({"layer":ids[0],"path":"transform/scale","value":[0.5,0.5]}))];
+    let setup = [("prop.set", json!({"id":layer(ids[0]),"property":"transform/scale","value":[0.5,0.5]}))];
     let crop = json!({"command":"comp.cropToLayerBounds","params":{"layers":[ids[0]]}});
     let moved = stale(
         &setup,
@@ -240,7 +268,33 @@ async fn cropping_to_layer_bounds_holds_every_position_it_shifts() {
         crop.clone(),
     )
     .await;
-    conflict(moved, "a shifted layer's Position changed");
+    assert_refused_naming_the_kept_way(&moved, "comp.cropToLayerBounds");
     let faded = stale(&setup, opacity_of(ids[1]), crop).await;
-    assert!(faded.is_ok(), "{faded:?}");
+    assert_refused_naming_the_kept_way(&faded, "comp.cropToLayerBounds");
+}
+
+/// What `kit.json` `agent.editorOnly` says an agent uses instead of `command`: its own entry, or
+/// its family's (`<family>.*`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let closed = manifest["agent"]["editorOnly"].as_object().unwrap();
+    let family =
+        closed.iter().filter(|(key, _)| key.strip_suffix('*').is_some_and(|family| command.starts_with(family))).max_by_key(|(key, _)| key.len());
+    closed
+        .get(command)
+        .or(family.map(|(_, instead)| instead))
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is no command kept for a person"))
+        .to_owned()
+}
+
+/// The agent's step naming `command`, a command kept for the person's editor, was refused before
+/// anything ran, the refusal naming the command and the kept way.
+fn assert_refused_naming_the_kept_way(answer: &Result<Value, Value>, command: &str) {
+    let refused = answer.as_ref().err().unwrap_or_else(|| panic!("{command} ran for an agent: {answer:?}"));
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains(&format!("`{command}` is the editor's")), "{command}: {refused}");
+    assert!(message.contains(&kept_way(command)), "{command}: the refusal does not name the kept way: {refused}");
+    assert!(message.contains("Nothing was run"), "{command}: {refused}");
 }

@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-clear-inputs
 feature: motion.agent.premises
-intent: Deleting layers holds the children it unparents and compensates and the mattes it drops; an unrelated property edit applies.
+intent: Deleting layers holds the children it unparents and compensates and the mattes it drops; an unrelated property edit applies; cutting is refused to an agent.
 layer: gate
 source:
   kind: synthetic

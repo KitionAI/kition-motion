@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-clear-dependents
 feature: motion.agent.premises
-intent: Deleting a layer holds the layers whose parent or track matte it is; a layer a colleague creates and ties to it after the read refuses the deletion, and an unrelated new layer or reparenting applies.
+intent: Deleting a layer holds the layers whose parent or track matte it is; a layer a colleague creates and ties to it after the read refuses the deletion, and an unrelated new layer or reparenting applies; cutting is refused to an agent.
 layer: gate
 source:
   kind: synthetic

@@ -1,7 +1,8 @@
 format: 1
 id: regressions/issue-motion-pin-shape-inputs
 feature: motion.agent.premises
-intent: Shape tools hold the frame size of a default position, a new shape layer's composition size and duration, and the transform chain comp-space input maps through.
+intent: >-
+  The shape tools are the person's: an agent's shape.newShape and shape.newPath are refused before anything runs, naming the kept way, whatever another writer changed (frame size, duration, background, the parent's transform or opacity), and the file is as they left it.
 layer: gate
 source:
   kind: synthetic

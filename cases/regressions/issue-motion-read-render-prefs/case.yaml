@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-render-prefs
 feature: motion.agent.premises
 dimension: [ai, collab]
 layer: gate
-intent: Render preferences refuse same-field changes; notification writes accept unrelated queue logs, while overflow folder writes remain host-only.
+intent: Render preferences hold nothing of the document; an agent's Render Queue preference writes are refused naming motion_export (since 2026-12-11), and the file stays as the other writer saved it.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []

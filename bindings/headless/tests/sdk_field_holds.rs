@@ -52,27 +52,29 @@ fn unrelated(layer: u64) -> Vec<(&'static str, Value)> {
     vec![("layer.rename", json!({"layer":layer,"name":"Theirs"})), opacity(layer, 0.37)]
 }
 
-async fn check(base: &Base, name: &str, layer: u64, step: Value, related: Vec<(&'static str, Value)>, reason: &str) -> Vec<String> {
+/// The step (a command kept for the person's editor) is refused to the agent before anything runs,
+/// naming the kept way, after a change it depended on and after an unrelated change of the layer
+/// alike (`after` checks the file is as the colleague left it).
+async fn check(base: &Base, name: &str, layer: u64, step: Value, related: Vec<(&'static str, Value)>) -> Vec<String> {
+    let command = step["command"].as_str().unwrap().to_owned();
     let mut failures = Vec::new();
-    match after(base, &related, &step).await {
-        Err(refused) if refused["error"]["code"] == "conflict" => {
-            let found =
-                refused["conflicts"].as_array().and_then(|list| list.iter().find(|conflict| id_text(&conflict["id"]) == Some(layer.to_string())));
-            if found.map(|conflict| &conflict["reason"]) != Some(&json!(reason)) {
-                failures.push(format!("{name}: a change it depends on refused without `{reason}` on {layer}: {refused}"));
-            }
+    for (what, theirs) in [("a change it depends on", related), ("an unrelated change of the layer", unrelated(layer))] {
+        let answer = after(base, &theirs, &step).await;
+        if let Some(wrong) = not_refused_naming_the_kept_way(&answer, &command) {
+            failures.push(format!("{name} after {what}: {wrong}"));
         }
-        other => failures.push(format!("{name}: a change it depends on was not refused: {other:?}")),
-    }
-    let applied = after(base, &unrelated(layer), &step).await;
-    if let Err(refused) = applied {
-        failures.push(format!("{name}: an unrelated change of the layer refused it: {refused}"));
     }
     failures
 }
 
+/// Each of these writes named a layer and held only the fields its handler reads and assigns. They
+/// are the person's editor's: each agent step is refused before anything runs, naming the kept way,
+/// after a change of a field it read and after an unrelated change of the layer alike; the file is
+/// as the colleague left it. The editor's own path still holds those fields and not the layer's
+/// name or opacity (bindings/wasm/tests/closed_premises_reads.rs
+/// `writes_naming_a_layer_hold_the_fields_they_read_and_assign`).
 #[tokio::test]
-async fn a_named_layer_is_held_by_the_fields_a_step_reads_and_assigns() {
+async fn writes_naming_a_layer_by_the_fields_they_read_are_refused_to_an_agent_naming_the_kept_way() {
     let base = base();
     let (top, below, effect, mask, text) = (base.top, base.below, base.effect, base.mask, base.text);
     let step = |command: &str, params: Value| json!({"command":command,"params":params});
@@ -195,22 +197,23 @@ async fn a_named_layer_is_held_by_the_fields_a_step_reads_and_assigns() {
     ];
     let mut failures = Vec::new();
     for (name, layer, step, related) in cases {
-        failures.extend(check(&base, name, layer, step, related, "changed").await);
+        failures.extend(check(&base, name, layer, step, related).await);
     }
     // paint.setCloneSource needs only that the layer is there.
     let clone = step("paint.setCloneSource", json!({"layer":top,"point":[50,50]}));
-    failures.extend(check(&base, "paint.setCloneSource", top, clone, vec![("edit.delete", json!({"layers":[top]}))], "deleted").await);
+    failures.extend(check(&base, "paint.setCloneSource", top, clone, vec![("edit.delete", json!({"layers":[top]}))]).await);
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// Undo and a jump by steps restore the agent's own history state rebased on others' edits: a
-/// colleague's later rename is never overwritten (the step applies and leaves it) and their rename
-/// of another layer survives. A jump by history index or id puts back a stored state as it was
-/// (history.rs:453 `self.project = a.state[target]`), which carries none of the colleague's
-/// later edits, so any of them would be reverted: it holds the whole document and refuses after a
-/// colleague's rename of either layer (the conservative hold of run 3, kept).
+/// Undo restores the agent's own history state rebased on others' edits: a colleague's later rename
+/// is never overwritten (the step applies and leaves it) and their rename of another layer
+/// survives. The history jumps (`edit.history.goto` by index or by steps, `edit.history`) are the
+/// person's editor's: the agent's jump is refused before anything runs, naming the kept way, and
+/// the file is as the colleague left it. The editor's own path still holds the whole document for
+/// a jump by index and the changed layer for a jump by steps (bindings/wasm/tests/
+/// closed_premises_reads.rs `history_jumps_hold_what_they_put_back`).
 #[tokio::test]
-async fn history_jumps_never_revert_a_colleagues_later_edit() {
+async fn undo_never_reverts_a_colleagues_later_edit_and_the_editors_history_jumps_are_refused_to_an_agent() {
     let jumps = [
         ("edit.history.goto", json!({"index":0}), true),
         ("edit.history.goto", json!({"steps":-1}), false),
@@ -224,12 +227,22 @@ async fn history_jumps_never_revert_a_colleagues_later_edit() {
             let (info, _, _) = fixture.inspect().await;
             let ids = layer_ids(&info);
             let (top, other) = (ids[0], ids[1]);
-            fixture.ok("run", json!({"steps":[{"command":"layer.rename","params":{"layer":top,"name":"Mine"}}]})).await;
+            fixture.ok("run", json!({"steps":[{"command":"layer.set","params":{"ids":[layer(top)],"name":"Mine"}}]})).await;
             let (_, _, basis) = fixture.inspect().await;
             let theirs = if related { top } else { other };
             fixture.colleague(&[("layer.rename", json!({"layer":theirs,"name":"Theirs"}))]);
             let saved = std::fs::read(fixture.file()).unwrap();
             let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+            if command != "edit.undo" {
+                if let Some(wrong) = not_refused_naming_the_kept_way(&answer, command) {
+                    failures.push(format!("{command} {params}: {wrong}"));
+                }
+                if std::fs::read(fixture.file()).unwrap() != saved {
+                    failures.push(format!("{command} {params}: a refusal changed the file"));
+                }
+                fixture.shutdown().await;
+                continue;
+            }
             let names: Vec<String> = on_disk(&fixture.file()).inspect().unwrap()["info"]["layers"]
                 .as_array()
                 .unwrap()
@@ -262,4 +275,32 @@ async fn history_jumps_never_revert_a_colleagues_later_edit() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// What `kit.json` `agent.editorOnly` says an agent uses instead of `command`: its own entry, or
+/// its family's (`<family>.*`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let closed = manifest["agent"]["editorOnly"].as_object().unwrap();
+    let family =
+        closed.iter().filter(|(key, _)| key.strip_suffix('*').is_some_and(|family| command.starts_with(family))).max_by_key(|(key, _)| key.len());
+    closed
+        .get(command)
+        .or(family.map(|(_, instead)| instead))
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is no command kept for a person"))
+        .to_owned()
+}
+
+/// What is wrong, if anything, with the refusal of the agent's step naming `command`, a command kept
+/// for the person's editor: it must be refused before anything runs, naming the command and the
+/// kept way.
+fn not_refused_naming_the_kept_way(answer: &Result<Value, Value>, command: &str) -> Option<String> {
+    let Err(refused) = answer else { return Some(format!("{command} ran for an agent: {answer:?}")) };
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    let named = refused["error"]["code"] == "unknown-command"
+        && message.contains(&format!("`{command}` is the editor's"))
+        && message.contains(&kept_way(command))
+        && message.contains("Nothing was run");
+    (!named).then(|| format!("{command} was not refused naming the kept way: {refused}"))
 }

@@ -87,9 +87,11 @@ fn act(root: &Path) {
     let _ = run(&mut kit, "file.export", json!({ "format": "mp4" }));
     let _ = run(&mut kit, "help.enableLogging", json!({}));
     let _ = run(&mut kit, "help.revealLogFile", json!({}));
-    // Scripts, once the agent lets them write files: nothing by path.
+    // Scripts, were the agent to let them write files: nothing by path. Preferences and scripts are
+    // the person's editor's (one way per thing, 2026-12-11): the agent cannot open the gate.
     let gate = run(&mut kit, "prefs.set", json!({ "key": "scripting.allowScriptsWriteFiles", "value": true }));
-    assert!(gate.is_ok(), "{gate:?}");
+    let shown = format!("{gate:?}");
+    assert!(gate.is_err() && shown.contains("`prefs.set` is the editor's"), "{shown}");
     let _ = run(&mut kit, "script.run", json!({ "code": "new Folder('Script Folder').create()" }));
     let made = outside.join("made by a script").to_string_lossy().into_owned();
     let _ = run(&mut kit, "script.run", json!({ "code": format!("new Folder({made:?}).create()") }));

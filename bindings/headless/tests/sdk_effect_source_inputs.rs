@@ -61,6 +61,14 @@ async fn stale_on(setup: &[(&str, Value)], change: impl FnOnce(&std::path::Path)
     answer
 }
 
+/// An agent's step in a command kept for the person's editor is refused as invalid, naming
+/// `says` (the kept way, or that it is the person's); [`stale`] checks the file is unchanged.
+fn refused_naming(answer: Result<Value, Value>, says: &str, what: &Value) {
+    let refused = answer.expect_err("closed to an agent");
+    assert!(matches!(refused["error"]["code"].as_str(), Some("unknown-command" | "invalid-params")), "{what}: {refused}");
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(says), "{what}: the refusal says {says}: {refused}");
+}
+
 fn ids() -> (Vec<u8>, u64, u64) {
     let bytes = project(2);
     let solid = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
@@ -68,16 +76,30 @@ fn ids() -> (Vec<u8>, u64, u64) {
     (bytes, solid, item)
 }
 
+/// effect.apply's point defaults hold the source size (the frame only for a zero-wide source).
+/// Applying the last effect again (effect.applyLast) and resetting one (effect.reset) are the
+/// person's editor's: refused to an agent naming effect.apply (decision 2026-12-11); what they hold
+/// is asserted on the editor's path (`closed_premises_inputs.rs`).
 #[tokio::test]
-async fn effect_point_defaults_hold_the_source_size_and_the_frame_only_for_a_zero_wide_source() {
+async fn effect_point_defaults_hold_the_source_size_and_reapplying_or_resetting_is_refused_to_an_agent() {
     // Gradient Ramp's start and end points default to fractions of the layer's size.
     let (_, solid, item) = ids();
-    let ramp = json!({"effect":"Gradient Ramp","layers":[solid]});
-    let steps = [
-        (Vec::new(), json!({"command":"effect.apply","params":{"effect":"Gradient Ramp","layers":[solid]}})),
-        (vec![("effect.apply", ramp.clone())], json!({"command":"effect.applyLast","params":{"layers":[solid]}})),
-        (vec![("effect.apply", ramp.clone())], json!({"command":"effect.reset","params":{"layer":solid,"effect":1}})),
-    ];
+    let ramp = json!({"id":layer(solid),"effect":{"kind":"gradientRamp"}});
+    let closed =
+        [json!({"command":"effect.applyLast","params":{"layers":[solid]}}), json!({"command":"effect.reset","params":{"layer":solid,"effect":1}})];
+    for step in closed {
+        for change in [
+            Box::new(move |file: &std::path::Path| rewrite(file, |project| project["items"][item.to_string()]["kind"]["data"]["width"] = json!(100)))
+                as Box<dyn FnOnce(&std::path::Path)>,
+            Box::new(move |file: &std::path::Path| {
+                rewrite(file, |project| project["items"][item.to_string()]["kind"]["data"]["color"] = json!({"rgb": "#0000FF"}))
+            }),
+            Box::new(|file: &std::path::Path| rewrite(file, |project| project["items"][COMP]["kind"]["data"]["width"] = json!(640))),
+        ] {
+            refused_naming(stale(&[("effect.apply", ramp.clone())], change, step.clone()).await, "effect.apply", &step);
+        }
+    }
+    let steps = [(Vec::new(), json!({"command":"effect.apply","params":{"id":layer(solid),"effect":{"kind":"gradientRamp"}}}))];
     for (setup, step) in steps {
         let command = step["command"].clone();
         // The solid's size sizes the effect's point defaults: a resized solid refuses.
@@ -102,17 +124,22 @@ async fn effect_point_defaults_hold_the_source_size_and_the_frame_only_for_a_zer
 #[tokio::test]
 async fn an_effect_on_a_text_layer_holds_the_frame_it_is_sized_by() {
     // Text has no source item: effect_bounds falls back to the composition's frame.
-    let setup = [("layer.newText", json!({"text":"Title"}))];
-    let step = |text: u64| json!({"command":"effect.apply","params":{"effect":"Gradient Ramp","layers":[text]}});
+    let setup = [("layer.add", json!({"comp":format!("item:{COMP}"),"kind":"text","text":"Title"}))];
+    let step = |text: u64| json!({"command":"effect.apply","params":{"id":layer(text),"effect":{"kind":"gradientRamp"}}});
     let reframed = stale_on(&setup, |file| rewrite(file, |project| project["items"][COMP]["kind"]["data"]["width"] = json!(640)), step).await;
     assert_eq!(reframed.expect_err("text effects are sized by the frame")["error"]["code"], "conflict");
     let renamed = stale_on(&setup, |file| rewrite(file, |project| project["items"][COMP]["name"] = json!("Other")), step).await;
     assert!(renamed.is_ok(), "{renamed:?}");
 }
 
+/// The camera tools (camera.orbit, camera.pan, camera.dolly), on a named camera or on the active
+/// one, are the person's tools (decision 2026-12-11): after each change the agent's call is refused
+/// as such, the file as the other program left it. That a named camera does not hold the frame and
+/// the active camera holds the stack above it is asserted on the editor's path
+/// (`closed_premises_inputs.rs`).
 #[tokio::test]
-async fn a_camera_tool_on_a_named_camera_does_not_hold_the_frame_but_the_active_camera_holds_the_stack_above() {
-    let setup = [("layer.newCamera", json!({"name":"Camera"}))];
+async fn camera_tools_are_refused_to_an_agent_as_the_persons_tools() {
+    let setup = [("layer.add", json!({"comp":format!("item:{COMP}"),"kind":"camera","name":"Camera"}))];
     for (command, params) in
         [("camera.orbit", json!({"dx":10,"dy":5})), ("camera.pan", json!({"dx":10,"dy":5})), ("camera.dolly", json!({"amount":20}))]
     {
@@ -121,25 +148,23 @@ async fn a_camera_tool_on_a_named_camera_does_not_hold_the_frame_but_the_active_
             named["layer"] = json!(camera);
             json!({"command":command,"params":named})
         };
-        // The frame enters only as a fallback for a camera without a Position.
+        let what = json!(command);
         let reframed = stale_on(&setup, |file| rewrite(file, |project| project["items"][COMP]["kind"]["data"]["width"] = json!(640)), named).await;
-        assert!(reframed.is_ok(), "{command}: {reframed:?}");
-        // Without `layer`, the active camera is the topmost video-enabled one: another camera
-        // switched on above it would be moved instead.
+        refused_naming(reframed, "a person's tool", &what);
         let above = stale(
             &setup,
             |file| drop(colleague(file, &[("layer.newCamera", json!({"name":"Other Camera"}))])),
             json!({"command":command,"params":params}),
         )
         .await;
-        assert_eq!(above.expect_err("another camera became active")["error"]["code"], "conflict", "{command}");
+        refused_naming(above, "a person's tool", &what);
         let below = stale(
             &setup,
             |file| rewrite(file, |project| project["items"][COMP]["kind"]["data"]["layers"][2]["name"] = json!("Renamed")),
             json!({"command":command,"params":params}),
         )
         .await;
-        assert!(below.is_ok(), "{command}: {below:?}");
+        refused_naming(below, "a person's tool", &what);
     }
 }
 
@@ -150,8 +175,8 @@ async fn bringing_a_layer_to_the_front_ignores_layers_added_or_moved_since() {
         let doc = MotionDocument::open(FILE, &project(2)).unwrap();
         layer_ids(&doc.inspect().unwrap()["info"])[1]
     };
-    for to in ["front", "back"] {
-        let step = json!({"command":"layer.arrange","params":{"layers":[bottom],"to":to}});
+    for to in ["arrange.bringToFront", "arrange.sendToBack"] {
+        let step = json!({"command":to,"params":{"ids":[layer(bottom)]}});
         let added =
             stale(&[], |file| drop(colleague(file, &[("layer.newSolid", json!({"name":"Late","color":{"rgb": "#00ff00"}}))])), step.clone()).await;
         assert!(added.is_ok(), "{to}: {added:?}");

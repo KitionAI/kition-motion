@@ -24,8 +24,15 @@ fn decode(text: &str) -> Vec<u8> {
     out
 }
 
+/// The agent exports the active composition as an MP4 (`file.export`, the bytes in the answer) and
+/// writes no file by path. Save a Copy (`file.saveCopy`) is the editor's (one way per thing,
+/// 2026-12-11; an agent saves with `motion_run` and exports with `motion_export`): refused to the
+/// agent naming the kept way, with or without a path, and no file is written. What Save a Copy
+/// writes stays asserted on the editor's path: the `file.saveCopy` row of
+/// `bindings/wasm/tests/declarations_handlers/file_more.rs` and the engine's
+/// `crates/engine/engine/src/tests_menu_cmds.rs`.
 #[test]
-fn the_agent_exports_the_active_composition_as_an_mp4() {
+fn the_agent_exports_the_active_composition_as_an_mp4_and_save_a_copy_is_refused_naming_the_kept_way() {
     let root = std::env::temp_dir().join(format!("kition-motion-export-agent-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
@@ -57,9 +64,10 @@ fn the_agent_exports_the_active_composition_as_an_mp4() {
     let refused = kit.execute(&id, "file.export", Map::from_iter([("format".into(), json!("mp4")), ("path".into(), json!(target))]), Origin::Agent);
     assert!(refused.is_err() && !root.join("agent.mp4").exists(), "{refused:?}");
 
-    let copy = kit.execute(&id, "file.saveCopy", Map::new(), Origin::Agent).unwrap().result.unwrap();
-    let copy_bytes = decode(copy["data"].as_str().unwrap());
-    assert_eq!(MotionDocument::open("copy.kmotion", &copy_bytes).unwrap().save(None).unwrap(), doc.save(None).unwrap());
+    let copy = kit.execute(&id, "file.saveCopy", Map::new(), Origin::Agent).expect_err("Save a Copy is the editor's");
+    let shown = format!("{copy:?}");
+    assert!(shown.contains("`file.saveCopy` is the editor's") && shown.contains("motion_create, motion_run (it saves), motion_export"), "{shown}");
+    assert!(!kit.document(&id).unwrap().dirty, "nothing changed");
     let target = root.join("agent.kmotion");
     let refused = kit.execute(&id, "file.saveCopy", Map::from_iter([("path".into(), json!(target))]), Origin::Agent);
     assert!(refused.is_err() && !target.exists(), "{refused:?}");

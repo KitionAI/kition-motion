@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-guides
 feature: motion.agent.premises
 dimension: [ai, collab]
 layer: gate
-intent: Guide writes hold the observed indexed guide and trailing insertion gap while accepting changes to other guides.
+intent: An agent's guide writes (by index or appended) are refused as the person's editor's (since 2026-12-11), whatever another writer changed in the guides, and the file stays as that writer saved it.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []

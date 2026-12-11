@@ -1,7 +1,8 @@
 format: 1
 id: regressions/issue-motion-pin-project-delete-inputs
 feature: motion.agent.premises
-intent: Deleting a source refuses unread consumer content and preserves unrelated layer opacity.
+intent: >-
+  Deleting a project item is the person's editor's: an agent's project.delete is refused before anything runs, naming the kept way, and the file keeps the colleague's opacity change.
 layer: gate
 source:
   kind: synthetic

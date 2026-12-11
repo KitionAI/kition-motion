@@ -52,37 +52,79 @@ fn state_conflicts(refused: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
+/// `track.status` reads the selection and is given its part and time; the person moving only the
+/// current time left it applying. It is the person's tool: the agent's step is refused before
+/// anything runs, naming the kept way. The editor's state members are still compared one by one on
+/// the editor's own path (bindings/wasm/tests/closed_premises_reads.rs
+/// `track_status_declares_the_part_the_selection_and_the_time`).
 #[tokio::test]
-async fn a_person_moving_only_the_time_leaves_a_selection_reader_applying() {
+async fn a_person_moving_only_the_time_leaves_track_status_refused_to_an_agent_naming_the_kept_way() {
     let (bytes, _) = tracked();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
     let (_, comp, basis) = fixture.inspect().await;
     person(&fixture, "time.set", json!({"time": {"seconds": 2}})).await;
+    let saved = std::fs::read(fixture.file()).unwrap();
     let answer = fixture.call("run", json!({"basis":basis,"steps":[status(comp, Some(0.0))]})).await;
-    assert!(answer.is_ok(), "only the current time moved, and the step gives its own time, yet it was refused: {answer:?}");
+    assert_refused_naming_the_kept_way(&answer, "track.status");
+    assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
     fixture.shutdown().await;
 }
 
+/// A person selecting another layer refused `track.status` (it reads the selection) as `changed`
+/// on `selection`. It is the person's tool: the agent's step is refused before anything runs,
+/// naming the kept way, and no conflict on the editor state is reported.
 #[tokio::test]
-async fn a_person_selecting_another_layer_refuses_a_selection_reader_as_changed_selection() {
+async fn a_person_selecting_another_layer_leaves_track_status_refused_to_an_agent_naming_the_kept_way() {
     let (bytes, layers) = tracked();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
     let (_, comp, basis) = fixture.inspect().await;
     person(&fixture, "layer.select", json!({"layers":[layers[1]]})).await;
-    let refused = fixture.call("run", json!({"basis":basis,"steps":[status(comp, Some(0.0))]})).await.unwrap_err();
-    assert_eq!(refused["error"]["code"], "conflict", "the selection track.status reads is no premise: {refused}");
-    assert_eq!(state_conflicts(&refused), [("selection".to_owned(), "changed".to_owned())], "{refused}");
+    let saved = std::fs::read(fixture.file()).unwrap();
+    let answer = fixture.call("run", json!({"basis":basis,"steps":[status(comp, Some(0.0))]})).await;
+    assert_refused_naming_the_kept_way(&answer, "track.status");
+    assert!(state_conflicts(answer.as_ref().unwrap_err()).is_empty(), "{answer:?}");
+    assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
     fixture.shutdown().await;
 }
 
+/// A person moving the time refused `track.status` without its own time as `changed` on `time`.
+/// It is the person's tool: the agent's step is refused before anything runs, naming the kept way.
 #[tokio::test]
-async fn a_person_moving_the_time_refuses_a_time_reader_as_changed_time() {
+async fn a_person_moving_the_time_leaves_track_status_refused_to_an_agent_naming_the_kept_way() {
     let (bytes, _) = tracked();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
     let (_, comp, basis) = fixture.inspect().await;
     person(&fixture, "time.set", json!({"time": {"seconds": 2}})).await;
-    let refused = fixture.call("run", json!({"basis":basis,"steps":[status(comp, None)]})).await.unwrap_err();
-    assert_eq!(refused["error"]["code"], "conflict", "the time track.status reads is no premise: {refused}");
-    assert_eq!(state_conflicts(&refused), [("time".to_owned(), "changed".to_owned())], "{refused}");
+    let saved = std::fs::read(fixture.file()).unwrap();
+    let answer = fixture.call("run", json!({"basis":basis,"steps":[status(comp, None)]})).await;
+    assert_refused_naming_the_kept_way(&answer, "track.status");
+    assert!(state_conflicts(answer.as_ref().unwrap_err()).is_empty(), "{answer:?}");
+    assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
     fixture.shutdown().await;
+}
+
+/// What `kit.json` `agent.editorOnly` says an agent uses instead of `command`: its own entry, or
+/// its family's (`<family>.*`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let closed = manifest["agent"]["editorOnly"].as_object().unwrap();
+    let family =
+        closed.iter().filter(|(key, _)| key.strip_suffix('*').is_some_and(|family| command.starts_with(family))).max_by_key(|(key, _)| key.len());
+    closed
+        .get(command)
+        .or(family.map(|(_, instead)| instead))
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is no command kept for a person"))
+        .to_owned()
+}
+
+/// The agent's step naming `command`, a command kept for the person's editor, was refused before
+/// anything ran, the refusal naming the command and the kept way.
+fn assert_refused_naming_the_kept_way(answer: &Result<Value, Value>, command: &str) {
+    let refused = answer.as_ref().err().unwrap_or_else(|| panic!("{command} ran for an agent: {answer:?}"));
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains(&format!("`{command}` is the editor's")), "{command}: {refused}");
+    assert!(message.contains(&kept_way(command)), "{command}: the refusal does not name the kept way: {refused}");
+    assert!(message.contains("Nothing was run"), "{command}: {refused}");
 }

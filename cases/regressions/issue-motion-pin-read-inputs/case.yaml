@@ -1,7 +1,8 @@
 format: 1
 id: regressions/issue-motion-pin-read-inputs
 feature: motion.agent.premises
-intent: Steps hold the composition attributes, project items and other layers they read (frame rate, frame size, item names, the Solids folder, the selected item's name, a selected layer's existence, a new parent's ancestors); unrelated edits apply.
+intent: >-
+  Steps hold the composition attributes, project items and other layers they read (the frame rate a sheen counts in, item names, the Solids folder, a new parent's ancestors); unrelated edits apply. The person's commands that read the frame size, the selection, the layer stack or an expression's layers (prop.reset, project.select, layer.select, camera.orbitNull, view.reset3DView, view.lookAtAll, prop.convertExpressionToKeyframes, engine.batch, comp.cropToLayerBounds) are refused to an agent, naming the kept way.
 layer: gate
 source:
   kind: synthetic

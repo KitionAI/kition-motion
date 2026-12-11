@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-environment
 feature: motion.agent.premises
 dimension: [ai, collab, data-safety]
 layer: gate
-intent: Environment assignments refuse competing environment changes and accept an unrelated opacity saved by an independent writer.
+intent: An agent's environment assignment is refused naming layer.set (layer.environment is the person's editor's since 2026-12-11), after a competing environment change or an unrelated opacity alike, and the file stays as the independent writer saved it.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: owned }
 input: []

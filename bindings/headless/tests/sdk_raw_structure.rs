@@ -5,7 +5,7 @@ use kition_motion_kit::MotionDocument;
 use serde_json::{Value, json};
 
 async fn property(f: &Fixture, layer: u64) -> Value {
-    let groups = f.ok("query", json!({"objects":[layer],"follow":"props.children"})).await;
+    let groups = f.ok("query", json!({"objects":[common::layer(layer)],"follow":"props.children"})).await;
     let transform = groups["objects"].as_array().unwrap().iter().find(|o| o["fields"]["meta"]["match"] == "transform").unwrap()["id"].clone();
     let props = f.ok("query", json!({"objects":[transform],"follow":"children"})).await;
     props["objects"].as_array().unwrap().iter().find(|o| o["fields"]["meta"]["match"] == "opacity").unwrap().clone()
@@ -60,41 +60,53 @@ async fn structural(form: &str) -> Vec<Value> {
             Ok(value) | Err(value) => json!({"changes":value.get("changes"),"others":value.get("others")}),
         };
         receipts.push(public);
-        if matches!(change, "none" | "unrelated") {
-            assert!(answer.is_ok(), "{form}/{change}: {answer:?}");
-            if change == "unrelated" {
-                assert_eq!(opacity_on_disk(&f.file(), layers[1]), 0.23);
-            }
-        } else {
-            let error = answer.expect_err(&format!("{form}/{change}: a structural operation must not overwrite or redirect an observed key"));
-            assert_eq!(error["error"]["code"], "conflict", "{form}/{change}: {error}");
-            let reason = if change == "same" { "changed" } else { "relocated" };
-            assert!(error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == reason), "{form}/{change}: {error}");
-            assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+        // Motion offers no `motion_batch`: every structural write is refused before anything runs,
+        // naming the kept way (motion_run steps; a key list is written whole with `prop.set {keys}`).
+        let refused = answer.as_ref().err().unwrap_or_else(|| panic!("{form}/{change}: motion_batch ran for an agent: {answer:?}"));
+        assert_eq!(refused["error"]["code"], "unsupported", "{form}/{change}: {refused}");
+        let message = refused["error"]["message"].as_str().unwrap_or_default();
+        assert!(message.contains("does not offer `motion_batch`") && message.contains("motion_run steps"), "{form}/{change}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+        if change == "unrelated" {
+            assert_eq!(opacity_on_disk(&f.file(), layers[1]), 0.23);
         }
         f.shutdown().await;
-        println!("RAW CONTRACT {form}/{change} PASS");
+        println!("RAW CONTRACT {form}/{change} REFUSED");
     }
     receipts
 }
 
+/// A raw key remove kept the necessary same-key and positional refusals. Motion offers no
+/// `motion_batch`: it is refused to an agent before anything runs, naming the kept way, whatever a
+/// colleague changed, and on a fresh basis; the file is as they left it.
 #[tokio::test]
-async fn raw_remove_keeps_necessary_refusals() {
+async fn raw_remove_is_refused_to_an_agent_naming_the_kept_way() {
     structural("remove").await;
 }
+/// A raw key create kept the necessary same-key and positional refusals. Motion offers no
+/// `motion_batch`: it is refused to an agent before anything runs, naming the kept way, whatever a
+/// colleague changed, and on a fresh basis; the file is as they left it.
 #[tokio::test]
-async fn raw_create_keeps_necessary_refusals() {
+async fn raw_create_is_refused_to_an_agent_naming_the_kept_way() {
     structural("create").await;
 }
+/// A raw key insert kept the necessary same-key and positional refusals. Motion offers no
+/// `motion_batch`: it is refused to an agent before anything runs, naming the kept way, whatever a
+/// colleague changed, and on a fresh basis; the file is as they left it.
 #[tokio::test]
-async fn raw_insert_keeps_necessary_refusals() {
+async fn raw_insert_is_refused_to_an_agent_naming_the_kept_way() {
     structural("insert").await;
 }
+/// A raw key move kept the necessary same-key and positional refusals. Motion offers no
+/// `motion_batch`: it is refused to an agent before anything runs, naming the kept way, whatever a
+/// colleague changed, and on a fresh basis; the file is as they left it.
 #[tokio::test]
-async fn raw_move_keeps_necessary_refusals() {
+async fn raw_move_is_refused_to_an_agent_naming_the_kept_way() {
     structural("move").await;
 }
 
+/// Private key facts appear in no public receipt; with `motion_batch` refused to an agent, neither
+/// in its refusals.
 #[tokio::test]
 async fn waiting_for_sdk_private_facts_absent_from_outside_created_field_lists() {
     for form in ["remove", "create", "insert", "move"] {

@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-model-context
 feature: motion.agent.premises
 dimension: [ai, collab]
 layer: gate
-intent: Model preferences and installation commands do not read composition context, so another writer's layer edit does not prevent choosing a model.
+intent: Model preferences and installation commands do not read composition context; an agent's model choice is refused as the person's (since 2026-12-11), with or without a step's on, and the file stays as another writer saved it.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []

@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-motion-pin-key-structure
 feature: motion.model.objects
 intent: >-
-  Raw key removal, creation, insertion and movement retain necessary same-key and
-  positional refusals while accepting a fresh basis and unrelated file changes.
+  Motion offers no raw object-model batch to an agent: raw key removal, creation, insertion and movement are refused before anything runs, naming the kept way (motion_run steps), after any outside change and on a fresh basis, and the file is as it was.
 layer: gate
 source:
   kind: synthetic
@@ -14,7 +13,7 @@ steps:
   - cargo-test:
       package: kition-motion
       test: sdk_raw_structure
-      filter: keeps_necessary_refusals
+      filter: is_refused_to_an_agent_naming_the_kept_way
 expected:
   - actual: out:cargo-test
     compare: exit

@@ -2,8 +2,9 @@ format: 1
 id: regressions/issue-motion-read-track-premises
 feature: motion.track.motion
 intent: >-
-  Tracker creation holds source dimensions used to place default regions, and tracker options
-  hold assigned settings while allowing independent edits to unrelated layer content.
+  On the editor's path tracker creation holds source dimensions used to place default regions,
+  and tracker options hold assigned settings without layer content; an agent's tracker commands
+  are refused as a person's tools (since 2026-12-11), the file as the other writer saved it.
 layer: gate
 source:
   kind: synthetic

@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-precompose-inputs
 feature: motion.agent.premises
-intent: Precomposition holds copied composition settings and source labels while preserving unrelated layer opacity.
+intent: Precomposition holds copied composition settings while preserving unrelated layer opacity; its Leave all attributes form is refused to an agent.
 layer: gate
 source:
   kind: synthetic

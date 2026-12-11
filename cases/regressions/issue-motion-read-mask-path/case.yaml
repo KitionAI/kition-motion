@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-mask-path
 feature: motion.agent.premises
 dimension: [ai, data-safety]
 layer: gate
-intent: A static mask path closed assignment holds the path and key state it reads while accepting unrelated opacity and unevaluated expression changes.
+intent: The editor's static mask path closed assignment is refused to an agent naming the kept way, the file as the colleague left it.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: owned }
 input: []

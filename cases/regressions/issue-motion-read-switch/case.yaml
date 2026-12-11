@@ -4,7 +4,7 @@ feature: motion.agent.premises
 dimension: [ai, collab]
 layer: gate
 intent: >-
-  A switch assignment holds only the field it assigns: a colleague's change of another switch or the comment of the same layer applies, a change of the assigned switch refuses.
+  A switch an agent assigns with layer.set holds only the field it assigns: a colleague's change of another switch or the comment of the same layer applies, a change of the assigned switch refuses; the editor's switch toggle is refused to an agent naming the kept way.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []
