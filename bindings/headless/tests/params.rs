@@ -1,7 +1,9 @@
 //! `kition-motion` as `kition-headless` serves it (`run_manifest_model`): a parameter of the wrong JSON
 //! type is refused by the SDK's schema check (KHP A5, A18), for the agent and the person alike,
 //! and the project stays as it was. The engine's readers would otherwise take the value as absent
-//! and fall back to a default (`layer.newSolid {width: "wide"}` made a default-size solid).
+//! and fall back to a default (`layer.newSolid {width: "wide"}` made a default-size solid). The
+//! agent makes a solid with `layer.add {comp, kind: "solid"}` (one way per thing, 2026-12-11), the
+//! person with `layer.newSolid`.
 
 use kition_headless::{Headless, HostFolder, KitInfo};
 use kition_kit::KitDocument;
@@ -21,21 +23,30 @@ fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("Title.kmotion");
-    std::fs::write(&file, MotionDocument::create("Title.kmotion", 320, 180).unwrap().save(None).unwrap()).unwrap();
+    let doc = MotionDocument::create("Title.kmotion", 320, 180).unwrap();
+    let comp = format!("item:{}", doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap());
+    std::fs::write(&file, doc.save(None).unwrap()).unwrap();
+    // As the `kition-motion` executable serves its documents (main.rs): the agent's catalogue.
+    kition_motion_kit::serve_agents();
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
     let mut kit = Headless::<MotionDocument>::with_replica_port(info);
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("Title.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let bad = params(json!({ "name": { "khp-check": "not a valid value" }, "color": {"rgb": "#ff0000"} }));
-    for origin in [Origin::Agent, Origin::User] {
-        let error = kit.execute(&id, "layer.newSolid", bad.clone(), origin).unwrap_err();
+    let mut agents = bad.clone();
+    agents.insert("comp".into(), json!(comp));
+    agents.insert("kind".into(), json!("solid"));
+    for (origin, command, bad) in [(Origin::Agent, "layer.add", agents), (Origin::User, "layer.newSolid", bad)] {
+        let error = kit.execute(&id, command, bad.clone(), origin).unwrap_err();
         assert_eq!(error.code, ErrorReason::InvalidParams.code());
         let detail = error.data.unwrap()["detail"].as_str().unwrap().to_owned();
         assert!(detail.contains("`name`: expected a string"), "{detail}");
         assert!(!kit.document(&id).unwrap().dirty, "nothing changed");
     }
-    let made = kit.execute(&id, "layer.newSolid", params(json!({ "name": "Red", "color": {"rgb": "#ff0000"} })), Origin::Agent).unwrap();
+    let made = kit
+        .execute(&id, "layer.add", params(json!({ "comp": comp, "kind": "solid", "name": "Red", "color": {"rgb": "#ff0000"} })), Origin::Agent)
+        .unwrap();
     assert!(made.changed, "a right call runs");
     let _ = std::fs::remove_dir_all(root);
 }

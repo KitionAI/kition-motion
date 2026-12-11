@@ -1,0 +1,14 @@
+format: 1
+id: motion.agent.one-way/save-unchanged
+feature: motion.agent.one-way
+intent: >-
+  Every project of the conformance corpus, opened and saved, holds the same project: no part more
+  or less, every object keeping its id.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-motion, test: one_way, filter: every_project_of_the_corpus_saves_unchanged}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

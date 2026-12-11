@@ -1,0 +1,227 @@
+//! What an agent reads, in the names and forms it writes back (check 1): `motion_inspect`'s
+//! details, `prop.get`, and the answers of the offered commands. Objects by typed id ([`super::ids`]),
+//! times in seconds of composition time ([`super::time`]), a frame rate as `{num, den}`, colours as
+//! `kdm.Color`, layers top first.
+
+use kition_motion_engine::Session;
+use kition_motion_engine::commands::agent_keys;
+use kition_motion_project::Value as KV;
+use kition_motion_project::{Comp, GroupKind, ItemKind, Layer, LayerSource, Project, PropGroup};
+use serde_json::{Map, Value, json};
+
+use super::ids::{Kind, typed};
+use super::time::{frame_rate, seconds};
+
+/// A colour `[r, g, b]` as a `kdm.Color`.
+pub fn color(c: [f32; 3]) -> Value {
+    serde_json::to_value(kition_motion_engine::color::kdm::to_kdm([c[0], c[1], c[2], 1.0])).unwrap_or(Value::Null)
+}
+
+/// A layer's kind word, as `layer.add` takes it.
+pub fn layer_kind(project: &Project, layer: &Layer) -> &'static str {
+    match &layer.source {
+        LayerSource::Solid { .. } if layer.switches.adjustment => "adjustment",
+        LayerSource::Solid { item } if project.item(*item).is_some_and(|i| matches!(i.kind, ItemKind::Solid(_))) => "solid",
+        LayerSource::Solid { .. } | LayerSource::Footage { .. } | LayerSource::Comp { .. } => "item",
+        LayerSource::Text => "text",
+        LayerSource::Shape => "shape",
+        LayerSource::Null => "null",
+        LayerSource::Camera => "camera",
+        LayerSource::Light { .. } => "light",
+        _ => "other",
+    }
+}
+
+fn text_of(layer: &Layer) -> Option<String> {
+    let source = layer.props.prop("text/sourceText")?;
+    match &source.value {
+        KV::Text(doc) => Some(doc.text.clone()),
+        _ => None,
+    }
+}
+
+/// A layer's effects: `{id, kind, …settings}` (each setting's value, an animated one's at its
+/// first key).
+fn effects(layer: &Layer) -> Vec<Value> {
+    let Some(group) = layer.props.sub("effects") else { return Vec::new() };
+    group
+        .children
+        .iter()
+        .filter_map(|node| node.as_group())
+        .map(|effect| {
+            let mut one = Map::new();
+            one.insert("id".into(), typed(Kind::Effect, effect.uid));
+            one.insert("kind".into(), json!(super::effects::kind_of(&effect.match_id)));
+            for setting in effect.children.iter().filter_map(|node| node.as_prop()) {
+                if setting.ui.is_hidden() {
+                    continue;
+                }
+                let value = setting.keys.first().map_or(&setting.value, |key| &key.value);
+                one.insert(setting.match_id.clone(), value_read(setting, value));
+            }
+            Value::Object(one)
+        })
+        .collect()
+}
+
+fn masks(layer: &Layer) -> Vec<Value> {
+    let Some(group) = layer.props.sub("masks") else { return Vec::new() };
+    group
+        .children
+        .iter()
+        .filter_map(|node| node.as_group())
+        .map(|mask| {
+            let mut one = json!({ "id": typed(Kind::Mask, mask.uid) });
+            if let GroupKind::Mask { mode, inverted, .. } = &mask.kind {
+                one["mode"] = json!(mode.word());
+                one["inverted"] = json!(inverted);
+            }
+            for name in ["path", "feather", "opacity", "expansion"] {
+                if let Some(pr) = mask.get(name) {
+                    one[name] = agent_keys::read_value(pr, pr.keys.first().map_or(&pr.value, |key| &key.value));
+                }
+            }
+            one
+        })
+        .collect()
+}
+
+/// The properties of a layer that have keys: `[{property, times}]`, times in seconds.
+fn animated(layer: &Layer) -> Vec<Value> {
+    let mut out = Vec::new();
+    layer.props.walk("", &mut |_, prop| {
+        if !prop.keys.is_empty()
+            && let Some(path) = property_path(&layer.props, prop.uid)
+        {
+            let times: Vec<Value> = prop.keys.iter().map(|key| seconds(layer.comp_time(key.time))).collect();
+            out.push(json!({ "property": path, "times": times }));
+        }
+    });
+    out
+}
+
+/// A property's path as `prop.set` takes it (`transform/opacity`, `effects/#1/blurriness`).
+pub fn property_path(props: &PropGroup, uid: u64) -> Option<String> {
+    kition_motion_engine::commands::prop_path(props, uid)
+}
+
+/// One layer as an agent reads it: the members `layer.add` and `layer.set` write, and what it holds.
+pub fn layer(project: &Project, layer: &Layer) -> Value {
+    let kind = layer_kind(project, layer);
+    let stretch = if layer.stretch.is_finite() && layer.stretch != 0.0 { layer.stretch } else { 1.0 };
+    let source_in = kition_motion_time::Tick(((layer.in_point.0 - layer.start_time.0) as f64 / stretch).round() as i64);
+    let mut row = json!({
+        "id": typed(Kind::Layer, layer.id.0),
+        "name": layer.name,
+        "kind": kind,
+        "start": seconds(layer.in_point),
+        "duration": seconds(kition_motion_time::Tick(layer.out_point.0 - layer.in_point.0)),
+        "sourceIn": seconds(source_in),
+        "stretch": stretch,
+        "blend": layer.blend_mode.word(),
+        "parent": layer.parent.map(|p| typed(Kind::Layer, p.0)),
+        "trackMatte": layer.track_matte.as_ref().map(|m| json!({ "layer": typed(Kind::Layer, m.layer.0), "kind": m.kind.word() })),
+        "switches": {
+            "video": layer.switches.video, "audio": layer.switches.audio, "solo": layer.switches.solo,
+            "locked": layer.switches.locked, "shy": layer.switches.shy, "collapse": layer.switches.collapse,
+            "effects": layer.switches.effects, "motionBlur": layer.switches.motion_blur,
+            "adjustment": layer.switches.adjustment, "threeD": layer.switches.three_d, "guide": layer.switches.guide,
+        },
+    });
+    match (&layer.source, kind) {
+        (LayerSource::Solid { item }, "solid" | "adjustment") => {
+            if let Some(ItemKind::Solid(solid)) = project.item(*item).map(|i| &i.kind)
+                && kind == "solid"
+            {
+                row["color"] = color(solid.color);
+                row["width"] = json!(solid.width);
+                row["height"] = json!(solid.height);
+            }
+        }
+        (LayerSource::Footage { item } | LayerSource::Comp { item } | LayerSource::Solid { item }, "item") => {
+            row["item"] = typed(Kind::Item, item.0);
+        }
+        (LayerSource::Text, _) => {
+            row["text"] = json!(text_of(layer).unwrap_or_default());
+        }
+        (LayerSource::Light { kind }, _) => {
+            row["light"] = json!(format!("{kind:?}").to_lowercase());
+        }
+        _ => {}
+    }
+    let effects = effects(layer);
+    if !effects.is_empty() {
+        row["effects"] = Value::Array(effects);
+    }
+    let masks = masks(layer);
+    if !masks.is_empty() {
+        row["masks"] = Value::Array(masks);
+    }
+    row["animated"] = Value::Array(animated(layer));
+    row
+}
+
+/// One composition as an agent reads it, its layers top first.
+pub fn comp(project: &Project, id: kition_motion_project::ItemId, comp: &Comp) -> Value {
+    let name = project.item(id).map(|item| item.name.clone()).unwrap_or_default();
+    json!({
+        "id": typed(Kind::Item, id.0),
+        "name": name,
+        "width": comp.width,
+        "height": comp.height,
+        "frameRate": frame_rate(comp.frame_rate),
+        "duration": seconds(comp.duration),
+        "background": color(comp.background),
+        "layers": comp.layers.iter().map(|l| layer(project, l)).collect::<Vec<_>>(),
+    })
+}
+
+/// The whole project as `motion_inspect` gives it to an agent: every composition with its layers,
+/// and the project's other items (footage, solids, folders).
+pub fn project(session: &Session) -> Value {
+    let project = &session.project;
+    let comps: Vec<Value> = project.comps().map(|(id, c)| comp(project, *id, c)).collect();
+    let items: Vec<Value> = project
+        .items
+        .values()
+        .filter(|item| !matches!(item.kind, ItemKind::Comp(_)))
+        .map(|item| {
+            let kind = match &item.kind {
+                ItemKind::Folder => "folder",
+                ItemKind::Footage(_) => "footage",
+                ItemKind::Solid(_) => "solid",
+                ItemKind::Comp(_) => "comp",
+            };
+            json!({ "id": typed(Kind::Item, item.id.0), "kind": kind, "name": item.name, "parent": item.parent.map(|p| typed(Kind::Item, p.0)) })
+        })
+        .collect();
+    json!({ "comps": comps, "items": items, "canUndo": !session.history.undo.is_empty() })
+}
+
+/// `prop.get`'s answer: the members `prop.set` writes.
+pub fn property(session: &Session, layer: kition_motion_project::LayerId, path: &str) -> Result<Value, String> {
+    let keys = agent_keys::keys_of(session, layer, path, "prop.get").map_err(|error| error.to_string())?;
+    let project = &session.project;
+    let (cid, lid) = project.comp_of_layer(layer).map(|cid| (cid, layer)).ok_or("the layer is gone")?;
+    let l = project.comp(cid).and_then(|c| c.layer(lid)).ok_or("the layer is gone")?;
+    let pr = agent_keys::find(&l.props, path).ok_or_else(|| format!("no property `{path}`"))?;
+    let mut out = json!({ "id": typed(Kind::Layer, lid.0), "property": path, "name": pr.name, "kind": pr.value.kind_name() });
+    if pr.keys.is_empty() {
+        out["value"] = value_read(pr, &pr.value);
+    } else {
+        // Ticks: Kition writes them as seconds by prop.get's output schema.
+        out["keys"] = Value::Array(keys);
+    }
+    out["expression"] = pr.expr.as_ref().filter(|e| e.enabled).map(|e| json!(e.text)).unwrap_or(Value::Null);
+    Ok(out)
+}
+
+/// A property's value as an agent reads it: a layer it names by its typed id, a time in seconds,
+/// anything else as `prop.set` takes it.
+pub fn value_read(pr: &kition_motion_project::Property, value: &KV) -> Value {
+    match value {
+        KV::Time(t) => seconds(*t),
+        KV::Layer(id) => id.map_or(Value::Null, |n| typed(Kind::Layer, n)),
+        _ => agent_keys::read_value(pr, value),
+    }
+}

@@ -2,6 +2,11 @@ mod common;
 use common::*;
 use serde_json::{Value, json};
 
+/// Layers as an agent names them.
+fn typed(layers: &[u64]) -> Vec<Value> {
+    layers.iter().map(|id| layer(*id)).collect()
+}
+
 fn set_comp(project: &mut Value, comp: u64, field: &str, value: Value) {
     project["items"][comp.to_string()]["kind"]["data"][field] = value;
 }
@@ -20,7 +25,7 @@ async fn gather_holds_the_motion_blur_it_assigns_unless_motion_blur_is_off() {
             }
         });
         let saved = std::fs::read(f.file()).unwrap();
-        let params = json!({"layers":layers,"start":0,"center":[10,10],"motionBlur":motion_blur});
+        let params = json!({"layers":typed(&layers),"start":0,"center":[10,10],"motionBlur":motion_blur});
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.gather","params":params}]})).await;
         if shutter && motion_blur {
             assert_eq!(answer.expect_err("gather assigned an unread shutter angle")["error"]["code"], "conflict");
@@ -46,7 +51,7 @@ async fn gather_holds_the_frame_size_only_for_its_default_centre() {
             }
         });
         let saved = std::fs::read(f.file()).unwrap();
-        let mut params = json!({"layers":layers,"start":0,"motionBlur":false});
+        let mut params = json!({"layers":typed(&layers),"start":0,"motionBlur":false});
         if centre {
             params["center"] = json!([10, 10]);
         }
@@ -75,9 +80,9 @@ async fn handheld_holds_the_duration_only_for_its_default_end() {
             }
         });
         let saved = std::fs::read(f.file()).unwrap();
-        let mut params = json!({"layer":layer});
+        let mut params = json!({"layer":common::layer(layer)});
         if end {
-            params["end"] = json!({"seconds": 3});
+            params["end"] = json!(3);
         }
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.handheld","params":params}]})).await;
         if duration && !end {

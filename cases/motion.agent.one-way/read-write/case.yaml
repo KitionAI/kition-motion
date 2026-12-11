@@ -1,0 +1,14 @@
+format: 1
+id: motion.agent.one-way/read-write
+feature: motion.agent.one-way
+intent: >-
+  A layer, a composition, a mask and a property's keys, read by an agent and written back as read,
+  change nothing: the names and forms an agent reads are the ones it writes.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-motion, test: one_way, filter: what_an_agent_reads_written_back_changes_nothing}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

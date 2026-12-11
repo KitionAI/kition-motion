@@ -9,11 +9,29 @@ use super::{CommandSpec, always, b_p, bad, comp_id, f_p, has_comp, str_p, time_p
 use crate::{EngineError, Result, Session, cmd};
 
 pub(crate) fn rate_p(p: &Value) -> Option<FrameRate> {
-    f_p(p, "frameRate").or(f_p(p, "fps")).map(FrameRate::from_f64)
+    exact_rate(p).or_else(|| f_p(p, "frameRate").or(f_p(p, "fps")).map(FrameRate::from_f64))
+}
+
+/// `frameRate` as it is stored, `{num, den}` (`{num: 30000, den: 1001}`): exactly that rate.
+fn exact_rate(p: &Value) -> Option<FrameRate> {
+    let rate = p.get("frameRate")?.as_object()?;
+    let (num, den) = (rate.get("num")?.as_i64()?, rate.get("den")?.as_i64()?);
+    (num > 0 && den > 0).then(|| FrameRate::new(num, den))
 }
 
 /// A zero, negative or tiny rate would make a zero-length frame (and divide by zero later).
 fn check_rate(p: &Value, cmd: &str) -> Result<()> {
+    if let Some(rate) = p.get("frameRate").filter(|rate| rate.is_object()) {
+        return match exact_rate(p) {
+            Some(r) if (0.001..=1000.0).contains(&r.as_f64()) => Ok(()),
+            _ => Err(bad(
+                cmd,
+                format!(
+                    "`frameRate` {rate}: {{num, den}}, whole numbers above 0, from 0.001 to 1000 frames a second ({{\"num\": 30, \"den\": 1}}, {{\"num\": 30000, \"den\": 1001}})"
+                ),
+            )),
+        };
+    }
     match f_p(p, "frameRate").or(f_p(p, "fps")) {
         Some(f) if !(0.001..=1000.0).contains(&f) => Err(bad(cmd, "frameRate: fps from 0.001 to 1000")),
         _ => Ok(()),

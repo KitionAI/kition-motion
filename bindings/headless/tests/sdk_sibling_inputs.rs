@@ -10,7 +10,7 @@ async fn duplicate_holds_sibling_names_but_ignores_sibling_opacity() {
         let layers = layer_ids(&info);
         f.colleague(&[if names { ("layer.rename", json!({"layer":layers[1],"name":"L 2"})) } else { opacity(layers[1], 0.23) }]);
         let saved = std::fs::read(f.file()).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.duplicate","params":{"layers":[layers[0]]}}]})).await;
+        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.duplicate","params":{"ids":[layer(layers[0])]}}]})).await;
         if names {
             assert_eq!(answer.expect_err("copy naming changed")["error"]["code"], "conflict");
             assert_eq!(std::fs::read(f.file()).unwrap(), saved);

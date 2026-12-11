@@ -1,0 +1,16 @@
+format: 1
+id: motion.agent.one-way/start-example
+feature: motion.agent.one-way
+intent: >-
+  The guide's start section stays within 3,500 characters and its example, and the guide's first
+  example, run as written as an agent's calls: through the kits' tools from a new project (`as`
+  naming a step's layer for later steps, every write with basis), leaving no warning.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-motion, test: one_way, filter: the_start_example_runs_as_written_through_the_tools}
+  - cargo-test: {package: kition-motion-kit, test: guide_example, filter: guide}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

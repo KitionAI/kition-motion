@@ -1,0 +1,17 @@
+format: 1
+id: motion.agent.one-way/held-by-typed-id
+feature: motion.agent.one-way
+intent: >-
+  Each kept write, through the tools with basis, holds what it reads by the typed id the guard sees:
+  another writer's change of that member refuses it as a conflict naming layer:<n> or item:<n>,
+  the file as they left it; a change of another layer lets it apply and the file holds both. Every
+  offered write's premise answer names objects by those typed ids.
+layer: gate
+source: {kind: synthetic, from: kition-plan reports 2026-12-10-all-kits-one-way toolid-guard-alert, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-motion, test: one_way, filter: each_kept_write_holds_what_it_reads_by_its_typed_id}
+  - cargo-test: {package: kition-motion-kit, test: agent_premises, filter: every_offered_write_names_its_premises_by_the_typed_ids_the_guard_sees}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

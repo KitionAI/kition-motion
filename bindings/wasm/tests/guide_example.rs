@@ -9,6 +9,53 @@ use serde_json::Value;
 
 const GUIDE: &str = include_str!("../../../agent/guide.md");
 
+/// An agent: the guide's examples are an agent's calls, in the agent's forms.
+fn agent() -> kition_kit::kdm::Origin {
+    kition_kit::kdm::Origin::agent("agent:guide")
+}
+
+/// `value` as Kition hands it to the kit: the seconds at every member the schema `node` marks
+/// `"unit": "tick"` as ticks (kition-sdk converts them at the agent boundary).
+fn ticks(node: &Value, value: &mut Value) {
+    if node.get("unit").and_then(Value::as_str) == Some("tick") {
+        if let Some(seconds) = value.as_f64() {
+            *value = Value::from((seconds * 254_016_000_000.0).round() as i64);
+        }
+        return;
+    }
+    match value {
+        Value::Object(members) => {
+            for (key, member) in members.iter_mut() {
+                if let Some(inner) = node.get(key).or_else(|| node.get("properties").and_then(|p| p.get(key))) {
+                    ticks(inner, member);
+                }
+            }
+        }
+        Value::Array(items) => {
+            if let Some(inner) = node.get("items") {
+                items.iter_mut().for_each(|item| ticks(inner, item));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A step's parameters as the kit receives them from Kition.
+fn handed(command: &str, params: &Value) -> Value {
+    let mut params = params.clone();
+    let schema = kition_motion_kit::agent::catalog::kept(command).map(|kept| (kept.schema)()).or_else(|| {
+        kition_motion_kit::agent::recipes::recipe(command).map(|recipe| {
+            let engine =
+                MotionDocument::create("Schema.kmotion", 64, 64).unwrap().commands().into_iter().find(|c| c.id == command).and_then(|c| c.schema);
+            kition_motion_kit::agent::recipes::schema(recipe, engine.as_ref())
+        })
+    });
+    if let Some(schema) = schema {
+        ticks(&schema, &mut params);
+    }
+    params
+}
+
 /// The `motion_run` calls in the guide section that starts with `heading`, in order.
 fn runs(heading: &str) -> Vec<Value> {
     let start = GUIDE.find(heading).unwrap_or_else(|| panic!("no section {heading}"));
@@ -34,8 +81,10 @@ fn the_guides_first_example_runs_as_written_and_leaves_no_design_advice() {
     for call in &calls {
         for step in call["steps"].as_array().unwrap() {
             let (command, params) = (step["command"].as_str().unwrap(), step["params"].clone());
-            let answer = doc.execute(command, params.clone()).unwrap_or_else(|e| panic!("{command} {params}: {e}"));
-            made.extend(answer["layer"].as_u64());
+            let answer = doc.execute_as(command, handed(command, &params), &agent()).unwrap_or_else(|e| panic!("{command} {params}: {e}"));
+            if command == "layer.add" {
+                made.extend(answer["id"].as_str().and_then(|id| id.strip_prefix("layer:")).and_then(|n| n.parse::<u64>().ok()));
+            }
         }
     }
     // The ids the guide's answer gives, which its second call uses.
@@ -68,9 +117,9 @@ fn the_guides_start_example_runs_as_written_and_leaves_no_warning() {
     for step in calls[0]["steps"].as_array().unwrap() {
         let command = step["command"].as_str().unwrap();
         let params = named(&step["params"], &names);
-        let answer = doc.execute(command, params.clone()).unwrap_or_else(|e| panic!("{command} {params}: {e}"));
+        let answer = doc.execute_as(command, handed(command, &params), &agent()).unwrap_or_else(|e| panic!("{command} {params}: {e}"));
         if let Some(name) = step["as"].as_str() {
-            names.insert(name.to_owned(), answer["layer"].clone());
+            names.insert(name.to_owned(), answer["id"].clone());
         }
     }
     assert_eq!(names.len(), 3);

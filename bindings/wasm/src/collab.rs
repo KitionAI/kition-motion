@@ -134,11 +134,17 @@ impl MotionDocument {
     /// Runs a command as `origin` (a person, an agent): the replica records it as theirs, and it
     /// undoes as that replica's own step. Contract 1's `execute` is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
-        self.refuse_unknown(command, &params)?;
         // Comments are beside the project: no editor state, no undo step.
         if crate::comments::is_comment(command) {
+            self.refuse_unknown(command, &params)?;
             return self.comment_command(command, &params, origin);
         }
+        // An agent runs the offered commands in its own forms, and nothing else (the kit's own
+        // allow-list, besides `agent.editorOnly`); the tools' own preview and export pass.
+        if origin.kind == kition_kit::kdm::OriginKind::Agent && !crate::agent::passes_as_editor(command) {
+            return self.agent_execute(command, &params, origin);
+        }
+        self.refuse_unknown(command, &params)?;
         if command == crate::EXPORT {
             if params.get("path").is_some() && origin.kind != kition_kit::kdm::OriginKind::Person {
                 return Err("Export returns bytes to the host. Leave path out.".into());
@@ -345,7 +351,19 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
     fn model_command(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         // An agent's call is checked against the command's schema first (KHP A18); the kit's own
         // editor calls `execute` with what it built.
-        crate::params::check(command, &params).map_err(crate::params_failure)?;
+        // An agent's offered command is checked in the agent's forms when it runs
+        // ([`crate::agent`]).
+        let agent = origin.kind == kition_kit::kdm::OriginKind::Agent;
+        // A preview an agent asked for (`motion_inspect {preview, target}`, which Kition's tools
+        // draw as the system) names the composition and the times as the agent reads them.
+        if command == crate::render::RENDER && crate::agent::face() {
+            let params = crate::agent::preview_params(params).map_err(crate::params_failure)?;
+            crate::params::check(command, &params).map_err(crate::params_failure)?;
+            return self.execute_as(command, params, origin).map(crate::agent::preview_answer);
+        }
+        if !agent || crate::agent::passes_as_editor(command) || crate::comments::is_comment(command) {
+            crate::params::check(command, &params).map_err(crate::params_failure)?;
+        }
         self.execute_as(command, params, origin)
     }
 
@@ -433,7 +451,7 @@ mod tests {
         };
         let before = opacity(&mut doc);
         doc.execute_as("prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.1, "merge": "g" }), &person).unwrap();
-        doc.execute_as("comp.info", json!({}), &Origin::agent("reader")).unwrap();
+        doc.execute_as("prop.get", json!({ "id": format!("layer:{layer}"), "property": "transform/opacity" }), &Origin::agent("reader")).unwrap();
         doc.execute_as("prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.2, "merge": "g" }), &person).unwrap();
         assert!(doc.undo().unwrap().0);
         assert_eq!(opacity(&mut doc), before, "one undo takes back the whole gesture");

@@ -1,0 +1,14 @@
+format: 1
+id: motion.agent.one-way/basis-corpus
+feature: motion.agent.one-way
+intent: >-
+  On every project of the conformance corpus, a run of two steps with basis (a new layer named by
+  `as`, then a change of it and of a layer the project had) is not refused.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-motion, test: one_way, filter: two_steps_with_basis_run_on_every_project_of_the_corpus}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

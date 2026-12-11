@@ -1,0 +1,617 @@
+//! One way per thing (kition-plan `standards/agent-interface.md`, section 4; decisions batch 3),
+//! through the `kition-motion` executable and the kits' MCP server's tools, as an agent drives them:
+//!
+//! - The guide's start section stays within 3,500 characters and its example runs as written from
+//!   a new project.
+//! - Every member a written type lists is taken; a member it does not list, and a value in another
+//!   form (a number frame rate, `{seconds}`, a bare layer number, a display name), is refused naming
+//!   the one form, and nothing runs.
+//! - Each command kept for a person is refused, naming the kept way.
+//! - What an agent reads (a layer, a composition, a property's keys, a mask), written back as it is
+//!   read, changes nothing.
+//! - Two steps with `basis` are not refused on any project of the corpus.
+//! - Each kept write holds what it reads by the typed id the guard sees: another writer's change of
+//!   that member refuses it as a conflict naming `layer:<n>` or `item:<n>`, the file as they left
+//!   it; a change elsewhere lets it apply, and the file holds both.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+
+mod common;
+
+use std::path::Path;
+
+use common::*;
+use kition_kit::KitDocument;
+use kition_kits::tools::{self, CallOptions};
+use kition_motion_kit::MotionDocument;
+use serde_json::{Value, json};
+
+const MANIFEST: &str = include_str!("../../../kit.json");
+const GUIDE: &str = include_str!("../../../agent/guide.md");
+
+/// `agent.editorOnly`: each key with what an agent uses instead.
+fn closed() -> Vec<(String, String)> {
+    let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    manifest["agent"]["editorOnly"].as_object().unwrap().iter().map(|(key, instead)| (key.clone(), instead.as_str().unwrap().to_owned())).collect()
+}
+
+/// The results of a run's steps.
+fn results(answer: &Value) -> Vec<Value> {
+    answer["completed"].as_array().unwrap_or_else(|| panic!("completed steps: {answer}")).iter().map(|step| step["result"].clone()).collect()
+}
+
+/// A run's steps with `basis`, refused or not.
+async fn run(f: &Fixture, basis: &str, steps: Value) -> Result<Value, Value> {
+    f.call("run", json!({ "basis": basis, "steps": steps })).await
+}
+
+/// The ids an agent made in a project of three solids: a text layer, an effect and a mask on the
+/// middle solid, keys on the top solid's opacity, and the composition.
+#[derive(Clone, Debug, Default)]
+struct Ids {
+    comp: u64,
+    layers: Vec<u64>,
+    text: u64,
+    effect: String,
+    mask: String,
+}
+
+async fn prepared() -> (Fixture, Ids, String) {
+    let f = Fixture::new(3);
+    let (info, comp, basis) = f.inspect().await;
+    let layers = layer_ids(&info);
+    let made = run(
+        &f,
+        &basis,
+        json!([
+            { "command": "layer.add", "params": { "comp": item(comp), "kind": "text", "text": "Hello", "position": [40, 90], "fontSize": 24 } },
+            { "command": "effect.apply", "params": { "id": layer(layers[1]), "effect": { "kind": "gaussianBlur", "blurriness": 4 } } },
+            { "command": "mask.add", "params": { "id": layer(layers[1]), "shape": "ellipse", "frame": { "x": 10, "y": 10, "width": 100, "height": 80 } } },
+            { "command": "prop.set", "params": { "id": layer(layers[0]), "property": OPACITY, "keys": [{ "time": 0, "value": 0 }, { "time": 1, "value": 1 }] } }
+        ]),
+    )
+    .await
+    .unwrap_or_else(|error| panic!("the setup: {error}"));
+    let answers = results(&made);
+    let ids = Ids {
+        comp,
+        layers: layers.clone(),
+        text: number(&answers[0]["id"]),
+        effect: answers[1]["id"].as_str().unwrap().to_owned(),
+        mask: answers[2]["id"].as_str().unwrap().to_owned(),
+    };
+    let basis = revision(&made);
+    (f, ids, basis)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The start section
+
+/// The guide's start section stays within 3,500 characters, and its example runs as written from
+/// a new project through the tools: `as` names a step's layer for later steps, every write with
+/// `basis`, nothing refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_start_example_runs_as_written_through_the_tools() {
+    let start = GUIDE.find("<!-- agent-start -->").unwrap();
+    let end = GUIDE.find("<!-- /agent-start -->").unwrap();
+    assert!(end - start <= 3500, "the start section is {} characters", end - start);
+    let section = &GUIDE[start..end];
+    let at = section.find("motion_run {").unwrap() + "motion_run ".len();
+    let mut values = serde_json::Deserializer::from_str(&section[at..]).into_iter::<Value>();
+    let example = values.next().unwrap().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let kits = kition_kits::KitManager::new(
+        Some(workspace.path().to_path_buf()),
+        vec![(
+            kition_kits::KitDefinition::from_manifest_text(MANIFEST).unwrap(),
+            Some(std::path::PathBuf::from(env!("CARGO_BIN_EXE_kition-motion"))),
+        )],
+    );
+    let call = |name: &'static str, input: Value| {
+        let kits = &kits;
+        async move {
+            match tools::call_as(kits, name, &input, CallOptions::default(), ME).await {
+                Some(Ok(output)) => output.output,
+                Some(Err(error)) => panic!("{name}: {}", error.structured()),
+                None => panic!("{name} is no tool"),
+            }
+        }
+    };
+    let made = call("motion_create", json!({ "path": "Intro.kmotion", "size": { "width": 1920, "height": 1080 } })).await;
+    let mut input = example.clone();
+    input["basis"] = made["revision"].clone();
+    let ran = call("motion_run", input).await;
+    assert_eq!(results(&ran).len(), example["steps"].as_array().unwrap().len(), "{ran}");
+    let seen = call("motion_inspect", json!({ "path": "Intro.kmotion" })).await;
+    let comp = &seen["details"]["comps"][0];
+    assert_eq!(comp["id"], "item:1", "{seen}");
+    assert_eq!(comp["frameRate"], json!({ "num": 30, "den": 1 }));
+    assert_eq!(comp["duration"], json!(6));
+    let names: Vec<&str> = comp["layers"].as_array().unwrap().iter().map(|l| l["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Kition Motion", "Create", "Shape Layer 1", "Background"], "top first: {seen}");
+    let label = &comp["layers"][1];
+    assert_eq!(label["parent"], comp["layers"][2]["id"], "the label follows its card");
+    let checked = call("motion_check", json!({ "path": "Intro.kmotion" })).await;
+    let serious: Vec<&Value> = checked["diagnostics"].as_array().unwrap().iter().filter(|d| d["severity"] != "info").collect();
+    assert!(serious.is_empty(), "{checked}");
+    kits.shutdown().await;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Written forms
+
+/// Every member of the written types is taken in its one form.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_member_of_the_written_types_is_taken() {
+    let (f, ids, basis) = prepared().await;
+    let [l0, l1, l2] = [ids.layers[0], ids.layers[1], ids.layers[2]];
+    let ran = run(
+        &f,
+        &basis,
+        json!([
+            { "command": "comp.settings", "params": { "id": item(ids.comp), "name": "Main", "width": 320, "height": 180, "frameRate": { "num": 30000, "den": 1001 }, "duration": 8, "background": { "rgb": "#102030" } } },
+            { "command": "comp.new", "params": { "name": "Other", "width": 640, "height": 360, "frameRate": { "num": 25, "den": 1 }, "duration": 2, "background": { "rgbFloat": [0.1, 0.2, 0.3] } } },
+            { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "solid", "name": "S", "color": { "rgb": "#ff0000" }, "width": 100, "height": 50, "before": layer(l1), "start": 1, "duration": 2, "blend": "multiply", "parent": layer(l2) } },
+            { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "shape", "shape": "star", "frame": { "x": 0, "y": 0, "width": 50, "height": 50 }, "fill": { "rgb": "#00ff00" }, "stroke": { "rgb": "#000000" }, "strokeWidth": 2 } },
+            { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "text", "text": "Box", "frame": { "x": 10, "y": 10, "width": 200, "height": 60 }, "fontFamily": "Inter", "style": "Bold", "fontSize": 20, "fill": { "rgb": "#ffffff" }, "stroke": { "rgb": "#000000" }, "strokeWidth": 1, "tracking": 10, "leading": 24, "justify": "center" } },
+            { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "null", "name": "N" } },
+            { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "adjustment" } },
+            { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "camera" } },
+            { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "light", "light": "point" } },
+            { "command": "layer.set", "params": { "ids": [layer(l0)], "name": "Base", "blend": "screen", "parent": null, "trackMatte": { "layer": layer(l2), "kind": "luma" }, "start": 0.5, "duration": 3, "sourceIn": 0, "stretch": 1, "switches": { "shy": true, "motionBlur": true, "threeD": false } } },
+            { "command": "layer.setText", "params": { "id": layer(ids.text), "text": "Hello there", "fontFamily": "Inter", "style": "Regular", "fontSize": 30, "fill": { "rgb": "#eeeeee" }, "tracking": 5, "leading": 32, "justify": "left" } },
+            { "command": "layer.setText", "params": { "id": layer(ids.text), "start": 0, "end": 5, "fill": { "rgb": "#ff0000" } } },
+            { "command": "prop.set", "params": { "id": layer(l2), "property": "transform/position", "keys": [
+                { "time": 0, "value": [10, 10], "easing": [0.42, 0, 0.58, 1], "inTangent": [0, 0], "outTangent": [20, 0] },
+                { "time": 1, "value": [100, 100], "easing": "hold" },
+                { "time": 2, "value": [50, 50] }
+            ] } },
+            { "command": "prop.set", "params": { "id": layer(l2), "property": "transform/rotation", "value": 45 } },
+            { "command": "prop.setExpression", "params": { "id": layer(l2), "property": "transform/rotation", "expression": "time * 10" } },
+            { "command": "prop.setExpression", "params": { "id": layer(l2), "property": "transform/rotation", "expression": null } },
+            { "command": "effect.apply", "params": { "id": layer(l2), "effect": { "kind": "glow", "radius": 20 } } },
+            { "command": "effect.move", "params": { "id": ids.effect, "before": ids.effect } },
+            { "command": "mask.set", "params": { "id": ids.mask, "mode": "subtract", "inverted": true, "feather": [4, 4], "opacity": 0.5, "expansion": 2, "path": { "vertices": [[0, 0], [50, 0], [50, 50]], "inTangents": [[0, 0], [0, 0], [0, 0]], "outTangents": [[0, 0], [0, 0], [0, 0]], "closed": true } } },
+            { "command": "mask.add", "params": { "id": layer(l2), "path": { "vertices": [[0, 0], [10, 0], [10, 10]], "closed": false }, "mode": "add", "inverted": false, "feather": [0, 0], "opacity": 1, "expansion": 0 } },
+            { "command": "layer.move", "params": { "ids": [layer(l0)], "before": layer(l2) } },
+            { "command": "arrange.bringToFront", "params": { "ids": [layer(l0)] } },
+            { "command": "arrange.bringForward", "params": { "ids": [layer(l1)] } },
+            { "command": "arrange.sendBackward", "params": { "ids": [layer(l1)] } },
+            { "command": "arrange.sendToBack", "params": { "ids": [layer(l0)] } }
+        ]),
+    )
+    .await;
+    let ran = ran.unwrap_or_else(|error| panic!("every member taken: {error}"));
+    let answers = results(&ran);
+    assert!(answers[1]["id"].as_str().unwrap().starts_with("item:"), "{}", answers[1]);
+    assert!(answers[2]["id"].as_str().unwrap().starts_with("layer:"), "{}", answers[2]);
+    let basis = revision(&ran);
+    let ran = run(
+        &f,
+        &basis,
+        json!([
+            { "command": "edit.duplicate", "params": { "ids": [layer(l1)] } },
+            { "command": "layer.precompose", "params": { "ids": [layer(l1)], "name": "Nested" } }
+        ]),
+    )
+    .await
+    .unwrap_or_else(|error| panic!("{error}"));
+    let answers = results(&ran);
+    assert!(answers[0]["ids"][0].as_str().unwrap().starts_with("layer:"), "{}", answers[0]);
+    assert!(answers[1]["id"].as_str().unwrap().starts_with("item:") && answers[1]["layer"].as_str().unwrap().starts_with("layer:"), "{}", answers[1]);
+    f.shutdown().await;
+}
+
+/// A member a command does not list, and a value in another form, is refused, saying the one form,
+/// and the file is unchanged.
+#[tokio::test(flavor = "multi_thread")]
+async fn other_spellings_are_refused_saying_the_one_form() {
+    let (f, ids, basis) = prepared().await;
+    let l1 = ids.layers[1];
+    let refused: [(Value, &str); 13] = [
+        (json!({ "command": "comp.settings", "params": { "id": item(ids.comp), "frameRate": 29.97 } }), "30000"),
+        (json!({ "command": "comp.settings", "params": { "id": item(ids.comp), "duration": { "seconds": 4 } } }), "number"),
+        (json!({ "command": "comp.settings", "params": { "comp": item(ids.comp), "name": "X" } }), "takes"),
+        (json!({ "command": "layer.set", "params": { "ids": [l1], "name": "X" } }), "layer:"),
+        (json!({ "command": "layer.set", "params": { "ids": ["L1"], "name": "X" } }), "layer:"),
+        (json!({ "command": "layer.set", "params": { "ids": ["#2"], "name": "X" } }), "layer:"),
+        (json!({ "command": "layer.set", "params": { "ids": [layer(l1)], "blendMode": "add" } }), "blend"),
+        (json!({ "command": "layer.set", "params": { "ids": [layer(l1)], "startTime": 1 } }), "start"),
+        (json!({ "command": "prop.set", "params": { "layer": layer(l1), "path": OPACITY, "value": 0.5 } }), "property"),
+        (json!({ "command": "prop.set", "params": { "id": layer(ids.layers[0]), "property": OPACITY, "value": 0.5 } }), "keys"),
+        (
+            json!({ "command": "prop.set", "params": { "id": layer(l1), "property": OPACITY, "keys": [{ "time": { "seconds": 1 }, "value": 1 }] } }),
+            "number",
+        ),
+        (json!({ "command": "effect.apply", "params": { "id": layer(l1), "effect": { "kind": "Gaussian Blur" } } }), "effect.list"),
+        (json!({ "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "solid", "text": "x" } }), "text only"),
+    ];
+    let before = std::fs::read(f.file()).unwrap();
+    let mut wrong = Vec::new();
+    for (step, says) in refused {
+        match run(&f, &basis, json!([step])).await {
+            Ok(answer) => wrong.push(format!("{step} was taken: {answer}")),
+            Err(error) => {
+                let message = error.to_string();
+                if !message.contains(says) {
+                    wrong.push(format!("{step}: the refusal does not say {says}: {message}"));
+                }
+            }
+        }
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{step}: nothing ran");
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // A step's `on` and `at` are not taken: each command names what it acts on itself.
+    let error =
+        run(&f, &basis, json!([{ "command": "prop.set", "on": [layer(l1)], "params": { "property": OPACITY, "value": 0.5 } }])).await.err().unwrap();
+    assert!(error.to_string().contains("params"), "{error}");
+    f.shutdown().await;
+}
+
+/// Each command kept for a person is refused, naming the kept way (`agent.editorOnly`); a family
+/// key closes every command of its family.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_commands_kept_for_a_person_are_refused_naming_the_kept_way() {
+    let (f, _, basis) = prepared().await;
+    let engine = MotionDocument::create("x.kmotion", 64, 64).unwrap();
+    let all: Vec<String> = engine.commands().into_iter().map(|c| c.id).collect();
+    for (key, instead) in closed() {
+        let command = match key.strip_suffix(".*") {
+            Some(family) => all.iter().find(|id| id.starts_with(&format!("{family}."))).cloned().unwrap_or_else(|| panic!("{key} closes nothing")),
+            None => key.clone(),
+        };
+        let error = run(&f, &basis, json!([{ "command": command, "params": {} }])).await.err().unwrap_or_else(|| panic!("{command} was taken"));
+        let message = error.to_string();
+        assert!(message.contains(&instead[..instead.len().min(40)]), "{command}: {message}");
+    }
+    f.shutdown().await;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Read and write back
+
+/// A layer, the composition, a property's keys and a mask read by the agent and written back as
+/// read change nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_an_agent_reads_written_back_changes_nothing() {
+    let (f, ids, basis) = prepared().await;
+    // Give the middle solid a parent, a matte, a blend and a timing to read.
+    let ran = run(&f, &basis, json!([
+        { "command": "layer.set", "params": { "ids": [layer(ids.layers[1])], "blend": "overlay", "parent": layer(ids.layers[2]), "trackMatte": { "layer": layer(ids.layers[2]), "kind": "alphaInverted" }, "start": 0.5, "duration": 2.5, "sourceIn": 0.25 } },
+        { "command": "prop.set", "params": { "id": layer(ids.layers[1]), "property": "transform/position", "keys": [{ "time": 0.5, "value": [10, 20], "easing": [0.25, 0.1, 0.25, 1] }, { "time": 1.5, "value": [200, 100], "easing": "hold" }, { "time": 2, "value": [20, 30] }] } }
+    ]))
+    .await
+    .unwrap_or_else(|error| panic!("{error}"));
+    let seen = f.ok("inspect", json!({})).await;
+    let comp = seen["details"]["comps"][0].clone();
+    let row = comp["layers"].as_array().unwrap().iter().find(|l| l["id"] == layer(ids.layers[1])).unwrap().clone();
+    let keys = results(
+        &run(&f, &revision(&ran), json!([{ "command": "prop.get", "params": { "id": layer(ids.layers[1]), "property": "transform/position" } }]))
+            .await
+            .unwrap(),
+    )[0]
+    .clone();
+    let mask = row["masks"][0].clone();
+    let mut layer_back = json!({ "ids": [row["id"]] });
+    for member in ["name", "blend", "parent", "trackMatte", "start", "duration", "sourceIn", "stretch", "switches"] {
+        layer_back[member] = row[member].clone();
+    }
+    let mut mask_back = json!({});
+    for member in ["id", "mode", "inverted", "feather", "opacity", "expansion", "path"] {
+        mask_back[member] = mask[member].clone();
+    }
+    let mut comp_back = json!({});
+    for member in ["id", "name", "width", "height", "frameRate", "duration", "background"] {
+        comp_back[member] = comp[member].clone();
+    }
+    let wrote = run(
+        &f,
+        &revision(&seen),
+        json!([
+            { "command": "layer.set", "params": layer_back },
+            { "command": "mask.set", "params": mask_back },
+            { "command": "comp.settings", "params": comp_back },
+            { "command": "prop.set", "params": { "id": layer(ids.layers[1]), "property": "transform/position", "keys": keys["keys"] } }
+        ]),
+    )
+    .await
+    .unwrap_or_else(|error| panic!("written back: {error}"));
+    let again = f.ok("inspect", json!({})).await;
+    assert_eq!(again["details"]["comps"][0], comp, "read, written back, read again");
+    let keys_again = results(
+        &run(&f, &revision(&wrote), json!([{ "command": "prop.get", "params": { "id": layer(ids.layers[1]), "property": "transform/position" } }]))
+            .await
+            .unwrap(),
+    )[0]
+    .clone();
+    assert_eq!(keys_again, keys);
+    let easing: Vec<f64> = keys["keys"][0]["easing"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    assert_eq!(easing, [0.25, 0.1, 0.25, 1.0], "{keys}");
+    assert_eq!(keys["keys"][1]["easing"], json!("hold"), "{keys}");
+    assert_eq!(keys["keys"][0]["time"], json!(0.5), "{keys}");
+    f.shutdown().await;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Two steps with basis on the corpus
+
+/// On every project of the corpus, two steps with `basis` (a new layer named by `as`, then a change
+/// of it and of a layer the project had) are not refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_steps_with_basis_run_on_every_project_of_the_corpus() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance");
+    let mut files: Vec<_> =
+        std::fs::read_dir(&root).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "kmotion")).collect();
+    files.sort();
+    assert!(files.len() >= 20, "{files:?}");
+    for file in files {
+        let f = Fixture::from_bytes(&std::fs::read(&file).unwrap(), CallOptions::default());
+        let seen = f.ok("inspect", json!({})).await;
+        let comp = &seen["details"]["comps"][0];
+        let mut steps = vec![
+            json!({ "command": "layer.add", "as": "note", "params": { "comp": comp["id"], "kind": "null", "name": "Note" } }),
+            json!({ "command": "layer.set", "params": { "ids": ["$note"], "name": "Noted" } }),
+        ];
+        if let Some(first) = comp["layers"].as_array().and_then(|layers| layers.first()) {
+            steps.push(json!({ "command": "layer.set", "params": { "ids": [first["id"]], "switches": { "shy": true } } }));
+        }
+        let ran = run(&f, &revision(&seen), Value::Array(steps)).await;
+        assert!(ran.is_ok(), "{}: {}", file.display(), ran.err().unwrap());
+        f.shutdown().await;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Concurrency protection by typed id
+
+/// One kept write: the agent's step, another writer's change of what it reads (refusing it, naming
+/// `conflict`), and a change elsewhere (letting it apply).
+struct Held {
+    name: &'static str,
+    write: fn(&Ids) -> Value,
+    theirs: fn(&Ids) -> Vec<(&'static str, Value)>,
+    conflict: fn(&Ids) -> String,
+    elsewhere: fn(&Ids) -> Vec<(&'static str, Value)>,
+    /// Whether the agent's write is in the file (after the change elsewhere).
+    applied: fn(&MotionDocument, &Ids) -> bool,
+}
+
+fn layer_row(doc: &MotionDocument, n: u64) -> Option<Value> {
+    let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+    let info = doc.execute("comp.info", json!({})).unwrap();
+    info["layers"].as_array().unwrap().iter().find(|l| l["id"] == json!(n)).cloned()
+}
+
+/// Another writer's change elsewhere: the top solid's opacity (no kept write here reads it).
+fn renamed_elsewhere(ids: &Ids) -> Vec<(&'static str, Value)> {
+    vec![opacity(ids.layers[2], 0.3)]
+}
+
+fn elsewhere_applied(doc: &MotionDocument, ids: &Ids) -> bool {
+    let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+    doc.execute("prop.get", json!({ "layer": ids.layers[2], "path": OPACITY })).unwrap()["value"] == json!(0.3)
+}
+
+fn held_writes() -> Vec<Held> {
+    vec![
+        Held {
+            name: "comp.settings",
+            write: |ids| json!({ "command": "comp.settings", "params": { "id": item(ids.comp), "duration": 5 } }),
+            theirs: |_| vec![("comp.settings", json!({ "duration": { "seconds": 7 } }))],
+            conflict: |ids| format!("item:{}", ids.comp),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, _| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("comp.info", json!({})).unwrap()["duration"] == json!(5 * 254_016_000_000_i64)
+            },
+        },
+        Held {
+            name: "layer.set name",
+            write: |ids| json!({ "command": "layer.set", "params": { "ids": [layer(ids.layers[1])], "name": "Mine" } }),
+            theirs: |ids| vec![("layer.rename", json!({ "layer": ids.layers[1], "name": "Theirs" }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| layer_row(doc, ids.layers[1]).is_some_and(|row| row["name"] == "Mine"),
+        },
+        Held {
+            name: "layer.set blend",
+            write: |ids| json!({ "command": "layer.set", "params": { "ids": [layer(ids.layers[1])], "blend": "screen" } }),
+            theirs: |ids| vec![("layer.setBlendMode", json!({ "layers": [ids.layers[1]], "mode": "multiply" }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| layer_row(doc, ids.layers[1]).is_some_and(|row| row["blendMode"] == "screen"),
+        },
+        Held {
+            name: "layer.set start",
+            write: |ids| json!({ "command": "layer.set", "params": { "ids": [layer(ids.layers[1])], "start": 1 } }),
+            theirs: |ids| vec![("layer.timing", json!({ "layers": [ids.layers[1]], "delta": { "seconds": 2 } }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| layer_row(doc, ids.layers[1]).is_some_and(|row| row["inPoint"] == json!(254_016_000_000_i64)),
+        },
+        Held {
+            name: "layer.setText",
+            write: |ids| json!({ "command": "layer.setText", "params": { "id": layer(ids.text), "text": "Mine" } }),
+            theirs: |ids| vec![("layer.setText", json!({ "layer": ids.text, "text": "Theirs" }))],
+            conflict: |ids| format!("layer:{}", ids.text),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("prop.get", json!({ "layer": ids.text, "path": "text/sourceText" })).unwrap()["value"] == "Mine"
+            },
+        },
+        Held {
+            name: "layer.move",
+            write: |ids| json!({ "command": "layer.move", "params": { "ids": [layer(ids.layers[0])], "before": layer(ids.layers[1]) } }),
+            theirs: |ids| vec![("edit.delete", json!({ "layers": [ids.layers[1]] }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                let order: Vec<u64> =
+                    doc.execute("comp.info", json!({})).unwrap()["layers"].as_array().unwrap().iter().map(|l| l["id"].as_u64().unwrap()).collect();
+                order.iter().position(|id| *id == ids.layers[0]) < order.iter().position(|id| *id == ids.layers[1])
+            },
+        },
+        Held {
+            name: "edit.delete",
+            write: |ids| json!({ "command": "edit.delete", "params": { "ids": [layer(ids.layers[1])] } }),
+            theirs: |ids| vec![("prop.set", json!({ "layer": ids.layers[1], "path": OPACITY, "value": 0.3 }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| layer_row(doc, ids.layers[1]).is_none(),
+        },
+        Held {
+            name: "prop.set value",
+            write: |ids| json!({ "command": "prop.set", "params": { "id": layer(ids.layers[1]), "property": OPACITY, "value": 0.5 } }),
+            theirs: |ids| vec![opacity(ids.layers[1], 0.2)],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("prop.get", json!({ "layer": ids.layers[1], "path": OPACITY })).unwrap()["value"] == json!(0.5)
+            },
+        },
+        Held {
+            name: "prop.set keys",
+            write: |ids| json!({ "command": "prop.set", "params": { "id": layer(ids.layers[0]), "property": OPACITY, "keys": [{ "time": 0, "value": 1 }, { "time": 2, "value": 0 }] } }),
+            theirs: |ids| vec![("prop.addKey", json!({ "layer": ids.layers[0], "path": OPACITY, "time": { "seconds": 3 }, "value": 0.5 }))],
+            conflict: |ids| format!("layer:{}", ids.layers[0]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("prop.get", json!({ "layer": ids.layers[0], "path": OPACITY })).unwrap()["keys"].as_array().unwrap().len() == 2
+            },
+        },
+        Held {
+            name: "prop.setExpression",
+            write: |ids| json!({ "command": "prop.setExpression", "params": { "id": layer(ids.layers[1]), "property": "transform/rotation", "expression": "time * 5" } }),
+            theirs: |ids| vec![("prop.setExpression", json!({ "layer": ids.layers[1], "path": "transform/rotation", "expression": "time" }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("prop.get", json!({ "layer": ids.layers[1], "path": "transform/rotation" })).unwrap()["expression"] == "time * 5"
+            },
+        },
+        Held {
+            name: "effect.apply",
+            write: |ids| json!({ "command": "effect.apply", "params": { "id": layer(ids.layers[1]), "effect": { "kind": "glow" } } }),
+            theirs: |ids| vec![("edit.delete", json!({ "layers": [ids.layers[1]] }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("prop.get", json!({ "layer": ids.layers[1], "path": "effects/#2" })).is_ok()
+            },
+        },
+        Held {
+            name: "mask.set",
+            write: |ids| json!({ "command": "mask.set", "params": { "id": ids.mask, "mode": "subtract" } }),
+            theirs: |ids| vec![("layer.setMask", json!({ "layer": ids.layers[1], "mask": number(&json!(ids.mask)), "mode": "intersect" }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                layer_row(doc, ids.layers[1]).is_some() && {
+                    let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                    doc.execute("prop.get", json!({ "layer": ids.layers[1], "path": "masks/#1" })).unwrap().to_string().contains("subtract")
+                }
+            },
+        },
+        Held {
+            name: "edit.duplicate",
+            write: |ids| json!({ "command": "edit.duplicate", "params": { "ids": [layer(ids.layers[1])] } }),
+            theirs: |ids| vec![opacity(ids.layers[1], 0.2)],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, _| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("comp.info", json!({})).unwrap()["layers"].as_array().unwrap().len() == 5
+            },
+        },
+    ]
+}
+
+/// Each kept write, with `basis`: another writer's change of the member it reads on the same object
+/// refuses it as a conflict naming that object by its typed id, and the file is as they left it; a
+/// change of another object lets it apply, and the file holds both.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_kept_write_holds_what_it_reads_by_its_typed_id() {
+    let mut failures = Vec::new();
+    for held in held_writes() {
+        let (f, ids, basis) = prepared().await;
+        f.colleague(&(held.theirs)(&ids));
+        let theirs = std::fs::read(f.file()).unwrap();
+        match run(&f, &basis, json!([(held.write)(&ids)])).await {
+            Ok(answer) => failures.push(format!("{}: applied over their change: {answer}", held.name)),
+            Err(error) => {
+                let id = (held.conflict)(&ids);
+                let named = error["conflicts"].as_array().is_some_and(|list| list.iter().any(|c| id_text(&c["id"]).as_deref() == Some(id.as_str())));
+                if error["error"]["code"] != "conflict" || !named {
+                    failures.push(format!("{}: not a conflict on {id}: {error}", held.name));
+                }
+                if std::fs::read(f.file()).unwrap() != theirs {
+                    failures.push(format!("{}: the file changed", held.name));
+                }
+            }
+        }
+        f.shutdown().await;
+        let (f, ids, basis) = prepared().await;
+        f.colleague(&(held.elsewhere)(&ids));
+        match run(&f, &basis, json!([(held.write)(&ids)])).await {
+            Err(error) => failures.push(format!("{}: refused after a change elsewhere: {error}", held.name)),
+            Ok(_) => {
+                let doc = on_disk(&f.file());
+                if !(held.applied)(&doc, &ids) {
+                    failures.push(format!("{}: the agent's write is not in the file", held.name));
+                }
+                if !elsewhere_applied(&doc, &ids) {
+                    failures.push(format!("{}: their change is not in the file", held.name));
+                }
+            }
+        }
+        f.shutdown().await;
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Open and save unchanged
+
+/// Every project of the corpus, opened and saved, holds the same project: no part more or less,
+/// every object keeping its id (only where the copy mints new ids moves).
+#[test]
+fn every_project_of_the_corpus_saves_unchanged() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance");
+    let mut files: Vec<_> =
+        std::fs::read_dir(&root).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "kmotion")).collect();
+    files.sort();
+    for file in files {
+        let bytes = std::fs::read(&file).unwrap();
+        let saved = MotionDocument::open(FILE, &bytes).unwrap().save(None).unwrap();
+        let before = serde_json::to_value(kdm_model::file::decode(&bytes).unwrap()).unwrap();
+        let after = serde_json::to_value(kdm_model::file::decode(&saved).unwrap()).unwrap();
+        let mut differ = Vec::new();
+        differences("", &before, &after, &mut differ);
+        // `nextId` is where this copy mints new ids (each replica its own range), no content.
+        differ.retain(|path| !path.starts_with("/nextId:"));
+        assert!(differ.is_empty(), "{}: {}", file.display(), differ.join("\n"));
+    }
+}
+
+/// The paths where `a` and `b` differ.
+fn differences(at: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            for key in x.keys().chain(y.keys().filter(|k| !x.contains_key(*k))) {
+                differences(&format!("{at}/{key}"), x.get(key).unwrap_or(&Value::Null), y.get(key).unwrap_or(&Value::Null), out);
+            }
+        }
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+            for (i, (p, q)) in x.iter().zip(y).enumerate() {
+                differences(&format!("{at}/{i}"), p, q, out);
+            }
+        }
+        _ if a != b => out.push(format!("{at}: {a} → {b}")),
+        _ => {}
+    }
+}

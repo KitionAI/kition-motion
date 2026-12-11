@@ -113,7 +113,23 @@ pub fn keys_on_disk(file: &Path, id: u64, path: &str) -> Vec<(f64, Value)> {
 
 /// The ids of the layers an inspect's `details.info` lists, top first.
 pub fn layer_ids(info: &Value) -> Vec<u64> {
-    info["layers"].as_array().unwrap().iter().map(|layer| layer["id"].as_u64().unwrap()).collect()
+    info["layers"].as_array().unwrap().iter().map(|layer| number(&layer["id"])).collect()
+}
+
+/// The number a typed id spells (`"layer:4"` → 4), or a number as it is.
+pub fn number(id: &Value) -> u64 {
+    id.as_u64().or_else(|| id.as_str().and_then(|text| text.rsplit(':').next()).and_then(|n| n.parse().ok())).unwrap_or_else(|| panic!("an id: {id}"))
+}
+
+/// Layer `n` as an agent names it.
+pub fn layer(n: impl Into<Value>) -> Value {
+    let n: Value = n.into();
+    if n.is_string() { n } else { json!(format!("layer:{}", number(&n))) }
+}
+
+/// Project item `n` (a composition) as an agent names it.
+pub fn item(n: u64) -> Value {
+    json!(format!("item:{n}"))
 }
 
 pub struct Fixture {
@@ -176,11 +192,13 @@ impl Fixture {
         }
     }
 
-    /// The open comp's details as the agent inspects them (`details.info`, the comp's id) and the
-    /// answer's `revision`.
+    /// The project's first composition as the agent inspects it (`details.comps[0]`: its layers
+    /// top first), the composition's item number and the answer's `revision`.
     pub async fn inspect(&self) -> (Value, u64, String) {
         let seen = self.ok("inspect", json!({})).await;
-        (seen["details"]["info"].clone(), seen["details"]["comp"]["id"].as_u64().unwrap(), revision(&seen))
+        let comp = seen["details"]["comps"][0].clone();
+        let id = number(&comp["id"]);
+        (comp, id, revision(&seen))
     }
 
     pub async fn shutdown(self) {
@@ -210,9 +228,9 @@ pub fn entry<'a>(list: &'a Value, id: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("no {id} in {list}"))
 }
 
-/// A step setting layer `layer`'s opacity to `value` (a static value: the layer has no keys).
-pub fn set_opacity(layer: impl Into<Value>, value: f64) -> Value {
-    json!({ "command": "prop.set", "params": { "layer": layer.into(), "path": OPACITY, "value": value } })
+/// A step setting layer `id`'s opacity to `value` (a static value: the layer has no keys).
+pub fn set_opacity(id: impl Into<Value>, value: f64) -> Value {
+    json!({ "command": "prop.set", "params": { "id": layer(id), "property": OPACITY, "value": value } })
 }
 
 /// The colleague's command setting layer `layer`'s opacity to `value`.

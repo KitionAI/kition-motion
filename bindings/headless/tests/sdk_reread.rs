@@ -10,7 +10,7 @@ async fn outside_reread_keeps_agent_undo_and_the_colleagues_edit() {
     let fixture = Fixture::new(2);
     let (info, _, _) = fixture.inspect().await;
     let layers = layer_ids(&info);
-    fixture.ok("run", json!({"steps":[{"command":"prop.set","params":{"layer":layers[0],"path":OPACITY,"value":0.37}}]})).await;
+    fixture.ok("run", json!({"steps":[set_opacity(layers[0], 0.37)]})).await;
     fixture.colleague(&[opacity(layers[1], 0.23)]);
     let reread = fixture.ok("inspect", json!({})).await;
     fixture.ok("run", json!({"basis":revision(&reread),"steps":[{"command":"edit.undo","params":{}}]})).await;
@@ -24,7 +24,7 @@ async fn outside_reread_keeps_property_references_by_persistent_uid() {
     let fixture = Fixture::new(1);
     let (info, _, _) = fixture.inspect().await;
     let layer = layer_ids(&info)[0];
-    let groups = fixture.ok("query", json!({"objects":[layer],"follow":"props.children"})).await;
+    let groups = fixture.ok("query", json!({"objects":[common::layer(layer)],"follow":"props.children"})).await;
     let transform =
         groups["objects"].as_array().unwrap().iter().find(|object| object["fields"]["meta"]["match"] == "transform").unwrap()["id"].clone();
     let before = fixture.ok("query", json!({"objects":[transform],"follow":"children"})).await;

@@ -16,18 +16,17 @@ fn fixture() -> (Fixture, u64, u64) {
 #[tokio::test]
 async fn text_range_write_refuses_a_colleagues_changed_source_text() {
     let (fixture, text, _) = fixture();
-    let (_, comp, basis) = fixture.inspect().await;
+    let (_, _, basis) = fixture.inspect().await;
     fixture.colleague(&[("layer.setText", json!({"layer":text,"text":"uvwxyz"}))]);
     let error = fixture
         .refused(
             "run",
-            json!({"basis":basis,"target":{"comp":comp},"steps":[
-                {"command":"text.setSelection","params":{"layer":text,"anchor": 1, "focus": 4}},
-                {"command":"text.insert","params":{"layer":text,"text":"Q"}}
+            json!({"basis":basis,"steps":[
+                {"command":"layer.setText","params":{"id":layer(text),"text":"Q","start": 1, "end": 4}}
             ]}),
         )
         .await;
-    assert_conflict(&error, &text.to_string(), "changed");
+    assert_conflict(&error, &format!("layer:{text}"), "changed");
     assert_eq!(value_on_disk(&fixture.file(), text, "text/sourceText"), "uvwxyz");
     fixture.shutdown().await;
 }
@@ -35,14 +34,13 @@ async fn text_range_write_refuses_a_colleagues_changed_source_text() {
 #[tokio::test]
 async fn text_range_write_accepts_a_colleagues_unrelated_layer_edit() {
     let (fixture, text, unrelated) = fixture();
-    let (_, comp, basis) = fixture.inspect().await;
+    let (_, _, basis) = fixture.inspect().await;
     fixture.colleague(&[opacity(unrelated, 0.23)]);
     fixture
         .ok(
             "run",
-            json!({"basis":basis,"target":{"comp":comp},"steps":[
-                {"command":"text.setSelection","params":{"layer":text,"anchor": 1, "focus": 4}},
-                {"command":"text.insert","params":{"layer":text,"text":"Q"}}
+            json!({"basis":basis,"steps":[
+                {"command":"layer.setText","params":{"id":layer(text),"text":"Q","start": 1, "end": 4}}
             ]}),
         )
         .await;

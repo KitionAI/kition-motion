@@ -1,6 +1,7 @@
 //! The command registry. Ids follow the target app's menu structure; every menu item, panel button,
 //! shortcut and viewer/timeline gesture maps to one of these.
 
+pub mod agent_keys;
 mod align;
 mod align_data;
 mod anim;

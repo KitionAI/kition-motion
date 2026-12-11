@@ -1,0 +1,17 @@
+format: 1
+id: motion.agent.one-way/allow-list
+feature: motion.agent.one-way
+intent: >-
+  The kit's own check of an agent's call is an allow-list: every engine command is exactly one of
+  the commands an agent is offered, a shared command, or a person's (agent.editorOnly or the reads
+  the tools close), and the kit itself refuses an agent every command it does not offer, including
+  one the engine gains later, leaving the project unchanged.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-motion-kit, test: agent_allow_list, filter: every_engine_command_is_offered_shared_or_a_persons_and_no_other}
+  - cargo-test: {package: kition-motion-kit, test: agent_allow_list, filter: the_kit_refuses_an_agent_every_command_it_does_not_offer}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

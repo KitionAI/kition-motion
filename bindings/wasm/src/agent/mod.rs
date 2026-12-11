@@ -1,0 +1,442 @@
+//! The Motion kit as an agent sees it: one way per thing (kition-plan
+//! `standards/agent-interface.md`, decisions batch 3). A small set of commands ([`catalog`],
+//! [`recipes`]) that name objects by typed ids ([`ids`]: `layer:<n>`, `item:<n>`, `effect:<n>`,
+//! `mask:<n>`), take times in seconds of composition time and a frame rate as `{num, den}`
+//! ([`time`], the one place times convert), and each value in one form; reads in the same names
+//! ([`read`]). An agent's call ([`crate::MotionDocument::execute_as`] with an agent origin) runs as
+//! the editor's own commands in one undo step ([`run`]); the editor keeps every command as it is.
+//! The headless `kition-motion`, which serves Kition's agent, turns on [`serve_agents`]: its
+//! catalogue lists the offered commands in the agent's forms, and its reads are the agent's.
+
+pub mod catalog;
+pub mod diagnostics;
+pub mod effects;
+pub mod ids;
+pub mod read;
+pub mod recipes;
+pub mod run;
+pub mod time;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use kition_kit::{KitCommand, Under};
+use kition_motion_engine::Session;
+use kition_motion_project::Project;
+use serde_json::{Value, json};
+
+use ids::Kind;
+use run::{Answer, Plan};
+
+static FACE: AtomicBool = AtomicBool::new(false);
+
+/// From now on this process serves its documents to Kition's agent: the catalogue lists the
+/// offered commands in the agent's forms, `inspect` reads as an agent reads, and the premise
+/// answers read the agent's forms. The person's editor never turns it on.
+pub fn serve_agents() {
+    FACE.store(true, Ordering::SeqCst);
+}
+
+/// Whether this process serves the agent's face ([`serve_agents`]).
+pub fn face() -> bool {
+    FACE.load(Ordering::SeqCst)
+}
+
+/// Why an agent may not run `command`: it is the person's editor's. Kition's tools refuse it first
+/// (`kit.json` `agent.editorOnly`); the kit refuses it too, so a command missing there, or one the
+/// engine gains later, is never an agent's.
+pub fn refusal(command: &str) -> String {
+    kition_kit::failure::failure(
+        kition_kit::failure::CommandFailure::NotFound,
+        format!(
+            "{command} is not one of the commands an agent runs (it is the person's editor's); motion_commands lists the ones you can: layer.add, layer.set, prop.set, effect.apply, mask.add, …"
+        ),
+    )
+}
+
+/// An answer's ids typed: the members that hold layer, item, effect or mask numbers.
+pub fn typed_answer(project: &Project, value: &mut Value) {
+    const KEYS: [&str; 16] = [
+        "layer",
+        "layers",
+        "comp",
+        "id",
+        "ids",
+        "item",
+        "items",
+        "parent",
+        "camera",
+        "null",
+        "effect",
+        "effects",
+        "mask",
+        "masks",
+        "headlines",
+        "made",
+    ];
+    match value {
+        Value::Object(members) => {
+            for (key, member) in members.iter_mut() {
+                if KEYS.contains(&key.as_str()) {
+                    match member {
+                        Value::Number(_) => ids::type_numbers(project, member),
+                        Value::Array(list) => list.iter_mut().for_each(|one| {
+                            if one.is_number() {
+                                ids::type_numbers(project, one);
+                            } else {
+                                typed_answer(project, one);
+                            }
+                        }),
+                        _ => typed_answer(project, member),
+                    }
+                } else {
+                    typed_answer(project, member);
+                }
+            }
+        }
+        Value::Array(list) => list.iter_mut().for_each(|one| typed_answer(project, one)),
+        _ => {}
+    }
+}
+
+/// The answer of an offered call: what the plan's steps answered, in the agent's form.
+fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
+    let project = &session.project;
+    let first = results.first().cloned().unwrap_or(Value::Null);
+    match plan_answer {
+        Answer::Done => {
+            let mut out = if results.len() == 1 { first } else { Value::Null };
+            if out.is_number() || out.is_boolean() {
+                out = Value::Null;
+            }
+            typed_answer(project, &mut out);
+            if out.is_null() { json!({}) } else { out }
+        }
+        Answer::Made(key, kind) => match first.get(*key).and_then(Value::as_u64) {
+            Some(n) => json!({ "id": ids::typed(*kind, n) }),
+            None => json!({}),
+        },
+        Answer::Precomposed => json!({
+            "id": first.get("comp").and_then(Value::as_u64).map(|n| ids::typed(Kind::Item, n)),
+            "layer": first.get("layer").and_then(Value::as_u64).map(|n| ids::typed(Kind::Layer, n)),
+        }),
+        Answer::Copies => {
+            let list: Vec<Value> = first.as_array().into_iter().flatten().filter_map(Value::as_u64).map(|n| ids::typed(Kind::Layer, n)).collect();
+            json!({ "ids": list })
+        }
+        Answer::Effect => {
+            let id = first.get("effects").and_then(Value::as_array).and_then(|l| l.first()).and_then(Value::as_u64);
+            let path = first.get("paths").and_then(Value::as_array).and_then(|l| l.first()).cloned();
+            let settings: Vec<Value> = first
+                .get("params")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|p| json!({ "property": p.get("path"), "value": p.get("value") }))
+                .collect();
+            json!({ "id": id.map(|n| ids::typed(Kind::Effect, n)), "path": path, "settings": settings })
+        }
+        Answer::Imported => {
+            let mut out = json!({ "ids": first.get("ids").cloned().unwrap_or(json!([])) });
+            if let Some(list) = out["ids"].as_array_mut() {
+                for one in list {
+                    if let Some(n) = one.as_u64() {
+                        *one = ids::typed(Kind::Item, n);
+                    }
+                }
+            }
+            for key in ["errors", "warnings"] {
+                if let Some(v) = first.get(key).filter(|v| v.as_array().is_some_and(|a| !a.is_empty())) {
+                    out[key] = v.clone();
+                }
+            }
+            out
+        }
+        Answer::Layers(_) => json!({}),
+    }
+}
+
+impl crate::MotionDocument {
+    /// Runs an agent's call of an offered command, as `origin`.
+    pub(crate) fn agent_execute(&mut self, command: &str, params: &Value, origin: &kition_kit::kdm::Origin) -> Result<Value, String> {
+        if !catalog::offered(command) {
+            return Err(refusal(command));
+        }
+        let plan = run::plan(&self.session.project, command, params).map_err(crate::params_failure)?;
+        match plan {
+            Plan::Property { layer, path } => read::property(&self.session, layer, &path).map_err(crate::params_failure),
+            Plan::EffectList { filter } => {
+                let mut scratch = Session { project: self.session.project.clone(), ..Session::default() };
+                let engine = scratch.execute("effect.list", json!({})).map_err(crate::command_failure)?;
+                Ok(effects::list(&engine, filter.as_deref()))
+            }
+            Plan::Keys { comp, layer, path, keys } => {
+                let saved = self.session.call_state();
+                let previous = self.session.set_origin(Some(origin.clone()));
+                let _ = self.session.set_call_context(Some(comp.0), None, &[]);
+                let done = kition_motion_engine::commands::agent_keys::set_keys(&mut self.session, layer, &path, &keys, "prop.set");
+                self.session.set_origin(previous);
+                self.session.restore_call_state(&saved);
+                let keys = done.map_err(crate::command_failure)?;
+                self.keep_replica();
+                // Ticks: Kition writes them as seconds by the command's output schema.
+                Ok(json!({ "keys": keys }))
+            }
+            Plan::Steps { comp, steps, answer: plan_answer } => {
+                let saved = self.session.call_state();
+                if let Some(comp) = comp {
+                    self.session.set_call_context(Some(comp.0), None, &[]).map_err(crate::params_failure)?;
+                }
+                let result = if steps.len() == 1 {
+                    let one = &steps[0];
+                    self.session.execute_as(one.command, one.params.clone(), origin).map(|r| vec![r])
+                } else {
+                    let batch: Vec<Value> = steps.iter().map(|s| json!({ "command": s.command, "params": s.params })).collect();
+                    self.session
+                        .execute_as("engine.batch", json!({ "steps": batch, "label": command }), origin)
+                        .map(|r| r.get("results").and_then(Value::as_array).cloned().unwrap_or_default())
+                };
+                // What the call made stays selected or open in no editor: the agent names it by id.
+                self.session.restore_call_state(&saved);
+                let results = result.map_err(crate::command_failure)?;
+                crate::rest_document::after(&mut self.session, steps[0].command);
+                self.keep_replica();
+                self.lend_footage();
+                Ok(answer(&self.session, &plan_answer, &results))
+            }
+        }
+    }
+
+    /// What an agent's call rests on: the premises of the editor's commands it runs as, with every
+    /// object named by the typed id the guard sees ([`typed_under`]). A step on something an
+    /// earlier step of the same call made rests on nothing older than the call: left out.
+    pub(crate) fn agent_under(&self, command: &str, params: &Value) -> Result<Option<Under>, String> {
+        let plan = match run::plan(&self.session.project, command, params) {
+            Ok(plan) => plan,
+            // A call the kit will refuse rests on nothing; the refusal comes when it runs.
+            Err(_) => return Ok(Some(Under::default())),
+        };
+        let steps: Vec<(String, Value)> = match plan {
+            Plan::Steps { steps, .. } => {
+                steps.into_iter().filter(|s| !s.params.to_string().contains("\"$")).map(|s| (s.command.to_owned(), s.params)).collect()
+            }
+            Plan::Keys { comp, layer, path, .. } => {
+                // The whole key list replaces what the property holds (its value, its keys): it
+                // rests on that property, on where the layer starts in time (comp time to layer
+                // time), on the composition's frame rate (its times snap to the frames), and on
+                // the layer staying in that composition.
+                let mut under = Under::default();
+                under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Layer, layer.0)).fields([path, "startTime".to_owned()]));
+                under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Item, comp.0)).fields(["comp.attrs.frameRate"]));
+                hold_named(&self.session.project, params, &mut under);
+                return Ok(Some(under));
+            }
+            Plan::Property { .. } | Plan::EffectList { .. } => return Ok(Some(Under::default())),
+        };
+        let mut all: Option<Under> = None;
+        for (engine, p) in steps {
+            if let Some(u) = self.editor_under(&engine, &p)? {
+                match all.as_mut() {
+                    Some(a) => merge(a, u),
+                    None => all = Some(u),
+                }
+            }
+        }
+        let mut under = typed_under(&self.session.project, all.unwrap_or_default());
+        hold_named(&self.session.project, params, &mut under);
+        Ok(Some(under))
+    }
+}
+
+/// Every typed id in `value`.
+fn named_ids(value: &Value, out: &mut Vec<(Kind, u64)>) {
+    match value {
+        Value::String(_) => out.extend(ids::any_number(value)),
+        Value::Array(list) => list.iter().for_each(|one| named_ids(one, out)),
+        Value::Object(members) => members.values().for_each(|one| named_ids(one, out)),
+        _ => {}
+    }
+}
+
+/// The objects a call names that its premise answer does not: each held whole (a layer, a
+/// composition), and the layer holding an effect or a mask held in what it holds (`props`), so a
+/// write by id never holds nothing of what it names.
+fn hold_named(project: &Project, params: &Value, under: &mut Under) {
+    let mut named = Vec::new();
+    named_ids(params, &mut named);
+    for (kind, n) in named {
+        let (id, fields) = match kind {
+            Kind::Layer | Kind::Item => (ids::typed(kind, n), None),
+            Kind::Effect | Kind::Mask => match ids::layer_of(project, n) {
+                Some((_, lid, _)) => (ids::typed(Kind::Layer, lid.0), Some(vec!["props".to_owned()])),
+                None => continue,
+            },
+        };
+        if ids::kind_of(project, ids::any_number(&id).map_or(0, |(_, n)| n)).is_none() {
+            continue;
+        }
+        let listed = under.objects.contains(&id) || under.premises.iter().any(|p| p.id == id);
+        if !listed {
+            under.premises.push(kition_kit::Premise { id: id.clone(), fields, ..Default::default() });
+        }
+        // A layer named by id stays in the composition it was in: another writer moving it into a
+        // new composition (a precompose) refuses the write; restacking it does not (the order of
+        // one layer among the listed ones never changes).
+        if let Some((_, layer)) = ids::any_number(&id).filter(|(kind, _)| *kind == Kind::Layer)
+            && let Some(cid) = project.comp_of_layer(kition_motion_project::LayerId(layer))
+        {
+            let parent = ids::typed(Kind::Item, cid.0);
+            let held = under.orders.iter().any(|o| o.parent == parent && o.field == "comp.layers" && o.objects.contains(&id));
+            if !held {
+                under.orders.push(kition_kit::RelativeOrder { parent, field: "comp.layers".to_owned(), objects: vec![id] });
+            }
+        }
+    }
+}
+
+fn merge(into: &mut Under, more: Under) {
+    into.objects.extend(more.objects);
+    into.within.extend(more.within);
+    into.orders.extend(more.orders);
+    into.premises.extend(more.premises);
+    into.content.extend(more.content);
+    into.inputs.extend(more.inputs);
+    if into.covers.is_none() {
+        into.covers = more.covers;
+    }
+}
+
+/// `under` with its objects named by their typed tool ids, as the guard matches them.
+pub fn typed_under(project: &Project, mut under: Under) -> Under {
+    let t = |v: &mut Value| ids::type_numbers(project, v);
+    under.objects.iter_mut().for_each(t);
+    for w in &mut under.within {
+        t(&mut w.parent);
+    }
+    for o in &mut under.orders {
+        t(&mut o.parent);
+        o.objects.iter_mut().for_each(t);
+    }
+    for p in &mut under.premises {
+        t(&mut p.id);
+    }
+    for c in &mut under.content {
+        t(&mut c.id);
+    }
+    under
+}
+
+/// A typed id the guard hands the kit, as the editor's code takes it.
+pub fn untyped(value: &Value) -> Value {
+    ids::untyped(value)
+}
+
+/// The offered commands in the agent's forms (the headless kit's catalogue): each kept command's
+/// members and description replace the editor's; the agent's own commands (`layer.add`,
+/// `layer.set`, `mask.add`, …) are added; the guard's declarations follow the agent's members.
+pub fn describe(commands: &mut Vec<KitCommand>) {
+    // The editor's `layer.add` converts layers; an agent's makes one.
+    commands.retain(|command| !(command.id == "layer.add"));
+    // The preview Kition's tools draw for an agent (`motion_inspect {preview, target}`) takes the
+    // agent's forms ([`preview_params`]).
+    if let Some(render) = commands.iter_mut().find(|command| command.id == crate::render::RENDER)
+        && let Some(target) = render.schema.as_mut().and_then(|schema| schema.pointer_mut("/target/properties"))
+    {
+        target["time"] = json!({ "type": "number", "description": "A time of the composition in seconds: the frame shown then." });
+        target["range"] = json!({ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "[start, end] in seconds of the composition, for a contact sheet of `frames`." });
+        target["comp"] = json!({ "type": "string", "description": "The composition by its id, `\"item:<n>\"`." });
+        target["path"] = json!({ "type": "string", "description": "A diagnostic's target: `item:<n>` or `item:<n>/layer:<n>`." });
+    }
+    for kept in catalog::KEPT {
+        if !commands.iter().any(|command| command.id == kept.id) {
+            commands.push(KitCommand { id: kept.id.to_owned(), title: kept.id.to_owned(), enabled: true, ..Default::default() });
+        }
+    }
+    for command in commands.iter_mut() {
+        let (schema, description, writes) = if let Some(kept) = catalog::kept(&command.id) {
+            ((kept.schema)(), kept.description, kept.writes)
+        } else if let Some(recipe) = recipes::recipe(&command.id) {
+            (recipes::schema(recipe, command.schema.as_ref()), recipe.description, recipe.writes)
+        } else {
+            continue;
+        };
+        let mut objects: Vec<&'static str> = Vec::new();
+        let mut types: Vec<(&'static str, &'static [&'static str])> = Vec::new();
+        for (key, node) in schema.as_object().into_iter().flatten() {
+            let Some(kinds) = node.get(kition_kit::schema::TYPES_KEYWORD).and_then(Value::as_array) else { continue };
+            let key: &'static str = Box::leak(key.clone().into_boxed_str());
+            let kinds: Vec<&'static str> = kinds.iter().filter_map(Value::as_str).map(|k| &*Box::leak(k.to_owned().into_boxed_str())).collect();
+            objects.push(key);
+            types.push((key, Box::leak(kinds.into_boxed_slice())));
+        }
+        command.schema = Some(schema);
+        command.params = None;
+        command.description = description.to_owned();
+        command.mutates = writes;
+        command.targets = None;
+        command.reads = &[];
+        command.places = &[];
+        command.objects = Box::leak(objects.into_boxed_slice());
+        command.object_types = Box::leak(types.into_boxed_slice());
+        command.name_field = None;
+        command.name_params = &[];
+        command.index = None;
+        command.position_independent = false;
+        command.keywords = match command.id.as_str() {
+            "edit.delete" => vec!["delete layers".into(), "remove effect".into(), "remove mask".into()],
+            "effect.apply" => vec!["blur".into(), "glow".into(), "gradient".into(), "effect".into()],
+            _ => Vec::new(),
+        };
+        command.output_schema = catalog::output(&command.id);
+    }
+}
+
+/// The commands an agent's call runs as the editor has them: its own undo and redo, and the
+/// preview, export and media analysis Kition's tools run for it (`motion_inspect` with `preview`,
+/// `motion_export`, `motion_media`).
+pub fn passes_as_editor(command: &str) -> bool {
+    matches!(command, "edit.undo" | "edit.redo" | crate::render::RENDER | crate::EXPORT) || command.starts_with("media.")
+}
+
+/// `file.render`'s parameters from a preview an agent asked for (`motion_inspect {preview,
+/// target}`): `time` and `range` in seconds, the composition by its `item:<n>` id, a path by typed
+/// ids, as the render command takes them (ticks, numbers, `comp:<n>`).
+pub fn preview_params(mut params: Value) -> Result<Value, String> {
+    let Some(target) = params.get_mut("target").and_then(Value::as_object_mut) else { return Ok(params) };
+    if let Some(t) = target.get("time").cloned().filter(Value::is_number) {
+        target.insert("time".into(), json!(time::from_seconds(&t, "target.time")?.0));
+    }
+    if let Some(range) = target.get("range").and_then(Value::as_array).cloned()
+        && range.iter().all(Value::is_number)
+    {
+        let ticks = range.iter().map(|t| time::from_seconds(t, "target.range").map(|t| t.0)).collect::<Result<Vec<_>, _>>()?;
+        target.insert("range".into(), json!(ticks));
+    }
+    if let Some(comp) = target.get("comp").cloned()
+        && let Some(n) = ids::number(&comp, Kind::Item)
+    {
+        target.insert("comp".into(), json!(n));
+    }
+    if let Some(path) = target.get("path").and_then(Value::as_str).map(str::to_owned)
+        && let Some(rest) = path.strip_prefix("item:")
+    {
+        let path = if rest.contains('/') { format!("comp:{rest}") } else { path.clone() };
+        target.insert("path".into(), json!(path));
+    }
+    Ok(params)
+}
+
+/// `file.render`'s answer as an agent reads it: the composition by its id, each frame's time in
+/// seconds.
+pub fn preview_answer(mut answer: Value) -> Value {
+    if let Some(n) = answer.get("comp").and_then(Value::as_u64) {
+        answer["comp"] = ids::typed(Kind::Item, n);
+    }
+    if let Some(frames) = answer.get_mut("frames").and_then(Value::as_array_mut) {
+        for frame in frames {
+            if let Some(t) = frame.get("time").and_then(Value::as_i64) {
+                frame["time"] = time::seconds(kition_motion_time::Tick(t));
+            }
+        }
+    }
+    answer
+}

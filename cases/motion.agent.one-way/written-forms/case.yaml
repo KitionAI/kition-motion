@@ -1,0 +1,18 @@
+format: 1
+id: motion.agent.one-way/written-forms
+feature: motion.agent.one-way
+intent: >-
+  Every member of the written types an agent is offered is taken in its one form (typed ids, times
+  in seconds, a frame rate as {num, den}, keys with easing, effects as {kind, …settings}, mask
+  paths); a member a command does not list, or a value in another form, is refused saying the one
+  form, and the file is unchanged.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-motion, test: one_way, filter: every_member_of_the_written_types_is_taken}
+  - cargo-test: {package: kition-motion, test: one_way, filter: other_spellings_are_refused_saying_the_one_form}
+  - cargo-test: {package: kition-motion-kit, filter: agent::time}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

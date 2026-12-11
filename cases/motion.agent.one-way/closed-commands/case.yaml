@@ -1,0 +1,14 @@
+format: 1
+id: motion.agent.one-way/closed-commands
+feature: motion.agent.one-way
+intent: >-
+  Every command kept for a person (kit.json agent.editorOnly, by command or by family) is refused to
+  an agent, and the refusal names the kept way.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-motion, test: one_way, filter: the_commands_kept_for_a_person_are_refused_naming_the_kept_way}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

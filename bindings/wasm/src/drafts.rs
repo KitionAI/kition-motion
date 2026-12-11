@@ -185,7 +185,14 @@ mod tests {
     }
 
     /// A solid layer named `name` added to the active composition, run as `origin`.
+    /// A solid added by `origin`: an agent in its own form (`layer.add` in the active composition,
+    /// named by its typed id), a person by the editor's command.
     fn add_solid(doc: &mut MotionDocument, name: &str, origin: &Origin) {
+        if origin.kind == kition_kit::kdm::OriginKind::Agent {
+            let comp = format!("item:{}", doc.session.active_comp_id().unwrap().0);
+            doc.execute_as("layer.add", json!({ "comp": comp, "kind": "solid", "name": name, "color": {"rgb": "#00ff00"} }), origin).unwrap();
+            return;
+        }
         doc.execute_as("layer.newSolid", json!({ "name": name, "color": {"rgb": "#00ff00"} }), origin).unwrap();
     }
 
@@ -309,7 +316,7 @@ mod tests {
         add_solid(&mut doc, "Blue", &person());
         let (mut draft, base) = draft_of(&mut doc);
         let (red, blue) = (layer_id(&draft, "Red"), layer_id(&draft, "Blue"));
-        draft.execute_as("layer.setParent", json!({ "layers": [red], "parent": blue, "compensate": false }), &agent).unwrap();
+        draft.execute_as("layer.set", json!({ "ids": [format!("layer:{red}")], "parent": format!("layer:{blue}") }), &agent).unwrap();
         let changes = draft.export_changes(&base).unwrap();
         let before_delete = whole(&mut doc);
         let blue = layer_id(&doc, "Blue");

@@ -8,6 +8,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod acts;
+pub mod agent;
 pub mod check;
 mod clock;
 mod collab;
@@ -48,6 +49,8 @@ mod state_members;
 pub mod text;
 mod tools;
 mod units;
+
+pub use agent::serve_agents;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -1218,6 +1221,91 @@ impl kition_kit::session::BlobSource for ProcessAssets {
     }
 }
 
+impl MotionDocument {
+    /// What a step names by its place now: a layer by stack position (`"#3"`) or a time with no
+    /// layer named ([`place`]), for the premise guard, in the editor's forms. No edit.
+    pub(crate) fn editor_under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if comments::is_comment(command) {
+            return Ok(self.comment_under(command, params));
+        }
+        if let Some(answer) = raw_sequences::under(&self.session, command, params)? {
+            return Ok(Some(answer));
+        }
+        if let Some(answer) = rest_delete::under(&self.session, command, params)? {
+            return Ok(Some(answer));
+        }
+        if let Some(answer) = raw_keys::under(&self.session, command, params)? {
+            return Ok(Some(answer));
+        }
+        let mut answer = place::under(&self.session, command, params)?;
+        if let Some(styles) = rest_styles::under(&self.session, command, params)? {
+            let answer = answer.get_or_insert_with(kition_kit::Under::default);
+            answer.premises.retain(|premise| !styles.premises.iter().any(|style| style.id == premise.id));
+            answer.premises.extend(styles.premises);
+        }
+        rest_inputs::extend(&self.session, command, params, &mut answer);
+        rest_reads::extend(&self.session, command, params, &mut answer);
+        rest_reads::narrow(command, &mut answer);
+        // engine.batch and file.runScript run their steps in order (batch.rs:54-75,
+        // file_more.rs:430): each literal step's own inputs, as it would hold them alone. A step
+        // that refers to an earlier step's result (`$1.layer`) names an object made in the run.
+        // learn.step showMe runs the current tutorial step's commands (learn.rs:422-426).
+        let shown: Vec<Value> = if command == "learn.step" && params.get("action").and_then(Value::as_str) == Some("showMe") {
+            self.session
+                .learn_current()
+                .and_then(|(tutorial, index)| {
+                    tutorial
+                        .steps
+                        .get(index)
+                        .map(|step| step.show.iter().map(|shown| json!({"command": shown.command, "params": shown.params})).collect())
+                })
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let steps = if command == "learn.step" { Some(&shown) } else { params.get("steps").and_then(Value::as_array) };
+        if matches!(command, "engine.batch" | "file.runScript" | "learn.step") {
+            for step in steps.into_iter().flatten().take(256) {
+                let (Some(nested), Some(nested_params)) = (step.get("command").and_then(Value::as_str), step.get("params")) else { continue };
+                if matches!(nested, "engine.batch" | "file.runScript") || nested_params.to_string().contains("\"$") {
+                    continue;
+                }
+                if let Ok(Some(inner)) = self.editor_under(nested, nested_params) {
+                    let answer = answer.get_or_insert_with(kition_kit::Under::default);
+                    answer.premises.extend(inner.premises);
+                    answer.within.extend(inner.within);
+                    answer.objects.extend(inner.objects);
+                }
+            }
+        }
+        rest_geometry::extend(&self.session, command, params, &mut answer)?;
+        rest_document::extend(&self.session, command, params, &mut answer)?;
+        if let Some(answer) = answer.as_mut() {
+            place::merge_premises(answer);
+        }
+        Ok(answer)
+    }
+
+    pub(crate) fn editor_derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
+        let mut values = rest_animation::derived(&self.session, ids, names);
+        for derived in rest_comp::derived(&self.session, ids, names)
+            .into_iter()
+            .chain(rest_effect::derived(&self.session, ids, names))
+            .chain(rest_reads::derived(&self.session, ids, names))
+            .chain(rest_styles::derived(&self.session, ids, names)?)
+            .chain(raw_keys::derived(&self.session, ids, names)?)
+            .chain(raw_sequences::derived(&self.session, ids, names)?)
+        {
+            if let Some(existing) = values.iter_mut().find(|value| value.id == derived.id) {
+                existing.values.extend(derived.values);
+            } else {
+                values.push(derived);
+            }
+        }
+        Ok(values)
+    }
+}
+
 impl KitDocument for MotionDocument {
     /// The asset bytes the project names (an effect's LUT or config given as text, data
     /// footage's text), so a host keeps what a command took in before the session ends.
@@ -1230,7 +1318,9 @@ impl KitDocument for MotionDocument {
     /// What is wrong with the project (KHP A21): see [`check`]. Footage counts as
     /// present when it was lent to the engine or the host can read it.
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        check::check(&self.session.project, self.session.active_comp_id(), &mut |path| self.lent.contains(path) || self.services.exists(path))
+        let found =
+            check::check(&self.session.project, self.session.active_comp_id(), &mut |path| self.lent.contains(path) || self.services.exists(path));
+        if agent::face() { agent::diagnostics::for_agent(&self.session.project, found) } else { found }
     }
 
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
@@ -1302,6 +1392,12 @@ impl KitDocument for MotionDocument {
             return self.file_export(&params);
         }
         if command == render::RENDER {
+            // In the process serving Kition's agent, a preview the agent asked for names the
+            // composition and its times as the agent reads them.
+            if agent::face() {
+                let params = agent::preview_params(params).map_err(params_failure)?;
+                return render::render(&self.session, &params).map(agent::preview_answer);
+            }
             return render::render(&self.session, &params);
         }
         rest_document::check(&self.session, command, &params)?;
@@ -1318,6 +1414,9 @@ impl KitDocument for MotionDocument {
 
     /// The project, the active composition (layers, timing), the current time, and history.
     fn inspect(&self) -> Result<Value, String> {
+        if agent::face() {
+            return Ok(agent::read::project(&self.session));
+        }
         let comp = self.session.active_comp().map(|comp| {
             json!({
                 "id": self.session.active_comp_id().map(|id| id.0),
@@ -1405,6 +1504,9 @@ impl KitDocument for MotionDocument {
         commands.push(render::command());
         commands.extend(comments::commands());
         commands.iter_mut().for_each(units::declare);
+        if agent::face() {
+            agent::describe(&mut commands);
+        }
         commands
     }
 
@@ -1502,74 +1604,26 @@ impl KitDocument for MotionDocument {
     /// What a step names by its place now: a layer by stack position (`"#3"`) or a time with no
     /// layer named ([`place`]), for the premise guard. No edit.
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
-        if comments::is_comment(command) {
-            return Ok(self.comment_under(command, params));
+        // In the process that serves Kition's agent, an offered command is in the agent's form.
+        if agent::face() && !comments::is_comment(command) && !agent::passes_as_editor(command) {
+            return self.agent_under(command, params);
         }
-        if let Some(answer) = raw_sequences::under(&self.session, command, params)? {
-            return Ok(Some(answer));
-        }
-        if let Some(answer) = rest_delete::under(&self.session, command, params)? {
-            return Ok(Some(answer));
-        }
-        if let Some(answer) = raw_keys::under(&self.session, command, params)? {
-            return Ok(Some(answer));
-        }
-        let mut answer = place::under(&self.session, command, params)?;
-        if let Some(styles) = rest_styles::under(&self.session, command, params)? {
-            let answer = answer.get_or_insert_with(kition_kit::Under::default);
-            answer.premises.retain(|premise| !styles.premises.iter().any(|style| style.id == premise.id));
-            answer.premises.extend(styles.premises);
-        }
-        rest_inputs::extend(&self.session, command, params, &mut answer);
-        rest_reads::extend(&self.session, command, params, &mut answer);
-        rest_reads::narrow(command, &mut answer);
-        // engine.batch and file.runScript run their steps in order (batch.rs:54-75,
-        // file_more.rs:430): each literal step's own inputs, as it would hold them alone. A step
-        // that refers to an earlier step's result (`$1.layer`) names an object made in the run.
-        // learn.step showMe runs the current tutorial step's commands (learn.rs:422-426).
-        let shown: Vec<Value> = if command == "learn.step" && params.get("action").and_then(Value::as_str) == Some("showMe") {
-            self.session
-                .learn_current()
-                .and_then(|(tutorial, index)| {
-                    tutorial
-                        .steps
-                        .get(index)
-                        .map(|step| step.show.iter().map(|shown| json!({"command": shown.command, "params": shown.params})).collect())
-                })
-                .unwrap_or_default()
-        } else {
-            Vec::new()
-        };
-        let steps = if command == "learn.step" { Some(&shown) } else { params.get("steps").and_then(Value::as_array) };
-        if matches!(command, "engine.batch" | "file.runScript" | "learn.step") {
-            for step in steps.into_iter().flatten().take(256) {
-                let (Some(nested), Some(nested_params)) = (step.get("command").and_then(Value::as_str), step.get("params")) else { continue };
-                if matches!(nested, "engine.batch" | "file.runScript") || nested_params.to_string().contains("\"$") {
-                    continue;
-                }
-                if let Ok(Some(inner)) = self.under(nested, nested_params) {
-                    let answer = answer.get_or_insert_with(kition_kit::Under::default);
-                    answer.premises.extend(inner.premises);
-                    answer.within.extend(inner.within);
-                    answer.objects.extend(inner.objects);
-                }
-            }
-        }
-        rest_geometry::extend(&self.session, command, params, &mut answer)?;
-        rest_document::extend(&self.session, command, params, &mut answer)?;
-        if let Some(answer) = answer.as_mut() {
-            place::merge_premises(answer);
-        }
-        Ok(answer)
+        self.editor_under(command, params)
     }
 
     fn under_step(&self, command: &str, params: &Value, step: &kition_kit::PremiseStep) -> Result<Option<kition_kit::Under>, String> {
         let mut answer = self.under(command, params)?;
-        raw_keys::prefix(command, params, step, &mut answer);
+        if !agent::face() {
+            raw_keys::prefix(command, params, step, &mut answer);
+        }
         Ok(answer)
     }
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
+        if agent::face() {
+            // The agent's commands name what they act on by id: no place to cover.
+            return Ok(None);
+        }
         Ok(raw_sequences::covered(&self.session, command, params, objects)
             .or_else(|| raw_keys::covered(&self.session, command, params, objects))
             .or_else(|| rest_effect::covered(&self.session, command, params, objects))
@@ -1577,23 +1631,17 @@ impl KitDocument for MotionDocument {
     }
 
     fn content_at(&self, ask: &kition_kit::ContentAsk, _history: &dyn kition_kit::HistoricalBlobs) -> Result<Option<bool>, String> {
-        Ok(raw_keys::content(ask).or_else(|| rest_masks::content(&self.session, ask)).or_else(|| rest_reads::content(&self.session, ask)))
+        let mut ask = ask.clone();
+        ask.premise.id = agent::untyped(&ask.premise.id);
+        Ok(raw_keys::content(&ask).or_else(|| rest_masks::content(&self.session, &ask)).or_else(|| rest_reads::content(&self.session, &ask)))
     }
 
     fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        let mut values = rest_animation::derived(&self.session, ids, names);
-        for derived in rest_comp::derived(&self.session, ids, names)
-            .into_iter()
-            .chain(rest_effect::derived(&self.session, ids, names))
-            .chain(rest_reads::derived(&self.session, ids, names))
-            .chain(rest_styles::derived(&self.session, ids, names)?)
-            .chain(raw_keys::derived(&self.session, ids, names)?)
-            .chain(raw_sequences::derived(&self.session, ids, names)?)
-        {
-            if let Some(existing) = values.iter_mut().find(|value| value.id == derived.id) {
-                existing.values.extend(derived.values);
-            } else {
-                values.push(derived);
+        let ids: Vec<Value> = ids.iter().map(agent::untyped).collect();
+        let mut values = self.editor_derived(&ids, names)?;
+        if agent::face() {
+            for value in &mut values {
+                agent::ids::type_numbers(&self.session.project, &mut value.id);
             }
         }
         Ok(values)

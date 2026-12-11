@@ -28,7 +28,7 @@
         "markerList": { "premiseOnly": true, "description": "The composition's markers, for content premises that name one marker by index or stored time." },
         "maskMembers": { "premiseOnly": true, "description": "Mask UID sets by layer for all-mask assignments, independent of geometry and order." }
       },
-      "toolId": { "field": "id" },
+      "toolId": { "field": "id", "prefix": "item:" },
       "fields": {
         "id": { "kind": "integer", "optional": true, "readOnly": true },
         "kind": { "kind": "enum", "values": ["folder", "comp", "footage", "solid"], "sample": false },
@@ -138,7 +138,7 @@
           "description": "Style eligibility, insertion neighbors and existing style group identities; excludes Transform and other styles' values."
         }
       },
-      "toolId": { "field": "id" },
+      "toolId": { "field": "id", "prefix": "layer:" },
       "fields": {
         "id": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
