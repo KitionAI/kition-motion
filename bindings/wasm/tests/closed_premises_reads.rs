@@ -44,7 +44,7 @@ fn under(doc: &MotionDocument, command: &str, params: Value) -> Under {
     doc.under(command, &params).unwrap_or_else(|error| panic!("{command}: {error}")).unwrap_or_else(|| panic!("{command} declares nothing"))
 }
 
-fn premise<'a>(under: &'a Under, id: impl Into<Value>) -> Option<&'a Premise> {
+fn premise(under: &Under, id: impl Into<Value>) -> Option<&Premise> {
     let id = id.into();
     under.premises.iter().find(|premise| premise.id == id)
 }

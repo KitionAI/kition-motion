@@ -37,15 +37,6 @@ fn two_comps() -> Vec<u8> {
     doc.save(None).unwrap()
 }
 
-fn assert_changed(refused: &Value, state: &str) {
-    assert_eq!(refused["error"]["code"], "conflict", "the {state} the step reads is no premise: {refused}");
-    let conflicts = refused["conflicts"].as_array().unwrap();
-    assert!(
-        conflicts.iter().any(|conflict| conflict["now"]["state"] == state && conflict["reason"] == "changed"),
-        "not `changed` on `{state}`: {refused}"
-    );
-}
-
 #[test]
 fn the_commands_declare_what_their_code_reads() {
     // The script window and panel commands run JavaScript (script_windows.rs `dispatch`,

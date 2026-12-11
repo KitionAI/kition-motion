@@ -777,7 +777,8 @@ async fn fifty_rounds_of_mixed_editing_refuse_the_closed_forms_to_an_agent() {
         assert_editors_command(&c, "prop.addKey", "prop.set {id, property, keys");
         assert_eq!(std::fs::read(f.file()).unwrap(), before, "{theirs:?}: B and C wrote nothing");
         let _ = (now_sixth, seen_rotation, now_rotation, seen_key, now_key);
-        for (write, answer, necessary) in [('A', a, false)] {
+        {
+            let (write, answer, necessary) = ('A', a, false);
             let cell = table.entry((kind, write)).or_default();
             cell.0 += 1;
             match answer {

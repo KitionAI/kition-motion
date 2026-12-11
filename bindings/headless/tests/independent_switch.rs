@@ -28,7 +28,7 @@ async fn check(command: &str, params: Value, change: (&str, Value), refuse: bool
     let mut params = params;
     params["ids"] = json!([common::layer(layer)]);
     let change = on_layer(change, layer);
-    fixture.colleague(&[change.clone()]);
+    fixture.colleague(std::slice::from_ref(&change));
     let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
     if refuse {
         let error = answer.expect_err("the assigned field changed");

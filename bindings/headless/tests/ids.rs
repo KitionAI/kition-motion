@@ -70,7 +70,7 @@ async fn a_receipt_names_a_property_change_under_its_layer() {
     let ran = f.ok("run", json!({ "steps": [set_opacity(layer, 0.5)] })).await;
     let changed = &ran["changes"]["changed"];
     let id = format!("layer:{layer}");
-    assert_eq!(ids(changed), [id.clone()], "{ran}");
+    assert_eq!(ids(changed), std::slice::from_ref(&id), "{ran}");
     let fields = entry(changed, &id)["fields"].clone();
     let fields: Vec<&str> = fields.as_array().unwrap().iter().map(|field| field.as_str().unwrap()).collect();
     assert_eq!(fields.len(), 1, "{ran}");
