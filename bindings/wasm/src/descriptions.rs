@@ -739,7 +739,7 @@ pub fn description(id: &str) -> &'static str {
             "Decodes the primary audio stream of a workspace file to PCM16 WAV, returned as base64 in data. Set sampleRate (8000–192000 Hz, default 22050), channels (1 or 2, default mono) and optional `start` and `end` (ticks or {\"seconds\": x}). Choose a range for results exceeding 4194304 samples."
         }
         "media.audioReport" => {
-            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {\"seconds\": x}) and its beat: tempo, clarity and every beat time. The onset array gives attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project."
+            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {\"seconds\": x}) and its beat: tempo, clarity and every beat time. With `onset: true` it also gives the onset array, attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project."
         }
         "media.cutsOnBeat" => {
             "Checks a finished edit (`file`, a movie in the workspace): finds every cut frame by frame and the beat of its own soundtrack, and answers each cut's offset from the nearest beat (ms), the median offset, the share of cuts within `tolerance` (default one frame), black stretches and silences. Changes nothing in the project."

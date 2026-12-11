@@ -5707,12 +5707,12 @@
    "onsetRate": {
     "type": "number",
     "unit": "Hz",
-    "description": "onset bins per second"
+    "description": "onset bins per second (with `onset: true`)"
    },
    "onsetLag": {
     "type": "integer",
     "unit": "tick",
-    "description": "the time of the first onset bin"
+    "description": "the time of the first onset bin (with `onset: true`)"
    },
    "onset": {
     "type": "array",
@@ -5720,7 +5720,7 @@
     "items": {
      "type": "number"
     },
-    "description": "each bin's attack strength, 0 to 1"
+    "description": "each bin's attack strength, 0 to 1 (with `onset: true`)"
    }
   },
   "type": "object"

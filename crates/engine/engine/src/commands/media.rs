@@ -9,7 +9,7 @@ use kition_motion_track::roto::rle::base64_encode;
 use serde_json::{Value, json};
 
 use super::montage::{ONSET_LAG, RATE, beats_in, onset_rate, onsets_of, round3};
-use super::{CommandSpec, bad, f_p, str_p, tick_json, tick_of, tick_p};
+use super::{CommandSpec, b_p, bad, f_p, str_p, tick_json, tick_of, tick_p};
 use crate::{Result, Session, query};
 
 const PROBE: &str = "media.probe";
@@ -199,7 +199,7 @@ fn silences(stereo: &[f32], threshold: f64, least: f64) -> Vec<[Value; 2]> {
 /// The soundtrack's loudness, silences and beat.
 fn sound(s: &Session, footage: &Footage, p: &Value, cmd: &str) -> Result<Value> {
     if !footage.has_audio {
-        return Ok(json!({"hasAudio": false, "beats": [], "silences": [], "onset": []}));
+        return Ok(json!({"hasAudio": false, "beats": [], "silences": []}));
     }
     let duration = footage.duration.seconds();
     if duration <= 0. || duration > LONGEST_EDIT {
@@ -231,8 +231,11 @@ fn sound(s: &Session, footage: &Footage, p: &Value, cmd: &str) -> Result<Value> 
         "clarity": beat.as_ref().map(|b| round2(b.2)),
         "beats": beat.map(|b| b.0.into_iter().map(in_ticks).collect::<Vec<_>>()).unwrap_or_default(),
     });
-    if cmd == AUDIO {
+    // The envelope is about 80 numbers a second: only when asked (`onset: true`).
+    if cmd == AUDIO && b_p(p, "onset").unwrap_or(false) {
         report["onset"] = json!(env);
+        report["onsetRate"] = json!(onset_rate());
+        report["onsetLag"] = in_ticks(ONSET_LAG);
     }
     Ok(report)
 }
@@ -242,8 +245,6 @@ fn audio_report(s: &mut Session, p: &Value) -> Result<Value> {
     let mut answer = sound(s, &footage, p, AUDIO)?;
     answer["file"] = json!(footage.path);
     answer["duration"] = tick_json(footage.duration);
-    answer["onsetRate"] = json!(onset_rate());
-    answer["onsetLag"] = in_ticks(ONSET_LAG);
     answer["analysisRate"] = json!(RATE);
     Ok(answer)
 }
@@ -359,7 +360,7 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "media.audioReport",
             "Media Audio Report",
-            "{file: path, silenceThreshold?: dBFS (-40), minSilence?: ticks|{seconds} (0.25 s)}",
+            "{file: path, silenceThreshold?: dBFS (-40), minSilence?: ticks|{seconds} (0.25 s), onset?: bool (false)}",
             audio_report
         ),
         query!(

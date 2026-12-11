@@ -404,7 +404,7 @@ fn id_node(description: &str, text: &str) -> Value {
 
 fn layer_id_node() -> Value {
     id_node(
-        "layer id as motion_inspect lists it (when no layer has that id, its 1-based stack position)",
+        "layer id as motion_inspect lists it (a number is always an id; #n names the n-th from the top)",
         "layer id as receipts print it (\"51\"), a layer name, or #n for the n-th from the top",
     )
 }

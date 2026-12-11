@@ -9,7 +9,7 @@ use kition_motion_project::{
 use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, b_p, bad, comp_id, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, resolve_layer, str_p, unlocked};
+use super::{CommandSpec, b_p, bad, comp_id, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, no_layer, resolve_layer, str_p, unlocked};
 use crate::{EngineError, Result, Session, cmd};
 
 /// An opaque colour parameter `k`: a `kdm.Color` (`{"rgb": "#RRGGBB"}`, `{"rgbFloat": [r, g, b]}`)
@@ -307,9 +307,12 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
 fn select(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
+    // A reference that names no layer is refused, not dropped: selecting a deleted layer must
+    // not leave the selection silently empty.
+    let resolve = |v: &Value| resolve_layer(comp, v).ok_or_else(|| bad("layer.select", no_layer(comp, v)));
     let ids: Vec<LayerId> = match p.get("layers").or(p.get("layer")) {
-        Some(Value::Array(a)) => a.iter().filter_map(|v| resolve_layer(comp, v)).collect(),
-        Some(v) => resolve_layer(comp, v).into_iter().collect(),
+        Some(Value::Array(a)) => a.iter().map(resolve).collect::<Result<_>>()?,
+        Some(v) => vec![resolve(v)?],
         None => vec![],
     };
     let add = b_p(p, "add").unwrap_or(false);

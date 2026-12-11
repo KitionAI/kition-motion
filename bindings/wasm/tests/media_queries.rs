@@ -94,6 +94,8 @@ fn probes_encodings_and_reads_source_frames_and_audio_without_editing_the_docume
     assert!(sound["peak"].as_f64().unwrap() > -30.);
     assert!(sound["beats"].as_array().unwrap().len() >= 8);
     assert!((sound["bpm"].as_f64().unwrap() - 120.).abs() < 4.);
+    assert!(sound.get("onset").is_none(), "the envelope only when asked: {sound}");
+    let sound = doc.execute("media.audioReport", json!({"file":"score.mp4","onset":true})).unwrap();
     let onset = sound["onset"].as_array().unwrap();
     assert!((onset.len() as f64 / sound["onsetRate"].as_f64().unwrap() - 8.).abs() < 0.04);
     assert!(onset.iter().any(|x| x.as_f64().unwrap() > 0.5));

@@ -453,7 +453,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `file` file
   - `sampleRate` integer
   - `start` integer or object
-- `media.audioReport` (reads): Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {"seconds": x}) and its beat: tempo, clarity and every beat time. The onset array gives attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project.
+- `media.audioReport` (reads): Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {"seconds": x}) and its beat: tempo, clarity and every beat time. With `onset: true` it also gives the onset array, attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project.
   - `file` file
   - `minSilence` integer or object
   - `silenceThreshold` number

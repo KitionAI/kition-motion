@@ -225,7 +225,7 @@ fn layer_workflow_with_undo() {
     s.execute("layer.select", json!({"layers": [lid]})).unwrap();
     s.execute("edit.duplicate", json!({})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 2);
-    s.execute("layer.precompose", json!({"layers": [1, 2], "name": "Pre"})).unwrap();
+    s.execute("layer.precompose", json!({"layers": ["#1", "#2"], "name": "Pre"})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 1);
 }
 
@@ -616,7 +616,7 @@ fn execute_checked_rejects_unknown_params() {
 #[test]
 fn layer_tree_paths_resolve() {
     let mut s = demo();
-    s.execute("effect.apply", json!({"layer": 1, "effect": "Gaussian Blur"})).unwrap();
+    s.execute("effect.apply", json!({"layer": "#1", "effect": "Gaussian Blur"})).unwrap();
     let comp = s.execute("comp.info", json!({})).unwrap();
     let mut checked = 0;
     for l in comp["layers"].as_array().unwrap() {

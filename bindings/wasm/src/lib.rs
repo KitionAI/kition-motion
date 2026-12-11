@@ -1374,8 +1374,6 @@ impl KitDocument for MotionDocument {
             // id, answered by `under` ([`place`]).
             if command.targets.is_some() {
                 command.index = Some(place::INDEX);
-                // A number that is no layer's id is a stack position too (`resolve_layer`).
-                command.index_numbers = true;
             }
             command.position_independent = acts::position_independent(&command.id);
             if let Some(schema) = command.schema.as_mut() {
@@ -1384,7 +1382,7 @@ impl KitDocument for MotionDocument {
                 acts::complete_object_arrays(&command.id, schema);
             }
             // The parameters naming layers and items by id, and their types:
-            // a comp item's id given to `layer` is no layer, and with `index_numbers` a stack position.
+            // a comp item's id given to `layer` is no layer.
             command.objects = acts::objects(&command.id, command.schema.as_ref(), command.targets);
             command.object_types = acts::object_types(&command.id, command.schema.as_ref(), command.targets, command.objects);
             command.name_field = command.targets.map(|_| "name");

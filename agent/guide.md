@@ -10,9 +10,8 @@ and mattes and for type that reads poorly on video, and export the active compos
 <!-- agent-start -->
 ## Start here
 
-Motion edits motion graphics projects (`.kmotion`). Name a layer by the `id` an answer gave
-(`"#2"` is the second layer from the top; a number no layer has is read as a stack position, so
-use ids). Times are ticks or `{"seconds": x}`; opacity and scale are ratios (`1` is 100 %); a colour is `{"rgb": "#RRGGBB"}`.
+Motion edits motion graphics projects (`.kmotion`). Name a layer by the `id` an answer gave (a
+number is always an id; `"#2"` is the second layer from the top). Times are ticks or `{"seconds": x}`; opacity and scale are ratios (`1` is 100 %); a colour is `{"rgb": "#RRGGBB"}`.
 A command's members come from `motion_commands {"path": …, "query": "<command id>"}`.
 
 ### Build a scene from layers
@@ -61,6 +60,7 @@ motion_run {"path": "Intro.kmotion", "steps": [
 |---|---|
 | `` `value` 100 is outside Opacity `` | ratios: `1` is 100 % |
 | `the property has no keyframes` | `prop.addKey` makes the first one; `keyframe.set` changes one |
+| `no layer 5; its layers, top first …` | use an `id` from that list, or `"#n"` |
 | `motion.text-offscreen` | shorten the text, make it smaller, or move it inside the frame |
 | `motion.text-covered` | move the layer that covers the text, or put the text above it |
 | `conflict` | read `others`; send again with the new `revision` |
@@ -220,8 +220,8 @@ your draft of the project and leave the file as it is; only the person merges or
   (`layer: "51"`, `on: ["51"]`, `{"comp": "1"}`). Receipts, `others` and `motion_query` print ids
   as numbers. A stack position (`"#3"`) or a time (`at.time`) is a **place**, not a layer: it names
   whatever is there when the step runs. Pass `basis` with every write that names a place (see
-  [Others' changes](#others-changes)); a number no layer has as its id is read as a stack position
-  too, which nothing checks. Use ids. Read ids from `motion_inspect` or from the result of
+  [Others' changes](#others-changes)). A number is always an id: one no layer has is refused with
+  the comp's layers listed, never read as a stack position. Use ids. Read ids from `motion_inspect` or from the result of
   the command that made the layer ([`layer.newText`](/kits/motion/commands/layer.newText/) →
   `{layer: 51}`).
 - Name properties by **path**: `transform/position`, `transform/opacity`, `transform/scale`,
@@ -785,7 +785,7 @@ to that same field refuses `changed`, so an absolute value cannot silently erase
 - **By name** (`layer: "Title"`): as by id for the layer the name names now, and its name (the
   first layer from the top with that name). Its place in the stack is not read: a layer put or
   taken above it, or the layer restacked, does not refuse it.
-- **By place** (`"#3"`, a number no layer has as its id, or `at.time` with no layer named): the
+- **By place** (`"#3"`, or `at.time` with no layer named): the
   place must name what it named at `basis`, and what the step reads of that layer is checked as by
   id. `"#3"` after a layer put or taken above it is refused as `relocated`; the conflict names the
   layer `"#3"` named then (`id`), where it is now (`now`), and the place as you gave it with what

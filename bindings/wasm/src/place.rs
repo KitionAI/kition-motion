@@ -24,8 +24,6 @@
 //!   current time): the layers alive at that time (`inPoint <= t < outPoint`), with that time as a
 //!   span over each layer's `inPoint` and `outPoint`, which the guard replays exactly:
 //!   the comp's stack and its time are two orders.
-//! - A number in `layer`/`layers` that is no layer's id: a stack position (`resolve_layer`,
-//!   `KitCommand::index_numbers`), as `"#n"`.
 //!
 //! And for every step, by id too, what the call needs of the layers it names ([`premise_of`]).
 //! Keyframes are fields of their layer (no tool ids): a key's premise is its property's path in the
@@ -35,7 +33,7 @@ use std::sync::OnceLock;
 
 use kition_kit::{Premise, TimeSpan, Under, Within};
 use kition_motion_engine::Session;
-use kition_motion_project::{Comp, ItemId, Layer, LayerId};
+use kition_motion_project::{Comp, ItemId, Layer};
 use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
@@ -179,8 +177,7 @@ fn comp_of<'a>(session: &'a Session, params: &Value) -> Option<(ItemId, &'a Comp
 }
 
 /// The layer a `layer` value names in `comp`: its id (a number, or its digits), `"#n"` the n-th
-/// from the top, or a number that is no layer's id read as a stack position (the engine's
-/// `resolve_layer`), or its name.
+/// from the top, or its name (the engine's `resolve_layer`).
 fn layer_named<'a>(comp: &'a Comp, value: &Value) -> Option<&'a Layer> {
     comp.layer(kition_motion_engine::commands::resolve_layer(comp, value)?)
 }
@@ -189,16 +186,6 @@ fn layer_elsewhere<'a>(session: &'a Session, value: &Value) -> Option<&'a Layer>
     session.project.items.values().filter_map(|item| item.as_comp()).flat_map(|comp| &comp.layers).find(|layer| {
         value.as_u64().or_else(|| value.as_str()?.parse::<u64>().ok()) == Some(layer.id.0) || value.as_str().is_some_and(|name| name == layer.name)
     })
-}
-
-/// A number in `layer` that names no layer of `comp`: the stack position it is read as (from 0),
-/// `KitCommand::index_numbers`.
-fn index_number(session: &Session, comp: &Comp, value: &Value) -> Option<usize> {
-    let id = value.as_u64()?;
-    if comp.layer(LayerId(id)).is_some() || layer_elsewhere(session, value).is_some() {
-        return None;
-    }
-    usize::try_from(id).ok()?.checked_sub(1)
 }
 
 /// What a call needs of the layer it acts on, when this kit can
@@ -544,7 +531,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
     for value in references {
         if let Some(layer) = layer_named(comp, value).or_else(|| layer_elsewhere(session, value)) {
             extra.push(Premise::on(json!(layer.id.0)));
-            if let Some(index) = index_of(value).or_else(|| index_number(session, comp, value)) {
+            if let Some(index) = index_of(value) {
                 let answer = under.get_or_insert_with(Under::default);
                 answer.objects.push(json!(layer.id.0));
                 answer.within.push(Within {
@@ -804,8 +791,7 @@ fn under_targets(session: &Session, command: &str, params: &Value) -> Result<Opt
         })
         .filter(|value| !value.is_null())
         .collect();
-    let spelled: Vec<usize> =
-        given.iter().filter_map(|value| index_of(value).or_else(|| comp.and_then(|(_, comp)| index_number(session, comp, value)))).collect();
+    let spelled: Vec<usize> = given.iter().filter_map(|value| index_of(value)).collect();
     // Layers named by id (or by name) are no place: only what the call needs of them.
     if spelled.is_empty() && !given.is_empty() {
         let Some((_, comp)) = comp else { return Ok(None) };
@@ -813,7 +799,12 @@ fn under_targets(session: &Session, command: &str, params: &Value) -> Result<Opt
         let premises: Vec<Premise> = given
             .iter()
             .filter_map(|value| {
-                let layer = layer_named(comp, value).or_else(|| layer_elsewhere(session, value))?;
+                let Some(layer) = layer_named(comp, value).or_else(|| layer_elsewhere(session, value)) else {
+                    // An id no layer has now: the call needs that layer to exist, so one others
+                    // deleted since `basis` is refused as a conflict naming it, not a failed step.
+                    let id = value.as_u64().or_else(|| value.as_str()?.parse().ok())?;
+                    return Some(Premise::on(json!(id)));
+                };
                 let mut premise = premise_of(session, layer, command, params)?;
                 // A name (no id, no stack position) names the first layer from the top with it.
                 let named = value.as_str().is_some_and(|text| text.parse::<u64>().is_err());

@@ -554,14 +554,13 @@ pub(crate) fn comp_id(s: &Session, p: &Value) -> Result<ItemId> {
     }
 }
 
-/// Resolve a layer reference: id (a number, or the id as a string, as receipts print it), `#n` /
-/// index (1-based), or name.
+/// Resolve a layer reference: id (a number, or the id as a string, as receipts print it), `#n`
+/// (the n-th from the top, 1-based), or name. A number is always an id: one that names no layer
+/// is refused, never read as a stack position, so a stale or mistyped id cannot change another
+/// layer.
 pub fn resolve_layer(comp: &Comp, v: &Value) -> Option<LayerId> {
     match v {
-        Value::Number(n) => {
-            let id = n.as_u64()?;
-            if comp.layer(LayerId(id)).is_some() { Some(LayerId(id)) } else { comp.layers.get((id as usize).checked_sub(1)?).map(|l| l.id) }
-        }
+        Value::Number(n) => Some(LayerId(n.as_u64()?)).filter(|id| comp.layer(*id).is_some()),
         Value::String(s) => {
             if let Some(id) = s.parse::<u64>().ok().map(LayerId).filter(|id| comp.layer(*id).is_some()) {
                 return Some(id);

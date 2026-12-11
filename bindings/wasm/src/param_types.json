@@ -7574,6 +7574,10 @@
      }
     }
    ]
+  },
+  "onset": {
+   "type": "boolean",
+   "description": "also give the attack-strength envelope (about 80 numbers a second)"
   }
  },
  "media.cutsOnBeat": {

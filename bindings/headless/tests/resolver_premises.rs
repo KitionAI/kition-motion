@@ -50,7 +50,7 @@ fn resolver_declarations() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_secondary_numeric_stack_reference_holds_the_layer() {
+async fn a_secondary_stack_reference_holds_the_layer() {
     for changed in [true, false] {
         let f = Fixture::new(3);
         let (info, _, basis) = f.inspect().await;
@@ -59,7 +59,7 @@ async fn a_secondary_numeric_stack_reference_holds_the_layer() {
         let answer = f
             .call(
                 "run",
-                json!({"basis": basis, "steps": [{"command": "layer.setParent", "params": {"layers": [layers[2]], "parent": 1, "compensate": false}}]}),
+                json!({"basis": basis, "steps": [{"command": "layer.setParent", "params": {"layers": [layers[2]], "parent": "#1", "compensate": false}}]}),
             )
             .await;
         if changed {
@@ -122,7 +122,7 @@ async fn nested_stack_references_hold_what_the_index_names() {
             "prop.set",
             json!({"layer": if changed {layer} else {layer_ids(&info)[1]}, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}),
         )]);
-        let answer = f.call("run", json!({"basis": basis, "steps": [{"command": "keyframe.select", "params": {"keys": [{"layer": 1, "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]})).await;
+        let answer = f.call("run", json!({"basis": basis, "steps": [{"command": "keyframe.select", "params": {"keys": [{"layer": "#1", "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]})).await;
         if changed {
             assert_conflict(&answer.expect_err("indexed layer changed"), &layer.to_string(), "changed");
         } else {

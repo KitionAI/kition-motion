@@ -427,4 +427,20 @@ mod tests {
         document.execute("prop.addKey", json!({ "layer": card, "path": "transform/position", "time": {"seconds": 1}, "value": [480, 760] })).unwrap();
         assert!(texts_check(&document, "motion.static-text").is_empty());
     }
+
+    /// A number in `layer` is always an id: one that names no layer is refused and changes
+    /// nothing, never read as the layer at that stack position.
+    #[test]
+    fn a_number_that_is_no_layer_id_is_refused_not_read_as_a_position() {
+        let mut document = project();
+        let ids: Vec<u64> = (0..3).map(|_| solid(&mut document)).collect();
+        let position = (1..20u64).find(|n| !ids.contains(n)).unwrap();
+        let before = document.session.project.clone();
+        let refused = document
+            .execute("prop.set", json!({ "layer": position, "path": "transform/opacity", "value": 0.5 }))
+            .expect_err("a number that is no layer's id");
+        assert!(refused.to_string().contains("no layer"), "{refused}");
+        assert_eq!(document.session.project, before);
+        document.execute("prop.set", json!({ "layer": "#1", "path": "transform/opacity", "value": 0.5 })).expect("#n is the stack position");
+    }
 }

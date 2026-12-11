@@ -207,85 +207,34 @@ async fn a_layer_named_by_its_name_needs_its_name() {
     }
 }
 
-/// A whole number in `layer` that is no layer's id is a stack position (`resolve_layer`,
-/// `KitCommand::index_numbers`): after the colleague's solid on top, the number names the layer
-/// above the one the agent saw there, and the write is refused as `relocated`; after a change of
-/// another layer it applies.
+/// A whole number in `layer` is always a layer id: one that is no layer's id is refused, the
+/// file is not touched, and the answer lists the layers. It is never read as a stack position
+/// (`"#n"` names a position), so a stale or mistyped id cannot change another layer.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_number_that_is_no_layer_id_is_a_stack_position() {
-    for change in ["insert above", "another layer"] {
-        let f = Fixture::new(LAYERS);
-        let (info, _, basis) = f.inspect().await;
-        let layers = layer_ids(&info);
-        // A position that names no object at all (the comp's item and the solids' items have ids
-        // of the same counter).
-        let mut position = 0;
-        for n in 1..=LAYERS as u64 {
-            let found = f.call("query", json!({ "objects": [n] })).await;
-            let names_one = found.as_ref().is_ok_and(|answer| answer["objects"][0]["id"].is_number() || answer["objects"][0]["id"].is_string());
-            if !layers.contains(&n) && !names_one {
-                position = n;
-                break;
-            }
-        }
-        assert!(position > 0, "every position names an object: {layers:?}");
-        let seen = layers[usize::try_from(position).unwrap() - 1];
-        f.colleague(&[match change {
-            "insert above" => ("layer.newSolid", json!({ "name": "Inserted", "color": {"rgb": "#ffffff"} })),
-            _ => opacity(layers[(usize::try_from(position).unwrap() + 2) % LAYERS], 0.3),
-        }]);
-        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(position, 0.5)] })).await;
-        match change {
-            "insert above" => {
-                let refused = answer.expect_err(change);
-                assert_eq!(refused["error"]["code"], "conflict", "{refused}");
-                assert!(refused["conflicts"].as_array().unwrap().iter().all(|c| c["reason"] == "relocated"), "{refused}");
-                assert_eq!(opacity_on_disk(&f.file(), seen), 1.0);
-            }
-            _ => {
-                answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-                assert_eq!(opacity_on_disk(&f.file(), seen), 0.5);
-            }
-        }
-        f.shutdown().await;
-    }
+async fn a_number_that_is_no_layer_id_is_refused() {
+    let f = Fixture::new(LAYERS);
+    let (info, _, basis) = f.inspect().await;
+    let layers = layer_ids(&info);
+    let number = (1..=LAYERS as u64).find(|n| !layers.contains(n)).expect("a position that is no layer id");
+    let saved = std::fs::read(f.file()).unwrap();
+    let refused = f.call("run", json!({ "basis": basis, "steps": [set_opacity(number, 0.5)] })).await.expect_err("no layer has that id");
+    assert!(refused.to_string().contains("no layer"), "{refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+    f.shutdown().await;
 }
 
 /// A whole number in `layer` that is the comp item's id (an object of another type, kition-sdk's
-/// `object_types`) is a stack position as the engine reads it: after the colleague changed
-/// another layer it applies, after the colleague's solid on top it is refused as `relocated`.
-/// (Before: the number was taken as the comp item, refused "changed" after any layer change, and
-/// the stack position was not followed.)
+/// `object_types`) names no layer: refused, the file untouched.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_number_that_is_the_comps_item_id_is_a_stack_position() {
-    for change in ["insert above", "another layer"] {
-        let f = Fixture::new(LAYERS);
-        let (info, comp, basis) = f.inspect().await;
-        let layers = layer_ids(&info);
-        let position = comp;
-        assert!(
-            position >= 1 && position <= LAYERS as u64 && !layers.contains(&position),
-            "the comp's item id {comp} is no stack position here: {layers:?}"
-        );
-        let seen = layers[usize::try_from(position).unwrap() - 1];
-        f.colleague(&[match change {
-            "insert above" => ("layer.newSolid", json!({ "name": "Inserted", "color": {"rgb": "#ffffff"} })),
-            _ => opacity(*layers.iter().find(|layer| **layer != seen).unwrap(), 0.3),
-        }]);
-        let answer = f.call("run", json!({ "basis": basis, "steps": [set_opacity(position, 0.5)] })).await;
-        match change {
-            "insert above" => {
-                let refused = answer.expect_err(change);
-                assert!(refused["conflicts"].as_array().unwrap().iter().all(|c| c["reason"] == "relocated"), "{refused}");
-                assert_eq!(opacity_on_disk(&f.file(), seen), 1.0);
-            }
-            _ => {
-                answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-                assert_eq!(opacity_on_disk(&f.file(), seen), 0.5);
-            }
-        }
-        f.shutdown().await;
-    }
+async fn a_number_that_is_the_comps_item_id_is_refused() {
+    let f = Fixture::new(LAYERS);
+    let (info, comp, basis) = f.inspect().await;
+    assert!(!layer_ids(&info).contains(&comp), "the comp's item id {comp} is no layer id");
+    let saved = std::fs::read(f.file()).unwrap();
+    let refused = f.call("run", json!({ "basis": basis, "steps": [set_opacity(comp, 0.5)] })).await;
+    refused.expect_err("the comp is no layer");
+    assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+    f.shutdown().await;
 }
 
 /// A comp marker has no tool id: a marker edit by `at` or `index` needs the comp's markers

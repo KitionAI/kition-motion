@@ -353,8 +353,7 @@ pub fn name_params(id: &str, schema: Option<&Value>, targets: Option<&str>, obje
 
 /// The type each of the targets and object parameters of command `id` names (kition-sdk
 /// `KitCommand::object_types`): a whole number naming an object of another type there is
-/// no premise, and in the targets (with `index_numbers`) a stack position: `layer: 1` where 1 is
-/// the comp item's id is the comp's first layer, as the engine reads it.
+/// no premise.
 pub fn object_types(id: &str, schema: Option<&Value>, targets: Option<&str>, objects: &[&str]) -> &'static [(&'static str, &'static [&'static str])] {
     type Types = &'static [(&'static str, &'static [&'static str])];
     static TABLE: OnceLock<std::sync::Mutex<HashMap<String, Types>>> = OnceLock::new();
