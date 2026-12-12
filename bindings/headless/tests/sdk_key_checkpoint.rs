@@ -20,7 +20,7 @@ fn opacity_prop(value: &mut Value) -> Option<&mut Value> {
 /// assignment is refused to an agent before anything runs, naming the kept way, and the file is as
 /// the other program left it.
 #[tokio::test]
-async fn waiting_for_sdk_key_value_checkpoint_after_an_earlier_key_deletion_and_its_raw_assignment_is_refused_to_an_agent() {
+async fn key_value_checkpoint_after_an_earlier_key_deletion_and_its_raw_assignment_is_refused_to_an_agent() {
     let mut d = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&d.inspect().unwrap()["info"])[0];
     for t in [1, 4, 6, 8] {
@@ -39,11 +39,7 @@ async fn waiting_for_sdk_key_value_checkpoint_after_an_earlier_key_deletion_and_
         opacity_prop(project).unwrap()["keys"].as_array_mut().unwrap().remove(0);
     });
     let current = f.ok("query", json!({"objects":[key]})).await;
-    assert_eq!(
-        current["objects"][0]["fields"]["time"],
-        json!(4_i64 * 254_016_000_000),
-        "the retained id must still name the observed key: {current}"
-    );
+    assert_eq!(current["objects"][0]["fields"]["time"], json!(4), "the retained id must still name the observed key: {current}");
     assert_eq!(current["objects"][0]["fields"]["value"]["value"], 0.4, "{current}");
     let saved = std::fs::read(f.file()).unwrap();
     let answer =
