@@ -1,6 +1,7 @@
 // What the browser scripts share: the development host served by Vite, a browser, the editor's
-// frame, PASS/FAIL steps, waiting for the engine's answers, and read-only engine queries (the
-// agent's own context: never the person's selection). A script:
+// frame, PASS/FAIL steps, waiting for the engine's answers, the editor's own commands run as the
+// host runs them for the person (to set a scene up and read the project: never what a step checks).
+// A script:
 //   const h = await start(process.argv[2] ?? 'chromium')
 //   try { await h.open(); …; h.step('name', ok, detail) } catch (error) { h.crashed(error) } finally { await h.finish() }
 import { crc32, deflateSync, inflateRawSync } from 'node:zlib'
@@ -244,12 +245,18 @@ export async function start(which) {
     async layer(id) {
       return (await h.layers()).find((each) => each.id === id)
     },
+    /**
+     * Runs one of the editor's own commands as the host does on the person's behalf (`ai/run` with
+     * origin "system", Kit UI protocol 2.7: no undo step) and answers its result: a read of the
+     * project, or a write that sets a scene up. An agent runs only the commands Kition offers it, in
+     * its own forms; these are the person's commands, which the agent no longer runs.
+     */
     async query(command, params) {
-      return (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
+      return (await h.setUp([{ command, params }])).completed[0].result
     },
-    /** Runs commands as the agent would (to set a scene up quickly; never what a step checks). */
+    /** Runs the editor's own commands as the host does for the person (see `query`): to set a scene up quickly, never what a step checks. */
     async setUp(steps) {
-      return page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+      return page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { origin: 'system' }), steps)
     },
     /** Puts a file in the host's workspace (where the engine reads footage and the picker finds it). */
     async putFile(name, bytes) {

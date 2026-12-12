@@ -35,8 +35,8 @@ const until = async (check, tries = 50) => {
 }
 const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
 const layer = async (id) => (await details()).info.layers.find((each) => each.id === id)
-/** A read-only engine query (the agent's own context: never the person's selection). */
-const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
+/** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
+const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result
 const kit = page.frameLocator('#kit')
 let primary = 'Meta'
 
@@ -181,7 +181,7 @@ try {
   // 7. Animation presets: the rotation's expression and Position's keys saved as a preset through
   // the host, then applied to the solid from the host's picker.
   await open()
-  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'prop.setExpression', params: { layer: 27, path: 'transform/rotation', expression: 'time * 45' } }], false))
+  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'prop.setExpression', params: { layer: 27, path: 'transform/rotation', expression: 'time * 45' } }], false, { origin: 'system' }))
   await kit.getByTestId(`motion-twirl-layer-${SHAPE}`).click()
   await kit.getByTestId(`motion-key-${SHAPE}-transform.position-0`).click()
   await until(async () => (await kit.getByTestId(`motion-key-${SHAPE}-transform.position-0`).getAttribute('aria-selected')) === 'true')

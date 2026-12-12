@@ -313,7 +313,7 @@ async function finishDialog(ctx, leaf, state) {
     return 'grid spacing set to 50 px'
   }
   if (await field('motion-guide-dialog').count()) {
-    const guides = async () => (await ctx.page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.info', params: {} }], false))).completed[0].result.guides?.length ?? 0
+    const guides = async () => (await ctx.page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.info', params: {} }], false, { origin: 'system' }))).completed[0].result.guides?.length ?? 0
     const had = await guides()
     await field('motion-guide-orientation').selectOption('vertical')
     await field('motion-guide-position').fill('320')
@@ -478,7 +478,7 @@ try {
     const effectNames = new Set(
       (await (async () => {
         const probe = await open('none')
-        const list = (await probe.page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'effect.list', params: {} }], false))).completed[0].result
+        const list = (await probe.page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'effect.list', params: {} }], false, { origin: 'system' }))).completed[0].result
         await probe.context.close()
         return list
       })()).map((effect) => effect.name),
@@ -522,7 +522,7 @@ try {
     const { kit, page, primary } = ctx
     await kit.getByTestId('motion-timeline-rows').click({ position: { x: 600, y: 200 } })
     await kit.getByTestId(`motion-layer-${ctx.shape.id}`).click()
-    const items = async () => (await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'project.summary', params: {} }], false))).completed[0].result.items.length
+    const items = async () => (await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'project.summary', params: {} }], false, { origin: 'system' }))).completed[0].result.items.length
     const itemCount = await items()
     for (const [keys, testId] of [[`${primary}+k`, 'motion-comp-dialog'], [`${primary}+y`, 'motion-solid-dialog'], ['Alt+Shift+J', 'motion-time-dialog'], [`${primary}+Alt+KeyN`, 'motion-comp-dialog']]) {
       await page.keyboard.press(keys)
@@ -581,7 +581,7 @@ try {
       step(`and one undo takes it back`, (await page.evaluate(async () => window.devHost.connection().ai.inspect())).revision !== after)
     }
     // Align to the selection: Align Left lines the layers up with the leftmost, which stays put.
-    const positions = async () => Object.fromEntries((await Promise.all(all.map(async (layer) => [layer.id, (await page.evaluate(async (id) => (await window.devHost.connection().ai.run([{ command: 'prop.get', params: { layer: id, path: 'transform/position' } }], false)).completed[0].result.value, layer.id)) ]))))
+    const positions = async () => Object.fromEntries((await Promise.all(all.map(async (layer) => [layer.id, (await page.evaluate(async (id) => (await window.devHost.connection().ai.run([{ command: 'prop.get', params: { layer: id, path: 'transform/position' } }], false, { origin: 'system' })).completed[0].result.value, layer.id)) ]))))
     const start = await positions()
     await kit.getByTestId('motion-menu-Layer').click()
     await kit.locator('[data-kit-ui-id="menu:Layer/Align"]').hover()

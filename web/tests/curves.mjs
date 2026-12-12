@@ -34,10 +34,10 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps
 const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
 const layer = async (id) => (await details()).info.layers.find((each) => each.id === id)
 const times = async (id, path) => ((await layer(id))?.animated.find((property) => property.path === path)?.times ?? []).map(secs)
-/** A read-only engine query (the agent's own context: never the person's selection). */
-const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
-/** An agent's edit, to set a scene up. */
-const agent = (command, params) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])
+/** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
+const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result
+/** An edit run as the host runs the person's commands (origin "system"), to set a scene up. */
+const agent = (command, params) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])
 const kit = page.frameLocator('#kit')
 const box = async (testId) => kit.getByTestId(testId).boundingBox()
 let primary = 'Meta'

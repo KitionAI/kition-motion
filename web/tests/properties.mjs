@@ -29,8 +29,8 @@ const until = async (check, tries = 50) => {
   return false
 }
 const near = (a, b, eps = 1e-3) => Math.abs(a - b) <= eps
-/** A read-only engine query (the agent's own context: never the person's selection). */
-const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
+/** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
+const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result
 const value = async (layer, path) => (await query('prop.get', { layer, path })).value
 const info = async (id) => (await query('comp.info', {})).layers.find((layer) => layer.id === id)
 const effectsOf = async (layer) => ((await query('layer.tree', { layer, depth: 2 })).properties.children.find((group) => group.match === 'effects')?.children ?? []).map((effect) => ({ name: effect.name, enabled: effect.enabled, uid: effect.uid }))

@@ -36,8 +36,8 @@ const until = async (check, tries = 80) => {
   return false
 }
 const near = (a, b, eps) => Math.abs(a - b) <= eps
-/** A read-only engine query (the agent's own context: never the person's selection). */
-const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
+/** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
+const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result
 const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
 const layers = async () => (await details()).info.layers
 const activeComp = async () => (await details()).comp.id
@@ -433,7 +433,7 @@ try {
   await undo()
 
   // 13. Export (the shared export dialog): the work area at half size to an MP4 beside the project.
-  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.workArea', params: { start: { seconds: 1 }, end: { seconds: 2 } } }], false))
+  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.workArea', params: { start: { seconds: 1 }, end: { seconds: 2 } } }], false, { origin: 'system' }))
   await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog').waitFor()
   step('the top-bar button opens the Export dialog', (await kit.getByTestId('motion-export-dialog').textContent()).includes('工作区域'))
@@ -532,7 +532,7 @@ try {
   // A sound placed at the start plays with the preview: the engine mixes it and the page schedules it.
   await putFile('tone.wav', toneWav(2))
   const tone = (await query('file.import', { paths: ['tone.wav'] })).ids?.[0]
-  await page.evaluate(async (item) => window.devHost.connection().ai.run([{ command: 'layer.addItem', params: { source: item, time: 0 } }], false), tone)
+  await page.evaluate(async (item) => window.devHost.connection().ai.run([{ command: 'layer.addItem', params: { source: item, time: 0 } }], false, { origin: 'system' }), tone)
   await kit.getByTestId('motion-workspace').evaluate((element) => element.removeAttribute('data-audio'))
   await kit.getByTestId('motion-play').click()
   await until(async () => Number(await kit.getByTestId('motion-workspace').getAttribute('data-audio')) >= 1, 60)

@@ -34,8 +34,8 @@ const until = async (check, tries = 50) => {
 }
 const near = (a, b, eps = 1e-3) => Math.abs(a - b) <= eps
 const nearAll = (a, b, eps = 1e-3) => Array.isArray(a) && b.every((v, i) => near(a[i], v, eps))
-/** A read-only engine query (the agent's own context: never the person's selection). */
-const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
+/** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
+const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result
 const value = async (layer, path) => (await query('prop.get', { layer, path })).value
 const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
 const layers = async () => (await details()).info.layers
@@ -368,7 +368,7 @@ try {
     step('View ▸ 显示标尺 shows the rulers', (await kit.getByTestId('motion-ruler-left').count()) === 1 && (await shown()).includes('rulers'))
     const guides = async () => (await query('comp.info', {})).guides ?? []
     // A 100 × 100 solid on top of the others, to move: its right edge is 50 px right of its position.
-    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'Guide test', width: 100, height: 100, color: { rgb: '#ffcc00' } } }], false))
+    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'Guide test', width: 100, height: 100, color: { rgb: '#ffcc00' } } }], false, { origin: 'system' }))
     await until(async () => (await layers()).some((each) => each.name === 'Guide test'))
     const MOVED = (await layers()).find((each) => each.name === 'Guide test').id
     const start = await value(MOVED, 'transform/position')
@@ -414,7 +414,7 @@ try {
     step('View ▸ 清除参考线 removes every guide', (await guides()).length === 0)
     await viewRow('view.rulers')
     // Without rulers: a guide's right-click menu deletes it, and one dragged out of the picture goes.
-    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'view.addGuide', params: { orientation: 'vertical', position: 300 } }], false))
+    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'view.addGuide', params: { orientation: 'vertical', position: 300 } }], false, { origin: 'system' }))
     await until(async () => (await guides()).length === 1)
     const strip = kit.getByTestId('motion-guide-0')
     await strip.waitFor({ timeout: 3000 })
@@ -422,7 +422,7 @@ try {
     await kit.getByTestId('motion-guide-menu-delete').click()
     await until(async () => (await guides()).length === 0)
     step('a guide’s right-click 删除参考线 removes it without the rulers', (await guides()).length === 0)
-    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'view.addGuide', params: { orientation: 'vertical', position: 300 } }], false))
+    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'view.addGuide', params: { orientation: 'vertical', position: 300 } }], false, { origin: 'system' }))
     await until(async () => (await guides()).length === 1)
     await strip.waitFor({ timeout: 3000 })
     const from = await strip.boundingBox()
@@ -460,7 +460,7 @@ try {
   // by a drag, closed on the first point), the Selection tool drags its vertex, and the Properties
   // panel sets its mode and Inverted; each one undo step.
   {
-    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'Mask test', width: 300, height: 200, color: { rgb: '#33aa66' } } }], false))
+    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'Mask test', width: 300, height: 200, color: { rgb: '#33aa66' } } }], false, { origin: 'system' }))
     await until(async () => (await layers()).some((each) => each.name === 'Mask test'))
     const MASKED = (await layers()).find((each) => each.name === 'Mask test').id
     await kit.getByTestId(`motion-layer-${MASKED}`).click()

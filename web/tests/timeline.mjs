@@ -33,8 +33,8 @@ const details = async () => (await page.evaluate(async () => window.devHost.conn
 const layers = async () => (await details()).info.layers
 const layer = async (id) => (await layers()).find((each) => each.id === id)
 const times = async (id, path) => ((await layer(id))?.animated.find((property) => property.path === path)?.times ?? []).map(secs)
-/** A read-only engine query (the agent's own context: never the person's selection). */
-const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), [{ command, params }])).completed[0].result
+/** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
+const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result
 const kit = page.frameLocator('#kit')
 const box = async (testId) => kit.getByTestId(testId).boundingBox()
 let primary = 'Meta'

@@ -75,7 +75,7 @@ try {
     return name ? { name, size: window.devHost.files.get(name).bytes.byteLength } : null
   })
   step('renders an MP4 next to the project', movie && movie.size > 1000, JSON.stringify(movie))
-  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.newNull', params: {} }], false))
+  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.add', params: { comp: 'comp:1', kind: 'null' } }], false))
   await page.waitForTimeout(300)
   step('the agent edits the live project', run.completed[0].changed && (await page.evaluate(() => window.devHost.changes.at(-1).by)) === 'agent')
   await kit.getByTestId('motion-save').click()
