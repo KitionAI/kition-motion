@@ -308,7 +308,7 @@ Told apart by `kind`:
 
 ### `Item`
 
-tool id `` + `id`.
+tool id `item:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -352,7 +352,7 @@ tool id `` + `id`.
 
 ### `Layer`
 
-tool id `` + `id`.
+tool id `layer:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -415,6 +415,7 @@ tool id `` + `id`.
 | `cuePoint` | json | members `name`, `navigation`, `params` | optional, The marker's cue point. |
 | `duration` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 | `frameTarget` | string |  | optional |
+| `id` | integer |  | optional, read-only |
 | `label` | enum | one of `none`, `red`, `yellow`, `aqua`, `pink`, `lavender`, `peach`, `seaFoam`, `blue`, `green`, `purple`, `orange` and 5 more |  |
 | `protected` | boolean |  |  |
 | `time` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
