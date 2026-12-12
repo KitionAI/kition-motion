@@ -2,8 +2,9 @@
 //! every time and duration as a JSON number of seconds of the composition, and a frame rate as
 //! `{num, den}`. Kition converts at the agent boundary (kition-sdk `tools::time`): the members the
 //! offered commands mark `"unit": "tick"` ([`schema`]) reach the kit as ticks, and the times their
-//! answers mark go back as seconds. What Kition does not convert, the kit writes with the same
-//! shared conversion (`kition_kit::kdm::tick::Tick::seconds_value`): `motion_inspect`'s details
+//! answers mark go back as seconds, as do the times `kit.json` `agent.details` marks in
+//! `motion_inspect`'s details. What Kition does not convert, the kit writes with the same shared
+//! conversion (`kition_kit::kdm::tick::Tick::seconds_value`): a time-valued property's value
 //! ([`seconds`]) and a preview's `target` ([`from_seconds`]).
 
 use kition_motion_time::{FrameRate, Tick};
@@ -33,7 +34,7 @@ pub fn duration_of(value: &Value, member: &str) -> Result<Tick, String> {
     }
 }
 
-/// `tick` as an agent reads it where Kition does not convert (inspect's details, a time-valued property): the shortest
+/// `tick` as an agent reads it where Kition does not convert (a time-valued property): the shortest
 /// decimal number of seconds that reads back as the same tick.
 pub fn seconds(tick: Tick) -> Value {
     kition_kit::kdm::tick::Tick::new(tick.0).map_or(Value::Null, |t| t.seconds_value())

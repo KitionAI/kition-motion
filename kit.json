@@ -631,6 +631,52 @@
       "queries": "`outer glow`, `gradient ramp`, or `text preset`",
       "example": "layer.add"
     },
+    "details": {
+      "type": "object",
+      "properties": {
+        "comps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "duration": { "type": "integer", "unit": "tick" },
+              "markers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "start": { "type": "integer", "unit": "tick" }, "duration": { "type": "integer", "unit": "tick" } }
+                }
+              },
+              "layers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "start": { "type": "integer", "unit": "tick" },
+                    "duration": { "type": "integer", "unit": "tick" },
+                    "sourceIn": { "type": "integer", "unit": "tick" },
+                    "markers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": { "start": { "type": "integer", "unit": "tick" }, "duration": { "type": "integer", "unit": "tick" } }
+                      }
+                    },
+                    "animated": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": { "times": { "type": "array", "items": { "type": "integer", "unit": "tick" } } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "export": {
       "command": "file.export",
       "data": "data"

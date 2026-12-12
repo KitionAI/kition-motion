@@ -6,8 +6,8 @@
 //! value}` or its whole key list `{id, property, keys}`, names a layer `layer:<n>`, and, called on
 //! the kit itself (not through Kition's tools), gives times in ticks. Each agent test serves the
 //! document as the `kition-motion` executable does (`serve_agents`, main.rs): the catalogue and
-//! what the agent reads are the agent's (a layer row's `animated` is `[{property, times}]`, times
-//! in seconds).
+//! what the agent reads are the agent's (a layer row's `animated` is `[{property, times}]`; the kit
+//! answers its times in ticks, which Kition gives the agent in seconds by `kit.json` `agent.details`).
 
 const SECOND: i64 = 254_016_000_000;
 
@@ -65,7 +65,7 @@ fn the_agent_keys_and_sets_numbers_and_vectors() {
         }
     }
     let animated = kit.describe(&id).unwrap().state["comps"][0]["layers"][0]["animated"].clone();
-    assert_eq!(animated, json!([{ "property": "transform/opacity", "times": [0, 2] }]), "opacity is keyed at 0 s and 2 s");
+    assert_eq!(animated, json!([{ "property": "transform/opacity", "times": [0, 2 * SECOND] }]), "opacity is keyed at 0 s and 2 s");
     let _ = std::fs::remove_dir_all(root);
 }
 

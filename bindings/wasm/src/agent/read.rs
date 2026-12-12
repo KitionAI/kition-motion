@@ -1,6 +1,7 @@
 //! What an agent reads, in the names and forms it writes back (check 1): `motion_inspect`'s
 //! details, `prop.get`, and the answers of the offered commands. Objects by typed id ([`super::ids`]),
-//! times in seconds of composition time ([`super::time`]), a frame rate as `{num, den}`, colours
+//! times in seconds of composition time (the details' times as ticks Kition converts by
+//! `agent.details`, a property's value by [`super::time`]), a frame rate as `{num, den}`, colours
 //! as `kdm.Color`, layers top first.
 
 use kition_motion_engine::Session;
@@ -12,12 +13,10 @@ use serde_json::{Map, Value, json};
 use super::ids::{Kind, typed};
 use super::time::{frame_rate, seconds};
 
-/// A time of motion_inspect's details, in seconds. (kition-sdk 35ee99e lets a kit declare its
-/// details' times `unit: tick` in `kit.json` `agent.details`, but converts only a `document.details`
-/// member, which the inspect answer does not have: its `details` are at the top. Until Kition
-/// converts those, the kit writes the seconds itself.)
+/// A time of motion_inspect's details: ticks, as the kit keeps them. `kit.json` `agent.details`
+/// marks each of these members `unit: tick`, and Kition gives them to the agent in seconds.
 fn detail_time(t: kition_motion_time::Tick) -> Value {
-    seconds(t)
+    json!(t.0)
 }
 
 /// A colour `[r, g, b]` as a `kdm.Color`.
