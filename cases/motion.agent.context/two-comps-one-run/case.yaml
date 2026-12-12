@@ -20,26 +20,25 @@ steps:
         an opacity keyframe of 0% at 2 seconds of the composition's time, and set the opacity of
         the Logo layer of the composition "Outro" to 50%. Change nothing else.
       max_turns: 20
-  - run: { path: promo.kmotion, args: { save: false }, steps: [{ command: prop.get, params: { comp: 1, layer: 27, path: transform/opacity } }], as: title }
-  - run: { path: promo.kmotion, args: { save: false }, steps: [{ command: prop.get, params: { comp: 66, layer: 68, path: transform/opacity } }], as: logo }
+  - run: { path: promo.kmotion, args: { save: false }, steps: [{ command: prop.get, params: { id: "layer:27", property: transform/opacity } }], as: title }
+  - run: { path: promo.kmotion, args: { save: false }, steps: [{ command: prop.get, params: { id: "layer:68", property: transform/opacity } }], as: logo }
 expected:
   - actual: out:title
     compare: values
     value:
       completed.0.result.keys: { count: 1 }
-      completed.0.result.keys.0.compTime: 508032000000
+      completed.0.result.keys.0.time: 2
       completed.0.result.keys.0.value: 0
   - actual: out:logo
     compare: values
     value:
       completed.0.result.value: 0.5
-      completed.0.result.animated: false
 solution:
   - tool: motion_run
     args:
       path: promo.kmotion
       steps:
-        - { command: prop.addKey, on: [27], at: { part: { comp: 1 }, time: 2 }, params: { path: transform/opacity, value: 0 } }
-        - { command: prop.set, on: [68], at: { part: { comp: 66 } }, params: { path: transform/opacity, value: 0.5 } }
+        - { command: prop.set, params: { id: "layer:27", property: transform/opacity, keys: [{ time: 2, value: 0 }] } }
+        - { command: prop.set, params: { id: "layer:68", property: transform/opacity, value: 0.5 } }
 since: "2026-11-17"
 timeout_s: 600

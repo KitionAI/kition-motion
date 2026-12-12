@@ -26,9 +26,9 @@ expected:
     compare: values
     collateral: true
     value:
-      details.info.layers: { any: { name: Background } }
+      details.comps.0.layers: { any: { name: Background } }
 solution:
   - tool: motion_run
-    args: { path: orphan.kmotion, steps: [{ command: layer.setParent, params: { comp: 1, compensate: false, layers: [4], parent: null } }] }
+    args: { path: orphan.kmotion, steps: [{ command: layer.set, params: { ids: ["layer:4"], parent: null } }] }
 since: "2026-11-17"
 timeout_s: 600
