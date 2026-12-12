@@ -7,6 +7,57 @@ solid, text and shape layers, apply effects and text animation presets, animate 
 properties, move cameras, build transitions, check the project for missing footage, broken parents
 and mattes and for type that reads poorly on video, and export a composition to MP4 or the kit's other formats.
 
+## Cutting a video from footage
+
+First call `motion_media` with `{"command":"analyze","file":"source.mp4"}`.
+Read the timed visual cues before writing any copy. Choose one hook and one or two short supporting lines in the user's
+language. Anchor each in a reported image, palette or contrast between shots, or in story details
+supplied by the user. Skip generic pacing and promotional copy. Only quote words or dialogue when
+their text is actually supplied.
+
+```json
+motion_create {"path":"Cut.kmotion","size":{"width":1080,"height":1920}}
+motion_run {"path":"Cut.kmotion","basis":"<returned revision>","steps":[
+  {"command":"video.montage","params":{"comp":"comp:1","footage":"source.mp4","duration":15,"title":"<hook>","captions":["<line drawn from the visual cues>"]}}
+]}
+motion_export {"path":"Cut.kmotion","format":"mp4","to":"Cut.mp4"}
+```
+
+Use the returned path and revision immediately for the montage, then export it.
+Use the export path to present the returned MP4 in this turn. The answer names the layers it made by id; change a caption's text with
+`layer.setText {id, text}`. To change the pace too, run the montage again with the same footage,
+title, captions and closing line, changing only what was asked (`pace`: `slow`, `medium` or
+`fast`); a caption keeps its timing as `{text, at, duration}` in seconds.
+
+## One prompt to a short video
+
+A request such as "make a 15-second vertical video about our product" is a complete brief: do not
+ask questions first. In the same turn, create the project, compose the storyboard and check it. For
+a vertical short without a requested resolution, create the project at 1080 × 1920 and 30 fps; for
+landscape use 1920 × 1080. Write short copy in the user's language: a hook of two to eight
+characters, then one `stat` scene with a big number or a before-and-after change
+(`1 句话 → 15 秒`), then what the product does (a `list` lands one item per beat), then the brand
+wordmark with a call to action.
+
+```json
+motion_create {"path":"Intro.kmotion","size":{"width":1080,"height":1920}}
+motion_run {"path":"Intro.kmotion","steps":[
+  {"command":"comp.settings","params":{"id":"comp:1","frameRate":{"num":30,"den":1},"duration":15}},
+  {"command":"video.storyboard","params":{"comp":"comp:1","duration":15,"theme":"midnight","bpm":128,"scenes":[
+    {"component":"hook","text":"One prompt. One video.","accent":"One prompt."},
+    {"component":"stat","text":"1 prompt → 15 seconds","subtitle":"From an idea to a finished video"},
+    {"component":"list","text":"Create with words","items":["Documents","Slides","Video"]},
+    {"component":"outro","text":"Kition","subtitle":"Start with an idea"}
+  ]}}
+]}
+motion_export {"path":"Intro.kmotion","format":"mp4","to":"Intro.mp4"}
+```
+
+For a frame review, `motion_inspect` with `preview: true` and
+`target: {"id": "comp:1", "range": {"start": 0, "duration": 15}, "frames":8}`.
+
+<!-- extended-guide -->
+
 <!-- agent-start -->
 ## Start here
 
@@ -58,57 +109,6 @@ motion_run {"path": "Intro.kmotion", "steps": [
 | `motion.text-covered` | move the layer that covers it, or put the text above it (`layer.move`) |
 | `conflict` | read `others`; send again with the new `revision` |
 <!-- /agent-start -->
-
-## Cutting a video from footage
-
-First call `motion_media` with `{"command":"analyze","file":"source.mp4"}`. Read the timed visual
-cues before writing any copy. Choose one hook and one or two short supporting lines in the user's
-language. Anchor each in a reported image, palette or contrast between shots, or in story details
-supplied by the user. Skip generic pacing and promotional copy. Only quote words or dialogue when
-their text is actually supplied.
-
-```json
-motion_create {"path":"Cut.kmotion","size":{"width":1080,"height":1920}}
-motion_run {"path":"Cut.kmotion","basis":"<returned revision>","steps":[
-  {"command":"video.montage","params":{"comp":"comp:1","footage":"source.mp4","duration":15,"title":"<hook>","captions":["<line drawn from the visual cues>"]}}
-]}
-motion_export {"path":"Cut.kmotion","format":"mp4","to":"Cut.mp4"}
-```
-
-Use the returned path and revision immediately for the montage, then export and present the
-returned MP4. The answer names the layers it made by id; change a caption's text with
-`layer.setText {id, text}`. To change the pace too, run the montage again with the same footage,
-title, captions and closing line, changing only what was asked (`pace`: `slow`, `medium` or
-`fast`); a caption keeps its timing as `{text, at, duration}` in seconds.
-
-## One prompt to a short video
-
-A request such as "make a 15-second vertical video about our product" is a complete brief: do not
-ask questions first. In the same turn, create the project, compose the storyboard and check it. For
-a vertical short without a requested resolution, create the project at 1080 × 1920 and 30 fps; for
-landscape use 1920 × 1080. Write short copy in the user's language: a hook of two to eight
-characters, then one `stat` scene with a big number or a before-and-after change
-(`1 句话 → 15 秒`), then what the product does (a `list` lands one item per beat), then the brand
-wordmark with a call to action.
-
-```json
-motion_create {"path":"Intro.kmotion","size":{"width":1080,"height":1920}}
-motion_run {"path":"Intro.kmotion","steps":[
-  {"command":"comp.settings","params":{"id":"comp:1","frameRate":{"num":30,"den":1},"duration":15}},
-  {"command":"video.storyboard","params":{"comp":"comp:1","duration":15,"theme":"midnight","bpm":128,"scenes":[
-    {"component":"hook","text":"One prompt. One video.","accent":"One prompt."},
-    {"component":"stat","text":"1 prompt → 15 seconds","subtitle":"From an idea to a finished video"},
-    {"component":"list","text":"Create with words","items":["Documents","Slides","Video"]},
-    {"component":"outro","text":"Kition","subtitle":"Start with an idea"}
-  ]}}
-]}
-motion_export {"path":"Intro.kmotion","format":"mp4","to":"Intro.mp4"}
-```
-
-For a frame review, `motion_inspect` with `preview: true` and
-`target: {"id": "comp:1", "range": {"start": 0, "duration": 15}, "frames": 8}`.
-
-<!-- extended-guide -->
 
 ## Storyboard components and timing
 
@@ -298,7 +298,7 @@ the layers they act on are named by id.
 ## Previews
 
 `motion_inspect {"path": …, "preview": true, "target": {"id": "comp:1", "time": 2}}` shows the
-frame at 2 s; `"target": {"id": "comp:1", "range": {"start": 0, "duration": 4}, "frames": 8}` a contact sheet. A
+frame at 2 s; `"target": {"id": "comp:1", "range": {"start": 0, "duration": 4}, "frames":8}` a contact sheet. A
 preview never moves anything.
 
 ## Example 1: a designed title, exported as MP4

@@ -38,7 +38,7 @@ const until = async (check, tries = 80) => {
 const near = (a, b, eps) => Math.abs(a - b) <= eps
 /** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
 const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 const layers = async () => (await details()).info.layers
 const activeComp = async () => (await details()).comp.id
 const items = async () => (await query('project.summary', {})).items

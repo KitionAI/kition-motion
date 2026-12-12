@@ -237,7 +237,7 @@ export async function start(which) {
       return false
     },
     async details() {
-      return (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+      return (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
     },
     async layers() {
       return (await h.details()).info.layers

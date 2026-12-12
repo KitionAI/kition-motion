@@ -37,7 +37,7 @@ const nearAll = (a, b, eps = 1e-3) => Array.isArray(a) && b.every((v, i) => near
 /** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
 const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result
 const value = async (layer, path) => (await query('prop.get', { layer, path })).value
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 const layers = async () => (await details()).info.layers
 /** The person's selection: the layers inspect marks selected (the timeline's and the Properties panel's). */
 const selection = async () => (await layers()).filter((layer) => layer.selected).map((layer) => layer.id).sort((a, b) => a - b)

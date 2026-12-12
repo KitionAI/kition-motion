@@ -57,8 +57,12 @@ try {
 
   at = '(a) the draft accepted'
   const mine = await newNull()
-  const ran = await host('the draft run', async () => window.devHost.connection().ai.run([{ command: 'layer.newSolid', params: { name: 'From the draft', color: { rgb: '#00ff00' } } }], false, { draft: true }))
-  const drafted = ran.completed?.[0]?.result?.layer
+  // The agent's draft adds the solid in its own form (`layer.add`, naming the comp the timeline
+  // shows by its typed id) and is answered the solid's typed id, `layer:<n>`; the editor names it <n>.
+  const comp = `comp:${(await h.details()).comp.id}`
+  const ran = await host('the draft run', async (comp) => window.devHost.connection().ai.run([{ command: 'layer.add', params: { comp, kind: 'solid', name: 'From the draft', color: { rgb: '#00ff00' } } }], false, { draft: true, times: 'seconds' }), comp)
+  const typed = ran.completed?.[0]?.result?.id
+  const drafted = typeof typed === 'string' && typed.startsWith('layer:') ? Number(typed.slice('layer:'.length)) : null
   if (drafted == null) throw new Error(`the draft answers the solid's id: ${JSON.stringify(ran)}`)
   const compared = await host('draft/compare', () => window.devHost.connection().draft.compare({ maxSize: 256 }))
   step('the comparison lists the draft\'s solid', compared.summary.created.length >= 1, JSON.stringify(compared.summary))

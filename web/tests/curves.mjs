@@ -31,7 +31,7 @@ const until = async (check, tries = 50) => {
   return false
 }
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 const layer = async (id) => (await details()).info.layers.find((each) => each.id === id)
 const times = async (id, path) => ((await layer(id))?.animated.find((property) => property.path === path)?.times ?? []).map(secs)
 /** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */

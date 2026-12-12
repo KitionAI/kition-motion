@@ -33,7 +33,7 @@ const until = async (check, tries = 50) => {
   }
   return false
 }
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 const layer = async (id) => (await details()).info.layers.find((each) => each.id === id)
 /** A read-only query of the project, run as the host runs the person's commands (origin "system": the agent no longer runs the editor's reads). */
 const query = async (command, params) => (await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { origin: 'system' }), [{ command, params }])).completed[0].result

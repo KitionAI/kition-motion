@@ -70,7 +70,7 @@ async function open(state) {
   const primary = (await page.evaluate(() => /Mac|iPhone|iPad/i.test(navigator.platform))) ? 'Meta' : 'Control'
   const ruler = await kit.getByTestId('motion-ruler').boundingBox()
   await page.mouse.click(ruler.x + ruler.width * 0.5, ruler.y + ruler.height / 2)
-  const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+  const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
   const shape = (await details()).info.layers.find((layer) => layer.name.startsWith('Shape'))
   if (state === 'layer') await kit.getByTestId(`motion-layer-${shape.id}`).click()
   if (state === 'solid') await kit.getByTestId(`motion-layer-${(await details()).info.layers.find((layer) => layer.kind === 'solid').id}`).click()
@@ -80,8 +80,10 @@ async function open(state) {
 
 /** What a click may change: the document, the selection, the time, the comp, the view, playback, the commands that can run, the files. */
 async function snapshot({ page, kit }) {
-  const inspected = await page.evaluate(async () => window.devHost.connection().ai.inspect())
-  const enabled = await page.evaluate(async () => (await window.devHost.connection().ai.commands('')).filter((command) => command.enabled !== false).map((command) => command.id).sort().join(' '))
+  const inspected = await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
+  // The person's commands that can run, read by the host from the engine (`command.list`): an agent's
+  // `ai/commands` lists the agent's commands, not the editor's.
+  const enabled = await page.evaluate(async () => (await window.devHost.connection().ai.run([{ command: 'command.list', params: { enabledOnly: true } }], false, { origin: 'system' })).completed[0].result.map((command) => command.id).sort().join(' '))
   const files = await page.evaluate(() => [...window.devHost.files.keys()].sort().join(' '))
   const view = `${await kit.getByTestId('motion-workspace').getAttribute('data-view')} ${await kit.getByTestId('motion-workspace').getAttribute('data-overlays')} ${await kit.getByTestId('motion-workspace').getAttribute('data-resolution')} ${await kit.getByTestId('motion-workspace').getAttribute('data-align-to')} ${await kit.getByTestId('motion-workspace').getAttribute('data-roi')} ${await kit.getByTestId('motion-workspace').getAttribute('data-skip-frames')} cache:${Number(await kit.getByTestId('motion-workspace').getAttribute('data-cached')) > 0} ${await kit.getByTestId('motion-workspace').getAttribute('data-view3d')} ahead:${await kit.getByTestId('motion-workspace').getAttribute('data-cache-ahead')} two:${await kit.getByTestId('motion-workspace').getAttribute('data-two-views')}`
   const play = await kit.getByTestId('motion-play').getAttribute('aria-label')
