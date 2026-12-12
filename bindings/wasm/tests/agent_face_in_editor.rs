@@ -106,3 +106,20 @@ fn an_agents_step_through_the_editor_runs_in_its_own_forms() {
     let refused = doc.execute_as("layer.set", json!({ "ids": [number], "name": "Y" }), &agent).unwrap_err();
     assert!(refused.contains("layer:"), "{refused}");
 }
+
+/// The agent's check through the editor (`document/check`, the page's `agentCheck()`) names the
+/// objects as the agent's read does, by tool id: an empty composition is `comp:<n>`, where the
+/// person's check names the project item `item:<n>`.
+#[test]
+fn an_agents_check_through_the_editor_names_objects_by_tool_id() {
+    let doc = MotionDocument::create("Empty.kmotion", 320, 180).unwrap();
+    let comp = doc.agent_inspect().unwrap()["comps"][0]["id"].as_str().unwrap().to_owned();
+    let number = comp.trim_start_matches("comp:");
+    let person = doc.check();
+    let empty = person.iter().find(|one| one.code == "motion.empty-comp").unwrap_or_else(|| panic!("the person's check: {person:?}"));
+    assert_eq!(empty.target.path.as_deref(), Some(format!("item:{number}").as_str()), "the person's check names the item");
+    let agent = doc.agent_check();
+    let empty = agent.iter().find(|one| one.code == "motion.empty-comp").unwrap_or_else(|| panic!("the agent's check: {agent:?}"));
+    assert_eq!(empty.target.path.as_deref(), Some(comp.as_str()), "the agent's check names the comp by its tool id");
+    assert_eq!(doc.check().len(), person.len(), "the person's check is as it was after the agent's");
+}

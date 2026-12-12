@@ -1323,6 +1323,14 @@ impl KitDocument for MotionDocument {
         if agent::face() { agent::diagnostics::for_agent(&self.session.project, found) } else { found }
     }
 
+    /// What is wrong with the project as an agent reads it through the person's editor
+    /// (`document/check`; the page's `agentCheck()`): [`KitDocument::check`] in the agent's face,
+    /// each object named by its tool id (`comp:<n>`, `layer:<n>`), as the headless `kition-motion`
+    /// answers it ([`agent::diagnostics::for_agent`]).
+    fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        agent::as_agent(|| self.check())
+    }
+
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         services.write_file(name, bytes).map_err(|error| error.to_string())?;

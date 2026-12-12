@@ -308,7 +308,7 @@ Told apart by `kind`:
 
 ### `Item`
 
-tool id `item:` + `id`.
+tool id `item:` + `id`; `comp:` where `kind` is `comp`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
