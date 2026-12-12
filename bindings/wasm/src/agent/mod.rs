@@ -116,7 +116,7 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
             None => json!({}),
         },
         Answer::Precomposed => json!({
-            "id": first.get("comp").and_then(Value::as_u64).map(|n| ids::typed(Kind::Item, n)),
+            "id": first.get("comp").and_then(Value::as_u64).map(|n| ids::typed(Kind::Comp, n)),
             "layer": first.get("layer").and_then(Value::as_u64).map(|n| ids::typed(Kind::Layer, n)),
         }),
         Answer::Copies => {
@@ -140,7 +140,7 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
             if let Some(list) = out["ids"].as_array_mut() {
                 for one in list {
                     if let Some(n) = one.as_u64() {
-                        *one = ids::typed(Kind::Item, n);
+                        *one = ids::typed_in(project, n);
                     }
                 }
             }
@@ -152,6 +152,108 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
             out
         }
         Answer::Layers(_) => json!({}),
+        Answer::Part(key, kind) => {
+            let Some(uid) = first
+                .get(*key)
+                .and_then(Value::as_u64)
+                .or_else(|| first.get("styles").and_then(Value::as_array).and_then(|l| l.first()).and_then(|s| s.get("uid")).and_then(Value::as_u64))
+            else {
+                return json!({});
+            };
+            let path = ids::layer_of(project, uid)
+                .and_then(|(cid, lid, _)| project.comp(cid).and_then(|c| c.layer(lid)))
+                .and_then(|l| read::property_path(&l.props, uid));
+            let mut out = json!({ "id": ids::typed(*kind, uid), "path": path });
+            if let Some(params) = first.get("params").and_then(Value::as_array).filter(|l| !l.is_empty()) {
+                out["settings"] = Value::Array(params.iter().map(|p| json!({ "property": p.get("path"), "value": p.get("value") })).collect());
+            }
+            out
+        }
+        Answer::Marker(cid, layer) => {
+            let index = first.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok());
+            let comp = project.comp(*cid);
+            let list = match layer {
+                None => comp.map(|c| &c.markers),
+                Some(lid) => comp.and_then(|c| c.layer(*lid)).map(|l| &l.markers),
+            };
+            match list.zip(index).and_then(|(list, i)| list.get(i)) {
+                Some(marker) => json!({ "id": ids::typed(Kind::Marker, marker.id) }),
+                None => json!({}),
+            }
+        }
+    }
+}
+
+/// The marker `id` (`marker:<n>`) held in its owner's list by its stored id: a marker is no object
+/// of its own to the guard, so a write by its id holds `markers[id=<n>]` of its layer or
+/// `comp.markers[id=<n>]` of its composition, and a conflict names that owner.
+fn held_marker(under: &mut Under, cid: kition_motion_project::ItemId, layer: Option<kition_motion_project::LayerId>, id: &Value) {
+    let Some(n) = ids::number(id, Kind::Marker) else { return };
+    let premise = match layer {
+        Some(lid) => kition_kit::Premise::on(ids::typed(Kind::Layer, lid.0)).fields([format!("markers[id={n}]")]),
+        None => kition_kit::Premise::on(ids::typed(Kind::Comp, cid.0)).fields([format!("comp.markers[id={n}]")]),
+    };
+    under.premises.push(premise.positions(Vec::<String>::new()));
+}
+
+/// What an agent's marker write rests on, by the typed ids the guard sees: the marker it changes or
+/// deletes ([`held_marker`]), or, for a new one, its owner's markers; and what it is on: a layer's
+/// locked markers,
+/// and, where it writes a time, the layer's start and stretch (a layer marker is stored in the
+/// layer's own time) or the composition's frame rate (the time snaps to its frames). An editor's
+/// premise by a marker's index or time is never one of them: an agent names a marker by its id.
+fn marker_under(project: &Project, command: &str, params: &Value, under: &mut Under) {
+    let owner = |under: &mut Under, cid: kition_motion_project::ItemId, layer: Option<kition_motion_project::LayerId>, timed: bool| match layer {
+        Some(lid) => {
+            let mut fields = vec!["attrs.markersLocked".to_owned()];
+            if timed {
+                fields.push("attrs.stretch".to_owned());
+            }
+            let positions: Vec<String> = if timed { vec!["startTime".to_owned()] } else { Vec::new() };
+            under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Layer, lid.0)).fields(fields).positions(positions));
+        }
+        None => {
+            let fields: Vec<String> = if timed { vec!["comp.attrs.frameRate".to_owned()] } else { Vec::new() };
+            under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Comp, cid.0)).fields(fields).positions(Vec::<String>::new()));
+        }
+    };
+    match command {
+        // A new marker rests on its owner's markers as they were (the editor's premise for a new
+        // marker, `place.rs`): another writer's marker on the same composition or layer refuses it.
+        "marker.add" => match ids::any_number(&params["id"]) {
+            Some((Kind::Comp, n)) => {
+                under.premises.push(
+                    kition_kit::Premise::on(ids::typed(Kind::Comp, n))
+                        .fields(["comp.markers", "comp.attrs.frameRate"])
+                        .positions(Vec::<String>::new()),
+                );
+            }
+            Some((Kind::Layer, n)) => {
+                under.premises.push(
+                    kition_kit::Premise::on(ids::typed(Kind::Layer, n))
+                        .fields(["markers", "attrs.markersLocked", "attrs.stretch"])
+                        .positions(["startTime"]),
+                );
+            }
+            _ => {}
+        },
+        "marker.set" => {
+            let Ok((cid, layer, _)) = ids::marker(project, &params["id"], "id") else { return };
+            let timed = params.get("start").is_some();
+            held_marker(under, cid, layer, &params["id"]);
+            owner(under, cid, layer, timed);
+        }
+        "edit.delete" => {
+            for value in params["ids"].as_array().into_iter().flatten() {
+                if let Some((Kind::Marker, _)) = ids::any_number(value)
+                    && let Ok((cid, layer, _)) = ids::marker(project, value, "ids")
+                {
+                    held_marker(under, cid, layer, value);
+                    owner(under, cid, layer, false);
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -216,9 +318,12 @@ impl crate::MotionDocument {
             Err(_) => return Ok(Some(Under::default())),
         };
         let steps: Vec<(String, Value)> = match plan {
-            Plan::Steps { steps, .. } => {
-                steps.into_iter().filter(|s| !s.params.to_string().contains("\"$")).map(|s| (s.command.to_owned(), s.params)).collect()
-            }
+            // A marker step's premises are the agent's, by the marker's id ([`marker_under`]).
+            Plan::Steps { steps, .. } => steps
+                .into_iter()
+                .filter(|s| !s.params.to_string().contains("\"$") && !s.command.starts_with("marker."))
+                .map(|s| (s.command.to_owned(), s.params))
+                .collect(),
             Plan::Keys { comp, layer, path, .. } => {
                 // The whole key list replaces what the property holds (its value, its keys): it
                 // rests on that property, on where the layer starts in time (comp time to layer
@@ -226,7 +331,7 @@ impl crate::MotionDocument {
                 // the layer staying in that composition.
                 let mut under = Under::default();
                 under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Layer, layer.0)).fields([path, "startTime".to_owned()]));
-                under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Item, comp.0)).fields(["comp.attrs.frameRate"]));
+                under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Comp, comp.0)).fields(["comp.attrs.frameRate"]));
                 hold_named(&self.session.project, params, &mut under);
                 return Ok(Some(under));
             }
@@ -242,6 +347,7 @@ impl crate::MotionDocument {
             }
         }
         let mut under = typed_under(&self.session.project, all.unwrap_or_default());
+        marker_under(&self.session.project, command, params, &mut under);
         hold_named(&self.session.project, params, &mut under);
         Ok(Some(under))
     }
@@ -265,11 +371,13 @@ fn hold_named(project: &Project, params: &Value, under: &mut Under) {
     named_ids(params, &mut named);
     for (kind, n) in named {
         let (id, fields) = match kind {
-            Kind::Layer | Kind::Item => (ids::typed(kind, n), None),
-            Kind::Effect | Kind::Mask => match ids::layer_of(project, n) {
+            Kind::Layer | Kind::Item | Kind::Comp => (ids::typed(kind, n), None),
+            Kind::Effect | Kind::Mask | Kind::Style | Kind::Animator | Kind::Shape => match ids::layer_of(project, n) {
                 Some((_, lid, _)) => (ids::typed(Kind::Layer, lid.0), Some(vec!["props".to_owned()])),
                 None => continue,
             },
+            // What a marker write holds is said by [`marker_under`].
+            Kind::Marker => continue,
         };
         if ids::kind_of(project, ids::any_number(&id).map_or(0, |(_, n)| n)).is_none() {
             continue;
@@ -284,7 +392,7 @@ fn hold_named(project: &Project, params: &Value, under: &mut Under) {
         if let Some((_, layer)) = ids::any_number(&id).filter(|(kind, _)| *kind == Kind::Layer)
             && let Some(cid) = project.comp_of_layer(kition_motion_project::LayerId(layer))
         {
-            let parent = ids::typed(Kind::Item, cid.0);
+            let parent = ids::typed(Kind::Comp, cid.0);
             let held = under.orders.iter().any(|o| o.parent == parent && o.field == "comp.layers" && o.objects.contains(&id));
             if !held {
                 under.orders.push(kition_kit::RelativeOrder { parent, field: "comp.layers".to_owned(), objects: vec![id] });
@@ -340,11 +448,21 @@ pub fn describe(commands: &mut Vec<KitCommand>) {
     // agent's forms ([`preview_params`]).
     if let Some(render) = commands.iter_mut().find(|command| command.id == crate::render::RENDER)
         && let Some(target) = render.schema.as_mut().and_then(|schema| schema.pointer_mut("/target/properties"))
+        && let Some(members) = target.as_object_mut()
     {
-        target["time"] = json!({ "type": "number", "description": "A time of the composition in seconds: the frame shown then." });
-        target["range"] = json!({ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "[start, end] in seconds of the composition, for a contact sheet of `frames`." });
-        target["comp"] = json!({ "type": "string", "description": "The composition by its id, `\"item:<n>\"`." });
-        target["path"] = json!({ "type": "string", "description": "A diagnostic's target: `item:<n>` or `item:<n>/layer:<n>`." });
+        members.remove("comp");
+        members.remove("path");
+        members.insert("id".into(), json!({ "type": "string", "description": "What to show: a composition, `\"comp:<n>\"`, or a layer, `\"layer:<n>\"` (its composition at the middle of the layer's time unless `time` or `range` is given)." }));
+        members.insert("time".into(), json!({ "type": "number", "description": "A time of the composition in seconds: the frame shown then." }));
+        members.insert(
+            "range".into(),
+            json!({
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "start": { "type": "number" }, "duration": { "type": "number" } },
+                "description": "`{start, duration}` in seconds of the composition, for a contact sheet of `frames`."
+            }),
+        );
     }
     for kept in catalog::KEPT {
         if !commands.iter().any(|command| command.id == kept.id) {
@@ -391,36 +509,43 @@ pub fn describe(commands: &mut Vec<KitCommand>) {
 }
 
 /// The commands an agent's call runs as the editor has them: its own undo and redo, and the
-/// preview, export and media analysis Kition's tools run for it (`motion_inspect` with `preview`,
-/// `motion_export`, `motion_media`).
+/// preview and export Kition's tools run for it (`motion_inspect` with `preview`, `motion_export`).
+/// `media.*` is no agent's: `motion_media` runs it as the tool.
 pub fn passes_as_editor(command: &str) -> bool {
-    matches!(command, "edit.undo" | "edit.redo" | crate::render::RENDER | crate::EXPORT) || command.starts_with("media.")
+    matches!(command, "edit.undo" | "edit.redo" | crate::render::RENDER | crate::EXPORT)
 }
 
 /// `file.render`'s parameters from a preview an agent asked for (`motion_inspect {preview,
-/// target}`): `time` and `range` in seconds, the composition by its `item:<n>` id, a path by typed
-/// ids, as the render command takes them (ticks, numbers, `comp:<n>`).
-pub fn preview_params(mut params: Value) -> Result<Value, String> {
+/// target}`, decisions batch 3 F11): `id` the composition (`comp:<n>`) or a layer (`layer:<n>`),
+/// `time` and `range: {start, duration}` in seconds, as the render command takes them (`comp` and
+/// `path` by number, ticks, `[start, end]`).
+pub fn preview_params(project: &Project, mut params: Value) -> Result<Value, String> {
     let Some(target) = params.get_mut("target").and_then(Value::as_object_mut) else { return Ok(params) };
     if let Some(t) = target.get("time").cloned().filter(Value::is_number) {
         target.insert("time".into(), json!(time::from_seconds(&t, "target.time")?.0));
     }
-    if let Some(range) = target.get("range").and_then(Value::as_array).cloned()
-        && range.iter().all(Value::is_number)
-    {
-        let ticks = range.iter().map(|t| time::from_seconds(t, "target.range").map(|t| t.0)).collect::<Result<Vec<_>, _>>()?;
-        target.insert("range".into(), json!(ticks));
+    if let Some(range) = target.get("range").and_then(Value::as_object).cloned() {
+        if let Some(other) = range.keys().find(|k| k.as_str() != "start" && k.as_str() != "duration") {
+            return Err(format!("`target.range` is {{start, duration}} in seconds; it takes no `{other}`"));
+        }
+        let start = time::from_seconds(range.get("start").unwrap_or(&json!(0)), "target.range.start")?;
+        let duration = time::from_seconds(
+            range.get("duration").ok_or("`target.range` is {start, duration} in seconds: give `duration`")?,
+            "target.range.duration",
+        )?;
+        target.insert("range".into(), json!([start.0, start.0 + duration.0]));
     }
-    if let Some(comp) = target.get("comp").cloned()
-        && let Some(n) = ids::number(&comp, Kind::Item)
-    {
-        target.insert("comp".into(), json!(n));
-    }
-    if let Some(path) = target.get("path").and_then(Value::as_str).map(str::to_owned)
-        && let Some(rest) = path.strip_prefix("item:")
-    {
-        let path = if rest.contains('/') { format!("comp:{rest}") } else { path.clone() };
-        target.insert("path".into(), json!(path));
+    if let Some(id) = target.remove("id") {
+        match ids::any_number(&id) {
+            Some((Kind::Comp, n)) => {
+                target.insert("comp".into(), json!(n));
+            }
+            Some((Kind::Layer, _)) => {
+                let (cid, lid) = ids::layer(project, &id, "target.id")?;
+                target.insert("path".into(), json!(format!("comp:{}/layer:{}", cid.0, lid.0)));
+            }
+            _ => return Err(format!("`target.id` is a composition, `\"comp:<n>\"`, or a layer, `\"layer:<n>\"`; got {id}")),
+        }
     }
     Ok(params)
 }
@@ -429,7 +554,7 @@ pub fn preview_params(mut params: Value) -> Result<Value, String> {
 /// seconds.
 pub fn preview_answer(mut answer: Value) -> Value {
     if let Some(n) = answer.get("comp").and_then(Value::as_u64) {
-        answer["comp"] = ids::typed(Kind::Item, n);
+        answer["comp"] = ids::typed(Kind::Comp, n);
     }
     if let Some(frames) = answer.get_mut("frames").and_then(Value::as_array_mut) {
         for frame in frames {

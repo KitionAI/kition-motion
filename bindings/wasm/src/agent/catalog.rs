@@ -21,12 +21,11 @@ pub struct Kept {
 pub const SHARED: &[&str] =
     &["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete", "comment.list", "edit.undo", "edit.redo"];
 
-/// Whether an agent may run `command` at all: one of [`KEPT`], a recipe ([`super::recipes`]),
-/// [`SHARED`], or a `media.*` command, which Kition's `motion_media` tool runs as the agent (the
-/// guide sends media work there). Everything else is refused, also a command the engine gains
-/// later.
+/// Whether an agent may run `command` at all: one of [`KEPT`], a recipe ([`super::recipes`]) or
+/// [`SHARED`]. Everything else is refused, also a command the engine gains later; `media.*` is
+/// Kition's `motion_media` tool's, which runs it as the tool, not as the agent.
 pub fn offered(command: &str) -> bool {
-    kept(command).is_some() || super::recipes::recipe(command).is_some() || SHARED.contains(&command) || command.starts_with("media.")
+    kept(command).is_some() || super::recipes::recipe(command).is_some() || SHARED.contains(&command)
 }
 
 pub fn kept(command: &str) -> Option<&'static Kept> {
@@ -235,7 +234,7 @@ fn comp_new() -> Value {
 }
 
 fn comp_settings() -> Value {
-    let mut members = vec![("id", req(id(Kind::Item, "The composition")))];
+    let mut members = vec![("id", req(id(Kind::Comp, "The composition")))];
     if let Value::Object(more) = comp_new() {
         members.extend(more.into_iter().map(|(key, node)| (&*Box::leak(key.into_boxed_str()), node)));
     }
@@ -244,7 +243,7 @@ fn comp_settings() -> Value {
 
 fn layer_add() -> Value {
     let mut members = vec![
-        ("comp", req(id(Kind::Item, "The composition the layer goes in"))),
+        ("comp", req(id(Kind::Comp, "The composition the layer goes in"))),
         (
             "kind",
             req(choice("What layer: solid, adjustment, null, text, shape, item (a project item placed as a layer), camera or light", &LAYER_KINDS)),
@@ -262,7 +261,10 @@ fn layer_add() -> Value {
         ("position", point("kind text: where point text sits (its baseline start)")),
         ("frame", frame_box("kind text: the box of paragraph text; kind shape: the box the shape fills")),
         ("shape", choice("kind shape: the shape", &SHAPE_KINDS)),
-        ("item", id(Kind::Item, "kind item: the project item (footage, a composition or a solid)")),
+        (
+            "item",
+            json!({ "description": "kind item: the project item it shows, by its id: footage or a solid `\"item:<n>\"`, a composition `\"comp:<n>\"`", "x-khp-types": ["Item"] }),
+        ),
         ("light", choice("kind light: the light", &LIGHT_KINDS)),
     ];
     character_members(&mut members);
@@ -287,6 +289,8 @@ fn layer_set() -> Value {
             json!({ "type": "number", "exclusiveMinimum": 0, "description": "Speed as a ratio: 1 normal, 2 half speed; the in point stays" }),
         ),
         ("switches", switches()),
+        ("markersLocked", boolean("Their markers can't be added, changed or deleted while true")),
+        ("label", json!({ "type": "string", "enum": label_words(), "description": "Their label colour word (`none`, `red`, `yellow`, `blue`, …)" })),
     ])
 }
 
@@ -322,9 +326,153 @@ fn edit_delete() -> Value {
         req(json!({
             "type": "array",
             "minItems": 1,
-            "description": "What to delete: layers, effects and masks by their ids, `[\"layer:<n>\", \"effect:<n>\", \"mask:<n>\"]`",
+            "description": "What to delete by their ids: layers, effects, masks, markers, layer styles, text animators and shape items, `[\"layer:<n>\", \"effect:<n>\", \"mask:<n>\", \"marker:<n>\", \"style:<n>\", \"animator:<n>\", \"shape:<n>\"]`",
         })),
     )])
+}
+
+/// The label words a marker takes and reads (`label`).
+pub fn label_words() -> Vec<String> {
+    kition_motion_engine::color::Label::ALL.iter().map(|label| label.word()).collect()
+}
+
+/// A marker's members besides what it is on: as motion_inspect reads them.
+fn marker_members(mut members: Vec<(&'static str, Value)>) -> Value {
+    let labels = label_words();
+    members.extend([
+        ("duration", duration("How long it spans (0, a point in time, when left out)")),
+        ("comment", string("Its text")),
+        ("label", json!({ "type": "string", "enum": labels, "description": "Its label colour word (`none`, `red`, `yellow`, …)" })),
+        ("chapter", string("A chapter name a movie export writes")),
+        ("url", string("A web link a movie export writes")),
+        ("frameTarget", string("The frame the web link opens in (`_blank`, a frame name)")),
+        ("protected", boolean("Keeps its span's timing when a composition holding it is stretched")),
+        (
+            "cuePoint",
+            json!({
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "name": { "type": "string", "required": true },
+                            "navigation": { "type": "boolean", "description": "A navigation cue point (an event one when false)" },
+                            "params": { "type": "array", "items": { "type": "object", "additionalProperties": false, "properties": { "name": { "type": "string", "required": true }, "value": { "type": "string" } } } }
+                        }
+                    },
+                    { "type": "null" }
+                ],
+                "description": "A cue point a movie export writes, `{name, navigation?, params?: [{name, value}]}`, or null for none"
+            }),
+        ),
+    ]);
+    of(members)
+}
+
+pub const SHAPE_ITEM_KINDS: [&str; 19] = [
+    "group",
+    "rectangle",
+    "ellipse",
+    "star",
+    "polygon",
+    "path",
+    "fill",
+    "stroke",
+    "gradientFill",
+    "gradientStroke",
+    "trimPaths",
+    "repeater",
+    "roundCorners",
+    "offset",
+    "pucker",
+    "twist",
+    "zigzag",
+    "wiggle",
+    "merge",
+];
+
+/// The style kinds `layer.style.add` takes.
+pub fn style_kinds() -> Vec<&'static str> {
+    kition_motion_project::styles::STYLES.iter().map(|(id, _)| *id).collect()
+}
+
+/// The properties a text animator animates, as `text.addAnimator` takes them.
+pub fn animator_properties() -> Vec<&'static str> {
+    kition_motion_project::build::TEXT_ANIMATOR_KINDS.iter().map(|(id, _)| *id).filter(|id| *id != "-").collect()
+}
+
+fn style_add() -> Value {
+    of(vec![
+        ("id", req(id(Kind::Layer, "The layer (footage, solid, composition, text or shape)"))),
+        (
+            "style",
+            req(json!({
+                "type": "object",
+                "additionalProperties": true,
+                "description": format!(
+                    "The style: `{{\"kind\": \"dropShadow\", \"distance\": 12}}`, its kind one of {}, its settings by their ids beside it as motion_inspect reads a layer's `styles` (unset settings keep their defaults)",
+                    style_kinds().join(", ")
+                ),
+                "properties": { "kind": { "type": "string", "enum": style_kinds(), "required": true } }
+            })),
+        ),
+    ])
+}
+
+fn animator_add() -> Value {
+    of(vec![
+        ("id", req(id(Kind::Layer, "The text layer"))),
+        (
+            "properties",
+            req(json!({
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "enum": animator_properties() },
+                "description": "What it animates (`opacity`, `position`, `scale`, `fillColor`, `tracking`, …); set their values with prop.set on the paths the answer gives"
+            })),
+        ),
+        (
+            "selectors",
+            json!({
+                "type": "array",
+                "items": { "type": "string", "enum": ["range", "wiggly", "expression"] },
+                "description": "Which characters it acts on: its selectors in order, `range` (by character range), `wiggly` (random) or `expression` (each its settings set with prop.set); `[\"range\"]` when left out"
+            }),
+        ),
+        ("name", string("Its name")),
+    ])
+}
+
+fn shape_item_add() -> Value {
+    of(vec![
+        ("id", req(id(Kind::Layer, "The shape layer"))),
+        (
+            "kind",
+            req(choice(
+                "What item: a group, a path (rectangle, ellipse, star, polygon, path), a paint (fill, stroke, gradientFill, gradientStroke) or a path operation",
+                &SHAPE_ITEM_KINDS,
+            )),
+        ),
+        ("in", id(Kind::Shape, "The group it goes in (the layer's contents when left out)")),
+        ("before", id(Kind::Shape, "The item of the same group it goes directly above (paints above others show in front); last when left out")),
+    ])
+}
+
+fn marker_add() -> Value {
+    marker_members(vec![
+        (
+            "id",
+            req(json!({
+                "description": "What it goes on: a composition, `\"comp:<n>\"`, or a layer, `\"layer:<n>\"`",
+                "x-khp-types": ["Item", "Layer"]
+            })),
+        ),
+        ("start", req(seconds("When it is"))),
+    ])
+}
+
+fn marker_set() -> Value {
+    marker_members(vec![("id", req(id(Kind::Marker, "The marker"))), ("start", seconds("When it is"))])
 }
 
 fn edit_duplicate() -> Value {
@@ -483,7 +631,12 @@ pub static KEPT: &[Kept] = &[
         schema: layer_precompose,
         writes: true,
     },
-    Kept { id: "edit.delete", description: "Deletes layers, effects and masks named by their ids.", schema: edit_delete, writes: true },
+    Kept {
+        id: "edit.delete",
+        description: "Deletes layers, effects, masks, markers, layer styles, text animators and shape items named by their ids.",
+        schema: edit_delete,
+        writes: true,
+    },
     Kept {
         id: "edit.duplicate",
         description: "Duplicates layers; answers the copies' `ids` in the same order.",
@@ -528,6 +681,31 @@ pub static KEPT: &[Kept] = &[
         writes: true,
     },
     Kept { id: "mask.set", description: "Changes a mask: the members given, as motion_inspect reads it.", schema: mask_set, writes: true },
+    Kept {
+        id: "layer.style.add",
+        description: "Adds a layer style (a drop shadow, a glow, a stroke, …) to a layer, or sets the one of that kind it has; answers its `id` and its settings' property paths. Change a setting with prop.set on its path.",
+        schema: style_add,
+        writes: true,
+    },
+    Kept {
+        id: "text.addAnimator",
+        description: "Adds a text animator to a text layer: the properties it animates and its selectors; answers its `id` and the property paths of what it animates and of its selectors' settings, set and animated with prop.set.",
+        schema: animator_add,
+        writes: true,
+    },
+    Kept {
+        id: "layer.addShapeItem",
+        description: "Adds an item to a shape layer's contents or to one of its groups; answers its `id` and its property path, whose settings prop.set changes.",
+        schema: shape_item_add,
+        writes: true,
+    },
+    Kept {
+        id: "marker.add",
+        description: "Adds a marker to a composition or a layer at `start`; answers its `id`. A layer's marker moves with the layer.",
+        schema: marker_add,
+        writes: true,
+    },
+    Kept { id: "marker.set", description: "Changes a marker: the members given, as motion_inspect reads it.", schema: marker_set, writes: true },
     Kept {
         id: "file.import",
         description: "Imports workspace files into the project; answers the new items' `ids`.",

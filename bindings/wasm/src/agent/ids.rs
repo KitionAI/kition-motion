@@ -1,8 +1,10 @@
 //! Typed ids (R1, decisions batch 3 F12): an agent names every object by one id, the one its reads
-//! and answers give, `<type>:<n>`. Layers are `layer:<n>` and project items (compositions,
-//! footage, solids, folders) `item:<n>`, the tool-id prefixes of the object model's `Layer` and
-//! `Item` (`model/schema.json`), so Kition's guard names them the same in conflicts and receipts;
-//! effects and masks are `effect:<n>` and `mask:<n>` (their property groups' uids). The project
+//! and answers give, `<type>:<n>`. Layers are `layer:<n>`, compositions `comp:<n>` and the other
+//! project items (footage, solids, folders) `item:<n>`, the tool-id prefixes of the object model's
+//! `Layer` and `Item` (`model/schema.json`; an item whose `kind` is `comp` answers to `comp:`), so
+//! Kition's guard names them the same in conflicts and receipts;
+//! effects and masks are `effect:<n>` and `mask:<n>` (their property groups' uids); markers are
+//! `marker:<n>` (their stored id; to the guard a marker is held in its owner's list). The project
 //! has one id space, so a number names one object.
 
 use kition_motion_project::{ItemId, ItemKind, LayerId, Project};
@@ -12,9 +14,19 @@ use serde_json::{Value, json};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Layer,
+    /// A project item that is no composition: footage, a solid, a folder (`item:<n>`).
     Item,
+    /// A composition (`comp:<n>`): an item of the object model whose `kind` is `comp`.
+    Comp,
     Effect,
     Mask,
+    Marker,
+    /// A layer style (`style:<uid>`).
+    Style,
+    /// A text animator (`animator:<uid>`).
+    Animator,
+    /// A shape layer's item: a group, a path, a paint or a path operation (`shape:<uid>`).
+    Shape,
 }
 
 impl Kind {
@@ -22,8 +34,13 @@ impl Kind {
         match self {
             Self::Layer => "layer:",
             Self::Item => "item:",
+            Self::Comp => "comp:",
             Self::Effect => "effect:",
             Self::Mask => "mask:",
+            Self::Marker => "marker:",
+            Self::Style => "style:",
+            Self::Animator => "animator:",
+            Self::Shape => "shape:",
         }
     }
 
@@ -33,17 +50,22 @@ impl Kind {
     pub fn model_type(self) -> Option<&'static str> {
         match self {
             Self::Layer => Some("Layer"),
-            Self::Item => Some("Item"),
-            Self::Effect | Self::Mask => None,
+            Self::Item | Self::Comp => Some("Item"),
+            Self::Effect | Self::Mask | Self::Marker | Self::Style | Self::Animator | Self::Shape => None,
         }
     }
 
     fn noun(self) -> &'static str {
         match self {
             Self::Layer => "a layer",
-            Self::Item => "a project item (a composition, footage, a solid or a folder)",
+            Self::Item => "a project item (footage, a solid or a folder)",
+            Self::Comp => "a composition",
             Self::Effect => "an effect",
             Self::Mask => "a mask",
+            Self::Marker => "a marker",
+            Self::Style => "a layer style",
+            Self::Animator => "a text animator",
+            Self::Shape => "a shape item",
         }
     }
 }
@@ -61,7 +83,9 @@ pub fn number(value: &Value, kind: Kind) -> Option<u64> {
 
 /// The number any typed id spells, and its kind.
 pub fn any_number(value: &Value) -> Option<(Kind, u64)> {
-    [Kind::Layer, Kind::Item, Kind::Effect, Kind::Mask].into_iter().find_map(|kind| number(value, kind).map(|n| (kind, n)))
+    [Kind::Layer, Kind::Item, Kind::Comp, Kind::Effect, Kind::Mask, Kind::Marker, Kind::Style, Kind::Animator, Kind::Shape]
+        .into_iter()
+        .find_map(|kind| number(value, kind).map(|n| (kind, n)))
 }
 
 /// The refusal of `value` given for `member`, which takes `kind`'s id.
@@ -86,15 +110,36 @@ pub fn layer_of(project: &Project, n: u64) -> Option<(ItemId, LayerId, Kind)> {
             {
                 return Some((*cid, layer.id, Kind::Mask));
             }
+            if let Some(styles) = layer.props.sub(kition_motion_project::styles::GROUP)
+                && styles.groups().any(|g| g.uid == n && g.match_id != kition_motion_project::styles::BLENDING)
+            {
+                return Some((*cid, layer.id, Kind::Style));
+            }
+            if let Some(animators) = layer.props.group("text/animators")
+                && animators.groups().any(|g| g.uid == n)
+            {
+                return Some((*cid, layer.id, Kind::Animator));
+            }
+            if let Some(contents) = layer.props.sub("contents")
+                && shape_item(contents, n, 0)
+            {
+                return Some((*cid, layer.id, Kind::Shape));
+            }
         }
     }
     None
 }
 
+/// Whether a shape layer's contents `group` holds shape item `n` (at any depth: a group's items
+/// are in its own `contents`).
+fn shape_item(group: &kition_motion_project::PropGroup, n: u64, depth: usize) -> bool {
+    depth < 64 && group.groups().any(|item| item.uid == n || item.sub("contents").is_some_and(|inner| shape_item(inner, n, depth + 1)))
+}
+
 /// What `n` names in `project`, by looking.
 pub fn kind_of(project: &Project, n: u64) -> Option<Kind> {
-    if project.item(ItemId(n)).is_some() {
-        return Some(Kind::Item);
+    if let Some(item) = project.item(ItemId(n)) {
+        return Some(if matches!(item.kind, ItemKind::Comp(_)) { Kind::Comp } else { Kind::Item });
     }
     layer_of(project, n).map(|(_, _, kind)| kind)
 }
@@ -137,23 +182,32 @@ pub fn layers(project: &Project, value: &Value, member: &str) -> Result<(ItemId,
     Ok((comp.unwrap_or_default(), out))
 }
 
-/// A composition id an agent gave: `item:<n>` naming a composition.
+/// A composition id an agent gave: `comp:<n>` naming a composition.
 pub fn comp(project: &Project, value: &Value, member: &str) -> Result<ItemId, String> {
-    let n = number(value, Kind::Item).ok_or_else(|| refusal(value, member, Kind::Item))?;
+    let n = number(value, Kind::Comp).ok_or_else(|| refusal(value, member, Kind::Comp))?;
     match project.item(ItemId(n)).map(|item| &item.kind) {
         Some(ItemKind::Comp(_)) => Ok(ItemId(n)),
         Some(_) => Err(format!("`{member}`: {value} is no composition; motion_inspect lists the compositions (`comps`)")),
-        None => Err(format!("`{member}`: the project has no item {value}; motion_inspect lists the compositions (`comps`)")),
+        None => Err(format!("`{member}`: the project has no composition {value}; motion_inspect lists them (`comps`)")),
     }
 }
 
-/// A project item an agent gave: `item:<n>` naming any item.
+/// A project item an agent gave: `comp:<n>` naming a composition or `item:<n>` naming footage, a
+/// solid or a folder, each by the id motion_inspect lists.
 pub fn item(project: &Project, value: &Value, member: &str) -> Result<ItemId, String> {
-    let n = number(value, Kind::Item).ok_or_else(|| refusal(value, member, Kind::Item))?;
-    project
-        .item(ItemId(n))
-        .map(|_| ItemId(n))
-        .ok_or_else(|| format!("`{member}`: the project has no item {value}; motion_inspect lists them (`items`)"))
+    let (kind, n) = match any_number(value) {
+        Some((kind @ (Kind::Item | Kind::Comp), n)) => (kind, n),
+        _ => {
+            return Err(format!(
+                "`{member}` takes a project item by its id as motion_inspect lists it, `comp:<n>` (a composition) or `item:<n>`; got {value}"
+            ));
+        }
+    };
+    match kind_of(project, n) {
+        Some(found) if found == kind => Ok(ItemId(n)),
+        Some(found @ (Kind::Item | Kind::Comp)) => Err(format!("`{member}`: {value} is {}, `{}{n}`", found.noun(), found.prefix())),
+        _ => Err(format!("`{member}`: the project has no item {value}; motion_inspect lists them (`comps`, `items`)")),
+    }
 }
 
 /// An effect or a mask an agent gave, with the layer holding it.
@@ -184,4 +238,13 @@ pub fn untyped(value: &Value) -> Value {
         Some((_, n)) => json!(n),
         None => value.clone(),
     }
+}
+
+/// A marker an agent gave: `marker:<n>` naming a marker the project has, with its composition,
+/// its owner layer (`None` for a composition marker) and its index in its owner's list.
+pub fn marker(project: &Project, value: &Value, member: &str) -> Result<(ItemId, Option<LayerId>, usize), String> {
+    let n = number(value, Kind::Marker).ok_or_else(|| refusal(value, member, Kind::Marker))?;
+    project
+        .marker(n)
+        .ok_or_else(|| format!("`{member}`: the project has no marker {value}; motion_inspect lists each composition's and layer's `markers`"))
 }

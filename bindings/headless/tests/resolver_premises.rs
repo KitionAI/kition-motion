@@ -174,7 +174,7 @@ async fn stored_float_precision_is_in_the_receipt() {
     let ran = f
         .ok("run", json!({"steps": [{"command": "comp.settings", "params": {"id": item(1), "background": {"rgbFloat": [0.123456789, 0.2, 0.3]}}}]}))
         .await;
-    let after = &entry(&ran["changes"]["changed"], "item:1")["edits"][0]["after"];
+    let after = &entry(&ran["changes"]["changed"], "comp:1")["edits"][0]["after"];
     let file: Value = kdm_model::file::project_json(&std::fs::read(f.file()).unwrap()).unwrap();
     let comp = &file["items"]["1"]["kind"]["data"];
     assert_eq!(comp["background"], json!({"rgbFloat": [0.12345679, 0.2, 0.3]}), "the background is stored at 32-bit precision");

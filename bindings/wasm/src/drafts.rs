@@ -189,7 +189,7 @@ mod tests {
     /// named by its typed id), a person by the editor's command.
     fn add_solid(doc: &mut MotionDocument, name: &str, origin: &Origin) {
         if origin.kind == kition_kit::kdm::OriginKind::Agent {
-            let comp = format!("item:{}", doc.session.active_comp_id().unwrap().0);
+            let comp = format!("comp:{}", doc.session.active_comp_id().unwrap().0);
             doc.execute_as("layer.add", json!({ "comp": comp, "kind": "solid", "name": name, "color": {"rgb": "#00ff00"} }), origin).unwrap();
             return;
         }

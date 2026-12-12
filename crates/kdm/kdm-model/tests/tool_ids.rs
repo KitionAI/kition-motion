@@ -11,15 +11,19 @@ use common::{demo, draft, first, merge, person};
 use kition_kit::kdm::ObjectId;
 use serde_json::{Map, Value, json};
 
-/// The schema names `id` as the tool id of items and layers, typed `item:<n>` and `layer:<n>` (one
-/// way per thing, 2026-12-11, decisions batch 3 F12: the ids an agent reads and writes), read-only
+/// The schema names `id` as the tool id of items and layers, typed `item:<n>` (`comp:<n>` for an
+/// item whose `kind` is `comp`) and `layer:<n>` (one way per thing, 2026-12-11, decisions batch 3
+/// F12: the ids an agent reads and writes), read-only
 /// and optional (a batch may create either without it), and the composition and property tree as
 /// owned.
 #[test]
 fn the_schema_declares_tool_ids_and_what_items_and_layers_own() {
     let schema: Value = serde_json::from_str(include_str!("../model/schema.json")).unwrap();
-    for (ty, prefix) in [("Item", "item:"), ("Layer", "layer:")] {
-        assert_eq!(schema["types"][ty]["toolId"], json!({ "field": "id", "prefix": prefix }), "{ty}");
+    for (ty, tool) in [
+        ("Item", json!({ "field": "id", "prefix": "item:", "prefixBy": { "member": "kind", "prefixes": { "comp": "comp:" } } })),
+        ("Layer", json!({ "field": "id", "prefix": "layer:" })),
+    ] {
+        assert_eq!(schema["types"][ty]["toolId"], tool, "{ty}");
         assert_eq!(schema["types"][ty]["fields"]["id"], json!({ "kind": "integer", "optional": true, "readOnly": true }), "{ty}");
     }
     assert_eq!(schema["types"]["Item"]["fields"]["comp"]["owns"], true);

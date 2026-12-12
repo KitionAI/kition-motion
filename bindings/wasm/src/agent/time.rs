@@ -33,7 +33,7 @@ pub fn duration_of(value: &Value, member: &str) -> Result<Tick, String> {
     }
 }
 
-/// `tick` as an agent reads it where Kition does not convert (inspect's details): the shortest
+/// `tick` as an agent reads it where Kition does not convert (inspect's details, a time-valued property): the shortest
 /// decimal number of seconds that reads back as the same tick.
 pub fn seconds(tick: Tick) -> Value {
     kition_kit::kdm::tick::Tick::new(tick.0).map_or(Value::Null, |t| t.seconds_value())

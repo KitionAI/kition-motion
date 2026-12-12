@@ -228,8 +228,11 @@ pub(crate) fn comp_from(attrs: Fields) -> KdmResult<Comp> {
 
 /// A marker as its registers (everything but its comment) and its comment (a `text` field).
 pub(crate) fn marker_parts(m: &Marker) -> KdmResult<(Fields, String)> {
-    let Marker { time, duration, comment, label, chapter, url, protected, frame_target, cue_point } = m;
+    let Marker { id, time, duration, comment, label, chapter, url, protected, frame_target, cue_point } = m;
     let mut fields = Fields::new();
+    if *id != 0 {
+        fields.insert("id".into(), json!(id));
+    }
     fields.insert("time".into(), crate::tick::to_value(*time)?);
     fields.insert("duration".into(), crate::tick::to_value(*duration)?);
     fields.insert("label".into(), serde_json::to_value(label).map_err(kdm_err)?);
@@ -250,6 +253,7 @@ pub(crate) fn marker_from(fields: &Fields, comment: String) -> KdmResult<Marker>
     let get = |key: &str| fields.get(key).cloned().unwrap_or(Value::Null);
     let text = |key: &str| get(key).as_str().map(str::to_owned).unwrap_or_default();
     Ok(Marker {
+        id: get("id").as_u64().unwrap_or(0),
         time: crate::tick::from_value(&get("time"))?,
         duration: crate::tick::from_value(&get("duration"))?,
         comment,

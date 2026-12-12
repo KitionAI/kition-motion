@@ -37,7 +37,11 @@ pub struct KeyIn {
 
 /// The layer, comp and property `path` names on layer `layer`.
 fn resolve(s: &Session, layer: LayerId, path: &str, cmd: &str) -> Result<(ItemId, LayerId, u64)> {
-    prop_ref(s, &json!({ "layer": layer.0, "path": path }), cmd)
+    // The layer's own composition, whichever one the editor has open.
+    match s.project.comp_of_layer(layer) {
+        Some(cid) => prop_ref(s, &json!({ "comp": cid.0, "layer": layer.0, "path": path }), cmd),
+        None => prop_ref(s, &json!({ "layer": layer.0, "path": path }), cmd),
+    }
 }
 
 /// Replaces the keys of property `path` of `layer` with `keys` (none: the property keeps the value

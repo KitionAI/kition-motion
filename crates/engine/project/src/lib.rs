@@ -287,6 +287,10 @@ impl Default for ProjectSettings {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Marker {
+    /// The marker's id (`marker:<n>` to an agent), unique among the project's markers; 0 only
+    /// before the project numbers it ([`Project::number_markers`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub id: u64,
     pub time: Tick,
     #[serde(default)]
     pub duration: Tick,
@@ -306,6 +310,10 @@ pub struct Marker {
     /// Flash/video cue point (Event or Navigation) with name and parameters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cue_point: Option<CuePoint>,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// A marker's cue point (Composition/Layer Marker dialog ▸ Cue Point).
@@ -1414,9 +1422,124 @@ impl Project {
         }
         false
     }
-    /// Make sure `next_id` exceeds every id in the project (after loading or merging).
+    /// Make sure `next_id` exceeds every id in the project (after loading or merging), and that
+    /// every marker has an id of its own ([`Project::number_markers`]).
     pub fn fix_next_id(&mut self) {
         self.next_id = self.next_id.max(self.content_next_id());
+        self.number_markers(None);
+    }
+
+    /// Every marker of the project (compositions' and layers'): `(comp, owner layer, marker)`.
+    pub fn markers(&self) -> impl Iterator<Item = (ItemId, Option<LayerId>, &Marker)> {
+        self.comps().flat_map(|(cid, comp)| {
+            let cid = *cid;
+            comp.markers
+                .iter()
+                .map(move |m| (cid, None, m))
+                .chain(comp.layers.iter().flat_map(move |l| l.markers.iter().map(move |m| (cid, Some(l.id), m))))
+        })
+    }
+
+    /// The marker with id `id`: its composition, its owner layer (`None` for a composition
+    /// marker) and its index in its owner's list.
+    pub fn marker(&self, id: u64) -> Option<(ItemId, Option<LayerId>, usize)> {
+        if id == 0 {
+            return None;
+        }
+        for (cid, comp) in self.comps() {
+            if let Some(i) = comp.markers.iter().position(|m| m.id == id) {
+                return Some((*cid, None, i));
+            }
+            for l in &comp.layers {
+                if let Some(i) = l.markers.iter().position(|m| m.id == id) {
+                    return Some((*cid, Some(l.id), i));
+                }
+            }
+        }
+        None
+    }
+
+    /// Gives every marker without an id, and every marker sharing an id with another that this
+    /// change made (compared with `before`; none when the project was just read), a new id. Markers have ids of their own, numbered past
+    /// the project's largest marker id (not from the counter of items, layers and property uids,
+    /// so adding a marker moves no other object's id). Of markers sharing an id, those keep it
+    /// whose owner (composition and layer) held it in `before` (a copied layer's or composition's
+    /// markers get new ids, the original's keep theirs), as many as held it there (at least one).
+    pub fn number_markers(&mut self, before: Option<&Project>) {
+        use std::collections::HashMap;
+        let mut now: HashMap<u64, usize> = HashMap::new();
+        for (_, _, m) in self.markers() {
+            *now.entry(m.id).or_insert(0) += 1;
+        }
+        let mut was: HashMap<u64, usize> = HashMap::new();
+        let mut owners_before: HashMap<u64, Vec<(ItemId, Option<LayerId>)>> = HashMap::new();
+        if let Some(b) = before {
+            for (c, l, m) in b.markers() {
+                *was.entry(m.id).or_insert(0) += 1;
+                owners_before.entry(m.id).or_default().push((c, l));
+            }
+        }
+        // Without `before` (a project just read) only markers without an id are numbered: ids a
+        // file holds twice stay as the file has them.
+        let loaded = before.is_none();
+        let allowed = |id: u64| if loaded { usize::MAX } else { was.get(&id).copied().unwrap_or(0).max(1) };
+        if !now.iter().any(|(id, n)| *id == 0 || *n > allowed(*id)) {
+            return;
+        }
+        // For each crowded id, the occurrences that keep it: (comp, layer, nth in that owner).
+        let mut keep: HashMap<u64, Vec<(ItemId, Option<LayerId>, usize)>> = HashMap::new();
+        let mut seen: HashMap<(ItemId, Option<LayerId>, u64), usize> = HashMap::new();
+        let mut candidates: HashMap<u64, Vec<(bool, (ItemId, Option<LayerId>, usize))>> = HashMap::new();
+        for (c, l, m) in self.markers() {
+            if m.id == 0 || now.get(&m.id).copied().unwrap_or(0) <= allowed(m.id) {
+                continue;
+            }
+            let k = seen.entry((c, l, m.id)).or_insert(0);
+            let nth = *k;
+            *k += 1;
+            let held = owners_before.get(&m.id).is_some_and(|owners| owners.contains(&(c, l)));
+            candidates.entry(m.id).or_default().push((held, (c, l, nth)));
+        }
+        for (id, mut list) in candidates {
+            // Stable: the owners that held it first, then in project order.
+            list.sort_by_key(|(held, _)| !*held);
+            keep.insert(id, list.into_iter().take(allowed(id)).map(|(_, at)| at).collect());
+        }
+        let mut fresh = self.markers().map(|(_, _, m)| m.id).max().unwrap_or(0).saturating_add(1);
+        let comp_ids: Vec<ItemId> = self.comps().map(|(id, _)| *id).collect();
+        for cid in comp_ids {
+            let needs = self.comp(cid).is_some_and(|comp| {
+                comp.markers.iter().chain(comp.layers.iter().flat_map(|l| l.markers.iter())).any(|m| m.id == 0 || keep.contains_key(&m.id))
+            });
+            if !needs {
+                continue;
+            }
+            let Some(comp) = self.comp_mut(cid) else { continue };
+            let mut counts: HashMap<(Option<LayerId>, u64), usize> = HashMap::new();
+            let mut fix = |owner: Option<LayerId>, list: &mut Vec<Marker>| {
+                for m in list.iter_mut() {
+                    let renumber = if m.id == 0 {
+                        true
+                    } else if let Some(kept) = keep.get(&m.id) {
+                        let k = counts.entry((owner, m.id)).or_insert(0);
+                        let nth = *k;
+                        *k += 1;
+                        !kept.contains(&(cid, owner, nth))
+                    } else {
+                        false
+                    };
+                    if renumber {
+                        m.id = fresh;
+                        fresh = fresh.saturating_add(1);
+                    }
+                }
+            };
+            fix(None, &mut comp.markers);
+            for l in &mut comp.layers {
+                let lid = l.id;
+                fix(Some(lid), &mut l.markers);
+            }
+        }
     }
     /// The first id past every id the content holds (items, layers, property uids, Graphics
     /// Templates controls, Render Queue items; at least 1): what a file writes as `next_id`, so a

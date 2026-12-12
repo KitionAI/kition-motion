@@ -24,7 +24,7 @@ fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("Title.kmotion");
     let doc = MotionDocument::create("Title.kmotion", 320, 180).unwrap();
-    let comp = format!("item:{}", doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap());
+    let comp = format!("comp:{}", doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap());
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
     // As the `kition-motion` executable serves its documents (main.rs): the agent's catalogue.
     kition_motion_kit::serve_agents();

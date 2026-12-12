@@ -28,7 +28,7 @@
         "markerList": { "premiseOnly": true, "description": "The composition's markers, for content premises that name one marker by index or stored time." },
         "maskMembers": { "premiseOnly": true, "description": "Mask UID sets by layer for all-mask assignments, independent of geometry and order." }
       },
-      "toolId": { "field": "id", "prefix": "item:" },
+      "toolId": { "field": "id", "prefix": "item:", "prefixBy": { "member": "kind", "prefixes": { "comp": "comp:" } } },
       "fields": {
         "id": { "kind": "integer", "optional": true, "readOnly": true },
         "kind": { "kind": "enum", "values": ["folder", "comp", "footage", "solid"], "sample": false },
@@ -333,6 +333,7 @@
       "batchIndependent": true,
       "text": "comment",
       "fields": {
+        "id": { "kind": "integer", "optional": true, "readOnly": true },
         "time": { "kind": "integer", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
         "duration": { "kind": "integer", "unit": "tick", "minimum": -9007199254740992, "maximum": 9007199254740992, "display": { "kind": "time", "perSecond": 254016000000 } },
         "comment": { "kind": "text" },

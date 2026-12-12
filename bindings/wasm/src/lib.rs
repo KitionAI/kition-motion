@@ -1395,7 +1395,7 @@ impl KitDocument for MotionDocument {
             // In the process serving Kition's agent, a preview the agent asked for names the
             // composition and its times as the agent reads them.
             if agent::face() {
-                let params = agent::preview_params(params).map_err(params_failure)?;
+                let params = agent::preview_params(&self.session.project, params).map_err(params_failure)?;
                 return render::render(&self.session, &params).map(agent::preview_answer);
             }
             return render::render(&self.session, &params);

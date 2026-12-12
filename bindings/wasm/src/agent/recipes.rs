@@ -37,6 +37,9 @@ pub enum Conv {
     TimedValues,
     /// Captions `[{text, at?, duration?}]`, times in seconds.
     Captions,
+    /// A key list in the one form `[{time, value}]` (as prop.set's `keys`), time in seconds →
+    /// the engine's `[[ticks, value], …]`.
+    Keys,
 }
 
 pub struct Recipe {
@@ -167,8 +170,14 @@ pub static RECIPES: &[Recipe] = &[
             ("id", "layer", Conv::Layer, "The layer"),
             ("start", "start", Conv::Seconds, "When it starts rising, seconds"),
             ("duration", "frames", Conv::Frames("frames"), "How long it rises, seconds"),
+            (
+                "keys",
+                "keys",
+                Conv::Keys,
+                "Instead of `to`: the elevation's whole key list, `[{time, value}]` as prop.set's `keys` (time in seconds of the composition, value an elevation in pixels, 0 or more); `ease` shapes every step",
+            ),
         ],
-        left_out: &["comp", "keys"],
+        left_out: &["comp"],
         layer: Some("id"),
         writes: true,
     },
@@ -312,7 +321,7 @@ pub fn schema(recipe: &Recipe, engine: Option<&Value>) -> Value {
     for (agent, engine_member, conv, description) in recipe.members {
         let required = engine.and_then(|e| e.get(*engine_member)).and_then(|node| node.get("required")).and_then(Value::as_bool).unwrap_or(false);
         let node = match conv {
-            Conv::Comp => id(Kind::Item, description),
+            Conv::Comp => id(Kind::Comp, description),
             Conv::Layer => id(Kind::Layer, description),
             Conv::Layers => ids(Kind::Layer, description),
             Conv::LayerOrPoint => {
@@ -327,6 +336,15 @@ pub fn schema(recipe: &Recipe, engine: Option<&Value>) -> Value {
                 json!({ "type": "array", "items": { "type": "array", "items": seconds_node("A time"), "minItems": 2, "maxItems": 2 }, "description": description })
             }
             Conv::TimedValues => json!({ "type": "array", "items": { "type": "array", "minItems": 2, "maxItems": 2 }, "description": description }),
+            Conv::Keys => json!({
+                "type": "array",
+                "description": description,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": { "time": req(seconds_node("When")), "value": req(json!({ "type": "number", "description": "The value at that time" })) }
+                }
+            }),
             Conv::Captions => {
                 json!({ "type": "array", "items": { "oneOf": [{ "type": "string" }, { "type": "object", "additionalProperties": false, "properties": { "text": { "type": "string", "required": true }, "at": seconds_node("When it shows"), "duration": seconds_node("How long") } }] }, "description": description })
             }
@@ -348,7 +366,7 @@ fn rate_of(project: &Project, recipe: &Recipe, params: &Value) -> Option<FrameRa
             return comp(cid);
         }
     }
-    params.get("comp").and_then(|value| typed::number(value, Kind::Item)).and_then(|n| comp(ItemId(n)))
+    params.get("comp").and_then(|value| typed::number(value, Kind::Comp)).and_then(|n| comp(ItemId(n)))
 }
 
 fn tick(value: &Value, member: &str) -> Result<Value, String> {
@@ -394,10 +412,10 @@ pub fn translate(project: &Project, recipe: &Recipe, params: &Value) -> Result<V
                 Value::Bool(true) => value.clone(),
                 _ => json!(typed::layer(project, value, key)?.1.0),
             },
-            Conv::ItemOrPath => match typed::number(value, Kind::Item) {
-                Some(_) => json!(typed::item(project, value, key)?.0),
-                None if value.is_string() => value.clone(),
-                None => return Err(typed::refusal(value, key, Kind::Item)),
+            Conv::ItemOrPath => match typed::any_number(value) {
+                Some((Kind::Item | Kind::Comp, _)) => json!(typed::item(project, value, key)?.0),
+                _ if value.is_string() => value.clone(),
+                _ => return Err(typed::refusal(value, key, Kind::Item)),
             },
             Conv::Seconds => tick(value, key)?,
             Conv::Frames(_) => {
@@ -419,6 +437,24 @@ pub fn translate(project: &Project, recipe: &Recipe, params: &Value) -> Result<V
                 )
             }
             Conv::TimedValues => spans(value, key)?,
+            Conv::Keys => {
+                let list = value.as_array().ok_or_else(|| format!("`{key}` is a key list, [{{\"time\": 0, \"value\": 3}}, …]; got {value}"))?;
+                Value::Array(
+                    list.iter()
+                        .enumerate()
+                        .map(|(i, one)| {
+                            let member = format!("{key}[{i}]");
+                            let o = one.as_object().ok_or_else(|| format!("`{member}` is {{time, value}}; got {one}"))?;
+                            if let Some(other) = o.keys().find(|k| k.as_str() != "time" && k.as_str() != "value") {
+                                return Err(format!("`{member}` takes time and value; got `{other}`"));
+                            }
+                            let t = tick(o.get("time").unwrap_or(&Value::Null), &format!("{member}.time"))?;
+                            let v = o.get("value").filter(|v| v.is_number()).ok_or_else(|| format!("`{member}.value` is a number"))?;
+                            Ok(json!([t, v]))
+                        })
+                        .collect::<Result<_, String>>()?,
+                )
+            }
             Conv::Captions => {
                 let list = value.as_array().ok_or_else(|| format!("`{key}` is a list of captions; got {value}"))?;
                 Value::Array(

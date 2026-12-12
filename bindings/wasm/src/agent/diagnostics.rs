@@ -1,6 +1,6 @@
-//! `motion_check`'s findings as an agent reads them: the target by typed ids (`item:1/layer:4`)
+//! `motion_check`'s findings as an agent reads them: the target by typed ids (`comp:1/layer:4`)
 //! and each `fix` a step of an offered command in the agent's form, run as it is. A fix that has
-//! no such form (a layer style) is left out; the message still says what to change.
+//! no such form is left out; the message still says what to change.
 
 use kition_kit::diagnostics::{Diagnostic, Fix};
 use kition_motion_project::Project;
@@ -43,20 +43,34 @@ fn fix(fix: &Fix) -> Option<Fix> {
             effect.insert("kind".into(), json!(super::effects::kind_of(id)));
             ("effect.apply", json!({ "id": ids[0], "effect": effect }))
         }
+        style if style.starts_with("layer.style.") && ids.len() == 1 => {
+            let kind = match &style["layer.style.".len()..] {
+                "add" => params["style"].as_str()?.to_owned(),
+                other => other.to_owned(),
+            };
+            if !super::catalog::style_kinds().contains(&kind.as_str()) {
+                return None;
+            }
+            let mut value = params["params"].as_object().cloned().unwrap_or_default();
+            value.insert("kind".into(), json!(kind));
+            ("layer.style.add", json!({ "id": ids[0], "style": value }))
+        }
         _ => return None,
     };
     Some(Fix { command: command.to_owned(), params: Some(params) })
 }
 
 /// The findings of `check` as an agent reads them.
-pub fn for_agent(_project: &Project, found: Vec<Diagnostic>) -> Vec<Diagnostic> {
+pub fn for_agent(project: &Project, found: Vec<Diagnostic>) -> Vec<Diagnostic> {
     found
         .into_iter()
         .map(|mut one| {
+            // A composition is `comp:<n>` (the engine's checks may name it `item:<n>`).
             if let Some(path) = one.target.path.as_mut()
-                && let Some(rest) = path.strip_prefix("comp:")
+                && let Some(n) = path.strip_prefix("item:").and_then(|rest| rest.split('/').next()).and_then(|n| n.parse::<u64>().ok())
+                && super::ids::kind_of(project, n) == Some(Kind::Comp)
             {
-                *path = format!("item:{rest}");
+                *path = format!("comp:{}", &path["item:".len()..]);
             }
             one.fix = one.fix.as_ref().and_then(fix);
             one

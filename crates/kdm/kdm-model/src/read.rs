@@ -46,7 +46,7 @@ fn registers(replica: &Replica, object: &ObjectId, names: &[&str]) -> KdmResult<
     Ok(fields)
 }
 
-const MARKER_REGISTERS: [&str; 8] = ["time", "duration", "label", "chapter", "url", "protected", "frameTarget", "cuePoint"];
+const MARKER_REGISTERS: [&str; 9] = ["id", "time", "duration", "label", "chapter", "url", "protected", "frameTarget", "cuePoint"];
 const GUIDE_REGISTERS: [&str; 2] = ["vertical", "position"];
 const CONTROL_REGISTERS: [&str; 4] = ["id", "name", "kind", "controlKind"];
 
@@ -61,7 +61,12 @@ fn listed(replica: &Replica, owner: &ObjectId, field: &str) -> KdmResult<Vec<Obj
 fn read_markers(replica: &Replica, owner: &ObjectId) -> KdmResult<(Vec<Marker>, Vec<ObjectId>)> {
     let mut read = Vec::new();
     for object in listed(replica, owner, "markers")? {
-        let marker = fields::marker_from(&registers(replica, &object, &MARKER_REGISTERS)?, replica.text(&object, "comment")?)?;
+        let mut marker = fields::marker_from(&registers(replica, &object, &MARKER_REGISTERS)?, replica.text(&object, "comment")?)?;
+        // A marker without an id (an earlier file's, or one a batch made) reads with the repair's
+        // id, derived from its object id.
+        if marker.id == 0 {
+            marker.id = repair_id(&object);
+        }
         read.push((marker, object));
     }
     read.sort_by_key(|(m, _)| m.time);

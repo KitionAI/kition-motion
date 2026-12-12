@@ -11,7 +11,7 @@
 //!   read, changes nothing.
 //! - Two steps with `basis` are not refused on any project of the corpus.
 //! - Each kept write holds what it reads by the typed id the guard sees: another writer's change of
-//!   that member refuses it as a conflict naming `layer:<n>` or `item:<n>`, the file as they left
+//!   that member refuses it as a conflict naming `layer:<n>` or `comp:<n>`, the file as they left
 //!   it; a change elsewhere lets it apply, and the file holds both.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
@@ -53,6 +53,9 @@ struct Ids {
     text: u64,
     effect: String,
     mask: String,
+    /// A composition marker at 1 s and a marker on the middle solid at 0.5 s.
+    marker: String,
+    layer_marker: String,
 }
 
 async fn prepared() -> (Fixture, Ids, String) {
@@ -66,7 +69,9 @@ async fn prepared() -> (Fixture, Ids, String) {
             { "command": "layer.add", "params": { "comp": item(comp), "kind": "text", "text": "Hello", "position": [40, 90], "fontSize": 24 } },
             { "command": "effect.apply", "params": { "id": layer(layers[1]), "effect": { "kind": "gaussianBlur", "blurriness": 4 } } },
             { "command": "mask.add", "params": { "id": layer(layers[1]), "shape": "ellipse", "frame": { "x": 10, "y": 10, "width": 100, "height": 80 } } },
-            { "command": "prop.set", "params": { "id": layer(layers[0]), "property": OPACITY, "keys": [{ "time": 0, "value": 0 }, { "time": 1, "value": 1 }] } }
+            { "command": "prop.set", "params": { "id": layer(layers[0]), "property": OPACITY, "keys": [{ "time": 0, "value": 0 }, { "time": 1, "value": 1 }] } },
+            { "command": "marker.add", "params": { "id": item(comp), "start": 1, "comment": "A" } },
+            { "command": "marker.add", "params": { "id": layer(layers[1]), "start": 0.5, "comment": "L" } }
         ]),
     )
     .await
@@ -78,6 +83,8 @@ async fn prepared() -> (Fixture, Ids, String) {
         text: number(&answers[0]["id"]),
         effect: answers[1]["id"].as_str().unwrap().to_owned(),
         mask: answers[2]["id"].as_str().unwrap().to_owned(),
+        marker: answers[4]["id"].as_str().unwrap().to_owned(),
+        layer_marker: answers[5]["id"].as_str().unwrap().to_owned(),
     };
     let basis = revision(&made);
     (f, ids, basis)
@@ -123,7 +130,7 @@ async fn the_start_example_runs_as_written_through_the_tools() {
     assert_eq!(results(&ran).len(), example["steps"].as_array().unwrap().len(), "{ran}");
     let seen = call("motion_inspect", json!({ "path": "Intro.kmotion" })).await;
     let comp = &seen["details"]["comps"][0];
-    assert_eq!(comp["id"], "item:1", "{seen}");
+    assert_eq!(comp["id"], "comp:1", "{seen}");
     assert_eq!(comp["frameRate"], json!({ "num": 30, "den": 1 }));
     assert_eq!(comp["duration"], json!(6));
     let names: Vec<&str> = comp["layers"].as_array().unwrap().iter().map(|l| l["name"].as_str().unwrap()).collect();
@@ -157,7 +164,7 @@ async fn every_member_of_the_written_types_is_taken() {
             { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "adjustment" } },
             { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "camera" } },
             { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "light", "light": "point" } },
-            { "command": "layer.set", "params": { "ids": [layer(l0)], "name": "Base", "blend": "screen", "parent": null, "trackMatte": { "layer": layer(l2), "kind": "luma" }, "start": 0.5, "duration": 3, "sourceIn": 0, "stretch": 1, "switches": { "shy": true, "motionBlur": true, "threeD": false } } },
+            { "command": "layer.set", "params": { "ids": [layer(l0)], "name": "Base", "blend": "screen", "parent": null, "trackMatte": { "layer": layer(l2), "kind": "luma" }, "start": 0.5, "duration": 3, "sourceIn": 0, "stretch": 1, "switches": { "shy": true, "motionBlur": true, "threeD": false }, "label": "blue" } },
             { "command": "layer.setText", "params": { "id": layer(ids.text), "text": "Hello there", "fontFamily": "Inter", "style": "Regular", "fontSize": 30, "fill": { "rgb": "#eeeeee" }, "tracking": 5, "leading": 32, "justify": "left" } },
             { "command": "layer.setText", "params": { "id": layer(ids.text), "start": 0, "end": 5, "fill": { "rgb": "#ff0000" } } },
             { "command": "prop.set", "params": { "id": layer(l2), "property": "transform/position", "keys": [
@@ -176,20 +183,49 @@ async fn every_member_of_the_written_types_is_taken() {
             { "command": "arrange.bringToFront", "params": { "ids": [layer(l0)] } },
             { "command": "arrange.bringForward", "params": { "ids": [layer(l1)] } },
             { "command": "arrange.sendBackward", "params": { "ids": [layer(l1)] } },
-            { "command": "arrange.sendToBack", "params": { "ids": [layer(l0)] } }
+            { "command": "arrange.sendToBack", "params": { "ids": [layer(l0)] } },
+            { "command": "marker.add", "params": { "id": item(ids.comp), "start": 2, "duration": 0.5, "comment": "C", "label": "seaFoam", "chapter": "One", "url": "https://example.com", "frameTarget": "_blank", "protected": true, "cuePoint": { "name": "cue", "navigation": true, "params": [{ "name": "k", "value": "v" }] } } },
+            { "command": "marker.add", "params": { "id": layer(l2), "start": 1.5 } },
+            { "command": "marker.set", "params": { "id": ids.marker, "start": 3, "duration": 1, "comment": "A2", "label": "red", "chapter": "", "url": "", "frameTarget": "", "protected": false, "cuePoint": null } },
+            { "command": "marker.set", "params": { "id": ids.layer_marker, "comment": "L2" } },
+            { "command": "layer.set", "params": { "ids": [layer(l2)], "markersLocked": true } }
         ]),
     )
     .await;
     let ran = ran.unwrap_or_else(|error| panic!("every member taken: {error}"));
+    let seen = f.ok("inspect", json!({})).await;
+    let comp = &seen["details"]["comps"][0];
+    let marker = |id: &str| comp["markers"].as_array().unwrap().iter().find(|m| m["id"] == id).cloned().unwrap_or_else(|| panic!("{id}: {comp}"));
+    let a = marker(&ids.marker);
+    assert_eq!((&a["comment"], &a["start"], &a["label"]), (&json!("A2"), &json!(3.003), &json!("red")), "{comp}");
+    let c = marker(results(&ran)[25]["id"].as_str().unwrap());
+    assert_eq!(c["cuePoint"]["params"][0]["value"], "v", "{comp}");
+    assert_eq!((&c["label"], &c["protected"], &c["duration"]), (&json!("seaFoam"), &json!(true), &json!(0.5005)), "{comp}");
+    assert!(results(&ran)[25]["id"].as_str().unwrap().starts_with("marker:"), "{ran}");
     let answers = results(&ran);
-    assert!(answers[1]["id"].as_str().unwrap().starts_with("item:"), "{}", answers[1]);
+    assert!(answers[1]["id"].as_str().unwrap().starts_with("comp:"), "{}", answers[1]);
     assert!(answers[2]["id"].as_str().unwrap().starts_with("layer:"), "{}", answers[2]);
+    // A layer of a composition the editor does not have open is set and read by its id alone.
+    let other = answers[1]["id"].clone();
+    let ran = run(
+        &f,
+        &revision(&ran),
+        json!([
+            { "command": "layer.add", "as": "o", "params": { "comp": other, "kind": "null" } },
+            { "command": "prop.set", "params": { "id": "$o", "property": OPACITY, "keys": [{ "time": 1, "value": 0.25 }] } },
+            { "command": "prop.get", "params": { "id": "$o", "property": OPACITY } }
+        ]),
+    )
+    .await
+    .unwrap_or_else(|error| panic!("a layer of the other composition: {error}"));
+    assert_eq!(results(&ran)[2]["keys"][0]["value"], json!(0.25), "{ran}");
     let basis = revision(&ran);
     let ran = run(
         &f,
         &basis,
         json!([
             { "command": "edit.duplicate", "params": { "ids": [layer(l1)] } },
+            { "command": "edit.delete", "params": { "ids": [ids.layer_marker] } },
             { "command": "layer.precompose", "params": { "ids": [layer(l1)], "name": "Nested" } }
         ]),
     )
@@ -197,7 +233,82 @@ async fn every_member_of_the_written_types_is_taken() {
     .unwrap_or_else(|error| panic!("{error}"));
     let answers = results(&ran);
     assert!(answers[0]["ids"][0].as_str().unwrap().starts_with("layer:"), "{}", answers[0]);
-    assert!(answers[1]["id"].as_str().unwrap().starts_with("item:") && answers[1]["layer"].as_str().unwrap().starts_with("layer:"), "{}", answers[1]);
+    assert!(answers[2]["id"].as_str().unwrap().starts_with("comp:") && answers[2]["layer"].as_str().unwrap().starts_with("layer:"), "{}", answers[2]);
+    // Layer styles, text animators and shape items.
+    let ran = run(
+        &f,
+        &revision(&ran),
+        json!([
+            { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "shape", "shape": "rectangle", "frame": { "x": 0, "y": 0, "width": 40, "height": 40 } } },
+            { "command": "layer.style.add", "params": { "id": layer(l2), "style": { "kind": "dropShadow", "distance": 12, "size": 20, "opacity": 0.5, "color": { "rgb": "#102030" } } } },
+            { "command": "text.addAnimator", "params": { "id": layer(ids.text), "properties": ["opacity", "position"], "selectors": ["range", "wiggly"], "name": "Fade" } },
+            { "command": "layer.liftShadow", "params": { "id": layer(l2), "keys": [{ "time": 0, "value": 0 }, { "time": 1, "value": 8 }] } }
+        ]),
+    )
+    .await
+    .unwrap_or_else(|error| panic!("{error}"));
+    let answers = results(&ran);
+    let shape_layer = answers[0]["id"].clone();
+    let style = answers[1]["id"].as_str().unwrap().to_owned();
+    assert!(style.starts_with("style:") && answers[1]["path"] == "layerStyles/dropShadow", "{}", answers[1]);
+    let animator = answers[2]["id"].as_str().unwrap().to_owned();
+    assert!(animator.starts_with("animator:"), "{}", answers[2]);
+    let animator_path = answers[2]["path"].as_str().unwrap().to_owned();
+    // The lift shadow's elevation has the two keys given, at 0 and 1 s.
+    let lift = f.ok("inspect", json!({})).await;
+    let lifted = lift["details"]["comps"][0]["layers"].as_array().unwrap().iter().find(|l| l["id"] == layer(l2)).cloned().unwrap();
+    let elevation = lifted["animated"].as_array().unwrap().iter().find(|a| a["property"].as_str().unwrap().starts_with("effects/")).cloned();
+    assert_eq!(elevation.map(|a| a["times"].clone()), Some(json!([0, 1])), "{lifted}");
+    let ran = run(
+        &f,
+        &revision(&ran),
+        json!([
+            { "command": "layer.addShapeItem", "params": { "id": shape_layer, "kind": "group" } },
+            { "command": "prop.set", "params": { "id": layer(l2), "property": "layerStyles/dropShadow/distance", "value": 20 } },
+            { "command": "prop.set", "params": { "id": layer(ids.text), "property": format!("{animator_path}/properties/opacity"), "value": 0 } }
+        ]),
+    )
+    .await
+    .unwrap_or_else(|error| panic!("{error}"));
+    let group = results(&ran)[0]["id"].as_str().unwrap().to_owned();
+    assert!(group.starts_with("shape:"), "{ran}");
+    let ran = run(
+        &f,
+        &revision(&ran),
+        json!([
+            { "command": "layer.addShapeItem", "params": { "id": shape_layer, "kind": "stroke", "in": group } }
+        ]),
+    )
+    .await
+    .unwrap_or_else(|error| panic!("{error}"));
+    let stroke = results(&ran)[0]["id"].as_str().unwrap().to_owned();
+    let ran = run(
+        &f,
+        &revision(&ran),
+        json!([
+            { "command": "layer.addShapeItem", "params": { "id": shape_layer, "kind": "fill", "in": group, "before": stroke } }
+        ]),
+    )
+    .await
+    .unwrap_or_else(|error| panic!("{error}"));
+    let fill = results(&ran)[0]["id"].as_str().unwrap().to_owned();
+    let seen = f.ok("inspect", json!({})).await;
+    let rows = seen["details"]["comps"][0]["layers"].as_array().unwrap().clone();
+    let row = |id: &Value| rows.iter().find(|l| l["id"] == *id).cloned().unwrap();
+    assert_eq!(row(&layer(l2))["styles"][0]["distance"].as_f64(), Some(20.0), "{seen}");
+    assert_eq!(row(&layer(ids.text))["animators"][0]["properties"], json!(["opacity", "position"]), "{seen}");
+    assert_eq!(row(&layer(ids.text))["animators"][0]["selectors"], json!(["range", "wiggly"]), "{seen}");
+    let shapes = row(&shape_layer)["shapes"].clone();
+    let inside: Vec<&str> = shapes.as_array().unwrap().iter().filter(|s| s["in"] == json!(group)).map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(inside, [fill.as_str(), stroke.as_str()], "the fill above the stroke: {shapes}");
+    let ran = run(&f, &revision(&seen), json!([{ "command": "edit.delete", "params": { "ids": [style, animator, fill] } }]))
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+    let seen = f.ok("inspect", json!({})).await;
+    let rows = seen["details"]["comps"][0]["layers"].as_array().unwrap().clone();
+    let row = |id: &Value| rows.iter().find(|l| l["id"] == *id).cloned().unwrap();
+    assert!(row(&layer(l2)).get("styles").is_none() && row(&layer(ids.text)).get("animators").is_none(), "{ran}");
+    assert!(!row(&shape_layer)["shapes"].to_string().contains(&fill), "{seen}");
     f.shutdown().await;
 }
 
@@ -207,7 +318,7 @@ async fn every_member_of_the_written_types_is_taken() {
 async fn other_spellings_are_refused_saying_the_one_form() {
     let (f, ids, basis) = prepared().await;
     let l1 = ids.layers[1];
-    let refused: [(Value, &str); 13] = [
+    let refused: [(Value, &str); 24] = [
         (json!({ "command": "comp.settings", "params": { "id": item(ids.comp), "frameRate": 29.97 } }), "30000"),
         (json!({ "command": "comp.settings", "params": { "id": item(ids.comp), "duration": { "seconds": 4 } } }), "number"),
         (json!({ "command": "comp.settings", "params": { "comp": item(ids.comp), "name": "X" } }), "takes"),
@@ -224,6 +335,17 @@ async fn other_spellings_are_refused_saying_the_one_form() {
         ),
         (json!({ "command": "effect.apply", "params": { "id": layer(l1), "effect": { "kind": "Gaussian Blur" } } }), "effect.list"),
         (json!({ "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "solid", "text": "x" } }), "text only"),
+        (json!({ "command": "marker.set", "params": { "index": 0, "comment": "x" } }), "takes"),
+        (json!({ "command": "marker.set", "params": { "id": 0, "comment": "x" } }), "marker:"),
+        (json!({ "command": "marker.set", "params": { "id": ids.marker, "label": "Red" } }), "seaFoam"),
+        (json!({ "command": "marker.add", "params": { "id": item(ids.comp), "start": { "seconds": 1 } } }), "number"),
+        (json!({ "command": "marker.add", "params": { "id": item(ids.comp), "start": 1, "time": 1 } }), "takes"),
+        (json!({ "command": "layer.style.add", "params": { "id": layer(l1), "style": { "kind": "Drop Shadow" } } }), "dropShadow"),
+        (json!({ "command": "layer.style.add", "params": { "id": layer(l1), "style": { "kind": "dropShadow", "Distance": 3 } } }), "distance"),
+        (json!({ "command": "text.addAnimator", "params": { "id": layer(ids.text), "properties": ["Opacity"] } }), "opacity"),
+        (json!({ "command": "text.addAnimator", "params": { "id": layer(ids.text), "properties": ["opacity"], "animator": 1 } }), "takes"),
+        (json!({ "command": "layer.addShapeItem", "params": { "id": layer(l1), "kind": "rectangle" } }), "shape layer"),
+        (json!({ "command": "layer.liftShadow", "params": { "id": layer(l1), "keys": [{ "time": 0, "value": 3, "easing": "hold" }] } }), "easing"),
     ];
     let before = std::fs::read(f.file()).unwrap();
     let mut wrong = Vec::new();
@@ -381,6 +503,18 @@ fn layer_row(doc: &MotionDocument, n: u64) -> Option<Value> {
     info["layers"].as_array().unwrap().iter().find(|l| l["id"] == json!(n)).cloned()
 }
 
+/// The open composition's markers in the file, as the editor lists them (times in ticks).
+fn comp_markers(doc: &MotionDocument) -> Vec<Value> {
+    let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+    doc.execute("marker.list", json!({})).unwrap().as_array().unwrap().clone()
+}
+
+/// Layer `n`'s markers in the file, as the editor lists them (comp times in ticks).
+fn layer_markers(doc: &MotionDocument, n: u64) -> Vec<Value> {
+    let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+    doc.execute("marker.list", json!({ "layer": n })).unwrap().as_array().unwrap().clone()
+}
+
 /// Another writer's change elsewhere: the top solid's opacity (no kept write here reads it).
 fn renamed_elsewhere(ids: &Ids) -> Vec<(&'static str, Value)> {
     vec![opacity(ids.layers[2], 0.3)]
@@ -397,7 +531,7 @@ fn held_writes() -> Vec<Held> {
             name: "comp.settings",
             write: |ids| json!({ "command": "comp.settings", "params": { "id": item(ids.comp), "duration": 5 } }),
             theirs: |_| vec![("comp.settings", json!({ "duration": { "seconds": 7 } }))],
-            conflict: |ids| format!("item:{}", ids.comp),
+            conflict: |ids| format!("comp:{}", ids.comp),
             elsewhere: renamed_elsewhere,
             applied: |doc, _| {
                 let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
@@ -419,6 +553,14 @@ fn held_writes() -> Vec<Held> {
             conflict: |ids| format!("layer:{}", ids.layers[1]),
             elsewhere: renamed_elsewhere,
             applied: |doc, ids| layer_row(doc, ids.layers[1]).is_some_and(|row| row["blendMode"] == "screen"),
+        },
+        Held {
+            name: "layer.set label",
+            write: |ids| json!({ "command": "layer.set", "params": { "ids": [layer(ids.layers[1])], "label": "yellow" } }),
+            theirs: |ids| vec![("edit.label", json!({ "layers": [ids.layers[1]], "label": "blue" }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| layer_row(doc, ids.layers[1]).is_some_and(|row| row["label"] == "yellow"),
         },
         Held {
             name: "layer.set start",
@@ -516,6 +658,69 @@ fn held_writes() -> Vec<Held> {
                     doc.execute("prop.get", json!({ "layer": ids.layers[1], "path": "masks/#1" })).unwrap().to_string().contains("subtract")
                 }
             },
+        },
+        Held {
+            name: "layer.style.add",
+            write: |ids| json!({ "command": "layer.style.add", "params": { "id": layer(ids.layers[1]), "style": { "kind": "dropShadow", "distance": 9 } } }),
+            theirs: |ids| vec![("layer.style.add", json!({ "layers": [ids.layers[1]], "style": "dropShadow", "params": { "distance": 30 } }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("prop.get", json!({ "layer": ids.layers[1], "path": "layerStyles/dropShadow/distance" })).unwrap()["value"].as_f64()
+                    == Some(9.0)
+            },
+        },
+        Held {
+            name: "text.addAnimator",
+            write: |ids| json!({ "command": "text.addAnimator", "params": { "id": layer(ids.text), "properties": ["opacity"] } }),
+            theirs: |ids| vec![("layer.setText", json!({ "layer": ids.text, "text": "Theirs" }))],
+            conflict: |ids| format!("layer:{}", ids.text),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| {
+                let mut doc = MotionDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
+                doc.execute("prop.get", json!({ "layer": ids.text, "path": "text/animators/#1" })).is_ok()
+            },
+        },
+        Held {
+            name: "marker.add on a composition",
+            write: |ids| json!({ "command": "marker.add", "params": { "id": item(ids.comp), "start": 2, "comment": "mine" } }),
+            theirs: |_| vec![("comp.settings", json!({ "frameRate": 25 }))],
+            conflict: |ids| format!("comp:{}", ids.comp),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, _| comp_markers(doc).iter().any(|m| m["comment"] == "mine"),
+        },
+        Held {
+            name: "marker.add on a layer",
+            write: |ids| json!({ "command": "marker.add", "params": { "id": layer(ids.layers[1]), "start": 2, "comment": "mine" } }),
+            theirs: |ids| vec![("layer.timing", json!({ "layers": [ids.layers[1]], "delta": { "seconds": 1 } }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| layer_markers(doc, ids.layers[1]).iter().any(|m| m["comment"] == "mine"),
+        },
+        Held {
+            name: "marker.set",
+            write: |ids| json!({ "command": "marker.set", "params": { "id": ids.marker, "comment": "mine" } }),
+            theirs: |_| vec![("marker.set", json!({ "index": 0, "comment": "theirs" }))],
+            conflict: |ids| format!("comp:{}", ids.comp),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, _| comp_markers(doc).iter().any(|m| m["comment"] == "mine"),
+        },
+        Held {
+            name: "marker.set on a layer",
+            write: |ids| json!({ "command": "marker.set", "params": { "id": ids.layer_marker, "start": 2 } }),
+            theirs: |ids| vec![("marker.set", json!({ "layer": ids.layers[1], "index": 0, "time": { "seconds": 1 } }))],
+            conflict: |ids| format!("layer:{}", ids.layers[1]),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, ids| layer_markers(doc, ids.layers[1]).iter().any(|m| m["time"] == json!(2 * 254_016_000_000_i64)),
+        },
+        Held {
+            name: "edit.delete a marker",
+            write: |ids| json!({ "command": "edit.delete", "params": { "ids": [ids.marker] } }),
+            theirs: |_| vec![("marker.set", json!({ "index": 0, "comment": "theirs" }))],
+            conflict: |ids| format!("comp:{}", ids.comp),
+            elsewhere: renamed_elsewhere,
+            applied: |doc, _| comp_markers(doc).is_empty(),
         },
         Held {
             name: "edit.duplicate",

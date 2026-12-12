@@ -231,7 +231,7 @@ async fn a_composition_reference_is_reobserved_after_reopening_and_its_replay_is
     assert_eq!((again, layer_ids(&info)), (comp, start.clone()), "tool ids survive the reopen");
     let followed = replay.ok("query", json!({"follow":"items.0"})).await;
     assert_eq!(followed["objects"].as_array().map(Vec::len), Some(1), "{followed}");
-    assert_eq!(id_text(&followed["objects"][0]["id"]), Some(format!("item:{comp}")), "items.0 is the composition: {followed}");
+    assert_eq!(id_text(&followed["objects"][0]["id"]), Some(format!("comp:{comp}")), "items.0 is the composition: {followed}");
     let reobserved = followed["objects"][0]["fields"]["comp"].clone();
     assert_eq!(reobserved, held, "this opening names the Comp by the id the file holds");
     let before = std::fs::read(replay.file()).unwrap();

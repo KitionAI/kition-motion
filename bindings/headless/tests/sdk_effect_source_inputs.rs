@@ -124,7 +124,7 @@ async fn effect_point_defaults_hold_the_source_size_and_reapplying_or_resetting_
 #[tokio::test]
 async fn an_effect_on_a_text_layer_holds_the_frame_it_is_sized_by() {
     // Text has no source item: effect_bounds falls back to the composition's frame.
-    let setup = [("layer.add", json!({"comp":format!("item:{COMP}"),"kind":"text","text":"Title"}))];
+    let setup = [("layer.add", json!({"comp":format!("comp:{COMP}"),"kind":"text","text":"Title"}))];
     let step = |text: u64| json!({"command":"effect.apply","params":{"id":layer(text),"effect":{"kind":"gradientRamp"}}});
     let reframed = stale_on(&setup, |file| rewrite(file, |project| project["items"][COMP]["kind"]["data"]["width"] = json!(640)), step).await;
     assert_eq!(reframed.expect_err("text effects are sized by the frame")["error"]["code"], "conflict");
@@ -139,7 +139,7 @@ async fn an_effect_on_a_text_layer_holds_the_frame_it_is_sized_by() {
 /// (`closed_premises_inputs.rs`).
 #[tokio::test]
 async fn camera_tools_are_refused_to_an_agent_as_the_persons_tools() {
-    let setup = [("layer.add", json!({"comp":format!("item:{COMP}"),"kind":"camera","name":"Camera"}))];
+    let setup = [("layer.add", json!({"comp":format!("comp:{COMP}"),"kind":"camera","name":"Camera"}))];
     for (command, params) in
         [("camera.orbit", json!({"dx":10,"dy":5})), ("camera.pan", json!({"dx":10,"dy":5})), ("camera.dolly", json!({"amount":20}))]
     {

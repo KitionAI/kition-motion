@@ -11,30 +11,30 @@ and mattes and for type that reads poorly on video, and export a composition to 
 ## Start here
 
 Motion edits motion graphics projects (`.kmotion`). Name every object by the `id` motion_inspect
-or an answer gives: `item:1` a composition, `layer:4` a layer, `effect:9`, `mask:12`. Times are
+or an answer gives: `comp:1` a composition, `layer:4` a layer, `effect:9`, `mask:12`. Times are
 seconds of the composition (`1.5`); opacity and scale are ratios (`1` is 100 %); a colour is
 `{"rgb": "#RRGGBB"}`. A command's members: `motion_commands {"path": …, "query": "<command id>"}`.
 
 ### Build a scene from layers
 
 1. `motion_create {"path": "Intro.kmotion", "size": {"width": 1920, "height": 1080}}`: its one
-   composition is `item:1`.
+   composition is `comp:1`.
 2. One `motion_run`: `layer.add {comp, kind, …}` per layer (kind solid, text, shape, null, …;
    `"as": "card"` names it, a later step writes `"$card"`), `prop.set {id, property, keys}` to
    animate (the whole key list: `[{time, value, easing?}]`), `layer.set {ids, parent}` to make a
    label follow its card.
-3. Look: `motion_inspect {"path": …, "preview": true, "target": {"comp": "item:1", "time": 2}}`,
+3. Look: `motion_inspect {"path": …, "preview": true, "target": {"id": "comp:1", "time": 2}}`,
    then `motion_check`, then `motion_export {"path": …, "format": "mp4", "to": "Intro.mp4"}`.
 
 ```json
 motion_run {"path": "Intro.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"id": "item:1", "frameRate": {"num": 30, "den": 1}, "duration": 6}},
-  {"command": "layer.add", "params": {"comp": "item:1", "kind": "solid", "name": "Background", "color": {"rgb": "#101820"}}},
-  {"command": "layer.add", "as": "card", "params": {"comp": "item:1", "kind": "shape", "shape": "roundedRectangle", "fill": {"rgb": "#F2C14E"}, "frame": {"x": 700, "y": 590, "width": 520, "height": 220}}},
-  {"command": "layer.add", "as": "label", "params": {"comp": "item:1", "kind": "text", "text": "Create", "fontSize": 72, "style": "Bold", "fill": {"rgb": "#101820"}, "position": [960, 725]}},
+  {"command": "comp.settings", "params": {"id": "comp:1", "frameRate": {"num": 30, "den": 1}, "duration": 6}},
+  {"command": "layer.add", "params": {"comp": "comp:1", "kind": "solid", "name": "Background", "color": {"rgb": "#101820"}}},
+  {"command": "layer.add", "as": "card", "params": {"comp": "comp:1", "kind": "shape", "shape": "roundedRectangle", "fill": {"rgb": "#F2C14E"}, "frame": {"x": 700, "y": 590, "width": 520, "height": 220}}},
+  {"command": "layer.add", "as": "label", "params": {"comp": "comp:1", "kind": "text", "text": "Create", "fontSize": 72, "style": "Bold", "fill": {"rgb": "#101820"}, "position": [960, 725]}},
   {"command": "layer.set", "params": {"ids": ["$label"], "parent": "$card"}},
   {"command": "prop.set", "params": {"id": "$card", "property": "transform/position", "keys": [{"time": 0.5, "value": [960, 1300], "easing": [0.16, 1, 0.3, 1]}, {"time": 1.1, "value": [960, 700]}]}},
-  {"command": "layer.add", "as": "title", "params": {"comp": "item:1", "kind": "text", "text": "Kition Motion", "fontSize": 120, "style": "Bold", "fill": {"rgb": "#FFFFFF"}, "position": [960, 380]}},
+  {"command": "layer.add", "as": "title", "params": {"comp": "comp:1", "kind": "text", "text": "Kition Motion", "fontSize": 120, "style": "Bold", "fill": {"rgb": "#FFFFFF"}, "position": [960, 380]}},
   {"command": "prop.set", "params": {"id": "$title", "property": "transform/opacity", "keys": [{"time": 0, "value": 0}, {"time": 0.6, "value": 1}]}}
 ]}
 ```
@@ -70,7 +70,7 @@ their text is actually supplied.
 ```json
 motion_create {"path":"Cut.kmotion","size":{"width":1080,"height":1920}}
 motion_run {"path":"Cut.kmotion","basis":"<returned revision>","steps":[
-  {"command":"video.montage","params":{"comp":"item:1","footage":"source.mp4","duration":15,"title":"<hook>","captions":["<line drawn from the visual cues>"]}}
+  {"command":"video.montage","params":{"comp":"comp:1","footage":"source.mp4","duration":15,"title":"<hook>","captions":["<line drawn from the visual cues>"]}}
 ]}
 motion_export {"path":"Cut.kmotion","format":"mp4","to":"Cut.mp4"}
 ```
@@ -94,8 +94,8 @@ wordmark with a call to action.
 ```json
 motion_create {"path":"Intro.kmotion","size":{"width":1080,"height":1920}}
 motion_run {"path":"Intro.kmotion","steps":[
-  {"command":"comp.settings","params":{"id":"item:1","frameRate":{"num":30,"den":1},"duration":15}},
-  {"command":"video.storyboard","params":{"comp":"item:1","duration":15,"theme":"midnight","bpm":128,"scenes":[
+  {"command":"comp.settings","params":{"id":"comp:1","frameRate":{"num":30,"den":1},"duration":15}},
+  {"command":"video.storyboard","params":{"comp":"comp:1","duration":15,"theme":"midnight","bpm":128,"scenes":[
     {"component":"hook","text":"One prompt. One video.","accent":"One prompt."},
     {"component":"stat","text":"1 prompt → 15 seconds","subtitle":"From an idea to a finished video"},
     {"component":"list","text":"Create with words","items":["Documents","Slides","Video"]},
@@ -106,7 +106,7 @@ motion_export {"path":"Intro.kmotion","format":"mp4","to":"Intro.mp4"}
 ```
 
 For a frame review, `motion_inspect` with `preview: true` and
-`target: {"comp": "item:1", "range": [0, 15], "frames": 8}`.
+`target: {"id": "comp:1", "range": {"start": 0, "duration": 15}, "frames": 8}`.
 
 <!-- extended-guide -->
 
@@ -138,7 +138,7 @@ brings files in and answers their item `ids`; `layer.add {comp, kind: "item", it
 | Tool | Does |
 |---|---|
 | `motion_inspect` | The project as JSON (its compositions, their layers top first, the other items); with `preview: true`, a frame or a contact sheet |
-| `motion_query` | Reads the project's objects by id (`layer:4`, `item:1`) |
+| `motion_query` | Reads the project's objects by id (`layer:4`, `comp:1`) |
 | `motion_commands` | Finds commands, each with its members |
 | `motion_run` | Runs command steps; a later step names what an earlier one made with `as` and `"$name"` |
 | `motion_check` | What is wrong with the project; a `fix` is a step to run as it is |
@@ -160,14 +160,18 @@ taken. A member the command does not list is refused, saying the ones it takes.
 |---|---|
 | A composition | `comp.new {name?, width?, height?, frameRate?, duration?, background?}` → `{id}`; `comp.settings {id, …the same}` |
 | A layer | `layer.add {comp, kind, before?, name?, start?, duration?, blend?, parent?, …kind members}` → `{id}` |
-| Change layers | `layer.set {ids, name?, blend?, parent?, trackMatte?, start?, duration?, sourceIn?, stretch?, switches?}` → `{layers}` |
+| Change layers | `layer.set {ids, name?, blend?, parent?, trackMatte?, start?, duration?, sourceIn?, stretch?, switches?, markersLocked?, label?}` → `{layers}` |
 | Text | `layer.setText {id, text?, start?, end?, fontFamily?, style?, fontSize?, fill?, stroke?, strokeWidth?, tracking?, leading?, justify?}` |
 | Order | `layer.move {ids, before?}`; `arrange.bringToFront`, `arrange.bringForward`, `arrange.sendBackward`, `arrange.sendToBack {ids}` |
 | Nest | `layer.precompose {ids, name?}` → `{id, layer}` |
-| Delete, duplicate | `edit.delete {ids}` (layers, effects, masks); `edit.duplicate {ids}` → `{ids}` |
+| Delete, duplicate | `edit.delete {ids}` (layers, effects, masks, markers, styles, animators, shape items); `edit.duplicate {ids}` → `{ids}` |
 | A property | `prop.get {id, property}`; `prop.set {id, property, value}` or `{id, property, keys}`; `prop.setExpression {id, property, expression}` |
 | Effects | `effect.list {filter?}`; `effect.apply {id, effect: {kind, …settings}}` → `{id}`; `effect.move {id, before?}` |
 | Masks | `mask.add {id, path \| shape, frame?, mode?, inverted?, feather?, opacity?, expansion?}` → `{id}`; `mask.set {id, …}` |
+| Layer styles | `layer.style.add {id, style: {kind, …settings}}` → `{id, path, settings}` |
+| Text animators | `text.addAnimator {id, properties, selectors?, name?}` → `{id, path}` |
+| Shape items | `layer.addShapeItem {id, kind, in?, before?}` → `{id, path}` |
+| Markers | `marker.add {id, start, duration?, comment?, label?, chapter?, url?, frameTarget?, protected?, cuePoint?}` → `{id}`; `marker.set {id, …the same}` |
 | Files | `file.import {paths}` → `{ids}` |
 | Undo | `edit.undo`, `edit.redo`: your own steps only |
 | Comments | `comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`, `comment.list` |
@@ -179,7 +183,7 @@ answers give is what you write back.
 
 | Value | Form |
 |---|---|
-| An object | Its id as read: `"item:<n>"` (composition, footage, solid, folder), `"layer:<n>"`, `"effect:<n>"`, `"mask:<n>"` |
+| An object | Its id as read: `"comp:<n>"` (composition), `"item:<n>"` (footage, solid, folder), `"layer:<n>"`, `"effect:<n>"`, `"mask:<n>"`, `"marker:<n>"`, `"style:<n>"`, `"animator:<n>"`, `"shape:<n>"` |
 | A time | A number of seconds of the composition, `2.5`; it snaps to the composition's frames, and answers give the time it got |
 | A duration | A number of seconds, 0 or more |
 | `frameRate` | `{"num": 30, "den": 1}`; 29.97 is `{"num": 30000, "den": 1001}`, 23.976 `{"num": 24000, "den": 1001}` |
@@ -195,6 +199,8 @@ answers give is what you write back.
 | `inTangent`, `outTangent` | A motion path's handles at a position key, `[dx, dy]` relative to the key |
 | An effect | `{"kind": "gaussianBlur", "blurriness": 8}`: its kind one word (effect.list), its settings by their ids beside it |
 | A mask's `path` | `{vertices: [[x, y], …], inTangents?, outTangents?, closed}` in layer pixels, tangents relative to their vertex |
+| A layer style | `{"kind": "dropShadow", "distance": 12}`: kind dropShadow, innerShadow, outerGlow, innerGlow, bevelEmboss, satin, colorOverlay, gradientOverlay or stroke; its settings by their ids as motion_inspect reads a layer's `styles` |
+| A marker | `start` (seconds of the composition, also for a layer's marker), `duration`, `comment`, `label` (a label word: none, red, yellow, aqua, …, seaFoam), `chapter`, `url`, `frameTarget`, `protected`, `cuePoint` (`{name, navigation?, params?: [{name, value}]}` or null) |
 
 ### layer.add's members by kind
 
@@ -245,6 +251,24 @@ options). `effect.apply {id: "layer:4", effect: {kind: "gradientRamp", startColo
 adds one and answers its `id` and its settings' property paths (`effects/#1/startColor`): animate a
 setting with prop.set on that path. `effect.move {id, before}` reorders; `edit.delete {ids}` removes.
 
+## Layer styles, text animators, shape items
+
+`layer.style.add {id: "layer:4", style: {kind: "dropShadow", distance: 12, size: 20}}` adds a style (or sets
+the one of that kind the layer has) and answers its `id`, its `path` (`layerStyles/dropShadow`) and its
+settings' paths; a setting changes and animates with prop.set on `<path>/<setting>`. motion_inspect lists a
+layer's `styles`. `text.addAnimator {id: "layer:6", properties: ["opacity", "position"], selectors: ["range"]}`
+answers the animator's `id` and `path`; prop.set sets what it animates (`<path>/properties/opacity`) and its
+selector (`<path>/selectors/rangeSelector/start`). `layer.addShapeItem {id: "layer:7", kind: "trimPaths", in?: "shape:<n>",
+before?: "shape:<n>"}` adds an item to a shape layer (or to one of its groups) and answers its `id` and `path`.
+motion_inspect lists a layer's `animators` and `shapes` (each `{id, kind, path, in}`). `edit.delete {ids}` removes them.
+
+## Markers
+
+`marker.add {id: "comp:1", start: 2, comment: "Beat"}` adds a composition marker, `{id: "layer:4", start, …}` a
+layer's (it moves with the layer); both answer the marker's `id`. motion_inspect lists `markers` on each composition
+and layer, `start` in seconds of the composition. `marker.set {id: "marker:9", start?, comment?, …}` changes one;
+`edit.delete {ids: ["marker:9"]}` removes it; `layer.set {ids, markersLocked: true}` locks a layer's markers.
+
 ## Masks
 
 `mask.add {id: "layer:4", shape: "ellipse", frame: {x: 100, y: 100, width: 400, height: 400}}` or
@@ -267,14 +291,14 @@ the layers they act on are named by id.
 | `layer.applyTextPreset {id, preset, start?, unitDuration?, stagger?, …}` | A text animation (`text.presets` lists them) |
 | `camera.move {comp, preset, targetLayer?, point?, start?, duration?, …}` | pushHover, craneRise, orbit, parallax |
 | `light.spotlight {comp, targetLayer, start?, duration?, …}`, `light.sheen {id, start?, duration?}` | A light that follows a layer; a sheen across one |
-| `layer.liftShadow {id, …}`, `layer.shake {comp, layer \| camera, time?}`, `layer.handheld {comp, layer \| camera, start?, end?}` | Depth and camera feel |
+| `layer.liftShadow {id, elevation?, to?, start?, duration?, keys?, ease?, …}` (`keys`: the elevation's `[{time, value}]`), `layer.shake {comp, layer \| camera, time?}`, `layer.handheld {comp, layer \| camera, start?, end?}` | Depth and camera feel |
 | `layer.hop {comp, layer, to, start?, duration?}`, `layer.gather {comp, layers, start?, duration?, stagger?}` | Arrivals |
 | `transition.iris`, `transition.morphRect`, `transition.zoomThrough` | Carries from one scene into the next |
 
 ## Previews
 
-`motion_inspect {"path": …, "preview": true, "target": {"comp": "item:1", "time": 2}}` shows the
-frame at 2 s; `"target": {"comp": "item:1", "range": [0, 4], "frames": 8}` a contact sheet. A
+`motion_inspect {"path": …, "preview": true, "target": {"id": "comp:1", "time": 2}}` shows the
+frame at 2 s; `"target": {"id": "comp:1", "range": {"start": 0, "duration": 4}, "frames": 8}` a contact sheet. A
 preview never moves anything.
 
 ## Example 1: a designed title, exported as MP4
@@ -283,10 +307,10 @@ A new project is 1920 × 1080 at 30 fps. Make the background, the title and the 
 
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"id": "item:1", "duration": 4}},
-  {"command": "layer.add", "params": {"comp": "item:1", "kind": "solid", "name": "Background", "color": {"rgb": "#141b2d"}}},
-  {"command": "layer.add", "params": {"comp": "item:1", "kind": "text", "text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": {"rgb": "#ffffff"}}},
-  {"command": "layer.add", "params": {"comp": "item:1", "kind": "text", "text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": {"rgb": "#c7d2fe"}}}
+  {"command": "comp.settings", "params": {"id": "comp:1", "duration": 4}},
+  {"command": "layer.add", "params": {"comp": "comp:1", "kind": "solid", "name": "Background", "color": {"rgb": "#141b2d"}}},
+  {"command": "layer.add", "params": {"comp": "comp:1", "kind": "text", "text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": {"rgb": "#ffffff"}}},
+  {"command": "layer.add", "params": {"comp": "comp:1", "kind": "text", "text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": {"rgb": "#c7d2fe"}}}
 ]}
 ```
 
@@ -318,7 +342,7 @@ motion_export {"path": "Title.kmotion", "format": "mp4", "to": "Title.mp4"}
 ## Checks
 
 `motion_check` lists what is wrong with the project. Each diagnostic has a stable `code`, a
-`severity` (`error`, `warning` or `info`), a `message`, a `target` (`item:1/layer:4`) and, for
+`severity` (`error`, `warning` or `info`), a `message`, a `target` (`comp:1/layer:4`) and, for
 some, a `fix`: a step to run as it is. Act on the code, not on the message, and run a fix only
 when it is what the person asked for.
 

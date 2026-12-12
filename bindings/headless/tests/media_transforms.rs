@@ -1,4 +1,6 @@
-//! The native agent path lists standalone transforms and lends their workspace inputs.
+//! The native path lists standalone transforms and lends their workspace inputs. Kition's
+//! `motion_media` tool runs them as the tool (origin `system`), never as the agent, whose runs may
+//! not (`kit.json` `agent.editorOnly` `media.*`; one way per thing, 2026-12-11).
 use kition_headless::{Headless, HostFolder, KitInfo};
 use kition_kit::KitDocument;
 use kition_kit_server::protocol::Origin;
@@ -7,7 +9,7 @@ use kition_motion_kit::MotionDocument;
 use serde_json::json;
 
 #[test]
-fn agent_runs_all_four_transforms_in_a_read_only_document() {
+fn the_media_tool_runs_all_four_transforms_in_a_read_only_document() {
     let root = std::env::temp_dir().join(format!("motion-headless-transform-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let mut doc = MotionDocument::create("test.kmotion", 32, 32).unwrap();
@@ -30,7 +32,7 @@ fn agent_runs_all_four_transforms_in_a_read_only_document() {
         ("media.concat", json!({"files":["source.mp4","source.mp4"]})),
     ] {
         assert!(commands.iter().any(|c| c.id == cmd && !c.mutates));
-        let answer = kit.execute(&id, cmd, p.as_object().unwrap().clone(), Origin::Agent).unwrap().result.unwrap();
+        let answer = kit.execute(&id, cmd, p.as_object().unwrap().clone(), Origin::System).unwrap().result.unwrap();
         assert!(answer["bytes"].as_u64().unwrap() > 100);
         assert_eq!(answer["data"].as_str().unwrap().len(), (answer["bytes"].as_u64().unwrap() as usize).div_ceil(3) * 4);
     }

@@ -807,6 +807,8 @@ impl Session {
         {
             label_new_layers(&before, &mut p, labels);
         }
+        // Every marker has an id of its own: a new one (and a copied one) is numbered.
+        p.number_markers(Some(&before));
         // Layer styles: one Global Light per comp, whichever layer edited it.
         kition_motion_project::styles::sync_global_light(&before, &mut p);
         // Template Properties of precomp layers follow their comps' Graphics Templates.

@@ -1,7 +1,7 @@
 //! What an agent reads, in the names and forms it writes back (check 1): `motion_inspect`'s
 //! details, `prop.get`, and the answers of the offered commands. Objects by typed id ([`super::ids`]),
-//! times in seconds of composition time ([`super::time`]), a frame rate as `{num, den}`, colours as
-//! `kdm.Color`, layers top first.
+//! times in seconds of composition time ([`super::time`]), a frame rate as `{num, den}`, colours
+//! as `kdm.Color`, layers top first.
 
 use kition_motion_engine::Session;
 use kition_motion_engine::commands::agent_keys;
@@ -11,6 +11,14 @@ use serde_json::{Map, Value, json};
 
 use super::ids::{Kind, typed};
 use super::time::{frame_rate, seconds};
+
+/// A time of motion_inspect's details, in seconds. (kition-sdk 35ee99e lets a kit declare its
+/// details' times `unit: tick` in `kit.json` `agent.details`, but converts only a `document.details`
+/// member, which the inspect answer does not have: its `details` are at the top. Until Kition
+/// converts those, the kit writes the seconds itself.)
+fn detail_time(t: kition_motion_time::Tick) -> Value {
+    seconds(t)
+}
 
 /// A colour `[r, g, b]` as a `kdm.Color`.
 pub fn color(c: [f32; 3]) -> Value {
@@ -64,6 +72,93 @@ fn effects(layer: &Layer) -> Vec<Value> {
         .collect()
 }
 
+/// A layer's styles: `{id, kind, path, …settings}` (each setting's value, an animated one's at its
+/// first key), the members `layer.style.add` writes.
+fn styles(layer: &Layer) -> Vec<Value> {
+    let Some(group) = layer.props.sub(kition_motion_project::styles::GROUP) else { return Vec::new() };
+    group
+        .groups()
+        .filter(|style| style.match_id != kition_motion_project::styles::BLENDING)
+        .map(|style| {
+            let mut one = Map::new();
+            one.insert("id".into(), typed(Kind::Style, style.uid));
+            one.insert("kind".into(), json!(style.match_id));
+            one.insert("path".into(), json!(property_path(&layer.props, style.uid)));
+            for setting in style.children.iter().filter_map(|node| node.as_prop()) {
+                if setting.ui.is_hidden() {
+                    continue;
+                }
+                let value = setting.keys.first().map_or(&setting.value, |key| &key.value);
+                one.insert(setting.match_id.clone(), value_read(setting, value));
+            }
+            Value::Object(one)
+        })
+        .collect()
+}
+
+/// A text layer's animators: `{id, name, path, properties, selectors}`, the members
+/// `text.addAnimator` writes; their values are read and written with prop.get and prop.set.
+fn animators(layer: &Layer) -> Vec<Value> {
+    let Some(group) = layer.props.group("text/animators") else { return Vec::new() };
+    group
+        .groups()
+        .map(|animator| {
+            let properties: Vec<&str> =
+                animator.sub("properties").map(|g| g.children.iter().map(|node| node.match_id()).collect()).unwrap_or_default();
+            let selectors: Vec<&str> = animator
+                .sub("selectors")
+                .map(|g| {
+                    g.groups()
+                        .map(|sel| match sel.match_id.as_str() {
+                            "wigglySelector" => "wiggly",
+                            "expressionSelector" => "expression",
+                            _ => "range",
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            json!({
+                "id": typed(Kind::Animator, animator.uid),
+                "name": animator.name,
+                "path": property_path(&layer.props, animator.uid),
+                "properties": properties,
+                "selectors": selectors,
+            })
+        })
+        .collect()
+}
+
+/// A shape layer's items, outermost first: `{id, kind, path, in}` (`in` the group holding it),
+/// the members `layer.addShapeItem` writes; their settings are read and written with prop.get
+/// and prop.set on `path`.
+fn shapes(layer: &Layer) -> Vec<Value> {
+    fn walk(layer: &Layer, group: &PropGroup, parent: Option<u64>, out: &mut Vec<Value>, depth: usize) {
+        if depth > 64 {
+            return;
+        }
+        for item in group.groups() {
+            let kind = match item.match_id.as_str() {
+                "star" if item.get("type").is_some_and(|t| matches!(t.value, KV::Enum(1))) => "polygon",
+                other => other,
+            };
+            out.push(json!({
+                "id": typed(Kind::Shape, item.uid),
+                "kind": kind,
+                "path": property_path(&layer.props, item.uid),
+                "in": parent.map(|p| typed(Kind::Shape, p)),
+            }));
+            if let Some(inner) = item.sub("contents") {
+                walk(layer, inner, Some(item.uid), out, depth + 1);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(contents) = layer.props.sub("contents") {
+        walk(layer, contents, None, &mut out, 0);
+    }
+    out
+}
+
 fn masks(layer: &Layer) -> Vec<Value> {
     let Some(group) = layer.props.sub("masks") else { return Vec::new() };
     group
@@ -86,6 +181,37 @@ fn masks(layer: &Layer) -> Vec<Value> {
         .collect()
 }
 
+/// Markers as an agent reads them: `{id, start, duration, comment, label, …}`, `start` in seconds
+/// of the composition (a layer's markers through the layer's start and stretch), the members
+/// `marker.add` and `marker.set` write.
+pub fn markers(list: &[kition_motion_project::Marker], layer: Option<&Layer>) -> Vec<Value> {
+    list.iter()
+        .map(|m| {
+            let start = layer.map_or(m.time, |l| l.comp_time(m.time));
+            let mut one = json!({
+                "id": typed(Kind::Marker, m.id),
+                "start": detail_time(start),
+                "duration": detail_time(m.duration),
+                "comment": m.comment,
+                "label": m.label.word(),
+                "chapter": m.chapter,
+                "url": m.url,
+                "frameTarget": m.frame_target,
+                "protected": m.protected,
+                "cuePoint": Value::Null,
+            });
+            if let Some(cue) = &m.cue_point {
+                one["cuePoint"] = json!({
+                    "name": cue.name,
+                    "navigation": cue.navigation,
+                    "params": cue.params.iter().map(|(name, value)| json!({ "name": name, "value": value })).collect::<Vec<_>>(),
+                });
+            }
+            one
+        })
+        .collect()
+}
+
 /// The properties of a layer that have keys: `[{property, times}]`, times in seconds.
 fn animated(layer: &Layer) -> Vec<Value> {
     let mut out = Vec::new();
@@ -93,7 +219,7 @@ fn animated(layer: &Layer) -> Vec<Value> {
         if !prop.keys.is_empty()
             && let Some(path) = property_path(&layer.props, prop.uid)
         {
-            let times: Vec<Value> = prop.keys.iter().map(|key| seconds(layer.comp_time(key.time))).collect();
+            let times: Vec<Value> = prop.keys.iter().map(|key| detail_time(layer.comp_time(key.time))).collect();
             out.push(json!({ "property": path, "times": times }));
         }
     });
@@ -114,13 +240,15 @@ pub fn layer(project: &Project, layer: &Layer) -> Value {
         "id": typed(Kind::Layer, layer.id.0),
         "name": layer.name,
         "kind": kind,
-        "start": seconds(layer.in_point),
-        "duration": seconds(kition_motion_time::Tick(layer.out_point.0 - layer.in_point.0)),
-        "sourceIn": seconds(source_in),
+        "start": detail_time(layer.in_point),
+        "duration": detail_time(kition_motion_time::Tick(layer.out_point.0 - layer.in_point.0)),
+        "sourceIn": detail_time(source_in),
         "stretch": stretch,
         "blend": layer.blend_mode.word(),
         "parent": layer.parent.map(|p| typed(Kind::Layer, p.0)),
         "trackMatte": layer.track_matte.as_ref().map(|m| json!({ "layer": typed(Kind::Layer, m.layer.0), "kind": m.kind.word() })),
+        "label": layer.label.word(),
+        "markersLocked": layer.markers_locked,
         "switches": {
             "video": layer.switches.video, "audio": layer.switches.audio, "solo": layer.switches.solo,
             "locked": layer.switches.locked, "shy": layer.switches.shy, "collapse": layer.switches.collapse,
@@ -139,7 +267,7 @@ pub fn layer(project: &Project, layer: &Layer) -> Value {
             }
         }
         (LayerSource::Footage { item } | LayerSource::Comp { item } | LayerSource::Solid { item }, "item") => {
-            row["item"] = typed(Kind::Item, item.0);
+            row["item"] = super::ids::typed_in(project, item.0);
         }
         (LayerSource::Text, _) => {
             row["text"] = json!(text_of(layer).unwrap_or_default());
@@ -157,6 +285,21 @@ pub fn layer(project: &Project, layer: &Layer) -> Value {
     if !masks.is_empty() {
         row["masks"] = Value::Array(masks);
     }
+    let styles = styles(layer);
+    if !styles.is_empty() {
+        row["styles"] = Value::Array(styles);
+    }
+    let animators = animators(layer);
+    if !animators.is_empty() {
+        row["animators"] = Value::Array(animators);
+    }
+    let shapes = shapes(layer);
+    if !shapes.is_empty() {
+        row["shapes"] = Value::Array(shapes);
+    }
+    if !layer.markers.is_empty() {
+        row["markers"] = Value::Array(markers(&layer.markers, Some(layer)));
+    }
     row["animated"] = Value::Array(animated(layer));
     row
 }
@@ -165,13 +308,14 @@ pub fn layer(project: &Project, layer: &Layer) -> Value {
 pub fn comp(project: &Project, id: kition_motion_project::ItemId, comp: &Comp) -> Value {
     let name = project.item(id).map(|item| item.name.clone()).unwrap_or_default();
     json!({
-        "id": typed(Kind::Item, id.0),
+        "id": typed(Kind::Comp, id.0),
         "name": name,
         "width": comp.width,
         "height": comp.height,
         "frameRate": frame_rate(comp.frame_rate),
-        "duration": seconds(comp.duration),
+        "duration": detail_time(comp.duration),
         "background": color(comp.background),
+        "markers": markers(&comp.markers, None),
         "layers": comp.layers.iter().map(|l| layer(project, l)).collect::<Vec<_>>(),
     })
 }

@@ -38,6 +38,11 @@ pub enum Answer {
     Imported,
     /// The layers read back.
     Layers(Vec<LayerId>),
+    /// `marker.add`: the marker at the first step's answer's `index` in this owner's list.
+    Marker(ItemId, Option<LayerId>),
+    /// `layer.style.add`, `text.addAnimator`, `layer.addShapeItem`: the part the first step made
+    /// (its answer's `key`, a uid), with its property path (and a style's settings).
+    Part(&'static str, Kind),
 }
 
 /// A planned call: the composition it acts in, the steps, and the answer.
@@ -266,6 +271,10 @@ fn layer_add(project: &Project, p: &Value) -> Result<Plan, String> {
     Ok(Plan::Steps { comp: Some(cid), steps, answer: Answer::Made("layer", Kind::Layer) })
 }
 
+fn list_ids(layers: &[LayerId]) -> Vec<u64> {
+    layers.iter().map(|l| l.0).collect()
+}
+
 /// `layer.set`'s steps, each member by the editor's command for it.
 fn layer_set(project: &Project, p: &Value) -> Result<Plan, String> {
     let m = members(p);
@@ -355,6 +364,15 @@ fn layer_set(project: &Project, p: &Value) -> Result<Plan, String> {
             steps.push(step("layer.setSwitch", json!({ "comp": cid.0, "layers": list, "switch": name, "value": value })));
         }
     }
+    if let Some(value) = m.get("label") {
+        let all = catalog::label_words();
+        let list: Vec<&str> = all.iter().map(String::as_str).collect();
+        steps.push(step("edit.label", json!({ "comp": cid.0, "layers": list_ids(&layers), "label": words(value, "label", &list)? })));
+    }
+    if let Some(value) = m.get("markersLocked") {
+        let value = value.as_bool().ok_or_else(|| format!("`markersLocked` is true or false; got {value}"))?;
+        steps.push(step("layer.markersLock", json!({ "comp": cid.0, "layers": list, "value": value })));
+    }
     if steps.is_empty() {
         return Err("layer.set: give at least one member to change besides `ids`".into());
     }
@@ -416,11 +434,19 @@ fn edit_delete(project: &Project, p: &Value) -> Result<Plan, String> {
         .filter(|l| !l.is_empty())
         .ok_or("edit.delete: `ids` is a list of ids, `[\"layer:<n>\", \"effect:<n>\", \"mask:<n>\"]`")?;
     let mut layers: Vec<(ItemId, u64)> = Vec::new();
+    let mut markers: Vec<(ItemId, Option<LayerId>, usize)> = Vec::new();
     let mut steps = Vec::new();
     let mut comp = None;
     for (i, value) in list.iter().enumerate() {
         let member = format!("ids[{i}]");
         match ids::any_number(value) {
+            Some((Kind::Marker, _)) => {
+                let found = ids::marker(project, value, &member)?;
+                if !markers.contains(&found) {
+                    markers.push(found);
+                }
+                comp.get_or_insert(found.0);
+            }
             Some((Kind::Layer, _)) => {
                 let (cid, lid) = layer_n(project, value, &member)?;
                 layers.push((cid, lid.0));
@@ -436,9 +462,37 @@ fn edit_delete(project: &Project, p: &Value) -> Result<Plan, String> {
                 steps.push(step("layer.mask.remove", json!({ "comp": cid.0, "layer": lid.0, "mask": uid })));
                 comp.get_or_insert(cid);
             }
-            _ => return Err(format!("`{member}` is a layer's, an effect's or a mask's id (`layer:<n>`, `effect:<n>`, `mask:<n>`); got {value}")),
+            Some((Kind::Style, _)) => {
+                let (cid, lid, uid) = ids::part(project, value, &member, Kind::Style)?;
+                steps.push(step("layer.style.remove", json!({ "comp": cid.0, "layer": lid.0, "style": uid })));
+                comp.get_or_insert(cid);
+            }
+            Some((kind @ (Kind::Animator | Kind::Shape), _)) => {
+                let (cid, lid, uid) = ids::part(project, value, &member, kind)?;
+                steps.push(step("prop.removeGroup", json!({ "comp": cid.0, "layer": lid.0, "prop": uid })));
+                comp.get_or_insert(cid);
+            }
+            _ => {
+                return Err(format!(
+                    "`{member}` is a layer's, an effect's, a mask's or a marker's id (`layer:<n>`, `effect:<n>`, `mask:<n>`, `marker:<n>`); got {value}"
+                ));
+            }
         }
     }
+    // Markers first (before a layer holding them goes), each owner's from its last, so every
+    // index names the marker it named when the call was planned.
+    markers.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.cmp(&a.2)));
+    let marker_steps: Vec<Step> = markers
+        .into_iter()
+        .map(|(cid, layer, index)| {
+            let mut params = json!({ "comp": cid.0, "index": index });
+            if let Some(lid) = layer {
+                params["layer"] = json!(lid.0);
+            }
+            step("marker.delete", params)
+        })
+        .collect();
+    steps.splice(0..0, marker_steps);
     let mut by_comp: Vec<(ItemId, Vec<u64>)> = Vec::new();
     for (cid, lid) in layers {
         match by_comp.iter_mut().find(|(c, _)| *c == cid) {
@@ -681,6 +735,192 @@ fn mask_set(project: &Project, p: &Value) -> Result<Plan, String> {
     Ok(Plan::Steps { comp: Some(cid), steps, answer: Answer::Done })
 }
 
+fn style_add(project: &Project, p: &Value) -> Result<Plan, String> {
+    let (cid, lid) = layer_n(project, &p["id"], "id")?;
+    let style = p["style"].as_object().ok_or_else(|| format!("`style` is {{\"kind\": \"dropShadow\", …settings}}; got {}", p["style"]))?;
+    let kinds = catalog::style_kinds();
+    let kind = words(style.get("kind").unwrap_or(&Value::Null), "style.kind", &kinds)?;
+    let mut scratch = project.next_id;
+    let probe = kition_motion_project::styles::style(&mut kition_motion_project::build::Ids(&mut scratch), &kind).ok_or("no such style")?;
+    let settings: Vec<String> =
+        probe.children.iter().filter_map(|node| node.as_prop()).filter(|pr| !pr.ui.is_hidden()).map(|pr| pr.match_id.clone()).collect();
+    let mut params = Map::new();
+    for (key, value) in style {
+        if key == "kind" {
+            continue;
+        }
+        if !settings.contains(key) {
+            return Err(format!("`style.{key}`: {kind} has no setting `{key}`; its settings are {}", settings.join(", ")));
+        }
+        let value = if value.is_object() && value.get("rgb").or(value.get("rgbFloat")).is_some() { color_in(value, key)? } else { value.clone() };
+        params.insert(key.clone(), value);
+    }
+    let layer = project.comp(cid).and_then(|c| c.layer(lid)).ok_or("the layer is gone")?;
+    if !layer.can_have_styles() {
+        return Err(format!("layer.style.add: layer {} takes no layer styles (only footage, solid, composition, text and shape layers do)", p["id"]));
+    }
+    let mut engine = json!({ "comp": cid.0, "layers": [lid.0], "style": kind });
+    if !params.is_empty() {
+        engine["params"] = Value::Object(params);
+    }
+    Ok(Plan::Steps { comp: Some(cid), steps: vec![step("layer.style.add", engine)], answer: Answer::Part("style", Kind::Style) })
+}
+
+fn animator_add(project: &Project, p: &Value) -> Result<Plan, String> {
+    let (cid, lid) = layer_n(project, &p["id"], "id")?;
+    let layer = project.comp(cid).and_then(|c| c.layer(lid)).ok_or("the layer is gone")?;
+    if layer.props.group("text/animators").is_none() {
+        return Err(format!("text.addAnimator: layer {} is no text layer", p["id"]));
+    }
+    let all = catalog::animator_properties();
+    let list = p["properties"]
+        .as_array()
+        .filter(|l| !l.is_empty())
+        .ok_or_else(|| format!("`properties` is a list of what it animates (`[\"opacity\"]`); got {}", p["properties"]))?;
+    let properties = list.iter().enumerate().map(|(i, v)| words(v, &format!("properties[{i}]"), &all)).collect::<Result<Vec<_>, _>>()?;
+    let selectors = match p.get("selectors") {
+        None => vec!["range".to_owned()],
+        Some(v) => {
+            let list = v.as_array().ok_or_else(|| format!("`selectors` is a list such as [\"range\", \"wiggly\"]; got {v}"))?;
+            list.iter()
+                .enumerate()
+                .map(|(i, v)| words(v, &format!("selectors[{i}]"), &["range", "wiggly", "expression"]))
+                .collect::<Result<Vec<_>, _>>()?
+        }
+    };
+    if selectors.first().map(String::as_str) != Some("range") {
+        return Err("`selectors`: a text animator's first selector is a range selector; list the others after it (`[\"range\", \"wiggly\"]`)".into());
+    }
+    let mut create = json!({ "comp": cid.0, "layer": lid.0, "properties": properties });
+    if let Some(name) = p.get("name") {
+        create["name"] = json!(name.as_str().ok_or_else(|| format!("`name` is a string; got {name}"))?);
+    }
+    let mut steps = vec![step("layer.addTextAnimator", create)];
+    for kind in &selectors[1..] {
+        steps.push(step("text.addSelector", json!({ "comp": cid.0, "layer": lid.0, "animator": "$1.animator", "kind": kind })));
+    }
+    Ok(Plan::Steps { comp: Some(cid), steps, answer: Answer::Part("animator", Kind::Animator) })
+}
+
+fn shape_item_add(project: &Project, p: &Value) -> Result<Plan, String> {
+    let (cid, lid) = layer_n(project, &p["id"], "id")?;
+    let layer = project.comp(cid).and_then(|c| c.layer(lid)).ok_or("the layer is gone")?;
+    let contents = layer.props.sub("contents").ok_or_else(|| format!("layer.addShapeItem: layer {} is no shape layer", p["id"]))?;
+    let kind = words(&p["kind"], "kind", &catalog::SHAPE_ITEM_KINDS)?;
+    let mut engine = json!({ "comp": cid.0, "layer": lid.0, "kind": kind });
+    let group = match p.get("in") {
+        Some(v) => {
+            let (gc, gl, uid) = ids::part(project, v, "in", Kind::Shape)?;
+            let item = contents.find_group(uid).filter(|g| g.match_id == "group" && (gc, gl) == (cid, lid));
+            let item = item.ok_or_else(|| format!("`in` is a group of the same layer's contents; {v} is not one"))?;
+            engine["group"] = json!(uid);
+            item.sub("contents").ok_or("the group has no contents")?
+        }
+        None => contents,
+    };
+    if let Some(before) = p.get("before") {
+        let (_, _, uid) = ids::part(project, before, "before", Kind::Shape)?;
+        let at =
+            group.children.iter().position(|node| node.uid() == uid).ok_or_else(|| format!("`before`: {before} is not an item of that group"))?;
+        engine["index"] = json!(at + 1);
+    }
+    Ok(Plan::Steps { comp: Some(cid), steps: vec![step("layer.addShapeItem", engine)], answer: Answer::Part("uid", Kind::Shape) })
+}
+
+/// A marker's members besides what it is on, as the editor's `marker.set` takes them.
+fn marker_fields(m: &Map<String, Value>, engine: &mut Map<String, Value>) -> Result<(), String> {
+    for (key, value) in m {
+        match key.as_str() {
+            "id" => {}
+            "start" => {
+                engine.insert("time".into(), json!(time::time_of(value, "start")?.0));
+            }
+            "duration" => {
+                engine.insert("duration".into(), json!(time::duration_of(value, "duration")?.0));
+            }
+            "comment" | "chapter" | "url" | "frameTarget" => {
+                let text = value.as_str().ok_or_else(|| format!("`{key}` is a string; got {value}"))?;
+                engine.insert(key.clone(), json!(text));
+            }
+            "protected" => {
+                engine.insert(key.clone(), json!(value.as_bool().ok_or_else(|| format!("`protected` is true or false; got {value}"))?));
+            }
+            "label" => {
+                let all = catalog::label_words();
+                let list: Vec<&str> = all.iter().map(String::as_str).collect();
+                engine.insert(key.clone(), json!(words(value, "label", &list)?));
+            }
+            "cuePoint" => {
+                let ok = match value {
+                    Value::Null => true,
+                    Value::Object(o) => {
+                        o.keys().all(|k| matches!(k.as_str(), "name" | "navigation" | "params"))
+                            && o.get("name").is_some_and(Value::is_string)
+                            && o.get("navigation").is_none_or(Value::is_boolean)
+                            && o.get("params").is_none_or(|p| {
+                                p.as_array().is_some_and(|list| {
+                                    list.iter().all(|one| {
+                                        one.as_object().is_some_and(|o| {
+                                            o.keys().all(|k| k == "name" || k == "value")
+                                                && o.get("name").is_some_and(Value::is_string)
+                                                && o.get("value").is_none_or(Value::is_string)
+                                        })
+                                    })
+                                })
+                            })
+                    }
+                    _ => false,
+                };
+                if !ok {
+                    return Err(format!(
+                        "`cuePoint` is {{\"name\": \"…\", \"navigation\": false, \"params\": [{{\"name\": \"…\", \"value\": \"…\"}}]}} or null; got {value}"
+                    ));
+                }
+                engine.insert(key.clone(), value.clone());
+            }
+            other => return Err(format!("takes no `{other}`")),
+        }
+    }
+    Ok(())
+}
+
+fn marker_add(project: &Project, p: &Value) -> Result<Plan, String> {
+    let m = members(p);
+    let target = &p["id"];
+    let (cid, layer) = match ids::any_number(target) {
+        Some((Kind::Comp, _)) => (ids::comp(project, target, "id")?, None),
+        Some((Kind::Layer, _)) => {
+            let (cid, lid) = layer_n(project, target, "id")?;
+            (cid, Some(lid))
+        }
+        _ => return Err(format!("`id` is the composition (`comp:<n>`) or the layer (`layer:<n>`) the marker goes on; got {target}")),
+    };
+    let mut engine = Map::new();
+    engine.insert("comp".into(), json!(cid.0));
+    if let Some(lid) = layer {
+        engine.insert("layer".into(), json!(lid.0));
+    }
+    engine.insert("new".into(), json!(true));
+    marker_fields(&m, &mut engine).map_err(|why| format!("marker.add {why}"))?;
+    Ok(Plan::Steps { comp: Some(cid), steps: vec![step("marker.set", Value::Object(engine))], answer: Answer::Marker(cid, layer) })
+}
+
+fn marker_set(project: &Project, p: &Value) -> Result<Plan, String> {
+    let m = members(p);
+    let (cid, layer, index) = ids::marker(project, &p["id"], "id")?;
+    let mut engine = Map::new();
+    engine.insert("comp".into(), json!(cid.0));
+    if let Some(lid) = layer {
+        engine.insert("layer".into(), json!(lid.0));
+    }
+    engine.insert("index".into(), json!(index));
+    marker_fields(&m, &mut engine).map_err(|why| format!("marker.set {why}"))?;
+    if engine.len() == 2 + usize::from(layer.is_some()) {
+        return Err("marker.set: give at least one member to change besides `id`".into());
+    }
+    Ok(Plan::Steps { comp: Some(cid), steps: vec![step("marker.set", Value::Object(engine))], answer: Answer::Done })
+}
+
 fn comp_members(m: &Map<String, Value>, params: &mut Map<String, Value>) -> Result<(), String> {
     for (key, value) in m {
         match key.as_str() {
@@ -729,7 +969,7 @@ pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, St
         "comp.new" => {
             let mut engine = Map::new();
             comp_members(&members(params), &mut engine)?;
-            Ok(Plan::Steps { comp: None, steps: vec![step("comp.new", Value::Object(engine))], answer: Answer::Made("comp", Kind::Item) })
+            Ok(Plan::Steps { comp: None, steps: vec![step("comp.new", Value::Object(engine))], answer: Answer::Made("comp", Kind::Comp) })
         }
         "comp.settings" => {
             let cid = ids::comp(project, &params["id"], "id")?;
@@ -784,6 +1024,11 @@ pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, St
         "effect.apply" => effect_apply(project, params),
         "effect.list" => Ok(Plan::EffectList { filter: params.get("filter").and_then(Value::as_str).map(str::to_owned) }),
         "effect.move" => effect_move(project, params),
+        "layer.style.add" => style_add(project, params),
+        "text.addAnimator" => animator_add(project, params),
+        "layer.addShapeItem" => shape_item_add(project, params),
+        "marker.add" => marker_add(project, params),
+        "marker.set" => marker_set(project, params),
         "mask.add" => mask_add(project, params),
         "mask.set" => mask_set(project, params),
         "file.import" => {

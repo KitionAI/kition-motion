@@ -127,9 +127,9 @@ pub fn layer(n: impl Into<Value>) -> Value {
     if n.is_string() { n } else { json!(format!("layer:{}", number(&n))) }
 }
 
-/// Project item `n` (a composition) as an agent names it.
+/// Composition `n` as an agent names it (`comp:<n>`; other project items are `item:<n>`).
 pub fn item(n: u64) -> Value {
-    json!(format!("item:{n}"))
+    json!(format!("comp:{n}"))
 }
 
 pub struct Fixture {

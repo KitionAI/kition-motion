@@ -357,7 +357,7 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
         // A preview an agent asked for (`motion_inspect {preview, target}`, which Kition's tools
         // draw as the system) names the composition and the times as the agent reads them.
         if command == crate::render::RENDER && crate::agent::face() {
-            let params = crate::agent::preview_params(params).map_err(crate::params_failure)?;
+            let params = crate::agent::preview_params(&self.session.project, params).map_err(crate::params_failure)?;
             crate::params::check(command, &params).map_err(crate::params_failure)?;
             return self.execute_as(command, params, origin).map(crate::agent::preview_answer);
         }

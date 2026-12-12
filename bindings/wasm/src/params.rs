@@ -78,13 +78,13 @@ mod tests {
         let mut document = MotionDocument::create("Title.kmotion", 320, 180).expect("project");
         let before = document.save(None).expect("save");
         let bad =
-            json!({ "comp": "item:1", "kind": "solid", "name": { "khp-check": "not a valid value" }, "color": { "khp-check": "not a valid value" } });
+            json!({ "comp": "comp:1", "kind": "solid", "name": { "khp-check": "not a valid value" }, "color": { "khp-check": "not a valid value" } });
         let agent = Origin::agent("person:local");
         let error = document.model_command("layer.add", bad, &agent).expect_err("refused");
         assert!(error.contains("`name` must be a string") || error.contains("`color` must be a string"), "{error}");
         assert_eq!(document.save(None).expect("save"), before, "nothing changed");
         document
-            .model_command("layer.add", json!({ "comp": "item:1", "kind": "solid", "name": "Red", "color": {"rgb": "#ff0000"} }), &agent)
+            .model_command("layer.add", json!({ "comp": "comp:1", "kind": "solid", "name": "Red", "color": {"rgb": "#ff0000"} }), &agent)
             .expect("a right call runs");
     }
 }
