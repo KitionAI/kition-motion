@@ -456,6 +456,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `media.audioReport` (reads): Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {"seconds": x}) and its beat: tempo, clarity and every beat time. With `onset: true` it also gives the onset array, attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project.
   - `file` file
   - `minSilence` integer or object
+  - `onset` boolean, also give the attack-strength envelope (about 80 numbers a second)
   - `silenceThreshold` number
 - `media.cutsOnBeat` (reads): Checks a finished edit (`file`, a movie in the workspace): finds every cut frame by frame and the beat of its own soundtrack, and answers each cut's offset from the nearest beat (ms), the median offset, the share of cuts within `tolerance` (default one frame), black stretches and silences. Changes nothing in the project.
   - `file` file
@@ -3819,105 +3820,24 @@ A new project is 1920 × 1080 at 30 fps. Make the background, the title and the 
 
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"duration": {"seconds": 4}}},
-  {"command": "layer.newSolid", "params": {"name": "Background", "color": {"rgb": "#141b2d"}}},
-  {"command": "layer.newText", "params": {"text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": {"rgb": "#ffffff"}}},
-  {"command": "layer.newText", "params": {"text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": {"rgb": "#c7d2fe"}}}
+  {"command": "comp.settings", "params": {"id": "comp:1", "duration": 4}},
+  {"command": "layer.add", "params": {"comp": "comp:1", "kind": "solid", "name": "Background", "color": {"rgb": "#141b2d"}}},
+  {"command": "layer.add", "params": {"comp": "comp:1", "kind": "text", "text": "Kition", "position": [960, 500], "fontSize": 150, "style": "Bold", "fill": {"rgb": "#ffffff"}}},
+  {"command": "layer.add", "params": {"comp": "comp:1", "kind": "text", "text": "Documents your agent can edit", "position": [960, 640], "fontSize": 52, "style": "Medium", "fill": {"rgb": "#c7d2fe"}}}
 ]}
 ```
 
-Answer: `completed: [{command: "comp.settings", result: {duration: 1016064000000, frameRate: 30, width: 1920,
-height: 1080}}, {command: "layer.newSolid", result: {layer: 4}}, {command: "layer.newText",
-result: {layer: 27}}, {command: "layer.newText", result: {layer: 66}}]`. Then give the frame depth
-and motion, by the new layers' ids:
+The answers give the layers' ids: `layer:4`, `layer:27`, `layer:66`. Then give the frame depth and
+motion:
 
 ```json
 motion_run {"path": "Title.kmotion", "steps": [
-  {"command": "effect.apply", "params": {"effect": "Gradient Ramp", "layers": [4],
-    "params": {"shape": "radialRamp", "start": [960, 430], "startColor": {"rgb": "#3a4566"}, "end": [2208, 430], "endColor": {"rgb": "#090c14"}}}},
-  {"command": "layer.style.add", "params": {"style": "outerGlow", "layers": [27], "params": {"size": 38, "opacity": 0.6, "color": {"rgb": "#a5b4fc"}}}},
-  {"command": "layer.style.add", "params": {"style": "dropShadow", "layers": [66], "params": {"distance": 8, "size": 24, "opacity": 0.5}}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 27, "preset": "blurSlide", "start": {"seconds": 0.2}}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 66, "preset": "blurSlide", "variant": "subtitle", "start": {"seconds": 0.8}}}
+  {"command": "effect.apply", "params": {"id": "layer:4", "effect": {"kind": "gradientRamp", "shape": "radialRamp", "start": [960, 430], "startColor": {"rgb": "#3a4566"}, "end": [2208, 430], "endColor": {"rgb": "#090c14"}}}},
+  {"command": "effect.apply", "params": {"id": "layer:27", "effect": {"kind": "glow", "radius": 38}}},
+  {"command": "effect.apply", "params": {"id": "layer:66", "effect": {"kind": "dropShadow", "distance": 8, "softness": 24, "opacity": 0.5}}},
+  {"command": "layer.applyTextPreset", "params": {"id": "layer:27", "preset": "blurSlide", "start": 0.2}},
+  {"command": "layer.applyTextPreset", "params": {"id": "layer:66", "preset": "blurSlide", "variant": "subtitle", "start": 0.8}}
 ]}
 motion_check {"path": "Title.kmotion"}
-→ {"diagnostics": []}
 motion_export {"path": "Title.kmotion", "format": "mp4", "to": "Title.mp4"}
-→ {"format": "mp4", "files": [{"path": "Title.mp4", "created": true}]}
 ```
-
-### Example 2: fix what the check finds
-
-```json
-motion_check {"path": "Intro.kmotion"}
-→ {"diagnostics": [{"code": "motion.missing-parent", "severity": "error", "target": {"path": "comp:1/layer:4"},
-    "message": "Layer \"Background\" in \"Comp 1\" is parented to a layer that no longer exists.",
-    "fix": {"command": "layer.setParent", "params": {"comp": 1, "layers": [4], "parent": null, "compensate": false}}}]}
-motion_run {"path": "Intro.kmotion", "steps": [
-  {"command": "layer.setParent", "params": {"comp": 1, "layers": [4], "parent": null, "compensate": false}}
-]}
-motion_check {"path": "Intro.kmotion"}
-→ {"diagnostics": []}
-```
-
-A layer that never shows:
-
-```json
-motion_check {"path": "Outro.kmotion"}
-→ {"diagnostics": [{"code": "motion.zero-duration", "severity": "warning", "target": {"path": "comp:1/layer:4"},
-    "fix": {"command": "edit.delete", "params": {"comp": 1, "layers": [4]}}}]}
-motion_run {"path": "Outro.kmotion", "steps": [{"command": "edit.delete", "params": {"comp": 1, "layers": [4]}}]}
-motion_check {"path": "Outro.kmotion"}
-→ {"diagnostics": []}
-```
-
-### Example 3: a 6 s vertical promo beat
-
-Set up the comp and two text layers, read their ids from the answer (51 and 52 here), then animate
-them in the next call:
-
-```json
-motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "comp.settings", "params": {"width": 1080, "height": 1920, "frameRate": 30, "duration": {"seconds": 6}, "background": {"rgb":"#0b0b10"}}},
-  {"command": "layer.newText", "params": {"text": "一杯 6 块", "position": [540, 760], "fontSize": 150, "fill": {"rgb": "#ffffff"}}},
-  {"command": "layer.newText", "params": {"text": "一年赚 59 亿", "position": [540, 1080], "fontSize": 120, "fill": {"rgb": "#ffd34d"}}}
-]}
-motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "layer.applyTextPreset", "params": {"layer": 51, "preset": "blurSlide", "start": {"seconds": 0.2}}},
-  {"command": "layer.applyTextPreset", "params": {"layer": 52, "preset": "digitRoll", "start": {"seconds": 1.2}}},
-  {"command": "light.sheen", "params": {"layer": 51, "start": {"seconds": 2.4}}},
-  {"command": "light.spotlight", "params": {"targetLayer": 52, "start": {"seconds": 3.2}}},
-  {"command": "camera.move", "params": {"preset": "pushHover", "targetLayer": 52, "start": {"seconds": 4}, "frames": 54}}
-]}
-```
-
-### Example 4: a keyframe at 2 s without moving the current time
-
-`motion_inspect` lists the layer `Title` with `id` 27, which starts 1 s into the comp. Key its
-opacity to 0 at 2 s of the comp:
-
-```json
-motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "prop.addKey", "on": [27], "at": {"time": 2}, "params": {"path": "transform/opacity", "value": 0}}
-]}
-```
-
-The key is at 2 s of comp time (1 s of the layer's own time), and the current time is where the
-person left it. `"params": {"layer": 27, "path": "transform/opacity", "time": {"seconds": 2}, "timeBase":
-"comp", "value": 0}` does the same (`"time": 508032000000` in ticks); without `timeBase` it would
-be 2 s of the layer's time, 3 s of the comp's. A plain `"time": 2` is refused: write seconds as `{"seconds": 2}`.
-
-### Example 5: change layers in two comps in one run
-
-`project.summary` lists the comps `Intro` (`id` 1, open) and `Outro` (`id` 66); `comp.info
-{"comp": 66}` lists Outro's layer `Logo` (`id` 68). Key Intro's Title and set Outro's Logo:
-
-```json
-motion_run {"path": "Promo.kmotion", "steps": [
-  {"command": "prop.addKey", "on": [27], "at": {"part": {"comp": 1}, "time": 2}, "params": {"path": "transform/opacity", "value": 0}},
-  {"command": "prop.set", "on": [68], "at": {"part": {"comp": 66}}, "params": {"path": "transform/opacity", "value": 0.5}}
-]}
-```
-
-Each step acts in its own comp. Afterwards Intro is still the comp open in the editor: never rely
-on a comp staying open after a run, name it in every step that needs it.
