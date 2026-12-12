@@ -152,6 +152,11 @@ impl MotionDocument {
             return self.file_export(&params);
         }
         if command == crate::render::RENDER {
+            // An agent's preview through the person's editor names the composition and its times
+            // as the agent reads them, as in the headless kit.
+            if origin.kind == kition_kit::kdm::OriginKind::Agent {
+                return crate::agent::as_agent(|| self.execute(command, params));
+            }
             return crate::render::render(&self.session, &params);
         }
         crate::rest_document::check(&self.session, command, &params)?;

@@ -1510,6 +1510,24 @@ impl KitDocument for MotionDocument {
         commands
     }
 
+    /// The project as an agent reads it through the person's editor (`ai/inspect`): what the
+    /// headless `kition-motion` serves it ([`agent::read::project`]), compositions and layers by
+    /// their typed ids, times in seconds, no editor state; the person's `inspect()` is unchanged.
+    fn agent_inspect(&self) -> Result<Value, String> {
+        agent::as_agent(|| self.inspect())
+    }
+
+    /// The commands an agent is offered through the person's editor (`ai/commands`): the kit's
+    /// allow-list ([`agent::catalog::offered`]) in the agent's forms ([`agent::describe`]), as the
+    /// headless `kition-motion` describes them; never the editor's own, nor the preview and export
+    /// Kition's tools run for the agent. Its steps arrive as `executeAs` with an agent origin and run in the
+    /// agent's face there ([`MotionDocument::execute_as`]), on the document and on a draft alike.
+    fn agent_commands(&self) -> Vec<KitCommand> {
+        let mut commands = agent::as_agent(|| self.commands());
+        commands.retain(|command| agent::catalog::offered(&command.id));
+        commands
+    }
+
     /// The commands that cannot run now, without building the full list and its schemas: what
     /// Kition asks after every change for menu and shortcut states.
     fn disabled_commands(&self) -> Vec<String> {

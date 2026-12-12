@@ -36,9 +36,25 @@ pub fn serve_agents() {
     FACE.store(true, Ordering::SeqCst);
 }
 
-/// Whether this process serves the agent's face ([`serve_agents`]).
+thread_local! {
+    /// Set for the length of one call that serves the agent in a process that serves the person
+    /// ([`as_agent`]): the person's editor answering an agent's `ai/inspect` or `ai/commands`.
+    static CALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether this process serves the agent's face ([`serve_agents`]), or this call does ([`as_agent`]).
 pub fn face() -> bool {
-    FACE.load(Ordering::SeqCst)
+    FACE.load(Ordering::SeqCst) || CALL.with(std::cell::Cell::get)
+}
+
+/// Runs `call` in the agent's face, whatever the process serves: the page's engine serves the
+/// person and, through the same document, the agent working in the open editor
+/// (`KitDocument::agent_inspect`, `agent_commands`, an agent's `executeAs`).
+pub fn as_agent<T>(call: impl FnOnce() -> T) -> T {
+    let before = CALL.with(|flag| flag.replace(true));
+    let answer = call();
+    CALL.with(|flag| flag.set(before));
+    answer
 }
 
 /// Why an agent may not run `command`: it is the person's editor's. Kition's tools refuse it first

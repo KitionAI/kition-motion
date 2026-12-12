@@ -1,0 +1,108 @@
+//! An agent working through the person's editor (the page's engine: `ai/inspect`, `ai/commands`,
+//! `ai/run` of the Kit UI protocol) meets the face the headless `kition-motion` serves it
+//! (kition-sdk `KitDocument::agent_inspect`, `agent_commands`), though this process serves the
+//! person (it never turns on `serve_agents`): the project as `comps` and `items` with typed ids and
+//! no editor state, only the commands an agent may call in its own forms, and its steps
+//! (`executeAs` with an agent's origin) run as the agent's.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+use kition_kit::KitDocument;
+use kition_kit::kdm::Origin;
+use kition_motion_kit::MotionDocument;
+use kition_motion_kit::agent::catalog;
+use serde_json::{Value, json};
+
+fn run(doc: &mut MotionDocument, command: &str, params: Value) -> Value {
+    doc.execute(command, params).unwrap_or_else(|error| panic!("{command}: {error}"))
+}
+
+/// A 320 x 180 composition with a red solid, as the person makes it in the editor.
+fn motion() -> MotionDocument {
+    let mut doc = MotionDocument::create("Edit.kmotion", 320, 180).unwrap();
+    run(&mut doc, "layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} }));
+    doc
+}
+
+/// The agent's read through the editor is the project as `comps` and `items`, every object by its
+/// typed id; the editor's state (the open comp, the current time, the design review) is not in it.
+/// The person's `inspect()` keeps them.
+#[test]
+fn an_agent_reads_the_project_in_its_own_words_through_the_editor() {
+    let doc = motion();
+    let person = doc.inspect().unwrap();
+    let agent = doc.agent_inspect().unwrap();
+    for key in ["comp", "design", "info", "time", "removedTextEdits"] {
+        assert!(person.get(key).is_some(), "the person's inspect has `{key}`");
+        assert!(agent.get(key).is_none(), "the agent's read has no `{key}`: {agent}");
+    }
+    assert!(person["comp"]["id"].is_u64(), "the person's editor reads numeric ids: {person}");
+    let comp = &agent["comps"][0];
+    assert!(comp["id"].as_str().unwrap().starts_with("comp:"), "{comp}");
+    let layer = &comp["layers"][0];
+    assert!(layer["id"].as_str().unwrap().starts_with("layer:"), "{layer}");
+    assert_eq!(layer["name"], "Red", "{layer}");
+    assert_eq!(layer["kind"], "solid", "{layer}");
+    // The person's inspect answers again as the person's after the agent's read.
+    assert_eq!(doc.inspect().unwrap(), person, "the agent's read leaves the person's face as it was");
+}
+
+/// The commands offered to an agent through the editor are the kit's allow-list in the agent's
+/// forms, as the headless `kition-motion` lists them: `layer.add` makes a layer of a `kind` in a
+/// `comp`, not the editor's converting `layer.add`; none of the editor's own commands, each of
+/// which an agent's step is refused.
+#[test]
+fn an_agent_is_offered_only_its_own_commands_through_the_editor() {
+    let mut doc = motion();
+    let offered = doc.agent_commands();
+    let ids: Vec<&str> = offered.iter().map(|command| command.id.as_str()).collect();
+    for id in ["layer.add", "layer.set", "prop.set", "effect.apply", "mask.add", "edit.undo", "comment.add"] {
+        assert!(ids.contains(&id), "{id} is offered: {ids:?}");
+    }
+    for id in &ids {
+        assert!(catalog::offered(id), "{id} is offered but not on the kit's allow-list");
+    }
+    for id in ["layer.newSolid", "layer.rename", "keyframe.select", "time.set", "comp.info", "file.render", "file.export", "file.inspect"] {
+        assert!(!ids.contains(&id), "{id} is the editor's, not offered: {ids:?}");
+    }
+    let add = offered.iter().find(|command| command.id == "layer.add").unwrap();
+    let schema = add.schema.as_ref().unwrap();
+    assert!(schema.get("comp").is_some() && schema.get("kind").is_some(), "the agent's layer.add: {schema}");
+    assert!(schema.get("op").is_none() && schema.get("layers").is_none(), "not the editor's layer.add: {schema}");
+    // The person's editor still lists its own commands, in its own forms.
+    let editor = doc.commands();
+    assert!(editor.iter().any(|command| command.id == "layer.rename"), "the person's editor lists layer.rename");
+    let editor_add = editor.iter().find(|command| command.id == "layer.add").unwrap();
+    assert!(editor_add.schema.as_ref().unwrap().get("op").is_some(), "the person's layer.add converts layers: {:?}", editor_add.schema);
+
+    // Every command offered runs for the agent: none is refused as the editor's.
+    let agent = Origin::agent("agent:editor");
+    for id in &ids {
+        if let Err(error) = doc.execute_as(id, json!({}), &agent) {
+            assert!(!error.contains("not one of the commands an agent runs"), "{id} is offered but refused: {error}");
+        }
+    }
+    let before = doc.save(None).unwrap();
+    let refused = doc.execute_as("layer.rename", json!({ "name": "X" }), &agent).unwrap_err();
+    assert!(refused.contains("not one of the commands an agent runs") && refused.contains("layer.set"), "{refused}");
+    assert_eq!(doc.save(None).unwrap(), before, "the refused step changed nothing");
+}
+
+/// An agent's step through the editor (`executeAs` with an agent's origin) takes the agent's forms
+/// and answers typed ids, and the read after it names what it made.
+#[test]
+fn an_agents_step_through_the_editor_runs_in_its_own_forms() {
+    let mut doc = motion();
+    let agent = Origin::agent("agent:editor");
+    let comp = doc.agent_inspect().unwrap()["comps"][0]["id"].clone();
+    let made = doc.execute_as("layer.add", json!({ "comp": comp, "kind": "null", "name": "Rig" }), &agent).unwrap();
+    let id = made["id"].as_str().unwrap_or_else(|| panic!("layer.add answers a typed id: {made}")).to_owned();
+    assert!(id.starts_with("layer:"), "{made}");
+    doc.execute_as("layer.set", json!({ "ids": [id], "name": "Rig 2" }), &agent).unwrap();
+    let read = doc.agent_inspect().unwrap();
+    let layers = read["comps"][0]["layers"].as_array().unwrap();
+    assert!(layers.iter().any(|layer| layer["id"] == id.as_str() && layer["name"] == "Rig 2" && layer["kind"] == "null"), "{read}");
+    // The editor's numeric layer number is refused to the agent, naming the typed form.
+    let number: u64 = id.trim_start_matches("layer:").parse().unwrap();
+    let refused = doc.execute_as("layer.set", json!({ "ids": [number], "name": "Y" }), &agent).unwrap_err();
+    assert!(refused.contains("layer:"), "{refused}");
+}
