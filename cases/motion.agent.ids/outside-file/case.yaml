@@ -8,9 +8,10 @@ intent: >-
   changed; a layer put above the target applies a write by id that does not depend on the stack
   (`layer.set {start}`, an opacity with no keys) and the file is the merge; the target shifted in
   time refuses `layer.set {start}` as relocated; its deletion as deleted; 50 rounds under premise
-  and epoch; write timings. A key at a time, a comp marker edit, and writes by stack position are
-  forms an agent no longer has (one way per thing, 2026-12-11): refused naming the kept way or the
-  id form, nothing written.
+  and epoch (also of a new comp marker); write timings. A key at a time, a comp marker named by its
+  time, and writes by stack position are forms an agent no longer has (one way per thing,
+  2026-12-11): refused naming the kept way or the id form, nothing written; by its id the marker
+  edit lands on the marker read.
 layer: gate
 source:
   kind: synthetic

@@ -6,8 +6,9 @@ use kition_motion_kit::MotionDocument;
 use serde_json::json;
 
 /// Updating a layer's markers from its source (layer.updateMarkersFromSource) is the person's
-/// editor's this round (decision 2026-12-11): after a colleague's marker or background change in
-/// the source composition the agent's call is refused as such, the file as they left it. That it
+/// editor's (decision 2026-12-11; an agent adds each marker with `marker.add`): after a colleague's
+/// marker or background change in the source composition the agent's call is refused naming
+/// `marker.add`, the file as they left it. That it
 /// holds the source's markers and not its background is asserted on the editor's path
 /// (`closed_premises_inputs.rs`).
 #[tokio::test]
@@ -31,7 +32,7 @@ async fn source_markers_are_refused_to_an_agent_as_the_persons_editors() {
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.updateMarkersFromSource","params":{"layers":[parent]}}]})).await;
         let refused = answer.expect_err("closed to an agent");
         assert!(matches!(refused["error"]["code"].as_str(), Some("unknown-command" | "invalid-params")), "{refused}");
-        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("markers are the person's editor's"), "{refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("use marker.add {id, start"), "{refused}");
         assert_eq!(std::fs::read(f.file()).unwrap(), saved);
         f.shutdown().await;
     }

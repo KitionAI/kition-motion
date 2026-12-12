@@ -65,15 +65,6 @@ fn assert_batch_refused(refused: &serde_json::Value) {
     assert!(message.contains("Nothing was run"), "{refused}");
 }
 
-/// A refusal of an editor's command an agent called (decision 2026-12-11, one way per thing): it
-/// names the command and the kept way, and nothing ran.
-fn assert_editors_command(refused: &serde_json::Value, command: &str, kept: &str) {
-    assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
-    let message = refused["error"]["message"].as_str().unwrap_or_default();
-    assert!(message.contains(&format!("`{command}` is the editor's")) && message.contains(kept), "{refused}");
-    assert!(message.contains("Nothing was run"), "{refused}");
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn opacity_outside_its_range_is_refused() {
     let f = Fixture::new(2);
@@ -84,15 +75,13 @@ async fn opacity_outside_its_range_is_refused() {
     f.shutdown().await;
 }
 
-/// A layer marker added by id at `at.time` 2 s (`layer.addMarker`) after the colleague put a
-/// solid above the layer, shifted the layer a second, or added a marker to it. Markers are the
-/// person's editor's this round (one way per thing, 2026-12-11): after each change the step is
-/// refused saying so, and the file is as the colleague left it. What a layer marker at a time rests
-/// on (the layer's time and markers, not its stack index) stays asserted on the editor's path: the
-/// `layer.addMarker` rows of `bindings/wasm/tests/independent_layer.rs` and
-/// `declarations_comparison/markers.rs::bulk_layer_markers_have_field_comparisons_after_their_classes_match`.
+/// A layer marker added at 2 s to a layer named by its id (`marker.add {id, start}`, one way per
+/// thing, 2026-12-11; it was `layer.addMarker` at `at.time`) after the colleague put a solid above
+/// the layer, shifted the layer a second, or added a marker to it: it rests on the layer's time and
+/// markers, not its stack index. It applies after the solid above; it is refused as `relocated`
+/// after the shift and as `changed` after their marker.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_layer_marker_at_a_time_is_refused_to_an_agent_naming_the_kept_way() {
+async fn layer_marker_needs_its_time_not_its_stack_index() {
     for change in ["above", "time", "marker"] {
         let f = Fixture::new(3);
         let (info, _, basis) = f.inspect().await;
@@ -102,44 +91,48 @@ async fn a_layer_marker_at_a_time_is_refused_to_an_agent_naming_the_kept_way() {
             "time" => ("layer.timing", json!({"layers": [layer], "delta": {"seconds": 1}})),
             _ => ("layer.addMarker", json!({"layer": layer, "time": {"seconds": 2}, "comment": "theirs"})),
         }]);
-        let theirs = std::fs::read(f.file()).unwrap();
-        let refused = f
-            .refused(
+        let answer = f
+            .call(
                 "run",
-                json!({"basis": basis, "steps": [{"command": "layer.addMarker", "params": {"layer": layer, "comment": "mine"}, "at": {"time": 2}}]}),
+                json!({"basis": basis, "steps": [{"command": "marker.add", "params": {"id": format!("layer:{layer}"), "start": 2, "comment": "mine"}}]}),
             )
             .await;
-        assert_editors_command(&refused, "layer.addMarker", "markers are the person's editor's");
-        assert_eq!(std::fs::read(f.file()).unwrap(), theirs, "{change}: nothing written");
-        let mut disk = on_disk(&f.file());
-        let markers = disk.execute("marker.list", json!({"layer": layer})).unwrap();
-        assert!(!markers.to_string().contains("mine"), "{markers}");
+        if change == "above" {
+            answer.unwrap_or_else(|e| panic!("{e}"));
+            let mut disk = on_disk(&f.file());
+            let markers = disk.execute("marker.list", json!({"layer": layer})).unwrap();
+            assert!(markers.to_string().contains("mine"), "{markers}");
+        } else {
+            assert_conflict(&answer.expect_err(change), &format!("layer:{layer}"), if change == "time" { "relocated" } else { "changed" });
+        }
         f.shutdown().await;
     }
 }
 
-/// A comp marker added at `at.time` 2 s (`comp.addMarker`, `marker.set {new}`) after the colleague
-/// added a solid or a comp marker. Markers are the person's editor's this round (one way per thing,
-/// 2026-12-11): each step is refused saying so, and the file is as the colleague left it. What a new
-/// comp marker rests on (the comp's markers only) stays asserted on the editor's path:
-/// `bindings/wasm/tests/places.rs::a_time_names_what_the_command_acts_on_there`.
+/// A comp marker added at 2 s to the composition named by its id (`marker.add {id: "comp:<n>",
+/// start}`, one way per thing, 2026-12-11; it was `comp.addMarker` or `marker.set {new}` at
+/// `at.time`) rests on the comp's markers only: after the colleague added a solid it applies;
+/// after they added a comp marker it is refused as `changed`, naming the comp.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_new_comp_marker_is_refused_to_an_agent_naming_the_kept_way() {
-    for command in ["comp.addMarker", "marker.set"] {
-        for change in ["layer", "marker"] {
-            let f = Fixture::new(3);
-            let (_, _, basis) = f.inspect().await;
-            f.colleague(&[if change == "layer" {
-                ("layer.newSolid", json!({"name": "Theirs"}))
-            } else {
-                ("comp.addMarker", json!({"time": {"seconds": 2}, "comment": "theirs"}))
-            }]);
-            let params = if command == "marker.set" { json!({"new": true, "comment": "mine"}) } else { json!({"comment": "mine"}) };
-            let theirs = std::fs::read(f.file()).unwrap();
-            let refused = f.refused("run", json!({"basis": basis, "steps": [{"command": command, "params": params, "at": {"time": 2}}]})).await;
-            assert_editors_command(&refused, command, "markers are the person's editor's");
-            assert_eq!(std::fs::read(f.file()).unwrap(), theirs, "{command} after {change}: nothing written");
-            f.shutdown().await;
+async fn new_comp_marker_names_the_markers_only() {
+    for change in ["layer", "marker"] {
+        let f = Fixture::new(3);
+        let (_, comp, basis) = f.inspect().await;
+        f.colleague(&[if change == "layer" {
+            ("layer.newSolid", json!({"name": "Theirs"}))
+        } else {
+            ("comp.addMarker", json!({"time": {"seconds": 2}, "comment": "theirs"}))
+        }]);
+        let params = json!({"id": format!("comp:{comp}"), "start": 2, "comment": "mine"});
+        let answer = f.call("run", json!({"basis": basis, "steps": [{"command": "marker.add", "params": params}]})).await;
+        if change == "layer" {
+            answer.unwrap_or_else(|e| panic!("marker.add: {e}"));
+            let mut disk = on_disk(&f.file());
+            let markers = disk.execute("marker.list", json!({})).unwrap();
+            assert!(markers.to_string().contains("mine"), "{markers}");
+        } else {
+            assert_conflict(&answer.expect_err(change), &format!("comp:{comp}"), "changed");
         }
+        f.shutdown().await;
     }
 }

@@ -3,8 +3,8 @@ id: regressions/issue-receipts-and-marker-premises
 feature: motion.agent.premises
 intent: >-
   Object-model writes are refused (Motion offers an agent none since 2026-12-11), a query follows
-  items to layers by typed ids, and marker writes by an agent (`layer.addMarker`, `comp.addMarker`,
-  `marker.set`) are refused naming the kept way whatever changed, writing nothing.
+  items to layers by typed ids, and a new marker (`marker.add {id, start}` on a layer or the
+  composition) depends on its owner's markers and time rather than layer stack order.
 layer: gate
 source: { kind: synthetic, from: bindings/headless/tests/receipts_and_marker_premises.rs, license: Apache-2.0 }
 input: []

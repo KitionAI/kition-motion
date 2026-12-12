@@ -256,74 +256,64 @@ async fn a_number_that_is_the_comps_item_id_is_refused() {
     f.shutdown().await;
 }
 
-/// A marker edit by `at` or `index` (`marker.set`). Markers are the person's editor's this round
-/// (one way per thing, 2026-12-11): after the colleague changed the marker's comment, or renamed a
-/// project item that is no comp, the agent's edit is refused saying so, and the file is as the
-/// colleague left it. What a comp marker edit rests on (the comp's markers, `comp.markers` of the
-/// comp's item) stays asserted on the editor's path:
-/// `bindings/wasm/tests/places.rs::a_time_names_what_the_command_acts_on_there` and the
-/// `marker.set` rows of `independent_animation.rs`.
+/// A comp marker named by its id (`marker:<n>`, one way per thing, 2026-12-11; it was named by
+/// `at` or `index`, which an agent no longer has) needs the comp's markers (that marker of
+/// `comp.markers` of the comp's item). After the colleague changed the marker's comment it is
+/// refused as `changed`, naming the comp; after the colleague renamed a project item that is no
+/// comp, it applies.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_comp_marker_edit_is_refused_to_an_agent_naming_the_kept_way() {
-    for by in ["at", "index"] {
-        for change in ["comment", "another item"] {
-            let f = Fixture::new(LAYERS);
-            let (_, _, _) = f.inspect().await;
-            f.colleague(&[("marker.set", json!({ "new": true, "time": {"seconds": 1.0}, "comment": "first" }))]);
-            let (_, _, basis) = f.inspect().await;
-            f.colleague(&[match change {
-                "comment" => ("marker.set", json!({ "at": {"seconds": 1.0}, "comment": "theirs" })),
-                _ => ("project.rename", json!({ "id": "L0", "name": "Elsewhere" })),
-            }]);
-            let step = match by {
-                "at" => json!({ "command": "marker.set", "params": { "at": {"seconds": 1.0}, "comment": "mine" } }),
-                _ => json!({ "command": "marker.set", "params": { "index": 0, "comment": "mine" } }),
-            };
-            let theirs = std::fs::read(f.file()).unwrap();
-            let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-            assert_editors_command(&refused, "marker.set", "markers are the person's editor's");
-            assert_eq!(std::fs::read(f.file()).unwrap(), theirs, "{by} after {change}: nothing written");
-            f.shutdown().await;
+async fn a_comp_marker_edit_needs_the_comp_markers() {
+    for change in ["comment", "another item"] {
+        let f = Fixture::new(LAYERS);
+        let (_, _, _) = f.inspect().await;
+        f.colleague(&[("marker.set", json!({ "new": true, "time": {"seconds": 1.0}, "comment": "first" }))]);
+        let (seen, comp, basis) = f.inspect().await;
+        let marker = seen["markers"][0]["id"].as_str().unwrap().to_owned();
+        f.colleague(&[match change {
+            "comment" => ("marker.set", json!({ "at": {"seconds": 1.0}, "comment": "theirs" })),
+            _ => ("project.rename", json!({ "id": "L0", "name": "Elsewhere" })),
+        }]);
+        let step = json!({ "command": "marker.set", "params": { "id": marker, "comment": "mine" } });
+        let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
+        match change {
+            "comment" => {
+                assert_conflict(&answer.expect_err(change), &format!("comp:{comp}"), "changed");
+            }
+            _ => {
+                answer.unwrap_or_else(|error| panic!("after {change}: {error}"));
+            }
         }
+        f.shutdown().await;
     }
 }
 
-/// A layer marker added by id at 2 s (`layer.addMarker`, `at.time`) after the colleague created a
-/// project folder (a create elsewhere). Markers are the person's editor's this round (one way per
-/// thing, 2026-12-11): the agent's step is refused saying so, and the file is as the colleague left
-/// it. What a write by id at a time is asked (at that time, the layer it names) stays asserted on
-/// the editor's path: `bindings/wasm/tests/places.rs::a_time_names_what_the_command_acts_on_there`
-/// and the `layer.addMarker` rows of `independent_layer.rs`.
+/// A layer marker added at 2 s to a layer named by its id (`marker.add {id, start}`, one way per
+/// thing, 2026-12-11), a write that rests on that layer's markers, applies after the colleague
+/// created a project folder (a create elsewhere): its time names no layer, only the layer it
+/// names. (Answering nothing there, the write was refused as `relocated`, "the kit cannot say what
+/// this place names", after any create, delete or move by others.)
 #[tokio::test(flavor = "multi_thread")]
-async fn a_layer_marker_by_id_at_a_time_after_a_create_elsewhere_is_refused_to_an_agent_naming_the_kept_way() {
+async fn a_write_by_id_at_a_time_applies_after_a_create_elsewhere() {
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
     f.colleague(&[("project.newFolder", json!({ "name": "Theirs" }))]);
-    let theirs = std::fs::read(f.file()).unwrap();
-    let step = json!({ "command": "layer.addMarker", "params": { "layer": mine, "comment": "mine" }, "at": { "time": 2.0 } });
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-    assert_editors_command(&refused, "layer.addMarker", "markers are the person's editor's");
-    assert_eq!(std::fs::read(f.file()).unwrap(), theirs, "nothing written");
+    let step = json!({ "command": "marker.add", "params": { "id": layer(mine), "start": 2.0, "comment": "mine" } });
+    let ran = f.ok("run", json!({ "basis": basis, "steps": [step] })).await;
+    assert_eq!(ran["changes"]["changed"][0]["id"], layer(mine), "{ran}");
     f.shutdown().await;
 }
 
-/// `layer.addMarker` given one layer in `layer` (the single form of a command whose targets are
-/// `layers`), after the colleague deleted that layer: markers are the person's editor's this round
-/// (one way per thing, 2026-12-11), so the step is refused saying so, nothing run. That the single
-/// form holds its layer stays asserted on the editor's path: the `layer.addMarker` row of
-/// `bindings/wasm/tests/independent_layer.rs` (`objects` `layer:Layer`, checked by
-/// `source_layer_declarations_match_catalogue`).
+/// `marker.add` given one layer in `id` holds that layer. After the colleague deleted it the write
+/// is refused as `deleted`, nothing run.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_layer_given_in_the_single_form_to_a_marker_command_is_refused_to_an_agent_naming_the_kept_way() {
+async fn a_layer_given_in_the_single_form_is_held() {
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
     f.colleague(&[("edit.delete", json!({ "layers": [mine] }))]);
-    let theirs = std::fs::read(f.file()).unwrap();
-    let step = json!({ "command": "layer.addMarker", "params": { "layer": mine, "comment": "mine" }, "at": { "time": 2.0 } });
+    let step = json!({ "command": "marker.add", "params": { "id": layer(mine), "start": 2.0, "comment": "mine" } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-    assert_editors_command(&refused, "layer.addMarker", "markers are the person's editor's");
-    assert_eq!(std::fs::read(f.file()).unwrap(), theirs, "nothing written");
+    assert_conflict(&refused, &format!("layer:{mine}"), "deleted");
     f.shutdown().await;
 }

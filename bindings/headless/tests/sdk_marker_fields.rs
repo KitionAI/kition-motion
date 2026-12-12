@@ -4,31 +4,33 @@ use kition_kit::KitDocument;
 use kition_motion_kit::MotionDocument;
 use serde_json::json;
 
-/// A layer's marker lock and Delete All Markers are the person's editor's (decision 2026-12-11):
-/// after a colleague locks the markers, or changes the opacity, the agent's call is refused naming
-/// the kept way, and the file keeps their change. That they hold the marker-lock field and not the
-/// opacity is asserted on the editor's path (`closed_premises_inputs.rs`).
+/// A layer's marker lock and the deletion of its markers, by an agent in the one form (one way per
+/// thing, 2026-12-11: `layer.set {ids, markersLocked}`, `edit.delete {ids}` naming the markers by
+/// their `marker:<n>` ids): each holds the marker-lock field it reads, so after a colleague locks
+/// the markers it is refused as a conflict and the file keeps their change; after a colleague
+/// changes the layer's opacity it applies and the opacity stays.
 #[tokio::test]
-async fn layer_marker_operations_are_refused_to_an_agent_naming_the_kept_way() {
+async fn layer_marker_operations_hold_consumed_fields_and_preserve_opacity() {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
-    let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
-    document.execute("layer.addMarker", json!({"layer":layer,"time":{"seconds": 2},"comment":"Observed"})).unwrap();
+    let lid = layer_ids(&document.inspect().unwrap()["info"])[0];
+    document.execute("layer.addMarker", json!({"layer":lid,"time":{"seconds": 2},"comment":"Observed"})).unwrap();
     let bytes = document.save(None).unwrap();
-    for command in ["layer.markersLock", "layer.deleteAllMarkers"] {
+    for command in ["layer.set", "edit.delete"] {
         for dependent in [true, false] {
             let fixture = Fixture::from_bytes(&bytes, Default::default());
-            let (_, _, basis) = fixture.inspect().await;
-            fixture.colleague(&[if dependent { ("layer.markersLock", json!({"layers":[layer],"value":true})) } else { opacity(layer, 0.23) }]);
+            let (comp, _, basis) = fixture.inspect().await;
+            let row = comp["layers"].as_array().unwrap().iter().find(|row| number(&row["id"]) == lid).unwrap().clone();
+            let markers: Vec<serde_json::Value> = row["markers"].as_array().unwrap().iter().map(|marker| marker["id"].clone()).collect();
+            fixture.colleague(&[if dependent { ("layer.markersLock", json!({"layers":[lid],"value":true})) } else { opacity(lid, 0.23) }]);
             let saved = std::fs::read(fixture.file()).unwrap();
-            let params = if command == "layer.markersLock" { json!({"layers":[layer],"value":false}) } else { json!({"layers":[layer]}) };
+            let params = if command == "layer.set" { json!({"ids":[layer(lid)],"markersLocked":false}) } else { json!({"ids": markers}) };
             let answer = fixture.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            let refused = answer.expect_err("closed to an agent");
-            assert!(matches!(refused["error"]["code"].as_str(), Some("unknown-command" | "invalid-params")), "{command}: {refused}");
-            let kept = if command == "layer.markersLock" { "layer.set" } else { "markers are the person's editor's" };
-            assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(kept), "{command}: {refused}");
-            assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
-            if !dependent {
-                assert_eq!(opacity_on_disk(&fixture.file(), layer), 0.23);
+            if dependent {
+                assert_eq!(answer.expect_err("the observed marker-lock field changed")["error"]["code"], "conflict");
+                assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
+            } else {
+                assert!(answer.is_ok(), "unrelated opacity must apply: {command} {answer:?}");
+                assert_eq!(opacity_on_disk(&fixture.file(), lid), 0.23);
             }
             fixture.shutdown().await;
         }

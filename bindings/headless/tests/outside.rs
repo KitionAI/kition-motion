@@ -314,13 +314,19 @@ fn comp_markers_on_disk(f: &Fixture, comp: u64) -> Vec<(f64, String)> {
     markers.iter().map(|m| (m["time"].as_i64().unwrap() as f64 / 254_016_000_000.0, m["comment"].as_str().unwrap_or_default().to_owned())).collect()
 }
 
-/// A command that addresses by time alone: `marker.set {at}` edits the comp marker at a comp time.
+/// A refusal of a marker named by its time (`at`): an agent names a marker by its id (one way per
+/// thing, 2026-12-11), and the refusal says so; nothing ran.
+fn assert_marker_by_id_only(refused: &Value) {
+    assert_eq!(refused["error"]["code"], "invalid-params", "{refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("`marker.set` has no parameter") && message.contains("`id`"), "{refused}");
+}
+
+/// A command that addressed by time alone: `marker.set {at}` edited the comp marker at a comp time.
 /// The comp has marker `A` at 2 s and `B` at 3 s (the person's editor made them); the colleague
-/// moves both a second earlier; the agent's rename of the marker at 2 s is refused: markers are the
-/// person's editor's this round (one way per thing, 2026-12-11), the refusal says so, and nothing
-/// is written. What the edit rests on (the comp's markers, `comp.markers`) stays asserted on the
-/// editor's path: `bindings/wasm/tests/places.rs::a_time_names_what_the_command_acts_on_there` and
-/// the `marker.set` rows of `independent_animation.rs`.
+/// moves both a second earlier; the agent's rename of "the marker at 2 s" is refused: an agent
+/// names a marker by its id (one way per thing, 2026-12-11), the refusal says so, and nothing is
+/// written.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_marker_edit_by_time_after_a_retime_is_refused_to_an_agent_naming_the_kept_way() {
     let f = Fixture::new(LAYERS);
@@ -335,17 +341,17 @@ async fn a_marker_edit_by_time_after_a_retime_is_refused_to_an_agent_naming_the_
         ("marker.set", json!({ "comp": comp, "at": {"seconds": 3.0}, "time": {"seconds": 2.0} })),
     ]);
     assert_eq!(comp_markers_on_disk(&f, comp), [(1.0, "A".to_owned()), (2.0, "B".to_owned())]);
-    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" }, "at": { "part": { "comp": comp } } });
+    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" } });
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-    assert_editors_command(&refused, "marker.set", "markers are the person's editor's");
+    assert_marker_by_id_only(&refused);
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
 }
 
 /// The same marker edit between two agents of one server: the other agent's moves of the markers
-/// and this agent's edit by time are each refused (markers are the person's editor's), and the file
-/// keeps the markers as the person's editor made them.
+/// by time and this agent's edit by time are each refused (an agent names a marker by its id), and
+/// the file keeps the markers as the person's editor made them.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_marker_edit_by_time_after_another_agents_retime_is_refused_to_both_agents_naming_the_kept_way() {
     let f = Fixture::new(LAYERS);
@@ -360,11 +366,13 @@ async fn a_marker_edit_by_time_after_another_agents_retime_is_refused_to_both_ag
         { "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 3.0}, "time": {"seconds": 2.0} } },
     ]);
     let before = std::fs::read(f.file()).unwrap();
-    let theirs = call_by_other(&f, "run", json!({ "steps": moves })).await.expect_err("markers are the person's editor's");
-    assert_editors_command(&theirs, "marker.set", "markers are the person's editor's");
-    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" }, "at": { "part": { "comp": comp } } });
+    // The other agent has read the file as the person's editor left it.
+    let seen = call_by_other(&f, "inspect", json!({})).await.unwrap();
+    let theirs = call_by_other(&f, "run", json!({ "basis": seen["revision"], "steps": moves })).await.expect_err("a marker is named by its id");
+    assert_marker_by_id_only(&theirs);
+    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-    assert_editors_command(&refused, "marker.set", "markers are the person's editor's");
+    assert_marker_by_id_only(&refused);
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     assert_eq!(comp_markers_on_disk(&f, comp), [(2.0, "A".to_owned()), (3.0, "B".to_owned())]);
     f.shutdown().await;
@@ -624,23 +632,24 @@ async fn a_write_by_stack_position_after_a_colleagues_change_of_that_layer_is_re
 // ---- 11. False refusals by place ----
 
 /// Fifty rounds as in section 8, each write by a place: (#) `prop.set` on `"#8"`, the target's stack
-/// position; (T) a keyframe on the target by id at `at.time` 2 s (`prop.addKey`); (M) a comp marker
-/// added at `at.time` 2 s (`comp.addMarker`). The colleague changes the opacity of another layer
-/// each round. None of these forms is an agent's (one way per thing, 2026-12-11): under the premise
+/// position; (T) a keyframe on the target by id at `at.time` 2 s (`prop.addKey`). (The third row of
+/// this test, a comp marker at a time, is an agent's again in the one form:
+/// `fifty_unrelated_file_changes_refuse_no_new_comp_marker_under_premise_and_every_one_under_epoch`.)
+/// The colleague changes the opacity of another layer
+/// each round. Neither form is an agent's (one way per thing, 2026-12-11): under the premise
 /// guard every round's write is refused naming the id form or the kept way; under epoch every one
 /// is refused too (a `prop.set` by `"#8"` first as a `conflict`, the guard refusing any write after
 /// another's before the kit reads the form); the file stays as the colleague left it. Their premises stay asserted on the editor's path:
 /// `places.rs::a_stack_position_names_the_layer_there_now_and_its_window` (`"#n"`),
-/// `places.rs::a_time_names_what_the_command_acts_on_there` (`comp.addMarker`, comp.markers),
 /// `independent_key_time.rs` (a key at a time).
 #[tokio::test(flavor = "multi_thread")]
 async fn writes_by_place_are_refused_to_an_agent_in_every_round_under_premise_and_epoch() {
     const ROUNDS: u64 = 50;
-    for (write, name) in [('#', "by stack position"), ('T', "a key at a time"), ('M', "a marker at a time")] {
+    for (write, name) in [('#', "by stack position"), ('T', "a key at a time")] {
         let mut counts = Vec::new();
         for (guard, mode) in [(Guard::Premise, "premise"), (Guard::Epoch, "epoch")] {
             let f = Fixture::with(24, CallOptions { guard, ..CallOptions::default() });
-            let (info, comp, mut basis) = f.inspect().await;
+            let (info, _, mut basis) = f.inspect().await;
             let mut layers = layer_ids(&info);
             let mine = layers.remove(7);
             let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
@@ -654,10 +663,7 @@ async fn writes_by_place_are_refused_to_an_agent_in_every_round_under_premise_an
                 let value = 0.5 + f64::from(u32::try_from(round % 2).unwrap()) / 100.0;
                 let step = match write {
                     '#' => set_opacity("#8", value),
-                    'T' => json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "value": value }, "at": { "time": 2.0 } }),
-                    _ => {
-                        json!({ "command": "comp.addMarker", "params": { "comment": format!("m{round}") }, "at": { "part": { "comp": comp }, "time": 2.0 } })
-                    }
+                    _ => json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "value": value }, "at": { "time": 2.0 } }),
                 };
                 let before = std::fs::read(f.file()).unwrap();
                 let error = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
@@ -667,8 +673,7 @@ async fn writes_by_place_are_refused_to_an_agent_in_every_round_under_premise_an
                 } else {
                     match write {
                         '#' => assert_layer_by_id_only(&error, "#8"),
-                        'T' => assert_editors_command(&error, "prop.addKey", "prop.set {id, property, keys"),
-                        _ => assert_editors_command(&error, "comp.addMarker", "markers are the person's editor's"),
+                        _ => assert_editors_command(&error, "prop.addKey", "prop.set {id, property, keys"),
                     }
                     assert!(!(guard == Guard::Epoch && write == '#'), "{name} under {mode}: epoch refuses by the guard first: {error}");
                 }
@@ -681,6 +686,44 @@ async fn writes_by_place_are_refused_to_an_agent_in_every_round_under_premise_an
         }
         assert_eq!(counts, [ROUNDS, ROUNDS], "{name}: refused in every round, under premise and epoch");
     }
+}
+
+/// Fifty rounds as in section 8, each write a comp marker added at 2 s (`marker.add {id: "comp:<n>",
+/// start}`, one way per thing, 2026-12-11; it was `comp.addMarker` at `at.time`): it rests on the
+/// comp's markers, not on any layer. The colleague changes the opacity of another layer each
+/// round. Premise refuses none; epoch every one.
+#[tokio::test(flavor = "multi_thread")]
+async fn fifty_unrelated_file_changes_refuse_no_new_comp_marker_under_premise_and_every_one_under_epoch() {
+    const ROUNDS: u64 = 50;
+    let mut counts = Vec::new();
+    for (guard, mode) in [(Guard::Premise, "premise"), (Guard::Epoch, "epoch")] {
+        let f = Fixture::with(24, CallOptions { guard, ..CallOptions::default() });
+        let (info, comp, mut basis) = f.inspect().await;
+        let mut layers = layer_ids(&info);
+        layers.remove(7);
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut refused = 0;
+        for round in 0..ROUNDS {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let theirs = layers[usize::try_from(seed % 23).unwrap()];
+            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()) / 100.0)]);
+            let step = json!({ "command": "marker.add", "params": { "id": format!("comp:{comp}"), "start": 2.0, "comment": format!("m{round}") } });
+            match f.call("run", json!({ "basis": basis, "steps": [step] })).await {
+                Ok(ran) => basis = revision(&ran),
+                Err(error) => {
+                    assert_eq!(error["error"]["code"], "conflict", "{error}");
+                    refused += 1;
+                    basis = revision(&error);
+                }
+            }
+        }
+        println!("a marker at a time: --guard {mode}: {refused} of {ROUNDS} writes refused after an unrelated file change");
+        counts.push(refused);
+        f.shutdown().await;
+    }
+    assert_eq!(counts, [0, ROUNDS], "a marker at a time: premise refuses none, epoch every one");
 }
 
 // ---- 12. Mixed editing ----

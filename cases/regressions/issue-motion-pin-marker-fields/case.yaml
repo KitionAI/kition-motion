@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-marker-fields
 feature: motion.agent.premises
-intent: "Bulk marker operations are the person's editor's: an agent's call is refused and unrelated opacity stays."
+intent: "A layer's marker lock and the deletion of its markers by id (`layer.set {markersLocked}`, `edit.delete {ids}`) hold the lock field while accepting unrelated opacity."
 layer: gate
 source:
   kind: synthetic

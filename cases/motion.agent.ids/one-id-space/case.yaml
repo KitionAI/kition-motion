@@ -9,7 +9,7 @@ intent: >-
   naming the typed form or the kept way (one way per thing, 2026-12-11). Prints receipt sizes for
   edits in time in the agent's commands (a key's value and a key added as the whole key list, an
   In point, a move and a stretch with 5 and 200 keys, every key moved, a layer brought to the front
-  of 5 and 200); a comp marker move by an agent is refused.
+  of 5 and 200, a comp marker moved by its id).
 layer: gate
 source:
   kind: synthetic

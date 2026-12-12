@@ -175,16 +175,13 @@ fn step(command: &str, params: Value) -> Value {
 
 /// Receipt sizes for the edits that move things in time, in the agent's commands: one keyframe's
 /// value and one keyframe added (`prop.set {keys}`, the whole list); a layer's In point moved
-/// (`layer.set {start, duration, sourceIn}`); a layer moved in time and time-stretched with 5 and
-/// 200 keyframes (`layer.set {start}`, `{stretch}`; its keys are in layer time, so neither touches
-/// them); every keyframe of a layer moved (5 and 200, `prop.set {keys}`); a layer moved from the
-/// bottom to the top of a 5-layer and a 200-layer comp (`arrange.bringToFront`). A comp marker
-/// moved (`marker.set`) is the person's editor's this round (one way per thing, 2026-12-11): it is
-/// refused, naming that, and nothing is written; its receipt on the editor's path is the comp
-/// item's (`bindings/wasm/tests/places.rs::a_time_names_what_the_command_acts_on_there`: a comp
-/// marker holds `comp.markers` of the comp's item).
+/// (`layer.set {start, duration, sourceIn}`); a comp marker moved (`marker.set {id, start}`, the
+/// marker named by its id); a layer moved in time and time-stretched with 5 and 200 keyframes
+/// (`layer.set {start}`, `{stretch}`; its keys are in layer time, so neither touches them); every
+/// keyframe of a layer moved (5 and 200, `prop.set {keys}`); a layer moved from the bottom to the
+/// top of a 5-layer and a 200-layer comp (`arrange.bringToFront`).
 #[tokio::test(flavor = "multi_thread")]
-async fn receipt_sizes_of_edits_in_time_and_a_marker_move_refused_to_an_agent() {
+async fn receipt_sizes_of_edits_in_time() {
     for n in [5usize, 200] {
         let f = Fixture::new(3);
         let (info, _, _) = f.inspect().await;
@@ -220,20 +217,16 @@ async fn receipt_sizes_of_edits_in_time_and_a_marker_move_refused_to_an_agent() 
         let moved = receipt(&f, &format!("every keyframe moved 0.5 s, {n} keys"), set_keys(layer, keys)).await;
         assert_eq!(ids(&moved["changed"]), std::slice::from_ref(&id));
         if n == 5 {
-            // Last on this project: the person's editor makes a comp marker, and the agent's move
-            // of it is refused.
             let (_, comp, _) = f.inspect().await;
-            f.colleague(&[("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 2.0}, "comment": "A" }))]);
-            let before = std::fs::read(f.file()).unwrap();
-            let refused = f
-                .refused(
+            let made = f
+                .ok(
                     "run",
-                    json!({ "steps": [{ "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 2.0}, "time": {"seconds": 3.0} } }], "changes": "all" }),
+                    json!({ "steps": [{ "command": "marker.add", "params": { "id": format!("comp:{comp}"), "start": 2.0, "comment": "A" } }] }),
                 )
                 .await;
-            assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
-            assert!(refused.to_string().contains("markers are the person's editor's"), "{refused}");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before, "a comp marker move by an agent writes nothing");
+            let marker = made["completed"][0]["result"]["id"].as_str().unwrap_or_else(|| panic!("a marker id: {made}")).to_owned();
+            let moved = receipt(&f, "a comp marker moved", step("marker.set", json!({ "id": marker.clone(), "start": 3.0 }))).await;
+            assert_eq!(ids(&moved["changed"]), [format!("comp:{comp}")], "the comp's item holds its markers: {moved}");
         }
         f.shutdown().await;
     }
@@ -245,7 +238,7 @@ async fn receipt_sizes_of_edits_in_time_and_a_marker_move_refused_to_an_agent() 
             receipt(&f, &format!("bottom layer to the top of {n}"), step("arrange.bringToFront", json!({ "ids": [format!("layer:{bottom}")] })))
                 .await;
         assert_eq!(ids(&moved["moved"]), [format!("layer:{bottom}")], "one layer moved; the others' index shift is not told");
-        let comp = format!("item:{comp}");
+        let comp = format!("comp:{comp}");
         assert_eq!(entry(&moved["changed"], &comp)["fields"], json!(["comp.layers"]), "the comp's item holds the list: {moved}");
         assert_eq!(ids(&moved["changed"]), [comp], "{moved}");
         f.shutdown().await;
@@ -256,7 +249,7 @@ async fn receipt_sizes_of_edits_in_time_and_a_marker_move_refused_to_an_agent() 
 
 /// A receipt's `named` and the paths `prop.*` take, once checked here through an agent's calls of
 /// `layer.newShape`, `effect.apply {effect: "Gaussian Blur", layers}`, `prop.get {layer, path,
-/// time}`, `prop.set {layer, prop: uid}`, `layer.addShapeItem`, `prop.renameGroup` and
+/// time}`, `prop.set {layer, prop: uid}`, `layer.addShapeItem {layer}`, `prop.renameGroup` and
 /// `prop.moveGroup`. These are the person's editor's, or forms an agent no longer writes (one way
 /// per thing, 2026-12-11): each is refused, saying the kept way or the members it takes, and the
 /// file is unchanged. The paths the engine reads (and the pinned WRONG reading beside a group
@@ -281,7 +274,10 @@ async fn named_path_forms_of_the_editor_are_refused_to_an_agent_naming_the_kept_
             "`prop.get` has no parameter `layer` (it takes `id`, `property`)",
         ),
         (json!({ "command": "prop.set", "params": { "id": id, "prop": 7, "value": 7 } }), "it takes `id`, `keys`, `property`, `value`"),
-        (json!({ "command": "layer.addShapeItem", "params": { "layer": layer, "kind": "rectangle" } }), "`layer.addShapeItem` is the editor's"),
+        (
+            json!({ "command": "layer.addShapeItem", "params": { "layer": layer, "kind": "rectangle" } }),
+            "`layer.addShapeItem` has no parameter `layer` (it takes `before`, `id`, `in`, `kind`)",
+        ),
         (
             json!({ "command": "prop.renameGroup", "params": { "layer": layer, "prop": 7, "name": "rectangle" } }),
             "`prop.renameGroup` is the editor's",

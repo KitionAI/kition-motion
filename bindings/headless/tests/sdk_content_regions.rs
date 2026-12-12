@@ -18,24 +18,23 @@ fn second_effect(file: &std::path::Path) -> u64 {
     effects["children"][1]["uid"].as_u64().unwrap()
 }
 
-/// [`stale`] with the step made from the uid of the second effect as the setup gave it.
+/// [`stale`] with the step made from the uid of the second effect as the setup gave it; a
+/// `"marker:#2"` in the step names the comp's second marker by the id the setup gave it.
 async fn stale_with(change: &[(&str, Value)], step: impl FnOnce(u64) -> Value) -> Result<Value, Value> {
     let f = Fixture::new(1);
-    let (info, _, _) = f.inspect().await;
+    let (info, comp, _) = f.inspect().await;
     let layer = layer_ids(&info)[0];
     let mut steps = Vec::new();
     for kind in ["gaussianBlur", "fill", "tint"] {
         steps.push(json!({"command":"effect.apply","params":{"id":common::layer(layer),"effect":{"kind":kind}}}));
     }
+    for (time, comment) in [(1, "C1"), (4, "C4"), (8, "C8")] {
+        steps.push(json!({"command":"marker.add","params":{"id":item(comp),"start":time,"comment":comment}}));
+    }
     f.ok("run", json!({"steps":steps})).await;
-    // Markers are the person's editor's (an agent adds none): the comp's three come from an editor.
-    let markers: Vec<(&str, Value)> = [(1, "C1"), (4, "C4"), (8, "C8")]
-        .iter()
-        .map(|(time, comment)| ("comp.addMarker", json!({"time":{"seconds": time},"comment":comment})))
-        .collect();
-    drop(f.colleague(&markers));
-    let (_, _, basis) = f.inspect().await;
-    let step = step(second_effect(&f.file()));
+    let (seen, _, basis) = f.inspect().await;
+    let step = step(second_effect(&f.file())).to_string().replace("\"marker:#2\"", &seen["markers"][1]["id"].to_string());
+    let step: Value = serde_json::from_str(&step).unwrap();
     drop(f.colleague(change));
     let saved = std::fs::read(f.file()).unwrap();
     let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
@@ -66,42 +65,13 @@ async fn removing_an_effect_by_uid_holds_that_effect_only() {
     assert_eq!(changed.expect_err("the named effect changed")["error"]["code"], "conflict");
 }
 
-/// Setting a comp marker by index held that marker: a marker added after it applied; the marker
-/// itself edited since refused. Markers are the person's editor's: the agent's `marker.set` is
-/// refused before anything runs, naming the kept way, either way; the file is as the colleague left
-/// it (`stale_with`). The editor's own path still holds that marker's region only
-/// (bindings/wasm/tests/closed_premises_reads.rs `a_marker_by_index_holds_that_marker_only`).
+/// Setting a comp marker by its id (`marker:<n>`, one way per thing, 2026-12-11; it was by index)
+/// holds that marker: a marker added after it applies; the marker itself edited since refuses.
 #[tokio::test]
-async fn setting_a_marker_by_index_is_refused_to_an_agent_naming_the_kept_way() {
-    let set = json!({"command":"marker.set","params":{"index":1,"comment":"Mine"}});
+async fn setting_a_marker_by_id_holds_that_marker_only() {
+    let set = json!({"command":"marker.set","params":{"id":"marker:#2","comment":"Mine"}});
     let later = stale(&[("comp.addMarker", json!({"time":{"seconds": 9},"comment":"C9"}))], set.clone()).await;
-    assert_refused_naming_the_kept_way(&later, "marker.set");
+    assert!(later.is_ok(), "{later:?}");
     let edited = stale(&[("marker.set", json!({"index":1,"comment":"Theirs"}))], set).await;
-    assert_refused_naming_the_kept_way(&edited, "marker.set");
-}
-
-/// What `kit.json` `agent.editorOnly` says an agent uses instead of `command`: its own entry, or
-/// its family's (`<family>.*`).
-fn kept_way(command: &str) -> String {
-    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    let closed = manifest["agent"]["editorOnly"].as_object().unwrap();
-    let family =
-        closed.iter().filter(|(key, _)| key.strip_suffix('*').is_some_and(|family| command.starts_with(family))).max_by_key(|(key, _)| key.len());
-    closed
-        .get(command)
-        .or(family.map(|(_, instead)| instead))
-        .and_then(Value::as_str)
-        .unwrap_or_else(|| panic!("{command} is no command kept for a person"))
-        .to_owned()
-}
-
-/// The agent's step naming `command`, a command kept for the person's editor, was refused before
-/// anything ran, the refusal naming the command and the kept way.
-fn assert_refused_naming_the_kept_way(answer: &Result<Value, Value>, command: &str) {
-    let refused = answer.as_ref().err().unwrap_or_else(|| panic!("{command} ran for an agent: {answer:?}"));
-    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
-    let message = refused["error"]["message"].as_str().unwrap_or_default();
-    assert!(message.contains(&format!("`{command}` is the editor's")), "{command}: {refused}");
-    assert!(message.contains(&kept_way(command)), "{command}: the refusal does not name the kept way: {refused}");
-    assert!(message.contains("Nothing was run"), "{command}: {refused}");
+    assert_eq!(edited.expect_err("the marker was edited")["error"]["code"], "conflict");
 }

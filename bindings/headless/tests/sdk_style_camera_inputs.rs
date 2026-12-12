@@ -11,12 +11,12 @@ fn refused_naming(answer: Result<Value, Value>, says: &str, file: &std::path::Pa
     assert_eq!(std::fs::read(file).unwrap(), saved, "nothing ran");
 }
 
-/// Layer styles are the person's editor's this round (decision 2026-12-11): after a colleague's
-/// change of the global light, or of the background, the agent's new style is refused as such, the
-/// file as they left it. That a new style holds the copied global light and not the background is
-/// asserted on the editor's path (`closed_premises_inputs.rs`).
+/// A new layer style (`layer.style.add {id, style: {kind}}`, one way per thing, 2026-12-11; it was
+/// `layer.style.dropShadow`) holds the global light it copies: after a colleague's change of the
+/// global light it is refused as a conflict, the file as they left it; after their change of the
+/// background it applies.
 #[tokio::test]
-async fn new_layer_styles_are_refused_to_an_agent_as_the_persons_editors() {
+async fn new_styles_hold_copied_global_light_but_ignore_background() {
     for changed_light in [true, false] {
         let f = Fixture::new(1);
         let (info, _, basis) = f.inspect().await;
@@ -27,25 +27,30 @@ async fn new_layer_styles_are_refused_to_an_agent_as_the_persons_editors() {
             ("comp.settings", json!({"background": {"rgb":"#ff0000"}}))
         }]);
         let saved = std::fs::read(f.file()).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.style.dropShadow","params":{"layers":[layer]}}]})).await;
-        refused_naming(answer, "layer styles are the person's editor's", &f.file(), &saved);
+        let step = json!({"command":"layer.style.add","params":{"id":common::layer(layer),"style":{"kind":"dropShadow"}}});
+        let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
+        if changed_light {
+            assert_eq!(answer.expect_err("new style copied an unread global light")["error"]["code"], "conflict");
+            assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+        } else {
+            assert!(answer.is_ok(), "{answer:?}");
+        }
         f.shutdown().await;
     }
 }
 
-/// Adding a layer style is the person's editor's (decision 2026-12-11); the style a layer already
-/// has is made in the person's editor. After a colleague's opacity change (and global light
-/// change) the agent's call is refused, and the file keeps their opacity. That a style insertion
-/// ignores the target's opacity and keeps an existing global light is asserted on the editor's path
-/// (`closed_premises_inputs.rs`).
+/// Adding a layer style (`layer.style.add`, one way per thing, 2026-12-11; it was
+/// `layer.style.stroke`) does not rest on the layer's opacity, nor recopy the global light into a
+/// blending group the layer already has: after a colleague's opacity change (and global light
+/// change) it applies, and the file keeps their opacity.
 #[tokio::test]
-async fn adding_a_style_after_an_opacity_change_is_refused_to_an_agent_as_the_persons_editors() {
+async fn adding_a_style_ignores_target_opacity_and_preserves_existing_global_light() {
     for existing in [true, false] {
         let f = Fixture::new(1);
         let (info, _, _) = f.inspect().await;
         let layer = layer_ids(&info)[0];
         if existing {
-            f.colleague(&[("layer.style.dropShadow", json!({"layers":[layer]}))]);
+            f.ok("run", json!({"steps":[{"command":"layer.style.add","params":{"id":common::layer(layer),"style":{"kind":"dropShadow"}}}]})).await;
         }
         let (_, _, basis) = f.inspect().await;
         let mut changes = vec![opacity(layer, 0.23)];
@@ -53,9 +58,9 @@ async fn adding_a_style_after_an_opacity_change_is_refused_to_an_agent_as_the_pe
             changes.push(("layer.style.globalLight", json!({"angle":37})));
         }
         f.colleague(&changes);
-        let saved = std::fs::read(f.file()).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.style.stroke","params":{"layers":[layer]}}]})).await;
-        refused_naming(answer, "layer styles are the person's editor's", &f.file(), &saved);
+        let step = json!({"command":"layer.style.add","params":{"id":common::layer(layer),"style":{"kind":"stroke"}}});
+        let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
+        assert!(answer.is_ok(), "style insertion does not consume opacity or recopy an existing blending group: {answer:?}");
         assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
         f.shutdown().await;
     }

@@ -92,17 +92,17 @@ async fn a_light_settings_change_is_refused_to_an_agent_naming_the_kept_way() {
     .await;
 }
 
-/// The ramp (18 frames at 30 fps: 0.6 seconds) holds the frame rate. Explicit `keys` are not an
-/// agent's member of layer.liftShadow (decision 2026-12-11): refused, naming it; that explicit keys
-/// do not hold the frame rate is asserted on the editor's path (`closed_premises_inputs.rs`).
+/// The ramp (18 frames at 30 fps: 0.6 seconds) holds the frame rate; explicit `keys` (the one key
+/// list `[{time, value}]`, times in seconds) do not.
 #[tokio::test]
-async fn a_lift_shadow_ramp_holds_the_frame_rate_and_explicit_keys_are_refused_to_an_agent() {
+async fn a_lift_shadow_ramp_holds_the_frame_rate_but_explicit_keys_do_not() {
     let bytes = project(1);
     let layer = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
     let ramp = json!([{"command":"layer.liftShadow","params":{"id":common::layer(layer),"elevation":6,"to":12,"duration":0.6,"start":0}}]);
     refuses_and_applies(&bytes, ("frameRate", json!({"num":24,"den":1})), red(), ramp).await;
-    let keys = json!([{"command":"layer.liftShadow","params":{"id":common::layer(layer),"keys":[[0,6],[1,12]]}}]);
-    refused_both(&bytes, ("frameRate", json!({"num":24,"den":1})), red(), keys, "keys").await;
+    let keys = json!([{"command":"layer.liftShadow","params":{"id":common::layer(layer),"keys":[{"time":0,"value":6},{"time":1,"value":12}]}}]);
+    let applied = stale(&bytes, "frameRate", json!({"num":24,"den":1}), keys).await;
+    assert!(applied.is_ok(), "{applied:?}");
 }
 
 /// Masks made from text (layer.add's editor form `op: masksFromText`) are the person's editor's:

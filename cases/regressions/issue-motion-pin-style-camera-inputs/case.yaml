@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-motion-pin-style-camera-inputs
 feature: motion.agent.premises
-intent: "Layer styles and camera settings are the person's editor's: an agent's call is refused, the file as the colleague left it; what they hold is asserted on the editor's path."
+intent: "New styles (`layer.style.add`) guard copied global light while unrelated fields remain independent; camera settings are the person's editor's: an agent's call is refused, the file as the colleague left it, what they hold asserted on the editor's path."
 layer: gate
 source:
   kind: synthetic

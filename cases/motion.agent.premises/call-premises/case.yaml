@@ -7,8 +7,10 @@ intent: >-
   inside it and apply after one outside it. The forms an agent no longer has since 2026-12-11 (one
   way per thing) are refused naming the kept way or the id form, the file as the colleague left it:
   a key at a time (`prop.addKey`, also after a time stretch), prop.set with `selected`, a layer named
-  by its name, comp and layer markers (`marker.set`, `layer.addMarker`); a number that is no layer
-  id, or the comp's item id, is refused.
+  by its name; a number that is no layer id, or the comp's item id, is refused. A comp marker edit
+  by its id (`marker.set {id}`) is refused after the marker changed and applies after a change
+  elsewhere; a layer marker added by id (`marker.add`) applies after a create elsewhere and is
+  refused after its layer was deleted.
 layer: gate
 source:
   kind: synthetic

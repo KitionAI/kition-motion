@@ -374,11 +374,13 @@ fn kept_steps(row: &str, layer: u64, effects: &[u64]) -> Option<Vec<Value>> {
 }
 
 /// What the refusal of a row's closed form says: the editor's command and the kept way, or the id
-/// form of a layer.
+/// form of a layer or a marker.
 fn assert_closed_form_refused(row: &str, refused: &Value) {
     let message = refused["error"]["message"].as_str().unwrap_or_default();
     let ok = match refused["error"]["code"].as_str() {
         Some("unknown-command") => message.contains("is the editor's, not an agent's command") && message.contains("Nothing was run"),
+        // A marker by its index or time: an agent names a marker by its id (`marker:<n>`).
+        Some("invalid-params") if row.contains("marker") => message.contains("`marker.set` has no parameter") && message.contains("`id`"),
         Some("invalid-params") => message.contains("it takes `id`"),
         _ => false,
     };
@@ -645,7 +647,7 @@ async fn model_time_matrix_refuses_object_model_writes_to_an_agent() {
             }
             let (f, comp, _) = observed(if row.starts_with("key-move") { &trailing } else { &bytes }).await;
             let property = key_model(&f, layer).await;
-            let comp_loaded = f.ok("query", json!({"objects":[format!("item:{comp}")]})).await;
+            let comp_loaded = f.ok("query", json!({"objects":[format!("comp:{comp}")]})).await;
             let comp_owner = comp_loaded["objects"][0]["fields"]["comp"].clone();
             let owner = property["id"].as_str().unwrap();
             let key = property["fields"]["keys"][1].clone();
