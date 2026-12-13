@@ -78,10 +78,18 @@ try {
   // The panel reaches the same frame as the pin, even after moving the playhead.
   const away = time < 0.5 ? TICKS_PER_SECOND : 0
   const seek = await h.setUp([{ command: 'time.set', params: { time: away } }])
+  step('the host command returns the requested tick', seek.completed.length === 1 && seek.completed[0].result.time === away, JSON.stringify(seek))
+  // A host command can restore the person's view. Move the editor's own playhead as well.
+  await h.focusEditor()
+  await page.keyboard.press('Alt+Shift+J')
+  await kit.getByTestId('motion-time-field').fill(away === 0 ? '0:00:00:00' : '0:00:01:00')
+  await page.keyboard.press('Enter')
+  step('Go to Time shows the requested frame', await until(async () => (await h.details()).time === away))
   step('the host seeks to a different frame in ticks', seek.completed.length === 1 && (await h.details()).time === away, JSON.stringify(seek))
   step('the playhead leaves the anchor', await until(async () => Math.abs(secs((await h.details()).time) - time) > 0.25))
   await panel().locator('[data-thread]').first().press('Enter')
   step('activating the thread restores its frame', await until(async () => (await h.details()).time === thread.time))
+  step('activating a comment does not rename the selected layer', (await kit.getByTestId('motion-rename-dialog').count()) === 0)
 
   // Resolve: the pin goes.
   ;[thread] = await threads()

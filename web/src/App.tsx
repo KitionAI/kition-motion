@@ -1682,6 +1682,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const timelineKeys: TimelineKeys = useRef(null)
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!state) return false
+    // The comment row has already used Enter to locate the thread. Do not also rename the layer.
+    if (event.key === 'Enter' && event.defaultPrevented && event.target instanceof Element && event.target.closest('[data-thread]')) return true
     // Escape while paths are edited ends the editing (the status bar says so). The tools take
     // Escape only while busy or typing: picking the Selection tool again ends it in the engine.
     if (event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && tools.status === PATH_EDIT_HINT) {
