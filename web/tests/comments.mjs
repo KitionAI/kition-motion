@@ -6,7 +6,7 @@
 // comments takes back the alignment and never a comment; resolving takes the pin away. A person
 // who may only comment (`&role=commenter`) starts a thread on the read-only project, at the middle
 // of the view, written as them. Prints PASS or FAIL per step.
-import { start, secs } from './harness.mjs'
+import { start, secs, TICKS_PER_SECOND } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit, step, until } = h
@@ -76,7 +76,9 @@ try {
   step('and leaves both comments', (await threads())[0]?.comments.length === 2)
 
   // The panel reaches the same frame as the pin, even after moving the playhead.
-  await h.setUp([{ command: 'time.set', params: { time: { seconds: time < 0.5 ? 1 : 0 } } }])
+  const away = time < 0.5 ? TICKS_PER_SECOND : 0
+  const seek = await h.setUp([{ command: 'time.set', params: { time: away } }])
+  step('the host seeks to a different frame in ticks', seek.completed.length === 1 && (await h.details()).time === away, JSON.stringify(seek))
   step('the playhead leaves the anchor', await until(async () => Math.abs(secs((await h.details()).time) - time) > 0.25))
   await panel().locator('[data-thread]').first().press('Enter')
   step('activating the thread restores its frame', await until(async () => (await h.details()).time === thread.time))
