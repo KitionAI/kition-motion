@@ -1,7 +1,7 @@
 import { MotionCollaboration } from './MotionCollaboration'
 import { useMotionLeases } from './collaboration'
 import { useMotionViewState } from './viewState'
-import { CommentPins } from './CommentPins'
+import { CommentPins, type CommentPlace } from './CommentPins'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
 import {
   Button,
@@ -1317,9 +1317,23 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
   // thread goes on the selected layers at the current time, else at the middle of the view in the
   // composition shown; the pins are the viewer's (CommentPins.tsx).
+  const commentVisit = useRef(0)
+  useEffect(() => () => { commentVisit.current++ }, [session.doc])
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       markerVariant: () => 'pin',
+      onActivate: async ({ id }) => {
+        const visit = ++commentVisit.current
+        playback.stop()
+        const answer = await query<{ threads?: CommentPlace[] }>('comment.list', {})
+        const place = answer?.threads?.find((thread) => String(thread.id) === id)
+        if (visit !== commentVisit.current || place?.comp == null) return
+        if (place.comp !== latest.current.state?.comp?.id) {
+          if (await run('comp.open', { comp: place.comp }) === null || visit !== commentVisit.current) return
+        }
+        // Both commands use engine ticks. Retain the exact frame across the jump.
+        if (typeof place.time === 'number' && Number.isFinite(place.time)) await run('time.set', { time: place.time })
+      },
       selectionAnchor: () => {
         const now = latest.current.state
         if (!now?.comp) return null
@@ -1335,7 +1349,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         return { page: String(now.comp.id), point, time, label: t('commentPoint', { comp: now.comp.name, time: at }) } as CommentAnchor
       },
     }),
-    [t, views],
+    [playback.stop, query, run, t, views],
   )
   const exportOptions = useMemo<ExportOptions>(() => {
     const spans = QUEUE_FORMATS.map((entry) => entry.extension)
