@@ -75,6 +75,12 @@ try {
   step('Undo takes back the alignment', await until(async () => JSON.stringify((await threads())[0]?.at) === JSON.stringify([350, 210])), JSON.stringify((await threads())[0]?.at))
   step('and leaves both comments', (await threads())[0]?.comments.length === 2)
 
+  // The panel reaches the same frame as the pin, even after moving the playhead.
+  await h.setUp([{ command: 'time.set', params: { time: { seconds: time < 0.5 ? 1 : 0 } } }])
+  step('the playhead leaves the anchor', await until(async () => Math.abs(secs((await h.details()).time) - time) > 0.25))
+  await panel().locator('[data-thread]').first().press('Enter')
+  step('activating the thread restores its frame', await until(async () => (await h.details()).time === thread.time))
+
   // Resolve: the pin goes.
   ;[thread] = await threads()
   await kit.getByTestId('motion-comments-panel-thread-body').first().click().catch(() => undefined)
