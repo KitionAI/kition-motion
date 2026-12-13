@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.2
+
+- The editor uses Kition SDK 0.2.2. Agents use the same commands and data types in the editor and in headless sessions.
+
+## 0.2.0
+
 - Version 0.2.0: Kition's vocabulary unification is an incompatible change, so every Kition
   package moves from 0.1.x to 0.2.0 together. Protocol and format versions stay 1.
 - The Render Queue reads and takes one spelling: an item's `index` and `renderQueue.move`'s `to` are places counted from 1, as `renderQueue.list` reads them (0 is refused); `format` in `renderQueue.add`, `renderQueue.setOutputModule` and `render.addOutputModule` takes the stored words (`h264`, `hevc`, `av1`, `proRes`, `webm`, `pngSequence`, `jpegSequence`, `tiffSequence`, `exrSequence`, `gif`, `wav`, `aiff`), not `png` or `prores`. `view.zoom` takes `zoom`, a ratio (1 = 100%), not `percent`. A gradient property takes back the shape it reads: `{colors: [{position, color}], opacities: [{position, opacity}]}` (or a list of colours spread evenly); `[position, color]` pairs are refused.
