@@ -6,8 +6,8 @@ through `bindings/headless`. Files come from the host, which lends them to the e
 
 ## Importing files
 
-- **File ▸ Import ▸ File…** (`file.import`) imports one or more files: `paths` is always a list
-  (one file is a one-item list). PSD and PDF / `.ai` files import as footage or as a composition
+- **File ▸ Import ▸ File…** (`file.import`) takes `path` for one file or `paths` for a batch of files or folders.
+  Supply exactly one of these parameters. PSD and PDF / `.ai` files import as footage or as a composition
   (`importAs`: `footage`, `composition`, `compositionLayerSizes`). The answer's `ids` name every
   item the import made, the compositions layered files became first.
 

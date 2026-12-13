@@ -133,8 +133,7 @@ fn a_folder_imports_its_files_with_runs_as_sequences() {
     assert_eq!(job["status"], "done", "{job}");
     let ids: Vec<u64> = s.project.items.keys().map(|i| i.0).collect();
     assert_eq!(job["result"]["ids"], json!(ids), "{job}");
-    // The files are always a list named `paths`: `path`, or one file not in a list, is refused
-    // with the form to write, and imports nothing.
+    // A list in `path` or a string in `paths` is refused with the batch form and imports nothing.
     let mut s = session();
     for given in [json!({"path": [dir.clone()]}), json!({"paths": dir})] {
         let e = s.execute("file.import", given.clone()).unwrap_err().to_string();
@@ -207,4 +206,24 @@ fn replace_footage_and_reload_keep_sequences() {
     let (_, f) = footage(&s, &item);
     assert_eq!((f.sequence.len(), f.frame_rate, f.start_timecode), (5, FrameRate::from_f64(12.0), Some(2)));
     assert_eq!(f.duration, FrameRate::from_f64(12.0).tick_of(5));
+}
+
+#[test]
+fn single_path_and_batch_paths() {
+    let dir = folder(&["a.png", "b.png"]);
+    let (a, b) = (at(&dir, "a.png"), at(&dir, "b.png"));
+    let mut s = session();
+    for bad in [json!({"path": a,"paths":[b]}), json!({"path":[]}), json!({"path":""}), json!({"paths":[null]}), json!({})] {
+        assert!(s.execute("file.import", bad).is_err());
+        assert!(s.project.items.is_empty());
+    }
+    let one = s.execute("file.import", json!({"path":a})).unwrap();
+    assert_eq!(one["ids"].as_array().unwrap().len(), 1);
+    assert_eq!(footage(&s, &one["ids"][0]).0, "a.png");
+    let mut batch = session();
+    let many = batch.execute("file.import", json!({"paths":[a,b]})).unwrap();
+    assert_eq!(many["ids"].as_array().unwrap().len(), 2);
+    assert_eq!(footage(&batch, &many["ids"][0]).0, "a.png");
+    assert_eq!(footage(&batch, &many["ids"][1]).0, "b.png");
+    std::fs::remove_dir_all(dir).unwrap();
 }

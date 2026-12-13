@@ -577,12 +577,10 @@ fn mask_set() -> Value {
 }
 
 fn file_import() -> Value {
-    of(vec![(
-        "paths",
-        req(
-            json!({ "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Workspace files (movies, stills, sound); each becomes a project item, placed later with layer.add kind item" }),
-        ),
-    )])
+    of(vec![
+        ("path", string("One workspace file. Omit paths.")),
+        ("paths", json!({ "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "A batch of workspace files. Omit path." })),
+    ])
 }
 
 fn effect_list() -> Value {
@@ -708,7 +706,7 @@ pub static KEPT: &[Kept] = &[
     Kept { id: "marker.set", description: "Changes a marker: the members given, as motion_inspect reads it.", schema: marker_set, writes: true },
     Kept {
         id: "file.import",
-        description: "Imports workspace files into the project; answers the new items' `ids`.",
+        description: "Import one workspace file with `path` or a batch with `paths`. Returns the new items' `ids`.",
         schema: file_import,
         writes: true,
     },

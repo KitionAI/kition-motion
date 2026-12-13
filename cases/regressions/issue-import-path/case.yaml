@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-import-path
+feature: motion.editor.footage
+intent: >-
+  A file picked by itself imports through path. A batch keeps its order through paths.
+  An ambiguous request naming both or a path of the wrong type imports nothing.
+layer: gate
+source: { kind: synthetic, from: crates/engine/engine/src/tests_sequence.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: tests_sequence::single_path_and_batch_paths }
+  - cargo-test: { package: kition-motion-kit, filter: imports_footage_through_lent_files }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-13"
+timeout_s: 60

@@ -144,6 +144,10 @@ impl MotionDocument {
         if origin.kind == kition_kit::kdm::OriginKind::Agent && !crate::agent::passes_as_editor(command) {
             return self.agent_execute(command, &params, origin);
         }
+        if kition_kit::comments::NAVIGATION.contains(&command) {
+            let listed = self.comment_command("comment.list", &serde_json::json!({}), origin)?;
+            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
+        }
         self.refuse_unknown(command, &params)?;
         if command == crate::EXPORT {
             if params.get("path").is_some() && origin.kind != kition_kit::kdm::OriginKind::Person {

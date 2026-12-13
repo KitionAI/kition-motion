@@ -441,7 +441,7 @@ pub fn description(id: &str) -> &'static str {
             "Finds what the project lacks: `what` footage (missing files, also selected in the project), effects (unknown effect ids per layer) or fonts. Returns the list; changes nothing."
         }
         "file.import" => {
-            "File ▸ Import of `paths` (a list of files or folders; one file is a one-item list); with `addToComp` (files dropped on the Timeline or the Composition viewer) they also become layers of the active comp ([`add_to_comp`]). Returns the `ids` of every item it made (the compositions layered files became first), `errors` and `warnings`."
+            "File ▸ Import takes either `path` for one file or `paths` for a batch of files or folders. With `addToComp`, imported items also become layers of the active composition. Returns the `ids` of every item it made (the compositions layered files became first), `errors` and `warnings`."
         }
         "file.importLottie" => {
             "Imports a Lottie animation from `path` (.json or .lottie) as a new composition of shape, text and image layers, and opens it; embedded images are written beside the file. Returns the comp and warnings."

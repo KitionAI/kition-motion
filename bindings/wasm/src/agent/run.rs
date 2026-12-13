@@ -1032,11 +1032,12 @@ pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, St
         "mask.add" => mask_add(project, params),
         "mask.set" => mask_set(project, params),
         "file.import" => {
-            let paths = params["paths"]
-                .as_array()
-                .filter(|p| !p.is_empty() && p.iter().all(Value::is_string))
-                .ok_or("`paths` is a list of workspace paths")?;
-            Ok(Plan::Steps { comp: None, steps: vec![step("file.import", json!({ "paths": paths }))], answer: Answer::Imported })
+            match (params.get("path"), params.get("paths")) {
+                (Some(Value::String(path)), None) if !path.trim().is_empty() => {}
+                (None, Some(Value::Array(paths))) if !paths.is_empty() && paths.iter().all(Value::is_string) => {}
+                _ => return Err("use `path` for one workspace file or `paths` for a batch".into()),
+            }
+            Ok(Plan::Steps { comp: None, steps: vec![step("file.import", params.clone())], answer: Answer::Imported })
         }
         other => Err(format!("{other} is not one of the commands an agent runs")),
     }

@@ -1392,6 +1392,10 @@ impl KitDocument for MotionDocument {
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
         self.refuse_unknown(command, &params)?;
         // Comments are beside the project: no editor state, no undo step.
+        if kition_kit::comments::NAVIGATION.contains(&command) {
+            let listed = self.comment_command("comment.list", &json!({}), &self.session.origin())?;
+            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
+        }
         if comments::is_comment(command) {
             let origin = self.session.origin();
             return self.comment_command(command, &params, &origin);
@@ -1511,6 +1515,7 @@ impl KitDocument for MotionDocument {
         kition_kit::files::declare(&mut commands, files::FILES);
         commands.push(render::command());
         commands.extend(comments::commands());
+        commands.extend(kition_kit::comments::navigation_commands());
         commands.iter_mut().for_each(units::declare);
         if agent::face() {
             agent::describe(&mut commands);

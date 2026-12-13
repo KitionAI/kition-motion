@@ -133,7 +133,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/engine.ts, web/src/collaboration.ts, kit.json]
-    cases: [motion.review.comments/threads, motion.review.comments/editor, regressions/issue-comment-panel-anchor]
+    cases: [motion.review.comments/threads, regressions/issue-comment-navigation, motion.review.comments/editor, regressions/issue-comment-panel-anchor]
     since: "2026-12-04"
   - id: motion.view.state
     title: The person's view (composition, camera, time) is kept by the host, never in the file, and comes back when the project opens
@@ -533,9 +533,9 @@ features:
     dimension: [function]
     priority: P0
     status: has
-    paths: [web/src/footage.ts, web/src/ProjectPanel.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/src/devHost.ts, web/vite.config.ts, bindings/wasm/src/lib.rs, web/tests/footage.mjs]
+    paths: [web/src/footage.ts, web/src/ProjectPanel.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/src/devHost.ts, web/vite.config.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file.rs, crates/engine/engine/src/tests_sequence.rs, web/tests/footage.mjs]
     gap: "A VP8 movie (older WebM) is refused on import with a message (no decoder reads VP8; VP9 WebM, H.264 MP4 and MOV draw), and a project that already holds one draws it black. Preview playback plays the composition's sound (mixAudio, a second ahead), with no audio while scrubbing and no level meters. The development host lends its in-memory workspace over Vite (vite.config.ts), as Kition lends a project's folder; its picker answers the first picture, movie or sound in the workspace. Gated by web/tests/footage.mjs (the test:footage job of the kit's CI run); no case under cases/ runs it yet."
-    cases: []
+    cases: [regressions/issue-import-path]
     since: "2026-11-23"
   - id: motion.editor.precomp
     title: "A precomp layer opens its composition from a double-click on its timeline bar, its layer menu's Open Composition, or a double-click on it with the Selection tool on the canvas; a breadcrumb before the composition switcher names each composition gone through, with Back to the one just outside, and switching any other way starts it over; Pre-compose (menus, Home, the layer menu) names the new composition in the editor's language (预合成 1, the next free number), says the new layer opens with a double-click and offers to open it"

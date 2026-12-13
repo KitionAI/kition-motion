@@ -87,7 +87,8 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
   const importPaths = useCallback(
     async (paths: string[], placement?: Placement) => {
       const names = paths.map((path) => path.split('/').pop() ?? path)
-      const text = await run('file.import', { paths: paths.map((path) => relativePath(folder, path)) })
+      const files = paths.map((path) => relativePath(folder, path))
+      const text = await run('file.import', files.length === 1 ? { path: files[0] } : { paths: files })
       if (!text) return []
       const answer = parseAnswer<ImportAnswer>(text) ?? {}
       const items = answer.ids ?? []
