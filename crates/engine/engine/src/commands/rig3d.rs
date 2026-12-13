@@ -38,7 +38,7 @@ fn set_expr(l: &mut Layer, path: &str, text: String) {
 
 /// What evaluation needs from the session (cloned so edits can evaluate their own project).
 struct Env {
-    time: kition_motion_time::Tick,
+    time: kition_media_time::Tick,
     expr: Option<std::sync::Arc<dyn kition_motion_render::ExprHost>>,
     footage: std::sync::Arc<dyn kition_motion_render::FootageSource>,
 }

@@ -2,10 +2,10 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_project::build;
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{Accelerator, AutoKey, AutoPick, Backend, NoFootage, RenderOpts, Renderer};
 

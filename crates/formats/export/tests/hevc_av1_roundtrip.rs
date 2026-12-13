@@ -1,5 +1,5 @@
 //! HEVC (MP4 `hvc1`) and AV1 (MP4 `av01`, WebM `V_AV1`) export, decoded back through
-//! Kition Motion's own import path (Kition Film's demuxers and HEVC / AV1 decoders) and — when
+//! Kition Motion's own import path (Kition SDK's demuxers and HEVC / AV1 decoders) and — when
 //! installed — ffprobe / ffmpeg as external oracles (skipped otherwise).
 //!
 //! The comp: 64×48 @ 10 fps, 1.2 s (12 frames), dark-blue background, a red solid of 32×48
@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_export::render_queue::{
     AudioOutput, CodecProfile, OpusApplication, OutputFormat, OutputModule, RateControlMode, RenderSettings, TimeSpan, WebmVideoCodec,
@@ -17,7 +18,6 @@ use kition_motion_media::MediaPool;
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, Project, Solid, build};
 use kition_motion_raster::Image;
 use kition_motion_render::{FootageSource, NoFootage};
-use kition_motion_time::{FrameRate, Tick};
 
 const W: u32 = 64;
 const H: u32 = 48;
@@ -258,7 +258,7 @@ fn av1_webm_with_opus() {
 }
 
 /// Low-bitrate WebM audio goes through Opus SILK (voice) or hybrid (audio) coding and still
-/// decodes to the tone (Kition Film's decoder, and ffmpeg when installed).
+/// decodes to the tone (Kition SDK's decoder, and ffmpeg when installed).
 #[test]
 fn webm_low_bitrate_opus_modes() {
     let d = out_dir("opus-modes");

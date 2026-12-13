@@ -1,8 +1,8 @@
-//! The VP9 intra encoder (`kition-motion-vp9enc`) round-trips through Kition Film's VP9 decoder (and
+//! The VP9 intra encoder (`kition-media-vp9enc`) round-trips through Kition SDK's VP9 decoder (and
 //! ffmpeg as an external oracle when installed): sizes, lossless exactness, PSNR.
 
-use kition_film_vp9::{Decoder, Plane};
-use kition_motion_vp9enc::{EncoderConfig, Vp9Encoder};
+use kition_media_vp9::{Decoder, Plane};
+use kition_media_vp9enc::{EncoderConfig, Vp9Encoder};
 
 fn plane_u8(p: &Plane) -> Vec<u8> {
     match p {
@@ -40,13 +40,13 @@ fn source(w: usize, h: usize, kind: u32) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     (y, u, v)
 }
 
-/// Kition Film's decoder on the calling thread: with frame threads a picture may only come out of
+/// Kition SDK's decoder on the calling thread: with frame threads a picture may only come out of
 /// a later `decode` call or `flush`, and these checks compare each frame as it is decoded.
 fn oracle() -> Decoder {
     Decoder::with_threads(1)
 }
 
-fn decode(frame: &[u8]) -> kition_film_vp9::Picture {
+fn decode(frame: &[u8]) -> kition_media_vp9::Picture {
     let mut d = oracle();
     let mut pics = d.decode(frame, 0).expect("decode");
     assert_eq!(pics.len(), 1);
@@ -185,7 +185,7 @@ fn moving(w: usize, h: usize, t: usize, kind: u32) -> (Vec<u8>, Vec<u8>, Vec<u8>
     (y, u, v)
 }
 
-fn planes_of(p: &kition_film_vp9::Picture, w: usize, h: usize) -> [Vec<u8>; 3] {
+fn planes_of(p: &kition_media_vp9::Picture, w: usize, h: usize) -> [Vec<u8>; 3] {
     let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
     [crop(&plane_u8(&p.y), p.y_stride, w, h), crop(&plane_u8(&p.u), p.uv_stride, cw, ch), crop(&plane_u8(&p.v), p.uv_stride, cw, ch)]
 }
@@ -363,7 +363,7 @@ fn frames_never_end_in_a_superframe_marker() {
         }
     }
     let Some((w, h, q, frames, recon)) = padded else { panic!("no frame needed the padding: widen the search") };
-    // The padded frames decode exactly, with Kition Film's decoder and with ffmpeg.
+    // The padded frames decode exactly, with Kition SDK's decoder and with ffmpeg.
     let mut d = oracle();
     for (t, (f, r)) in frames.iter().zip(&recon).enumerate() {
         let mut pics = d.decode(f, t as i64).unwrap_or_else(|e| panic!("{w}x{h} q{q} frame {t}: {e:?}"));

@@ -1,7 +1,7 @@
 //! Omitted time bases retain existing result shapes even for valid keys outside [in, out).
+use kition_media_time::Tick;
 use kition_motion_engine::Session;
 use kition_motion_project::LayerId;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 const LAYER_TIME: f64 = 15.3;

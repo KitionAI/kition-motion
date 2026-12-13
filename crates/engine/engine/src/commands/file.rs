@@ -34,7 +34,7 @@ fn demo(s: &mut Session, _: &Value) -> Result<Value> {
     s.replace_project(p, None);
     if let Some(id) = s.project.items.values().find(|i| i.name == crate::demo::MAIN_COMP).map(|i| i.id) {
         s.open_comp(id);
-        s.set_time(kition_motion_time::Tick::from_seconds_f64(2.5));
+        s.set_time(kition_media_time::Tick::from_seconds_f64(2.5));
     }
     Ok(json!({"comp": s.state.active_comp.map(|c| c.0)}))
 }
@@ -269,7 +269,7 @@ struct Prober {
     movie_alpha: Option<kition_motion_project::AlphaMode>,
     /// Image sequences' frames per second: the import's `frameRate`, or Settings ▸ Import ▸
     /// Sequence Footage.
-    sequence_rate: kition_motion_time::FrameRate,
+    sequence_rate: kition_media_time::FrameRate,
     /// PDF / `.ai` page (0-based).
     page: u32,
     /// Choose Layer: one layer of a PSD document.
@@ -440,7 +440,7 @@ fn prepare_import(s: &mut Session, p: &Value) -> Result<PendingImport> {
         report_missing_frames: s.prefs.import.report_missing_frames,
         still_alpha: s.prefs.unlabeled_alpha(false),
         movie_alpha: s.prefs.unlabeled_alpha(true),
-        sequence_rate: kition_motion_time::FrameRate::from_f64(fps),
+        sequence_rate: kition_media_time::FrameRate::from_f64(fps),
         page,
         psd_layer: p.get("layer").cloned(),
     };
@@ -530,11 +530,11 @@ fn find_psd_layer(d: &kition_motion_psd::Psd, sel: &Value) -> Option<(usize, Str
 pub(crate) fn import_psd_comp(s: &mut Session, path: &str, bytes: Vec<u8>, retain: bool) -> Result<(u64, Vec<u64>, Vec<String>)> {
     let psd = kition_motion_psd::Psd::parse(bytes).map_err(|e| EngineError::Other(e.to_string()))?;
     let name = std::path::Path::new(path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "PSD".into());
-    let rate = kition_motion_time::FrameRate::FPS_29_97;
+    let rate = kition_media_time::FrameRate::FPS_29_97;
     let still = if s.prefs.import.still_footage == "duration" {
         s.prefs.import.still_duration
     } else {
-        kition_motion_time::Tick(10 * kition_motion_time::TICKS_PER_SECOND)
+        kition_media_time::Tick(10 * kition_media_time::TICKS_PER_SECOND)
     };
     let duration = rate.snap_nearest(still);
     let r = s.edit("Import", None, |proj, st| {
@@ -554,11 +554,11 @@ fn import_vector_comp(s: &mut Session, path: &str, bytes: &[u8], page: u32) -> R
     if page > 0 {
         name = format!("{name} (Page {})", page + 1);
     }
-    let rate = kition_motion_time::FrameRate::FPS_29_97;
+    let rate = kition_media_time::FrameRate::FPS_29_97;
     let still = if s.prefs.import.still_footage == "duration" {
         s.prefs.import.still_duration
     } else {
-        kition_motion_time::Tick(10 * kition_motion_time::TICKS_PER_SECOND)
+        kition_media_time::Tick(10 * kition_media_time::TICKS_PER_SECOND)
     };
     let duration = rate.snap_nearest(still);
     let (comp, folder, items) = s.edit("Import", None, |proj, st| {

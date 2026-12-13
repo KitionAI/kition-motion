@@ -11,12 +11,12 @@
 
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Gradient, Justify, Keyframe, TextDoc, Value as Kv};
 use kition_motion_project::{Comp, Footage, ItemId, ItemKind, Layer, LayerSource, Project, build};
 use kition_motion_raster::Image;
 use kition_motion_raster::cuts::{self, CutOpts};
 use kition_motion_text::layout_doc;
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -746,7 +746,7 @@ struct StableWindows {
 
 /// Serde for a time the analysis holds in seconds and its JSON gives as ticks (`kdm.Tick`).
 mod ticks_of_seconds {
-    use kition_motion_time::Tick;
+    use kition_media_time::Tick;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     pub fn serialize<S: Serializer>(seconds: &f64, s: S) -> Result<S::Ok, S::Error> {
@@ -759,7 +759,7 @@ mod ticks_of_seconds {
 
 /// [`ticks_of_seconds`] for a list of times.
 mod ticks_of_seconds_list {
-    use kition_motion_time::Tick;
+    use kition_media_time::Tick;
     use serde::{Deserialize, Deserializer, Serializer};
 
     pub fn serialize<S: Serializer>(seconds: &[f64], s: S) -> Result<S::Ok, S::Error> {
@@ -772,7 +772,7 @@ mod ticks_of_seconds_list {
 
 /// [`ticks_of_seconds`] for the stable windows: `[[start, end] | null, score]`, the times as ticks.
 mod ticks_of_windows {
-    use kition_motion_time::Tick;
+    use kition_media_time::Tick;
     use serde::{Deserialize, Deserializer, Serializer};
 
     type Window = (Option<(f64, f64)>, f64);

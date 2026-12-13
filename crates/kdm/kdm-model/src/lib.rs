@@ -48,7 +48,7 @@
 //! **Ticks.** Every stored time and duration (a layer's start, in and out points, every keyframe's
 //! and marker's time, a composition's duration and work area, a footage item's duration, a
 //! render's custom time span) is kition-sdk's `kdm.Tick`: a JSON integer within ±2^53 ticks
-//! (about 9.85 hours at `kition_motion_time::TICKS_PER_SECOND`). A project with a time beyond
+//! (about 9.85 hours at `kition_media_time::TICKS_PER_SECOND`). A project with a time beyond
 //! that is not written.
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]

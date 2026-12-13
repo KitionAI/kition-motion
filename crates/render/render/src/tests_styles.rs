@@ -1,11 +1,11 @@
 //! Layer Styles pixel tests.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Gradient, Keyframe, ShapePath, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::styles::{self as st, GROUP};
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerSource, MaskMode, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{Image, NoFootage, RenderOpts, Renderer, render_frame};
 

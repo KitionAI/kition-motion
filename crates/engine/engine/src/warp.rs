@@ -15,12 +15,12 @@ use crate::offload::{JobKind, rate};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use kition_media_time::Tick;
 use kition_motion_effects::warp_stab::{self, ANALYSIS, ANALYSIS_KEY};
 use kition_motion_keyframe::Value;
 use kition_motion_project::{GroupKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Project, PropGroup, Uid};
 use kition_motion_raster::Image;
 use kition_motion_render::{EvalCtx, ExprHost, FootageSource, LayerCache, Renderer};
-use kition_motion_time::Tick;
 use kition_motion_track::stabilize::{AnalyzeOpts, Analyzer, StabSettings, WarpAnalysis};
 use serde::Serialize;
 

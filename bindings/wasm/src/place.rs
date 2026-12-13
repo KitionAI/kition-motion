@@ -32,9 +32,9 @@ use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use kition_kit::{Premise, TimeSpan, Under, Within};
+use kition_media_time::Tick;
 use kition_motion_engine::Session;
 use kition_motion_project::{Comp, ItemId, Layer};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use crate::TypedFrom;

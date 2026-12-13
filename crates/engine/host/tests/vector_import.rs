@@ -83,13 +83,13 @@ fn psd_composition_renders_like_the_document() {
     for kind in ["composition", "compositionLayerSizes"] {
         let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": kind})).unwrap();
         let cid = ItemId(r["ids"][0].as_u64().unwrap());
-        renders.push(s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default()));
+        renders.push(s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default()));
     }
     // The merged footage in a comp of the same size.
     s.execute("comp.new", json!({"name": "Merged", "width": 64, "height": 48, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
     s.execute("layer.addItem", json!({"source": merged_item})).unwrap();
     let mcid = s.active_comp_id().unwrap();
-    let merged_img = s.render(mcid, kition_motion_time::Tick::ZERO, RenderOpts::default());
+    let merged_img = s.render(mcid, kition_media_time::Tick::ZERO, RenderOpts::default());
     let expected = Image { width: 64, height: 48, data: merged.iter().map(|p| [p[0] * p[3], p[1] * p[3], p[2] * p[3], p[3]]).collect() };
     assert!(mean_diff(&merged_img, &expected) < 2.0 / 255.0, "merged footage");
     for (i, img) in renders.iter().enumerate() {
@@ -115,7 +115,7 @@ fn psd_16bit_cmyk_composition_imports() {
     let mut s = kition_motion_host::session();
     let r = s.execute_checked("file.import", json!({"paths": [path], "importAs": "composition"})).unwrap();
     let cid = ItemId(r["ids"][0].as_u64().unwrap());
-    let img = s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default());
+    let img = s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default());
     let expected = Image { width: 64, height: 48, data: merged.iter().map(|p| [p[0] * p[3], p[1] * p[3], p[2] * p[3], p[3]]).collect() };
     let d = mean_diff(&img, &expected);
     assert!(d < 2.0 / 255.0, "mean diff {d}");
@@ -138,7 +138,7 @@ fn svg_footage_and_shapes_from_vector_layer() {
         s.execute("comp.new", json!({"name": "V", "width": w, "height": h, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
         let lid = s.execute_checked("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
         let cid = s.active_comp_id().unwrap();
-        let t = kition_motion_time::Tick::ZERO;
+        let t = kition_media_time::Tick::ZERO;
         let foot = s.render(cid, t, RenderOpts::default());
         let direct = kition_motion_svg::rasterize(&doc, w, h, 1.0);
         assert!(mean_diff(&foot, &direct) < 1.0 / 255.0, "{name}: footage = rasterised SVG");
@@ -176,7 +176,7 @@ fn svg_footage_continuously_rasterizes() {
         s.execute("prop.set", json!({"layer": lid, "path": k, "value": v})).unwrap();
     }
     let cid = s.active_comp_id().unwrap();
-    let t = kition_motion_time::Tick::ZERO;
+    let t = kition_media_time::Tick::ZERO;
     let want = kition_motion_svg::rasterize(&doc, w, h, 3.0);
     let soft = mean_diff(&s.render(cid, t, RenderOpts::default()), &want);
     s.execute("layer.setSwitch", json!({"layers": [lid], "switch": "collapse", "value": true})).unwrap();
@@ -227,7 +227,7 @@ fn pdf_and_ai_footage_layers_and_shapes_from_vector_layer() {
         s.execute("comp.new", json!({"name": "V", "width": w, "height": h, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
         let lid = s.execute_checked("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
         let cid = s.active_comp_id().unwrap();
-        let t = kition_motion_time::Tick::ZERO;
+        let t = kition_media_time::Tick::ZERO;
         let foot = s.render(cid, t, RenderOpts::default());
         assert!(mean_diff(&foot, &direct) < 1.0 / 255.0, "{name}: footage = rasterised page");
         // Continuously Rasterize at 300 %.
@@ -268,12 +268,12 @@ fn pdf_and_ai_footage_layers_and_shapes_from_vector_layer() {
     assert_eq!(names, vec!["Art", "Sky"]);
     assert_eq!((comp.width, comp.height), (120, 80));
     let art = comp.layers[0].id.0;
-    let img = s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default());
+    let img = s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default());
     let d = mean_diff(&img, &direct);
     assert!(d < 1.0 / 255.0, "layered comp vs page {d}");
     // Each layer's footage shows only its layer.
     s.execute("layer.setSwitch", json!({"layers": [art], "switch": "video", "value": false})).unwrap();
-    let sky = s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default());
+    let sky = s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default());
     assert_eq!(sky.get(5, 5), img.get(5, 5));
     let p = sky.get(60, 30);
     assert!(p[2] > p[0], "only sky under the art {p:?}");
@@ -310,7 +310,7 @@ fn psd_smart_object_imports_its_embedded_document() {
     assert_eq!((f.width, f.height), (20, 10));
     assert_eq!(f.layer.as_ref().unwrap().embedded.as_deref(), Some("so-1"));
     assert!(s.project.item(item).unwrap().name.contains("inner.psd"));
-    let img = s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default());
+    let img = s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default());
     // Rotated a quarter clockwise: the red half is on top (rows 4–24), green below.
     let (red, green) = (img.get(30, 14), img.get(30, 34));
     assert!(red[0] > 0.95 && red[1] < 0.05, "{red:?}");
@@ -331,7 +331,7 @@ fn eps_footage_imports() {
     s.execute("comp.new", json!({"name": "E", "width": 40, "height": 20, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
     s.execute_checked("layer.addItem", json!({"source": item})).unwrap();
     let cid = s.active_comp_id().unwrap();
-    let img = s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default());
+    let img = s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default());
     assert!(img.get(10, 10)[0] > 0.99 && img.get(30, 10)[2] > 0.99, "{:?} {:?}", img.get(10, 10), img.get(30, 10));
 }
 
@@ -375,7 +375,7 @@ fn pdf_pages_text_and_clips_to_masks() {
     s.execute("comp.new", json!({"name": "P", "width": 100, "height": 60, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
     let lid = s.execute_checked("layer.addItem", json!({"source": item.0})).unwrap()["layer"].as_u64().unwrap();
     let cid = s.active_comp_id().unwrap();
-    let t = kition_motion_time::Tick::ZERO;
+    let t = kition_media_time::Tick::ZERO;
     let foot = s.render(cid, t, RenderOpts::default());
     assert!(mean_diff(&foot, &direct) < 1.0 / 255.0, "page 2 footage");
     // Text drew (yellow glyphs over the blue page).
@@ -456,7 +456,7 @@ fn psd_smart_objects_with_perspective_and_warp_bake_as_placed() {
             matches!(&s.project.item(item).unwrap().kind, kition_motion_project::ItemKind::Footage(f) if f.layer.as_ref().is_some_and(|x| x.placed))
         });
         assert!(placed, "{file}: baked as placed");
-        s.render(cid, kition_motion_time::Tick::ZERO, RenderOpts::default())
+        s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default())
     };
     let img = render(&mut s, &d, "pinned.psd");
     let (red, green) = (img.get(24, 24), img.get(40, 24));
@@ -502,7 +502,7 @@ fn shapes_from_vector_layer_keeps_images_as_footage_layers() {
     s.execute("comp.new", json!({"name": "I", "width": w, "height": h, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
     let lid = s.execute_checked("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     let cid = s.active_comp_id().unwrap();
-    let t = kition_motion_time::Tick::ZERO;
+    let t = kition_media_time::Tick::ZERO;
     let foot = s.render(cid, t, RenderOpts::default());
     assert!(mean_diff(&foot, &direct) < 1.0 / 255.0);
     s.execute("layer.select", json!({"layers": [lid]})).unwrap();

@@ -575,7 +575,7 @@ pub fn preview_answer(mut answer: Value) -> Value {
     if let Some(frames) = answer.get_mut("frames").and_then(Value::as_array_mut) {
         for frame in frames {
             if let Some(t) = frame.get("time").and_then(Value::as_i64) {
-                frame["time"] = time::seconds(kition_motion_time::Tick(t));
+                frame["time"] = time::seconds(kition_media_time::Tick(t));
             }
         }
     }

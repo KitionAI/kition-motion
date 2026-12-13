@@ -11,9 +11,9 @@
 //! The browser has no folders: its file table lists the files picked or dropped so far, so
 //! picking every frame of a sequence imports it there too.
 
+use kition_media_time::FrameRate;
 use kition_motion_project::sequence::{frame_number, missing_frame_ranges, sequence_name, split_frame_number};
 use kition_motion_project::{Footage, FootageKind};
-use kition_motion_time::FrameRate;
 
 use crate::{Importer, Services};
 

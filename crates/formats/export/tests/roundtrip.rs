@@ -1,5 +1,5 @@
 //! Encode a short comp to every output format and decode it back: through Kition Motion's own
-//! media layer (Kition Film decoders) for MP4/MOV, the `image`/`gif` crates for stills and GIF,
+//! media layer (Kition SDK decoders) for MP4/MOV, the `image`/`gif` crates for stills and GIF,
 //! and — when installed — ffprobe as an external oracle (skipped otherwise).
 //!
 //! The comp: 64×48 @ 10 fps, 1.2 s (12 frames), dark-blue background, a red solid of 32×48
@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_export::render_queue::{AudioOutput, Channels, OutputFormat, OutputModule, ProResProfile, RenderSettings, TimeSpan, sequence_path};
 use kition_motion_export::{Job, Progress, export};
@@ -16,7 +17,6 @@ use kition_motion_media::MediaPool;
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, Project, Solid, build};
 use kition_motion_raster::Image;
 use kition_motion_render::{FootageSource, NoFootage};
-use kition_motion_time::{FrameRate, Tick};
 
 const W: u32 = 64;
 const H: u32 = 48;
@@ -554,7 +554,7 @@ fn webm_vp9_opus_roundtrip() {
     let path = d.join("comp.webm");
     let r = run(&p, cid, &pool, &om, &path);
     assert!(r.audio && r.bytes > 200, "{r:?}");
-    // Decoded back through Kition Film (Matroska demuxer, VP9 and Opus decoders).
+    // Decoded back through Kition SDK (Matroska demuxer, VP9 and Opus decoders).
     let f = decode_movie(&path, FRAMES, 0.08);
     assert!(f.has_audio);
     let s = MediaPool::new().audio_samples(&f, Tick::from_seconds_f64(0.3), 24_000, 48_000);
@@ -617,7 +617,7 @@ fn wav_and_aiff_audio_only() {
         // 1.2 s of 48 kHz 16-bit stereo.
         assert!((bytes.len() as i64 - 57_600 * 4).abs() < 200, "{name}: {}", bytes.len());
         let l = if fmt == OutputFormat::Wav {
-            // Decoded by Kition Film.
+            // Decoded by Kition SDK.
             let f = kition_motion_media::probe(&path).expect("probe audio");
             assert!(f.has_audio && !f.has_video, "{name}");
             let s = MediaPool::new().audio_samples(&f, Tick::from_seconds_f64(0.3), 24_000, 48_000);

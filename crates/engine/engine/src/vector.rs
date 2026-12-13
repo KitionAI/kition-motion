@@ -281,8 +281,8 @@ pub fn import_vector_comp(
     bytes: &[u8],
     name: &str,
     page: u32,
-    rate: kition_motion_time::FrameRate,
-    duration: kition_motion_time::Tick,
+    rate: kition_media_time::FrameRate,
+    duration: kition_media_time::Tick,
 ) -> Result<(ItemId, ItemId, Vec<ItemId>), String> {
     use kition_motion_color::Label;
     use kition_motion_project::{AlphaMode, Footage, FootageKind, ItemKind, SourceLayer};
@@ -502,7 +502,7 @@ pub fn shapes_from_text(
     ctx_project: &Project,
     cid: ItemId,
     src: &Layer,
-    time: kition_motion_time::Tick,
+    time: kition_media_time::Tick,
 ) -> Option<Layer> {
     let ctx = kition_motion_render::EvalCtx::new(ctx_project, cid, comp, time);
     let geom = kition_motion_render::text::text_geom(&ctx, src)?;
@@ -542,7 +542,7 @@ pub fn shapes_from_text(
 }
 
 /// Glyph outlines of a text layer in comp space (for Create Masks from Text).
-pub fn text_outlines_in_comp(project: &Project, cid: ItemId, comp: &Comp, src: &Layer, time: kition_motion_time::Tick) -> Vec<ShapePath> {
+pub fn text_outlines_in_comp(project: &Project, cid: ItemId, comp: &Comp, src: &Layer, time: kition_media_time::Tick) -> Vec<ShapePath> {
     let ctx = kition_motion_render::EvalCtx::new(project, cid, comp, time);
     let Some(geom) = kition_motion_render::text::text_geom(&ctx, src) else { return vec![] };
     let (m, _) = ctx.layer_to_comp(src);

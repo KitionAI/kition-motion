@@ -1,8 +1,8 @@
 //! Motion blur of collapsed precomps (the precomp layer's own motion; the containing comp's
 //! shutter) and of animated shape content, rendered through the commands.
 
+use kition_media_time::Tick;
 use kition_motion_raster::Image;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use crate::Session;

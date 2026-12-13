@@ -287,7 +287,7 @@ mod tests {
         let pool = crate::MediaPool::new();
         pool.add_bytes(path, b.clone());
         let f = crate::probe_bytes(path, b).unwrap();
-        pool.frame_at(&f, kition_motion_time::Tick::ZERO).unwrap();
+        pool.frame_at(&f, kition_media_time::Tick::ZERO).unwrap();
         let aux = cached(path, || panic!("the frame's decode is reused, the file is not read again")).unwrap();
         assert_eq!(aux.get("GlossDir.R").and_then(|p| p.first()).copied(), Some(0.25));
     }
@@ -306,7 +306,7 @@ mod tests {
         assert_eq!((f.width, f.height, f.alpha), (4, 2, kition_motion_project::AlphaMode::Ignore));
         let pool = crate::MediaPool::new();
         pool.add_bytes("/layers.exr", b.clone());
-        let px = pool.frame_at(&f, kition_motion_time::Tick::ZERO).unwrap().get(1, 1);
+        let px = pool.frame_at(&f, kition_media_time::Tick::ZERO).unwrap().get(1, 1);
         assert!((px[0] - 1.0).abs() < 1e-4 && px[1] > 0.3 && px[1] < 0.6 && px[2] < 1e-4 && px[3] == 1.0, "diffuse, sRGB-encoded: {px:?}");
         let aux = read_exr_channels(&b).unwrap();
         assert_eq!(aux.layers(), ["depth", "diffuse"]);

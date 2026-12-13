@@ -8,9 +8,9 @@
 //! Advice is not a diagnostic: nothing here is wrong, only plainer than a designer would leave it.
 
 use kition_kit::diagnostics::{Diagnostic, Severity, Target};
+use kition_media_time::Tick;
 use kition_motion_project::keyframe::TextDoc;
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerId, LayerSource, Project};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 /// The largest text under this share of the frame height is a small title (8–12% is usual).

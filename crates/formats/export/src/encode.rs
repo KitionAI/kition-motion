@@ -1,13 +1,13 @@
-//! Movie export: Kition Film H.264, HEVC (`kition-motion-hevcenc`) and AV1 (`kition-motion-av1enc`)
+//! Movie export: Kition SDK H.264, HEVC (`kition-media-hevcenc`) and AV1 (`kition-media-av1enc`)
 //! → MP4 (+ AAC) and ProRes → MOV (+ PCM), muxed by
-//! Kition Film's ISO BMFF / QuickTime writer.
+//! Kition SDK's ISO BMFF / QuickTime writer.
 
 use std::io::Write;
 
-use kition_film_isobmff::{Brand, FourCc, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use kition_media_isobmff::{Brand, FourCc, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_project::Comp;
 use kition_motion_project::render_queue::{AudioFormat, Channels, OutputFormat, ProResProfile};
-use kition_motion_time::{FrameRate, Tick};
 use rayon::prelude::*;
 
 use crate::{Cx, ExportError, Report, Result, State, batch_size, wants_audio};
@@ -39,7 +39,7 @@ pub(crate) trait VideoEncoder {
 // ---------------------------------------------------------------- H.264
 
 struct H264 {
-    enc: kition_film_h264enc::Encoder,
+    enc: kition_media_h264enc::Encoder,
     w: u32,
     h: u32,
     rate: FrameRate,
@@ -50,32 +50,32 @@ struct H264 {
 
 impl H264 {
     fn new(w: u32, h: u32, rate: FrameRate, kbps: u32) -> Result<H264> {
-        let mut cfg = kition_film_h264enc::EncoderConfig::new(w, h, rate.num as u32, rate.den as u32);
-        cfg.format = kition_film_h264enc::PacketFormat::LengthPrefixed;
+        let mut cfg = kition_media_h264enc::EncoderConfig::new(w, h, rate.num as u32, rate.den as u32);
+        cfg.format = kition_media_h264enc::PacketFormat::LengthPrefixed;
         cfg.aud = false;
         cfg.keyint = (rate.as_f64() * 2.0).round().max(1.0) as u32;
         let kbps = kbps.max(100);
-        cfg.rate = kition_film_h264enc::RateControl::Vbr { target_kbps: kbps, max_kbps: kbps * 3 / 2 };
-        let enc = kition_film_h264enc::Encoder::new(cfg).map_err(enc)?;
+        cfg.rate = kition_media_h264enc::RateControl::Vbr { target_kbps: kbps, max_kbps: kbps * 3 / 2 };
+        let enc = kition_media_h264enc::Encoder::new(cfg).map_err(enc)?;
         Ok(H264 { enc, w, h, rate, y: vec![], u: vec![], v: vec![] })
     }
-    fn packets(&self, ps: Vec<kition_film_h264enc::Packet>) -> Vec<Packet> {
+    fn packets(&self, ps: Vec<kition_media_h264enc::Packet>) -> Vec<Packet> {
         ps.into_iter().map(|p| Packet { data: p.data, key: p.keyframe, cto: (p.pts - p.dts) as i32 }).collect()
     }
 }
 
 impl VideoEncoder for H264 {
     fn sample_entry(&self) -> SampleEntry {
-        let cfg = kition_film_isobmff::AvcConfig::parse(&self.enc.avcc()).unwrap_or_else(|_| {
+        let cfg = kition_media_isobmff::AvcConfig::parse(&self.enc.avcc()).unwrap_or_else(|_| {
             let (sps, pps) = self.enc.sps_pps();
-            kition_film_isobmff::AvcConfig::new(vec![sps], vec![pps], 4)
+            kition_media_isobmff::AvcConfig::new(vec![sps], vec![pps], 4)
         });
         SampleEntry::avc(cfg, self.w as u16, self.h as u16)
     }
     fn encode(&mut self, rgba: &[u8], index: u64) -> Result<Vec<Packet>> {
         rgba_to_yuv420(rgba, self.w as usize, self.h as usize, &mut self.y, &mut self.u, &mut self.v);
         let cw = (self.w as usize).div_ceil(2);
-        let frame = kition_film_h264enc::YuvFrame { y: &self.y, u: &self.u, v: &self.v, y_stride: self.w as usize, uv_stride: cw };
+        let frame = kition_media_h264enc::YuvFrame { y: &self.y, u: &self.u, v: &self.v, y_stride: self.w as usize, uv_stride: cw };
         let ps = self.enc.try_encode(&frame, index as i64 * self.rate.den).map_err(enc)?;
         Ok(self.packets(ps))
     }
@@ -119,15 +119,15 @@ pub(crate) fn rgba_to_yuv420(rgba: &[u8], w: usize, h: usize, y: &mut Vec<u8>, u
 // ---------------------------------------------------------------- ProRes
 
 struct ProRes {
-    enc: kition_film_prores::Encoder,
-    profile: kition_film_prores::Profile,
+    enc: kition_media_prores::Encoder,
+    profile: kition_media_prores::Profile,
     w: u32,
     h: u32,
     alpha: bool,
 }
 
-fn prores_profile(p: ProResProfile) -> kition_film_prores::Profile {
-    use kition_film_prores::Profile;
+fn prores_profile(p: ProResProfile) -> kition_media_prores::Profile {
+    use kition_media_prores::Profile;
     match p {
         ProResProfile::Proxy => Profile::Proxy,
         ProResProfile::Lt => Profile::Lt,
@@ -144,12 +144,12 @@ impl ProRes {
         let profile = if channels == Channels::Rgba && !profile.is_4444() { ProResProfile::P4444 } else { profile };
         let profile = prores_profile(profile);
         let alpha = channels == Channels::Rgba;
-        let mut cfg = kition_film_prores::EncoderConfig::new(profile, w, h);
+        let mut cfg = kition_media_prores::EncoderConfig::new(profile, w, h);
         cfg.encode_alpha = alpha;
-        ProRes { enc: kition_film_prores::Encoder::with_config(cfg), profile, w, h, alpha }
+        ProRes { enc: kition_media_prores::Encoder::with_config(cfg), profile, w, h, alpha }
     }
     fn is_444(&self) -> bool {
-        matches!(self.profile, kition_film_prores::Profile::P4444 | kition_film_prores::Profile::P4444Xq)
+        matches!(self.profile, kition_media_prores::Profile::P4444 | kition_media_prores::Profile::P4444Xq)
     }
 }
 
@@ -158,8 +158,8 @@ impl VideoEncoder for ProRes {
         SampleEntry::prores(FourCc(self.profile.fourcc()), self.w as u16, self.h as u16)
     }
     fn encode(&mut self, rgba: &[u8], _index: u64) -> Result<Vec<Packet>> {
-        let chroma = if self.is_444() { kition_film_prores::ChromaFormat::Yuv444 } else { kition_film_prores::ChromaFormat::Yuv422 };
-        let mut fr = kition_film_prores::Frame::new(self.w, self.h, chroma, 10, self.alpha);
+        let chroma = if self.is_444() { kition_media_prores::ChromaFormat::Yuv444 } else { kition_media_prores::ChromaFormat::Yuv422 };
+        let mut fr = kition_media_prores::Frame::new(self.w, self.h, chroma, 10, self.alpha);
         rgba_to_yuv_10(rgba, self.w as usize, self.h as usize, self.is_444(), &mut fr.y, &mut fr.cb, &mut fr.cr);
         if let Some(a) = fr.alpha.as_mut() {
             for (d, s) in a.iter_mut().zip(rgba.as_chunks::<4>().0.iter()) {
@@ -205,7 +205,7 @@ fn rgba_to_yuv_10(rgba: &[u8], w: usize, h: usize, full_chroma: bool, y: &mut [u
 // ---------------------------------------------------------------- audio
 
 enum Audio {
-    Aac(Box<kition_film_aac::Encoder>),
+    Aac(Box<kition_media_aac::Encoder>),
     Pcm,
 }
 
@@ -215,7 +215,7 @@ fn deinterleave(buf: &[f32], channels: usize) -> Vec<Vec<f32>> {
 
 /// The comp's audio over `n` samples from `start`, interleaved with the module's channel count
 /// (mono = the average of left and right).
-pub(crate) fn mix(cx: &Cx, start: kition_motion_time::Tick, n: usize, sr: u32) -> Vec<f32> {
+pub(crate) fn mix(cx: &Cx, start: kition_media_time::Tick, n: usize, sr: u32) -> Vec<f32> {
     let st = kition_motion_render::audio::mix_comp(&cx.project, cx.footage, cx.expr, cx.comp, start, n, sr);
     if cx.output.audio_channels == 1 { st.as_chunks::<2>().0.iter().map(|p| (p[0] + p[1]) * 0.5).collect() } else { st }
 }
@@ -287,7 +287,7 @@ pub(crate) async fn movie(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut St
         // from the media duration and drop the last frame.
         let frames_ts = st.total as i128 * rate.den as i128;
         let seg = (frames_ts * movie_ts + rate.num as i128 / 2) / rate.num as i128;
-        vcfg.edits = vec![kition_film_isobmff::Edit { segment_duration: seg as u64, media_time: start, media_rate: 0x10000 }];
+        vcfg.edits = vec![kition_media_isobmff::Edit { segment_duration: seg as u64, media_time: start, media_rate: 0x10000 }];
     }
     let vt = mux.add_track(vcfg).map_err(mux_err)?;
     let sr = job.output.audio_sample_rate.clamp(8_000, 192_000);
@@ -297,7 +297,7 @@ pub(crate) async fn movie(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut St
     let mut audio = None;
     if with_audio {
         let (a, entry, start) = if brand == Brand::Mp4 {
-            let e = kition_film_aac::Encoder::new(kition_film_aac::EncoderConfig::cbr(sr, chans as usize, 160_000 * chans)).map_err(enc)?;
+            let e = kition_media_aac::Encoder::new(kition_media_aac::EncoderConfig::cbr(sr, chans as usize, 160_000 * chans)).map_err(enc)?;
             let entry = SampleEntry::aac(e.audio_specific_config(), chans, sr);
             let priming = e.priming_samples() as i64;
             (Audio::Aac(Box::new(e)), entry, Some(priming))

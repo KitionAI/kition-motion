@@ -1,12 +1,12 @@
 //! Nested compositions: Preserve frame rate when nested or in render queue, Preserve resolution
 //! when nested.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::build;
 use kition_motion_project::render_queue::RenderSettings;
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::render_frame;
 

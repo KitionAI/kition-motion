@@ -48,7 +48,7 @@ fn footage_colour_profile_is_interpreted() {
 
 #[test]
 fn slip_moves_the_source_under_fixed_in_and_out() {
-    use kition_motion_time::Tick;
+    use kition_media_time::Tick;
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Main", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
     let nested = s.execute("comp.new", json!({"name": "Nested", "duration": {"seconds": 4}, "open": false})).unwrap()["comp"].as_u64().unwrap();

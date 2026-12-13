@@ -1,8 +1,8 @@
 //! Edit menu.
 
+use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};

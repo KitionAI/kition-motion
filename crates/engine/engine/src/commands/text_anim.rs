@@ -1,10 +1,10 @@
 //! Text animation: Animation ▸ Animate Text / Add Text Selector, the Timeline's "Animate:" and
 //! "Add:" pop-ups, Enable Per-character 3D, and Kition Motion's own text animator presets.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, Value as KV};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Layer, LayerSource, Node, PropGroup};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, has_comp, layer_mut, layer_p, str_p};

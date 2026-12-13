@@ -1,9 +1,9 @@
 //! Graphics Templates: authoring controls, master properties (per-instance overrides, Push to
 //! Comp, Revert), `.ectemplate` export/import, and Responsive Design — Time.
 
+use kition_media_time::Tick;
 use kition_motion_project::template_props;
 use kition_motion_project::{ItemId, LayerId};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use crate::Session;

@@ -2,9 +2,9 @@
 //! Language menu (the ⓕ button next to an expression), written from the public Expression
 //! Language Reference.
 
+use kition_media_time::Tick;
 use kition_motion_project::{Expression, ItemId, Layer, Property};
 use kition_motion_render::EvalCtx;
-use kition_motion_time::Tick;
 use serde::Serialize;
 use serde_json::{Value, json};
 

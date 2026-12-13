@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_project::{Comp, ItemKind, LayerSource, Project, build};
-use kition_motion_time::{FrameRate, Tick};
 
 #[test]
 fn comp_contains_terminates_on_a_loaded_cycle() {

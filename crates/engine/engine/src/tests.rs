@@ -28,10 +28,10 @@ fn demo_layer_cache_is_transparent() {
     let uncached = |s: &Session, t: f64| {
         let mut r = kition_motion_render::Renderer::new(&s.project, s.footage.as_ref(), opts);
         r.expr = s.expr.as_deref();
-        r.comp_frame(cid, kition_motion_time::Tick::from_seconds_f64(t))
+        r.comp_frame(cid, kition_media_time::Tick::from_seconds_f64(t))
     };
     let check = |s: &Session, t: f64| {
-        let a = s.render(cid, kition_motion_time::Tick::from_seconds_f64(t), opts);
+        let a = s.render(cid, kition_media_time::Tick::from_seconds_f64(t), opts);
         let b = uncached(s, t);
         assert!(a.data.iter().zip(&b.data).all(|(p, q)| (0..4).all(|c| (p[c] - q[c]).abs() < 1e-6)), "t={t}");
     };
@@ -64,7 +64,7 @@ fn add_item_at_a_stack_index_and_time() {
     s.execute("layer.addItem", json!({"source": clip, "index": 2, "time": {"seconds": 1.01}})).unwrap();
     assert_eq!(names(&s), ["A", "Clip", "B", "C"]);
     let l = &s.active_comp().unwrap().layers[1];
-    assert_eq!(l.in_point, kition_motion_time::Tick::from_seconds_f64(1.0), "on the nearest frame");
+    assert_eq!(l.in_point, kition_media_time::Tick::from_seconds_f64(1.0), "on the nearest frame");
     // Past the bottom: the bottom.
     s.execute("layer.addItem", json!({"source": clip, "index": 99})).unwrap();
     assert_eq!(names(&s).last().map(String::as_str), Some("Clip 2"));
@@ -91,7 +91,7 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
     assert_eq!(comp.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["a.png", "b.png", "Bg"]);
     for l in &comp.layers[..2] {
         assert_eq!(l.props.prop("transform/position").map(|p| p.value.clone()), Some(kition_motion_keyframe::Value::Vec3([40.0, 50.0, 0.0])));
-        assert_eq!(l.in_point, kition_motion_time::Tick::from_seconds_f64(1.0));
+        assert_eq!(l.in_point, kition_media_time::Tick::from_seconds_f64(1.0));
     }
     // Without `addToComp` they only import.
     s.execute("file.import", json!({"paths": ["/drop/c.png"]})).unwrap();
@@ -420,7 +420,7 @@ fn time_navigation_per_property() {
         });
     }
     let (uid, times) = found.expect("demo has an animated property");
-    s.set_time(kition_motion_time::Tick::ZERO);
+    s.set_time(kition_media_time::Tick::ZERO);
     let half = comp.frame_duration().0 / 2;
     let expect = times.iter().copied().filter(|t| t.0 > half).min().unwrap();
     s.execute("time.go", json!({"to": "nextKey", "prop": uid})).unwrap();
@@ -551,7 +551,7 @@ fn a_time_in_plain_seconds_is_refused_and_both_forms_agree() {
     let error = s.execute("prop.set", json!({"layer": l, "path": "transform/opacity", "time": 1.5, "value": 0.4})).unwrap_err().to_string();
     assert!(error.contains("`time`") && error.contains("seconds") && error.contains("ticks"), "the error names the forms: {error}");
     assert_eq!(serde_json::to_value(s.project.as_ref()).unwrap(), before, "a refused time changes nothing");
-    let ticks = kition_motion_time::Tick::from_seconds_f64(1.5).0;
+    let ticks = kition_media_time::Tick::from_seconds_f64(1.5).0;
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": 0, "value": 1})).unwrap();
     s.execute("prop.set", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.5}, "value": 0.4})).unwrap();
     let by_seconds = s.execute("prop.get", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.5}})).unwrap();
@@ -575,7 +575,7 @@ fn prop_get_and_render_rgba8() {
     assert_eq!(v["keys"].as_array().unwrap().len(), 2);
     assert_eq!(v["value"][0].as_f64().unwrap(), 100.0);
     let cid = s.resolve_comp(Some(&json!("T"))).unwrap();
-    let (w, h, rgba) = s.render_rgba8(cid, kition_motion_time::Tick::ZERO, 160).unwrap();
+    let (w, h, rgba) = s.render_rgba8(cid, kition_media_time::Tick::ZERO, 160).unwrap();
     assert_eq!((w, h), (160, 90));
     assert_eq!(rgba.len(), (w * h * 4) as usize);
 }

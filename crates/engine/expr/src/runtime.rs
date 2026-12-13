@@ -500,7 +500,7 @@ pub fn to_value(out: &Out, current: &Value) -> Result<Value, String> {
     Ok(match current {
         Value::Scalar(_) => Value::Scalar(finite(numeric(out).ok_or_else(|| "Error: expression result must be a number".to_string())?)?),
         // An expression answers a time in seconds.
-        Value::Time(_) => Value::Time(kition_motion_time::Tick::from_seconds_f64(finite(
+        Value::Time(_) => Value::Time(kition_media_time::Tick::from_seconds_f64(finite(
             numeric(out).ok_or_else(|| "Error: expression result must be a number".to_string())?,
         )?)),
         Value::Vec2(_) | Value::Vec3(_) | Value::Color(_) => {

@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use kition_motion_time::Tick;
+use kition_media_time::Tick;
 
 use crate::file::FileRef;
 use crate::value::{Gradient, ShapePath, TextDoc, Value};
@@ -302,7 +302,7 @@ mod tests {
     #[test]
     fn a_key_label_is_its_word() {
         use crate::Keyframe;
-        use kition_motion_time::Tick;
+        use kition_media_time::Tick;
 
         let mut key = Keyframe::new(Tick::ZERO, Value::Scalar(1.0));
         assert!(serde_json::to_value(&key).unwrap().get("label").is_none());

@@ -2,7 +2,7 @@
 //! points, a keyframe's time, a marker's time and duration): each is a KDM `integer`, the shared
 //! `kdm.Tick` form (a JSON integer within ±2^53). A tick outside that range is not written.
 
-use kition_motion_time::Tick;
+use kition_media_time::Tick;
 use serde_json::Value;
 
 use crate::{KdmResult, kdm_err};

@@ -2,8 +2,8 @@
 //! folders, Force Alphabetical Order, the import frame rate, Replace Footage, missing frames
 //! (placeholders, as is usual) and Interpret Footage ▸ Start Timecode.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_project::{Footage, FootageKind, ItemId, ItemKind};
-use kition_motion_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
 use crate::Session;

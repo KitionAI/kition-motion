@@ -7,8 +7,8 @@
 //! kit's document drives from a copy of the project (`kition-motion-kit`), so a bare session
 //! refuses them with where to render them.
 
+use kition_media_time::Tick;
 use kition_motion_project::ItemId;
-use kition_motion_time::Tick;
 use serde_json::{Map, Value, json};
 
 use super::{CommandSpec, bad, comp_id, has_comp};

@@ -56,7 +56,7 @@ fn prop_get_values_go_back_to_prop_set_unchanged() {
     s.execute("layer.enableTimeRemap", json!({"comp": main, "layers": [nested]})).unwrap();
     s.execute("prop.set", json!({"comp": main, "layer": nested, "path": "timeRemap", "time": 0, "value": {"seconds": 0.5}})).unwrap();
     let remap = prop_round_trip(&mut s, json!({"comp": main, "layer": nested, "path": "timeRemap", "time": 0}));
-    assert_eq!(remap, json!(kition_motion_time::Tick::from_seconds_f64(0.5).0), "a time reads as ticks");
+    assert_eq!(remap, json!(kition_media_time::Tick::from_seconds_f64(0.5).0), "a time reads as ticks");
 }
 
 #[test]
@@ -328,7 +328,7 @@ fn a_linear_ease_read_goes_back_unchanged() {
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1}, "value": 0.8})).unwrap();
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 2}, "value": 0.5})).unwrap();
     let uid = s.execute("prop.get", json!({"layer": l, "path": "transform/opacity"})).unwrap()["uid"].clone();
-    let one = kition_motion_time::Tick::from_seconds_f64(1.0).0;
+    let one = kition_media_time::Tick::from_seconds_f64(1.0).0;
     let keys = json!([{"layer": l, "prop": uid, "time": one}]);
     let info = s.execute("keyframe.info", json!({"keys": keys})).unwrap();
     assert_eq!(info[0]["in"], "linear");

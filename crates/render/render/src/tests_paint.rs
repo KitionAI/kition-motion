@@ -1,12 +1,12 @@
 //! Paint and Puppet through the full pipeline: layer cache keys, resolution, determinism.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_effects::paint::{self, StrokeSpec};
 use kition_motion_effects::puppet::{self, MeshOpts, PinKind};
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, Project, PropGroup, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{LayerCache, NoFootage, RenderOpts, Renderer};
 

@@ -44,7 +44,7 @@ fn coverage(ctx: &EvalCtx, layer: &Layer, g: &kition_motion_project::PropGroup, 
         let k = 1.0 / n as f32;
         for i in 0..n {
             let f = phase + angle * i as f64 / (n - 1) as f64;
-            let sub = ctx.at(ctx.time + kition_motion_time::Tick::from_seconds_f64(f * fd));
+            let sub = ctx.at(ctx.time + kition_media_time::Tick::from_seconds_f64(f * fd));
             let Some(c) = coverage_at(&sub, layer, g, buf) else { continue };
             match &mut acc {
                 None => {

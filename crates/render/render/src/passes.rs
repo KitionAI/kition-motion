@@ -12,9 +12,9 @@
 use std::future::Future;
 use std::task::{Context, Poll, Waker};
 
+use kition_media_time::Tick;
 use kition_motion_project::ItemId;
 use kition_motion_raster::Image;
-use kition_motion_time::Tick;
 
 use crate::{Accelerator, AutoKey, Backend, Renderer};
 

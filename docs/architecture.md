@@ -26,8 +26,10 @@ and drive it through the same command registry.
 - Footage is read only through `kition_kit::host` (lent files). The engine never reads the
   filesystem directly and never writes outside memory, and treats a missing file as offline
   footage.
-- The engine is pure Rust. Footage codecs come from Kition Film's crates (`kition-film-codecs` and
-  its neighbours, git dependencies behind `crates/media/media`).
+- [Kition SDK media crates](https://github.com/KitionAI/kition-sdk/tree/main/crates/media)
+  provide the time base, frame types, file readers, codecs and encoders. Motion handles
+  footage placement, rendering and export jobs. Film supplies the timeline interchange
+  model. Both kits use one revision of the SDK so they share the same time and frame types.
 
 ## Never crash
 
@@ -74,13 +76,8 @@ behind `bindings/wasm`.
 
 | Layer | Crate (`kition-motion-…`) | Responsibility |
 |---|---|---|
-| L0 | `time` | `Tick` (254 016 000 000 per second), rational frame rates incl. NTSC, SMPTE and drop-frame timecode |
 | L0 | `geom` | Vectors, matrices, quaternions, the layer transform (origin, position, scale, orientation, rotation) |
 | L0 | `color` | sRGB and linear, HSL/HSV, luminance, the 38 blend modes, label colors |
-| L0 | `vp9enc` | VP9 encoder (profile 0, 8-bit 4:2:0, key and inter frames with motion search, loop filter and rate control; lossless at quality 100) for WebM export, from the VP9 bitstream specification |
-| L0 | `opusenc` | Opus encoder: RFC 6716 SILK (NB/MB/WB), hybrid (SWB/FB) and CELT (FB) modes chosen by bitrate and application (audio / voice), 48 kHz 20 ms packets, mono/stereo, and the RFC 7845 `OpusHead`, for WebM export audio |
-| L0 | `hevcenc` | HEVC (H.265) encoder from ITU-T H.265: Main / Main 10 4:2:0, IDR + P slices (quarter-pel motion, merge/AMVP), CABAC, deblocking, bitrate or constant-QP rate control, for MP4 (`hvc1`) export |
-| L0 | `av1enc` | AV1 encoder from the AV1 bitstream specification: Main profile 8/10-bit 4:2:0, key + inter frames (quarter-pel motion), deblocking, for MP4 (`av01`) and WebM export |
 | L0 | `videotoolbox` | macOS VideoToolbox AV1 thumbnail decoder used by native footage analysis |
 | L1 | `raster` | Premultiplied float images, sampling, affine and projective warps, blurs, compositing (parallel with rayon) |
 | L1 | `keyframe` | Animated values, keyframes with temporal ease and spatial Bezier, roving, hold, velocity |
@@ -95,7 +92,7 @@ behind `bindings/wasm`.
 | L2 | `model` | 3D models for Advanced 3D: glTF 2.0 (`.gltf`/`.glb`) and OBJ/MTL import (meshes, PBR metallic-roughness materials and textures, node hierarchy, skins, animations), parametric primitives, extruded/bevelled outline meshes and polygon triangulation |
 | L2 | `track` | Motion tracking: feature/search region point tracking (pyramid normalized cross-correlation, Lucas–Kanade sub-pixel refinement), confidence, homography/affine/similarity solves |
 | L3 | `render` | Evaluation and compositing: sources, masks, effects, transforms, 3D, motion blur, mattes, blending, layer cache, audio mixdown |
-| L3 | `media` | Footage decoding (Kition Film's pure-Rust codecs), image sequences, PSD and SVG stills, frame cache |
+| L3 | `media` | Footage decoding (Kition SDK codecs), image sequences, PSD and SVG stills, frame cache |
 | L3 | `expr` | The expression engine (JavaScript via boa) with the After Effects object model |
 | L3 | `export` | Render queue encoding: H.264, HEVC and AV1 MP4, ProRes, WebM (VP9 + alpha or AV1, Opus), PNG/JPEG/TIFF/EXR sequences, GIF, WAV/AIFF |
 | L3 | `interchange` | Editing-app interop through timeline interchange (FCP7 XML, FCPXML, OTIO, EDL, AAF, OMF via Kition Film's `kition-film-interchange`): sequences ↔ compositions (§6a) |
@@ -229,7 +226,7 @@ Units:
 
 | Value | Unit |
 | --- | --- |
-| A time or a duration (a layer's `startTime`, `inPoint`, `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `workArea`, `displayStart`, `posterTime`, a footage item's `duration`, a render's custom time span, a comment anchor's `time`) | ticks, 254 016 000 000 per second (`kition_motion_time::TICKS_PER_SECOND`), exact for every frame and sample rate, as Kition Film stores them: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours); a project with a time beyond that is not written. Commands also take `{"seconds": x}` (the nearest tick) and always answer ticks |
+| A time or a duration (a layer's `startTime`, `inPoint`, `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `workArea`, `displayStart`, `posterTime`, a footage item's `duration`, a render's custom time span, a comment anchor's `time`) | ticks, 254 016 000 000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate, as Kition Film stores them: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours); a project with a time beyond that is not written. Commands also take `{"seconds": x}` (the nearest tick) and always answer ticks |
 | A frame rate | a rational `{"num":30,"den":1}` |
 | A composition's or a solid's size, a layer's position and origin, a mask's vertices and feather, a guide's position, a text's size, leading, baseline shift and box, an Output Module's crop and resize | pixels of the composition (or of the layer, for a mask and a layer's origin) |
 | A pixel aspect ratio | a number, a pixel's width over its height |

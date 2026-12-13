@@ -12,10 +12,10 @@
 //!   comp and everything it uses), the media files and a poster frame); `templateProps.importTemplate` merges one into the
 //!   project and adds an instance to the active comp.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::Value as KV;
 use kition_motion_project::template_props::{self, ControlType, EgControl, EgKind, GraphicsTemplate};
 use kition_motion_project::{GroupKind, ItemId, ItemKind, LayerId, LayerSource, ParamUi, Project, Uid};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, comp_id, has_comp, layer_p, selected_leaf_props, str_p};

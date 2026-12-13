@@ -12,8 +12,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kition_kit::diagnostics::{Diagnostic, Severity, Target};
+use kition_media_time::Tick;
 use kition_motion_project::{Comp, FootageKind, ItemId, ItemKind, LayerSource, Project};
-use kition_motion_time::Tick;
 use serde_json::json;
 
 /// At most this many diagnostics of one code; the rest are counted in one `motion.truncated`.

@@ -52,7 +52,7 @@ impl Im {
     }
 }
 
-fn secs(t: kition_motion_time::Tick) -> f64 {
+fn secs(t: kition_media_time::Tick) -> f64 {
     t.seconds()
 }
 
@@ -358,7 +358,7 @@ pub(crate) fn time_secs(v: &Value) -> Json {
 
 /// A Lottie time in seconds (Time Remap's `tm`) as a time value.
 pub(crate) fn to_time(j: &Json) -> Option<Value> {
-    nums(j).and_then(|v| v.first().copied()).map(|s| Value::Time(kition_motion_time::Tick::from_seconds_f64(s)))
+    nums(j).and_then(|v| v.first().copied()).map(|s| Value::Time(kition_media_time::Tick::from_seconds_f64(s)))
 }
 
 pub(crate) fn arr(v: &Value) -> Json {

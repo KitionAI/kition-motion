@@ -1,7 +1,7 @@
-//! Packet copy between ISO BMFF and QuickTime containers, using the Kition Film muxer.
+//! Packet copy between ISO BMFF and QuickTime containers, using the Kition SDK muxer.
 use std::io::Cursor;
 
-use kition_film_isobmff::{self as mp4, Brand, Mp4Writer, TrackConfig, TrackKind, WriteSample, WriterOptions};
+use kition_media_isobmff::{self as mp4, Brand, Mp4Writer, TrackConfig, TrackKind, WriteSample, WriterOptions};
 
 use crate::{ExportError, Result};
 

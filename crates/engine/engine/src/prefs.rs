@@ -13,8 +13,8 @@
 
 use std::collections::BTreeMap;
 
+use kition_media_time::Tick;
 use kition_motion_color::Label;
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -157,7 +157,7 @@ page!(CompositionPrefs {
     /// Motion path: `all`, `none`, `seconds`, `keyframes`.
     motion_path: String = "keyframes".into(),
     /// The span `seconds` draws (ticks).
-    motion_path_duration: Tick = Tick(15 * kition_motion_time::TICKS_PER_SECOND),
+    motion_path_duration: Tick = Tick(15 * kition_media_time::TICKS_PER_SECOND),
     motion_path_keyframes: u32 = 15,
     show_rendering_progress: bool = true,
     hardware_accelerate_panels: bool = true,
@@ -225,7 +225,7 @@ page!(Import {
     /// Still footage duration: `compLength` or `duration` (`still_duration`).
     still_footage: String = "compLength".into(),
     /// A still's duration when `still_footage` is `duration` (ticks).
-    still_duration: Tick = Tick(5 * kition_motion_time::TICKS_PER_SECOND),
+    still_duration: Tick = Tick(5 * kition_media_time::TICKS_PER_SECOND),
     /// Image sequences' frames per second.
     sequence_frame_rate: f64 = 30.0,
     report_missing_frames: bool = true,
@@ -828,7 +828,7 @@ fn push_mru(list: &mut Vec<String>, v: &str, max: usize) {
 }
 
 /// The most the layer cache holds in the browser. A wasm32 page addresses at most 4 GiB, which
-/// these caches share with the app and with the decoders' own decoded frames (Kition Film keeps
+/// these caches share with the app and with the decoders' own decoded frames (Kition SDK keeps
 /// up to 384 MB per open movie): with the desktop's 1 GB defaults, eight stacked 1080p clips ran
 /// the page out of memory a few seconds into playback.
 pub const WEB_LAYER_CACHE: u64 = 512 << 20;
@@ -1109,7 +1109,7 @@ pub fn pages() -> Vec<Page> {
                     ]),
                     true,
                 ),
-                s("composition.motionPathDuration", "Seconds", Kind::Int(0, 3600 * kition_motion_time::TICKS_PER_SECOND, "tick"), true),
+                s("composition.motionPathDuration", "Seconds", Kind::Int(0, 3600 * kition_media_time::TICKS_PER_SECOND, "tick"), true),
                 s("composition.motionPathKeyframes", "Keyframes", Kind::Int(1, 10_000, ""), true),
                 Section("Display"),
                 s("composition.showRenderingProgress", "Show Rendering Progress in Info Panel and Flowchart", B, true),
@@ -1184,7 +1184,7 @@ pub fn pages() -> Vec<Page> {
             title: "Import",
             items: vec![
                 s("import.stillFootage", "Still Footage", Kind::Choice(&[("Length of Composition", "compLength"), ("Duration", "duration")]), true),
-                s("import.stillDuration", "Still Duration", Kind::Int(kition_motion_time::TICKS_PER_SECOND / 25, Tick::MAX.0, "tick"), true),
+                s("import.stillDuration", "Still Duration", Kind::Int(kition_media_time::TICKS_PER_SECOND / 25, Tick::MAX.0, "tick"), true),
                 s("import.sequenceFrameRate", "Sequence Footage", Kind::Float(1.0, 999.0, "fps"), true),
                 s("import.reportMissingFrames", "Report Missing Frames", B, true),
                 s(

@@ -4,11 +4,11 @@
 //! last effect in the stack isn't Paint, as is usual). Defaults come from the Paint
 //! and Brushes panel options in [`PaintOptions`] (`paint.options`, `paint.brushPreset`).
 
+use kition_media_time::Tick;
 use kition_motion_effects::paint::{self, BRUSH_PRESETS, CHANNELS, DURATIONS, ERASE_MODES, MODES, StrokeKind, StrokeSpec};
 use kition_motion_keyframe::{Keyframe, Value as KV};
 use kition_motion_project::build::Ids;
 use kition_motion_project::{GroupKind, PropGroup, Uid, option_word};
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

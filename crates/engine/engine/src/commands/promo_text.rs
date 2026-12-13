@@ -7,11 +7,11 @@
 //! Every preset is one undo step; timing parameters are frames of the comp, `start` is comp time
 //! (default the current time).
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Justify, TextDoc, Value as KV};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, Expression, Layer, LayerId, LayerSource, MatteKind, PropGroup, TrackMatte};
 use kition_motion_text::TextLayout;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::promo_ease::{self as pe, Curve};

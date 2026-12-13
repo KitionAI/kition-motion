@@ -32,10 +32,10 @@ pub mod rewrite;
 mod runtime;
 mod sample;
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::Value;
 use kition_motion_project::{ItemId, Layer, LayerId, Project, Property};
 use kition_motion_render::{EvalCtx, ExprHost};
-use kition_motion_time::Tick;
 
 use host::{Own, Req, Resolver, prop_dims, value_resp};
 use runtime::{Begin, FRAMES, Frame, Run};

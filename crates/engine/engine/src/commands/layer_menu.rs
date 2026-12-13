@@ -1,11 +1,11 @@
 //! Layer menu: quality / sampling / frame blending, switches, transform dialogs, masks on existing
 //! layers, markers, track matte shortcuts, open/reveal, and Keyframe Assistant ▸ Sequence Layers.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, ShapePath, Value as KV};
 use kition_motion_project::{
     FrameBlend, GroupKind, ItemId, LayerId, LayerSource, Marker, MaskMode, MatteKind, Node, Quality, Sampling, TrackMatte, Uid,
 };
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, comp_id, frontend, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, str_p};
@@ -754,8 +754,7 @@ fn sequence(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("layer.sequence", "select two or more layers"));
     }
     let overlap = b_p(p, "overlap").unwrap_or(false);
-    let dur =
-        if overlap { super::tick_p(p, "duration", "layer.sequence")?.unwrap_or(Tick(kition_motion_time::TICKS_PER_SECOND)) } else { Tick::ZERO };
+    let dur = if overlap { super::tick_p(p, "duration", "layer.sequence")?.unwrap_or(Tick(kition_media_time::TICKS_PER_SECOND)) } else { Tick::ZERO };
     let transition = str_p(p, "transition").unwrap_or("off").to_string();
     s.edit("Sequence Layers", None, |proj, _| {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;

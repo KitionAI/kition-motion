@@ -71,7 +71,7 @@ struct PathInfo {
     reference: String,
     layer_name: String,
     prop_name: String,
-    span: (kition_motion_time::Tick, kition_motion_time::Tick),
+    span: (kition_media_time::Tick, kition_media_time::Tick),
 }
 
 fn info(s: &Session, cid: ItemId, lid: LayerId, uid: Uid, cmd: &str) -> Result<PathInfo> {

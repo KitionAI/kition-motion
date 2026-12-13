@@ -2,10 +2,10 @@
 //! Tracking methods and Extract & Copy Face Measurements) and Smart Mask Interpolation
 //! (Window ▸ Mask Interpolation).
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, ShapePath, Value as KV};
 use kition_motion_path::interp::{self, AddVertices, InterpOpts, Matching};
 use kition_motion_project::{Layer, LayerId, Uid};
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

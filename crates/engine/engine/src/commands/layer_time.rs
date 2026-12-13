@@ -4,10 +4,10 @@
 //! Time Remap is a `timeRemap` property at the top of the layer's tree whose value is the
 //! source time to show (ticks, `kdm.Tick`); its keys live in layer time like every other property.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, Value as KV};
 use kition_motion_project::build::Ids;
 use kition_motion_project::{Layer, LayerId, LayerSource, Node, ParamUi, Property};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, f_p, has_layers, layers_p, str_p};

@@ -1,12 +1,12 @@
 //! Auxiliary 3D channels: the comp's depth / ID / Cryptomatte pass and the 3D Channel effects on
 //! a precomp of a 3D comp.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_keyframe::Value;
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerSource, Project, Solid};
 use kition_motion_raster::channels3d::{BACKGROUND_DEPTH, crypto_hash};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{NoFootage, RenderOpts, Renderer, render_frame};
 

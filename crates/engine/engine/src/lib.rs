@@ -82,10 +82,10 @@ pub mod xml_project;
 
 use std::sync::Arc;
 
+use kition_media_time::Tick;
 use kition_motion_project::{Comp, ItemId, Layer, LayerId, Project, Uid};
 use kition_motion_raster::Image;
 use kition_motion_render::{ExprHost, FootageSource, LayerCache, NoFootage, RenderOpts, Renderer};
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -93,6 +93,7 @@ pub use commands::{CommandSpec, command_specs, find as find_command};
 pub use history::{Branch, History, HistoryNode, KdmSteps};
 pub use kdm_model::kition_kit::kdm::{Origin, UndoScope, Version};
 pub use kdm_model::kition_kit::session::Damage;
+pub use kition_media_time as time;
 pub use kition_motion_color as color;
 pub use kition_motion_effects as effects;
 pub use kition_motion_geom as geom;
@@ -102,7 +103,6 @@ pub use kition_motion_raster as raster;
 pub use kition_motion_render as render;
 pub use kition_motion_segment as segment;
 pub use kition_motion_text as text;
-pub use kition_motion_time as time;
 pub use kition_motion_track as track;
 pub use render_queue::{ExportJob, ExportResult, Exporter, JobState};
 

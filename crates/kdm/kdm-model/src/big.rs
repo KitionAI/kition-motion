@@ -1,7 +1,7 @@
 //! Integers beyond the exact range of the KDM content (±2^53), inside the `json` registers and the
 //! map fields this crate writes from an engine struct, are stored as decimal strings and read back
 //! exactly. Times are not among them: a tick is `kdm.Tick`, which refuses a value beyond the range
-//! (`kition_motion_time::Tick`'s serialization), so a time is never written as a string.
+//! (`kition_media_time::Tick`'s serialization), so a time is never written as a string.
 //!
 //! Writing turns every integer beyond the range, at any depth, into its decimal string. Reading
 //! first takes the value as it is; only when that fails does it turn back every string that is the

@@ -2,9 +2,9 @@
 //! guides, the shape Pen, vertex add / delete / convert, motion-path key and tangent edits and
 //! the Graph Editor transform box. Every edit undoes.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::Value as KV;
 use kition_motion_project::LayerId;
-use kition_motion_time::Tick;
 use serde_json::json;
 
 use crate::Session;

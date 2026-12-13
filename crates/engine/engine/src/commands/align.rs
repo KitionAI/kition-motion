@@ -403,7 +403,7 @@ mod tests {
         let keys = s.active_comp().unwrap().layer(LayerId(a)).unwrap().props.prop("transform/position").unwrap().keys.clone();
         assert_eq!(
             keys.iter().map(|k| (k.time, k.value.as_vec3())).collect::<Vec<_>>(),
-            vec![(kition_motion_time::Tick::ZERO, [0.0; 3]), (s.time(), [10.0, 0.0, 0.0])]
+            vec![(kition_media_time::Tick::ZERO, [0.0; 3]), (s.time(), [10.0, 0.0, 0.0])]
         );
         // A locked layer doesn't move.
         s.execute("layer.setSwitch", json!({"layers": [child], "switch": "locked", "value": true})).unwrap();

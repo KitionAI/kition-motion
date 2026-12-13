@@ -3,10 +3,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_project::{AlphaMode, Footage, FootageKind};
-use kition_motion_time::{FrameRate, Tick};
 
-use crate::{MediaError, Result, ext_of, rate_from_fc};
+use crate::{MediaError, Result, ext_of, footage_rate};
 
 /// Frame rate given to image sequences on import (the usual default preference).
 pub const DEFAULT_SEQUENCE_RATE: FrameRate = FrameRate::FPS_30;
@@ -74,7 +74,7 @@ pub fn probe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<Footage> {
         return probe_still_bytes(path, &bytes, fmt);
     }
     let name = Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
-    let src = kition_film_codecs::open_bytes(&name, bytes)?;
+    let src = kition_media_codecs::open_bytes(&name, bytes)?;
     Ok(footage_from_info(path, src.info()))
 }
 
@@ -83,7 +83,7 @@ pub fn describe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<serde_json::Value>
     use serde_json::json;
 
     let size = bytes.len();
-    let src = kition_film_codecs::open_bytes(path, bytes)?;
+    let src = kition_media_codecs::open_bytes(path, bytes)?;
     let info = src.info();
     let duration = info.duration.seconds();
     let video = info.video.as_ref().map(|v| {
@@ -104,14 +104,14 @@ pub fn describe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<serde_json::Value>
     )
 }
 
-pub(crate) fn footage_from_info(path: &str, info: &kition_film_media::MediaInfo) -> Footage {
+pub(crate) fn footage_from_info(path: &str, info: &kition_media_source::MediaInfo) -> Footage {
     let v = info.video.as_ref();
     let kind = match (info.kind, v) {
-        (kition_film_media::MediaKind::Still, _) => FootageKind::Still,
+        (kition_media_source::MediaKind::Still, _) => FootageKind::Still,
         (_, Some(_)) => FootageKind::Video,
         (_, None) => FootageKind::Audio,
     };
-    let rate = v.map_or(FrameRate::FPS_30, |v| rate_from_fc(v.frame_rate));
+    let rate = v.map_or(FrameRate::FPS_30, |v| footage_rate(v.frame_rate));
     let codec = match (v, info.audio()) {
         (Some(v), _) => v.codec.clone(),
         (None, Some(a)) => a.codec.clone(),
@@ -141,8 +141,8 @@ pub(crate) fn footage_from_info(path: &str, info: &kition_film_media::MediaInfo)
 
 /// The colour profile a video stream declares (H.273 primaries / transfer from the bitstream or
 /// container). `None` (interpreted as sRGB) for Rec. 709 primaries with an sRGB curve.
-fn profile_of(c: &kition_film_color::ColorInfo) -> Option<kition_motion_project::ColorSpace> {
-    use kition_film_color::{Primaries, Transfer};
+fn profile_of(c: &kition_media_color::ColorInfo) -> Option<kition_motion_project::ColorSpace> {
+    use kition_media_color::{Primaries, Transfer};
     use kition_motion_project::ColorSpace;
     match (c.primaries, c.transfer) {
         (Primaries::Bt2020, _) => Some(ColorSpace::Rec2020),

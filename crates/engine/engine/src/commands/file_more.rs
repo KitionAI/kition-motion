@@ -4,9 +4,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_project::{AlphaMode, Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, f_p, has_comp, has_project_selection, str_p};
@@ -104,7 +104,7 @@ fn rate_of(p: &Value) -> FrameRate {
 }
 
 fn placeholder_footage(p: &Value, cmd: &str) -> Result<Footage> {
-    let duration = super::tick_p(p, "duration", cmd)?.unwrap_or(Tick(30 * kition_motion_time::TICKS_PER_SECOND));
+    let duration = super::tick_p(p, "duration", cmd)?.unwrap_or(Tick(30 * kition_media_time::TICKS_PER_SECOND));
     let w = p.get("width").and_then(Value::as_u64).unwrap_or(1920) as u32;
     let h = p.get("height").and_then(Value::as_u64).unwrap_or(1080) as u32;
     Ok(Footage {
@@ -185,8 +185,8 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
     let still = super::tick_p(p, "duration", c)?
         .or((s.prefs.import.still_footage == "duration").then_some(s.prefs.import.still_duration))
         .filter(|d| *d > Tick::ZERO)
-        .unwrap_or(Tick(10 * kition_motion_time::TICKS_PER_SECOND));
-    let overlap_duration = super::tick_p(p, "overlapDuration", c)?.filter(|d| *d >= Tick::ZERO).unwrap_or(Tick(kition_motion_time::TICKS_PER_SECOND));
+        .unwrap_or(Tick(10 * kition_media_time::TICKS_PER_SECOND));
+    let overlap_duration = super::tick_p(p, "overlapDuration", c)?.filter(|d| *d >= Tick::ZERO).unwrap_or(Tick(kition_media_time::TICKS_PER_SECOND));
     // Layer ▸ Keyframe Assistant ▸ Sequence Layers' parameters.
     let sequence = b_p(p, "sequence").unwrap_or(false).then(|| {
         json!({
@@ -605,7 +605,7 @@ impl StartTimecode {
     }
 
     fn read(t: &str, rate: FrameRate) -> Option<i64> {
-        kition_motion_time::parse_timecode(t, rate, false, 0).ok().filter(|n| (0..=Self::MAX).contains(n))
+        kition_media_time::parse_timecode(t, rate, false, 0).ok().filter(|n| (0..=Self::MAX).contains(n))
     }
 }
 

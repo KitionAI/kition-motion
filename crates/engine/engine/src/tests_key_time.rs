@@ -1,7 +1,7 @@
 //! Agent keyframe times on offset, stretched and reversed layers.
 
+use kition_media_time::Tick;
 use kition_motion_project::LayerId;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use crate::{Session, tests_timeline::prop};

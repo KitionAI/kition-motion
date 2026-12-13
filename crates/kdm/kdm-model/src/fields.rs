@@ -6,12 +6,12 @@
 //! to the model is a compile error here until it is placed, so nothing new is silently left out
 //! of the replica.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, Value as PropValue};
 use kition_motion_project::props::{ParamUi, PropGroup, Property};
 use kition_motion_project::render_queue::{RenderQueueItem, RenderStatus};
 use kition_motion_project::template_props::{EgControl, EgKind, GraphicsTemplate};
 use kition_motion_project::{Comp, Guide, Item, ItemKind, Layer, Marker, Project, Switches};
-use kition_motion_time::Tick;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};

@@ -229,7 +229,7 @@ fn path_tangent(ctx: &EvalCtx, layer: &Layer) -> Option<Vec3> {
     if !moving {
         return None;
     }
-    let dt = kition_motion_time::Tick::from_seconds_f64(0.005);
+    let dt = kition_media_time::Tick::from_seconds_f64(0.005);
     let a = Vec3::from(ctx.at(ctx.time - dt).v3(layer, tr, "position", [0.0; 3]));
     let b = Vec3::from(ctx.at(ctx.time + dt).v3(layer, tr, "position", [0.0; 3]));
     let d = b - a;

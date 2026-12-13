@@ -1,10 +1,10 @@
 //! Collapse Transformations, Continuously Rasterize and the Quality switch.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::{BlendMode, Label};
 use kition_motion_keyframe::{TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{BitDepth, Comp, ItemId, ItemKind, Layer, LayerSource, Project, Quality, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{EvalCtx, Image, NoFootage, RenderOpts, Renderer, render_frame};
 

@@ -1,7 +1,7 @@
 //! A new shape takes its gradient's colours and direction in the same step (video plan P0): every
 //! gradient a shape could be made with ran white to black, left to right.
+use kition_media_time::Tick;
 use kition_motion_engine::Session;
-use kition_motion_time::Tick;
 use serde_json::json;
 
 /// A 400×200 comp with one rectangle filling it, made with `paint`; the RGBA pixel at `at`.

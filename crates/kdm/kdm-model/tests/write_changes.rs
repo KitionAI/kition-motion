@@ -191,7 +191,7 @@ fn a_time_beyond_two_to_the_53_ticks_is_not_written() {
     let key_objects = ids.keys(d.red, opacity).to_vec();
     assert_eq!(replica.get(&key_objects[1], "time").unwrap(), serde_json::json!(common::seconds(1.0).0), "an integer register");
     let mut far = d.project.clone();
-    layer_mut(&mut far, d.main, d.red).out_point = kition_motion_time::Tick((1_i64 << 53) + 1);
+    layer_mut(&mut far, d.main, d.red).out_point = kition_media_time::Tick((1_i64 << 53) + 1);
     let refused = replica.transact(&Origin::person("user:test"), |tx| kdm_model::write_changes(tx, &d.project, &far, &mut ids));
     assert!(refused.is_err(), "a time beyond 2^53 ticks is refused: {refused:?}");
     common::assert_same_content(&d.project, &read(&replica), "the replica keeps what it held");

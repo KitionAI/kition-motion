@@ -105,7 +105,7 @@ fn prerender(s: &Session, cid: ItemId, lid: LayerId, path: &str) -> std::result:
     let comp = s.project.comp(cid).ok_or("no composition")?;
     let l = comp.layer(lid).ok_or("no layer")?;
     let fd = comp.frame_duration();
-    let start = comp.frame_rate.snap(l.in_point.max(kition_motion_time::Tick::ZERO));
+    let start = comp.frame_rate.snap(l.in_point.max(kition_media_time::Tick::ZERO));
     let end = l.out_point.min(comp.duration).max(start + fd);
     let q = isolate(&s.project, cid, lid).ok_or("no composition")?;
     let mut item = RenderQueueItem::new(0, cid);

@@ -11,14 +11,13 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-kition-motion-time = { workspace = true }
 kition-motion-color = { workspace = true }
 kition-motion-keyframe = { workspace = true }
 kition-motion-project = { workspace = true }
 kition-film-interchange = { workspace = true }
 kition-film-project = { workspace = true }
-kition-film-media = { workspace = true }
-kition-film-time = { workspace = true }
+kition-media-source = { workspace = true }
+kition-media-time = { workspace = true }
 kition-film-geom = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }

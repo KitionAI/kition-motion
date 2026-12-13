@@ -12,10 +12,10 @@
 //! Time-stretched layers are resampled nearest-sample; reversed (negative stretch) layers are
 //! silent for now.
 
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use kition_motion_effects::Params;
 use kition_motion_effects::audio_fx;
 use kition_motion_project::{Comp, GroupKind, ItemId, ItemKind, Layer, LayerSource, Node, Project};
-use kition_motion_time::{TICKS_PER_SECOND, Tick};
 
 use crate::{EvalCtx, ExprHost, FootageSource};
 
@@ -308,8 +308,8 @@ pub fn footage_peaks(
 mod tests {
     use std::sync::Arc;
 
+    use kition_media_time::FrameRate;
     use kition_motion_project::{Footage, FootageKind, build};
-    use kition_motion_time::FrameRate;
 
     use super::*;
     use crate::Image;

@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_keyframe::Value;
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::audio::{comp_has_audio, footage_peaks, mix_comp, peak_summary};
 use crate::{FootageSource, Image};

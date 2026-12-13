@@ -1,11 +1,11 @@
 use std::time::Instant;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Keyframe, ShapePath, TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, Expression, ItemId, ItemKind, Layer, LayerId, LayerSource, Marker, MaskMode, Project, PropGroup, Solid};
 use kition_motion_render::{EvalCtx, NoFootage, RenderOpts, Renderer};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{Expressions, check_syntax, eval_property, eval_standalone};
 

@@ -1,6 +1,6 @@
+use kition_media_time::Tick;
 use kition_motion_engine::Session;
 use kition_motion_project::{ItemId, LayerId};
-use kition_motion_time::Tick;
 use serde_json::json;
 
 #[test]

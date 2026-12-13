@@ -5,12 +5,12 @@
 
 use std::sync::Arc;
 
+use kition_media_time::Tick;
 use kition_motion_color::{ColorSpace, space};
 use kition_motion_geom::{Mat3, vec2};
 use kition_motion_project::{Layer, LayerId};
 use kition_motion_raster::Image;
 use kition_motion_render::EvalCtx;
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------- snapping

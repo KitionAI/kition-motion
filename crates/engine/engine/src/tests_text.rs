@@ -162,7 +162,7 @@ fn presets_apply_render_and_round_trip() {
         for secs in [0.0, 0.7, 3.0] {
             let _ = s.render(
                 cid,
-                kition_motion_time::Tick::from_seconds_f64(secs),
+                kition_media_time::Tick::from_seconds_f64(secs),
                 kition_motion_render::RenderOpts { scale: 0.25, ..Default::default() },
             );
         }
@@ -173,9 +173,9 @@ fn presets_apply_render_and_round_trip() {
     s.execute("layer.applyTextPreset", json!({"layer": t, "preset": "Typewriter"})).unwrap();
     let opts = kition_motion_render::RenderOpts { scale: 0.5, ..Default::default() };
     let cov = |img: &kition_motion_render::Image| img.data.iter().filter(|p| p[3] > 0.5).count();
-    let a = cov(&s.render(cid, kition_motion_time::Tick::from_seconds_f64(0.0), opts));
-    let b = cov(&s.render(cid, kition_motion_time::Tick::from_seconds_f64(1.0), opts));
-    let c = cov(&s.render(cid, kition_motion_time::Tick::from_seconds_f64(3.0), opts));
+    let a = cov(&s.render(cid, kition_media_time::Tick::from_seconds_f64(0.0), opts));
+    let b = cov(&s.render(cid, kition_media_time::Tick::from_seconds_f64(1.0), opts));
+    let c = cov(&s.render(cid, kition_media_time::Tick::from_seconds_f64(3.0), opts));
     assert!(a < b && b < c, "{a} {b} {c}");
     // Every selector kind and More / Path Options survive a save/load round trip.
     s.execute("layer.addTextSelector", json!({"layer": t, "kind": "wiggly"})).unwrap();

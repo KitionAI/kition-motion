@@ -3,11 +3,11 @@
 //! (`layer.liftShadow`). Built from standard effects (Circle, Gaussian Blur, CC Light Sweep,
 //! Drop Shadow, Slider Control) wired with expressions, so everything stays editable.
 
+use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_keyframe::Value as KV;
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerSource, PropGroup, Solid};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::layer::color_p;

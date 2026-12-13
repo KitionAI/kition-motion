@@ -1,6 +1,6 @@
-//! A fully wired [`Session`]: footage decoding through `kition-motion-media` (Kition Film's codecs),
+//! A fully wired [`Session`]: footage decoding through `kition-motion-media` (Kition SDK's codecs),
 //! the media importer, the expression engine, JavaScript scripting (`kition-motion-script`) and
-//! Render Queue export through `kition-motion-export` (Kition Film's encoders). Frontends (the web
+//! Render Queue export through `kition-motion-export` (Kition SDK's encoders). Frontends (the web
 //! editor's engine and the headless executable) start here.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
@@ -307,7 +307,7 @@ mod tests {
         s.execute("file.import", json!({"paths": [path.to_string_lossy()], "addToComp": true})).unwrap();
         let cid = s.active_comp_id().unwrap();
         let rgb = |t: f64| {
-            let img = s.render(cid, kition_motion_time::Tick::from_seconds_f64(t), kition_motion_engine::render::RenderOpts::default());
+            let img = s.render(cid, kition_media_time::Tick::from_seconds_f64(t), kition_motion_engine::render::RenderOpts::default());
             let p = img.data[5];
             [p[0].round(), p[1].round(), p[2].round()]
         };

@@ -15,7 +15,7 @@ use super::time::{frame_rate, seconds};
 
 /// A time of motion_inspect's details: ticks, as the kit keeps them. `kit.json` `agent.details`
 /// marks each of these members `unit: tick`, and Kition gives them to the agent in seconds.
-fn detail_time(t: kition_motion_time::Tick) -> Value {
+fn detail_time(t: kition_media_time::Tick) -> Value {
     json!(t.0)
 }
 
@@ -234,13 +234,13 @@ pub fn property_path(props: &PropGroup, uid: u64) -> Option<String> {
 pub fn layer(project: &Project, layer: &Layer) -> Value {
     let kind = layer_kind(project, layer);
     let stretch = if layer.stretch.is_finite() && layer.stretch != 0.0 { layer.stretch } else { 1.0 };
-    let source_in = kition_motion_time::Tick(((layer.in_point.0 - layer.start_time.0) as f64 / stretch).round() as i64);
+    let source_in = kition_media_time::Tick(((layer.in_point.0 - layer.start_time.0) as f64 / stretch).round() as i64);
     let mut row = json!({
         "id": typed(Kind::Layer, layer.id.0),
         "name": layer.name,
         "kind": kind,
         "start": detail_time(layer.in_point),
-        "duration": detail_time(kition_motion_time::Tick(layer.out_point.0 - layer.in_point.0)),
+        "duration": detail_time(kition_media_time::Tick(layer.out_point.0 - layer.in_point.0)),
         "sourceIn": detail_time(source_in),
         "stretch": stretch,
         "blend": layer.blend_mode.word(),

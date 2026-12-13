@@ -456,7 +456,7 @@ fn build_group(project: &Project, comp: ItemId, eg: &GraphicsTemplate, old: Opti
                         p.expr = prev.expr.clone();
                         keep.push(uid);
                     } else {
-                        p.value = src.value_at(kition_motion_time::Tick::ZERO);
+                        p.value = src.value_at(kition_media_time::Tick::ZERO);
                     }
                     out.push(Node::Prop(p));
                 }

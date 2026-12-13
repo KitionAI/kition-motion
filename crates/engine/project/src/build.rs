@@ -1,8 +1,8 @@
 //! Builders for the standard property groups and layers.
 
+use kition_media_time::Tick;
 use kition_motion_color::{BlendMode, Label};
 use kition_motion_keyframe::{Gradient, ShapePath, TextDoc, Value};
-use kition_motion_time::Tick;
 
 use crate::props::{GroupKind, MaskMode, ParamUi, PropGroup, Property};
 use crate::{Comp, Layer, LayerId, LayerSource, LightKind, Project, Switches};

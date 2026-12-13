@@ -19,9 +19,9 @@ pub mod tracking;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use kition_media_time::{FrameRate, Tick};
 pub use kition_motion_color::ColorSpace;
 use kition_motion_color::{BlendMode, Label};
-use kition_motion_time::{FrameRate, Tick};
 pub use props::{Expression, FeatherFalloff, GroupKind, MaskMode, MaskMotionBlur, Node, ParamUi, PropGroup, Property, Uid, option_word, parse_path};
 use serde::{Deserialize, Serialize};
 
@@ -1149,7 +1149,7 @@ impl Footage {
     /// Source time as the footage's timecode: its frame `frame` from Start Timecode
     /// (`0:00:41:20`), as the Footage panel shows it.
     pub fn timecode(&self, frame: i64) -> String {
-        kition_motion_time::format_timecode_unpadded(frame.saturating_add(self.start_timecode.unwrap_or(0)), self.frame_rate, false)
+        kition_media_time::format_timecode_unpadded(frame.saturating_add(self.start_timecode.unwrap_or(0)), self.frame_rate, false)
     }
 
     /// The text of data footage ([`Footage::data`]), when this process holds its bytes; a

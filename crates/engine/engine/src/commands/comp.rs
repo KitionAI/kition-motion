@@ -1,8 +1,8 @@
 //! Composition menu.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_project::{Comp, ItemId, ItemKind, Marker};
-use kition_motion_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, comp_id, f_p, has_comp, str_p, time_p};
@@ -80,7 +80,7 @@ fn apply_settings(c: &mut Comp, p: &Value, cmd: &str) -> Result<()> {
     if let Some(t) = display_start {
         c.display_start = t;
     } else if let Some(tc) = str_p(p, "startTimecode")
-        && let Ok(f) = kition_motion_time::parse_timecode(tc, c.frame_rate, c.frame_rate.supports_drop_frame(), 0)
+        && let Ok(f) = kition_media_time::parse_timecode(tc, c.frame_rate, c.frame_rate.supports_drop_frame(), 0)
     {
         c.display_start = c.frame_rate.tick_of(f);
     }

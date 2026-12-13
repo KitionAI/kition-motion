@@ -7,11 +7,11 @@
 //! the answers and runs the script again. Expressions are pure functions of these answers, so
 //! re-running is exact, and the runtime stays free of borrowed state.
 
+use kition_media_time::Tick;
 use kition_motion_geom::{Mat3, Mat4};
 use kition_motion_keyframe::Value;
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerId, LayerSource, Node, PropGroup, Property};
 use kition_motion_render::{EvalCtx, source_size};
-use kition_motion_time::Tick;
 
 /// A name-or-index argument (`layer("A")`, `layer(2)`, `effect(1)`).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

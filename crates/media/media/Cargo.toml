@@ -1,6 +1,6 @@
 [package]
 name = "kition-motion-media"
-description = "Footage import: probing, stills, image sequences, video and audio via Kition Film's pure-Rust codecs, memory-budgeted frame cache"
+description = "Footage import: probing, stills, image sequences, video and audio via Kition SDK's pure-Rust codecs, memory-budgeted frame cache"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -11,7 +11,6 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-kition-motion-time = { workspace = true }
 kition-motion-project = { workspace = true }
 kition-motion-raster = { workspace = true }
 kition-motion-render = { workspace = true }
@@ -19,11 +18,11 @@ kition-motion-psd = { workspace = true }
 kition-motion-svg = { workspace = true }
 kition-motion-pdf = { workspace = true }
 kition-motion-model = { workspace = true }
-kition-film-codecs = { workspace = true }
-kition-film-media = { workspace = true }
-kition-film-frame = { workspace = true }
-kition-film-color = { workspace = true }
-kition-film-time = { workspace = true }
+kition-media-codecs = { workspace = true }
+kition-media-source = { workspace = true }
+kition-media-frame = { workspace = true }
+kition-media-color = { workspace = true }
+kition-media-time = { workspace = true }
 exr = { workspace = true }
 gif = { workspace = true }
 image = { workspace = true, features = ["gif", "webp", "tiff", "bmp", "exr"] }
@@ -34,8 +33,8 @@ log = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 kition-motion-videotoolbox = { path = "../videotoolbox" }
-kition-film-isobmff = { workspace = true }
+kition-media-isobmff = { workspace = true }
 
 [dev-dependencies]
-kition-motion-av1enc = { workspace = true }
-kition-film-isobmff = { workspace = true }
+kition-media-av1enc = { workspace = true }
+kition-media-isobmff = { workspace = true }

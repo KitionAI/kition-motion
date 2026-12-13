@@ -9,11 +9,11 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Instant;
 
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use kition_motion_media::{MediaPool, probe};
 use kition_motion_project::{AlphaMode, Footage, FootageKind, ItemId};
 use kition_motion_raster::Image;
 use kition_motion_render::FootageSource;
-use kition_motion_time::{FrameRate, TICKS_PER_SECOND, Tick};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/fixtures/media")
@@ -519,13 +519,13 @@ fn perf_sequential_1080p_h264() {
     let Some(p) = h264_mp4() else { return };
     let f = probe(&p).expect("probe");
     let n = 60;
-    // Kition Film alone (decode only, YUV frames)
+    // Kition SDK alone (decode only, YUV frames)
     let bytes: Arc<[u8]> = std::fs::read(&p).expect("read").into();
-    let src = kition_film_codecs::open_bytes("a.mp4", bytes).expect("open");
+    let src = kition_media_codecs::open_bytes("a.mp4", bytes).expect("open");
     let t0 = Instant::now();
     for i in 0..n {
-        let t = kition_film_time::Tick(f.frame_rate.tick_of(i).0 + f.frame_rate.frame_duration().0 / 2);
-        src.video_frame(kition_film_media::FrameRequest::full(t)).expect("frame");
+        let t = kition_media_time::Tick(f.frame_rate.tick_of(i).0 + f.frame_rate.frame_duration().0 / 2);
+        src.video_frame(kition_media_source::FrameRequest::full(t)).expect("frame");
     }
     let raw = n as f64 / t0.elapsed().as_secs_f64();
     // Through the pool (decode + conversion to f32 RGBA), cold cache, without and with read-ahead

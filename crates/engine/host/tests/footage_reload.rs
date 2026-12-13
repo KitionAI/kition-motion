@@ -3,12 +3,12 @@
 //! layer, and `footage.reloadChanged` (Settings ▸ Import ▸ Automatically Reload Footage) finds
 //! changed files by itself.
 
+use kition_media_time::Tick;
 use kition_motion_engine::render::RenderOpts;
 use kition_motion_engine::{Session, footage_reload};
 use kition_motion_project::{Footage, ItemId, ItemKind};
 use kition_motion_psd::Rect;
 use kition_motion_psd::write::*;
-use kition_motion_time::Tick;
 use serde_json::json;
 
 fn tmp(name: &str) -> String {

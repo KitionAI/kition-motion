@@ -3,10 +3,10 @@
 //! Keyframe times are stored in **layer time** (they move with the layer), so evaluating a
 //! property at comp time `t` first maps `t` through the layer's start time and stretch.
 
+use kition_media_time::Tick;
 use kition_motion_geom::{Mat3, Mat4, Vec3, vec2, vec3};
 use kition_motion_keyframe::Value;
 use kition_motion_project::{Comp, ItemId, Layer, LayerId, LayerSource, Project, PropGroup, Property};
-use kition_motion_time::Tick;
 
 /// Expression evaluation hook (implemented by `kition-motion-expr`).
 pub trait ExprHost: Send + Sync {

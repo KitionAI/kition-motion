@@ -1,11 +1,11 @@
 //! Keyframe features: Animation ▸ Keyframe Assistant ▸ Convert Audio to Keyframes and
 //! RPF Camera Import, and Edit ▸ Label on selected keyframes.
 
+use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Keyframe, Value as KV};
 use kition_motion_project::LayerId;
 use kition_motion_project::build::Ids;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::app_more::grouped;
@@ -140,11 +140,11 @@ fn zoom_of(fov: Option<f64>, zoom: Option<f64>, comp_w: f64) -> Option<f64> {
 /// Parse camera data: JSON `{frameRate?, frames: [{frame | time, position, orientation |
 /// rotation, zoom? | fov?}]}` or CSV with a header naming `frame`/`time`, `px py pz`
 /// (or `x y z`), `rx ry rz` and `zoom`/`fov` columns.
-pub fn parse_camera(text: &str, rate: kition_motion_time::FrameRate, comp_w: f64) -> std::result::Result<Vec<CamSample>, String> {
+pub fn parse_camera(text: &str, rate: kition_media_time::FrameRate, comp_w: f64) -> std::result::Result<Vec<CamSample>, String> {
     let t = text.trim_start();
     if t.starts_with('{') || t.starts_with('[') {
         let v: Value = serde_json::from_str(t).map_err(|e| format!("camera JSON: {e}"))?;
-        let rate = v.get("frameRate").and_then(Value::as_f64).map(kition_motion_time::FrameRate::from_f64).unwrap_or(rate);
+        let rate = v.get("frameRate").and_then(Value::as_f64).map(kition_media_time::FrameRate::from_f64).unwrap_or(rate);
         let frames = v.get("frames").or(Some(&v)).and_then(Value::as_array).ok_or("camera JSON: expected `frames`")?;
         let v3 = |x: Option<&Value>| -> Option<[f64; 3]> {
             let a = x?.as_array()?;

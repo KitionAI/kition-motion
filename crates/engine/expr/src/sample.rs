@@ -10,9 +10,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use kition_media_time::Tick;
 use kition_motion_project::{ItemId, Layer};
 use kition_motion_render::{EvalCtx, NoFootage, RenderOpts, Renderer};
-use kition_motion_time::Tick;
 
 /// A rendered layer buffer: straight-from-the-renderer premultiplied pixels with the layer
 /// space → buffer pixel mapping.

@@ -1,11 +1,11 @@
 //! Render-level tests for shape-layer path operators and paint items.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Gradient, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, Project, PropGroup};
 use kition_motion_raster::Image;
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::render_frame;
 

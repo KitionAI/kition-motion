@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 sha2 = "0.10"
-kition-motion-time = { workspace = true }
+kition-media-time = { workspace = true }
 kition-motion-geom = { workspace = true }
 kition-motion-color = { workspace = true }
 kition-motion-keyframe = { workspace = true }

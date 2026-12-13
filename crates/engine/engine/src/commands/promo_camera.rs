@@ -6,12 +6,12 @@
 //! the camera sits `zoom / s` in front of it), a framing `f` (1 = the comp's own framing, 0 = the
 //! target centred) and the rig's X / Y rotation (the camera orbits the target).
 
+use kition_media_time::Tick;
 use kition_motion_geom::vec2;
 use kition_motion_keyframe::Value as KV;
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, Layer, LayerId, LayerSource, PropGroup};
 use kition_motion_render::EvalCtx;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::promo_ease::{self as pe, Curve};

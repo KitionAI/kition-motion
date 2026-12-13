@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use rayon::prelude::*;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::build;
 use kition_motion_project::{AlphaMode, BitDepth, Comp, Footage, FootageKind, FrameBlend, ItemId, ItemKind, LayerSource, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{FootageSource, Image, RenderOpts, Renderer, frame_position};
 

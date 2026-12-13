@@ -12,12 +12,12 @@
 //! that follows a morphing rectangle, a log-space zoom) are written as one key per frame, so they
 //! stay exact and editable.
 
+use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_keyframe::{ShapePath, Value as KV};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, Expression, ItemId, Layer, LayerId, LayerSource, MaskMode, Property};
 use kition_motion_render::EvalCtx;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::layer::color_p;

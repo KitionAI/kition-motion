@@ -98,8 +98,8 @@ pub use query::prop_path;
 
 use std::sync::OnceLock;
 
+use kition_media_time::Tick;
 use kition_motion_project::{Comp, ItemId, Layer, LayerId};
-use kition_motion_time::Tick;
 use serde_json::Value;
 
 use crate::{EngineError, Result, Session};

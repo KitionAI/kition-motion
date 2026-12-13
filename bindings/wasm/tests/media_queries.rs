@@ -5,9 +5,9 @@ use std::fs;
 use std::path::Path;
 
 use kition_kit::KitDocument;
+use kition_media_time::Tick;
 use kition_motion_engine::track::roto::rle::base64_decode;
 use kition_motion_kit::MotionDocument;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 /// Ticks in a second (`kdm.Tick`): the times the media commands take and answer.

@@ -1,9 +1,9 @@
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_geom::{Vec3, vec3};
 use kition_motion_keyframe::Value;
 use kition_motion_project::build;
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerSource, LightKind, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use super::camera::{Rig, View3D, default_view_cam, orientation_for};
 use super::*;

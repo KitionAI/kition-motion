@@ -6,10 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use rayon::prelude::*;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_project::build;
 use kition_motion_project::{AlphaMode, BitDepth, Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{FootageSource, Image, RenderOpts, Renderer};
 

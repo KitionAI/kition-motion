@@ -58,6 +58,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
+use kition_media_time::Tick;
 use kition_motion_engine::commands::export::{self, ExportRequest};
 use kition_motion_engine::commands::prop_path;
 use kition_motion_engine::context::LayerRef;
@@ -65,7 +66,6 @@ use kition_motion_engine::render::{RenderOpts, Renderer};
 use kition_motion_engine::{Importer, Services, Session};
 use kition_motion_media::MediaPool;
 use kition_motion_project::{Footage, ItemKind};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 fn io_error(message: String) -> std::io::Error {
@@ -1000,7 +1000,7 @@ pub const TRIED_COMMANDS: &[&str] = &[
 ];
 
 /// The longest stretch of sound [`MotionDocument::mix_audio`] mixes per call.
-pub const MAX_AUDIO_SPAN: Tick = Tick(10 * kition_motion_time::TICKS_PER_SECOND);
+pub const MAX_AUDIO_SPAN: Tick = Tick(10 * kition_media_time::TICKS_PER_SECOND);
 
 /// The one export command (KitCommon CM-F1), which the agent's `<prefix>_export` runs too (KHP
 /// A41): without `path` the files come back in the answer (base64 `data`), so it may run headless;
@@ -1899,10 +1899,10 @@ pub mod web {
     use crate::__kition_kit_export::WebDocument;
 
     /// A time the editor passes (ticks, a whole number within ±2^53), or an error naming it.
-    fn tick_arg(value: f64, what: &str) -> Result<kition_motion_time::Tick, JsError> {
-        let limit = kition_motion_time::Tick::MAX.0 as f64;
+    fn tick_arg(value: f64, what: &str) -> Result<kition_media_time::Tick, JsError> {
+        let limit = kition_media_time::Tick::MAX.0 as f64;
         if value.is_finite() && value.fract() == 0.0 && value.abs() <= limit {
-            Ok(kition_motion_time::Tick(value as i64))
+            Ok(kition_media_time::Tick(value as i64))
         } else {
             Err(JsError::new(&format!("`{what}` must be a whole number of ticks")))
         }

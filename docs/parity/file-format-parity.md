@@ -5,9 +5,9 @@
 Every format After Effects reads or writes, with Kition Motion's support. After Effects' list comes
 from its installed bundle (26.5.0.89: `Info.plist` `CFBundleDocumentTypes`, `Plug-ins/Format`,
 `Resources/usd_plugins`) and its public documentation; ours from `crates/media/media/src/lib.rs`
-(`STILL_EXTENSIONS`, `VIDEO_EXTENSIONS`, `MODEL_EXTENSIONS`, Kition Film's `AUDIO_EXTENSIONS`),
+(`STILL_EXTENSIONS`, `VIDEO_EXTENSIONS`, `MODEL_EXTENSIONS`, Kition SDK's `AUDIO_EXTENSIONS`),
 `crates/engine/engine/src/commands/file.rs` (`DATA_EXTENSIONS`) and `OutputFormat::ALL` in
-`crates/engine/project/src/render_queue.rs`. Video codecs come from Kition Film's pure-Rust crates
+`crates/engine/project/src/render_queue.rs`. Video codecs come from Kition SDK's Rust crates
 ([architecture.md](../architecture.md)).
 
 **Overall ≈ 50%** (estimated, weighted by use): modern delivery and interchange formats are
@@ -64,9 +64,9 @@ trips and renders, checked by tests, not against After Effects), **partial** (na
 | AV1 | R | yes | yes (MP4 `av01`, WebM) | beyond After Effects' export; no B-frames / CDEF |
 | Apple ProRes (422 family, 4444) | R/W | yes | yes | good; 4444 colour tag wrong; no ProRes RAW |
 | WebM / Matroska (VP9, AV1, Opus) | R (limited) | yes, incl. VP9 alpha | yes | beyond After Effects |
-| MXF (OP1a / OP-Atom) | R/W | none (Kition Film reads it; not wired) | none | Media Browser lists it |
+| MXF (OP1a / OP-Atom) | R/W | none (Kition SDK reads it; not wired) | none | Media Browser lists it |
 | AVI | R | none | none | Media Browser lists it |
-| DNxHD / DNxHR | R/W | unverified (Kition Film decodes it; reachable only inside `.mov`) | none | — |
+| DNxHD / DNxHR | R/W | unverified (Kition SDK decodes it; reachable only inside `.mov`) | none | — |
 | BRAW, R3D, ARRIRAW | R (plug-ins / SDKs) | none | none | proprietary SDKs |
 | Variable-frame-rate phone video | R | unverified | — | needs a real-media corpus |
 | WAV, AIFF | R/W | yes | yes (16-bit PCM) | good |

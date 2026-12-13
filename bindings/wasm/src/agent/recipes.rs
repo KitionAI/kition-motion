@@ -4,8 +4,8 @@
 //! counts are durations here, converted at the composition's frame rate), and their other members
 //! as the engine has them.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_project::{ItemId, Project};
-use kition_motion_time::{FrameRate, Tick};
 use serde_json::{Map, Value, json};
 
 use super::catalog::{id, ids, req};

@@ -7,8 +7,8 @@
 use std::io::Cursor;
 
 use image::{AnimationDecoder, DynamicImage, codecs::gif::GifDecoder};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use kition_motion_project::{AlphaMode, Footage, FootageKind};
-use kition_motion_time::{FrameRate, TICKS_PER_SECOND, Tick};
 
 use crate::{MediaError, Result};
 
@@ -123,8 +123,8 @@ impl Anim {
 
 #[cfg(test)]
 mod tests {
+    use kition_media_time::{FrameRate, Tick};
     use kition_motion_project::{Footage, FootageKind};
-    use kition_motion_time::{FrameRate, Tick};
 
     use crate::{MediaPool, probe_bytes};
 

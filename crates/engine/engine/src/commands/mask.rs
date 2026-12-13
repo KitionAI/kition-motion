@@ -117,7 +117,7 @@ pub(crate) fn apply_count_op(sp: &mut ShapePath, op: &CountOp) {
 }
 
 /// Repeat `op` on every keyframe of `pr` other than the one at `lt`.
-fn sync_keys(pr: &mut kition_motion_project::Property, lt: kition_motion_time::Tick, op: &CountOp) {
+fn sync_keys(pr: &mut kition_motion_project::Property, lt: kition_media_time::Tick, op: &CountOp) {
     for k in pr.keys.iter_mut().filter(|k| k.time != lt) {
         if let KV::Path(sp) = &mut k.value {
             apply_count_op(sp, op);

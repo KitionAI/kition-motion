@@ -8,12 +8,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use kition_media_time::Tick;
 use kition_motion_geom::{Mat3, vec2};
 use kition_motion_project::tracking::{LowConfidence, TrackChannel, TrackKind, TrackerOptions, TrackerSettings};
 use kition_motion_project::{Comp, ItemId, Keyframe, Layer, LayerId, Project, PropGroup, Uid, Value};
 use kition_motion_raster::Image;
 use kition_motion_render::{EvalCtx, ExprHost, FootageSource, LayerCache, Renderer};
-use kition_motion_time::Tick;
 use kition_motion_track as trk;
 use serde::{Deserialize, Serialize};
 

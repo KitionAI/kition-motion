@@ -1,7 +1,7 @@
 //! Time navigation (CTI) commands.
 
+use kition_media_time::Tick;
 use kition_motion_project::{Comp, TimeDisplayStyle};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, has_comp, str_p};
@@ -21,11 +21,11 @@ pub fn display_time(s: &Session, comp: &Comp, t: Tick) -> String {
     let st = &s.project.settings;
     match st.time_display {
         TimeDisplayStyle::Frames => format!("{:05}", fr.frame_at(t) + st.frame_start),
-        TimeDisplayStyle::Feet35 | TimeDisplayStyle::Feet16 => kition_motion_time::format_feet_frames(
+        TimeDisplayStyle::Feet35 | TimeDisplayStyle::Feet16 => kition_media_time::format_feet_frames(
             fr.frame_at(t + comp.display_start) + st.frame_start,
             st.time_display.frames_per_foot().unwrap_or(16),
         ),
-        TimeDisplayStyle::Timecode => kition_motion_time::format_timecode_unpadded(fr.frame_at(t + comp.display_start), fr, false),
+        TimeDisplayStyle::Timecode => kition_media_time::format_timecode_unpadded(fr.frame_at(t + comp.display_start), fr, false),
     }
 }
 
@@ -37,10 +37,10 @@ pub fn parse_display_time(s: &Session, comp: &Comp, text: &str, current: i64) ->
     match st.time_display.frames_per_foot() {
         Some(pf) => {
             let start = fr.frame_at(comp.display_start) + st.frame_start;
-            kition_motion_time::parse_feet_frames(text, pf, current + start).map(|f| f - start).map_err(|e| e.0)
+            kition_media_time::parse_feet_frames(text, pf, current + start).map(|f| f - start).map_err(|e| e.0)
         }
         None => {
-            let parsed = kition_motion_time::parse_timecode(text, fr, fr.supports_drop_frame(), current).map_err(|e| e.0)?;
+            let parsed = kition_media_time::parse_timecode(text, fr, fr.supports_drop_frame(), current).map_err(|e| e.0)?;
             let relative = text.trim().starts_with('+') || text.trim().starts_with('-');
             if relative {
                 Ok(parsed)

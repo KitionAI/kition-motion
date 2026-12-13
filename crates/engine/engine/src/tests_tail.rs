@@ -29,7 +29,7 @@ fn line_layer(s: &mut Session) -> (u64, u64) {
 
 fn column(s: &Session, x: u32) -> f32 {
     let cid = s.active_comp_id().unwrap();
-    let img = s.render(cid, kition_motion_time::Tick::ZERO, Default::default());
+    let img = s.render(cid, kition_media_time::Tick::ZERO, Default::default());
     (0..img.height).map(|y| img.data[(y * img.width + x) as usize][3]).sum()
 }
 
@@ -126,7 +126,7 @@ fn masked_solid(s: &mut Session) -> (u64, u64) {
 
 fn render_at(s: &Session, t: f64) -> kition_motion_raster::Image {
     let cid = s.active_comp_id().unwrap();
-    s.render(cid, kition_motion_time::Tick::from_seconds_f64(t), Default::default())
+    s.render(cid, kition_media_time::Tick::from_seconds_f64(t), Default::default())
 }
 
 fn alpha_at(s: &Session, x: u32, y: u32, t: f64) -> f32 {

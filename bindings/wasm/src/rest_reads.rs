@@ -597,7 +597,7 @@ fn naming_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
             spans(cid, comp, answer);
             sibling_names(cid, comp, answer);
             answer.premises.push(field(json!(cid.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.duration", "comp.attrs.frameRate"]));
-            let at = params.get("at").and_then(|at| kition_motion_time::Tick::from_param(at).ok()).unwrap_or_else(|| session.time_of(cid));
+            let at = params.get("at").and_then(|at| kition_media_time::Tick::from_param(at).ok()).unwrap_or_else(|| session.time_of(cid));
             for layer in comp.layers.iter().filter(|layer| layer.in_point < at && layer.out_point > at) {
                 answer.premises.push(Premise::on(json!(layer.id.0)));
             }

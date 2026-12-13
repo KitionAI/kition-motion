@@ -14,9 +14,9 @@
 //! damped spring (damping, stiffness, mass) starting at the key before it; the value overshoots
 //! the last key and settles on it.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Ease, Interp, Keyframe, Value as KV, spatial_segment_length};
 use kition_motion_project::{Comp, Expression, LayerId, Property};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::prop::prop_ref;

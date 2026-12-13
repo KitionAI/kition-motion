@@ -1,9 +1,9 @@
 //! Tests for the menu-parity command families (Layer / Edit / Animation / File / Composition /
 //! View menus), including undo.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::Value as KV;
 use kition_motion_project::{FrameBlend, ItemKind, MatteKind, Quality, Sampling};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use crate::{EngineError, Event, Session};
@@ -548,7 +548,7 @@ fn label_group_purge_and_edit_original() {
             &self,
             _: kition_motion_project::ItemId,
             _: &kition_motion_project::Footage,
-            _: kition_motion_time::Tick,
+            _: kition_media_time::Tick,
         ) -> Option<std::sync::Arc<crate::render::Image>> {
             None
         }
@@ -1137,7 +1137,7 @@ fn new_comp_from_selection_survives_hostile_sequence_numbers() {
     let a = still(&mut s, "a.png");
     let b = still(&mut s, "b.png");
     let c = still(&mut s, "c.png");
-    for overlap in [json!(kition_motion_time::Tick::MAX.0), json!({"seconds": -5}), json!({"seconds": 30000})] {
+    for overlap in [json!(kition_media_time::Tick::MAX.0), json!({"seconds": -5}), json!({"seconds": 30000})] {
         s.state.project_selection = vec![a, b, c];
         // A huge overlap overflowed the duration arithmetic (a panic with overflow checks, a
         // wrapped, too long comp without them).
@@ -1148,7 +1148,7 @@ fn new_comp_from_selection_survives_hostile_sequence_numbers() {
             )
             .unwrap();
         let c = s.project.comp(kition_motion_project::ItemId(r["ids"][0].as_u64().unwrap())).unwrap();
-        assert!(c.duration.seconds() <= 6.0 && c.duration > kition_motion_time::Tick::ZERO, "{overlap}: {}", c.duration.seconds());
+        assert!(c.duration.seconds() <= 6.0 && c.duration > kition_media_time::Tick::ZERO, "{overlap}: {}", c.duration.seconds());
     }
     // An overlap beyond the time range (±2^53 ticks) is refused, not clamped.
     s.state.project_selection = vec![a, b, c];

@@ -8,7 +8,7 @@
 //! (`[#####]`) that becomes the zero-padded frame number. A relative result is resolved against the
 //! project's folder (or the working directory for unsaved projects).
 
-use kition_motion_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
 use crate::{Comp, ItemId};

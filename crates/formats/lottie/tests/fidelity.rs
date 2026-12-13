@@ -407,10 +407,10 @@ fn features(file: &[u8]) -> Result<Features, String> {
 /// A small project exercising most classes, for the self-test: a composition with a solid layer
 /// and its solid, an animated, eased position.
 fn synthetic() -> Model {
+    use kition_media_time::{FrameRate, Tick};
     use kition_motion_color::Label;
     use kition_motion_project::build;
     use kition_motion_project::{Comp, Keyframe, Solid, Value as PropValue};
-    use kition_motion_time::{FrameRate, Tick};
     let mut project = Project::default();
     let comp = Comp::new(320, 180, FrameRate::FPS_30, Tick::from_seconds_f64(2.0));
     let cid = project.add_item("Main", Label::Sandstone, None, ItemKind::Comp(comp.into()));

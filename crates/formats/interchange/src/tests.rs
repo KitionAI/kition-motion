@@ -4,32 +4,32 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kition_film_project as fp;
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::{Comp, Footage, FootageKind, ItemId, ItemKind, Layer, LayerSource, Project};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::*;
 
 const W: u32 = 640;
 const H: u32 = 360;
 
-fn secs(s: f64) -> kition_film_time::Tick {
-    kition_film_time::Tick::from_seconds_f64(s)
+fn secs(s: f64) -> kition_media_time::Tick {
+    kition_media_time::Tick::from_seconds_f64(s)
 }
 
 fn t(s: f64) -> Tick {
     Tick::from_seconds_f64(s)
 }
 
-fn info(kind: kition_film_media::MediaKind, video: bool, audio: bool) -> kition_film_media::MediaInfo {
-    kition_film_media::MediaInfo {
+fn info(kind: kition_media_source::MediaKind, video: bool, audio: bool) -> kition_media_source::MediaInfo {
+    kition_media_source::MediaInfo {
         name: String::new(),
         kind,
         duration: secs(20.0),
-        video: video.then(|| kition_film_media::VideoStreamInfo {
+        video: video.then(|| kition_media_source::VideoStreamInfo {
             width: W,
             height: H,
-            frame_rate: kition_film_time::FrameRate { num: 25, den: 1 },
+            frame_rate: kition_media_time::FrameRate { num: 25, den: 1 },
             par: (1, 1),
             codec: "png".into(),
             pixel_format: String::new(),
@@ -39,7 +39,7 @@ fn info(kind: kition_film_media::MediaKind, video: bool, audio: bool) -> kition_
             hdr: None,
         }),
         audio_streams: audio
-            .then(|| kition_film_media::AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: "pcm".into(), bits_per_sample: Some(16) })
+            .then(|| kition_media_source::AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: "pcm".into(), bits_per_sample: Some(16) })
             .into_iter()
             .collect(),
         container: String::new(),
@@ -52,7 +52,7 @@ fn media(
     p: &mut fp::Project,
     name: &str,
     path: &str,
-    kind: kition_film_media::MediaKind,
+    kind: kition_media_source::MediaKind,
     video: bool,
     audio: bool,
     bin: Option<fp::BinId>,
@@ -71,12 +71,12 @@ fn media(
     p.add_item(name, fp::Label::Iris, fp::ItemKind::Media(clip), bin)
 }
 
-fn rate() -> kition_film_time::FrameRate {
-    kition_film_time::FrameRate { num: 25, den: 1 }
+fn rate() -> kition_media_time::FrameRate {
+    kition_media_time::FrameRate { num: 25, den: 1 }
 }
 
 fn item(p: &mut fp::Project, it: fp::ItemId, kind: fp::TrackKind, start: f64, src: f64, dur: f64) -> fp::TrackItem {
-    p.make_track_item(it, kind, secs(start), kition_film_time::TimeRange::new(secs(src), secs(dur)), rate()).unwrap()
+    p.make_track_item(it, kind, secs(start), kition_media_time::TimeRange::new(secs(src), secs(dur)), rate()).unwrap()
 }
 
 /// An edit as an editing timeline makes it: two clips with a cross dissolve on V1, a speed-changed, scaled and
@@ -84,9 +84,9 @@ fn item(p: &mut fp::Project, it: fp::ItemId, kind: fp::TrackKind, start: f64, sr
 fn edit() -> (fp::Project, fp::ItemId) {
     let mut p = fp::Project::new("Edit");
     let bin = p.add_bin("Footage", None);
-    let a = media(&mut p, "a.png", "/media/a.mov", kition_film_media::MediaKind::Movie, true, false, Some(bin));
-    let b = media(&mut p, "b.png", "/media/b.mov", kition_film_media::MediaKind::Movie, true, false, Some(bin));
-    let s = media(&mut p, "tone.wav", "/media/tone.wav", kition_film_media::MediaKind::AudioOnly, false, true, Some(bin));
+    let a = media(&mut p, "a.png", "/media/a.mov", kition_media_source::MediaKind::Movie, true, false, Some(bin));
+    let b = media(&mut p, "b.png", "/media/b.mov", kition_media_source::MediaKind::Movie, true, false, Some(bin));
+    let s = media(&mut p, "tone.wav", "/media/tone.wav", kition_media_source::MediaKind::AudioOnly, false, true, Some(bin));
     let settings = fp::SequenceSettings { width: W, height: H, frame_rate: rate(), ..Default::default() };
     let nested = p.new_sequence("Nested", settings.clone(), 1, 0, None);
     let n_clip = item(&mut p, a, fp::TrackKind::Video, 0.0, 0.0, 2.0);
@@ -97,7 +97,7 @@ fn edit() -> (fp::Project, fp::ItemId) {
     let cb = item(&mut p, b, fp::TrackKind::Video, 2.0, 1.0, 2.0);
     let tr = fp::Transition {
         id: fp::TransitionId(p.alloc_id()),
-        effect: fp::find_effect("cross_dissolve").unwrap().instance(),
+        effect: fp::find_effect("crossDissolve").unwrap().instance(),
         start: secs(1.6),
         duration: secs(0.8),
         from: Some(ca.id),
@@ -108,7 +108,7 @@ fn edit() -> (fp::Project, fp::ItemId) {
     let mut cc = item(&mut p, b, fp::TrackKind::Video, 1.0, 2.0, 2.0);
     cc.speed = 2.0;
     let m = cc.effect_mut("motion").unwrap();
-    m.params.insert("scale".into(), fp::Param::new(fp::ParamValue::Float(50.0)));
+    m.params.insert("scale".into(), fp::Param::new(fp::ParamValue::Float(0.5)));
     m.params.insert("rotation".into(), fp::Param::new(fp::ParamValue::Float(30.0)));
     let mut pos = fp::Param::new(fp::ParamValue::Vec2(kition_film_geom::Vec2 { x: 100.0, y: 100.0 }));
     pos.keyframes = vec![
@@ -116,7 +116,7 @@ fn edit() -> (fp::Project, fp::ItemId) {
         fp::Keyframe::new(secs(1.0), fp::ParamValue::Vec2(kition_film_geom::Vec2 { x: 300.0, y: 200.0 })),
     ];
     m.params.insert("position".into(), pos);
-    cc.effect_mut("opacity").unwrap().params.insert("opacity".into(), fp::Param::new(fp::ParamValue::Float(50.0)));
+    cc.effect_mut("opacity").unwrap().params.insert("opacity".into(), fp::Param::new(fp::ParamValue::Float(0.5)));
     let cn = item(&mut p, nested, fp::TrackKind::Video, 4.0, 0.0, 2.0);
     let mut cs = item(&mut p, s, fp::TrackKind::Audio, 0.0, 0.0, 3.0);
     cs.effect_mut("volume").unwrap().params.insert("level".into(), fp::Param::new(fp::ParamValue::Float(-6.0)));

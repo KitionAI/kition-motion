@@ -16,14 +16,9 @@ use serde_json::Value;
 
 /// (crate name without the `kition-motion-` prefix, layer). See `docs/architecture.md` §1.
 const LAYERS: &[(&str, u8)] = &[
-    ("time", 0),
     ("geom", 0),
     ("color", 0),
-    ("vp9enc", 0),
     ("testkit", 0),
-    ("opusenc", 0),
-    ("hevcenc", 0),
-    ("av1enc", 0),
     ("videotoolbox", 0),
     ("raster", 1),
     ("keyframe", 1),

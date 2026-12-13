@@ -2,6 +2,7 @@
 //! current frame or over the work area (one Mask Path key per frame). The tracing is
 //! `kition_motion_path::trace` (marching squares, Douglas–Peucker, Bezier fitting).
 
+use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Interp, Keyframe};
 use kition_motion_path::trace::{TraceOpts, Traced, trace};
@@ -9,7 +10,6 @@ use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{ItemKind, LayerSource, MaskMode, Solid, Value as KV};
 use kition_motion_raster::Image;
 use kition_motion_render::{RenderOpts, Renderer};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, f_p, has_layers, layer_p, str_p};

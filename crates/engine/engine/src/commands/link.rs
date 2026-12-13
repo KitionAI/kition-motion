@@ -1,8 +1,8 @@
 //! Separate Dimensions and the property pick-whip (the usual reference expressions).
 
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use kition_motion_keyframe::{Ease, Interp, Keyframe, Value as KV};
 use kition_motion_project::{Comp, Layer, Node, ParamUi, Property, Uid};
-use kition_motion_time::{TICKS_PER_SECOND, Tick};
 use serde_json::{Value, json};
 
 use super::prop::prop_ref;

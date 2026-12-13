@@ -4,8 +4,8 @@
 //! Edit** (the same, after pushing later layers — and the later part of layers crossing the
 //! current time — back by the clip's duration).
 
+use kition_media_time::Tick;
 use kition_motion_project::{ItemId, ItemKind, LayerSource, build};
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -39,22 +39,22 @@ fn footage_item(s: &Session, p: &Value, cmd: &str) -> Result<ItemId> {
 }
 
 /// Source duration and frame rate of a footage / solid item (stills: `None`).
-fn source_timing(s: &Session, item: ItemId) -> (Option<Tick>, kition_motion_time::FrameRate) {
+fn source_timing(s: &Session, item: ItemId) -> (Option<Tick>, kition_media_time::FrameRate) {
     match s.project.item(item).map(|i| &i.kind) {
         Some(ItemKind::Footage(f)) if f.kind != kition_motion_project::FootageKind::Still && f.duration > Tick::ZERO => {
             (Some(f.duration), f.frame_rate)
         }
         Some(ItemKind::Footage(f)) => (None, f.frame_rate),
-        _ => (None, s.active_comp().map(|c| c.frame_rate).unwrap_or(kition_motion_time::FrameRate::FPS_30)),
+        _ => (None, s.active_comp().map(|c| c.frame_rate).unwrap_or(kition_media_time::FrameRate::FPS_30)),
     }
 }
 
 /// The Footage panel's current time: footage shows its timecode (Start Timecode), anything else
 /// time from 0.
-pub fn timecode(item: Option<&kition_motion_project::Item>, fr: kition_motion_time::FrameRate, frame: i64) -> String {
+pub fn timecode(item: Option<&kition_motion_project::Item>, fr: kition_media_time::FrameRate, frame: i64) -> String {
     match item.map(|i| &i.kind) {
         Some(ItemKind::Footage(f)) => f.timecode(frame),
-        _ => kition_motion_time::format_timecode_unpadded(frame, fr, false),
+        _ => kition_media_time::format_timecode_unpadded(frame, fr, false),
     }
 }
 

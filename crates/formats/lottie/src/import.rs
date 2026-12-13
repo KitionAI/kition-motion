@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_keyframe::{ShapePath, Value};
 use kition_motion_project::build::{self, Ids};
@@ -10,7 +11,6 @@ use kition_motion_project::{
     AlphaMode, AutoOrient, Comp, Footage, FootageKind, GroupKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Marker, MatteKind, Node, ParamUi,
     Project, PropGroup, Property, Solid, TrackMatte,
 };
-use kition_motion_time::{FrameRate, Tick};
 use serde_json::Value as Json;
 
 use crate::anim::{self, Im, import_prop};
@@ -421,7 +421,7 @@ fn build_layers(cx: &mut Ctx, project: &mut Project, comp: &mut Comp, layers: &[
             }
             LayerSource::Comp { .. } => {
                 if let Some(tm) = j.get("tm") {
-                    let mut pr = ids.prop("timeRemap", "Time Remap", Value::Time(kition_motion_time::Tick::ZERO)).with_ui(ParamUi::Number);
+                    let mut pr = ids.prop("timeRemap", "Time Remap", Value::Time(kition_media_time::Tick::ZERO)).with_ui(ParamUi::Number);
                     import_prop(&cx.im, tm, &mut pr, &anim::to_time);
                     l.props.children.insert(0, Node::Prop(pr));
                 }

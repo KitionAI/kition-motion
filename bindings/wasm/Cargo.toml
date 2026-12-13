@@ -20,7 +20,7 @@ kition-motion-host = { workspace = true }
 kition-motion-project = { workspace = true }
 kition-motion-media = { workspace = true }
 kition-motion-export = { workspace = true }
-kition-motion-time = { workspace = true }
+kition-media-time = { workspace = true }
 kition-motion-text = { workspace = true }
 # PNG pictures of `file.render` (and the conformance fixtures' expected previews).
 image = { workspace = true }

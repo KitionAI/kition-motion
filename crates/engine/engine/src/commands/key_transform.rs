@@ -2,9 +2,9 @@
 //! (scale / move selected keys in time and value; Alt-drag of a key group in the timeline) and
 //! spatial Bezier tangents dragged on a motion path.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::Keyframe;
 use kition_motion_project::{LayerId, Uid};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::prop::prop_ref;

@@ -4,11 +4,11 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
-use kition_film_media::{FrameRequest, SharedSource};
+use kition_media_source::{FrameRequest, SharedSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use kition_motion_project::{AlphaMode, Footage, FootageKind, ItemId};
 use kition_motion_raster::{Image, Px};
 use kition_motion_render::FootageSource;
-use kition_motion_time::{FrameRate, TICKS_PER_SECOND, Tick};
 
 use crate::convert::{AlphaOp, dynamic_to_image, frame_to_image_in, frame_to_image_scaled};
 use crate::gif_anim::{self, Anim};
@@ -211,10 +211,10 @@ struct Inner {
     conform_failed: Mutex<HashSet<std::path::PathBuf>>,
 }
 
-/// Decodes footage for the renderer: stills, image sequences and movies (Kition Film codecs), plus
+/// Decodes footage for the renderer: stills, image sequences and movies (Kition SDK codecs), plus
 /// audio. Thread-safe and cheap to clone (clones share decoders and cache).
 ///
-/// - One decoder per movie: Kition Film's GOP cache keeps it positioned, so sequential frames
+/// - One decoder per movie: Kition SDK's GOP cache keeps it positioned, so sequential frames
 ///   decode without re-seeking, and a seek decodes forward from the preceding sync sample.
 /// - Converted frames live in an LRU cache bounded by a byte budget ([`DEFAULT_BUDGET`]).
 /// - Sequential playback reads one frame ahead on a worker thread (native builds), so decoding
@@ -492,7 +492,7 @@ impl MediaPool {
 
     /// [`MediaPool::audio_samples`] straight from the decoder. The source is read at its own
     /// rate and resampled here (linear, by absolute sample position, so a range comes out the
-    /// same however it is split into reads). Kition Film's MP4 reader, asked for another rate,
+    /// same however it is split into reads). Kition SDK's MP4 reader, asked for another rate,
     /// applied the edit list's priming offset twice and ramped the start of every read: AAC
     /// footage not at the mix rate stuttered in previews and exports.
     fn decode_audio(&self, footage: &Footage, start: Tick, frames: usize, rate: u32) -> Vec<f32> {
@@ -596,7 +596,7 @@ impl Inner {
             self.opened.fetch_add(1, Ordering::Relaxed);
             let opened = self.read(path).and_then(|bytes| {
                 let name = std::path::Path::new(&**path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                kition_film_codecs::open_bytes(&name, bytes).map_err(MediaError::from)
+                kition_media_codecs::open_bytes(&name, bytes).map_err(MediaError::from)
             });
             match opened {
                 Ok(s) => Some(s),
@@ -671,7 +671,7 @@ impl Inner {
                 let n = Self::frame_count(rate, footage.duration);
                 let i = Self::frame_index(rate, t, n, footage.loop_count);
                 // A quarter into the frame in the file's own timing: robust to sample times stored
-                // rounded either way, and to Kition Film's lookup rounding the request to the
+                // rounded either way, and to Kition SDK's lookup rounding the request to the
                 // nearest unit of the track's timescale (with a timescale equal to the frame
                 // rate, the middle of frame `i` rounds up to frame `i + 1`).
                 let native = footage.native_rate.unwrap_or(rate);
@@ -777,7 +777,7 @@ impl Inner {
             }
             Some(mt) => {
                 let src = self.source(path).ok_or_else(|| MediaError::Io(format!("{path}: cannot open")))?;
-                let vf = src.video_frame(FrameRequest::full(kition_film_time::Tick(mt.0))).map_err(MediaError::from)?;
+                let vf = src.video_frame(FrameRequest::full(mt)).map_err(MediaError::from)?;
                 // A reduced-resolution render's frame, made at its size (a frame of the footage's
                 // own size only, as the renderer resamples only those).
                 let (w, h) = loc.key.size;
@@ -819,7 +819,7 @@ impl MediaPool {
         let mut order: Vec<usize> = (0..times.len()).collect();
         #[cfg(target_os = "macos")]
         if footage.codec.starts_with("AV1") {
-            let media_times: Option<Vec<_>> = times.iter().map(|&t| Some(kition_film_time::Tick(Inner::locate(footage, t).media_t?.0))).collect();
+            let media_times: Option<Vec<_>> = times.iter().map(|&t| Inner::locate(footage, t).media_t).collect();
             if let Some(remaining) = media_times.and_then(|t| crate::videotoolbox::scan(&bytes, &t, (width, height), each)) {
                 if remaining.is_empty() {
                     return Some(());
@@ -833,11 +833,11 @@ impl MediaPool {
             for part in order.chunks(chunk) {
                 let (bytes, name) = (bytes.clone(), name.clone());
                 scope.spawn(move || {
-                    let source = kition_film_codecs::open_bytes(&name, bytes).ok();
+                    let source = kition_media_codecs::open_bytes(&name, bytes).ok();
                     for &i in part {
                         let frame = source.as_ref().and_then(|src| {
                             let media_t = Inner::locate(footage, times[i]).media_t?;
-                            let vf = src.video_frame(FrameRequest::full(kition_film_time::Tick(media_t.0))).ok()?;
+                            let vf = src.video_frame(FrameRequest::full(media_t)).ok()?;
                             let img = frame_to_image_scaled(&vf, width, height).unwrap_or_else(|| frame_to_image_in(&vf, op, Vec::new()));
                             Some(Arc::new(img))
                         });
@@ -920,7 +920,7 @@ impl FootageSource for MediaPool {
 }
 
 /// `frames` stereo sample frames (interleaved) of `src` from sample `s0` at `rate` Hz, which
-/// Kition Film serves as decoded when it is the source's own rate. Mono is duplicated to both
+/// Kition SDK serves as decoded when it is the source's own rate. Mono is duplicated to both
 /// channels; silence before the start. An error where decoding fails.
 fn read_stereo(src: &SharedSource, s0: i64, frames: usize, rate: u32) -> std::result::Result<Vec<f32>, String> {
     let mut out = vec![0.0; frames * 2];
@@ -979,7 +979,7 @@ mod tests {
             kind: FootageKind::Audio,
             // As the header gives it: beyond what a project stores (2^53 ticks), so not through
             // `from_seconds_f64`, which keeps a time within that.
-            duration: Tick(30 * 86_400 * kition_motion_time::TICKS_PER_SECOND),
+            duration: Tick(30 * 86_400 * kition_media_time::TICKS_PER_SECOND),
             has_audio: true,
             ..Default::default()
         };

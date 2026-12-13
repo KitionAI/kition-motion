@@ -11,9 +11,9 @@
 //! * `motion.sketch` turns a recorded pointer path (comp pixels, with capture timestamps) into
 //!   Position keys, one per frame, then smooths them like the Smoother.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_keyframe::{Interp, Keyframe, Value as KValue, evaluate};
 use kition_motion_project::{LayerId, Uid};
-use kition_motion_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, f_p, has_comp, has_keys, layer_mut, layer_p, str_p};

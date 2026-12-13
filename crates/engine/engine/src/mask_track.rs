@@ -16,10 +16,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, ShapePath, Value};
 use kition_motion_project::{ItemId, LayerId, Project, Uid};
 use kition_motion_render::{ExprHost, FootageSource, LayerCache, Renderer};
-use kition_motion_time::Tick;
 use kition_motion_track as trk;
 use kition_motion_track::fit::Model;
 use serde::{Deserialize, Serialize};

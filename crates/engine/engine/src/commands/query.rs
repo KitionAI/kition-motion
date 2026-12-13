@@ -151,7 +151,7 @@ pub fn prop_path(g: &PropGroup, uid: Uid) -> Option<String> {
     })
 }
 
-pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_motion_time::Tick, depth: usize, max_depth: usize) -> Value {
+pub(crate) fn group_json(g: &PropGroup, path: &str, l: &Layer, t: kition_media_time::Tick, depth: usize, max_depth: usize) -> Value {
     let children: Vec<Value> = if depth >= max_depth {
         vec![]
     } else {

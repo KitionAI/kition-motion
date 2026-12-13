@@ -43,9 +43,7 @@ pub use kition_film_geom as fc_geom;
 /// Kition Film's interchange crate (format readers/writers) and timeline model, re-exported so
 /// tests and tools can build documents in code.
 pub use kition_film_interchange as fc;
-pub use kition_film_media as fc_media;
 pub use kition_film_project as fc_project;
-pub use kition_film_time as fc_time;
 
 use serde::{Deserialize, Serialize};
 
@@ -166,23 +164,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 // ---------------------------------------------------------------- shared conversions
 
-pub(crate) fn rate_in(r: kition_film_time::FrameRate) -> kition_motion_time::FrameRate {
-    if r.num <= 0 || r.den <= 0 { kition_motion_time::FrameRate::new(30, 1) } else { kition_motion_time::FrameRate::new(r.num, r.den) }
-}
-
-pub(crate) fn rate_out(r: kition_motion_time::FrameRate) -> kition_film_time::FrameRate {
-    kition_film_time::FrameRate { num: r.num, den: r.den }
-}
-
-// Both projects count time in the same ticks (254 016 000 000 per second).
-const _: () = assert!(kition_film_time::TICKS_PER_SECOND == kition_motion_time::TICKS_PER_SECOND);
-
-pub(crate) fn tick_in(t: kition_film_time::Tick) -> kition_motion_time::Tick {
-    kition_motion_time::Tick(t.0)
-}
-
-pub(crate) fn tick_out(t: kition_motion_time::Tick) -> kition_film_time::Tick {
-    kition_film_time::Tick(t.0)
+pub(crate) fn rate_in(r: kition_media_time::FrameRate) -> kition_media_time::FrameRate {
+    if r.num <= 0 || r.den <= 0 { kition_media_time::FrameRate::new(30, 1) } else { kition_media_time::FrameRate::new(r.num, r.den) }
 }
 
 /// A pixel aspect ratio as a small fraction (1.0 → 1:1, 0.9 → 9:10, 1.2121 → 40:33…).

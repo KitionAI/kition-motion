@@ -1,7 +1,7 @@
 //! The property tree: groups and properties with stable uids and match ids, addressed by paths.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, Value};
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 
 pub type Uid = u64;

@@ -1,6 +1,7 @@
 //! Round-trip tests: build comps feature by feature, export → import, compare property values
 //! and rendered frames; plus easing math and document-level checks.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::{BlendMode, Label};
 use kition_motion_keyframe::{Ease, Gradient, Interp, Keyframe, ShapePath, TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
@@ -9,7 +10,6 @@ use kition_motion_project::{
     Project, PropGroup, Solid, TrackMatte,
 };
 use kition_motion_render::render_frame;
-use kition_motion_time::{FrameRate, Tick};
 use serde_json::{Value as Json, json};
 
 use crate::{ExportOptions, export_comp, import};

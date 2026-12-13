@@ -1,5 +1,5 @@
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_keyframe::{Keyframe, ShapePath, Value};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::build::{self, Ids};
 use crate::{Comp, ItemKind, LayerSource, MaskMode, Project, Solid};

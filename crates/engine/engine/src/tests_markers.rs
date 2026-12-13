@@ -7,12 +7,12 @@ use crate::tests_timeline::setup;
 
 /// A time as reads answer it: ticks.
 fn ticks(seconds: f64) -> serde_json::Value {
-    json!(kition_motion_time::Tick::from_seconds_f64(seconds).0)
+    json!(kition_media_time::Tick::from_seconds_f64(seconds).0)
 }
 
 /// A time read (ticks) in seconds; panics on anything but a whole number of ticks.
 fn secs(v: &serde_json::Value) -> f64 {
-    kition_motion_time::Tick(v.as_i64().unwrap_or_else(|| panic!("{v} is not ticks"))).seconds()
+    kition_media_time::Tick(v.as_i64().unwrap_or_else(|| panic!("{v} is not ticks"))).seconds()
 }
 
 #[test]

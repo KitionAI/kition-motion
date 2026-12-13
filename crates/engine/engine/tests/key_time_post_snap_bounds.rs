@@ -1,7 +1,7 @@
 //! A checked comp time must remain supported after nearest-frame rounding.
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use kition_motion_engine::Session;
 use kition_motion_project::LayerId;
-use kition_motion_time::{TICKS_PER_SECOND, Tick};
 use serde_json::{Value, json};
 
 fn project(s: &Session) -> Value {

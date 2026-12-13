@@ -6,9 +6,9 @@
 
 use std::io::{Seek, SeekFrom, Write};
 
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use kition_motion_project::Comp;
 use kition_motion_project::render_queue::Channels;
-use kition_motion_time::{TICKS_PER_SECOND, Tick};
 
 use crate::encode::VideoEncoder;
 use crate::encode::mix;
@@ -119,7 +119,7 @@ pub(crate) async fn webm_av1(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut
             pcm_left.extend(mix(job, start, n, OPUS_RATE));
             cursor = end;
         }
-        let fs = kition_motion_opusenc::OpusEncoder::FRAME_SIZE * opus_channels;
+        let fs = kition_media_opusenc::OpusEncoder::FRAME_SIZE * opus_channels;
         if finish && !pcm_left.is_empty() {
             let pad = (fs - pcm_left.len() % fs) % fs + fs;
             pcm_left.extend(std::iter::repeat_n(0.0, pad));

@@ -1,10 +1,10 @@
-//! HEVC (`kition-motion-hevcenc`) and AV1 (`kition-motion-av1enc`) video encoders for the MP4
+//! HEVC (`kition-media-hevcenc`) and AV1 (`kition-media-av1enc`) video encoders for the MP4
 //! movie writer (`hvc1` / `av01` sample entries) and AV1 in WebM, configured from the Output
 //! Module's [`VideoCodecOptions`].
 
-use kition_film_isobmff::{Av1Config, CodecConfig, FourCc, HevcConfig, SampleEntry};
+use kition_media_isobmff::{Av1Config, CodecConfig, FourCc, HevcConfig, SampleEntry};
+use kition_media_time::FrameRate;
 use kition_motion_project::render_queue::{CodecProfile, OutputModule, RateControlMode, VideoCodecOptions};
-use kition_motion_time::FrameRate;
 use rayon::prelude::*;
 
 use crate::encode::{Packet, VideoEncoder};
@@ -55,7 +55,7 @@ struct Planes {
 // ---------------------------------------------------------------- HEVC
 
 pub(crate) struct Hevc {
-    enc: kition_motion_hevcenc::Encoder,
+    enc: kition_media_hevcenc::Encoder,
     w: u32,
     h: u32,
     bits: u8,
@@ -63,8 +63,8 @@ pub(crate) struct Hevc {
 }
 
 /// The HEVC encoder settings for an output module.
-pub(crate) fn hevc_config(w: u32, h: u32, rate: FrameRate, om: &OutputModule) -> kition_motion_hevcenc::EncoderConfig {
-    use kition_motion_hevcenc as he;
+pub(crate) fn hevc_config(w: u32, h: u32, rate: FrameRate, om: &OutputModule) -> kition_media_hevcenc::EncoderConfig {
+    use kition_media_hevcenc as he;
     let o: &VideoCodecOptions = &om.codec;
     let mut cfg = he::EncoderConfig::new(w, h, rate.num as u32, rate.den as u32);
     cfg.profile = match o.profile {
@@ -84,7 +84,7 @@ impl Hevc {
     pub(crate) fn new(w: u32, h: u32, rate: FrameRate, om: &OutputModule) -> Result<Hevc> {
         let cfg = hevc_config(w, h, rate, om);
         let bits = cfg.profile.bit_depth();
-        let enc = kition_motion_hevcenc::Encoder::new(cfg).map_err(enc_err)?;
+        let enc = kition_media_hevcenc::Encoder::new(cfg).map_err(enc_err)?;
         Ok(Hevc { enc, w, h, bits, planes: Planes::default() })
     }
 }
@@ -98,7 +98,7 @@ impl VideoEncoder for Hevc {
         let (w, h) = (self.w as usize, self.h as usize);
         let p = &mut self.planes;
         rgba_to_yuv420_bits(rgba, w, h, self.bits, &mut p.y, &mut p.u, &mut p.v);
-        let frame = kition_motion_hevcenc::Frame { y: &p.y, u: &p.u, v: &p.v, y_stride: w, uv_stride: w.div_ceil(2) };
+        let frame = kition_media_hevcenc::Frame { y: &p.y, u: &p.u, v: &p.v, y_stride: w, uv_stride: w.div_ceil(2) };
         let pk = self.enc.encode(&frame);
         Ok(vec![Packet { data: pk.data, key: pk.keyframe, cto: 0 }])
     }
@@ -110,7 +110,7 @@ impl VideoEncoder for Hevc {
 // ---------------------------------------------------------------- AV1
 
 pub(crate) struct Av1 {
-    enc: kition_motion_av1enc::Encoder,
+    enc: kition_media_av1enc::Encoder,
     w: u32,
     h: u32,
     bits: u8,
@@ -118,8 +118,8 @@ pub(crate) struct Av1 {
 }
 
 /// The AV1 encoder settings for an output module.
-pub(crate) fn av1_config(w: u32, h: u32, rate: FrameRate, om: &OutputModule) -> kition_motion_av1enc::EncoderConfig {
-    use kition_motion_av1enc as ae;
+pub(crate) fn av1_config(w: u32, h: u32, rate: FrameRate, om: &OutputModule) -> kition_media_av1enc::EncoderConfig {
+    use kition_media_av1enc as ae;
     let o: &VideoCodecOptions = &om.codec;
     let mut cfg = ae::EncoderConfig::new(w, h, rate.num as u32, rate.den as u32);
     cfg.bit_depth = o.profile.bit_depth();
@@ -136,7 +136,7 @@ impl Av1 {
     pub(crate) fn new(w: u32, h: u32, rate: FrameRate, om: &OutputModule) -> Result<Av1> {
         let cfg = av1_config(w, h, rate, om);
         let bits = cfg.bit_depth;
-        let enc = kition_motion_av1enc::Encoder::new(cfg).map_err(enc_err)?;
+        let enc = kition_media_av1enc::Encoder::new(cfg).map_err(enc_err)?;
         Ok(Av1 { enc, w, h, bits, planes: Planes::default() })
     }
     /// The `av1C` record (also the WebM CodecPrivate).
@@ -154,7 +154,7 @@ impl VideoEncoder for Av1 {
         let (w, h) = (self.w as usize, self.h as usize);
         let p = &mut self.planes;
         rgba_to_yuv420_bits(rgba, w, h, self.bits, &mut p.y, &mut p.u, &mut p.v);
-        let frame = kition_motion_av1enc::Frame { y: &p.y, u: &p.u, v: &p.v, y_stride: w, uv_stride: w.div_ceil(2) };
+        let frame = kition_media_av1enc::Frame { y: &p.y, u: &p.u, v: &p.v, y_stride: w, uv_stride: w.div_ceil(2) };
         let pk = self.enc.encode(&frame);
         Ok(vec![Packet { data: pk.data, key: pk.keyframe, cto: 0 }])
     }
@@ -188,9 +188,9 @@ mod tests {
         om.keyframe_interval = 12;
         let rate = FrameRate::new(30, 1);
         let h = hevc_config(64, 32, rate, &om);
-        assert_eq!(h.profile, kition_motion_hevcenc::Profile::Main10);
+        assert_eq!(h.profile, kition_media_hevcenc::Profile::Main10);
         assert_eq!(h.level_idc, Some(123));
-        assert_eq!(h.rate, kition_motion_hevcenc::RateControl::ConstantQp(4));
+        assert_eq!(h.rate, kition_media_hevcenc::RateControl::ConstantQp(4));
         assert_eq!(h.keyint, 12);
         let a = av1_config(64, 32, rate, &om);
         assert_eq!((a.bit_depth, a.level_idx, a.keyint), (10, Some(9), 12));
@@ -198,6 +198,6 @@ mod tests {
         om.keyframe_interval = 0;
         om.bitrate = 3000;
         let a = av1_config(64, 32, rate, &om);
-        assert_eq!((a.rate, a.keyint), (kition_motion_av1enc::RateControl::Bitrate { kbps: 3000 }, 60));
+        assert_eq!((a.rate, a.keyint), (kition_media_av1enc::RateControl::Bitrate { kbps: 3000 }, 60));
     }
 }

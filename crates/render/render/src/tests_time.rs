@@ -1,11 +1,11 @@
 //! Time effects through the renderer: neighbouring frames via `EffectHost::self_at`, and the
 //! layer cache staying correct while scrubbing.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Keyframe, ShapePath, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, MaskMode, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 fn render(p: &Project, cid: ItemId, t: f64, cache: Option<&crate::LayerCache>) -> crate::Image {
     let mut r = crate::Renderer::new(p, &crate::NoFootage, crate::RenderOpts::default());

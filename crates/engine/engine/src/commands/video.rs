@@ -1,10 +1,10 @@
 //! Beat-timed scene components made from ordinary editable project layers.
 use super::{CommandSpec, always, bad, comp_id};
 use crate::{EngineError, Result, Session, cmd};
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Justify, Keyframe, TextDoc, Value as Kv};
 use kition_motion_project::{Comp, Layer, LayerId, LayerSource, Project, build};
 use kition_motion_text::{TextLayout, layout_doc};
-use kition_motion_time::Tick;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

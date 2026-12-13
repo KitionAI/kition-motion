@@ -4,12 +4,12 @@
 //! "3D Showcase" comp: a two-node camera move with depth of field over lit, shadow-casting 3D
 //! cards, intersecting planes and a gridded floor.
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::BlendMode;
 use kition_motion_color::Label;
 use kition_motion_keyframe::{Ease, Gradient, Interp, Justify, Keyframe, TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerSource, Project, PropGroup, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 pub const MAIN_COMP: &str = "Kition Motion Intro";
 pub const SHOWCASE_3D: &str = "3D Showcase";

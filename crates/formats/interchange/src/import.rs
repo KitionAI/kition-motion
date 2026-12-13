@@ -2,18 +2,18 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use kition_film_media::{Generator, MediaKind};
 use kition_film_project as fp;
+use kition_media_source::{Generator, MediaKind};
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::{BlendMode, Label};
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::build::Ids;
 use kition_motion_project::{
     AlphaMode, Comp, Footage, FootageKind, ItemId, ItemKind, Layer, LayerSource, Marker, Node, ParamUi, Project, Property, Solid,
 };
-use kition_motion_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result, TimelineFormat, rate_in, tick_in};
+use crate::{Error, Result, TimelineFormat, rate_in};
 
 /// Import options.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -147,10 +147,7 @@ pub fn import(
     }
     let fc_opts = kition_film_interchange::ImportOptions {
         base_dir: opts.base_dir.clone(),
-        edl_frame_rate: opts.edl_frame_rate.map(|f| {
-            let r = FrameRate::from_f64(f);
-            crate::rate_out(r)
-        }),
+        edl_frame_rate: opts.edl_frame_rate.map(FrameRate::from_f64),
         name: Some(opts.name.trim_end_matches(|c| c != '.').trim_end_matches('.').to_string()).filter(|s| !s.is_empty()),
     };
     let (imported, report) = kition_film_interchange::import_with(bytes, format.fc(), &fc_opts)?;
@@ -213,7 +210,7 @@ impl Importer<'_> {
                 fp::ItemKind::Sequence(seq) => {
                     let s = &seq.settings;
                     let rate = rate_in(s.frame_rate);
-                    let dur = rate.snap_nearest(tick_in(seq.duration())).max(rate.frame_duration());
+                    let dur = rate.snap_nearest(seq.duration()).max(rate.frame_duration());
                     let mut c = Comp::new(s.width.max(1), s.height.max(1), rate, dur);
                     c.pixel_aspect = if s.par.1 > 0 { s.par.0 as f64 / s.par.1 as f64 } else { 1.0 };
                     c.display_start = rate.tick_of(seq.start_timecode);
@@ -285,7 +282,7 @@ impl Importer<'_> {
             height: v.map(|v| v.height).unwrap_or(0),
             pixel_aspect: v.map(|v| if v.par.1 > 0 { v.par.0 as f64 / v.par.1 as f64 } else { 1.0 }).unwrap_or(1.0),
             frame_rate: rate_in(info.frame_rate()),
-            duration: tick_in(info.duration),
+            duration: info.duration,
             has_video: kind != FootageKind::Audio,
             has_audio: info.audio().is_some() || kind == FootageKind::Audio,
             alpha: if v.is_some_and(|v| v.has_alpha) { AlphaMode::Straight } else { AlphaMode::Ignore },
@@ -410,11 +407,11 @@ impl Importer<'_> {
             l.switches.adjustment = true;
         }
         // ---- timing
-        let start = tick_in(ti.start);
-        let dur = tick_in(ti.duration);
+        let start = ti.start;
+        let dur = ti.duration;
         let speed = if ti.speed.abs() < 1e-9 { 1.0 } else { ti.speed.abs() };
         let reverse = ti.reverse || ti.speed < 0.0;
-        let src_in = tick_in(ti.source_in);
+        let src_in = ti.source_in;
         let span = Tick((dur.0 as f64 * speed).round() as i64);
         l.stretch = if reverse { -1.0 / speed } else { 1.0 / speed };
         l.start_time = if reverse {
@@ -435,15 +432,15 @@ impl Importer<'_> {
         // Transitions extend the layer over their handles.
         let mut fades: Vec<(Tick, Tick, f64, f64)> = vec![];
         for tr in &track.transitions {
-            let (ts, te) = (tick_in(tr.start), tick_in(tr.end()));
+            let (ts, te) = (tr.start, tr.end());
             let id = tr.effect.effect.as_str();
-            let dip = id.starts_with("dip_to");
+            let dip = id.starts_with("dipTo");
             if !audio_track
-                && !matches!(id, "cross_dissolve" | "dip_to_black" | "dip_to_white" | "film_dissolve" | "additive_dissolve" | "non_additive_dissolve")
+                && !matches!(id, "crossDissolve" | "dipToBlack" | "dipToWhite" | "filmDissolve" | "additiveDissolve" | "nonAdditiveDissolve")
             {
                 self.warn(format!("transition \"{}\" was imported as a cross dissolve", tr.effect.def().map(|d| d.name).unwrap_or(id)));
             }
-            if dip && id == "dip_to_white" {
+            if dip && id == "dipToWhite" {
                 self.warn("Dip to White was imported as a dip to the background");
             }
             let mid = ts + Tick((te - ts).0 / 2);
@@ -478,11 +475,11 @@ impl Importer<'_> {
                 l.switches.audio = false;
             }
         }
-        if ti.frame_hold.is_some() || ti.effects.iter().any(|e| e.effect == "time_remap" && e.params.values().any(|p| p.is_animated())) {
+        if ti.frame_hold.is_some() || ti.effects.iter().any(|e| e.effect == "timeRemap" && e.params.values().any(|p| p.is_animated())) {
             self.time_remap(&mut l, ti);
         }
         // Keyframe times: clip time → layer time.
-        let to_layer = |l: &Layer, k: kition_film_time::Tick| l.layer_time(start + tick_in(k));
+        let to_layer = |l: &Layer, k: Tick| l.layer_time(start + k);
         if audio_track {
             self.audio_levels(&mut l, ti, track, &fades, to_layer);
         } else {
@@ -491,7 +488,7 @@ impl Importer<'_> {
             let other: Vec<&str> = ti
                 .effects
                 .iter()
-                .filter(|e| !matches!(e.effect.as_str(), "motion" | "opacity" | "time_remap"))
+                .filter(|e| !matches!(e.effect.as_str(), "motion" | "opacity" | "timeRemap"))
                 .filter_map(|e| e.def().map(|d| d.name))
                 .collect();
             for n in other {
@@ -514,20 +511,13 @@ impl Importer<'_> {
             return;
         };
         let mut ids = Ids(&mut self.project.next_id);
-        let mut p = ids.prop("timeRemap", "Time Remap", Value::Time(tick_in(h))).with_ui(ParamUi::Number);
+        let mut p = ids.prop("timeRemap", "Time Remap", Value::Time(h)).with_ui(ParamUi::Number);
         let (a, b) = (l.layer_time(l.in_point), l.layer_time(l.out_point));
-        p.keys = vec![Keyframe::new(a.min(b), Value::Time(tick_in(h))).hold(), Keyframe::new(a.max(b), Value::Time(tick_in(h))).hold()];
+        p.keys = vec![Keyframe::new(a.min(b), Value::Time(h)).hold(), Keyframe::new(a.max(b), Value::Time(h)).hold()];
         l.props.children.insert(0, Node::Prop(p));
     }
 
-    fn motion(
-        &mut self,
-        l: &mut Layer,
-        ti: &fp::TrackItem,
-        comp: &Comp,
-        size: (u32, u32),
-        to_layer: impl Fn(&Layer, kition_film_time::Tick) -> Tick,
-    ) {
+    fn motion(&mut self, l: &mut Layer, ti: &fp::TrackItem, comp: &Comp, size: (u32, u32), to_layer: impl Fn(&Layer, Tick) -> Tick) {
         let Some(m) = ti.effect("motion") else { return };
         if !m.enabled {
             return;
@@ -540,34 +530,29 @@ impl Importer<'_> {
         let lc = l.clone();
         let Some(tr) = l.transform_mut() else { return };
         // Position / anchor (NaN = centred).
-        for (src, dst) in [("position", "position"), ("anchor", "origin")] {
-            let Some(p) = m.param(src) else { continue };
+        for key in ["position", "origin"] {
+            let Some(p) = m.param(key) else { continue };
             let v2 = |v: &fp::ParamValue| v.as_vec2().filter(|v| v.x.is_finite() && v.y.is_finite()).map(|v| Value::Vec3([v.x, v.y, 0.0]));
-            if let Some(dp) = tr.get_mut(dst) {
+            if let Some(dp) = tr.get_mut(key) {
                 set_prop(dp, p, |v| v2(v), &lc, &to_layer);
             }
         }
-        // Scale: uniform, or Scale (height) + Scale Width; the interchange gives percent, the
-        // layer keeps a ratio.
+        // The layer and timeline both store scale as a ratio.
         if let (Some(s), Some(dp)) = (m.param("scale"), tr.get_mut("scale")) {
-            let uniform = m.param("uniform_scale").and_then(|p| p.value.as_bool()).unwrap_or(true);
-            let sw = m.param("scale_width").filter(|_| !uniform);
+            let uniform = m.param("uniformScale").and_then(|p| p.value.as_bool()).unwrap_or(true);
+            let sw = m.param("scaleWidth").filter(|_| !uniform);
             match sw {
-                None => set_prop(dp, s, |v| v.as_f64().map(|x| Value::Vec3([x * fit / 100.0, x * fit / 100.0, 1.0])), &lc, &to_layer),
+                None => set_prop(dp, s, |v| v.as_f64().map(|x| Value::Vec3([x * fit, x * fit, 1.0])), &lc, &to_layer),
                 Some(w) => {
-                    let mut times: Vec<kition_film_time::Tick> = s.keyframes.iter().chain(&w.keyframes).map(|k| k.time).collect();
+                    let mut times: Vec<Tick> = s.keyframes.iter().chain(&w.keyframes).map(|k| k.time).collect();
                     times.sort();
                     times.dedup();
                     if times.is_empty() {
-                        dp.value = Value::Vec3([
-                            w.f64_at(kition_film_time::Tick::ZERO) * fit / 100.0,
-                            s.f64_at(kition_film_time::Tick::ZERO) * fit / 100.0,
-                            1.0,
-                        ]);
+                        dp.value = Value::Vec3([w.f64_at(Tick::ZERO) * fit, s.f64_at(Tick::ZERO) * fit, 1.0]);
                     } else {
                         dp.keys = times
                             .iter()
-                            .map(|t| Keyframe::new(to_layer(&lc, *t), Value::Vec3([w.f64_at(*t) * fit / 100.0, s.f64_at(*t) * fit / 100.0, 1.0])))
+                            .map(|t| Keyframe::new(to_layer(&lc, *t), Value::Vec3([w.f64_at(*t) * fit, s.f64_at(*t) * fit, 1.0])))
                             .collect();
                         dp.value = dp.keys[0].value.clone();
                     }
@@ -579,13 +564,7 @@ impl Importer<'_> {
         }
     }
 
-    fn opacity(
-        &mut self,
-        l: &mut Layer,
-        ti: &fp::TrackItem,
-        fades: &[(Tick, Tick, f64, f64)],
-        to_layer: impl Fn(&Layer, kition_film_time::Tick) -> Tick,
-    ) {
+    fn opacity(&mut self, l: &mut Layer, ti: &fp::TrackItem, fades: &[(Tick, Tick, f64, f64)], to_layer: impl Fn(&Layer, Tick) -> Tick) {
         let lc = l.clone();
         if let Some(o) = ti.effect("opacity").filter(|e| e.enabled) {
             if let Some(b) = o.param("blend").and_then(|p| match p.value {
@@ -598,8 +577,7 @@ impl Importer<'_> {
                 }
             }
             if let (Some(p), Some(dp)) = (o.param("opacity"), l.transform_mut().and_then(|t| t.get_mut("opacity"))) {
-                // The interchange gives opacity in percent; the layer keeps a ratio.
-                set_prop(dp, p, |v| v.as_f64().map(|x| Value::Scalar(x / 100.0)), &lc, &to_layer);
+                set_prop(dp, p, |v| v.as_f64().map(Value::Scalar), &lc, &to_layer);
             }
         }
         if !fades.is_empty() {
@@ -616,10 +594,10 @@ impl Importer<'_> {
         ti: &fp::TrackItem,
         track: &fp::Track,
         fades: &[(Tick, Tick, f64, f64)],
-        to_layer: impl Fn(&Layer, kition_film_time::Tick) -> Tick,
+        to_layer: impl Fn(&Layer, Tick) -> Tick,
     ) {
         let lc = l.clone();
-        let base = ti.gain_db + track.volume_db;
+        let base = ti.gain + track.volume;
         let Some(dp) = l.props.prop_mut("audio/levels") else { return };
         if let Some(v) = ti.effect("volume").filter(|e| e.enabled).and_then(|e| e.param("level")) {
             set_prop(dp, v, |v| v.as_f64().map(|db| Value::Vec2([db + base, db + base])), &lc, &to_layer);
@@ -644,8 +622,8 @@ fn marker_in(m: &fp::Marker) -> Marker {
         _ => m.comment.clone(),
     };
     Marker {
-        time: tick_in(m.start),
-        duration: tick_in(m.duration),
+        time: m.start,
+        duration: m.duration,
         comment,
         chapter: if m.kind == fp::MarkerKind::Chapter { m.name.clone() } else { String::new() },
         ..Default::default()
@@ -665,13 +643,7 @@ fn interp_in(k: Keyframe, i: fp::Interpolation) -> Keyframe {
 }
 
 /// Copy a Kition Film parameter (static value or clip-time keyframes) to a property.
-fn set_prop(
-    dp: &mut Property,
-    p: &fp::Param,
-    conv: impl Fn(&fp::ParamValue) -> Option<Value>,
-    l: &Layer,
-    to_layer: &impl Fn(&Layer, kition_film_time::Tick) -> Tick,
-) {
+fn set_prop(dp: &mut Property, p: &fp::Param, conv: impl Fn(&fp::ParamValue) -> Option<Value>, l: &Layer, to_layer: &impl Fn(&Layer, Tick) -> Tick) {
     if p.keyframes.is_empty() {
         if let Some(v) = conv(&p.value) {
             dp.value = v;

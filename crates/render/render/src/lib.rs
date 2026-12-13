@@ -28,6 +28,7 @@ use std::sync::Arc;
 pub use auto::{AutoKey, AutoPick};
 pub use cache::{CacheStats, LayerCache, LayerStore, PrefetchStore};
 pub use eval::{EvalCtx, ExprHost, effect_bounds, source_size};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use kition_motion_color::BlendMode;
 use kition_motion_effects::{Buf, EffectCtx, EffectEnv, EffectHost, LayerPixels, Params};
 use kition_motion_geom::{Mat3, Mat4, vec2};
@@ -36,7 +37,6 @@ use kition_motion_project::{
 };
 pub use kition_motion_raster::Image;
 use kition_motion_raster::{WarpOpts, composite_warp};
-use kition_motion_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use rayon::prelude::*;
 
 /// Supplies decoded footage frames (implemented by the media layer).

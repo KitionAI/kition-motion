@@ -1,6 +1,6 @@
 //! Property values.
 
-use kition_motion_time::Tick;
+use kition_media_time::Tick;
 use serde::{Deserialize, Serialize};
 
 use crate::file::FileRef;

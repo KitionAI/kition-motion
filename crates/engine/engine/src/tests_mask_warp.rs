@@ -1,12 +1,12 @@
 //! Mask tracking, Mask Interpolation and the Warp Stabilizer end to end through the commands, on
 //! synthetic footage generated in-test (a rotating/scaling textured patch, a shaky camera).
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, ShapePath, Value as KV};
 use kition_motion_path::interp::paths_cross;
 use kition_motion_project::{LayerId, Uid};
 use kition_motion_raster::Image;
 use kition_motion_render::RenderOpts;
-use kition_motion_time::Tick;
 use kition_motion_track::Homography;
 use serde_json::json;
 

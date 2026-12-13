@@ -36,12 +36,12 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::ShapePath;
 use kition_motion_project::render_queue::{RenderQueueItem, RenderStatus};
 use kition_motion_project::tracking::TrackerSettings;
 use kition_motion_project::{ItemId, ItemKind, LayerId, Project, PropGroup, Uid};
 use kition_motion_render::{Accelerator, Backend, RenderOpts};
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 
 use crate::mask_track::MaskMethod;

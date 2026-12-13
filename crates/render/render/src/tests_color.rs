@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::{BlendMode, ColorSpace, Label};
 use kition_motion_project::build;
 use kition_motion_project::{AlphaMode, BitDepth, Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project, Solid};
-use kition_motion_time::{FrameRate, Tick};
 
 use crate::{FootageSource, Image, LayerCache, RenderOpts, Renderer, render_frame};
 

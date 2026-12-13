@@ -1,10 +1,10 @@
 //! Decode thumbnail requests in independent stretches of an AV1 MP4.
 use crate::convert::frame_to_image_scaled;
-use kition_film_codecs::hw::FrameStreamInfo;
-use kition_film_color::Range;
-use kition_film_frame::{Chroma, PixelData, VideoFrame};
-use kition_film_isobmff::{CodecConfig, TrackKind};
-use kition_film_time::Tick;
+use kition_media_codecs::hw::FrameStreamInfo;
+use kition_media_color::Range;
+use kition_media_frame::{Chroma, PixelData, VideoFrame};
+use kition_media_isobmff::{CodecConfig, TrackKind};
+use kition_media_time::Tick;
 use kition_motion_raster::Image;
 use kition_motion_videotoolbox::ffi;
 use rayon::prelude::*;
@@ -13,7 +13,7 @@ use std::sync::Arc;
 /// Return the indices still needing software decode. A hardware batch is delivered only after
 /// every requested output in it has arrived, so callbacks run once even on a midstream failure.
 pub(super) fn scan(bytes: &[u8], times: &[Tick], size: (u32, u32), each: &(dyn Fn(usize, Option<Arc<Image>>) + Sync)) -> Option<Vec<usize>> {
-    let file = kition_film_isobmff::open(bytes).ok()?;
+    let file = kition_media_isobmff::open(bytes).ok()?;
     let track = file.tracks.iter().find(|t| t.kind == TrackKind::Video && !t.samples.is_empty() && !t.entries.is_empty() && t.timescale > 0)?;
     let entry = track.entries.first()?;
     let CodecConfig::Av1(config) = &entry.codec else { return None };

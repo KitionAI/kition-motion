@@ -10,9 +10,9 @@
 
 use std::sync::Arc;
 
+use kition_media_time::Tick;
 use kition_motion_engine::{Importer, Session};
 use kition_motion_project::{Footage, FootageKind};
-use kition_motion_time::Tick;
 use serde_json::json;
 
 /// Every file is a 64 x 32 still.

@@ -4,9 +4,9 @@
 //! (`marker.convert`) and Layer ▸ Markers ▸ Update Markers From Source. Times in parameters and
 //! answers are comp time in ticks (parameters also take `{"seconds": x}`); layer markers are stored in layer time. All commands are undoable.
 
+use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_project::{Comp, CuePoint, ItemId, Layer, LayerId, LayerSource, Marker, Project};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, comp_id, has_comp, has_layers, layers_p, merge_p, resolve_layer, str_p, tick_json, tick_p};

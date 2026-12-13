@@ -7,7 +7,7 @@
 //! conversion (`kition_kit::kdm::tick::Tick::seconds_value`): a time-valued property's value
 //! ([`seconds`]) and a preview's `target` ([`from_seconds`]).
 
-use kition_motion_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
 /// A time member's schema node: ticks for the kit, seconds for the agent (Kition shows and takes
@@ -66,7 +66,7 @@ mod tests {
     #[test]
     fn a_two_hour_time_line_reads_back_each_frame_as_the_same_tick() {
         for rate in [FrameRate::new(30, 1), FrameRate::new(30000, 1001), FrameRate::new(24000, 1001), FrameRate::new(25, 1)] {
-            let last = rate.frame_at(Tick(2 * 3600 * kition_motion_time::TICKS_PER_SECOND));
+            let last = rate.frame_at(Tick(2 * 3600 * kition_media_time::TICKS_PER_SECOND));
             for n in (last - 2000..=last).chain(0..50) {
                 let tick = rate.tick_of(n);
                 let read = seconds(tick);

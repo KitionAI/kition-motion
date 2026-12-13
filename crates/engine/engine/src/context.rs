@@ -10,8 +10,8 @@
 
 use std::collections::BTreeMap;
 
+use kition_media_time::Tick;
 use kition_motion_project::{Comp, ItemId, LayerId, Uid};
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 
 use crate::{EngineError, KeyRef, Result, Session, VertexRef};

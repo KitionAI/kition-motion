@@ -4,13 +4,13 @@
 
 use std::sync::Mutex;
 
+use kition_media_time::Tick;
 use kition_motion_project::render_queue::{
     AlphaMode, Channels, CurrentOrOff, EffectsMode, FrameSample, RenderLog, ResizeQuality, SwitchOverride, log_path,
 };
 use kition_motion_project::{Comp, Project};
 use kition_motion_raster::Image;
 use kition_motion_render::{Backend, LayerCache, RenderOpts, Renderer};
-use kition_motion_time::Tick;
 use web_time::Instant;
 
 use crate::{Job, RenderQuality, out};
@@ -368,12 +368,12 @@ mod tests {
     #[test]
     fn layers_render_once_per_job() {
         // A job rendered every layer of every frame from scratch (no layer cache).
+        use kition_media_time::FrameRate;
         use kition_motion_color::Label;
         use kition_motion_keyframe::{Keyframe, Value};
         use kition_motion_project::render_queue::{OutputFormat, OutputModule, RenderSettings};
         use kition_motion_project::{ItemKind, LayerSource, Solid, build};
         use kition_motion_render::NoFootage;
-        use kition_motion_time::FrameRate;
         // A solid animated only in Transform: its pixels render once, then move.
         let mut p = Project::default();
         let mut comp = Comp::new(64, 48, FrameRate::FPS_25, Tick::from_seconds_f64(1.0));

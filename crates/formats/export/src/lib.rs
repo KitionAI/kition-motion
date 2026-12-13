@@ -2,14 +2,14 @@
 //!
 //! | Format | Container / files | Video | Alpha | Audio |
 //! |---|---|---|---|---|
-//! | H.264 | MP4 | Kition Film H.264 High, 8-bit 4:2:0 BT.709 limited, VBR | no | AAC-LC (Kition Film), mono/stereo |
-//! | ProRes | QuickTime MOV | Kition Film ProRes 422 Proxy/LT/422/HQ, 10-bit; 4444/4444 XQ 4:4:4 | 4444 (16-bit alpha coding) | PCM 16/24-bit or 32-bit float, mono/stereo |
+//! | H.264 | MP4 | Kition SDK H.264 High, 8-bit 4:2:0 BT.709 limited, VBR | no | AAC-LC (Kition SDK), mono/stereo |
+//! | ProRes | QuickTime MOV | Kition SDK ProRes 422 Proxy/LT/422/HQ, 10-bit; 4444/4444 XQ 4:4:4 | 4444 (16-bit alpha coding) | PCM 16/24-bit or 32-bit float, mono/stereo |
 //! | PNG / JPEG / TIFF sequence | one file per frame | 8-bit | PNG, TIFF | — |
 //! | OpenEXR sequence | one file per frame | 32-bit float, linear light, premultiplied | yes | — |
 //! | Animated GIF | GIF89a | 256-colour palette per frame (NeuQuant) | 1-bit | — |
-//! | WebM | WebM (Matroska) | VP9 profile 0 (`kition-motion-vp9enc`: key + inter frames, a key frame every 2 s, loop filter), 8-bit 4:2:0; or AV1 (`kition-motion-av1enc`) | VP9 alpha (BlockAdditional) | Opus (`kition-motion-opusenc`: SILK / hybrid / CELT by bitrate and application), 48 kHz |
-//! | HEVC | MP4 (`hvc1`) | `kition-motion-hevcenc` Main / Main 10 4:2:0, I + P slices, bitrate or constant quality, level, key-frame interval | no | AAC-LC (Kition Film) |
-//! | AV1 | MP4 (`av01`) | `kition-motion-av1enc` Main 8/10-bit 4:2:0, key + inter frames | no | AAC-LC (Kition Film) |
+//! | WebM | WebM (Matroska) | VP9 profile 0 (`kition-media-vp9enc`: key + inter frames, a key frame every 2 s, loop filter), 8-bit 4:2:0; or AV1 (`kition-media-av1enc`) | VP9 alpha (BlockAdditional) | Opus (`kition-media-opusenc`: SILK / hybrid / CELT by bitrate and application), 48 kHz |
+//! | HEVC | MP4 (`hvc1`) | `kition-media-hevcenc` Main / Main 10 4:2:0, I + P slices, bitrate or constant quality, level, key-frame interval | no | AAC-LC (Kition SDK) |
+//! | AV1 | MP4 (`av01`) | `kition-media-av1enc` Main 8/10-bit 4:2:0, key + inter frames | no | AAC-LC (Kition SDK) |
 //! | WAV / AIFF | RIFF WAVE / AIFF (AIFF-C for float) | — | — | PCM 16/24-bit or 32-bit float, mono/stereo (audio only) |
 //!
 //! Every frame goes through [`pipeline`]: the Render Settings overrides (Effects, Solo Switches,
@@ -23,7 +23,7 @@
 //! Frames are rendered in parallel batches (rayon; one batch ≈ one frame per core) and handed to
 //! the encoder in order. They share the job's layer cache, as viewer frames share the viewer's:
 //! static and transform-only layers render once per job. Progress is reported after each batch through a callback that can cancel
-//! the job by returning `false`. Codecs and the MP4/MOV muxer are Kition Film's pure-Rust crates;
+//! the job by returning `false`. Codecs and the MP4/MOV muxer are Kition SDK's pure-Rust crates;
 //! nothing outside this crate touches them.
 //!
 //! H.264 requires even dimensions: odd output sizes are cropped by one pixel (padded when the
@@ -35,7 +35,7 @@ mod encode;
 mod hevc_av1;
 mod out;
 mod remux;
-pub use kition_film_media::wav::write_wav16;
+pub use kition_media_source::wav::write_wav16;
 pub use remux::remux;
 mod pipeline;
 mod webm;

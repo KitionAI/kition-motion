@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use kition_kit::KitDocument;
+use kition_media_time::Tick;
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerId, LayerSource, TrackMatte};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use crate::MotionDocument;

@@ -1,10 +1,10 @@
 //! Sample positions through the public native WAV exporter, using a tiny recorded impulse.
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_export::render_queue::{AudioFormat, OutputFormat, OutputModule, RenderSettings};
 use kition_motion_export::{Job, JobOptions, Sink, export};
 use kition_motion_project::{Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project, build};
 use kition_motion_raster::Image;
 use kition_motion_render::FootageSource;
-use kition_motion_time::{FrameRate, Tick};
 use std::sync::{Arc, Mutex};
 
 struct Impulse {

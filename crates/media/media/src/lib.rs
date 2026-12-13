@@ -8,8 +8,8 @@
 //!   sequential playback. Also audio ([`MediaPool::audio_samples`]) and thumbnails.
 //!
 //! Video containers (MP4/MOV, Matroska/WebM) and codecs (H.264, HEVC, VP9, AV1, ProRes, DNxHD,
-//! MJPEG; AAC, Opus, PCM, MP3/FLAC/Vorbis) come from Kition Film's pure-Rust crates (git dependency,
-//! pinned). Kition Film types never leave this crate. Stills use the `image` crate
+//! MJPEG; AAC, Opus, PCM, MP3/FLAC/Vorbis) come from Kition SDK's pure-Rust crates (git dependency,
+//! pinned). Stills use the `image` crate
 //! (PNG, JPEG, GIF, WebP, TIFF, BMP, OpenEXR); PSD documents (merged image or one layer) come
 //! from `kition-motion-psd` and SVG from `kition-motion-svg` (rasterised at any scale).
 
@@ -41,9 +41,9 @@ pub enum MediaError {
 
 pub type Result<T> = std::result::Result<T, MediaError>;
 
-impl From<kition_film_media::MediaError> for MediaError {
-    fn from(e: kition_film_media::MediaError) -> Self {
-        use kition_film_media::MediaError as F;
+impl From<kition_media_source::MediaError> for MediaError {
+    fn from(e: kition_media_source::MediaError) -> Self {
+        use kition_media_source::MediaError as F;
         match e {
             F::Unsupported(s) => MediaError::Unsupported(s),
             F::Io(s) | F::Offline(s) => MediaError::Io(s),
@@ -55,7 +55,7 @@ impl From<kition_film_media::MediaError> for MediaError {
 /// File extensions recognised as stills.
 pub const STILL_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "exr", "psd", "psb", "svg", "pdf", "ai", "eps"];
 /// File extensions recognised as audio-only files.
-pub const AUDIO_EXTENSIONS: &[&str] = kition_film_media::AUDIO_EXTENSIONS;
+pub const AUDIO_EXTENSIONS: &[&str] = kition_media_source::AUDIO_EXTENSIONS;
 /// File extensions recognised as movies.
 pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "mkv", "webm"];
 
@@ -75,6 +75,6 @@ pub(crate) fn ext_of(path: &std::path::Path) -> String {
     path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
 }
 
-pub(crate) fn rate_from_fc(r: kition_film_time::FrameRate) -> kition_motion_time::FrameRate {
-    if r.num > 0 && r.den > 0 { kition_motion_time::FrameRate::new(r.num, r.den) } else { kition_motion_time::FrameRate::FPS_30 }
+pub(crate) fn footage_rate(r: kition_media_time::FrameRate) -> kition_media_time::FrameRate {
+    if r.num > 0 && r.den > 0 { kition_media_time::FrameRate::new(r.num, r.den) } else { kition_media_time::FrameRate::FPS_30 }
 }

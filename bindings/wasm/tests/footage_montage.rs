@@ -4,8 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use kition_kit::KitDocument;
+use kition_media_time::Tick;
 use kition_motion_kit::MotionDocument;
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 /// Seconds of each generated shot, and which shots are the black one and the card.

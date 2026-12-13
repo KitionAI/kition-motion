@@ -1,10 +1,10 @@
 //! Text layers ↔ Lottie text data (`t`: document keys `d`, animators `a`, more options `m`),
 //! and text converted to glyph shapes.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Justify, TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Layer, Node, PropGroup};
-use kition_motion_time::Tick;
 use serde_json::{Map, Value as Json, json};
 
 use crate::anim::{self, Ex, Im, export_prop, import_prop};

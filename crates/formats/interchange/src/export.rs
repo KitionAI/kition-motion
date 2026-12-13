@@ -4,14 +4,14 @@
 use std::collections::HashMap;
 
 use kition_film_geom::Vec2;
-use kition_film_media::{AudioStreamInfo, Generator, MediaInfo, MediaKind, VideoStreamInfo};
 use kition_film_project as fp;
+use kition_media_source::{AudioStreamInfo, Generator, MediaInfo, MediaKind, VideoStreamInfo};
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_keyframe::{Interp, Value};
 use kition_motion_project::{Comp, Footage, FootageKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Project, Property};
-use kition_motion_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result, TimelineFormat, par_fraction, rate_out, tick_out};
+use crate::{Error, Result, TimelineFormat, par_fraction};
 
 /// Which layers are pre-rendered to media (ProRes 4444 with alpha) instead of exported as clips.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -404,7 +404,7 @@ impl Exporter<'_> {
         let settings = fp::SequenceSettings {
             width: comp.width,
             height: comp.height,
-            frame_rate: rate_out(comp.frame_rate),
+            frame_rate: comp.frame_rate,
             par: par_fraction(comp.pixel_aspect),
             preset: "Custom".into(),
             ..Default::default()
@@ -434,7 +434,7 @@ impl Exporter<'_> {
                     Some(r) => {
                         let item = self.prerendered_item(&format!("{} (pre-rendered)", l.name), &r);
                         self.track_item(item, &l.name, fp::TrackKind::Video, &tm, rate).map(|mut ti| {
-                            ti.source_in = kition_film_time::Tick::ZERO;
+                            ti.source_in = Tick::ZERO;
                             ti.speed = 1.0;
                             ti.reverse = false;
                             self.out.prerendered += 1;
@@ -468,7 +468,7 @@ impl Exporter<'_> {
                         let mut ti = self.track_item(item, &l.name, fp::TrackKind::Video, &tm, rate)?;
                         self.motion(&mut ti, l, &comp, &tm);
                         if let Some(h) = l.props.get("timeRemap").filter(|p| !p.is_animated()) {
-                            ti.frame_hold = Some(tick_out(h.value.as_time().unwrap_or(Tick::ZERO)));
+                            ti.frame_hold = Some(h.value.as_time().unwrap_or(Tick::ZERO));
                         }
                         Some(ti)
                     })
@@ -517,8 +517,8 @@ impl Exporter<'_> {
             .iter()
             .map(|m| fp::Marker {
                 id: fp::MarkerId(self.fp.alloc_id()),
-                start: tick_out(m.time),
-                duration: tick_out(m.duration),
+                start: m.time,
+                duration: m.duration,
                 name: if m.chapter.is_empty() { m.comment.clone() } else { m.chapter.clone() },
                 comment: if m.chapter.is_empty() { String::new() } else { m.comment.clone() },
                 kind: if m.chapter.is_empty() { fp::MarkerKind::Comment } else { fp::MarkerKind::Chapter },
@@ -537,11 +537,11 @@ impl Exporter<'_> {
     }
 
     fn track_item(&mut self, item: fp::ItemId, name: &str, kind: fp::TrackKind, tm: &Timing, rate: FrameRate) -> Option<fp::TrackItem> {
-        let range = kition_film_time::TimeRange::new(tick_out(tm.source_in), tick_out(Tick((tm.duration.0 as f64 * tm.speed).round() as i64)));
-        let mut ti = self.fp.make_track_item(item, kind, tick_out(tm.start), range, rate_out(rate))?;
+        let range = kition_media_time::TimeRange::new(tm.source_in, Tick((tm.duration.0 as f64 * tm.speed).round() as i64));
+        let mut ti = self.fp.make_track_item(item, kind, tm.start, range, rate)?;
         ti.name = name.to_string();
-        ti.duration = tick_out(tm.duration);
-        ti.source_in = tick_out(tm.source_in);
+        ti.duration = tm.duration;
+        ti.source_in = tm.source_in;
         ti.speed = tm.speed;
         ti.reverse = tm.reverse;
         Some(ti)
@@ -550,7 +550,7 @@ impl Exporter<'_> {
     /// Transform → Motion + Opacity (clip-time keyframes).
     fn motion(&mut self, ti: &mut fp::TrackItem, l: &Layer, comp: &Comp, tm: &Timing) {
         let Some(tr) = l.transform() else { return };
-        let to_clip = |t: Tick| tick_out(l.comp_time(t) - tm.start);
+        let to_clip = |t: Tick| l.comp_time(t) - tm.start;
         let (sw, sh) = match &l.source {
             LayerSource::Footage { item } | LayerSource::Comp { item } | LayerSource::Solid { item } => {
                 self.p.item(*item).and_then(|i| i.dimensions()).unwrap_or((comp.width, comp.height))
@@ -575,7 +575,7 @@ impl Exporter<'_> {
             let def = [sw as f64 / 2.0, sh as f64 / 2.0];
             if p.is_animated() || differs(&p.value, def) {
                 m.params.insert(
-                    "anchor".into(),
+                    "origin".into(),
                     param_out(p, &to_clip, |v| {
                         let a = v.as_vec3();
                         center(a[0], a[1])
@@ -588,11 +588,10 @@ impl Exporter<'_> {
                 let a = v.as_vec3();
                 (a[0] - a[1]).abs() < 1e-9
             });
-            // The interchange takes scale and opacity in percent.
-            m.params.insert("scale".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[1] * 100.0)));
+            m.params.insert("scale".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[1])));
             if !uniform {
-                m.params.insert("scale_width".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[0] * 100.0)));
-                m.params.insert("uniform_scale".into(), fp::Param::new(fp::ParamValue::Bool(false)));
+                m.params.insert("scaleWidth".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[0])));
+                m.params.insert("uniformScale".into(), fp::Param::new(fp::ParamValue::Bool(false)));
             }
         }
         if let Some(p) = tr.get("rotation") {
@@ -602,7 +601,7 @@ impl Exporter<'_> {
         if let Some(p) = tr.get("opacity")
             && let Some(mut o) = effect_or_new(ti, "opacity")
         {
-            o.params.insert("opacity".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_f64() * 100.0)));
+            o.params.insert("opacity".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_f64())));
             if l.blend_mode != kition_motion_color::BlendMode::Normal
                 && let Some(i) = fp::effect::BLEND_MODES.iter().position(|m| m.eq_ignore_ascii_case(l.blend_mode.label()))
             {
@@ -614,7 +613,7 @@ impl Exporter<'_> {
 
     fn levels(&mut self, ti: &mut fp::TrackItem, l: &Layer, tm: &Timing) {
         let Some(p) = l.props.prop("audio/levels") else { return };
-        let to_clip = |t: Tick| tick_out(l.comp_time(t) - tm.start);
+        let to_clip = |t: Tick| l.comp_time(t) - tm.start;
         if !p.is_animated() && p.value.as_vec2() == [0.0, 0.0] {
             return;
         }
@@ -653,7 +652,7 @@ fn set_effect(ti: &mut fp::TrackItem, e: fp::EffectInstance) {
 }
 
 /// A property → a Kition Film parameter (layer-time keys → clip-time keys).
-fn param_out(p: &Property, to_clip: &impl Fn(Tick) -> kition_film_time::Tick, conv: impl Fn(&Value) -> fp::ParamValue) -> fp::Param {
+fn param_out(p: &Property, to_clip: &impl Fn(Tick) -> Tick, conv: impl Fn(&Value) -> fp::ParamValue) -> fp::Param {
     let mut out = fp::Param::new(conv(&p.value));
     for k in &p.keys {
         let mut fk = fp::Keyframe::new(to_clip(k.time), conv(&k.value));
@@ -677,11 +676,11 @@ fn media_info(name: &str, kind: MediaKind, duration: Tick, video: Option<VideoSp
     MediaInfo {
         name: name.into(),
         kind,
-        duration: tick_out(duration),
+        duration,
         video: video.map(|(width, height, rate, par, codec, has_alpha)| VideoStreamInfo {
             width,
             height,
-            frame_rate: rate_out(rate),
+            frame_rate: rate,
             par: par_fraction(par),
             codec,
             pixel_format: String::new(),

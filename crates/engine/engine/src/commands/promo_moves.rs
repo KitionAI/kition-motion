@@ -7,9 +7,9 @@
 //! keys (`value`), or its existing expression, which runs first. Everything is seeded and
 //! closed-form, so a frame always renders the same. Hop and gather are keyed every frame.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::Value as KV;
 use kition_motion_project::{Comp, Expression, ItemId, LayerId, LayerSource, Property};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::promo_carry::{ctx_at, frame_steps, local_rect, num, point_p, pos, splice, tr3};

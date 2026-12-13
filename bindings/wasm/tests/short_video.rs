@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 use kition_kit::KitDocument;
+use kition_media_time::Tick;
 use kition_motion_kit::MotionDocument;
-use kition_motion_time::Tick;
 use serde_json::json;
 
 /// Ticks in a second (`kdm.Tick`): the times the commands answer.

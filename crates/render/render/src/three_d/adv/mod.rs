@@ -149,7 +149,7 @@ impl<'p, 'a> Prepared<'p, 'a> {
         let fd = ctx.comp.frame_duration().seconds();
         let (angle, phase) = (ctx.comp.shutter_angle / 360.0, ctx.comp.shutter_phase / 360.0);
         let f = phase + angle * i as f64 / (n - 1) as f64;
-        let sub = ctx.at(ctx.time + kition_motion_time::Tick::from_seconds_f64(f * fd));
+        let sub = ctx.at(ctx.time + kition_media_time::Tick::from_seconds_f64(f * fd));
         scene::build_at(self.r, ctx, Some(&sub), self.layers, self.out)
     }
 }

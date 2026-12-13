@@ -2,9 +2,9 @@
 
 use std::sync::Mutex;
 
+use kition_media_time::Tick;
 use kition_motion_project::{Footage, ItemId};
 use kition_motion_raster::cuts::{self, CutOpts};
-use kition_motion_time::Tick;
 use kition_motion_track::roto::rle::base64_encode;
 use serde_json::{Value, json};
 
@@ -131,7 +131,7 @@ fn contact_sheet(s: &mut Session, p: &Value) -> Result<Value> {
 /// Read one second of source audio at a time, including any native-rate resampling.
 fn samples(s: &Session, footage: &Footage, start: i64, frames: usize, rate: u32, channels: u32, cmd: &str) -> Result<Vec<f32>> {
     let mut out = Vec::with_capacity(frames * channels as usize);
-    let sample_rate = kition_motion_time::FrameRate::new(rate.into(), 1);
+    let sample_rate = kition_media_time::FrameRate::new(rate.into(), 1);
     for offset in (0..frames).step_by(rate as usize) {
         let count = (frames - offset).min(rate as usize);
         let sample = start + offset as i64;

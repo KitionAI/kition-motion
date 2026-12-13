@@ -160,7 +160,7 @@ fn mime_of(path: &str) -> &'static str {
 }
 
 impl Doc<'_> {
-    fn frame(&self, t: kition_motion_time::Tick) -> f64 {
+    fn frame(&self, t: kition_media_time::Tick) -> f64 {
         self.ex.tb.frame(t)
     }
 

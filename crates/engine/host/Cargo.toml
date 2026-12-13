@@ -1,6 +1,6 @@
 [package]
 name = "kition-motion-host"
-description = "Builds a fully wired Kition Motion session: media decoding (Kition Film codecs), importer, the expression engine and scripting"
+description = "Builds a fully wired Kition Motion session: media decoding (Kition SDK codecs), importer, the expression engine and scripting"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -25,11 +25,12 @@ serde_json = { workspace = true }
 kition-motion-plugin = { workspace = true, features = ["wasm"] }
 
 [dev-dependencies]
+kition-media-source = { workspace = true }
 kition-motion-psd = { workspace = true }
 kition-motion-svg = { workspace = true }
 kition-motion-pdf = { workspace = true }
 kition-motion-raster = { workspace = true }
-kition-motion-time = { workspace = true }
+kition-media-time = { workspace = true }
 kition-motion-interchange = { workspace = true }
 image = { workspace = true }
 gif = { workspace = true }

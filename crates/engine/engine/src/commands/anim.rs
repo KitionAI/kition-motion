@@ -1,9 +1,9 @@
 //! Keyframe clipboard, selection, nudging, direct key/ease edits (Graph Editor handles) and key
 //! inspection for the Keyframe Velocity / Keyframe Interpolation dialogs.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Ease, Interp, Keyframe, key_at, retime_roving, side_ease};
 use kition_motion_project::{LayerId, ParamUi, Property, Uid};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::prop::{KeyTimeBase, key_time, key_timing, prop_ref};

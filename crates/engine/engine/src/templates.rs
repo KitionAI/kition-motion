@@ -24,9 +24,9 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, Value as KV};
 use kition_motion_project::{ItemId, LayerId, Project};
-use kition_motion_time::Tick;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -185,7 +185,7 @@ fn edit_layer(s: &mut Session, l: LayerId, f: impl FnOnce(&mut kition_motion_pro
 
 /// Eased keyframes at seconds (layer time = comp time: template layers start at 0).
 fn keys(s: &mut Session, l: LayerId, path: &str, list: &[(f64, KV)]) {
-    let rate = s.active_comp().map(|c| c.frame_rate).unwrap_or(kition_motion_time::FrameRate::FPS_30);
+    let rate = s.active_comp().map(|c| c.frame_rate).unwrap_or(kition_media_time::FrameRate::FPS_30);
     edit_layer(s, l, |ly| {
         if let Some(p) = ly.props.prop_mut(path) {
             p.keys = list.iter().map(|(t, v)| Keyframe::new(rate.snap_nearest(Tick::from_seconds_f64(*t)), v.clone()).eased()).collect();
@@ -209,7 +209,7 @@ fn expose(s: &mut Session, l: LayerId, path: &str, name: &str) -> Result<()> {
 fn finish(s: &mut Session, eg_name: &str, poster: f64) -> Result<()> {
     ex(s, "templateProps.setName", json!({"name": eg_name}))?;
     if let Some(cid) = s.active_comp_id() {
-        let rate = s.active_comp().map(|c| c.frame_rate).unwrap_or(kition_motion_time::FrameRate::FPS_30);
+        let rate = s.active_comp().map(|c| c.frame_rate).unwrap_or(kition_media_time::FrameRate::FPS_30);
         if let Some(c) = Arc::make_mut(&mut s.project).comp_mut(cid) {
             c.poster_time = rate.snap_nearest(Tick::from_seconds_f64(poster));
         }
@@ -390,7 +390,7 @@ fn text_orbit(s: &mut Session) -> Result<()> {
             (8.0 * i as f64 / n as f64, KV::Vec3([960.0 + 1500.0 * a.sin(), 380.0, -1500.0 * a.cos()]))
         })
         .collect();
-    let rate = s.active_comp().map(|c| c.frame_rate).unwrap_or(kition_motion_time::FrameRate::FPS_30);
+    let rate = s.active_comp().map(|c| c.frame_rate).unwrap_or(kition_media_time::FrameRate::FPS_30);
     edit_layer(s, cam, |ly| {
         if let Some(p) = ly.props.prop_mut("transform/position") {
             p.keys = list.iter().map(|(t, v)| Keyframe::new(rate.snap_nearest(Tick::from_seconds_f64(*t)), v.clone())).collect();

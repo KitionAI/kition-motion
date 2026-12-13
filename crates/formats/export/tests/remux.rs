@@ -1,5 +1,5 @@
 //! Packet preservation with distinct video and audio clocks, B-frame offsets and an audio edit.
-use kition_film_isobmff::{self as mp4, Brand, FourCc, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use kition_media_isobmff::{self as mp4, Brand, FourCc, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
 use std::io::Cursor;
 
 #[test]

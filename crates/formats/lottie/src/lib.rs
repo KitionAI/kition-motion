@@ -28,8 +28,8 @@ mod shapes;
 mod text;
 pub mod zip;
 
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use kition_motion_color::BlendMode;
-use kition_motion_time::{FrameRate, TICKS_PER_SECOND, Tick};
 
 pub use export::{ExportOptions, ExportResult, export_comp, to_dotlottie};
 pub use import::{ImportResult, ImportedImage, import};

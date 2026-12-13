@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
+use kition_media_time::Tick;
 use kition_motion_project::render_queue::{OutputFormat, PostRenderAction, RenderStatus};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use crate::{MotionDocument, movie};
@@ -13,7 +13,7 @@ use crate::{MotionDocument, movie};
 /// The most buckets a waveform is drawn with.
 pub const MAX_WAVEFORM_BUCKETS: u32 = 4096;
 /// How much of a layer a waveform reads (ten minutes; the rest of a longer layer is drawn flat).
-pub const MAX_WAVEFORM_SPAN: Tick = Tick(600 * kition_motion_time::TICKS_PER_SECOND);
+pub const MAX_WAVEFORM_SPAN: Tick = Tick(600 * kition_media_time::TICKS_PER_SECOND);
 /// The rate a waveform is read at: enough for its peaks, cheap to mix.
 const WAVEFORM_RATE: u32 = 2000;
 

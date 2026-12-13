@@ -9,11 +9,11 @@
 //!   premultiplied): the composite as `R`, `G`, `B`, `A` plus one `<layer name>.R/G/B/A` channel
 //!   set per layer (the layer-prefixed channel convention multi-layer EXR readers use).
 
+use kition_media_time::Tick;
 use kition_motion_color::BlendMode;
 use kition_motion_project::{ItemId, LayerId, Project};
 use kition_motion_raster::Image;
 use kition_motion_render::{Backend, RenderOpts, Renderer};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, comp_id, f_p, has_comp, str_p};

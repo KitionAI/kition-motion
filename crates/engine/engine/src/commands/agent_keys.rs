@@ -5,9 +5,9 @@
 //! converted exactly into the stored speed and influence ([`super::promo_ease`]). The editor's
 //! per-key commands stay as they are; this is no command of its own.
 
+use kition_media_time::Tick;
 use kition_motion_keyframe::{Ease, Interp, Keyframe, spatial_segment_length};
 use kition_motion_project::{ItemId, Layer, LayerId, PropGroup, Property};
-use kition_motion_time::Tick;
 use serde_json::{Value, json};
 
 use super::promo_ease::{Curve, ease_segment};

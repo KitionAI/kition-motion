@@ -3,11 +3,11 @@
 //! exported (`file.exportTimeline`, with a ProRes 4444 pre-render) and re-imported, and both
 //! render the same pixels.
 
+use kition_media_time::Tick;
 use kition_motion_engine::render::RenderOpts;
-use kition_motion_interchange::{fc, fc_media, fc_project as fp, fc_time};
+use kition_motion_interchange::{fc, fc_project as fp};
 use kition_motion_project::{ItemId, LayerSource};
 use kition_motion_raster::Image;
-use kition_motion_time::Tick;
 use serde_json::json;
 
 const W: u32 = 64;
@@ -33,20 +33,20 @@ fn close(a: [f32; 4], b: [f32; 3], tol: f32) -> bool {
     (0..3).all(|c| (a[c] - b[c]).abs() <= tol)
 }
 
-fn rate() -> fc_time::FrameRate {
-    fc_time::FrameRate { num: 25, den: 1 }
+fn rate() -> kition_media_time::FrameRate {
+    kition_media_time::FrameRate { num: 25, den: 1 }
 }
 
-fn secs(s: f64) -> fc_time::Tick {
-    fc_time::Tick::from_seconds_f64(s)
+fn secs(s: f64) -> kition_media_time::Tick {
+    kition_media_time::Tick::from_seconds_f64(s)
 }
 
 fn still(p: &mut fp::Project, path: &str) -> fp::ItemId {
-    let info = fc_media::MediaInfo {
+    let info = kition_media_source::MediaInfo {
         name: String::new(),
-        kind: fc_media::MediaKind::Still,
+        kind: kition_media_source::MediaKind::Still,
         duration: secs(10.0),
-        video: Some(fc_media::VideoStreamInfo {
+        video: Some(kition_media_source::VideoStreamInfo {
             width: W,
             height: H,
             frame_rate: rate(),
@@ -86,15 +86,15 @@ fn document(fmt: fc::Format) -> Vec<u8> {
     let (r, g, b) = (still(&mut p, &red), still(&mut p, &green), still(&mut p, &blue));
     let settings = fp::SequenceSettings { width: W, height: H, frame_rate: rate(), ..Default::default() };
     let seq = p.new_sequence("Interop", settings, 2, 0, None);
-    let range = |s, d| fc_time::TimeRange::new(secs(s), secs(d));
+    let range = |s, d| kition_media_time::TimeRange::new(secs(s), secs(d));
     let cr = p.make_track_item(r, fp::TrackKind::Video, secs(0.0), range(0.0, 2.0), rate()).unwrap();
     let cg = p.make_track_item(g, fp::TrackKind::Video, secs(2.0), range(0.0, 2.0), rate()).unwrap();
     let mut cb = p.make_track_item(b, fp::TrackKind::Video, secs(0.0), range(0.0, 1.6), rate()).unwrap();
-    cb.effect_mut("motion").unwrap().params.insert("scale".into(), fp::Param::new(fp::ParamValue::Float(50.0)));
-    cb.effect_mut("opacity").unwrap().params.insert("opacity".into(), fp::Param::new(fp::ParamValue::Float(50.0)));
+    cb.effect_mut("motion").unwrap().params.insert("scale".into(), fp::Param::new(fp::ParamValue::Float(0.5)));
+    cb.effect_mut("opacity").unwrap().params.insert("opacity".into(), fp::Param::new(fp::ParamValue::Float(0.5)));
     let tr = fp::Transition {
         id: fp::TransitionId(p.alloc_id()),
-        effect: fp::find_effect("cross_dissolve").unwrap().instance(),
+        effect: fp::find_effect("crossDissolve").unwrap().instance(),
         start: secs(1.6),
         duration: secs(0.8),
         from: Some(cr.id),

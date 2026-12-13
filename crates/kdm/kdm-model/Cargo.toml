@@ -13,7 +13,7 @@ workspace = true
 [dependencies]
 kition-container = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
-kition-motion-time = { workspace = true }
+kition-media-time = { workspace = true }
 kition-motion-color = { workspace = true }
 kition-motion-keyframe = { workspace = true }
 kition-motion-project = { workspace = true }

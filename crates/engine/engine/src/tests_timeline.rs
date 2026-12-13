@@ -66,7 +66,7 @@ fn easy_ease_family_sets_influence_and_zero_speed() {
     // Eased motion is slow near the key.
     s.execute("keyframe.easyEase", json!({})).unwrap();
     let p = prop(&s, l, "transform/opacity");
-    let early = p.value_at(kition_motion_time::Tick::from_seconds_f64(0.1)).as_f64();
+    let early = p.value_at(kition_media_time::Tick::from_seconds_f64(0.1)).as_f64();
     assert!(early < 0.05, "{early}");
 }
 
@@ -170,7 +170,7 @@ fn velocity_dialog_values_per_dimension_and_continuous() {
 fn spatial_bezier_gives_a_straight_path_handles() {
     let (mut s, l) = setup();
     animate(&mut s, l, "transform/position", &[(0.0, json!([0, 0])), (2.0, json!([300, 0]))]);
-    let mid = prop(&s, l, "transform/position").value_at(kition_motion_time::Tick::from_seconds_f64(0.7)).as_vec3();
+    let mid = prop(&s, l, "transform/position").value_at(kition_media_time::Tick::from_seconds_f64(0.7)).as_vec3();
     select_prop_keys(&mut s, l, "transform/position");
     for (from, handle) in [("autoBezier", 50.0), ("linear", 100.0)] {
         s.execute("keyframe.interpolation", json!({"spatial": from})).unwrap();
@@ -178,7 +178,7 @@ fn spatial_bezier_gives_a_straight_path_handles() {
         let p = prop(&s, l, "transform/position");
         assert!(p.keys.iter().all(|k| !k.spatial_auto));
         assert_eq!((p.keys[0].spatial_out, p.keys[1].spatial_in), ([handle, 0.0, 0.0], [-handle, 0.0, 0.0]), "from {from}");
-        let now = p.value_at(kition_motion_time::Tick::from_seconds_f64(0.7)).as_vec3();
+        let now = p.value_at(kition_media_time::Tick::from_seconds_f64(0.7)).as_vec3();
         assert!((now[0] - mid[0]).abs() < 0.01 && now[1].abs() < 1e-9, "from {from}: {mid:?} → {now:?}");
     }
 }
@@ -326,7 +326,7 @@ fn pen_tool_draws_edits_and_closes_a_mask() {
     assert_eq!(s.state.selected_vertices.last().unwrap().index, 3);
     // The mask cuts the 100×100 solid (layer centred in the 400×300 comp at 150..250, 100..200).
     let cid = s.active_comp_id().unwrap();
-    let img = s.render(cid, kition_motion_time::Tick::ZERO, kition_motion_render::RenderOpts { scale: 1.0, ..Default::default() });
+    let img = s.render(cid, kition_media_time::Tick::ZERO, kition_motion_render::RenderOpts { scale: 1.0, ..Default::default() });
     assert!(img.get(200, 150)[3] > 0.99 && img.get(152, 102)[3] < 0.01);
     // Undo removes the close, redo restores it.
     s.execute("edit.undo", json!({})).unwrap();
@@ -391,7 +391,7 @@ fn add_expression_without_path_uses_the_selected_property() {
 
 #[test]
 fn layer_comp_and_key_times_stay_frame_aligned() {
-    let aligned = |fr: kition_motion_time::FrameRate, t: kition_motion_time::Tick| fr.snap(t) == t;
+    let aligned = |fr: kition_media_time::FrameRate, t: kition_media_time::Tick| fr.snap(t) == t;
     // The demo project: every comp duration, layer in/out/start and key time is on a frame.
     let mut s = Session::default();
     s.execute("file.openDemoProject", json!({})).unwrap();
@@ -439,8 +439,8 @@ fn time_set_snaps_to_the_nearest_frame_and_unpadded_timecode() {
     let r = s.execute("time.set", json!({"time": {"seconds": 2.5}})).unwrap();
     assert_eq!(r["frame"], 75);
     let fr = s.active_comp().unwrap().frame_rate;
-    assert_eq!(kition_motion_time::format_timecode_unpadded(75, fr, false), "0:00:02:15");
-    assert_eq!(kition_motion_time::format_timecode_unpadded(75, fr, true), "0;00;02;15");
+    assert_eq!(kition_media_time::format_timecode_unpadded(75, fr, false), "0:00:02:15");
+    assert_eq!(kition_media_time::format_timecode_unpadded(75, fr, true), "0;00;02;15");
 }
 
 #[test]
@@ -461,7 +461,7 @@ fn time_set_keeps_the_frame_shown_in_the_current_time_field() {
     let r = s.execute("time.set", json!({"frame": 12})).unwrap();
     assert_eq!(r["display"], "00013");
     let r = s.execute("time.set", json!({"timecode": "00013"})).unwrap();
-    assert_eq!((r["frame"].as_i64(), r["time"].as_i64()), (Some(12), Some(kition_motion_time::Tick::from_seconds_f64(0.4).0)));
+    assert_eq!((r["frame"].as_i64(), r["time"].as_i64()), (Some(12), Some(kition_media_time::Tick::from_seconds_f64(0.4).0)));
     let r = s.execute("time.set", json!({"timecode": "+1"})).unwrap();
     assert_eq!(r["frame"], 13);
 }
@@ -491,7 +491,7 @@ fn separate_dimensions_split_and_rejoin() {
         let cid = s.active_comp_id().unwrap();
         let comp = s.project.comp(cid).unwrap();
         let layer = &comp.layers[0];
-        let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, kition_motion_time::Tick::from_seconds_f64(1.0));
+        let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, kition_media_time::Tick::from_seconds_f64(1.0));
         let p = ctx.value(layer, layer.transform().unwrap().get("position").unwrap()).as_vec3();
         assert!((p[0] - 100.0).abs() < 1e-6 && (p[1] - 75.0).abs() < 1e-6, "{p:?}");
     };
@@ -526,7 +526,7 @@ fn parenting_keeps_the_layer_in_place() {
         let cid = s.active_comp_id().unwrap();
         let comp = s.project.comp(cid).unwrap();
         let l = comp.layer(kition_motion_project::LayerId(child)).unwrap();
-        let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, kition_motion_time::Tick::ZERO);
+        let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, kition_media_time::Tick::ZERO);
         let (m, _) = ctx.layer_to_comp(l);
         let a = m.apply(kition_motion_geom::vec2(50.0, 50.0));
         let b = m.apply(kition_motion_geom::vec2(100.0, 50.0));
@@ -712,7 +712,7 @@ fn precomp_setup() -> (Session, u64) {
 /// X of the moving square's centre in the outer comp at `t`.
 fn square_x(s: &Session, t: f64) -> f64 {
     let cid = s.active_comp_id().unwrap();
-    let img = s.render(cid, kition_motion_time::Tick::from_seconds_f64(t), kition_motion_render::RenderOpts { scale: 1.0, ..Default::default() });
+    let img = s.render(cid, kition_media_time::Tick::from_seconds_f64(t), kition_motion_render::RenderOpts { scale: 1.0, ..Default::default() });
     let xs: Vec<usize> = (0..img.width as usize).filter(|x| img.get(*x as i64, 50)[3] > 0.5).collect();
     assert!(!xs.is_empty(), "nothing drawn at {t}");
     (xs[0] + xs[xs.len() - 1]) as f64 / 2.0 + 0.5
@@ -726,7 +726,7 @@ fn time_remap_enable_freeze_and_disable() {
     let after = |s: &Session| {
         let p = prop(s, l, "timeRemap");
         assert_eq!(p.keys.len(), 2);
-        assert_eq!(p.keys[1].value, KV::Time(kition_motion_time::Tick::from_seconds_f64(4.0)));
+        assert_eq!(p.keys[1].value, KV::Time(kition_media_time::Tick::from_seconds_f64(4.0)));
         // Remapping at identity shows the same frames.
         assert!((square_x(s, 1.0) - 30.0).abs() < 1.5);
     };
@@ -786,7 +786,7 @@ fn time_remap_on_an_extended_layer_ends_at_the_source_end() {
     s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
     let p = prop(&s, l, "timeRemap");
     let keys: Vec<(f64, KV)> = p.keys.iter().map(|k| (k.time.seconds(), k.value.clone())).collect();
-    let at = kition_motion_time::Tick::from_seconds_f64;
+    let at = kition_media_time::Tick::from_seconds_f64;
     assert_eq!(keys, vec![(0.0, KV::Time(at(0.0))), (2.0, KV::Time(at(2.0)))]);
     assert_eq!(s.active_comp().unwrap().layers[0].out_point.seconds(), 4.0, "the layer stays extended");
 }
@@ -909,7 +909,7 @@ fn property_edits_apply_to_every_selected_layer() {
     let c = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": b, "path": "transform/position", "value": [10, 20]})).unwrap();
     s.execute("layer.select", json!({"layers": [a, b]})).unwrap();
-    let pos = |s: &Session, l: u64| prop(s, l, "transform/position").value_at(kition_motion_time::Tick::ZERO).components();
+    let pos = |s: &Session, l: u64| prop(s, l, "transform/position").value_at(kition_media_time::Tick::ZERO).components();
     let uid = prop(&s, a, "transform/position").uid;
 
     // Stopwatch on all selected layers, one undo step; the unselected layer is untouched.

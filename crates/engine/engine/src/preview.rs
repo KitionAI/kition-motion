@@ -11,8 +11,8 @@
 //! Commands: `playback.settings.get {shortcut?}`, `playback.settings.set {shortcut?, values?,
 //! <field>: value…, current?}`.
 
+use kition_media_time::Tick;
 use kition_motion_project::Comp;
-use kition_motion_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -186,8 +186,8 @@ impl Default for PreviewPreset {
             loop_: true,
             cache_before_playback: false,
             range: PreviewRange::WorkAreaExtended,
-            pre_roll: Tick(2 * kition_motion_time::TICKS_PER_SECOND),
-            post_roll: Tick(2 * kition_motion_time::TICKS_PER_SECOND),
+            pre_roll: Tick(2 * kition_media_time::TICKS_PER_SECOND),
+            post_roll: Tick(2 * kition_media_time::TICKS_PER_SECOND),
             play_from: PlayFrom::CurrentTime,
             frame_rate: None,
             skip: 0,
@@ -220,7 +220,7 @@ impl PreviewPreset {
     }
 
     fn normalize(&mut self) {
-        let hour = Tick(3600 * kition_motion_time::TICKS_PER_SECOND);
+        let hour = Tick(3600 * kition_media_time::TICKS_PER_SECOND);
         self.pre_roll = self.pre_roll.clamp(Tick::ZERO, hour);
         self.post_roll = self.post_roll.clamp(Tick::ZERO, hour);
         self.frame_rate = self.frame_rate.filter(|r| r.is_finite() && *r > 0.0).map(|r| r.clamp(0.01, 999.0));

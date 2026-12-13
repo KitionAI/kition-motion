@@ -407,7 +407,7 @@ pub fn sync_comp(comp: &mut Comp) {
 }
 
 /// Set the comp's Global Light statically (`None` keeps a value) and mirror it to all layers.
-pub fn set_global_light(comp: &mut Comp, angle: Option<f64>, altitude: Option<f64>, t: kition_motion_time::Tick) {
+pub fn set_global_light(comp: &mut Comp, angle: Option<f64>, altitude: Option<f64>, t: kition_media_time::Tick) {
     if let Some(a) = angle {
         comp.global_light.angle.set_value_at(t, Value::Scalar(a));
     }
@@ -431,7 +431,7 @@ pub fn set_global_light(comp: &mut Comp, angle: Option<f64>, altitude: Option<f6
 mod tests {
     use super::*;
     use crate::{LayerSource, build};
-    use kition_motion_time::{FrameRate, Tick};
+    use kition_media_time::{FrameRate, Tick};
 
     fn setup() -> (Project, Comp, Layer) {
         let mut p = Project::default();

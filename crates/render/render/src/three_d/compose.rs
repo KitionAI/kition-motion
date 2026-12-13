@@ -15,12 +15,12 @@
 
 use std::sync::Arc;
 
+use kition_media_time::Tick;
 use kition_motion_color::{BlendMode, blend_pixel};
 use kition_motion_effects::Buf;
 use kition_motion_geom::{Mat3, Mat4, Vec3, vec3};
 use kition_motion_project::{Layer, LightKind, MatteKind};
 use kition_motion_raster::{Image, Px, hash_noise};
-use kition_motion_time::Tick;
 use rayon::prelude::*;
 
 use super::camera::{CameraState, NEAR, active_camera};

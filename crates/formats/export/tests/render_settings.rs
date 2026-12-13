@@ -6,6 +6,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
 use kition_motion_effects::Buf;
 use kition_motion_export::render_queue::*;
@@ -13,7 +14,6 @@ use kition_motion_export::{Job, JobOptions, Report, Sink, StorageQuota, export};
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, Project, Solid, build};
 use kition_motion_render::{Accelerator, AutoPick, FxStep, Image, NoFootage, Renderer};
-use kition_motion_time::{FrameRate, Tick};
 
 const W: u32 = 64;
 const H: u32 = 48;

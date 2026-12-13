@@ -5,18 +5,18 @@
 //! (size patched at the end), Info, Tracks and one Cluster per render batch. Video frames are
 //! SimpleBlocks; with alpha (Channels: RGB + Alpha) each frame is a BlockGroup whose
 //! BlockAdditional (BlockAddID 1) carries a second VP9 frame coding the alpha channel as luma,
-//! with `AlphaMode` 1 on the track, as WebM defines. VP9 comes from `kition-motion-vp9enc` (key
+//! with `AlphaMode` 1 on the track, as WebM defines. VP9 comes from `kition-media-vp9enc` (key
 //! frames every two seconds, inter frames between them: SimpleBlocks carry the key flag, inter
 //! BlockGroups a ReferenceBlock; the alpha stream's key frames line up with the colour stream's),
-//! Opus from `kition-motion-opusenc` (CELT, 48 kHz stereo, 20 ms packets,
+//! Opus from `kition-media-opusenc` (CELT, 48 kHz stereo, 20 ms packets,
 //! `CodecDelay` = pre-skip). WAV (RIFF, PCM or IEEE float) and AIFF (big-endian PCM, 80-bit
 //! extended sample rate; AIFF-C `fl32` for float) follow their published file layouts.
 
 use std::io::{Seek, SeekFrom, Write};
 
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use kition_motion_project::Comp;
 use kition_motion_project::render_queue::{AudioFormat, Channels};
-use kition_motion_time::{TICKS_PER_SECOND, Tick};
 
 use crate::encode::{mix, pcm_bytes};
 use crate::{Cx, Report, Result, State, batch_size, io, wants_audio};
@@ -124,13 +124,13 @@ fn cluster(frames: &mut [Frame]) -> Vec<u8> {
 }
 
 /// The Opus encoder of a WebM output: the module's channel count, bitrate and application.
-pub(crate) fn opus_encoder(job: &Cx) -> kition_motion_opusenc::OpusEncoder {
+pub(crate) fn opus_encoder(job: &Cx) -> kition_media_opusenc::OpusEncoder {
     let channels = if job.output.audio_channels == 1 { 1 } else { 2 };
     let app = match job.output.opus_application {
-        kition_motion_project::render_queue::OpusApplication::Audio => kition_motion_opusenc::Application::Audio,
-        kition_motion_project::render_queue::OpusApplication::Voip => kition_motion_opusenc::Application::Voip,
+        kition_motion_project::render_queue::OpusApplication::Audio => kition_media_opusenc::Application::Audio,
+        kition_motion_project::render_queue::OpusApplication::Voip => kition_media_opusenc::Application::Voip,
     };
-    kition_motion_opusenc::OpusEncoder::with_application(channels, job.output.audio_bitrate.clamp(6, 510) * 1000, app)
+    kition_media_opusenc::OpusEncoder::with_application(channels, job.output.audio_bitrate.clamp(6, 510) * 1000, app)
 }
 
 pub(crate) async fn webm(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_>) -> Result<Report> {
@@ -142,7 +142,7 @@ pub(crate) async fn webm(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut Sta
     let colour_channels = if job.output.channels == Channels::Alpha { Channels::Alpha } else { Channels::Rgb };
     let quality = job.output.quality.clamp(1, 100);
     let fps = rate.as_f64().max(1.0);
-    let cfg = kition_motion_vp9enc::EncoderConfig {
+    let cfg = kition_media_vp9enc::EncoderConfig {
         width: w,
         height: h,
         quality,
@@ -152,8 +152,8 @@ pub(crate) async fn webm(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut Sta
         frame_rate: fps,
         loop_filter: true,
     };
-    let mut color_enc = kition_motion_vp9enc::Vp9Encoder::new(cfg.clone());
-    let mut alpha_enc = alpha.then(|| kition_motion_vp9enc::Vp9Encoder::new(cfg.clone()));
+    let mut color_enc = kition_media_vp9enc::Vp9Encoder::new(cfg.clone());
+    let mut alpha_enc = alpha.then(|| kition_media_vp9enc::Vp9Encoder::new(cfg.clone()));
     let with_audio = wants_audio(job);
     let opus_channels = if job.output.audio_channels == 1 { 1usize } else { 2 };
     let mut opus = with_audio.then(|| opus_encoder(job));
@@ -238,7 +238,7 @@ pub(crate) async fn webm(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut Sta
             pcm_left.extend(mix(job, start, n, OPUS_RATE));
             cursor = end;
         }
-        let fs = kition_motion_opusenc::OpusEncoder::FRAME_SIZE * opus_channels;
+        let fs = kition_media_opusenc::OpusEncoder::FRAME_SIZE * opus_channels;
         if finish && !pcm_left.is_empty() {
             // Pad the last packet (pre-skip + padding cover the encoder delay).
             let pad = (fs - pcm_left.len() % fs) % fs + fs;
@@ -264,12 +264,12 @@ pub(crate) async fn webm(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut Sta
         for (j, px) in pixels.iter().enumerate() {
             let (color, a) = rayon::join(
                 || {
-                    let (y, u, vv) = kition_motion_vp9enc::rgba_to_yuv420(px, w, h, false);
+                    let (y, u, vv) = kition_media_vp9enc::rgba_to_yuv420(px, w, h, false);
                     color_enc.encode_frame(&y, &u, &vv, false)
                 },
                 || {
                     alpha_enc.as_mut().map(|ea| {
-                        let (y, u, vv) = kition_motion_vp9enc::alpha_to_yuv420(px, w, h);
+                        let (y, u, vv) = kition_media_vp9enc::alpha_to_yuv420(px, w, h);
                         ea.encode_frame(&y, &u, &vv, false).data
                     })
                 },
