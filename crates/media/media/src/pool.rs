@@ -820,7 +820,9 @@ impl MediaPool {
         #[cfg(target_os = "macos")]
         if footage.codec.starts_with("AV1") {
             let media_times: Option<Vec<_>> = times.iter().map(|&t| Inner::locate(footage, t).media_t).collect();
-            if let Some(remaining) = media_times.and_then(|t| crate::videotoolbox::scan(&bytes, &t, (width, height), each)) {
+            if let Some(remaining) = media_times.and_then(|t| {
+                kition_media_videotoolbox::scan(&bytes, &t, (width, height), &|frame| frame_to_image_scaled(frame, width, height).map(Arc::new), each)
+            }) {
                 if remaining.is_empty() {
                     return Some(());
                 }

@@ -32,8 +32,7 @@ thiserror = { workspace = true }
 log = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-kition-motion-videotoolbox = { path = "../videotoolbox" }
-kition-media-isobmff = { workspace = true }
+kition-media-videotoolbox = { workspace = true }
 
 [dev-dependencies]
 kition-media-av1enc = { workspace = true }

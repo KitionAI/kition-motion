@@ -4,7 +4,7 @@
 
 | Path | Contents |
 |---|---|
-| `crates/` | The engine (Rust), in groups: `engine/` (the project model, keyframes, paths, effects, expressions, scripting, plug-ins, 3D models, tracking, segmentation, the session builder `host` and the command layer `engine`), `formats/` (export, interchange, Lottie, PDF, PSD, SVG), `media/` (time base, media sources and the encoders), `render/` (raster and the compositor), `support/` (`color`, `geom`, `text`) and `kdm/` (`kdm-model`). The bundled script panel is in `crates/engine/engine/extensions/`, next to the sample scripts in `crates/engine/engine/scripts/` |
+| `crates/` | The engine (Rust), in groups: `engine/` (the project model, keyframes, paths, effects, expressions, scripting, plug-ins, 3D models, tracking, segmentation, the session builder `host` and the command layer `engine`), `formats/` (export, interchange, Lottie, PDF, PSD, SVG), `media/` (footage, image sequences and frame caching using Kition SDK media crates), `render/` (raster and the compositor), `support/` (`color`, `geom`, `text`) and `kdm/` (`kdm-model`). The bundled script panel is in `crates/engine/engine/extensions/`, next to the sample scripts in `crates/engine/engine/scripts/` |
 | `bindings/` | `wasm`: `kition-motion-kit`, the engine behind Kition's `KitDocument` contract, compiled to WebAssembly for the editor; `headless`: `kition-motion`, the headless kit executable for Kition's agent |
 | `web/` | The kit's editor (React, on kition-sdk's `@kition/sdk/editor`); `web/dev.html` is a host for development |
 | `kit.json` | The kit manifest (KHP) |

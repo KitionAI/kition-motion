@@ -78,7 +78,6 @@ behind `bindings/wasm`.
 |---|---|---|
 | L0 | `geom` | Vectors, matrices, quaternions, the layer transform (origin, position, scale, orientation, rotation) |
 | L0 | `color` | sRGB and linear, HSL/HSV, luminance, the 38 blend modes, label colors |
-| L0 | `videotoolbox` | macOS VideoToolbox AV1 thumbnail decoder used by native footage analysis |
 | L1 | `raster` | Premultiplied float images, sampling, affine and projective warps, blurs, compositing (parallel with rayon) |
 | L1 | `keyframe` | Animated values, keyframes with temporal ease and spatial Bezier, roving, hold, velocity |
 | L1 | `segment` | Swappable trained models for Rotoscope Brush and face tracking: the `MaskModel` and `FaceModel` interfaces, a registry of open-licensed models (authors, license, URL, size, SHA-256), PyTorch checkpoint and TensorFlow Lite readers (with an interpreter), SHA-256, MobileSAM (TinyViT + Segment Anything decoder) and MediaPipe Face Landmarker (BlazeFace + Face Mesh V2) on rayon and ndarray's safe GEMM |
@@ -92,7 +91,7 @@ behind `bindings/wasm`.
 | L2 | `model` | 3D models for Advanced 3D: glTF 2.0 (`.gltf`/`.glb`) and OBJ/MTL import (meshes, PBR metallic-roughness materials and textures, node hierarchy, skins, animations), parametric primitives, extruded/bevelled outline meshes and polygon triangulation |
 | L2 | `track` | Motion tracking: feature/search region point tracking (pyramid normalized cross-correlation, Lucas–Kanade sub-pixel refinement), confidence, homography/affine/similarity solves |
 | L3 | `render` | Evaluation and compositing: sources, masks, effects, transforms, 3D, motion blur, mattes, blending, layer cache, audio mixdown |
-| L3 | `media` | Footage decoding (Kition SDK codecs), image sequences, PSD and SVG stills, frame cache |
+| L3 | `media` | Footage decoding (Kition SDK codecs and VideoToolbox AV1 thumbnails on macOS), image sequences, PSD and SVG stills, frame cache |
 | L3 | `expr` | The expression engine (JavaScript via boa) with the After Effects object model |
 | L3 | `export` | Render queue encoding: H.264, HEVC and AV1 MP4, ProRes, WebM (VP9 + alpha or AV1, Opus), PNG/JPEG/TIFF/EXR sequences, GIF, WAV/AIFF |
 | L3 | `interchange` | Editing-app interop through timeline interchange (FCP7 XML, FCPXML, OTIO, EDL, AAF, OMF via Kition Film's `kition-film-interchange`): sequences ↔ compositions (§6a) |
