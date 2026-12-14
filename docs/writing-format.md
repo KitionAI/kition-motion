@@ -21,8 +21,8 @@ motion_run { "path": "<file>", "steps": [{ "command": "<command id>", "params": 
 A run is one step in the document's history. `motion_commands` finds commands by words; the
 lists below are the whole catalogue. A parameter marked required must be given; a parameter left out
 takes the engine's default (listed where the engine states one). Commands marked (reads) answer
-without changing the document. Every time and duration is a number of seconds (`1.5`), as the
-parameters marked seconds below say; Kition converts it to the kit's own ticks.
+without changing the document.
+For parameters marked seconds, enter a number such as `1.5`. Kition converts it to ticks.
 
 ## Value lists
 
@@ -58,8 +58,9 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 ### File > Import
 
-- `file.import` (writes): Imports workspace files into the project; answers the new items' `ids`.
-  - `paths` string[], required, Workspace files (movies, stills, sound); each becomes a project item, placed later with layer.add kind item
+- `file.import` (writes): Import one workspace file with `path` or a batch with `paths`. Returns the new items' `ids`.
+  - `path` string, One workspace file. Omit paths.
+  - `paths` string[], A batch of workspace files. Omit path.
 
 ### Edit
 
