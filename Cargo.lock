@@ -1331,12 +1331,12 @@ dependencies = [
 [[package]]
 name = "kition-film-cfb"
 version = "0.2.2"
-source = "git+https://github.com/KitionAI/kition-film?rev=05a4105c40a3d1f099158a71cb64a9fbfecd7f2d#05a4105c40a3d1f099158a71cb64a9fbfecd7f2d"
+source = "git+https://github.com/KitionAI/kition-film?rev=2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695#2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695"
 
 [[package]]
 name = "kition-film-geom"
 version = "0.2.2"
-source = "git+https://github.com/KitionAI/kition-film?rev=05a4105c40a3d1f099158a71cb64a9fbfecd7f2d#05a4105c40a3d1f099158a71cb64a9fbfecd7f2d"
+source = "git+https://github.com/KitionAI/kition-film?rev=2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695#2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695"
 dependencies = [
  "serde",
 ]
@@ -1344,7 +1344,7 @@ dependencies = [
 [[package]]
 name = "kition-film-interchange"
 version = "0.2.2"
-source = "git+https://github.com/KitionAI/kition-film?rev=05a4105c40a3d1f099158a71cb64a9fbfecd7f2d#05a4105c40a3d1f099158a71cb64a9fbfecd7f2d"
+source = "git+https://github.com/KitionAI/kition-film?rev=2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695#2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695"
 dependencies = [
  "kition-film-cfb",
  "kition-film-geom",
@@ -1361,7 +1361,7 @@ dependencies = [
 [[package]]
 name = "kition-film-project"
 version = "0.2.2"
-source = "git+https://github.com/KitionAI/kition-film?rev=05a4105c40a3d1f099158a71cb64a9fbfecd7f2d#05a4105c40a3d1f099158a71cb64a9fbfecd7f2d"
+source = "git+https://github.com/KitionAI/kition-film?rev=2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695#2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695"
 dependencies = [
  "kition-film-geom",
  "kition-media-color",

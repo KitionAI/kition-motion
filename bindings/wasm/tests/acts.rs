@@ -608,6 +608,17 @@ fn definitions(
     modules: &BTreeSet<String>,
 ) -> Vec<(String, Reach)> {
     let mut out = Vec::new();
+    // The SDK registers the three visits together. Scan their shared binding body and
+    // follow its Session calls just as for a constructor in the engine's command table.
+    if kition_kit::comments::NAVIGATION.contains(&id) {
+        let source = include_str!("../src/comments.rs");
+        let code = code_only(source);
+        let text = std::str::from_utf8(&code).unwrap();
+        let start = text.find("fn visit_comment(").expect("the comment navigation handler");
+        let open = start + text[start..].find('{').unwrap();
+        let end = matching(&code, open);
+        out.push(("bindings::comments".to_owned(), reach(&code[open..end], &source[open..end], modules)));
+    }
     let literal = format!("\"{id}\"");
     for file in files {
         let code = &file.code;

@@ -78,9 +78,9 @@ exr = "1.74"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 # timeline interchange (EDL, FCP7 XML, FCPXML, OTIO) for editing-app interop (crates/formats/interchange only)
-kition-film-interchange = { git = "https://github.com/KitionAI/kition-film", rev = "05a4105c40a3d1f099158a71cb64a9fbfecd7f2d" }
-kition-film-project = { git = "https://github.com/KitionAI/kition-film", rev = "05a4105c40a3d1f099158a71cb64a9fbfecd7f2d" }
-kition-film-geom = { git = "https://github.com/KitionAI/kition-film", rev = "05a4105c40a3d1f099158a71cb64a9fbfecd7f2d" }
+kition-film-interchange = { git = "https://github.com/KitionAI/kition-film", rev = "2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695" }
+kition-film-project = { git = "https://github.com/KitionAI/kition-film", rev = "2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695" }
+kition-film-geom = { git = "https://github.com/KitionAI/kition-film", rev = "2e7eeac5635d1a970dca9f48e94c4b4b4bbfa695" }
 
 # SDK media. Timeline interchange reaches the same revision through Film.
 kition-media-aac = { git = "https://github.com/KitionAI/kition-sdk", rev = "5403822415211e221a4a5c0ebbe5a945dadba693" }

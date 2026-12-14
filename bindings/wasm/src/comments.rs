@@ -50,6 +50,17 @@ pub fn is_comment(command: &str) -> bool {
 }
 
 impl MotionDocument {
+    /// Navigation needs only the stored anchors and their current orphan status. The
+    /// screen positions added by `placed` depend on the composition the editor shows.
+    pub(crate) fn visit_comment(&mut self, command: &str, params: &Value) -> Result<Value, String> {
+        self.session.ensure_kdm();
+        let listed = match self.session.kdm() {
+            Some(kdm) => kdm_model::comments::list(kdm.model(), kdm.replica(), &json!({}))?,
+            None => json!({ "threads": [] }),
+        };
+        kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string())
+    }
+
     /// Runs comment command `command` (see [`is_comment`]) for `origin`.
     pub(crate) fn comment_command(&mut self, command: &str, params: &Value, origin: &kition_kit::kdm::Origin) -> Result<Value, String> {
         if command == "comment.list" {

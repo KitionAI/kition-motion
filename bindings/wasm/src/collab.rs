@@ -145,8 +145,7 @@ impl MotionDocument {
             return self.agent_execute(command, &params, origin);
         }
         if kition_kit::comments::NAVIGATION.contains(&command) {
-            let listed = self.comment_command("comment.list", &serde_json::json!({}), origin)?;
-            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
+            return self.visit_comment(command, &params);
         }
         self.refuse_unknown(command, &params)?;
         if command == crate::EXPORT {

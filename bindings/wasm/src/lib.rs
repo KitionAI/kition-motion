@@ -1393,8 +1393,7 @@ impl KitDocument for MotionDocument {
         self.refuse_unknown(command, &params)?;
         // Comments are beside the project: no editor state, no undo step.
         if kition_kit::comments::NAVIGATION.contains(&command) {
-            let listed = self.comment_command("comment.list", &json!({}), &self.session.origin())?;
-            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
+            return self.visit_comment(command, &params);
         }
         if comments::is_comment(command) {
             let origin = self.session.origin();
