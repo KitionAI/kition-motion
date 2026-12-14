@@ -1,57 +1,31 @@
-//! Decoded pictures → compositor [`Image`]s (premultiplied f32 RGBA, sRGB/Rec.709-encoded values).
-//!
-//! Y'CbCr is converted with the matrix and range the stream signals (BT.601 / BT.709 / BT.2020,
-//! limited or full), upsampling chroma bilinearly with centred siting (like ffmpeg's swscale,
-//! which is also how most tools subsample when encoding).
-//! Values stay gamma-encoded: as compositing apps do, footage pixels enter the working space as they
-//! are encoded in the file. Alpha follows the footage's [`AlphaMode`] interpretation.
-
-use kition_media_color::{Matrix, Range};
-use kition_media_frame::{Chroma, PixelData, VideoFrame};
+//! Turn SDK pixels into compositor images using the footage's alpha and matte settings.
+#[cfg(test)]
+use kition_media_frame::{Chroma, PixelData};
+use kition_media_frame::{VideoFrame, display};
 use kition_motion_project::{AlphaMode, Footage};
 use kition_motion_raster::{Image, Px};
-use rayon::prelude::*;
 
-/// How to turn a (colour, alpha) sample into a premultiplied pixel.
 #[derive(Clone, Copy)]
-pub(crate) struct AlphaOp {
-    mode: AlphaMode,
-    matte: [f32; 3],
-    /// Interpret Footage ▸ Preserve RGB: float values stay as the file stores them (not
-    /// sRGB-encoded).
-    preserve_rgb: bool,
-}
-
+pub(crate) struct AlphaOp(display::AlphaOp);
 impl AlphaOp {
     pub(crate) fn new(mode: AlphaMode, matte: [f32; 3]) -> Self {
-        Self { mode, matte, preserve_rgb: false }
+        let mode = match mode {
+            AlphaMode::Straight => display::AlphaMode::Straight,
+            AlphaMode::Ignore => display::AlphaMode::Ignore,
+            AlphaMode::Premultiplied => display::AlphaMode::Premultiplied,
+        };
+        Self(display::AlphaOp { mode, matte, preserve_rgb: false })
     }
-    /// The interpretation of footage `f`.
     pub(crate) fn of(f: &Footage) -> Self {
-        Self { preserve_rgb: f.preserve_rgb, ..Self::new(f.alpha, f.matte_color) }
+        let mut op = Self::new(f.alpha, f.matte_color);
+        op.0.preserve_rgb = f.preserve_rgb;
+        op
     }
-    /// A linear float value as the compositor takes it: sRGB-encoded, or the file's own value
-    /// under Preserve RGB.
-    #[inline(always)]
-    fn float(self, v: f32) -> f32 {
-        if self.preserve_rgb { v } else { encode(v) }
-    }
-    /// `c` is the file's colour (straight or premultiplied as the mode says), `a` its alpha.
-    #[inline(always)]
+    #[cfg(test)]
     fn apply(self, c: [f32; 3], a: f32) -> Px {
-        match self.mode {
-            AlphaMode::Ignore => [c[0], c[1], c[2], 1.0],
-            AlphaMode::Straight => [c[0] * a, c[1] * a, c[2] * a, a],
-            AlphaMode::Premultiplied => {
-                // premultiplied against a matte colour m: c = s·a + m·(1−a) → s·a = c − m·(1−a)
-                let k = 1.0 - a;
-                let m = self.matte;
-                [(c[0] - m[0] * k).max(0.0), (c[1] - m[1] * k).max(0.0), (c[2] - m[2] * k).max(0.0), a]
-            }
-        }
+        self.0.apply(c, a)
     }
 }
-
 /// Convert a Kition SDK frame to an [`Image`].
 #[cfg(test)]
 pub(crate) fn frame_to_image(f: &VideoFrame, op: AlphaOp) -> Image {
@@ -60,328 +34,25 @@ pub(crate) fn frame_to_image(f: &VideoFrame, op: AlphaOp) -> Image {
 
 /// Convert a Kition SDK frame to an [`Image`], reusing `buf`'s allocation when it is large enough
 /// (every pixel is overwritten, so a recycled frame's contents do not matter).
-pub(crate) fn frame_to_image_in(f: &VideoFrame, op: AlphaOp, mut buf: Vec<Px>) -> Image {
-    let (w, h) = (f.width as usize, f.height as usize);
-    if buf.len() != w * h {
-        buf = vec![[0.0; 4]; w * h];
+pub(crate) fn frame_to_image_in(f: &VideoFrame, op: AlphaOp, buf: Vec<Px>) -> Image {
+    match display::pixels(f, op.0, buf) {
+        Some(data) => Image { width: f.width, height: f.height, data },
+        None => Image::new(0, 0),
     }
-    let mut img = Image { width: f.width, height: f.height, data: buf };
-    if w == 0 || h == 0 {
-        return img;
-    }
-    match &f.data {
-        PixelData::Rgba8(d) => {
-            img.data.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-                let src = &d[y * w * 4..(y + 1) * w * 4];
-                for (o, s) in row.iter_mut().zip(src.as_chunks::<4>().0.iter()) {
-                    *o = op.apply([U8[s[0] as usize], U8[s[1] as usize], U8[s[2] as usize]], U8[s[3] as usize]);
-                }
-            });
-        }
-        PixelData::RgbaF32(d) => {
-            // linear premultiplied → encoded premultiplied
-            img.data.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-                let src = &d[y * w * 4..(y + 1) * w * 4];
-                for (o, s) in row.iter_mut().zip(src.as_chunks::<4>().0.iter()) {
-                    let a = s[3];
-                    let inv = if a > 0.0 { 1.0 / a } else { 0.0 };
-                    let c = [op.float(s[0] * inv) * a, op.float(s[1] * inv) * a, op.float(s[2] * inv) * a];
-                    *o = if op.mode == AlphaMode::Ignore { [c[0], c[1], c[2], 1.0] } else { [c[0], c[1], c[2], a] };
-                }
-            });
-        }
-        PixelData::Yuv8 { planes, chroma, alpha } => {
-            let yuv = Yuv::new(f.color.matrix, f.color.range, 8);
-            let amax = 255.0;
-            convert_yuv(&mut img, w, h, *chroma, [&planes[0][..], &planes[1][..], &planes[2][..]], alpha.as_deref().map(|a| &a[..]), amax, &yuv, op);
-        }
-        PixelData::Yuv16 { planes, chroma, bits, alpha } => {
-            let yuv = Yuv::new(f.color.matrix, f.color.range, *bits);
-            let amax = ((1u32 << *bits) - 1) as f32;
-            convert_yuv(&mut img, w, h, *chroma, [&planes[0][..], &planes[1][..], &planes[2][..]], alpha.as_deref().map(|a| &a[..]), amax, &yuv, op);
-        }
-    }
-    img
 }
-
-/// A Kition SDK frame for a render that shows it at `w` × `h`, at most half its size each way:
-/// what `resample(&frame_to_image(f, op), w, h)` makes, converting a quarter of the pixels.
-/// Opaque 4:2:0 Y'CbCr is box-filtered to half size before conversion (each 2×2 block of luma,
-/// and the [1 6 1]/8 neighbourhood of its chroma sample: the mean of the upsampled chroma its
-/// pixels get), then resampled the rest of the way. Conversion is linear until it clips, so
-/// this is the RGB box filter `resample` starts with, except in blocks where some colours clip.
-/// `None` for other frames.
+/// Use the decoded half-size preview, then fit the compositor's requested size.
 pub(crate) fn frame_to_image_scaled(f: &VideoFrame, w: u32, h: u32) -> Option<Image> {
-    let (fw, fh) = (f.width as usize, f.height as usize);
-    if w == 0 || h == 0 || fw % 2 != 0 || fh % 2 != 0 || (w as usize).saturating_mul(2) > fw || (h as usize).saturating_mul(2) > fh {
-        return None;
-    }
-    let half = match &f.data {
-        PixelData::Yuv8 { planes, chroma: Chroma::C420, alpha: None } => {
-            half_420(fw, fh, [&planes[0][..], &planes[1][..], &planes[2][..]], &Yuv::new(f.color.matrix, f.color.range, 8))?
-        }
-        PixelData::Yuv16 { planes, chroma: Chroma::C420, bits, alpha: None } => {
-            half_420(fw, fh, [&planes[0][..], &planes[1][..], &planes[2][..]], &Yuv::new(f.color.matrix, f.color.range, *bits))?
-        }
-        _ => return None,
-    };
+    let data = display::half_preview(f, w, h)?;
+    let half = Image { width: f.width / 2, height: f.height / 2, data };
     Some(if (half.width, half.height) == (w, h) { half } else { kition_motion_raster::resample(&half, w, h) })
 }
 
-/// An opaque 4:2:0 frame of even size `w` × `h` converted at half that size (see
-/// [`frame_to_image_scaled`]); `None` when the planes are too short.
-fn half_420<T: Sample>(w: usize, h: usize, [luma, cb, cr]: [&[T]; 3], k: &Yuv) -> Option<Image> {
-    /// Row `r` of a plane `n` samples wide (empty past its end).
-    fn row_of<T>(p: &[T], r: usize, n: usize) -> &[T] {
-        p.get(r.saturating_mul(n)..(r + 1).saturating_mul(n)).unwrap_or_default()
-    }
-    let (cw, ch) = (w / 2, h / 2);
-    if luma.len() < w.checked_mul(h)? || cb.len() < cw * ch || cr.len() < cw * ch {
-        return None;
-    }
-    let mut img = Image::new(cw as u32, ch as u32);
-    img.data.par_chunks_mut(cw).enumerate().for_each_init(
-        // Chroma rows with their edge samples repeated on both ends, for the horizontal [1 6 1].
-        || (vec![0f32; cw + 2], vec![0f32; cw + 2]),
-        |(uc, vc), (cy, row)| {
-            // The chroma rows above and below weigh 1/8, as `centred` upsampling averages out.
-            let rows = [cy.saturating_sub(1), cy, (cy + 1).min(ch - 1)];
-            for (dst, plane) in [(&mut *uc, cb), (&mut *vc, cr)] {
-                let [above, at, below] = rows.map(|r| row_of(plane, r, cw));
-                for (d, ((a, b), c)) in dst[1..=cw].iter_mut().zip(above.iter().zip(at).zip(below)) {
-                    *d = ((a.f() + c.f()) * 0.125 + b.f() * 0.75 - k.c_off) * k.c_scale;
-                }
-                (dst[0], dst[cw + 1]) = (dst[1], dst[cw]);
-            }
-            let (top, bottom) = (row_of(luma, 2 * cy, w), row_of(luma, 2 * cy + 1, w));
-            let pixels = top.as_chunks::<2>().0.iter().zip(bottom.as_chunks::<2>().0).zip(uc.windows(3).zip(vc.windows(3)));
-            for (o, ((a, b), (u, v))) in row.iter_mut().zip(pixels) {
-                let (u, v) = ((u[0] + u[2]) * 0.125 + u[1] * 0.75, (v[0] + v[2]) * 0.125 + v[1] * 0.75);
-                let yy = ((a[0].f() + a[1].f() + b[0].f() + b[1].f()) * 0.25 - k.y_off) * k.y_scale;
-                *o = [(yy + k.cr_r * v).clamp(0.0, 1.0), (yy - k.cr_g * v - k.cb_g * u).clamp(0.0, 1.0), (yy + k.cb_b * u).clamp(0.0, 1.0), 1.0];
-            }
-        },
-    );
-    Some(img)
-}
-
-/// 0..255 → 0..1.
-static U8: [f32; 256] = {
-    let mut t = [0f32; 256];
-    let mut i = 0;
-    while i < 256 {
-        t[i] = i as f32 / 255.0;
-        i += 1;
-    }
-    t
-};
-
-/// Linear → sRGB-encoded (sign-preserving, unclamped above 1 for float footage).
-#[inline]
-fn encode(v: f32) -> f32 {
-    if v < 0.0 {
-        -encode(-v)
-    } else if v <= 0.003_130_8 {
-        v * 12.92
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    }
-}
-
-/// Integer code values → normalised Y'CbCr and the matrix coefficients.
-struct Yuv {
-    y_scale: f32,
-    y_off: f32,
-    c_scale: f32,
-    c_off: f32,
-    cr_r: f32,
-    cr_g: f32,
-    cb_g: f32,
-    cb_b: f32,
-}
-
-impl Yuv {
-    fn new(m: Matrix, range: Range, bits: u32) -> Self {
-        let s = (1u32 << (bits - 8)) as f32;
-        let (y_scale, y_off, c_scale, c_off) = match range {
-            Range::Limited => (1.0 / (219.0 * s), 16.0 * s, 1.0 / (224.0 * s), 128.0 * s),
-            Range::Full => {
-                let max = ((1u32 << bits) - 1) as f32;
-                (1.0 / max, 0.0, 1.0 / max, (1u32 << (bits - 1)) as f32)
-            }
-        };
-        let (kr, kb) = m.kr_kb();
-        let kg = 1.0 - kr - kb;
-        let cr_r = 2.0 * (1.0 - kr);
-        let cb_b = 2.0 * (1.0 - kb);
-        Self { y_scale, y_off, c_scale, c_off, cr_r, cr_g: cr_r * kr / kg, cb_g: cb_b * kb / kg, cb_b }
-    }
-}
-
-trait Sample: Copy + Send + Sync {
-    fn f(self) -> f32;
-}
-impl Sample for u8 {
-    #[inline(always)]
-    fn f(self) -> f32 {
-        self as f32
-    }
-}
-impl Sample for u16 {
-    #[inline(always)]
-    fn f(self) -> f32 {
-        self as f32
-    }
-}
-
-/// Centred chroma siting (as ffmpeg's swscale and JPEG): for a subsampled axis, full-resolution
-/// sample `i` lies ¼ of a chroma sample from chroma sample `i/2` towards its neighbour on that
-/// side. Returns (nearest chroma index, neighbour index); the weights are ¾ and ¼.
-#[inline(always)]
-fn centred(i: usize, n: usize) -> (usize, usize) {
-    let c = (i >> 1).min(n - 1);
-    let o = if i & 1 == 0 { c.saturating_sub(1) } else { (c + 1).min(n - 1) };
-    (c, o)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn convert_yuv<T: Sample>(
-    img: &mut Image,
-    w: usize,
-    h: usize,
-    chroma: Chroma,
-    planes: [&[T]; 3],
-    alpha: Option<&[T]>,
-    amax: f32,
-    k: &Yuv,
-    op: AlphaOp,
-) {
-    let (sx, sy) = chroma.shifts();
-    let cw = w.div_ceil(1 << sx);
-    let ch = h.div_ceil(1 << sy);
-    let inv_amax = 1.0 / amax;
-    img.data.par_chunks_mut(w).enumerate().for_each_init(
-        || (vec![0f32; cw], vec![0f32; cw], vec![0f32; w], vec![0f32; w]),
-        |(uc, vc, uf, vf), (y, row)| {
-            // vertical chroma interpolation into normalised rows (Cb, Cr in −0.5..0.5)
-            let (r0, r1, t) = if sy == 1 {
-                let (c, o) = centred(y, ch);
-                (c, o, 0.25)
-            } else {
-                (y, y, 0.0)
-            };
-            for (dst, plane) in [(&mut *uc, planes[1]), (&mut *vc, planes[2])] {
-                let a = &plane[r0 * cw..r0 * cw + cw];
-                let b = &plane[r1 * cw..r1 * cw + cw];
-                for ((d, a), b) in dst.iter_mut().zip(a).zip(b) {
-                    let v = a.f() * (1.0 - t) + b.f() * t;
-                    *d = (v - k.c_off) * k.c_scale;
-                }
-            }
-            // horizontal
-            if sx == 1 {
-                for x in 0..w {
-                    let (c, o) = centred(x, cw);
-                    uf[x] = uc[c] * 0.75 + uc[o] * 0.25;
-                    vf[x] = vc[c] * 0.75 + vc[o] * 0.25;
-                }
-            } else {
-                uf.copy_from_slice(&uc[..w]);
-                vf.copy_from_slice(&vc[..w]);
-            }
-            let yrow = &planes[0][y * w..y * w + w];
-            let rgb = |x: usize| {
-                let (u, v) = (uf[x], vf[x]);
-                let yy = (yrow[x].f() - k.y_off) * k.y_scale;
-                [(yy + k.cr_r * v).clamp(0.0, 1.0), (yy - k.cr_g * v - k.cb_g * u).clamp(0.0, 1.0), (yy + k.cb_b * u).clamp(0.0, 1.0)]
-            };
-            match alpha {
-                // opaque: every alpha interpretation gives the colour itself
-                None => {
-                    for (x, o) in row.iter_mut().enumerate() {
-                        let c = rgb(x);
-                        *o = [c[0], c[1], c[2], 1.0];
-                    }
-                }
-                Some(al) => {
-                    let arow = &al[y * w..y * w + w];
-                    for (x, o) in row.iter_mut().enumerate() {
-                        *o = op.apply(rgb(x), (arow[x].f() * inv_amax).clamp(0.0, 1.0));
-                    }
-                }
-            }
-        },
-    );
-}
-
-/// Convert a still decoded by the `image` crate. Float images (OpenEXR, float TIFF) hold linear
-/// light and are sRGB-encoded here (values above 1 are kept), unless the footage preserves RGB.
 pub(crate) fn dynamic_to_image(img: &image::DynamicImage, op: AlphaOp) -> Image {
-    use image::DynamicImage as D;
-    let (w, h) = (img.width(), img.height());
-    let mut out = Image::new(w, h);
-    let wu = w as usize;
-    if wu == 0 || h == 0 {
-        return out;
-    }
-    match img {
-        D::ImageRgb32F(_) | D::ImageRgba32F(_) => {
-            let px = img.to_rgba32f();
-            let raw = px.as_raw();
-            let premul = op.mode == AlphaMode::Premultiplied;
-            out.data.par_chunks_mut(wu).enumerate().for_each(|(y, row)| {
-                for (x, o) in row.iter_mut().enumerate() {
-                    let s = &raw[(y * wu + x) * 4..(y * wu + x) * 4 + 4];
-                    let a = s[3];
-                    let c = if premul {
-                        let inv = if a > 0.0 { 1.0 / a } else { 0.0 };
-                        [op.float(s[0] * inv) * a, op.float(s[1] * inv) * a, op.float(s[2] * inv) * a]
-                    } else {
-                        [op.float(s[0]), op.float(s[1]), op.float(s[2])]
-                    };
-                    *o = op.apply(c, a.clamp(0.0, 1.0));
-                }
-            });
-        }
-        D::ImageLuma16(_) | D::ImageLumaA16(_) | D::ImageRgb16(_) | D::ImageRgba16(_) => {
-            let px = img.to_rgba16();
-            let raw = px.as_raw();
-            let k = 1.0 / 65535.0;
-            out.data.par_chunks_mut(wu).enumerate().for_each(|(y, row)| {
-                for (x, o) in row.iter_mut().enumerate() {
-                    let s = &raw[(y * wu + x) * 4..(y * wu + x) * 4 + 4];
-                    *o = op.apply([s[0] as f32 * k, s[1] as f32 * k, s[2] as f32 * k], s[3] as f32 * k);
-                }
-            });
-        }
-        _ => {
-            let px = img.to_rgba8();
-            let raw = px.as_raw();
-            out.data.par_chunks_mut(wu).enumerate().for_each(|(y, row)| {
-                for (x, o) in row.iter_mut().enumerate() {
-                    let s = &raw[(y * wu + x) * 4..(y * wu + x) * 4 + 4];
-                    *o = op.apply([U8[s[0] as usize], U8[s[1] as usize], U8[s[2] as usize]], U8[s[3] as usize]);
-                }
-            });
-        }
-    }
-    out
+    Image { width: img.width(), height: img.height(), data: kition_media_source::still::display_pixels(img, op.0) }
 }
-
-/// Straight RGBA `f32` pixels (layered stills: PSD, SVG) to an [`Image`].
 pub(crate) fn straight_to_image(w: u32, h: u32, px: &[[f32; 4]], op: AlphaOp) -> Image {
-    let mut out = Image::new(w, h);
-    let wu = w as usize;
-    if wu == 0 || h == 0 {
-        return out;
-    }
-    out.data.par_chunks_mut(wu).enumerate().for_each(|(y, row)| {
-        for (x, o) in row.iter_mut().enumerate() {
-            let s = px[y * wu + x];
-            *o = op.apply([s[0], s[1], s[2]], s[3].clamp(0.0, 1.0));
-        }
-    });
-    out
+    let Some(raw) = px.get(..(w as usize).saturating_mul(h as usize)) else { return Image::new(0, 0) };
+    Image { width: w, height: h, data: kition_media_source::still::straight_pixels(raw, op.0) }
 }
 
 #[cfg(test)]

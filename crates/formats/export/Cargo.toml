@@ -11,6 +11,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+kition-media-frame = { workspace = true }
 kition-media-source = { workspace = true }
 kition-media-time = { workspace = true }
 kition-motion-project = { workspace = true }

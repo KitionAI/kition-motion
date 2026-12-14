@@ -5,10 +5,10 @@
 use std::io::Write;
 
 use kition_media_isobmff::{Brand, FourCc, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use kition_media_source::pcm::{self, deinterleave};
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_project::Comp;
 use kition_motion_project::render_queue::{AudioFormat, Channels, OutputFormat, ProResProfile};
-use rayon::prelude::*;
 
 use crate::{Cx, ExportError, Report, Result, State, batch_size, wants_audio};
 
@@ -88,33 +88,7 @@ impl VideoEncoder for H264 {
     }
 }
 
-/// BT.709 limited-range 8-bit 4:2:0 from RGBA8 (2×2 chroma average; alpha ignored).
-pub(crate) fn rgba_to_yuv420(rgba: &[u8], w: usize, h: usize, y: &mut Vec<u8>, u: &mut Vec<u8>, v: &mut Vec<u8>) {
-    let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
-    y.resize(w * h, 0);
-    u.resize(cw * ch, 0);
-    v.resize(cw * ch, 0);
-    y.par_chunks_mut(w * 2).zip(u.par_chunks_mut(cw).zip(v.par_chunks_mut(cw))).enumerate().for_each(|(cy, (yr, (ur, vr)))| {
-        let rows = yr.len() / w;
-        let mut acc = vec![(0f32, 0f32, 0f32); cw];
-        for dy in 0..rows {
-            let src = &rgba[(cy * 2 + dy) * w * 4..][..w * 4];
-            for x in 0..w {
-                let (r, g, b) = (src[x * 4] as f32 / 255.0, src[x * 4 + 1] as f32 / 255.0, src[x * 4 + 2] as f32 / 255.0);
-                let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                yr[dy * w + x] = (16.0 + 219.0 * l).round().clamp(1.0, 254.0) as u8;
-                let a = &mut acc[x / 2];
-                a.0 += (b - l) / 1.8556;
-                a.1 += (r - l) / 1.5748;
-                a.2 += 1.0;
-            }
-        }
-        for (cx, a) in acc.iter().enumerate() {
-            ur[cx] = (128.0 + 224.0 * a.0 / a.2).round().clamp(1.0, 254.0) as u8;
-            vr[cx] = (128.0 + 224.0 * a.1 / a.2).round().clamp(1.0, 254.0) as u8;
-        }
-    });
-}
+pub(crate) use kition_media_frame::yuv::rgba_to_yuv420_8 as rgba_to_yuv420;
 
 // ---------------------------------------------------------------- ProRes
 
@@ -174,32 +148,10 @@ impl VideoEncoder for ProRes {
     }
 }
 
-/// BT.709 limited-range 10-bit 4:2:2 (horizontal chroma average) or 4:4:4 from RGBA8.
+/// Validate the encoder frame before filling its preallocated planes.
 fn rgba_to_yuv_10(rgba: &[u8], w: usize, h: usize, full_chroma: bool, y: &mut [u16], cb: &mut [u16], cr: &mut [u16]) {
-    let cw = if full_chroma { w } else { w.div_ceil(2) };
     debug_assert!(y.len() >= w * h && rgba.len() >= w * h * 4);
-    y.par_chunks_mut(w).zip(cb.par_chunks_mut(cw).zip(cr.par_chunks_mut(cw))).enumerate().for_each(|(row, (yr, (cbr, crr)))| {
-        let src = &rgba[row * w * 4..(row + 1) * w * 4];
-        let mut us = vec![0f32; w];
-        let mut vs = vec![0f32; w];
-        for x in 0..w {
-            let (r, g, b) = (src[x * 4] as f32 / 255.0, src[x * 4 + 1] as f32 / 255.0, src[x * 4 + 2] as f32 / 255.0);
-            let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            yr[x] = (64.0 + 876.0 * l).round().clamp(4.0, 1019.0) as u16;
-            us[x] = (b - l) / 1.8556;
-            vs[x] = (r - l) / 1.5748;
-        }
-        for cx in 0..cw {
-            let (u, v) = if full_chroma {
-                (us[cx], vs[cx])
-            } else {
-                let (a, b2) = (cx * 2, (cx * 2 + 1).min(w - 1));
-                ((us[a] + us[b2]) * 0.5, (vs[a] + vs[b2]) * 0.5)
-            };
-            cbr[cx] = (512.0 + 896.0 * u).round().clamp(4.0, 1019.0) as u16;
-            crr[cx] = (512.0 + 896.0 * v).round().clamp(4.0, 1019.0) as u16;
-        }
-    });
+    kition_media_frame::yuv::rgba_to_yuv_10(rgba, w, h, full_chroma, y, cb, cr)
 }
 
 // ---------------------------------------------------------------- audio
@@ -209,40 +161,22 @@ enum Audio {
     Pcm,
 }
 
-fn deinterleave(buf: &[f32], channels: usize) -> Vec<Vec<f32>> {
-    (0..channels).map(|c| buf.chunks_exact(channels).map(|p| p[c]).collect()).collect()
-}
-
 /// The comp's audio over `n` samples from `start`, interleaved with the module's channel count
 /// (mono = the average of left and right).
 pub(crate) fn mix(cx: &Cx, start: kition_media_time::Tick, n: usize, sr: u32) -> Vec<f32> {
     let st = kition_motion_render::audio::mix_comp(&cx.project, cx.footage, cx.expr, cx.comp, start, n, sr);
-    if cx.output.audio_channels == 1 { st.as_chunks::<2>().0.iter().map(|p| (p[0] + p[1]) * 0.5).collect() } else { st }
+    if cx.output.audio_channels == 1 { pcm::stereo_to_mono(&st) } else { st }
 }
 
-/// PCM bytes of samples in `fmt` (little or big endian).
-pub(crate) fn pcm_bytes(buf: &[f32], fmt: AudioFormat, big_endian: bool) -> Vec<u8> {
-    let mut out = Vec::with_capacity(buf.len() * 4);
-    for &s in buf {
-        let s = s.clamp(-1.0, 1.0);
-        match fmt {
-            AudioFormat::S16 => {
-                let v = (s * 32767.0).round() as i16;
-                out.extend_from_slice(&if big_endian { v.to_be_bytes() } else { v.to_le_bytes() });
-            }
-            AudioFormat::S24 => {
-                let v = (s * 8_388_607.0).round() as i32;
-                let b = v.to_le_bytes();
-                if big_endian {
-                    out.extend_from_slice(&[b[2], b[1], b[0]]);
-                } else {
-                    out.extend_from_slice(&b[..3]);
-                }
-            }
-            AudioFormat::F32 => out.extend_from_slice(&if big_endian { s.to_be_bytes() } else { s.to_le_bytes() }),
-        }
+pub(crate) fn sample_format(fmt: AudioFormat) -> pcm::AudioFormat {
+    match fmt {
+        AudioFormat::S16 => pcm::AudioFormat::S16,
+        AudioFormat::S24 => pcm::AudioFormat::S24,
+        AudioFormat::F32 => pcm::AudioFormat::F32,
     }
-    out
+}
+pub(crate) fn pcm_bytes(buf: &[f32], fmt: AudioFormat, big_endian: bool) -> Vec<u8> {
+    pcm::pcm_bytes(buf, sample_format(fmt), big_endian)
 }
 
 // ---------------------------------------------------------------- the movie

@@ -5,7 +5,6 @@
 use kition_media_isobmff::{Av1Config, CodecConfig, FourCc, HevcConfig, SampleEntry};
 use kition_media_time::FrameRate;
 use kition_motion_project::render_queue::{CodecProfile, OutputModule, RateControlMode, VideoCodecOptions};
-use rayon::prelude::*;
 
 use crate::encode::{Packet, VideoEncoder};
 use crate::{ExportError, Result};
@@ -14,36 +13,7 @@ fn enc_err(e: impl std::fmt::Display) -> ExportError {
     ExportError::Encode(e.to_string())
 }
 
-/// BT.709 limited-range 4:2:0 planes at `bits` (8 or 10) from RGBA8 (2×2 chroma average;
-/// alpha ignored). Chroma planes are `ceil(w/2)` × `ceil(h/2)`.
-pub(crate) fn rgba_to_yuv420_bits(rgba: &[u8], w: usize, h: usize, bits: u8, y: &mut Vec<u16>, u: &mut Vec<u16>, v: &mut Vec<u16>) {
-    let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
-    let scale = (1u32 << (bits - 8)) as f32;
-    let (lo, hi) = (scale, 254.0 * scale + (scale - 1.0));
-    y.resize(w * h, 0);
-    u.resize(cw * ch, 0);
-    v.resize(cw * ch, 0);
-    y.par_chunks_mut(w * 2).zip(u.par_chunks_mut(cw).zip(v.par_chunks_mut(cw))).enumerate().for_each(|(cy, (yr, (ur, vr)))| {
-        let rows = yr.len() / w;
-        let mut acc = vec![(0f32, 0f32, 0f32); cw];
-        for dy in 0..rows {
-            let src = &rgba[(cy * 2 + dy) * w * 4..][..w * 4];
-            for x in 0..w {
-                let (r, g, b) = (src[x * 4] as f32 / 255.0, src[x * 4 + 1] as f32 / 255.0, src[x * 4 + 2] as f32 / 255.0);
-                let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                yr[dy * w + x] = ((16.0 + 219.0 * l) * scale).round().clamp(lo, hi) as u16;
-                let a = &mut acc[x / 2];
-                a.0 += (b - l) / 1.8556;
-                a.1 += (r - l) / 1.5748;
-                a.2 += 1.0;
-            }
-        }
-        for (cx, a) in acc.iter().enumerate() {
-            ur[cx] = ((128.0 + 224.0 * a.0 / a.2) * scale).round().clamp(lo, hi) as u16;
-            vr[cx] = ((128.0 + 224.0 * a.1 / a.2) * scale).round().clamp(lo, hi) as u16;
-        }
-    });
-}
+pub(crate) use kition_media_frame::yuv::rgba_to_yuv420_bits;
 
 #[derive(Default)]
 struct Planes {

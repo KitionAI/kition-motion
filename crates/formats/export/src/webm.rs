@@ -16,7 +16,7 @@ use std::io::{Seek, SeekFrom, Write};
 
 use kition_media_time::{TICKS_PER_SECOND, Tick};
 use kition_motion_project::Comp;
-use kition_motion_project::render_queue::{AudioFormat, Channels};
+use kition_motion_project::render_queue::Channels;
 
 use crate::encode::{mix, pcm_bytes};
 use crate::{Cx, Report, Result, State, batch_size, io, wants_audio};
@@ -308,18 +308,8 @@ pub(crate) async fn webm(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut Sta
 
 // ---------------------------------------------------------------- audio-only outputs
 
-fn ieee_extended(v: f64) -> [u8; 10] {
-    // 80-bit IEEE 754 extended precision (AIFF COMM sample rate).
-    let mut out = [0u8; 10];
-    if v <= 0.0 {
-        return out;
-    }
-    let e = v.log2().floor() as i32;
-    let mant = (v / 2f64.powi(e) * (1u64 << 63) as f64) as u64;
-    out[..2].copy_from_slice(&((e + 16383) as u16).to_be_bytes());
-    out[2..].copy_from_slice(&mant.to_be_bytes());
-    out
-}
+#[cfg(test)]
+use kition_media_source::pcm::ieee_extended;
 
 /// WAV or AIFF: the comp's audio over the render span (Audio Output: sample rate, mono/stereo,
 /// 16/24-bit integer or 32-bit float; plain AIFF has no float, so 32-bit float is AIFF-C `fl32`).
@@ -327,11 +317,8 @@ pub(crate) fn audio_file(job: &Cx, comp: &Comp, aiff: bool, st: &mut State) -> R
     let sr = job.output.audio_sample_rate.clamp(8_000, 192_000);
     let channels = if job.output.audio_channels == 1 { 1u16 } else { 2 };
     let fmt = job.output.audio_format;
-    let bytes_per_sample: u16 = match fmt {
-        AudioFormat::S16 => 2,
-        AudioFormat::S24 => 3,
-        AudioFormat::F32 => 4,
-    };
+    let format = crate::encode::sample_format(fmt);
+    let bytes_per_sample = format.bytes();
     let (span_start, span_end) = job.settings.span(comp);
     let start = span_start.to_units_floor(sr as i64);
     let end = span_end.to_units_floor(sr as i64);
@@ -358,66 +345,9 @@ pub(crate) fn audio_file(job: &Cx, comp: &Comp, aiff: bool, st: &mut State) -> R
     if reported < st.total {
         st.advance(st.total - reported)?;
     }
-    let block_align = channels * bytes_per_sample;
-    let frames = (pcm.len() / block_align as usize) as u32;
-    let mut out = vec![];
-    if aiff {
-        // AIFF-C (Apple, 1991) for float: a format version chunk, and the COMM chunk names the
-        // compression type and its Pascal-string name, padded to an even length.
-        let float = fmt == AudioFormat::F32;
-        let mut comm = vec![];
-        comm.extend_from_slice(&channels.to_be_bytes());
-        comm.extend_from_slice(&frames.to_be_bytes());
-        comm.extend_from_slice(&(bytes_per_sample * 8).to_be_bytes());
-        comm.extend_from_slice(&ieee_extended(sr as f64));
-        let mut fver = vec![];
-        if float {
-            const NAME: &[u8] = b"32-bit floating point";
-            comm.extend_from_slice(b"fl32");
-            comm.push(NAME.len() as u8);
-            comm.extend_from_slice(NAME);
-            if (1 + NAME.len()) % 2 == 1 {
-                comm.push(0);
-            }
-            fver.extend_from_slice(b"FVER");
-            fver.extend_from_slice(&4u32.to_be_bytes());
-            // AIFC Version 1 (May 23, 1990, 2:40 pm).
-            fver.extend_from_slice(&0xA280_5140u32.to_be_bytes());
-        }
-        let ssnd_len = 8 + pcm.len();
-        out.extend_from_slice(b"FORM");
-        out.extend_from_slice(&((4 + fver.len() + 8 + comm.len() + 8 + ssnd_len + ssnd_len % 2) as u32).to_be_bytes());
-        out.extend_from_slice(if float { b"AIFC" } else { b"AIFF" });
-        out.extend_from_slice(&fver);
-        out.extend_from_slice(b"COMM");
-        out.extend_from_slice(&(comm.len() as u32).to_be_bytes());
-        out.extend_from_slice(&comm);
-        out.extend_from_slice(b"SSND");
-        out.extend_from_slice(&(ssnd_len as u32).to_be_bytes());
-        out.extend_from_slice(&[0; 8]);
-        out.extend_from_slice(&pcm);
-        if ssnd_len % 2 == 1 {
-            out.push(0);
-        }
-    } else {
-        // WAVE_FORMAT_PCM (1) or WAVE_FORMAT_IEEE_FLOAT (3).
-        let tag: u16 = if fmt == AudioFormat::F32 { 3 } else { 1 };
-        out.extend_from_slice(b"RIFF");
-        out.extend_from_slice(&((36 + pcm.len() + pcm.len() % 2) as u32).to_le_bytes());
-        out.extend_from_slice(b"WAVEfmt ");
-        out.extend_from_slice(&16u32.to_le_bytes());
-        out.extend_from_slice(&tag.to_le_bytes());
-        out.extend_from_slice(&channels.to_le_bytes());
-        out.extend_from_slice(&sr.to_le_bytes());
-        out.extend_from_slice(&(sr * block_align as u32).to_le_bytes());
-        out.extend_from_slice(&block_align.to_le_bytes());
-        out.extend_from_slice(&(bytes_per_sample * 8).to_le_bytes());
-        out.extend_from_slice(b"data");
-        out.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
-        out.extend_from_slice(&pcm);
-        if pcm.len() % 2 == 1 {
-            out.push(0);
-        }
+    let out = kition_media_source::pcm::file_bytes(&pcm, channels, sr, format, aiff, true);
+    if out.is_empty() {
+        return Err(crate::ExportError::Encode("audio file exceeds format limits".into()));
     }
     let path = job.place(job.path, out.len() as u64);
     let mut file = job.create(&path)?;
