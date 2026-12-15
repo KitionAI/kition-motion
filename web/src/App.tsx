@@ -1352,11 +1352,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     [playback.stop, query, run, t, views],
   )
   const exportOptions = useMemo<ExportOptions>(() => {
-    const spans = QUEUE_FORMATS.map((entry) => entry.extension)
+    const spans = [...new Set(QUEUE_FORMATS.map((entry) => entry.extension))]
     const seconds = (value: number) => Math.round(value * 100) / 100
     const [start, end] = [workStart, workEnd]
     const hidden = new Set(['comp', 'time', 'timeSpan'])
-    const labels: Record<string, string> = { scale: t('export.size.scale'), fps: t('dialog.frameRate'), quality: t('export.quality'), background: t('export.background'), includeExpressions: t('export.lottie.expressions'), textAsShapes: t('export.lottie.textAsShapes') }
+    const labels: Record<string, string> = { scale: t('export.size.scale'), fps: t('dialog.frameRate'), codec: t('export.codec'), quality: t('export.quality'), background: t('export.background'), includeExpressions: t('export.lottie.expressions'), textAsShapes: t('export.lottie.textAsShapes') }
     const scopes: ExportScopeOption[] = [
       { id: 'comp', label: t('export.range.comp', { seconds: seconds(compInfo?.duration ?? 0) }), formats: spans, params: () => ({ timeSpan: 'comp' }) },
       { id: 'workArea', label: t('export.range.workArea', { start: seconds(start), end: seconds(end) }), formats: spans, params: () => ({ timeSpan: 'workArea' }) },
@@ -1388,7 +1388,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     return {
       scopes,
       defaultScope: 'comp',
-      formatLabels: { mp4: t('export.format.h264'), webm: t('export.format.webm'), gif: t('export.format.gif'), png: 'PNG', jpg: 'JPEG', wav: t('export.format.wav'), json: t('export.format.lottie'), lottie: t('export.format.dotlottie') },
+      formatLabels: { mp4: 'MP4', webm: t('export.format.webm'), gif: t('export.format.gif'), png: 'PNG', jpg: 'JPEG', wav: t('export.format.wav'), json: t('export.format.lottie'), lottie: t('export.format.dotlottie') },
       fields: fieldsFor,
       sizePresets: SIZE_PRESETS.map(([id, width, height]) => ({
         id, width, height, label: t('export.size.preset', { name: t(`preset.${id}`), width, height }),

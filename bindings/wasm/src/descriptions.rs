@@ -432,7 +432,7 @@ pub fn description(id: &str) -> &'static str {
             "`File.execute()` from scripts (and agents): open a file with its default application. Needs Allow Scripts to Write Files and Access Network; with Warn User When Executing Files on, the frontend asks first (`confirmed: true` skips the question)."
         }
         "file.export" => {
-            "Writes `comp` (default the active one) as `format`: mp4, webm or gif movies, wav sound, a png or jpg picture at `time` or one per frame of `timeSpan`, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence), or with `path` writes the file there."
+            "Writes `comp` (default the active one) as `format`: mp4 (`codec` h264, hevc or av1), webm or gif movies, wav sound, a png or jpg picture at `time` or one per frame of `timeSpan`, json or lottie animations. Answers base64 `data`, `mime`, `bytes` (`files` for a sequence), or with `path` writes the file there."
         }
         "file.exportTimeline" => {
             "Exports `comp` as an editing timeline to `path`: Final Cut Pro XML for editing apps (default), .fcpxml, .otio, .edl, .aaf or .omf (`format`). `prerender` renders layers the format can't express; `precomps` nest or prerender."

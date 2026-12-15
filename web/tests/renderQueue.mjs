@@ -32,6 +32,8 @@ async function short(name, end = '0:00:00:05') {
   await kit.getByTestId('motion-job-span').selectOption('custom')
   await kit.getByTestId('motion-job-start').fill('0:00:00:00')
   await kit.getByTestId('motion-job-end').fill(end)
+  const formats = await kit.getByTestId('motion-job-format').locator('option').evaluateAll((items) => items.map((item) => item.value))
+  h.step('the editor offers every output module', ['h264', 'hevc', 'av1', 'proRes', 'webm', 'gif', 'pngSequence', 'jpegSequence', 'tiffSequence', 'exrSequence', 'wav', 'aiff'].every((key) => formats.includes(key)), formats.join(', '))
   await kit.getByTestId('motion-job-format').selectOption('gif')
   await kit.getByTestId('motion-job-size').selectOption('quarter')
   await kit.getByTestId('motion-job-name').fill(name)

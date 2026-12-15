@@ -1,0 +1,14 @@
+format: 1
+id: motion.editor.render-queue/codecs
+feature: motion.editor.render-queue
+intent: Write selected movie codecs, alpha, image sequences and sound through the editor queue.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: A generated solid layer, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: additional_queue_formats_use_the_selected_encoder }
+  - cargo-test: { package: kition-motion-kit, filter: direct_video_codec_selects_the_requested_mp4_sample_entry }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-14"

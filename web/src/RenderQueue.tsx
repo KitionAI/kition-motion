@@ -21,20 +21,27 @@ import { failed, failedReason } from './errors'
  * started or waiting in this one. The jobs of the run cannot be moved or removed until it ends.
  */
 
-/** The formats a job renders here: movies in one file, PNG and JPEG sequences (a numbered file per frame) and WAV sound. The stored word (what `renderQueue.add`/`setOutputModule` take and `renderQueue.list` reads), extension. */
+/** The formats a job renders here: movies in one file, numbered image sequences and audio recordings. The stored word (what `renderQueue.add`/`setOutputModule` take and `renderQueue.list` reads), extension. */
 export const QUEUE_FORMATS = [
   { id: 'h264', extension: 'mp4' },
+  { id: 'hevc', extension: 'mp4' },
+  { id: 'av1', extension: 'mp4' },
+  { id: 'proRes', extension: 'mov' },
   { id: 'webm', extension: 'webm' },
   { id: 'gif', extension: 'gif' },
   { id: 'pngSequence', extension: 'png' },
   { id: 'jpegSequence', extension: 'jpg' },
+  { id: 'tiffSequence', extension: 'tif' },
+  { id: 'exrSequence', extension: 'exr' },
   { id: 'wav', extension: 'wav' },
+  { id: 'aiff', extension: 'aif' },
 ] as const
 
 export type QueueFormat = (typeof QUEUE_FORMATS)[number]['id']
 
 /** The job formats written as a numbered file per frame. */
-const SEQUENCES: ReadonlySet<string> = new Set(['pngSequence', 'jpegSequence'])
+const SEQUENCES: ReadonlySet<string> = new Set(['pngSequence', 'jpegSequence', 'tiffSequence', 'exrSequence'])
+const ALPHA: ReadonlySet<string> = new Set(['pngSequence', 'tiffSequence', 'exrSequence', 'proRes', 'webm', 'gif'])
 
 /** A job's settings, as the job dialog edits them and presets keep them. */
 export type JobSettings = {
@@ -140,24 +147,7 @@ function outputParams(settings: JobSettings, compName: string) {
     resize: settings.size === 'custom' ? { enabled: true, width: settings.width, height: settings.height, lockAspect: false } : false,
     // A sequence: the frame number after the name (`Comp 1_00000.png`, …).
     output: [settings.folder, SEQUENCES.has(settings.format) ? sequenceName(name, extension) : `${name}.${extension}`].filter(Boolean).join('/'),
-    ...(settings.format === 'pngSequence' ? { channels: settings.alpha ? 'rgba' : 'rgb' } : {}),
-  }
-}
-
-/**
- * A job's settings as `file.export`'s parameters (`renderQueue.add` `export`): a queued job and an
- * export take one parameter object. Only the parameters that apply to the format are given.
- */
-function exportParams(settings: JobSettings): ExportParams {
-  const extension = QUEUE_FORMATS.find((format) => format.id === settings.format)?.extension ?? 'mp4'
-  const pictures = settings.format !== 'wav'
-  return {
-    format: extension,
-    timeSpan: settings.span === 'custom' ? { start: ticks(settings.start), end: ticks(settings.end) } : settings.span,
-    ...(pictures && settings.size === 'custom' ? { width: settings.width, height: settings.height } : {}),
-    ...(pictures && settings.size !== 'custom' && settings.size !== 'full' ? { scale: SCALES[settings.size] } : {}),
-    ...(pictures && settings.frameRate !== null ? { fps: settings.frameRate } : {}),
-    ...(settings.format === 'pngSequence' && settings.alpha ? { background: 'transparent' } : {}),
+    ...(ALPHA.has(settings.format) ? { channels: settings.alpha ? 'rgba' : 'rgb' } : {}),
   }
 }
 
@@ -319,10 +309,15 @@ export function useRenderQueue({ doc, host, run, query, t }: { doc: KitEngine | 
       const made: number[] = []
       const taken = foldersOf((await query<{ items?: QueueItem[] }>('renderQueue.list', {}).catch(() => null))?.items, t)
       for (const comp of comps) {
-        const format = QUEUE_FORMATS.find((each) => each.extension === fromDialog?.format)?.id
+        const format = QUEUE_FORMATS.find((each) => each.extension === fromDialog?.format &&
+          (fromDialog.format !== 'mp4' || each.id === (fromDialog.codec ?? 'h264')))?.id
         const values = newSettings(comp, t, taken, format)
         taken.add(values.folder)
-        const answer = parseAnswer<{ id?: number }>(await run('renderQueue.add', { comp: comp.id, export: fromDialog ?? exportParams(values), output: outputParams(values, comp.name).output }))
+        // A stored codec identifies a queue job uniquely. An extension alone
+        // would reopen every MP4 preset as H.264.
+        const output = outputParams(values, comp.name)
+        const params = fromDialog ? { export: fromDialog, output: output.output } : { ...renderParams(values), ...output }
+        const answer = parseAnswer<{ id?: number }>(await run('renderQueue.add', { comp: comp.id, ...params }))
         if (answer?.id == null) continue
         made.push(answer.id)
         if (values.folder) inheritedFolders.set(answer.id, values.folder)
@@ -769,7 +764,7 @@ function JobDialog({ item, comp, queued, onClose }: { item: QueueItem | null; co
             </Select>
           )}
         </Field>
-        {settings.format === 'pngSequence' ? <Checkbox label={t('export.alpha')} checked={settings.alpha} onChange={(alpha) => set({ alpha })} testId="motion-job-alpha" /> : null}
+        {ALPHA.has(settings.format) ? <Checkbox label={t('export.alpha')} checked={settings.alpha} onChange={(alpha) => set({ alpha })} testId="motion-job-alpha" /> : null}
         <Field label={t('export.size')}>
           {({ id }) => (
             <Select id={id} value={settings.size} onChange={(event) => set({ size: event.target.value as JobSettings['size'] })} data-testid="motion-job-size">

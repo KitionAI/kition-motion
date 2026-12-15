@@ -118,6 +118,8 @@ pub enum Background {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExportRequest {
     pub format: Format,
+    /// The MP4 encoder. Other formats have a single default for direct export.
+    pub codec: Option<&'static str>,
     /// The composition (id or name); absent: the active one.
     pub comp: Option<Value>,
     /// One picture's time (comp time); absent: the current time.
@@ -141,6 +143,7 @@ pub struct ExportRequest {
 pub const APPLIES: &[(&str, &str)] = &[
     ("path", "every format"),
     ("comp", "every format"),
+    ("codec", "mp4"),
     ("time", "a single png or jpg picture"),
     ("timeSpan", "mp4, webm, gif, wav, png and jpg"),
     ("scale", "mp4, webm, gif, png and jpg"),
@@ -177,6 +180,7 @@ impl ExportRequest {
         };
         let mut request = ExportRequest {
             format,
+            codec: None,
             comp: None,
             time: None,
             time_span: None,
@@ -195,6 +199,7 @@ impl ExportRequest {
         for (key, value) in given {
             let applies = match key.as_str() {
                 "format" | "comp" | "path" => true,
+                "codec" => format == Format::Mp4,
                 "time" => format.still(),
                 "timeSpan" => spans,
                 "scale" | "width" | "height" => pictures,
@@ -211,6 +216,14 @@ impl ExportRequest {
                 return Err(not_for(key, format));
             }
             match key.as_str() {
+                "codec" => {
+                    request.codec = Some(match value.as_str() {
+                        Some("h264") => "h264",
+                        Some("hevc") => "hevc",
+                        Some("av1") => "av1",
+                        _ => return Err(bad(CMD, "codec must be h264, hevc or av1 for mp4")),
+                    });
+                }
                 "comp" => request.comp = Some(value.clone()),
                 "path" => {
                     request.path = Some(
@@ -307,7 +320,7 @@ impl ExportRequest {
             return None;
         }
         let mut params = Map::new();
-        params.insert("format".into(), json!(self.format.queue_name()?));
+        params.insert("format".into(), json!(self.codec.or_else(|| self.format.queue_name())?));
         if let Some(output) = output {
             params.insert("output".into(), json!(output));
         }
@@ -569,7 +582,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Export...",
         ["File", "Export"],
         None,
-        "{format: mp4|webm|gif|png|jpg|wav|json|lottie, path?: file, comp?: id|name, time?: s, timeSpan?, scale?: number, width?: px, height?: px, fps?: number, quality?: 1-100, background?, includeExpressions?: bool, textAsShapes?: bool}",
+        "{format: mp4|webm|gif|png|jpg|wav|json|lottie, path?: file, comp?: id|name, time?: s, timeSpan?, codec?: h264|hevc|av1, scale?: number, width?: px, height?: px, fps?: number, quality?: 1-100, background?, includeExpressions?: bool, textAsShapes?: bool}",
         has_comp,
         export
     )]

@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use kition_media_time::Tick;
-use kition_motion_project::render_queue::{OutputFormat, PostRenderAction, RenderStatus};
+use kition_motion_project::render_queue::{PostRenderAction, RenderStatus};
 use serde_json::{Value, json};
 
 use crate::{MotionDocument, movie};
@@ -62,8 +62,7 @@ impl MotionDocument {
     }
 
     /// A render of render queue item `item` as it was when the queue's Render was pressed, written
-    /// to `path` in memory (the editor names the file and the host saves it). Only the formats the
-    /// web build writes as one file (H.264, WebM, GIF) render here.
+    /// to `path` in memory (the editor names the file and the host saves it). Each job uses the output module from the snapshot.
     pub(crate) fn new_queue_export(&self, item: u64, path: &str) -> Result<movie::Export, String> {
         let project = self.render_snapshot.clone().ok_or("the render queue is not rendering: press Render first")?;
         let mut job = project
@@ -74,12 +73,6 @@ impl MotionDocument {
             .ok_or_else(|| format!("render queue item {item} is not in the queue"))?;
         if project.comp(job.comp).is_none() {
             return Err("the item's composition is no longer in the project".to_owned());
-        }
-        if !matches!(
-            job.output.format,
-            OutputFormat::H264 | OutputFormat::WebM | OutputFormat::Gif | OutputFormat::PngSequence | OutputFormat::JpegSequence | OutputFormat::Wav
-        ) {
-            return Err(format!("{} is not written here: choose H.264, WebM, GIF, a PNG or JPEG sequence, or WAV", job.output.format.label()));
         }
         job.render = true;
         job.status = RenderStatus::Queued;
@@ -315,6 +308,60 @@ mod tests {
         };
         assert_eq!(names, vec!["Sound.wav".to_owned()]);
         assert!(doc.take_file("Sound.wav").is_some_and(|bytes| bytes.starts_with(b"RIFF")));
+    }
+
+    #[test]
+    fn direct_video_codec_selects_the_requested_mp4_sample_entry() {
+        let mut doc = doc();
+        doc.execute("comp.settings", json!({"duration":{"seconds":0.1}})).unwrap();
+        for (codec, marker) in [("h264", b"avc1"), ("hevc", b"hvc1"), ("av1", b"av01")] {
+            let bytes = doc.export("mp4", &json!({"codec":codec})).unwrap();
+            assert!(bytes.windows(4).any(|w| w == marker), "{codec}");
+        }
+        assert!(doc.export("webm", &json!({"codec":"hevc"})).is_err());
+        assert!(doc.export("mp4", &json!({"codec":"unknown"})).is_err());
+        assert!(doc.export("mp4", &json!({"codec":false})).is_err());
+    }
+
+    #[test]
+    fn additional_queue_formats_use_the_selected_encoder() {
+        for (format, name, marker) in [
+            ("hevc", "Movie.mp4", b"hvc1"),
+            ("av1", "Movie.mp4", b"av01"),
+            ("proRes", "Movie.mov", b"ap4h"),
+            ("aiff", "Sound.aif", b"FORM"),
+            ("tiffSequence", "Frame_[#####].tif", b"II\x2a\0"),
+            ("exrSequence", "Frame_[#####].exr", b"\x76\x2f\x31\x01"),
+        ] {
+            let mut doc = doc();
+            let mut params = json!({"format":format,"output":name,"timeSpan":"custom","start":0,"end":{"seconds":0.1}});
+            if format == "proRes" {
+                params["channels"] = json!("rgba");
+                params["proresProfile"] = json!("4444");
+            }
+            doc.execute("renderQueue.add", params).unwrap();
+            let id = doc.render_snapshot()[0].as_u64().unwrap();
+            let job = doc.export_start(&json!({"queueItem":id,"path":name}).to_string()).unwrap();
+            let names = loop {
+                let report = doc.export_step(job, f64::INFINITY).unwrap();
+                if report.finished {
+                    break report.files;
+                }
+            };
+            assert!(!names.is_empty(), "{format}");
+            if !name.contains('#') {
+                assert_eq!(names, [name]);
+            }
+            for path in names {
+                assert!(!path.contains('#'), "{path}");
+                let bytes = doc.take_file(&path).unwrap();
+                if matches!(format, "hevc" | "av1" | "proRes") {
+                    assert!(bytes.windows(4).any(|w| w == marker), "{format}: missing sample entry");
+                } else {
+                    assert!(bytes.starts_with(marker), "{format}: bad file signature");
+                }
+            }
+        }
     }
 
     #[test]

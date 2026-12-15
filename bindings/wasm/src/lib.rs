@@ -1012,6 +1012,7 @@ const EXPORT: &str = "file.export";
 /// names them (`Formats: png, jpg.`); the defaults are the engine's.
 const EXPORT_SCHEMA: &str = r##"{
 "format":{"type":"string","enum":["mp4","webm","gif","png","jpg","wav","json","lottie"],"required":true,"description":"The format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (one per frame with `timeSpan`), wav sound, json (Lottie) and lottie (dotLottie)."},
+"codec":{"type":"string","enum":["h264","hevc","av1"],"default":"h264","description":"Formats: mp4. Video codec for the movie."},
 "path":{"type":"string","description":"Where to write the file (a sequence's frames: `[#####]` in the name, else the frame number before the extension). Absent: the bytes come back in the answer as base64 `data` (`files` for a sequence). Refused to an agent and where the host owns the files."},
 "comp":{"oneOf":[{"type":"integer","description":"item id"},{"type":"string","description":"comp name"}],"description":"The composition, an item id or a name; absent: the active composition."},
 "time":{"oneOf":[{"type":"integer","unit":"tick","minimum":0,"description":"ticks, 254016000000 a second"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","unit":"seconds","minimum":0,"required":true}}}],"description":"Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks, or {\"seconds\": x}); absent: the current time. Not with `timeSpan`."},
