@@ -55,9 +55,9 @@ pub fn command() -> KitCommand {
                 "additionalProperties": false,
                 "description": "What to show. `time` alone shows one frame; `range` with `frames` a contact sheet; neither, the whole comp as a contact sheet.",
                 "properties": {
-                    "time": { "type": "integer", "unit": "tick", "description": "Comp time (kdm.Tick: ticks from the start of the comp, 254016000000 a second), from 0 to before its end. The frame showing at that time is drawn." },
+                    "time": { "type": "number", "unit": "tick", "description": "Comp time (kdm.Tick: ticks from the start of the comp, 254016000000 a second), from 0 to before its end. The frame showing at that time is drawn." },
                     "comp": { "type": "integer", "description": "The composition's item id (`comp.id` in motion_inspect). Needed when the project has several comps that no other comp uses." },
-                    "range": { "type": "array", "items": { "type": "integer", "unit": "tick", "description": "ticks" }, "description": "[start, end]: comp times (ticks), start < end, within the comp. The frames are spread evenly from `start` to `end`, both included; `end` at the comp's end shows its last frame." },
+                    "range": { "type": "array", "items": { "type": "number", "unit": "tick", "description": "ticks" }, "description": "[start, end]: comp times (ticks), start < end, within the comp. The frames are spread evenly from `start` to `end`, both included; `end` at the comp's end shows its last frame." },
                     "frames": { "type": "integer", "description": "How many frames the contact sheet of `range` shows, 2 to 12 (default 6)." },
                     "path": { "type": "string", "description": "A diagnostic's target: `comp:<id>` (or `item:<id>`) names the comp, `comp:<id>/layer:<id>` shows the middle of that layer's time in the comp unless `time` or `range` is given." },
                 },
