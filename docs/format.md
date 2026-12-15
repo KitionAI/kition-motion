@@ -1210,7 +1210,7 @@ project.
         "shutterAngle": 180,
         "shutterPhase": -90,
         "width": 1920,
-        "workArea": [0, 2540160000000]
+        "workArea": { "start": 0, "duration": 2540160000000 }
       }
     },
     "project": {

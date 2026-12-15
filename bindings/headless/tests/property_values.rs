@@ -173,7 +173,7 @@ fn the_agent_sets_checkboxes_and_keyframe_speeds_are_refused_naming_the_kept_way
     for (command, given) in [
         (
             "keyframe.select",
-            json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }] }),
+            json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": 1.0 }] }),
         ),
         ("keyframe.velocity", json!({ "outSpeed": 0, "inSpeed": 0 })),
     ] {

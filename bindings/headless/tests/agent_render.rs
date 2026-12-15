@@ -71,7 +71,7 @@ fn the_agent_renders_a_time_and_changes_nothing() {
         .execute(
             &id,
             "file.render",
-            params(json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(1.5).0 }, "scale": 1, "maxSize": 1024 })),
+            params(json!({ "target": { "time": 1.5 }, "scale": 1, "maxSize": 1024 })),
             Origin::Agent,
         )
         .unwrap();
@@ -83,7 +83,7 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     assert_eq!(kit.describe(&id).unwrap().state, described);
     // Out of range, the agent is told the range, as invalid parameters.
     let error = kit
-        .execute(&id, "file.render", params(json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(9.0).0 } })), Origin::Agent)
+        .execute(&id, "file.render", params(json!({ "target": { "time": 9 } })), Origin::Agent)
         .unwrap_err();
     let shown = format!("{error:?}");
     assert!(
