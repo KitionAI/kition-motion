@@ -39,7 +39,7 @@ fn the_agent_exports_the_active_composition_as_an_mp4_and_save_a_copy_is_refused
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("title.kmotion");
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 0.5} })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
     doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
@@ -81,7 +81,7 @@ fn the_host_exports_the_active_composition_as_a_new_mp4() {
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("title.kmotion");
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 0.5} })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
     doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
@@ -120,7 +120,7 @@ fn every_export_entry_runs_the_agent_export_command() {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 0.2} })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.2).0 })).unwrap();
     std::fs::write(root.join("title.kmotion"), doc.save(None).unwrap()).unwrap();
     let mut kit = Headless::<MotionDocument>::with_replica_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap(),

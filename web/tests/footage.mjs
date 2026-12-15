@@ -433,7 +433,7 @@ try {
   await undo()
 
   // 13. Export (the shared export dialog): the work area at half size to an MP4 beside the project.
-  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.workArea', params: { start: { seconds: 1 }, end: { seconds: 2 } } }], false, { origin: 'system' }))
+  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'comp.workArea', params: { start: 254_016_000_000, end: 508_032_000_000 } }], false, { origin: 'system' }))
   await openExportDialog(kit)
   await kit.getByTestId('motion-export-dialog').waitFor()
   step('the top-bar button opens the Export dialog', (await kit.getByTestId('motion-export-dialog').textContent()).includes('工作区域'))

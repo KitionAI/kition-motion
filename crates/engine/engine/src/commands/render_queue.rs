@@ -60,7 +60,7 @@ fn item_index(s: &Session, p: &Value, cmd: &str) -> Result<usize> {
     Err(bad(cmd, "pass `id` or `index` (1-based)"))
 }
 
-/// A time span parameter (comp time; ticks or `{"seconds": x}`).
+/// A time span parameter (comp time: ticks).
 fn time_p(p: &Value, k: &str, cmd: &str) -> Result<Option<Tick>> {
     super::tick_p(p, k, cmd)
 }
@@ -228,6 +228,12 @@ fn format_p(p: &Value, cmd: &str) -> Result<Option<OutputFormat>> {
     }
 }
 
+/// A region `{x, y, width, height}` (composition pixels) as `[x, y, width, height]`.
+fn region(v: &Value) -> Option<[f64; 4]> {
+    let n = |k: &str| v.get(k).and_then(Value::as_f64);
+    Some([n("x")?, n("y")?, n("width")?, n("height")?])
+}
+
 /// Apply Output Module parameters (`template` first). `roi`: the viewer's region of interest
 /// (captured by `crop.useRoi`).
 fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<[f64; 4]>, p: &Value, cmd: &str) -> Result<bool> {
@@ -293,18 +299,18 @@ fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<
             if let Some(u) = c.get("useRoi").and_then(Value::as_bool) {
                 om.crop.use_roi = u;
                 if u {
-                    om.crop.roi = c.get("roi").and_then(|r| serde_json::from_value::<[f64; 4]>(r.clone()).ok()).or(roi);
+                    om.crop.roi = c.get("roi").and_then(region).or(roi);
                     if om.crop.roi.is_none() {
                         return Err(bad(
                             cmd,
-                            "Use Region of Interest: the composition has no region of interest (View ▸ Region of Interest) — pass crop.roi [x, y, w, h]",
+                            "Use Region of Interest: the composition has no region of interest (View ▸ Region of Interest) — pass crop.roi {x, y, width, height}",
                         ));
                     }
                 }
             }
         }
         Some(Value::Null) | None => {}
-        Some(_) => return Err(bad(cmd, "crop: bool or {enabled?, useRoi?, roi?: [x,y,w,h], top?, left?, bottom?, right?}")),
+        Some(_) => return Err(bad(cmd, "crop: bool or {enabled?, useRoi?, roi?: {x, y, width, height}, top?, left?, bottom?, right?}")),
     }
     // Flat keys (dialog forms): cropTop/cropLeft/cropBottom/cropRight, resizeWidth/resizeHeight.
     for (k, v) in
@@ -1089,7 +1095,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add to Render Queue",
             ["Composition"],
             Some("Cmd+M"),
-            "{comp?: id|name, export?: file.export parameters, template?: Render Settings template, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
+            "{comp?: id|name, export?: file.export parameters, template?: Render Settings template, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: ticks, end?: ticks, duration?: ticks, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
             can_add,
             add
         ),
@@ -1116,7 +1122,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Settings...",
             [],
             None,
-            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: 8|16|32|null (bits per channel; null: the project's depth), frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks|{seconds}, end?: ticks|{seconds}, duration?: ticks|{seconds}, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: 8|16|32|null (bits per channel; null: the project's depth), frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks, end?: ticks, duration?: ticks, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
             has_items,
             set_render_settings
         ),

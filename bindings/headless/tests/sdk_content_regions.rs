@@ -70,7 +70,7 @@ async fn removing_an_effect_by_uid_holds_that_effect_only() {
 #[tokio::test]
 async fn setting_a_marker_by_id_holds_that_marker_only() {
     let set = json!({"command":"marker.set","params":{"id":"marker:#2","comment":"Mine"}});
-    let later = stale(&[("comp.addMarker", json!({"time":{"seconds": 9},"comment":"C9"}))], set.clone()).await;
+    let later = stale(&[("comp.addMarker", json!({"time":kition_media_time::Tick::from_seconds_f64(9.0).0,"comment":"C9"}))], set.clone()).await;
     assert!(later.is_ok(), "{later:?}");
     let edited = stale(&[("marker.set", json!({"index":1,"comment":"Theirs"}))], set).await;
     assert_eq!(edited.expect_err("the marker was edited")["error"]["code"], "conflict");

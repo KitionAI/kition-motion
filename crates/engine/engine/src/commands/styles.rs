@@ -350,7 +350,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Global Light",
             [],
             None,
-            "{comp?, angle? (deg), altitude? (deg, 0..90), time?: ticks|{seconds} (comp time)} — no values returns the current setting",
+            "{comp?, angle? (deg), altitude? (deg, 0..90), time?: ticks (comp time)} — no values returns the current setting",
             has_comp,
             global_light
         ),

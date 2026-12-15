@@ -9,7 +9,11 @@ use crate::{Event, Session};
 #[test]
 fn font_and_scale_controls_override_per_instance() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Title", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Title", "width": 64, "height": 64, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let title = s.active_comp_id().unwrap();
     let text = s.execute("layer.newText", json!({"text": "Hello"})).unwrap()["layer"].as_u64().unwrap();
     // Source Text: as text and as font; Scale as one slider.
@@ -52,7 +56,11 @@ fn font_and_scale_controls_override_per_instance() {
     assert_eq!(serde_json::from_value::<template_props::GraphicsTemplate>(j).unwrap(), eg);
 
     // An instance: change the text, then the font and the scale.
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let inst = s.execute("layer.addItem", json!({"source": title.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [inst]})).unwrap();
     s.execute("templateProps.set", json!({"layer": inst, "control": t, "value": "Bye"})).unwrap();
@@ -96,9 +104,9 @@ fn font_and_scale_controls_override_per_instance() {
 #[test]
 fn open_in_graphics_templates_sets_the_primary_comp() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "A", "width": 32, "height": 32, "duration": {"seconds": 1}})).unwrap();
+    s.execute("comp.new", json!({"name": "A", "width": 32, "height": 32, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     let a = s.active_comp_id().unwrap();
-    s.execute("comp.new", json!({"name": "B", "width": 32, "height": 32, "duration": {"seconds": 1}})).unwrap();
+    s.execute("comp.new", json!({"name": "B", "width": 32, "height": 32, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     s.drain_events();
     let r = s.execute("comp.openInGraphicsTemplates", json!({"comp": a.0})).unwrap();
     assert_eq!(r["name"], "A");

@@ -95,7 +95,7 @@ export type MotionInfo = {
 type Inspected = {
   comp?: { id?: number; name?: string; width?: number; height?: number; frameRate?: number; duration?: number } | null
   info?: {
-    workArea?: [number, number]
+    workArea?: { start: number; duration: number }
     switches?: { hideShy?: boolean; motionBlur?: boolean; frameBlending?: boolean }
     layers?: Array<{
       id?: number
@@ -172,7 +172,9 @@ export function describe(info: KitEngineInfo): MotionInfo {
           height: comp.height ?? info.height,
           fps,
           duration: secondsOf(comp.duration),
-          workArea: inspected.info?.workArea ? [secondsOf(inspected.info.workArea[0]), secondsOf(inspected.info.workArea[1])] : [0, secondsOf(comp.duration)],
+          workArea: inspected.info?.workArea
+            ? [secondsOf(inspected.info.workArea.start), secondsOf(inspected.info.workArea.start + inspected.info.workArea.duration)]
+            : [0, secondsOf(comp.duration)],
           switches: {
             hideShy: inspected.info?.switches?.hideShy === true,
             motionBlur: inspected.info?.switches?.motionBlur !== false,

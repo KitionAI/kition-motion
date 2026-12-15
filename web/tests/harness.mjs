@@ -105,6 +105,9 @@ export const TICKS_PER_SECOND = 254_016_000_000
 /** A time the engine answered (ticks), in seconds. */
 export const secs = (ticks) => (typeof ticks === 'number' ? ticks / TICKS_PER_SECOND : NaN)
 
+/** Seconds as the nearest tick: how a test gives the engine a time. */
+export const ticks = (seconds) => Math.round(seconds * TICKS_PER_SECOND)
+
 /** The text of `content.json` (the project's KDM content) in a `.kmotion` file's bytes, or null. */
 export function kmotionContent(bytes) {
   const data = Buffer.from(bytes)

@@ -287,7 +287,7 @@ async fn a_key_at_a_time_on_a_layer_shifted_in_time_is_refused_to_an_agent_namin
     let f = Fixture::new(LAYERS);
     let (info, _, basis) = f.inspect().await;
     let mine = layer_ids(&info)[2];
-    f.colleague(&[("layer.timing", json!({ "layers": [mine], "delta": {"seconds": 1.0} }))]);
+    f.colleague(&[("layer.timing", json!({ "layers": [mine], "delta": kition_media_time::Tick::from_seconds_f64(1.0).0 }))]);
     let before = std::fs::read(f.file()).unwrap();
     let key = json!({ "command": "prop.addKey", "params": { "layer": mine, "path": OPACITY, "value": 0.2 }, "at": { "time": 2.0 } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [key] })).await;
@@ -332,16 +332,22 @@ async fn a_marker_edit_by_time_after_a_retime_is_refused_to_an_agent_naming_the_
     let f = Fixture::new(LAYERS);
     let (_, comp, _) = f.inspect().await;
     f.colleague(&[
-        ("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 2.0}, "comment": "A" })),
-        ("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 3.0}, "comment": "B" })),
+        ("marker.set", json!({ "comp": comp, "new": true, "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "comment": "A" })),
+        ("marker.set", json!({ "comp": comp, "new": true, "time": kition_media_time::Tick::from_seconds_f64(3.0).0, "comment": "B" })),
     ]);
     let (_, _, basis) = f.inspect().await;
     f.colleague(&[
-        ("marker.set", json!({ "comp": comp, "at": {"seconds": 2.0}, "time": {"seconds": 1.0} })),
-        ("marker.set", json!({ "comp": comp, "at": {"seconds": 3.0}, "time": {"seconds": 2.0} })),
+        (
+            "marker.set",
+            json!({ "comp": comp, "at": kition_media_time::Tick::from_seconds_f64(2.0).0, "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }),
+        ),
+        (
+            "marker.set",
+            json!({ "comp": comp, "at": kition_media_time::Tick::from_seconds_f64(3.0).0, "time": kition_media_time::Tick::from_seconds_f64(2.0).0 }),
+        ),
     ]);
     assert_eq!(comp_markers_on_disk(&f, comp), [(1.0, "A".to_owned()), (2.0, "B".to_owned())]);
-    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" } });
+    let step = json!({ "command": "marker.set", "params": { "at": 2.0, "comment": "agent" } });
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
     assert_marker_by_id_only(&refused);
@@ -357,20 +363,20 @@ async fn a_marker_edit_by_time_after_another_agents_retime_is_refused_to_both_ag
     let f = Fixture::new(LAYERS);
     let (_, comp, _) = f.inspect().await;
     f.colleague(&[
-        ("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 2.0}, "comment": "A" })),
-        ("marker.set", json!({ "comp": comp, "new": true, "time": {"seconds": 3.0}, "comment": "B" })),
+        ("marker.set", json!({ "comp": comp, "new": true, "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "comment": "A" })),
+        ("marker.set", json!({ "comp": comp, "new": true, "time": kition_media_time::Tick::from_seconds_f64(3.0).0, "comment": "B" })),
     ]);
     let (_, _, basis) = f.inspect().await;
     let moves = json!([
-        { "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 2.0}, "time": {"seconds": 1.0} } },
-        { "command": "marker.set", "params": { "comp": comp, "at": {"seconds": 3.0}, "time": {"seconds": 2.0} } },
+        { "command": "marker.set", "params": { "comp": comp, "at": 2.0, "time": 1.0 } },
+        { "command": "marker.set", "params": { "comp": comp, "at": 3.0, "time": 2.0 } },
     ]);
     let before = std::fs::read(f.file()).unwrap();
     // The other agent has read the file as the person's editor left it.
     let seen = call_by_other(&f, "inspect", json!({})).await.unwrap();
     let theirs = call_by_other(&f, "run", json!({ "basis": seen["revision"], "steps": moves })).await.expect_err("a marker is named by its id");
     assert_marker_by_id_only(&theirs);
-    let step = json!({ "command": "marker.set", "params": { "at": {"seconds": 2.0}, "comment": "agent" } });
+    let step = json!({ "command": "marker.set", "params": { "at": 2.0, "comment": "agent" } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
     assert_marker_by_id_only(&refused);
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
@@ -491,9 +497,10 @@ async fn fifty_unrelated_file_changes_refuse_no_write_under_premise_and_every_wr
 /// later) is refused as `relocated` after the shift and applies after the insert.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_move_refuses_a_write_by_id_only_when_the_call_depends_on_position() {
-    for (move_, theirs) in
-        [("insert above", new_solid_on_top()), ("shift in time", ("layer.timing", json!({ "layers": ["#3"], "delta": {"seconds": 1.0} })))]
-    {
+    for (move_, theirs) in [
+        ("insert above", new_solid_on_top()),
+        ("shift in time", ("layer.timing", json!({ "layers": ["#3"], "delta": kition_media_time::Tick::from_seconds_f64(1.0).0 }))),
+    ] {
         let f = Fixture::new(LAYERS);
         let (info, _, basis) = f.inspect().await;
         let mine = layer_ids(&info)[2];
@@ -587,11 +594,17 @@ async fn a_key_at_a_time_after_a_change_of_its_property_or_the_layers_start_is_r
             f.ok("run", json!({ "steps": target_keys(mine) })).await;
             let (_, _, basis) = f.inspect().await;
             let theirs: Vec<(&str, Value)> = match change {
-                "(a) shift" => vec![("layer.timing", json!({ "layers": [mine], "delta": {"seconds": 1.0} }))],
+                "(a) shift" => vec![("layer.timing", json!({ "layers": [mine], "delta": kition_media_time::Tick::from_seconds_f64(1.0).0 }))],
                 "(b) the key at T moved" => {
-                    vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": T}, "newTime": {"seconds": 2.5} }))]
+                    vec![(
+                        "keyframe.set",
+                        json!({ "layer": mine, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(T).0, "newTime": kition_media_time::Tick::from_seconds_f64(2.5).0 }),
+                    )]
                 }
-                "(c) another key" => vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 3.0}, "value": 0.99 }))],
+                "(c) another key" => vec![(
+                    "keyframe.set",
+                    json!({ "layer": mine, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(3.0).0, "value": 0.99 }),
+                )],
                 "(d) another property" => vec![("prop.set", json!({ "layer": mine, "path": "transform/rotation", "value": 45 }))],
                 "(e) another layer" => vec![opacity(other, 0.3)],
                 _ => vec![],
@@ -800,11 +813,14 @@ async fn fifty_rounds_of_mixed_editing_refuse_the_closed_forms_to_an_agent() {
                 ]
             }
             Theirs::Delete => vec![("edit.delete", json!({ "layers": [other] }))],
-            Theirs::ShiftOther => vec![("layer.timing", json!({ "layers": [other], "delta": {"seconds": 1.0} }))],
-            Theirs::ShiftTarget => vec![("layer.timing", json!({ "layers": [mine], "delta": {"seconds": 1.0} }))],
+            Theirs::ShiftOther => vec![("layer.timing", json!({ "layers": [other], "delta": kition_media_time::Tick::from_seconds_f64(1.0).0 }))],
+            Theirs::ShiftTarget => vec![("layer.timing", json!({ "layers": [mine], "delta": kition_media_time::Tick::from_seconds_f64(1.0).0 }))],
             Theirs::MoveKey => {
                 let t = KEY_TIMES[next(KEY_TIMES.len())];
-                vec![("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": t}, "newTime": {"seconds": t + 0.5}}))]
+                vec![(
+                    "keyframe.set",
+                    json!({ "layer": mine, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(t).0, "newTime": kition_media_time::Tick::from_seconds_f64(t + 0.5).0}),
+                )]
             }
         };
         let rotation = |file: &std::path::Path| value_on_disk(file, mine, "transform/rotation");
@@ -953,7 +969,10 @@ async fn changes_of_the_target_under_its_place_refuse_the_closed_forms_to_an_age
             let (seen_key, seen_rotation) = (key_on_disk_at(&f.file(), mine, T), rotation(&f.file()));
             f.colleague(&[match change {
                 "RotateUnderPlace" => ("prop.set", json!({ "layer": mine, "path": "transform/rotation", "value": 45 })),
-                "KeyBefore" => ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 0.15 })),
+                "KeyBefore" => (
+                    "prop.addKey",
+                    json!({ "layer": mine, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(1.5).0, "value": 0.15 }),
+                ),
                 _ => ("layer.timeStretch", json!({ "layers": [mine], "stretch": 2 })),
             }]);
             let now_sixth = layers_on_disk(&f.file()).get(MINE).copied();
@@ -1019,7 +1038,10 @@ async fn zz_receipt_sizes() {
         let keys: Vec<Value> = (0..count).map(|k| json!({ "time": k as f64 * 0.04, "value": (k % 100) as f64 / 100.0 })).collect();
         f.ok("run", json!({ "steps": [{ "command": "prop.set", "params": { "id": layer(mine), "property": OPACITY, "keys": keys } }] })).await;
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("keyframe.selectAll", json!({ "layers": [mine] })), ("keyframe.move", json!({ "delta": {"seconds": 0.5} }))]);
+        f.colleague(&[
+            ("keyframe.selectAll", json!({ "layers": [mine] })),
+            ("keyframe.move", json!({ "delta": kition_media_time::Tick::from_seconds_f64(0.5).0 })),
+        ]);
         let ran = f.ok("run", json!({ "basis": basis, "steps": [rename(layer_ids(&info)[1], "x")] })).await;
         let others = ran["others"].to_string();
         println!("SIZES every key moved 0.5 s, {count} keys: others {} bytes: {}", others.len(), &others[..others.len().min(600)]);

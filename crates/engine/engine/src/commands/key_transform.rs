@@ -158,7 +158,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Transform Keyframes",
             [],
             None,
-            "{timeScale?, timeAnchor?: ticks|{seconds} (comp time), timeOffset?: ticks|{seconds}, valueScale?, valueAnchor?, valueOffset?, dim? | dims?: [d…], merge?, fromStart?: bool (with merge: values are the whole transform since the drag started)}",
+            "{timeScale?, timeAnchor?: ticks (comp time), timeOffset?: ticks, valueScale?, valueAnchor?, valueOffset?, dim? | dims?: [d…], merge?, fromStart?: bool (with merge: values are the whole transform since the drag started)}",
             has_keys,
             transform
         ),
@@ -167,7 +167,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Spatial Tangents",
             [],
             None,
-            "{layer?, path|prop, time: ticks|{seconds} (layer time), inTangent?: [dx,dy,dz?], outTangent?: [dx,dy,dz?], break?, merge?}",
+            "{layer?, path|prop, time: ticks (layer time), inTangent?: [dx,dy,dz?], outTangent?: [dx,dy,dz?], break?, merge?}",
             has_comp,
             spatial_tangents
         ),

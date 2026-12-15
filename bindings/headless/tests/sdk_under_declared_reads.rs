@@ -33,7 +33,11 @@ async fn person(fixture: &Fixture, command: &str, params: Value) {
 /// `Main` (open, with two solids) and an empty `Other`.
 fn two_comps() -> Vec<u8> {
     let mut doc = kition_motion_kit::MotionDocument::open(FILE, &project(2)).unwrap();
-    doc.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64, "duration": {"seconds": 2}, "open": false})).unwrap();
+    doc.execute(
+        "comp.new",
+        json!({"name": "Other", "width": 64, "height": 64, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0, "open": false}),
+    )
+    .unwrap();
     doc.save(None).unwrap()
 }
 

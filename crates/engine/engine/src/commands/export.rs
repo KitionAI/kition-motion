@@ -239,7 +239,7 @@ impl ExportRequest {
                         super::tick_of(value)
                             .ok()
                             .filter(|t| *t >= Tick::ZERO)
-                            .ok_or_else(|| bad(CMD, format!("time: ticks from 0 (254016000000 a second) or {{\"seconds\": x}}, not {value}")))?,
+                            .ok_or_else(|| bad(CMD, format!("time: ticks from 0 (254016000000 a second), not {value}")))?,
                     )
                 }
                 "timeSpan" => request.time_span = Some(range(value)?),
@@ -394,10 +394,10 @@ fn range(value: &Value) -> Result<Range> {
             let at = |key: &str| span.get(key).and_then(|t| super::tick_of(t).ok()).filter(|t| *t >= Tick::ZERO);
             match (at("start"), at("end")) {
                 (Some(start), Some(end)) if end > start && span.len() == 2 => Ok(Range::Custom(start, end)),
-                _ => Err(bad(CMD, format!("timeSpan: {{start, end}}, each ticks or {{\"seconds\": x}}, end after start, not {value}"))),
+                _ => Err(bad(CMD, format!("timeSpan: {{start, end}}, each ticks, end after start, not {value}"))),
             }
         }
-        _ => Err(bad(CMD, format!("timeSpan: \"comp\", \"workArea\" or {{start, end}} (ticks or {{\"seconds\": x}}), not {value}"))),
+        _ => Err(bad(CMD, format!("timeSpan: \"comp\", \"workArea\" or {{start, end}} (ticks), not {value}"))),
     }
 }
 
@@ -615,7 +615,7 @@ mod tests {
         assert_eq!(params["resize"], json!({ "enabled": true, "width": 320, "height": 180, "lockAspect": false }));
         assert_eq!(params["frameRate"], 15.0);
         assert_eq!(parse(json!({ "format": "mp4", "scale": 0.5 })).unwrap().queue_params(None).unwrap()["resolution"], 0.5);
-        let custom = parse(json!({ "format": "gif", "timeSpan": { "start": { "seconds": 0.5 }, "end": { "seconds": 1.0 } } }))
+        let custom = parse(json!({ "format": "gif", "timeSpan": { "start": kition_media_time::Tick::from_seconds_f64(0.5).0, "end": kition_media_time::Tick::from_seconds_f64(1.0).0 } }))
             .unwrap()
             .queue_params(None)
             .unwrap();
@@ -644,7 +644,7 @@ mod tests {
     fn single_pictures_and_lottie_are_written_by_the_engine() {
         for p in [
             json!({ "format": "png" }),
-            json!({ "format": "jpg", "time": { "seconds": 1 } }),
+            json!({ "format": "jpg", "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }),
             json!({ "format": "json" }),
             json!({ "format": "lottie" }),
         ] {
@@ -659,8 +659,11 @@ mod tests {
             (json!({ "format": "wav", "scale": 2 }), "`scale` applies to"),
             (json!({ "format": "mp4", "background": "transparent" }), "`background` applies to png"),
             (json!({ "format": "json", "timeSpan": "comp" }), "`timeSpan` applies to"),
-            (json!({ "format": "mp4", "time": { "seconds": 1 } }), "`time` applies to"),
-            (json!({ "format": "png", "timeSpan": "comp", "time": { "seconds": 1 } }), "`time` (one picture) or `timeSpan`"),
+            (json!({ "format": "mp4", "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }), "`time` applies to"),
+            (
+                json!({ "format": "png", "timeSpan": "comp", "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }),
+                "`time` (one picture) or `timeSpan`",
+            ),
             (json!({ "format": "png", "quality": 80 }), "`quality` applies to jpg"),
             (json!({ "format": "gif", "includeExpressions": true }), "`includeExpressions` applies to json and lottie"),
             (json!({ "format": "png", "fps": 12 }), "`fps` applies to"),

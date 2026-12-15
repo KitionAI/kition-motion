@@ -38,7 +38,7 @@ async fn refused(command: &str, params: Value, change: (&str, Value), says: &str
         params["comp"] = json!(comp);
     }
     if change.0 == "comp.setPosterTime" {
-        fixture.colleague(&[("time.set", json!({"time":{"seconds": 1}})), change]);
+        fixture.colleague(&[("time.set", json!({"time":kition_media_time::Tick::from_seconds_f64(1.0).0})), change]);
     } else {
         fixture.colleague(&[change]);
     }
@@ -67,7 +67,10 @@ async fn scalar_settings_hold_assignments_accept_unrelated_fields_and_refuse_the
         check(mine, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }
     for (mine, theirs) in [
-        (json!({"displayStart":{"seconds": 1}}), json!({"displayStart":{"seconds": 2}})),
+        (
+            json!({"displayStart":kition_media_time::Tick::from_seconds_f64(1.0).0}),
+            json!({"displayStart":kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        ),
         (json!({"shutterAngle":90}), json!({"shutterAngle":270})),
         (json!({"preserveResolution":true}), json!({"preserveResolution":true})),
     ] {
@@ -100,7 +103,13 @@ async fn resize_accepts_unrelated_child_fields() {
 async fn work_area_trim_after_a_layer_timing_change_is_refused_to_an_agent_naming_the_kept_way() {
     let document = MotionDocument::open(FILE, &project(2)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
-    refused("comp.trimToWorkArea", json!({}), ("layer.timing", json!({"layer":layer,"startTime":{"seconds": 1}})), "layer.set {ids").await;
+    refused(
+        "comp.trimToWorkArea",
+        json!({}),
+        ("layer.timing", json!({"layer":layer,"startTime":kition_media_time::Tick::from_seconds_f64(1.0).0})),
+        "layer.set {ids",
+    )
+    .await;
 }
 
 /// The same after a colleague's unrelated background change: refused naming `layer.set`, the file

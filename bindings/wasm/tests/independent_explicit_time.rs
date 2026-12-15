@@ -7,7 +7,7 @@ fn other_active_comp() -> (MotionDocument, u64, u64) {
     let mut document = MotionDocument::create("Time.kmotion", 16, 16).unwrap();
     let comp = document.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let layer = document.execute("layer.newSolid", json!({"name": "Source"})).unwrap()["layer"].as_u64().unwrap();
-    document.execute("time.set", json!({"time": {"seconds": 3}})).unwrap();
+    document.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(3.0).0})).unwrap();
     document.execute("comp.new", json!({"name": "Other", "width": 16, "height": 16})).unwrap();
     (document, comp, layer)
 }

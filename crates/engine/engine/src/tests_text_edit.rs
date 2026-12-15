@@ -11,7 +11,7 @@ use kition_motion_project::LayerId;
 
 fn session(text: &str) -> (Session, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 4}})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let t = s.execute("layer.newText", json!({"text": text, "fontSize": 60, "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     (s, t)
 }
@@ -38,11 +38,11 @@ fn set_text_with_a_range_creates_runs_and_undoes() {
     // Paragraph attributes apply to the paragraphs the range touches; document ones to all.
     s.execute(
         "layer.setText",
-        json!({"layer": t, "range": [0, 1], "justify": "justifyAll", "indentFirst": 20, "spaceAfter": 6, "direction": "rightToLeft"}),
+        json!({"layer": t, "range": [0, 1], "justify": "justifyAll", "indentFirstLine": 20, "spaceAfter": 6, "direction": "rightToLeft"}),
     )
     .unwrap();
     let d = doc(&s, t);
-    assert_eq!((d.justify, d.indent_first, d.space_after), (Justify::JustifyAll, 20.0, 6.0));
+    assert_eq!((d.justify, d.indent_first_line, d.space_after), (Justify::JustifyAll, 20.0, 6.0));
     // Unknown attributes and bad values are errors (nothing changes).
     assert!(s.execute("layer.setText", json!({"layer": t, "sizee": 3})).is_err());
     assert!(s.execute("layer.setText", json!({"layer": t, "fontSize": "big"})).is_err());
@@ -175,7 +175,7 @@ fn clipboard_and_paste_formatting() {
 #[test]
 fn type_tool_layers_point_box_and_empty_cleanup() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 4}})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let t =
         s.execute("layer.newText", json!({"text": "", "position": [100, 200], "justify": "left", "edit": true})).unwrap()["layer"].as_u64().unwrap();
     assert_eq!(s.state.text_edit.as_ref().map(|e| e.layer.0), Some(t));
@@ -205,7 +205,7 @@ fn type_tool_layers_point_box_and_empty_cleanup() {
 #[test]
 fn an_abandoned_type_tool_click_leaves_no_undo_step() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 4}})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "Back"})).unwrap()["layer"].as_u64().unwrap();
     let labels = |s: &Session| s.history.undo.iter().map(|u| u.0.clone()).collect::<Vec<_>>();
     let before = labels(&s);
@@ -239,7 +239,7 @@ fn an_abandoned_type_tool_click_leaves_no_undo_step() {
 #[test]
 fn typing_deleted_again_on_a_type_tool_layer_leaves_no_undo_step() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 4}})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "Back"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": solid, "path": "transform/opacity", "value": 0.6})).unwrap();
     let labels = |s: &Session| s.history.undo.iter().map(|u| u.0.clone()).collect::<Vec<_>>();
@@ -270,7 +270,7 @@ fn typing_deleted_again_on_a_type_tool_layer_leaves_no_undo_step() {
 #[test]
 fn a_type_tool_visit_that_changed_another_layer_keeps_its_steps() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 4}})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "Back"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.newText", json!({"text": "", "position": [100, 200], "justify": "left", "edit": true})).unwrap();
     s.execute("text.insert", json!({"text": "x"})).unwrap();
@@ -423,7 +423,7 @@ fn a_text_layer_typed_into_keeps_its_name_following_the_whole_text_until_renamed
 #[test]
 fn a_default_text_layer_name_in_either_language_follows_the_typing() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 4}})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let name = |s: &Session, t: u64| s.active_comp().unwrap().layer(kition_motion_project::LayerId(t)).unwrap().name.clone();
     let made = |s: &mut Session, params: serde_json::Value| s.execute("layer.newText", params).unwrap()["layer"].as_u64().unwrap();
     let first = made(&mut s, json!({"text": "文本"}));
@@ -451,7 +451,7 @@ fn a_default_text_layer_name_in_either_language_follows_the_typing() {
 #[test]
 fn an_emptied_text_layer_goes_back_to_the_default_name() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 4}})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let name = |s: &Session, t: u64| s.active_comp().unwrap().layer(LayerId(t)).unwrap().name.clone();
     // The panel, no name from the editor: `Text`.
     let a = s.execute("layer.newText", json!({"text": "Text"})).unwrap()["layer"].as_u64().unwrap();

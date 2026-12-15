@@ -196,7 +196,7 @@ async fn work_area_is_refused_to_an_agent_naming_the_kept_way() {
     refused_pair(
         &project(2),
         "comp.workArea",
-        json!({"start":{"seconds": 9.99}}),
+        json!({"start":9.99}),
         LAYER_SET,
         ("comp.settings", json!({"frameRate":15})),
         ("comp.settings", json!({"background": {"rgb":"#123456"}})),

@@ -20,7 +20,7 @@ fn label_index(s: &Session, word: &str) -> Option<u8> {
     Label::ALL.iter().position(|x| *x == l).map(|i| i as u8)
 }
 
-/// `keys: [{layer, prop, time}]` (`time` in layer time, ticks or `{"seconds": x}`), else the
+/// `keys: [{layer, prop, time}]` (`time` in layer time, ticks), else the
 /// selected keyframes.
 fn keys_p(s: &Session, p: &Value, cmd: &str) -> Result<Vec<KeyRef>> {
     let Some(Value::Array(a)) = p.get("keys") else { return Ok(s.state.selected_keys.clone()) };

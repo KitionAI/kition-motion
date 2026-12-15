@@ -6,7 +6,12 @@ use serde_json::json;
 
 fn seed() -> (Vec<u8>, u64) {
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
-    let source = doc.execute("file.importPlaceholder", json!({"name":"Source","width":320,"height":180,"duration":{"seconds": 5}})).unwrap()["id"]
+    let source = doc
+        .execute(
+            "file.importPlaceholder",
+            json!({"name":"Source","width":320,"height":180,"duration":kition_media_time::Tick::from_seconds_f64(5.0).0}),
+        )
+        .unwrap()["id"]
         .as_u64()
         .unwrap();
     (doc.save(None).unwrap(), source)

@@ -850,7 +850,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Marker",
             ["Layer", "Markers"],
             None,
-            "{layers?, time?: ticks|{seconds} (comp time), comment?} → {time, markers: [{layer, index, time}]} in ticks",
+            "{layers?, time?: ticks (comp time), comment?} → {time, markers: [{layer, index, time}]} in ticks",
             has_layers,
             add_marker
         ),
@@ -875,7 +875,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Sequence Layers...",
             ["Animation", "Keyframe Assistant"],
             None,
-            "{layers? (in order), overlap?: bool, duration?: ticks|{seconds} (the overlap, 1 s), transition?: off|dissolveFront|crossDissolve}",
+            "{layers? (in order), overlap?: bool, duration?: ticks (the overlap, 1 s), transition?: off|dissolveFront|crossDissolve}",
             has_multiple_layers,
             sequence
         ),
@@ -891,12 +891,14 @@ mod add_marker_reply_tests {
     #[test]
     fn layer_add_marker_returns_the_marker_it_added() {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "Markers", "width": 64, "height": 36, "frameRate": 30, "duration": {"seconds": 5}, "open": true}))
+        s.execute("comp.new", json!({"name": "Markers", "width": 64, "height": 36, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(5.0).0, "open": true}))
             .unwrap();
         let l = s.execute("layer.newSolid", json!({"name": "A", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].clone();
-        s.execute("layer.timing", json!({"layer": l, "startTime": {"seconds": 1}})).unwrap();
-        s.execute("layer.addMarker", json!({"layers": [l], "time": {"seconds": 1.5}, "comment": "early"})).unwrap();
-        let r = s.execute("layer.addMarker", json!({"layers": [l], "time": {"seconds": 3}, "comment": "beat"})).unwrap();
+        s.execute("layer.timing", json!({"layer": l, "startTime": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
+        s.execute("layer.addMarker", json!({"layers": [l], "time": kition_media_time::Tick::from_seconds_f64(1.5).0, "comment": "early"})).unwrap();
+        let r = s
+            .execute("layer.addMarker", json!({"layers": [l], "time": kition_media_time::Tick::from_seconds_f64(3.0).0, "comment": "beat"}))
+            .unwrap();
         assert_eq!(r["time"], json!(762_048_000_000_i64));
         assert_eq!(r["markers"], json!([{"layer": l, "index": 1, "time": 762_048_000_000_i64}]));
         // The reply names the marker marker.list shows.

@@ -8,7 +8,7 @@ use crate::Session;
 
 fn session() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": {"seconds": 2}})).unwrap();
+    s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
     s
 }
 

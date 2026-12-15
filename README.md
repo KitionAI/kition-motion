@@ -156,10 +156,10 @@ Opened `ident.kmotion`: 1280 × 720
   {"animated":[{"name":"End","path":"contents/trim/end","times":[50803200000,330220800000]},…],…,"id":35,…,"name":"Ring",…},…]},…},"revision":"hym0",…}
 
 > motion_run {"path":"ident.kmotion","basis":"hym0","steps":[
-    {"command":"prop.addKey","params":{"layer":131,"path":"transform/rotation","time":{"seconds":1},"value":-90}},
-    {"command":"prop.addKey","params":{"layer":131,"path":"transform/rotation","time":{"seconds":1.5},"value":0}},
-    {"command":"keyframe.select","params":{"keys":[{"layer":131,"prop":"transform/rotation","time":{"seconds":1}},
-                                                {"layer":131,"prop":"transform/rotation","time":{"seconds":1.5}}]}},
+    {"command":"prop.addKey","params":{"layer":131,"path":"transform/rotation","time":1,"value":-90}},
+    {"command":"prop.addKey","params":{"layer":131,"path":"transform/rotation","time":1.5,"value":0}},
+    {"command":"keyframe.select","params":{"keys":[{"layer":131,"prop":"transform/rotation","time":1},
+                                                {"layer":131,"prop":"transform/rotation","time":1.5}]}},
     {"command":"keyframe.easyEase","params":{}}]}
 Ran 4 commands on `ident.kmotion` (saved): 1280 × 720 Changes: objects 1 changed.
 {"changes":{"changed":[{"edits":[{"after":{"data":{…,"inEase":[{"influence":0.3333333333333333,"speed":0}],"inInterp":"bezier",…},

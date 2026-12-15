@@ -21,6 +21,8 @@ kition-kit-server = { workspace = true }
 serde_json = { workspace = true }
 # common/mod.rs rewrites a file's project as JSON, as another program does.
 kition-motion-project = { workspace = true }
+# Times the tests give the engine directly, as ticks.
+kition-media-time = { workspace = true }
 # outside.rs and ids.rs drive the kit through the kits' MCP server's tools, as an agent does.
 kition-kits = { workspace = true }
 # file.identity and file.fork through the real process (tests/identity.rs).

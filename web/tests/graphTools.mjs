@@ -3,7 +3,7 @@
 // Keyframe Assistant ▸ Wiggler… adds random keys between two selected keyframes, and the
 // keyframe menu's Smoother… takes keys off a straight stretch, each one undo step. Results are
 // read from the engine (`prop.get`'s keys). Prints PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { start, ticks } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -18,7 +18,7 @@ try {
   // Opacity animated too: two curves in the graph.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 1, time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 0.2, time: { seconds: 2 } } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 0.2, time: ticks(2) } },
   ])
   await kit.getByTestId(`motion-layer-${SHAPE}`).locator('.motion-row-name').click()
   await h.until(async () => (await h.layer(SHAPE))?.selected)
@@ -71,10 +71,10 @@ try {
   h.step('one undo takes them away', (await keyCount()) === before)
 
   // 4. Smoother from the keyframe menu: keys on a straight stretch go.
-  const at = async (time) => (await h.query('prop.get', { layer: SHAPE, path: POSITION, time: { seconds: time } })).value
+  const at = async (time) => (await h.query('prop.get', { layer: SHAPE, path: POSITION, time: ticks(time) })).value
   await h.setUp([
-    { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1), time: { seconds: 1 } } },
-    { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1.5), time: { seconds: 1.5 } } },
+    { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1), time: ticks(1) } },
+    { command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: await at(1.5), time: ticks(1.5) } },
   ])
   await mark(1500).waitFor()
   await mark(0).click()

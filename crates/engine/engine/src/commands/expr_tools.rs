@@ -377,7 +377,7 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "expr.errors",
             "Expression errors (the error bar)",
-            "{comp?, time?: ticks|{seconds} (comp time)} → {comp, time (ticks), count, errors, text}",
+            "{comp?, time?: ticks (comp time)} → {comp, time (ticks), count, errors, text}",
             errors_cmd
         ),
         query!("expr.languageMenu", "Expression Language menu", "{}", menu_cmd),

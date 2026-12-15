@@ -13,7 +13,7 @@ enum Kind {
     Boolean,
     Array,
     IndexOrName,
-    /// A time (`kdm.Tick`): ticks, or `{"seconds": x}`.
+    /// A time (`kdm.Tick`): ticks.
     Tick,
 }
 

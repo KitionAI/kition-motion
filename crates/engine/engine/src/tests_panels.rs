@@ -35,7 +35,11 @@ impl FootageSource for Gen {
 /// layer, footage item).
 fn setup(w: u32, h: u32, secs: f64, make: impl Fn(u32) -> Image + Send + Sync + 'static) -> (Session, ItemId, LayerId, ItemId) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Panels", "width": w, "height": h, "frameRate": FPS, "duration": {"seconds": secs}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Panels", "width": w, "height": h, "frameRate": FPS, "duration": kition_media_time::Tick::from_seconds_f64(secs).0}),
+    )
+    .unwrap();
     let cid = s.active_comp_id().unwrap();
     let (lid, item) = s
         .edit("clip", None, |p, _| {
@@ -171,7 +175,7 @@ fn media_browser_and_metadata() {
 #[test]
 fn scopes_read_the_comp_frame() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 64, "height": 48, "frameRate": 25, "duration": {"seconds": 1}})).unwrap();
+    s.execute("comp.new", json!({"width": 64, "height": 48, "frameRate": 25, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     let v = s.execute("scope.analyze", json!({"scope": "vectorscopeYuv", "size": 101})).unwrap();
     let st = kition_motion_raster::scopes::ColorStandard::Rec709;
@@ -196,7 +200,7 @@ fn footage_panel_overlay_and_ripple_insert() {
             .iter()
             .any(|e| matches!(e, crate::Event::Frontend { command, params } if command == "window.panel" && params["panel"] == "footage"))
     );
-    s.execute("footage.setTime", json!({"time": {"seconds": 1.0}})).unwrap();
+    s.execute("footage.setTime", json!({"time": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     s.execute("footage.setIn", json!({})).unwrap();
     s.execute("footage.setOut", json!({"frame": 49})).unwrap();
     let info = s.execute("footage.info", json!({})).unwrap();
@@ -230,7 +234,7 @@ fn footage_panel_overlay_and_ripple_insert() {
     // One undo step each.
     assert!(s.undo());
     assert_eq!(s.project.comp(cid).unwrap().layers.len(), 2);
-    assert!(s.execute("footage.setOut", json!({"time": {"seconds": 0.5}})).is_ok());
+    assert!(s.execute("footage.setOut", json!({"time": kition_media_time::Tick::from_seconds_f64(0.5).0})).is_ok());
     assert_eq!(s.state.footage_panel.as_ref().unwrap().in_point, None, "an Out before the In clears the In");
 }
 
@@ -466,7 +470,7 @@ fn deferred_scene_detection_refuses_changed_input() {
         let (mut s, cid, clip, _) = setup(80, 48, 1.0, shot_frame);
         s.execute("layer.sceneEditDetection", json!({"mode": "markers", "wait": false})).unwrap();
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": kition_media_time::Tick::from_seconds_f64(0.2).0})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }
@@ -500,7 +504,7 @@ fn deferred_content_fill_refuses_changed_input() {
         let out = tmp(if change_input { "caf-stale" } else { "caf-fresh" });
         s.execute("contentFill.generate", json!({"method": "edgeBlend", "outputDir": out.to_string_lossy(), "wait": false})).unwrap();
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.04}})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": kition_media_time::Tick::from_seconds_f64(0.04).0})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }
@@ -617,7 +621,12 @@ fn align_video_to_data() {
     s.undo();
     // Data placed at 2 s, timestamps as times of day, video start as timecode.
     let log = add_data(&mut s, "log", "json", r#"{"samples": [{"t": "09:59:58.0", "v": 1}, {"t": "09:59:59.0", "v": 2}]}"#);
-    let r = s.execute("layer.alignVideoToData", json!({"data": "log", "videoStart": "10:00:00:00", "dataStart": {"seconds": 2.0}})).unwrap();
+    let r = s
+        .execute(
+            "layer.alignVideoToData",
+            json!({"data": "log", "videoStart": "10:00:00:00", "dataStart": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap();
     assert_eq!(r["key"], json!("t"));
     assert_eq!(r["startTime"], json!(Tick::from_seconds_f64(4.0).0));
     // A video that started before the data moves earlier (negative start).

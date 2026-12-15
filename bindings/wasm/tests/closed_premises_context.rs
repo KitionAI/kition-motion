@@ -13,14 +13,22 @@ use serde_json::{Value, json};
 /// 1 s with a stored out ease) and `B`, and three guides: the document, the comp, A and B.
 fn doc() -> (MotionDocument, u64, u64, u64) {
     let mut doc = MotionDocument::create("G2b.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "name": "Main" })).unwrap();
     let a = doc.execute("layer.newSolid", json!({"name":"A"})).unwrap()["layer"].as_u64().unwrap();
     let b = doc.execute("layer.newSolid", json!({"name":"B"})).unwrap()["layer"].as_u64().unwrap();
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     for (time, value) in [(0, 0.1), (1, 0.2), (4, 0.4)] {
-        doc.execute("prop.addKey", json!({"layer":a,"path":"transform/opacity","time":{"seconds":time},"value":value})).unwrap();
+        doc.execute(
+            "prop.addKey",
+            json!({"layer":a,"path":"transform/opacity","time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}),
+        )
+        .unwrap();
     }
-    doc.execute("keyframe.setEase", json!({"layer":a,"path":"transform/opacity","time":{"seconds":1},"side":"out","speed":0.01})).unwrap();
+    doc.execute(
+        "keyframe.setEase",
+        json!({"layer":a,"path":"transform/opacity","time":kition_media_time::Tick::from_seconds_f64(1.0).0,"side":"out","speed":0.01}),
+    )
+    .unwrap();
     for orientation in ["vertical", "horizontal", "vertical"] {
         doc.execute("view.addGuide", json!({"orientation":orientation,"position":12})).unwrap();
     }
@@ -59,7 +67,7 @@ fn environment_assignment_holds_its_flag_not_opacity() {
 fn composition_settings_hold_each_assigned_field_not_the_background() {
     let (doc, comp, _, _) = doc();
     for (params, field) in [
-        (json!({"comp":comp,"displayStart":{"seconds":1}}), "comp.attrs.displayStart"),
+        (json!({"comp":comp,"displayStart":kition_media_time::Tick::from_seconds_f64(1.0).0}), "comp.attrs.displayStart"),
         (json!({"comp":comp,"shutterAngle":90}), "comp.attrs.shutterAngle"),
         (json!({"comp":comp,"preserveResolution":true}), "comp.attrs.preserveResolution"),
     ] {
@@ -119,8 +127,11 @@ fn guide_append_holds_the_guide_lists_end_not_a_guides_position() {
 fn nearest_key_writes_hold_the_nearest_key_and_the_gap_before_a_nearer_one() {
     let (doc, _, a, _) = doc();
     for (command, params) in [
-        ("keyframe.setEase", json!({"layer":a,"path":"transform/opacity","time":{"seconds":1.2},"side":"out","speed":0.02})),
-        ("keyframe.set", json!({"layer":a,"path":"transform/opacity","time":{"seconds":1.2},"value":0.77})),
+        (
+            "keyframe.setEase",
+            json!({"layer":a,"path":"transform/opacity","time":kition_media_time::Tick::from_seconds_f64(1.2).0,"side":"out","speed":0.02}),
+        ),
+        ("keyframe.set", json!({"layer":a,"path":"transform/opacity","time":kition_media_time::Tick::from_seconds_f64(1.2).0,"value":0.77})),
     ] {
         let under = under(&doc, command, params);
         let held = premise(&under, a);
@@ -146,8 +157,12 @@ fn nearest_key_writes_land_on_the_nearest_key() {
             }
             params
         };
-        doc.execute("keyframe.setEase", address(json!({"layer":a,"time":{"seconds":1.2},"side":"out","speed":0.02}))).unwrap();
-        doc.execute("keyframe.set", address(json!({"layer":a,"time":{"seconds":1.2},"value":0.77}))).unwrap();
+        doc.execute(
+            "keyframe.setEase",
+            address(json!({"layer":a,"time":kition_media_time::Tick::from_seconds_f64(1.2).0,"side":"out","speed":0.02})),
+        )
+        .unwrap();
+        doc.execute("keyframe.set", address(json!({"layer":a,"time":kition_media_time::Tick::from_seconds_f64(1.2).0,"value":0.77}))).unwrap();
         let read = doc.execute("prop.get", json!({"layer":a,"path":"transform/opacity","time":0})).unwrap();
         let keys = read["keys"].as_array().unwrap();
         assert_eq!(keys.len(), 3, "no key added: {read}");
@@ -172,7 +187,8 @@ fn nearest_key_writes_land_on_the_nearest_key() {
 #[test]
 fn explicit_prop_set_holds_its_snapped_key_and_the_frame_rate_not_another_key() {
     let (doc, comp, a, _) = doc();
-    let under = under(&doc, "prop.set", json!({"layer":a,"path":"transform/opacity","time":{"seconds":0.017},"value":0.77}));
+    let under =
+        under(&doc, "prop.set", json!({"layer":a,"path":"transform/opacity","time":kition_media_time::Tick::from_seconds_f64(0.017).0,"value":0.77}));
     assert!(holds(premise(&under, comp), "comp.attrs.frameRate"), "{under:?}");
     let fields = premise(&under, a).fields.clone().unwrap_or_default();
     assert!(fields.iter().any(|field| field.starts_with(&format!("transform/opacity.keys[time={}]", SECOND / 30))), "the snapped key: {under:?}");

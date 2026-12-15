@@ -21,13 +21,16 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(4.0).0, "name": "Main" })).unwrap();
     let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].as_u64().unwrap();
-    doc.execute("layer.timing", json!({ "layers": [red], "startTime": { "seconds": 1 } })).unwrap();
+    doc.execute("layer.timing", json!({ "layers": [red], "startTime": kition_media_time::Tick::from_seconds_f64(1.0).0 })).unwrap();
     let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap()["layer"].as_u64().unwrap();
     let main = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let other = doc
-        .execute("comp.new", json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": { "seconds": 2 } }))
+        .execute(
+            "comp.new",
+            json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0 }),
+        )
         .unwrap()["comp"]
         .as_u64()
         .unwrap();
@@ -81,7 +84,7 @@ fn key_times(doc: &MotionDocument, layer: u64) -> Value {
 #[test]
 fn on_and_part_drive_a_selection_command_on_the_editors_path() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+    f.doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
     f.doc.execute("layer.select", json!({ "layers": [f.red] })).unwrap();
     let before = seen(&f.doc);
     let saved = f.doc.editor_state();
@@ -98,7 +101,7 @@ fn on_and_part_drive_a_selection_command_on_the_editors_path() {
 #[test]
 fn at_time_drives_current_time_commands_in_comp_time_on_the_editors_path() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+    f.doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
     let before = seen(&f.doc);
     let saved = f.doc.editor_state();
     f.doc.set_context(&context(&[], None, Some(2.0))).unwrap();
@@ -110,7 +113,8 @@ fn at_time_drives_current_time_commands_in_comp_time_on_the_editors_path() {
     let piece = split[0].as_u64().unwrap();
     let info = f.doc.execute("comp.info", json!({ "comp": f.main })).unwrap();
     let piece = info["layers"].as_array().unwrap().iter().find(|row| row["id"] == json!(piece)).unwrap();
-    let drawn = f.doc.execute("file.render", json!({ "target": { "comp": f.main, "time": { "seconds": 1.25 } } })).unwrap();
+    let drawn =
+        f.doc.execute("file.render", json!({ "target": { "comp": f.main, "time": kition_media_time::Tick::from_seconds_f64(1.25).0 } })).unwrap();
     assert_eq!(piece["inPoint"], drawn["frames"][0]["time"], "the split is where file.render draws 1.25 s: {piece}");
     assert_eq!(seen(&f.doc), before, "the current time is the person's");
 }
@@ -144,7 +148,7 @@ fn the_former_context_examples_run_on_the_editors_path() {
     ];
     for (heading, steps) in [("Example 4", example_4), ("Example 5", example_5)] {
         let mut doc = MotionDocument::open("Promo.kmotion", PROMO).unwrap();
-        doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+        doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
         let before = seen(&doc);
         let saved = doc.editor_state();
         for (layer, part, time, command, params) in &steps {

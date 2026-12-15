@@ -65,8 +65,10 @@ async fn a_key_at_a_time_is_refused_to_an_agent_naming_the_kept_way() {
         let mine = layer_ids(&info)[2];
         f.ok("run", json!({ "steps": keys(mine) })).await;
         let (_, _, basis) = f.inspect().await;
-        let value = ("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 2.0}, "value": 0.25 }));
-        let before = ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 1.5}, "value": 0.15 }));
+        let value =
+            ("keyframe.set", json!({ "layer": mine, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "value": 0.25 }));
+        let before =
+            ("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(1.5).0, "value": 0.15 }));
         match change {
             "its value, then a key before" => {
                 f.colleague(&[value]);
@@ -80,7 +82,10 @@ async fn a_key_at_a_time_is_refused_to_an_agent_naming_the_kept_way() {
                 f.colleague(&[before]);
             }
             _ => {
-                f.colleague(&[("prop.addKey", json!({ "layer": mine, "path": OPACITY, "time": {"seconds": 3.5}, "value": 0.35 }))]);
+                f.colleague(&[(
+                    "prop.addKey",
+                    json!({ "layer": mine, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(3.5).0, "value": 0.35 }),
+                )]);
             }
         }
         let theirs = std::fs::read(f.file()).unwrap();
@@ -266,11 +271,11 @@ async fn a_comp_marker_edit_needs_the_comp_markers() {
     for change in ["comment", "another item"] {
         let f = Fixture::new(LAYERS);
         let (_, _, _) = f.inspect().await;
-        f.colleague(&[("marker.set", json!({ "new": true, "time": {"seconds": 1.0}, "comment": "first" }))]);
+        f.colleague(&[("marker.set", json!({ "new": true, "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "comment": "first" }))]);
         let (seen, comp, basis) = f.inspect().await;
         let marker = seen["markers"][0]["id"].as_str().unwrap().to_owned();
         f.colleague(&[match change {
-            "comment" => ("marker.set", json!({ "at": {"seconds": 1.0}, "comment": "theirs" })),
+            "comment" => ("marker.set", json!({ "at": kition_media_time::Tick::from_seconds_f64(1.0).0, "comment": "theirs" })),
             _ => ("project.rename", json!({ "id": "L0", "name": "Elsewhere" })),
         }]);
         let step = json!({ "command": "marker.set", "params": { "id": marker, "comment": "mine" } });

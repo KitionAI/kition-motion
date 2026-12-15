@@ -403,14 +403,14 @@ fn open_panel(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    const P: &str = "{layer?, method?: object|surface|edgeBlend, range?: workArea|entire, alphaExpansion? (px), lightingCorrection?: none|subtle|moderate|strong, referenceLayer?, referenceTime?: ticks|{seconds} (comp time), outputDir?, wait?: bool}";
+    const P: &str = "{layer?, method?: object|surface|edgeBlend, range?: workArea|entire, alphaExpansion? (px), lightingCorrection?: none|subtle|moderate|strong, referenceLayer?, referenceTime?: ticks (comp time), outputDir?, wait?: bool}";
     vec![
         cmd!(
             "contentFill.set",
             "Content-Aware Fill Settings",
             [],
             None,
-            "{method?: object|surface|edgeBlend, range?: workArea|entire, alphaExpansion? (px), lightingCorrection?: none|subtle|moderate|strong, referenceLayer?: layer|null, referenceTime?: ticks|{seconds} (comp time)}",
+            "{method?: object|surface|edgeBlend, range?: workArea|entire, alphaExpansion? (px), lightingCorrection?: none|subtle|moderate|strong, referenceLayer?: layer|null, referenceTime?: ticks (comp time)}",
             always,
             set
         ),

@@ -106,8 +106,8 @@ async fn selected_keys_deleted_by_reference_are_refused_to_an_agent_naming_the_k
     )
     .await;
     let (_, _, basis) = f.inspect().await;
-    f.colleague(&[("prop.set", json!({"layer": layer_id, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}))]);
-    let steps = json!([{"command": "keyframe.select", "params": {"keys": [{"layer": layer_id, "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]);
+    f.colleague(&[("prop.set", json!({"layer": layer_id, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 0.3}))]);
+    let steps = json!([{"command": "keyframe.select", "params": {"keys": [{"layer": layer_id, "path": OPACITY, "time": 1.0}]}}, {"command": "keyframe.delete"}]);
     refused_naming(&f, &basis, steps, "prop.set").await;
     f.shutdown().await;
 }
@@ -130,9 +130,9 @@ async fn selected_keys_by_stack_index_are_refused_to_an_agent_naming_the_kept_wa
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[(
             "prop.set",
-            json!({"layer": if changed {layer_id} else {layer_ids(&info)[1]}, "path": OPACITY, "time": {"seconds": 1}, "value": 0.3}),
+            json!({"layer": if changed {layer_id} else {layer_ids(&info)[1]}, "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 0.3}),
         )]);
-        let steps = json!([{"command": "keyframe.select", "params": {"keys": [{"layer": "#1", "path": OPACITY, "time": {"seconds": 1}}]}}, {"command": "keyframe.delete"}]);
+        let steps = json!([{"command": "keyframe.select", "params": {"keys": [{"layer": "#1", "path": OPACITY, "time": 1.0}]}}, {"command": "keyframe.delete"}]);
         refused_naming(&f, &basis, steps, "prop.set").await;
         f.shutdown().await;
     }

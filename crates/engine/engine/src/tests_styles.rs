@@ -6,7 +6,11 @@ use crate::Session;
 
 fn session() -> (Session, u64, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Styles", "width": 200, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Styles", "width": 200, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
     let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#808080"}, "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
     (s, a, b)

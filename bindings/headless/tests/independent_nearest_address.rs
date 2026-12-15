@@ -9,9 +9,19 @@ fn fixture() -> (Vec<u8>, u64, u64) {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for (time, value) in [(0, 0.1), (1, 0.2), (4, 0.4)] {
-        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
+        document
+            .execute(
+                "prop.addKey",
+                json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}),
+            )
+            .unwrap();
     }
-    document.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":0.01})).unwrap();
+    document
+        .execute(
+            "keyframe.setEase",
+            json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"side":"out","speed":0.01}),
+        )
+        .unwrap();
     let property = document.execute("prop.get", json!({"layer":layer,"path":OPACITY})).unwrap()["uid"].as_u64().unwrap();
     (document.save(None).unwrap(), layer, property)
 }
@@ -31,22 +41,31 @@ async fn refused_after(command: &str, change: &str, named: bool, refuse: bool) {
     match change {
         "delete" => {
             fixture.colleague(&[
-                ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 1}}]})),
+                ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0}]})),
                 ("keyframe.delete", json!({})),
             ]);
         }
         "nearer" => {
-            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1.1},"value":0.3}))]);
+            fixture.colleague(&[(
+                "prop.addKey",
+                json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.1).0,"value":0.3}),
+            )]);
         }
         "distant" => {
-            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":0.3}))]);
+            fixture.colleague(&[(
+                "prop.addKey",
+                json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(3.0).0,"value":0.3}),
+            )]);
         }
         "distant-value" => {
-            fixture.colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4},"value":0.9}))]);
+            fixture.colleague(&[(
+                "prop.set",
+                json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.0).0,"value":0.9}),
+            )]);
         }
         "distant-delete" => {
             fixture.colleague(&[
-                ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 4}}]})),
+                ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.0).0}]})),
                 ("keyframe.delete", json!({})),
             ]);
         }
@@ -56,9 +75,9 @@ async fn refused_after(command: &str, change: &str, named: bool, refuse: bool) {
     }
     let before = std::fs::read(fixture.file()).unwrap();
     let mut params = if command == "keyframe.setEase" {
-        json!({"layer":layer,"time":{"seconds": 1.2},"side":"out","speed":0.02})
+        json!({"layer":layer,"time":kition_media_time::Tick::from_seconds_f64(1.2).0,"side":"out","speed":0.02})
     } else {
-        json!({"layer":layer,"time":{"seconds": 1.2},"value":0.77})
+        json!({"layer":layer,"time":kition_media_time::Tick::from_seconds_f64(1.2).0,"value":0.77})
     };
     if named {
         params["path"] = json!(OPACITY);
@@ -137,7 +156,7 @@ async fn nearest_named_property_after_equal_named_siblings_trade_places_is_refus
     let answer = fixture
         .call(
             "run",
-            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 1.2},"side":"out","speed":0.02}}]}),
+            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"path":OPACITY,"time":1.2,"side":"out","speed":0.02}}]}),
         )
         .await;
     let refusal = answer.unwrap_err();

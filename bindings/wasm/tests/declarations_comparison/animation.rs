@@ -19,14 +19,22 @@ impl Fixture {
     fn new(animated: bool) -> Self {
         let mut session = Session::default();
         let comp = session
-            .execute("comp.new", json!({"name":"Comparison","width":320,"height":180,"frameRate":30,"duration":{"seconds":8}}))
+            .execute(
+                "comp.new",
+                json!({"name":"Comparison","width":320,"height":180,"frameRate":30,"duration":kition_media_time::Tick::from_seconds_f64(8.0).0}),
+            )
             .unwrap()["comp"]
             .as_u64()
             .unwrap();
         let layer = session.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
         if animated {
             for (time, value) in [(0, 0.1), (1, 0.2), (2, 0.3)] {
-                session.execute("prop.addKey", json!({"layer":layer,"path":"transform/opacity","time":{"seconds":time},"value":value})).unwrap();
+                session
+                    .execute(
+                        "prop.addKey",
+                        json!({"layer":layer,"path":"transform/opacity","time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}),
+                    )
+                    .unwrap();
             }
         }
         Self { session, comp, layer }
@@ -41,7 +49,12 @@ impl Fixture {
     }
 
     fn selected_key(&mut self) {
-        self.session.execute("keyframe.select", json!({"keys":[{"layer":self.layer,"prop":self.property().uid,"time":{"seconds":1}}]})).unwrap();
+        self.session
+            .execute(
+                "keyframe.select",
+                json!({"keys":[{"layer":self.layer,"prop":self.property().uid,"time":kition_media_time::Tick::from_seconds_f64(1.0).0}]}),
+            )
+            .unwrap();
     }
 
     fn document(&self) -> MotionDocument {
@@ -49,7 +62,12 @@ impl Fixture {
         document.set_context(&CallContext { part: Some(json!({"comp":self.comp})), time: Some(1.0), on: Vec::new() }).unwrap();
         document.execute("layer.select", json!({"layers":[self.layer]})).unwrap();
         if !self.session.state.selected_keys.is_empty() {
-            document.execute("keyframe.select", json!({"keys":[{"layer":self.layer,"prop":self.property().uid,"time":{"seconds":1}}]})).unwrap();
+            document
+                .execute(
+                    "keyframe.select",
+                    json!({"keys":[{"layer":self.layer,"prop":self.property().uid,"time":kition_media_time::Tick::from_seconds_f64(1.0).0}]}),
+                )
+                .unwrap();
         }
         document
     }
@@ -198,7 +216,7 @@ fn expression_probes(row: &Row) -> Vec<(MotionDocument, Probe, &'static str)> {
 fn key_probe(row: &Row, scope: &'static str) -> (MotionDocument, Probe, &'static str) {
     let fixture = Fixture::new(true);
     let mut params = fixture.params();
-    params["time"] = json!({"seconds": 1.2});
+    params["time"] = json!(kition_media_time::Tick::from_seconds_f64(1.2).0);
     params["value"] = json!(0.45);
     let mut required =
         fixture.required(&["attrs.stretch", "transform/opacity.keys[time=254016000000].time", "transform/opacity.keys[time=254016000000].value"]);
@@ -211,7 +229,7 @@ fn key_probe(row: &Row, scope: &'static str) -> (MotionDocument, Probe, &'static
         field(&mut required, fixture.layer, format!("transform/opacity.keys[time={time}].data.roving"));
     }
     if row.path == "newTime supplied" {
-        params["newTime"] = json!({"seconds": 1.6});
+        params["newTime"] = json!(kition_media_time::Tick::from_seconds_f64(1.6).0);
         required.extend(premise(json!(fixture.comp), &["comp.attrs.frameRate"]));
         // Existing neighbour times are used as the clamp bounds, even when no clamp fires.
         for time in [0, 508_032_000_000i64] {

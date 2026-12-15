@@ -104,10 +104,10 @@ pub fn description(id: &str) -> &'static str {
             "Zoom-through carry: the outgoing `layer` pushes into `point` with its scale keyed every frame in log space (ease-in) until the area of `size` px around the point fills the frame, then crosses over `blend` frames (the upper layer fades, the lower cuts) into `toLayer`, which continues from `overshoot` (1.25x) and settles to its own scale over `settleFrames`; motion blur on. One undo step."
         }
         "layer.shake" => {
-            "Adds a deterministic decaying shake from `frame` (comp time, ticks or {\"seconds\": x}) to a layer's position and rotation, or a camera's position, point of interest and Z rotation: `amplitude` px and `rotation` degrees falling off by exp(-decay t) at `frequency` Hz with phases from `seed`; zero before `frame`; written as an expression on top of the existing keys or expression. One undo step."
+            "Adds a deterministic decaying shake from `frame` (comp time, ticks) to a layer's position and rotation, or a camera's position, point of interest and Z rotation: `amplitude` px and `rotation` degrees falling off by exp(-decay t) at `frequency` Hz with phases from `seed`; zero before `frame`; written as an expression on top of the existing keys or expression. One undo step."
         }
         "layer.handheld" => {
-            "Adds a slow handheld float (two sines per axis) to a layer's or camera's position and rotation between `start` and `end`, `amount` px, easing in and out over `ramp` (a duration, ticks or {\"seconds\": x}) and exactly zero inside every `holds` range; written as an expression on top of the existing keys or expression. One undo step."
+            "Adds a slow handheld float (two sines per axis) to a layer's or camera's position and rotation between `start` and `end`, `amount` px, easing in and out over `ramp` (a duration, ticks) and exactly zero inside every `holds` range; written as an expression on top of the existing keys or expression. One undo step."
         }
         "layer.hop" => {
             "Hops a layer along a 2D ballistic arc from where it is at `start` to `to`, `height` px above the start, over `frames`; stretches along the flight, lands with a squash of `squash` (the bottom stays on the ground) and rings out damped over `ringFrames`. Position and Scale keyed every frame. One undo step."
@@ -122,7 +122,7 @@ pub fn description(id: &str) -> &'static str {
             "Moves the active 3D view's camera sideways and up by `dx`, `dy` comp pixels (position and point of interest together), keyed at the current time."
         }
         "camera.points" => {
-            "Returns the solved 3D Camera Tracker points visible at `time` (comp time, ticks or {\"seconds\": x}; default now): id, comp and layer position, depth, world position, error, colour, selected. Fails before a solve."
+            "Returns the solved 3D Camera Tracker points visible at `time` (comp time, ticks; default now): id, comp and layer position, depth, world position, error, colour, selected. Fails before a solve."
         }
         "camera.selectPoints" => {
             "Selects 3D Camera Tracker points by id (`points`); `add` adds to the selection, `toggle` flips each. Use before camera.setGroundPlane or camera.addFromSolve."
@@ -146,7 +146,7 @@ pub fn description(id: &str) -> &'static str {
             "Lists the engine's commands with id, label and menu path; `filter` matches ids and labels, `enabledOnly` drops disabled ones, `schemas: true` adds each parameter JSON Schema. Agents usually use <prefix>_commands instead."
         }
         "comp.addMarker" => {
-            "Adds a marker at `time` (comp time, ticks or {\"seconds\": x}; default the current time) with `comment` to the selected layers, replacing any marker at that time; layers with locked markers are skipped. For comp-level markers use the markers commands."
+            "Adds a marker at `time` (comp time, ticks; default the current time) with `comment` to the selected layers, replacing any marker at that time; layers with locked markers are skipped. For comp-level markers use the markers commands."
         }
         "comp.close" => "Closes a composition's viewer tab (`comp`, default the active one). The comp stays in the project.",
         "comp.cropToLayerBounds" => {
@@ -165,7 +165,7 @@ pub fn description(id: &str) -> &'static str {
             "Editor window only: shows the mini-flowchart of nested compositions. Headless sessions accept it and change nothing."
         }
         "comp.new" => {
-            "Creates a composition (default 1920×1080, 29.97 fps, 10 s) and makes it active: set `name`, `width`, `height`, `frameRate`, `duration` (ticks or {\"seconds\": x}), `background` (an opaque kdm.Color, {\"rgb\": \"#RRGGBB\"}) and `renderer`. Returns its id; add layers to it afterwards."
+            "Creates a composition (default 1920×1080, 29.97 fps, 10 s) and makes it active: set `name`, `width`, `height`, `frameRate`, `duration` (ticks), `background` (an opaque kdm.Color, {\"rgb\": \"#RRGGBB\"}) and `renderer`. Returns its id; add layers to it afterwards."
         }
         "comp.open" => "Opens the composition `comp` (id or name) in a viewer tab and makes it the active comp.",
         "comp.openInGraphicsTemplates" => "Composition ▸ Open in Graphics Templates.",
@@ -204,7 +204,7 @@ pub fn description(id: &str) -> &'static str {
             "Turns all six face cameras of a VR environment together: `orientation` [x, y, z] degrees, or `pan` (Y), `tilt` (X), `roll` (Z). `comp` names the environment's output, cube map or a face comp."
         }
         "comp.workArea" => {
-            "Sets the work area: `start`/`end` in comp time (ticks or {\"seconds\": x}), or `set: begin|end` at the current time; the area stays at least one frame and inside the comp. It bounds previews, renders and comp.trimToWorkArea."
+            "Sets the work area: `start`/`end` in comp time (ticks), or `set: begin|end` at the current time; the area stays at least one frame and inside the comp. It bounds previews, renders and comp.trimToWorkArea."
         }
         "contentFill.generate" => {
             "Generates a Content-Aware Fill layer for `layer` from its masks, using the Content-Aware Fill panel settings (parameters override them): fills the masked area from surrounding frames. Needs a mask on the layer."
@@ -384,7 +384,7 @@ pub fn description(id: &str) -> &'static str {
             "Disconnects one layer property (`layer` plus `path`/`prop`, default the selected property) from Graphics Templates control `control`; the control keeps its other links. Fails if that property isn't linked to it."
         }
         "expr.errors" => {
-            "Lists the expression errors in `comp` at `time` (comp time, ticks or {\"seconds\": x}; default now): each failing property with layer, path and message, plus text lines like the error bar shows. Use after setting expressions with prop.setExpression."
+            "Lists the expression errors in `comp` at `time` (comp time, ticks; default now): each failing property with layer, path and message, plus text lines like the error bar shows. Use after setting expressions with prop.setExpression."
         }
         "expr.languageMenu" => {
             "Returns the expression language menu: categories with each entry's label and the snippet it inserts. Use it to look up expression functions; changes nothing."
@@ -447,7 +447,7 @@ pub fn description(id: &str) -> &'static str {
             "Imports a Lottie animation from `path` (.json or .lottie) as a new composition of shape, text and image layers, and opens it; embedded images are written beside the file. Returns the comp and warnings."
         }
         "file.importPlaceholder" => {
-            "Adds a placeholder footage item (`name`, `width`, `height`, `frameRate`, `duration`, ticks or {\"seconds\": x}) that stands in for media you will replace later. Returns {id}."
+            "Adds a placeholder footage item (`name`, `width`, `height`, `frameRate`, `duration`, ticks) that stands in for media you will replace later. Returns {id}."
         }
         "file.importRecent" => {
             "Imports a recently imported footage file again: `path`, or `index` into the recent list (default the newest), as file.import."
@@ -565,22 +565,22 @@ pub fn description(id: &str) -> &'static str {
         }
         "footage.open" => "Opens the footage item `id` (id or name) in the Footage panel, at its first frame.",
         "footage.overlayEdit" => {
-            "Places footage `id` (its In–Out range from the Footage panel or `inPoint`/`outPoint`, source times in ticks or {\"seconds\": x}) as a new layer in `comp` at `at` (comp time; default now), on top, overlapping what's there. Use footage.rippleInsertEdit to push later layers instead."
+            "Places footage `id` (its In–Out range from the Footage panel or `inPoint`/`outPoint`, source times in ticks) as a new layer in `comp` at `at` (comp time; default now), on top, overlapping what's there. Use footage.rippleInsertEdit to push later layers instead."
         }
         "footage.reloadChanged" => {
             "Reloads the footage whose file changed on disk since it was last seen (size or modification time); files seen for the first time are only remembered. Answers {files, reloaded}."
         }
         "footage.rippleInsertEdit" => {
-            "Inserts footage `id`'s In–Out range (or `inPoint`/`outPoint`, source times in ticks or {\"seconds\": x}) into `comp` at `at` (comp time; default now) and splits and pushes every later layer later by its length. Use footage.overlayEdit to overlap instead."
+            "Inserts footage `id`'s In–Out range (or `inPoint`/`outPoint`, source times in ticks) into `comp` at `at` (comp time; default now) and splits and pushes every later layer later by its length. Use footage.overlayEdit to overlap instead."
         }
         "footage.setIn" => {
-            "Sets the Footage panel's In point for the open footage at `time` (source time, ticks or {\"seconds\": x}) or `frame`, default the panel time; the range overlay and insert edits use."
+            "Sets the Footage panel's In point for the open footage at `time` (source time, ticks) or `frame`, default the panel time; the range overlay and insert edits use."
         }
         "footage.setOut" => {
-            "Sets the Footage panel's Out point for the open footage at `time` (source time, ticks or {\"seconds\": x}) or `frame`, default the panel time; the range overlay and insert edits use."
+            "Sets the Footage panel's Out point for the open footage at `time` (source time, ticks) or `frame`, default the panel time; the range overlay and insert edits use."
         }
         "footage.setTime" => {
-            "Moves the Footage panel's time to `time` (source time, ticks or {\"seconds\": x}) or `frame`, clamped to the footage. Returns the time in ticks; changes no composition."
+            "Moves the Footage panel's time to `time` (source time, ticks) or `frame`, clamped to the footage. Returns the time in ticks; changes no composition."
         }
         "help.docs" => "Help ▸ Kition Motion Help / Expression Reference / Effect Reference.",
         "help.enableLogging" => "Turns diagnostic logging to a file on or off (`on`, default toggles). Returns {enabled, path}.",
@@ -632,7 +632,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets the selected keyframes' interpolation: `interpolation` (linear, bezier, continuousBezier, autoBezier, hold) or `in`/`out` per side, `spatial` for paths, and roving. Changes how values move between keys, not the key values."
         }
         "keyframe.move" => {
-            "Shifts the selected keyframes in time by `delta` (a duration, ticks or {\"seconds\": x}; negative = earlier), keeping their spacing; `merge` makes repeated calls one undo step. Use keyframe.nudgeForward/Backward to move by frames."
+            "Shifts the selected keyframes in time by `delta` (a duration, ticks; negative = earlier), keeping their spacing; `merge` makes repeated calls one undo step. Use keyframe.nudgeForward/Backward to move by frames."
         }
         "keyframe.nudge" => "Move the selected keys by whole frames (Alt+→ / Alt+←, Shift for 10 frames).",
         "keyframe.nudgeBackward" => "Moves the selected keyframes one frame earlier. keyframe.move shifts by any time.",
@@ -644,7 +644,7 @@ pub fn description(id: &str) -> &'static str {
             "Animation ▸ Keyframe Assistant ▸ RPF Camera Import: a camera layer keyed from camera data. RPF/RLA files carry their camera in an undocumented block, so Kition Motion reads the same data from JSON or CSV exports (see `docs/features/preferences.md` ▸ RPF Camera Import). One undo step."
         }
         "keyframe.select" => {
-            "Selects keyframes: `keys` [{layer, prop uid or path such as transform/position, time}], times in layer time (ticks or {\"seconds\": x}) unless `timeBase: comp`; `add`/`toggle` extend the selection. Fails on keys that don't exist. Most keys.* commands act on this selection."
+            "Selects keyframes: `keys` [{layer, prop uid or path such as transform/position, time}], times in layer time (ticks) unless `timeBase: comp`; `add`/`toggle` extend the selection. Fails on keys that don't exist. Most keys.* commands act on this selection."
         }
         "keyframe.selectAll" => "Select every keyframe of the selected properties, or of the given / selected layers.",
         "keyframe.selectEqual" => "Adds to the selection every keyframe, on the same properties, whose value equals a selected keyframe's value.",
@@ -655,7 +655,7 @@ pub fn description(id: &str) -> &'static str {
         "keyframe.selectPrevious" => "Adds to the selection every keyframe before the first selected one on the same properties.",
         "keyframe.set" => "Edit one key directly: move it in time and/or set its value (Graph Editor drags).",
         "keyframe.applyEase" => {
-            "Eases every segment between consecutive keyframes of one property (`path` or `prop`; `start`/`end` in layer time (ticks or {\"seconds\": x}) limit the keys) with a named curve: snappy, out, smooth, swift, linear, or the overshoot landings settle, pop, reseat, fly (`bezier: [x1,y1,x2,y2]` for any CSS cubic-bezier). Curves become exact temporal ease (speed and influence); on a motion path an overshoot inserts a key at each turning point. Spring presets (crisp, lively, noBounce, cardFlip, or spring with damping/stiffness/mass) attach an expression that springs the motion into the last key. One undo step."
+            "Eases every segment between consecutive keyframes of one property (`path` or `prop`; `start`/`end` in layer time (ticks) limit the keys) with a named curve: snappy, out, smooth, swift, linear, or the overshoot landings settle, pop, reseat, fly (`bezier: [x1,y1,x2,y2]` for any CSS cubic-bezier). Curves become exact temporal ease (speed and influence); on a motion path an overshoot inserts a key at each turning point. Spring presets (crisp, lively, noBounce, cardFlip, or spring with damping/stiffness/mass) attach an expression that springs the motion into the last key. One undo step."
         }
         "keyframe.easePresets" => {
             "Lists the ease presets keyframe.applyEase takes: curves (id, CSS bezier, when to use) and springs (id, damping, stiffness, mass, when to use). Read-only."
@@ -678,7 +678,7 @@ pub fn description(id: &str) -> &'static str {
             "Alt+Shift+A / P / S / R / T: add or remove a keyframe at the current time on that Transform property of every selected layer, in one undo step. Position covers separated X / Y / Z; Rotation on a 3D layer covers Orientation and X / Y / Z Rotation."
         }
         "keyframe.transform" => {
-            "Transform the selected keys: times scale about `timeAnchor` (comp time, ticks or {\"seconds\": x}; default the first selected key) by `timeScale` and move by `timeOffset` (a duration, ticks or {\"seconds\": x}); values scale about `valueAnchor` by `valueScale` and move by `valueOffset` (every dimension, or only `dim`). Times land on frames."
+            "Transform the selected keys: times scale about `timeAnchor` (comp time, ticks; default the first selected key) by `timeScale` and move by `timeOffset` (a duration, ticks); values scale about `valueAnchor` by `valueScale` and move by `valueOffset` (every dimension, or only `dim`). Times land on frames."
         }
         "keyframe.velocity" => {
             "Sets the speed and influence of the selected keyframes: `inSpeed`, `inInfluence` (a fraction 0 to 1 of the segment), `outSpeed`, `outInfluence` (numbers, or arrays per dimension), `continuous` to tie both sides. Use for custom eases; keyframe.easyEase for the standard one."
@@ -687,10 +687,10 @@ pub fn description(id: &str) -> &'static str {
             "Wiggler: adds random keyframes between two selected keys on a property: `frequency` keys per second (5), `magnitude` in property units, `noise` smooth or jagged, `dimensions` one/same/independent, `seed` for repeatability."
         }
         "layer.addItem" => {
-            "Places a project item (`source`, id or name: footage, comp or solid) in the active comp as a new layer: starting at `time` (comp time, ticks or {\"seconds\": x}), at stack `index` (1-based, default above the selected layer), at `position` [x, y]; `duration` for stills."
+            "Places a project item (`source`, id or name: footage, comp or solid) in the active comp as a new layer: starting at `time` (comp time, ticks), at stack `index` (1-based, default above the selected layer), at `position` [x, y]; `duration` for stills."
         }
         "layer.addMarker" => {
-            "Adds a marker with `comment` at `time` (comp time, ticks or {\"seconds\": x}; default now) to `layers` (default selected), replacing a marker at that time; layers with locked markers are skipped. Returns `time` and `markers`: each added marker's `layer`, `index` (as marker.list shows it) and `time`."
+            "Adds a marker with `comment` at `time` (comp time, ticks; default now) to `layers` (default selected), replacing a marker at that time; layers with locked markers are skipped. Returns `time` and `markers`: each added marker's `layer`, `index` (as marker.list shows it) and `time`."
         }
         "layer.addMask" => {
             "Adds a mask to `layer`: `shape` rectangle, ellipse, roundedRectangle, polygon or star; `frame` {x, y, width, height} in layer pixels (default the whole layer); `mode` add, subtract and so on. Use mask commands to edit its path, feather and opacity."
@@ -709,19 +709,19 @@ pub fn description(id: &str) -> &'static str {
             "Aligns `layers` (default selected) to the composition (default) or to the selection's bounds by `horizontal` (left, center, right), `vertical` (top, center, bottom) or both, moving their positions. Use layer.distribute to space them evenly."
         }
         "layer.alignVideoToData" => {
-            "Lines a video layer up in time with a data footage item (`data`, with `key` its time field): the video's start `videoStart` (default the file's creation time) is matched against the data's samples, whose first sample sits at `dataStart` (comp time, ticks or {\"seconds\": x}; default 0), and the layer is moved so both share one clock."
+            "Lines a video layer up in time with a data footage item (`data`, with `key` its time field): the video's start `videoStart` (default the file's creation time) is matched against the data's samples, whose first sample sits at `dataStart` (comp time, ticks; default 0), and the layer is moved so both share one clock."
         }
         "video.scene" => {
-            "Compose one editable hook, title, list, stat, quote, cta, outro, burst or panels scene at `start` (comp time, ticks or {\"seconds\": x}). Supply text, optional subtitle, items and theme (midnight, paper, signal, anime or warm)."
+            "Compose one editable hook, title, list, stat, quote, cta, outro, burst or panels scene at `start` (comp time, ticks). Supply text, optional subtitle, items and theme (midnight, paper, signal, anime or warm)."
         }
         "footage.analyze" => {
-            "Reads a movie in the workspace (`footage`: its path or a footage item id, or `file` for a path) without changing the project: its shots (with the usable part of each, a score, whether people are in frame and whether text is burned into the picture), the black frames and plain title cards it skips, and the stretch of its soundtrack with the clearest beat. Timed visualCues describe the measured palette and likely subject. `compact: true` supplies a shot count and cues. `full: true` adds the whole analysis, which footage.analyze and video.montage can reuse as `analysis` for matching source bytes and interpretation. With `full`, `montageDuration` (3 to 60 s, ticks or {\"seconds\": x}) also measures stable takes for a montage of that length framed for `comp` (default the active composition), which video.montage reuses instead of decoding the frames again."
+            "Reads a movie in the workspace (`footage`: its path or a footage item id, or `file` for a path) without changing the project: its shots (with the usable part of each, a score, whether people are in frame and whether text is burned into the picture), the black frames and plain title cards it skips, and the stretch of its soundtrack with the clearest beat. Timed visualCues describe the measured palette and likely subject. `compact: true` supplies a shot count and cues. `full: true` adds the whole analysis, which footage.analyze and video.montage can reuse as `analysis` for matching source bytes and interpretation. With `full`, `montageDuration` (3 to 60 s, ticks) also measures stable takes for a montage of that length framed for `comp` (default the active composition), which video.montage reuses instead of decoding the frames again."
         }
         "media.transcode" => {
-            "Encode a workspace file using Kition codecs. Choose mp4 (H.264/AAC), mov (ProRes/PCM), webm (VP9/Opus) or wav (48 kHz stereo PCM). Optional `start` and `end` select source times (ticks or {\"seconds\": x}). Returns the encoded file as base64 data with its MIME type and byte count."
+            "Encode a workspace file using Kition codecs. Choose mp4 (H.264/AAC), mov (ProRes/PCM), webm (VP9/Opus) or wav (48 kHz stereo PCM). Optional `start` and `end` select source times (ticks). Returns the encoded file as base64 data with its MIME type and byte count."
         }
         "media.trim" => {
-            "Extract the interval starting at `start` and ending just before `end` (source times, ticks or {\"seconds\": x}). Encodes the workspace file to mp4 (default), mov, webm or wav and returns base64 data."
+            "Extract the interval starting at `start` and ending just before `end` (source times, ticks). Encodes the workspace file to mp4 (default), mov, webm or wav and returns base64 data."
         }
         "media.concat" => {
             "Join at least two workspace files in the supplied order. Choose mp4 (default), mov, webm or wav. Movie output fits each clip within the first clip's dimensions at its frame rate. Returns base64 data."
@@ -733,22 +733,22 @@ pub fn description(id: &str) -> &'static str {
             "Probes a media file in the workspace (`file`) with the kit's own decoders, without changing the project: container, duration, file size, the video stream (codec, size, frame rate, estimated frame count, pixel format, alpha, bitrate) and every audio stream (codec, sample rate, channels). Reads H.264, HEVC, VP9, AV1, ProRes and AAC, Opus, MP3, FLAC, PCM in MP4, MOV, Matroska and WebM."
         }
         "media.contactSheet" => {
-            "Draws frames of a movie in the workspace (`file`) into one PNG grid, returned base64 in `png`: `count` frames spread over the movie (or `start`..`end`), or exact `times` (source times, ticks or {\"seconds\": x}), `columns` per row and `width` pixels per frame. Changes nothing in the project."
+            "Draws frames of a movie in the workspace (`file`) into one PNG grid, returned base64 in `png`: `count` frames spread over the movie (or `start`..`end`), or exact `times` (source times, ticks), `columns` per row and `width` pixels per frame. Changes nothing in the project."
         }
         "media.decodeAudio" => {
-            "Decodes the primary audio stream of a workspace file to PCM16 WAV, returned as base64 in data. Set sampleRate (8000–192000 Hz, default 22050), channels (1 or 2, default mono) and optional `start` and `end` (ticks or {\"seconds\": x}). Choose a range for results exceeding 4194304 samples."
+            "Decodes the primary audio stream of a workspace file to PCM16 WAV, returned as base64 in data. Set sampleRate (8000–192000 Hz, default 22050), channels (1 or 2, default mono) and optional `start` and `end` (ticks). Choose a range for results exceeding 4194304 samples."
         }
         "media.audioReport" => {
-            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks or {\"seconds\": x}) and its beat: tempo, clarity and every beat time. With `onset: true` it also gives the onset array, attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project."
+            "Reports a media file's sound (`file`): peak and RMS level (dBFS), silences (below `silenceThreshold`, default -40, for at least `minSilence`, ticks) and its beat: tempo, clarity and every beat time. With `onset: true` it also gives the onset array, attack strengths from 0 to 1, onsetRate bins a second; bin i is i/onsetRate seconds after onsetLag (ticks). Changes nothing in the project."
         }
         "media.cutsOnBeat" => {
             "Checks a finished edit (`file`, a movie in the workspace): finds every cut frame by frame and the beat of its own soundtrack, and answers each cut's offset from the nearest beat (ms), the median offset, the share of cuts within `tolerance` (default one frame), black stretches and silences. Changes nothing in the project."
         }
         "video.montage" => {
-            "Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (or `file` for a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom`, a source time in ticks or {\"seconds\": x}, to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` (ticks or {\"seconds\": x}, default 15 s), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[start, end]] source times (ticks or {\"seconds\": x}). Rebuilds its own layers on each call; answers the cuts, captions and music stretch."
+            "Cuts existing footage into a beat-synced edit (an AMV or trailer cut): imports `footage` (or `file` for a workspace path) when needed, plays an unbroken stretch of its own soundtrack (from a bar line; `musicFrom`, a source time in ticks, to choose), cuts strong shots on its beats in the footage's order (never black, fades, plain title cards or burned-in text), reframes each to the composition (a vertical crop follows faces and detail, always covering the frame, with a punch-in and a slow push), and adds up to six captions [string | {text, at?, duration?}], an opening `title` and a closing `end` line over the footage. `duration` (ticks, default 15 s), `pace` slow, medium or fast (or `beatsPerCut`), `ranges` / `avoid` [[start, end]] source times (ticks). Rebuilds its own layers on each call; answers the cuts, captions and music stretch."
         }
         "video.storyboard" => {
-            "Create a beat-timed short video with a generated soundtrack from scenes [{component,text,subtitle?,items?,accent?,duration?}], theme (midnight, paper, signal, anime or warm), bpm, total `duration` (ticks or {\"seconds\": x}) and an optional corner tag. Scene timing is fitted to the reading time and the total; `warnings` lists each change. Returns editable headline ids. Set replace to rebuild generated scenes."
+            "Create a beat-timed short video with a generated soundtrack from scenes [{component,text,subtitle?,items?,accent?,duration?}], theme (midnight, paper, signal, anime or warm), bpm, total `duration` (ticks) and an optional corner tag. Scene timing is fitted to the reading time and the total; `warnings` lists each change. Returns editable headline ids. Set replace to rebuild generated scenes."
         }
         "layer.applyTextPreset" => {
             "Applies a built-in text animation to a text `layer`: `preset` typewriter, fadeUpCharacters, bounceInWords, trackingIn, scramble, blurIn, jitter or dropInLines, keyed from the current time; or a promo preset from `start` (comp s, default the current time) with timing in frames: blurSlide (per word rise + blur + fade, `variant: subtitle`), letterpress (per character scale + blur), leadWordZoom (first word zoomed and centred, then settles into the line), typewriterFast (0.7 frames per character with a cursor), digitRoll (odometer digits: strip and window layers parented to the text) or countUp (`from`/`to`/`duration`, expo-out, thousands separators). `frames`, `stagger`, `ease`, `by`, `dy`, `blur`, `scale` override the tuned defaults; CJK text goes per character. One undo step; the answer has the animators or layers made and `end`. Fails on non-text layers."
@@ -902,7 +902,7 @@ pub fn description(id: &str) -> &'static str {
         "layer.selectNext" => "Selects the layer below the selected one (or the top layer when none is selected), replacing the selection.",
         "layer.selectPrevious" => "Selects the layer above the selected one (or the bottom layer when none is selected), replacing the selection.",
         "layer.sequence" => {
-            "Places two or more `layers` (in selection order) one after another in time; `overlap` with `duration` (ticks or {\"seconds\": x}) overlaps them, `transition` dissolveFront or crossDissolve adds opacity fades."
+            "Places two or more `layers` (in selection order) one after another in time; `overlap` with `duration` (ticks) overlaps them, `transition` dissolveFront or crossDissolve adds opacity fades."
         }
         "layer.setBlendMode" => {
             "Sets the blending mode of `layers` (default selected): `mode` Normal, Multiply, Screen, Overlay, Add and so on, or `step` ±1 to cycle. Controls how a layer combines with the layers below."
@@ -931,7 +931,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "layer.showAllVideo" => "Turns the video switch on for every layer in `comp` except track mattes, undoing layer.hideOtherVideo.",
         "layer.slip" => {
-            "Slip edit: move a layer's source (footage or precomp) under its fixed in and out points, like dragging the source-duration bar. `delta` (ticks or {\"seconds\": x}) or `frames`; positive moves the source later. Clamped so the source still covers the in–out span."
+            "Slip edit: move a layer's source (footage or precomp) under its fixed in and out points, like dragging the source-duration bar. `delta` (ticks) or `frames`; positive moves the source later. Clamped so the source still covers the in–out span."
         }
         "layer.slipBack" => {
             "Slip edit: moves the layers' source one frame earlier under their fixed In and Out points, so the same span shows different content. Footage and comp layers only; layers with time remapping are skipped."
@@ -989,10 +989,10 @@ pub fn description(id: &str) -> &'static str {
             "Plays footage or comp `layers` (default selected) backwards over the same In and Out points (time stretch −1). Run again to restore."
         }
         "layer.timeStretch" => {
-            "Changes the playback speed of `layers` by `stretch` (a ratio: 1 = normal speed, 2 = half speed) or to a new `duration` (ticks or {\"seconds\": x}), keeping the In point, current time or Out point fixed (`hold` in, current, out); `op: reverse` reverses."
+            "Changes the playback speed of `layers` by `stretch` (a ratio: 1 = normal speed, 2 = half speed) or to a new `duration` (ticks), keeping the In point, current time or Out point fixed (`hold` in, current, out); `op: reverse` reverses."
         }
         "layer.timing" => {
-            "Moves or trims `layers` in time: `op` moveInToTime, moveOutToTime, trimInToTime, trimOutToTime (at the current time), or set `startTime`, `inPoint`, `outPoint` (comp times, ticks or {\"seconds\": x}), or shift by `delta` (a duration). Times snap to frames."
+            "Moves or trims `layers` in time: `op` moveInToTime, moveOutToTime, trimInToTime, trimOutToTime (at the current time), or set `startTime`, `inPoint`, `outPoint` (comp times, ticks), or shift by `delta` (a duration). Times snap to frames."
         }
         "layer.trackMatte" => {
             "Sets `layers`' track matte in one step: `op` alpha, alphaInverted, luma or lumaInverted uses the layer above as the matte; above or below picks that layer; none removes it."
@@ -1001,7 +1001,7 @@ pub fn description(id: &str) -> &'static str {
             "Applies a transform shortcut to `layers` at the current time: `op` reset (defaults), center (centre in the comp), fit, fitWidth, fitHeight (scale to the comp), flipH or flipV."
         }
         "layer.tree" => {
-            "Returns `layer`'s property tree at `time` (comp time, ticks or {\"seconds\": x}): every group and property with its path (as prop.set takes, e.g. transform/position), value, keyframes and expression, `depth` levels deep. Read before setting properties."
+            "Returns `layer`'s property tree at `time` (comp time, ticks): every group and property with its path (as prop.set takes, e.g. transform/position), value, keyframes and expression, `depth` levels deep. Read before setting properties."
         }
         "layer.unlockAll" => "Unlocks every layer in `comp`.",
         "layer.updateMarkersFromSource" => {
@@ -1039,7 +1039,7 @@ pub fn description(id: &str) -> &'static str {
             "Layer marker → comp marker (when `layer` is given), or comp marker → layer marker on `toLayer` (default: the selected layers)."
         }
         "marker.delete" => {
-            "Deletes a marker: by `index` (from 0) or the one at `at` (comp time, ticks or {\"seconds\": x}), of `layer`, or of the comp when no `layer` is given."
+            "Deletes a marker: by `index` (from 0) or the one at `at` (comp time, ticks), of `layer`, or of the comp when no `layer` is given."
         }
         "marker.list" => {
             "Lists markers: the comp's markers, or `layer`'s (layer markers): index, time, duration, comment, chapter, URL, cue point and label, with times and durations in ticks."
@@ -1071,7 +1071,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "mask.insertVertex" => "Add Vertex tool: insert a vertex on segment `segment` at parameter `t` (default 0.5).",
         "mask.interpolate" => {
-            "Fills the time between two Mask Path keyframes (`times` [start, end], ticks or {\"seconds\": x}, default the selected keys) with in-between keys that morph the shape smoothly; options set the key rate, vertex matching and bending resistance."
+            "Fills the time between two Mask Path keyframes (`times` [start, end], ticks, default the selected keys) with in-between keys that morph the shape smoothly; options set the key rate, vertex matching and bending resistance."
         }
         "mask.interpolationOptions" => {
             "Sets the default options mask.interpolate uses (keyframe rate, linear vertex paths, bending resistance, quality, added vertices, matching method). Returns the options; changes no masks."
@@ -1215,7 +1215,7 @@ pub fn description(id: &str) -> &'static str {
             "Returns what deleting `ids` (default selected) would remove: the item count including folder contents, and the layers and compositions that use them. Changes nothing."
         }
         "prop.addKey" => {
-            "Adds a keyframe to one property (`layer` plus `path` such as transform/position, or `prop` uid) at `time` (layer time, or comp time with `timeBase: comp`; ticks or {\"seconds\": x}; default now), with `value` or the current value. Turns animation on if needed."
+            "Adds a keyframe to one property (`layer` plus `path` such as transform/position, or `prop` uid) at `time` (layer time, or comp time with `timeBase: comp`; ticks; default now), with `value` or the current value. Turns animation on if needed."
         }
         "prop.convertExpressionToKeyframes" => {
             "Bakes a property's expression into a keyframe on every frame of the layer and disables the expression, so the result no longer depends on it. For `layer` plus `path`/`prop`."
@@ -1227,7 +1227,7 @@ pub fn description(id: &str) -> &'static str {
             "Duplicates the property group `prop` (uid) on `layer` (a mask, effect, shape group or text animator) next to the original; answers the new group's uid."
         }
         "prop.get" => {
-            "Reads one property (`layer` plus `path` like transform/position or effects/Glow/radius, or `prop` uid): its value at `time` (comp time, ticks or {\"seconds\": x}; default now), kind, keyframes with times (ticks) and interpolation, and expression."
+            "Reads one property (`layer` plus `path` like transform/position or effects/Glow/radius, or `prop` uid): its value at `time` (comp time, ticks; default now), kind, keyframes with times (ticks) and interpolation, and expression."
         }
         "prop.moveGroup" => {
             "Moves a property group (`prop` uid: an effect, mask, shape item or text animator) to position `index` (1-based) among its siblings, e.g. to change effect or shape stacking order."
@@ -1251,7 +1251,7 @@ pub fn description(id: &str) -> &'static str {
             "Splits a layer's Position into separate X, Y (and Z) properties so each can be keyed on its own (`value` true), or joins them back (false); default toggles. Keyframes are split or merged accordingly."
         }
         "prop.set" => {
-            "Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as a kdm.Color, `{\"rgb\": \"#RRGGBB\"}` or `{\"rgbFloat\": [r, g, b]}` with `alpha` 0 to 1; a file parameter takes a file's text as `{\"text\": …, \"name\": \"look.cube\"}`, kept by the project, a workspace file as `{\"kind\": \"media\", \"target\": {\"path\": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer time, or comp time with `timeBase: comp`; ticks or {\"seconds\": x}; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one)."
+            "Sets a property's value: `path` (e.g. `transform/opacity`, `effects/#1/blurriness`) or `prop` (uid) of `layer`, to `value` (a number, an array, or a colour as a kdm.Color, `{\"rgb\": \"#RRGGBB\"}` or `{\"rgbFloat\": [r, g, b]}` with `alpha` 0 to 1; a file parameter takes a file's text as `{\"text\": …, \"name\": \"look.cube\"}`, kept by the project, a workspace file as `{\"kind\": \"media\", \"target\": {\"path\": …}}`, or null for none). On an animated property it adds or changes the keyframe at `time` (layer time, or comp time with `timeBase: comp`; ticks; default the current time). With `selected`, also sets the other selected layers: the same value, or with `offset` the same change from each layer's own value. One undo step (`merge` folds a continuing scrub into one)."
         }
         "prop.setExpression" => {
             "`{layer?, path|prop, ...}` for one property, or (Animation > Add Expression) no `path`/`prop` for the properties selected in the timeline, all in one undo step."
@@ -1340,7 +1340,7 @@ pub fn description(id: &str) -> &'static str {
             "Ticks or unticks an item's Render checkbox (`render`, default toggles): only ticked (queued) items render. Returns {render}."
         }
         "renderQueue.setRenderSettings" => {
-            "Changes a Render Queue item's render settings: `quality`, `resolution`, proxies, effects and solo overrides, `colorDepth`, frame blending, motion blur, `timeSpan` (workArea, comp or custom with `start`/`end`, ticks or {\"seconds\": x}), `frameRate`, or a `template`."
+            "Changes a Render Queue item's render settings: `quality`, `resolution`, proxies, effects and solo overrides, `colorDepth`, frame blending, motion blur, `timeSpan` (workArea, comp or custom with `start`/`end`, ticks), `frameRate`, or a `template`."
         }
         "renderQueue.setTemplateDefault" => {
             "Makes template `name` the default for a `slot` (movie, still, preRender, movieProxy, stillProxy) of `kind` renderSettings or outputModule; new queue items use it."
@@ -1507,14 +1507,14 @@ pub fn description(id: &str) -> &'static str {
         "time.previousFrame" => "Moves the current time one frame earlier.",
         "time.previousKey" => "Moves the current time to the previous keyframe or marker visible in the timeline.",
         "time.set" => {
-            "Moves the current time (CTI) of the active comp to `time` (ticks or {\"seconds\": x}), `frame` or `timecode`. Commands that act at the current time, such as keying and previews, use it."
+            "Moves the current time (CTI) of the active comp to `time` (ticks), `frame` or `timecode`. Commands that act at the current time, such as keying and previews, use it."
         }
         "time.start" => "Moves the current time to the first frame of the composition.",
         "time.step" => {
             "Moves the current time by `frames` (negative = earlier). Returns the new time; most commands without an explicit time act at the current time."
         }
         "track.analyze" => {
-            "Tracks the current tracker's track points through the footage: `direction` forward (default), backward or one frame either way, between `start` and `end` (comp times, ticks or {\"seconds\": x}); runs in the background, `wait` blocks. Then track.apply writes the result."
+            "Tracks the current tracker's track points through the footage: `direction` forward (default), backward or one frame either way, between `start` and `end` (comp times, ticks); runs in the background, `wait` blocks. Then track.apply writes the result."
         }
         "track.apply" => {
             "Applies a tracker's motion (`tracker` on `layer`, default the active one) to its target layer or effect point; `dimensions` xy, x or y."

@@ -219,7 +219,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Align Video to Data",
         ["Layer", "Time"],
         None,
-        "{layer?, data?: data footage id|name, key?: time field, videoStart?: ISO date-time | hh:mm:ss | timecode | seconds (default: file creation time), dataStart?: ticks|{seconds} (comp time of the first sample, 0)} → startTime, shift and dataStart in ticks; firstSample and videoStart in the data's own seconds",
+        "{layer?, data?: data footage id|name, key?: time field, videoStart?: ISO date-time | hh:mm:ss | timecode | seconds (default: file creation time), dataStart?: ticks (comp time of the first sample, 0)} → startTime, shift and dataStart in ticks; firstSample and videoStart in the data's own seconds",
         has_layers,
         run
     )]

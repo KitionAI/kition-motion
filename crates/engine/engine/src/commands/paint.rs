@@ -509,7 +509,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paint Stroke",
             [],
             None,
-            "{layer?, kind?: brush|clone|eraser, points: [[x,y,pressure?],…] (effect space), time?: ticks|{seconds} (comp time), frame?, duration?: ticks|{seconds} (drawing time for Write On), color? (kdm.Color), diameter?, angle?, hardness?, roundness?, spacing?, opacity?, flow?, mode?: normal|multiply|… (the paint modes' words), channels?: rgba|rgb|alpha, durationMode?: constant|writeOn|singleFrame|custom, customFrames?, eraseMode?: layerSourcePaint|paintOnly|lastStrokeOnly, cloneSource?: layer id, clonePosition?: [x,y], cloneTimeShift?: ticks|{seconds}, lockSourceTime?, cloneTime?: ticks|{seconds} (layer time), sizePressure?, minSize?, opacityPressure?, flowPressure?}",
+            "{layer?, kind?: brush|clone|eraser, points: [[x,y,pressure?],…] (effect space), time?: ticks (comp time), frame?, duration?: ticks (drawing time for Write On), color? (kdm.Color), diameter?, angle?, hardness?, roundness?, spacing?, opacity?, flow?, mode?: normal|multiply|… (the paint modes' words), channels?: rgba|rgb|alpha, durationMode?: constant|writeOn|singleFrame|custom, customFrames?, eraseMode?: layerSourcePaint|paintOnly|lastStrokeOnly, cloneSource?: layer id, clonePosition?: [x,y], cloneTimeShift?: ticks, lockSourceTime?, cloneTime?: ticks (layer time), sizePressure?, minSize?, opacityPressure?, flowPressure?}",
             has_comp,
             stroke
         ),

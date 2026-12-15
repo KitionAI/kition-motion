@@ -975,7 +975,7 @@ enum Pace {
     Fast,
 }
 
-/// A time a command gives (`kdm.Tick`: ticks or `{"seconds": x}`), held in seconds for the
+/// A time a command gives (`kdm.Tick`: ticks), held in seconds for the
 /// analysis and the edit.
 #[derive(Clone, Copy)]
 pub(super) struct Secs(pub(super) f64);
@@ -1918,7 +1918,7 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "footage.analyze",
             "Analyze Footage",
-            "{comp?, footage?: path | item id, file?: path, compact?: bool, full?: bool, montageDuration?: ticks|{seconds}, analysis?: object}",
+            "{comp?, footage?: path | item id, file?: path, compact?: bool, full?: bool, montageDuration?: ticks, analysis?: object}",
             analyze
         ),
         cmd!(
@@ -1926,7 +1926,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Footage Montage",
             [],
             None,
-            "{comp?, footage?: path | item id, file?: path, duration?: ticks|{seconds} (15 s), pace?: slow|medium|fast, beatsPerCut?: 1-8, captions?: [string | {text, at?: ticks|{seconds}, duration?: ticks|{seconds}}], title?: string, end?: string, musicFrom?: ticks|{seconds} (source time), ranges?: [[start, end]] (source time, ticks|{seconds}), avoid?: [[start, end]], push?: bool, replace?: bool, analysis?: object}",
+            "{comp?, footage?: path | item id, file?: path, duration?: ticks (15 s), pace?: slow|medium|fast, beatsPerCut?: 1-8, captions?: [string | {text, at?: ticks, duration?: ticks}], title?: string, end?: string, musicFrom?: ticks (source time), ranges?: [[start, end]] (source time, ticks), avoid?: [[start, end]], push?: bool, replace?: bool, analysis?: object}",
             always,
             montage
         ),

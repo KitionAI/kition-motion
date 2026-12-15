@@ -101,7 +101,11 @@ fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
             run(doc, "prop.set", set(i, f64::from(seed % 99) / 100.0));
             match (seed >> 16) % 3 {
                 0 => run(doc, "layer.rename", json!({"layer":layers[i],"name":format!("Layer-{seed}")})),
-                1 => run(doc, "prop.addKey", json!({"layer":layers[i],"path":"transform/rotation","time":{"seconds":seed % 5},"value":seed % 360})),
+                1 => run(
+                    doc,
+                    "prop.addKey",
+                    json!({"layer":layers[i],"path":"transform/rotation","time":kition_media_time::Tick::from_seconds_f64((seed % 5) as f64).0,"value":seed % 360}),
+                ),
                 _ => run(doc, "prop.set", json!({"layer":layers[i],"path":"transform/position","value":[seed % 64, seed % 48]})),
             };
         }

@@ -6,7 +6,11 @@ use serde_json::{Value, json};
 
 fn solid() -> (Session, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Params", "width": 192, "height": 108, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Params", "width": 192, "height": 108, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0, "frameRate": 30}),
+    )
+    .unwrap();
     let layer = s.execute("layer.newSolid", json!({"name": "BG", "color": {"rgb": "#101828"}})).unwrap()["layer"].as_u64().unwrap();
     (s, layer)
 }
@@ -57,7 +61,11 @@ fn an_unknown_parameter_changes_nothing_and_names_the_right_ones() {
 #[test]
 fn a_layer_style_takes_its_settings_in_the_same_step() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Glow", "width": 192, "height": 108, "duration": {"seconds": 2}, "frameRate": 30})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Glow", "width": 192, "height": 108, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0, "frameRate": 30}),
+    )
+    .unwrap();
     let text = s.execute("layer.newText", json!({"text": "3"})).unwrap()["layer"].as_u64().unwrap();
     let r =
         s.execute("layer.style.outerGlow", json!({"layers": [text], "params": {"size": 40, "color": {"rgb": "#2f7bff"}, "opacity": 0.9}})).unwrap();

@@ -458,7 +458,7 @@ export function TextControls({ node, focusNow, onFocused, selection }: { node: T
         </Item>
         {paraField('indentLeft', t('text.indentLeft'))}
         {paraField('indentRight', t('text.indentRight'))}
-        {paraField('indentFirst', t('text.indentFirst'))}
+        {paraField('indentFirstLine', t('text.indentFirst'))}
         {paraField('spaceBefore', t('text.spaceBefore'))}
         {paraField('spaceAfter', t('text.spaceAfter'))}
       </div>

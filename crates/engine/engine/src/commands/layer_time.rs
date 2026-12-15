@@ -220,7 +220,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Time Stretch...",
             ["Layer", "Time"],
             None,
-            "{layers?, stretch?: ratio (1 = normal speed, 2 = half speed), duration?: ticks|{seconds} (the new length, instead of stretch), hold?: in|current|out, op?: reverse}",
+            "{layers?, stretch?: ratio (1 = normal speed, 2 = half speed), duration?: ticks (the new length, instead of stretch), hold?: in|current|out, op?: reverse}",
             has_layers,
             time_stretch
         ),

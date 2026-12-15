@@ -8,7 +8,7 @@ pub(super) const ROWS: &[Row] = &[
             "comp:id|name|active",
             "layer:id|numeric-index-fallback|#index|name|first-selected",
             "prop:uid or prop/path string; bare path tries transform prefix",
-            "start/end:layer time default or comp time by timeBase, ticks or {seconds}; snap in comp grid then convert layer time",
+            "start/end:layer time default or comp time by timeBase, ticks; snap in comp grid then convert layer time",
         ],
         reads: &[
             "property.value.interpolates",

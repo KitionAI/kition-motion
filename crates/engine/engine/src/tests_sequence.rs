@@ -160,7 +160,11 @@ fn interpret_footage_start_timecode_relabels_source_time() {
     let dir = folder(&RUN);
     let mut s = session();
     let item = s.execute("file.import", json!({"paths": [at(&dir, "shot_0001.png")], "sequence": true})).unwrap()["ids"][0].clone();
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 32, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Main", "width": 64, "height": 32, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0}),
+    )
+    .unwrap();
     let layer = s.execute("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     let out = |s: &Session| s.active_comp().unwrap().layer(kition_motion_project::LayerId(layer)).unwrap().out_point;
     assert_eq!(out(&s), FrameRate::FPS_30.tick_of(5));

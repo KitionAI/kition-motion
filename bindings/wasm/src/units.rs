@@ -1,7 +1,7 @@
 //! The unit of every number a command takes or answers (`"unit"` on its schema node): `px`,
 //! `tick`, `seconds`, `ratio`, `deg`, `fps`, `frames`, … `param_types.json` and `outputs.json`
 //! declare it on the nodes they type; this pass declares it on the nodes the parameter notation
-//! types (`fontSize?: px`, `angle?: degrees`, `time?: ticks|{seconds}`).
+//! types (`fontSize?: px`, `angle?: degrees`, `time?: ticks`).
 
 use kition_kit::KitCommand;
 use serde_json::Value;
@@ -162,10 +162,7 @@ mod tests {
         );
         assert_eq!(schema["rate"]["unit"], "Hz", "a unit declared already stays");
         assert!(schema["name"].get("unit").is_none());
-        assert_eq!(
-            (schema["time"]["oneOf"][0]["unit"].as_str(), schema["time"]["oneOf"][1]["properties"]["seconds"]["unit"].as_str()),
-            (Some("tick"), Some("seconds"))
-        );
+        assert_eq!(schema["time"]["unit"], "tick");
         assert_eq!(schema["span"]["items"]["oneOf"][0]["unit"], "tick");
         assert_eq!(schema["span"]["items"]["oneOf"][1]["properties"]["seconds"]["unit"], "seconds");
         assert_eq!(command.output_schema.unwrap()["properties"]["time"]["unit"], "tick");

@@ -38,7 +38,7 @@ fn holds(under: &Value, id: impl Into<Value>, field: &str) -> bool {
 /// The project the headless tests use: comp `Main` (10 s, 30 fps) with `layers` solids.
 fn base(layers: usize) -> (MotionDocument, Vec<u64>, u64) {
     let mut doc = MotionDocument::create("G2a.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "name": "Main" })).unwrap();
     let mut ids = Vec::new();
     for n in 0..layers {
         ids.push(doc.execute("layer.newSolid", json!({"name": format!("L{n}")})).unwrap()["layer"].as_u64().unwrap());
@@ -140,7 +140,7 @@ fn an_item_list_holds_each_item() {
 #[test]
 fn the_work_area_holds_the_frame_rate_it_clamps_to() {
     let (doc, _, comp) = base(2);
-    let u = under(&doc, "comp.workArea", json!({"start":{"seconds":9.99}}));
+    let u = under(&doc, "comp.workArea", json!({"start":kition_media_time::Tick::from_seconds_f64(9.99).0}));
     for field in ["comp.attrs.workArea", "comp.attrs.frameRate", "comp.attrs.duration"] {
         assert!(holds(&u, comp, field), "{field}: {u}");
     }
@@ -151,9 +151,12 @@ fn the_work_area_holds_the_frame_rate_it_clamps_to() {
 #[test]
 fn snapped_layer_timing_holds_the_comp_frame_rate() {
     let (doc, l, comp) = base(2);
-    for params in
-        [json!({"startTime":{"seconds":0.1}}), json!({"inPoint":{"seconds":0.1}}), json!({"op":"trimInToTime"}), json!({"op":"trimOutToTime"})]
-    {
+    for params in [
+        json!({"startTime":kition_media_time::Tick::from_seconds_f64(0.1).0}),
+        json!({"inPoint":kition_media_time::Tick::from_seconds_f64(0.1).0}),
+        json!({"op":"trimInToTime"}),
+        json!({"op":"trimOutToTime"}),
+    ] {
         let mut params = params;
         params["layers"] = json!([l[0]]);
         let u = under(&doc, "layer.timing", params.clone());
@@ -212,16 +215,19 @@ fn shared_solid_settings_hold_every_source_user_and_the_source() {
 #[test]
 fn slip_and_time_remap_hold_the_source_span_and_remap() {
     let mut doc = MotionDocument::create("G2a.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "name": "Main" })).unwrap();
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let item = doc
-        .execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"duration":{"seconds": 6},"frameRate":24}))
+        .execute(
+            "file.importPlaceholder",
+            json!({"name":"Offline","width":640,"height":360,"duration":kition_media_time::Tick::from_seconds_f64(6.0).0,"frameRate":24}),
+        )
         .unwrap()["id"]
         .as_u64()
         .unwrap();
     let layer = doc.execute("layer.addItem", json!({"source":item})).unwrap()["layer"].as_u64().unwrap();
-    doc.execute("layer.timing", json!({"layers":[layer],"outPoint":{"seconds": 2}})).unwrap();
-    let u = under(&doc, "layer.slip", json!({"layers":[layer],"delta":{"seconds": -4}}));
+    doc.execute("layer.timing", json!({"layers":[layer],"outPoint":kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
+    let u = under(&doc, "layer.slip", json!({"layers":[layer],"delta":kition_media_time::Tick::from_seconds_f64(-4.0).0}));
     assert!(holds(&u, item, "data.duration") && holds(&u, layer, "timeRemap.meta.match"), "{u}");
     assert!(!holds(&u, item, "comment"), "{u}");
     let u = under(&doc, "layer.enableTimeRemap", json!({"layers":[layer],"value":true}));
@@ -242,16 +248,19 @@ fn slip_and_time_remap_hold_the_source_span_and_remap() {
 #[test]
 fn enabling_time_remap_again_keeps_its_values() {
     let mut doc = MotionDocument::create("G2a.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "name": "Main" })).unwrap();
     let item = doc
-        .execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"duration":{"seconds": 6},"frameRate":24}))
+        .execute(
+            "file.importPlaceholder",
+            json!({"name":"Offline","width":640,"height":360,"duration":kition_media_time::Tick::from_seconds_f64(6.0).0,"frameRate":24}),
+        )
         .unwrap()["id"]
         .as_u64()
         .unwrap();
     let layer = doc.execute("layer.addItem", json!({"source":item})).unwrap()["layer"].as_u64().unwrap();
-    doc.execute("layer.timing", json!({"layers":[layer],"outPoint":{"seconds": 2}})).unwrap();
+    doc.execute("layer.timing", json!({"layers":[layer],"outPoint":kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
     doc.execute("layer.enableTimeRemap", json!({"layers":[layer],"value":true})).unwrap();
-    doc.execute("prop.set", json!({"layer":layer,"path":"timeRemap","value":{"seconds":1.5}})).unwrap();
+    doc.execute("prop.set", json!({"layer":layer,"path":"timeRemap","value":kition_media_time::Tick::from_seconds_f64(1.5).0})).unwrap();
     doc.execute("layer.enableTimeRemap", json!({"layers":[layer],"value":true})).unwrap();
     let got = doc.execute("prop.get", json!({"layer":layer,"path":"timeRemap","time":0})).unwrap();
     assert_eq!(got["value"], json!(381_024_000_000_i64), "{got}");
@@ -302,19 +311,35 @@ fn key_edits_and_pick_whips_hold_what_they_read() {
     let (mut doc, l, comp) = base(2);
     let (source, target) = (l[0], l[1]);
     for (time, value) in [(0, [0.7, 0.8, 0.9]), (1, [1.0, 1.2, 1.4]), (2, [1.3, 1.7, 2.1])] {
-        doc.execute("prop.addKey", json!({"layer":source,"path":"transform/scale","time":{"seconds": time},"value":value})).unwrap();
+        doc.execute(
+            "prop.addKey",
+            json!({"layer":source,"path":"transform/scale","time":kition_media_time::Tick::from_seconds_f64(f64::from(time)).0,"value":value}),
+        )
+        .unwrap();
     }
     let uid = doc.execute("prop.get", json!({"layer":source,"path":"transform/scale"})).unwrap()["uid"].as_u64().unwrap();
     let rotation = doc.execute("prop.get", json!({"layer":target,"path":"transform/rotation"})).unwrap()["uid"].as_u64().unwrap();
     let key = |t: i64, field: &str| format!("transform/scale.keys[time={t}].{field}");
-    let u = under(&doc, "keyframe.set", json!({"layer":source,"prop":uid,"time":{"seconds":1},"value":[1.05,1.25,1.45],"newTime":{"seconds":1.61}}));
+    let u = under(
+        &doc,
+        "keyframe.set",
+        json!({"layer":source,"prop":uid,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"value":[1.05,1.25,1.45],"newTime":kition_media_time::Tick::from_seconds_f64(1.61).0}),
+    );
     assert!(holds(&u, comp, "comp.attrs.frameRate"), "{u}");
     for field in [key(0, "time"), key(508_032_000_000, "time"), key(0, "data.roving"), key(508_032_000_000, "data.roving")] {
         assert!(holds(&u, source, &field), "{field}: {u}");
     }
-    let u = under(&doc, "keyframe.set", json!({"layer":source,"path":"transform/scale","time":{"seconds":1},"value":[1.05,1.25,1.45]}));
+    let u = under(
+        &doc,
+        "keyframe.set",
+        json!({"layer":source,"path":"transform/scale","time":kition_media_time::Tick::from_seconds_f64(1.0).0,"value":[1.05,1.25,1.45]}),
+    );
     assert!(premise(&u, &json!(comp)).is_none() && !holds(&u, source, "transform/opacity"), "{u}");
-    let u = under(&doc, "keyframe.setEase", json!({"layer":source,"prop":uid,"time":{"seconds": 1},"side":"out","dim":0,"speed":0.12}));
+    let u = under(
+        &doc,
+        "keyframe.setEase",
+        json!({"layer":source,"prop":uid,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"side":"out","dim":0,"speed":0.12}),
+    );
     assert!(holds(&u, source, &key(508_032_000_000, "value")) && !holds(&u, source, &key(0, "value")), "{u}");
     let u = under(&doc, "prop.pickWhip", json!({"layer":source,"path":"transform/opacity","target":{"layer":target,"path":"transform/rotation"}}));
     assert!(holds(&u, target, "name") && !holds(&u, target, "transform/opacity.value"), "{u}");

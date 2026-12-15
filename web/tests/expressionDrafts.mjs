@@ -12,7 +12,7 @@
 // 二分之一 as the Render Queue does; F11 is left to the browser; the second view fills and names
 // its layers and leaves the viewer most of the width at 1280 × 800. Results are read from the
 // engine (`layer.tree`, `prop.get`, `comp.info`, `view.get3D`). Prints PASS or FAIL per step.
-import { openExportDialog, start } from './harness.mjs'
+import { openExportDialog, start, ticks } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -195,7 +195,7 @@ try {
   // 7. Convert Expression to Keyframes on Position (keyframes, no expression): nothing happens.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 2 }, value: [700, 400] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: ticks(2), value: [700, 400] } },
   ])
   await page.keyboard.press('KeyP')
   const keyed = await keysOf(SHAPE, 'transform/position')

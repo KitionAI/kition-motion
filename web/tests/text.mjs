@@ -76,10 +76,10 @@ try {
   await kit.getByTestId('motion-text-align-justifyAll').click()
   await until(async () => (await text()).paragraph.justify === 'justifyAll')
   step('the seven alignments: Justify All', (await text()).paragraph.justify === 'justifyAll' && (await kit.getByTestId('motion-text-align-justifyAll').getAttribute('aria-pressed')) === 'true')
-  await typeNumber('motion-text-indentFirst', 24)
+  await typeNumber('motion-text-indentFirstLine', 24)
   await typeNumber('motion-text-spaceAfter', 6)
-  await until(async () => near((await text()).paragraph.indentFirst, 24) && near((await text()).paragraph.spaceAfter, 6))
-  step('first-line indent and space after take typed values', near((await text()).paragraph.indentFirst, 24) && near((await text()).paragraph.spaceAfter, 6), JSON.stringify((await text()).paragraph))
+  await until(async () => near((await text()).paragraph.indentFirstLine, 24) && near((await text()).paragraph.spaceAfter, 6))
+  step('first-line indent and space after take typed values', near((await text()).paragraph.indentFirstLine, 24) && near((await text()).paragraph.spaceAfter, 6), JSON.stringify((await text()).paragraph))
 
   // 3. Mixed: two sizes in the text show as mixed; a typed size sets them all.
   await h.setUp([{ command: 'layer.setText', params: { layer: TEXT, range: [0, 3], fontSize: 30 } }])

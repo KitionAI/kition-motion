@@ -19,7 +19,7 @@ const OPACITY: &str = "transform/opacity";
 /// it: the composition's id and the layer ids, top first.
 fn doc(layers: usize) -> (MotionDocument, u64, Vec<u64>) {
     let mut doc = MotionDocument::create("Closed.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "name": "Main" })).unwrap();
     for n in 0..layers {
         doc.execute("layer.newSolid", json!({ "name": format!("L{n}") })).unwrap();
     }
@@ -86,9 +86,10 @@ fn parents_and_keys_by_index_or_name_hold_the_layer_they_name() {
     check(&mut wrong, holds_window(&u, comp) && holds(&u, l[0], "name"), "setParent #1 holds the top layer", &u);
     let u = under(&d, "layer.setParent", json!({"layers":[l[0]],"parent":"L1"}));
     check(&mut wrong, holds(&u, l[1], "name"), "setParent by name holds L1's name", &u);
-    d.execute("prop.addKey", json!({"layer":l[0],"path":OPACITY,"time":{"seconds":1},"value":0.2})).unwrap();
+    d.execute("prop.addKey", json!({"layer":l[0],"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"value":0.2})).unwrap();
     for layer in [json!(l[0]), json!("#1")] {
-        let u = under(&d, "keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds":1}}]}));
+        let u =
+            under(&d, "keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0}]}));
         check(
             &mut wrong,
             holds(&u, l[0], "transform/opacity.keys") && !holds_object(&u, l[1]),
@@ -96,7 +97,7 @@ fn parents_and_keys_by_index_or_name_hold_the_layer_they_name() {
             &u,
         );
     }
-    d.execute("keyframe.select", json!({"keys":[{"layer":l[0],"path":OPACITY,"time":{"seconds":1}}]})).unwrap();
+    d.execute("keyframe.select", json!({"keys":[{"layer":l[0],"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0}]})).unwrap();
     let u = under(&d, "keyframe.delete", json!({}));
     check(&mut wrong, holds(&u, l[0], "transform/opacity.keys"), "keyframe.delete holds the selected key", &u);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -120,7 +121,7 @@ fn new_layer_tools_hold_the_composition_attributes_they_build_from() {
     check(&mut wrong, holds(&u, comp, "comp.attrs.width"), "a light's kind change holds the width", &u);
     let u = under(&d, "layer.lightSettings", json!({"layer":light,"intensity":0.8}));
     check(&mut wrong, !holds_object(&u, comp), "a light's intensity holds no composition attribute", &u);
-    let u = under(&d, "layer.liftShadow", json!({"layer":l[0],"keys":[[0,6],[{"seconds":1},12]]}));
+    let u = under(&d, "layer.liftShadow", json!({"layer":l[0],"keys":[[0,6],[kition_media_time::Tick::from_seconds_f64(1.0).0,12]]}));
     check(&mut wrong, !holds(&u, comp, "comp.attrs.frameRate"), "explicit lift-shadow keys do not hold the frame rate", &u);
     let text = d.execute("layer.newText", json!({"text":"Title"})).unwrap()["layer"].as_u64().unwrap();
     let u = under(&d, "layer.add", json!({"op":"masksFromText","layers":[text]}));
@@ -280,7 +281,11 @@ fn an_effect_ordinal_holds_the_effect_order_not_the_layers_place() {
 fn auto_trace_leaves_a_nested_comment_free() {
     let mut d = MotionDocument::create("Closed.kmotion", 32, 32).unwrap();
     let outer = d.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    let inner = d.execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":{"seconds": 2}})).unwrap()["comp"].as_u64().unwrap();
+    let inner = d
+        .execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":kition_media_time::Tick::from_seconds_f64(2.0).0}))
+        .unwrap()["comp"]
+        .as_u64()
+        .unwrap();
     let child =
         d.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":{"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     d.execute("comp.open", json!({"comp":outer})).unwrap();
@@ -320,7 +325,7 @@ fn layer_project_and_source_edits_hold_the_fields_they_read() {
     let mut wrong = Vec::new();
     let u = under(&d, "layer.transform", json!({"layers":[l[0]],"op":"center"}));
     check(&mut wrong, holds(&u, comp, "comp.attrs.width") && !holds(&u, comp, "comp.attrs.background"), "centering holds the size", &u);
-    d.execute("layer.addMarker", json!({"layer":l[0],"time":{"seconds": 2},"comment":"Observed"})).unwrap();
+    d.execute("layer.addMarker", json!({"layer":l[0],"time":kition_media_time::Tick::from_seconds_f64(2.0).0,"comment":"Observed"})).unwrap();
     for (command, params) in [("layer.markersLock", json!({"layers":[l[0]],"value":false})), ("layer.deleteAllMarkers", json!({"layers":[l[0]]}))] {
         let u = under(&d, command, params);
         check(&mut wrong, holds(&u, l[0], "attrs.markersLocked") && !holds(&u, l[0], OPACITY), &format!("{command} holds the lock"), &u);
@@ -351,7 +356,12 @@ fn layer_project_and_source_edits_hold_the_fields_they_read() {
 #[test]
 fn comp_from_selection_holds_the_queue_and_templates() {
     let (mut d, _, _) = doc(1);
-    let placeholder = d.execute("file.importPlaceholder", json!({"name":"Source","width":320,"height":180,"duration":{"seconds": 5}})).unwrap()["id"]
+    let placeholder = d
+        .execute(
+            "file.importPlaceholder",
+            json!({"name":"Source","width":320,"height":180,"duration":kition_media_time::Tick::from_seconds_f64(5.0).0}),
+        )
+        .unwrap()["id"]
         .as_u64()
         .unwrap();
     d.execute("project.select", json!({"ids":[placeholder]})).unwrap();
@@ -367,7 +377,7 @@ fn markers_from_the_source_hold_its_markers() {
     let (mut d, comp, l) = doc(2);
     let pre = d.execute("layer.precompose", json!({"layers":[l[0]],"name":"Inner","mode":"move"})).unwrap();
     let source = pre["comp"].as_u64().unwrap();
-    d.execute("comp.addMarker", json!({"comp":source,"time":{"seconds": 1},"comment":"Source"})).unwrap();
+    d.execute("comp.addMarker", json!({"comp":source,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"comment":"Source"})).unwrap();
     d.execute("comp.open", json!({"comp":comp})).unwrap();
     let u = under(&d, "layer.updateMarkersFromSource", json!({"layers":[pre["layer"]]}));
     assert!(holds(&u, source, "comp.markers") && !holds(&u, source, "comp.attrs.background"), "the source's markers are held: {u}");

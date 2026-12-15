@@ -10,7 +10,12 @@ fn fixture() -> (Fixture, u64, u64) {
     let mut document = MotionDocument::create(FILE, 64, 64).unwrap();
     let source = document.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].as_u64().unwrap();
     for (time, value) in [(0, 0.0), (1, 1.0)] {
-        document.execute("prop.addKey", json!({"layer":source,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
+        document
+            .execute(
+                "prop.addKey",
+                json!({"layer":source,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}),
+            )
+            .unwrap();
     }
     document.execute("prop.select", json!({"layer":source,"path":OPACITY})).unwrap();
     document.execute("animation.savePreset", json!({"path":"fade.ecpreset"})).unwrap();
@@ -46,7 +51,10 @@ async fn recent_preset_is_refused_to_an_agent_naming_the_kept_way() {
         let (fixture, target, unrelated) = fixture();
         let (_, comp, basis) = fixture.inspect().await;
         if target_changed {
-            fixture.colleague(&[("prop.addKey", json!({"layer":target,"path":OPACITY,"time":{"seconds": 3},"value":0.55}))]);
+            fixture.colleague(&[(
+                "prop.addKey",
+                json!({"layer":target,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(3.0).0,"value":0.55}),
+            )]);
         } else {
             fixture.colleague(&[opacity(unrelated, 0.23)]);
         }

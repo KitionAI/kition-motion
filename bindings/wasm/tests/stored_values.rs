@@ -111,7 +111,7 @@ fn title_doc() -> TextDoc {
         variations: vec![("wght".into(), 700.0)],
         indent_left: 4.0,
         indent_right: 0.0,
-        indent_first: 8.0,
+        indent_first_line: 8.0,
         space_before: 0.0,
         space_after: 6.0,
         composer: Composer::SingleLine,
@@ -157,13 +157,13 @@ fn everything_file() -> Vec<u8> {
     run(&mut doc, "layer.addMask", json!({ "layer": plate, "shape": "ellipse" }));
     run(&mut doc, "layer.addMask", json!({ "layer": plate, "shape": "star", "mode": "subtract" }));
     run(&mut doc, "layer.style.dropShadow", json!({ "layers": [plate] }));
-    run(&mut doc, "comp.addMarker", json!({ "time": { "seconds": 1 }, "comment": "Intro" }));
+    run(&mut doc, "comp.addMarker", json!({ "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "comment": "Intro" }));
     run(
         &mut doc,
         "marker.set",
-        json!({ "index": 0, "duration": { "seconds": 0.5 }, "chapter": "One", "cuePoint": { "name": "cue", "params": [{ "name": "k", "value": "v" }] }, "label": "aqua" }),
+        json!({ "index": 0, "duration": kition_media_time::Tick::from_seconds_f64(0.5).0, "chapter": "One", "cuePoint": { "name": "cue", "params": [{ "name": "k", "value": "v" }] }, "label": "aqua" }),
     );
-    run(&mut doc, "layer.addMarker", json!({ "layers": [title], "time": { "seconds": 0.5 }, "comment": "Beat" }));
+    run(&mut doc, "layer.addMarker", json!({ "layers": [title], "time": kition_media_time::Tick::from_seconds_f64(0.5).0, "comment": "Beat" }));
     run(&mut doc, "layer.precompose", json!({ "layers": [null_layer], "name": "Inner" }));
     run(&mut doc, "renderQueue.add", json!({ "comp": comp, "format": "proRes" }));
 
@@ -271,7 +271,11 @@ fn everything_file() -> Vec<u8> {
     project.render_queue.push(queued);
 
     let mut doc = MotionDocument::open("Stored.kmotion", &kdm_model::file::encode_project(&project).unwrap()).unwrap();
-    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [plate], "time": { "seconds": 1 } }, "body": "Check the fade", "author": "ann" }));
+    run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": [plate], "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }, "body": "Check the fade", "author": "ann" }),
+    );
     doc.save(None).unwrap()
 }
 
@@ -558,8 +562,8 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "fauxItalic": false,
                 "allCaps": false,
                 "smallCaps": true,
-                "boxSize": [300, 120],
-                "boxPos": [10, 20],
+                "boxSize": { "width": 300, "height": 120 },
+                "boxPos": { "x": 10, "y": 20 },
                 "tsume": 0,
                 "verticalPosition": "superscript",
                 "kerning": { "kind": "manual", "amount": -20 },
@@ -569,7 +573,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "variations": [{ "axis": "wght", "value": 700 }],
                 "indentLeft": 4,
                 "indentRight": 0,
-                "indentFirst": 8,
+                "indentFirstLine": 8,
                 "spaceBefore": 0,
                 "spaceAfter": 6,
                 "direction": "leftToRight",

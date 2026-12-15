@@ -9,7 +9,12 @@ fn animated() -> (Vec<u8>, u64) {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for time in [1, 4, 6, 8] {
-        document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":f64::from(time) / 10.0})).unwrap();
+        document
+            .execute(
+                "prop.addKey",
+                json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":f64::from(time) / 10.0}),
+            )
+            .unwrap();
     }
     (document.save(None).unwrap(), layer)
 }
@@ -25,10 +30,10 @@ fn animated() -> (Vec<u8>, u64) {
 async fn key_insertions_by_time_are_refused_to_an_agent_naming_the_kept_way() {
     let (bytes, layer) = animated();
     let steps = [
-        json!({"command":"prop.addKey","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 4.5}}}),
-        json!({"command":"prop.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 4.5},"value":0.77}}),
+        json!({"command":"prop.addKey","params":{"layer":layer,"path":OPACITY,"time":4.5}}),
+        json!({"command":"prop.set","params":{"layer":layer,"path":OPACITY,"time":4.5,"value":0.77}}),
         json!({"command":"prop.set","at":{"time":4.5},"params":{"layer":layer,"path":OPACITY,"value":0.77}}),
-        json!({"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 4.4},"value":0.77}}),
+        json!({"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":4.4,"value":0.77}}),
     ];
     for step in steps {
         for deletion in [true, false] {
@@ -36,11 +41,14 @@ async fn key_insertions_by_time_are_refused_to_an_agent_naming_the_kept_way() {
             let (_, _, basis) = fixture.inspect().await;
             if deletion {
                 fixture.colleague(&[
-                    ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 4}}]})),
+                    ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.0).0}]})),
                     ("keyframe.delete", json!({})),
                 ]);
             } else {
-                fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 9},"value":0.9}))]);
+                fixture.colleague(&[(
+                    "prop.addKey",
+                    json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(9.0).0,"value":0.9}),
+                )]);
             }
             let saved = std::fs::read(fixture.file()).unwrap();
             let answer = fixture.call("run", json!({"basis":basis,"steps":[step]})).await;

@@ -457,7 +457,11 @@ mod tests {
 
     fn comp_session() -> Session {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "C", "width": 320, "height": 180, "frameRate": 24, "duration": {"seconds": 10}})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "C", "width": 320, "height": 180, "frameRate": 24, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0}),
+        )
+        .unwrap();
         s
     }
 

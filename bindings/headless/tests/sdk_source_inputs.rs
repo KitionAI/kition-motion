@@ -18,13 +18,13 @@ async fn source_markers_are_refused_to_an_agent_as_the_persons_editors() {
     let pre = d.execute("layer.precompose", json!({"layers":[layer],"name":"Inner","mode":"move"})).unwrap();
     let parent = pre["layer"].as_u64().unwrap();
     let source = pre["comp"].as_u64().unwrap();
-    d.execute("comp.addMarker", json!({"comp":source,"time":{"seconds": 1},"comment":"Source"})).unwrap();
+    d.execute("comp.addMarker", json!({"comp":source,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"comment":"Source"})).unwrap();
     let bytes = d.save(None).unwrap();
     for markers in [true, false] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[if markers {
-            ("comp.addMarker", json!({"comp":source,"time":{"seconds": 2},"comment":"New"}))
+            ("comp.addMarker", json!({"comp":source,"time":kition_media_time::Tick::from_seconds_f64(2.0).0,"comment":"New"}))
         } else {
             ("comp.settings", json!({"comp":source,"background": {"rgb":"#ff0000"}}))
         }]);

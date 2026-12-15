@@ -854,7 +854,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paste Reversed Keyframes",
             ["Edit"],
             None,
-            "{layers?, prop?|path?, time?: ticks|{seconds} (comp time)}",
+            "{layers?, prop?|path?, time?: ticks (comp time)}",
             has_key_clip,
             paste_reversed
         ),
@@ -878,7 +878,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Label",
             ["Edit", "Label"],
             None,
-            "{label: word (red, yellow, aqua, …), layers?, keys?: [{layer, prop, time: ticks|{seconds} (layer time)}]}",
+            "{label: word (red, yellow, aqua, …), layers?, keys?: [{layer, prop, time: ticks (layer time)}]}",
             always_ok,
             label
         ),

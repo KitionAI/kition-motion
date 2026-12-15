@@ -32,7 +32,7 @@ async fn deleted_recipient_reason_survives_an_intervening_read() {
 async fn replayed_key_creation_by_raw_batch_is_refused_to_an_agent_naming_the_kept_way() {
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
-    doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"value":0.1})).unwrap();
+    doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"value":0.1})).unwrap();
     let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
     f.inspect().await;
     let groups = f.ok("query", json!({"objects":[common::layer(layer)],"follow":"props.children"})).await;

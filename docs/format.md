@@ -128,7 +128,7 @@ one whose domain is pixels use them. Kition Motion's are:
 
 | Value | Unit |
 | --- | --- |
-| A time or a duration: a layer's `startTime`, `inPoint` and `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `displayStart`, `workArea` and `posterTime`, a footage item's `duration`, a render's custom `timeSpan`, a comment anchor's `time` | ticks, 254,016,000,000 per second, exact for every frame rate and sample rate: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours) and nothing else. A project with a time beyond that is not written. Commands also take a time as `{"seconds": x}` (the nearest tick) and always answer ticks |
+| A time or a duration: a layer's `startTime`, `inPoint` and `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `displayStart`, `workArea` and `posterTime`, a footage item's `duration`, a render's custom `timeSpan`, a comment anchor's `time` | ticks, 254,016,000,000 per second, exact for every frame rate and sample rate: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours) and nothing else. A project with a time beyond that is not written. Commands take and answer a time as ticks only |
 | A frame rate | a fraction, `{"num": 30000, "den": 1001}` |
 | A composition's, a solid's and a footage item's size, a guide's position, a mask's vertices and feather, a text's size, leading, baseline shift, indents and box, an output's crop and resize | pixels (of the composition, or of the layer for a path) |
 | A pixel aspect ratio | a pixel's width over its height |
@@ -240,11 +240,11 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `width` | integer | pixels | required |  |
 | `height` | integer | pixels | required |  |
 | `pixelAspect` | number |  | required | A pixel's width over its height. |
-| `frameRate` | [`FrameRate`](#framerate) |  | required |  |
+| `frameRate` | [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) |  | required |  |
 | `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The length. |
 | `displayStart` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The time the composition's timecode starts at. |
 | `background` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The background colour, opaque. |
-| `workArea` | [[`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick), [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)] |  | required | The work area, `[start, end]`. |
+| `workArea` | [`kdm.TimeRange`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtimerange) |  | required | The work area: where it starts and how long it lasts. |
 | `shutterAngle` | number | degrees | required | Motion blur shutter angle. |
 | `shutterPhase` | number | degrees | required | Motion blur shutter phase. |
 | `motionBlurSamples` | integer |  | required | Samples per frame. |
@@ -563,8 +563,8 @@ A footage item's file and how it is interpreted.
 | `width` | integer (≥ 0) | pixels | required |  |
 | `height` | integer (≥ 0) | pixels | required |  |
 | `pixelAspect` | number (≥ 0) |  | required | A pixel's width over its height. |
-| `frameRate` | [`FrameRate`](#framerate) |  | required | The frame rate it is interpreted at. |
-| `nativeRate` | [`FrameRate`](#framerate) |  |  | The frame rate the file gives, when the interpretation overrides it. |
+| `frameRate` | [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) |  | required | The frame rate it is interpreted at. |
+| `nativeRate` | [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) |  |  | The frame rate the file gives, when the interpretation overrides it. |
 | `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `hasVideo` | boolean |  | required |  |
 | `hasAudio` | boolean |  | required |  |
@@ -584,15 +584,6 @@ A footage item's file and how it is interpreted.
 | `page` | integer (≥ 0) |  |  | A PDF page, 0 the first; left out: 0. |
 | `alphabetical` | boolean |  |  | An image sequence plays its files in alphabetical order, ignoring their numbers. |
 | `startTimecode` | integer |  |  | The frame (at the footage's frame rate) its timecode starts at, overriding the file's. |
-
-### `FrameRate`
-
-A frame rate as an exact fraction, `num / den` frames per second (`{"num": 30000, "den": 1001}`).
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `num` | integer (≥ 1) |  | required | Frames per `den` seconds. |
-| `den` | integer (≥ 1) |  | required | The seconds `num` frames take. |
 
 ### `Gradient`
 
@@ -641,7 +632,7 @@ Value: object that is one of `color`, `kind`.
 Told apart by the one member it holds:
 
 - `color`: `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0)
-- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`FrameRate`](#framerate); `nativeRate`: [`FrameRate`](#framerate) (optional); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `matteColor`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
+- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate); `nativeRate`: [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) (optional); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `matteColor`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
 - none of them: `{}`
 
 ### `Kerning`
@@ -774,7 +765,7 @@ What a render writes and how.
 | --- | --- | --- | --- | --- |
 | `enabled` | boolean |  | required |  |
 | `useRoi` | boolean |  | required | Crop to `roi` instead of the edges. |
-| `roi` | [number, number, number, number] |  |  | The region of interest, `[left, top, right, bottom]` in composition pixels. |
+| `roi` | object: `x`, `y`, `width`, `height` |  |  | The region of interest in composition pixels: its top-left corner and its size. |
 | `top` | integer | pixels | required |  |
 | `left` | integer | pixels | required |  |
 | `bottom` | integer | pixels | required |  |
@@ -808,7 +799,7 @@ The paragraph settings of one paragraph.
 | `justify` | one of `left`, `center`, `right`, `justifyLastLeft`, `justifyLastCenter`, `justifyLastRight`, `justifyAll` |  | required |  |
 | `indentLeft` | number | pixels | required | The start margin (left in left-to-right text). |
 | `indentRight` | number | pixels | required | The end margin. |
-| `indentFirst` | number | pixels | required | The first line's extra indent. |
+| `indentFirstLine` | number | pixels | required | The first line's extra indent. |
 | `spaceBefore` | number | pixels | required |  |
 | `spaceAfter` | number | pixels | required |  |
 | `direction` | one of `leftToRight`, `rightToLeft` |  | required |  |
@@ -922,7 +913,7 @@ A render's settings.
 | `quality` | one of `best`, `draft` |  | required |  |
 | `resolution` | number (≥ 0) | fraction | required | The output scale, 1 for full size. |
 | `timeSpan` | [`TimeSpan`](#timespan) |  | required |  |
-| `frameRate` | [`FrameRate`](#framerate) |  |  | Left out: the composition's. |
+| `frameRate` | [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) |  |  | Left out: the composition's. |
 | `motionBlur` | boolean |  | required |  |
 | `motionBlurMode` | one of `current`, `onForChecked`, `offForAll` |  | required |  |
 | `frameBlending` | one of `current`, `onForChecked`, `offForAll` |  | required |  |
@@ -1021,8 +1012,8 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `fauxItalic` | boolean |  | required |  |
 | `allCaps` | boolean |  | required |  |
 | `smallCaps` | boolean |  | required |  |
-| `boxSize` | [number, number] |  |  | Paragraph text: the box's width and height; left out: point text. |
-| `boxPos` | [number, number] |  | required | The box's top-left corner, relative to the layer's origin (the transform's `origin`). |
+| `boxSize` | object: `width`, `height` |  |  | Paragraph text: the box's width and height; left out: point text. |
+| `boxPos` | object: `x`, `y` |  | required | The box's top-left corner, relative to the layer's origin (the transform's `origin`). |
 | `tsume` | number (≥ 0, ≤ 1) | fraction | required | The fraction of the space around each character removed. |
 | `verticalPosition` | one of `baseline`, `superscript`, `subscript` |  | required |  |
 | `kerning` | [`Kerning`](#kerning) |  | required |  |
@@ -1033,7 +1024,7 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `variations` | array of object: `axis`, `value` |  |  |  |
 | `indentLeft` | number | pixels | required |  |
 | `indentRight` | number | pixels | required |  |
-| `indentFirst` | number | pixels | required |  |
+| `indentFirstLine` | number | pixels | required |  |
 | `spaceBefore` | number | pixels | required |  |
 | `spaceAfter` | number | pixels | required |  |
 | `direction` | one of `leftToRight`, `rightToLeft` |  | required |  |
@@ -1042,6 +1033,20 @@ A text layer's Source Text: its character and paragraph settings; the characters
 | `vertical` | boolean |  | required | Vertical text. |
 | `runs` | array of object: `len`, `style` |  |  | Character settings by run, in order, where they differ from the document's; left out: none. |
 | `paragraphs` | array of [`ParaStyle`](#parastyle) |  |  | Paragraph settings by paragraph, in order; left out: the document's for every paragraph. |
+
+`TextDocument.boxSize` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `width` | number | pixels | required |  |
+| `height` | number | pixels | required |  |
+
+`TextDocument.boxPos` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | number | pixels | required |  |
+| `y` | number | pixels | required |  |
 
 `TextDocument.variations[]` members:
 
@@ -1119,8 +1124,10 @@ The shared types this format stores, defined in kition-sdk:
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 - [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
+- [`kdm.TimeRange`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtimerange)
 
 ## Not yet described
 

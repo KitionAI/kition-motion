@@ -471,7 +471,7 @@ fn keys_or_layers(s: &Session) -> std::result::Result<(), String> {
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!("keyframe.copy", "Copy Keyframes", [], None, "{}", has_keys, copy),
-        cmd!("keyframe.paste", "Paste Keyframes", [], None, "{layers?, prop?|path?, time?: ticks|{seconds} (comp time)}", has_key_clip, paste),
+        cmd!("keyframe.paste", "Paste Keyframes", [], None, "{layers?, prop?|path?, time?: ticks (comp time)}", has_key_clip, paste),
         cmd!(
             "keyframe.selectAll",
             "Select All Keyframes",
@@ -503,7 +503,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Keyframe",
             [],
             None,
-            "{layer?, path|prop, time: ticks|{seconds} (layer time by default), newTime?: ticks|{seconds} (same base), timeBase?: layer|comp, value?, merge?}",
+            "{layer?, path|prop, time: ticks (layer time by default), newTime?: ticks (same base), timeBase?: layer|comp, value?, merge?}",
             has_comp,
             set_key
         ),
@@ -515,7 +515,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Keyframe Ease",
             [],
             None,
-            "{layer?, path|prop, time: ticks|{seconds} (layer time), side: in|out, dim?, speed?, influence?: 0..1 (a fraction of the segment), merge?}",
+            "{layer?, path|prop, time: ticks (layer time), side: in|out, dim?, speed?, influence?: 0..1 (a fraction of the segment), merge?}",
             has_comp,
             set_ease
         ),
@@ -523,7 +523,7 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "keyframe.info",
             "Keyframe Info",
-            "{keys?: [{layer, prop, time: ticks|{seconds} (layer time)}]} → each key with time and compTime in ticks",
+            "{keys?: [{layer, prop, time: ticks (layer time)}]} → each key with time and compTime in ticks",
             info
         ),
     ]

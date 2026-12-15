@@ -329,7 +329,9 @@ mod tests {
 
     fn fixture() -> (Session, LayerId, LayerId, Uid, Uid) {
         let mut session = Session::default();
-        session.execute("comp.new", json!({"name":"Masks","width":32,"height":32,"duration":{ "seconds": 2 }})).unwrap();
+        session
+            .execute("comp.new", json!({"name":"Masks","width":32,"height":32,"duration":kition_media_time::Tick::from_seconds_f64(2.0).0}))
+            .unwrap();
         let first = LayerId(session.execute("layer.newSolid", json!({"name":"First"})).unwrap()["layer"].as_u64().unwrap());
         let other = LayerId(session.execute("layer.newSolid", json!({"name":"Other"})).unwrap()["layer"].as_u64().unwrap());
         let mut made = Vec::new();

@@ -5,6 +5,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
+import { ticks } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1', watch: null }, logLevel: 'error' })
@@ -282,7 +283,7 @@ try {
   // 6. Values follow the current time; sections stay as they were left, per layer type.
   const ruler = await kit.getByTestId('motion-ruler').boundingBox()
   await page.mouse.click(ruler.x + ruler.width * (2 / 3), ruler.y + ruler.height - 4)
-  const position = async () => (await query('prop.get', { layer: SHAPE, path: 'transform/position', time: { seconds: 2 } })).value[0]
+  const position = async () => (await query('prop.get', { layer: SHAPE, path: 'transform/position', time: ticks(2) })).value[0]
   await until(async () => near(Number(await kit.getByTestId('motion-value-position-0').inputValue()), await position(), 0.01))
   step('values follow the current time', near(Number(await kit.getByTestId('motion-value-position-0').inputValue()), await position(), 0.01), `${await kit.getByTestId('motion-value-position-0').inputValue()} vs ${await position()}`)
   await kit.getByTestId('motion-section-transform-toggle').click()

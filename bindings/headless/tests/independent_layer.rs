@@ -220,12 +220,15 @@ async fn solid_settings_after_a_source_user_removed_from_another_comp_are_refuse
 fn source_span(out: f64) -> (Vec<u8>, u64, u64) {
     let mut doc = MotionDocument::open(FILE, &project(0)).unwrap();
     let item = doc
-        .execute("file.importPlaceholder", json!({"name":"Offline","width":640,"height":360,"duration":{"seconds": 6},"frameRate":24}))
+        .execute(
+            "file.importPlaceholder",
+            json!({"name":"Offline","width":640,"height":360,"duration":kition_media_time::Tick::from_seconds_f64(6.0).0,"frameRate":24}),
+        )
         .unwrap()["id"]
         .as_u64()
         .unwrap();
     let layer = doc.execute("layer.addItem", json!({"source":item})).unwrap()["layer"].as_u64().unwrap();
-    doc.execute("layer.timing", json!({"layers":[layer],"outPoint":{"seconds": out}})).unwrap();
+    doc.execute("layer.timing", json!({"layers":[layer],"outPoint":kition_media_time::Tick::from_seconds_f64(out).0})).unwrap();
     (doc.save(None).unwrap(), layer, item)
 }
 
@@ -240,11 +243,11 @@ async fn slip_is_refused_to_an_agent_naming_the_kept_way() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
-            0 => ("file.replaceWithPlaceholder", json!({"id":item,"duration":{"seconds": 3}})),
+            0 => ("file.replaceWithPlaceholder", json!({"id":item,"duration":kition_media_time::Tick::from_seconds_f64(3.0).0})),
             1 => opacity(layer, 0.23),
             _ => ("project.setComment", json!({"ids":[item],"comment":"Unrelated source comment"})),
         }]);
-        assert_refused(&f, &basis, "layer.slip", json!({"layers":[layer],"delta":{"seconds": -4}})).await;
+        assert_refused(&f, &basis, "layer.slip", json!({"layers":[layer],"delta":-4.0})).await;
         if change == 1 {
             assert_eq!(opacity_on_disk(&f.file(), layer), 0.23);
         }
@@ -263,7 +266,7 @@ async fn time_remap_is_refused_to_an_agent_naming_the_kept_way() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[match change {
-            0 => ("file.replaceWithPlaceholder", json!({"id":item,"duration":{"seconds": 3}})),
+            0 => ("file.replaceWithPlaceholder", json!({"id":item,"duration":kition_media_time::Tick::from_seconds_f64(3.0).0})),
             1 => opacity(layer, 0.23),
             _ => ("project.setComment", json!({"ids":[item],"comment":"Unrelated source comment"})),
         }]);
@@ -279,9 +282,10 @@ async fn time_remap_is_refused_to_an_agent_naming_the_kept_way() {
 #[tokio::test]
 async fn time_commands_after_a_remap_was_added_are_refused_to_an_agent() {
     let (bytes, layer, _) = source_span(2.0);
-    for (command, params) in
-        [("layer.slip", json!({"layers":[layer],"delta":{"seconds": -1}})), ("layer.enableTimeRemap", json!({"layers":[layer],"value":true}))]
-    {
+    for (command, params) in [
+        ("layer.slip", json!({"layers":[layer],"delta":kition_media_time::Tick::from_seconds_f64(-1.0).0})),
+        ("layer.enableTimeRemap", json!({"layers":[layer],"value":true})),
+    ] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         f.colleague(&[("layer.enableTimeRemap", json!({"layers":[layer],"value":true}))]);
@@ -301,7 +305,7 @@ async fn time_remap_on_a_remapped_layer_is_refused_to_an_agent() {
     for value in [false, true] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("prop.set", json!({"layer":layer,"path":"timeRemap","value":{"seconds":1.5}}))]);
+        f.colleague(&[("prop.set", json!({"layer":layer,"path":"timeRemap","value":kition_media_time::Tick::from_seconds_f64(1.5).0}))]);
         assert_refused(&f, &basis, "layer.enableTimeRemap", json!({"layers":[layer],"value":value})).await;
         // The colleague's remap value stays as they left it.
         assert_eq!(value_on_disk(&f.file(), layer, "timeRemap"), json!(381_024_000_000_i64));

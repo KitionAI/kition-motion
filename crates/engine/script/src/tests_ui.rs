@@ -57,7 +57,8 @@ w.show();
 #[test]
 fn palette_controls_run_their_handlers() {
     let mut s = session();
-    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "duration": { "seconds": 2 }})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}))
+        .unwrap();
     let o = run_code(&mut s, PALETTE, "maker.jsx");
     assert!(o.error.is_none(), "{:?}", o.error);
     assert_eq!(o.result, json!("palette up"));
@@ -136,7 +137,7 @@ fn dialogs_block_show_until_they_close() {
     let w = s.script_windows.windows[0].clone();
     assert!(w.modal && w.kind == WindowKind::Dialog);
     // The app keeps working while the dialog is up.
-    s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64, "duration": { "seconds": 1 }})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     s.execute("scriptWindow.set", json!({"widget": "#1", "value": "Shot 010"})).unwrap();
     s.execute("scriptWindow.click", json!({"widget": "30 fps"})).unwrap();
     let w = s.script_windows.windows[0].clone();
@@ -225,14 +226,15 @@ fn solid(s: &mut Session, name: &str, at: f64) -> u64 {
     let id = s.execute("layer.newSolid", json!({"name": name, "color": {"rgb": "#808080"}, "width": 20, "height": 20})).unwrap()["layer"]
         .as_u64()
         .unwrap();
-    s.execute("layer.timing", json!({"layers": [id], "inPoint": { "seconds": at }})).unwrap();
+    s.execute("layer.timing", json!({"layers": [id], "inPoint": kition_media_time::Tick::from_seconds_f64(at).0})).unwrap();
     id
 }
 
 #[test]
 fn sample_scripts_and_installing() {
     let mut s = session();
-    s.execute("comp.new", json!({"name": "Main", "width": 400, "height": 200, "duration": { "seconds": 10 }})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 400, "height": 200, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0}))
+        .unwrap();
     for (n, at) in [("C", 2.0), ("A", 0.0), ("B", 1.0)] {
         solid(&mut s, n, at);
     }

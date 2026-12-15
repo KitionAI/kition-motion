@@ -1318,7 +1318,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Video Scene",
             [],
             None,
-            "{comp?, component: hook|title|list|stat|quote|cta|outro|burst|panels, text, subtitle?, items?: [string], accent?: string, from?: number, cue?: riser|stinger, theme?: midnight|paper|signal|anime|warm, start?: ticks|{seconds} (comp time), duration?: ticks|{seconds}, bpm?: number}",
+            "{comp?, component: hook|title|list|stat|quote|cta|outro|burst|panels, text, subtitle?, items?: [string], accent?: string, from?: number, cue?: riser|stinger, theme?: midnight|paper|signal|anime|warm, start?: ticks (comp time), duration?: ticks, bpm?: number}",
             always,
             scene
         ),
@@ -1327,7 +1327,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Compose Video Storyboard",
             [],
             None,
-            "{comp?, scenes: [object], theme?: midnight|paper|signal|anime|warm, duration?: ticks|{seconds}, bpm?: number, start?: ticks|{seconds} (comp time), replace?: bool, tag?: string}",
+            "{comp?, scenes: [object], theme?: midnight|paper|signal|anime|warm, duration?: ticks, bpm?: number, start?: ticks (comp time), replace?: bool, tag?: string}",
             always,
             storyboard
         ),

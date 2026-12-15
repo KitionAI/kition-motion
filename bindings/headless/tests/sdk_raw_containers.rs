@@ -145,7 +145,9 @@ async fn raw_key_creation_in_a_group_is_refused_to_an_agent_naming_the_kept_way(
     let mut document = kition_motion_kit::MotionDocument::open(FILE, &project(1)).unwrap();
     use kition_kit::KitDocument;
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
-    document.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"value":0.2})).unwrap();
+    document
+        .execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"value":0.2}))
+        .unwrap();
     let fixture = Fixture::from_bytes(&document.save(None).unwrap(), Default::default());
     fixture.inspect().await;
     let root = fixture.ok("query", json!({"objects":[common::layer(layer)]})).await["objects"][0]["fields"]["props"].clone();

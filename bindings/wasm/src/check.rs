@@ -374,10 +374,10 @@ mod tests {
         assert!(texts_check(&document, "motion.text-offscreen").is_empty());
         let label = document.execute("layer.newText", json!({ "text": "Create", "fontSize": 56, "position": [480, 760] })).unwrap()["layer"].clone();
         document
-            .execute("prop.addKey", json!({ "layer": label, "path": "transform/position", "time": {"seconds": 1}, "value": [480, 1300] }))
+            .execute("prop.addKey", json!({ "layer": label, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": [480, 1300] }))
             .unwrap();
         document
-            .execute("prop.addKey", json!({ "layer": label, "path": "transform/position", "time": {"seconds": 2}, "value": [480, 760] }))
+            .execute("prop.addKey", json!({ "layer": label, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "value": [480, 760] }))
             .unwrap();
         assert!(texts_check(&document, "motion.text-offscreen").is_empty(), "an entrance from below the frame is no cut");
     }
@@ -421,10 +421,13 @@ mod tests {
         let label = document.execute("layer.newText", json!({ "text": "Create", "fontSize": 56, "position": [480, 780] })).unwrap()["layer"].clone();
         document.execute("layer.setParent", json!({ "layers": [label], "parent": card })).unwrap();
         assert_eq!(texts_check(&document, "motion.static-text").len(), 1);
+        document.execute("prop.addKey", json!({ "layer": card, "path": "transform/position", "time": 0, "value": [480, 1300] })).unwrap();
         document
-            .execute("prop.addKey", json!({ "layer": card, "path": "transform/position", "time": {"seconds": 0}, "value": [480, 1300] }))
+            .execute(
+                "prop.addKey",
+                json!({ "layer": card, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": [480, 760] }),
+            )
             .unwrap();
-        document.execute("prop.addKey", json!({ "layer": card, "path": "transform/position", "time": {"seconds": 1}, "value": [480, 760] })).unwrap();
         assert!(texts_check(&document, "motion.static-text").is_empty());
     }
 

@@ -133,7 +133,7 @@ fn tools_moving_an_animated_position_keys_it_at_the_current_time() {
     let mut doc = doc();
     let layer = solid(&mut doc, "Solid");
     doc.execute("prop.toggleAnimation", json!({ "layer": layer, "path": "transform/position", "value": true })).unwrap();
-    doc.execute("time.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
+    doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(1.0).0 })).unwrap();
     click(&mut doc, 960.0, 540.0, ToolMods::default());
     drag(&mut doc, [960.0, 540.0], [1000.0, 540.0], ToolMods::default());
     let keys = doc.execute("prop.get", json!({ "layer": layer, "path": "transform/position" })).unwrap()["keys"].as_array().map_or(0, Vec::len);

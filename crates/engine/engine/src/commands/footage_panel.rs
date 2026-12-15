@@ -58,7 +58,7 @@ pub fn timecode(item: Option<&kition_motion_project::Item>, fr: kition_media_tim
     }
 }
 
-/// The `time` (ticks or `{"seconds": x}`, source time) or `frame` a command gives, on a frame.
+/// The `time` (ticks, source time) or `frame` a command gives, on a frame.
 fn source_time(s: &Session, p: &Value, item: ItemId, cmd: &str) -> Result<Option<Tick>> {
     let (_, fr) = source_timing(s, item);
     if let Some(t) = super::tick_p(p, "time", cmd)? {
@@ -223,7 +223,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Footage Panel Time",
             [],
             None,
-            "{time?: ticks|{seconds} (source time) | frame?} → the panel's time in ticks",
+            "{time?: ticks (source time) | frame?} → the panel's time in ticks",
             has_view_or_footage,
             set_time
         ),
@@ -232,7 +232,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set In Point",
             [],
             None,
-            "{time?: ticks|{seconds} (source time) | frame? (default: the panel's time)}",
+            "{time?: ticks (source time) | frame? (default: the panel's time)}",
             has_view_or_footage,
             |s, p| set_mark(s, p, false)
         ),
@@ -241,7 +241,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Out Point",
             [],
             None,
-            "{time?: ticks|{seconds} (source time) | frame? (default: the panel's time)}",
+            "{time?: ticks (source time) | frame? (default: the panel's time)}",
             has_view_or_footage,
             |s, p| set_mark(s, p, true)
         ),
@@ -251,7 +251,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Overlay Edit",
             [],
             None,
-            "{id?, comp?, inPoint?: ticks|{seconds} (source time), outPoint?: ticks|{seconds} (source time), at?: ticks|{seconds} (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
+            "{id?, comp?, inPoint?: ticks (source time), outPoint?: ticks (source time), at?: ticks (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
             can_edit,
             |s, p| { edit_into_comp(s, p, false) }
         ),
@@ -260,7 +260,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Ripple Insert Edit",
             [],
             None,
-            "{id?, comp?, inPoint?: ticks|{seconds} (source time), outPoint?: ticks|{seconds} (source time), at?: ticks|{seconds} (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
+            "{id?, comp?, inPoint?: ticks (source time), outPoint?: ticks (source time), at?: ticks (comp time; default the current time)} → {layer, inPoint, duration} in ticks",
             can_edit,
             |s, p| edit_into_comp(s, p, true)
         ),

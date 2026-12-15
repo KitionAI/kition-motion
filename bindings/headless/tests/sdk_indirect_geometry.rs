@@ -45,7 +45,8 @@ async fn track_apply_is_refused_to_an_agent_as_the_persons_tool() {
     let project: Value = kdm_model::file::project_json(&d.save(None).unwrap()).unwrap();
     let attach = prop(&project, "attachPoint").unwrap();
     for (time, value) in [(0, [8, 8]), (1, [10, 10])] {
-        d.execute("prop.addKey", json!({"layer":source,"prop":attach,"time":{"seconds": time},"value":value})).unwrap();
+        d.execute("prop.addKey", json!({"layer":source,"prop":attach,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}))
+            .unwrap();
     }
     let bytes = d.save(None).unwrap();
     for matrix in [true, false] {
@@ -73,7 +74,11 @@ async fn track_apply_is_refused_to_an_agent_as_the_persons_tool() {
 async fn auto_trace_is_refused_to_an_agent_naming_the_kept_way() {
     let mut d = MotionDocument::open(FILE, &project(0)).unwrap();
     let outer = d.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    let inner = d.execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":{"seconds": 2}})).unwrap()["comp"].as_u64().unwrap();
+    let inner = d
+        .execute("comp.new", json!({"name":"Inner","width":32,"height":32,"duration":kition_media_time::Tick::from_seconds_f64(2.0).0}))
+        .unwrap()["comp"]
+        .as_u64()
+        .unwrap();
     let child =
         d.execute("layer.newSolid", json!({"name":"Pixels","width":8,"height":8,"color":{"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
     d.execute("comp.open", json!({"comp":outer})).unwrap();

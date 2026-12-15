@@ -423,7 +423,7 @@ export function GraphEditor({
       const params: Record<string, unknown> = { layer: layer.id, path, time: ticks(key.compTime), timeBase: 'comp' }
       if (mode === 'value') {
         const value = key.value.map((part, index) => (index === dim ? drag.value : part))
-        params.value = curve.time ? { seconds: value[0] } : curve.dims === 1 ? value[0] : value
+        params.value = curve.time ? ticks(value[0]) : curve.dims === 1 ? value[0] : value
       }
       if (Math.abs(drag.time - key.compTime) > 1e-9) params.newTime = ticks(drag.time)
       if (params.value !== undefined || params.newTime !== undefined) void selecting.current.then(() => run('keyframe.set', params))

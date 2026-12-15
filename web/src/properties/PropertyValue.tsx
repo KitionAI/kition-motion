@@ -11,6 +11,7 @@ import { ColorSwatch, hexOf } from './ColorSwatch'
 import { kdmColor } from '../color'
 import type { PropMeta } from './meta'
 import { useSetProp } from './useSetProp'
+import { ticks } from '../ticks'
 
 /** Whether Scale keeps its proportions, for the session (on by default). */
 let scaleLinked = true
@@ -45,8 +46,8 @@ export function PropertyValue({ layer, node, meta, time, name, testId, readOnly,
     const parts = Array.isArray(node.value) ? (node.value as number[]) : null
     const linkable = !!parts && LINKABLE.has(node.match ?? '')
     const valueAt = (index: number, shown: number): unknown => {
-      // A time is edited in seconds and set as `{seconds}` (the engine keeps ticks).
-      if (node.kind === 'time') return { seconds: shown }
+      // A time is edited in seconds and set as ticks (what the engine takes and keeps).
+      if (node.kind === 'time') return ticks(shown)
       // A ratio is edited in percent.
       const next = storedNumber(node, shown)
       if (!parts) return next

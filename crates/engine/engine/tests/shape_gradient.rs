@@ -7,7 +7,11 @@ use serde_json::json;
 /// A 400×200 comp with one rectangle filling it, made with `paint`; the RGBA pixel at `at`.
 fn shape(paint: serde_json::Value) -> (Session, impl Fn(&Session, [u32; 2]) -> [u8; 4]) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Gradient", "width": 400, "height": 200, "duration": {"seconds": 1}, "frameRate": 30})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Gradient", "width": 400, "height": 200, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0, "frameRate": 30}),
+    )
+    .unwrap();
     let mut p = json!({"kind": "rectangle", "size": [400, 200], "position": [200, 100]});
     p.as_object_mut().unwrap().extend(paint.as_object().unwrap().clone());
     s.execute("layer.newShape", p).unwrap();
@@ -41,7 +45,8 @@ fn a_shape_fill_gradient_runs_at_its_angle() {
 #[test]
 fn a_bad_gradient_is_refused_and_names_the_forms() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Gradient", "width": 40, "height": 20, "duration": {"seconds": 1}})).unwrap();
+    s.execute("comp.new", json!({"name": "Gradient", "width": 40, "height": 20, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}))
+        .unwrap();
     let e = s.execute("layer.newShape", json!({"kind": "rectangle", "fillGradient": [{"rgb": "#FFFFFF"}]})).unwrap_err().to_string();
     assert!(e.contains("fillGradient") && e.contains("two or more colours"), "{e}");
 }

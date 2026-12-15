@@ -61,7 +61,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Move Track Point",
             [],
             None,
-            "{layer?, tracker?, point: n (1-based), center?: [x,y], featureSize?: [w,h], searchOffset?: [x,y], searchSize?: [w,h], attachOffset?: [x,y], move?: [dx,dy], time?: ticks|{seconds} (comp time)}",
+            "{layer?, tracker?, point: n (1-based), center?: [x,y], featureSize?: [w,h], searchOffset?: [x,y], searchSize?: [w,h], attachOffset?: [x,y], move?: [dx,dy], time?: ticks (comp time)}",
             has_track,
             set_point
         ),
@@ -70,7 +70,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Analyze",
             [],
             None,
-            "{layer?, tracker?, direction?: forward|backward|frameForward|frameBackward, start?: ticks|{seconds} (comp time), end?: ticks|{seconds} (comp time), wait?: block until done}",
+            "{layer?, tracker?, direction?: forward|backward|frameForward|frameBackward, start?: ticks (comp time), end?: ticks (comp time), wait?: block until done}",
             has_track,
             analyze
         ),
@@ -619,7 +619,9 @@ mod tests {
     #[test]
     fn empty_or_subframe_analysis_range_returns_no_frames() {
         let mut session = Session::default();
-        session.execute("comp.new", json!({"width": 16, "height": 16, "frameRate": 25, "duration": {"seconds": 1}})).unwrap();
+        session
+            .execute("comp.new", json!({"width": 16, "height": 16, "frameRate": 25, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}))
+            .unwrap();
         session.execute("layer.newSolid", json!({})).unwrap();
         let comp = session.active_comp().unwrap();
         let mut layer = comp.layers.first().unwrap().clone();

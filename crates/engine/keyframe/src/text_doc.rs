@@ -358,7 +358,7 @@ pub struct ParaStyle {
     /// Start (left in LTR) and end margins, and the first line's extra indent, in pixels.
     pub indent_left: f64,
     pub indent_right: f64,
-    pub indent_first: f64,
+    pub indent_first_line: f64,
     pub space_before: f64,
     pub space_after: f64,
     pub direction: Direction,
@@ -407,8 +407,9 @@ pub struct TextDoc {
     pub all_caps: bool,
     pub small_caps: bool,
     /// Paragraph text box (width, height) with top-left at `box_pos`; None = point text.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", with = "crate::stored::box_size")]
     pub box_size: Option<[f64; 2]>,
+    #[serde(with = "crate::stored::box_pos")]
     pub box_pos: [f64; 2],
     pub tsume: f64,
     pub vertical_position: VerticalPosition,
@@ -426,7 +427,7 @@ pub struct TextDoc {
     pub variations: Vec<(String, f32)>,
     pub indent_left: f64,
     pub indent_right: f64,
-    pub indent_first: f64,
+    pub indent_first_line: f64,
     pub space_before: f64,
     pub space_after: f64,
     pub direction: Direction,
@@ -479,7 +480,7 @@ impl Default for TextDoc {
             variations: vec![],
             indent_left: 0.0,
             indent_right: 0.0,
-            indent_first: 0.0,
+            indent_first_line: 0.0,
             space_before: 0.0,
             space_after: 0.0,
             direction: Direction::LeftToRight,
@@ -602,7 +603,7 @@ impl TextDoc {
             justify: self.justify,
             indent_left: self.indent_left,
             indent_right: self.indent_right,
-            indent_first: self.indent_first,
+            indent_first_line: self.indent_first_line,
             space_before: self.space_before,
             space_after: self.space_after,
             direction: self.direction,
@@ -615,7 +616,7 @@ impl TextDoc {
         self.justify = p.justify;
         self.indent_left = p.indent_left;
         self.indent_right = p.indent_right;
-        self.indent_first = p.indent_first;
+        self.indent_first_line = p.indent_first_line;
         self.space_before = p.space_before;
         self.space_after = p.space_after;
         self.direction = p.direction;
@@ -1039,7 +1040,7 @@ pub const CHAR_ATTRS: &[&str] = &[
 
 /// Paragraph attribute keys of `layer.setText`.
 pub const PARA_ATTRS: &[&str] =
-    &["justify", "indentLeft", "indentRight", "indentFirst", "spaceBefore", "spaceAfter", "direction", "composer", "hangingPunctuation"];
+    &["justify", "indentLeft", "indentRight", "indentFirstLine", "spaceBefore", "spaceAfter", "direction", "composer", "hangingPunctuation"];
 
 /// Set one character attribute; Ok(false) for keys that aren't character attributes.
 pub fn apply_char_attr(s: &mut CharStyle, key: &str, v: &J) -> Result<bool, String> {
@@ -1175,7 +1176,7 @@ pub fn apply_para_attr(p: &mut ParaStyle, key: &str, v: &J) -> Result<bool, Stri
         }
         "indentLeft" => p.indent_left = num(key, v)?,
         "indentRight" => p.indent_right = num(key, v)?,
-        "indentFirst" => p.indent_first = num(key, v)?,
+        "indentFirstLine" => p.indent_first_line = num(key, v)?,
         "spaceBefore" => p.space_before = num(key, v)?,
         "spaceAfter" => p.space_after = num(key, v)?,
         "direction" => {
@@ -1223,7 +1224,7 @@ pub fn char_style_json(s: &CharStyle) -> J {
 /// Paragraph settings as `layer.setText` keys.
 pub fn para_style_json(p: &ParaStyle) -> J {
     serde_json::json!({
-        "justify": p.justify.key(), "indentLeft": p.indent_left, "indentRight": p.indent_right, "indentFirst": p.indent_first,
+        "justify": p.justify.key(), "indentLeft": p.indent_left, "indentRight": p.indent_right, "indentFirstLine": p.indent_first_line,
         "spaceBefore": p.space_before, "spaceAfter": p.space_after,
         "direction": if p.direction == Direction::RightToLeft { "rightToLeft" } else { "leftToRight" },
         "composer": if p.composer == Composer::EveryLine { "everyLine" } else { "singleLine" },
@@ -1368,7 +1369,7 @@ mod tests {
         let old = r##"{"text":"Old","fontFamily":"Inter","style":"Bold","fontSize":50.0,"fill":{"rgb":"#FF0000"},"stroke":{"rgb":"#000000"},
             "strokeWidth":0.0,"applyFill":true,"applyStroke":false,"strokeOverFill":true,"tracking":10.0,
             "justify":"center","baselineShift":0.0,"horizontalScale":1.0,"verticalScale":1.0,"fauxBold":false,
-            "fauxItalic":false,"allCaps":false,"smallCaps":false,"boxSize":[300.0,200.0],"boxPos":[0.0,0.0]}"##;
+            "fauxItalic":false,"allCaps":false,"smallCaps":false,"boxSize":{"width":300.0,"height":200.0},"boxPos":{"x":0.0,"y":0.0}}"##;
         let d: TextDoc = serde_json::from_str(old).unwrap();
         assert!(d.is_uniform());
         assert_eq!(d.style_at(2).size, 50.0);

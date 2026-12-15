@@ -102,23 +102,17 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 0.0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 2.0
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -143,9 +137,7 @@
     "{A}"
    ],
    "prop": "{opacity}",
-   "time": {
-    "seconds": 3.0
-   }
+   "time": 762048000000
   },
   "setup": [
    [
@@ -155,23 +147,17 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 0.0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 2.0
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -225,9 +211,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -256,9 +240,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -287,9 +269,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -318,9 +298,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -349,9 +327,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -374,9 +350,7 @@
   "params": {
    "layer": "{A}",
    "prop": "{opacity}",
-   "time": {
-    "seconds": 1.0
-   },
+   "time": 254016000000,
    "value": 0.6
   },
   "target": "fields",
@@ -396,12 +370,8 @@
   "params": {
    "layer": "{A}",
    "prop": "{opacity}",
-   "time": {
-    "seconds": 1.0
-   },
-   "newTime": {
-    "seconds": 1.5
-   }
+   "time": 254016000000,
+   "newTime": 381024000000
   },
   "target": "fields",
   "comp": "fields",
@@ -420,9 +390,7 @@
   "params": {
    "layer": "{A}",
    "prop": "{opacity}",
-   "time": {
-    "seconds": 1.0
-   },
+   "time": 254016000000,
    "side": "in",
    "speed": 0,
    "influence": 0.5
@@ -450,23 +418,17 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 0.0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 2.0
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -495,9 +457,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -526,9 +486,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -557,9 +515,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -701,9 +657,7 @@
   "params": {
    "path": "[compName]_frame.[fileExtension]",
    "queue": true,
-   "time": {
-    "seconds": 1.0
-   }
+   "time": 254016000000
   },
   "target": "none",
   "comp": "fields",
@@ -721,9 +675,7 @@
   "path": "queue!=true",
   "params": {
    "path": "/tmp/m2b/out/frame.png",
-   "time": {
-    "seconds": 1.0
-   }
+   "time": 254016000000
   },
   "target": "none",
   "comp": "whole",
@@ -1386,15 +1338,9 @@
    "layers": [
     "{A}"
    ],
-   "delta": {
-    "seconds": 0.5
-   },
-   "inPoint": {
-    "seconds": 1.0
-   },
-   "outPoint": {
-    "seconds": 9.0
-   }
+   "delta": 127008000000,
+   "inPoint": 254016000000,
+   "outPoint": 2286144000000
   },
   "target": "fields",
   "comp": "fields",
@@ -1414,9 +1360,7 @@
    "layers": [
     "{P}"
    ],
-   "delta": {
-    "seconds": 0.5
-   }
+   "delta": 127008000000
   },
   "setup": [
    [
@@ -1425,12 +1369,8 @@
      "layers": [
       "{P}"
      ],
-     "inPoint": {
-      "seconds": 2.0
-     },
-     "outPoint": {
-      "seconds": 8.0
-     }
+     "inPoint": 508032000000,
+     "outPoint": 2032128000000
     }
    ]
   ],
@@ -1460,12 +1400,8 @@
      "layers": [
       "{P}"
      ],
-     "inPoint": {
-      "seconds": 2.0
-     },
-     "outPoint": {
-      "seconds": 8.0
-     }
+     "inPoint": 508032000000,
+     "outPoint": 2032128000000
     }
    ]
   ],
@@ -1495,12 +1431,8 @@
      "layers": [
       "{P}"
      ],
-     "inPoint": {
-      "seconds": 2.0
-     },
-     "outPoint": {
-      "seconds": 8.0
-     }
+     "inPoint": 508032000000,
+     "outPoint": 2032128000000
     }
    ]
   ],
@@ -2362,30 +2294,22 @@
    "pin": "Puppet Pin 1",
    "samples": [
     [
-     {
-      "seconds": 0
-     },
+     0,
      160,
      90
     ],
     [
-     {
-      "seconds": 0.1
-     },
+     25401600000,
      165,
      92
     ],
     [
-     {
-      "seconds": 0.2
-     },
+     50803200000,
      170,
      95
     ]
    ],
-   "start": {
-    "seconds": 1.0
-   }
+   "start": 254016000000
   },
   "setup": [
    [
@@ -2422,30 +2346,22 @@
    ],
    "samples": [
     [
-     {
-      "seconds": 0
-     },
+     0,
      160,
      90
     ],
     [
-     {
-      "seconds": 0.1
-     },
+     25401600000,
      165,
      92
     ],
     [
-     {
-      "seconds": 0.2
-     },
+     50803200000,
      170,
      95
     ]
    ],
-   "start": {
-    "seconds": 1.0
-   }
+   "start": 254016000000
   },
   "setup": [
    [
@@ -2785,23 +2701,17 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 2
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -2832,23 +2742,17 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 2
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -2872,30 +2776,22 @@
    "layer": "{A}",
    "points": [
     [
-     {
-      "seconds": 0
-     },
+     0,
      40,
      40
     ],
     [
-     {
-      "seconds": 0.5
-     },
+     127008000000,
      80,
      60
     ],
     [
-     {
-      "seconds": 1
-     },
+     254016000000,
      120,
      90
     ]
    ],
-   "start": {
-    "seconds": 1
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -2916,9 +2812,7 @@
    "width": 160,
    "height": 90,
    "frameRate": 24,
-   "duration": {
-    "seconds": 2
-   },
+   "duration": 508032000000,
    "open": false
   },
   "target": "none",
@@ -3001,9 +2895,7 @@
   "path": "duration supplied",
   "params": {
    "comp": "{comp}",
-   "duration": {
-    "seconds": 5
-   }
+   "duration": 1270080000000
   },
   "target": "fields",
   "comp": "fields",
@@ -3059,12 +2951,8 @@
    [
     "comp.workArea",
     {
-     "start": {
-      "seconds": 1
-     },
-     "end": {
-      "seconds": 5
-     }
+     "start": 254016000000,
+     "end": 1270080000000
     }
    ]
   ],
@@ -3155,12 +3043,8 @@
   "command": "comp.workArea",
   "path": "explicit start/end or normalization only",
   "params": {
-   "start": {
-    "seconds": 2
-   },
-   "end": {
-    "seconds": 5
-   }
+   "start": 508032000000,
+   "end": 1270080000000
   },
   "target": "none",
   "comp": "fields",
@@ -3212,9 +3096,7 @@
   "command": "comp.addMarker",
   "path": "append stable-sort at explicit seconds/frame/current time",
   "params": {
-   "time": {
-    "seconds": 2
-   },
+   "time": 508032000000,
    "comment": "Two"
   },
   "target": "none",
@@ -3236,9 +3118,7 @@
    [
     "comp.settings",
     {
-     "duration": {
-      "seconds": 9
-     }
+     "duration": 2286144000000
     }
    ]
   ],
@@ -3439,9 +3319,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -3628,9 +3506,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -3846,23 +3722,17 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 2
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -4008,23 +3878,17 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 2
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -4087,12 +3951,8 @@
    [
     "comp.workArea",
     {
-     "start": {
-      "seconds": 2
-     },
-     "end": {
-      "seconds": 4
-     }
+     "start": 508032000000,
+     "end": 1016064000000
     }
    ]
   ],
@@ -4123,12 +3983,8 @@
    [
     "comp.workArea",
     {
-     "start": {
-      "seconds": 2
-     },
-     "end": {
-      "seconds": 4
-     }
+     "start": 508032000000,
+     "end": 1016064000000
     }
    ]
   ],
@@ -4160,23 +4016,17 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       },
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 2
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -4276,9 +4126,7 @@
    [
     "comp.settings",
     {
-     "duration": {
-      "seconds": 9
-     }
+     "duration": 2286144000000
     }
    ]
   ],
@@ -4445,9 +4293,7 @@
      40
     ]
    ],
-   "time": {
-    "seconds": 1
-   }
+   "time": 254016000000
   },
   "setup": [
    [
@@ -4471,9 +4317,7 @@
     {
      "layer": "{A}",
      "path": "effects/#2/distortionMesh",
-     "time": {
-      "seconds": 0
-     }
+     "time": 0
     }
    ]
   ],
@@ -5459,9 +5303,7 @@
   "params": {
    "layer": "{B}",
    "preset": "fadeUpCharacters",
-   "start": {
-    "seconds": 1
-   },
+   "start": 254016000000,
    "frames": 3
   },
   "target": "fields",
@@ -5481,9 +5323,7 @@
   "params": {
    "layer": "{B}",
    "preset": "blurSlide",
-   "start": {
-    "seconds": 1
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -5502,9 +5342,7 @@
   "params": {
    "layer": "{B}",
    "preset": "letterpress",
-   "start": {
-    "seconds": 1
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -5523,9 +5361,7 @@
   "params": {
    "layer": "{B}",
    "preset": "leadWordZoom",
-   "start": {
-    "seconds": 1
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -5544,9 +5380,7 @@
   "params": {
    "layer": "{B}",
    "preset": "typewriterFast",
-   "start": {
-    "seconds": 1
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -5565,9 +5399,7 @@
   "params": {
    "layer": "{B}",
    "preset": "countUp",
-   "start": {
-    "seconds": 1
-   },
+   "start": 254016000000,
    "to": 100
   },
   "target": "fields",
@@ -5587,9 +5419,7 @@
   "params": {
    "layer": "{B}",
    "preset": "digitRoll",
-   "start": {
-    "seconds": 1
-   }
+   "start": 254016000000
   },
   "setup": [
    [
@@ -5761,9 +5591,7 @@
       0.5,
       1
      ],
-     "time": {
-      "seconds": 0
-     }
+     "time": 0
     }
    ],
    [
@@ -5776,9 +5604,7 @@
       2,
       1
      ],
-     "time": {
-      "seconds": 2
-     }
+     "time": 508032000000
     }
    ],
    [
@@ -5788,16 +5614,12 @@
       {
        "layer": "{A}",
        "prop": "transform/scale",
-       "time": {
-        "seconds": 0
-       }
+       "time": 0
       },
       {
        "layer": "{A}",
        "prop": "transform/scale",
-       "time": {
-        "seconds": 2
-       }
+       "time": 508032000000
       }
      ]
     }
@@ -5911,9 +5733,7 @@
   "params": {
    "method": "object",
    "referenceLayer": "{A}",
-   "referenceTime": {
-    "seconds": 1.0
-   }
+   "referenceTime": 254016000000
   },
   "target": "fields",
   "comp": "none",
@@ -6008,9 +5828,7 @@
   "command": "footage.setTime",
   "path": "time seconds or frame; panel item only",
   "params": {
-   "time": {
-    "seconds": 0.5
-   }
+   "time": 127008000000
   },
   "setup": [
    [
@@ -6035,9 +5853,7 @@
   "command": "footage.setIn",
   "path": "explicit time/frame or panel time, clear incompatible out",
   "params": {
-   "time": {
-    "seconds": 0.5
-   }
+   "time": 127008000000
   },
   "setup": [
    [
@@ -6062,9 +5878,7 @@
   "command": "footage.setOut",
   "path": "explicit time/frame or panel time; range ends after chosen frame",
   "params": {
-   "time": {
-    "seconds": 2.0
-   }
+   "time": 508032000000
   },
   "setup": [
    [
@@ -6114,9 +5928,7 @@
   "params": {
    "id": "{solidItem}",
    "comp": "{comp}",
-   "at": {
-    "seconds": 1.0
-   }
+   "at": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -6135,9 +5947,7 @@
   "params": {
    "id": "{solidItem}",
    "comp": "{comp}",
-   "at": {
-    "seconds": 1.0
-   }
+   "at": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -6233,9 +6043,7 @@
   "command": "keyframe.transform",
   "path": "transform current selected keys",
   "params": {
-   "timeOffset": {
-    "seconds": 0.5
-   }
+   "timeOffset": 127008000000
   },
   "setup": [
    [
@@ -6245,9 +6053,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -6268,9 +6074,7 @@
   "command": "keyframe.transform",
   "path": "fromStart merged gesture",
   "params": {
-   "timeOffset": {
-    "seconds": 0.5
-   },
+   "timeOffset": 127008000000,
    "merge": "m2b-3",
    "fromStart": true
   },
@@ -6282,9 +6086,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -6292,9 +6094,7 @@
    [
     "keyframe.transform",
     {
-     "timeOffset": {
-      "seconds": 0.2
-     },
+     "timeOffset": 50803200000,
      "merge": "m2b-3"
     }
    ]
@@ -6317,9 +6117,7 @@
   "params": {
    "layer": "{A}",
    "prop": "{position}",
-   "time": {
-    "seconds": 0
-   },
+   "time": 0,
    "outTangent": [
     30,
     0
@@ -6335,9 +6133,7 @@
       100,
       90
      ],
-     "time": {
-      "seconds": 0
-     }
+     "time": 0
     }
    ],
    [
@@ -6349,9 +6145,7 @@
       220,
       90
      ],
-     "time": {
-      "seconds": 2
-     }
+     "time": 508032000000
     }
    ]
   ],
@@ -6824,9 +6618,7 @@
    "layers": [
     "{A}"
    ],
-   "time": {
-    "seconds": 1.0
-   },
+   "time": 254016000000,
    "comment": "probe"
   },
   "target": "fields",
@@ -6874,9 +6666,7 @@
      "layers": [
       "{A}"
      ],
-     "time": {
-      "seconds": 1.0
-     }
+     "time": 254016000000
     }
    ]
   ],
@@ -7080,9 +6870,7 @@
     "{S}"
    ],
    "overlap": true,
-   "duration": {
-    "seconds": 1.0
-   },
+   "duration": 254016000000,
    "transition": "crossDissolve"
   },
   "target": "fields",
@@ -7297,12 +7085,8 @@
    "layer": "{A}",
    "prop": "{opacity}",
    "preset": "smooth",
-   "start": {
-    "seconds": 0
-   },
-   "end": {
-    "seconds": 2
-   }
+   "start": 0,
+   "end": 508032000000
   },
   "target": "fields",
   "comp": "fields",
@@ -7322,12 +7106,8 @@
    "layer": "{A}",
    "prop": "{opacity}",
    "preset": "spring",
-   "start": {
-    "seconds": 0
-   },
-   "end": {
-    "seconds": 2
-   }
+   "start": 0,
+   "end": 508032000000
   },
   "target": "fields",
   "comp": "fields",
@@ -7384,9 +7164,7 @@
     220,
     90
    ],
-   "start": {
-    "seconds": 1.0
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -7407,9 +7185,7 @@
     "{A}",
     "{S}"
    ],
-   "start": {
-    "seconds": 1.0
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -8234,9 +8010,7 @@
    [
     "comp.settings",
     {
-     "duration": {
-      "seconds": 9
-     }
+     "duration": 2286144000000
     }
    ]
   ],
@@ -10198,9 +9972,7 @@
     100,
     80
    ],
-   "time": {
-    "seconds": 0.5
-   }
+   "time": 127008000000
   },
   "setup": [
    [
@@ -10226,12 +9998,8 @@
   "path": "blocking or background; result frames applied incrementally later",
   "params": {
    "layer": "{A}",
-   "start": {
-    "seconds": 0
-   },
-   "end": {
-    "seconds": 0.5
-   },
+   "start": 0,
+   "end": 127008000000,
    "wait": true
   },
   "setup": [
@@ -10271,12 +10039,8 @@
     "track.analyze",
     {
      "layer": "{A}",
-     "start": {
-      "seconds": 0
-     },
-     "end": {
-      "seconds": 9
-     }
+     "start": 0,
+     "end": 2286144000000
     }
    ]
   ],
@@ -10296,12 +10060,8 @@
   "path": "browser offload completion replaces entire snapshot tracker group",
   "params": {
    "layer": "{A}",
-   "start": {
-    "seconds": 0
-   },
-   "end": {
-    "seconds": 0.5
-   }
+   "start": 0,
+   "end": 127008000000
   },
   "setup": [
    [
@@ -10344,12 +10104,8 @@
     "track.analyze",
     {
      "layer": "{A}",
-     "start": {
-      "seconds": 0
-     },
-     "end": {
-      "seconds": 0.5
-     },
+     "start": 0,
+     "end": 127008000000,
      "wait": true
     }
    ]
@@ -10384,12 +10140,8 @@
     "track.analyze",
     {
      "layer": "{A}",
-     "start": {
-      "seconds": 0
-     },
-     "end": {
-      "seconds": 0.5
-     },
+     "start": 0,
+     "end": 127008000000,
      "wait": true
     }
    ]
@@ -10519,12 +10271,8 @@
     "track.analyze",
     {
      "layer": "{A}",
-     "start": {
-      "seconds": 0
-     },
-     "end": {
-      "seconds": 0.5
-     }
+     "start": 0,
+     "end": 127008000000
     }
    ]
   ],
@@ -11184,9 +10932,7 @@
     {
      "layer": "{K}",
      "path": "cameraOptions/focusDistance",
-     "time": {
-      "seconds": 0.0
-     }
+     "time": 0
     }
    ]
   ],
@@ -11210,9 +10956,7 @@
   "params": {
    "path": "/tmp/m2b-probe/frame.psd",
    "comp": "{comp}",
-   "time": {
-    "seconds": 1.0
-   }
+   "time": 254016000000
   },
   "target": "whole",
   "comp": "fields",
@@ -11231,9 +10975,7 @@
   "params": {
    "path": "/tmp/m2b-probe/frame.exr",
    "comp": "{comp}",
-   "time": {
-    "seconds": 1.0
-   }
+   "time": 254016000000
   },
   "target": "whole",
   "comp": "fields",
@@ -11270,9 +11012,7 @@
   "path": "edit existing by at",
   "params": {
    "comp": "{comp}",
-   "at": {
-    "seconds": 1.0
-   },
+   "at": 254016000000,
    "comment": "Edited"
   },
   "target": "none",
@@ -11293,9 +11033,7 @@
    "comp": "{comp}",
    "layer": "{A}",
    "new": true,
-   "time": {
-    "seconds": 2.0
-   },
+   "time": 508032000000,
    "comment": "New"
   },
   "target": "fields",
@@ -11314,9 +11052,7 @@
   "path": "delete by index or at",
   "params": {
    "comp": "{comp}",
-   "at": {
-    "seconds": 1.0
-   }
+   "at": 254016000000
   },
   "target": "none",
   "comp": "fields",
@@ -11344,9 +11080,7 @@
      "comp": "{comp}",
      "layer": "{A}",
      "new": true,
-     "time": {
-      "seconds": 2.0
-     }
+     "time": 508032000000
     }
    ]
   ],
@@ -11395,9 +11129,7 @@
     {
      "comp": "{comp2}",
      "new": true,
-     "time": {
-      "seconds": 0.5
-     },
+     "time": 127008000000,
      "comment": "Src"
     }
    ]
@@ -11421,12 +11153,8 @@
    "layer": "{A}",
    "mask": "{mask}",
    "method": "position",
-   "start": {
-    "seconds": 0.0
-   },
-   "end": {
-    "seconds": 1.0
-   },
+   "start": 0,
+   "end": 254016000000,
    "wait": true
   },
   "target": "fields",
@@ -11497,12 +11225,8 @@
    "layer": "{A}",
    "mask": "{mask}",
    "times": [
-    {
-     "seconds": 0.0
-    },
-    {
-     "seconds": 2.0
-    }
+    0,
+    508032000000
    ]
   },
   "setup": [
@@ -11511,9 +11235,7 @@
     {
      "layer": "{A}",
      "path": "masks/#1/path",
-     "time": {
-      "seconds": 0.0
-     }
+     "time": 0
     }
    ],
    [
@@ -11521,9 +11243,7 @@
     {
      "layer": "{A}",
      "path": "masks/#1/path",
-     "time": {
-      "seconds": 2.0
-     }
+     "time": 508032000000
     }
    ]
   ],
@@ -11728,9 +11448,7 @@
    "comp": "{comp}",
    "layer": "{A}",
    "center": "{N}",
-   "start": {
-    "seconds": 1.0
-   },
+   "start": 254016000000,
    "ring": true
   },
   "target": "fields",
@@ -11754,9 +11472,7 @@
    "comp": "{comp}",
    "from": "{S}",
    "to": "{A}",
-   "start": {
-    "seconds": 1.0
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -11779,9 +11495,7 @@
    "comp": "{comp}",
    "layer": "{A}",
    "toLayer": "{S}",
-   "start": {
-    "seconds": 1.0
-   }
+   "start": 254016000000
   },
   "target": "fields",
   "comp": "fields",
@@ -11823,9 +11537,7 @@
    "layer": "{A}",
    "prop": "{opacity}",
    "value": 0.4,
-   "time": {
-    "seconds": 1.5
-   }
+   "time": 381024000000
   },
   "target": "fields",
   "comp": "fields",
@@ -11964,9 +11676,7 @@
   "params": {
    "layer": "{A}",
    "prop": "{opacity}",
-   "time": {
-    "seconds": 1.5
-   },
+   "time": 381024000000,
    "value": 0.7
   },
   "target": "fields",
@@ -12236,9 +11946,7 @@
     {
      "layer": "{A}",
      "prop": "{opacity}",
-     "time": {
-      "seconds": 1.0
-     }
+     "time": 254016000000
     }
    ]
   },
@@ -12257,9 +11965,7 @@
   "command": "keyframe.move",
   "path": "current or repeated merged-gesture keys",
   "params": {
-   "delta": {
-    "seconds": 0.5
-   }
+   "delta": 127008000000
   },
   "setup": [
    [
@@ -12269,9 +11975,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -12300,9 +12004,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -12331,9 +12033,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -12362,9 +12062,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -12393,9 +12091,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -12424,9 +12120,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -12457,9 +12151,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -12491,9 +12183,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -14331,9 +14021,7 @@
      "width": 320,
      "height": 180,
      "frameRate": 30,
-     "duration": {
-      "seconds": 5
-     }
+     "duration": 1270080000000
     }
    ]
   ],
@@ -14440,9 +14128,7 @@
      "width": 320,
      "height": 180,
      "frameRate": 30,
-     "duration": {
-      "seconds": 5
-     }
+     "duration": 1270080000000
     }
    ]
   ],
@@ -14484,9 +14170,7 @@
      "width": 320,
      "height": 180,
      "frameRate": 30,
-     "duration": {
-      "seconds": 5
-     }
+     "duration": 1270080000000
     }
    ]
   ],
@@ -14517,9 +14201,7 @@
      "width": 320,
      "height": 180,
      "frameRate": 30,
-     "duration": {
-      "seconds": 5
-     }
+     "duration": 1270080000000
     }
    ],
    [
@@ -14607,9 +14289,7 @@
      "width": 320,
      "height": 180,
      "frameRate": 30,
-     "duration": {
-      "seconds": 5
-     }
+     "duration": 1270080000000
     }
    ]
   ],
@@ -14653,9 +14333,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }
@@ -14686,9 +14364,7 @@
       {
        "layer": "{A}",
        "prop": "{opacity}",
-       "time": {
-        "seconds": 1.0
-       }
+       "time": 254016000000
       }
      ]
     }

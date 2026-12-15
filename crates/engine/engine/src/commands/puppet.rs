@@ -409,8 +409,8 @@ fn mesh_opts(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-/// Parse recorded samples `[[t, x, y]…]` (t = the time since the drag began, ticks or
-/// `{"seconds": x}`; x, y in effect space).
+/// Parse recorded samples `[[t, x, y]…]` (t = the time since the drag began, ticks;
+/// x, y in effect space).
 fn samples(p: &Value, cmd: &str) -> Result<Vec<(Tick, [f64; 2])>> {
     let arr = p
         .get("samples")
@@ -422,7 +422,7 @@ fn samples(p: &Value, cmd: &str) -> Result<Vec<(Tick, [f64; 2])>> {
         let t = parts.first().and_then(|t| super::tick_of(t).ok());
         let xy: Vec<f64> = parts.iter().skip(1).filter_map(Value::as_f64).collect();
         let (Some(t), [x, y, ..]) = (t, xy.as_slice()) else {
-            return Err(bad(cmd, format!("sample {i}: expected [t, x, y] with t in ticks or {{\"seconds\": x}}")));
+            return Err(bad(cmd, format!("sample {i}: expected [t, x, y] with t in ticks")));
         };
         if !x.is_finite() || !y.is_finite() {
             return Err(bad(cmd, format!("sample {i}: expected [t, x, y]")));
@@ -660,7 +660,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Puppet Pin",
             [],
             None,
-            "{layer?, kind?: position|advanced|bend|starch|overlap, position: [x,y] (effect space), time?: ticks|{seconds} (comp time), frame?, mesh?: uid, newMesh?, density?, expansion?, triangles?}",
+            "{layer?, kind?: position|advanced|bend|starch|overlap, position: [x,y] (effect space), time?: ticks (comp time), frame?, mesh?: uid, newMesh?, density?, expansion?, triangles?}",
             has_comp,
             add_pin
         ),
@@ -707,7 +707,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Record Puppet Pin",
             [],
             None,
-            "{layer?, pin: uid | name, samples: [[t, x, y]…] (t = ticks|{seconds} since the drag began, effect space), pins?: [uid | name…] (more pins that move by the same displacement), start?: ticks|{seconds} (comp time, default current time), speed? (ratio, Record Options), smoothing? (0 to 1, Record Options)}",
+            "{layer?, pin: uid | name, samples: [[t, x, y]…] (t = ticks since the drag began, effect space), pins?: [uid | name…] (more pins that move by the same displacement), start?: ticks (comp time, default current time), speed? (ratio, Record Options), smoothing? (0 to 1, Record Options)}",
             has_comp,
             record_pin
         ),
@@ -716,7 +716,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Follow-Through...",
             [],
             None,
-            "{layer?, leader?: uid | name (default: the first selected pin), pins?: [uid | name…] (default: the other selected pins), delay?: ticks|{seconds} (0.1 s), amount? (ratio, 1 = 100%; default 1), cascade? (true: the k-th nearest pin trails k × delay)}",
+            "{layer?, leader?: uid | name (default: the first selected pin), pins?: [uid | name…] (default: the other selected pins), delay?: ticks (0.1 s), amount? (ratio, 1 = 100%; default 1), cascade? (true: the k-th nearest pin trails k × delay)}",
             has_comp,
             follow
         ),

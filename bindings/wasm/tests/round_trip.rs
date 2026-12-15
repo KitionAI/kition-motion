@@ -58,7 +58,7 @@ fn new_comp() -> MotionDocument {
     run(
         &mut doc,
         "comp.settings",
-        json!({ "width": 640, "height": 360, "frameRate": 25, "duration": { "seconds": 4 }, "background": { "rgb": "#101018" } }),
+        json!({ "width": 640, "height": 360, "frameRate": 25, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0, "background": { "rgb": "#101018" } }),
     );
     doc
 }
@@ -78,9 +78,13 @@ fn layers_and_their_settings_survive_save_and_reopen() {
     run(&mut doc, "layer.rename", json!({ "layer": rig, "name": "Rig" }));
     run(&mut doc, "layer.setBlendMode", json!({ "layers": [badge], "mode": "screen" }));
     run(&mut doc, "layer.setParent", json!({ "layers": [title], "parent": rig }));
-    run(&mut doc, "layer.timing", json!({ "layers": [badge], "inPoint": { "seconds": 0.5 }, "outPoint": { "seconds": 3.5 } }));
+    run(
+        &mut doc,
+        "layer.timing",
+        json!({ "layers": [badge], "inPoint": kition_media_time::Tick::from_seconds_f64(0.5).0, "outPoint": kition_media_time::Tick::from_seconds_f64(3.5).0 }),
+    );
     run(&mut doc, "prop.set", json!({ "layer": title, "path": "text/sourceText", "value": "Spring fair \u{6625}\u{5b63} \u{1f338}" }));
-    run(&mut doc, "comp.addMarker", json!({ "time": { "seconds": 2 }, "comment": "Logo in" }));
+    run(&mut doc, "comp.addMarker", json!({ "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "comment": "Logo in" }));
 
     let mut reopened = saves_and_reopens(doc);
     let comp = run(&mut reopened, "comp.info", json!({}));
@@ -97,13 +101,21 @@ fn keyframes_eases_and_expressions_survive_save_and_reopen() {
     let title =
         layer(&run(&mut doc, "layer.newText", json!({ "text": "Kition", "position": [320, 180], "fontSize": 40, "fill": {"rgb": "#ffffff"} })));
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 0, "value": 0 }));
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 1 }));
+    run(
+        &mut doc,
+        "prop.addKey",
+        json!({ "layer": title, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 1 }),
+    );
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": 0, "value": [320, 240] }));
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": { "seconds": 1.5 }, "value": [320, 180] }));
+    run(
+        &mut doc,
+        "prop.addKey",
+        json!({ "layer": title, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.5).0, "value": [320, 180] }),
+    );
     run(
         &mut doc,
         "keyframe.select",
-        json!({ "keys": [{ "layer": title, "path": "transform/opacity", "time": 0 }, { "layer": title, "path": "transform/opacity", "time": { "seconds": 1 } }] }),
+        json!({ "keys": [{ "layer": title, "path": "transform/opacity", "time": 0 }, { "layer": title, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }] }),
     );
     run(&mut doc, "keyframe.easyEase", json!({}));
     run(&mut doc, "prop.set", json!({ "layer": title, "path": "transform/rotation", "value": -8 }));

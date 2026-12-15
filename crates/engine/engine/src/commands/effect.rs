@@ -632,7 +632,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Pick Effect Colour",
             [],
             None,
-            "{layer?, effect?: index|uid|name, param: id (e.g. screenColour) | prop: uid, x, y (effect space), average?: bool (5×5), time?: ticks|{seconds} (comp time)} — the colour of the effect's input there",
+            "{layer?, effect?: index|uid|name, param: id (e.g. screenColour) | prop: uid, x, y (effect space), average?: bool (5×5), time?: ticks (comp time)} — the colour of the effect's input there",
             has_layers,
             pick_color
         ),
@@ -662,7 +662,7 @@ pub fn specs() -> Vec<CommandSpec> {
         crate::query!(
             "effect.warning",
             "Effect Warning",
-            "{layer?, effect?: index|uid|name (default: the selected effect), time?: ticks|{seconds} (comp time)} → {effect, warning: string|null} — what Effect Controls warns about (an OCIO config it can't read, transforms it passes through)",
+            "{layer?, effect?: index|uid|name (default: the selected effect), time?: ticks (comp time)} → {effect, warning: string|null} — what Effect Controls warns about (an OCIO config it can't read, transforms it passes through)",
             warning
         ),
         crate::query!(
@@ -730,7 +730,7 @@ mod list_point_unit_tests {
     #[test]
     fn effect_list_point_defaults_are_pixels_of_the_active_comp() {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "Ramp", "width": 1080, "height": 1920, "frameRate": 30, "duration": {"seconds": 2}, "open": true}))
+        s.execute("comp.new", json!({"name": "Ramp", "width": 1080, "height": 1920, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0, "open": true}))
             .unwrap();
         let listed = start_of_ramp(&mut s);
         assert_eq!(listed["unit"], "px");

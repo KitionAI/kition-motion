@@ -30,6 +30,8 @@ const until = async (check, tries = 50) => {
 }
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps
 const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
+// The end of a work area read as `{start, duration}`.
+const workEnd = (area) => area.start + area.duration
 const layers = async () => (await details()).info.layers
 const layer = async (id) => (await layers()).find((each) => each.id === id)
 const times = async (id, path) => ((await layer(id))?.animated.find((property) => property.path === path)?.times ?? []).map(secs)
@@ -318,8 +320,8 @@ try {
   const end = await box('motion-work-end')
   const rulerBox = await box('motion-ruler')
   await drag({ x: end.x + end.width / 2, y: end.y + end.height / 2 }, { x: rulerBox.x + (2 * rulerBox.width) / 3, y: end.y + end.height / 2 })
-  await until(async () => near(secs((await details()).info.workArea[1]), 2))
-  step('dragging the work area end on the ruler sets it', near(secs((await details()).info.workArea[1]), 2), JSON.stringify((await details()).info.workArea))
+  await until(async () => near(secs(workEnd((await details()).info.workArea)), 2))
+  step('dragging the work area end on the ruler sets it', near(secs(workEnd((await details()).info.workArea)), 2), JSON.stringify((await details()).info.workArea))
   const workStart = await box('motion-work-start')
   // What the press hits and which pointer events the ruler sees, printed with the result (for a failure on another platform).
   const press = { x: workStart.x + workStart.width / 2, y: workStart.y + workStart.height / 2 }
@@ -331,9 +333,9 @@ try {
     return at?.dataset?.testid ?? at?.className ?? 'nothing'
   }, [press.x - kitFrame.x, press.y - kitFrame.y])
   await drag(press, { x: rulerBox.x + (0.5 * rulerBox.width) / 3, y: workStart.y + workStart.height / 2 })
-  await until(async () => near(secs((await details()).info.workArea[0]), 0.5))
+  await until(async () => near(secs((await details()).info.workArea.start), 0.5))
   const seen = await kit.getByTestId('motion-ruler').evaluate(() => window.__rulerEvents.join(' '))
-  step('and its start', near(secs((await details()).info.workArea[0]), 0.5) && near(secs((await details()).info.workArea[1]), 2), `${JSON.stringify((await details()).info.workArea)} (press on ${hit}, time ${secs((await details()).time)}; ${seen})`)
+  step('and its start', near(secs((await details()).info.workArea.start), 0.5) && near(secs(workEnd((await details()).info.workArea)), 2), `${JSON.stringify((await details()).info.workArea)} (press on ${hit}, time ${secs((await details()).time)}; ${seen})`)
 
   // 6. A keyframe on a layer's in point takes a press on all of it, its inner half too, not the bar's end.
   await open()

@@ -116,10 +116,16 @@ async fn a_key_move_by_time_is_refused_to_an_agent_naming_the_kept_way() {
         let keys: Vec<Value> = [0, 2, 4].iter().map(|time| json!({"time": time, "value": 0.2})).collect();
         f.ok("run", json!({"steps":[{"command":"prop.set","params":{"id":named(layer),"property":OPACITY,"keys":keys}}]})).await;
         let (_, _, basis) = f.inspect().await;
-        f.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": if dependent {2.5} else {3.5}},"value":0.3}))]);
+        f.colleague(&[(
+            "prop.addKey",
+            json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(if dependent {2.5} else {3.5}).0,"value":0.3}),
+        )]);
         let theirs = std::fs::read(f.file()).unwrap();
         let refused = f
-            .refused("run", json!({"basis":basis,"steps":[{"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":{"seconds": 2},"newTime":{"seconds": 3}}}]}))
+            .refused(
+                "run",
+                json!({"basis":basis,"steps":[{"command":"keyframe.set","params":{"layer":layer,"path":OPACITY,"time":2.0,"newTime":3.0}}]}),
+            )
             .await;
         assert_editors_command(&refused, "keyframe.set", "prop.set {id, property, keys");
         assert_eq!(std::fs::read(f.file()).unwrap(), theirs, "dependent {dependent}: nothing written");

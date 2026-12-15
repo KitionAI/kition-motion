@@ -10,7 +10,7 @@ const TICKS: i64 = 254_016_000_000;
 #[test]
 fn short_video_cuts_follow_beats_and_invalid_copy_is_atomic() {
     let mut doc = MotionDocument::create("story.kmotion", 180, 320).unwrap();
-    let params = json!({"duration":{"seconds":15},"bpm":120,"scenes":[
+    let params = json!({"duration":kition_media_time::Tick::from_seconds_f64(15.0).0,"bpm":120,"scenes":[
         {"component":"hook","text":"One idea"},
         {"component":"list","text":"Create","items":["Write","Design","Animate"]},
         {"component":"outro","text":"Kition"}]});
@@ -32,19 +32,20 @@ fn short_video_timing_is_fitted_with_warnings() {
     // A DeepSeek Harness real-model run (2026-12-02) asked for 2.5 s scenes whose copy needs 2.6 s.
     let mut doc = MotionDocument::create("fit.kmotion", 180, 320).unwrap();
     let scenes = json!([
-        {"component":"hook","text":"一句话做视频","subtitle":"Kition · 让想法动起来","duration":{"seconds":2.5}},
-        {"component":"title","text":"画面 · 字幕 · 音乐","subtitle":"把灵感编成故事","duration":{"seconds":2.5}},
-        {"component":"title","text":"节奏，随你调整","subtitle":"标题、动效，自由修改","duration":{"seconds":2.5}},
-        {"component":"stat","text":"1 句话 → 15 秒","subtitle":"从一个想法，开始创作","duration":{"seconds":2.5}},
-        {"component":"list","text":"一站式创作","items":["文档","演示","视频"],"duration":{"seconds":2.5}},
-        {"component":"outro","text":"Kition","subtitle":"现在就试试","duration":{"seconds":2.5}}]);
-    let board = doc.execute("video.storyboard", json!({"duration":{"seconds":15},"bpm":144,"scenes":scenes})).unwrap();
+        {"component":"hook","text":"一句话做视频","subtitle":"Kition · 让想法动起来","duration":kition_media_time::Tick::from_seconds_f64(2.5).0},
+        {"component":"title","text":"画面 · 字幕 · 音乐","subtitle":"把灵感编成故事","duration":kition_media_time::Tick::from_seconds_f64(2.5).0},
+        {"component":"title","text":"节奏，随你调整","subtitle":"标题、动效，自由修改","duration":kition_media_time::Tick::from_seconds_f64(2.5).0},
+        {"component":"stat","text":"1 句话 → 15 秒","subtitle":"从一个想法，开始创作","duration":kition_media_time::Tick::from_seconds_f64(2.5).0},
+        {"component":"list","text":"一站式创作","items":["文档","演示","视频"],"duration":kition_media_time::Tick::from_seconds_f64(2.5).0},
+        {"component":"outro","text":"Kition","subtitle":"现在就试试","duration":kition_media_time::Tick::from_seconds_f64(2.5).0}]);
+    let board =
+        doc.execute("video.storyboard", json!({"duration":kition_media_time::Tick::from_seconds_f64(15.0).0,"bpm":144,"scenes":scenes})).unwrap();
     assert_eq!(board["duration"], json!(15 * TICKS));
     assert!(!board["warnings"].as_array().unwrap().is_empty());
     let info = doc.execute("comp.info", json!({})).unwrap();
     assert_eq!(info["duration"], json!(15 * TICKS));
     // Even copy that cannot be read in time is placed, faster, with a warning.
-    let tight = json!({"duration":{"seconds":3},"bpm":120,"replace":true,"scenes":[
+    let tight = json!({"duration":kition_media_time::Tick::from_seconds_f64(3.0).0,"bpm":120,"replace":true,"scenes":[
         {"component":"title","text":"这是一段需要很长时间才能读完的标题文字"},
         {"component":"title","text":"第二段同样很长的标题文字需要更多时间"}]});
     let board = doc.execute("video.storyboard", tight).unwrap();
@@ -54,7 +55,7 @@ fn short_video_timing_is_fitted_with_warnings() {
     assert!(
         doc.execute(
             "video.storyboard",
-            json!({"duration":{"seconds":0.2},"scenes":[{"component":"hook","text":"A"},{"component":"hook","text":"B"}]})
+            json!({"duration":kition_media_time::Tick::from_seconds_f64(0.2).0,"scenes":[{"component":"hook","text":"A"},{"component":"hook","text":"B"}]})
         )
         .is_err()
     );
@@ -69,11 +70,11 @@ fn short_video_never_holds_still() {
         {"component":"list","text":"一站式创作","items":["文档","演示","视频"]},
         {"component":"stat","text":"1 句话 → 15 秒"},
         {"component":"outro","text":"Kition","subtitle":"现在就试试"}]);
-    doc.execute("video.storyboard", json!({"duration":{"seconds":15},"bpm":120,"scenes":scenes})).unwrap();
+    doc.execute("video.storyboard", json!({"duration":kition_media_time::Tick::from_seconds_f64(15.0).0,"bpm":120,"scenes":scenes})).unwrap();
     let step = 0.2;
     let frames: Vec<Vec<u8>> = (0..75)
         .map(|i| {
-            doc.execute("time.set", json!({"time": {"seconds": i as f64 * step}})).unwrap();
+            doc.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(i as f64 * step).0})).unwrap();
             doc.render(0., 0., 1., 90, 160).unwrap()
         })
         .collect();
@@ -103,11 +104,12 @@ fn short_video_goldens() {
     ]);
     let mut doc = MotionDocument::create("Short.kmotion", 180, 320).unwrap();
     doc.execute("comp.settings", json!({"frameRate":24})).unwrap();
-    let result = doc.execute("video.storyboard", json!({"scenes":scenes,"duration":{"seconds":15},"bpm":120})).unwrap();
+    let result =
+        doc.execute("video.storyboard", json!({"scenes":scenes,"duration":kition_media_time::Tick::from_seconds_f64(15.0).0,"bpm":120})).unwrap();
     let sheet = |doc: &mut MotionDocument, times: &[f64], cols: usize| {
         let mut sheet = image::RgbaImage::new((180 * cols) as u32, (320 * times.len().div_ceil(cols)) as u32);
         for (i, t) in times.iter().enumerate() {
-            doc.execute("time.set", json!({"time":{"seconds":t}})).unwrap();
+            doc.execute("time.set", json!({"time":kition_media_time::Tick::from_seconds_f64(*t).0})).unwrap();
             let frame = image::RgbaImage::from_raw(180, 320, doc.render(0., 0., 1., 180, 320).unwrap()).unwrap();
             image::imageops::replace(&mut sheet, &frame, ((i % cols) * 180) as i64, ((i / cols) * 320) as i64);
         }
@@ -149,13 +151,13 @@ fn short_video_goldens() {
 #[test]
 fn manga_and_warm_themes_keep_moving_and_score_in_their_style() {
     let boards = [
-        json!({"duration":{"seconds":15},"theme":"anime","scenes":[
+        json!({"duration":kition_media_time::Tick::from_seconds_f64(15.0).0,"theme":"anime","scenes":[
             {"component":"hook","text":"一句话，做动画短片","subtitle":"迟到的早晨"},
             {"component":"burst","text":"叮铃铃！","subtitle":"闹钟响了"},
             {"component":"panels","text":"迟到的早晨","items":["还在床上","叼着面包","冲出家门"]},
             {"component":"burst","text":"咚！","subtitle":"赶上了"},
             {"component":"outro","text":"一句话做动画"}]}),
-        json!({"duration":{"seconds":15},"theme":"warm","tag":"Concept demo","scenes":[
+        json!({"duration":kition_media_time::Tick::from_seconds_f64(15.0).0,"theme":"warm","tag":"Concept demo","scenes":[
             {"component":"hook","text":"一句话，交给 AI 助手","accent":"一句话"},
             {"component":"list","text":"想做什么都行","items":["写文章","写代码","做幻灯片"]},
             {"component":"stat","text":"1 句话 → 15 秒"},
@@ -169,7 +171,7 @@ fn manga_and_warm_themes_keep_moving_and_score_in_their_style() {
         assert_eq!(answer["duration"], json!(15 * TICKS));
         let frames: Vec<Vec<u8>> = (0..75)
             .map(|i| {
-                doc.execute("time.set", json!({"time": {"seconds": i as f64 * 0.2}})).unwrap();
+                doc.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(i as f64 * 0.2).0})).unwrap();
                 doc.render(0., 0., 1., 90, 160).unwrap()
             })
             .collect();

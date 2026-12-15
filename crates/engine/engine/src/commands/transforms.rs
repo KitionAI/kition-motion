@@ -15,13 +15,8 @@ use crate::{ExportJob, Result, Session, query};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!(
-            "media.transcode",
-            "Transcode Media",
-            "{file: path, format: mp4|webm|mov|wav, start?: ticks|{seconds}, end?: ticks|{seconds}}",
-            transcode
-        ),
-        query!("media.trim", "Trim Media", "{file: path, start: ticks|{seconds}, end: ticks|{seconds}, format?: mp4|webm|mov|wav}", trim),
+        query!("media.transcode", "Transcode Media", "{file: path, format: mp4|webm|mov|wav, start?: ticks, end?: ticks}", transcode),
+        query!("media.trim", "Trim Media", "{file: path, start: ticks, end: ticks, format?: mp4|webm|mov|wav}", trim),
         query!("media.concat", "Concatenate Media", "{files: [path], format?: mp4|webm|mov|wav}", concat),
         query!("media.remux", "Remux Media", "{file: path, format: mp4|mov}", remux),
     ]
@@ -69,12 +64,12 @@ struct Clip {
     to: Tick,
 }
 
-/// A source time `key` (ticks or `{"seconds": x}`, 0 or later), else `default`.
+/// A source time `key` (ticks, 0 or later), else `default`.
 fn time(cmd: &str, p: &Value, key: &str, default: Option<Tick>) -> Result<Tick> {
     super::tick_p(p, key, cmd)?
         .or(default)
         .filter(|t| *t >= Tick::ZERO)
-        .ok_or_else(|| bad(cmd, format!("`{key}` must be a source time 0 or later (ticks or {{\"seconds\": x}})")))
+        .ok_or_else(|| bad(cmd, format!("`{key}` must be a source time 0 or later (ticks)")))
 }
 
 fn clip(s: &Session, cmd: &str, path: &str, p: &Value) -> Result<Clip> {

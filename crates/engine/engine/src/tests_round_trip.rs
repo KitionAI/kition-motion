@@ -10,7 +10,11 @@ use crate::Session;
 
 fn comp() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 36, "frameRate": 24, "duration": {"seconds": 4}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Main", "width": 64, "height": 36, "frameRate": 24, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0}),
+    )
+    .unwrap();
     s
 }
 
@@ -45,16 +49,29 @@ fn prop_get_values_go_back_to_prop_set_unchanged() {
     let color = prop_round_trip(&mut s, json!({"layer": l, "path": "effects/#1/color"}));
     assert_eq!(color["rgb"].as_str().map(str::to_ascii_uppercase).as_deref(), Some("#C04020"), "{color}");
     // A time: Time Remap on a precomp layer.
-    let pre = s.execute("comp.new", json!({"name": "Pre", "width": 32, "height": 32, "frameRate": 24, "duration": {"seconds": 2}})).unwrap()["comp"]
+    let pre = s
+        .execute(
+            "comp.new",
+            json!({"name": "Pre", "width": 32, "height": 32, "frameRate": 24, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap()["comp"]
         .as_u64()
         .unwrap();
-    let main =
-        s.execute("comp.new", json!({"name": "Outer", "width": 32, "height": 32, "frameRate": 24, "duration": {"seconds": 4}})).unwrap()["comp"]
-            .as_u64()
-            .unwrap();
+    let main = s
+        .execute(
+            "comp.new",
+            json!({"name": "Outer", "width": 32, "height": 32, "frameRate": 24, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0}),
+        )
+        .unwrap()["comp"]
+        .as_u64()
+        .unwrap();
     let nested = s.execute("layer.addItem", json!({"comp": main, "source": pre})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.enableTimeRemap", json!({"comp": main, "layers": [nested]})).unwrap();
-    s.execute("prop.set", json!({"comp": main, "layer": nested, "path": "timeRemap", "time": 0, "value": {"seconds": 0.5}})).unwrap();
+    s.execute(
+        "prop.set",
+        json!({"comp": main, "layer": nested, "path": "timeRemap", "time": 0, "value": kition_media_time::Tick::from_seconds_f64(0.5).0}),
+    )
+    .unwrap();
     let remap = prop_round_trip(&mut s, json!({"comp": main, "layer": nested, "path": "timeRemap", "time": 0}));
     assert_eq!(remap, json!(kition_media_time::Tick::from_seconds_f64(0.5).0), "a time reads as ticks");
 }
@@ -75,7 +92,7 @@ fn comp_info_background_goes_back_to_comp_settings() {
 fn comp_info_layer_times_go_back_to_layer_timing() {
     let mut s = comp();
     let l = solid(&mut s);
-    s.execute("layer.timing", json!({"layers": [l], "startTime": {"seconds": 0.5}, "inPoint": {"seconds": 1}, "outPoint": {"seconds": 3}})).unwrap();
+    s.execute("layer.timing", json!({"layers": [l], "startTime": kition_media_time::Tick::from_seconds_f64(0.5).0, "inPoint": kition_media_time::Tick::from_seconds_f64(1.0).0, "outPoint": kition_media_time::Tick::from_seconds_f64(3.0).0})).unwrap();
     let info = s.execute("comp.info", json!({})).unwrap();
     let row = info["layers"].as_array().unwrap().iter().find(|row| row["id"] == json!(l)).unwrap().clone();
     let before = s.project.to_json();
@@ -109,7 +126,7 @@ fn values_in_another_form_are_refused_with_the_right_form() {
     let l = solid(&mut s);
     // A time given as a bare count of seconds.
     let err = s.execute("layer.timing", json!({"layers": [l], "inPoint": 2})).unwrap_err().to_string();
-    assert!(err.contains("{\"seconds\": 2}"), "{err}");
+    assert!(err.contains("2 seconds is 508032000000"), "{err}");
     // A colour given as a string.
     let err = s.execute("comp.settings", json!({"background": "#ff0000"})).unwrap_err().to_string();
     assert!(err.contains("{\"rgb\": \"#RRGGBB\"}"), "{err}");
@@ -202,10 +219,14 @@ fn keyframe_info_goes_back_to_keyframe_set_and_set_ease() {
     for (path, values) in [("transform/opacity", [json!(0.2), json!(0.85)]), ("transform/scale", [json!([0.5, 0.75, 1.0]), json!([1.25, 1.0, 1.0])])]
     {
         s.execute("prop.addKey", json!({"layer": l, "path": path, "time": 0, "value": values[0]})).unwrap();
-        s.execute("prop.addKey", json!({"layer": l, "path": path, "time": {"seconds": 1}, "value": values[1]})).unwrap();
-        s.execute("keyframe.setEase", json!({"layer": l, "path": path, "time": 0, "side": "out", "speed": 0.3, "influence": 0.45})).unwrap();
-        s.execute("keyframe.setEase", json!({"layer": l, "path": path, "time": {"seconds": 1}, "side": "in", "speed": 0.0, "influence": 0.7}))
+        s.execute("prop.addKey", json!({"layer": l, "path": path, "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": values[1]}))
             .unwrap();
+        s.execute("keyframe.setEase", json!({"layer": l, "path": path, "time": 0, "side": "out", "speed": 0.3, "influence": 0.45})).unwrap();
+        s.execute(
+            "keyframe.setEase",
+            json!({"layer": l, "path": path, "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "side": "in", "speed": 0.0, "influence": 0.7}),
+        )
+        .unwrap();
     }
     let tree = s.execute("layer.tree", json!({"layer": l})).unwrap();
     let mut props = vec![];
@@ -278,7 +299,11 @@ fn keyframe_and_vertex_commands_take_their_objects_as_parameters() {
     let mut s = comp();
     let l = solid(&mut s);
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": 0, "value": 0.2})).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1}, "value": 0.8})).unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 0.8}),
+    )
+    .unwrap();
     s.execute("keyframe.select", json!({"keys": []})).unwrap();
     let uid = s.execute("prop.get", json!({"layer": l, "path": "transform/opacity"})).unwrap()["uid"].clone();
     let first = json!([{"layer": l, "prop": uid, "time": 0}]);
@@ -287,7 +312,11 @@ fn keyframe_and_vertex_commands_take_their_objects_as_parameters() {
     s.execute("keyframe.toggleHold", json!({"keys": keys})).unwrap();
     assert_eq!(s.execute("keyframe.info", json!({"keys": keys})).unwrap()[0]["out"], "hold");
     assert!(s.state.selected_keys.is_empty(), "the selection stays as it was");
-    s.execute("keyframe.delete", json!({"keys": [{"layer": l, "path": "transform/opacity", "time": {"seconds": 1}}]})).unwrap();
+    s.execute(
+        "keyframe.delete",
+        json!({"keys": [{"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0}]}),
+    )
+    .unwrap();
     let tree = s.execute("layer.tree", json!({"layer": l})).unwrap();
     let mut props = vec![];
     collect_props(&tree["properties"], &mut props);
@@ -325,8 +354,16 @@ fn a_linear_ease_read_goes_back_unchanged() {
     let mut s = comp();
     let l = solid(&mut s);
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": 0, "value": 0.2})).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1}, "value": 0.8})).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 2}, "value": 0.5})).unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 0.8}),
+    )
+    .unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "value": 0.5}),
+    )
+    .unwrap();
     let uid = s.execute("prop.get", json!({"layer": l, "path": "transform/opacity"})).unwrap()["uid"].clone();
     let one = kition_media_time::Tick::from_seconds_f64(1.0).0;
     let keys = json!([{"layer": l, "prop": uid, "time": one}]);

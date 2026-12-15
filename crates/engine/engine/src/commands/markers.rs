@@ -2,7 +2,7 @@
 //! and Alt-dragging the duration in the Timeline (`marker.set` with `merge`), deleting
 //! (`marker.delete`, Ctrl/Cmd-click), converting between layer and comp markers
 //! (`marker.convert`) and Layer ▸ Markers ▸ Update Markers From Source. Times in parameters and
-//! answers are comp time in ticks (parameters also take `{"seconds": x}`); layer markers are stored in layer time. All commands are undoable.
+//! answers are comp time in ticks; layer markers are stored in layer time. All commands are undoable.
 
 use kition_media_time::Tick;
 use kition_motion_color::Label;
@@ -61,7 +61,7 @@ pub fn addressed_marker(s: &Session, p: &Value) -> Option<(Option<LayerId>, usiz
     Some((if let Owner::Layer(l) = o { Some(l) } else { None }, index, time))
 }
 
-/// `index` (0-based) or `at` (comp time, ticks or `{"seconds": x}`, within half a frame).
+/// `index` (0-based) or `at` (comp time, ticks, within half a frame).
 fn find_index(c: &Comp, o: Owner, p: &Value, cmd: &str) -> Result<usize> {
     let ms = markers_of(c, o).ok_or_else(|| bad(cmd, "no such layer"))?;
     if let Some(i) = p.get("index").and_then(Value::as_u64) {
@@ -74,7 +74,7 @@ fn find_index(c: &Comp, o: Owner, p: &Value, cmd: &str) -> Result<usize> {
             .position(|m| (to_comp_time(c, o, m.time) - t).0.abs() <= half.0)
             .ok_or_else(|| bad(cmd, format!("no marker at {} ticks", t.0)));
     }
-    Err(bad(cmd, "give the marker `index` (0-based) or `at` (comp time: ticks or {\"seconds\": x})"))
+    Err(bad(cmd, "give the marker `index` (0-based) or `at` (comp time: ticks)"))
 }
 
 fn marker_json(c: &Comp, o: Owner, i: usize, m: &Marker) -> Value {
@@ -153,7 +153,7 @@ fn locked(c: &Comp, o: Owner) -> bool {
     matches!(o, Owner::Layer(l) if c.layer(l).is_some_and(|l| l.markers_locked))
 }
 
-/// Apply the dialog fields in `p` to `m`. `time` (comp time) and `duration` are ticks or `{"seconds": x}`.
+/// Apply the dialog fields in `p` to `m`. `time` (comp time) and `duration` are ticks.
 fn apply_fields(c: &Comp, o: Owner, m: &mut Marker, p: &Value, cmd: &str) -> Result<()> {
     let fr = c.frame_rate;
     if let Some(t) = tick_p(p, "time", cmd)? {
@@ -372,11 +372,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Marker Settings",
             [],
             None,
-            "{layer? (omit: comp marker), index? (0-based) | at? (comp time: ticks|{seconds}) | new?: true, time?: ticks|{seconds} (comp time), duration?: ticks|{seconds}, comment?, chapter?, url?, frameTarget?, cuePoint?: {name, navigation?, params?: [{name, value}…]} | null, protected?, label?}",
+            "{layer? (omit: comp marker), index? (0-based) | at? (comp time: ticks) | new?: true, time?: ticks (comp time), duration?: ticks, comment?, chapter?, url?, frameTarget?, cuePoint?: {name, navigation?, params?: [{name, value}…]} | null, protected?, label?}",
             has_comp,
             set
         ),
-        cmd!("marker.delete", "Delete Marker", [], None, "{layer?, index?, at?: ticks|{seconds} (comp time; instead of index)}", has_comp, delete),
+        cmd!("marker.delete", "Delete Marker", [], None, "{layer?, index?, at?: ticks (comp time; instead of index)}", has_comp, delete),
         cmd!(
             "marker.convert",
             "Convert Marker",

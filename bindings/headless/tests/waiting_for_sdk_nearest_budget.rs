@@ -35,18 +35,26 @@ async fn large_history_probe(same_server: bool, deletion: bool) {
     let layer = layer_ids(&document.inspect().unwrap()["info"])[0];
     for frame in 0..50 {
         document
-            .execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": frame as f64/30.0},"value":f64::from(frame) / 100.0}))
+            .execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(frame as f64/30.0).0,"value":f64::from(frame) / 100.0}))
             .unwrap();
     }
-    document.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":0.01})).unwrap();
+    document
+        .execute(
+            "keyframe.setEase",
+            json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"side":"out","speed":0.01}),
+        )
+        .unwrap();
     let uid = document.execute("prop.get", json!({"layer":layer,"path":OPACITY})).unwrap()["uid"].clone();
     assert!(document.derived(&[], &[]).unwrap()[0].values["keyTimes"].to_string().len() > 200);
     let fixture = Fixture::from_bytes(&document.save(None).unwrap(), Default::default());
     let (_, _, basis) = fixture.inspect().await;
     let changes = if deletion {
-        vec![("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 1}}]})), ("keyframe.delete", json!({}))]
+        vec![
+            ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0}]})),
+            ("keyframe.delete", json!({})),
+        ]
     } else {
-        vec![("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":0.3}))]
+        vec![("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(3.0).0,"value":0.3}))]
     };
     if same_server {
         // Another agent of the same server makes the same change in an agent's form: the
@@ -76,7 +84,7 @@ async fn large_history_probe(same_server: bool, deletion: bool) {
     let answer = fixture
         .call(
             "run",
-            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"prop":uid,"time":{"seconds": 1},"side":"out","speed":0.02}}]}),
+            json!({"basis":basis,"steps":[{"command":"keyframe.setEase","params":{"layer":layer,"prop":uid,"time":1.0,"side":"out","speed":0.02}}]}),
         )
         .await;
     let refusal = answer.unwrap_err();

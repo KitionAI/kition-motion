@@ -15,7 +15,11 @@ fn tmp(name: &str) -> String {
 #[test]
 fn export_and_reimport_timeline_commands() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 25, "duration": {"seconds": 2}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Main", "width": 320, "height": 180, "frameRate": 25, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     let full = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff8000"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": full, "path": "transform/opacity", "value": 0.4})).unwrap();
     s.execute("layer.newSolid", json!({"color": {"rgb": "#0080ff"}, "width": 50, "height": 50})).unwrap();

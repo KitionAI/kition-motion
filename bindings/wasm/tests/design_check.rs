@@ -60,7 +60,7 @@ fn design_check_without_false_positives() {
     run(
         &mut doc,
         "layer.applyTextPreset",
-        json!({ "layer": count, "preset": "countUp", "from": 0, "to": 42, "start": { "seconds": 0.2 }, "duration": { "seconds": 1 } }),
+        json!({ "layer": count, "preset": "countUp", "from": 0, "to": 42, "start": kition_media_time::Tick::from_seconds_f64(0.2).0, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0 }),
     );
     assert!(!on(&doc, "motion.static-text").contains(&count), "{:?}", on(&doc, "motion.static-text"));
 
@@ -70,11 +70,19 @@ fn design_check_without_false_positives() {
         run(&mut seq, "layer.newText", json!({ "text": "Chapter one", "position": [640, 360], "fontSize": 96, "style": "Bold" }))["layer"].clone();
     let b =
         run(&mut seq, "layer.newText", json!({ "text": "Chapter two", "position": [640, 360], "fontSize": 90, "style": "Bold" }))["layer"].clone();
-    run(&mut seq, "layer.timing", json!({ "layers": [a], "inPoint": 0, "outPoint": { "seconds": 3 } }));
-    run(&mut seq, "layer.timing", json!({ "layers": [b], "inPoint": { "seconds": 3 }, "outPoint": { "seconds": 6 } }));
+    run(&mut seq, "layer.timing", json!({ "layers": [a], "inPoint": 0, "outPoint": kition_media_time::Tick::from_seconds_f64(3.0).0 }));
+    run(
+        &mut seq,
+        "layer.timing",
+        json!({ "layers": [b], "inPoint": kition_media_time::Tick::from_seconds_f64(3.0).0, "outPoint": kition_media_time::Tick::from_seconds_f64(6.0).0 }),
+    );
     assert!(on(&seq, "motion.weak-hierarchy").is_empty(), "{:?}", seq.check());
     // On screen together, they compete.
-    run(&mut seq, "layer.timing", json!({ "layers": [b], "inPoint": { "seconds": 1 }, "outPoint": { "seconds": 6 } }));
+    run(
+        &mut seq,
+        "layer.timing",
+        json!({ "layers": [b], "inPoint": kition_media_time::Tick::from_seconds_f64(1.0).0, "outPoint": kition_media_time::Tick::from_seconds_f64(6.0).0 }),
+    );
     assert_eq!(on(&seq, "motion.weak-hierarchy").len(), 1, "{:?}", seq.check());
 }
 
@@ -97,8 +105,16 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
         json!({ "name": "Plate", "kind": "rectangle", "size": [720, 150], "position": [460, 585], "fill": {"rgb": "#0e1a22"} }),
     )["layer"]
         .clone();
-    run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/position", "time": { "seconds": 0.3 }, "value": [-380, 585, 0] }));
-    run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/position", "time": { "seconds": 1.0 }, "value": [460, 585, 0] }));
+    run(
+        &mut doc,
+        "prop.addKey",
+        json!({ "layer": plate, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(0.3).0, "value": [-380, 585, 0] }),
+    );
+    run(
+        &mut doc,
+        "prop.addKey",
+        json!({ "layer": plate, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": [460, 585, 0] }),
+    );
     let name = run(
         &mut doc,
         "layer.newText",

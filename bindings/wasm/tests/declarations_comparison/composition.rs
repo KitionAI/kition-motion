@@ -23,7 +23,7 @@ fn cases(comp: u64) -> Vec<Case<'static>> {
                 for (parameter, value, field) in [
                     ("name", json!("Renamed"), "name"),
                     ("frameRate", json!(24), "comp.attrs.frameRate"),
-                    ("displayStart", json!({"seconds": 2}), "comp.attrs.displayStart"),
+                    ("displayStart", json!(kition_media_time::Tick::from_seconds_f64(2.0).0), "comp.attrs.displayStart"),
                     ("renderer", json!("classic3d"), "comp.attrs.renderer"),
                     ("pixelAspect", json!(2), "comp.attrs.pixelAspect"),
                     ("background", json!("#123456"), "comp.attrs.background"),
@@ -54,7 +54,7 @@ fn cases(comp: u64) -> Vec<Case<'static>> {
                 cases.push(Case {
                     row,
                     scope: "classic/duration".to_owned(),
-                    params: json!({"comp":comp,"duration":{"seconds":2}}),
+                    params: json!({"comp":comp,"duration":kition_media_time::Tick::from_seconds_f64(2.0).0}),
                     required: premise(json!(comp), &["comp.attrs.duration", "comp.attrs.workArea", "comp.attrs.frameRate", "comp.attrs.renderer"]),
                 });
             } else if row.command == "comp.setSwitch" {

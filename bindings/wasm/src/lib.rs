@@ -1015,8 +1015,8 @@ const EXPORT_SCHEMA: &str = r##"{
 "codec":{"type":"string","enum":["h264","hevc","av1"],"default":"h264","description":"Formats: mp4. Video codec for the movie."},
 "path":{"type":"string","description":"Where to write the file (a sequence's frames: `[#####]` in the name, else the frame number before the extension). Absent: the bytes come back in the answer as base64 `data` (`files` for a sequence). Refused to an agent and where the host owns the files."},
 "comp":{"oneOf":[{"type":"integer","description":"item id"},{"type":"string","description":"comp name"}],"description":"The composition, an item id or a name; absent: the active composition."},
-"time":{"oneOf":[{"type":"integer","unit":"tick","minimum":0,"description":"ticks, 254016000000 a second"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","unit":"seconds","minimum":0,"required":true}}}],"description":"Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks, or {\"seconds\": x}); absent: the current time. Not with `timeSpan`."},
-"timeSpan":{"oneOf":[{"type":"string","enum":["comp","workArea"]},{"type":"object","additionalProperties":false,"properties":{"start":{"oneOf":[{"type":"integer","unit":"tick","description":"ticks"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","unit":"seconds","required":true}}}]},"end":{"oneOf":[{"type":"integer","unit":"tick","description":"ticks"},{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","unit":"seconds","required":true}}}]}}}],"description":"Formats: mp4, webm, gif, wav, png, jpg. The stretch written: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in composition time (kdm.Tick: ticks, or {\"seconds\": x}); for png and jpg, a numbered picture per frame of it (an image sequence)."},
+"time":{"type":"integer","unit":"tick","minimum":0,"description":"ticks, 254016000000 a second"},"description":"Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks); absent: the current time. Not with `timeSpan`."},
+"timeSpan":{"oneOf":[{"type":"string","enum":["comp","workArea"]},{"type":"object","additionalProperties":false,"properties":{"start":{"type":"integer","unit":"tick","description":"ticks"}},"end":{"type":"integer","unit":"tick","description":"ticks"}}}}],"description":"Formats: mp4, webm, gif, wav, png, jpg. The stretch written: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in composition time (kdm.Tick: ticks); for png and jpg, a numbered picture per frame of it (an image sequence)."},
 "scale":{"type":"number","unit":"ratio","minimum":0.01,"maximum":4,"default":1,"description":"Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`."},
 "width":{"type":"integer","unit":"px","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's width in pixels, with `height` (not with `scale`)."},
 "height":{"type":"integer","unit":"px","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`)."},
@@ -1357,7 +1357,7 @@ impl KitDocument for MotionDocument {
         session
             .execute(
                 "comp.new",
-                json!({ "name": "Comp 1", "width": width, "height": height, "frameRate": 30, "duration": { "seconds": 10 }, "open": true }),
+                json!({ "name": "Comp 1", "width": width, "height": height, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "open": true }),
             )
             .map_err(|error| error.to_string())?;
         session.mark_saved();
@@ -1783,25 +1783,24 @@ impl WithExportSchema for KitCommand {
     }
 }
 
-/// A time or duration parameter's schema: the shared `kdm.Tick`, ticks (254,016,000,000 a second)
-/// or `{"seconds": x}`, the nearest tick. Reads answer ticks.
+/// A time or duration parameter's schema: the shared `kdm.Tick`, ticks (254,016,000,000 a second).
+/// Reads answer ticks.
 pub(crate) fn tick_schema() -> Value {
-    json!({
-        "oneOf": [
-            { "type": "integer", "unit": "tick", "description": "ticks, 254016000000 a second" },
-            { "type": "object", "additionalProperties": false, "properties": { "seconds": { "type": "number", "unit": "seconds", "required": true } } }
-        ]
-    })
+    json!({ "type": "integer", "unit": "tick", "description": "ticks, 254016000000 a second" })
 }
 
-/// The top-level keys whose notation is `ticks|{seconds}` (one time) or `[ticks|{seconds}]` (a
-/// list of times), in `notation` (a command's `{…}` parameters).
+/// The top-level keys whose notation is `ticks` (one time) or `[ticks]` (a list of times), in
+/// `notation` (a command's `{…}` parameters).
 fn tick_keys(notation: &str) -> Vec<(String, bool)> {
-    const FORM: &str = "ticks|{seconds}";
+    const FORM: &str = "ticks";
     let mut found = Vec::new();
     let mut from = 0;
     while let Some(at) = notation[from..].find(FORM).map(|at| at + from) {
         from = at + FORM.len();
+        // The word alone, not the start of a longer one.
+        if notation[from..].starts_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_') {
+            continue;
+        }
         let before = notation[..at].trim_end();
         let (before, list) = match before.strip_suffix('[') {
             Some(rest) => (rest.trim_end(), true),
@@ -1824,7 +1823,7 @@ fn tick_keys(notation: &str) -> Vec<(String, bool)> {
     found
 }
 
-/// Types each time parameter the notation spells `ticks|{seconds}` as [`tick_schema`], keeping
+/// Types each time parameter the notation spells `ticks` as [`tick_schema`], keeping
 /// whether it is required and its description.
 trait WithTickParams {
     fn with_tick_params(self) -> Self;
@@ -2354,7 +2353,7 @@ mod tests {
 
     #[test]
     fn time_parameters_the_notation_spells_as_ticks_are_typed_as_kdm_ticks() {
-        let notation = "{layer?, time?: ticks|{seconds}, keys?: [{time: ticks|{seconds}}], times?: [ticks|{seconds}], end: ticks|{seconds}}";
+        let notation = "{layer?, time?: ticks, keys?: [{time: ticks}], times?: [ticks], end: ticks}";
         assert_eq!(tick_keys(notation), vec![("time".to_owned(), false), ("times".to_owned(), true), ("end".to_owned(), false)]);
         let command = KitCommand {
             params: Some(notation.to_owned()),
@@ -2365,7 +2364,11 @@ mod tests {
         let schema = command.schema.unwrap();
         assert_eq!(schema["time"], tick_schema());
         assert_eq!(schema["end"]["required"], true);
-        assert_eq!(schema["end"]["oneOf"], tick_schema()["oneOf"], "typed as kdm.Tick (the SDK's schemas carry no unit keyword)");
+        assert_eq!(
+            (&schema["end"]["type"], &schema["end"]["unit"]),
+            (&tick_schema()["type"], &tick_schema()["unit"]),
+            "typed as kdm.Tick (the SDK's schemas carry no unit keyword)"
+        );
     }
 
     #[test]
@@ -2373,12 +2376,16 @@ mod tests {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         let layer = doc.inspect().unwrap()["info"]["layers"][0]["id"].clone();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0.0 })).unwrap();
-        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1.0 }, "value": 1.0 })).unwrap();
+        doc.execute(
+            "prop.addKey",
+            json!({ "layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 1.0 }),
+        )
+        .unwrap();
         doc.execute("layer.select", json!({ "layers": [layer] })).unwrap();
         let row = doc.inspect().unwrap()["info"]["layers"][0].clone();
         assert_eq!(row["selected"], true);
         assert_eq!(row["animated"][0]["times"], json!([0, 254_016_000_000_i64]), "{row}");
-        doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+        doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
         let transform = doc.inspect().unwrap()["info"]["transform"].clone();
         let opacity = transform["properties"].as_array().unwrap().iter().find(|prop| prop["path"] == "transform/opacity").unwrap().clone();
         assert_eq!(opacity["animated"], true);
@@ -2386,14 +2393,14 @@ mod tests {
         doc.execute("time.set", json!({ "time": 0 })).unwrap();
         let faded = doc.render(0.0, 0.0, 1.0, 64, 36).unwrap();
         assert_eq!(&faded[..4], &[0, 0, 0, 255], "fully transparent at 0 s, over the black background");
-        doc.execute("time.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
+        doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(1.0).0 })).unwrap();
         assert_eq!(&doc.render(0.0, 0.0, 1.0, 64, 36).unwrap()[..4], &[255, 0, 0, 255]);
     }
 
     #[test]
     fn renders_the_composition_to_mp4_in_memory() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        doc.execute("comp.settings", json!({ "duration": { "seconds": 0.5 } })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
         doc.execute("renderQueue.add", json!({ "format": "h264", "output": "Motion.mp4" })).unwrap();
         let rendered = doc.execute("renderQueue.render", json!({ "wait": true })).unwrap();
         let bytes = doc.take_file("Motion.mp4").unwrap_or_else(|| panic!("no Motion.mp4 in memory: {rendered}"));
@@ -2404,7 +2411,7 @@ mod tests {
     #[test]
     fn renders_a_movie_without_touching_the_document() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        doc.execute("comp.settings", json!({ "duration": { "seconds": 0.5 } })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
         doc.mark_saved();
         let revision = doc.revision();
         let bytes = doc.render_movie("clips/Motion.mp4", &json!({ "format": "mp4" })).unwrap();
@@ -2449,7 +2456,7 @@ mod tests {
     #[test]
     fn a_cached_frame_shows_the_same_pixels_as_one_just_rendered_at_every_resolution() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+        doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
         let mut held = Vec::new();
         for preview in 1..=4 {
             doc.set_preview_resolution(preview).unwrap();
@@ -2479,7 +2486,7 @@ mod tests {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         doc.execute(
             "comp.new",
-            json!({ "name": "Comp 1", "width": 1920, "height": 1080, "frameRate": 30, "duration": { "seconds": 10 }, "open": true }),
+            json!({ "name": "Comp 1", "width": 1920, "height": 1080, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "open": true }),
         )
         .unwrap();
         doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
@@ -2520,7 +2527,7 @@ mod tests {
     #[test]
     fn an_export_renders_a_batch_at_a_time_and_reports_its_frames() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        doc.execute("comp.settings", json!({ "duration": { "seconds": 1.0 } })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(1.0).0 })).unwrap();
         let revision = doc.revision();
         let job = doc.export_start(r#"{"format":"webm","scale":0.5}"#).unwrap();
         let mut seen = vec![];
@@ -2549,12 +2556,15 @@ mod tests {
         let mut doc = MotionDocument::create("Rove.kmotion", 64, 36).unwrap();
         let layer = doc.execute("layer.newSolid", json!({ "name": "Dot" })).unwrap()["layer"].clone();
         for (time, x) in [(0.0, 0.0), (1.0, 30.0), (2.0, 60.0)] {
-            doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/position", "time": { "seconds": time }, "value": [x, 10.0, 0.0] }))
+            doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(time).0, "value": [x, 10.0, 0.0] }))
                 .unwrap();
         }
         let select = |doc: &mut MotionDocument, time: f64| {
-            doc.execute("keyframe.select", json!({ "keys": [{ "layer": layer, "path": "transform/position", "time": { "seconds": time } }] }))
-                .unwrap()
+            doc.execute(
+                "keyframe.select",
+                json!({ "keys": [{ "layer": layer, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(time).0 }] }),
+            )
+            .unwrap()
         };
         select(&mut doc, 0.0);
         assert!(!doc.would_change("keyframe.interpolation", r#"{"roving":true}"#), "a first keyframe cannot rove");
@@ -2604,7 +2614,7 @@ mod tests {
     #[test]
     fn png_and_jpeg_sequences_write_a_file_per_frame_and_wav_the_sound() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        doc.execute("comp.settings", json!({ "duration": { "seconds": 0.2 }, "frameRate": 10 })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.2).0, "frameRate": 10 })).unwrap();
         let shot = export::comp_of(&doc.session, &ExportRequest::parse(&json!({ "format": "png" })).unwrap()).unwrap().1;
         let names = finish(&mut doc, r#"{"format":"png","timeSpan":"comp","background":"transparent","width":32,"height":18}"#);
         assert_eq!(names, vec![format!("{shot}_00000.png"), format!("{shot}_00001.png")], "{names:?}");
@@ -2616,7 +2626,7 @@ mod tests {
         assert_eq!(names.len(), 2);
         assert!(names.iter().all(|name| doc.take_file(name).is_some_and(|bytes| bytes.starts_with(&[0xff, 0xd8]))));
         // Stopped half way, a sequence leaves none of its frames.
-        doc.execute("comp.settings", json!({ "duration": { "seconds": 2.0 } })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(2.0).0 })).unwrap();
         let job = doc.export_start(r#"{"format":"png","timeSpan":"comp"}"#).unwrap();
         doc.export_step(job, 0.0).unwrap();
         assert!(doc.export_cancel(job));
@@ -2631,7 +2641,7 @@ mod tests {
     #[test]
     fn file_export_answers_every_format_and_refuses_what_does_not_apply() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        doc.execute("comp.settings", json!({ "duration": { "seconds": 0.2 }, "frameRate": 10 })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.2).0, "frameRate": 10 })).unwrap();
         doc.mark_saved();
         let revision = doc.revision();
         let decode = |answer: &Value| {
@@ -2650,7 +2660,7 @@ mod tests {
         let movie = doc.execute("file.export", json!({ "format": "mp4", "scale": 0.5 })).unwrap();
         assert_eq!((&decode(&movie)[4..8], movie["mime"].as_str()), (&b"ftyp"[..], Some("video/mp4")));
         let frame = doc
-            .execute("file.export", json!({ "format": "png", "background": "transparent", "width": 32, "height": 18, "time": { "seconds": 0.1 } }))
+            .execute("file.export", json!({ "format": "png", "background": "transparent", "width": 32, "height": 18, "time": kition_media_time::Tick::from_seconds_f64(0.1).0 }))
             .unwrap();
         let png = decode(&frame);
         assert_eq!((&png[1..4], png[25], frame["width"].as_u64(), frame["height"].as_u64()), (&b"PNG"[..], 6, Some(32), Some(18)));
@@ -2703,7 +2713,7 @@ mod tests {
     #[test]
     fn a_cancelled_export_leaves_no_file() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        doc.execute("comp.settings", json!({ "duration": { "seconds": 1.0 } })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(1.0).0 })).unwrap();
         let movie = ExportRequest::parse(&json!({ "format": "mp4" })).unwrap();
         let name = movie.file_name(&export::comp_of(&doc.session, &movie).unwrap().1);
         let job = doc.export_start(r#"{"format":"mp4"}"#).unwrap();

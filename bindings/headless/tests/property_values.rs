@@ -171,7 +171,10 @@ fn the_agent_sets_checkboxes_and_keyframe_speeds_are_refused_naming_the_kept_way
         }
     }
     for (command, given) in [
-        ("keyframe.select", json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": {"seconds": 1} }] })),
+        (
+            "keyframe.select",
+            json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }] }),
+        ),
         ("keyframe.velocity", json!({ "outSpeed": 0, "inSpeed": 0 })),
     ] {
         let refused = kit.execute(&id, command, params(given.clone()), Origin::Agent).expect_err("the editor's");
@@ -206,8 +209,11 @@ fn the_person_sets_one_number_speeds() {
     let layer = band.clone();
     let calls = [
         ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0 })),
-        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": 1}, "value": 1 })),
-        ("keyframe.select", json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": {"seconds": 1} }] })),
+        ("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 1 })),
+        (
+            "keyframe.select",
+            json!({ "keys": [{ "layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }] }),
+        ),
         ("keyframe.velocity", json!({ "outSpeed": 0, "inSpeed": 0 })),
     ];
     for (command, given) in calls {

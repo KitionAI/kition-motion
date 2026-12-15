@@ -62,7 +62,7 @@ async fn a_person_moving_only_the_time_leaves_track_status_refused_to_an_agent_n
     let (bytes, _) = tracked();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
     let (_, comp, basis) = fixture.inspect().await;
-    person(&fixture, "time.set", json!({"time": {"seconds": 2}})).await;
+    person(&fixture, "time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(2.0).0})).await;
     let saved = std::fs::read(fixture.file()).unwrap();
     let answer = fixture.call("run", json!({"basis":basis,"steps":[status(comp, Some(0.0))]})).await;
     assert_refused_naming_the_kept_way(&answer, "track.status");
@@ -94,7 +94,7 @@ async fn a_person_moving_the_time_leaves_track_status_refused_to_an_agent_naming
     let (bytes, _) = tracked();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
     let (_, comp, basis) = fixture.inspect().await;
-    person(&fixture, "time.set", json!({"time": {"seconds": 2}})).await;
+    person(&fixture, "time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(2.0).0})).await;
     let saved = std::fs::read(fixture.file()).unwrap();
     let answer = fixture.call("run", json!({"basis":basis,"steps":[status(comp, None)]})).await;
     assert_refused_naming_the_kept_way(&answer, "track.status");

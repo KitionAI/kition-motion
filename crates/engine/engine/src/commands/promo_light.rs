@@ -31,7 +31,7 @@ pub(crate) fn js_str(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into())
 }
 
-/// `start`: comp time (ticks or `{"seconds": x}`), default the comp's current time.
+/// `start`: comp time (ticks), default the comp's current time.
 pub(crate) fn start_p(s: &Session, p: &Value, cid: kition_motion_project::ItemId, cmd: &str) -> Result<Tick> {
     Ok(super::tick_p(p, "start", cmd)?.unwrap_or_else(|| s.time_of(cid)))
 }
@@ -275,7 +275,7 @@ fn lift_shadow(s: &mut Session, p: &Value) -> Result<Value> {
             };
             match (time, k.get(1).and_then(Value::as_f64)) {
                 (Some(t), Some(e)) if e.is_finite() && e >= 0.0 => keys.push((layer.layer_time(t), e)),
-                _ => return Err(bad(C, format!("`keys`: [[comp time (ticks or {{\"seconds\": x}}), elevation ≥ 0], …]; got {k}"))),
+                _ => return Err(bad(C, format!("`keys`: [[comp time (ticks), elevation ≥ 0], …]; got {k}"))),
             }
         }
     } else if let Some(to) = f_p(p, "to") {
@@ -332,7 +332,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Spotlight",
             [],
             None,
-            "{comp?, targetLayer: json (layer id, name or #n the light follows), layers?: [integer] (darken these and what is under them; default the whole comp), start?: ticks|{seconds} (comp time; default the current time), radius?: json (px: a number or [from, to], default [400, 300]), frames?: number (frames from the first radius to the second, default 24), ease?: json (curve name or [x1, y1, x2, y2], default out), dim?: number (0..1 darkness outside the light, default 0.92), pulse?: number (fraction the light breathes once settled, default 0.06), period?: ticks|{seconds} (breath length, default 2 s), softness?: px (edge blur sigma, default 22), spill?: number (0..1 light that leaks past the edge, default 0.15), spillSoftness?: px (default 60), color?: color, name?: string}",
+            "{comp?, targetLayer: json (layer id, name or #n the light follows), layers?: [integer] (darken these and what is under them; default the whole comp), start?: ticks (comp time; default the current time), radius?: json (px: a number or [from, to], default [400, 300]), frames?: number (frames from the first radius to the second, default 24), ease?: json (curve name or [x1, y1, x2, y2], default out), dim?: number (0..1 darkness outside the light, default 0.92), pulse?: number (fraction the light breathes once settled, default 0.06), period?: ticks (breath length, default 2 s), softness?: px (edge blur sigma, default 22), spill?: number (0..1 light that leaks past the edge, default 0.15), spillSoftness?: px (default 60), color?: color, name?: string}",
             has_comp,
             spotlight
         ),
@@ -341,7 +341,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Sheen",
             [],
             None,
-            "{layer?, start?: ticks|{seconds} (comp time; default the current time), frames?: number (sweep length, default 32), angle?: degrees (CSS gradient angle, default 115), width?: number (band width in layer widths, default 2), soft?: number (wide light intensity, default 0.14), core?: number (narrow core intensity, default 0.5), color?: color, ease?: json (curve name or [x1, y1, x2, y2], default swift)}",
+            "{layer?, start?: ticks (comp time; default the current time), frames?: number (sweep length, default 32), angle?: degrees (CSS gradient angle, default 115), width?: number (band width in layer widths, default 2), soft?: number (wide light intensity, default 0.14), core?: number (narrow core intensity, default 0.5), color?: color, ease?: json (curve name or [x1, y1, x2, y2], default swift)}",
             has_comp,
             sheen
         ),
@@ -350,7 +350,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Lift Shadow",
             [],
             None,
-            "{layer?, elevation?: number (px, default 3), to?: number (elevation reached `frames` after `start`), start?: ticks|{seconds} (comp time), frames?: number (default 18), keys?: [[ticks|{seconds}, number]] (comp time, elevation), ease?: json (curve name or [x1, y1, x2, y2], default smooth), color?: color, direction?: degrees (default 180, straight down)}",
+            "{layer?, elevation?: number (px, default 3), to?: number (elevation reached `frames` after `start`), start?: ticks (comp time), frames?: number (default 18), keys?: [[ticks, number]] (comp time, elevation), ease?: json (curve name or [x1, y1, x2, y2], default smooth), color?: color, direction?: degrees (default 180, straight down)}",
             has_comp,
             lift_shadow
         ),

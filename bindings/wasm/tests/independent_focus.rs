@@ -9,14 +9,18 @@ use serde_json::json;
 fn focus_assignment_uses_the_addressed_compositions_time() {
     let mut doc = MotionDocument::create("Focus.kmotion", 320, 180).unwrap();
     let main = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    let other = doc.execute("comp.new", json!({"name":"Other", "duration":{"seconds":5},"frameRate":30})).unwrap()["comp"].as_u64().unwrap();
+    let other = doc.execute("comp.new", json!({"name":"Other", "duration":kition_media_time::Tick::from_seconds_f64(5.0).0,"frameRate":30})).unwrap()
+        ["comp"]
+        .as_u64()
+        .unwrap();
     let target = doc.execute("layer.newSolid", json!({"name":"Target"})).unwrap()["layer"].as_u64().unwrap();
     let camera = doc.execute("layer.newCamera", json!({"name":"Camera"})).unwrap()["layer"].as_u64().unwrap();
     let path = "cameraOptions/focusDistance";
     for time in [0, 4] {
-        doc.execute("prop.addKey", json!({"layer":camera,"path":path,"time":{"seconds":time},"value":100})).unwrap();
+        doc.execute("prop.addKey", json!({"layer":camera,"path":path,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":100}))
+            .unwrap();
     }
-    doc.execute("time.set", json!({"time":{"seconds":2}})).unwrap();
+    doc.execute("time.set", json!({"time":kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
     doc.execute("comp.open", json!({"comp":main})).unwrap();
     doc.execute("time.set", json!({"time":0})).unwrap();
     doc.execute("camera.setFocusToLayer", json!({"comp":other,"camera":camera,"layer":target})).unwrap();

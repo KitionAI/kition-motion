@@ -439,9 +439,8 @@ impl Value {
             // A `kdm.Color`.
             Value::Color(_) => kition_motion_color::kdm::param64(j).ok().map(Value::Color),
             Value::Bool(_) => j.as_bool().or_else(|| j.as_f64().map(|v| v != 0.0)).map(Value::Bool),
-            // Ticks or `{"seconds": x}` (`kdm.Tick`'s parameter forms); a plain number of seconds
-            // is not a time.
-            Value::Time(_) => Tick::from_param(j).ok().map(Value::Time),
+            // Ticks (`kdm.Tick`); a plain number of seconds is not a time.
+            Value::Time(_) => Tick::from_value(j).ok().map(Value::Time),
             Value::Str(_) => j.as_str().map(|s| Value::Str(s.to_string())),
             // No file (`null`), an asset reference, a `media` link, or the stored form
             // (`{"kind":"file","value":…}`). A path or a file's text as a string is neither.

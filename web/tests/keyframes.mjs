@@ -4,7 +4,7 @@
 // following and equal ones; Animation ▸ Keyframe Assistant runs Exponential Scale and Convert
 // Expression to Keyframes; J and K go to the previous and next keyframe. Each edit is undone.
 // Results are read from the engine (`prop.get`, `keyframe.info`). Prints PASS or FAIL per step.
-import { start, secs } from './harness.mjs'
+import { start, secs, ticks } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -18,7 +18,7 @@ const mark = (ms, path = 'transform.position') => kit.getByTestId(`motion-key-${
 const selectedMarks = () => kit.locator('.motion-key[aria-selected="true"]').count()
 const roving = async (time) => {
   const uid = (await prop(POSITION)).uid
-  return (await h.query('keyframe.info', { keys: [{ layer: SHAPE, prop: uid, time: { seconds: time } }] }))[0]?.roving
+  return (await h.query('keyframe.info', { keys: [{ layer: SHAPE, prop: uid, time: ticks(time) }] }))[0]?.roving
 }
 /** Opens a keyframe's right-click menu and picks a row. */
 async function keyMenu(ms, row) {
@@ -36,7 +36,7 @@ async function assistant(command) {
 try {
   await h.open()
   // A third Position keyframe at 1 s, so the middle one may rove.
-  await h.setUp([{ command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: [500, 300], time: { seconds: 1 } } }])
+  await h.setUp([{ command: 'prop.set', params: { layer: SHAPE, path: POSITION, value: [500, 300], time: ticks(1) } }])
   await h.until(async () => (await times(POSITION)).includes(1))
   await kit.getByTestId(`motion-layer-${SHAPE}`).click()
   await page.keyboard.press('KeyP')
@@ -123,7 +123,7 @@ try {
   // 7. Exponential Scale: two Scale keyframes become one per frame between them.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/scale', value: [1, 1], time: 0 } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/scale', value: [4, 4], time: { seconds: 0.5 } } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/scale', value: [4, 4], time: ticks(0.5) } },
   ])
   await h.until(async () => (await keys('transform/scale')).length === 2)
   await kit.getByTestId(`motion-layer-${SHAPE}`).click()

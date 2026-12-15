@@ -54,7 +54,7 @@ fn act(root: &Path) {
     let workspace = &root.join("workspace");
     let outside = root.join("outside");
     let mut doc = MotionDocument::create(NAME, 64, 36).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 0.2} })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.2).0 })).unwrap();
     doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(workspace.join(NAME), doc.save(None).unwrap()).unwrap();
 

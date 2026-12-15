@@ -150,7 +150,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Liquify Stroke",
             [],
             None,
-            "{layer?, effect?: uid, tool?: warp|turbulence|twirlClockwise|twirlCounterclockwise|pucker|bloat|shiftPixels|reflection|clone|reconstruction|freeze|thaw, points: [[x,y],…] (effect space), size?, pressure? (ratio 0.01-1), jitter? (ratio 0.01-1), cloneOffset?: [dx,dy], time?: ticks|{seconds} (comp time) | frame?}",
+            "{layer?, effect?: uid, tool?: warp|turbulence|twirlClockwise|twirlCounterclockwise|pucker|bloat|shiftPixels|reflection|clone|reconstruction|freeze|thaw, points: [[x,y],…] (effect space), size?, pressure? (ratio 0.01-1), jitter? (ratio 0.01-1), cloneOffset?: [dx,dy], time?: ticks (comp time) | frame?}",
             has_comp,
             stroke
         ),

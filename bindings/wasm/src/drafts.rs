@@ -171,7 +171,11 @@ mod tests {
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
         let layer = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].clone();
         doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": 0, "value": 0 })).unwrap();
-        doc.execute("prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 1 })).unwrap();
+        doc.execute(
+            "prop.addKey",
+            json!({ "layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 1 }),
+        )
+        .unwrap();
         doc.save(None).unwrap()
     }
 

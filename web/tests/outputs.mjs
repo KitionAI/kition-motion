@@ -3,7 +3,7 @@
 // own (a numbered file per frame), a JPEG sequence, the sound alone as WAV and the current frame
 // as one PNG; a Render Queue job writes a PNG sequence too. Results are read from the host's
 // files. Prints PASS or FAIL per step.
-import { openExportDialog, start, secs } from './harness.mjs'
+import { openExportDialog, start, secs, ticks } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -97,7 +97,7 @@ try {
   h.step('the renamed sequence has a folder of its own', sequence.length === requested.length && sequence.every(([path], i) => path.endsWith(`/${requested[i]}`)), sequence.map(([path]) => path).join(' '))
 
   // 5. A Render Queue job writes a PNG sequence (five frames, a quarter of the size).
-  await h.setUp([{ command: 'renderQueue.add', params: { comp: comp.id, timeSpan: 'custom', start: 0, end: { seconds: 5 / comp.frameRate }, format: 'gif', output: 'x.gif' } }])
+  await h.setUp([{ command: 'renderQueue.add', params: { comp: comp.id, timeSpan: 'custom', start: 0, end: ticks(5 / comp.frameRate), format: 'gif', output: 'x.gif' } }])
   const job = (await h.query('renderQueue.list', {})).items[0]
   await kit.getByTestId('motion-menu-File').click()
   await kit.locator('[role=menu] [data-testid="motion-control-render-queue"]').first().click()

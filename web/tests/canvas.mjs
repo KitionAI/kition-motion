@@ -7,7 +7,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
-import { secs } from './harness.mjs'
+import { secs, ticks } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.argv[3] === 'shots' ? new URL('../../target/shots/', import.meta.url).pathname : null
@@ -266,7 +266,7 @@ try {
   const travelled = await drag([850, 200], [890, 220], { held: [primary], whole: true })
   await until(async () => ((await query('prop.get', { layer: rect.id, path: 'transform/position' })).keys ?? []).length === 2)
   const keys = (await query('prop.get', { layer: rect.id, path: 'transform/position' })).keys ?? []
-  const atNow = (await query('prop.get', { layer: rect.id, path: 'transform/position', time: { seconds: now } })).value
+  const atNow = (await query('prop.get', { layer: rect.id, path: 'transform/position', time: ticks(now) })).value
   step(
     'moving an animated position keys it at the current time',
     keys.length === 2 && nearAll(atNow, from(...travelled), 1.5) && nearAll(travelled, [40, 20], 2.5),

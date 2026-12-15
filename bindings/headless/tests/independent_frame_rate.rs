@@ -29,7 +29,7 @@ async fn check_command(command: &str, params: Value, change: (&str, Value), refu
     step["params"] = params.clone();
     let mut change = change;
     change.1["comp"] = json!(comp);
-    fixture.colleague(&[("time.set", json!({"time":{"seconds": 0.1}})), change.clone()]);
+    fixture.colleague(&[("time.set", json!({"time":kition_media_time::Tick::from_seconds_f64(0.1).0})), change.clone()]);
     let before = std::fs::read(fixture.file()).unwrap();
     let answer = fixture.call("run", json!({"basis":basis,"steps":[step]})).await;
     if command != "layer.hop" {
@@ -57,9 +57,7 @@ async fn check_command(command: &str, params: Value, change: (&str, Value), refu
 /// `closed_premises_layers.rs::snapped_layer_timing_holds_the_comp_frame_rate`.
 #[tokio::test]
 async fn snapped_timing_is_refused_to_an_agent_naming_the_kept_way() {
-    for params in
-        [json!({"startTime":{"seconds":0.1}}), json!({"inPoint":{"seconds":0.1}}), json!({"op":"trimInToTime"}), json!({"op":"trimOutToTime"})]
-    {
+    for params in [json!({"startTime":0.1}), json!({"inPoint":0.1}), json!({"op":"trimInToTime"}), json!({"op":"trimOutToTime"})] {
         check_command("layer.timing", params.clone(), ("comp.settings", json!({"frameRate":24})), true).await;
         check_command("layer.timing", params, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }

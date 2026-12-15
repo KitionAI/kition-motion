@@ -9,14 +9,18 @@ const COMP_TIME: f64 = 25.8;
 
 fn setup(text: bool) -> (Session, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Reply contract", "width": 80, "height": 60, "duration": {"seconds": 20}, "frameRate": 30})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Reply contract", "width": 80, "height": 60, "duration": kition_media_time::Tick::from_seconds_f64(20.0).0, "frameRate": 30}),
+    )
+    .unwrap();
     let created = if text {
         s.execute("layer.newText", json!({"name": "Document", "text": "Before"})).unwrap()
     } else {
         s.execute("layer.newSolid", json!({"name": "A", "color": {"rgb": "#ffffff"}})).unwrap()
     };
     let layer = created["layer"].as_u64().unwrap();
-    s.execute("layer.timing", json!({"layer": layer, "startTime": {"seconds": 10.5}, "inPoint": {"seconds": 10.5}, "outPoint": {"seconds": 20}}))
+    s.execute("layer.timing", json!({"layer": layer, "startTime": kition_media_time::Tick::from_seconds_f64(10.5).0, "inPoint": kition_media_time::Tick::from_seconds_f64(10.5).0, "outPoint": kition_media_time::Tick::from_seconds_f64(20.0).0}))
         .unwrap();
     (s, layer)
 }
@@ -26,7 +30,7 @@ fn project(s: &Session) -> Value {
 }
 
 fn read(s: &mut Session, layer: u64, path: &str, time: f64) -> Value {
-    s.execute("prop.get", json!({"layer": layer, "path": path, "time": {"seconds": time}})).unwrap()
+    s.execute("prop.get", json!({"layer": layer, "path": path, "time": kition_media_time::Tick::from_seconds_f64(time).0})).unwrap()
 }
 
 fn outside_key(s: &Session, layer: u64, path: &str, layer_time: f64, comp_time: f64) {
@@ -66,12 +70,21 @@ fn ticks(actual: &Value, expected: f64) {
 #[test]
 fn legacy_outside_add_key_keeps_its_numeric_count_and_undo() {
     let (mut s, layer) = setup(false);
-    let positive = s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 4.8}, "value": 0.2})).unwrap();
+    let positive = s
+        .execute(
+            "prop.addKey",
+            json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(4.8).0, "value": 0.2}),
+        )
+        .unwrap();
     assert_eq!(positive.as_u64(), Some(1), "ordinary in-range numeric reply positive");
     let before = project(&s);
     let history_before = s.history.undo.len();
-    let reply =
-        s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.6})).unwrap();
+    let reply = s
+        .execute(
+            "prop.addKey",
+            json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": 0.6}),
+        )
+        .unwrap();
     outside_key(&s, layer, "transform/opacity", LAYER_TIME, COMP_TIME);
     let after = project(&s);
     undo_redo(&mut s, &before, &after, history_before);
@@ -82,11 +95,24 @@ fn legacy_outside_add_key_keeps_its_numeric_count_and_undo() {
 #[test]
 fn legacy_outside_scalar_set_keeps_its_value_and_undo() {
     let (mut s, layer) = setup(false);
-    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 4.8}, "value": 0.2})).unwrap();
-    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.6})).unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(4.8).0, "value": 0.2}),
+    )
+    .unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": 0.6}),
+    )
+    .unwrap();
     let before = project(&s);
     let history_before = s.history.undo.len();
-    let reply = s.execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.4})).unwrap();
+    let reply = s
+        .execute(
+            "prop.set",
+            json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": 0.4}),
+        )
+        .unwrap();
     outside_key(&s, layer, "transform/opacity", LAYER_TIME, COMP_TIME);
     ratio(&read(&mut s, layer, "transform/opacity", COMP_TIME)["value"], 0.4);
     let after = project(&s);
@@ -98,12 +124,20 @@ fn legacy_outside_scalar_set_keeps_its_value_and_undo() {
 #[test]
 fn legacy_outside_selection_keeps_its_numeric_count_without_an_edit() {
     let (mut s, layer) = setup(false);
-    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.6})).unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": 0.6}),
+    )
+    .unwrap();
     outside_key(&s, layer, "transform/opacity", LAYER_TIME, COMP_TIME);
     let before = project(&s);
     let history_before = s.history.undo.len();
-    let reply =
-        s.execute("keyframe.select", json!({"keys": [{"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}}]})).unwrap();
+    let reply = s
+        .execute(
+            "keyframe.select",
+            json!({"keys": [{"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0}]}),
+        )
+        .unwrap();
     assert_eq!(s.state.selected_keys.len(), 1, "actual owner selected");
     assert_eq!(s.state.selected_keys[0].layer, LayerId(layer));
     assert_eq!(s.state.selected_keys[0].time, Tick::from_seconds_f64(LAYER_TIME));
@@ -116,11 +150,15 @@ fn legacy_outside_selection_keeps_its_numeric_count_without_an_edit() {
 #[test]
 fn legacy_outside_position_set_keeps_its_array_value_and_undo() {
     let (mut s, layer) = setup(false);
-    s.execute("prop.addKey", json!({"layer": layer, "path": "transform/position", "time": {"seconds": LAYER_TIME}, "value": [10, 20, 0]})).unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": layer, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": [10, 20, 0]}),
+    )
+    .unwrap();
     let before = project(&s);
     let history_before = s.history.undo.len();
     let reply =
-        s.execute("prop.set", json!({"layer": layer, "path": "transform/position", "time": {"seconds": LAYER_TIME}, "value": [12, 34, 0]})).unwrap();
+        s.execute("prop.set", json!({"layer": layer, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": [12, 34, 0]})).unwrap();
     outside_key(&s, layer, "transform/position", LAYER_TIME, COMP_TIME);
     let actual = read(&mut s, layer, "transform/position", COMP_TIME)["value"].clone();
     let values = actual.as_array().unwrap();
@@ -139,11 +177,15 @@ fn legacy_outside_text_set_keeps_its_string_value_and_undo() {
     let (mut s, layer) = setup(true);
     let source = read(&mut s, layer, "text/sourceText", 10.5)["value"].clone();
     assert_eq!(source.as_str(), Some("Before"), "public Source Text returns its text string");
-    s.execute("prop.addKey", json!({"layer": layer, "path": "text/sourceText", "time": {"seconds": LAYER_TIME}, "value": source})).unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": layer, "path": "text/sourceText", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": source}),
+    )
+    .unwrap();
     let before = project(&s);
     let history_before = s.history.undo.len();
     let reply =
-        s.execute("prop.set", json!({"layer": layer, "path": "text/sourceText", "time": {"seconds": LAYER_TIME}, "value": "Outside final"})).unwrap();
+        s.execute("prop.set", json!({"layer": layer, "path": "text/sourceText", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": "Outside final"})).unwrap();
     outside_key(&s, layer, "text/sourceText", LAYER_TIME, COMP_TIME);
     let actual = read(&mut s, layer, "text/sourceText", COMP_TIME)["value"].clone();
     assert_eq!(actual.as_str(), Some("Outside final"), "actual Source Text edit");
@@ -161,7 +203,7 @@ fn legacy_outside_count_remains_usable_by_the_documented_batch_reference() {
     let outcome = s.execute(
         "engine.batch",
         json!({"label": "Use key count", "steps": [
-            {"command": "prop.addKey", "params": {"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "value": 0.6}},
+            {"command": "prop.addKey", "params": {"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "value": 0.6}},
             {"command": "prop.set", "params": {"layer": layer, "path": "transform/rotation", "value": "$1"}}
         ]}),
     );
@@ -183,7 +225,7 @@ fn explicit_time_bases_keep_timing_and_existing_object_warnings() {
     let outside = s
         .execute(
             "prop.addKey",
-            json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "timeBase": "layer", "value": 0.6}),
+            json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "timeBase": "layer", "value": 0.6}),
         )
         .unwrap();
     assert_eq!(outside["count"].as_u64(), Some(1));
@@ -191,7 +233,7 @@ fn explicit_time_bases_keep_timing_and_existing_object_warnings() {
     ticks(&outside["compTime"], COMP_TIME);
     assert!(outside["warning"].as_str().unwrap().contains("outside"));
     let inside = s
-        .execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": 15.3}, "timeBase": "comp", "value": 0.2}))
+        .execute("prop.addKey", json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(15.3).0, "timeBase": "comp", "value": 0.2}))
         .unwrap();
     ticks(&inside["layerTime"], 4.8);
     ticks(&inside["compTime"], 15.3);
@@ -200,14 +242,14 @@ fn explicit_time_bases_keep_timing_and_existing_object_warnings() {
     let selected = s
         .execute(
             "keyframe.select",
-            json!({"keys": [{"layer": layer, "path": "transform/opacity", "time": {"seconds": COMP_TIME}}], "timeBase": "comp"}),
+            json!({"keys": [{"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(COMP_TIME).0}], "timeBase": "comp"}),
         )
         .unwrap();
     assert_eq!(selected["count"].as_u64(), Some(1));
     ticks(&selected["keys"][0]["compTime"], COMP_TIME);
     assert!(selected["warning"].as_str().unwrap().contains("outside"));
     let changed = s
-        .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": COMP_TIME}, "timeBase": "comp", "value": 0.4}))
+        .execute("prop.set", json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(COMP_TIME).0, "timeBase": "comp", "value": 0.4}))
         .unwrap();
     ratio(&changed["value"], 0.4);
     ticks(&changed["compTime"], COMP_TIME);
@@ -221,7 +263,7 @@ fn explicit_time_bases_keep_timing_and_existing_object_warnings() {
     let before = project(&s);
     let history_before = s.history.undo.len();
     let moved = s
-        .execute("keyframe.set", json!({"layer": layer, "path": "transform/opacity", "time": {"seconds": LAYER_TIME}, "newTime": {"seconds": 15.4}}))
+        .execute("keyframe.set", json!({"layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(LAYER_TIME).0, "newTime": kition_media_time::Tick::from_seconds_f64(15.4).0}))
         .unwrap();
     assert!(moved.is_object(), "keyframe.set already returned an object without timeBase");
     ticks(&moved["layerTime"], 15.4);

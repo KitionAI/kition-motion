@@ -21,10 +21,12 @@ function __num(v, what) {
   if (typeof v === "boolean" || isNaN(n)) throw __err((what || "value") + " must be a number");
   return n;
 }
-// Commands take a time as ticks or `{seconds: x}` and answer ticks; scripts work in seconds.
+// Commands take and answer a time as ticks; scripts work in seconds. A number of seconds becomes the
+// nearest tick (a half tick away from zero).
 var __TICKS_PER_SECOND = 254016000000;
 function __sec(v, what) {
-  return { seconds: __num(v, what) };
+  var t = __num(v, what) * __TICKS_PER_SECOND;
+  return t < 0 ? -Math.round(-t) : Math.round(t);
 }
 function __secOf(ticks) {
   return ticks === undefined || ticks === null ? ticks : ticks / __TICKS_PER_SECOND;
@@ -436,7 +438,7 @@ var __textKeys = {
   baselineShift: "baselineShift", horizontalScale: "horizontalScale", verticalScale: "verticalScale", fauxBold: "fauxBold",
   fauxItalic: "fauxItalic", allCaps: "allCaps", smallCaps: "smallCaps", tsume: "tsume", superscript: "verticalPosition",
   subscript: "verticalPosition", ligature: "ligatures", startIndent: "indentLeft", endIndent: "indentRight",
-  firstLineIndent: "indentFirst", spaceBefore: "spaceBefore", spaceAfter: "spaceAfter",
+  firstLineIndent: "indentFirstLine", spaceBefore: "spaceBefore", spaceAfter: "spaceAfter",
 };
 
 function TextDocument(text) {
@@ -528,18 +530,18 @@ TextDocument.prototype = {
   set tsume(v) { this.__set("tsume", __num(v)); },
   get boxText() { return !!(this.__base && this.__base.boxSize); },
   get pointText() { return !this.boxText; },
-  get boxTextSize() { return this.__base && this.__base.boxSize ? this.__base.boxSize.slice() : undefined; },
+  get boxTextSize() { var b = this.__base && this.__base.boxSize; return b ? [b.width, b.height] : undefined; },
   set boxTextSize(v) {
     var p = this.boxTextPos || [0, 0];
     this.__set("frame", { x: p[0], y: p[1], width: v[0], height: v[1] });
   },
-  get boxTextPos() { return this.__base && this.__base.boxSize ? this.__base.boxPos.slice() : undefined; },
+  get boxTextPos() { var p = this.__base && this.__base.boxSize ? this.__base.boxPos : null; return p ? [p.x, p.y] : undefined; },
   get startIndent() { return this.__style("indentLeft", 0); },
   set startIndent(v) { this.__set("indentLeft", __num(v)); },
   get endIndent() { return this.__style("indentRight", 0); },
   set endIndent(v) { this.__set("indentRight", __num(v)); },
-  get firstLineIndent() { return this.__style("indentFirst", 0); },
-  set firstLineIndent(v) { this.__set("indentFirst", __num(v)); },
+  get firstLineIndent() { return this.__style("indentFirstLine", 0); },
+  set firstLineIndent(v) { this.__set("indentFirstLine", __num(v)); },
   get spaceBefore() { return this.__style("spaceBefore", 0); },
   set spaceBefore(v) { this.__set("spaceBefore", __num(v)); },
   get spaceAfter() { return this.__style("spaceAfter", 0); },
@@ -551,7 +553,7 @@ TextDocument.prototype = {
     for (var k in d) this.__changed[k] = d[k];
   },
   resetParagraphStyle: function () {
-    var d = { justify: "left", indentLeft: 0, indentRight: 0, indentFirst: 0, spaceBefore: 0, spaceAfter: 0 };
+    var d = { justify: "left", indentLeft: 0, indentRight: 0, indentFirstLine: 0, spaceBefore: 0, spaceAfter: 0 };
     for (var k in d) this.__changed[k] = d[k];
   },
   toString: function () { return this.__text; },

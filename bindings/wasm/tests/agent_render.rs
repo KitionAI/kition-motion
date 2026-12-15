@@ -22,11 +22,15 @@ fn run(doc: &mut MotionDocument, command: &str, params: Value) -> Value {
 /// its second. Answers the document and the ids of the comp, the red layer and the blue layer.
 fn motion() -> (MotionDocument, u64, u64, u64) {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    run(&mut doc, "comp.settings", json!({ "duration": { "seconds": 2 } }));
+    run(&mut doc, "comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(2.0).0 }));
     let red = run(&mut doc, "layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} }))["layer"].as_u64().unwrap();
-    run(&mut doc, "layer.timing", json!({ "layers": [red], "inPoint": 0, "outPoint": { "seconds": 1 } }));
+    run(&mut doc, "layer.timing", json!({ "layers": [red], "inPoint": 0, "outPoint": kition_media_time::Tick::from_seconds_f64(1.0).0 }));
     let blue = run(&mut doc, "layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} }))["layer"].as_u64().unwrap();
-    run(&mut doc, "layer.timing", json!({ "layers": [blue], "inPoint": { "seconds": 1 }, "outPoint": { "seconds": 2 } }));
+    run(
+        &mut doc,
+        "layer.timing",
+        json!({ "layers": [blue], "inPoint": kition_media_time::Tick::from_seconds_f64(1.0).0, "outPoint": kition_media_time::Tick::from_seconds_f64(2.0).0 }),
+    );
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     (doc, comp, red, blue)
 }
@@ -93,16 +97,20 @@ fn editor_state(doc: &MotionDocument) -> (Value, Value, Value, Value, Value, boo
 fn rendering_reads_no_current_time_and_changes_nothing() {
     let (mut doc, comp, _, blue) = motion();
     doc.mark_saved();
-    let call = json!({ "target": { "comp": comp, "time": { "seconds": 0.5 } } });
+    let call = json!({ "target": { "comp": comp, "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } });
     let before = editor_state(&doc);
     let first = render(&mut doc, call.clone());
     assert_eq!(editor_state(&doc), before, "rendering moved the current time, the open comp, the selection or the dirty state");
     assert!(near(picture(&first).get_pixel(160, 90), RED), "the frame at 0.5 s is red");
 
     // Move the current time past the cut, select a layer, and open another composition.
-    run(&mut doc, "time.set", json!({ "time": { "seconds": 1.5 } }));
+    run(&mut doc, "time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(1.5).0 }));
     run(&mut doc, "layer.select", json!({ "layers": [blue] }));
-    run(&mut doc, "comp.new", json!({ "name": "Other", "width": 64, "height": 36, "duration": { "seconds": 1 }, "open": true }));
+    run(
+        &mut doc,
+        "comp.new",
+        json!({ "name": "Other", "width": 64, "height": 36, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0, "open": true }),
+    );
     assert_ne!(doc.inspect().unwrap()["comp"]["id"], json!(comp), "another comp is open");
     let before = editor_state(&doc);
     let second = render(&mut doc, call);
@@ -115,8 +123,8 @@ fn rendering_reads_no_current_time_and_changes_nothing() {
 #[test]
 fn two_times_are_two_pictures() {
     let (mut doc, comp, _, _) = motion();
-    let early = render(&mut doc, json!({ "target": { "time": { "seconds": 0.5 } } }));
-    let late = render(&mut doc, json!({ "target": { "time": { "seconds": 1.5 } } }));
+    let early = render(&mut doc, json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } }));
+    let late = render(&mut doc, json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(1.5).0 } }));
     assert!(near(picture(&early).get_pixel(160, 90), RED));
     assert!(near(picture(&late).get_pixel(160, 90), BLUE));
     assert_ne!(early["png"], late["png"]);
@@ -134,8 +142,8 @@ fn two_times_are_two_pictures() {
 fn the_same_call_answers_the_same_bytes() {
     let (mut doc, _, _, _) = motion();
     for params in [
-        json!({ "target": { "time": { "seconds": 1.25 } } }),
-        json!({ "target": { "range": [0, { "seconds": 2 }], "frames": 5 }, "scale": 0.5 }),
+        json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(1.25).0 } }),
+        json!({ "target": { "range": [0, kition_media_time::Tick::from_seconds_f64(2.0).0], "frames": 5 }, "scale": 0.5 }),
         json!({}),
     ] {
         let once = render(&mut doc, params.clone());
@@ -147,7 +155,12 @@ fn the_same_call_answers_the_same_bytes() {
 #[test]
 fn a_time_outside_the_comp_says_its_range() {
     let (mut doc, _, _, _) = motion();
-    for time in [json!({ "seconds": 2.5 }), json!({ "seconds": 2 }), json!({ "seconds": -0.5 }), json!({ "seconds": 60 })] {
+    for time in [
+        json!(kition_media_time::Tick::from_seconds_f64(2.5).0),
+        json!(kition_media_time::Tick::from_seconds_f64(2.0).0),
+        json!(kition_media_time::Tick::from_seconds_f64(-0.5).0),
+        json!(kition_media_time::Tick::from_seconds_f64(60.0).0),
+    ] {
         let error = refused(&mut doc, json!({ "target": { "time": time } }));
         let (message, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
         assert_eq!(errors[0].path, "/target/time", "{error}");
@@ -161,7 +174,7 @@ fn a_time_outside_the_comp_says_its_range() {
 #[test]
 fn an_unknown_comp_lists_the_comps() {
     let (mut doc, comp, red, _) = motion();
-    let error = refused(&mut doc, json!({ "target": { "comp": 999_999, "time": { "seconds": 0.5 } } }));
+    let error = refused(&mut doc, json!({ "target": { "comp": 999_999, "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } }));
     let (message, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
     assert_eq!(errors[0].path, "/target/comp", "{error}");
     assert!(message.contains(&comp.to_string()) && message.contains("Comp 1"), "lists the comps: {message}");
@@ -172,7 +185,7 @@ fn an_unknown_comp_lists_the_comps() {
         .as_object()
         .and_then(|items| items.values().find(|item| item["kind"]["kind"] == "solid").and_then(|item| item["id"].as_u64()))
         .unwrap_or_else(|| panic!("a solid item in {}", project["items"]));
-    let error = refused(&mut doc, json!({ "target": { "comp": item, "time": { "seconds": 0.5 } } }));
+    let error = refused(&mut doc, json!({ "target": { "comp": item, "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } }));
     assert!(error.contains("/target/comp") && error.contains(&comp.to_string()), "{error}");
     assert!(!error.contains(&format!("{red} \"")), "a layer is no comp: {error}");
 }
@@ -180,23 +193,26 @@ fn an_unknown_comp_lists_the_comps() {
 #[test]
 fn several_root_comps_need_the_comp_named() {
     let (mut doc, first, _, _) = motion();
-    let other =
-        run(&mut doc, "comp.new", json!({ "name": "Other", "width": 64, "height": 36, "frameRate": 30, "duration": { "seconds": 3 }, "open": true }));
+    let other = run(
+        &mut doc,
+        "comp.new",
+        json!({ "name": "Other", "width": 64, "height": 36, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(3.0).0, "open": true }),
+    );
     let other = other["comp"].as_u64().unwrap_or_else(|| panic!("comp.new answers its id: {other}"));
-    let error = refused(&mut doc, json!({ "target": { "time": { "seconds": 0.5 } } }));
+    let error = refused(&mut doc, json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } }));
     let (message, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
     assert_eq!(errors[0].path, "/target/comp", "{error}");
     for (id, name, seconds) in [(first, "Comp 1", "2 s"), (other, "Other", "3 s")] {
         assert!(message.contains(&format!("{id} \"{name}\" ({seconds})")), "lists comp {id} with its name and duration: {message}");
     }
-    let named = render(&mut doc, json!({ "target": { "comp": first, "time": { "seconds": 0.5 } } }));
+    let named = render(&mut doc, json!({ "target": { "comp": first, "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } }));
     assert!(near(picture(&named).get_pixel(160, 90), RED));
 
     // Nested in the other comp, the first is part of it: the other is the one the project shows,
     // whichever comp is open.
     run(&mut doc, "layer.addItem", json!({ "comp": other, "source": first }));
     run(&mut doc, "comp.open", json!({ "comp": first }));
-    let main = render(&mut doc, json!({ "target": { "time": { "seconds": 0.5 } } }));
+    let main = render(&mut doc, json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } }));
     assert_eq!(main["comp"], json!(other), "{}", main["comp"]);
     assert_eq!((main["width"].as_u64(), main["height"].as_u64()), (Some(64), Some(36)));
 }
@@ -206,7 +222,7 @@ fn scale_and_max_size_size_the_picture() {
     let (mut doc, _, _, _) = motion();
     let size = |answer: &Value| (answer["width"].as_u64().unwrap(), answer["height"].as_u64().unwrap());
     let at = |doc: &mut MotionDocument, extra: Value| {
-        let mut params = json!({ "target": { "time": { "seconds": 0.5 } } });
+        let mut params = json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } });
         params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         let answer = render(doc, params);
         let shown = picture(&answer);
@@ -223,7 +239,7 @@ fn scale_and_max_size_size_the_picture() {
     assert!((fitted["scale"].as_f64().unwrap() - 0.3125).abs() < 1e-9, "the scale drawn at, after maxSize: {}", fitted["scale"]);
     assert_eq!(size(&at(&mut doc, json!({ "scale": 2, "maxSize": 4096 }))), (640, 360));
     for bad in [json!({ "scale": 0 }), json!({ "scale": 2.5 }), json!({ "scale": "big" }), json!({ "maxSize": 15 }), json!({ "maxSize": 4097 })] {
-        let mut params = json!({ "target": { "time": { "seconds": 0.5 } } });
+        let mut params = json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(0.5).0 } });
         params.as_object_mut().unwrap().extend(bad.as_object().unwrap().clone());
         let error = refused(&mut doc, params);
         let (_, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
@@ -235,7 +251,7 @@ fn scale_and_max_size_size_the_picture() {
 #[test]
 fn a_contact_sheet_shows_frames_over_a_range_with_their_times() {
     let (mut doc, _, _, _) = motion();
-    let sheet = render(&mut doc, json!({ "target": { "range": [0, { "seconds": 2 }], "frames": 4 } }));
+    let sheet = render(&mut doc, json!({ "target": { "range": [0, kition_media_time::Tick::from_seconds_f64(2.0).0], "frames": 4 } }));
     let frames = sheet["frames"].as_array().unwrap();
     assert_eq!(frames.len(), 4, "{sheet}");
     let times: Vec<f64> = frames.iter().map(|frame| frame["time"].as_i64().unwrap() as f64 / TICKS_PER_SECOND).collect();
@@ -265,8 +281,15 @@ fn a_contact_sheet_shows_frames_over_a_range_with_their_times() {
     for (x0, y0) in [(0, 0), (w / 2, 0), (0, h / 2), (w / 2, h / 2)] {
         assert!(label_pixels(x0, y0) > 10, "no label in the cell at {x0}, {y0}");
     }
-    assert_eq!(render(&mut doc, json!({ "target": { "range": [0, { "seconds": 2 }], "frames": 4 } })), sheet, "deterministic");
-    let twelve = render(&mut doc, json!({ "target": { "range": [{ "seconds": 0.5 }, { "seconds": 1.5 }], "frames": 12 } }));
+    assert_eq!(
+        render(&mut doc, json!({ "target": { "range": [0, kition_media_time::Tick::from_seconds_f64(2.0).0], "frames": 4 } })),
+        sheet,
+        "deterministic"
+    );
+    let twelve = render(
+        &mut doc,
+        json!({ "target": { "range": [kition_media_time::Tick::from_seconds_f64(0.5).0, kition_media_time::Tick::from_seconds_f64(1.5).0], "frames": 12 } }),
+    );
     assert_eq!(twelve["frames"].as_array().map(Vec::len), Some(12));
     assert_eq!((twelve["columns"].as_u64(), twelve["rows"].as_u64()), (Some(4), Some(3)));
 }
@@ -275,13 +298,19 @@ fn a_contact_sheet_shows_frames_over_a_range_with_their_times() {
 fn a_contact_sheet_refuses_what_it_cannot_lay_out() {
     let (mut doc, _, _, _) = motion();
     for (target, path) in [
-        (json!({ "range": [0, { "seconds": 2 }], "frames": 1 }), "/target/frames"),
-        (json!({ "range": [0, { "seconds": 2 }], "frames": 13 }), "/target/frames"),
+        (json!({ "range": [0, kition_media_time::Tick::from_seconds_f64(2.0).0], "frames": 1 }), "/target/frames"),
+        (json!({ "range": [0, kition_media_time::Tick::from_seconds_f64(2.0).0], "frames": 13 }), "/target/frames"),
         (json!({ "frames": 3 }), "/target/frames"),
-        (json!({ "range": [{ "seconds": 1.5 }, { "seconds": 0.5 }], "frames": 3 }), "/target/range"),
-        (json!({ "range": [0, { "seconds": 9 }], "frames": 3 }), "/target/range"),
+        (
+            json!({ "range": [kition_media_time::Tick::from_seconds_f64(1.5).0, kition_media_time::Tick::from_seconds_f64(0.5).0], "frames": 3 }),
+            "/target/range",
+        ),
+        (json!({ "range": [0, kition_media_time::Tick::from_seconds_f64(9.0).0], "frames": 3 }), "/target/range"),
         (json!({ "range": [0], "frames": 3 }), "/target/range"),
-        (json!({ "range": [0, { "seconds": 2 }], "time": { "seconds": 1 } }), "/target/time"),
+        (
+            json!({ "range": [0, kition_media_time::Tick::from_seconds_f64(2.0).0], "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }),
+            "/target/time",
+        ),
         (json!({ "sequence": 1 }), "/target/sequence"),
     ] {
         let error = refused(&mut doc, json!({ "target": target }));
@@ -299,7 +328,7 @@ fn without_a_target_it_shows_the_whole_comp() {
     assert_eq!(frames[0]["time"], json!(0));
     assert_eq!(frames[5]["frame"], json!(59), "the last frame of the comp");
     // A comp three frames long shows its three frames.
-    run(&mut doc, "comp.settings", json!({ "duration": { "seconds": 0.1 } }));
+    run(&mut doc, "comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.1).0 }));
     let short = render(&mut doc, json!({}));
     assert_eq!(short["frames"].as_array().map(Vec::len), Some(3), "{short}");
 }
@@ -312,16 +341,19 @@ fn a_diagnostic_target_names_the_comp_and_the_layer() {
     assert_eq!(shown["frames"][0]["frame"], json!(45), "1.5 s, the middle of 1 s to 2 s: {shown}");
     let shown = render(&mut doc, json!({ "target": { "path": format!("comp:{comp}/layer:{red}") } }));
     assert!(near(picture(&shown).get_pixel(160, 90), RED));
-    let at = render(&mut doc, json!({ "target": { "path": format!("comp:{comp}/layer:{blue}"), "time": { "seconds": 0.25 } } }));
+    let at = render(
+        &mut doc,
+        json!({ "target": { "path": format!("comp:{comp}/layer:{blue}"), "time": kition_media_time::Tick::from_seconds_f64(0.25).0 } }),
+    );
     assert!(near(picture(&at).get_pixel(160, 90), RED), "a time given wins over the layer's middle");
-    let item = render(&mut doc, json!({ "target": { "path": format!("item:{comp}"), "time": { "seconds": 1.75 } } }));
+    let item = render(&mut doc, json!({ "target": { "path": format!("item:{comp}"), "time": kition_media_time::Tick::from_seconds_f64(1.75).0 } }));
     assert!(near(picture(&item).get_pixel(160, 90), BLUE), "a diagnostic's item target names the comp");
     let error = refused(&mut doc, json!({ "target": { "path": "layer:3" } }));
     assert!(error.contains("comp:<id>"), "{error}");
     let error = refused(&mut doc, json!({ "target": { "path": format!("comp:{comp}/layer:999999") } }));
     assert!(error.contains("/target/path") && error.contains(&red.to_string()), "lists the comp's layers: {error}");
     // A layer that never shows inside its comp has no time to show.
-    run(&mut doc, "layer.timing", json!({ "layers": [red], "delta": { "seconds": 5 } }));
+    run(&mut doc, "layer.timing", json!({ "layers": [red], "delta": kition_media_time::Tick::from_seconds_f64(5.0).0 }));
     let error = refused(&mut doc, json!({ "target": { "path": format!("comp:{comp}/layer:{red}") } }));
     assert!(error.contains("/target/path"), "{error}");
 }

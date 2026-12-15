@@ -4,7 +4,7 @@
 // kept composition opened, the camera and the time put back); a kept composition that is gone
 // leaves the first one.
 // node tests/viewState.mjs [chromium|webkit]
-import { start, secs } from './harness.mjs'
+import { start, secs, ticks } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -32,7 +32,7 @@ try {
   h.step('the kept view has the composition, the camera and the time', rested?.v === 1 && rested.page === `comp:${first}` && Math.abs(rested.camera.zoom - zoomed[0]) < 1e-9 && rested.time > 0, JSON.stringify(rested))
 
   // 2. Another composition shown: kept at once.
-  await h.setUp([{ command: 'comp.new', params: { name: 'Second', width: 640, height: 360, frameRate: 30, duration: { seconds: 4 } } }])
+  await h.setUp([{ command: 'comp.new', params: { name: 'Second', width: 640, height: 360, frameRate: 30, duration: ticks(4) } }])
   const second = (await h.items()).find((item) => item.kind === 'comp' && item.name === 'Second')?.id
   await kit.getByTestId('motion-comp-switcher').selectOption(String(second))
   await h.until(async () => (await h.details()).comp.id === second, 40)

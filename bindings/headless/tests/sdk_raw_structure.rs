@@ -15,7 +15,11 @@ async fn structural(form: &str) -> Vec<Value> {
     let mut d = MotionDocument::open(FILE, &project(2)).unwrap();
     let layers = layer_ids(&d.inspect().unwrap()["info"]);
     for t in [1, 4, 6, 8] {
-        d.execute("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":{"seconds": t},"value":f64::from(t) / 10.0})).unwrap();
+        d.execute(
+            "prop.addKey",
+            json!({"layer":layers[0],"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(t as f64).0,"value":f64::from(t) / 10.0}),
+        )
+        .unwrap();
     }
     let bytes = d.save(None).unwrap();
     let mut receipts = Vec::new();
@@ -30,15 +34,21 @@ async fn structural(form: &str) -> Vec<Value> {
         let (_, _, basis) = f.inspect().await;
         if change != "none" {
             f.colleague(&[match change {
-                "same" => ("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":{"seconds": 4},"value":0.43})),
-                "before" => ("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":{"seconds": 0.5},"value":0.05})),
-                "deleted" => ("keyframe.select", json!({"keys":[{"layer":layers[0],"path":OPACITY,"time":{"seconds": 4}}]})),
+                "same" => {
+                    ("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.0).0,"value":0.43}))
+                }
+                "before" => {
+                    ("prop.addKey", json!({"layer":layers[0],"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(0.5).0,"value":0.05}))
+                }
+                "deleted" => {
+                    ("keyframe.select", json!({"keys":[{"layer":layers[0],"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.0).0}]}))
+                }
                 "precomp" => ("layer.precompose", json!({"layers":[layers[0]],"name":"Moved","mode":"move"})),
                 _ => opacity(layers[1], 0.23),
             }]);
             if change == "deleted" {
                 f.colleague(&[
-                    ("keyframe.select", json!({"keys":[{"layer":layers[0],"path":OPACITY,"time":{"seconds": 4}}]})),
+                    ("keyframe.select", json!({"keys":[{"layer":layers[0],"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.0).0}]})),
                     ("keyframe.delete", json!({})),
                 ]);
             }

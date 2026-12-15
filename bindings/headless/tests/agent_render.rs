@@ -25,15 +25,15 @@ fn workspace(name: &str) -> (std::path::PathBuf, HostFolder) {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 2} })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(2.0).0 })).unwrap();
     for (color, from) in [("#ff0000", 0), ("#0000ff", 1)] {
         let layer = doc.execute("layer.newSolid", json!({ "color": { "rgb": color } })).unwrap()["layer"].clone();
-        doc.execute("layer.timing", json!({ "layers": [layer], "inPoint": {"seconds": from}, "outPoint": {"seconds": from + 1}})).unwrap();
+        doc.execute("layer.timing", json!({ "layers": [layer], "inPoint": kition_media_time::Tick::from_seconds_f64(from as f64).0, "outPoint": kition_media_time::Tick::from_seconds_f64((from + 1) as f64).0})).unwrap();
         if from == 1 {
             for (time, value) in [(1.0, 0.0), (1.5, 1.0)] {
                 doc.execute(
                     "prop.addKey",
-                    json!({ "layer": layer, "path": "transform/opacity", "time": {"seconds": time}, "value": value, "timeBase": "comp" }),
+                    json!({ "layer": layer, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(time).0, "value": value, "timeBase": "comp" }),
                 )
                 .unwrap();
             }
@@ -68,7 +68,12 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     let id = kit.open(OpenRequest { file: &folder.file("Motion.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let described = kit.describe(&id).unwrap().state;
     let done = kit
-        .execute(&id, "file.render", params(json!({ "target": { "time": {"seconds": 1.5} }, "scale": 1, "maxSize": 1024 })), Origin::Agent)
+        .execute(
+            &id,
+            "file.render",
+            params(json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(1.5).0 }, "scale": 1, "maxSize": 1024 })),
+            Origin::Agent,
+        )
         .unwrap();
     assert!(!done.changed, "rendering is no edit");
     let answer = done.result.unwrap();
@@ -77,7 +82,9 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     assert!(!kit.document(&id).unwrap().dirty, "rendering leaves the document clean");
     assert_eq!(kit.describe(&id).unwrap().state, described);
     // Out of range, the agent is told the range, as invalid parameters.
-    let error = kit.execute(&id, "file.render", params(json!({ "target": { "time": {"seconds": 9} } })), Origin::Agent).unwrap_err();
+    let error = kit
+        .execute(&id, "file.render", params(json!({ "target": { "time": kition_media_time::Tick::from_seconds_f64(9.0).0 } })), Origin::Agent)
+        .unwrap_err();
     let shown = format!("{error:?}");
     assert!(
         shown.contains("invalid_params") && shown.contains("/target/time") && shown.contains("runs from 0 to 508032000000 ticks (2 s)"),
@@ -102,7 +109,7 @@ fn the_current_time_and_the_selection_are_no_part_of_the_description() {
         (Some("Opacity"), json!([254_016_000_000_i64, 381_024_000_000_i64])),
         "{before:?}"
     );
-    run(&mut kit, &id, "time.set", json!({ "time": {"seconds": 1.25} }), Origin::User);
+    run(&mut kit, &id, "time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(1.25).0 }), Origin::User);
     run(&mut kit, &id, "layer.select", json!({ "layers": [blue] }), Origin::User);
     let after = kit.describe(&id).unwrap().state;
     assert_eq!(after, before, "the editor's current time and selection changed what the agent reads of the document");

@@ -5,7 +5,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { delayEngineReplies } from './slowEngine.mjs'
-import { secs } from './harness.mjs'
+import { secs, ticks } from './harness.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.argv[3] === 'shots' ? new URL('../../target/shots/', import.meta.url).pathname : null
@@ -193,7 +193,7 @@ try {
   step('one undo puts the key back in time and value', near(secs((await keys())[1].compTime), 2.5, 1e-6) && near((await keys())[1].value[0], 1080, 1e-6), JSON.stringify((await keys())[1]))
   // A handle: Opacity eases in time alone, so its eased keys show handles.
   await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: 0, value: 1 })
-  await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: { seconds: 2 }, value: 0 })
+  await agent('prop.addKey', { layer: SHAPE, path: OPACITY, time: ticks(2), value: 0 })
   const opacityKey = kit.getByTestId(`motion-graph-key-${SHAPE}-transform.opacity-0-0`)
   await opacityKey.waitFor()
   await opacityKey.click()
@@ -318,7 +318,7 @@ try {
   const positionHandle = kit.getByTestId(`motion-graph-handle-${SHAPE}-transform.position-0-2500-in`)
   await positionHandle.waitFor({ timeout: 4000 }).catch(() => null)
   step('an eased Position key shows its handle in the speed graph', (await positionHandle.count()) === 1)
-  const positionEase = async () => (await query('keyframe.info', { keys: [{ layer: SHAPE, prop: uid, time: { seconds: 2.5 } }] }))[0]?.inEase?.[0]
+  const positionEase = async () => (await query('keyframe.info', { keys: [{ layer: SHAPE, prop: uid, time: ticks(2.5) }] }))[0]?.inEase?.[0]
   const easeBefore = await positionEase()
   if (await positionHandle.count()) {
     const at = await centre(positionHandle)

@@ -221,8 +221,11 @@ fn smoothing_smooth_keys_again_changes_nothing() {
 fn motion_sketch_records_position_keys() {
     let (mut s, l) = setup();
     // 1 s of capture: a straight line from (0,0) to (300,150), sampled every 0.1 s.
-    let pts: Vec<serde_json::Value> = (0..=10).map(|i| json!([{"seconds": i as f64 * 0.1}, i as f64 * 30.0, i as f64 * 15.0])).collect();
-    let r = s.execute("motion.sketch", json!({"layer": l, "points": pts, "start": {"seconds": 0.5}, "smoothing": 0})).unwrap();
+    let pts: Vec<serde_json::Value> =
+        (0..=10).map(|i| json!([kition_media_time::Tick::from_seconds_f64(i as f64 * 0.1).0, i as f64 * 30.0, i as f64 * 15.0])).collect();
+    let r = s
+        .execute("motion.sketch", json!({"layer": l, "points": pts, "start": kition_media_time::Tick::from_seconds_f64(0.5).0, "smoothing": 0}))
+        .unwrap();
     let p = prop(&s, l, "transform/position");
     assert_eq!(r["keys"], 31);
     assert_eq!(p.keys.len(), 31);
@@ -238,7 +241,11 @@ fn motion_sketch_records_position_keys() {
     assert!(p.keys.len() <= 4, "{}", p.keys.len());
     assert!((p.keys.last().unwrap().time.seconds() - 2.0).abs() < 1e-9);
     // [x, y] points: one per frame.
-    s.execute("motion.sketch", json!({"layer": l, "points": [[0, 0], [10, 0], [20, 0]], "start": {"seconds": 3}, "smoothing": 0})).unwrap();
+    s.execute(
+        "motion.sketch",
+        json!({"layer": l, "points": [[0, 0], [10, 0], [20, 0]], "start": kition_media_time::Tick::from_seconds_f64(3.0).0, "smoothing": 0}),
+    )
+    .unwrap();
     let p = prop(&s, l, "transform/position");
     let t = s.active_comp().unwrap().frame_rate.tick_of(92);
     assert!(p.keys.iter().any(|k| k.time == t && k.value.as_vec2() == [20.0, 0.0]));

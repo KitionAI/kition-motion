@@ -11,7 +11,11 @@ use crate::Session;
 /// A 4 s, 30 fps comp with one solid; returns (session, layer id).
 pub(crate) fn setup() -> (Session, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "T", "width": 400, "height": 300, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "T", "width": 400, "height": 300, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0}),
+    )
+    .unwrap();
     let r = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 100, "height": 100})).unwrap();
     (s, r["layer"].as_u64().unwrap())
 }
@@ -23,7 +27,7 @@ pub(crate) fn prop(s: &Session, layer: u64, path: &str) -> Property {
 /// Key `path` at the given (time, value) pairs.
 pub(crate) fn animate(s: &mut Session, layer: u64, path: &str, keys: &[(f64, Value)]) {
     for (t, v) in keys {
-        s.execute("prop.addKey", json!({"layer": layer, "path": path, "time": {"seconds": t}, "value": v})).unwrap();
+        s.execute("prop.addKey", json!({"layer": layer, "path": path, "time": kition_media_time::Tick::from_seconds_f64(*t).0, "value": v})).unwrap();
     }
 }
 
@@ -79,7 +83,7 @@ fn keyframe_copy_paste_keeps_relative_timing_and_crosses_properties() {
     assert_eq!(s.execute("edit.copy", json!({})).unwrap(), json!(3));
     assert!(s.state.clip_is_keys);
     // Paste into the same property at 2.5 s: keys at 2.5, 3.0 and 4.0 (clamped by nothing).
-    s.execute("time.set", json!({"time": {"seconds": 2.5}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(2.5).0})).unwrap();
     s.execute("keyframe.select", json!({"keys": []})).unwrap();
     s.execute("edit.paste", json!({})).unwrap();
     let after = |s: &Session| {
@@ -95,9 +99,13 @@ fn keyframe_copy_paste_keeps_relative_timing_and_crosses_properties() {
     let r = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     let l2 = r["layer"].as_u64().unwrap();
     select_prop_keys(&mut s, l, "transform/rotation");
-    s.execute("keyframe.select", json!({"keys": [{"layer": l, "prop": prop(&s, l, "transform/rotation").uid, "time": {"seconds": 1.0}}]})).unwrap();
+    s.execute(
+        "keyframe.select",
+        json!({"keys": [{"layer": l, "prop": prop(&s, l, "transform/rotation").uid, "time": kition_media_time::Tick::from_seconds_f64(1.0).0}]}),
+    )
+    .unwrap();
     s.execute("keyframe.copy", json!({})).unwrap();
-    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     s.execute("prop.select", json!({"layer": l2, "path": "transform/opacity", "selectKeys": false})).unwrap();
     s.execute("keyframe.paste", json!({"layers": [l2]})).unwrap();
     let op = prop(&s, l2, "transform/opacity");
@@ -145,7 +153,11 @@ fn select_all_and_nudge_keys() {
 fn velocity_dialog_values_per_dimension_and_continuous() {
     let (mut s, l) = setup();
     animate(&mut s, l, "transform/scale", &[(0.0, json!([1, 1])), (1.0, json!([2, 0.5])), (2.0, json!([1, 1]))]);
-    s.execute("keyframe.select", json!({"keys": [{"layer": l, "prop": prop(&s, l, "transform/scale").uid, "time": {"seconds": 1.0}}]})).unwrap();
+    s.execute(
+        "keyframe.select",
+        json!({"keys": [{"layer": l, "prop": prop(&s, l, "transform/scale").uid, "time": kition_media_time::Tick::from_seconds_f64(1.0).0}]}),
+    )
+    .unwrap();
     let info = s.execute("keyframe.info", json!({})).unwrap();
     assert_eq!(info[0]["units"], "ratio/sec");
     assert_eq!(info[0]["dims"], 2);
@@ -197,7 +209,7 @@ fn interpolation_dialog_temporal_spatial_and_roving() {
     assert!(p.keys.iter().all(|k| k.continuous && !k.auto_bezier && !k.spatial_auto && k.spatial_out == [0.0; 3]));
     // Rove the middle key: its time follows the path length (300 of 400 px → 1.5 s).
     let uid = p.uid;
-    s.execute("keyframe.select", json!({"keys": [{"layer": l, "prop": uid, "time": {"seconds": 0.3}}]})).unwrap();
+    s.execute("keyframe.select", json!({"keys": [{"layer": l, "prop": uid, "time": kition_media_time::Tick::from_seconds_f64(0.3).0}]})).unwrap();
     s.execute("keyframe.interpolation", json!({"roving": true})).unwrap();
     let after = |s: &Session| {
         let p = prop(s, l, "transform/position");
@@ -208,7 +220,7 @@ fn interpolation_dialog_temporal_spatial_and_roving() {
     };
     undo_redo_roundtrip(&mut s, after, |s| assert!(!prop(s, l, "transform/position").keys[1].roving));
     // Moving the last key re-times the roving key.
-    s.execute("keyframe.set", json!({"layer": l, "path": "transform/position", "time": {"seconds": 2.0}, "newTime": {"seconds": 4.0}})).unwrap();
+    s.execute("keyframe.set", json!({"layer": l, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "newTime": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let p = prop(&s, l, "transform/position");
     assert!((p.keys[1].time.seconds() - 3.0).abs() < 0.02, "{}", p.keys[1].time.seconds());
     // Toggle hold on a key and back.
@@ -226,12 +238,12 @@ fn graph_editor_key_and_handle_edits() {
     // Drag a key in the value graph: new time + value, merged into one undo step.
     s.execute(
         "keyframe.set",
-        json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 2.0}, "newTime": {"seconds": 1.0}, "value": 0.5, "merge": "g1"}),
+        json!({"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "newTime": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 0.5, "merge": "g1"}),
     )
     .unwrap();
     s.execute(
         "keyframe.set",
-        json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.0}, "newTime": {"seconds": 1.5}, "value": 0.6, "merge": "g1"}),
+        json!({"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "newTime": kition_media_time::Tick::from_seconds_f64(1.5).0, "value": 0.6, "merge": "g1"}),
     )
     .unwrap();
     let p = prop(&s, l, "transform/opacity");
@@ -241,7 +253,7 @@ fn graph_editor_key_and_handle_edits() {
     assert!((prop(&s, l, "transform/opacity").keys[1].time.seconds() - 2.0).abs() < 1e-6);
     s.execute("edit.redo", json!({})).unwrap();
     // A key can't be dragged past its neighbour.
-    s.execute("keyframe.set", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.5}, "newTime": {"seconds": -1.0}})).unwrap();
+    s.execute("keyframe.set", json!({"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.5).0, "newTime": kition_media_time::Tick::from_seconds_f64(-1.0).0})).unwrap();
     let p = prop(&s, l, "transform/opacity");
     assert!(p.keys[1].time > p.keys[0].time);
     // Handle drag: out side of key 0 → speed 2 ratio/s, 60 % influence.
@@ -261,7 +273,7 @@ fn convert_expression_to_keyframes_on_a_reversed_layer_keeps_values() {
     animate(&mut s, l, "transform/rotation", &[(0.0, json!(0)), (3.0, json!(30))]);
     s.execute("prop.setExpression", json!({"layer": l, "path": "transform/rotation", "expression": "value"})).unwrap();
     s.execute("layer.timeReverse", json!({"layers": [l]})).unwrap();
-    let at = |t: f64| json!({"layer": l, "path": "transform/rotation", "time": {"seconds": t}});
+    let at = |t: f64| json!({"layer": l, "path": "transform/rotation", "time": kition_media_time::Tick::from_seconds_f64(t).0});
     let sample = |s: &mut Session| [0.5, 1.0, 2.0].map(|t| s.execute("prop.get", at(t)).unwrap()["value"].as_f64().unwrap());
     let before = sample(&mut s);
     assert!(before[0] > before[1] && before[1] > before[2], "{before:?}");
@@ -344,7 +356,7 @@ fn pen_tool_draws_edits_and_closes_a_mask() {
     assert!(!path(&s).closed);
     // Animated mask paths get a key at the current time.
     s.execute("prop.toggleAnimation", json!({"layer": l, "path": "masks/#1/path"})).unwrap();
-    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     s.execute("mask.setVertex", json!({"layer": l, "mask": 1, "index": 0, "point": [0, 0]})).unwrap();
     assert_eq!(prop(&s, l, "masks/#1/path").keys.len(), 2);
     // Mode / feather / opacity / expansion through the timeline commands.
@@ -413,19 +425,23 @@ fn layer_comp_and_key_times_stay_frame_aligned() {
     let fr = s.active_comp().unwrap().frame_rate;
     assert_eq!(fr.frame_at(lower.in_point), 150, "5 s at 29.97 is frame 150 (0:00:05:00)");
     // Commands snap: comp duration, layer timing, key times.
-    s.execute("comp.new", json!({"name": "F", "frameRate": 29.97, "duration": {"seconds": 10.0}})).unwrap();
+    s.execute("comp.new", json!({"name": "F", "frameRate": 29.97, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0})).unwrap();
     let c = s.active_comp().unwrap();
     assert_eq!(c.frame_rate.frame_at(c.duration), 300);
     assert!(aligned(c.frame_rate, c.duration));
     let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#FFFFFF"}})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.timing", json!({"layers": [l], "inPoint": {"seconds": 1.01}, "outPoint": {"seconds": 3.3333}, "delta": {"seconds": 0.02}}))
+    s.execute("layer.timing", json!({"layers": [l], "inPoint": kition_media_time::Tick::from_seconds_f64(1.01).0, "outPoint": kition_media_time::Tick::from_seconds_f64(3.3333).0, "delta": kition_media_time::Tick::from_seconds_f64(0.02).0}))
         .unwrap();
     let ly = s.active_comp().unwrap().layers[0].clone();
     let fr = s.active_comp().unwrap().frame_rate;
     for t in [ly.in_point, ly.out_point, ly.start_time] {
         assert!(aligned(fr, t), "{t:?}");
     }
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": 1.2345}, "value": 0.1})).unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.2345).0, "value": 0.1}),
+    )
+    .unwrap();
     let k = prop(&s, l, "transform/opacity").keys[0].time;
     assert!(aligned(fr, ly.comp_time(k)));
     // Layer shifted one frame (delta 0.02 s rounds to 1 frame): 1.2345 s + 1 frame -> frame 38.
@@ -435,8 +451,12 @@ fn layer_comp_and_key_times_stay_frame_aligned() {
 #[test]
 fn time_set_snaps_to_the_nearest_frame_and_unpadded_timecode() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "T", "width": 100, "height": 100, "frameRate": 29.97, "duration": {"seconds": 10}})).unwrap();
-    let r = s.execute("time.set", json!({"time": {"seconds": 2.5}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "T", "width": 100, "height": 100, "frameRate": 29.97, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0}),
+    )
+    .unwrap();
+    let r = s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(2.5).0})).unwrap();
     assert_eq!(r["frame"], 75);
     let fr = s.active_comp().unwrap().frame_rate;
     assert_eq!(kition_media_time::format_timecode_unpadded(75, fr, false), "0:00:02:15");
@@ -448,7 +468,7 @@ fn time_set_keeps_the_frame_shown_in_the_current_time_field() {
     let mut s = Session::default();
     s.execute(
         "comp.new",
-        json!({"name": "Example", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 0.6}, "startTimecode": "0:00:00:05"}),
+        json!({"name": "Example", "width": 64, "height": 64, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(0.6).0, "startTimecode": "0:00:00:05"}),
     )
     .unwrap();
     let r = s.execute("time.set", json!({"frame": 0})).unwrap();
@@ -470,7 +490,11 @@ fn time_set_keeps_the_frame_shown_in_the_current_time_field() {
 #[test]
 fn time_set_reads_frames_style_digits_as_a_frame_count() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Long", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Long", "width": 64, "height": 64, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0}),
+    )
+    .unwrap();
     s.execute("file.projectSettings", json!({"timeDisplay": "frames"})).unwrap();
     let r = s.execute("time.set", json!({"timecode": "00100"})).unwrap();
     assert_eq!(r["frame"], 100);
@@ -502,7 +526,7 @@ fn separate_dimensions_split_and_rejoin() {
     s.execute("keyframe.easyEase", json!({})).unwrap();
     assert_eq!(prop(&s, l, "transform/positionY").keys[0].out_interp, Interp::Linear);
     // Setting Position (viewer drags) writes X/Y.
-    s.execute("time.set", json!({"time": {"seconds": 3.0}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(3.0).0})).unwrap();
     s.execute("prop.set", json!({"layer": l, "path": "transform/position", "value": [7, 8, 0]})).unwrap();
     assert_eq!(prop(&s, l, "transform/positionX").keys.len(), 3);
     // Re-join: one Position with keys at the union of times.
@@ -698,11 +722,19 @@ fn pick_whip_inserting_a_several_value_target_names_its_first_value() {
 /// Returns (session, precomp layer id in the outer comp).
 fn precomp_setup() -> (Session, u64) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Inner", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Inner", "width": 100, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0}),
+    )
+    .unwrap();
     let r = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 10, "height": 10})).unwrap();
     let l = r["layer"].as_u64().unwrap();
     animate(&mut s, l, "transform/position", &[(0.0, json!([10, 50])), (4.0, json!([90, 50]))]);
-    s.execute("comp.new", json!({"name": "Outer", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Outer", "width": 100, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0}),
+    )
+    .unwrap();
     let r = s.execute("layer.addItem", json!({"source": "Inner"})).unwrap();
     let pl = r["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [pl]})).unwrap();
@@ -732,10 +764,11 @@ fn time_remap_enable_freeze_and_disable() {
     };
     undo_redo_roundtrip(&mut s, after, |s| assert!(s.active_comp().unwrap().layers[0].props.get("timeRemap").is_none()));
     // Remap the first key to show source time 3 s at comp time 0.
-    s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": {"seconds": 3.0}})).unwrap();
+    s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": kition_media_time::Tick::from_seconds_f64(3.0).0}))
+        .unwrap();
     assert!((square_x(&s, 0.0) - 70.0).abs() < 1.5, "{}", square_x(&s, 0.0));
     // Freeze Frame at 2 s: one hold key; every frame shows source time 2 s.
-    s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
     s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": 0})).unwrap();
     s.execute("layer.freezeFrame", json!({})).unwrap();
     let p = prop(&s, l, "timeRemap");
@@ -779,10 +812,18 @@ fn deleting_time_remap_turns_time_remapping_off() {
 #[test]
 fn time_remap_on_an_extended_layer_ends_at_the_source_end() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Inner", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
-    s.execute("comp.new", json!({"name": "Outer", "width": 100, "height": 100, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Inner", "width": 100, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Outer", "width": 100, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0}),
+    )
+    .unwrap();
     let l = s.execute("layer.addItem", json!({"source": "Inner"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.timing", json!({"layers": [l], "outPoint": {"seconds": 4.0}})).unwrap();
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
     let p = prop(&s, l, "timeRemap");
     let keys: Vec<(f64, KV)> = p.keys.iter().map(|k| (k.time.seconds(), k.value.clone())).collect();
@@ -794,7 +835,7 @@ fn time_remap_on_an_extended_layer_ends_at_the_source_end() {
 #[test]
 fn freeze_on_last_frame_extends_the_layer() {
     let (mut s, l) = precomp_setup();
-    s.execute("layer.timing", json!({"layers": [l], "outPoint": {"seconds": 2.0}})).unwrap();
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
     s.execute("layer.freezeOnLastFrame", json!({})).unwrap();
     let layer = s.active_comp().unwrap().layers[0].clone();
     assert_eq!(layer.out_point, s.active_comp().unwrap().duration);
@@ -838,8 +879,8 @@ fn time_stretch_holds_in_current_or_out() {
     assert!((square_x(&s, 1.0) - 50.0).abs() < 1.5);
     s.execute("edit.undo", json!({})).unwrap();
     // Hold the current frame (2 s) in place while doubling the duration.
-    s.execute("time.set", json!({"time": {"seconds": 2.0}})).unwrap();
-    s.execute("layer.timeStretch", json!({"layers": [l], "duration": {"seconds": 8.0}, "hold": "current"})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
+    s.execute("layer.timeStretch", json!({"layers": [l], "duration": kition_media_time::Tick::from_seconds_f64(8.0).0, "hold": "current"})).unwrap();
     let ly = s.active_comp().unwrap().layers[0].clone();
     assert!((ly.stretch - 2.0).abs() < 1e-6);
     assert!((ly.in_point.seconds() + 2.0).abs() < 1e-6, "{}", ly.in_point.seconds());
@@ -855,7 +896,8 @@ fn time_stretch_holds_in_current_or_out() {
 #[test]
 fn arrange_above_moves_layers_to_a_place_in_the_stack() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Stack", "width": 100, "height": 100, "duration": {"seconds": 2}})).unwrap();
+    s.execute("comp.new", json!({"name": "Stack", "width": 100, "height": 100, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}))
+        .unwrap();
     for n in ["D", "C", "B", "A"] {
         s.execute("layer.newSolid", json!({"name": n, "width": 10, "height": 10})).unwrap();
     }
@@ -878,7 +920,7 @@ fn arrange_above_moves_layers_to_a_place_in_the_stack() {
 #[test]
 fn toggle_transform_key_covers_selected_layers_separated_position_and_3d_rotation() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "K", "width": 100, "height": 100, "duration": {"seconds": 2}})).unwrap();
+    s.execute("comp.new", json!({"name": "K", "width": 100, "height": 100, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
     let a = s.execute("layer.newSolid", json!({"name": "A", "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
     let b = s.execute("layer.newSolid", json!({"name": "B", "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [a, b]})).unwrap();

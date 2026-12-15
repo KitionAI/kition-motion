@@ -262,7 +262,11 @@ mod tests {
     #[test]
     fn a_queue_job_renders_the_project_as_it_was_when_render_was_pressed() {
         let mut doc = doc();
-        doc.execute("renderQueue.add", json!({ "format": "gif", "timeSpan": "custom", "start": 0, "end": { "seconds": 0.2 } })).unwrap();
+        doc.execute(
+            "renderQueue.add",
+            json!({ "format": "gif", "timeSpan": "custom", "start": 0, "end": kition_media_time::Tick::from_seconds_f64(0.2).0 }),
+        )
+        .unwrap();
         let ids = doc.render_snapshot();
         let id = ids[0].as_u64().unwrap();
         // Deleted after Render was pressed: the job still renders from the copy.
@@ -280,12 +284,12 @@ mod tests {
         let mut doc = doc();
         doc.execute(
             "renderQueue.add",
-            json!({ "format": "pngSequence", "channels": "rgba", "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }, "output": "seq/Shot_[#####].png" }),
+            json!({ "format": "pngSequence", "channels": "rgba", "timeSpan": "custom", "start": 0, "end": kition_media_time::Tick::from_seconds_f64(0.1).0, "output": "seq/Shot_[#####].png" }),
         )
         .unwrap();
         doc.execute(
             "renderQueue.add",
-            json!({ "format": "wav", "timeSpan": "custom", "start": 0, "end": { "seconds": 0.5 }, "output": "Sound.wav" }),
+            json!({ "format": "wav", "timeSpan": "custom", "start": 0, "end": kition_media_time::Tick::from_seconds_f64(0.5).0, "output": "Sound.wav" }),
         )
         .unwrap();
         let ids = doc.render_snapshot();
@@ -313,7 +317,7 @@ mod tests {
     #[test]
     fn direct_video_codec_selects_the_requested_mp4_sample_entry() {
         let mut doc = doc();
-        doc.execute("comp.settings", json!({"duration":{"seconds":0.1}})).unwrap();
+        doc.execute("comp.settings", json!({"duration":kition_media_time::Tick::from_seconds_f64(0.1).0})).unwrap();
         for (codec, marker) in [("h264", b"avc1"), ("hevc", b"hvc1"), ("av1", b"av01")] {
             let bytes = doc.export("mp4", &json!({"codec":codec})).unwrap();
             assert!(bytes.windows(4).any(|w| w == marker), "{codec}");
@@ -334,7 +338,8 @@ mod tests {
             ("exrSequence", "Frame_[#####].exr", b"\x76\x2f\x31\x01"),
         ] {
             let mut doc = doc();
-            let mut params = json!({"format":format,"output":name,"timeSpan":"custom","start":0,"end":{"seconds":0.1}});
+            let mut params =
+                json!({"format":format,"output":name,"timeSpan":"custom","start":0,"end":kition_media_time::Tick::from_seconds_f64(0.1).0});
             if format == "proRes" {
                 params["channels"] = json!("rgba");
                 params["proresProfile"] = json!("4444");
@@ -367,7 +372,7 @@ mod tests {
     #[test]
     fn frames_cached_ahead_fill_the_work_area_and_an_edit_starts_again() {
         let mut doc = doc();
-        doc.execute("comp.settings", json!({ "duration": { "seconds": 1.0 }, "frameRate": 10 })).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(1.0).0, "frameRate": 10 })).unwrap();
         let first = doc.cache_ahead(0.0);
         assert_eq!(first["total"], json!(10));
         // Enough time for every frame: the work area is all held, none was shown.

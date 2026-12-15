@@ -391,8 +391,7 @@ fn smooth(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
-/// Motion Sketch: `points` are `[t, x, y]` (t = capture time from the start, ticks or
-/// `{"seconds": x}`) or `[x, y]`
+/// Motion Sketch: `points` are `[t, x, y]` (t = capture time from the start, ticks) or `[x, y]`
 /// (one per frame); recorded from `start` (default the current time).
 fn sketch(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "motion.sketch";
@@ -488,7 +487,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Motion Sketch",
             [],
             None,
-            "{layer?, points: [[t, x, y]…] (t = capture time from the start: ticks|{seconds}) | [[x, y]…] (one per frame), start?: ticks|{seconds} (comp time, default the current time), captureSpeed?: ratio (1 = 100 %, 2 = twice as slow; default 1), smoothing? (px, 1)}",
+            "{layer?, points: [[t, x, y]…] (t = capture time from the start: ticks) | [[x, y]…] (one per frame), start?: ticks (comp time, default the current time), captureSpeed?: ratio (1 = 100 %, 2 = twice as slow; default 1), smoothing? (px, 1)}",
             has_comp,
             sketch
         ),

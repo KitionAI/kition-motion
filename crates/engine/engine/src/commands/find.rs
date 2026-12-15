@@ -132,7 +132,7 @@ mod session_tests {
     #[test]
     fn the_same_search_shows_the_next_match_and_selects_its_layer() {
         let mut s = Session::default();
-        s.execute("comp.new", json!({ "name": "C", "width": 64, "height": 36, "frameRate": 10, "duration": { "seconds": 1 }, "open": true }))
+        s.execute("comp.new", json!({ "name": "C", "width": 64, "height": 36, "frameRate": 10, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0, "open": true }))
             .unwrap();
         let top = s.execute("layer.newText", json!({ "text": "Hello world" })).unwrap()["layer"].as_u64().unwrap();
         let other = s.execute("layer.newText", json!({ "text": "hello again, HELLO" })).unwrap()["layer"].as_u64().unwrap();

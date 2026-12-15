@@ -418,7 +418,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(property_reply(p, layer, pr, at.unwrap_or_else(|| layer.layer_time(s.time_of(cid))), out))
 }
 
-/// Read one property: value at `time` (comp time, ticks or `{"seconds": x}`; default the CTI),
+/// Read one property: value at `time` (comp time, ticks; default the CTI),
 /// keyframes and expression.
 /// A group (`effects/#1`, `transform`) reads as its children, one level deep, as layer.tree gives
 /// them (agent runs: agents read an effect's group to find its parameters).
@@ -510,7 +510,7 @@ pub(crate) fn cant_use(v: &Value, pr: &kition_motion_project::Property, cur: &ki
         None => {
             let form = match cur {
                 kition_motion_keyframe::Value::Color(_) => "; a colour is a kdm.Color, {\"rgb\": \"#RRGGBB\"} (or {\"rgbFloat\": [r, g, b]})",
-                kition_motion_keyframe::Value::Time(_) => "; a time is ticks (254016000000 a second) or {\"seconds\": x}",
+                kition_motion_keyframe::Value::Time(_) => "; a time is ticks (254016000000 a second)",
                 _ if pr.ui.is_ratio() => "; it is a ratio (1 is 100 %)",
                 _ => "",
             };
@@ -786,7 +786,7 @@ fn path_points(l: &Layer, uid: Uid, lt: Tick) -> Option<(Uid, usize)> {
 // ---------------------------------------------------------------- keyframes
 
 /// The keyframes `keys` names: `[{layer, prop: uid | path, time}]` (`time` in layer time unless
-/// `timeBase` is `comp`, ticks or `{"seconds": x}`; snapped to the stored key nearest it), the
+/// `timeBase` is `comp`, ticks; snapped to the stored key nearest it), the
 /// form `keyframe.info` reads a key in; without `keys`, the selected keyframes.
 pub(crate) fn key_refs(s: &Session, p: &Value, cmd: &str) -> Result<Vec<KeyRef>> {
     let keys = match p.get("keys") {
@@ -1288,13 +1288,13 @@ fn convert_expr_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!("prop.get", "Get Property", "{layer?, path|prop, time?: ticks|{seconds} (comp time)}", get),
+        query!("prop.get", "Get Property", "{layer?, path|prop, time?: ticks (comp time)}", get),
         cmd!(
             "prop.set",
             "Set Property Value",
             [],
             None,
-            "{layer?, path|prop, value, time?: ticks|{seconds} (layer time by default), timeBase?: layer|comp, merge?, selected? (also the other selected layers), offset? (them by the same change)}",
+            "{layer?, path|prop, value, time?: ticks (layer time by default), timeBase?: layer|comp, merge?, selected? (also the other selected layers), offset? (them by the same change)}",
             has_layers,
             set_selected
         ),
@@ -1312,7 +1312,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Keyframe",
             [],
             None,
-            "{layer?, path|prop, time?: ticks|{seconds} (layer time by default), timeBase?: layer|comp, value?}",
+            "{layer?, path|prop, time?: ticks (layer time by default), timeBase?: layer|comp, value?}",
             has_layers,
             add_key
         ),
@@ -1360,11 +1360,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Select Keyframes",
             [],
             None,
-            "{keys: [{layer, prop: uid | path (or `path`), time: ticks|{seconds} (layer time by default)}], timeBase?: layer|comp, add?, toggle?: bool (Shift+click: in or out of the selection), selectProperties?: bool (their properties and layers too, as a Timeline click does)}",
+            "{keys: [{layer, prop: uid | path (or `path`), time: ticks (layer time by default)}], timeBase?: layer|comp, add?, toggle?: bool (Shift+click: in or out of the selection), selectProperties?: bool (their properties and layers too, as a Timeline click does)}",
             has_comp,
             select_keys
         ),
-        cmd!("keyframe.move", "Move Keyframes", [], None, "{delta: ticks|{seconds}, merge?}", has_keys, move_keys),
+        cmd!("keyframe.move", "Move Keyframes", [], None, "{delta: ticks, merge?}", has_keys, move_keys),
         cmd!("keyframe.delete", "Delete Keyframes", [], None, "{}", has_keys, delete_keys),
         cmd!("keyframe.easyEase", "Easy Ease", ["Animation", "Keyframe Assistant"], Some("F9"), "{which?: both|in|out}", has_keys, ease),
         cmd!("keyframe.easyEaseIn", "Easy Ease In", ["Animation", "Keyframe Assistant"], Some("Shift+F9"), "{}", has_keys, |s, _| ease(
@@ -1422,10 +1422,14 @@ mod select_keys_param_tests {
     #[test]
     fn keys_select_rejects_unknown_parameters_and_a_missing_key_list() {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name": "Keys", "width": 64, "height": 36, "frameRate": 30, "duration": {"seconds": 3}, "open": true})).unwrap();
+        s.execute("comp.new", json!({"name": "Keys", "width": 64, "height": 36, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(3.0).0, "open": true})).unwrap();
         let l = s.execute("layer.newSolid", json!({"name": "A", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].clone();
         s.execute("prop.addKey", json!({"layer": l, "path": "transform/rotation", "time": 0, "value": 0})).unwrap();
-        s.execute("prop.addKey", json!({"layer": l, "path": "transform/rotation", "time": {"seconds": 1}, "value": 90})).unwrap();
+        s.execute(
+            "prop.addKey",
+            json!({"layer": l, "path": "transform/rotation", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 90}),
+        )
+        .unwrap();
         let e = s.execute("keyframe.select", json!({"layer": l, "path": "transform/rotation", "times": [0, 1]})).unwrap_err();
         assert!(matches!(e, EngineError::BadParams { .. }), "{e:?}");
         let msg = e.to_string();
@@ -1435,7 +1439,7 @@ mod select_keys_param_tests {
         let n = s
             .execute(
                 "keyframe.select",
-                json!({"keys": [{"layer": l, "path": "transform/rotation", "time": 0}, {"layer": l, "path": "transform/rotation", "time": {"seconds": 1}}]}),
+                json!({"keys": [{"layer": l, "path": "transform/rotation", "time": 0}, {"layer": l, "path": "transform/rotation", "time": kition_media_time::Tick::from_seconds_f64(1.0).0}]}),
             )
             .unwrap();
         assert_eq!(n, json!(2));

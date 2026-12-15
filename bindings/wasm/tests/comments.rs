@@ -40,7 +40,7 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     let added = run(
         &mut doc,
         "comment.add",
-        json!({ "anchor": { "ids": [layer], "time": { "seconds": 1.5 }, "label": "Red · 0:00:01:15" }, "body": "Too bright?", "author": "ann", "name": "Ann" }),
+        json!({ "anchor": { "ids": [layer], "time": kition_media_time::Tick::from_seconds_f64(1.5).0, "label": "Red · 0:00:01:15" }, "body": "Too bright?", "author": "ann", "name": "Ann" }),
     );
     let (thread, first) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
     let listed = threads(&mut doc);
@@ -80,7 +80,11 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     assert_eq!(run(&mut doc, "comment.list", json!({ "resolved": false }))["threads"].as_array().unwrap().len(), 2);
 
     // Moving and deleting; a thread whose layer is gone is orphaned.
-    run(&mut doc, "comment.move", json!({ "id": point["thread"], "anchor": { "page": comp, "point": [30, 30], "time": { "seconds": 2 } } }));
+    run(
+        &mut doc,
+        "comment.move",
+        json!({ "id": point["thread"], "anchor": { "page": comp, "point": [30, 30], "time": kition_media_time::Tick::from_seconds_f64(2.0).0 } }),
+    );
     assert_eq!(threads(&mut doc)[1]["time"], json!(508_032_000_000_i64));
     run(&mut doc, "comment.delete", json!({ "id": point["thread"] }));
     assert_eq!(threads(&mut doc).len(), 2);
@@ -91,7 +95,7 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     for anchor in [
         json!({ "ids": [987_654] }),
         json!({ "page": comp }),
-        json!({ "page": comp, "point": [1, 2], "time": { "seconds": -1 } }),
+        json!({ "page": comp, "point": [1, 2], "time": kition_media_time::Tick::from_seconds_f64(-1.0).0 }),
         json!({ "page": "nowhere", "point": [0, 0] }),
     ] {
         assert!(doc.execute("comment.add", json!({ "anchor": anchor, "body": "x" })).is_err(), "{anchor}");
@@ -159,7 +163,11 @@ fn the_file_keeps_the_threads_and_a_peer_gets_them() {
     let (mut doc, _, layer) = project();
     let since = doc.version().unwrap();
     let snapshot = doc.snapshot().unwrap();
-    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer], "time": { "seconds": 0.5 } }, "body": "Saved with the file" }));
+    run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": [layer], "time": kition_media_time::Tick::from_seconds_f64(0.5).0 }, "body": "Saved with the file" }),
+    );
     let bytes = doc.save(None).unwrap();
     doc.mark_saved();
     assert!(!doc.dirty());

@@ -273,7 +273,7 @@ pub const KEY_COMMANDS: &[&str] = &[
     "keyframe.wiggle",
 ];
 
-const KEYS_PARAM: &str = "keys?: [{layer, prop: uid | path, time: ticks|{seconds} (layer time)}] (default the selected keyframes)";
+const KEYS_PARAM: &str = "keys?: [{layer, prop: uid | path, time: ticks (layer time)}] (default the selected keyframes)";
 
 /// Set `footage` as the proxy of `item` (File ▸ Create Proxy's post-render action).
 pub(crate) fn proxy_set(s: &mut Session, item: ItemId, footage: kition_motion_project::Footage) -> Result<()> {
@@ -646,8 +646,8 @@ pub(crate) fn visible_p(p: &Value) -> Option<Vec<(LayerId, kition_motion_project
     Some(a.iter().filter_map(|v| Some((LayerId(v.get("layer")?.as_u64()?), v.get("prop")?.as_u64()?))).collect())
 }
 
-/// The `time` param (`kdm.Tick`: ticks or `{"seconds": x}`), else the `frame` param, else the
-/// current time. A `time` in any other form is an error.
+/// The `time` param (`kdm.Tick`, ticks), else the `frame` param, else the current time. A `time`
+/// in any other form is an error.
 pub(crate) fn time_p(s: &Session, p: &Value, comp: Option<&Comp>, cmd: &str) -> Result<Tick> {
     if let Some(t) = tick_p(p, "time", cmd)? {
         return Ok(t);
@@ -659,8 +659,8 @@ pub(crate) fn time_p(s: &Session, p: &Value, comp: Option<&Comp>, cmd: &str) -> 
 }
 
 /// A time or duration param `k` (`kdm.Tick`): a whole number of ticks (254,016,000,000 a second)
-/// within ±2^53, or `{"seconds": x}`, the nearest tick. Absent or null: `None`. Any other form,
-/// a plain number of seconds included, is an error naming the forms.
+/// within ±2^53. Absent or null: `None`. Any other form, a number of seconds included, is an
+/// error naming the form.
 pub(crate) fn tick_p(p: &Value, k: &str, cmd: &str) -> Result<Option<Tick>> {
     match p.get(k) {
         None | Some(Value::Null) => Ok(None),
@@ -670,25 +670,29 @@ pub(crate) fn tick_p(p: &Value, k: &str, cmd: &str) -> Result<Option<Tick>> {
 
 /// A time or duration param `k` that must be given ([`tick_p`]).
 pub(crate) fn tick_req(p: &Value, k: &str, cmd: &str) -> Result<Tick> {
-    tick_p(p, k, cmd)?.ok_or_else(|| bad(cmd, format!("missing `{k}` (ticks, or {{\"seconds\": x}})")))
+    tick_p(p, k, cmd)?.ok_or_else(|| bad(cmd, format!("missing `{k}` (ticks, 254016000000 a second)")))
 }
 
-/// One time value as a command gives it, inside a list or an object (`kdm.Tick`: ticks or
-/// `{"seconds": x}`).
+/// One time value as a command gives it, inside a list or an object (`kdm.Tick`: ticks).
 ///
 /// A whole number below [`SECONDS_LIKE_TICKS`] other than 0 (under half a microsecond) is refused as a
-/// count of seconds written without `{"seconds": x}`: no time a project holds is that short.
+/// count of seconds written as ticks: no time a project holds is that short.
 pub(crate) fn tick_of(v: &Value) -> std::result::Result<Tick, String> {
     if let Some(n) = v.as_i64()
         && n != 0
         && n.unsigned_abs() < SECONDS_LIKE_TICKS
     {
-        return Err(format!(
-            "{n} is {n} ticks, a fraction of a microsecond; a time is ticks (254016000000 a second) or {{\"seconds\": x}}, so {n} seconds is {{\"seconds\": {n}}}"
-        ));
+        let ticks = i128::from(n) * i128::from(kition_media_time::TICKS_PER_SECOND);
+        return Err(format!("{n} is {n} ticks, a fraction of a microsecond; a time is ticks (254016000000 a second), so {n} seconds is {ticks}"));
     }
-    Tick::from_param(v).map_err(|why| format!("{why} (a time is ticks, 254016000000 a second, or {{\"seconds\": x}})"))
+    match v.as_i64() {
+        Some(n) if n.unsigned_abs() <= MAX_TICKS => Ok(Tick(n)),
+        _ => Err(format!("a time is a whole number of ticks within ±2^53 (254016000000 a second, so 1.5 seconds is 381024000000), not {v}")),
+    }
 }
+
+/// The largest magnitude of a time: 2^53 ticks (about 9.85 hours), what a JSON number holds exactly.
+const MAX_TICKS: u64 = 1 << 53;
 
 /// Ticks below which a whole number given as a time reads as seconds written bare (100,000 ticks
 /// is about 0.4 microseconds).

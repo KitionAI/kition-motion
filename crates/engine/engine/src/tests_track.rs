@@ -78,7 +78,11 @@ pub(crate) fn patch_frames(pose: Pose) -> impl Fn(u32) -> Image + Send + Sync {
 /// A comp with the synthetic clip (layer `clip`) and a 100 × 100 solid above it (layer `solid`).
 pub(crate) fn setup(make: impl Fn(u32) -> Image + Send + Sync + 'static) -> (Session, LayerId, LayerId) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Track", "width": W, "height": H, "frameRate": FPS, "duration": {"seconds": 1}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Track", "width": W, "height": H, "frameRate": FPS, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let cid = s.active_comp_id().unwrap();
     let clip = s
         .edit("clip", None, |p, _| {
@@ -144,7 +148,7 @@ fn deferred_native_tracking_refuses_changed_input() {
         s.execute("track.analyze", json!({"direction": "forward", "wait": false})).unwrap();
         assert!(s.track_job.is_some());
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": kition_media_time::Tick::from_seconds_f64(0.2).0})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }
@@ -265,7 +269,7 @@ fn transform_rotation_scale_and_background_job() {
     s.execute("track.setPoint", json!({"point": 1, "center": [c[0] - 26.0, c[1]], "featureSize": [26, 26], "searchSize": [56, 56]})).unwrap();
     s.execute("track.setPoint", json!({"point": 2, "center": [c[0] + 26.0, c[1]], "featureSize": [26, 26], "searchSize": [56, 56]})).unwrap();
     // Background analysis with progress, polled like the UI does.
-    let r = s.execute("track.analyze", json!({"direction": "forward", "end": {"seconds": 0.6}})).unwrap();
+    let r = s.execute("track.analyze", json!({"direction": "forward", "end": kition_media_time::Tick::from_seconds_f64(0.6).0})).unwrap();
     assert_eq!(r["frames"], 15);
     let t0 = std::time::Instant::now();
     while s.is_tracking() {
@@ -333,7 +337,7 @@ fn perspective_corner_pin_follows_a_known_homography() {
     for (i, c) in corners.iter().enumerate() {
         s.execute("track.setPoint", json!({"point": i + 1, "center": c, "featureSize": [30, 30], "searchSize": [60, 60]})).unwrap();
     }
-    s.execute("track.analyze", json!({"wait": true, "end": {"seconds": 12.0 / FPS as f64}})).unwrap();
+    s.execute("track.analyze", json!({"wait": true, "end": kition_media_time::Tick::from_seconds_f64(12.0 / FPS as f64).0})).unwrap();
     let pts = tracker_points(&s, clip);
     for (i, tp) in pts.iter().enumerate() {
         let got = tp.get("featureCenter").unwrap().value_at(frame_time(12)).as_vec2();
@@ -359,7 +363,7 @@ fn perspective_corner_pin_follows_a_known_homography() {
 fn backward_frame_steps_options_and_reset() {
     let (mut s, clip, _) = setup(patch_frames(translate_pose));
     s.execute("track.motion", json!({})).unwrap();
-    s.execute("time.set", json!({"time": {"seconds": 10.0 / FPS as f64}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(10.0 / FPS as f64).0})).unwrap();
     s.execute("track.setPoint", json!({"point": 1, "center": translate_pose(10).0, "featureSize": [36, 36], "searchSize": [80, 80]})).unwrap();
     s.execute("track.options", json!({"channel": "rgb", "blur": 2, "threshold": 0.7, "action": "extrapolate", "name": "Patch"})).unwrap();
     let st = s.execute("track.status", json!({})).unwrap();
@@ -368,7 +372,11 @@ fn backward_frame_steps_options_and_reset() {
     s.execute("track.analyze", json!({"direction": "frameBackward", "wait": true})).unwrap();
     s.execute("track.analyze", json!({"direction": "backward", "wait": true})).unwrap();
     assert_eq!(s.time(), Tick::ZERO);
-    s.execute("track.analyze", json!({"direction": "frameForward", "wait": true, "start": {"seconds": 10.0 / FPS as f64}})).unwrap();
+    s.execute(
+        "track.analyze",
+        json!({"direction": "frameForward", "wait": true, "start": kition_media_time::Tick::from_seconds_f64(10.0 / FPS as f64).0}),
+    )
+    .unwrap();
     let fc = tracker_points(&s, clip)[0].get("featureCenter").unwrap().clone();
     assert_eq!(fc.keys.len(), 12);
     for f in 0..12 {
@@ -419,7 +427,11 @@ fn analyze_1080p_single_point_speed() {
         }
     }
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "HD", "width": w, "height": h, "frameRate": FPS, "duration": {"seconds": 2}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "HD", "width": w, "height": h, "frameRate": FPS, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     let cid = s.active_comp_id().unwrap();
     let clip = s
         .edit("clip", None, |p, _| {
@@ -455,7 +467,7 @@ fn analyze_1080p_single_point_speed() {
     s.execute("track.motion", json!({"layer": clip.0})).unwrap();
     s.execute("track.setPoint", json!({"point": 1, "center": [960, 540], "featureSize": [48, 48], "searchSize": [128, 128]})).unwrap();
     let t0 = std::time::Instant::now();
-    s.execute("track.analyze", json!({"wait": true, "end": {"seconds": 30.0 / FPS as f64}})).unwrap();
+    s.execute("track.analyze", json!({"wait": true, "end": kition_media_time::Tick::from_seconds_f64(30.0 / FPS as f64).0})).unwrap();
     let secs = t0.elapsed().as_secs_f64();
     let fps = 30.0 / secs;
     eprintln!("1080p single-point analysis: {fps:.0} frames/s end to end ({:.1} ms/frame)", secs * 1e3 / 30.0);

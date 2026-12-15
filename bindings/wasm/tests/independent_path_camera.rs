@@ -26,9 +26,9 @@ fn first_vertex_keeps_the_explicit_composition() {
 fn free_transform_uses_the_addressed_compositions_time() {
     let (mut session, comp, layer, mask, path) = masked();
     for time in [0, 4] {
-        session.execute("prop.addKey", json!({"layer":layer.0,"prop":path,"time":{"seconds":time}})).unwrap();
+        session.execute("prop.addKey", json!({"layer":layer.0,"prop":path,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0})).unwrap();
     }
-    session.execute("time.set", json!({"time":{"seconds":3}})).unwrap();
+    session.execute("time.set", json!({"time":kition_media_time::Tick::from_seconds_f64(3.0).0})).unwrap();
     session.execute("comp.new", json!({"name":"Other"})).unwrap();
     session.execute("path.freeTransform", json!({"comp":comp.0,"layer":layer.0,"mask":mask,"offset":[10,0]})).unwrap();
     let property = session.project.comp(comp).unwrap().layer(layer).unwrap().props.find(path).unwrap();
@@ -46,13 +46,18 @@ fn look_at_converts_comp_time_to_layer_time_once() {
         let camera = LayerId(
             session.execute("layer.newCamera", json!({"position":[32,32,-1000],"pointOfInterest":[32,32,0]})).unwrap()["layer"].as_u64().unwrap(),
         );
-        session.execute("layer.timing", json!({"layers":[camera.0],"startTime":{"seconds":1}})).unwrap();
+        session.execute("layer.timing", json!({"layers":[camera.0],"startTime":kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
         for path in ["transform/position", "transform/pointOfInterest"] {
             for time in [1, 5] {
-                session.execute("prop.addKey", json!({"layer":camera.0,"path":path,"time":{"seconds":time},"timeBase":"comp"})).unwrap();
+                session
+                    .execute(
+                        "prop.addKey",
+                        json!({"layer":camera.0,"path":path,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"timeBase":"comp"}),
+                    )
+                    .unwrap();
             }
         }
-        session.execute("time.set", json!({"time":{"seconds":3}})).unwrap();
+        session.execute("time.set", json!({"time":kition_media_time::Tick::from_seconds_f64(3.0).0})).unwrap();
         session.execute(command, json!({"layers":[target]})).unwrap();
         let layer = session.project.comp(comp).unwrap().layer(camera).unwrap();
         for path in ["transform/position", "transform/pointOfInterest"] {

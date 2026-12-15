@@ -30,7 +30,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("camera.analyze", "Analyze", [], None, "{layer?, effect?: uid|name|index, wait?: block until done}", has_comp, analyze),
         cmd!("camera.cancel", "Cancel", [], None, "{}", is_analyzing, |s, _| Ok(json!({"stopped": s.stop_camera()}))),
         query!("camera.solveStatus", "3D Camera Tracker Status", "{layer?, effect?}", status),
-        query!("camera.points", "3D Camera Tracker Points", "{layer?, effect?, time?: ticks|{seconds} (comp time)} → visible solved points", points),
+        query!("camera.points", "3D Camera Tracker Points", "{layer?, effect?, time?: ticks (comp time)} → visible solved points", points),
         cmd!("camera.selectPoints", "Select Track Points", [], None, "{points: [id], add?, toggle?}", has_comp, select_points),
         cmd!(
             "camera.addFromSolve",

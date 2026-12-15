@@ -20,7 +20,11 @@ fn out_dir(name: &str) -> std::path::PathBuf {
 /// colour, opacity and text are exposed. Returns (session, card comp, solid layer).
 fn card() -> (Session, ItemId, u64, Value) {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Card", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Card", "width": 64, "height": 64, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     let card = s.active_comp_id().unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "BG", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("effect.apply", json!({"layer": solid, "effect": "Fill"})).unwrap();
@@ -91,7 +95,11 @@ fn controls_are_listed_typed_and_editable() {
 #[test]
 fn master_properties_override_per_instance_push_and_revert() {
     let (mut s, card, solid, ids) = card();
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     let main = s.active_comp_id().unwrap();
     let a = s.execute("layer.addItem", json!({"source": card.0})).unwrap()["layer"].as_u64().unwrap();
     let b = s.execute("layer.addItem", json!({"source": card.0})).unwrap()["layer"].as_u64().unwrap();
@@ -184,7 +192,11 @@ fn mirrored_and_linked_properties() {
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     // Instances: setting the mirror sets the master (and both links) for that instance only.
-    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Main", "width": 64, "height": 64, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     let main = s.active_comp_id().unwrap();
     let a = s.execute("layer.addItem", json!({"source": card.0})).unwrap()["layer"].as_u64().unwrap();
     let inst = s.execute("templateProps.instance", json!({"layer": a})).unwrap();
@@ -247,7 +259,11 @@ fn template_export_import_round_trip_with_overrides() {
 
     // A fresh project imports it and gets an instance in its active comp.
     let mut t = Session::default();
-    t.execute("comp.new", json!({"name": "Show", "width": 64, "height": 64, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
+    t.execute(
+        "comp.new",
+        json!({"name": "Show", "width": 64, "height": 64, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     let show = t.active_comp_id().unwrap();
     t.execute("layer.newSolid", json!({"name": "Back", "color": {"rgb": "#00ff00"}})).unwrap();
     let r = t.execute("templateProps.importTemplate", json!({"path": path})).unwrap();
@@ -311,11 +327,19 @@ fn media_replacement_swaps_footage_per_instance() {
             Ok((r, b))
         })
         .unwrap();
-    s.execute("comp.new", json!({"name": "Slot", "width": 16, "height": 16, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Slot", "width": 16, "height": 16, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let slot = s.active_comp_id().unwrap();
     let fl = s.execute("layer.addItem", json!({"source": red.0})).unwrap()["layer"].as_u64().unwrap();
     let m = s.execute("templateProps.addMedia", json!({"layer": fl})).unwrap()["control"].as_u64().unwrap();
-    s.execute("comp.new", json!({"name": "Main", "width": 16, "height": 16, "frameRate": 30, "duration": {"seconds": 1}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Main", "width": 16, "height": 16, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let main = s.active_comp_id().unwrap();
     let inst = s.execute("layer.addItem", json!({"source": slot.0})).unwrap()["layer"].as_u64().unwrap();
     assert!(center(&s, main)[0] > 0.99);
@@ -333,16 +357,24 @@ fn media_replacement_swaps_footage_per_instance() {
 #[test]
 fn protected_regions_keep_speed_under_time_stretch() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Inner", "width": 32, "height": 32, "frameRate": 30, "duration": {"seconds": 4}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Inner", "width": 32, "height": 32, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(4.0).0}),
+    )
+    .unwrap();
     let inner = s.active_comp_id().unwrap();
     // Intro 0–1 s and outro 3–4 s.
-    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     s.execute("comp.responsiveTime", json!({"op": "intro"})).unwrap();
-    s.execute("time.set", json!({"time": {"seconds": 3.0}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(3.0).0})).unwrap();
     s.execute("comp.responsiveTime", json!({"op": "outro"})).unwrap();
     let comp = s.project.comp(inner).unwrap().clone();
     assert_eq!(crate::render::eval::protected_regions(&comp), vec![(0.0, 1.0), (3.0, 4.0)]);
-    s.execute("comp.new", json!({"name": "Outer", "width": 32, "height": 32, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Outer", "width": 32, "height": 32, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0}),
+    )
+    .unwrap();
     let outer = s.active_comp_id().unwrap();
     let l = s.execute("layer.addItem", json!({"source": inner.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layers": [l]})).unwrap();

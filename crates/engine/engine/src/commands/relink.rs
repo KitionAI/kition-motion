@@ -253,7 +253,8 @@ mod tests {
         let dir = Fixture::new();
         let (mut s, id, old) = setup(&dir, "plate.png");
         let new = dir.file("new/deep/shots/plate.png", b"valid");
-        s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 32, "duration": {"seconds": 1}})).unwrap();
+        s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 32, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}))
+            .unwrap();
         s.execute("layer.addItem", json!({"source": id.0})).unwrap();
         let key = |s: &Session| {
             let cid = s.active_comp_id().unwrap();

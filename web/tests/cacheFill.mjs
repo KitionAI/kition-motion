@@ -13,13 +13,13 @@
 // MEASURE lines with the cache's numbers.
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
-import { openExportDialog, start, secs } from './harness.mjs'
+import { openExportDialog, start, secs, ticks } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
 const SHAPE = 27
 const near = (a, b, eps) => Math.abs(a - b) <= eps
-const value = async (layer, path, time) => (await h.query('prop.get', time === undefined ? { layer, path } : { layer, path, time: { seconds: time } })).value
+const value = async (layer, path, time) => (await h.query('prop.get', time === undefined ? { layer, path } : { layer, path, time: ticks(time) })).value
 const keysOf = async (layer, path) => ((await h.query('prop.get', { layer, path })).keys ?? []).length
 /** A menu bar menu, then its rows down `path` (submenus hovered), the last one clicked. */
 async function menu(name, path, last) {
@@ -128,9 +128,9 @@ try {
   // the layer never runs back along the line.
   await h.setUp([
     { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: 0, value: [200, 360] } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 1 }, value: [300, 360] } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 1.4 }, value: [340, 360] } },
-    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: { seconds: 2.5 }, value: [900, 360] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: ticks(1), value: [300, 360] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: ticks(1.4), value: [340, 360] } },
+    { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/position', time: ticks(2.5), value: [900, 360] } },
   ])
   await selectShape()
   await h.focusEditor()
@@ -189,7 +189,7 @@ try {
     { command: 'layer.newSolid', params: { name: 'Ground', color: { rgb: '#2a6fdb' } } },
     { command: 'layer.newSolid', params: { name: 'Card', color: { rgb: '#f2c14e' }, width: 600, height: 300 } },
     { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: 0, value: [400, 300] } },
-    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: { seconds: 9 }, value: [1500, 800] } },
+    { command: 'prop.addKey', params: { layer: '#1', path: 'transform/position', time: ticks(9), value: [1500, 800] } },
     { command: 'edit.deselectAll', params: {} },
   ])
   await button.click()

@@ -956,7 +956,7 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
     let delta = match (p.get("frames").and_then(Value::as_i64), super::tick_p(p, "delta", "layer.slip")?) {
         (Some(f), _) => fr.tick_of(f),
         (None, Some(d)) => fr.snap_nearest(d),
-        _ => return Err(bad("layer.slip", "`delta` (ticks or {\"seconds\": x}) or `frames` required")),
+        _ => return Err(bad("layer.slip", "`delta` (ticks) or `frames` required")),
     };
     // Allowed shift per layer: the source span [lo, hi] in comp time must keep covering in..out.
     let mut shifts: Vec<(LayerId, Tick)> = Vec::new();
@@ -1545,7 +1545,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Text",
             ["Layer", "New"],
             Some("Cmd+Alt+Shift+T"),
-            "{text?, name? (layer name; default the text), position?: [x,y], frame?: {x, y, width, height} (paragraph text, comp space), vertical?, edit? (start editing), fontFamily?: string, style?, fontSize?: px, fill?, stroke?, applyFill?, applyStroke?, strokeWidth?, tracking?, leading?, baselineShift?, horizontalScale?, verticalScale?, tsume?, fauxBold?, fauxItalic?, allCaps?, smallCaps?, verticalPosition?, kerning?, ligatures?, justify?, indentLeft?, indentRight?, indentFirst?, spaceBefore?, spaceAfter?, direction?, composer?, hangingPunctuation?, strokeOverFill?} (attributes as layer.setText)",
+            "{text?, name? (layer name; default the text), position?: [x,y], frame?: {x, y, width, height} (paragraph text, comp space), vertical?, edit? (start editing), fontFamily?: string, style?, fontSize?: px, fill?, stroke?, applyFill?, applyStroke?, strokeWidth?, tracking?, leading?, baselineShift?, horizontalScale?, verticalScale?, tsume?, fauxBold?, fauxItalic?, allCaps?, smallCaps?, verticalPosition?, kerning?, ligatures?, justify?, indentLeft?, indentRight?, indentFirstLine?, spaceBefore?, spaceAfter?, direction?, composer?, hangingPunctuation?, strokeOverFill?} (attributes as layer.setText)",
             has_comp,
             new_text
         ),
@@ -1583,7 +1583,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add Footage to Comp",
             ["File"],
             Some("Cmd+/"),
-            "{source: id|name, time?: ticks|{seconds} (comp time the layer starts at), index? (1-based stack position; default above the selected layer), position? ([x, y] comp px; default the centre), duration?: ticks|{seconds} (for a still)}",
+            "{source: id|name, time?: ticks (comp time the layer starts at), index? (1-based stack position; default above the selected layer), position? ([x, y] comp px; default the centre), duration?: ticks (for a still)}",
             has_comp,
             add_item
         ),
@@ -1617,7 +1617,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Layer Timing",
             [],
             None,
-            "{layers?, op?: moveInToTime|moveOutToTime|trimInToTime|trimOutToTime, delta?: ticks|{seconds}, startTime?: ticks|{seconds}, inPoint?: ticks|{seconds}, outPoint?: ticks|{seconds} (comp time), merge?}",
+            "{layers?, op?: moveInToTime|moveOutToTime|trimInToTime|trimOutToTime, delta?: ticks, startTime?: ticks, inPoint?: ticks, outPoint?: ticks (comp time), merge?}",
             has_layers,
             timing
         ),
@@ -1626,7 +1626,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Slip Edit",
             [],
             None,
-            "{layers?, delta?: ticks|{seconds} | frames?, merge?} → {slipped: [{layer, delta}]} with delta in ticks",
+            "{layers?, delta?: ticks | frames?, merge?} → {slipped: [{layer, delta}]} with delta in ticks",
             has_layers,
             slip
         ),
@@ -1690,7 +1690,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Text",
             [],
             None,
-            "{layer?, range?: [start, end] (characters; default all), text?, fontFamily?: string, style?, fontSize?: px, fill?, stroke?, applyFill?, applyStroke?, strokeWidth?, tracking?, leading?: px|\"auto\", baselineShift?: px, horizontalScale?: ratio (1 = 100 %), verticalScale?: ratio, tsume?: 0..1, fauxBold?, fauxItalic?, allCaps?, smallCaps?, verticalPosition?: baseline|superscript|subscript, kerning?: metrics|optical|number, ligatures?, discretionaryLigatures? (OpenType), contextualAlternates?, stylisticAlternates?, stylisticSets?: [1–20], swash?, titling?, ordinals?, fractions?, allSmallCaps?, figureStyle?: default|lining|oldStyle, figureWidth?: default|proportional|tabular, variations?: {tag: value} (variable font axes; null resets), justify?: left|center|right|justifyLeft|justifyCenter|justifyRight|justifyAll, indentLeft?, indentRight?, indentFirst?, spaceBefore?, spaceAfter?, direction?: leftToRight|rightToLeft, composer?: everyLine|singleLine, hangingPunctuation?, strokeOverFill?, frame?: {x, y, width, height}|null (the paragraph box, layer space), vertical?}",
+            "{layer?, range?: [start, end] (characters; default all), text?, fontFamily?: string, style?, fontSize?: px, fill?, stroke?, applyFill?, applyStroke?, strokeWidth?, tracking?, leading?: px|\"auto\", baselineShift?: px, horizontalScale?: ratio (1 = 100 %), verticalScale?: ratio, tsume?: 0..1, fauxBold?, fauxItalic?, allCaps?, smallCaps?, verticalPosition?: baseline|superscript|subscript, kerning?: metrics|optical|number, ligatures?, discretionaryLigatures? (OpenType), contextualAlternates?, stylisticAlternates?, stylisticSets?: [1–20], swash?, titling?, ordinals?, fractions?, allSmallCaps?, figureStyle?: default|lining|oldStyle, figureWidth?: default|proportional|tabular, variations?: {tag: value} (variable font axes; null resets), justify?: left|center|right|justifyLeft|justifyCenter|justifyRight|justifyAll, indentLeft?, indentRight?, indentFirstLine?, spaceBefore?, spaceAfter?, direction?: leftToRight|rightToLeft, composer?: everyLine|singleLine, hangingPunctuation?, strokeOverFill?, frame?: {x, y, width, height}|null (the paragraph box, layer space), vertical?}",
             has_layers,
             set_text
         ),
@@ -1716,7 +1716,8 @@ mod parent_chain_tests {
 
     fn fixture() -> (Session, u64, u64, u64) {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"name":"Parent safety","width":16,"height":16,"duration":{"seconds":1}})).unwrap();
+        s.execute("comp.new", json!({"name":"Parent safety","width":16,"height":16,"duration":kition_media_time::Tick::from_seconds_f64(1.0).0}))
+            .unwrap();
         let a = s.execute("layer.newSolid", json!({"name":"A"})).unwrap()["layer"].as_u64().unwrap();
         let b = s.execute("layer.newSolid", json!({"name":"B"})).unwrap()["layer"].as_u64().unwrap();
         let c = s.execute("layer.newSolid", json!({"name":"C"})).unwrap()["layer"].as_u64().unwrap();

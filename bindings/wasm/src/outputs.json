@@ -438,11 +438,18 @@
     "unit": "px"
    },
    "workArea": {
-    "items": {
-     "type": "integer"
+    "additionalProperties": true,
+    "properties": {
+     "duration": {
+      "type": "integer",
+      "unit": "tick"
+     },
+     "start": {
+      "type": "integer",
+      "unit": "tick"
+     }
     },
-    "type": "array",
-    "unit": "tick"
+    "type": "object"
    }
   },
   "type": "object"
@@ -1755,11 +1762,18 @@
       "unit": "px"
      },
      "workArea": {
-      "items": {
-       "type": "integer"
+      "additionalProperties": true,
+      "properties": {
+       "duration": {
+        "type": "integer",
+        "unit": "tick"
+       },
+       "start": {
+        "type": "integer",
+        "unit": "tick"
+       }
       },
-      "type": "array",
-      "unit": "tick"
+      "type": "object"
      }
     },
     "type": "object"

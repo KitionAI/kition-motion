@@ -88,8 +88,8 @@ async fn layer_marker_needs_its_time_not_its_stack_index() {
         let layer = layer_ids(&info)[1];
         f.colleague(&[match change {
             "above" => ("layer.newSolid", json!({"name": "Theirs"})),
-            "time" => ("layer.timing", json!({"layers": [layer], "delta": {"seconds": 1}})),
-            _ => ("layer.addMarker", json!({"layer": layer, "time": {"seconds": 2}, "comment": "theirs"})),
+            "time" => ("layer.timing", json!({"layers": [layer], "delta": kition_media_time::Tick::from_seconds_f64(1.0).0})),
+            _ => ("layer.addMarker", json!({"layer": layer, "time": kition_media_time::Tick::from_seconds_f64(2.0).0, "comment": "theirs"})),
         }]);
         let answer = f
             .call(
@@ -121,7 +121,7 @@ async fn new_comp_marker_names_the_markers_only() {
         f.colleague(&[if change == "layer" {
             ("layer.newSolid", json!({"name": "Theirs"}))
         } else {
-            ("comp.addMarker", json!({"time": {"seconds": 2}, "comment": "theirs"}))
+            ("comp.addMarker", json!({"time": kition_media_time::Tick::from_seconds_f64(2.0).0, "comment": "theirs"}))
         }]);
         let params = json!({"id": format!("comp:{comp}"), "start": 2, "comment": "mine"});
         let answer = f.call("run", json!({"basis": basis, "steps": [{"command": "marker.add", "params": params}]})).await;

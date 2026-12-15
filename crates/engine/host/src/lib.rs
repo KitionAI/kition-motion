@@ -150,7 +150,8 @@ mod tests {
     fn focus_link_expressions_track_the_target() {
         use kition_motion_engine::geom::vec3;
         let mut s = super::session();
-        s.execute("comp.new", json!({"name": "F", "width": 400, "height": 300, "duration": { "seconds": 2 }})).unwrap();
+        s.execute("comp.new", json!({"name": "F", "width": 400, "height": 300, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}))
+            .unwrap();
         let t = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
         s.execute("layer.setSwitch", json!({"layers": [t], "switch": "threeD", "value": true})).unwrap();
         s.execute("layer.setTransform", json!({"layer": t, "prop": "position", "value": [260, 120, 400]})).unwrap();
@@ -303,7 +304,11 @@ mod tests {
         }
         std::fs::write(&path, bytes).unwrap();
         let mut s = super::session();
-        s.execute("comp.new", json!({"name": "G", "width": 4, "height": 4, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "G", "width": 4, "height": 4, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+        )
+        .unwrap();
         s.execute("file.import", json!({"paths": [path.to_string_lossy()], "addToComp": true})).unwrap();
         let cid = s.active_comp_id().unwrap();
         let rgb = |t: f64| {
@@ -330,12 +335,12 @@ mod tests {
         let dir = "/no-such-dir-kition-motion-sink-test";
         s.execute(
             "renderQueue.add",
-            json!({"format": "gif", "output": format!("{dir}/a.gif"), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.2 }}),
+            json!({"format": "gif", "output": format!("{dir}/a.gif"), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": kition_media_time::Tick::from_seconds_f64(0.2).0}),
         )
         .unwrap();
         s.execute(
             "renderQueue.add",
-            json!({"format": "pngSequence", "output": format!("{dir}/seq_[##].png"), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }}),
+            json!({"format": "pngSequence", "output": format!("{dir}/seq_[##].png"), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": kition_media_time::Tick::from_seconds_f64(0.1).0}),
         )
         .unwrap();
         s.execute("renderQueue.render", json!({"wait": true})).unwrap();
@@ -361,13 +366,13 @@ mod tests {
         let r = s
             .execute(
                 "renderQueue.add",
-                json!({"format": "h264", "output": out.to_string_lossy(), "resolution": 0.125, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.4 }}),
+                json!({"format": "h264", "output": out.to_string_lossy(), "resolution": 0.125, "timeSpan": "custom", "start": 0, "end": kition_media_time::Tick::from_seconds_f64(0.4).0}),
             )
             .unwrap();
         let path = r["outputPath"].as_str().unwrap().to_string();
         assert!(path.ends_with("_240x134.mp4"), "{path}");
         // A second item: PNG sequence, rendered in the background.
-        s.execute("renderQueue.add", json!({"format": "pngSequence", "output": dir.join("seq_[###].png").to_string_lossy(), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": { "seconds": 0.2 }})).unwrap();
+        s.execute("renderQueue.add", json!({"format": "pngSequence", "output": dir.join("seq_[###].png").to_string_lossy(), "resolution": 0.0625, "timeSpan": "custom", "start": 0, "end": kition_media_time::Tick::from_seconds_f64(0.2).0})).unwrap();
         let r = s.execute("renderQueue.render", json!({"wait": false})).unwrap();
         assert_eq!(r["items"].as_array().unwrap().len(), 2);
         let t0 = std::time::Instant::now();
@@ -410,7 +415,11 @@ mod tests {
     #[test]
     fn pick_whip_expressions_evaluate() {
         let mut s = super::session();
-        s.execute("comp.new", json!({"name": "C", "width": 200, "height": 200, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "C", "width": 200, "height": 200, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap();
         let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
         let b = s.execute("layer.newSolid", json!({"name": "Src", "color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
         s.execute("prop.set", json!({"layer": b, "path": "transform/rotation", "value": 33})).unwrap();
@@ -446,7 +455,11 @@ mod tests {
     #[test]
     fn expression_errors_are_collected() {
         let mut s = super::session();
-        s.execute("comp.new", json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap();
         let a = s.execute("layer.newSolid", json!({"name": "Box", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
         s.execute("prop.setExpression", json!({"layer": a, "path": "transform/opacity", "expression": "50"})).unwrap();
         assert_eq!(s.execute("expr.errors", json!({})).unwrap()["count"], 0);
@@ -488,7 +501,11 @@ mod tests {
         std::fs::write(dir.join("cfg.json"), r#"{"angle": 33}"#).unwrap();
         std::fs::write(dir.join("broken.json"), "{nope").unwrap();
         let mut s = super::session();
-        s.execute("comp.new", json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap();
         let paths: Vec<String> = ["levels.csv", "cfg.json", "broken.json"].iter().map(|n| dir.join(n).to_string_lossy().to_string()).collect();
         let r = s.execute("file.import", json!({"paths": paths})).unwrap();
         assert_eq!(r["ids"].as_array().unwrap().len(), 2, "{r}");
@@ -512,7 +529,11 @@ mod tests {
     #[test]
     fn sample_image_drives_a_colour() {
         let mut s = super::session();
-        s.execute("comp.new", json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap();
         s.execute("layer.newSolid", json!({"name": "Bg", "color": {"rgb": "#00ff00"}})).unwrap();
         let a = s.execute("layer.newSolid", json!({"name": "Fg", "color": {"rgb": "#ffffff"}, "width": 20, "height": 20})).unwrap()["layer"]
             .as_u64()
@@ -539,23 +560,35 @@ mod tests {
         let p = |n: &str| dir.join(n).to_string_lossy().to_string();
         let mut s = super::session();
         // Source and proxy stills, written by the app itself.
-        s.execute("comp.new", json!({"name": "Red", "width": 16, "height": 16, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "Red", "width": 16, "height": 16, "frameRate": 10, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+        )
+        .unwrap();
         let red = s.active_comp_id().unwrap();
         s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         s.execute("comp.saveFrameAs", json!({"path": p("red.png")})).unwrap();
-        s.execute("comp.new", json!({"name": "Blue", "width": 8, "height": 8, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "Blue", "width": 8, "height": 8, "frameRate": 10, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+        )
+        .unwrap();
         s.execute("layer.newSolid", json!({"color": {"rgb": "#0000ff"}})).unwrap();
         s.execute("comp.saveFrameAs", json!({"path": p("blue.png")})).unwrap();
         let foot = s.execute("file.import", json!({"paths": [p("red.png")]})).unwrap()["ids"][0].as_u64().unwrap();
         s.execute("file.setProxy", json!({"ids": [foot], "path": p("blue.png")})).unwrap();
-        s.execute("comp.new", json!({"name": "Out", "width": 16, "height": 16, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "Out", "width": 16, "height": 16, "frameRate": 10, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+        )
+        .unwrap();
         let out = s.active_comp_id().unwrap();
         s.execute("layer.addItem", json!({"source": foot})).unwrap();
         // Export one frame with each Proxy Use.
         for (name, using) in [("all", "use_all_[#].png"), ("none", "use_none_[#].png")] {
             s.execute(
                 "renderQueue.add",
-                json!({"comp": out.0, "format": "pngSequence", "output": p(using), "timeSpan": "custom", "start": 0, "end": { "seconds": 0.1 }, "proxyUse": name}),
+                json!({"comp": out.0, "format": "pngSequence", "output": p(using), "timeSpan": "custom", "start": 0, "end": kition_media_time::Tick::from_seconds_f64(0.1).0, "proxyUse": name}),
             )
             .unwrap();
         }
@@ -563,7 +596,11 @@ mod tests {
         s.poll_render();
         let centre = |s: &mut kition_motion_engine::Session, path: &str| {
             let id = s.execute("file.import", json!({"paths": [path]})).unwrap()["ids"][0].as_u64().unwrap();
-            s.execute("comp.new", json!({"name": "Probe", "width": 16, "height": 16, "frameRate": 10, "duration": { "seconds": 1 }})).unwrap();
+            s.execute(
+                "comp.new",
+                json!({"name": "Probe", "width": 16, "height": 16, "frameRate": 10, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+            )
+            .unwrap();
             s.execute("layer.addItem", json!({"source": id})).unwrap();
             let c = s.active_comp_id().unwrap();
             s.render(c, Default::default(), Default::default()).get(8, 8)
@@ -643,7 +680,11 @@ mod tests {
     #[test]
     fn expression_syntax_errors_disable_the_expression() {
         let mut s = super::session();
-        s.execute("comp.new", json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "C", "width": 100, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap();
         let a = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
         let r = s.execute("prop.setExpression", json!({"layer": a, "path": "transform/opacity", "expression": "1 +* ("})).unwrap();
         assert!(r["error"].is_string(), "{r}");
@@ -658,7 +699,11 @@ mod tests {
     #[test]
     fn stereo_rig_expressions_follow_the_master_camera() {
         let mut s = super::session();
-        s.execute("comp.new", json!({"name": "Shot", "width": 640, "height": 360, "frameRate": 30, "duration": { "seconds": 2 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "Shot", "width": 640, "height": 360, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap();
         let src = s.active_comp_id().unwrap();
         let cam = s
             .execute("layer.newCamera", json!({"name": "Main", "position": [320, 180, -800], "pointOfInterest": [320, 180, 0], "zoom": 900}))

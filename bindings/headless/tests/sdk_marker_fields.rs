@@ -13,7 +13,7 @@ use serde_json::json;
 async fn layer_marker_operations_hold_consumed_fields_and_preserve_opacity() {
     let mut document = MotionDocument::open(FILE, &project(1)).unwrap();
     let lid = layer_ids(&document.inspect().unwrap()["info"])[0];
-    document.execute("layer.addMarker", json!({"layer":lid,"time":{"seconds": 2},"comment":"Observed"})).unwrap();
+    document.execute("layer.addMarker", json!({"layer":lid,"time":kition_media_time::Tick::from_seconds_f64(2.0).0,"comment":"Observed"})).unwrap();
     let bytes = document.save(None).unwrap();
     for command in ["layer.set", "edit.delete"] {
         for dependent in [true, false] {

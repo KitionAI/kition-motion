@@ -27,7 +27,8 @@ async fn explicit_prop_set_at_a_time_is_refused_to_an_agent_naming_the_kept_way(
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
     for (time, value) in [(0.0, 0.1), (1.0 / 30.0, 0.2), (1.0, 0.3)] {
-        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
+        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(time).0,"value":value}))
+            .unwrap();
     }
     let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let mut project: Value = kdm_model::file::project_json(&doc.save(None).unwrap()).unwrap();
@@ -43,7 +44,8 @@ async fn explicit_prop_set_at_a_time_is_refused_to_an_agent_naming_the_kept_way(
     for (must_refuse, time) in [(true, 1.0 / 30.0), (false, 1.0)] {
         let fixture = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = fixture.inspect().await;
-        fixture.colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":0.45}))]);
+        fixture
+            .colleague(&[("prop.set", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(time).0,"value":0.45}))]);
         let before = std::fs::read(fixture.file()).unwrap();
         let answer = fixture
             .call(
@@ -93,9 +95,17 @@ async fn ease_refused_after_colleague_change(change: &str, named: bool, must_ref
     let mut doc = MotionDocument::open(FILE, &project(1)).unwrap();
     let layer = layer_ids(&doc.inspect().unwrap()["info"])[0];
     for (time, value) in [(0, 0.1), (1, 0.2)] {
-        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":value})).unwrap();
+        doc.execute(
+            "prop.addKey",
+            json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}),
+        )
+        .unwrap();
     }
-    doc.execute("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":0.01})).unwrap();
+    doc.execute(
+        "keyframe.setEase",
+        json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"side":"out","speed":0.01}),
+    )
+    .unwrap();
     let property = doc.execute("prop.get", json!({"layer":layer,"path":OPACITY})).unwrap()["uid"].as_u64().unwrap();
     let bytes = doc.save(None).unwrap();
     let fixture = Fixture::from_bytes(&bytes, Default::default());
@@ -103,18 +113,24 @@ async fn ease_refused_after_colleague_change(change: &str, named: bool, must_ref
     match change {
         "delete" => {
             fixture.colleague(&[
-                ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":{"seconds": 1}}]})),
+                ("keyframe.select", json!({"keys":[{"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0}]})),
                 ("keyframe.delete", json!({})),
             ]);
         }
         "ease" => {
-            fixture.colleague(&[("keyframe.setEase", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 1},"side":"out","speed":0.09}))]);
+            fixture.colleague(&[(
+                "keyframe.setEase",
+                json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(1.0).0,"side":"out","speed":0.09}),
+            )]);
         }
         _ => {
-            fixture.colleague(&[("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 3},"value":0.3}))]);
+            fixture.colleague(&[(
+                "prop.addKey",
+                json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(3.0).0,"value":0.3}),
+            )]);
         }
     }
-    let mut params = json!({"layer":layer,"time":{"seconds": 1.2},"side":"out","speed":0.02});
+    let mut params = json!({"layer":layer,"time":kition_media_time::Tick::from_seconds_f64(1.2).0,"side":"out","speed":0.02});
     if named {
         params["path"] = json!(OPACITY);
     } else {

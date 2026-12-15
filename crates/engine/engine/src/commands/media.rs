@@ -53,7 +53,7 @@ fn in_ticks(seconds: f64) -> Value {
     tick_json(Tick::from_seconds_f64(seconds))
 }
 
-/// The source range `start`..`end` (ticks or `{"seconds": x}`; default the whole file), in seconds.
+/// The source range `start`..`end` (ticks; default the whole file), in seconds.
 fn range(p: &Value, duration: Tick, cmd: &str) -> Result<(f64, f64)> {
     let from = tick_p(p, "start", cmd)?.unwrap_or(Tick::ZERO);
     let to = tick_p(p, "end", cmd)?.unwrap_or(duration);
@@ -77,7 +77,7 @@ fn contact_sheet(s: &mut Session, p: &Value) -> Result<Value> {
                 tick_of(v)
                     .ok()
                     .filter(|t| *t >= Tick::ZERO && *t < duration)
-                    .ok_or_else(|| bad(SHEET, format!("Each source time must be ticks (or {{\"seconds\": x}}) in [0, {}).", duration.0)))
+                    .ok_or_else(|| bad(SHEET, format!("Each source time must be ticks in [0, {}).", duration.0)))
             })
             .collect::<Result<_>>()?
     } else {
@@ -348,25 +348,25 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "media.contactSheet",
             "Media Contact Sheet",
-            "{file: path, count?: 1-64 (12), times?: [ticks|{seconds}] (source time), start?: ticks|{seconds}, end?: ticks|{seconds}, columns?: (4), width?: pixels per frame (270)}",
+            "{file: path, count?: 1-64 (12), times?: [ticks] (source time), start?: ticks, end?: ticks, columns?: (4), width?: pixels per frame (270)}",
             contact_sheet
         ),
         query!(
             "media.decodeAudio",
             "Decode Media Audio",
-            "{file: path, sampleRate?: Hz, channels?: 1 or 2, start?: ticks|{seconds}, end?: ticks|{seconds}}",
+            "{file: path, sampleRate?: Hz, channels?: 1 or 2, start?: ticks, end?: ticks}",
             decode_audio
         ),
         query!(
             "media.audioReport",
             "Media Audio Report",
-            "{file: path, silenceThreshold?: dBFS (-40), minSilence?: ticks|{seconds} (0.25 s), onset?: bool (false)}",
+            "{file: path, silenceThreshold?: dBFS (-40), minSilence?: ticks (0.25 s), onset?: bool (false)}",
             audio_report
         ),
         query!(
             "media.cutsOnBeat",
             "Check Cuts On Beat",
-            "{file: path, tolerance?: ticks|{seconds} (one frame), silenceThreshold?: dBFS (-40), minSilence?: ticks|{seconds}}",
+            "{file: path, tolerance?: ticks (one frame), silenceThreshold?: dBFS (-40), minSilence?: ticks}",
             cuts_on_beat
         ),
     ]

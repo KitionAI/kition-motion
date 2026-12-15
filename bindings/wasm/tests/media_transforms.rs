@@ -12,10 +12,10 @@ use serde_json::{Value, json};
 
 fn movie(name: &str, colours: &[&str], score: bool) -> Vec<u8> {
     let mut doc = MotionDocument::create(name, 64, 48).unwrap();
-    doc.execute("comp.settings", json!({"frameRate":12, "duration":{"seconds":colours.len()}})).unwrap();
+    doc.execute("comp.settings", json!({"frameRate":12, "duration":kition_media_time::Tick::from_seconds_f64(colours.len() as f64).0})).unwrap();
     for (i, colour) in colours.iter().enumerate() {
         let layer = doc.execute("layer.newSolid", json!({"name":"Shot","color":{"rgb": colour}})).unwrap();
-        doc.execute("layer.timing", json!({"layers":[layer["layer"]],"startTime":0,"inPoint":{"seconds":i},"outPoint":{"seconds":i+1}})).unwrap();
+        doc.execute("layer.timing", json!({"layers":[layer["layer"]],"startTime":0,"inPoint":kition_media_time::Tick::from_seconds_f64(i as f64).0,"outPoint":kition_media_time::Tick::from_seconds_f64((i + 1) as f64).0})).unwrap();
     }
     if score {
         let layer = doc.execute("layer.newNull", json!({"name":"Sound"})).unwrap();
@@ -74,12 +74,18 @@ fn verify_movie(path: &str, bytes: Arc<[u8]>, duration: f64, colours: &[(f64, us
 #[test]
 fn trim_and_transcode_decode_at_the_requested_source_times() {
     let mut doc = workspace();
-    let trimmed = bytes(&mut doc, "media.trim", json!({"file":"shots.mp4","start":{"seconds":0.75},"end":{"seconds":1.5}}), "mp4", "video/mp4");
+    let trimmed = bytes(
+        &mut doc,
+        "media.trim",
+        json!({"file":"shots.mp4","start":kition_media_time::Tick::from_seconds_f64(0.75).0,"end":kition_media_time::Tick::from_seconds_f64(1.5).0}),
+        "mp4",
+        "video/mp4",
+    );
     verify_movie("trim.mp4", trimmed, 0.75, &[(0.1, 0), (0.4, 2)], true);
     let transcoded = bytes(
         &mut doc,
         "media.transcode",
-        json!({"file":"shots.mp4","start":{"seconds":0.5},"end":{"seconds":1.5},"format":"webm"}),
+        json!({"file":"shots.mp4","start":kition_media_time::Tick::from_seconds_f64(0.5).0,"end":kition_media_time::Tick::from_seconds_f64(1.5).0,"format":"webm"}),
         "webm",
         "video/webm",
     );
@@ -87,7 +93,7 @@ fn trim_and_transcode_decode_at_the_requested_source_times() {
     let wav = bytes(
         &mut doc,
         "media.transcode",
-        json!({"file":"shots.mp4","start":{"seconds":0.25},"end":{"seconds":0.75},"format":"wav"}),
+        json!({"file":"shots.mp4","start":kition_media_time::Tick::from_seconds_f64(0.25).0,"end":kition_media_time::Tick::from_seconds_f64(0.75).0,"format":"wav"}),
         "wav",
         "audio/wav",
     );
@@ -117,9 +123,9 @@ fn bad_inputs_fail_without_changing_the_project() {
     for (command, params) in [
         ("media.remux", json!({"file":"../escape.mp4","format":"mov"})),
         ("media.remux", json!({"file":"shots.mp4","format":"webm"})),
-        ("media.trim", json!({"file":"shots.mp4","start":{"seconds":1},"end":0})),
-        ("media.trim", json!({"file":"shots.mp4","start":0,"end":{"seconds":12}})),
-        ("media.trim", json!({"file":"shots.mp4","end":{"seconds":1}})),
+        ("media.trim", json!({"file":"shots.mp4","start":kition_media_time::Tick::from_seconds_f64(1.0).0,"end":0})),
+        ("media.trim", json!({"file":"shots.mp4","start":0,"end":kition_media_time::Tick::from_seconds_f64(12.0).0})),
+        ("media.trim", json!({"file":"shots.mp4","end":kition_media_time::Tick::from_seconds_f64(1.0).0})),
         ("media.concat", json!({"files":["green.mp4"]})),
         ("media.concat", json!({"files":["green.mp4","missing.mp4"]})),
         ("media.transcode", json!({"file":"green.mp4","format":"wav"})),

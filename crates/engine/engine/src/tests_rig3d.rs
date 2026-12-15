@@ -16,7 +16,11 @@ use crate::{Importer, Session};
 
 fn session() -> Session {
     let mut s = Session { footage: Arc::new(DiskModels), importer: Some(Arc::new(ModelImporter)), ..Default::default() };
-    s.execute("comp.new", json!({"name": "Scene", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Scene", "width": 640, "height": 360, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     s
 }
 
@@ -325,10 +329,14 @@ fn environment_background_draws_the_sky_through_the_camera() {
     let mut s = session();
     let scene = cid(&s);
     // An equirectangular "sky": red upper hemisphere, blue lower.
-    let sky =
-        s.execute("comp.new", json!({"name": "Sky", "width": 200, "height": 100, "frameRate": 30, "duration": {"seconds": 2}})).unwrap()["comp"]
-            .as_u64()
-            .unwrap();
+    let sky = s
+        .execute(
+            "comp.new",
+            json!({"name": "Sky", "width": 200, "height": 100, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap()["comp"]
+        .as_u64()
+        .unwrap();
     s.execute("layer.newSolid", json!({"color": {"rgb": "#0000ff"}, "width": 200, "height": 100})).unwrap();
     let top = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 200, "height": 50})).unwrap()["layer"].as_u64().unwrap();
     s.execute("prop.set", json!({"layer": top, "path": "transform/position", "value": [100, 25]})).unwrap();

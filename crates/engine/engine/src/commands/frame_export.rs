@@ -225,7 +225,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "PSD Layers...",
             ["Composition", "Save Frame As"],
             None,
-            "{path (.psd), comp?, time?: ticks|{seconds} (comp time), scale?} → a layered PSD: one layer per visible comp layer (blend mode, opacity) + the merged frame",
+            "{path (.psd), comp?, time?: ticks (comp time), scale?} → a layered PSD: one layer per visible comp layer (blend mode, opacity) + the merged frame",
             has_comp,
             save_psd
         ),
@@ -234,7 +234,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "ProEXR...",
             ["Composition", "Save Frame As"],
             None,
-            "{path (.exr), comp?, time?: ticks|{seconds} (comp time), scale?} → a multi-layer OpenEXR: composite R,G,B,A + `<layer>.R/G/B/A` per layer (linear, premultiplied)",
+            "{path (.exr), comp?, time?: ticks (comp time), scale?} → a multi-layer OpenEXR: composite R,G,B,A + `<layer>.R/G/B/A` per layer (linear, premultiplied)",
             has_comp,
             save_exr
         ),

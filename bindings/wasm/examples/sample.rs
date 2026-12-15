@@ -23,16 +23,24 @@ fn top(doc: &mut MotionDocument) -> Result<u64, String> {
 /// The sample's bytes.
 pub fn sample() -> Result<Vec<u8>, String> {
     let mut doc = MotionDocument::create("Sample.kmotion", 1280, 720)?;
-    run(&mut doc, "comp.settings", json!({ "duration": { "seconds": 3 } }))?;
+    run(&mut doc, "comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(3.0).0 }))?;
     run(&mut doc, "layer.newSolid", json!({ "name": "Night", "color": {"rgb": "#1d2b64"} }))?;
     run(&mut doc, "layer.newShape", json!({ "kind": "rectangle" }))?;
     let shape = top(&mut doc)?;
     run(&mut doc, "prop.addKey", json!({ "layer": shape, "path": "transform/position", "time": 0, "value": [200, 360] }))?;
-    run(&mut doc, "prop.addKey", json!({ "layer": shape, "path": "transform/position", "time": { "seconds": 2.5 }, "value": [1080, 360] }))?;
+    run(
+        &mut doc,
+        "prop.addKey",
+        json!({ "layer": shape, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(2.5).0, "value": [1080, 360] }),
+    )?;
     run(&mut doc, "layer.newText", json!({ "text": "Northern Lights" }))?;
     let title = top(&mut doc)?;
     run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 0, "value": 0 }))?;
-    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": { "seconds": 1 }, "value": 1 }))?;
+    run(
+        &mut doc,
+        "prop.addKey",
+        json!({ "layer": title, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 1 }),
+    )?;
     run(&mut doc, "layer.select", json!({ "layers": [] }))?;
     let first = doc.save(None)?;
     MotionDocument::open("Sample.kmotion", &first)?.save(None)

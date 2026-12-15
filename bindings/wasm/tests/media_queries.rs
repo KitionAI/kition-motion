@@ -15,9 +15,9 @@ const SECOND: i64 = 254_016_000_000;
 
 fn movie(root: &Path, format: &str, filename: &str, seconds: f64) -> usize {
     let mut doc = MotionDocument::create("source.kmotion", 64, 48).unwrap();
-    doc.execute("comp.settings", json!({"frameRate": 12, "duration": {"seconds": seconds}})).unwrap();
+    doc.execute("comp.settings", json!({"frameRate": 12, "duration": kition_media_time::Tick::from_seconds_f64(seconds).0})).unwrap();
     let solid = doc.execute("layer.newSolid", json!({"name": "White", "color": {"rgb": "#ffffff"}})).unwrap();
-    doc.execute("layer.timing", json!({"layers":[solid["layer"]], "startTime":0,"inPoint":{"seconds":seconds / 2.},"outPoint":{"seconds":seconds}}))
+    doc.execute("layer.timing", json!({"layers":[solid["layer"]], "startTime":0,"inPoint":kition_media_time::Tick::from_seconds_f64(seconds / 2.).0,"outPoint":kition_media_time::Tick::from_seconds_f64(seconds).0}))
         .unwrap();
     let score = doc.execute("layer.newNull", json!({"name":"Score"})).unwrap();
     doc.execute("effect.apply", json!({"layers":[score["layer"]],"effect":"ec.audio.score","params":{"bpm":120,"length":seconds}})).unwrap();
@@ -60,7 +60,7 @@ fn probes_encodings_and_reads_source_frames_and_audio_without_editing_the_docume
         assert!((probe["duration"].as_i64().unwrap() as f64 / 254_016_000_000.0 - seconds).abs() < 0.03);
         // These source times straddle a single frame boundary and arrive out of order.
         let t = seconds / 2.;
-        let sheet = doc.execute("media.contactSheet", json!({"file":file,"width":64,"times":[{"seconds":t},{"seconds":t-0.0001}]})).unwrap();
+        let sheet = doc.execute("media.contactSheet", json!({"file":file,"width":64,"times":[kition_media_time::Tick::from_seconds_f64(t).0,kition_media_time::Tick::from_seconds_f64(t-0.0001).0]})).unwrap();
         let img = image::load_from_memory(&bytes(&sheet, "png")).unwrap().to_rgba8();
         assert_eq!(img.dimensions(), (128, 48));
         assert!(img.get_pixel(32, 24)[0] > 220, "{codec}");
@@ -105,7 +105,7 @@ fn probes_encodings_and_reads_source_frames_and_audio_without_editing_the_docume
     assert!(cuts["medianOffset"].as_i64().unwrap() < 85 * SECOND / 1000, "{cuts}");
     assert_eq!(cuts["onBeat"], 1.);
     let wav = doc
-        .execute("media.decodeAudio", json!({"file":"score.mp4","start":{"seconds":1.125},"end":{"seconds":2.625},"channels":2,"sampleRate":16000}))
+        .execute("media.decodeAudio", json!({"file":"score.mp4","start":kition_media_time::Tick::from_seconds_f64(1.125).0,"end":kition_media_time::Tick::from_seconds_f64(2.625).0,"channels":2,"sampleRate":16000}))
         .unwrap();
     assert_eq!(wav["frames"], 24000);
     let data = bytes(&wav, "data");
@@ -121,10 +121,10 @@ fn probes_encodings_and_reads_source_frames_and_audio_without_editing_the_docume
     assert_eq!(mono["sampleRate"], 22050);
     assert_eq!(mono["channels"], 1);
     for params in [
-        json!({"times":[{"seconds":0.0},"bad"]}),
-        json!({"times":[{"seconds":9}]}),
+        json!({"times":[0,"bad"]}),
+        json!({"times":[kition_media_time::Tick::from_seconds_f64(9.0).0]}),
         json!({"count":64,"width":1920}),
-        json!({"start":{"seconds":4},"end":{"seconds":2}}),
+        json!({"start":kition_media_time::Tick::from_seconds_f64(4.0).0,"end":kition_media_time::Tick::from_seconds_f64(2.0).0}),
     ] {
         let mut params = params;
         params["file"] = json!("score.mp4");

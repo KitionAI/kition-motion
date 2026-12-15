@@ -353,6 +353,8 @@ pub struct Comp {
     /// Stored as `kdm.Color` ([`kition_motion_color::kdm`]).
     #[serde(with = "kition_motion_color::kdm::rgb")]
     pub background: [f32; 3],
+    /// `(start, end)`; stored as `kdm.TimeRange` (`stored::time_range`).
+    #[serde(with = "stored::time_range")]
     pub work_area: (Tick, Tick),
     /// Layer #1 first (top of the stack).
     pub layers: Vec<Layer>,

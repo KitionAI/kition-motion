@@ -6,7 +6,7 @@
 //    number, name or Source Text field with nothing typed in this visit is the editor's Undo (and
 //    Redo likewise); the field then shows the document's value and commits nothing older. Results
 //    are read from the engine (read-only queries), the elements and their text. Prints PASS or FAIL per step.
-import { start } from './harness.mjs'
+import { start, ticks } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -59,9 +59,9 @@ try {
   ]) {
     await reopen(locale)
     await h.setUp([
-      { command: 'prop.set', params: { layer: SHAPE, path: 'transform/position', value: [500, 300], time: { seconds: 1 } } },
+      { command: 'prop.set', params: { layer: SHAPE, path: 'transform/position', value: [500, 300], time: ticks(1) } },
       { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 1, time: 0 } },
-      { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 0.4, time: { seconds: 1 } } },
+      { command: 'prop.addKey', params: { layer: SHAPE, path: 'transform/opacity', value: 0.4, time: ticks(1) } },
     ])
     await selectShape()
     await h.focusEditor()

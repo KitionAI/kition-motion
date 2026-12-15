@@ -351,7 +351,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `author` string
   - `comp` string
   - `resolved` boolean
-- `comment.add` (writes): Starts a comment thread: `anchor` is {ids: [layer ids], page?, point?, time?, label?} on layers of one composition, or {page: composition, point: [x, y], time?, label?} at a point of one; `time` is composition time, ticks (254016000000 a second) or {"seconds": x}. Not an undo step.
+- `comment.add` (writes): Starts a comment thread: `anchor` is {ids: [layer ids], page?, point?, time?, label?} on layers of one composition, or {page: composition, point: [x, y], time?, label?} at a point of one; `time` is composition time, ticks (254016000000 a second). Not an undo step.
   - `anchor` json
   - `body` string
   - `name` string

@@ -8,7 +8,11 @@ use kition_motion_project::{LayerId, Project};
 
 pub(crate) fn comp(w: u32, h: u32) -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Tail", "width": w, "height": h, "frameRate": 30, "duration": {"seconds": 2}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Tail", "width": w, "height": h, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+    )
+    .unwrap();
     s
 }
 
@@ -185,7 +189,7 @@ fn mask_motion_blur_ramps_across_the_motion() {
     s.execute("comp.settings", json!({"shutterAngle": 360, "shutterPhase": 0})).unwrap();
     s.execute("layer.mask.motionBlur", json!({"layer": l, "mode": "on"})).unwrap();
     s.execute("prop.addKey", json!({"layer": l, "path": "masks/#1/path", "time": 0})).unwrap();
-    s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
+    s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     // 30 px in 30 frames: 1 px per frame; with a 360° shutter at frame 15 the right edge sweeps
     // 165…166, so pixel 165 is half covered.
     let verts: Vec<Value> = (0..4).map(|i| json!({"layer": l, "mask": m, "index": i})).collect();
@@ -209,7 +213,11 @@ fn adaptive_sample_limit_drives_layer_samples() {
     s.execute("layer.setSwitch", json!({"layers": [l], "switch": "motionBlur", "value": true})).unwrap();
     // 100 px per frame (keys 3 frames apart, 300 px).
     s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": 0, "value": [50, 50]})).unwrap();
-    s.execute("prop.addKey", json!({"layer": l, "path": "transform/position", "time": {"seconds": 0.1}, "value": [350, 50]})).unwrap();
+    s.execute(
+        "prop.addKey",
+        json!({"layer": l, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(0.1).0, "value": [350, 50]}),
+    )
+    .unwrap();
     let max_step = |s: &Session| {
         let img = render_at(s, 1.0 / 30.0);
         let row: Vec<f32> = (0..img.width).map(|x| img.data[(50 * img.width + x) as usize][3]).collect();
@@ -250,15 +258,20 @@ fn keyframe_label_groups() {
     let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 20, "height": 20})).unwrap()["layer"].as_u64().unwrap();
     for l in [a, b] {
         for t in [0.0, 0.5, 1.0] {
-            s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": {"seconds": t}})).unwrap();
+            s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(t).0}))
+                .unwrap();
         }
     }
     let uid = |s: &Session, l: u64| s.active_comp().unwrap().layer(LayerId(l)).unwrap().props.prop("transform/opacity").unwrap().uid;
     let (ua, ub) = (uid(&s, a), uid(&s, b));
     // Label a's first key and b's last key Blue.
-    s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": 0}, {"layer": b, "prop": ub, "time": {"seconds": 1.0}}]})).unwrap();
+    s.execute(
+        "keyframe.select",
+        json!({"keys": [{"layer": a, "prop": ua, "time": 0}, {"layer": b, "prop": ub, "time": kition_media_time::Tick::from_seconds_f64(1.0).0}]}),
+    )
+    .unwrap();
     s.execute("keyframe.setLabel", json!({"label": "blue"})).unwrap();
-    s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": {"seconds": 0.5}}]})).unwrap();
+    s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": kition_media_time::Tick::from_seconds_f64(0.5).0}]})).unwrap();
     s.execute("keyframe.setLabel", json!({"label": "green"})).unwrap();
     // On selected layers: from a's first key, only a's Blue key.
     s.execute("layer.select", json!({"layers": [a]})).unwrap();
@@ -271,7 +284,7 @@ fn keyframe_label_groups() {
     s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": 0}]})).unwrap();
     assert_eq!(s.execute("keyframe.selectLabelGroup", json!({"scope": "visibleAll", "shownProperties": [ua]})).unwrap()["keys"], json!(1));
     // Unlabelled keys group together too (label None).
-    s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": {"seconds": 1.0}}]})).unwrap();
+    s.execute("keyframe.select", json!({"keys": [{"layer": a, "prop": ua, "time": kition_media_time::Tick::from_seconds_f64(1.0).0}]})).unwrap();
     assert_eq!(s.execute("keyframe.selectLabelGroup", json!({"scope": "all"})).unwrap()["keys"], json!(3));
     // Undo, serde.
     let lab = |s: &Session| s.active_comp().unwrap().layer(LayerId(a)).unwrap().props.prop("transform/opacity").unwrap().keys[1].label;

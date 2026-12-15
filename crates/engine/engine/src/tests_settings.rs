@@ -21,7 +21,7 @@ fn tmp(name: &str) -> PathBuf {
 
 fn session_with_comp() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 320, "height": 180, "duration": {"seconds": 10}})).unwrap();
+    s.execute("comp.new", json!({"width": 320, "height": 180, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0})).unwrap();
     s
 }
 
@@ -355,7 +355,8 @@ fn default_spatial_interpolation_linear() {
     };
     assert!(auto(&s).iter().all(|a| *a));
     s.execute("prefs.set", json!({"key": "general.defaultSpatialLinear", "value": true})).unwrap();
-    s.execute("prop.addKey", json!({"path": "transform/position", "time": {"seconds": 1}, "value": [100, 50]})).unwrap();
+    s.execute("prop.addKey", json!({"path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": [100, 50]}))
+        .unwrap();
     assert_eq!(auto(&s), vec![true, false]);
 }
 

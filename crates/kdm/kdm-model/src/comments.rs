@@ -12,7 +12,7 @@
 //! - in a composition: `{ page, point, time?, label? }`, `point` in composition pixels.
 //!
 //! `time` is Motion's own key of the anchor: the frame the comment is about, which the editor shows
-//! and goes to: composition time as `kdm.Tick`, which commands take as ticks or `{"seconds": x}`
+//! and goes to: composition time as `kdm.Tick`, which commands take as ticks
 //! and answer, and the thread keeps, as ticks (a JSON integer within ±2^53). A layer is named by its object id or by its
 //! engine id; a composition by its `Comp` object id, its item's engine id or its name. The anchor
 //! keeps object ids.
@@ -280,7 +280,7 @@ pub fn anchor(model: &MotionModel, value: Option<&Value>) -> Result<(CommentAnch
     };
     let time = match fields.get("time") {
         None | Some(Value::Null) => None,
-        Some(value) => match Tick::from_param(value) {
+        Some(value) => match Tick::from_value(value) {
             Ok(time) if time >= Tick::ZERO => Some(time),
             Ok(_) => return Err(invalid("`anchor.time` is a composition time, 0 or more")),
             Err(why) => return Err(invalid(format!("`anchor.time`: {why}"))),

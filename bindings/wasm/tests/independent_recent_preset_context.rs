@@ -15,7 +15,12 @@ fn recent_preset_key_placement_uses_the_call_time_and_restoring_preserves_the_ed
     let mut document = MotionDocument::create("Recent.kmotion", 8, 8).unwrap();
     let source = document.execute("layer.newSolid", json!({"name":"Source"})).unwrap()["layer"].clone();
     for (time, value) in [(0, 0), (1, 1)] {
-        document.execute("prop.addKey", json!({"layer":source,"path":"transform/opacity","time":{"seconds":time},"value":value})).unwrap();
+        document
+            .execute(
+                "prop.addKey",
+                json!({"layer":source,"path":"transform/opacity","time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}),
+            )
+            .unwrap();
     }
     document.execute("prop.select", json!({"layer":source,"path":"transform/opacity"})).unwrap();
     document.execute("animation.savePreset", json!({"path":"fade.ecpreset"})).unwrap();

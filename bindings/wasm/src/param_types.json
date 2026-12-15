@@ -267,24 +267,8 @@
    ]
   },
   "time": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "comp time"
   }
  },
@@ -451,24 +435,9 @@
    "unit": "deg"
   },
   "displayStart": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "background": {
    "type": "object",
@@ -603,24 +572,9 @@
    "unit": "deg"
   },
   "displayStart": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "background": {
    "type": "object",
@@ -741,24 +695,9 @@
    "type": "string"
   },
   "referenceTime": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  },
  "contentFill.set": {
@@ -785,24 +724,9 @@
    ]
   },
   "referenceTime": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  },
  "edit.history.goto": {
@@ -1395,24 +1319,9 @@
  },
  "comp.newFromSelection": {
   "overlapDuration": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  },
  "file.projectSettings": {
@@ -1463,160 +1372,48 @@
  },
  "footage.overlayEdit": {
   "at": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "comp time; default the current time"
   },
   "comp": {
    "type": "integer"
   },
   "inPoint": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "source time"
   },
   "outPoint": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "source time"
   }
  },
  "footage.rippleInsertEdit": {
   "at": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "comp time; default the current time"
   },
   "comp": {
    "type": "integer"
   },
   "inPoint": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "source time"
   },
   "outPoint": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "source time"
   }
  },
  "footage.setTime": {
   "time": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "source time | frame?"
   }
  },
@@ -1696,24 +1493,9 @@
  },
  "keyframe.move": {
   "delta": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "merge": {
    "type": "string"
@@ -1819,45 +1601,14 @@
    "type": "string"
   },
   "timeAnchor": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "comp time"
   },
   "timeOffset": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "timeScale": {
    "type": "number",
@@ -2015,24 +1766,8 @@
    "type": "string"
   },
   "dataStart": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "comp time of the first sample, 0"
   },
   "key": {
@@ -2295,24 +2030,9 @@
    "items": {
     "type": "array",
     "items": {
-     "oneOf": [
-      {
-       "type": "integer",
-       "unit": "tick",
-       "description": "ticks, 254016000000 a second"
-      },
-      {
-       "type": "object",
-       "additionalProperties": false,
-       "properties": {
-        "seconds": {
-         "type": "number",
-         "unit": "seconds",
-         "required": true
-        }
-       }
-      }
-     ]
+     "type": "integer",
+     "unit": "tick",
+     "description": "ticks, 254016000000 a second"
     }
    }
   }
@@ -2700,24 +2420,9 @@
    "type": "string"
   },
   "referenceTime": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  },
  "layer.newLight": {
@@ -3149,7 +2854,7 @@
   "hangingPunctuation": {
    "type": "boolean"
   },
-  "indentFirst": {
+  "indentFirstLine": {
    "type": "number",
    "unit": "px"
   },
@@ -3489,7 +3194,7 @@
   "hangingPunctuation": {
    "type": "boolean"
   },
-  "indentFirst": {
+  "indentFirstLine": {
    "type": "number",
    "unit": "px"
   },
@@ -3697,24 +3402,8 @@
  },
  "layer.slip": {
   "delta": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "or frames?"
   },
   "merge": {
@@ -3774,67 +3463,22 @@
  },
  "layer.timing": {
   "delta": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "inPoint": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "merge": {
    "type": "string"
   },
   "outPoint": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  },
  "layer.tree": {
@@ -4071,47 +3715,15 @@
    "unit": "ratio"
   },
   "time": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "or frame?"
   }
  },
  "marker.delete": {
   "at": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "comp time; one of several alternative parameters"
   }
  },
@@ -4592,44 +4204,14 @@
    "type": "number"
   },
   "cloneTime": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "cloneTimeShift": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "customFrames": {
    "type": "integer",
@@ -4744,44 +4326,14 @@
    ]
   },
   "cloneTime": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "cloneTimeShift": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "customFrames": {
    "type": "integer",
@@ -4823,24 +4375,8 @@
    "type": "boolean"
   },
   "time": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "or frame?"
   }
  },
@@ -4912,24 +4448,9 @@
    "type": "boolean"
   },
   "preRoll": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "shortcut": {
    "type": "string"
@@ -5159,24 +4680,8 @@
    "type": "boolean"
   },
   "time": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "or frame?"
   },
   "triangles": {
@@ -5194,24 +4699,8 @@
    "type": "boolean"
   },
   "delay": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "0.1 s"
   },
   "leader": {
@@ -5420,44 +4909,14 @@
    "type": "boolean"
   },
   "duration": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "end": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "export": {
    "additionalProperties": true,
@@ -5503,24 +4962,9 @@
    "unit": "Hz"
   },
   "start": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "template": {
    "description": "Render Settings template",
@@ -5610,44 +5054,14 @@
    ]
   },
   "duration": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "end": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "motionBlur": {
    "description": "bool|current|onForChecked|offForAll",
@@ -5658,24 +5072,9 @@
    "type": "number"
   },
   "start": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  },
  "roto.clearStrokes": {
@@ -6491,24 +5890,8 @@
  },
  "time.set": {
   "time": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ],
+   "type": "integer",
+   "unit": "tick",
    "description": "or frame? | timecode?"
   }
  },
@@ -7436,24 +6819,9 @@
   "times": {
    "type": "array",
    "items": {
-    "oneOf": [
-     {
-      "type": "integer",
-      "unit": "tick",
-      "description": "ticks, 254016000000 a second"
-     },
-     {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-       "seconds": {
-        "type": "number",
-        "unit": "seconds",
-        "required": true
-       }
-      }
-     }
-    ]
+    "type": "integer",
+    "unit": "tick",
+    "description": "ticks, 254016000000 a second"
    }
   },
   "width": {
@@ -7461,44 +6829,14 @@
    "unit": "px"
   },
   "start": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "end": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  },
  "media.decodeAudio": {
@@ -7510,44 +6848,14 @@
    "type": "integer"
   },
   "start": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "end": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  },
  "media.audioReport": {
@@ -7556,24 +6864,9 @@
    "unit": "dB"
   },
   "minSilence": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "onset": {
    "type": "boolean",
@@ -7586,44 +6879,14 @@
    "unit": "dB"
   },
   "minSilence": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   },
   "tolerance": {
-   "oneOf": [
-    {
-     "type": "integer",
-     "unit": "tick",
-     "description": "ticks, 254016000000 a second"
-    },
-    {
-     "type": "object",
-     "additionalProperties": false,
-     "properties": {
-      "seconds": {
-       "type": "number",
-       "unit": "seconds",
-       "required": true
-      }
-     }
-    }
-   ]
+   "type": "integer",
+   "unit": "tick",
+   "description": "ticks, 254016000000 a second"
   }
  }
 }

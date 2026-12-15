@@ -71,11 +71,11 @@
             "width": { "kind": "integer", "unit": "px" },
             "height": { "kind": "integer", "unit": "px" },
             "pixelAspect": { "kind": "number", "description": "A pixel's width over its height." },
-            "frameRate": { "type": "FrameRate" },
+            "frameRate": { "type": "kdm.FrameRate" },
             "duration": { "type": "kdm.Tick", "description": "The length." },
             "displayStart": { "type": "kdm.Tick", "description": "The time the composition's timecode starts at." },
             "background": { "type": "kdm.Color", "description": "The background colour, opaque." },
-            "workArea": { "tuple": [{ "type": "kdm.Tick" }, { "type": "kdm.Tick" }], "description": "The work area, `[start, end]`." },
+            "workArea": { "type": "kdm.TimeRange", "description": "The work area: where it starts and how long it lasts." },
             "shutterAngle": { "kind": "number", "unit": "deg", "description": "Motion blur shutter angle." },
             "shutterPhase": { "kind": "number", "unit": "deg", "description": "Motion blur shutter phase." },
             "motionBlurSamples": { "kind": "integer", "description": "Samples per frame." },
@@ -459,13 +459,6 @@
     }
   },
   "definitions": {
-    "FrameRate": {
-      "members": {
-        "num": { "kind": "integer", "minimum": 1, "description": "Frames per `den` seconds." },
-        "den": { "kind": "integer", "minimum": 1, "description": "The seconds `num` frames take." }
-      },
-      "description": "A frame rate as an exact fraction, `num / den` frames per second (`{\"num\": 30000, \"den\": 1001}`)."
-    },
     "Label": {
       "values": [
         "none",
@@ -674,7 +667,7 @@
         "justify": { "values": ["left", "center", "right", "justifyLastLeft", "justifyLastCenter", "justifyLastRight", "justifyAll"] },
         "indentLeft": { "kind": "number", "unit": "px", "description": "The start margin (left in left-to-right text)." },
         "indentRight": { "kind": "number", "unit": "px", "description": "The end margin." },
-        "indentFirst": { "kind": "number", "unit": "px", "description": "The first line's extra indent." },
+        "indentFirstLine": { "kind": "number", "unit": "px", "description": "The first line's extra indent." },
         "spaceBefore": { "kind": "number", "unit": "px" },
         "spaceAfter": { "kind": "number", "unit": "px" },
         "direction": { "values": ["leftToRight", "rightToLeft"] },
@@ -710,12 +703,12 @@
         "allCaps": { "kind": "boolean" },
         "smallCaps": { "kind": "boolean" },
         "boxSize": {
-          "tuple": [{ "kind": "number", "unit": "px" }, { "kind": "number", "unit": "px" }],
+          "members": { "width": { "kind": "number", "unit": "px" }, "height": { "kind": "number", "unit": "px" } },
           "optional": true,
           "description": "Paragraph text: the box's width and height; left out: point text."
         },
         "boxPos": {
-          "tuple": [{ "kind": "number", "unit": "px" }, { "kind": "number", "unit": "px" }],
+          "members": { "x": { "kind": "number", "unit": "px" }, "y": { "kind": "number", "unit": "px" } },
           "description": "The box's top-left corner, relative to the layer's origin (the transform's `origin`)."
         },
         "tsume": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The fraction of the space around each character removed." },
@@ -728,7 +721,7 @@
         "variations": { "items": { "members": { "axis": { "kind": "string" }, "value": { "kind": "number" } } }, "optional": true },
         "indentLeft": { "kind": "number", "unit": "px" },
         "indentRight": { "kind": "number", "unit": "px" },
-        "indentFirst": { "kind": "number", "unit": "px" },
+        "indentFirstLine": { "kind": "number", "unit": "px" },
         "spaceBefore": { "kind": "number", "unit": "px" },
         "spaceAfter": { "kind": "number", "unit": "px" },
         "direction": { "values": ["leftToRight", "rightToLeft"] },
@@ -953,8 +946,8 @@
         "width": { "kind": "integer", "unit": "px", "minimum": 0 },
         "height": { "kind": "integer", "unit": "px", "minimum": 0 },
         "pixelAspect": { "kind": "number", "minimum": 0, "description": "A pixel's width over its height." },
-        "frameRate": { "type": "FrameRate", "description": "The frame rate it is interpreted at." },
-        "nativeRate": { "type": "FrameRate", "optional": true, "description": "The frame rate the file gives, when the interpretation overrides it." },
+        "frameRate": { "type": "kdm.FrameRate", "description": "The frame rate it is interpreted at." },
+        "nativeRate": { "type": "kdm.FrameRate", "optional": true, "description": "The frame rate the file gives, when the interpretation overrides it." },
         "duration": { "type": "kdm.Tick" },
         "hasVideo": { "kind": "boolean" },
         "hasAudio": { "kind": "boolean" },
@@ -1007,8 +1000,8 @@
             "width": { "kind": "integer", "unit": "px", "minimum": 0 },
             "height": { "kind": "integer", "unit": "px", "minimum": 0 },
             "pixelAspect": { "kind": "number", "minimum": 0, "description": "A pixel's width over its height." },
-            "frameRate": { "type": "FrameRate", "description": "The frame rate it is interpreted at." },
-            "nativeRate": { "type": "FrameRate", "optional": true, "description": "The frame rate the file gives, when the interpretation overrides it." },
+            "frameRate": { "type": "kdm.FrameRate", "description": "The frame rate it is interpreted at." },
+            "nativeRate": { "type": "kdm.FrameRate", "optional": true, "description": "The frame rate the file gives, when the interpretation overrides it." },
             "duration": { "type": "kdm.Tick" },
             "hasVideo": { "kind": "boolean" },
             "hasAudio": { "kind": "boolean" },
@@ -1083,7 +1076,7 @@
         "quality": { "values": ["best", "draft"] },
         "resolution": { "kind": "number", "unit": "ratio", "minimum": 0, "description": "The output scale, 1 for full size." },
         "timeSpan": { "type": "TimeSpan" },
-        "frameRate": { "type": "FrameRate", "optional": true, "description": "Left out: the composition's." },
+        "frameRate": { "type": "kdm.FrameRate", "optional": true, "description": "Left out: the composition's." },
         "motionBlur": { "kind": "boolean" },
         "motionBlurMode": { "values": ["current", "onForChecked", "offForAll"] },
         "frameBlending": { "values": ["current", "onForChecked", "offForAll"] },
@@ -1116,14 +1109,14 @@
             "enabled": { "kind": "boolean" },
             "useRoi": { "kind": "boolean", "description": "Crop to `roi` instead of the edges." },
             "roi": {
-              "tuple": [
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" }
-              ],
+              "members": {
+                "x": { "kind": "number", "unit": "px" },
+                "y": { "kind": "number", "unit": "px" },
+                "width": { "kind": "number", "unit": "px" },
+                "height": { "kind": "number", "unit": "px" }
+              },
               "optional": true,
-              "description": "The region of interest, `[left, top, right, bottom]` in composition pixels."
+              "description": "The region of interest in composition pixels: its top-left corner and its size."
             },
             "top": { "kind": "integer", "unit": "px" },
             "left": { "kind": "integer", "unit": "px" },

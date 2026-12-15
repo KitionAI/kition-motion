@@ -248,7 +248,7 @@ mod tests {
 
     fn session() -> Session {
         let mut s = Session::default();
-        s.execute("comp.new", json!({"width": 400, "height": 300, "duration": {"seconds": 2}})).unwrap();
+        s.execute("comp.new", json!({"width": 400, "height": 300, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0})).unwrap();
         s
     }
 
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(pos(&s, a), [101.0, 100.0, 0.0]);
         // Animated Position gets a key at the current time.
         s.execute("prop.addKey", json!({"layer": a, "path": "transform/position", "time": 0, "value": [0, 0, 0]})).unwrap();
-        s.execute("time.set", json!({"time": {"seconds": 1.0}})).unwrap();
+        s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
         s.execute("layer.nudge", json!({"layers": [a], "x": 10.0})).unwrap();
         let keys = s.active_comp().unwrap().layer(LayerId(a)).unwrap().props.prop("transform/position").unwrap().keys.clone();
         assert_eq!(

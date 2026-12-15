@@ -25,13 +25,16 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let mut doc = MotionDocument::create("Motion.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": { "seconds": 4 }, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(4.0).0, "name": "Main" })).unwrap();
     let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].as_u64().unwrap();
-    doc.execute("layer.timing", json!({ "layers": [red], "startTime": { "seconds": 1 } })).unwrap();
+    doc.execute("layer.timing", json!({ "layers": [red], "startTime": kition_media_time::Tick::from_seconds_f64(1.0).0 })).unwrap();
     let blue = doc.execute("layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"} })).unwrap()["layer"].as_u64().unwrap();
     let main = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let other = doc
-        .execute("comp.new", json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": { "seconds": 2 } }))
+        .execute(
+            "comp.new",
+            json!({ "name": "Other", "width": 160, "height": 90, "frameRate": 25, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0 }),
+        )
         .unwrap()["comp"]
         .as_u64()
         .unwrap();
@@ -117,7 +120,7 @@ fn contexts_that_move_the_editor_pass_the_sdk_check() {
 #[test]
 fn a_context_in_another_comp_moves_the_editor_and_restoring_puts_it_back() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": { "seconds": 1.5 } })).unwrap();
+    f.doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(1.5).0 })).unwrap();
     f.doc.execute("layer.select", json!({ "layers": [f.red] })).unwrap();
     let saved = f.doc.editor_state();
     assert!(!saved.is_null(), "the kit keeps editor state");
@@ -126,7 +129,8 @@ fn a_context_in_another_comp_moves_the_editor_and_restoring_puts_it_back() {
     f.doc.set_context(&context(&[json!(f.green)], Some(f.other), Some(1.03))).unwrap();
     // 25 fps: 1.03 s is in frame 25, which starts at 1 s.
     assert_eq!(seen(&f.doc), (json!(f.other), json!(254_016_000_000_i64), vec![f.green]));
-    let drawn = f.doc.execute("file.render", json!({ "target": { "comp": f.other, "time": { "seconds": 1.03 } } })).unwrap();
+    let drawn =
+        f.doc.execute("file.render", json!({ "target": { "comp": f.other, "time": kition_media_time::Tick::from_seconds_f64(1.03).0 } })).unwrap();
     assert_eq!(drawn["frames"][0]["time"], json!(254_016_000_000_i64), "at.time lands where file.render draws target.time");
     assert_eq!((f.doc.revision(), f.doc.dirty()), (revision, dirty), "setting the context is no edit");
     f.doc.restore_editor_state(&saved).unwrap();
@@ -142,7 +146,7 @@ fn a_context_in_another_comp_moves_the_editor_and_restoring_puts_it_back() {
 #[test]
 fn a_selection_command_given_on_and_part_is_refused_to_an_agent_naming_layer_set() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+    f.doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
     f.doc.execute("layer.select", json!({ "layers": [f.red] })).unwrap();
     let before = seen(&f.doc);
     let saved = f.doc.editor_state();
@@ -159,7 +163,7 @@ fn a_selection_command_given_on_and_part_is_refused_to_an_agent_naming_layer_set
 #[test]
 fn current_time_commands_given_at_time_are_refused_to_an_agent_naming_the_kept_way() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+    f.doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
     let before = seen(&f.doc);
     let saved = f.doc.editor_state();
     f.doc.set_context(&context(&[], None, Some(2.0))).unwrap();
@@ -230,7 +234,7 @@ fn what_the_project_lacks_is_refused_and_changes_nothing() {
 #[test]
 fn an_agent_command_given_its_layers_leaves_the_editor_as_it_was_and_its_time_set_is_refused() {
     let mut f = fixture();
-    f.doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+    f.doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
     f.doc.execute("layer.select", json!({ "layers": [f.red] })).unwrap();
     let saved = f.doc.editor_state();
     let blue = format!("layer:{}", f.blue);
@@ -238,7 +242,12 @@ fn an_agent_command_given_its_layers_leaves_the_editor_as_it_was_and_its_time_se
     assert_eq!(f.doc.editor_state(), saved, "applying an effect to named layers selected it");
     agent(&mut f.doc, "effect.apply", json!({ "id": blue, "effect": { "kind": "gaussianBlur", "Nope": 1 } })).unwrap_err();
     assert_eq!(f.doc.editor_state(), saved);
-    refused_to_an_agent(&mut f.doc, "time.set", json!({ "time": { "seconds": 2 } }), "the current time is the person's");
+    refused_to_an_agent(
+        &mut f.doc,
+        "time.set",
+        json!({ "time": kition_media_time::Tick::from_seconds_f64(2.0).0 }),
+        "the current time is the person's",
+    );
     assert_eq!(f.doc.editor_state(), saved, "an agent's time.set left the current time alone");
     f.doc.execute_as("effect.apply", json!({ "effect": "Gaussian Blur", "layers": [f.blue] }), &Origin::person("user:a")).unwrap();
     assert_ne!(f.doc.editor_state()["selectedProps"], saved["selectedProps"], "a person's apply selects the effect");
@@ -328,7 +337,7 @@ fn run_steps(doc: &mut MotionDocument, steps: &[Value]) -> Vec<Result<Value, Str
 fn the_former_context_examples_are_refused_to_an_agent_and_the_guide_shows_neither_on_nor_at() {
     for (heading, steps) in former_examples() {
         let mut doc = MotionDocument::open("Promo.kmotion", PROMO).unwrap();
-        doc.execute("time.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+        doc.execute("time.set", json!({ "time": kition_media_time::Tick::from_seconds_f64(0.5).0 })).unwrap();
         let before = seen(&doc);
         let file = doc.save(None).unwrap();
         for (step, answer) in steps.iter().zip(run_steps(&mut doc, &steps)) {

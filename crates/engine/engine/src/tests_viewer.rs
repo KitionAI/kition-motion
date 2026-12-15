@@ -12,7 +12,11 @@ use crate::viewer::{Channel, PRI_GRID, PRI_GUIDE, PRI_LAYER, PRI_VERTEX, SnapKin
 
 fn comp() -> Session {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"name": "Main", "width": 640, "height": 360, "frameRate": 30, "duration": {"seconds": 10}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Main", "width": 640, "height": 360, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(10.0).0}),
+    )
+    .unwrap();
     s
 }
 
@@ -527,7 +531,11 @@ fn split_segment_keeps_curve_shape() {
 fn animated_position(s: &mut Session) -> u64 {
     let lid = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
     for (t, v) in [(0.0, [100.0, 100.0]), (1.0, [300.0, 100.0]), (2.0, [300.0, 300.0])] {
-        s.execute("prop.addKey", json!({"layer": lid, "path": "transform/position", "time": {"seconds": t}, "value": [v[0], v[1], 0.0]})).unwrap();
+        s.execute(
+            "prop.addKey",
+            json!({"layer": lid, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(t).0, "value": [v[0], v[1], 0.0]}),
+        )
+        .unwrap();
     }
     lid
 }
@@ -537,9 +545,9 @@ fn motion_path_key_drag_edits_value_and_tangents() {
     let mut s = comp();
     let lid = animated_position(&mut s);
     // Dragging the middle key's dot sets that key's value (merged drag = one undo step).
-    s.execute("keyframe.set", json!({"layer": lid, "path": "transform/position", "time": {"seconds": 1.0}, "value": [310, 120, 0], "merge": "mp"}))
+    s.execute("keyframe.set", json!({"layer": lid, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": [310, 120, 0], "merge": "mp"}))
         .unwrap();
-    s.execute("keyframe.set", json!({"layer": lid, "path": "transform/position", "time": {"seconds": 1.0}, "value": [320, 140, 0], "merge": "mp"}))
+    s.execute("keyframe.set", json!({"layer": lid, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": [320, 140, 0], "merge": "mp"}))
         .unwrap();
     let pos = |s: &Session| layer(s, lid).props.prop("transform/position").unwrap().clone();
     assert_eq!(pos(&s).keys[1].value, KV::Vec3([320.0, 140.0, 0.0]));
@@ -547,7 +555,7 @@ fn motion_path_key_drag_edits_value_and_tangents() {
     // Tangent drag: out handle set, in mirrored, no longer auto.
     s.execute(
         "keyframe.setSpatialTangents",
-        json!({"layer": lid, "path": "transform/position", "time": {"seconds": 1.0}, "outTangent": [40, 0], "merge": "tg"}),
+        json!({"layer": lid, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "outTangent": [40, 0], "merge": "tg"}),
     )
     .unwrap();
     let k = pos(&s).keys[1].clone();
@@ -560,7 +568,7 @@ fn motion_path_key_drag_edits_value_and_tangents() {
     // Alt-drag (break): only the in handle changes.
     s.execute(
         "keyframe.setSpatialTangents",
-        json!({"layer": lid, "path": "transform/position", "time": {"seconds": 1.0}, "inTangent": [0, -30], "break": true}),
+        json!({"layer": lid, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "inTangent": [0, -30], "break": true}),
     )
     .unwrap();
     let k = pos(&s).keys[1].clone();
@@ -577,10 +585,15 @@ fn graph_transform_box_scales_key_times_and_values() {
     let mut s = comp();
     let lid = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     for (t, v) in [(0.0, 0.0), (1.0, 0.5), (2.0, 1.0)] {
-        s.execute("prop.addKey", json!({"layer": lid, "path": "transform/opacity", "time": {"seconds": t}, "value": v})).unwrap();
+        s.execute(
+            "prop.addKey",
+            json!({"layer": lid, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(t).0, "value": v}),
+        )
+        .unwrap();
     }
     let uid = layer(&s, lid).props.prop("transform/opacity").unwrap().uid;
-    let keys: Vec<_> = [0.0, 1.0, 2.0].iter().map(|t| json!({"layer": lid, "prop": uid, "time": {"seconds": t}})).collect();
+    let keys: Vec<_> =
+        [0.0, 1.0, 2.0].iter().map(|t| json!({"layer": lid, "prop": uid, "time": kition_media_time::Tick::from_seconds_f64(*t).0})).collect();
     s.execute("keyframe.select", json!({"keys": keys})).unwrap();
     // Time: scale 2× about 0 s; value: scale 0.5 about 1.
     s.execute("keyframe.transform", json!({"timeScale": 2.0, "timeAnchor": 0, "valueScale": 0.5, "valueAnchor": 1.0})).unwrap();

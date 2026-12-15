@@ -763,7 +763,8 @@ pub struct Crop {
     /// Use Region of Interest: crop to `roi` (comp pixels, captured from the viewer's region of
     /// interest when the option is turned on) instead of the edge values.
     pub use_roi: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// `[x, y, width, height]`; stored as `{x, y, width, height}` (`stored::region`).
+    #[serde(skip_serializing_if = "Option::is_none", with = "crate::stored::region")]
     pub roi: Option<[f64; 4]>,
     pub top: i32,
     pub left: i32,

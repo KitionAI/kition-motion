@@ -225,7 +225,7 @@ Units:
 
 | Value | Unit |
 | --- | --- |
-| A time or a duration (a layer's `startTime`, `inPoint`, `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `workArea`, `displayStart`, `posterTime`, a footage item's `duration`, a render's custom time span, a comment anchor's `time`) | ticks, 254 016 000 000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate, as Kition Film stores them: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours); a project with a time beyond that is not written. Commands also take `{"seconds": x}` (the nearest tick) and always answer ticks |
+| A time or a duration (a layer's `startTime`, `inPoint`, `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `workArea`, `displayStart`, `posterTime`, a footage item's `duration`, a render's custom time span, a comment anchor's `time`) | ticks, 254 016 000 000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate, as Kition Film stores them: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours); a project with a time beyond that is not written. Commands take and answer ticks only |
 | A frame rate | a rational `{"num":30,"den":1}` |
 | A composition's or a solid's size, a layer's position and origin, a mask's vertices and feather, a guide's position, a text's size, leading, baseline shift and box, an Output Module's crop and resize | pixels of the composition (or of the layer, for a mask and a layer's origin) |
 | A pixel aspect ratio | a number, a pixel's width over its height |

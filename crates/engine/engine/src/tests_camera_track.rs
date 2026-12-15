@@ -84,7 +84,7 @@ fn deferred_camera_analysis_refuses_changed_input() {
         s.execute("track.camera", json!({"layer": clip.0, "wait": false})).unwrap();
         assert!(s.camera_job.is_some());
         if change_input {
-            s.execute("layer.timing", json!({"layer": clip.0, "startTime": {"seconds": 0.2}})).unwrap();
+            s.execute("layer.timing", json!({"layer": clip.0, "startTime": kition_media_time::Tick::from_seconds_f64(0.2).0})).unwrap();
         } else {
             s.execute("renderQueue.setNotify", json!({"notify": true})).unwrap();
         }

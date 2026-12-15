@@ -358,7 +358,7 @@ pub fn item_metadata(p: &Project, it: &Item, disk: bool) -> Value {
             "frameRate": c.frame_rate.as_f64(),
             "duration": c.duration.0,
             "layers": c.layers.len(),
-            "workArea": [c.work_area.0.0, c.work_area.1.0],
+            "workArea": {"start": c.work_area.0.0, "duration": (c.work_area.1 - c.work_area.0).0},
         }),
         ItemKind::Solid(s) => json!({"width": s.width, "height": s.height, "color": kition_motion_color::kdm::json_rgb(s.color)}),
         ItemKind::Folder => json!({"items": p.items.values().filter(|i| i.parent == Some(it.id)).count()}),

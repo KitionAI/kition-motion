@@ -65,7 +65,11 @@ impl crate::Importer for Probe {
 fn keyed() -> (Session, ItemId) {
     let mut s = Session { footage: Arc::new(Plate), importer: Some(Arc::new(Probe)), ..Default::default() };
     let item = s.execute("file.import", json!({"paths": ["/plates/greenscreen.png"]})).unwrap()["ids"][0].as_u64().unwrap();
-    s.execute("comp.new", json!({"name": "Key", "width": W, "height": H, "frameRate": 24, "duration": {"seconds": 1}})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Key", "width": W, "height": H, "frameRate": 24, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let c = s.active_comp_id().unwrap();
     s.execute("layer.addItem", json!({"source": item})).unwrap();
     // The target-app name finds it; MCP's add_effect / list_effects go through the same lookup.

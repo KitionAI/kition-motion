@@ -4,7 +4,7 @@ use serde_json::json;
 
 fn fixture() -> (Session, LayerId) {
     let mut session = Session::default();
-    session.execute("comp.new", json!({"name":"Text","width":64,"height":64,"duration": {"seconds": 4}})).unwrap();
+    session.execute("comp.new", json!({"name":"Text","width":64,"height":64,"duration": kition_media_time::Tick::from_seconds_f64(4.0).0})).unwrap();
     let layer = session.execute("layer.newText", json!({"text":"abcdef","fontSize":60})).unwrap()["layer"].as_u64().unwrap();
     (session, LayerId(layer))
 }

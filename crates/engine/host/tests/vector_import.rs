@@ -86,7 +86,11 @@ fn psd_composition_renders_like_the_document() {
         renders.push(s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default()));
     }
     // The merged footage in a comp of the same size.
-    s.execute("comp.new", json!({"name": "Merged", "width": 64, "height": 48, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "Merged", "width": 64, "height": 48, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     s.execute("layer.addItem", json!({"source": merged_item})).unwrap();
     let mcid = s.active_comp_id().unwrap();
     let merged_img = s.render(mcid, kition_media_time::Tick::ZERO, RenderOpts::default());
@@ -135,7 +139,11 @@ fn svg_footage_and_shapes_from_vector_layer() {
         let item = r["ids"][0].as_u64().unwrap();
         let doc = kition_motion_svg::parse(bytes).unwrap();
         let (w, h) = doc.pixel_size();
-        s.execute("comp.new", json!({"name": "V", "width": w, "height": h, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "V", "width": w, "height": h, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+        )
+        .unwrap();
         let lid = s.execute_checked("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
         let cid = s.active_comp_id().unwrap();
         let t = kition_media_time::Tick::ZERO;
@@ -170,7 +178,11 @@ fn svg_footage_continuously_rasterizes() {
     let (w, h) = doc.pixel_size();
     let mut s = kition_motion_host::session();
     let item = s.execute_checked("file.import", json!({"paths": [path]})).unwrap()["ids"][0].as_u64().unwrap();
-    s.execute("comp.new", json!({"name": "C", "width": w, "height": h, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "C", "width": w, "height": h, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let lid = s.execute_checked("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     for (k, v) in [("transform/origin", json!([0, 0])), ("transform/position", json!([0, 0])), ("transform/scale", json!([3, 3]))] {
         s.execute("prop.set", json!({"layer": lid, "path": k, "value": v})).unwrap();
@@ -224,7 +236,11 @@ fn pdf_and_ai_footage_layers_and_shapes_from_vector_layer() {
         let kition_motion_project::ItemKind::Footage(f) = &s.project.item(ItemId(item)).unwrap().kind else { panic!() };
         assert_eq!(f.codec, if name.ends_with(".ai") { "AI" } else { "PDF" });
         assert_eq!((f.width, f.height), (120, 80));
-        s.execute("comp.new", json!({"name": "V", "width": w, "height": h, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
+        s.execute(
+            "comp.new",
+            json!({"name": "V", "width": w, "height": h, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+        )
+        .unwrap();
         let lid = s.execute_checked("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
         let cid = s.active_comp_id().unwrap();
         let t = kition_media_time::Tick::ZERO;
@@ -328,7 +344,11 @@ fn eps_footage_imports() {
     let r = s.execute_checked("file.import", json!({"paths": [path]})).unwrap();
     assert_eq!(r["errors"], json!([]), "{r}");
     let item = r["ids"][0].as_u64().unwrap();
-    s.execute("comp.new", json!({"name": "E", "width": 40, "height": 20, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "E", "width": 40, "height": 20, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     s.execute_checked("layer.addItem", json!({"source": item})).unwrap();
     let cid = s.active_comp_id().unwrap();
     let img = s.render(cid, kition_media_time::Tick::ZERO, RenderOpts::default());
@@ -372,7 +392,11 @@ fn pdf_pages_text_and_clips_to_masks() {
     assert!(s.execute("file.import", json!({"paths": [path], "page": 0})).is_err());
     let doc = kition_motion_pdf::parse_page(&bytes, 1).unwrap();
     let direct = kition_motion_svg::rasterize(&doc, 100, 60, 1.0);
-    s.execute("comp.new", json!({"name": "P", "width": 100, "height": 60, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "P", "width": 100, "height": 60, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let lid = s.execute_checked("layer.addItem", json!({"source": item.0})).unwrap()["layer"].as_u64().unwrap();
     let cid = s.active_comp_id().unwrap();
     let t = kition_media_time::Tick::ZERO;
@@ -499,7 +523,11 @@ fn shapes_from_vector_layer_keeps_images_as_footage_layers() {
     std::fs::write(&path, &bytes).unwrap();
     let mut s = kition_motion_host::session();
     let item = s.execute_checked("file.import", json!({"paths": [path]})).unwrap()["ids"][0].as_u64().unwrap();
-    s.execute("comp.new", json!({"name": "I", "width": w, "height": h, "frameRate": 30, "duration": { "seconds": 1 }})).unwrap();
+    s.execute(
+        "comp.new",
+        json!({"name": "I", "width": w, "height": h, "frameRate": 30, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0}),
+    )
+    .unwrap();
     let lid = s.execute_checked("layer.addItem", json!({"source": item})).unwrap()["layer"].as_u64().unwrap();
     let cid = s.active_comp_id().unwrap();
     let t = kition_media_time::Tick::ZERO;

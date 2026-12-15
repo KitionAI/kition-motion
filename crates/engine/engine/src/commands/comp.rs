@@ -316,7 +316,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Composition...",
             ["Composition"],
             Some("Cmd+N"),
-            "{name?, width?, height?, frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: kdm.Color (opaque), pixelAspect?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool, preserveResolution?: bool, renderer?: classic3d|advanced3d, origin?: topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight, open?}",
+            "{name?, width?, height?, frameRate?, duration?: ticks, displayStart?: ticks | startTimecode?, background?: kdm.Color (opaque), pixelAspect?, shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool, preserveResolution?: bool, renderer?: classic3d|advanced3d, origin?: topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight, open?}",
             always,
             new_comp
         ),
@@ -325,7 +325,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Composition Settings...",
             ["Composition"],
             Some("Cmd+K"),
-            "{comp?, name?, width?, height?, origin?: topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight (where the frame stays on a resize; default center), frameRate?, duration?: ticks|{seconds}, displayStart?: ticks|{seconds} | startTimecode?, background?: kdm.Color (opaque), shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool (nested or in the render queue it shows only its own frames), preserveResolution?: bool (nested, it renders at full size), pixelAspect?, renderer?: classic3d|advanced3d}",
+            "{comp?, name?, width?, height?, origin?: topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight (where the frame stays on a resize; default center), frameRate?, duration?: ticks, displayStart?: ticks | startTimecode?, background?: kdm.Color (opaque), shutterAngle?, shutterPhase?, motionBlurSamples?, adaptiveSampleLimit? (16–256), preserveFrameRate?: bool (nested or in the render queue it shows only its own frames), preserveResolution?: bool (nested, it renders at full size), pixelAspect?, renderer?: classic3d|advanced3d}",
             has_comp,
             settings
         ),
@@ -338,19 +338,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Work Area",
             [],
             None,
-            "{start?: ticks|{seconds}, end?: ticks|{seconds}, set?: begin|end (at CTI)} → {start, end} in ticks",
+            "{start?: ticks, end?: ticks, set?: begin|end (at CTI)} → {start, end} in ticks",
             has_comp,
             work_area
         ),
         cmd!("comp.setSwitch", "Composition Switch", [], None, "{switch: hideShy|motionBlur|frameBlending|draft3d, value?}", has_comp, comp_switch),
-        cmd!(
-            "comp.addMarker",
-            "Add Marker",
-            [],
-            Some("Num*"),
-            "{time?: ticks|{seconds} (comp time), comment?} → {time} in ticks",
-            has_comp,
-            add_marker
-        ),
+        cmd!("comp.addMarker", "Add Marker", [], Some("Num*"), "{time?: ticks (comp time), comment?} → {time} in ticks", has_comp, add_marker),
     ]
 }

@@ -37,7 +37,11 @@ fn animated() -> (Vec<u8>, u64, u64, u64) {
     let ids = layer_ids(&doc.inspect().unwrap()["info"]);
     let source = ids[0];
     for (time, value) in [(0, [0.7, 0.8, 0.9]), (1, [1.0, 1.2, 1.4]), (2, [1.3, 1.7, 2.1])] {
-        doc.execute("prop.addKey", json!({"layer":source,"path":"transform/scale","time":{"seconds": time},"value":value})).unwrap();
+        doc.execute(
+            "prop.addKey",
+            json!({"layer":source,"path":"transform/scale","time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}),
+        )
+        .unwrap();
     }
     let uid = doc.execute("prop.get", json!({"layer":source,"path":"transform/scale"})).unwrap()["uid"].as_u64().unwrap();
     (doc.save(None).unwrap(), source, ids[1], uid)
@@ -66,7 +70,7 @@ fn property<'a>(project: &'a mut Value, layer: u64, name: &str) -> &'a mut Value
 }
 
 fn key_edit(layer: u64, uid: u64, address: &str, new_time: Option<f64>) -> Value {
-    let mut params = json!({"layer":layer,"time":{"seconds": 1},"value":[1.05,1.25,1.45]});
+    let mut params = json!({"layer":layer,"time":1.0,"value":[1.05,1.25,1.45]});
     match address {
         "prop" => params["prop"] = json!(uid),
         "uid" => params["path"] = json!(format!("@{uid}")),
@@ -74,7 +78,7 @@ fn key_edit(layer: u64, uid: u64, address: &str, new_time: Option<f64>) -> Value
         _ => panic!("unknown fixture address {address}"),
     }
     if let Some(time) = new_time {
-        params["newTime"] = json!({"seconds": time});
+        params["newTime"] = json!(time);
     }
     params
 }
@@ -205,14 +209,7 @@ async fn an_outgoing_ease_after_a_key_value_changed_is_refused_to_an_agent() {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, _, basis) = f.inspect().await;
         rewrite(&f.file(), |project| property(project, source, "scale")["keys"][key]["value"]["value"] = json!([0.71, 0.82, 0.93]));
-        assert_refused(
-            &f,
-            &basis,
-            "keyframe.setEase",
-            json!({"layer":source,"prop":uid,"time":{"seconds": 1},"side":"out","dim":0,"speed":0.12}),
-            KEYS,
-        )
-        .await;
+        assert_refused(&f, &basis, "keyframe.setEase", json!({"layer":source,"prop":uid,"time":1.0,"side":"out","dim":0,"speed":0.12}), KEYS).await;
         f.shutdown().await;
     }
 }

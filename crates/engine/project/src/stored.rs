@@ -80,6 +80,50 @@ pub(crate) mod cue_params {
     }
 }
 
+/// A span of time held as `(start, end)`, stored as kition-sdk's `kdm.TimeRange`:
+/// `{"start":…,"duration":…}` (a composition's work area).
+pub(crate) mod time_range {
+    use super::*;
+    use kition_media_time::Tick;
+
+    #[derive(Serialize, Deserialize)]
+    struct TimeRange {
+        start: Tick,
+        duration: Tick,
+    }
+
+    pub fn serialize<S: Serializer>(span: &(Tick, Tick), s: S) -> Result<S::Ok, S::Error> {
+        TimeRange { start: span.0, duration: span.1 - span.0 }.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<(Tick, Tick), D::Error> {
+        let range = TimeRange::deserialize(d)?;
+        Ok((range.start, range.start + range.duration))
+    }
+}
+
+/// A region held as `[x, y, width, height]`, stored as `{"x":…,"y":…,"width":…,"height":…}` (an
+/// output module's region of interest). Left out when there is none.
+pub(crate) mod region {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct Region {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    }
+
+    pub fn serialize<S: Serializer>(region: &Option<[f64; 4]>, s: S) -> Result<S::Ok, S::Error> {
+        region.map(|[x, y, width, height]| Region { x, y, width, height }).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[f64; 4]>, D::Error> {
+        Ok(Option::<Region>::deserialize(d)?.map(|r| [r.x, r.y, r.width, r.height]))
+    }
+}
+
 /// The default template of each slot: `[{"slot":"movie","template":"Best Settings"}]`.
 pub(crate) mod slot_templates {
     use super::*;

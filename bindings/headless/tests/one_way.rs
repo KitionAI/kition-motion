@@ -530,7 +530,7 @@ fn held_writes() -> Vec<Held> {
         Held {
             name: "comp.settings",
             write: |ids| json!({ "command": "comp.settings", "params": { "id": item(ids.comp), "duration": 5 } }),
-            theirs: |_| vec![("comp.settings", json!({ "duration": { "seconds": 7 } }))],
+            theirs: |_| vec![("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(7.0).0 }))],
             conflict: |ids| format!("comp:{}", ids.comp),
             elsewhere: renamed_elsewhere,
             applied: |doc, _| {
@@ -565,7 +565,7 @@ fn held_writes() -> Vec<Held> {
         Held {
             name: "layer.set start",
             write: |ids| json!({ "command": "layer.set", "params": { "ids": [layer(ids.layers[1])], "start": 1 } }),
-            theirs: |ids| vec![("layer.timing", json!({ "layers": [ids.layers[1]], "delta": { "seconds": 2 } }))],
+            theirs: |ids| vec![("layer.timing", json!({ "layers": [ids.layers[1]], "delta": kition_media_time::Tick::from_seconds_f64(2.0).0 }))],
             conflict: |ids| format!("layer:{}", ids.layers[1]),
             elsewhere: renamed_elsewhere,
             applied: |doc, ids| layer_row(doc, ids.layers[1]).is_some_and(|row| row["inPoint"] == json!(254_016_000_000_i64)),
@@ -616,7 +616,12 @@ fn held_writes() -> Vec<Held> {
         Held {
             name: "prop.set keys",
             write: |ids| json!({ "command": "prop.set", "params": { "id": layer(ids.layers[0]), "property": OPACITY, "keys": [{ "time": 0, "value": 1 }, { "time": 2, "value": 0 }] } }),
-            theirs: |ids| vec![("prop.addKey", json!({ "layer": ids.layers[0], "path": OPACITY, "time": { "seconds": 3 }, "value": 0.5 }))],
+            theirs: |ids| {
+                vec![(
+                    "prop.addKey",
+                    json!({ "layer": ids.layers[0], "path": OPACITY, "time": kition_media_time::Tick::from_seconds_f64(3.0).0, "value": 0.5 }),
+                )]
+            },
             conflict: |ids| format!("layer:{}", ids.layers[0]),
             elsewhere: renamed_elsewhere,
             applied: |doc, ids| {
@@ -693,7 +698,7 @@ fn held_writes() -> Vec<Held> {
         Held {
             name: "marker.add on a layer",
             write: |ids| json!({ "command": "marker.add", "params": { "id": layer(ids.layers[1]), "start": 2, "comment": "mine" } }),
-            theirs: |ids| vec![("layer.timing", json!({ "layers": [ids.layers[1]], "delta": { "seconds": 1 } }))],
+            theirs: |ids| vec![("layer.timing", json!({ "layers": [ids.layers[1]], "delta": kition_media_time::Tick::from_seconds_f64(1.0).0 }))],
             conflict: |ids| format!("layer:{}", ids.layers[1]),
             elsewhere: renamed_elsewhere,
             applied: |doc, ids| layer_markers(doc, ids.layers[1]).iter().any(|m| m["comment"] == "mine"),
@@ -709,7 +714,9 @@ fn held_writes() -> Vec<Held> {
         Held {
             name: "marker.set on a layer",
             write: |ids| json!({ "command": "marker.set", "params": { "id": ids.layer_marker, "start": 2 } }),
-            theirs: |ids| vec![("marker.set", json!({ "layer": ids.layers[1], "index": 0, "time": { "seconds": 1 } }))],
+            theirs: |ids| {
+                vec![("marker.set", json!({ "layer": ids.layers[1], "index": 0, "time": kition_media_time::Tick::from_seconds_f64(1.0).0 }))]
+            },
             conflict: |ids| format!("layer:{}", ids.layers[1]),
             elsewhere: renamed_elsewhere,
             applied: |doc, ids| layer_markers(doc, ids.layers[1]).iter().any(|m| m["time"] == json!(2 * 254_016_000_000_i64)),

@@ -490,7 +490,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Ease Preset",
             [],
             None,
-            "{layer?, path?: string, prop?: integer, preset?: snappy|out|smooth|swift|settle|pop|reseat|fly|linear|crisp|lively|noBounce|cardFlip|spring, bezier?: [x1, y1, x2, y2], start?: ticks|{seconds} (layer time), end?: ticks|{seconds} (layer time), damping?: number, stiffness?: number, mass?: number, merge?: string}",
+            "{layer?, path?: string, prop?: integer, preset?: snappy|out|smooth|swift|settle|pop|reseat|fly|linear|crisp|lively|noBounce|cardFlip|spring, bezier?: [x1, y1, x2, y2], start?: ticks (layer time), end?: ticks (layer time), damping?: number, stiffness?: number, mass?: number, merge?: string}",
             has_comp,
             apply_ease
         ),

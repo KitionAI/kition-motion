@@ -15,7 +15,7 @@ const OPACITY: &str = "transform/opacity";
 /// comp's id and the layer ids top first.
 fn two_solids() -> (MotionDocument, u64, Vec<u64>) {
     let mut doc = MotionDocument::create("Closed.kmotion", 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "name": "Main" })).unwrap();
     for n in 0..2 {
         doc.execute("layer.newSolid", json!({ "name": format!("L{n}") })).unwrap();
     }
@@ -170,7 +170,7 @@ fn cropping_to_layer_bounds_holds_every_position() {
 fn a_marker_by_index_holds_that_marker_only() {
     let (mut doc, comp, _) = two_solids();
     for time in [1, 4, 8] {
-        doc.execute("comp.addMarker", json!({"time":{"seconds": time},"comment":format!("C{time}")})).unwrap();
+        doc.execute("comp.addMarker", json!({"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"comment":format!("C{time}")})).unwrap();
     }
     let set = under(&doc, "marker.set", json!({"index":1,"comment":"Mine"}));
     assert_eq!(fields(&set, comp, "marker.set"), Some(vec![]), "{set:?}");
@@ -264,14 +264,18 @@ fn key_insertions_hold_their_neighbouring_keys() {
     let (mut doc, _, ids) = two_solids();
     let layer = ids[0];
     for time in [1, 4, 6, 8] {
-        doc.execute("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": time},"value":f64::from(time) / 10.0})).unwrap();
+        doc.execute(
+            "prop.addKey",
+            json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":f64::from(time) / 10.0}),
+        )
+        .unwrap();
     }
     let four = format!("{OPACITY}.keys[time={}]", 4 * SECOND);
     let eight = format!("{OPACITY}.keys[time={}]", 8 * SECOND);
     for (command, params) in [
-        ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4.5}})),
-        ("prop.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4.5},"value":0.77})),
-        ("keyframe.set", json!({"layer":layer,"path":OPACITY,"time":{"seconds": 4.4},"value":0.77})),
+        ("prop.addKey", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.5).0})),
+        ("prop.set", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.5).0,"value":0.77})),
+        ("keyframe.set", json!({"layer":layer,"path":OPACITY,"time":kition_media_time::Tick::from_seconds_f64(4.4).0,"value":0.77})),
     ] {
         let held = under(&doc, command, params);
         let fields = fields(&held, layer, command).unwrap_or_else(|| panic!("{command}: {held:?}"));
@@ -412,7 +416,11 @@ fn track_status_declares_the_part_the_selection_and_the_time() {
 #[test]
 fn show_me_types_the_title_into_the_open_composition() {
     let (mut doc, _, _) = two_solids();
-    doc.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64, "duration": {"seconds": 2}, "open": false})).unwrap();
+    doc.execute(
+        "comp.new",
+        json!({"name": "Other", "width": 64, "height": 64, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0, "open": false}),
+    )
+    .unwrap();
     doc.execute("learn.start", json!({"id":"animate-title"})).unwrap();
     doc.execute("learn.step", json!({"action":"next"})).unwrap();
     doc.execute("edit.deselectAll", json!({})).unwrap();

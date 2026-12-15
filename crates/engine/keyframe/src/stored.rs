@@ -194,6 +194,46 @@ pub(crate) mod opacity_stops {
     }
 }
 
+/// A paragraph text box's size, held as `[width, height]`: `{"width":…,"height":…}`; left out
+/// for point text.
+pub(crate) mod box_size {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct Size {
+        width: f64,
+        height: f64,
+    }
+
+    pub fn serialize<S: Serializer>(size: &Option<[f64; 2]>, s: S) -> Result<S::Ok, S::Error> {
+        size.map(|[width, height]| Size { width, height }).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[f64; 2]>, D::Error> {
+        Ok(Option::<Size>::deserialize(d)?.map(|size| [size.width, size.height]))
+    }
+}
+
+/// A paragraph text box's top-left corner, held as `[x, y]`: `{"x":…,"y":…}`.
+pub(crate) mod box_pos {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    struct Position {
+        x: f64,
+        y: f64,
+    }
+
+    pub fn serialize<S: Serializer>(&[x, y]: &[f64; 2], s: S) -> Result<S::Ok, S::Error> {
+        Position { x, y }.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 2], D::Error> {
+        let at = Position::deserialize(d)?;
+        Ok([at.x, at.y])
+    }
+}
+
 /// A variable font's axis values: `[{"axis":"wght","value":700}]`.
 pub(crate) mod variations {
     use super::*;

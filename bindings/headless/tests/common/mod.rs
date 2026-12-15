@@ -40,7 +40,7 @@ pub fn project(layers: usize) -> Vec<u8> {
 
 fn make_project(layers: usize) -> Vec<u8> {
     let mut doc = MotionDocument::create(FILE, 320, 180).unwrap();
-    doc.execute("comp.settings", json!({ "duration": {"seconds": 10}, "name": "Main" })).unwrap();
+    doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(10.0).0, "name": "Main" })).unwrap();
     for n in 0..layers {
         let color = format!("#{:02x}{:02x}{:02x}", (n * 37) % 256, (n * 91) % 256, (n * 53) % 256);
         doc.execute("layer.newSolid", json!({ "name": format!("L{n}"), "color": { "rgb": color } })).unwrap();

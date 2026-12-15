@@ -13,7 +13,7 @@ fn the_media_tool_runs_all_four_transforms_in_a_read_only_document() {
     let root = std::env::temp_dir().join(format!("motion-headless-transform-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let mut doc = MotionDocument::create("test.kmotion", 32, 32).unwrap();
-    doc.execute("comp.settings", json!({"duration":{"seconds": 0.5}})).unwrap();
+    doc.execute("comp.settings", json!({"duration":kition_media_time::Tick::from_seconds_f64(0.5).0})).unwrap();
     doc.execute("layer.newSolid", json!({"color":{"rgb": "#33ff44"}})).unwrap();
     std::fs::write(root.join("source.mp4"), doc.render_movie("source.mp4", &json!({"format":"mp4"})).unwrap()).unwrap();
     std::fs::write(root.join("test.kmotion"), doc.save(None).unwrap()).unwrap();
@@ -27,7 +27,10 @@ fn the_media_tool_runs_all_four_transforms_in_a_read_only_document() {
     let commands = kit.commands(Some(&id)).unwrap();
     for (cmd, p) in [
         ("media.transcode", json!({"file":"source.mp4","format":"mov"})),
-        ("media.trim", json!({"file":"source.mp4","start":{"seconds": 0.1},"end":{"seconds": 0.3}})),
+        (
+            "media.trim",
+            json!({"file":"source.mp4","start":kition_media_time::Tick::from_seconds_f64(0.1).0,"end":kition_media_time::Tick::from_seconds_f64(0.3).0}),
+        ),
         ("media.remux", json!({"file":"source.mp4","format":"mov"})),
         ("media.concat", json!({"files":["source.mp4","source.mp4"]})),
     ] {

@@ -182,7 +182,7 @@ fn handheld(s: &mut Session, p: &Value) -> Result<Value> {
             for h in a {
                 match h.as_array().map(|v| v.iter().map(|t| super::tick_of(t).ok()).collect::<Option<Vec<Tick>>>()) {
                     Some(Some(v)) if v.len() == 2 && v[1] >= v[0] => holds.push([v[0], v[1]]),
-                    _ => return Err(bad(C, "`holds`: [[start, end], …] comp time (ticks or {\"seconds\": x}), start ≤ end")),
+                    _ => return Err(bad(C, "`holds`: [[start, end], …] comp time (ticks), start ≤ end")),
                 }
             }
         }
@@ -360,7 +360,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shake",
             [],
             None,
-            "{comp?, layer?: json (layer id, name or #n; a camera layer shakes its position and point of interest), camera?: json (a camera layer, or true for the comp's top camera), time?: ticks|{seconds} (comp time of the hit; zero before it; default the current time), amplitude?: px (default 14), rotation?: degrees (default 1.5), decay?: number (per second: falls off as exp(-decay t), default 6), frequency?: Hz (default 12), seed?: integer (default 1)}",
+            "{comp?, layer?: json (layer id, name or #n; a camera layer shakes its position and point of interest), camera?: json (a camera layer, or true for the comp's top camera), time?: ticks (comp time of the hit; zero before it; default the current time), amplitude?: px (default 14), rotation?: degrees (default 1.5), decay?: number (per second: falls off as exp(-decay t), default 6), frequency?: Hz (default 12), seed?: integer (default 1)}",
             has_comp,
             shake
         ),
@@ -369,7 +369,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Handheld",
             [],
             None,
-            "{comp?, layer?: json (layer id, name or #n), camera?: json (a camera layer, or true for the comp's top camera), start?: ticks|{seconds} (comp time, default 0), end?: ticks|{seconds} (default the comp's end), amount?: px (default 6), rotation?: degrees (default 0.4), ramp?: ticks|{seconds} (ease in and out of the float and of each hold, default 0.4 s), holds?: [[start, end]] (comp time ranges, ticks|{seconds}, where the float is exactly zero), seed?: integer (default 1)}",
+            "{comp?, layer?: json (layer id, name or #n), camera?: json (a camera layer, or true for the comp's top camera), start?: ticks (comp time, default 0), end?: ticks (default the comp's end), amount?: px (default 6), rotation?: degrees (default 0.4), ramp?: ticks (ease in and out of the float and of each hold, default 0.4 s), holds?: [[start, end]] (comp time ranges, ticks, where the float is exactly zero), seed?: integer (default 1)}",
             has_comp,
             handheld
         ),
@@ -378,7 +378,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Hop",
             [],
             None,
-            "{comp?, layer?: json (layer id, name or #n), to: [x, y] (landing position, in the layer's position space: comp px when unparented), start?: ticks|{seconds} (comp time; default the current time), frames?: number (the flight, default 18), height?: px (apex above the straight line, default 160), squash?: number (landing squash, 0.25 = 125 % wide / 75 % tall), stretch?: number (stretch along the flight, default 0.4 × squash), ringFrames?: number (damped ring-out after landing, default 16), motionBlur?: boolean (default true)}",
+            "{comp?, layer?: json (layer id, name or #n), to: [x, y] (landing position, in the layer's position space: comp px when unparented), start?: ticks (comp time; default the current time), frames?: number (the flight, default 18), height?: px (apex above the straight line, default 160), squash?: number (landing squash, 0.25 = 125 % wide / 75 % tall), stretch?: number (stretch along the flight, default 0.4 × squash), ringFrames?: number (damped ring-out after landing, default 16), motionBlur?: boolean (default true)}",
             has_comp,
             hop
         ),
@@ -387,7 +387,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Gather",
             [],
             None,
-            "{comp?, layers: [json] (layer ids, names or #n; slot order around the ring from the top, clockwise), start?: ticks|{seconds} (comp time; default the current time), frames?: number (each layer's flight, default 30), center?: [x, y] (comp px, default the comp centre), radius?: px (default 120), stagger?: number (frames between layers, default 2), arc?: degrees (how far each spirals around, default 90; negative turns the other way), ease?: json (curve name or [x1, y1, x2, y2], default out), motionBlur?: boolean (default true)}",
+            "{comp?, layers: [json] (layer ids, names or #n; slot order around the ring from the top, clockwise), start?: ticks (comp time; default the current time), frames?: number (each layer's flight, default 30), center?: [x, y] (comp px, default the comp centre), radius?: px (default 120), stagger?: number (frames between layers, default 2), arc?: degrees (how far each spirals around, default 90; negative turns the other way), ease?: json (curve name or [x1, y1, x2, y2], default out), motionBlur?: boolean (default true)}",
             has_comp,
             gather
         ),

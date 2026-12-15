@@ -9,7 +9,12 @@ fn nearest_spatial_key_with_hostile_stored_ticks_uses_an_overflow_safe_distance(
     let comp = session.execute("comp.new", json!({"name":"Extreme spatial time"})).unwrap()["comp"].as_u64().unwrap();
     let layer = session.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
     for (time, value) in [(0, [0, 0, 0]), (1, [10, 20, 0])] {
-        session.execute("prop.addKey", json!({"layer":layer,"path":"transform/position","time":{"seconds":time},"value":value})).unwrap();
+        session
+            .execute(
+                "prop.addKey",
+                json!({"layer":layer,"path":"transform/position","time":kition_media_time::Tick::from_seconds_f64(time as f64).0,"value":value}),
+            )
+            .unwrap();
     }
     let project = std::sync::Arc::make_mut(&mut session.project);
     let position = project.comp_mut(ItemId(comp)).unwrap().layer_mut(LayerId(layer)).unwrap().props.prop_mut("transform/position").unwrap();

@@ -194,7 +194,7 @@ pub fn paragraph_style(p: &ParaStyle, width: Option<f32>) -> ParagraphStyle {
         rtl: Some(p.direction == Direction::RightToLeft),
         indent_start: p.indent_left as f32,
         indent_end: p.indent_right as f32,
-        indent_first: p.indent_first as f32,
+        indent_first: p.indent_first_line as f32,
         space_before: p.space_before as f32,
         space_after: p.space_after as f32,
         every_line: p.composer == Composer::EveryLine,

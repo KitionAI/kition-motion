@@ -958,7 +958,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Placeholder...",
             ["File", "Import"],
             None,
-            "{name?, width?, height?, frameRate?, duration?: ticks|{seconds} (30 s)}",
+            "{name?, width?, height?, frameRate?, duration?: ticks (30 s)}",
             always,
             import_placeholder
         ),
@@ -968,7 +968,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Comp from Selection...",
             ["File"],
             Some("Cmd+Alt+\\"),
-            "{duration?: ticks|{seconds} (for stills), single?: bool (one comp for all), dimensionsFrom?: index, sequence?: bool, overlap?: bool, overlapDuration?: ticks|{seconds}, transition?: off|dissolveFront|crossDissolve, addToRenderQueue?: bool} → {comps}",
+            "{duration?: ticks (for stills), single?: bool (one comp for all), dimensionsFrom?: index, sequence?: bool, overlap?: bool, overlapDuration?: ticks, transition?: off|dissolveFront|crossDissolve, addToRenderQueue?: bool} → {comps}",
             has_project_selection,
             new_comp_from_selection
         ),
@@ -1062,7 +1062,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Placeholder...",
             ["File", "Replace Footage"],
             None,
-            "{id?, width?, height?, frameRate?, duration?: ticks|{seconds}}",
+            "{id?, width?, height?, frameRate?, duration?: ticks}",
             has_footage_selection,
             replace_with_placeholder
         ),
