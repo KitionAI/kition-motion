@@ -67,14 +67,7 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("Motion.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
     let described = kit.describe(&id).unwrap().state;
-    let done = kit
-        .execute(
-            &id,
-            "file.render",
-            params(json!({ "target": { "time": 1.5 }, "scale": 1, "maxSize": 1024 })),
-            Origin::Agent,
-        )
-        .unwrap();
+    let done = kit.execute(&id, "file.render", params(json!({ "target": { "time": 1.5 }, "scale": 1, "maxSize": 1024 })), Origin::Agent).unwrap();
     assert!(!done.changed, "rendering is no edit");
     let answer = done.result.unwrap();
     assert!(answer["png"].as_str().is_some_and(|png| !png.is_empty()), "{answer}");
@@ -82,9 +75,7 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     assert!(!kit.document(&id).unwrap().dirty, "rendering leaves the document clean");
     assert_eq!(kit.describe(&id).unwrap().state, described);
     // Out of range, the agent is told the range, as invalid parameters.
-    let error = kit
-        .execute(&id, "file.render", params(json!({ "target": { "time": 9 } })), Origin::Agent)
-        .unwrap_err();
+    let error = kit.execute(&id, "file.render", params(json!({ "target": { "time": 9 } })), Origin::Agent).unwrap_err();
     let shown = format!("{error:?}");
     assert!(
         shown.contains("invalid_params") && shown.contains("/target/time") && shown.contains("runs from 0 to 508032000000 ticks (2 s)"),
