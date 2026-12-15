@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.3
+
 - File import accepts a single file in `path` or a batch in `paths`. Sending both is refused before importing.
 - Comment navigation resolves the current anchor and cycles through open threads with a surviving location.
 - The manifest declares KHP 202612. The document format is unchanged.
