@@ -145,12 +145,12 @@ async function pressComp(cx, cy, options = {}) {
   await wait(400)
 }
 const ruler = () => kit.getByTestId('motion-ruler')
-/** The page point of time `seconds` on the ruler. */
+/** The page point of time `seconds` on the ruler: near its top, above the threads' marks along its foot. */
 async function rulerAt(seconds) {
   const box = await ruler().boundingBox()
   const startAt = Number(await ruler().getAttribute('data-view-start'))
   const span = Number(await ruler().getAttribute('data-view-span'))
-  return { x: box.x + ((seconds - startAt) / span) * box.width, y: box.y + box.height / 2 }
+  return { x: box.x + ((seconds - startAt) / span) * box.width, y: box.y + 8 }
 }
 /** Presses the ruler at `seconds` (the playhead goes there). */
 async function pressRuler(seconds, options = {}) {
@@ -481,7 +481,7 @@ try {
     check('the thread stays with its layer and its time', trimmed?.layer === SHAPE && !trimmed.orphaned && Math.abs(secs(trimmed.time) - AT) < 0.02, JSON.stringify(trimmed))
     await pressRuler(AT)
     check('at its time its marks stay', (await timeMark(first?.id).isVisible().catch(() => false)) && (await rowMark(first?.id).isVisible().catch(() => false)), '', { missing: !(await timeMark(first?.id).count()) })
-    console.log(`  (trimmed: at 1 s the pin ${(await pinShown(first?.id)) ? 'shows' : 'does not show'})`)
+    check('and its pin stays on the layer\'s place at that time', await until(() => pinShown(first?.id), 15))
     await snap('trimmed', true)
     // Undo the trim; delete the layer: the thread is orphaned; undo: it is back on the layer.
     await h.undo()

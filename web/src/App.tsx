@@ -1374,7 +1374,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // layer in the picture.
   const viewerPress = useRef<{ x: number; y: number; pointer: number } | null>(null)
   const onSurface = (event: { clientX: number; clientY: number; target: EventTarget | null }) => {
-    if (!(event.target instanceof Element) || event.target.closest('.motion-comment-pin, .motion-comment-place, .motion-second-view')) return false
+    if (!(event.target instanceof Element) || event.target.closest('.motion-comment-pin, .motion-comment-place, .motion-second-view, .motion-guide-grab')) return false
     const surface = workspace.current?.querySelector('[data-testid="kit-canvas-surface"]')?.getBoundingClientRect()
     return surface != null && event.clientX >= surface.left && event.clientX <= surface.right && event.clientY >= surface.top && event.clientY <= surface.bottom
   }
