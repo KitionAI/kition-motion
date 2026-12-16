@@ -9,7 +9,9 @@
 //!   relative to the first layer's box (its top-left corner, composition pixels) at the thread's
 //!   time, so the thread follows the layer. Without `point` the pin sits at the box's top-right
 //!   corner.
-//! - in a composition: `{ page, point, time?, label? }`, `point` in composition pixels.
+//! - in a composition: `{ page, point?, time?, label? }`, `point` in composition pixels; with
+//!   `time` and no `point` the thread is on a moment of the composition (marked on the time ruler,
+//!   not in the picture). One of the two is needed.
 //!
 //! `time` is Motion's own key of the anchor: the frame the comment is about, which the editor shows
 //! and goes to: composition time as `kdm.Tick`, which commands take as ticks
@@ -273,11 +275,6 @@ pub fn anchor(model: &MotionModel, value: Option<&Value>) -> Result<(CommentAnch
         Some(_) => return Err(invalid("`anchor.ids` must be a list of layer ids")),
     }
     let comp = comp.ok_or_else(|| invalid("`anchor` names no layer and no composition"))?;
-    let point = match fields.get("point") {
-        None | Some(Value::Null) if ids.is_empty() => return Err(invalid("`anchor.point` is required for a point in a composition")),
-        None | Some(Value::Null) => None,
-        Some(value) => Some(point(value)?),
-    };
     let time = match fields.get("time") {
         None | Some(Value::Null) => None,
         Some(value) => match Tick::from_value(value) {
@@ -285,6 +282,15 @@ pub fn anchor(model: &MotionModel, value: Option<&Value>) -> Result<(CommentAnch
             Ok(_) => return Err(invalid("`anchor.time` is a composition time, 0 or more")),
             Err(why) => return Err(invalid(format!("`anchor.time`: {why}"))),
         },
+    };
+    // In a composition without layers the anchor is a point, a moment (`time` alone, marked on the
+    // time ruler), or both.
+    let point = match fields.get("point") {
+        None | Some(Value::Null) if ids.is_empty() && time.is_none() => {
+            return Err(invalid("`anchor.point` or `anchor.time` is required in a composition without layers"));
+        }
+        None | Some(Value::Null) => None,
+        Some(value) => Some(point(value)?),
     };
     let label = match fields.get("label") {
         None | Some(Value::Null) => None,

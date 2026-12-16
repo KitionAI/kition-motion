@@ -203,3 +203,21 @@ fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), St
     assert_eq!(doc.execute("comment.list", json!({}))?, before);
     Ok(())
 }
+
+/// A thread on a moment of a composition (`page` and `time`, no point): what New Comment on the
+/// time ruler makes (comments-by-hand-1216). It is listed at its composition and time with no
+/// `at` (it has no place in the picture), it is not orphaned, and `page` alone is still refused.
+#[test]
+fn a_thread_on_a_moment_has_a_time_and_no_point() {
+    let (mut doc, comp, _) = project();
+    let time = kition_media_time::Tick::from_seconds_f64(2.0).0;
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": comp, "time": time, "label": "Comp 1 · 0:00:02:00" }, "body": "Cut here?" }));
+    let listed = threads(&mut doc);
+    assert_eq!(listed.len(), 1);
+    let shown = &listed[0];
+    assert_eq!((shown["comp"].as_u64(), shown["time"].as_i64()), (Some(comp), Some(time)), "{shown}");
+    assert!(shown.get("at").is_none() && shown.get("layer").is_none() && shown.get("orphaned").is_none(), "{shown}");
+    assert!(shown["anchor"].get("point").is_none(), "{shown}");
+    assert!(doc.execute("comment.add", json!({ "anchor": { "page": comp }, "body": "x" })).is_err());
+    assert_eq!(threads(&mut doc).len(), 1);
+}

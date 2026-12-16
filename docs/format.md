@@ -114,8 +114,8 @@ the file a render writes, a destination rather than a link.
 
 A **comment thread**'s `anchor` is kition-sdk's comment anchor (`kdm.CommentAnchor`) on layers
 (`ids`, their composition's `Comp` object as `page`, and a `point` relative to the first layer's
-top-left corner) or at a point of a composition (`page`, `point`), with the kit's own `time`, the
-frame it is about, in ticks:
+top-left corner), at a point of a composition (`page`, `point`), or on a moment of a composition
+(`page` and `time` without `point`), with the kit's own `time`, the frame it is about, in ticks:
 
 ```json
 { "ids": ["<Layer object id>"], "page": "<Comp object id>", "time": 254016000000 }

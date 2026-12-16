@@ -1,0 +1,17 @@
+format: 1
+id: motion.review.comments/moment
+feature: motion.review.comments
+intent: >-
+  A thread can be on a moment of a composition alone (`page` and `time`, no point), what New Comment
+  on the time ruler makes: it is listed at its composition and time with no place in the picture and
+  is not orphaned, while an anchor with neither a point nor a time is still refused.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/comments.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: comments, filter: a_thread_on_a_moment_has_a_time_and_no_point }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-16"
