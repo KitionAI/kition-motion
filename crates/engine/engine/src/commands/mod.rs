@@ -673,18 +673,9 @@ pub(crate) fn tick_req(p: &Value, k: &str, cmd: &str) -> Result<Tick> {
     tick_p(p, k, cmd)?.ok_or_else(|| bad(cmd, format!("missing `{k}` (ticks, 254016000000 a second)")))
 }
 
-/// One time value as a command gives it, inside a list or an object (`kdm.Tick`: ticks).
-///
-/// A whole number below [`SECONDS_LIKE_TICKS`] other than 0 (under half a microsecond) is refused as a
-/// count of seconds written as ticks: no time a project holds is that short.
+/// One time value as a command gives it, inside a list or an object (`kdm.Tick`: ticks). Every
+/// whole number within ±2^53 is a time, however small.
 pub(crate) fn tick_of(v: &Value) -> std::result::Result<Tick, String> {
-    if let Some(n) = v.as_i64()
-        && n != 0
-        && n.unsigned_abs() < SECONDS_LIKE_TICKS
-    {
-        let ticks = i128::from(n) * i128::from(kition_media_time::TICKS_PER_SECOND);
-        return Err(format!("{n} is {n} ticks, a fraction of a microsecond; a time is ticks (254016000000 a second), so {n} seconds is {ticks}"));
-    }
     match v.as_i64() {
         Some(n) if n.unsigned_abs() <= MAX_TICKS => Ok(Tick(n)),
         _ => Err(format!("a time is a whole number of ticks within ±2^53 (254016000000 a second, so 1.5 seconds is 381024000000), not {v}")),
@@ -693,10 +684,6 @@ pub(crate) fn tick_of(v: &Value) -> std::result::Result<Tick, String> {
 
 /// The largest magnitude of a time: 2^53 ticks (about 9.85 hours), what a JSON number holds exactly.
 const MAX_TICKS: u64 = 1 << 53;
-
-/// Ticks below which a whole number given as a time reads as seconds written bare (100,000 ticks
-/// is about 0.4 microseconds).
-pub(crate) const SECONDS_LIKE_TICKS: u64 = 100_000;
 
 /// A time or duration as reads answer it: ticks (`kdm.Tick`).
 pub(crate) fn tick_json(t: Tick) -> Value {

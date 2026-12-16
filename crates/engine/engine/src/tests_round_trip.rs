@@ -109,6 +109,22 @@ fn comp_info_layer_times_go_back_to_layer_timing() {
     assert_eq!(s.project.to_json(), before, "the project is as it was");
 }
 
+/// Every whole number of ticks within ±2^53 is a time, however small: a small stored time reads
+/// back as itself and goes back to the command unchanged.
+#[test]
+fn a_small_tick_count_is_a_time() {
+    let mut s = comp();
+    let l = solid(&mut s);
+    let added = s.execute("layer.addMarker", json!({"layers": [l], "time": 1000, "comment": "tiny"})).unwrap();
+    assert_eq!(added["markers"][0]["time"], json!(1000), "{added}");
+    let read = s.execute("marker.list", json!({"layer": l})).unwrap();
+    assert_eq!(read[0]["time"], json!(1000), "1000 ticks are stored and read back as 1000 ticks: {read}");
+    // What is read goes back: a marker at the time read replaces the one there.
+    let before = s.project.to_json();
+    s.execute("layer.addMarker", json!({"layers": [l], "time": read[0]["time"].clone(), "comment": "tiny"})).unwrap();
+    assert_eq!(s.project.to_json(), before, "the project is as it was");
+}
+
 #[test]
 fn paint_options_read_go_back_to_paint_options() {
     let mut s = comp();
@@ -124,9 +140,12 @@ fn paint_options_read_go_back_to_paint_options() {
 fn values_in_another_form_are_refused_with_the_right_form() {
     let mut s = comp();
     let l = solid(&mut s);
-    // A time given as a bare count of seconds.
-    let err = s.execute("layer.timing", json!({"layers": [l], "inPoint": 2})).unwrap_err().to_string();
-    assert!(err.contains("2 seconds is 508032000000"), "{err}");
+    // A small whole number is a time in ticks, not a count of seconds: 2 ticks, which the layer's
+    // in point snaps to the nearest frame, 0 (2 seconds would be frame 48).
+    s.execute("layer.timing", json!({"layers": [l], "inPoint": 2})).unwrap();
+    let info = s.execute("comp.info", json!({})).unwrap();
+    let row = info["layers"].as_array().unwrap().iter().find(|row| row["id"] == json!(l)).unwrap().clone();
+    assert_eq!(row["inPoint"], json!(0), "{row}");
     // A colour given as a string.
     let err = s.execute("comp.settings", json!({"background": "#ff0000"})).unwrap_err().to_string();
     assert!(err.contains("{\"rgb\": \"#RRGGBB\"}"), "{err}");
