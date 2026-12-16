@@ -181,7 +181,7 @@ const timeMark = (id) => kit.getByTestId(`motion-comment-time-${id}`)
 const rowMark = (id) => kit.getByTestId(`motion-comment-row-${id}`)
 /** What shows a thread beside a mark. */
 const pinPopover = (id) => kit.getByTestId(`motion-comment-marker-${id}-popover`)
-const timePopover = (id) => kit.getByTestId(`motion-comment-time-${id}-popover`)
+const timePopover = (id) => kit.getByTestId(`motion-comment-time-${id}-mark-popover`)
 /** The marks of the place of a comment being written. */
 const pendingLayers = () => kit.getByTestId('motion-comment-pending-layer')
 const pendingPin = () => kit.getByTestId('motion-comment-pending-pin')
@@ -426,6 +426,15 @@ try {
       await snap('ruler')
       await press('Escape', 400)
     }
+    // With the panel open, a press on the pin selects the thread there too.
+    await showPanel(true)
+    await pressRuler(AT)
+    await until(() => pinShown(first?.id), 15)
+    await pinButton(first?.id).click()
+    await until(() => pinPopover(first?.id).isVisible(), 20)
+    check('with the panel open, the thread is the selected one there', await until(async () => (await panel().locator(`[data-thread="${first?.id}"][data-selected]`).count()) > 0, 20))
+    await press('Escape', 400)
+    await showPanel(false)
   })
 
   await step('5-panel-to-place', ['H7', 'H5'], 'Open the composition Second at 2 s, then press the thread in the comments panel', async () => {
@@ -521,6 +530,28 @@ try {
     await showPanel(false)
     check('and its pin shows', await until(() => pinShown(theirs?.id)))
     check('the project itself stays as it was', (await h.layers()).length === layers)
+    // The commenter's other entries, each on its own: the panel's New, the shortcut, a layer row's
+    // menu, the ruler's menu.
+    const count = (await threads()).length
+    const opens = async (how, test) => {
+      const open = await until(composerOpen, 30)
+      check(`${how}: the commenter's field opens on the place`, open && test((await composerLabel()) ?? ''), JSON.stringify(await composerLabel()))
+      await cancelField()
+      await showPanel(false)
+    }
+    await pressComp(...(await shapeAt()))
+    await showPanel(true)
+    await kit.getByTestId('motion-comments-panel-new').click()
+    await opens('the panel\'s New', (label) => /Shape Layer 1/.test(label))
+    await pressComp(...(await shapeAt()))
+    await h.focusEditor()
+    await newCommentKey()
+    await opens('the shortcut', (label) => /Shape Layer 1/.test(label))
+    check('a layer row\'s menu has New Comment for a commenter', await newFromRowMenu(TEXT), '', { missing: true })
+    await opens('the layer row\'s menu', (label) => /Northern Lights/.test(label))
+    check('the ruler\'s menu has New Comment for a commenter', await newFromRulerMenu(2), '', { missing: true })
+    await opens('the ruler\'s menu', (label) => /0:00:02:00/.test(label))
+    check('no other thread was made', (await threads()).length === count)
   })
 
   await step('8-reopen', ['H5', 'H8'], 'Save, open again: the threads, their places and their marks', async () => {
@@ -528,7 +559,7 @@ try {
     const out = await saveBytes()
     let bytes = out.bytes
     if (!bytes) {
-      skip('the commenter\'s comment is kept', `the installed SDK keeps a commenter's comment only with a save of the file, which a commenter may not make (${out.error})`)
+      skip('the commenter\'s comment is kept', `a commenter may not save the file (${out.error}); the installed SDK keeps their comment at most in the document's replica, which opening the file's bytes again does not read`)
       before = before.filter((t) => t.id !== theirs?.id)
       theirs = null
       bytes = saved
@@ -542,7 +573,7 @@ try {
     await snap('reopened', true)
   })
 
-  await step('9-entries', ['H3', 'H4'], 'Each entry on its own: the panel\'s New, the shortcut, the viewer\'s, the row\'s and the ruler\'s context menus', async () => {
+  await step('9-entries', ['H3', 'H4', 'H1'], 'Each entry on its own: the panel\'s New, the shortcut, the viewer\'s, the row\'s and the ruler\'s context menus; then two layers', async () => {
     const count = (await threads()).length
     const named = async (how, test, what) => {
       const open = await until(composerOpen, 30)
@@ -584,6 +615,21 @@ try {
     // A button beside the selection: the viewer has no bar beside a selection.
     skip('the selection\'s own comment button', 'the viewer has no bar beside a selection; the SDK\'s CommentSelectionButton is not released')
     check('no thread was made', (await threads()).length === count, JSON.stringify((await threads()).map((t) => t.id)))
+    // Several layers: Shape Layer 1 pressed in the viewer, Northern Lights added with Shift on its row.
+    await pressComp(...(await shapeAt()))
+    await kit.getByTestId(`motion-layer-${TEXT}`).locator('.motion-row-name').click({ modifiers: ['Shift'] })
+    await wait(400)
+    check('two layers are selected', JSON.stringify([...(await selectedLayers())].sort()) === JSON.stringify([SHAPE, TEXT].sort()), JSON.stringify(await selectedLayers()))
+    await h.focusEditor()
+    await newCommentKey()
+    check('the field opens', await until(composerOpen))
+    check('both layers stay marked on their rows', await until(async () => (await kit.locator('.motion-row[data-comment-pending]').count()) === 2, 20), String(await kit.locator('.motion-row[data-comment-pending]').count()))
+    check('and outlined in the viewer', await until(async () => (await pendingLayers().count()) === 2, 20), String(await pendingLayers().count()))
+    await snap('two-layers')
+    const both = await send('Do these two belong together?')
+    check('the thread is on both layers', (both?.anchor?.ids?.length ?? 0) === 2, JSON.stringify(both?.anchor))
+    await showPanel(false)
+    check('marked on both layers\' rows', await until(async () => (await kit.locator(`[data-testid="motion-comment-row-${both?.id}"]`).count()) === 2, 20))
   })
 
   await step('10-nothing', ['H2', 'H1', 'H4'], 'Nothing selected: New Comment, then a press on a place in the picture', async () => {
@@ -605,6 +651,19 @@ try {
       check('the thread is where the person pressed, at the current time', point != null && Math.abs(point.x - 900) < 4 && Math.abs(point.y - 500) < 4 && !here.anchor.ids?.length && Math.abs(secs(here.time) - 0.5) < 0.02, JSON.stringify(here))
       await showPanel(false)
       check('marked by a pin there', await until(() => pinShown(here?.id)))
+      check('and on the ruler', await timeMark(here?.id).isVisible().catch(() => false))
+      // Resolved from the thread beside its pin: its marks go, unless it is selected in the panel.
+      await pinButton(here?.id).click()
+      await until(() => pinPopover(here?.id).isVisible(), 20)
+      await pinPopover(here?.id).getByTestId('motion-comment-thread-resolve').click()
+      await until(async () => (await threadOf(here?.id))?.resolved === true, 20)
+      await press('Escape', 400)
+      check('resolved, its pin and its ruler mark are hidden', await until(async () => !(await pinShown(here?.id)) && !(await timeMark(here?.id).isVisible().catch(() => false)), 20))
+      await showPanel(true)
+      await panel().locator(`[data-thread="${here?.id}"]`).first().getByTestId('motion-comments-panel-thread-body').first().click()
+      check('selected in the panel, the resolved thread is marked again', await until(async () => (await pinShown(here?.id)) && (await timeMark(here?.id).isVisible().catch(() => false)), 20))
+      await snap('resolved-selected')
+      await showPanel(false)
       // Escape while asked cancels the comment.
       const count = (await threads()).length
       await deselect()

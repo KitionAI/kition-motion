@@ -181,7 +181,7 @@ taken. A member the command does not list is refused, saying the ones it takes.
 | Markers | `marker.add {id, start, duration?, comment?, label?, chapter?, url?, frameTarget?, protected?, cuePoint?}` → `{id}`; `marker.set {id, …the same}` |
 | Files | `file.import {path}` or `file.import {paths}` → `{ids}` |
 | Undo | `edit.undo`, `edit.redo`: your own steps only |
-| Comments | `comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`, `comment.list` |
+| Comments | `comment.add {anchor, body}`: `anchor` on layers `{ids, time?}`, at a point of a composition `{page, point, time?}`, or on a moment of one `{page, time}` (time in ticks); `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`, `comment.list` |
 
 ## Written forms
 

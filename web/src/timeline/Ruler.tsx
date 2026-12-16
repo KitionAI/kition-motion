@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, useKitEditor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { timecode } from '../motion'
 import { snapIn, useTimeline } from './context'
 import { leftOf, rulerLabel, rulerStep, timeAtX } from './view'
 import { counted } from '../strings'
@@ -9,9 +10,10 @@ type Edge = 'start' | 'end'
 /**
  * The time ruler over the tracks: labelled ticks at a step that suits the zoom (frames when zoomed
  * in), the work area as a band whose ends drag (snapped like a bar's, set on release), and the
- * playhead. A press or drag elsewhere scrubs the current time.
+ * playhead. A press or drag elsewhere scrubs the current time. A right-click goes to the time under
+ * it and, for a person who may comment (`onComment`), offers New Comment at that time.
  */
-export function Ruler({ onSeek, onWorkArea, rulerRef, children }: { onSeek: (seconds: number) => void; onWorkArea: (start: number, end: number) => void; rulerRef: (element: HTMLDivElement | null) => void; children?: ReactNode }) {
+export function Ruler({ onSeek, onWorkArea, onComment, rulerRef, children }: { onSeek: (seconds: number) => void; onWorkArea: (start: number, end: number) => void; onComment?: ((seconds: number) => void) | null; rulerRef: (element: HTMLDivElement | null) => void; children?: ReactNode }) {
   const frame = useTimeline()
   const { info, view, width, readOnly } = frame
   const { t } = useKitEditor()
@@ -22,6 +24,7 @@ export function Ruler({ onSeek, onWorkArea, rulerRef, children }: { onSeek: (sec
   const last = Math.floor(Math.min(duration, view.start + view.span) / step.seconds + 1e-9)
   const marks = last >= first ? Array.from({ length: Math.min(400, last - first + 1) }, (_, index) => (first + index) * step.seconds) : []
   const [work, setWork] = useState<[number, number] | null>(null)
+  const [menu, setMenu] = useState<{ at: ContextMenuPoint; time: number } | null>(null)
   const grip = useRef<{ pointerId: number; edge: Edge } | null>(null)
   const area = work ?? info.comp?.workArea ?? [0, duration]
 
@@ -67,6 +70,7 @@ export function Ruler({ onSeek, onWorkArea, rulerRef, children }: { onSeek: (sec
   })
 
   return (
+    <>
     <div
       ref={rulerRef}
       className="motion-ruler"
@@ -77,6 +81,13 @@ export function Ruler({ onSeek, onWorkArea, rulerRef, children }: { onSeek: (sec
       }}
       onPointerMove={(event) => {
         if (event.buttons & 1 && event.currentTarget.hasPointerCapture(event.pointerId)) seek(event)
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        if (!onComment) return
+        const time = snapIn(frame, timeAt(event, event.currentTarget))
+        onSeek(time)
+        setMenu({ at: { x: event.clientX, y: event.clientY }, time })
       }}
       data-testid="motion-ruler"
       data-view-start={view.start}
@@ -101,6 +112,13 @@ export function Ruler({ onSeek, onWorkArea, rulerRef, children }: { onSeek: (sec
       {children}
       <span className="motion-playhead" style={{ left: leftOf(view, info.time) }} aria-hidden="true" />
     </div>
+    {/* Outside the ruler: a press on a row would otherwise reach the ruler's scrubbing (React's events pass through portals). */}
+    {onComment ? (
+      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(null)} label={t('comment.new')} testId="motion-ruler-menu">
+        <MenuItem label={t('comment.newAtTime', { time: timecode(menu?.time ?? 0, fps) })} onSelect={() => menu && onComment(menu.time)} testId="motion-ruler-menu-comment" />
+      </ContextMenu>
+    ) : null}
+    </>
   )
 }
 

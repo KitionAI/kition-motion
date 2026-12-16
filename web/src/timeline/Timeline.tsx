@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MutableRefObject } from 'react'
 import { Columns3Icon as ColumnsIcon, SplineIcon as Spline } from '@kition/tessera/icons/react'
 import { Scrollbar } from '@kition/tessera/ui'
-import { Button, ContextMenu, Dialog, IconButton, MenuItem, MenuSeparator, TextInput, useEngineQuery, useKitEditor, useReadOnly, type ContextMenuPoint } from '@kition/sdk/editor'
+import { Button, ContextMenu, Dialog, IconButton, MenuItem, MenuSeparator, TextInput, useEngineQuery, useKitEditor, useReadOnly, type CommentAnchor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { CommentTimeMarks, PendingTimeMark, usePendingLayers, useStartComment } from '../CommentPins'
+import { timecode } from '../motion'
 import { blendModes } from '../properties/LayerHeader'
 import { COLUMN_IDS, namesWidth, splitWidth, useColumns, useNamesSplit } from './columns'
 import { ColumnHeads, useSwitchDrag } from './SwitchCells'
@@ -72,6 +74,26 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
   const [renaming, setRenaming] = useState<number | null>(null)
   const [menu, setMenu] = useState<LayerMenuTarget | null>(null)
   const order = useMemo(() => info.layers.map((layer) => layer.id), [info.layers])
+  // Comments (CommentPins.tsx): New Comment from a row's or the ruler's menu, the threads' marks at
+  // their times, and the rows of a comment being written.
+  const startComment = useStartComment()
+  const pendingLayers = usePendingLayers()
+  const commentOnLayers = startComment
+    ? (layers: number[]) => {
+        const named = info.layers.filter((layer) => layers.includes(layer.id))
+        if (!named.length || !info.comp) return
+        const label = t('commentLayer', { name: named[0]?.name ?? '', time: timecode(info.time, info.comp.fps) })
+        startComment({ ids: named.map((layer) => String(layer.id)), time: ticks(info.time), label } as CommentAnchor)
+      }
+    : null
+  const commentAtTime = startComment
+    ? (seconds: number) => {
+        if (!info.comp) return
+        const label = t('commentTime', { comp: info.comp.name, time: timecode(seconds, info.comp.fps) })
+        startComment({ page: String(info.comp.id), time: ticks(seconds), label } as CommentAnchor, { comp: info.comp.id, time: seconds })
+      }
+    : null
+  const leftAt = (seconds: number) => leftOf(view, seconds)
   const rowDrag = useRowDrag(rows, order)
   const frame = useMemo<TimelineFrame>(() => ({ info, view, width, readOnly }), [info, view, width, readOnly])
   const selected = info.layers.filter((layer) => layer.selected).map((layer) => layer.id)
@@ -241,10 +263,14 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
   }
   const openMenu = (layer: MotionLayer, at: { x: number; y: number }) => {
     if (!layer.selected) void run('layer.select', { layers: [layer.id] })
-    // A read-only document has no layer menu: its rows edit, and Open Composition and Reveal Layer
-    // Source run commands declared as changes, which the shell refuses there.
-    if (readOnly) return
     const layers = layer.selected ? selected : [layer.id]
+    // A read-only document has no layer menu: its rows edit, and Open Composition and Reveal Layer
+    // Source run commands declared as changes, which the shell refuses there. A person who may
+    // comment gets New Comment alone.
+    if (readOnly) {
+      if (commentOnLayers) setMenu({ at, layer: layer.id, layers, commentOnly: true })
+      return
+    }
     // The colour the menu ticks: the one every layer it acts on has (none when they differ).
     const labels = new Set(info.layers.filter((each) => layers.includes(each.id)).map((each) => each.label))
     setMenu({ at, layer: layer.id, layers, precomp: layer.kind === 'comp', source: HAS_SOURCE.has(layer.kind), label: labels.size === 1 ? [...labels][0] : undefined })
@@ -360,9 +386,11 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
               <ColumnHeads info={info} side="switches" shown={columns.shown} readOnly={readOnly} text={columns.text} />
               <ColumnHeads info={info} side="modes" shown={columns.shown} readOnly={readOnly} />
             </div>
-            <Ruler onSeek={onSeek} rulerRef={rulerRef} onWorkArea={(start, end) => void run('comp.workArea', { start: ticks(start), end: ticks(end) })}>
+            <Ruler onSeek={onSeek} rulerRef={rulerRef} onWorkArea={(start, end) => void run('comp.workArea', { start: ticks(start), end: ticks(end) })} onComment={commentAtTime}>
               {markerFlags(null)}
               <CacheBar frames={cached} />
+              <PendingTimeMark left={leftAt} />
+              <CommentTimeMarks comp={info.comp?.id ?? null} left={leftAt} onSeek={onSeek} />
             </Ruler>
           </div>
           {graph ? (
@@ -370,7 +398,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
           ) : info.layers.length ? (
             info.layers.map((layer) => (
               <div key={layer.id} className="motion-layer-block" data-layer-block={layer.id} data-testid={`motion-layer-block-${layer.id}`}>
-                <div className="motion-row" data-selected={layer.selected} data-pick-layer={layer.id} data-pick-name={layer.name} data-testid={`motion-layer-${layer.id}`}>
+                <div className="motion-row" data-selected={layer.selected} data-comment-pending={pendingLayers.has(layer.id) || undefined} data-pick-layer={layer.id} data-pick-name={layer.name} data-testid={`motion-layer-${layer.id}`}>
                   <LayerNames
                     layer={layer}
                     shown={columns.shown}
@@ -408,6 +436,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
                   >
                     <LayerBar layer={layer} shift={shift} onShift={setShift} />
                     {markerFlags(layer.id)}
+                    <CommentTimeMarks comp={info.comp?.id ?? null} layer={layer.id} left={leftAt} onSeek={onSeek} />
                     {/* A collapsed layer keeps its keyframes on its own row; twirled open, its property rows show them. */}
                     {twirls.has(layer.id)
                       ? null
@@ -456,7 +485,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
           <MenuSeparator />
           <MenuItem label={t('columns.text')} checked={columns.text} onSelect={columns.toggleText} testId="motion-column-text" />
         </ContextMenu>
-        <LayerMenu target={menu} onClose={() => setMenu(null)} onRename={(layer) => setRenaming(layer)} onOpen={onOpenPrecomp} onPrecompose={onPrecompose} onReveal={onRevealSource} />
+        <LayerMenu target={menu} onClose={() => setMenu(null)} onRename={(layer) => setRenaming(layer)} onOpen={onOpenPrecomp} onPrecompose={onPrecompose} onReveal={onRevealSource} onComment={commentOnLayers} />
         {naming ? (
           <Dialog
             title={t('marker.rename')}

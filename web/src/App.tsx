@@ -1,8 +1,9 @@
 import { MotionCollaboration } from './MotionCollaboration'
 import { useMotionLeases } from './collaboration'
 import { useMotionViewState } from './viewState'
-import { CommentPins, type CommentPlace } from './CommentPins'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
+import { CanvasCommentMenu, CommentDraftProvider, CommentPins, useCommentDraftState, type CanvasMenuTarget, type CommentPlace } from './CommentPins'
+import { sceneOf } from './collaboration'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import {
   Button,
   EditorFrame,
@@ -375,6 +376,7 @@ function useGentleWheelZoom(workspace: RefObject<HTMLDivElement | null>, canvas:
 
 /** The view tools are the editor's own; Selection, the shapes and Text run in the engine (bindings/wasm/src/tools.rs). */
 const HOST_TOOLS = { hand: HAND_TOOL, zoom: ZOOM_TOOL }
+
 /**
  * The engine's tools, which a read-only document leaves off the rail: it has only the view tools
  * (Hand and Zoom). Selection, the shapes, Text and the Pen change the document; the camera tools
@@ -1314,14 +1316,21 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const { add: addQueueJobs, rendering: queueRendering } = renderQueue
   const compInfo = state?.comp
   const [workStart, workEnd] = compInfo?.workArea ?? [0, 0]
-  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
-  // thread goes on the selected layers at the current time, else at the middle of the view in the
-  // composition shown; the pins are the viewer's (CommentPins.tsx).
+  // Comments (KitCommon CM-C; comments-by-hand-1216): the frame's button and panel over the
+  // engine's `comment.*`. A new thread goes on what the person points at: the place a context menu
+  // or a press in the picture gave (the draft's `next`), else the selected layers at the current
+  // time; with nothing selected the picture asks for a press (CommentPins.tsx), and until then the
+  // thread would be at the middle of the view (tests/comments.mjs: a commenter who sends at once
+  // gets a thread at a point). The marks are the viewer's pins and the timeline's (CommentPins.tsx).
+  const commentDraft = useCommentDraftState()
+  const draftNow = useRef(commentDraft)
+  draftNow.current = commentDraft
   const commentVisit = useRef(0)
   useEffect(() => () => { commentVisit.current++ }, [session.doc])
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       markerVariant: () => 'pin',
+      markers: 'kit',
       onActivate: async ({ id }) => {
         const visit = ++commentVisit.current
         playback.stop()
@@ -1335,6 +1344,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         if (typeof place.time === 'number' && Number.isFinite(place.time)) await run('time.set', { time: place.time })
       },
       selectionAnchor: () => {
+        const draft = draftNow.current
+        const next = draft.next.current
+        draft.next.current = null
+        if (next) return next
         const now = latest.current.state
         if (!now?.comp) return null
         const time = ticks(now.time)
@@ -1343,14 +1356,72 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         if (selected.length) {
           return { ids: selected.map((layer) => String(layer.id)), time, label: t('commentLayer', { name: selected[0]?.name ?? '', time: at }) } as CommentAnchor
         }
+        // Nothing selected: a press in the picture places the comment (CommentPins.tsx).
+        draft.setAsk({ comp: now.comp.id, time: now.time })
         const view = views.get()
         if (!view || !(view.zoom > 0)) return null
         const point = { x: Math.round(view.x + view.width / view.zoom / 2), y: Math.round(view.y + view.height / view.zoom / 2) }
-        return { page: String(now.comp.id), point, time, label: t('commentPoint', { comp: now.comp.name, time: at }) } as CommentAnchor
+        const anchor = { page: String(now.comp.id), point, time, label: t('commentPoint', { comp: now.comp.name, time: at }) } as CommentAnchor
+        draft.fallback.current = anchor
+        return anchor
       },
     }),
     [playback.stop, query, run, t, views],
   )
+  // A read-only document: a press on the picture without a drag (the Hand's drag pans) selects the
+  // layer under it (the engine names it; with Shift or Cmd/Ctrl, adds it or takes it out), a
+  // viewing step as a click on its timeline row is, so a person who may comment can point at a
+  // layer in the picture.
+  const viewerPress = useRef<{ x: number; y: number; pointer: number } | null>(null)
+  const onSurface = (event: { clientX: number; clientY: number; target: EventTarget | null }) => {
+    if (!(event.target instanceof Element) || event.target.closest('.motion-comment-pin, .motion-comment-place, .motion-second-view')) return false
+    const surface = workspace.current?.querySelector('[data-testid="kit-canvas-surface"]')?.getBoundingClientRect()
+    return surface != null && event.clientX >= surface.left && event.clientX <= surface.right && event.clientY >= surface.top && event.clientY <= surface.bottom
+  }
+  const pressDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    viewerPress.current = host.readOnly && event.button === 0 && onSurface(event) ? { x: event.clientX, y: event.clientY, pointer: event.pointerId } : null
+  }
+  const pressUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const press = viewerPress.current
+    viewerPress.current = null
+    const doc = session.doc
+    if (!press || !doc || press.pointer !== event.pointerId || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 3) return
+    const point = compPoint(event.clientX, event.clientY)
+    if (!point) return
+    const add = event.shiftKey || event.metaKey || event.ctrlKey
+    void sceneOf(doc, { pointer: { x: point[0], y: point[1] } })
+      .then((scene) => {
+        if (scene.hit != null) void run('layer.select', add ? { layers: [scene.hit], add: true, toggle: true } : { layers: [scene.hit] })
+      })
+      .catch(() => undefined)
+  }
+  // The viewer's right-click menu (New Comment on the layer pressed, or here) for a person who may comment.
+  const mayComment = host.readOnly ? host.init.document?.comments?.canComment === true : true
+  const [canvasMenu, setCanvasMenu] = useState<CanvasMenuTarget | null>(null)
+  const openCanvasMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const doc = session.doc
+    const now = latest.current.state
+    if (!mayComment || !doc || !now?.comp || !onSurface(event)) return
+    const point = compPoint(event.clientX, event.clientY)
+    if (!point) return
+    event.preventDefault()
+    const at = { x: event.clientX, y: event.clientY }
+    void sceneOf(doc, { pointer: { x: point[0], y: point[1] } })
+      .catch(() => null)
+      .then((scene) => {
+        const state = latest.current.state
+        if (!state) return
+        const hit = scene?.hit != null ? state.layers.find((layer) => layer.id === scene.hit) : undefined
+        const layers = hit ? (hit.selected ? state.layers.filter((layer) => layer.selected) : [hit]) : []
+        if (hit && !hit.selected) void run('layer.select', { layers: [hit.id] })
+        setCanvasMenu({ at, layers: layers.map((layer) => ({ id: layer.id, name: layer.name })), point, time: state.time })
+      })
+  }
+  /** The label of a comment at a point of the composition shown, at `seconds`. */
+  const pointLabel = useCallback((seconds: number) => {
+    const comp = latest.current.state?.comp
+    return comp ? t('commentPoint', { comp: comp.name, time: timecode(seconds, comp.fps) }) : ''
+  }, [t])
   const exportOptions = useMemo<ExportOptions>(() => {
     const spans = [...new Set(QUEUE_FORMATS.map((entry) => entry.extension))]
     const seconds = (value: number) => Math.round(value * 100) / 100
@@ -1758,6 +1829,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
 
   return (
     <KitEditorProvider editor={editor} tools={tools}>
+      <CommentDraftProvider draft={commentDraft}>
       <style>{LABEL_ROW_STYLES}</style>
       <style data-testid="motion-waiting-rows">{waitingStyles}</style>
       <EffectCatalog.Provider value={effects}>
@@ -2020,7 +2092,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                 {composing}
               </div>
             ) : null}
-            <div className="motion-views" data-testid="motion-views" data-two={twoViews && view3d.has3D ? true : undefined}>
+            <div className="motion-views" data-testid="motion-views" data-two={twoViews && view3d.has3D ? true : undefined} onContextMenuCapture={openCanvasMenu} onPointerDownCapture={pressDown} onPointerUpCapture={pressUp}>
             <KitDocumentCanvas
               canvas={canvas}
               viewMemory={viewMemory}
@@ -2043,7 +2115,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                 <MotionCollaboration doc={session.doc} change={session.change.revision} views={views} />}
               <CanvasScrollbars views={views} content={(view) => picturePanBounds(picture?.width ?? 0, picture?.height ?? 0, view.zoom)} canvas={canvas} />
               {state?.comp ? <CanvasGuides views={views} comp={state.comp} overlays={overlays} gridSpacing={gridSpacing} readOnly={host.readOnly === true} /> : null}
-              <CommentPins views={views} comp={state?.comp?.id ?? null} time={state?.time ?? null} onSeek={seek} />
+              <CommentPins views={views} comp={state?.comp?.id ?? null} time={state?.time ?? null} frame={state?.frame ?? 0} onSeek={seek} hint={t('commentPlaceAsk')} label={pointLabel} />
               {state?.comp ? <RegionOfInterest views={views} comp={state.comp} region={region} drawing={drawingRegion} onDrawn={setRegionOfInterest} onCancel={() => setDrawingRegion(false)} /> : null}
             </KitDocumentCanvas>
             {twoViews && view3d.has3D && state?.comp ? (
@@ -2062,6 +2134,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               />
             ) : null}
             </div>
+            <CanvasCommentMenu target={canvasMenu} comp={state?.comp ? { id: state.comp.id, name: state.comp.name, fps: state.comp.fps } : null} onClose={() => setCanvasMenu(null)} />
             {/* The transport and the timeline: the kit's own bars, under the composition. */}
             {state ? (
               <>
@@ -2100,6 +2173,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       </WaveformContext.Provider>
       </SamplerContext.Provider>
       </EffectCatalog.Provider>
+      </CommentDraftProvider>
     </KitEditorProvider>
   )
 }

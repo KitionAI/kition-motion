@@ -2584,3 +2584,97 @@ span.motion-switch-state {
   pointer-events: auto;
   transform: translateY(-100%);
 }
+
+/* The selected thread's pin (selected in the panel, or opened from a mark): larger, its outline on. */
+.motion-comment-pin .kui-comment-marker[data-selected] {
+  transform: scale(1.25);
+  transform-origin: 0 100%;
+}
+
+/* A comment being written (CommentPins.tsx): its layers outlined, its point a dashed pin. */
+.motion-comment-pending-layer {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed var(--kit-primary);
+  border-radius: var(--kui-radius-xs);
+  background: color-mix(in srgb, var(--kit-primary) 10%, transparent);
+}
+
+.motion-comment-pending-pin {
+  position: absolute;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 2px dashed var(--kit-primary);
+  border-radius: 12px 12px 12px 2px;
+  background: color-mix(in srgb, var(--kit-primary) 18%, var(--kit-surface));
+  transform: translateY(-100%);
+}
+
+/* New Comment with nothing selected: a press on a place in the picture places it; Esc cancels. */
+.motion-comment-place {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  cursor: crosshair;
+}
+
+.motion-comment-place-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  padding: 4px 10px;
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-xs);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* A thread's mark at its time: on the ruler, and on its layers' rows. A small pin, centred on the
+   time; the selected one larger. */
+.motion-comment-time {
+  position: absolute;
+  bottom: 1px;
+  z-index: 4;
+  line-height: 0;
+  transform: translateX(-50%);
+}
+
+.motion-comment-time[data-kind='row'] {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+}
+
+.motion-comment-time .kui-comment-marker[data-variant='pin'] {
+  width: 16px;
+  height: 16px;
+  border-width: 1px;
+  border-radius: 8px 8px 8px 2px;
+  font-size: 9px;
+}
+
+.motion-comment-time .kui-comment-marker[data-variant='pin'][data-selected] {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px 10px 10px 2px;
+}
+
+.motion-comment-pending-time {
+  position: absolute;
+  top: 0;
+  z-index: 3;
+  width: 0;
+  height: 100%;
+  border-left: 2px dashed var(--kit-primary);
+  pointer-events: none;
+}
+
+/* The rows of the layers a comment being written is on. */
+.motion-row[data-comment-pending] .motion-row-track {
+  box-shadow: inset 0 0 0 2px var(--kit-primary);
+}
