@@ -170,6 +170,7 @@ const newCommentKey = async () => press((await mac()) ? 'Meta+Alt+KeyM' : 'Contr
 
 const panel = () => kit.getByTestId('motion-comments-panel')
 const composer = () => kit.getByTestId('motion-comments-panel-composer-input')
+const sendButton = () => kit.getByTestId('motion-comments-panel-composer-send')
 const composerOpen = () => composer().isVisible().catch(() => false)
 const composerLabel = async () => (await kit.getByTestId('motion-comments-panel-new-thread').locator('.kui-comment-anchor-label').textContent().catch(() => null)) ?? null
 /** A thread's pin over the viewer. */
@@ -207,6 +208,15 @@ async function send(text) {
   await composer().click()
   await page.keyboard.type(text, { delay: 8 })
   await kit.getByTestId('motion-comments-panel-composer-send').click()
+  let made = null
+  await until(async () => (made = (await threads()).find((t) => !before.has(t.id))) != null)
+  await wait(300)
+  return made
+}
+/** Sends what is typed in the open field already; answers the new thread. */
+async function sendTyped() {
+  const before = new Set((await threads()).map((t) => t.id))
+  await sendButton().click()
   let made = null
   await until(async () => (made = (await threads()).find((t) => !before.has(t.id))) != null)
   await wait(300)
@@ -637,16 +647,26 @@ try {
     await deselect()
     check('nothing is selected', (await selectedLayers()).length === 0, JSON.stringify(await selectedLayers()))
     await h.focusEditor()
+    const before = (await threads()).length
     await newCommentKey()
     const asks = await until(() => placeAsk().isVisible(), 15)
     check('New Comment asks for a place in the picture', asks, '', { missing: true })
-    await snap('ask', true)
     if (asks) {
+      // The field says to click the picture and cannot be sent before a place is chosen (never the
+      // middle of the view).
+      check('the field says to click the picture', /picture|画面/i.test((await composerLabel()) ?? ''), JSON.stringify(await composerLabel()))
+      await composer().click()
+      await page.keyboard.type('Something here at half a second', { delay: 8 })
+      check('Send stays disabled before a place is chosen', await sendButton().isDisabled())
+      await press((await mac()) ? 'Meta+Enter' : 'Control+Enter', 400)
+      check('Cmd/Ctrl+Enter sends nothing before a place is chosen', (await threads()).length === before && (await composerOpen()))
+      await snap('ask', true)
       await pressComp(900, 500)
+      check('the press enables Send', await until(async () => !(await sendButton().isDisabled()), 15))
       check('the place is marked while the comment is written', await until(() => pendingPin().isVisible(), 15))
       check('the field names the place and the time', /0:00:00:15/.test((await composerLabel()) ?? ''), JSON.stringify(await composerLabel()))
       await snap('placed')
-      const here = await send('Something here at half a second')
+      const here = await sendTyped()
       const point = here?.anchor?.point
       check('the thread is where the person pressed, at the current time', point != null && Math.abs(point.x - 900) < 4 && Math.abs(point.y - 500) < 4 && !here.anchor.ids?.length && Math.abs(secs(here.time) - 0.5) < 0.02, JSON.stringify(here))
       await showPanel(false)
@@ -677,7 +697,6 @@ try {
     } else {
       await cancelField()
     }
-    blocked('sent without a press on the picture, the thread is not put at the middle of the view', 'tests/comments.mjs ("written as the commenter, at a point of the composition": the commenter sends at once and the thread must have a point)')
   })
 
   await step('11-keyboard', ['H10'], 'After sending, and after Escape, press Page Down: the editor steps a frame', async () => {

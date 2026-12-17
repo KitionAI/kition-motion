@@ -1319,10 +1319,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Comments (KitCommon CM-C; comments-by-hand-1216): the frame's button and panel over the
   // engine's `comment.*`. A new thread goes on what the person points at: the place a context menu
   // or a press in the picture gave (the draft's `next`), else the selected layers at the current
-  // time; with nothing selected the picture asks for a press (CommentPins.tsx), and until then the
-  // thread would be at the middle of the view (tests/comments.mjs: a commenter who sends at once
-  // gets a thread at a point). The marks are the viewer's pins and the timeline's (CommentPins.tsx).
+  // time; with nothing selected the field opens without a place, its Send held, and the picture asks
+  // for a press (CommentPins.tsx; never the middle of the view, plan 5.2 D1, D5). The marks are the
+  // viewer's pins and the timeline's (CommentPins.tsx).
   const commentDraft = useCommentDraftState()
+  const selectedLayerKey = (state?.layers ?? []).filter((layer) => layer.selected).map((layer) => layer.id).join(' ')
   const draftNow = useRef(commentDraft)
   draftNow.current = commentDraft
   const commentVisit = useRef(0)
@@ -1354,19 +1355,16 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         const at = timecode(now.time, now.comp.fps)
         const selected = now.layers.filter((layer) => layer.selected).slice(0, 100)
         if (selected.length) {
+          draft.setAsk(null)
           return { ids: selected.map((layer) => String(layer.id)), time, label: t('commentLayer', { name: selected[0]?.name ?? '', time: at }) } as CommentAnchor
         }
-        // Nothing selected: a press in the picture places the comment (CommentPins.tsx).
+        // Nothing selected: the field opens without a place and says so; a press in the picture or
+        // a chosen layer gives it one (CommentPins.tsx), and until then it cannot be sent.
         draft.setAsk({ comp: now.comp.id, time: now.time })
-        const view = views.get()
-        if (!view || !(view.zoom > 0)) return null
-        const point = { x: Math.round(view.x + view.width / view.zoom / 2), y: Math.round(view.y + view.height / view.zoom / 2) }
-        const anchor = { page: String(now.comp.id), point, time, label: t('commentPoint', { comp: now.comp.name, time: at }) } as CommentAnchor
-        draft.fallback.current = anchor
-        return anchor
+        return { label: t('commentPlaceField') } as CommentAnchor
       },
     }),
-    [playback.stop, query, run, t, views],
+    [playback.stop, query, run, t],
   )
   // A read-only document: a press on the picture without a drag (the Hand's drag pans) selects the
   // layer under it (the engine names it; with Shift or Cmd/Ctrl, adds it or takes it out), a
@@ -2115,7 +2113,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                 <MotionCollaboration doc={session.doc} change={session.change.revision} views={views} />}
               <CanvasScrollbars views={views} content={(view) => picturePanBounds(picture?.width ?? 0, picture?.height ?? 0, view.zoom)} canvas={canvas} />
               {state?.comp ? <CanvasGuides views={views} comp={state.comp} overlays={overlays} gridSpacing={gridSpacing} readOnly={host.readOnly === true} /> : null}
-              <CommentPins views={views} comp={state?.comp?.id ?? null} time={state?.time ?? null} frame={state?.frame ?? 0} onSeek={seek} hint={t('commentPlaceAsk')} label={pointLabel} />
+              <CommentPins views={views} comp={state?.comp?.id ?? null} time={state?.time ?? null} frame={state?.frame ?? 0} onSeek={seek} hint={t('commentPlaceAsk')} label={pointLabel} selection={selectedLayerKey} />
               {state?.comp ? <RegionOfInterest views={views} comp={state.comp} region={region} drawing={drawingRegion} onDrawn={setRegionOfInterest} onCancel={() => setDrawingRegion(false)} /> : null}
             </KitDocumentCanvas>
             {twoViews && view3d.has3D && state?.comp ? (

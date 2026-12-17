@@ -4,7 +4,7 @@ feature: motion.review.comments
 intent: >-
   A person comments on exactly what they point at, with the real mouse and keyboard: a layer pressed
   in the viewer, several layers, a moment pressed on the time ruler, or (nothing selected) a place
-  pressed in the picture at the current time; New Comment from the panel, Cmd/Ctrl+Alt+M and the
+  pressed in the picture at the current time, the field's Send disabled until that press; New Comment from the panel, Cmd/Ctrl+Alt+M and the
   viewer's, a layer row's and the ruler's right-click menus. The place stays marked while the comment
   is written; every thread is marked on the ruler at its time (and on its layers' rows), its pin shows
   only near its time; a press on a mark shows the thread beside it and goes to its time; the panel

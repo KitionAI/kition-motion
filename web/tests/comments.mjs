@@ -4,8 +4,9 @@
 // the thread is anchored to the layer at the current time, its pin at the layer box's top-right
 // corner, and the pin follows the layer when the person aligns it; a reply; Cmd/Ctrl+Z after the
 // comments takes back the alignment and never a comment; resolving takes the pin away. A person
-// who may only comment (`&role=commenter`) starts a thread on the read-only project, at the middle
-// of the view, written as them. Prints PASS or FAIL per step.
+// who may only comment (`&role=commenter`) starts a thread on the read-only project with nothing
+// selected: the field says to click the picture and its Send stays disabled until a press there
+// gives the thread that point, written as them. Prints PASS or FAIL per step.
 import { start, secs, TICKS_PER_SECOND } from './harness.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
@@ -102,10 +103,22 @@ try {
   await h.open('&role=commenter')
   const layers = (await h.layers()).length
   step('the commenter has the comments panel', await openPanel())
-  step('the commenter starts a thread', await startThread('A commenter’s question'))
+  // Nothing selected (plan 5.2 D1, D5): no thread where the person did not point. The field opens
+  // saying to click the picture, Send stays disabled until the press, the thread is at that point.
+  await kit.getByTestId('motion-comments-panel-new').or(kit.getByTestId('motion-comments-panel-empty-new')).first().click()
+  const field = kit.getByTestId('motion-comments-panel-composer-input')
+  const sendButton = kit.getByTestId('motion-comments-panel-composer-send')
+  step('the commenter starts a thread', await until(async () => (await field.count()) === 1))
+  step('it says to click the picture', /picture|画面/i.test((await kit.getByTestId('motion-comments-panel-new-thread').textContent()) ?? ''), await kit.getByTestId('motion-comments-panel-new-thread').textContent())
+  await field.fill('A commenter’s question')
+  step('Send stays disabled until a place is pressed', await sendButton.isDisabled())
+  const press = await h.at(900, 500)
+  await page.mouse.click(press.x, press.y)
+  step('a press on the picture enables Send', await until(async () => !(await sendButton.isDisabled())))
+  await sendButton.click()
   step('written as the commenter, at a point of the composition', await until(async () => {
     const theirs = (await threads()).find((item) => item.comments[0]?.body === 'A commenter’s question')
-    return theirs && theirs.comments[0].author === 'dev-commenter' && theirs.layer === undefined && Array.isArray(theirs.at)
+    return theirs && theirs.comments[0].author === 'dev-commenter' && theirs.layer === undefined && Array.isArray(theirs.at) && Math.abs(theirs.at[0] - 900) < 4 && Math.abs(theirs.at[1] - 500) < 4
   }), JSON.stringify(await threads()))
   step('the project itself stays as it was', (await h.layers()).length === layers)
 } catch (error) {

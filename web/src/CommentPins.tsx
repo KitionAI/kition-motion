@@ -17,8 +17,10 @@ import { secondsOrNull, ticks } from './ticks'
  *   its time; the thread beside a pin opens to the pin's right, off the layer the pin is on.
  * While a new comment is written its place stays marked: the layers outlined in the viewer and on
  * their rows, the point as a dashed pin, the time on the ruler. With nothing selected, New Comment
- * asks for a place in the picture (the draft's `ask`): a press there puts the comment on that point
- * at the time asked; Escape cancels the comment.
+ * opens the field without a place (its label says to press the picture, its Send is held) and asks
+ * for a place in the picture (the draft's `ask`): a press there puts the comment on that point at
+ * the time asked, choosing a layer puts it on that layer; Escape cancels the comment. A comment is
+ * never put where the person did not point (no middle of the view; plan 5.2 D1, D5).
  */
 
 /** A pin's size (Tessera's `CommentMarker`); pins on one spot step aside by this. */
@@ -53,15 +55,13 @@ export type CommentAsk = { readonly comp: number; readonly time: number }
 
 /**
  * What the editor's parts share about a comment being started: the place a press in the picture is
- * asked for (`ask`), the anchor the next New Comment takes (`next`, set by a context menu or a
- * press in the picture), and the anchor given while a place is asked (`fallback`: not the
- * person's place, so it is not marked).
+ * asked for (`ask`) and the anchor the next New Comment takes (`next`, set by a context menu or a
+ * press in the picture).
  */
 export type CommentDraft = {
   readonly ask: CommentAsk | null
   readonly setAsk: (ask: CommentAsk | null) => void
   readonly next: MutableRefObject<CommentAnchor | null>
-  readonly fallback: MutableRefObject<CommentAnchor | null>
 }
 
 const CommentDraftContext = createContext<CommentDraft | null>(null)
@@ -70,8 +70,7 @@ const CommentDraftContext = createContext<CommentDraft | null>(null)
 export function useCommentDraftState(): CommentDraft {
   const [ask, setAsk] = useState<CommentAsk | null>(null)
   const next = useRef<CommentAnchor | null>(null)
-  const fallback = useRef<CommentAnchor | null>(null)
-  return useMemo(() => ({ ask, setAsk, next, fallback }), [ask])
+  return useMemo(() => ({ ask, setAsk, next }), [ask])
 }
 
 export function CommentDraftProvider({ draft, children }: { draft: CommentDraft; children: ReactNode }) {
@@ -185,6 +184,47 @@ function useMarked(comments: CommentsController | null): (thread: { id: string; 
   return (thread) => !thread.resolved || thread.id === selected
 }
 
+/** Whether a new thread's anchor names no place yet: no layers, no composition, no point, no time. */
+export const unplaced = (anchor: CommentAnchor | null): boolean => {
+  if (!anchor) return false
+  const place = anchor as CommentAnchor & { time?: unknown }
+  return !place.ids?.length && place.page === undefined && place.point === undefined && place.time === undefined
+}
+
+/** The new thread's field in the comments panel and its Send button. */
+const NEW_THREAD = '[data-testid="motion-comments-panel-new-thread"]'
+const NEW_SEND = `${NEW_THREAD} [data-testid$="-composer-send"]`
+
+/**
+ * While the new thread's field has no place, its Send is held: disabled (again whenever the panel
+ * draws it enabled, as typing does), and Cmd/Ctrl+Enter in the field sends nothing. Once a place
+ * is chosen, Send is as the field's text says. The panel has no prop for this, so the kit holds
+ * the button itself.
+ */
+function useHoldSend(hold: boolean) {
+  useEffect(() => {
+    if (!hold) return undefined
+    const disable = () => {
+      const send = document.querySelector<HTMLButtonElement>(NEW_SEND)
+      if (send && !send.disabled) send.disabled = true
+    }
+    disable()
+    const watch = new MutationObserver(disable)
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] })
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && event.target instanceof Element && event.target.closest(NEW_THREAD)) event.preventDefault()
+    }
+    window.addEventListener('keydown', keys, true)
+    return () => {
+      watch.disconnect()
+      window.removeEventListener('keydown', keys, true)
+      const send = document.querySelector<HTMLButtonElement>(NEW_SEND)
+      const field = document.querySelector<HTMLTextAreaElement>(`${NEW_THREAD} textarea`)
+      if (send) send.disabled = !field?.value.trim()
+    }
+  }, [hold])
+}
+
 /** The anchor of the panel's new thread, while one is written. */
 export function useWriting(): CommentAnchor | null {
   const comments = useFrameComments()
@@ -204,6 +244,7 @@ export function CommentPins({
   onSeek,
   hint,
   label,
+  selection,
 }: {
   views: ViewStore
   comp: number | null
@@ -214,6 +255,8 @@ export function CommentPins({
   hint: string
   /** The label of a point's anchor at `time` (seconds): its composition and time. */
   label: (time: number) => string
+  /** The selected layers (their ids, in one string): choosing one gives a field without a place its layers. */
+  selection: string
 }) {
   const comments = useFrameComments()
   const draft = useCommentDraft()
@@ -230,12 +273,19 @@ export function CommentPins({
   const writingNow = writing !== null
   const wasWriting = useRef(writingNow)
   useEffect(() => {
-    if (wasWriting.current && !writingNow && draft) {
-      draft.setAsk(null)
-      draft.fallback.current = null
-    }
+    if (wasWriting.current && !writingNow && draft) draft.setAsk(null)
     wasWriting.current = writingNow
   }, [writingNow, draft])
+  // A field without a place: Send is held until a press in the picture or a chosen layer gives one.
+  const placeless = unplaced(writing)
+  useHoldSend(placeless)
+  const startNew = comments?.startNew
+  const chosen = useRef(selection)
+  useEffect(() => {
+    const was = chosen.current
+    chosen.current = selection
+    if (placeless && selection && selection !== was) startNew?.()
+  }, [selection, placeless, startNew])
   // Escape while a place is asked cancels the comment.
   const cancelNew = comments?.panelProps.onCancelNew
   useEffect(() => {
@@ -245,7 +295,6 @@ export function CommentPins({
       event.preventDefault()
       event.stopPropagation()
       draft.setAsk(null)
-      draft.fallback.current = null
       cancelNew?.()
     }
     window.addEventListener('keydown', key, true)
@@ -267,8 +316,7 @@ export function CommentPins({
     taken.set(key, stack + 1)
     return [{ thread: thread.id, x: x + stack * (PIN + 2), y, time: secondsOrNull(shown.time) }]
   })
-  // The place of the comment being written: its layers' boxes, or its point (not the place given
-  // while a press is asked for, which the person has not chosen).
+  // The place of the comment being written: its layers' boxes, or its point.
   const pendingBoxes: Box[] =
     outlining && scene
       ? anchorLayers(writing, scene).flatMap((local) => {
@@ -277,7 +325,7 @@ export function CommentPins({
           return box ? [box] : []
         })
       : []
-  const pendingPoint = writing && !outlining && writing.point && writing !== draft?.fallback.current ? toScreen(writing.point.x, writing.point.y) : null
+  const pendingPoint = writing && !outlining && writing.point ? toScreen(writing.point.x, writing.point.y) : null
   const pressPlace = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!ask || !draft || event.button !== 0) return
     event.preventDefault()
@@ -287,7 +335,6 @@ export function CommentPins({
     const y = Math.round(view.y + (event.clientY - box.top) / view.zoom)
     draft.next.current = { page: String(ask.comp), point: { x, y }, time: ticks(ask.time), label: label(ask.time) } as CommentAnchor
     draft.setAsk(null)
-    draft.fallback.current = null
     comments.startNew()
     focusComposer()
   }
