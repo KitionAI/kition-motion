@@ -33,8 +33,6 @@ pub enum Conv {
     Frames(&'static str),
     /// `[[start, end], …]` in seconds → ticks.
     Spans,
-    /// `[[time, value], …]`, time in seconds → ticks.
-    TimedValues,
     /// Captions `[{text, at?, duration?}]`, times in seconds.
     Captions,
     /// A key list in the one form `[{time, value}]` (as prop.set's `keys`), time in seconds →
@@ -335,7 +333,6 @@ pub fn schema(recipe: &Recipe, engine: Option<&Value>) -> Value {
             Conv::Spans => {
                 json!({ "type": "array", "items": { "type": "array", "items": seconds_node("A time"), "minItems": 2, "maxItems": 2 }, "description": description })
             }
-            Conv::TimedValues => json!({ "type": "array", "items": { "type": "array", "minItems": 2, "maxItems": 2 }, "description": description }),
             Conv::Keys => json!({
                 "type": "array",
                 "description": description,
@@ -371,19 +368,6 @@ fn rate_of(project: &Project, recipe: &Recipe, params: &Value) -> Option<FrameRa
 
 fn tick(value: &Value, member: &str) -> Result<Value, String> {
     time::time_of(value, member).map(|t| json!(t.0))
-}
-
-fn spans(value: &Value, member: &str) -> Result<Value, String> {
-    let list = value.as_array().ok_or_else(|| format!("`{member}` is [[start, end], …] in seconds; got {value}"))?;
-    list.iter()
-        .enumerate()
-        .map(|(i, pair)| {
-            let pair =
-                pair.as_array().filter(|pair| pair.len() == 2).ok_or_else(|| format!("`{member}[{i}]` is [start, end] in seconds; got {pair}"))?;
-            Ok(json!([tick(&pair[0], &format!("{member}[{i}][0]"))?, pair[1].clone()]))
-        })
-        .collect::<Result<Vec<_>, String>>()
-        .map(Value::Array)
 }
 
 /// The recipe's parameters in the engine's form; a member in another form is refused saying the
@@ -436,7 +420,6 @@ pub fn translate(project: &Project, recipe: &Recipe, params: &Value) -> Result<V
                         .collect::<Result<_, String>>()?,
                 )
             }
-            Conv::TimedValues => spans(value, key)?,
             Conv::Keys => {
                 let list = value.as_array().ok_or_else(|| format!("`{key}` is a key list, [{{\"time\": 0, \"value\": 3}}, …]; got {value}"))?;
                 Value::Array(

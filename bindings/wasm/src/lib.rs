@@ -245,12 +245,83 @@ const _: fn() = || {
 };
 
 impl MotionDocument {
+    /// The commands in the editor's forms, the engine's own: what the person's editor runs, and
+    /// what [`Self::refuse_unknown`] checks a call in those forms against, in the process that
+    /// serves Kition's agent too ([`agent::describe`] gives the agent's forms of the offered ones).
+    pub(crate) fn editor_commands(&self) -> Vec<KitCommand> {
+        let mut commands: Vec<KitCommand> = kition_motion_engine::commands::command_specs()
+            .iter()
+            .map(|spec| {
+                KitCommand {
+                    id: spec.id.to_owned(),
+                    title: spec.label.trim_end_matches("...").trim_end_matches('…').to_owned(),
+                    menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
+                    shortcut: spec.shortcut.map(str::to_owned),
+                    params: Some(spec.params.to_owned()),
+                    mutates: changes_document(spec.id, spec.journal),
+                    enabled: self.session.is_enabled(spec.id),
+                    description: descriptions::description(spec.id).to_owned(),
+                    output_schema: output_schema(spec.id, changes_document(spec.id, spec.journal)),
+                    keywords: keywords(spec.id),
+                    reads: acts::reads(spec.id),
+                    ..Default::default()
+                }
+                .with_kit_schema()
+                .typed_from(param_types())
+                .with_tick_params()
+                .with_export_schema()
+            })
+            .collect();
+        for command in &mut commands {
+            if let Some(schema) = command.schema.as_mut() {
+                param_keys::ids_as_text(schema);
+            }
+            command.targets = acts::targets(&command.id, command.schema.as_ref());
+            // `"#3"` in a layer parameter is the comp's third layer from the top: a place, not an
+            // id, answered by `under` ([`place`]).
+            if command.targets.is_some() {
+                command.index = Some(place::INDEX);
+            }
+            command.position_independent = acts::position_independent(&command.id);
+            if let Some(schema) = command.schema.as_mut() {
+                param_keys::complete(&command.id, schema);
+                param_keys::ids_as_text(schema);
+                acts::complete_object_arrays(&command.id, schema);
+            }
+            // The parameters naming layers and items by id, and their types:
+            // a comp item's id given to `layer` is no layer.
+            command.objects = acts::objects(&command.id, command.schema.as_ref(), command.targets);
+            command.object_types = acts::object_types(&command.id, command.schema.as_ref(), command.targets, command.objects);
+            command.name_field = command.targets.map(|_| "name");
+            command.name_params = acts::name_params(&command.id, command.schema.as_ref(), command.targets, command.objects);
+            command.places = match command.id.as_str() {
+                "layer.arrange" => &["index", "above"],
+                "effect.reorder" => &["index", "effect"],
+                "effect.remove" => &["effect"],
+                "prop.set" | "prop.addKey" | "keyframe.set" | "keyframe.setEase" => &["time"],
+                id if id.starts_with("renderQueue.") => &["index"],
+                "keyframe.select" | "keyframe.info" => &["keys"],
+                "prop.pickWhip" => &["target"],
+                "mask.selectVertices" | "mask.moveVertices" | "mask.deleteVertices" | "mask.convertVertex" => &["vertices"],
+                "path.convertToBezier" | "layer.mask.motionBlur" | "layer.mask.featherFalloff" => &["mask"],
+                "transition.iris" => &["center"],
+                _ => &[],
+            };
+        }
+        kition_kit::files::declare(&mut commands, files::FILES);
+        commands.push(render::command());
+        commands.extend(comments::commands());
+        commands.extend(kition_kit::comments::navigation_commands());
+        commands.iter_mut().for_each(units::declare);
+        commands
+    }
+
     /// Refuses a parameter `command` does not take (a typo or a guessed name) before it runs,
     /// naming the one it resembles, instead of running without it (engine rule E7a). The schemas
     /// are the ones the catalogue offers agents, read once.
     pub(crate) fn refuse_unknown(&self, command: &str, params: &Value) -> Result<(), String> {
         static SCHEMAS: std::sync::OnceLock<std::collections::HashMap<String, Value>> = std::sync::OnceLock::new();
-        let schemas = SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
+        let schemas = SCHEMAS.get_or_init(|| self.editor_commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
         schemas.get(command).map_or(Ok(()), |schema| kition_kit::schema::refuse_unknown(command, schema, params).map_err(params_failure))
     }
 
@@ -1453,70 +1524,7 @@ impl KitDocument for MotionDocument {
     }
 
     fn commands(&self) -> Vec<KitCommand> {
-        let mut commands: Vec<KitCommand> = kition_motion_engine::commands::command_specs()
-            .iter()
-            .map(|spec| {
-                KitCommand {
-                    id: spec.id.to_owned(),
-                    title: spec.label.trim_end_matches("...").trim_end_matches('…').to_owned(),
-                    menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
-                    shortcut: spec.shortcut.map(str::to_owned),
-                    params: Some(spec.params.to_owned()),
-                    mutates: changes_document(spec.id, spec.journal),
-                    enabled: self.session.is_enabled(spec.id),
-                    description: descriptions::description(spec.id).to_owned(),
-                    output_schema: output_schema(spec.id, changes_document(spec.id, spec.journal)),
-                    keywords: keywords(spec.id),
-                    reads: acts::reads(spec.id),
-                    ..Default::default()
-                }
-                .with_kit_schema()
-                .typed_from(param_types())
-                .with_tick_params()
-                .with_export_schema()
-            })
-            .collect();
-        for command in &mut commands {
-            if let Some(schema) = command.schema.as_mut() {
-                param_keys::ids_as_text(schema);
-            }
-            command.targets = acts::targets(&command.id, command.schema.as_ref());
-            // `"#3"` in a layer parameter is the comp's third layer from the top: a place, not an
-            // id, answered by `under` ([`place`]).
-            if command.targets.is_some() {
-                command.index = Some(place::INDEX);
-            }
-            command.position_independent = acts::position_independent(&command.id);
-            if let Some(schema) = command.schema.as_mut() {
-                param_keys::complete(&command.id, schema);
-                param_keys::ids_as_text(schema);
-                acts::complete_object_arrays(&command.id, schema);
-            }
-            // The parameters naming layers and items by id, and their types:
-            // a comp item's id given to `layer` is no layer.
-            command.objects = acts::objects(&command.id, command.schema.as_ref(), command.targets);
-            command.object_types = acts::object_types(&command.id, command.schema.as_ref(), command.targets, command.objects);
-            command.name_field = command.targets.map(|_| "name");
-            command.name_params = acts::name_params(&command.id, command.schema.as_ref(), command.targets, command.objects);
-            command.places = match command.id.as_str() {
-                "layer.arrange" => &["index", "above"],
-                "effect.reorder" => &["index", "effect"],
-                "effect.remove" => &["effect"],
-                "prop.set" | "prop.addKey" | "keyframe.set" | "keyframe.setEase" => &["time"],
-                id if id.starts_with("renderQueue.") => &["index"],
-                "keyframe.select" | "keyframe.info" => &["keys"],
-                "prop.pickWhip" => &["target"],
-                "mask.selectVertices" | "mask.moveVertices" | "mask.deleteVertices" | "mask.convertVertex" => &["vertices"],
-                "path.convertToBezier" | "layer.mask.motionBlur" | "layer.mask.featherFalloff" => &["mask"],
-                "transition.iris" => &["center"],
-                _ => &[],
-            };
-        }
-        kition_kit::files::declare(&mut commands, files::FILES);
-        commands.push(render::command());
-        commands.extend(comments::commands());
-        commands.extend(kition_kit::comments::navigation_commands());
-        commands.iter_mut().for_each(units::declare);
+        let mut commands = self.editor_commands();
         if agent::face() {
             agent::describe(&mut commands);
         }

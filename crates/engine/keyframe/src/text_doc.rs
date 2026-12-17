@@ -445,6 +445,31 @@ pub struct TextDoc {
     pub paragraphs: Vec<ParaStyle>,
 }
 
+/// The members a text value (`TextDoc`, as a command gives it in full: `prop.set` of Source
+/// Text) has, every optional one included.
+pub fn members() -> &'static [String] {
+    static MEMBERS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    MEMBERS.get_or_init(|| {
+        let mut doc = TextDoc { leading: Some(1.0), box_size: Some([1.0, 1.0]), variations: vec![("wght".into(), 400.0)], ..TextDoc::default() };
+        doc.runs = vec![StyleRun { len: 0, style: doc.base_style() }];
+        doc.paragraphs = vec![doc.base_para()];
+        let mut names: Vec<String> =
+            serde_json::to_value(&doc).ok().and_then(|v| v.as_object().map(|o| o.keys().cloned().collect())).unwrap_or_default();
+        // Left out while it holds no feature.
+        names.push("opentype".into());
+        names.sort();
+        names.dedup();
+        names
+    })
+}
+
+/// The first member of a text value given as an object that a text value does not have (an old
+/// name such as `indentFirst`, a misspelling): reading it, serde would drop it and answer the
+/// value without it.
+pub fn unknown_member(j: &J) -> Option<&str> {
+    j.as_object()?.keys().map(String::as_str).find(|k| !members().iter().any(|m| m == k))
+}
+
 impl Default for TextDoc {
     fn default() -> Self {
         TextDoc {

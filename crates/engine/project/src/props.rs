@@ -159,6 +159,10 @@ impl ParamUi {
             && j.get("value").is_some()
             && j.as_object().is_some_and(|o| o.len() == 2)
         {
+            // A text value's member it does not have is refused, not dropped.
+            if kind == "text" && j.get("value").and_then(kition_motion_keyframe::text_doc::unknown_member).is_some() {
+                return None;
+            }
             return self.value_from_stored(j.clone()).ok().filter(|v| v.kind_name() == kind && v.kind_name() == current.kind_name());
         }
         if let (Value::Enum(_), Some(words)) = (current, self.option_words()) {

@@ -204,7 +204,7 @@ pub fn description(id: &str) -> &'static str {
             "Turns all six face cameras of a VR environment together: `orientation` [x, y, z] degrees, or `pan` (Y), `tilt` (X), `roll` (Z). `comp` names the environment's output, cube map or a face comp."
         }
         "comp.workArea" => {
-            "Sets the work area: `start`/`end` in comp time (ticks), or `set: begin|end` at the current time; the area stays at least one frame and inside the comp. It bounds previews, renders and comp.trimToWorkArea."
+            "Sets the work area: `start`/`end` in comp time (ticks), or `start`/`duration` as comp.info reads it, or `set: begin|end` at the current time; the area stays at least one frame and inside the comp, and the answer is the area kept. It bounds previews, renders and comp.trimToWorkArea."
         }
         "contentFill.generate" => {
             "Generates a Content-Aware Fill layer for `layer` from its masks, using the Content-Aware Fill panel settings (parameters override them): fills the masked area from surrounding frames. Needs a mask on the layer."

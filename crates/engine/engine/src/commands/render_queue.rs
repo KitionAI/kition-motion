@@ -234,6 +234,58 @@ fn region(v: &Value) -> Option<[f64; 4]> {
     Some([n("x")?, n("y")?, n("width")?, n("height")?])
 }
 
+/// What `crop` takes as an object (the Output Module's Crop).
+const CROP_MEMBERS: &str = "enabled?: bool, useRoi?: bool, roi?: {x, y, width, height}, top?, left?, bottom?, right?: whole pixels";
+
+/// Refuses a `crop` object with a member it does not take or a value in another form (`roi` as an
+/// array, a fractional pixel), naming the member: such a value used to be skipped, so the call
+/// answered OK and cropped by something else (the viewer's region of interest, the old margins).
+fn crop_form(c: &serde_json::Map<String, Value>, cmd: &str) -> Result<()> {
+    for (k, v) in c {
+        if v.is_null() {
+            continue;
+        }
+        let ok = match k.as_str() {
+            "enabled" | "useRoi" => v.is_boolean(),
+            "top" | "left" | "bottom" | "right" => v.as_i64().is_some(),
+            "roi" => region(v).is_some() && v.as_object().is_some_and(|o| o.keys().all(|m| matches!(m.as_str(), "x" | "y" | "width" | "height"))),
+            _ => return Err(bad(cmd, format!("`crop.{k}` is not a member of `crop`; it takes {{{CROP_MEMBERS}}}"))),
+        };
+        if !ok {
+            let form = match k.as_str() {
+                "enabled" | "useRoi" => "true or false",
+                "roi" => "{x, y, width, height} in composition pixels",
+                _ => "a whole number of pixels",
+            };
+            return Err(bad(cmd, format!("`crop.{k}` is {form}, not {v}")));
+        }
+    }
+    Ok(())
+}
+
+/// What `resize` takes as an object (the Output Module's Resize).
+const RESIZE_MEMBERS: &str = "enabled?: bool, preset?: name, width?, height?: whole pixels, lockAspect?: bool, quality?: low|high";
+
+/// Refuses a `resize` object with a member it does not take or a value in another form, naming
+/// the member, as [`crop_form`] does.
+fn resize_form(r: &serde_json::Map<String, Value>, cmd: &str) -> Result<()> {
+    for (k, v) in r {
+        if v.is_null() {
+            continue;
+        }
+        let (ok, form) = match k.as_str() {
+            "enabled" | "lockAspect" => (v.is_boolean(), "true or false"),
+            "preset" | "quality" => (v.is_string(), "a string"),
+            "width" | "height" => (v.as_u64().is_some(), "a whole number of pixels"),
+            _ => return Err(bad(cmd, format!("`resize.{k}` is not a member of `resize`; it takes {{{RESIZE_MEMBERS}}}"))),
+        };
+        if !ok {
+            return Err(bad(cmd, format!("`resize.{k}` is {form}, not {v}")));
+        }
+    }
+    Ok(())
+}
+
 /// Apply Output Module parameters (`template` first). `roi`: the viewer's region of interest
 /// (captured by `crop.useRoi`).
 fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<[f64; 4]>, p: &Value, cmd: &str) -> Result<bool> {
@@ -290,6 +342,7 @@ fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<
     match p.get("crop") {
         Some(Value::Bool(b)) => om.crop.enabled = *b,
         Some(Value::Object(c)) => {
+            crop_form(c, cmd)?;
             om.crop.enabled = c.get("enabled").and_then(Value::as_bool).unwrap_or(true);
             for (k, v) in [("top", &mut om.crop.top), ("left", &mut om.crop.left), ("bottom", &mut om.crop.bottom), ("right", &mut om.crop.right)] {
                 if let Some(n) = c.get(k).and_then(Value::as_i64) {
@@ -299,7 +352,7 @@ fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<
             if let Some(u) = c.get("useRoi").and_then(Value::as_bool) {
                 om.crop.use_roi = u;
                 if u {
-                    om.crop.roi = c.get("roi").and_then(region).or(roi);
+                    om.crop.roi = c.get("roi").filter(|r| !r.is_null()).and_then(region).or(roi);
                     if om.crop.roi.is_none() {
                         return Err(bad(
                             cmd,
@@ -310,7 +363,7 @@ fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<
             }
         }
         Some(Value::Null) | None => {}
-        Some(_) => return Err(bad(cmd, "crop: bool or {enabled?, useRoi?, roi?: {x, y, width, height}, top?, left?, bottom?, right?}")),
+        Some(other) => return Err(bad(cmd, format!("`crop` is true, false or {{{CROP_MEMBERS}}}, not {other}"))),
     }
     // Flat keys (dialog forms): cropTop/cropLeft/cropBottom/cropRight, resizeWidth/resizeHeight.
     for (k, v) in
@@ -331,6 +384,7 @@ fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<
     match p.get("resize") {
         Some(Value::Bool(b)) => om.resize.enabled = *b,
         Some(Value::Object(r)) => {
+            resize_form(r, cmd)?;
             om.resize.enabled = r.get("enabled").and_then(Value::as_bool).unwrap_or(true);
             if let Some(name) = r.get("preset").and_then(Value::as_str) {
                 let (_, w, h) = RESIZE_PRESETS
@@ -1131,7 +1185,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Output Module Settings...",
             [],
             None,
-            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), module?: n (1 = first), template?: name, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, channels?: rgb|rgba|alpha, color?: straight|premultiplied, quality?: 1-100, bitrate?: kbps, webmBitrate?: bool, keyframeInterval?: frames (0 = auto), proresProfile?: proxy|lt|standard|hq|4444|4444xq, profile?: main|main10 (HEVC/AV1), level?: auto|4.1, rateControl?: bitrate|quality, webmCodec?: vp9|av1, audioBitrate?: Opus kbps, opusApplication?: audio|voice, crop?: bool|{useRoi?, roi?, top?, left?, bottom?, right?}, cropTop?, cropLeft?, cropBottom?, cropRight?, resize?: bool|{preset?, width?, height?, lockAspect?, quality?: low|high}, resizeWidth?, resizeHeight?, postRenderAction?: none|import|importAndReplace|setProxy, includeProjectLink?: bool, audio?: auto|on|off, sampleRate?, audioChannels?: mono|stereo, audioFormat?: 16|24|32, loop?: bool, output?}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), module?: n (1 = first), template?: name, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, channels?: rgb|rgba|alpha, color?: straight|premultiplied, quality?: 1-100, bitrate?: kbps, webmBitrate?: bool, keyframeInterval?: frames (0 = auto), proresProfile?: proxy|lt|standard|hq|4444|4444xq, profile?: main|main10 (HEVC/AV1), level?: auto|4.1, rateControl?: bitrate|quality, webmCodec?: vp9|av1, audioBitrate?: Opus kbps, opusApplication?: audio|voice, crop?: bool|{enabled?, useRoi?, roi?, top?, left?, bottom?, right?}, cropTop?, cropLeft?, cropBottom?, cropRight?, resize?: bool|{enabled?, preset?, width?, height?, lockAspect?, quality?: low|high}, resizeWidth?, resizeHeight?, postRenderAction?: none|import|importAndReplace|setProxy, includeProjectLink?: bool, audio?: auto|on|off, sampleRate?, audioChannels?: mono|stereo, audioFormat?: 16|24|32, loop?: bool, output?}",
             has_items,
             set_output_module
         ),

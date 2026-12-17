@@ -123,3 +123,46 @@ fn an_agents_check_through_the_editor_names_objects_by_tool_id() {
     assert_eq!(empty.target.path.as_deref(), Some(comp.as_str()), "the agent's check names the comp by its tool id");
     assert_eq!(doc.check().len(), person.len(), "the person's check is as it was after the agent's");
 }
+
+/// The agent's preview takes a `motion_check` target as the agent's check gives it: the render
+/// command the agent is offered declares `target.path`, and each target of the conformance
+/// fixtures draws (or, when no frame shows what it names, is refused naming `target.path`).
+#[test]
+fn an_agents_check_target_previews_as_given() {
+    let doc = MotionDocument::create("Preview.kmotion", 320, 180).unwrap();
+    let commands = kition_motion_kit::agent::as_agent(|| doc.commands());
+    let render = commands.iter().find(|command| command.id == "file.render").expect("the agent's render command");
+    let members = render.schema.as_ref().and_then(|schema| schema.pointer("/target/properties")).and_then(Value::as_object).unwrap();
+    assert!(members.contains_key("path") && members.contains_key("id"), "{members:?}");
+    let agent = Origin::agent("agent:editor");
+    let repo = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let mut drawn = 0;
+    for entry in kition_motion_kit::check::CATALOGUE {
+        let fixture = format!("check-{}.kmotion", entry.code.trim_start_matches("motion."));
+        let mut doc = MotionDocument::open(&fixture, &std::fs::read(repo.join("conformance").join(&fixture)).unwrap()).unwrap();
+        for diagnostic in doc.agent_check() {
+            let target = serde_json::to_value(&diagnostic.target).unwrap();
+            if target.as_object().is_none_or(serde_json::Map::is_empty) {
+                continue;
+            }
+            let call = json!({ "target": target });
+            let answer = doc.execute_as("file.render", call.clone(), &agent);
+            if matches!(diagnostic.code.as_str(), "motion.zero-duration" | "motion.outside-comp" | "motion.missing-footage") {
+                let error = answer.expect_err("nothing shows it");
+                assert!(error.contains("/target/path"), "{fixture}: {call}: {error}");
+                continue;
+            }
+            let answer = answer.unwrap_or_else(|error| panic!("{fixture} {}: {call}: {error}", diagnostic.code));
+            let path = target["path"].as_str().unwrap();
+            let comp = path.split('/').next().unwrap();
+            assert_eq!(answer["comp"], json!(comp), "{fixture}: {call} draws its comp, named as the agent names it");
+            drawn += 1;
+        }
+    }
+    assert!(drawn >= 5, "the fixtures' targets drew ({drawn})");
+    let error = MotionDocument::create("Both.kmotion", 320, 180)
+        .unwrap()
+        .execute_as("file.render", json!({ "target": { "id": "comp:1", "path": "comp:1" } }), &agent)
+        .expect_err("id and path both");
+    assert!(error.contains("target.id") && error.contains("target.path"), "{error}");
+}

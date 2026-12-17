@@ -525,6 +525,39 @@ pub(crate) fn word_of<T: serde::Serialize>(v: &T) -> String {
 pub(crate) fn from_word<T: serde::de::DeserializeOwned>(word: &str) -> Option<T> {
     serde_json::from_value(Value::String(word.to_owned())).ok()
 }
+/// The JSON form a parameter's value takes, for [`forms_p`].
+#[derive(Clone, Copy)]
+pub(crate) enum Form {
+    /// A string.
+    Text,
+    /// A finite number.
+    Number,
+    /// A whole number, 0 or above.
+    Whole,
+    /// `true` or `false`.
+    Bool,
+}
+
+/// Refuses, before a command changes anything, a parameter of `keys` given in another form than
+/// its [`Form`] (the readers `str_p`, `f_p`, `b_p` and `as_u64` take such a value as absent, so the
+/// command would answer OK with its default): the error names the parameter, what it got and the
+/// form to send. A parameter left out, or `null`, is not checked.
+pub(crate) fn forms_p(p: &Value, cmd: &str, keys: &[(&str, Form)]) -> Result<()> {
+    for (key, form) in keys {
+        let Some(v) = p.get(*key).filter(|v| !v.is_null()) else { continue };
+        let (ok, wanted) = match form {
+            Form::Text => (v.is_string(), "a string"),
+            Form::Number => (v.as_f64().is_some_and(f64::is_finite), "a number"),
+            Form::Whole => (v.as_u64().is_some(), "a whole number, 0 or above"),
+            Form::Bool => (v.is_boolean(), "true or false"),
+        };
+        if !ok {
+            return Err(bad(cmd, format!("`{key}` is {wanted}, not {v}")));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn str_p<'a>(p: &'a Value, k: &str) -> Option<&'a str> {
     p.get(k).and_then(Value::as_str)
 }

@@ -50,3 +50,29 @@ fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
     assert!(made.changed, "a right call runs");
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// A call in the editor's forms (the person's, the system's) is checked against the editor's own
+/// parameters in the process serving the agent too: `comp.settings` names its comp by `comp`, and
+/// the agent's `id` given to it is refused, never ignored so that the open comp changes instead.
+#[test]
+fn an_editor_command_refuses_the_agents_member_in_the_agents_process() {
+    let root = std::env::temp_dir().join(format!("kition-motion-forms-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let root = std::fs::canonicalize(root).unwrap();
+    let mut doc = MotionDocument::create("Two.kmotion", 320, 180).unwrap();
+    let first = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
+    let second = doc.execute("comp.new", json!({ "name": "Second", "width": 320, "height": 180 })).unwrap()["comp"].as_u64().unwrap();
+    doc.execute("comp.open", json!({ "comp": first })).unwrap();
+    std::fs::write(root.join("Two.kmotion"), doc.save(None).unwrap()).unwrap();
+    kition_motion_kit::serve_agents();
+    let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
+    let mut kit = Headless::<MotionDocument>::with_replica_port(info);
+    let folder = HostFolder::new(&root).unwrap();
+    kit.set_host(folder.host());
+    let id = kit.open(OpenRequest { file: &folder.file("Two.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
+    let error = kit.execute(&id, "comp.settings", params(json!({ "id": format!("comp:{second}"), "name": "Renamed" })), Origin::User).unwrap_err();
+    assert_eq!(error.code, ErrorReason::InvalidParams.code(), "{error:?}");
+    assert!(!kit.document(&id).unwrap().dirty, "nothing changed");
+    let _ = std::fs::remove_dir_all(root);
+}

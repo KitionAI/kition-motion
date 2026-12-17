@@ -8,7 +8,8 @@
 //! bytes.
 //!
 //! Which composition: `target.comp` (its item id), or `comp:<id>` (or a diagnostic's `item:<id>`)
-//! in `target.path`; without one, the project's main composition, the only one no other
+//! in `target.path`; an `item:<id>` that is footage or a solid shows the first layer that uses it
+//! (as `comp:<id>/layer:<id>` does), and one no layer uses is refused; without one, the project's main composition, the only one no other
 //! composition uses as a layer (a nested precomp is part of the comp it is in). A project with
 //! several such compositions has no main one, and the call must name it; the refusal lists them.
 
@@ -59,7 +60,7 @@ pub fn command() -> KitCommand {
                     "comp": { "type": "integer", "description": "The composition's item id (`comp.id` in motion_inspect). Needed when the project has several comps that no other comp uses." },
                     "range": { "type": "array", "items": { "type": "number", "unit": "tick", "description": "ticks" }, "description": "[start, end]: comp times (ticks), start < end, within the comp. The frames are spread evenly from `start` to `end`, both included; `end` at the comp's end shows its last frame." },
                     "frames": { "type": "integer", "description": "How many frames the contact sheet of `range` shows, 2 to 12 (default 6)." },
-                    "path": { "type": "string", "description": "A diagnostic's target: `comp:<id>` (or `item:<id>`) names the comp, `comp:<id>/layer:<id>` shows the middle of that layer's time in the comp unless `time` or `range` is given." },
+                    "path": { "type": "string", "description": "A diagnostic's target: `comp:<id>` (or `item:<id>`) names the comp, `comp:<id>/layer:<id>` shows the middle of that layer's time in the comp unless `time` or `range` is given; `item:<id>` of footage or a solid shows the first layer that uses it, as its `comp:<id>/layer:<id>` does." },
                 },
             },
             "scale": { "type": "number", "unit": "ratio", "description": "Picture pixels per comp pixel, above 0 and at most 2 (default 1). A contact sheet's frames are each drawn at this scale. Reduced so the picture fits `maxSize`." },
@@ -169,8 +170,15 @@ fn whole(value: &Value, path: &str, what: &str) -> Result<u64, String> {
         .ok_or_else(|| wrong(path, format!("`{}` is {value}: {what}", path.trim_start_matches('/').replace('/', ".")), what))
 }
 
+/// What `target.path` names: a composition, a layer of one, or a project item (`item:<id>`, a
+/// diagnostic's target: a composition, or footage or a solid that layers use).
+enum Named {
+    Comp(ItemId, Option<LayerId>),
+    Item(ItemId),
+}
+
 /// `comp:<id>`, `item:<id>` or `comp:<id>/layer:<id>`.
-fn parse_path(path: &str) -> Result<(ItemId, Option<LayerId>), String> {
+fn parse_path(path: &str) -> Result<Named, String> {
     let refuse = || {
         wrong(
             "/target/path",
@@ -185,10 +193,54 @@ fn parse_path(path: &str) -> Result<(ItemId, Option<LayerId>), String> {
         Some((comp, layer)) => {
             let comp = id(comp, "comp:").map(ItemId).ok_or_else(refuse)?;
             let layer = id(layer, "layer:").map(LayerId).ok_or_else(refuse)?;
-            Ok((comp, Some(layer)))
+            Ok(Named::Comp(comp, Some(layer)))
         }
-        None => id(path, "comp:").or_else(|| id(path, "item:")).map(|comp| (ItemId(comp), None)).ok_or_else(refuse),
+        None => match (id(path, "comp:"), id(path, "item:")) {
+            (Some(comp), _) => Ok(Named::Comp(ItemId(comp), None)),
+            (None, Some(item)) => Ok(Named::Item(ItemId(item))),
+            (None, None) => Err(refuse()),
+        },
     }
+}
+
+/// The project item that `layer` shows, if it shows one.
+fn source_item(layer: &kition_motion_project::Layer) -> Option<ItemId> {
+    match layer.source {
+        LayerSource::Footage { item } | LayerSource::Comp { item } | LayerSource::Solid { item } | LayerSource::Model { item } => Some(item),
+        _ => None,
+    }
+}
+
+/// `item:<id>` as a view: a composition itself, or else the first layer (by composition id, then
+/// from the top; only in `only` when the call names a comp) that shows the item, in its
+/// composition. An item no layer shows has nothing to draw.
+fn item_view(project: &Project, item: ItemId, only: Option<ItemId>) -> Result<(ItemId, Option<LayerId>), String> {
+    if project.comp(item).is_some() {
+        return Ok((item, None));
+    }
+    let Some(found) = project.item(item) else {
+        return Err(wrong(
+            "/target/path",
+            format!("`target.path` is \"item:{}\": there is no project item {}", item.0, item.0),
+            "comp:<id>[/layer:<id>] or item:<id>",
+        ));
+    };
+    let comps: Vec<ItemId> = all_comps(project).into_iter().filter(|id| only.is_none_or(|only| only == *id)).collect();
+    for comp_id in comps {
+        let Some(comp) = project.comp(comp_id) else { continue };
+        if let Some(layer) = comp.layers.iter().find(|layer| source_item(layer) == Some(item)) {
+            return Ok((comp_id, Some(layer.id)));
+        }
+    }
+    let within = only.map_or_else(|| "any composition".to_owned(), |comp| format!("composition {}", comp.0));
+    Err(wrong(
+        "/target/path",
+        format!(
+            "`target.path` is \"item:{}\": project item {} \"{}\" is no composition, and no layer of {within} shows it, so no frame draws it; pass `target.comp` (and `target.time`) to show a composition",
+            item.0, item.0, found.name
+        ),
+        "an item a layer shows, or a composition",
+    ))
 }
 
 /// What a call asks for: the composition and the times of its frames (one, or a contact sheet's).
@@ -288,10 +340,13 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
     }
     let named = target.get("comp").filter(|v| !v.is_null()).map(|v| whole(v, "/target/comp", "a composition's item id")).transpose()?.map(ItemId);
     let (from_path, layer) = match target.get("path").filter(|v| !v.is_null()) {
-        Some(Value::String(path)) => {
-            let (comp, layer) = parse_path(path)?;
-            (Some(comp), layer)
-        }
+        Some(Value::String(path)) => match parse_path(path)? {
+            Named::Comp(comp, layer) => (Some(comp), layer),
+            Named::Item(item) => {
+                let (comp, layer) = item_view(project, item, named)?;
+                (Some(comp), layer)
+            }
+        },
         Some(other) => return Err(wrong("/target/path", format!("`target.path` is {other}: a string such as \"comp:1\""), "comp:<id>[/layer:<id>]")),
         None => (None, None),
     };

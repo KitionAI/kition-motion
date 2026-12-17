@@ -467,7 +467,12 @@ pub fn describe(commands: &mut Vec<KitCommand>) {
         && let Some(members) = target.as_object_mut()
     {
         members.remove("comp");
-        members.remove("path");
+        // A `motion_check` target as the check gives it (`comp:<n>`, `comp:<n>/layer:<n>`, or
+        // `item:<n>` of footage), drawn as the render command draws it.
+        members.insert(
+            "path".into(),
+            json!({ "type": "string", "description": "A motion_check finding's `target.path`, as the check gives it: `comp:<n>` shows the composition, `comp:<n>/layer:<n>` the middle of that layer's time unless `time` or `range` is given, `item:<n>` of footage the first layer that uses it. Give `id` or `path`, not both." }),
+        );
         members.insert("id".into(), json!({ "type": "string", "description": "What to show: a composition, `\"comp:<n>\"`, or a layer, `\"layer:<n>\"` (its composition at the middle of the layer's time unless `time` or `range` is given)." }));
         members.insert("time".into(), json!({ "type": "number", "description": "A time of the composition in seconds: the frame shown then." }));
         members.insert(
@@ -534,7 +539,8 @@ pub fn passes_as_editor(command: &str) -> bool {
 /// `file.render`'s parameters from a preview an agent asked for (`motion_inspect {preview,
 /// target}`, decisions batch 3 F11): `id` the composition (`comp:<n>`) or a layer (`layer:<n>`),
 /// `time` and `range: {start, duration}` in seconds, as the render command takes them (`comp` and
-/// `path` by number, ticks, `[start, end]`).
+/// `path` by number, ticks, `[start, end]`). A check's `path` passes as it is: the render command
+/// reads the check's paths.
 pub fn preview_params(project: &Project, mut params: Value) -> Result<Value, String> {
     let Some(target) = params.get_mut("target").and_then(Value::as_object_mut) else { return Ok(params) };
     if let Some(t) = target.get("time").cloned().filter(Value::is_number) {
@@ -550,6 +556,9 @@ pub fn preview_params(project: &Project, mut params: Value) -> Result<Value, Str
             "target.range.duration",
         )?;
         target.insert("range".into(), json!([start.0, start.0 + duration.0]));
+    }
+    if target.contains_key("id") && target.get("path").is_some_and(|path| !path.is_null()) {
+        return Err("`target.id` and `target.path` both name what to show: give one of them".into());
     }
     if let Some(id) = target.remove("id") {
         match ids::any_number(&id) {

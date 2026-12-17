@@ -5,7 +5,7 @@ use kition_motion_color::Label;
 use kition_motion_project::{Comp, ItemId, ItemKind, Marker};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, always, b_p, bad, comp_id, f_p, has_comp, str_p, time_p};
+use super::{CommandSpec, Form, always, b_p, bad, comp_id, f_p, forms_p, has_comp, str_p, time_p};
 use crate::{EngineError, Result, Session, cmd};
 
 pub(crate) fn rate_p(p: &Value) -> Option<FrameRate> {
@@ -19,11 +19,36 @@ fn exact_rate(p: &Value) -> Option<FrameRate> {
     (num > 0 && den > 0).then(|| FrameRate::new(num, den))
 }
 
-/// A zero, negative or tiny rate would make a zero-length frame (and divide by zero later).
+/// The settings `comp.new` and `comp.settings` share, in the form each takes.
+const SETTING_FORMS: &[(&str, Form)] = &[
+    ("name", Form::Text),
+    ("width", Form::Whole),
+    ("height", Form::Whole),
+    ("startTimecode", Form::Text),
+    ("pixelAspect", Form::Number),
+    ("shutterAngle", Form::Number),
+    ("shutterPhase", Form::Number),
+    ("motionBlurSamples", Form::Whole),
+    ("adaptiveSampleLimit", Form::Whole),
+    ("preserveFrameRate", Form::Bool),
+    ("preserveResolution", Form::Bool),
+    ("open", Form::Bool),
+];
+
+/// A zero, negative or tiny rate would make a zero-length frame (and divide by zero later). A rate
+/// in another form than a number or `{num, den}` (`[24, 1]`, `"24"`) is refused, never taken as
+/// left out; so is a setting in another form than it takes.
 fn check_rate(p: &Value, cmd: &str) -> Result<()> {
+    forms_p(p, cmd, SETTING_FORMS)?;
+    for key in ["frameRate", "fps"] {
+        if let Some(v) = p.get(key).filter(|v| !(v.is_null() || v.is_number() || (key == "frameRate" && v.is_object()))) {
+            return Err(bad(cmd, format!("`{key}` is frames a second, a number (25) or {{num, den}} ({{\"num\": 30000, \"den\": 1001}}), not {v}")));
+        }
+    }
     if let Some(rate) = p.get("frameRate").filter(|rate| rate.is_object()) {
+        let members_known = rate.as_object().is_some_and(|o| o.keys().all(|k| k == "num" || k == "den"));
         return match exact_rate(p) {
-            Some(r) if (0.001..=1000.0).contains(&r.as_f64()) => Ok(()),
+            Some(r) if members_known && (0.001..=1000.0).contains(&r.as_f64()) => Ok(()),
             _ => Err(bad(
                 cmd,
                 format!(
@@ -205,7 +230,24 @@ fn work_area(s: &mut Session, p: &Value) -> Result<Value> {
     let t = s.time();
     let begin = super::tick_p(p, "start", "comp.workArea")?;
     let end = super::tick_p(p, "end", "comp.workArea")?;
-    let which = str_p(p, "set");
+    // `{start, duration}`, as `comp.info` reads the work area, writes back as it reads.
+    let length = super::tick_p(p, "duration", "comp.workArea")?;
+    if end.is_some() && length.is_some() {
+        return Err(bad("comp.workArea", "give `end` or `duration` (ticks), not both"));
+    }
+    if length.is_some_and(|d| d <= Tick::ZERO) {
+        return Err(bad("comp.workArea", format!("`duration` is {}: the work area lasts above 0 ticks", p["duration"])));
+    }
+    let end = match (length, begin) {
+        (Some(d), Some(b)) => Some(b + d),
+        (Some(d), None) => Some(s.project.comp(cid).ok_or(EngineError::NoComp)?.work_area.0 + d),
+        _ => end,
+    };
+    let which = match p.get("set") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(word)) if word == "begin" || word == "end" => Some(word.as_str()),
+        Some(other) => return Err(bad("comp.workArea", format!("`set` is \"begin\" or \"end\" (the current time), not {other}"))),
+    };
     s.edit("Work Area", super::merge_p(p), |proj, _| {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let fd = c.frame_duration();
@@ -338,7 +380,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Work Area",
             [],
             None,
-            "{start?: ticks, end?: ticks, set?: begin|end (at CTI)} → {start, end} in ticks",
+            "{start?: ticks, end?: ticks, duration?: ticks (from start, in place of end), set?: begin|end (at CTI)} → {start, end} in ticks",
             has_comp,
             work_area
         ),

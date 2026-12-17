@@ -357,3 +357,73 @@ fn a_diagnostic_target_names_the_comp_and_the_layer() {
     let error = refused(&mut doc, json!({ "target": { "path": format!("comp:{comp}/layer:{red}") } }));
     assert!(error.contains("/target/path"), "{error}");
 }
+
+/// Every target `check` gives, handed to `file.render` as the check gives it, draws what it names
+/// (a composition, a layer of one at the middle of its time, the first layer that shows a project
+/// item), or is refused naming `target.path` when nothing shows it: a layer that never shows in its
+/// comp, an item no layer uses.
+#[test]
+fn a_checks_target_draws_what_it_names() {
+    let repo = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let mut drawn = Vec::new();
+    for entry in kition_motion_kit::check::CATALOGUE {
+        let fixture = format!("check-{}.kmotion", entry.code.trim_start_matches("motion."));
+        let bytes = std::fs::read(repo.join("conformance").join(&fixture)).unwrap();
+        let mut doc = MotionDocument::open(&fixture, &bytes).unwrap();
+        for diagnostic in doc.check() {
+            let target = serde_json::to_value(&diagnostic.target).unwrap();
+            if target.as_object().is_none_or(serde_json::Map::is_empty) {
+                continue;
+            }
+            let call = json!({ "target": target });
+            let path = target["path"].as_str().unwrap_or_else(|| panic!("{fixture}: a target names a path: {target}")).to_owned();
+            let never_shows = matches!(diagnostic.code.as_str(), "motion.zero-duration" | "motion.outside-comp");
+            let unused_item = diagnostic.code == "motion.missing-footage";
+            if never_shows || unused_item {
+                let error = refused(&mut doc, call.clone());
+                assert!(error.contains("/target/path"), "{fixture} {}: {call}: {error}", diagnostic.code);
+                continue;
+            }
+            let answer = render(&mut doc, call.clone());
+            let (comp, layer) = match path.split_once('/') {
+                Some((comp, layer)) => (comp.trim_start_matches("comp:").to_owned(), Some(layer.to_owned())),
+                None => (path.trim_start_matches("item:").trim_start_matches("comp:").to_owned(), None),
+            };
+            assert_eq!(answer["comp"].to_string(), comp, "{fixture} {}: {call} draws its comp", diagnostic.code);
+            if layer.is_some() {
+                assert_eq!(answer["frames"].as_array().map(Vec::len), Some(1), "{fixture}: a layer's target is one frame");
+            }
+            drawn.push(diagnostic.code.clone());
+        }
+    }
+    for code in ["motion.empty-comp", "motion.missing-source", "motion.missing-parent", "motion.missing-matte", "motion.text-offscreen"] {
+        assert!(drawn.iter().any(|drawn| drawn == code), "{code} was drawn: {drawn:?}");
+    }
+}
+
+/// `motion.missing-footage` names the footage (`item:<id>`): once a layer uses it, the check's target
+/// draws that layer's frame, the same picture as the layer's own `comp:<id>/layer:<id>`; before,
+/// no frame shows it, and the call is refused naming `target.path`.
+#[test]
+fn a_missing_footage_target_draws_the_layer_that_uses_it() {
+    let fixture = "check-missing-footage.kmotion";
+    let repo = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let mut doc = MotionDocument::open(fixture, &std::fs::read(repo.join("conformance").join(fixture)).unwrap()).unwrap();
+    fn missing(doc: &MotionDocument) -> Value {
+        let found = doc.check().into_iter().find(|d| d.code == "motion.missing-footage").expect("the fixture's finding");
+        json!({ "target": serde_json::to_value(&found.target).unwrap() })
+    }
+    let call = missing(&doc);
+    let error = refused(&mut doc, call.clone());
+    assert!(error.contains("/target/path") && error.contains("no layer"), "{call}: {error}");
+    let item: u64 = call["target"]["path"].as_str().unwrap().trim_start_matches("item:").parse().unwrap();
+    let comp = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
+    let layer = run(&mut doc, "layer.addItem", json!({ "comp": comp, "source": item, "time": 0 }))["layer"].as_u64().unwrap();
+    let call = missing(&doc);
+    let by_item = render(&mut doc, call.clone());
+    let by_layer = render(&mut doc, json!({ "target": { "path": format!("comp:{comp}/layer:{layer}") } }));
+    assert_eq!((by_item["comp"].clone(), by_item["frames"].clone()), (by_layer["comp"].clone(), by_layer["frames"].clone()), "{call}");
+    assert_eq!(by_item["png"], by_layer["png"], "{call} draws what the layer's own path draws");
+    let error = refused(&mut doc, json!({ "target": { "path": "item:999999" } }));
+    assert!(error.contains("/target/path") && error.contains("no project item"), "{error}");
+}

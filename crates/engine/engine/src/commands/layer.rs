@@ -154,11 +154,18 @@ fn apply_text_params(cmd: &str, p: &Value, d: &mut TextDoc, r: Option<std::ops::
     Ok(())
 }
 
-fn text_range_p(p: &Value) -> Option<std::ops::Range<usize>> {
-    let a = p.get("range")?.as_array()?;
-    let g = |i: usize| a.get(i).and_then(Value::as_u64).map(|x| x as usize);
-    let (x, y) = (g(0)?, g(1).or(g(0))?);
-    Some(x.min(y)..x.max(y))
+/// `range`: `[start, end]` (characters counted from 0), or `[at]` for a caret; left out, the whole
+/// text. A `range` in another form is refused: taken as left out, the change would land on the
+/// whole text.
+fn text_range_p(p: &Value) -> Result<Option<std::ops::Range<usize>>> {
+    let Some(v) = p.get("range").filter(|v| !v.is_null()) else { return Ok(None) };
+    let ends: Option<Vec<usize>> =
+        v.as_array().filter(|a| (1..=2).contains(&a.len())).and_then(|a| a.iter().map(|n| n.as_u64().map(|n| n as usize)).collect());
+    let Some(ends) = ends else {
+        return Err(bad("layer.setText", format!("`range` is [start, end], characters counted from 0, not {v}")));
+    };
+    let (x, y) = (ends[0], ends.get(1).copied().unwrap_or(ends[0]));
+    Ok(Some(x.min(y)..x.max(y)))
 }
 
 fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1294,6 +1301,8 @@ fn add_shape_item(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn set_text(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, "layer.setText")?;
+    let range = text_range_p(p)?;
+    super::forms_p(p, "layer.setText", &[("text", super::Form::Text)])?;
     // The Character panel's recent fonts (Settings ▸ Type ▸ Number of Recent Fonts to Display).
     if let Some(f) = str_p(p, "fontFamily") {
         s.prefs.push_recent_font(f);
@@ -1301,7 +1310,6 @@ fn set_text(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let t = s.time();
     let default = super::text_edit::default_text_name(s);
-    let range = text_range_p(p);
     // Character attributes with only a caret (no selected text) set the insertion style.
     if let Some(r) = range.clone().filter(|r| r.is_empty() && str_p(p, "text").is_none())
         && s.state.text_edit.as_ref().is_some_and(|e| e.layer == lid)

@@ -508,9 +508,19 @@ pub(crate) fn cant_use(v: &Value, pr: &kition_motion_project::Property, cur: &ki
     match pr.ui.option_words() {
         Some(words) => format!("`value` {v} is not an option of {}; one of {}", pr.name, words.join(", ")),
         None => {
+            // A text value given whole, or in its stored form `{"kind": "text", "value": {…}}`.
+            let text = if v.get("kind").and_then(Value::as_str) == Some("text") { v.get("value").unwrap_or(v) } else { v };
+            if let (kition_motion_keyframe::Value::Text(_), Some(member)) = (cur, kition_motion_keyframe::text_doc::unknown_member(text)) {
+                return format!(
+                    "`value.{member}` is not a member of a text value ({}); its members are {}",
+                    pr.name,
+                    kition_motion_keyframe::text_doc::members().join(", ")
+                );
+            }
             let form = match cur {
                 kition_motion_keyframe::Value::Color(_) => "; a colour is a kdm.Color, {\"rgb\": \"#RRGGBB\"} (or {\"rgbFloat\": [r, g, b]})",
                 kition_motion_keyframe::Value::Time(_) => "; a time is ticks (254016000000 a second)",
+
                 _ if pr.ui.is_ratio() => "; it is a ratio (1 is 100 %)",
                 _ => "",
             };

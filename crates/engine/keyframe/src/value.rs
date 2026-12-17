@@ -457,6 +457,8 @@ impl Value {
                     let mut t = (**t).clone();
                     t.set_text(s);
                     Some(Value::Text(Box::new(t)))
+                } else if crate::text_doc::unknown_member(j).is_some() {
+                    None
                 } else {
                     serde_json::from_value::<TextDoc>(j.clone()).ok().map(|mut t| {
                         t.normalize();
