@@ -476,4 +476,29 @@ mod tests {
             assert_eq!(ColorSpace::parse(cs.label()), Some(cs), "{}", cs.label());
         }
     }
+
+    /// The kit stores the shared `kdm.ColorSpace` and takes a subset of its words: the ones
+    /// [`ColorSpace::ALL`] gives, declared in that order in kit.json `agent.values`.
+    #[test]
+    fn stored_words_are_the_declared_subset_of_the_shared_colour_spaces() {
+        let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../../kit.json")).unwrap();
+        let declared: Vec<&str> = manifest["agent"]["values"][kition_kdm::words::COLOR_SPACE_TYPE]
+            .as_array()
+            .expect("kit.json agent.values declares kdm.ColorSpace")
+            .iter()
+            .map(|word| word.as_str().unwrap())
+            .collect();
+        let ids: Vec<&str> = ColorSpace::ALL.iter().map(|cs| cs.id()).collect();
+        assert_eq!(declared, ids);
+        for id in &ids {
+            assert!(kition_kdm::words::COLOR_SPACES.contains(id), "`{id}` is not a word of kdm.ColorSpace");
+        }
+        let not_taken: Vec<&str> = kition_kdm::words::COLOR_SPACES.iter().copied().filter(|word| !ids.contains(word)).collect();
+        // `tests_fidelity::colour_spaces_outside_the_subset_are_refused` refuses these by name.
+        assert_eq!(not_taken, ["linearSrgb", "adobeRgb", "proPhoto"]);
+        for word in not_taken {
+            assert_eq!(ColorSpace::from_id(word), None);
+            assert!(serde_json::from_value::<ColorSpace>(serde_json::json!(word)).is_err(), "`{word}` is not stored");
+        }
+    }
 }

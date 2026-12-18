@@ -528,12 +528,6 @@ The character settings of a run of text.
 | `axis` | string |  | required | The four-letter axis tag (`wght`). |
 | `value` | number |  | required |  |
 
-### `ColorSpace`
-
-An RGB colour space.
-
-Value: one of `srgb`, `rec709`, `rec2020`, `displayP3`, `acesCg`, `aces2065`, `rec2100Pq`, `rec2100Hlg`.
-
 ### `Ease`
 
 The temporal ease on one side of a key, one per dimension of the value.
@@ -574,7 +568,7 @@ A footage item's file and how it is interpreted.
 | `codec` | string |  | required | The codec the file names; empty: not known. |
 | `missing` | boolean |  | required | The file was not found when the project was last read. |
 | `sequence` | array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) |  |  | An image sequence's frames, one `media` link per file, in play order. |
-| `colorProfile` | [`ColorSpace`](#colorspace) |  |  | Interpret as this colour space; left out: the file's. |
+| `colorProfile` | [`kdm.ColorSpace`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolorspace) |  |  | Interpret as this colour space; left out: the file's. |
 | `layer` | [`SourceLayer`](#sourcelayer) |  |  |  |
 | `fields` | one of `off`, `upperFirst`, `lowerFirst` |  |  | Field order; left out: `off`. |
 | `invertAlpha` | boolean |  |  |  |
@@ -632,7 +626,7 @@ Value: object that is one of `color`, `kind`.
 Told apart by the one member it holds:
 
 - `color`: `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0)
-- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate); `nativeRate`: [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) (optional); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `matteColor`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`ColorSpace`](#colorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
+- `kind`: `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `kind`: one of `video`, `still`, `sequence`, `audio`, `model`, `data`; `width`: integer (≥ 0); `height`: integer (≥ 0); `pixelAspect`: number (≥ 0); `frameRate`: [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate); `nativeRate`: [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) (optional); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick); `hasVideo`: boolean; `hasAudio`: boolean; `alphaChannel`: one of `straight`, `premultiplied`, `ignore`; `matteColor`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `loopCount`: integer (≥ 1); `codec`: string; `missing`: boolean; `sequence`: array of [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `colorProfile`: [`kdm.ColorSpace`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolorspace) (optional); `layer`: [`SourceLayer`](#sourcelayer) (optional); `fields`: one of `off`, `upperFirst`, `lowerFirst` (optional); `invertAlpha`: boolean (optional); `linearLight`: boolean (optional); `preserveRgb`: boolean (optional); `data`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) (optional); `page`: integer (≥ 0) (optional); `alphabetical`: boolean (optional); `startTimecode`: integer (optional)
 - none of them: `{}`
 
 ### `Kerning`
@@ -843,7 +837,7 @@ The project settings.
 | --- | --- | --- | --- | --- |
 | `bitDepth` | integer (≥ 8, ≤ 32) |  | required | Bits per channel: 8, 16 or 32. |
 | `linearize` | boolean |  | required | The working space is linear light. |
-| `workingSpace` | [`ColorSpace`](#colorspace) |  |  | The working space; left out: no colour management. |
+| `workingSpace` | [`kdm.ColorSpace`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolorspace) |  |  | The working space; left out: no colour management. |
 | `blendLinear` | boolean |  | required | Layers blend in linear light. |
 | `timeDisplay` | one of `timecode`, `frames`, `feet35`, `feet16` |  | required | How times are shown. |
 | `frameStart` | integer (≥ 0) |  | required | The number of the first frame (0 or 1). |
@@ -852,7 +846,7 @@ The project settings.
 | `comment` | string |  |  | The project's comment; left out: none. |
 | `colorEngine` | one of `adobe`, `ocio` |  | required | The built-in colour management (`adobe`, ICC-style working spaces) or OCIO with ACES working spaces. |
 | `hdr` | one of `clip`, `compand`, `toneMap` |  | required | How values above 1 reach standard-dynamic-range output. |
-| `outputSpace` | [`ColorSpace`](#colorspace) |  |  | The space of renders and the viewer; left out: sRGB. |
+| `outputSpace` | [`kdm.ColorSpace`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolorspace) |  |  | The space of renders and the viewer; left out: sRGB. |
 | `workingGamma` | number |  | required | The working gamma without a working space, 2.2 or 2.4. |
 
 ### `PropValue`
@@ -1123,6 +1117,7 @@ The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
+- [`kdm.ColorSpace`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolorspace)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 - [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)

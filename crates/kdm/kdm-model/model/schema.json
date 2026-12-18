@@ -481,7 +481,6 @@
       ],
       "description": "A colour label; `none` is no label."
     },
-    "ColorSpace": { "values": ["srgb", "rec709", "rec2020", "displayP3", "acesCg", "aces2065", "rec2100Pq", "rec2100Hlg"], "description": "An RGB colour space." },
     "Expression": {
       "members": {
         "text": { "kind": "string", "description": "The expression, in the expression language." },
@@ -957,7 +956,7 @@
         "codec": { "kind": "string", "description": "The codec the file names; empty: not known." },
         "missing": { "kind": "boolean", "description": "The file was not found when the project was last read." },
         "sequence": { "items": { "type": "kdm.Link" }, "optional": true, "description": "An image sequence's frames, one `media` link per file, in play order." },
-        "colorProfile": { "type": "ColorSpace", "optional": true, "description": "Interpret as this colour space; left out: the file's." },
+        "colorProfile": { "type": "kdm.ColorSpace", "optional": true, "description": "Interpret as this colour space; left out: the file's." },
         "layer": { "type": "SourceLayer", "optional": true },
         "fields": { "values": ["off", "upperFirst", "lowerFirst"], "optional": true, "description": "Field order; left out: `off`." },
         "invertAlpha": { "kind": "boolean", "optional": true },
@@ -1015,7 +1014,7 @@
               "optional": true,
               "description": "An image sequence's frames, one `media` link per file, in play order."
             },
-            "colorProfile": { "type": "ColorSpace", "optional": true, "description": "Interpret as this colour space; left out: the file's." },
+            "colorProfile": { "type": "kdm.ColorSpace", "optional": true, "description": "Interpret as this colour space; left out: the file's." },
             "layer": { "type": "SourceLayer", "optional": true },
             "fields": { "values": ["off", "upperFirst", "lowerFirst"], "optional": true, "description": "Field order; left out: `off`." },
             "invertAlpha": { "kind": "boolean", "optional": true },
@@ -1044,7 +1043,7 @@
       "members": {
         "bitDepth": { "kind": "integer", "minimum": 8, "maximum": 32, "description": "Bits per channel: 8, 16 or 32." },
         "linearize": { "kind": "boolean", "description": "The working space is linear light." },
-        "workingSpace": { "type": "ColorSpace", "optional": true, "description": "The working space; left out: no colour management." },
+        "workingSpace": { "type": "kdm.ColorSpace", "optional": true, "description": "The working space; left out: no colour management." },
         "blendLinear": { "kind": "boolean", "description": "Layers blend in linear light." },
         "timeDisplay": { "values": ["timecode", "frames", "feet35", "feet16"], "description": "How times are shown." },
         "frameStart": { "kind": "integer", "minimum": 0, "description": "The number of the first frame (0 or 1)." },
@@ -1056,7 +1055,7 @@
           "description": "The built-in colour management (`adobe`, ICC-style working spaces) or OCIO with ACES working spaces."
         },
         "hdr": { "values": ["clip", "compand", "toneMap"], "description": "How values above 1 reach standard-dynamic-range output." },
-        "outputSpace": { "type": "ColorSpace", "optional": true, "description": "The space of renders and the viewer; left out: sRGB." },
+        "outputSpace": { "type": "kdm.ColorSpace", "optional": true, "description": "The space of renders and the viewer; left out: sRGB." },
         "workingGamma": { "kind": "number", "description": "The working gamma without a working space, 2.2 or 2.4." }
       },
       "description": "The project settings."

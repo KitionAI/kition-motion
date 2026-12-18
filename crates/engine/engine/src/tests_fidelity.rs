@@ -50,6 +50,39 @@ fn footage_colour_profile_is_interpreted() {
     assert_eq!(profile(&s), Some(ColorSpace::Rec2020));
 }
 
+/// A word of the shared `kdm.ColorSpace` that the kit does not take (kit.json `agent.values`) is
+/// refused, and the refusal names the kit's words; nothing changes.
+#[test]
+fn colour_spaces_outside_the_subset_are_refused() {
+    let mut s = Session::default();
+    let id = s
+        .execute(
+            "file.importPlaceholder",
+            json!({"name": "clip", "width": 64, "height": 36, "frameRate": 24, "duration": kition_media_time::Tick::from_seconds_f64(2.0).0}),
+        )
+        .unwrap();
+    let item = id["id"].as_u64().or_else(|| id.as_u64()).unwrap_or_else(|| s.project.items.keys().last().unwrap().0);
+    let before = s.project.settings.clone();
+    for word in ["linearSrgb", "adobeRgb", "proPhoto"] {
+        for (command, params, taken) in [
+            ("file.projectSettings", json!({"outputSpace": word}), &ColorSpace::ALL[..]),
+            ("file.projectSettings", json!({"workingSpace": word}), &ColorSpace::WORKING[..]),
+            ("file.interpretFootage", json!({"ids": [item], "colorProfile": word}), &ColorSpace::ALL[..]),
+        ] {
+            let refusal = s.execute(command, params.clone()).unwrap_err().to_string();
+            assert!(refusal.contains(word), "{command} {params}: {refusal}");
+            for cs in taken {
+                assert!(refusal.contains(cs.id()), "{command} {params} names `{}`: {refusal}", cs.id());
+            }
+        }
+    }
+    assert_eq!(s.project.settings, before);
+    match &s.project.item(kition_motion_project::ItemId(item)).unwrap().kind {
+        kition_motion_project::ItemKind::Footage(f) => assert_eq!(f.color_profile, None),
+        _ => panic!("not footage"),
+    }
+}
+
 #[test]
 fn slip_moves_the_source_under_fixed_in_and_out() {
     use kition_media_time::Tick;
