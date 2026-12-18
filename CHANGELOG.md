@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.4
+
+- Changes since 0.2.3.
+
 ## 0.2.3
 
 - File import accepts a single file in `path` or a batch in `paths`. Sending both is refused before importing.
