@@ -1,0 +1,44 @@
+format: 1
+id: motion.editor.3d-handles/editor
+feature: motion.editor.3d-handles
+intent: >-
+  With the Selection tool, a selected 3D layer shows its arrows, squares and rings on the canvas:
+  dragging the X arrow moves it along X only, the XY square moves it in X and Y (with Shift along
+  its main direction only), and dragging along the Z ring turns its Z Rotation (with Shift in 15°
+  steps). In the Top view the Z arrow changes the layer's depth only, and a new camera and a new
+  light show the handles and move along X by their X arrow; one undo takes back each drag. The
+  browser test reads the results from the engine, in Chromium and WebKit; the engine's tests check
+  the same drags on the arrows (the Z arrow in the Top view), the XY square with and without Shift
+  and the Z ring with and without Shift, a camera's X arrow in the Top view, and that the X arrow's
+  and the Z ring's drags are one undo step each.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/gizmo.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_the_3d_arrows_move_a_3d_layer_along_one_axis_in_one_undo_step
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_a_3d_plane_square_moves_in_two_axes_and_shift_keeps_one
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_a_3d_ring_turns_the_layer_about_its_axis_and_shift_steps_15_degrees
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/gizmo.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/gizmo.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

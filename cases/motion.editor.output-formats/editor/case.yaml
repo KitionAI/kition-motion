@@ -1,0 +1,43 @@
+format: 1
+id: motion.editor.output-formats/editor
+feature: motion.editor.output-formats
+intent: >-
+  File ▸ Export… offers PNG, JPEG and WAV in Chinese: a PNG sequence of the whole composition keeps
+  transparency by default and writes one numbered RGBA PNG per frame (name_00000.png, …) at half
+  size into a folder of its own; a JPEG sequence has no transparency switch and writes one JPEG per
+  frame; WAV asks no picture size or frame rate and writes the sound beside the project; the
+  current frame is saved as one PNG; and a typed file name reaches the host as each numbered frame,
+  in a folder of its own. A Render Queue job set to PNG sequence keeps transparency, is named
+  队列/镜头_[#####].png, writes five PNGs into its folder when rendered and says 5 个文件. The browser
+  test reads the host's files, in Chromium and WebKit; the engine's tests check that PNG (with
+  alpha) and JPEG sequences write a file per frame, that a sequence stopped half way leaves none of
+  its frames, that WAV writes the sound, and that queued PNG sequence and WAV jobs write RGBA PNGs
+  and a WAV.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/outputs.mjs, bindings/wasm/src/lib.rs, bindings/wasm/src/editor_reads.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: png_and_jpeg_sequences_write_a_file_per_frame_and_wav_the_sound
+  - cargo-test:
+      package: kition-motion-kit
+      filter: a_queue_job_writes_a_png_sequence_with_alpha_and_a_wav
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/outputs.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/outputs.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

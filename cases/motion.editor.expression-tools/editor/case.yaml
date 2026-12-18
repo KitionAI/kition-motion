@@ -1,0 +1,31 @@
+format: 1
+id: motion.editor.expression-tools/editor
+feature: motion.editor.expression-tools
+intent: >-
+  The person types "10 + " in Rotation's expression and drags the pick-whip beside it onto
+  Opacity's row: the reference goes where the cursor was, Rotation follows Opacity, and one undo
+  takes the link away; dragged onto the Night layer's row, the pick-whip writes
+  thisComp.layer("Night"). The function menu lists its groups in Chinese (全局, 向量数学, 随机数, 插值,
+  图层, 属性, 关键帧, 时间转换), and 随机数 ▸ random(0, 100) goes in at the cursor with the cursor back in
+  the field after it; Enter keeps it. An expression that fails on its second line lights that line
+  in the field, and once fixed the line is no longer lit; the browser test reads the expression
+  from the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/expressionTools.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressionTools.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressionTools.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

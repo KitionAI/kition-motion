@@ -1,0 +1,33 @@
+format: 1
+id: motion.editor.effect-browser/editor
+feature: motion.editor.effect-browser
+intent: >-
+  Effect ▸ 查找效果 lists the categories in Chinese, closed, with no Favourites or Recently used yet;
+  a click opens a category, where each effect has its own one-line Chinese description followed by
+  its settings. The star adds Gaussian Blur to Favourites at the top, kept when the browser opens
+  again; typing 发光 lists Glow with its description and Enter applies it to the selected layer,
+  after which it shows under Recently used; a click on a favourite applies it (undo takes it off);
+  and the star again takes it out of Favourites. With every category open, in Chinese and in
+  English, no two of the more than 250 effects share a name and each has its own description (the
+  settings listed in Chinese, a long description wrapped to two lines, "color" spelled the
+  American way in English), and the English name CC Radial Blur still finds the effect renamed in
+  Chinese; the browser test runs in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/effectBrowser.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/effectBrowser.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/effectBrowser.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

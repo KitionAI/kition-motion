@@ -1,0 +1,48 @@
+format: 1
+id: motion.editor.effect-setting-names/editor
+feature: motion.editor.effect-setting-names
+intent: >-
+  Blend's 与图层混合 画面 offers 源 / 蒙版 / 效果和蒙版 and choosing 蒙版 stores masks; Distortion's and
+  Arithmetic's settings read in Chinese (with 高于时清零 / 低于时清零), the wave choices of Wave Warp
+  and Glow read 正弦波, 方波, 三角波 and 锯齿波 while Magnify keeps 正方形, Glow reads 在上面 / 在后面, CC
+  Color Offset 折回 / 二值, and CC Bender names its curves by shape; A shows the Anchor Point alone
+  and R on a 3D layer shows Orientation and X, Y and Z Rotation (Rotation only on a 2D layer); and
+  choosing a layer in the graph editor's layer picker selects it and shows its curves. In English,
+  Equalize offers Image Editor Style, CC Glass Composition Lights, and Blend's source Source / Masks
+  / Effects & Masks; a Render Queue job added after a PNG sequence that writes into job-png/ does
+  not write there, while a folder chosen for a GIF is taken by the next job; and a full cache's
+  tooltip says how many frames and seconds it holds, and with 只循环已缓存的部分 on playback goes round
+  the cached frames, while off it goes on past them. From dividers.mjs come the scan that every
+  setting name of every effect reads in Chinese but for abbreviations, and the steps where
+  Keyframe Assistant rows that cannot run look like the SDK's disabled rows and still say why. The
+  browser tests run in Chromium and WebKit; the engine's test checks that no effect, setting or
+  option name names another product.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/effectSettingNames.mjs, web/tests/dividers.mjs, crates/engine/effects/src/catalog.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-effects
+      filter: shown_names_name_no_other_product
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/effectSettingNames.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/effectSettingNames.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/dividers.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/dividers.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

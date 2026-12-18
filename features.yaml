@@ -868,7 +868,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/Transport.tsx, web/src/RenderQueue.tsx, web/src/dialogs.tsx, web/src/timeline/KeyMenu.tsx, web/src/menus.ts, web/src/ProjectPanel.tsx, web/src/properties/ShapeItems.tsx, web/src/keys.ts, web/src/strings.ts, web/src/app.css, bindings/wasm/src/tools/text.rs, bindings/wasm/src/tools/tests.rs, web/tests/narrowPanels.mjs]
     gap: "F11 is not offered (the browser's full screen almost everywhere). Gated by web/tests/narrowPanels.mjs, the test:shortcuts check and the text selection test in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.narrow-panels/editor]
     since: "2026-11-24"
   - id: motion.editor.expression-drafts
     title: "By hand: the pick-whip and the function menu keep the half-typed expression a draft (no commit, no error flash, one undo step when it is committed); a pick-whip with the field not being edited replaces the whole expression, and a one-value property takes a several-value target's first value ([0]) when it is inserted too; expression errors from the expression language and the engine are said in the editor's language (else a translated headline over the engine's words); the expression field grows with its text up to eight lines and can be dragged taller; edge-on X and Y rings are bands that a drag along turns, an arrow pointing at the viewer is a dot beside the origin that a vertical drag moves in depth, and every handle has a dark and a light outline; Convert Expression to Keyframes is refused on a property without an expression turned on; the Keyframe Assistant rows stay listed and say what they wait for (the keyframe menu's are off, saying it), the Wiggler's field takes the focus (Enter applies, Escape cancels) and its units stay on one line; Rove's reason is in its keyframe menu label; the multi-select panel lists 3D-only rows only when every selected layer is 3D, shows units and has a stopwatch per row for all of them (one undo step); Layer ▸ New gives text, shape, solid, adjustment, null, camera and light layers each its own label (setLayerNames' labels; documents keep theirs) and names a new text layer in the editor's language; Layer ▸ Label labels the selection; the cache button shows N/M and when the cache is full; Export and the Render Queue use the same words; Find Effect describes each effect of nine categories on its own line (effectAbout.ts) and the Chinese names drop the CC prefix; F11 is left to the browser; the second view fills, outlines and names each 3D layer (the selected in the accent colour) and leaves the viewer most of the width"
@@ -877,7 +877,7 @@ features:
     status: has
     paths: [web/src/timeline/ExpressionRow.tsx, web/src/timeline/KeyMenu.tsx, web/src/properties/MultiLayers.tsx, web/src/App.tsx, web/src/menus.ts, web/src/labels.tsx, web/src/effects.tsx, web/src/effectAbout.ts, web/src/effectNames.ts, web/src/SecondView.tsx, web/src/dialogs.tsx, web/src/HomeTab.tsx, web/src/Transport.tsx, web/src/strings.ts, web/src/app.css, bindings/wasm/src/tools/gizmo.rs, bindings/wasm/src/tools/view3d.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/editor_reads.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/lib.rs, crates/engine/engine/src/commands/link.rs, crates/engine/engine/src/commands/prop.rs, web/tests/expressionDrafts.mjs]
     gap: "In the menu bar a row that cannot run yet is listed with its reason in its label (the editor frame has no disabled state for a kit's rows); audio layers keep their footage item's label. Gated by web/tests/expressionDrafts.mjs, the edge-on ring test in bindings/wasm/src/tools/tests.rs, the new-layer label test in bindings/wasm/src/editor_reads.rs, and the pick-whip, Convert Expression to Keyframes and Smoother tests in crates/engine/engine/src."
-    cases: []
+    cases: [motion.editor.expression-drafts/editor]
     since: "2026-11-24"
   - id: motion.editor.dividers-and-graph-fit
     title: "By hand: the second view's and the timeline's dividers take their press (no text selection, so WebKit keeps the pointer) and stop following the pointer once the press ends; the graph editor fits its time to the keys of the layers shown once their curves are read, and never re-fits while a press in it is held or after a change made in it (only after a selection made elsewhere); a 3D layer's three numbers (Anchor Point, Position, Scale, Orientation) sit on one line in the timeline, each showing the decimals that fit and its whole value when typed in or in its tooltip; the second view renders at its pane's shape (viewFrame takes the pane's aspect; the view sees more of the scene beside the frame); a full-frame solid added over other layers says once per session that it covers them, with Send to Back (one undo step); every effect name and drop-down option reads in Chinese but for proper nouns and abbreviations (names that are other products' are translated by effect id); the label menus tick no colour when the layers or items differ; Keyframe Assistant rows that cannot run look greyed in the menu bar (a style sheet keyed by their Kit UI ids) and still say why; when the cache is full in a browser that does not report its memory, Use more memory (1 GB) raises its budget for the session (never above 1536 MB); the 3D handles name their axes (X, Y, Z at the tips, Z beside the depth dot)"
@@ -886,7 +886,7 @@ features:
     status: has
     paths: [web/src/Splitter.tsx, web/src/SecondView.tsx, web/src/timeline/GraphEditor.tsx, web/src/timeline/Timeline.tsx, web/src/timeline/LayerMenu.tsx, web/src/ProjectPanel.tsx, web/src/ValueField.tsx, web/src/properties/PropertyValue.tsx, web/src/dialogs.tsx, web/src/effectNames.ts, web/src/main.tsx, web/src/menus.ts, web/src/App.tsx, web/src/strings.ts, web/src/app.css, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/gizmo.rs, bindings/wasm/src/lib.rs, web/tests/dividers.mjs]
     gap: "The greyed menu-bar rows are greyed by the kit's style sheet, not disabled by the SDK; the extra cache memory lasts for the session only. Gated by web/tests/dividers.mjs and the second-view and handle-letter tests in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.dividers-and-graph-fit/editor]
     since: "2026-11-24"
   - id: motion.editor.effect-setting-names
     title: "By hand: every setting name of every effect reads in Chinese but for abbreviations (a layer setting's source choice too); a layer setting's source choice offers Source / Masks / Effects & Masks (values 0, 1, 2; a stored value from 2 up shows as Effects & Masks) instead of the digits 0 to 9; wave shapes read as waves (正弦波 / 方波 / 三角波 / 锯齿波) where a drop-down chooses a wave, and options that read misleadingly say what they do (折回, 二值, 高于时清零 / 低于时清零, 垂直方向, 凹半圆形, 在上面 / 在后面, the bend styles by their shape); Equalize's combined style and the glass and plastic effects' light choice have neutral names (Image Editor Style, Composition Lights; same stored values); A shows the Anchor Point alone and R on a 3D layer shows Orientation and the X, Y and Z Rotation; the graph editor has its own layer picker (choosing a layer selects it and shows its animated properties); menu rows that cannot run yet look like the SDK's disabled rows (opacity 0.4, no hand cursor, no hover); a Render Queue job does not take an image sequence's folder (it takes the last other job's folder, else the project's); a full preview cache says which frames it holds in frames and seconds, and Loop only the cached part makes looping playback go round the longest run of cached frames; looping playback never shows the frame at the loop's end"
@@ -895,7 +895,7 @@ features:
     status: has
     paths: [web/src/effectNames.ts, web/src/properties/meta.ts, web/src/properties/PropertyValue.tsx, web/src/keys.ts, web/src/timeline/tree.ts, web/src/timeline/Timeline.tsx, web/src/timeline/GraphEditor.tsx, web/src/menus.ts, web/src/RenderQueue.tsx, web/src/App.tsx, web/src/strings.ts, web/src/app.css, crates/engine/effects/src/color2.rs, crates/engine/effects/src/stylize3.rs, crates/engine/effects/src/catalog.rs, web/tests/effectSettingNames.mjs, web/tests/dividers.mjs]
     gap: "A layer setting's source choice is named in the editor (effect.list does not list it); option names that are waves are told apart by their drop-down's id; the loop of cached frames follows the cache as it changes. Gated by web/tests/effectSettingNames.mjs, the setting-name scan and the greyed-row steps in web/tests/dividers.mjs, and the no-other-product-name test in crates/engine/effects/src/catalog.rs."
-    cases: []
+    cases: [motion.editor.effect-setting-names/editor]
     since: "2026-11-25"
   - id: motion.editor.layer-source-choices
     title: "By hand: every layer setting's source choice, wherever it sits in an effect (inside a group, or declared by the effect with its own default), offers Source / Masks / Effects & Masks and reads “<setting> 来源” / “<setting> Source”; Curves' Channel names its curves; no effect setting offers the bare digits 0 to 9; every group heading inside an effect card reads in Chinese but for abbreviations; misleading names are reworded (影调, 焦外过渡, 渐变图层影响, 模糊图位置 居中 / 伸缩以适合, 起点之前 不显示 / 保持原样, 光带合成方式, 主干衰减, 传导状态（随机形状）, 模拟区域大小 / 模拟区域, 年龄大于/小于（秒）, 渲染意图, 调色风格, the Bezier Warp tangents by edge and position, Radio Waves' 朝向 / 移动方向, 在上面, 定向); a 3D layer's Rotation reads Z Rotation; a new Render Queue job that is an image sequence writes into a folder of its own named after the composition (numbered when a queued job already writes there); a full preview cache keeps its actions (lower the preview resolution, use more memory, loop only the cached part) behind one ▾ beside the cache button, so the status bar's zoom controls stay in view; the English cache tooltips read “N of M frames cached (the first S s)”"
@@ -904,7 +904,7 @@ features:
     status: has
     paths: [web/src/properties/meta.ts, web/src/properties/PropertyTree.tsx, web/src/properties/EffectsSection.tsx, web/src/properties/catalog.ts, web/src/timeline/PropertyRows.tsx, web/src/effectNames.ts, web/src/strings.ts, web/src/RenderQueue.tsx, web/src/CacheFullMenu.tsx, web/src/App.tsx, web/src/app.css, web/tests/layerSourceChoices.mjs]
     gap: "A sequence's own folder is kept apart from the folders of the jobs in the queue, not from folders already in the project's folder (the host does not overwrite a file there: it picks an unused name); names that read differently inside one effect are listed by effect and setting in meta.ts. Gated by web/tests/layerSourceChoices.mjs (the scan of every effect's tree among its steps)."
-    cases: []
+    cases: [motion.editor.layer-source-choices/editor]
     since: "2026-11-25"
   - id: motion.editor.3d-handles
     title: "3D handles on the canvas: with the Selection tool the first selected 3D layer, camera or light shows an arrow per world axis (X red, Y green, Z blue), a square per plane between two arrows and a ring about each of its rotation axes, in every 3D view (the active camera's too); an arrow moves the selected 3D layers, cameras and lights along its axis, a square in its plane, a ring turns X, Y or Z Rotation; each drag is one undo step (prop.set with the gesture's merge key) and Escape undoes it; Shift keeps a plane move to its main direction, an arrow to steps of 10 pixels and a ring to 15° steps; the handles keep their screen size at any zoom and depth"
@@ -913,7 +913,7 @@ features:
     status: has
     paths: [bindings/wasm/src/tools/gizmo.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/tools/tests.rs, web/src/App.tsx, web/tests/gizmo.mjs]
     gap: "The arrows follow the world axes (no local or view axes to choose); a camera's or light's rings ignore its point of interest's turn for X and Y. A press on the handles' origin is a plain move. Gated by web/tests/gizmo.mjs and the 3D handle tests in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.3d-handles/editor]
     since: "2026-11-24"
   - id: motion.editor.cache-ahead
     title: "Render-ahead preview: View ▸ Cache Work Area in Background (and the status bar's Cache ahead switch, showing its state and how many frames are held) renders the work area's frames the viewer's cache lacks while nothing plays, a little at a time from the current time on (cacheAhead), without showing them; the cache bar fills, playback then shows every frame from the cache at the composition's rate; it stops at the cache's memory budget (400 MB) rather than drop frames, and says so; an edit empties the cache (the engine cannot tell which frames it changed) and caching starts again a moment later"
@@ -922,7 +922,7 @@ features:
     status: has
     paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/frames.rs, bindings/wasm/src/editor_reads.rs, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/cacheAhead.mjs]
     gap: "Every edit empties the whole cache (no per-layer invalidation). Gated by web/tests/cacheAhead.mjs, the cache-ahead test in bindings/wasm/src/editor_reads.rs and the budget test in bindings/wasm/src/frames.rs."
-    cases: []
+    cases: [motion.editor.cache-ahead/editor]
     since: "2026-11-24"
   - id: motion.editor.output-formats
     title: "Output formats by hand: Export… and the Render Queue write PNG sequences (with transparency, RGB + alpha, unless turned off) and JPEG sequences, a numbered file per frame (name_00000.png, …) into a folder through the host, and WAV with the composition's sound alone; Export… also saves the current frame as one PNG; a finished export job hands every file over (its result's files), and a stopped sequence leaves none of its frames"
@@ -931,7 +931,7 @@ features:
     status: has
     paths: [bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/editor_reads.rs, web/src/exportJob.ts, web/src/RenderQueue.tsx, web/src/strings.ts, web/tests/outputs.mjs]
     gap: "No TIFF, EXR, ProRes or AIFF here (agents can still queue them; the panel says they are not written here). Gated by web/tests/outputs.mjs, the sequence and WAV tests in bindings/wasm/src/lib.rs and bindings/wasm/src/editor_reads.rs, and the settings test in bindings/wasm/src/movie.rs."
-    cases: []
+    cases: [motion.editor.output-formats/editor]
     since: "2026-11-24"
   - id: motion.editor.expression-tools
     title: "Expressions by hand: beside an expression's text a pick-whip handle dragged onto a property's row in the timeline writes its reference where the cursor was (prop.pickWhip with the text and the selection, one undo step) and onto a layer's row thisComp.layer(\"name\") (thisLayer for its own); the function menu inserts a function at the cursor from its group (global, vector math, random numbers, interpolation, layer, property, keyframes, time conversion); a failing expression lights the line its error is on (the engine's line, or the bracket or quote left open)"
@@ -940,7 +940,7 @@ features:
     status: has
     paths: [web/src/timeline/ExpressionRow.tsx, web/src/timeline/PropertyRows.tsx, web/src/timeline/Timeline.tsx, web/src/app.css, web/src/strings.ts, web/tests/expressionTools.mjs]
     gap: "The pick-whip links to rows on the timeline (not the Properties panel's) in the same composition; the function menu inserts examples with placeholder arguments. Gated by web/tests/expressionTools.mjs."
-    cases: []
+    cases: [motion.editor.expression-tools/editor]
     since: "2026-11-24"
   - id: motion.editor.multi-layer-edit
     title: "Editing several layers at once: with two or more layers selected the Properties panel shows what they have in common: blending mode and parent (\"mixed\" where they differ; a choice sets all), the Transform properties every one of them has (Anchor Point, Position, Scale, Rotation, Opacity, and Orientation and X/Y Rotation when all are 3D) with a number empty and dashed where they differ, and the Align section; a typed number goes to every layer and a scrubbed one moves each by the same amount from where it was, each one undo step (prop.set per layer under one merge key)"
@@ -949,7 +949,7 @@ features:
     status: has
     paths: [web/src/properties/MultiLayers.tsx, web/src/properties/PropertiesPanel.tsx, web/src/strings.ts, web/tests/multiEdit.mjs]
     gap: "Only Transform, blending mode and parent are shared; effects, masks and a type's own properties are edited one layer at a time. Gated by web/tests/multiEdit.mjs."
-    cases: []
+    cases: [motion.editor.multi-layer-edit/editor]
     since: "2026-11-24"
   - id: motion.editor.effect-browser
     title: "The effect browser (Effect ▸ Find Effect… and the Properties panel's Add effect): with nothing typed it lists Favourites (starred), Recently used (the last eight applied) and every category, opened with a click; each effect shows a one-line description (what it does, written per effect, and its first settings, in the editor's language); typing lists the matches by name (English or translated) or category; Up, Down and Enter or a click apply to the selected layers; the star adds an effect to the favourites or takes it out (both kept in this browser)"
@@ -958,7 +958,7 @@ features:
     status: has
     paths: [web/src/effects.tsx, web/src/App.tsx, web/src/app.css, web/src/strings.ts, web/tests/effectBrowser.mjs]
     gap: "Effects outside the Blur & Sharpen, Color Correction, Distort, Stylize, Generate, Keying, Matte, Time and Transition categories show their settings only (no description of their own yet), and there is no picture preview. Gated by web/tests/effectBrowser.mjs."
-    cases: []
+    cases: [motion.editor.effect-browser/editor]
     since: "2026-11-24"
   - id: motion.editor.graph-tools
     title: "The graph editor's legend and keyframe assistants: each curve's eye in the legend hides it and shows it again, its solo shows it alone (the rest dimmed in the legend; drawing, selecting and Fit All take only what shows); Animation ▸ Keyframe Assistant ▸ Wiggler… (two or more selected keyframes) adds random keys between them along the path or in time, smooth or jagged, per dimension, at a frequency and magnitude (keyframe.wiggle), and Smoother… (three or more) takes keys off within a tolerance (keyframe.smooth), both also in the keyframe menu, each one undo step"
@@ -967,7 +967,7 @@ features:
     status: has
     paths: [web/src/timeline/GraphEditor.tsx, web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, web/src/timeline/KeyMenu.tsx, web/src/strings.ts, web/src/app.css, web/tests/graphTools.mjs]
     gap: "Hidden and soloed curves are the graph's for this session only. Gated by web/tests/graphTools.mjs."
-    cases: []
+    cases: [motion.editor.graph-tools/editor]
     since: "2026-11-24"
   - id: motion.editor.labels-collect
     title: "Colour labels and Collect Files by hand: a layer's menu (timeline) and a Project item's menu have Label with the sixteen colours (edit.label, project.setLabel, one undo step) and Select Label Group (edit.selectLabelGroup); a layer's bar shows its label on its left edge and as a tint, a Project row as a square before its icon; File ▸ Dependencies ▸ Collect Files… writes a copy of the project and every footage file it uses into a folder beside it through the host, the copy's footage in its (Footage) folder (collectFiles), and names the footage it could not read"
@@ -976,7 +976,7 @@ features:
     status: has
     paths: [web/src/labels.tsx, web/src/timeline/LayerMenu.tsx, web/src/timeline/LayerBar.tsx, web/src/timeline/Timeline.tsx, web/src/ProjectPanel.tsx, web/src/footage.ts, web/src/motion.ts, web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, bindings/wasm/src/lib.rs, web/tests/labels.mjs]
     gap: "Label names are not customisable here (Settings ▸ Labels is the engine's); Collect Files copies every footage item, used or not, and no proxies or fonts. Gated by web/tests/labels.mjs and the Collect Files test in bindings/wasm/src/lib.rs."
-    cases: []
+    cases: [motion.editor.labels-collect/editor]
     since: "2026-11-24"
   - id: motion.editor.two-views
     title: "Two-view layout for 3D: View ▸ Two Views (with 3D layers; View ▸ One View or its close button hides it) shows a second 3D view beside the viewer, Top by default (the active camera's when the viewer shows Top), with that view's ground, 3D layers' outlines, cameras and lights, drawn again a moment after each change (viewFrame); its drop-down picks the view and Make Main swaps it with the viewer's"
@@ -985,5 +985,5 @@ features:
     status: has
     paths: [web/src/SecondView.tsx, web/src/App.tsx, web/src/menus.ts, web/src/app.css, web/src/strings.ts, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/view3d.rs, bindings/wasm/src/lib.rs, web/tests/twoViews.mjs]
     gap: "The second view is for looking: selecting, the handles and the camera tools work in the viewer (Make Main brings a view there). It is not redrawn while playing. Gated by web/tests/twoViews.mjs and the second view test in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.two-views/editor]
     since: "2026-11-24"

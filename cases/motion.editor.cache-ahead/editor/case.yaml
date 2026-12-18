@@ -1,0 +1,42 @@
+format: 1
+id: motion.editor.cache-ahead/editor
+feature: motion.editor.cache-ahead
+intent: >-
+  Cache ahead is off by default; View ▸ 在后台缓存工作区 turns it on (the status bar's button shows
+  it), every frame of the work area is then cached without playing and without being shown, the
+  cache bar and the button's count show them all, and the View row offers 停止后台缓存. Playback from
+  the start then renders nothing, taking every frame from the cache, at nearly the composition's
+  rate or, on a slow runner, no slower than uncached playback; an edit empties the cache and it
+  fills again by itself; and turned off from the status bar, caching ahead stops, so an edit leaves
+  the cache empty. The browser test reads the engine's frame cache, in Chromium and WebKit; the
+  engine's tests check that frames cached ahead fill the work area without being shown and start
+  again after an edit, and that frames rendered ahead stop at the cache's budget without dropping a
+  frame it holds.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/cacheAhead.mjs, bindings/wasm/src/editor_reads.rs, bindings/wasm/src/frames.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: frames_cached_ahead_fill_the_work_area_and_an_edit_starts_again
+  - cargo-test:
+      package: kition-motion-kit
+      filter: frames_rendered_ahead_stop_at_the_budget_and_drop_nothing
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/cacheAhead.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/cacheAhead.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

@@ -1,0 +1,39 @@
+format: 1
+id: motion.editor.two-views/editor
+feature: motion.editor.two-views
+intent: >-
+  Without 3D layers the View menu has no Two Views; with one, View ▸ 两个视图 shows the Top view with
+  its ground to the right of the viewer, which makes room and keeps its own view. The second view
+  starts at about 32 % of the 1440 px window, its drawing area covers the pane on the viewer's
+  background, a click on a layer in it selects that layer (marked selected there), its divider
+  widens it, stops at 200 px and leaves the viewer at least 45 %, and while playing it says it is
+  not updated. Its drop-down picks the Left view, Make Main swaps it with the viewer's view, View ▸
+  一个视图 hides it, shown again it keeps the width it was dragged to, and its close button hides it
+  too. The browser test runs in Chromium and WebKit; the engine's test checks that the second view
+  renders the Top view with its ground and the 3D layers' outlines (the selected one marked), that
+  the active camera's view draws no ground, and that an unknown view is refused.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/twoViews.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_the_second_view_renders_another_3d_view_with_its_ground_and_outlines
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/twoViews.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/twoViews.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"
