@@ -1,0 +1,35 @@
+format: 1
+id: motion.editor.previewResolution/editor
+feature: motion.editor.previewResolution
+intent: >-
+  The person picks Quarter (四分之一) in the status bar's resolution control and the canvas's picture
+  changes, drawn at a quarter of the composition's pixels; View ▸ Resolution ▸ Full draws it exactly as
+  before, the Resolution menu does not offer the resolution in use, and the control reads Full
+  again. The browser test compares the canvas's pixels, in Chromium and WebKit; the engine's preview
+  test checks that a quarter-resolution frame keeps the composition's size and is drawn in 4 × 4
+  blocks, that resolutions 0 and 5 are refused, and that Full draws the same pixels as before.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/canvas.mjs, bindings/wasm/src/lib.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: a_lower_preview_resolution_draws_blocks_at_the_compositions_size
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

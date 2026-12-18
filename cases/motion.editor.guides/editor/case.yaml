@@ -1,0 +1,44 @@
+format: 1
+id: motion.editor.guides/editor
+feature: motion.editor.guides
+intent: >-
+  The person turns on View ▸ Show Rulers and drags a guide out of the left ruler: a vertical guide
+  is made where it is let go, and View ▸ Show Grid shows the grid. With the Selection tool, a layer
+  moved to 3 pixels short of the guide snaps its edge onto it (one undo puts it back); with Lock
+  Guides the guide cannot be grabbed, and unlocked, dragged back onto the ruler it is removed (undo
+  brings it back). Clear Guides removes every guide, and without the rulers a guide's right-click
+  删除参考线 removes it, as does dragging it out of the picture; View ▸ New Guide adds a vertical
+  guide at 320 px (undo takes it away), Grid Settings takes a 50 px spacing, and each enabled
+  View row does something when clicked. The browser tests check each result in the engine, in Chromium and WebKit; the
+  engine's tool test checks snapping onto a guide while layer snapping is off, onto the grid every
+  100 px and every 50 px, Cmd or Ctrl turning both off for a drag, and the grid spacing kept within
+  bounds.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/canvas.mjs, web/tests/menus.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_a_moved_layer_snaps_to_a_guide_and_to_the_grid_while_they_are_on
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

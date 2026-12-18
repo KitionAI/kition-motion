@@ -1,0 +1,41 @@
+format: 1
+id: motion.editor.project-panel/editor
+feature: motion.editor.project-panel
+intent: >-
+  In the Project panel the person makes a folder from its header (named 文件夹 1 and ready to
+  rename), drags a picture onto it and out again onto the empty list, opens and closes it by its
+  twirl and the arrow keys, filters the list with the search box (Escape clears it and gives the
+  list the keys), and selects several items with Cmd or Ctrl-click and Shift with an arrow, the
+  engine holding the same selection. The details show an item's type, size and how many layers use
+  it; Interpret Footage sets a loop of three and premultiplied alpha, Replace Footage takes the file
+  the host's picker gives, Reveal Layer Source in Project opens the folder and selects the item, New
+  Composition from Selection makes one composition holding both pictures, Remove Unused Footage
+  removes what no layer uses, Enter renames, and Delete removes a folder with what is in it or asks
+  first when a layer uses what goes; each change is undone. The browser tests read the results from
+  the engine's project.summary, in Chromium and WebKit; the footage test also checks the panel's
+  Import button, its list with sizes, F2 renaming, Delete asking when a layer uses an item, New
+  Composition, a double-click opening a composition, View ▸ Project Panel hiding it, its width
+  dragged from its right edge, and the panel staying open after a reload.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/project.mjs, web/tests/footage.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/project.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/project.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/footage.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/footage.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

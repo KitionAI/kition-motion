@@ -1,0 +1,30 @@
+format: 1
+id: motion.editor.graph-tools/editor
+feature: motion.editor.graph-tools
+intent: >-
+  With Position and Opacity animated, the eye beside Opacity in the graph editor's legend hides its
+  curve and shows it again, and Position's solo shows Position's curve alone with Opacity's name
+  dimmed, then every curve again. With two Position keyframes selected, Animation ▸ Keyframe
+  Assistant ▸ Wiggler… opens its dialog in Chinese and, with a magnitude of 40, adds keys between
+  them; with four keys on a straight stretch selected, the keyframe menu's Smoother… takes keys off;
+  one undo takes back each. The browser test reads the keys from the engine, in Chromium and
+  WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/graphTools.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/graphTools.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/graphTools.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

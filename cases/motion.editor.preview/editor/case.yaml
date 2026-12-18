@@ -1,0 +1,39 @@
+format: 1
+id: motion.editor.preview/editor
+feature: motion.editor.preview
+intent: >-
+  With Loop off, the person plays the composition: the viewer keeps the frames it drew, the cache
+  bar along the ruler counts them, and the transport shows the frame rate while playing; a second
+  playback takes frames from the cache, and nudging a layer empties it. Skip frames is on by
+  default, and with it off a playback shows every frame. The status bar's Region button starts
+  drawing and Escape stops it; a drag then sets a region of interest, outlined on the canvas, with
+  the picture grey outside it, and a second click clears it so the whole picture renders again. The
+  browser test checks this in the engine's cache report and the canvas's pixels, in Chromium and
+  WebKit; the engine's cache tests check that a new revision empties the cache, the frames it lists,
+  its budget (the frames used longest ago dropped first; frames rendered ahead stop at the budget
+  and drop only frames of other settings), and that a frame comes back pixel for pixel.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/preview.mjs, bindings/wasm/src/frames.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: frames::tests
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/preview.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/preview.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

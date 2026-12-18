@@ -1,0 +1,47 @@
+format: 1
+id: motion.editor.narrow-panels/editor
+feature: motion.editor.narrow-panels
+intent: >-
+  With the Project and Properties panels open, the transport stays one line high with the
+  composition's name readable in its drop-down, the time and the duration on one line and nothing
+  sticking out, and the play button keeps its place while playing; in the side column a Render
+  Queue job's composition name is not cut, the title stays on one line while it renders, and Stop
+  shows a filled square apart from the job's check box. A double-click on a Position keyframe opens
+  a dialog that names 位置 and shows only X and Y on a 2D layer (typing X keeps Y and the hidden Z,
+  undo puts it back), Rove Across Time is off on the first keyframe with a Chinese tooltip saying
+  why, File ▸ New ▸ New Folder starts renaming the new folder, and the pointer readout empties when
+  the pointer moves from the composition to the timeline. The switch columns' short names read 模糊,
+  消隐 and 效果; the shape Add menu's paints submenu says it holds gradients and typing 渐变填充 in its
+  search lists Gradient Fill, which Enter adds and undo removes; Alt+Shift+1 and F10 give the Front
+  view; a plain press, move and release drags a Project item onto the timeline as a layer, as its
+  menu's Add to Composition does; and a text selection's highlight moves down with the characters
+  an animator moves. The browser test runs in Chromium and WebKit; the shortcuts check fails when
+  two actions share a key, and the engine's test checks that the text selection's highlight follows
+  characters an animator moves.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/narrowPanels.mjs, web/scripts/shortcuts.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_the_text_selection_and_caret_follow_characters_moved_by_an_animator
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, scripts/shortcuts.mjs, --check]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/narrowPanels.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/narrowPanels.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

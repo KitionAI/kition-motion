@@ -1,0 +1,39 @@
+format: 1
+id: motion.editor.layer-source-choices/editor
+feature: motion.editor.layer-source-choices
+intent: >-
+  Displacement Map's own source choice and the ones inside Camera Lens Blur's 模糊图 group and
+  Caustics' 底部 group offer 源 / 蒙版 / 效果和蒙版 and read "<setting> 画面" (choosing 蒙版 stores
+  masks); with every effect applied in turn, no drop-down lists bare digits, every layer setting's
+  source reads "<setting> 画面" / "<setting> Source", every group heading reads in Chinese but for
+  abbreviations, no two setting names of one effect differ only by spaces, and the reworded names
+  read as listed. In the cards, Color's groups read 基本校正, 创意, 曲线, 色轮, HSL 辅助 and 晕影, with
+  影调 and 调色风格 inside; Radio Waves reads 朝向 and 移动方向, Advanced Lightning 定向, 主干衰减 and
+  传导状态（随机形状）, Curves' Channel names its curves, and a 3D layer's fourth rotation row reads Z 轴旋转 (Z Rotation in
+  English) while a 2D layer keeps 旋转. A new Render Queue job after a PNG sequence writes into
+  "<composition>_序列/" (a third one into "<composition>_序列 2/"), and rendered, its frames land
+  there and nowhere else; with a full preview cache, at 1280 × 800 in English and 1440 × 900 in
+  Chinese, the status bar holds 缓存已满 N/M and one ▾ whose popover has the three actions, the zoom
+  controls stay whole and overlap nothing, the tooltips say "N of 300 frames cached (the first S
+  s)" (in Chinese 已缓存前 N 帧（S 秒）) with no brackets inside brackets, the loop toggle works from
+  there, and a click on the cache button still turns caching off. The browser test runs in
+  Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/layerSourceChoices.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/layerSourceChoices.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/layerSourceChoices.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

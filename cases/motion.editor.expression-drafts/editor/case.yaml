@@ -1,0 +1,64 @@
+format: 1
+id: motion.editor.expression-drafts/editor
+feature: motion.editor.expression-drafts
+intent: >-
+  With Rotation's expression field never clicked, dragging its pick-whip onto Position's name
+  replaces the whole expression with transform.position[0] and Rotation follows Position X; a
+  broken expression's error reads in Chinese; opening the function menu over half-typed text
+  commits nothing and shows no error, the chosen function goes into the draft with the cursor after
+  it, Enter keeps it and one undo puts back the expression before it; and the field can be dragged
+  taller and shows six lines of text whole. On a 3D layer in the default (active camera) view,
+  dragging along the edge-on X and Y rings turns X and Y Rotation and dragging the Z dot up moves
+  the layer away, each undone by one undo; with no keyframes selected, Animation ▸ Keyframe
+  Assistant lists Wiggler and Convert Expression to Keyframes saying what each needs, and choosing
+  Wiggler says so and opens nothing; Convert Expression to Keyframes leaves a keyframed Position
+  without an expression alone; and with two keyframes selected the Wiggler's 每秒 stays on one line,
+  Escape closes it with no change and Enter applies it. Two 2D layers selected show no Orientation
+  or X/Y Rotation rows, show units, and their Opacity stopwatch keys both (one undo takes it off
+  both); Layer ▸ New names a text layer 文本 with the peach label and gives a null brown and a camera
+  cyan, Layer ▸ 标签 ▸ 蓝色 labels the selection, the cache button shows its progress, Export's sizes
+  and ranges use the Render Queue's words, F11 leaves the 3D view alone while Alt+Shift+2 still
+  switches to Custom View 1, and at 1280 × 800 the second view marks the selected 3D layer while
+  the viewer keeps most of the width. The browser test runs in Chromium and WebKit; the engine's
+  tests check the edge-on rings and the Z dot, the label each kind of new layer gets from the
+  editor, the pick-whip's references (whole, inserted at the cursor, one value of a several-value
+  target, match names), Convert Expression to Keyframes (refused without an expression turned on,
+  values kept on a reversed layer) and the Smoother (within its tolerance, never adding keys or
+  touching keys outside the selected span).
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/expressionDrafts.mjs, bindings/wasm/src/tools/tests.rs, bindings/wasm/src/editor_reads.rs, crates/engine/engine/src/tests_timeline.rs, crates/engine/engine/src/tests_settings_behaviour.rs, crates/engine/engine/src/tests_anim_tools.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_edge_on_rings_turn_and_the_z_dot_moves_in_depth_in_the_front_view
+  - cargo-test:
+      package: kition-motion-kit
+      filter: new_layers_get_the_editors_label_for_their_kind
+  - cargo-test:
+      package: kition-motion-engine
+      filter: pick_whip
+  - cargo-test:
+      package: kition-motion-engine
+      filter: convert_expression_to_keyframes
+  - cargo-test:
+      package: kition-motion-engine
+      filter: tests_anim_tools::smooth
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressionDrafts.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressionDrafts.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

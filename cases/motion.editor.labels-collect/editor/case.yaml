@@ -1,0 +1,40 @@
+format: 1
+id: motion.editor.labels-collect/editor
+feature: motion.editor.labels-collect
+intent: >-
+  A layer's menu ▸ 标签 ▸ 蓝色 labels the layer and its bar shows the colour on its left edge (one
+  undo puts the label back); the menu bar's Layer ▸ 标签 lists all 17 rows, each colour with its own
+  square and the current one ticked beside its square, and the layer menu ticks it beside its
+  square too. With two layers blue, 选择标签组 from one selects both (another layer stays
+  unselected); a Project item's menu labels it yellow and its row shows the colour (undone again).
+  File ▸ Dependencies ▸ Collect
+  Files… asks for a folder in Chinese and writes into it a copy of the project that points at
+  (Footage)/drop.png, with the footage beside it. The browser test runs in Chromium and WebKit; the
+  engine's test checks that Collect Files copies the project and every footage item (two files of
+  one name kept apart) with nothing missing, that the copy points at its own footage while the open
+  project still points at the original, and that a bad folder name is refused.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/labels.mjs, bindings/wasm/src/lib.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: collect_files_copies_the_project_and_its_footage_into_a_folder
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/labels.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/labels.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

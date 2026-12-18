@@ -1,0 +1,55 @@
+format: 1
+id: motion.editor.three-d/editor
+feature: motion.editor.three-d
+intent: >-
+  The person adds a camera and a light from the New Layer menu (the Properties panel shows Camera
+  Options, Point of Interest and Light Options; a new light is the point light 灯光 1 that keeps a
+  3D layer lit, and Light Type turns it into a spot light), makes a layer 3D, sees Orientation and
+  X and Y Rotation in the panel, types its Position Z and X Rotation, and keys Y Rotation from the
+  timeline's stopwatch. The status bar's 3D view menu, View ▸ 3D 视图 and Alt+Shift+1 and 3 switch
+  between Active Camera, Top and Front, and the Top view leaves the 2D background out; the camera
+  tools show on the rail only once a layer is 3D, C picks Orbit then Pan, and Orbit, Pan and Dolly
+  drags each move the active camera in one undo step, while in 自定义视图 1 Orbit moves the view and
+  the picture, not the camera layer. The browser tests check this in the engine and the canvas's
+  pixels, in Chromium and WebKit; the engine's tests check that a 3D view other than the camera's
+  renders the 3D layers without the 2D ones, Orbit's turn per pixel and Shift keeping it to one
+  axis, the selection box and picking following the view, and the ground grid, outlines and the
+  camera and light icons in the Top view.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/threeD.mjs, web/tests/handFixes.mjs, crates/render/render/src/three_d/tests.rs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-render
+      filter: a_3d_view_other_than_the_cameras_leaves_the_2d_layers_out
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_orbit_turns_gently_and_with_shift_about_one_axis_only
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_in_a_3d_view_the_boxes_follow_the_view_and_2d_layers_are_not_picked
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_a_3d_view_shows_the_ground_the_3d_layers_and_the_camera_and_light
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/threeD.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/threeD.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/handFixes.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/handFixes.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

@@ -1,0 +1,51 @@
+format: 1
+id: motion.editor.transport-and-paths/editor
+feature: motion.editor.transport-and-paths
+intent: >-
+  The person plays the composition: Loop is on by default and looks pressed (and different when
+  off), the play button stays put once the frame rate shows, playback goes round the work area, a
+  second click in the same place pauses, and View ▸ Purge Preview Cache says 已清除预览缓存. With
+  the Pen the status bar stays one line high and the hint's whole text is in its tooltip; a new
+  light is the point light 灯光 1, and its panel has Light Type and no blending mode or layer
+  styles. A gradient fill on top is what the shape's quick settings edit, the fill colour stays
+  after Convert to Bezier Path, and the group's name over them does not read Rectangle; Animate ▸ 位置
+  puts the focus in the new Position value and the animator shows a hint and its name once; a new
+  drop shadow is 20 px away and fully opaque and Layer ▸ Layer Styles marks it 已添加; time
+  remapping shows the source time as a timecode, the Time buttons fit the panel and Freeze Frame
+  says 已冻结; the names keep at least 100 px however far the names split is dragged; and an
+  expression with an open bracket or quote is named with its line and character. The browser tests
+  check this in the engine, the page and its pixels, in Chromium and WebKit; the engine's path tests
+  check that a box corner on a path vertex scales the layer when dragged, that a click picks the
+  vertex and hides the scale handles, and that a double-click edits the path until Escape.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/handFixes.mjs, web/tests/expressions.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_a_box_corner_on_a_vertex_scales_when_dragged_and_a_double_click_edits_the_path_until_escape
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_path_vertices_look_unlike_the_layers_handles_which_hide_while_vertices_are_edited
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/handFixes.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/handFixes.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressions.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressions.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

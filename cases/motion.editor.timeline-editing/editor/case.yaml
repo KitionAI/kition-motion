@@ -1,0 +1,37 @@
+format: 1
+id: motion.editor.timeline-editing/editor
+feature: motion.editor.timeline-editing
+intent: >-
+  The person edits layers on the timeline by hand: a layer's bar drags to move it in time (its new
+  in and out shown while dragging, one undo step for the drag), its ends drag to trim the in and out
+  points and snap to the playhead, and a keyframe on the in point takes a press on all of it; a row
+  drags to reorder, its eye, solo and lock switches toggle, a double-click renames it (Escape
+  cancels), its right-click menu selects it and duplicates or splits it, Backspace deletes and
+  Cmd+D duplicates the selected layer, and a click on empty timeline deselects. A twirled-open
+  layer shows Transform open with no 3D-only rows on a 2D layer, a property row's diamond adds a
+  keyframe at the current time and its value edits, and U, P and T show the animated properties,
+  Position and Opacity. Keyframes select on a click, with Shift, by a marquee on empty track and on
+  the collapsed layer row, drag together on frames in one undo step, delete with Delete before their
+  layer, copy and paste at the playhead, ease with F9, and J and K jump between them; = and -,
+  Cmd+wheel and a sideways wheel zoom and scroll time with ruler ticks down to frames, and the work
+  area's ends drag on the ruler. The test checks each result in the engine (ai.inspect and
+  read-only queries), in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/timeline.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/timeline.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/timeline.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

@@ -1,0 +1,37 @@
+format: 1
+id: motion.editor.convert-to-bezier/editor
+feature: motion.editor.convert-to-bezier
+intent: >-
+  The person converts a shape layer's Rectangle Path with Convert to Bezier Path in the right-click
+  menu of its header in the Properties panel: it becomes a Path, whose corner vertex then drags on
+  its own with the Selection tool, and two undos bring the Rectangle Path back. Layer ▸ Mask and
+  Shape Path ▸ Convert to Bezier Path converts it too; the browser test checks each result in the
+  engine, in Chromium and WebKit. The engine tests check that path.convertToBezier turns rectangles,
+  ellipses, stars and polygons into closed paths with the expected vertex counts in one undo step,
+  refuses anything else without a change, and that a vertex command edits a shape Path whose uid is
+  also a mask index, not the mask.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/shapes.mjs, crates/engine/engine/src/tests_shape_convert.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      filter: tests_shape_convert
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/shapes.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/shapes.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

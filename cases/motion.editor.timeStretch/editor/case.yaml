@@ -1,0 +1,27 @@
+format: 1
+id: motion.editor.timeStretch/editor
+feature: motion.editor.timeStretch
+intent: >-
+  With the shape layer selected, the person opens Layer ▸ Time ▸ Time Stretch… and types 200 as the
+  stretch factor: the new-duration field fills in from it, and Enter doubles the layer's length
+  while its in point stays where it was. One undo restores the layer's length; the test reads the
+  in and out points from the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/menus.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

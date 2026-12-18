@@ -1,0 +1,32 @@
+format: 1
+id: motion.editor.keyframe-assistants/editor
+feature: motion.editor.keyframe-assistants
+intent: >-
+  A double-click on a Position keyframe opens a dialog with its value and time; the person types x
+  420 and 1.5 s and the keyframe moves there, one undo puts it back. The keyframe's right-click menu
+  turns on Rove Across Time for the middle keyframe (the menu then says it is on), Toggle Hold Keyframe
+  holds a keyframe, Select Following and Select Previous Keyframes add the next and the previous
+  one, and Time-Reverse Keyframes runs their values backwards, each undone; K and J go to the next
+  and previous keyframe. Animation ▸ 关键帧辅助 ▸ 指数比例 turns two Scale keyframes into one per
+  frame growing by the same factor, and Convert Expression to Keyframes keys what the selected
+  property's expression gave, each undone in one step. The browser test reads each result from the
+  engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/keyframes.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/keyframes.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/keyframes.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

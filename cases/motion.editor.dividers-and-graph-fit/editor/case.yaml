@@ -1,0 +1,50 @@
+format: 1
+id: motion.editor.dividers-and-graph-fit/editor
+feature: motion.editor.dividers-and-graph-fit
+intent: >-
+  The second view's divider and the timeline's divider take their press (no text selection
+  starts), widen the second view or heighten the timeline by what the pointer moved, and stop
+  following the pointer once released, and the second view's picture is drawn at its pane's size;
+  opening the graph editor fits its time to the selected layer's keys, deleting keys in it leaves
+  the time where it was, and a click in the viewer on another layer fits that layer's keys (and a
+  click back fits the first layer's again). A 3D layer's Position shows its three numbers on one
+  line inside its timeline row, in Chinese and English at 1440 × 900 and 1280 × 800, each without
+  clipping and with its whole value in its tooltip; dragging one scrubs only that axis, and a click
+  shows its whole value to type over. Every effect name and drop-down option reads in Chinese but
+  for the listed proper nouns and abbreviations (Glow's 颜色循环 reads 三角波 A>B>A); the Label menus
+  tick no colour for a blue and a green layer selected together; Keyframe Assistant rows that
+  cannot run look like the SDK's disabled rows and still say why when chosen (Wiggler looks like
+  any other row once two keyframes are selected); a full-frame solid added over another layer says
+  once per session that it covers the layers below and offers 移到最下面 (one undo step); and in a
+  browser that does not report its memory, a cache full at 400 MB offers 使用更多内存（1 GB）, which
+  raises the budget to 1 GB and caches on. The browser test runs in Chromium and WebKit; the
+  engine's tests check that the second view takes its pane's shape and sees more of the scene, and
+  that the 3D handles name their axes and the depth dot.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/dividers.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_the_second_view_takes_the_shape_of_its_pane_and_sees_more_of_the_scene
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_the_3d_handles_name_their_axes_and_the_depth_dot
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/dividers.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/dividers.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

@@ -1,0 +1,39 @@
+format: 1
+id: motion.editor.text-animators/editor
+feature: motion.editor.text-animators
+intent: >-
+  With a text layer selected, the person picks 动画 ▸ 位置 in the Text section: an animator with a
+  Range Selector animating Position appears in the panel. Typing 40 in the selector's Start sets
+  it to 0.4, Advanced ▸ Based On takes its last choice, Add puts Opacity and a wiggly selector in,
+  Remove takes out Opacity alone and then the wiggly selector alone (one undo brings the selector
+  back), the animator's Position y takes -30, and Remove takes the whole animator away. The Animate
+  menu also works by the keyboard (Enter, an arrow and Enter), and Presets applies 逐字淡入上升 (an
+  animator with keyframes, undone in one step) and 打字机. The browser test reads each result from
+  the engine, in Chromium and WebKit; the engine test checks that prop.removeGroup removes one
+  property or one selector of an animator alone, that one undo brings it back, and that it refuses
+  the animator's fixed groups or a missing one without a change.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/animators.mjs, crates/engine/engine/src/tests_text_anim_parts.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      filter: a_selector_or_a_property_of_an_animator_is_removed_alone
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/animators.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/animators.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

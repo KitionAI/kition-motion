@@ -1,0 +1,30 @@
+format: 1
+id: motion.editor.multi-layer-edit/editor
+feature: motion.editor.multi-layer-edit
+intent: >-
+  With two layers selected in the timeline, the Properties panel says it edits 2 个图层 without
+  taking the focus: Position X, which differs, is empty with a dash, and Opacity shows its shared
+  100. A typed Opacity sets both layers, a scrubbed Position X moves both by the same amount and
+  keeps their Y, a typed Position X sets both to it (keeping their Y) and the field then shows the
+  shared value, and the blending mode menu sets both; one undo takes back the typed Opacity, the
+  scrub and the blending mode on both layers. The browser test reads the results from the engine,
+  in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/multiEdit.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/multiEdit.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/multiEdit.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

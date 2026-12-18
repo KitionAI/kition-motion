@@ -1,0 +1,53 @@
+format: 1
+id: motion.editor.pen-and-new-layers/editor
+feature: motion.editor.pen-and-new-layers
+intent: >-
+  The person draws a closed path with the Pen and gets a shape layer named 形状图层 n; V right after
+  is the plain Selection tool, not path editing, a double-click on the path edits it and Escape ends
+  that, as the status bar says. A new light keeps a layer turned 40° at least half as bright and is
+  named 灯光 1, a camera's panel has no Align section, View ▸ 3D 视图 shows Alt+Shift+1 for Front and
+  hides Reset 3D View on an untouched active camera, a text layer typed into from the panel is named
+  Hello world after its whole text, new shape, null and adjustment layers are named 形状图层 n, 空对象
+  n and 调整图层 n, the Pen's hint (with 画蒙版) fits the status bar at 1440 px, a new text animator
+  is scrolled into view, the Loop button reads 循环, File ▸ 新建文件夹 shows no key, and Shift+8 and
+  an input method's full-width ＊ each add a marker. The shapes test checks that the timeline's
+  shape Add menu and its path operations submenu stay inside the window with nothing to scroll, and
+  that the Pen's status-bar hint says whether its path becomes a new shape layer, a new path in the
+  layer or a mask; the shortcuts check fails when two actions share a key. The browser tests run in
+  Chromium and WebKit; the engine tests check that the Selection tool picked right after the Pen
+  shows the new layer's transform box, not its vertices, and that a typed text layer is named after
+  its whole first line until it is renamed.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/penAndNewLayers.mjs, web/tests/shapes.mjs, web/scripts/shortcuts.mjs, bindings/wasm/src/tools/tests.rs, crates/engine/engine/src/tests_text_edit.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_selection_picked_after_the_pen_shows_the_new_layers_box_not_its_vertices
+  - cargo-test:
+      package: kition-motion-engine
+      filter: a_text_layer_typed_into_keeps_its_name_following_the_whole_text_until_renamed
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, scripts/shortcuts.mjs, --check]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/penAndNewLayers.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/penAndNewLayers.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/shapes.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/shapes.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

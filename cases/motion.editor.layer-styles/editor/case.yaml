@@ -1,0 +1,30 @@
+format: 1
+id: motion.editor.layer-styles/editor
+feature: motion.editor.layer-styles
+intent: >-
+  With a shape layer selected, the person picks Add style ▸ 投影 in the Properties panel's Layer
+  Styles section: the layer gets a drop shadow with Blending Options, and the section shows its
+  parameters. Typing 24 in Distance sets it, the Opacity diamond keyframes it, its eye turns the
+  shadow off and on, Layer ▸ 图层样式 ▸ 描边 adds a stroke, and the timeline lists Layer Styles under
+  the layer. The trash button removes the drop shadow and leaves the stroke, one undo brings it back
+  with its distance, and Remove all styles, chosen by the keyboard, leaves none. The browser test
+  reads each result from the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/layerStyles.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/layerStyles.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/layerStyles.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

@@ -1,0 +1,38 @@
+format: 1
+id: motion.editor.precomp/editor
+feature: motion.editor.precomp
+intent: >-
+  The person pre-composes the shape layer from its right-click menu on the timeline: a precomp layer
+  replaces it, the new composition and its layer are named 预合成 1, and the notice says to
+  double-click it to go in. A double-click on the precomp layer's timeline bar opens its
+  composition, a breadcrumb names the composition to go back to and Back returns there (the
+  breadcrumb goes away); a double-click on the precomp layer on the canvas opens it too, a click on
+  the breadcrumb goes back, and one undo takes the pre-compose back. The browser test checks each
+  result in the engine, in Chromium and WebKit; the engine's tool test checks that pre-composing
+  stays in the outer composition and that a double-click with the Selection tool opens the nested
+  composition on the precomp layer's box and nothing outside it.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/footage.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: a_double_click_on_a_precomp_layer_opens_its_composition
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/footage.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/footage.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

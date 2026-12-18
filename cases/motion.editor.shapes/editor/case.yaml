@@ -1,0 +1,39 @@
+format: 1
+id: motion.editor.shapes/editor
+feature: motion.editor.shapes
+intent: >-
+  The person edits a shape layer's contents by hand: Add ▸ Trim Paths in the Properties panel adds
+  it to the shape's group, open in the panel and scrolled into view (one undo takes it away), and
+  the Add menu on the timeline's Contents row stays inside the window with all its items and adds a
+  Repeater, after which the group's size and fill stay in the panel. An item's buttons move it up,
+  turn it off and delete it (one undo brings it back); a new Gradient Fill goes above the existing
+  Fill, a click on its gradient bar adds a stop, Delete right after removes that stop and not the
+  layer, a stop drags along the bar, and the bin removes the picked stop, the deletions undone in one
+  step each. With the Selection tool a new rectangle's gradient start point drags on the canvas in
+  one undo step; the browser test checks each result in the engine, in Chromium and WebKit, and the
+  engine's tool test checks the same start-point drag and its undo.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/shapes.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_a_gradient_fills_start_point_drags_on_the_canvas_in_one_undo_step
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/shapes.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/shapes.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

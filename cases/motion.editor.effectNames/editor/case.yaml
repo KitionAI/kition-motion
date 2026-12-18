@@ -1,0 +1,30 @@
+format: 1
+id: motion.editor.effectNames/editor
+feature: motion.editor.effectNames
+intent: >-
+  In zh-CN, the person opens Find Effect with a layer selected: typing Ball Action finds the CC
+  effect first under its Chinese name 球体动作 (the option does not read "CC "), and typing 高斯
+  lists 高斯模糊 first, which Enter applies. With nothing selected, Find Effect says in Chinese to
+  select a layer first and its OK button is disabled. Every label in the menus and on Home has
+  Chinese characters except effect names that are the engine's own, and each effect row in the
+  menus, applied to the selected layer, changes it without an error notice; the test reads the
+  results from the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/menus.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

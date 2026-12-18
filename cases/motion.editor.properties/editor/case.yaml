@@ -1,0 +1,43 @@
+format: 1
+id: motion.editor.properties/editor
+feature: motion.editor.properties
+intent: >-
+  The person edits the selected layer in the Properties panel, which says what to do with nothing
+  selected: a text layer's box changes its source text (in Chromium, text composed through an input
+  method lands exactly) and its size and fill, through the colour popover, change; a number scrubs
+  by dragging; a shape's fill, roundness and fill rule (the engine's labels, translated) change and
+  Add stroke gives it a stroke; one undo takes back a text edit or a whole scrub, and undo restores
+  the fills and the roundness. Add effect applies Gaussian Blur with its
+  card open and the composition drawn blurred; a card's switch turns the effect off and on, a second
+  effect opens below the first, a card drags to reorder, its diamond keys a parameter (the key shows
+  on the timeline), Delete on a selected card or Remove in its menu removes the effect and not the
+  layer, and the blending mode and parent change. Values follow the current time, sections stay open
+  or closed per layer type, the panel widens from its left edge, and with several layers selected it
+  says it shows the first; the browser test reads each result back from the engine, in Chromium and
+  WebKit. The engine test checks that layer.tree gives the drop-down labels, a number's range and a
+  text layer's style that the panel shows.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/properties.mjs, crates/engine/engine/src/tests_editor_queries.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      filter: the_tree_gives_drop_down_labels_and_the_text_style
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/properties.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/properties.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

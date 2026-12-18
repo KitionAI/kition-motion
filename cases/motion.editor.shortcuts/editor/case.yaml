@@ -1,0 +1,33 @@
+format: 1
+id: motion.editor.shortcuts/editor
+feature: motion.editor.shortcuts
+intent: >-
+  T follows where the person last pressed: after a press on the timeline it shows only the selected
+  layer's Opacity row, and after a press on the composition it picks the Text tool. Cmd+K, Cmd+Y,
+  Alt+Shift+J and Cmd+Alt+N open the Composition Settings, New Solid, Go to Time and New
+  Composition dialogs and Escape closes each; Cmd+Alt+N leaves the open project as it was, the New
+  Composition row shows the Alt+N shortcut that runs it, and Backspace deletes the selected layer.
+  The tests read the results from the engine and the editor, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/timeline.mjs, web/tests/menus.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/timeline.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/timeline.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"
