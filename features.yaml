@@ -344,7 +344,7 @@ features:
     commands: [camera.fromView, camera.orbit, camera.pan, camera.dolly, material.set, material.revealSource, material.reset, material.duplicateAssign, camera.stereoRig, camera.orbitNull, camera.fromModel, light.fromModel, light.controlWithCamera, light.environmentBackground, camera.linkFocusToPoi, camera.linkFocusToLayer, camera.setFocusToLayer, camera.analyze, camera.cancel, camera.solveStatus, camera.points, camera.selectPoints, camera.addFromSolve, camera.add, camera.setGroundPlane, camera.deletePoints]
     paths: [crates/engine/engine/src/commands/camera_cmds.rs, crates/engine/engine/src/commands/rig3d.rs, crates/engine/engine/src/commands/model3d.rs, crates/engine/engine/src/commands/three_d.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/material-units-and-pin-all]
+    cases: [regressions/material-units-and-pin-all, motion.camera.lights/save-reopen]
     since: "2026-11-17"
   - id: motion.text.animate
     title: "Text editing and text animators"
@@ -354,7 +354,7 @@ features:
     commands: [text.animatorFontAxes, text.presets, text.animatorProperties, text.edit, text.endEdit, text.fontFeatures, text.fonts, text.setSelection, text.moveCaret, text.insert, text.delete, text.addSelector, text.removeAllAnimators]
     paths: [crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/text_anim.rs, bindings/wasm/src/design.rs, crates/engine/engine/src/commands/animation.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/text-presets-start-at-start]
+    cases: [regressions/text-presets-start-at-start, motion.text.animate/save-reopen]
     since: "2026-11-17"
   - id: motion.keys.properties
     title: "Properties, keyframes, easing, animation presets and expressions"
@@ -364,11 +364,11 @@ features:
     commands: [prop.toggleAnimation, prop.toggleKey, keyframe.toggleTransform, prop.reset, prop.select, prop.deselect, prop.convertExpressionToKeyframes, keyframe.move, keyframe.delete, keyframe.easyEaseIn, keyframe.easyEaseOut, keyframe.toggleHold, keyframe.interpolation, keyframe.velocity, prop.renameGroup, prop.setGroupEnabled, prop.removeGroup, prop.duplicateGroup, prop.moveGroup, keyframe.copy, keyframe.paste, keyframe.selectAll, keyframe.nudge, keyframe.nudgeForward, keyframe.nudgeBackward, keyframe.nudgeForward10, keyframe.nudgeBackward10, keyframe.set, keyframe.selectEqual, keyframe.selectPrevious, keyframe.selectFollowing, keyframe.setEase, keyframe.timeReverse, keyframe.info, keyframe.wiggle, keyframe.smooth, motion.sketch, prop.separateDimensions, prop.pickWhip, animation.savePreset, animation.applyPreset, animation.addKeyframe, keyframe.exponentialScale, animation.reveal, keyframe.setLabel, keyframe.selectLabelGroup, keyframe.transform, keyframe.setSpatialTangents, animation.browsePresets, animation.applyRecentPreset, animation.clearRecentPresets, keyframe.audioToKeyframes, keyframe.rpfCameraImport, expr.errors, expr.languageMenu]
     paths: [crates/engine/engine/src/commands/prop.rs, crates/engine/engine/src/commands/anim.rs, crates/engine/engine/src/learn.rs, crates/engine/host/src/lib.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/apply-ease-snaps-its-range]
+    cases: [regressions/apply-ease-snaps-its-range, motion.keys.properties/save-reopen]
     since: "2026-11-17"
   - id: motion.project.items
     title: "Project panel items, folders, footage and metadata"
-    cases: [regressions/issue-motion-read-rename-explicit]
+    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen]
     dimension: [function]
     priority: P1
     status: partial
@@ -404,7 +404,7 @@ features:
     commands: [effect.pickColor, effect.applyLast, effect.removeAll, effect.remove, effect.toggle, effect.duplicate, effect.copy, effect.paste, effect.reset, effect.warning, effect.plugins.list, effect.plugins.load, effect.manage, effect.editDropdown]
     paths: [crates/engine/engine/src/commands/effect.rs, crates/engine/engine/src/commands/edit.rs, web/src/HomeTab.tsx, bindings/wasm/src/design.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/command-params-take-documented-keys]
+    cases: [regressions/command-params-take-documented-keys, motion.effect.apply/save-reopen]
     since: "2026-11-17"
   - id: motion.time.navigate
     title: "Time navigation and time remapping"
@@ -427,6 +427,7 @@ features:
     since: "2026-11-17"
   - id: motion.paint.distort
     title: "Paint, puppet pins, liquify and content-aware fill"
+    cases: [motion.paint.distort/save-reopen]
     dimension: [function]
     priority: P1
     status: partial

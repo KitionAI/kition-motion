@@ -1,0 +1,19 @@
+format: 1
+id: motion.text.animate/save-reopen
+feature: motion.text.animate
+intent: >-
+  Text typed, replaced and deleted in an edit session, selectors added to a text animator and every
+  animator removed from a layer survive saving to .kmotion and reopening from those bytes: the
+  project reads back exactly as before, and the reopened project saves as the same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: text_edits_and_text_selectors_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

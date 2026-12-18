@@ -957,3 +957,755 @@ fn text_animators_survive_save_and_reopen() {
     assert_eq!(animators(&mut reopened, title)["children"][0]["name"], "Fly in");
     assert_eq!(listed(&mut reopened, deep)["switches"]["threeD"], true);
 }
+
+/// The times (layer time) of the keys of the property at `path` of layer `id`.
+fn key_times(doc: &mut MotionDocument, id: u64, path: &str) -> Vec<i64> {
+    let prop = run(doc, "prop.get", json!({ "layer": id, "path": path }));
+    prop["keys"].as_array().unwrap().iter().map(|key| key["time"].as_i64().unwrap()).collect()
+}
+
+/// The values of the keys of the property at `path` of layer `id`, in time order.
+fn key_values(doc: &mut MotionDocument, id: u64, path: &str) -> Vec<Value> {
+    let prop = run(doc, "prop.get", json!({ "layer": id, "path": path }));
+    prop["keys"].as_array().unwrap().iter().map(|key| key["value"].clone()).collect()
+}
+
+/// The keys of the property at `path` of layer `id` of the composition `comp` as the saved
+/// `.kmotion` holds them, with what `prop.get` does not show (eases, labels, spatial tangents).
+fn stored_keys(doc: &mut MotionDocument, comp: u64, id: u64, path: &str) -> Vec<Value> {
+    let uid = run(doc, "prop.get", json!({ "layer": id, "path": path }))["uid"].clone();
+    let layer = stored_layer(doc, comp, id);
+    let prop = find_node(&layer["props"], &|node| node["uid"] == uid).unwrap_or_else(|| panic!("no {path} stored")).clone();
+    prop["keys"].as_array().cloned().unwrap_or_default()
+}
+
+/// Selects the keys of the property at `path` of layer `id` at `times` (layer time), and only them.
+fn select_keys(doc: &mut MotionDocument, id: u64, path: &str, times: &[i64]) {
+    let keys: Vec<Value> = times.iter().map(|time| json!({ "layer": id, "path": path, "time": time })).collect();
+    run(doc, "keyframe.select", json!({ "keys": keys }));
+}
+
+/// The effects of layer `id`, in order, as `prop.get` lists them (uid, name, enabled).
+fn effects_of(doc: &mut MotionDocument, id: u64) -> Vec<Value> {
+    run(doc, "prop.get", json!({ "layer": id, "path": "effects" }))["children"].as_array().unwrap().clone()
+}
+
+/// The uids of the effects of layer `id`, in order.
+fn effect_uids(doc: &mut MotionDocument, id: u64) -> Vec<u64> {
+    effects_of(doc, id).iter().map(|effect| effect["uid"].as_u64().unwrap()).collect()
+}
+
+/// The node with uid `uid` in the whole property tree of layer `id`.
+fn node_of(doc: &mut MotionDocument, id: u64, uid: u64) -> Option<Value> {
+    let tree = run(doc, "layer.tree", json!({ "layer": id, "depth": 64 }));
+    find_node(&tree, &|node| node["uid"] == uid).cloned()
+}
+
+#[test]
+fn keyframes_eases_and_key_edits_survive_save_and_reopen() {
+    let mut doc = new_comp();
+    let main = run(&mut doc, "comp.info", json!({}))["id"].as_u64().unwrap();
+    let frame = ticks(1.0) / 25;
+    let title =
+        layer(&run(&mut doc, "layer.newText", json!({ "text": "Kition", "position": [320, 180], "fontSize": 48, "fill": {"rgb": "#ffffff"} })));
+    let uid = |doc: &mut MotionDocument, id: u64, path: &str| run(doc, "prop.get", json!({ "layer": id, "path": path }))["uid"].as_u64().unwrap();
+
+    // The stopwatch, keys at the current time, a key's value, and the Transform key shortcut.
+    run(&mut doc, "prop.toggleAnimation", json!({ "layer": title, "path": "transform/opacity", "value": true }));
+    assert_eq!(key_times(&mut doc, title, "transform/opacity"), [0]);
+    run(&mut doc, "time.set", json!({ "time": ticks(1.0) }));
+    run(&mut doc, "prop.toggleKey", json!({ "layer": title, "path": "transform/opacity" }));
+    run(&mut doc, "keyframe.set", json!({ "layer": title, "path": "transform/opacity", "time": ticks(1.0), "value": 0.5 }));
+    run(&mut doc, "keyframe.toggleTransform", json!({ "layers": [title], "prop": "rotation" }));
+    assert_eq!(key_times(&mut doc, title, "transform/rotation"), [ticks(1.0)]);
+    run(&mut doc, "time.set", json!({ "time": ticks(2.0) }));
+    run(&mut doc, "prop.toggleKey", json!({ "layer": title, "path": "transform/opacity" }));
+    run(&mut doc, "keyframe.set", json!({ "layer": title, "path": "transform/opacity", "time": ticks(2.0), "value": 0.25 }));
+    run(&mut doc, "time.set", json!({ "time": 0 }));
+    assert_eq!(key_times(&mut doc, title, "transform/opacity"), [0, ticks(1.0), ticks(2.0)]);
+    assert_eq!(key_values(&mut doc, title, "transform/opacity"), [json!(1.0), json!(0.5), json!(0.25)]);
+
+    // Easy Ease Out and In, and a Hold key.
+    select_keys(&mut doc, title, "transform/opacity", &[0]);
+    run(&mut doc, "keyframe.easyEaseOut", json!({}));
+    select_keys(&mut doc, title, "transform/opacity", &[ticks(1.0)]);
+    run(&mut doc, "keyframe.easyEaseIn", json!({}));
+    select_keys(&mut doc, title, "transform/opacity", &[ticks(2.0)]);
+    run(&mut doc, "keyframe.toggleHold", json!({}));
+    let opacity = stored_keys(&mut doc, main, title, "transform/opacity");
+    assert_eq!(
+        [&opacity[0]["outInterp"], &opacity[1]["inInterp"], &opacity[2]["outInterp"]],
+        [&json!("bezier"), &json!("bezier"), &json!("hold")],
+        "{opacity:?}"
+    );
+    assert!((opacity[0]["outEase"][0]["influence"].as_f64().unwrap() - 1.0 / 3.0).abs() < 1e-9, "{}", opacity[0]);
+    assert!((opacity[1]["inEase"][0]["influence"].as_f64().unwrap() - 1.0 / 3.0).abs() < 1e-9, "{}", opacity[1]);
+
+    // Interpolation, velocity and one side's ease, on Rotation.
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/rotation", "time": 0, "value": -30 }));
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/rotation", "time": ticks(2.0), "value": 30 }));
+    select_keys(&mut doc, title, "transform/rotation", &[ticks(1.0)]);
+    run(&mut doc, "keyframe.interpolation", json!({ "interpolation": "continuousBezier" }));
+    select_keys(&mut doc, title, "transform/rotation", &[ticks(2.0)]);
+    run(&mut doc, "keyframe.velocity", json!({ "inSpeed": 20, "inInfluence": 0.5 }));
+    run(
+        &mut doc,
+        "keyframe.setEase",
+        json!({ "layer": title, "path": "transform/rotation", "time": 0, "side": "out", "speed": 10, "influence": 0.25 }),
+    );
+    let rotation = stored_keys(&mut doc, main, title, "transform/rotation");
+    assert_eq!([&rotation[1]["continuous"], &rotation[1]["autoBezier"]], [&json!(true), &json!(false)], "{}", rotation[1]);
+    assert_eq!([&rotation[2]["inInterp"], &rotation[2]["inEase"][0]["influence"]], [&json!("bezier"), &json!(0.5)], "{}", rotation[2]);
+    assert_eq!([&rotation[0]["outInterp"], &rotation[0]["outEase"][0]["influence"]], [&json!("bezier"), &json!(0.25)], "{}", rotation[0]);
+
+    // Labels on two keys; Select Label Group finds both from one of them.
+    select_keys(&mut doc, title, "transform/rotation", &[0, ticks(2.0)]);
+    run(&mut doc, "keyframe.setLabel", json!({ "label": "blue" }));
+    let labels: Vec<Value> = stored_keys(&mut doc, main, title, "transform/rotation").iter().map(|key| key["label"].clone()).collect();
+    assert_eq!(labels, [json!("blue"), Value::Null, json!("blue")]);
+    select_keys(&mut doc, title, "transform/rotation", &[0]);
+    assert_eq!(run(&mut doc, "keyframe.selectLabelGroup", json!({ "scope": "all" }))["keys"], 2);
+
+    // Spatial tangents of a Position key.
+    for (time, x) in [(0, 200), (ticks(1.0), 320), (ticks(2.0), 440)] {
+        run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/position", "time": time, "value": [x, 180] }));
+    }
+    run(
+        &mut doc,
+        "keyframe.setSpatialTangents",
+        json!({ "layer": title, "path": "transform/position", "time": ticks(1.0), "inTangent": [-40, 0], "outTangent": [40, 0] }),
+    );
+    let position = stored_keys(&mut doc, main, title, "transform/position");
+    assert_eq!(
+        [&position[1]["inTangent"], &position[1]["outTangent"], &position[1]["spatialAuto"]],
+        [&json!([-40.0, 0.0, 0.0]), &json!([40.0, 0.0, 0.0]), &json!(false)],
+        "{}",
+        position[1]
+    );
+
+    // Transform Keyframes, nudges and a move, on the selected Position keys.
+    select_keys(&mut doc, title, "transform/position", &[0, ticks(1.0), ticks(2.0)]);
+    run(&mut doc, "keyframe.transform", json!({ "timeOffset": 5 * frame }));
+    assert_eq!(key_times(&mut doc, title, "transform/position"), [5 * frame, ticks(1.0) + 5 * frame, ticks(2.0) + 5 * frame]);
+    let steps = [
+        ("keyframe.nudgeForward", json!({}), 1),
+        ("keyframe.nudgeForward10", json!({}), 10),
+        ("keyframe.nudgeBackward", json!({}), -1),
+        ("keyframe.nudgeBackward10", json!({}), -10),
+        ("keyframe.nudge", json!({ "frames": 3 }), 3),
+        ("keyframe.move", json!({ "delta": 2 * frame }), 2),
+    ];
+    for (command, params, frames) in steps {
+        let before = key_times(&mut doc, title, "transform/position");
+        run(&mut doc, command, params);
+        let expected: Vec<i64> = before.iter().map(|time| time + frames * frame).collect();
+        assert_eq!(key_times(&mut doc, title, "transform/position"), expected, "{command}");
+    }
+
+    // Time-Reverse Keyframes on every key of Opacity.
+    let opacity_uid = uid(&mut doc, title, "transform/opacity");
+    run(&mut doc, "keyframe.selectAll", json!({ "shownProperties": [{ "layer": title, "prop": opacity_uid }] }));
+    run(&mut doc, "keyframe.timeReverse", json!({}));
+    assert_eq!(key_values(&mut doc, title, "transform/opacity"), [json!(0.25), json!(0.5), json!(1.0)]);
+
+    // Two keys copied and pasted on another layer; Select Previous, Following and Equal; a delete.
+    let badge = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Badge", "color": {"rgb": "#5645d4"}, "width": 100, "height": 100 })));
+    select_keys(&mut doc, title, "transform/opacity", &[0, ticks(1.0)]);
+    run(&mut doc, "keyframe.copy", json!({}));
+    run(&mut doc, "keyframe.paste", json!({ "layers": [badge], "path": "transform/opacity", "time": ticks(1.0) }));
+    assert_eq!(key_times(&mut doc, badge, "transform/opacity"), [ticks(1.0), ticks(2.0)]);
+    assert_eq!(key_values(&mut doc, badge, "transform/opacity"), [json!(0.25), json!(0.5)]);
+    select_keys(&mut doc, badge, "transform/opacity", &[ticks(2.0)]);
+    assert_eq!(run(&mut doc, "keyframe.selectPrevious", json!({})), 2);
+    assert_eq!(run(&mut doc, "keyframe.selectFollowing", json!({})), 2);
+    assert_eq!(run(&mut doc, "keyframe.selectEqual", json!({})), 2);
+    select_keys(&mut doc, badge, "transform/opacity", &[ticks(1.0)]);
+    run(&mut doc, "keyframe.delete", json!({}));
+    assert_eq!(key_times(&mut doc, badge, "transform/opacity"), [ticks(2.0)]);
+
+    // Add Keyframe on the selected property at the current time.
+    run(&mut doc, "prop.select", json!({ "layer": badge, "path": "transform/scale" }));
+    run(&mut doc, "time.set", json!({ "time": ticks(1.0) }));
+    run(&mut doc, "animation.addKeyframe", json!({}));
+    run(&mut doc, "prop.deselect", json!({ "layer": badge, "path": "transform/scale" }));
+    run(&mut doc, "time.set", json!({ "time": 0 }));
+    assert_eq!(key_times(&mut doc, badge, "transform/scale"), [ticks(1.0)]);
+
+    // Keyframe assistants: Exponential Scale, the Wiggler, the Smoother and Motion Sketch.
+    let dot = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Dot", "color": {"rgb": "#f0c000"}, "width": 40, "height": 40 })));
+    run(&mut doc, "prop.addKey", json!({ "layer": dot, "path": "transform/scale", "time": 0, "value": [100, 100] }));
+    run(&mut doc, "prop.addKey", json!({ "layer": dot, "path": "transform/scale", "time": ticks(2.0), "value": [200, 200] }));
+    select_keys(&mut doc, dot, "transform/scale", &[0, ticks(2.0)]);
+    run(&mut doc, "keyframe.exponentialScale", json!({}));
+    assert!(key_times(&mut doc, dot, "transform/scale").len() > 2);
+    run(&mut doc, "prop.addKey", json!({ "layer": dot, "path": "transform/position", "time": 0, "value": [100, 100] }));
+    run(&mut doc, "prop.addKey", json!({ "layer": dot, "path": "transform/position", "time": ticks(2.0), "value": [500, 260] }));
+    select_keys(&mut doc, dot, "transform/position", &[0, ticks(2.0)]);
+    run(&mut doc, "keyframe.wiggle", json!({ "frequency": 5, "magnitude": 20, "seed": 7 }));
+    let wiggled = key_times(&mut doc, dot, "transform/position").len();
+    assert!(wiggled > 2, "{wiggled}");
+    run(&mut doc, "keyframe.smooth", json!({ "tolerance": 50 }));
+    assert!(key_times(&mut doc, dot, "transform/position").len() < wiggled);
+    let pen = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Pen", "color": {"rgb": "#ffffff"}, "width": 20, "height": 20 })));
+    run(&mut doc, "motion.sketch", json!({ "layer": pen, "points": [[0, 100, 100], [ticks(0.4), 200, 140], [ticks(0.8), 300, 180]], "start": 0 }));
+    assert!(key_times(&mut doc, pen, "transform/position").len() >= 2);
+
+    // Keyframe Info reads the keys it is given.
+    let rotation_uid = uid(&mut doc, title, "transform/rotation");
+    let asked = json!({ "keys": [{ "layer": title, "prop": rotation_uid, "time": 0 }, { "layer": title, "prop": opacity_uid, "time": ticks(2.0) }] });
+    let info = run(&mut doc, "keyframe.info", asked.clone());
+
+    let kept = [
+        stored_keys(&mut doc, main, title, "transform/opacity"),
+        stored_keys(&mut doc, main, title, "transform/rotation"),
+        stored_keys(&mut doc, main, title, "transform/position"),
+    ];
+    let mut reopened = reads_back_after_reopening(doc);
+    assert_eq!(run(&mut reopened, "keyframe.info", asked), info);
+    let again = [
+        stored_keys(&mut reopened, main, title, "transform/opacity"),
+        stored_keys(&mut reopened, main, title, "transform/rotation"),
+        stored_keys(&mut reopened, main, title, "transform/position"),
+    ];
+    assert_eq!(again, kept);
+}
+
+#[test]
+fn property_groups_expressions_and_animation_presets_survive_save_and_reopen() {
+    let mut doc = new_comp();
+    let plate = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Plate", "color": {"rgb": "#203040"} })));
+    let title =
+        layer(&run(&mut doc, "layer.newText", json!({ "text": "Spring fair", "position": [320, 180], "fontSize": 48, "fill": {"rgb": "#ffffff"} })));
+
+    // Effect groups renamed, switched off, duplicated, reordered and deleted.
+    run(&mut doc, "effect.apply", json!({ "layers": [plate], "effect": "Gaussian Blur" }));
+    run(&mut doc, "effect.apply", json!({ "layers": [plate], "effect": "Fill" }));
+    let applied = effect_uids(&mut doc, plate);
+    let [blur, fill] = applied[..] else { panic!("two effects expected: {applied:?}") };
+    run(&mut doc, "prop.renameGroup", json!({ "layer": plate, "prop": blur, "name": "Soft focus" }));
+    run(&mut doc, "prop.setGroupEnabled", json!({ "layer": plate, "prop": fill, "value": false }));
+    let copy = run(&mut doc, "prop.duplicateGroup", json!({ "layer": plate, "prop": blur }))["prop"].as_u64().unwrap();
+    run(&mut doc, "prop.moveGroup", json!({ "layer": plate, "prop": fill, "index": 1 }));
+    assert_eq!(effect_uids(&mut doc, plate), [fill, blur, copy]);
+    let listed_effects = effects_of(&mut doc, plate);
+    assert_eq!([&listed_effects[0]["enabled"], &listed_effects[1]["name"]], [&json!(false), &json!("Soft focus")]);
+    run(&mut doc, "prop.removeGroup", json!({ "layer": plate, "prop": copy }));
+    assert_eq!(effect_uids(&mut doc, plate), [fill, blur]);
+
+    // Separate Dimensions, and a property linked to another layer's with the pick whip.
+    run(&mut doc, "prop.separateDimensions", json!({ "layer": plate, "value": true }));
+    let tree = run(&mut doc, "layer.tree", json!({ "layer": plate }));
+    assert!(find_node(&tree, &|node| node["match"] == "positionX").is_some());
+    run(
+        &mut doc,
+        "prop.pickWhip",
+        json!({ "layer": plate, "path": "transform/rotation", "target": { "layer": title, "path": "transform/rotation" } }),
+    );
+    let linked = run(&mut doc, "prop.get", json!({ "layer": plate, "path": "transform/rotation" }))["expression"].clone();
+    assert!(linked.as_str().is_some_and(|text| text.contains("rotation")), "{linked}");
+
+    // Reset Property drops the keys and the expression.
+    run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/opacity", "time": 0, "value": 0.2 }));
+    run(&mut doc, "prop.addKey", json!({ "layer": plate, "path": "transform/opacity", "time": ticks(1.0), "value": 0.8 }));
+    run(&mut doc, "prop.setExpression", json!({ "layer": plate, "path": "transform/opacity", "expression": "value / 2" }));
+    run(&mut doc, "prop.reset", json!({ "layer": plate, "path": "transform/opacity" }));
+    let opacity = run(&mut doc, "prop.get", json!({ "layer": plate, "path": "transform/opacity" }));
+    assert_eq!([&opacity["keys"], &opacity["expression"], &opacity["value"]], [&json!([]), &Value::Null, &json!(1.0)]);
+
+    // An expression baked into one key per frame, its expression switched off.
+    run(&mut doc, "prop.setExpression", json!({ "layer": title, "path": "transform/rotation", "expression": "time * 90" }));
+    run(&mut doc, "prop.convertExpressionToKeyframes", json!({ "layer": title, "path": "transform/rotation" }));
+    let tree = run(&mut doc, "layer.tree", json!({ "layer": title }));
+    let rotation = find_node(&tree, &|node| node["path"] == "transform/rotation").unwrap();
+    assert_eq!(rotation["keys"].as_array().unwrap().len(), 100, "{rotation}");
+    assert_eq!(rotation["expressionEnabled"], false);
+
+    // The expression errors the composition reports, and the Expression Language menu.
+    run(&mut doc, "prop.setExpression", json!({ "layer": plate, "path": "transform/scale", "expression": "notDefinedAnywhere * 2" }));
+    assert_eq!(run(&mut doc, "expr.errors", json!({}))["count"], 1);
+
+    // An animation preset saved from a selected property, applied, and applied again from the
+    // recent presets at a later time.
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": 0, "value": 0 }));
+    run(&mut doc, "prop.addKey", json!({ "layer": title, "path": "transform/opacity", "time": ticks(1.0), "value": 1 }));
+    run(&mut doc, "prop.select", json!({ "layer": title, "path": "transform/opacity" }));
+    let saved = run(&mut doc, "animation.savePreset", json!({ "path": "Presets/Fade in.ecpreset", "name": "Fade in" }));
+    assert_eq!(saved["properties"], 1);
+    run(&mut doc, "prop.deselect", json!({ "layer": title, "path": "transform/opacity" }));
+    let card = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Card", "color": {"rgb": "#f0c000"}, "width": 160, "height": 90 })));
+    run(&mut doc, "animation.applyPreset", json!({ "path": "Presets/Fade in.ecpreset", "layers": [card] }));
+    assert_eq!(key_times(&mut doc, card, "transform/opacity"), [0, ticks(1.0)]);
+    assert_eq!(key_values(&mut doc, card, "transform/opacity"), [json!(0.0), json!(1.0)]);
+    let tag = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Tag", "color": {"rgb": "#00a0a0"}, "width": 80, "height": 40 })));
+    run(&mut doc, "time.set", json!({ "time": ticks(1.0) }));
+    run(&mut doc, "animation.applyRecentPreset", json!({ "index": 0, "layers": [tag] }));
+    run(&mut doc, "time.set", json!({ "time": 0 }));
+    assert_eq!(key_times(&mut doc, tag, "transform/opacity"), [ticks(1.0), ticks(2.0)]);
+
+    // Convert Audio to Keyframes over a one-second work area.
+    run(&mut doc, "comp.workArea", json!({ "start": 0, "end": ticks(1.0) }));
+    let amplitude = run(&mut doc, "keyframe.audioToKeyframes", json!({}));
+    assert_eq!(amplitude["frames"], 25);
+    let null = layer(&amplitude);
+    let names: Vec<Value> = effects_of(&mut doc, null).iter().map(|effect| effect["name"].clone()).collect();
+    assert_eq!(names, [json!("Left Channel"), json!("Right Channel"), json!("Both Channels")]);
+    for n in 1..=3 {
+        assert_eq!(key_times(&mut doc, null, &format!("effects/#{n}/slider")).len(), 25);
+    }
+
+    let errors = run(&mut doc, "expr.errors", json!({}));
+    let menu = run(&mut doc, "expr.languageMenu", json!({}));
+    let mut reopened = reads_back_after_reopening(doc);
+    assert_eq!(run(&mut reopened, "expr.errors", json!({})), errors);
+    assert_eq!(run(&mut reopened, "expr.languageMenu", json!({})), menu);
+    assert_eq!(effect_uids(&mut reopened, plate), [fill, blur]);
+    assert_eq!(key_times(&mut reopened, tag, "transform/opacity"), [ticks(1.0), ticks(2.0)]);
+}
+
+#[test]
+fn text_edits_and_text_selectors_survive_save_and_reopen() {
+    let mut doc = new_comp();
+    let text = |doc: &mut MotionDocument, words: &str, y: i64| {
+        layer(&run(doc, "layer.newText", json!({ "text": words, "position": [320, y], "fontSize": 40, "fill": {"rgb": "#ffffff"} })))
+    };
+    let source = |doc: &mut MotionDocument, id: u64| {
+        run(doc, "prop.get", json!({ "layer": id, "path": "text/sourceText" }))["value"].as_str().unwrap().to_owned()
+    };
+    let title = text(&mut doc, "Spring fair", 120);
+
+    // Typing in an edit session: the selection replaced, words typed at a caret, a range deleted.
+    run(&mut doc, "text.edit", json!({ "layer": title, "select": [0, 6] }));
+    run(&mut doc, "text.insert", json!({ "text": "Autumn" }));
+    assert_eq!(source(&mut doc, title), "Autumn fair");
+    run(&mut doc, "text.setSelection", json!({ "layer": title, "anchor": 11 }));
+    let caret = run(&mut doc, "text.moveCaret", json!({ "to": "wordLeft" }))["focus"].as_u64().unwrap() as usize;
+    assert!(caret < 11, "{caret}");
+    run(&mut doc, "text.insert", json!({ "text": "book " }));
+    let mut expected: Vec<char> = "Autumn fair".chars().collect();
+    expected.splice(caret..caret, "book ".chars());
+    assert_eq!(source(&mut doc, title), expected.iter().collect::<String>());
+    run(&mut doc, "text.delete", json!({ "layer": title, "range": [0, 7] }));
+    let expected: String = expected[7..].iter().collect();
+    assert_eq!(source(&mut doc, title), expected);
+    let end = expected.chars().count();
+    run(&mut doc, "text.insert", json!({ "layer": title, "text": " \u{6625}\u{5b63}", "range": [end, end] }));
+    run(&mut doc, "text.endEdit", json!({}));
+    let typed = format!("{expected} \u{6625}\u{5b63}");
+    assert_eq!(source(&mut doc, title), typed);
+
+    // Selectors added to an animator, and every animator of another layer removed.
+    let animator =
+        run(&mut doc, "layer.addTextAnimator", json!({ "layer": title, "properties": ["opacity"], "name": "Fade" }))["animator"].as_u64().unwrap();
+    let selectors = |doc: &mut MotionDocument| -> Vec<u64> {
+        let node = node_of(doc, title, animator).unwrap();
+        let group = find_node(&node, &|node| node["match"] == "selectors").unwrap_or_else(|| panic!("no selectors in {node}")).clone();
+        group["children"].as_array().unwrap().iter().map(|selector| selector["uid"].as_u64().unwrap()).collect()
+    };
+    let before = selectors(&mut doc);
+    let wiggly = run(&mut doc, "text.addSelector", json!({ "layer": title, "animator": animator, "kind": "wiggly" }))["selector"].as_u64().unwrap();
+    let expression =
+        run(&mut doc, "text.addSelector", json!({ "layer": title, "animator": animator, "kind": "expression" }))["selector"].as_u64().unwrap();
+    let after = selectors(&mut doc);
+    assert_eq!(after.len(), before.len() + 2);
+    assert!(after.contains(&wiggly) && after.contains(&expression), "{after:?}");
+    let other = text(&mut doc, "Spare", 280);
+    run(&mut doc, "layer.addTextAnimator", json!({ "layer": other, "properties": ["position"] }));
+    run(&mut doc, "text.removeAllAnimators", json!({ "layers": [other] }));
+    let tree = run(&mut doc, "layer.tree", json!({ "layer": other, "depth": 64 }));
+    assert_eq!(find_node(&tree, &|node| node["match"] == "animators").unwrap()["children"], json!([]));
+
+    // Reads: the text presets, the animator properties, the fonts, a font's features and axes.
+    let reads = |doc: &mut MotionDocument| {
+        json!([
+            run(doc, "text.presets", json!({})),
+            run(doc, "text.animatorProperties", json!({})),
+            run(doc, "text.fonts", json!({ "query": "Inter" })),
+            run(doc, "text.fontFeatures", json!({ "layer": title })),
+            run(doc, "text.animatorFontAxes", json!({ "layer": title })),
+        ])
+    };
+    let read = reads(&mut doc);
+
+    let mut reopened = reads_back_after_reopening(doc);
+    assert_eq!(source(&mut reopened, title), typed);
+    assert_eq!(selectors(&mut reopened), after);
+    assert_eq!(reads(&mut reopened), read);
+}
+
+#[test]
+fn camera_moves_rigs_focus_and_materials_survive_save_and_reopen() {
+    let mut doc = new_comp();
+    let get = |doc: &mut MotionDocument, id: u64, path: &str| run(doc, "prop.get", json!({ "layer": id, "path": path }))["value"].clone();
+    let expression = |doc: &mut MotionDocument, id: u64, path: &str| run(doc, "prop.get", json!({ "layer": id, "path": path }))["expression"].clone();
+    // The 3D Camera Tracker's analysis of a layer in its own composition, and two track point ids
+    // marked deleted (the analysis finds no points on generated footage, so the ids are only
+    // recorded). The analysis is kept for that layer's input only, so later edits elsewhere keep it.
+    let main = run(&mut doc, "comp.info", json!({}))["id"].as_u64().unwrap();
+    let scene = run(
+        &mut doc,
+        "comp.new",
+        json!({ "name": "Scene", "width": 320, "height": 180, "frameRate": 25, "duration": ticks(0.4), "open": false }),
+    )["comp"]
+        .as_u64()
+        .unwrap();
+    run(&mut doc, "comp.open", json!({ "comp": scene }));
+    let shot = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Board", "color": {"rgb": "#808080"}, "width": 320, "height": 180 })));
+    run(&mut doc, "effect.apply", json!({ "layers": [shot], "effect": "3D Camera Tracker" }));
+    let analysis = run(&mut doc, "camera.analyze", json!({ "comp": scene, "layer": shot, "wait": true }));
+    assert_eq!([&analysis["status"]["analyzed"], &analysis["frames"]], [&json!(true), &json!(10)], "{analysis}");
+    run(&mut doc, "camera.deletePoints", json!({ "comp": scene, "layer": shot, "points": [3, 7], "wait": true }));
+    let tracked = run(&mut doc, "camera.solveStatus", json!({ "comp": scene, "layer": shot }));
+    assert_eq!([&tracked["analyzed"], &tracked["deleted"]], [&json!(true), &json!(2)], "{tracked}");
+    run(&mut doc, "comp.open", json!({ "comp": main }));
+
+    let camera = layer(&run(
+        &mut doc,
+        "layer.newCamera",
+        json!({ "name": "Shot", "kind": "twoNode", "position": [320, 180, -900], "pointOfInterest": [320, 180, 0] }),
+    ));
+
+    // Orbit, pan and dolly the camera layer: the composition shows its active camera.
+    let mut position = get(&mut doc, camera, "transform/position");
+    for (command, params) in [
+        ("camera.orbit", json!({ "layer": camera, "yaw": 20 })),
+        ("camera.pan", json!({ "layer": camera, "dx": 30, "dy": 0 })),
+        ("camera.dolly", json!({ "layer": camera, "amount": 100 })),
+    ] {
+        run(&mut doc, command, params);
+        let moved = get(&mut doc, camera, "transform/position");
+        assert_ne!(moved, position, "{command}");
+        position = moved;
+    }
+
+    // A camera made from a custom 3D view.
+    run(&mut doc, "view.set3DView", json!({ "view": "custom1" }));
+    let viewed = layer(&run(&mut doc, "camera.fromView", json!({})));
+    assert_eq!(listed(&mut doc, viewed)["kind"], listed(&mut doc, camera)["kind"]);
+
+    // Focus distance linked to the point of interest, linked to a layer, and set to a layer.
+    let card = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Card", "color": {"rgb": "#203040"}, "width": 200, "height": 120 })));
+    run(&mut doc, "layer.setSwitch", json!({ "layers": [card], "switch": "threeD", "value": true }));
+    run(&mut doc, "prop.set", json!({ "layer": card, "path": "transform/position", "value": [320, 180, 300] }));
+    run(&mut doc, "layer.select", json!({ "layers": [camera] }));
+    run(&mut doc, "camera.linkFocusToPoi", json!({ "camera": camera }));
+    assert!(expression(&mut doc, camera, "cameraOptions/focusDistance").is_string());
+    let second = layer(&run(
+        &mut doc,
+        "layer.newCamera",
+        json!({ "name": "Second", "kind": "twoNode", "position": [100, 180, -600], "pointOfInterest": [320, 180, 0] }),
+    ));
+    run(&mut doc, "layer.select", json!({ "layers": [second] }));
+    run(&mut doc, "camera.linkFocusToLayer", json!({ "camera": second, "layer": card }));
+    let linked = expression(&mut doc, second, "cameraOptions/focusDistance");
+    assert!(linked.as_str().is_some_and(|text| text.contains("Card")), "{linked}");
+    let focus = get(&mut doc, viewed, "cameraOptions/focusDistance");
+    run(&mut doc, "layer.select", json!({ "layers": [viewed] }));
+    let set = run(&mut doc, "camera.setFocusToLayer", json!({ "camera": viewed, "layer": card }));
+    let focused = get(&mut doc, viewed, "cameraOptions/focusDistance");
+    assert_ne!(focused, focus);
+    assert_eq!(focused, set["focusDistance"]);
+
+    // An orbit null for the second camera, and a light the first camera controls.
+    let orbit = run(&mut doc, "camera.orbitNull", json!({ "layer": second }));
+    let null = orbit["null"].as_u64().unwrap();
+    assert_eq!(listed(&mut doc, second)["parent"], null);
+    let light = layer(&run(&mut doc, "layer.newLight", json!({ "kind": "spot", "name": "Key", "position": [100, 80, -300] })));
+    run(&mut doc, "light.controlWithCamera", json!({ "layers": [light], "camera": camera, "on": true }));
+    assert_eq!(listed(&mut doc, light)["parent"], camera);
+
+    // An environment light's background layer.
+    let sky = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Sky", "color": {"rgb": "#87ceeb"} })));
+    run(&mut doc, "layer.environment", json!({ "layers": [sky], "on": true }));
+    let environment = layer(&run(&mut doc, "layer.newLight", json!({ "kind": "environment", "name": "Environment" })));
+    let backdrop = run(&mut doc, "light.environmentBackground", json!({ "layer": environment }));
+    assert_eq!(backdrop["light"], environment);
+    let backdrop = layer(&backdrop);
+    assert_eq!(listed(&mut doc, backdrop)["switches"]["threeD"], true);
+
+    // Material options set on one layer, copied to another, and reset on the first.
+    let panel = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Panel", "color": {"rgb": "#405060"}, "width": 200, "height": 120 })));
+    run(&mut doc, "layer.setSwitch", json!({ "layers": [panel], "switch": "threeD", "value": true }));
+    let material =
+        |doc: &mut MotionDocument, id: u64| json!([get(doc, id, "materialOptions/castsShadows"), get(doc, id, "materialOptions/specularIntensity")]);
+    let initial = material(&mut doc, card);
+    run(&mut doc, "material.set", json!({ "layers": [card], "castsShadows": "on", "specularIntensity": 0.8 }));
+    let changed = material(&mut doc, card);
+    assert_ne!(changed, initial);
+    assert_eq!(changed[1], 0.8);
+    run(&mut doc, "material.duplicateAssign", json!({ "layers": [card, panel] }));
+    assert_eq!(material(&mut doc, panel), changed);
+    run(&mut doc, "material.reset", json!({ "layers": [card] }));
+    assert_eq!(material(&mut doc, card), initial);
+
+    // A stereo rig: two eye compositions and the stereo output.
+    let comps = |doc: &mut MotionDocument| {
+        let items = run(doc, "project.summary", json!({}))["items"].clone();
+        items.as_array().unwrap().iter().filter(|item| item["kind"] == "comp").count()
+    };
+    let before = comps(&mut doc);
+    let rig = run(&mut doc, "camera.stereoRig", json!({}));
+    assert_eq!(comps(&mut doc), before + 3);
+    let stereo = rig["stereoComp"].as_u64().unwrap();
+    assert_eq!(run(&mut doc, "comp.info", json!({ "comp": stereo }))["layers"].as_array().unwrap().len(), 2);
+
+    let mut reopened = reads_back_after_reopening(doc);
+    assert_eq!(listed(&mut reopened, light)["parent"], camera);
+    assert_eq!(material(&mut reopened, panel), changed);
+    assert_eq!(get(&mut reopened, viewed, "cameraOptions/focusDistance"), focused);
+    assert_eq!(run(&mut reopened, "camera.solveStatus", json!({ "comp": scene, "layer": shot })), tracked);
+}
+
+#[test]
+fn effects_applied_edited_and_removed_survive_save_and_reopen() {
+    let mut doc = new_comp();
+    let names = |doc: &mut MotionDocument, id: u64| -> Vec<String> {
+        effects_of(doc, id).iter().map(|effect| effect["name"].as_str().unwrap().to_owned()).collect()
+    };
+    let plate = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Plate", "color": {"rgb": "#336699"} })));
+    run(&mut doc, "effect.apply", json!({ "layers": [plate], "effect": "Gaussian Blur" }));
+    let other = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Other", "color": {"rgb": "#405060"} })));
+    run(&mut doc, "effect.applyLast", json!({ "layers": [other] }));
+    assert_eq!(names(&mut doc, other), names(&mut doc, plate));
+    run(&mut doc, "effect.apply", json!({ "layers": [plate], "effect": "Fill" }));
+    run(&mut doc, "effect.apply", json!({ "layers": [plate], "effect": "ec.control.dropdown" }));
+    let applied = effect_uids(&mut doc, plate);
+    let [blur, fill, dropdown] = applied[..] else { panic!("three effects expected: {applied:?}") };
+
+    // Switched off, duplicated, reset.
+    run(&mut doc, "effect.toggle", json!({ "layer": plate, "effect": blur, "value": false }));
+    assert_eq!(effects_of(&mut doc, plate)[0]["enabled"], false);
+    run(&mut doc, "effect.duplicate", json!({ "layer": plate, "effect": fill }));
+    let uids = effect_uids(&mut doc, plate);
+    assert_eq!(uids.len(), 4);
+    assert_eq!([uids[0], uids[1], uids[3]], [blur, fill, dropdown]);
+    let duplicate = uids[2];
+    run(&mut doc, "prop.set", json!({ "layer": plate, "path": "effects/#1/blurriness", "value": 12 }));
+    run(&mut doc, "effect.reset", json!({ "layer": plate, "effect": blur }));
+    assert_ne!(run(&mut doc, "prop.get", json!({ "layer": plate, "path": "effects/#1/blurriness" }))["value"], 12.0);
+
+    // A colour picked from the effect's input, a dropdown's menu edited, an effect removed.
+    let colour = |doc: &mut MotionDocument| run(doc, "prop.get", json!({ "layer": plate, "path": "effects/#2/color" }))["value"].clone();
+    let before = colour(&mut doc);
+    run(&mut doc, "effect.pickColor", json!({ "layer": plate, "effect": fill, "param": "color", "x": 320, "y": 180 }));
+    let picked = colour(&mut doc);
+    assert_ne!(picked, before);
+    run(&mut doc, "effect.editDropdown", json!({ "layer": plate, "items": ["Small", "Medium", "Large"] }));
+    let menu = node_of(&mut doc, plate, dropdown).unwrap();
+    let menu = find_node(&menu, &|node| node["match"] == "menu").unwrap().clone();
+    let labels: Vec<Value> = menu["options"].as_array().unwrap().iter().map(|option| option["label"].clone()).collect();
+    assert_eq!(labels, [json!("Small"), json!("Medium"), json!("Large")]);
+    run(&mut doc, "effect.remove", json!({ "layer": plate, "effect": duplicate }));
+    assert_eq!(effect_uids(&mut doc, plate), [blur, fill, dropdown]);
+
+    // Copied to another layer and pasted; every effect of a layer removed.
+    let target = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Target", "color": {"rgb": "#a0a0a0"} })));
+    run(&mut doc, "effect.copy", json!({ "layer": plate, "effects": [fill] }));
+    run(&mut doc, "effect.paste", json!({ "layers": [target] }));
+    assert_eq!(names(&mut doc, target), ["Fill"]);
+    assert_eq!(run(&mut doc, "prop.get", json!({ "layer": target, "path": "effects/#1/color" }))["value"], picked);
+    run(&mut doc, "effect.removeAll", json!({ "layers": [other] }));
+    assert!(effects_of(&mut doc, other).is_empty());
+
+    // Reads: an effect's warning and the effect plug-ins.
+    let reads = |doc: &mut MotionDocument| {
+        json!([run(doc, "effect.warning", json!({ "layer": plate, "effect": blur })), run(doc, "effect.plugins.list", json!({}))])
+    };
+    let read = reads(&mut doc);
+
+    let mut reopened = reads_back_after_reopening(doc);
+    assert_eq!(reads(&mut reopened), read);
+    assert_eq!(effect_uids(&mut reopened, plate), [blur, fill, dropdown]);
+    assert_eq!(names(&mut reopened, target), ["Fill"]);
+}
+
+#[test]
+fn project_items_folders_and_footage_edits_survive_save_and_reopen() {
+    let mut doc = new_comp();
+    let main = run(&mut doc, "comp.info", json!({}))["id"].as_u64().unwrap();
+    let frame = ticks(1.0) / 25;
+    let item = |doc: &mut MotionDocument, id: u64| {
+        let items = run(doc, "project.summary", json!({}))["items"].clone();
+        items.as_array().unwrap().iter().find(|item| item["id"] == id).cloned()
+    };
+    let card = run(&mut doc, "file.importSolid", json!({ "name": "Card", "color": {"rgb": "#f0c000"}, "width": 320, "height": 180 }))["id"]
+        .as_u64()
+        .unwrap();
+    let interview =
+        run(&mut doc, "file.importPlaceholder", json!({ "name": "Interview", "width": 640, "height": 360, "duration": ticks(6.0), "frameRate": 25 }))
+            ["id"]
+            .as_u64()
+            .unwrap();
+
+    // Folders; an item renamed, moved, labelled and commented.
+    let graphics = run(&mut doc, "project.newFolder", json!({ "name": "Graphics" }))["id"].as_u64().unwrap();
+    let plates = run(&mut doc, "project.newFolder", json!({ "name": "Plates", "parent": graphics }))["id"].as_u64().unwrap();
+    assert_eq!(item(&mut doc, plates).unwrap()["parent"], graphics);
+    run(&mut doc, "project.select", json!({ "ids": [card] }));
+    run(&mut doc, "project.rename", json!({ "name": "Title card" }));
+    run(&mut doc, "project.move", json!({ "ids": [card], "folder": plates }));
+    run(&mut doc, "project.setLabel", json!({ "ids": [card], "label": "blue" }));
+    run(&mut doc, "project.setComment", json!({ "ids": [card], "comment": "Approved \u{2713}" }));
+    let listed_card = |doc: &mut MotionDocument| {
+        let entry = item(doc, card).unwrap();
+        json!([entry["name"], entry["parent"], entry["label"]])
+    };
+    assert_eq!(listed_card(&mut doc), json!(["Title card", plates, "blue"]));
+    let stored_item = |doc: &MotionDocument, id: u64| project(&doc.save(Some("Promo.kmotion")).unwrap())["items"][id.to_string()].clone();
+    assert_eq!(stored_item(&doc, card)["comment"], "Approved \u{2713}");
+
+    // A duplicate used by a layer, then deleted with that layer.
+    let copies = run(&mut doc, "project.duplicate", json!({ "ids": [card] }))["ids"].clone();
+    let copy = copies[0].as_u64().unwrap();
+    assert_eq!(item(&mut doc, copy).unwrap()["kind"], "solid");
+    let user = layer(&run(&mut doc, "layer.addItem", json!({ "source": copy, "time": 0 })));
+    assert_eq!(run(&mut doc, "project.usage", json!({ "ids": [copy] })), json!({ "items": 1, "layers": 1, "comps": 1 }));
+    assert_eq!(run(&mut doc, "project.delete", json!({ "ids": [copy] })), 1);
+    assert!(item(&mut doc, copy).is_none());
+    assert!(run(&mut doc, "comp.info", json!({}))["layers"].as_array().unwrap().iter().all(|entry| entry["id"] != user));
+
+    // The placeholder checked for its file; its metadata and its usage read.
+    let checked = run(&mut doc, "footage.check", json!({ "ids": [interview], "wait": true }));
+    assert_eq!([&checked["checked"], &checked["missing"]], [&json!(1), &json!(1)]);
+    let reads = |doc: &mut MotionDocument| {
+        json!([
+            run(doc, "item.metadata", json!({ "id": interview }))["item"].clone(),
+            run(doc, "project.usage", json!({ "ids": [interview] })),
+            run(doc, "mediaBrowser.fileInfo", json!({ "path": "Footage/interview.mov" })),
+        ])
+    };
+    let read = reads(&mut doc);
+
+    // Overlay Edit from the Footage panel's marks, and Ripple Insert Edit with explicit points.
+    run(&mut doc, "footage.open", json!({ "id": card }));
+    run(&mut doc, "footage.setTime", json!({ "time": ticks(0.4) }));
+    run(&mut doc, "footage.setIn", json!({ "time": ticks(1.0) }));
+    run(&mut doc, "footage.setOut", json!({ "time": ticks(2.0) - frame }));
+    let overlay = run(&mut doc, "footage.overlayEdit", json!({ "comp": main, "at": ticks(0.6) }));
+    assert_eq!([&overlay["inPoint"], &overlay["duration"]], [&json!(ticks(0.6)), &json!(ticks(1.0))]);
+    let overlaid = layer(&overlay);
+    let entry = listed(&mut doc, overlaid);
+    assert_eq!([&entry["inPoint"], &entry["outPoint"]], [&json!(ticks(0.6)), &json!(ticks(1.6))]);
+    run(&mut doc, "footage.clearInOut", json!({}));
+    let count = run(&mut doc, "comp.info", json!({}))["layers"].as_array().unwrap().len();
+    let ripple =
+        run(&mut doc, "footage.rippleInsertEdit", json!({ "id": card, "comp": main, "inPoint": 0, "outPoint": ticks(1.0), "at": ticks(1.0) }));
+    assert_eq!([&ripple["inPoint"], &ripple["duration"]], [&json!(ticks(1.0)), &json!(ticks(1.0))]);
+    // The overlay layer crossed the insert point: it is cut there, and its rest follows the insert.
+    assert_eq!(run(&mut doc, "comp.info", json!({}))["layers"].as_array().unwrap().len(), count + 2);
+    assert_eq!(listed(&mut doc, overlaid)["outPoint"], ticks(1.0));
+
+    let mut reopened = reads_back_after_reopening(doc);
+    assert_eq!(reads(&mut reopened), read);
+    assert_eq!(listed_card(&mut reopened), json!(["Title card", plates, "blue"]));
+    assert_eq!(stored_item(&reopened, card)["comment"], "Approved \u{2713}");
+}
+
+#[test]
+fn paint_strokes_puppet_pins_and_liquify_survive_save_and_reopen() {
+    let mut doc = new_comp();
+    let tree = |doc: &mut MotionDocument, id: u64| run(doc, "layer.tree", json!({ "layer": id, "depth": 64 }));
+
+    // Paint: a brush stroke, an eraser stroke and a Write On stroke; the eraser stroke deleted.
+    let canvas = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Canvas", "color": {"rgb": "#808080"} })));
+    let first = run(
+        &mut doc,
+        "paint.stroke",
+        json!({ "layer": canvas, "points": [[100, 100], [200, 120], [300, 160]], "color": {"rgb": "#ff0000"}, "diameter": 12 }),
+    );
+    let paint = first["effect"].as_u64().unwrap();
+    let brush = first["stroke"].as_u64().unwrap();
+    let eraser =
+        run(&mut doc, "paint.stroke", json!({ "layer": canvas, "kind": "eraser", "points": [[150, 200], [250, 220]] }))["stroke"].as_u64().unwrap();
+    let written = run(&mut doc, "paint.stroke", json!({ "layer": canvas, "points": [[400, 100], [450, 150]], "durationMode": "writeOn" }));
+    assert_eq!(written["effect"], paint);
+    let written = written["stroke"].as_u64().unwrap();
+    for stroke in [brush, eraser, written] {
+        assert!(node_of(&mut doc, canvas, stroke).is_some());
+    }
+    run(&mut doc, "paint.removeStroke", json!({ "layer": canvas, "stroke": eraser }));
+    assert!(node_of(&mut doc, canvas, eraser).is_none());
+    assert!(node_of(&mut doc, canvas, brush).is_some() && node_of(&mut doc, canvas, written).is_some());
+
+    // Puppet pins: added, moved, edited, deleted, recorded and followed; the mesh's options.
+    let figure = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Figure", "color": {"rgb": "#f0c000"}, "width": 200, "height": 200 })));
+    let added = run(&mut doc, "puppet.addPin", json!({ "layer": figure, "position": [50, 50] }));
+    let (mesh, a) = (added["mesh"].as_u64().unwrap(), added["pin"].as_u64().unwrap());
+    let b = run(&mut doc, "puppet.addPin", json!({ "layer": figure, "position": [150, 150] }))["pin"].as_u64().unwrap();
+    let c = run(&mut doc, "puppet.addPin", json!({ "layer": figure, "kind": "advanced", "position": [100, 100] }))["pin"].as_u64().unwrap();
+    let gone = run(&mut doc, "puppet.addPin", json!({ "layer": figure, "position": [150, 50] }))["pin"].as_u64().unwrap();
+    let pin = |doc: &mut MotionDocument, uid: u64| node_of(doc, figure, uid).unwrap_or_else(|| panic!("no pin {uid}"));
+    let edits = [
+        (a, "puppet.movePin", json!({ "layer": figure, "pin": a, "position": [60, 40] })),
+        (c, "puppet.setPin", json!({ "layer": figure, "pin": c, "scale": 1.5, "rotation": 30 })),
+    ];
+    for (uid, command, params) in edits {
+        let before = pin(&mut doc, uid);
+        run(&mut doc, command, params);
+        assert_ne!(pin(&mut doc, uid), before, "{command}");
+    }
+    run(&mut doc, "puppet.removePin", json!({ "layer": figure, "pin": gone }));
+    assert!(node_of(&mut doc, figure, gone).is_none());
+    let before = node_of(&mut doc, figure, mesh).unwrap();
+    run(&mut doc, "puppet.mesh", json!({ "layer": figure, "mesh": mesh, "density": 12, "expansion": 5 }));
+    assert_ne!(node_of(&mut doc, figure, mesh).unwrap(), before);
+    let keyed = |doc: &mut MotionDocument, uid: u64| {
+        let node = pin(doc, uid);
+        find_node(&node, &|node| node["keys"].as_array().is_some_and(|keys| keys.len() >= 2)).is_some()
+    };
+    run(
+        &mut doc,
+        "puppet.recordPin",
+        json!({ "layer": figure, "pin": b, "samples": [[0, 150, 150], [ticks(0.2), 160, 150], [ticks(0.4), 170, 160]], "start": 0 }),
+    );
+    assert!(keyed(&mut doc, b));
+    run(&mut doc, "time.set", json!({ "time": 0 }));
+    run(&mut doc, "puppet.selectPins", json!({ "layer": figure, "pins": [b, a] }));
+    let followed = |doc: &mut MotionDocument, uid: u64| {
+        let node = pin(doc, uid);
+        find_node(&node, &|node| node["expression"].as_str().is_some_and(|text| text.contains("Follow-Through"))).is_some()
+    };
+    assert!(!followed(&mut doc, a));
+    run(&mut doc, "puppet.follow", json!({ "layer": figure, "leader": b, "pins": [a], "delay": ticks(0.2) }));
+    assert!(followed(&mut doc, a));
+    let info = run(&mut doc, "puppet.info", json!({ "layer": figure }));
+
+    // Liquify: two strokes on one layer; a stroke cleared on another.
+    let warp = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Warp", "color": {"rgb": "#4080c0"}, "width": 200, "height": 200 })));
+    let liquify = run(&mut doc, "liquify.stroke", json!({ "layer": warp, "tool": "bloat", "points": [[100, 100], [110, 100]], "size": 40 }));
+    let effect = liquify["effect"].as_u64().unwrap();
+    let bloated = tree(&mut doc, warp);
+    run(&mut doc, "liquify.stroke", json!({ "layer": warp, "effect": effect, "tool": "twirlClockwise", "points": [[60, 60], [70, 70]], "size": 30 }));
+    let twirled = tree(&mut doc, warp);
+    assert_ne!(twirled, bloated);
+    let clean = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Clean", "color": {"rgb": "#c04080"}, "width": 200, "height": 200 })));
+    let untouched = tree(&mut doc, clean);
+    let cleared =
+        run(&mut doc, "liquify.stroke", json!({ "layer": clean, "tool": "pucker", "points": [[100, 100]], "size": 40 }))["effect"].as_u64().unwrap();
+    let puckered = tree(&mut doc, clean);
+    run(&mut doc, "liquify.clear", json!({ "layer": clean, "effect": cleared }));
+    let after_clear = tree(&mut doc, clean);
+    assert_ne!(after_clear, puckered);
+    assert_ne!(after_clear, untouched);
+
+    // Content-Aware Fill of a hole in a layer, over a two-frame work area: a fill layer above it.
+    let wall = layer(&run(&mut doc, "layer.newSolid", json!({ "name": "Wall", "color": {"rgb": "#a05030"}, "width": 160, "height": 90 })));
+    run(&mut doc, "mask.new", json!({ "layer": wall, "vertices": [[60, 30], [100, 30], [100, 60], [60, 60]], "mode": "subtract", "closed": true }));
+    run(&mut doc, "comp.workArea", json!({ "start": 0, "end": 2 * (ticks(1.0) / 25) }));
+    let fill = run(&mut doc, "contentFill.generate", json!({ "layer": wall, "method": "edgeBlend", "wait": true }));
+    assert_eq!(fill["frames"], 2);
+    let filled = layer(&fill);
+    let entry = listed(&mut doc, filled);
+    assert_eq!([&entry["kind"], &entry["index"]], [&json!("footage"), &json!(listed(&mut doc, wall)["index"].as_u64().unwrap() - 1)]);
+    let source = fill["source"].as_u64().unwrap();
+
+    let presets = run(&mut doc, "paint.presets", json!({}));
+
+    let mut reopened = reads_back_after_reopening(doc);
+    assert_eq!(run(&mut reopened, "puppet.info", json!({ "layer": figure })), info);
+    assert_eq!(run(&mut reopened, "paint.presets", json!({})), presets);
+    assert_eq!(tree(&mut reopened, warp)["properties"], twirled["properties"]);
+    assert!(keyed(&mut reopened, b) && followed(&mut reopened, a));
+    assert_eq!(listed(&mut reopened, filled)["kind"], "footage");
+    let items = run(&mut reopened, "project.summary", json!({}))["items"].clone();
+    assert!(items.as_array().unwrap().iter().any(|item| item["id"] == source), "{items}");
+}

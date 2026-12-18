@@ -1,0 +1,24 @@
+format: 1
+id: motion.keys.properties/save-reopen
+feature: motion.keys.properties
+intent: >-
+  Keyframes made, edited and eased by commands keep what was done to them after saving to .kmotion
+  and reopening from those bytes: stopwatches, keys at the current time, key values, eases, Hold
+  keys, interpolation, velocity, labels, spatial tangents, transformed, nudged, moved, reversed,
+  pasted and deleted keys, the keyframe assistants, renamed, disabled, duplicated, reordered and
+  deleted property groups, separated dimensions, pick-whip expressions, reset properties,
+  expressions baked to keys and applied animation presets. The project reads back exactly as
+  before, and the reopened project saves as the same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: keyframes_eases_and_key_edits_survive_save_and_reopen }
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: property_groups_expressions_and_animation_presets_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

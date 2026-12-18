@@ -1,0 +1,20 @@
+format: 1
+id: motion.project.items/save-reopen
+feature: motion.project.items
+intent: >-
+  Project items renamed, moved into nested folders, labelled, commented, duplicated and deleted
+  with the layers that use them, a checked placeholder, and layers added by Overlay Edit and Ripple
+  Insert Edit survive saving to .kmotion and reopening from those bytes: the project reads back
+  exactly as before, and the reopened project saves as the same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: project_items_folders_and_footage_edits_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
