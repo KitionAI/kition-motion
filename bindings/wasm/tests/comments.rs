@@ -221,3 +221,42 @@ fn a_thread_on_a_moment_has_a_time_and_no_point() {
     assert!(doc.execute("comment.add", json!({ "anchor": { "page": comp }, "body": "x" })).is_err());
     assert_eq!(threads(&mut doc).len(), 1);
 }
+
+fn bodies(doc: &mut MotionDocument) -> Vec<String> {
+    let mut all: Vec<String> = threads(doc).iter().map(|t| t["comments"][0]["body"].as_str().unwrap().to_owned()).collect();
+    all.sort();
+    all
+}
+
+/// regressions/issue-changed-kmotion-brings-its-comments: a `.kmotion` holds its comments, so when
+/// the file changed since the host stored its replica (saved by another copy with other comments),
+/// the file's threads replace the replica's; while the file is unchanged, the replica's stay, a
+/// commenter's (which lives in the replica alone) among them.
+#[test]
+fn a_changed_kmotion_brings_its_own_comments_and_an_unchanged_one_keeps_the_replicas() {
+    let (mut doc, comp, layer) = project();
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer], "time": 0 }, "body": "In the file" }));
+    let saved = doc.save(None).unwrap();
+    doc.mark_saved();
+    // A commenter's thread: written to the replica the host stores, never to the file.
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": comp, "point": [10, 24], "time": 0 }, "body": "From the commenter" }));
+    let stored = doc.snapshot().unwrap();
+    let blobs = doc.blobs().unwrap();
+
+    // The file is the one the replica was stored with: the commenter's thread stays.
+    let mut same = MotionDocument::open_with_replica_keeping("Review.kmotion", &saved, &stored, &blobs, true).unwrap();
+    assert_eq!(bodies(&mut same), ["From the commenter", "In the file"]);
+
+    // Another copy changed the file's comments and saved it.
+    let mut other = MotionDocument::open("Review.kmotion", &saved).unwrap();
+    let first = threads(&mut other)[0]["id"].clone();
+    run(&mut other, "comment.delete", json!({ "id": first }));
+    run(&mut other, "comment.add", json!({ "anchor": { "page": comp, "point": [20, 24], "time": 0 }, "body": "Saved elsewhere" }));
+    let changed = other.save(None).unwrap();
+    for mut reopened in [
+        MotionDocument::open_with_replica_keeping("Review.kmotion", &changed, &stored, &blobs, false).unwrap(),
+        MotionDocument::open_with_replica("Review.kmotion", &changed, &stored, &blobs).unwrap(),
+    ] {
+        assert_eq!(bodies(&mut reopened), ["Saved elsewhere"], "the changed file's comments win");
+    }
+}

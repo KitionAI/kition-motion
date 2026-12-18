@@ -490,10 +490,28 @@ impl Session {
     /// its content is recorded onto the replica as one `import` change (not an undo step), keeping
     /// the document's identity and every object the two share under its id. A file that does not
     /// open, or a replica of another document, is an error (the host opens the file plainly).
+    ///
+    /// A `.kmotion` holds its comments, and the file wins: its comment threads replace the
+    /// replica's ([`Session::open_with_replica_keeping`] with `file_unchanged` false).
     pub fn open_with_replica(&mut self, path: &str, snapshot: &[u8]) -> Result<()> {
+        self.open_with_replica_keeping(path, snapshot, false)
+    }
+
+    /// [`Session::open_with_replica`] told whether the file is unchanged since the replica was
+    /// stored (the frame's `fileUnchanged`: the file's stamp is the stored replica's). When it is,
+    /// the replica's comments stay, a commenter's among them (they live in the replica alone: a
+    /// read-only document's file is never written). When it is not, a `.kmotion` file's comment
+    /// threads replace the replica's (the file, changed elsewhere, wins).
+    pub fn open_with_replica_keeping(&mut self, path: &str, snapshot: &[u8], file_unchanged: bool) -> Result<()> {
         self.execute("file.open", serde_json::json!({ "path": path }))?;
         let file = self.project.clone();
         let file_doc = self.bridge.file_base.as_ref().map(|base| base.doc_id().to_owned());
+        // The replica a `.kmotion` holds, its comments among it, when they are to win.
+        let theirs = if file_unchanged || file_doc.is_none() {
+            None
+        } else {
+            self.bridge.replica.take().map(|m| m.into_inner().unwrap_or_else(PoisonError::into_inner))
+        };
         let base = self.bridge.file_base.take();
         let kept_path = self.path.clone();
         self.open_snapshot(snapshot)?;
@@ -506,6 +524,9 @@ impl Session {
         }
         self.bridge.file_base = base;
         let kdm = self.bridge.replica.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)).ok_or_else(no_replica)?;
+        if let Some(theirs) = &theirs {
+            kdm.take_comments(theirs.replica()).map_err(kdm_error)?;
+        }
         if !kdm.holds(&file).map_err(kdm_error)? {
             kdm.replace(&Origin::system("import"), &file).map_err(kdm_error)?;
             self.project = file.clone();

@@ -32,7 +32,18 @@ impl MotionDocument {
     /// Empty `bytes` mean there is no file yet, only the replica (a host opening a shared project
     /// for the first time from its sync room's snapshot, to save it as a new file): the project
     /// is the replica's alone.
+    ///
+    /// A `.kmotion` holds its comments: its comment threads replace the replica's (the file wins),
+    /// as [`MotionDocument::open_with_replica_keeping`] with `file_unchanged` false.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    }
+
+    /// [`MotionDocument::open_with_replica`] told whether the file is unchanged since the replica
+    /// was stored (the frame's `fileUnchanged`, the fifth argument of `openWithReplica`): when it
+    /// is, the replica's comments stay (a commenter's live there alone); when it is not, the
+    /// file's comment threads replace them.
+    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         let pool = Arc::new(MediaPool::new());
         let restored = (|| -> Result<Session, String> {
@@ -41,7 +52,7 @@ impl MotionDocument {
                 session.open_snapshot(snapshot).map_err(|error| error.to_string())?;
             } else {
                 services.write_file(name, bytes).map_err(|error| error.to_string())?;
-                session.open_with_replica(name, snapshot).map_err(|error| error.to_string())?;
+                session.open_with_replica_keeping(name, snapshot, file_unchanged).map_err(|error| error.to_string())?;
             }
             // The project is saved to `name`.
             session.path = Some(name.to_owned());
