@@ -1,0 +1,31 @@
+format: 1
+id: motion.editor.align/editor
+feature: motion.editor.align
+intent: >-
+  With a layer selected, the Properties panel shows its Align section near the top, without
+  scrolling. Aligned to the composition, Align Right puts a square's right edge on the composition's
+  (one undo puts it back) and distributing one layer is disabled; aligned to the selection, aligning
+  one layer is disabled, and with a solid also selected Align Top puts the square's top on the
+  solid's. With three layers selected, Distribute Horizontal Centers is enabled and, once used, turns
+  disabled because doing it again would change nothing, and one undo takes the distribution back.
+  The alignment target stays "selection" after a reload, and Layer ▸ Align then offers to align to
+  the composition instead; the test reads the results from the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/align.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/align.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/align.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

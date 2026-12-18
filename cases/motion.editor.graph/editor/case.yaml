@@ -1,0 +1,40 @@
+format: 1
+id: motion.editor.graph/editor
+feature: motion.editor.graph
+intent: >-
+  The person opens the graph editor with the timeline's Graph button or Shift+F3 (Shift+F3 again goes
+  back to the layers) and sees the selected layer's value curves. A key drags earlier in time onto a
+  frame and to another value, and a selected eased key's Bezier handle drags to change its influence
+  and speed, each in one undo step; Opacity fills the graph's height on its own scale beside
+  Position, a click on a property's name puts its values on the scale, F and the Fit All button fit
+  every key, a box drawn on empty space selects the keys in it (also when its moves and release come
+  at once), a click on empty space clears them, and Opacity dragged above the graph stops at 100. In
+  the speed graph Position draws as one speed along its path and its eased key's handle drags its
+  influence and speed in one undo step; the browser test checks each result in the engine, in
+  Chromium and WebKit. The engine test checks that keyframe.set keeps a value in its property's range
+  (Opacity between 0 and 1) and leaves a property without a range free.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/curves.mjs, crates/engine/engine/src/tests_editor_queries.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      filter: a_keyframe_value_stays_in_its_propertys_range
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/curves.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/curves.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

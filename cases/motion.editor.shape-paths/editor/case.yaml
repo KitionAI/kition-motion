@@ -1,0 +1,37 @@
+format: 1
+id: motion.editor.shape-paths/editor
+feature: motion.editor.shape-paths
+intent: >-
+  With nothing selected, the person draws a closed four-point path with the Pen (the status bar says
+  its path will be a new shape layer) and gets a new shape layer. With the Selection tool, a click
+  and a Shift-click select its two top vertices and a drag moves both (one undo puts them back),
+  Alt-click turns a corner smooth, the Pen on a segment adds a vertex there, a box over the bottom
+  vertices and Delete remove them while the layer stays (one undo brings them back), and a drag on a
+  segment moves the whole path. The browser test checks each result in the engine, in Chromium and
+  WebKit; the engine's tool test checks the same selecting, moving, smoothing, adding and deleting of
+  vertices, with one undo step for a move and for a deletion.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/shapes.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_shape_path_vertices_select_move_convert_add_and_delete_in_one_undo_step_each
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/shapes.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/shapes.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

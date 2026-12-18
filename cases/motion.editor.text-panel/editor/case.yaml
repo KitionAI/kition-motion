@@ -1,0 +1,41 @@
+format: 1
+id: motion.editor.text-panel/editor
+feature: motion.editor.text-panel
+intent: >-
+  The person sets a text layer's Character and Paragraph settings in the Properties panel's Text
+  section, which reads the whole text's settings back: the font search "Ser" lists the families
+  with a word starting so, and Faux Bold (one undo takes it back), All Caps, Superscript, a typed
+  baseline shift, tracking and horizontal scale, the Auto leading switch, optical kerning, Justify
+  All, and a typed first-line indent and space after apply to the whole text. A size that differs
+  across the text shows as mixed, and a size typed there sets every character's. While the text is
+  edited on the canvas with "World" selected, the panel says it acts on the selection, Faux Italic
+  and a fill colour (its picker staying open) apply to those characters, and the whole text then
+  reads Faux Italic as mixed with its switch half-pressed; the browser test checks each result in
+  the engine, in Chromium and WebKit. The engine test checks that layer.tree reads back the whole
+  text's style with its mixed settings marked, the selected characters' own style while editing,
+  and the style at a caret.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/text.mjs, crates/engine/engine/src/tests_text_edit.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      filter: layer_tree_reads_back_the_edited_selections_style_and_marks_mixed_settings
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/text.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/text.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

@@ -499,7 +499,7 @@ features:
     status: has
     paths: [web/src/timeline/Timeline.tsx, web/src/timeline/LayerBar.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/view.ts, web/src/timeline/context.ts, web/src/timeline/LayerNames.tsx, web/src/timeline/LayerMenu.tsx, web/src/timeline/useRowDrag.ts, web/src/timeline/PropertyRows.tsx, web/src/timeline/tree.ts, web/src/timeline/keys.ts, web/src/timeline/KeyMark.tsx, web/src/timeline/useKeyGestures.ts, web/src/timeline/useTimeView.ts, web/src/ValueField.tsx, web/src/motion.ts, web/src/App.tsx, web/src/strings.ts, web/tests/timeline.mjs]
     gap: "Gated by web/tests/timeline.mjs (the test:timeline job of the kit's CI run); no case under cases/ runs it yet."
-    cases: []
+    cases: [motion.editor.timeline-editing/editor]
     since: "2026-11-22"
   - id: motion.editor.menus
     title: "Every item in the editor's menus and on Home does something when clicked: the menus list only what visibly works here (web/src/menus.ts; rows with nothing to act on are hidden), New Composition, Composition Settings (Cmd+K), New Solid (Cmd+Y), Solid Settings, Go to Time (Alt+Shift+J) and Rename open dialogs prefilled with the current values (Enter confirms, Escape cancels, one undo step), a drop-down beside New layer switches compositions and an opened composition fits the window, View zooms (., ,, Cmd+0, 100%) and Cmd or Ctrl and the wheel zoom about 15% per notch, the Effect menu lists every effect by category with Find Effect, labels and property names are in Chinese in zh-CN, engine refusals read as short sentences, and a splitter sets the timeline's height for the session"
@@ -517,7 +517,7 @@ features:
     status: has
     paths: [web/src/properties/PropertiesPanel.tsx, web/src/properties/TextSection.tsx, web/src/properties/ShapeSection.tsx, web/src/properties/SolidSection.tsx, web/src/properties/PropertyTree.tsx, web/src/properties/PropertyValue.tsx, web/src/properties/KeyDiamond.tsx, web/src/properties/LayerHeader.tsx, web/src/properties/Section.tsx, web/src/properties/PanelEdge.tsx, web/src/properties/EffectsSection.tsx, web/src/properties/ColorSwatch.tsx, web/src/properties/meta.ts, crates/engine/engine/src/commands/query.rs, crates/engine/engine/src/tests_editor_queries.rs, bindings/wasm/src/param_types.json, web/src/properties/catalog.ts, web/src/properties/useSetProp.ts, web/src/ValueField.tsx, web/src/timeline/PropertyRows.tsx, web/src/dialogs.tsx, web/src/motion.ts, web/src/strings.ts, web/tests/properties.mjs, web/tests/flow.mjs]
     gap: "Drop-down labels, number ranges and the Text section's style come from the engine (layer.tree's options, range and style on Source Text; layer.setBlendMode's schema lists the blending modes); the editor keeps only units and where the blending-mode menu starts a group. The style shown is the first character run's. Gated by web/tests/properties.mjs (the test:properties job of the kit's CI run); no case under cases/ runs it yet."
-    cases: []
+    cases: [motion.editor.properties/editor]
     since: "2026-11-22"
   - id: motion.editor.canvas-tools
     title: "The composition is edited by hand with the engine's tools (KitTools) on a rail left of the canvas: Selection (V, the tool the editor opens with), Hand (H; Space held pans, a Space tap still plays), Zoom (Z), Rectangle and Ellipse (Q, Q again for the next) and Text (T outside the timeline); Selection picks the topmost visible, unlocked layer whose transformed content box holds the click (the person's selection, the one the timeline and the Properties panel show), Shift-click adds or removes, a click off every layer deselects and a drag there is a marquee; the selected layers show their box with eight handles, a rotation knob and the anchor point, and the cursor says what a press would do; a drag moves the selected layers by composition pixels at any zoom and through parents (Shift on one axis, snapping to the composition's edges and centre and other layers' features with guides, Cmd or Ctrl turning snapping off), the arrow keys nudge 1 pixel and 10 with Shift, a corner handle scales keeping the proportions (Shift frees them, Alt about the centre) and keeps the opposite corner in place, a side handle scales one axis, a drag on the knob or just outside a corner rotates about the anchor point (Shift by 15 degrees); each gesture is one undo step and keys an animated property at the current time; Rectangle and Ellipse draw a shape layer of the dragged size where it was dragged (Shift square or circle, Alt from the centre), selected, and the tool returns to Selection; Text makes a point-text layer at a click and types into it in place with a caret, a click on a text layer or a double-click with Selection edits it, typing (input methods too), Backspace, Delete, the arrows, Home, End, Enter and Cmd+A edit, Escape or a click elsewhere ends, and single-key shortcuts do not fire while typing; a read-only document has Hand and Zoom only"
@@ -571,7 +571,7 @@ features:
     status: has
     paths: [web/src/timeline/KeyMark.tsx, web/src/timeline/KeyMenu.tsx, web/src/timeline/interp.ts, web/src/timeline/PropertyRows.tsx, web/src/timeline/Timeline.tsx, web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, web/src/app.css, web/tests/curves.mjs]
     gap: "A collapsed layer row's mark stands for several properties' keyframes and stays a diamond; roving keyframes are set only from the dialog's absence (not offered); Keyframe Velocity sets every dimension alike. Gated by web/tests/curves.mjs (the test:curves job of the kit's CI run); no case under cases/ runs it yet."
-    cases: []
+    cases: [motion.editor.interpolation/editor]
     since: "2026-11-23"
   - id: motion.editor.graph
     title: "The graph editor (the timeline's 图表 button, Shift+F3) shows the selected layers' animated properties over the stretch of time the timeline shows, sampled by the engine (curveSamples), as values (one curve per dimension) or speeds (值 / 速度; Position and Anchor Point as their speed along the path), each property on its own vertical scale fitted to its values, the value labels belonging to the property marked in its list (a click on a name moves them); a key clicks to select it (Shift adds or removes), a box drawn on empty space selects the keys in it, 适合全部 and F show every key's time; a key drags in time (snapped to frames and the playhead) and, in the value graph, in value, kept in its property's range by keyframe.set (Opacity stops at 100); a selected eased key's handles drag its influence and speed (the slope in the value graph, the height in the speed graph, where Position and Anchor Point show theirs), each drag one undo step"
@@ -580,7 +580,7 @@ features:
     status: has
     paths: [web/src/timeline/GraphEditor.tsx, web/src/timeline/samples.ts, web/src/timeline/Timeline.tsx, web/src/timeline/useTimeView.ts, web/src/keys.ts, crates/engine/engine/src/commands/anim.rs, crates/engine/engine/src/tests_editor_queries.rs, bindings/wasm/src/lib.rs, web/src/App.tsx, web/src/app.css, web/tests/curves.mjs]
     gap: "The speed graph is the change per second the engine's samples show (not drawn from the eases themselves), so a hold key draws a spike; keys of different properties at the same time and height can overlap on their own scales, and the one drawn last takes the press; keys at 0 s sit half past the left edge; no handle drag in the timeline's rows. Gated by web/tests/curves.mjs."
-    cases: []
+    cases: [motion.editor.graph/editor]
     since: "2026-11-23"
   - id: motion.editor.stopwatch
     title: "A property's keyframe diamond is its stopwatch, in the Properties panel and on the timeline's property rows: on a still property it starts animation with a keyframe at the current time, between keyframes it adds one, at a keyframe it removes it; Alt-click or its right-click menu's 清除动画 removes every keyframe (the value here stays); Home's 添加关键帧 keys the selected properties at the current time, or with none selected the selected layers' Position; each one undo step"
@@ -589,7 +589,7 @@ features:
     status: has
     paths: [web/src/properties/KeyDiamond.tsx, web/src/HomeTab.tsx, web/src/strings.ts, web/tests/curves.mjs]
     gap: "Gated by web/tests/curves.mjs."
-    cases: []
+    cases: [motion.editor.stopwatch/editor]
     since: "2026-11-23"
   - id: motion.editor.layerCommands
     title: "Layer ▸ Transform (Reset, Center Anchor Point in Layer Content Cmd+Alt+Home, Fit to Comp Cmd+Alt+F, Fit to Comp Width and Height, Flip Horizontal and Vertical), Layer ▸ Time (Time-Reverse Layer, Freeze Frame, moving and trimming the in and out points to the current time with [, ], Alt+[ and Alt+]), Layer ▸ Align (to the composition, and distributing three or more layers) and Animation ▸ Sequence Layers act on the selected layers in one undo step each, and each is shown only where it would change something (the engine tries it on a copy, wouldChange)"
@@ -715,7 +715,7 @@ features:
     status: has
     paths: [web/src/properties/TextSection.tsx, web/src/properties/PropertiesPanel.tsx, web/src/ValueField.tsx, web/src/properties/ColorSwatch.tsx, crates/engine/engine/src/commands/query.rs, crates/engine/engine/src/tests_text_edit.rs, web/src/strings.ts, web/tests/text.mjs]
     gap: "No OpenType feature, ligature, tsume, vertical or composer controls in the panel (layer.setText takes them; agents use them); a mixed font family shows an empty font box. Gated by web/tests/text.mjs and the layer.tree read-back test in crates/engine/engine/src/tests_text_edit.rs."
-    cases: []
+    cases: [motion.editor.text-panel/editor]
     since: "2026-11-23"
   - id: motion.editor.shapes
     title: "A shape layer's contents are edited by hand: an Add menu (in the Properties panel's Contents section, on each shape group's header, and on the timeline's Contents and shape group rows) adds a group, rectangle, ellipse, polystar, path, fill, stroke, gradient fill or stroke, merge, offset, pucker & bloat, repeater, round corners, trim paths, twist, wiggle or zig zag (layer.addShapeItem); each item's header turns it off, moves it up or down, duplicates or deletes it (prop.setGroupEnabled, prop.moveGroup, prop.duplicateGroup, prop.removeGroup); a gradient's colours are edited as stops (click the bar to add, drag or arrow keys to move, Delete or the bin to remove, colour, location and opacity of the picked stop), and its start and end points drag on the canvas with the Selection tool; one undo step each"
@@ -724,7 +724,7 @@ features:
     status: has
     paths: [web/src/properties/ShapeItems.tsx, web/src/properties/ShapeSection.tsx, web/src/properties/PropertyTree.tsx, web/src/properties/GradientEditor.tsx, web/src/properties/PropertyValue.tsx, web/src/timeline/PropertyRows.tsx, bindings/wasm/src/tools/gradient.rs, bindings/wasm/src/tools/tests.rs, web/tests/shapes.mjs]
     gap: "A paint added from the Add menus goes above the group's existing paints (layer.addShapeItem's index), so it shows in front; what is added opens in the panel and scrolls into view; a layer with several items keeps each one-shape group's size, roundness, fill and stroke at the top; a stop added on the gradient bar takes the focus, and Delete in the gradient editor never reaches the layer. Gradient opacity is one value per colour stop (the engine keeps separate opacity stops; edited here they follow the colour stops); a radial gradient's highlight has no canvas handle. Gated by web/tests/shapes.mjs and the gradient test in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.shapes/editor]
     since: "2026-11-23"
   - id: motion.editor.shape-paths
     title: "Path vertices are drawn smaller than the layer's handles and in amber, and the layer's transform box hides while one of its vertices is picked. With the Selection tool (or the Pen) the selected layers' masks and shape paths show their vertices: a click selects one (Shift adds or removes), a drag moves the selected ones, a drag on empty space while vertices are selected boxes vertices in, a press on a segment selects the whole path to drag (the Pen adds a vertex there, mask.insertVertex), Alt-click turns a vertex corner or smooth (mask.convertVertex), a selected vertex's curve handles drag (Alt: one alone), and Delete removes the selected vertices; one undo step each"
@@ -733,7 +733,7 @@ features:
     status: has
     paths: [bindings/wasm/src/tools/pen.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/tools/tests.rs, web/tests/shapes.mjs]
     gap: "Vertices of parametric shapes (rectangle, ellipse, polystar) are editable once converted to a path (motion.editor.convert-to-bezier); no vertex snapping; curve handles show for up to 16 selected vertices. Gated by web/tests/shapes.mjs and the shape path test in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.shape-paths/editor]
     since: "2026-11-23"
   - id: motion.editor.switches
     title: "The timeline's columns beside each layer's name: video, audio, solo and lock left of it, then shy, collapse/continuously rasterize, quality, effects, frame blending, motion blur, adjustment layer and 3D layer, then the blending mode, track matte (alpha or luma, inverted or not, of any other layer) and parent drop-downs; the column header's right-click menu (or its Columns button) shows and hides each column, kept in the browser; a press on a switch toggles it and a drag down its column sets every layer passed alike in one undo step (layer.setSwitch merge); the Shy, Motion Blur and Frame Blending headers turn the composition's Hide Shy Layers (hiding the shy layers' rows), motion blur and frame blending on and off (comp.setSwitch, read back in comp.info's switches)"
@@ -742,7 +742,7 @@ features:
     status: has
     paths: [web/src/timeline/columns.ts, web/src/timeline/SwitchCells.tsx, web/src/timeline/LayerNames.tsx, web/src/timeline/Timeline.tsx, web/src/motion.ts, crates/engine/engine/src/commands/query.rs, bindings/wasm/src/outputs.json, web/tests/switches.mjs]
     gap: "By default the A/V switches, Shy, fx, Motion Blur, 3D and Parent show (a layer's name keeps at least 120 px at 1440 px wide); collapse, quality, frame blending, adjustment, the mode and the track matte are turned on from the Columns menu. Quality toggles Best and Draft (no Wireframe), frame blending toggles Frame Mix (no Pixel Motion). Gated by web/tests/switches.mjs."
-    cases: []
+    cases: [motion.editor.switches/editor]
     since: "2026-11-23"
   - id: motion.editor.align
     title: "The Properties panel's Align section, while layers are selected: align to the composition or to the selection (kept in the browser, the same choice as Layer ▸ Align's row), six align and six distribute buttons, each one undo step (layer.align, layer.distribute); a button that would change nothing now is disabled"
@@ -751,7 +751,7 @@ features:
     status: has
     paths: [web/src/properties/AlignSection.tsx, web/src/properties/PropertiesPanel.tsx, web/src/App.tsx, web/src/menus.ts, web/tests/align.mjs]
     gap: "Gated by web/tests/align.mjs."
-    cases: []
+    cases: [motion.editor.align/editor]
     since: "2026-11-23"
   - id: motion.editor.convert-to-bezier
     title: "Convert to Bezier Path: a shape layer's Rectangle, Ellipse or Polystar Path (from its header's right-click menu in the Properties panel or its row on the timeline, or every one of the selected layer from Layer ▸ Mask and Shape Path) becomes a Path item with the same outline at the current time (path.convertToBezier with its shape, one undo step), whose vertices the Selection tool and the Pen then edit. The vertex commands find a shape Path item by its uid before reading the number as a mask index"
@@ -760,7 +760,7 @@ features:
     status: has
     paths: [crates/engine/engine/src/commands/shape_convert.rs, crates/engine/engine/src/commands/paths.rs, crates/engine/engine/src/commands/mask.rs, crates/engine/engine/src/tests_shape_convert.rs, web/src/properties/ShapeItems.tsx, web/src/properties/PropertyTree.tsx, web/src/timeline/PropertyRows.tsx, web/src/menus.ts, web/tests/shapes.mjs]
     gap: "The outline is the one at the current time: keyframes and expressions on the shape's size, position, radii and roundness are dropped. Gated by web/tests/shapes.mjs and crates/engine/engine/src/tests_shape_convert.rs (with the regression test for a shape path uid that is also a mask index)."
-    cases: []
+    cases: [motion.editor.convert-to-bezier/editor]
     since: "2026-11-24"
   - id: motion.editor.three-d
     title: "3D by hand: the New Layer menu (transport and Home) adds a camera and a light, their Camera Options, Point of Interest and Light Options in the Properties panel; a 3D layer (or a camera or light) shows Z position, Orientation and X, Y and Z Rotation in the panel and on the timeline; the status bar's 3D view menu and View ▸ 3D View show the Active Camera, Front, Left, Top, Back, Right, Bottom or Custom View 1-3, and Reset 3D View resets the one shown; the viewer renders through the view chosen; the Orbit, Pan and Dolly camera tools on the rail (C cycles them) move the active camera layer (one undo step per drag, camera.orbit, camera.pan, camera.dolly) or, in another view, the view itself"

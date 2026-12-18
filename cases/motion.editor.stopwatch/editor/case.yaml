@@ -1,0 +1,30 @@
+format: 1
+id: motion.editor.stopwatch/editor
+feature: motion.editor.stopwatch
+intent: >-
+  The person uses a property's keyframe diamond in the Properties panel as its stopwatch: on a still
+  property it starts animation with a keyframe at the current time, between two keyframes it adds
+  one, and at a keyframe it removes it. Alt-click adds an expression and keeps the keyframes, and
+  Alt-click again removes it; Clear Animation in the diamond's right-click menu removes every
+  keyframe (one undo brings them back). With a layer selected, the Home tab's Add Keyframe is
+  enabled and keys the layer's Position at the current time. The test checks each result in the
+  engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/curves.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/curves.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/curves.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

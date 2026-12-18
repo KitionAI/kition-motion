@@ -1,0 +1,34 @@
+format: 1
+id: motion.editor.switches/editor
+feature: motion.editor.switches
+intent: >-
+  The person works the timeline's switch and mode columns: by default the A/V, Shy, fx, Motion Blur
+  and 3D switches and Parent show, each header has a name, a layer's name keeps at least 120 px
+  beside them, and the Columns menu lists all twelve switches. A click on a layer's shy or 3D switch
+  toggles it (undone one step at a time), a drag down the motion blur column sets every layer alike
+  in one undo step, Enter toggles a focused switch, the Hide Shy Layers header hides and shows the
+  shy rows (with every layer shy and hidden the timeline says so and its Show them button brings the
+  rows back), and the Motion Blur header turns the composition's motion blur on or off. The header's
+  right-click menu and the Columns button show the Mode, Track Matte and Parent columns, which set
+  the blending mode, an inverted luma matte and the parent; the columns shown and the dragged split
+  between names and tracks stay after a reload, and a double-click puts the split back. The test
+  checks each result in the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/switches.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/switches.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/switches.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"
