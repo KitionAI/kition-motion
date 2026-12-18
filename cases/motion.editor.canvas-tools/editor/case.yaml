@@ -1,0 +1,74 @@
+format: 1
+id: motion.editor.canvas-tools/editor
+feature: motion.editor.canvas-tools
+intent: >-
+  The person edits the composition by hand with the tool rail left of the canvas, which lists
+  Selection, Hand, Zoom, Rectangle, Ellipse, Text and Pen and opens on Selection. With Selection a
+  click picks the topmost layer under the pointer (its timeline row shows it selected), Shift-click
+  adds and removes, a click off every layer deselects and a marquee selects what it touches; a drag
+  moves the layer by composition pixels (Shift on one axis), the arrow keys nudge 1 pixel and 10
+  with Shift, a corner handle scales each axis freely and with Shift proportionally keeping the
+  opposite corner in place, a side handle scales one axis, and a drag just outside a corner rotates
+  in 15° steps with Shift, each one undo step, while moving an animated Position keys it at the
+  current time. Q and a drag draw a rectangle of the dragged size where it was dragged, selected,
+  and the tool returns to Selection (Shift draws a circle with Ellipse); T and a click type into a
+  new text layer (Chinese too, and through an input method in Chromium) with Backspace, Enter and
+  Escape and without single-key shortcuts or Space firing, a double-click with Selection edits a
+  text layer, and Space held with a drag pans while a tap plays and pauses. The browser test checks
+  each result in the engine, in Chromium and WebKit; the engine's tool tests check the same picking
+  (a locked layer is skipped), marquee, move, keyed move, handles, rotation, drawing and text
+  editing, a parented layer moving by screen pixels, refusing hostile pointer events, and the
+  geometry beneath them (transformed boxes, handle reach, fixed points through a rotated parent,
+  angle snapping, drawn boxes, resize cursors).
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/canvas.mjs, bindings/wasm/src/tools/tests.rs, bindings/wasm/src/tools/geometry.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_click_selects_the_topmost_layer_shift_click_toggles_and_empty_canvas_deselects
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_marquee_selects_the_layers_it_touches
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_drag_moves_by_comp_pixels_in_one_undo_step
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_moving_an_animated_position_keys_it_at_the_current_time
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_handles_scale_and_the_corner_zone_rotates
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_a_parented_layer_moves_by_screen_pixels
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_rectangle_and_ellipse_draw_shape_layers_and_return_to_selection
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_text_tool_types_a_new_layer_and_edits_an_existing_one
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_refuse_hostile_events_without_a_panic
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools::geometry::tests
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

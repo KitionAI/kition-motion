@@ -508,7 +508,7 @@ features:
     status: has
     paths: [web/src/menus.ts, web/src/dialogs.tsx, web/src/effects.tsx, web/src/CompSwitcher.tsx, web/src/Splitter.tsx, web/src/errors.ts, web/src/App.tsx, web/src/HomeTab.tsx, web/src/Transport.tsx, web/src/strings.ts, web/tests/menus.mjs]
     gap: "Gated by web/tests/menus.mjs (the test:menus job of the kit's CI run); no case under cases/ runs it yet. Cmd+N stays the host's shortcut (its init.shortcuts), so New Composition runs from the menu and Home only; grid, rulers, guides and resolution are not shown by the canvas and are not in the menus."
-    cases: []
+    cases: [motion.editor.menus/editor]
     since: "2026-11-22"
   - id: motion.editor.properties
     title: "The Properties panel shows the whole selected layer as collapsible sections from its property tree: its name (typed in place), type, blending mode and parent; its type's own section (Text, Contents), its effects, Transform and Masks, with the 3D-only groups hidden on a 2D layer and a text layer's Path and More Options behind More; each property has a keyframe diamond (none, animated, key here), its translated name and a control by type: numbers that type and scrub (Shift ×10, Alt ×0.1, one undo step per drag) with units and a slider where the range is known, x and y (z on a 3D layer) with Scale's proportions linked, a colour swatch whose picker opens in a popover, a drop-down with its option labels, a check box or a text field, the same controls as the timeline's twirled-open rows; with several layers selected it shows the first and says so; a text layer's Text section has its content in a box (live while typing, one undo step, Cmd+Enter or leaving it ends), a searchable font family, style, size, fill, stroke and its width, tracking, leading and alignment, and a new text layer's box takes the focus with its text selected; a shape layer of one rectangle, ellipse, polygon or star shows its size, roundness, fill colour and opacity and stroke colour and width (Add fill and Add stroke when it has none) above its whole contents in a closed group, and a solid layer its colour and size; each applied effect is a card (open, on/off, Reset, Duplicate, Move up and down, Remove, drag to reorder, Delete when selected), Add effect opens the effect search, and an effect applied from anywhere opens and scrolls into view; the panel resizes from its left edge, scrolls inside, keeps its sections open or closed per layer type for the session, and says what to do with nothing selected; the dialogs' colours open their picker in a popover"
@@ -526,7 +526,7 @@ features:
     status: has
     paths: [bindings/wasm/src/tools.rs, bindings/wasm/src/tools/geometry.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/tools/text.rs, bindings/wasm/src/tools/tests.rs, kit.json, web/src/App.tsx, web/src/properties/PropertiesPanel.tsx, web/src/strings.ts, web/tests/canvas.mjs]
     gap: "Layers are picked by their transformed content box (glyph bounds for text, painted bounds for shapes), not by their pixels' alpha; a 3D layer shows its projected box but has no scale or rotation handles, and its move is in composition x and y; snapping does not include guides or the grid. Gated by web/tests/canvas.mjs (the test:canvas job of the kit's CI run) and the tools tests in bindings/wasm/src/tools/; no case under cases/ runs it yet."
-    cases: []
+    cases: [motion.editor.canvas-tools/editor]
     since: "2026-11-22"
   - id: motion.editor.footage
     title: "Footage comes in through the host: File ▸ Import (Cmd+I) and the Project panel's Import button import the file the host's picker gives (pictures png, jpg, gif, webp and svg, movies mp4, mov and webm, sounds mp3 and wav), and files dropped from the computer on the composition or the timeline are written beside the project through the host, imported and placed; a file the build cannot read, or of another type, says so in a sentence and imports nothing. The Project panel (a top-bar button and View ▸ Project Panel; its width from its right edge and whether it is open kept for the session) lists the compositions, footage, solids and folders with their type's icon, name, and size or length; a double-click opens a composition or places footage or a solid at the current time in the active composition, a row (or a file) dropped on the timeline starts at the time under the pointer, a double-click places at the current time, a row dragged onto the composition places it where it was dropped and onto the timeline at the current time, F2 renames, Delete removes (asking first, with the count, when layers use it), its menu also adds to the composition and makes a new composition from footage, and New Composition opens the composition dialog; placed footage is a layer the canvas tools select, move and scale like any other, each step one undo step"
@@ -544,7 +544,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/Transport.tsx, web/src/timeline/Timeline.tsx, web/src/timeline/LayerMenu.tsx, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/tools/text.rs, bindings/wasm/src/tools/tests.rs, web/tests/footage.mjs]
     gap: "A precomp layer's box is its composition's frame, so a double-click anywhere in that frame (not just on what the precomp draws) opens it; a double-click on a layer's name still renames it. Gated by web/tests/footage.mjs and the tools tests in bindings/wasm/src/tools/."
-    cases: []
+    cases: [motion.editor.precomp/editor]
     since: "2026-11-23"
   - id: motion.editor.export
     title: "Export (the top-bar button and File ▸ Export…: the shared export dialog, a form over the one export command file.export) asks for the format (MP4 H.264, WebM VP9, animated GIF: the ones the web build encodes into one file), the scope (the whole composition, its work area, or for a picture the current frame), the scale and the frame rate, renders the active composition a batch of frames at a time (the job of exportStart and exportStep) with the frames done, while the editor keeps answering, and writes it beside the project through the host, naming the file in its notice; Stop ends the render between two steps and writes no file; PNG or JPEG with the current frame writes that frame beside the project"
@@ -553,7 +553,7 @@ features:
     status: has
     paths: [web/src/exportJob.ts, bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/render_queue.rs, crates/formats/export/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/footage.mjs, web/tests/menus.mjs]
     gap: "Progress counts frames; the last step (writing the file) shows as one message without its own progress, and a GIF quantises its palette after the last frame. MP4 offers H.264, HEVC and AV1. Use the Render Queue for ProRes, TIFF, OpenEXR and AIFF. Gated by web/tests/footage.mjs, web/tests/menus.mjs, the parameter tests in crates/engine/engine/src/commands/export.rs and the stepped, cancelled and file.export tests in bindings/wasm/src/lib.rs."
-    cases: []
+    cases: [motion.editor.export/editor]
     since: "2026-11-23"
   - id: motion.editor.markers
     title: "Markers show on the timeline, the composition's as flags on the ruler and each layer's on its row, with their names; * (the keypad's, or Shift+8) and Composition ▸ Add Marker add one at the current time, to the selected layers or, with none selected, to the composition; a marker drags in time (snapped like a bar), a double-click names it, a click selects it and Delete removes it, each one undo step"
@@ -562,7 +562,7 @@ features:
     status: has
     paths: [web/src/timeline/Markers.tsx, web/src/timeline/Timeline.tsx, web/src/timeline/Ruler.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/footage.mjs]
     gap: "Marker durations, chapters, URLs and cue points are not shown or edited (marker.set keeps them for agents). Gated by web/tests/footage.mjs."
-    cases: []
+    cases: [motion.editor.markers/editor]
     since: "2026-11-23"
   - id: motion.editor.interpolation
     title: "A property's keyframes on the timeline show their interpolation by shape, one half per side (a diamond's half for linear, an hourglass's for Bezier, a square's for hold); Animation ▸ Keyframe Interpolation (Linear, Bezier, Auto Bezier, Hold, and the Keyframe Interpolation… dialog with temporal and spatial interpolation, Cmd+Alt+K), Keyframe Velocity… (incoming and outgoing speed and influence, Cmd+Shift+K), Easy Ease F9, Ease In Shift+F9 and Ease Out Cmd+Shift+F9, and a keyframe's right-click menu (the same, Copy and Delete) act on the selected keyframes, each one undo step"
@@ -598,7 +598,7 @@ features:
     status: has
     paths: [web/src/menus.ts, web/src/App.tsx, web/src/strings.ts, bindings/wasm/src/lib.rs, web/tests/menus.mjs]
     gap: "Sequence Layers runs without its dialog (no overlap or transition); Align aligns to the composition only, not to the selection; Fit to Comp does nothing to a shape or text layer (the engine fits layers with a source size), so it is hidden there. Gated by web/tests/menus.mjs (the test:menus job)."
-    cases: []
+    cases: [motion.editor.layerCommands/editor]
     since: "2026-11-23"
   - id: motion.editor.shortcuts
     title: "T follows where the person last pressed: after a press on the timeline it shows only Opacity, after one on the composition it picks the Text tool (the shortcut table says so). Every shortcut a menu row shows is the one that runs it: New Composition Cmd+Alt+N, New Mask Cmd+Alt+Shift+N and Toggle Hold Keyframe Cmd+Alt+Shift+H instead of keys the browser or the system takes, and only the menus' engine commands (and keyframe nudges, Cmd+Up and Down, Cmd+Alt+A) run from their shortcuts; web/scripts/shortcuts.mjs prints the whole table in Chinese from the menus, the engine's tools and keys.ts, which the timeline and the editor match keys against"
@@ -607,7 +607,7 @@ features:
     status: has
     paths: [web/src/menus.ts, web/src/keys.ts, web/src/App.tsx, web/src/timeline/Timeline.tsx, web/scripts/shortcuts.mjs, web/tests/menus.mjs, web/tests/timeline.mjs]
     gap: "Cmd+Shift+[ and ] (arrange to front and back) switch tabs in Chrome and Cmd+Alt+R (Time-Reverse Layer) reloads in Safari before the page sees them; in Kition Desktop they reach the editor. Gated by web/tests/menus.mjs and web/tests/timeline.mjs."
-    cases: []
+    cases: [motion.editor.shortcuts/editor]
     since: "2026-11-23"
   - id: motion.editor.effectNames
     title: "Effects and their categories read in Chinese in the Effect menu, its ribbon and Find Effect (高斯模糊, 色相/饱和度, 湍流置换 …), the CC effects with their \"CC\" prefix kept before a Chinese name (CC 球体动作); Find Effect also finds every effect by its English name, and the most common effect parameters read in Chinese in the Properties panel"
@@ -616,7 +616,7 @@ features:
     status: has
     paths: [web/src/effectNames.ts, web/src/strings.ts, web/src/effects.tsx, web/tests/menus.mjs]
     gap: "About 1500 less common effect parameters keep their English names. Gated by web/tests/menus.mjs (Find Effect by 高斯, and CC Ball Action by its English name)."
-    cases: []
+    cases: [motion.editor.effectNames/editor]
     since: "2026-11-23"
   - id: motion.editor.timeStretch
     title: "Layer ▸ Time ▸ Time Stretch… asks for the stretch factor or the new duration (each follows the other) and which point holds its frame (in point, current frame, out point), and stretches the selected layers in one undo step; Time-Reverse Layer plays them backwards"
@@ -625,7 +625,7 @@ features:
     status: has
     paths: [web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, web/src/strings.ts, web/tests/menus.mjs]
     gap: "The duration field speaks for the first selected layer; several layers take the same factor. Gated by web/tests/menus.mjs (the dialog stretches the shape layer to 200 % and undoes)."
-    cases: []
+    cases: [motion.editor.timeStretch/editor]
     since: "2026-11-23"
   - id: motion.editor.guides
     title: "View ▸ Show Rulers (Cmd+Alt+Shift+R), Show Guides, Snap to Guides, Lock Guides, Clear Guides, Show Grid, Snap to Grid and Show Title/Action Safe, each labelled for what a click does now; rulers in composition pixels along the top and left of the canvas, a guide dragged out of a ruler (view.addGuide), moved (view.moveGuide) or dragged back onto it to remove it (view.removeGuide), each one undo step; the Selection tool snaps a moved layer to the guides and the grid while their rows are on (setSnapTargets), even with layer snapping off"
@@ -634,7 +634,7 @@ features:
     status: has
     paths: [web/src/CanvasGuides.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/src/app.css, bindings/wasm/src/lib.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/tools/tests.rs, crates/engine/engine/src/commands/query.rs, bindings/wasm/src/outputs.json, web/tests/canvas.mjs, web/tests/menus.mjs]
     gap: "The switches are the person's view for the session (sessionStorage), not saved with the project; the grid spacing is the engine's preference (100 px) with no subdivisions; guides are not shown in rendered output, as intended. Gated by web/tests/canvas.mjs, web/tests/menus.mjs and the tools tests in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.guides/editor]
     since: "2026-11-23"
   - id: motion.editor.previewResolution
     title: "View ▸ Resolution (Full, Half, Third, Quarter; Cmd+J, Cmd+Shift+J, Cmd+Alt+Shift+J) and a control in the status bar beside the zoom render the composition at every second, third or fourth pixel, blown up to its size, so previews draw faster; the menu hides the resolution in use"
@@ -643,7 +643,7 @@ features:
     status: has
     paths: [bindings/wasm/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/src/app.css, web/tests/canvas.mjs, web/tests/menus.mjs]
     gap: "The resolution is the person's view for the session (sessionStorage); Custom… is not offered; export always renders at the size chosen in the Export dialog. Gated by web/tests/canvas.mjs and the preview test in bindings/wasm/src/lib.rs."
-    cases: []
+    cases: [motion.editor.previewResolution/editor]
     since: "2026-11-23"
   - id: motion.editor.expressions
     title: "A property's expression is added from its diamond's right-click menu (添加表达式), Animation ▸ Add Expression or Alt+Shift+= (the selected properties), and edited on the row under the property in the timeline: its text (Enter or leaving the field commits, Shift+Enter a new line, Escape goes back), what it makes of the property now, a = switch that turns it off and on, Remove, and, when it fails, why in Chinese (expr.errors); each change one undo step"
@@ -652,7 +652,7 @@ features:
     status: has
     paths: [web/src/timeline/ExpressionRow.tsx, web/src/timeline/PropertyRows.tsx, web/src/properties/KeyDiamond.tsx, web/src/properties/PropertyTree.tsx, web/src/menus.ts, web/src/strings.ts, web/src/app.css, crates/engine/engine/src/commands/query.rs, bindings/wasm/src/lib.rs, web/tests/expressions.mjs]
     gap: "No expression language menu, pick whip or autocomplete; the error text keeps the expression language's own detail after a Chinese headline; the property's own field shows its keyframed value, the row under it the expression's result. Gated by web/tests/expressions.mjs (the test:expressions job of the kit's CI run)."
-    cases: []
+    cases: [motion.editor.expressions/editor]
     since: "2026-11-23"
   - id: motion.editor.presets
     title: "Animation ▸ Save Animation Preset… writes the selected properties' and effects' animation (animation.savePreset) as <name>.ecpreset beside the project through the host, and Animation ▸ Apply Animation Preset… applies one picked in the project's folder with the host's picker (animation.applyPreset) to the selected layers at the current time, one undo step"
@@ -661,7 +661,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/dialogs.tsx, web/src/menus.ts, web/src/devHost.ts, web/src/strings.ts, web/tests/expressions.mjs, web/tests/menus.mjs]
     gap: "The picker is the host's (it offers .ecpreset files in the project's folder); there is no preset browser or list of recent presets, and the Effects ribbon's search does not list presets. Gated by web/tests/expressions.mjs and web/tests/menus.mjs."
-    cases: []
+    cases: [motion.editor.presets/editor]
     since: "2026-11-23"
   - id: motion.editor.lottie
     title: "Lottie JSON and dotLottie in the export dialog's formats write the active composition beside the project through the host (file.export with format json or lottie), with expressions and text as shapes as options; a notice lists what of the composition Lottie could not carry, as the engine reports it"
@@ -670,7 +670,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/strings.ts, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/lottie.rs, web/tests/common.mjs]
     gap: "The list of what could not travel is the engine's English text. Gated by web/tests/common.mjs (the file parses and has layers)."
-    cases: []
+    cases: [motion.editor.lottie/editor]
     since: "2026-11-23"
   - id: motion.editor.masks
     title: "The Pen tool (G) on the rail draws a mask on the selected layer, a new path into the selected shape layer, or with no layer selected a new shape layer (the status bar says which): a click places a corner, a drag pulls the point's curve handles, a click on the first point closes the mask, Enter keeps it open, Backspace takes the last point back and Escape drops it; the mask is made in one undo step (mask.new). The Selection tool (and the Pen) show the selected layers' masks: a vertex drags, and once picked its curve handles drag (Alt: one handle alone), one undo step a drag (mask.setVertex). The Properties panel sets each mask's mode (from layer.mask.mode's schema), Inverted, feather, opacity and expansion"

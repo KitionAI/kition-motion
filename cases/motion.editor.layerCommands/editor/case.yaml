@@ -1,0 +1,31 @@
+format: 1
+id: motion.editor.layerCommands/editor
+feature: motion.editor.layerCommands
+intent: >-
+  With a layer selected, the person clicks every row of Layer ▸ Transform and Layer ▸ Time that is
+  shown, and each must change the document, the selection or the time without an error notice. With
+  three layers selected, Animation ▸ Sequence Layers is shown and its dialog (overlap of
+  0:00:00:15, cross dissolve) puts them one after another with at least two of them fading in
+  opacity, and Layer ▸ Align ▸ Distribute Horizontal Centers is shown and changes the composition;
+  one undo takes each back. After Layer ▸ Align switches to aligning to the selection, Align Left
+  moves some of the layers and leaves the leftmost where it was; the test reads the results from
+  the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/menus.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

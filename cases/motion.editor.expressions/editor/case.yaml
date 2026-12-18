@@ -1,0 +1,33 @@
+format: 1
+id: motion.editor.expressions/editor
+feature: motion.editor.expressions
+intent: >-
+  The person adds an expression to the shape layer's Rotation from its diamond's right-click menu
+  (添加表达式), and a row for it shows under the property; typing time * 90 and Enter makes it the
+  property's expression, the row shows 90 at 1 second, and one undo puts the previous expression
+  back. A failing expression shows its error in Chinese, reworded (没有定义, 第 1 行), an
+  unfinished one says it is not finished (没写完), and an unclosed bracket or quote says which one
+  and where; the = switch turns the expression off and on, and 移除 removes it and its row (undo
+  brings it back). Animation ▸ 添加表达式 and Alt+Shift+= add an expression to the property
+  selected by a click on its keyframe, and Alt+Shift+= also to Rotation selected by a click on its
+  name in the Properties panel; the test reads every result from the engine, in Chromium and
+  WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/expressions.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressions.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressions.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

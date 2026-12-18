@@ -1,0 +1,54 @@
+format: 1
+id: motion.editor.export/editor
+feature: motion.editor.export
+intent: >-
+  The person exports the active composition from the top bar's Export button: while an MP4 of the
+  whole composition renders, the dialog counts the frames done upwards and the engine still answers
+  another query within 3 seconds; Stop (or Escape) ends the render, writes no file, keeps the dialog
+  and says in a notice that the export stopped without writing a file, and Cancel or a second Escape
+  then closes it. The work area at half size writes Comp 1.mp4 beside the project through the host,
+  the notice names the file and the dialog closes; each File ▸ Export row opens the same dialog and
+  writes an MP4 there. The browser tests check each result in the engine and the host's files, in
+  Chromium and WebKit. The engine tests check how the dialog's settings become export parameters
+  (scope, size, scale, frame rate, sequences, alpha, refusals of what does not apply or is out of
+  range), that an export renders a batch of frames at a time with its progress only going up and
+  leaves the document unchanged, that a cancelled export writes no file, and that file.export
+  answers every format in one call.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/footage.mjs, web/tests/menus.mjs, crates/engine/engine/src/commands/export.rs, bindings/wasm/src/lib.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      filter: commands::export::tests
+  - cargo-test:
+      package: kition-motion-kit
+      filter: an_export_renders_a_batch_at_a_time_and_reports_its_frames
+  - cargo-test:
+      package: kition-motion-kit
+      filter: a_cancelled_export_leaves_no_file
+  - cargo-test:
+      package: kition-motion-kit
+      filter: file_export_answers_every_format_and_refuses_what_does_not_apply
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/footage.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/footage.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menus.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

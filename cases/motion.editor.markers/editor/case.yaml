@@ -1,0 +1,28 @@
+format: 1
+id: motion.editor.markers/editor
+feature: motion.editor.markers
+intent: >-
+  With no layer selected, the person presses * (Shift+8) and a composition marker appears at the
+  current time as a flag on the ruler. Dragging the flag moves the marker later in time, a
+  double-click names it 开场 and the flag shows the name, and a click then Delete removes the marker
+  and no layer; one undo reverses each of these. With a layer selected, * adds the marker to that
+  layer and its row shows it; the test reads the markers from the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/footage.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/footage.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/footage.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

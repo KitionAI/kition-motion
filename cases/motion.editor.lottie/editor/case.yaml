@@ -1,0 +1,28 @@
+format: 1
+id: motion.editor.lottie/editor
+feature: motion.editor.lottie
+intent: >-
+  In the export dialog the person switches the format from JPEG to Lottie JSON: the raster controls
+  (size preset, quality) go away, there is no scope and no Add to Render Queue, and the Lottie
+  options (text as shapes) are offered. Exporting it as Layers.v2 closes the dialog and writes one
+  file, Layers.v2.json, beside the project through the host; the file parses as JSON with a layers
+  list and the notice names it. The test reads the host's files, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/common.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/common.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/common.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"
