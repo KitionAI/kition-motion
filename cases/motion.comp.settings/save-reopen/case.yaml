@@ -1,0 +1,22 @@
+format: 1
+id: motion.comp.settings/save-reopen
+feature: motion.comp.settings
+intent: >-
+  A second composition made by command, a trimmed and reset work area, the composition switches,
+  the Advanced 3D renderer, a poster time, a protected intro region, a queued frame, crops to layer
+  bounds and to a region of interest, a VR environment with its view turned and an extracted cube
+  map save to .kmotion and reopen from those bytes reading back exactly as before (every
+  composition's settings, renderer, markers and layers), and the reopened project saves as the same
+  project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: compositions_and_their_settings_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

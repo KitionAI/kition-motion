@@ -1,0 +1,20 @@
+format: 1
+id: motion.paint.distort/save-reopen
+feature: motion.paint.distort
+intent: >-
+  Paint strokes (brush, eraser, Write On) and a deleted stroke, puppet pins added, moved, edited,
+  deleted, recorded and followed with the mesh's options, and liquify strokes and a cleared liquify
+  mesh survive saving to .kmotion and reopening from those bytes: the project reads back exactly as
+  before, and the reopened project saves as the same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: paint_strokes_puppet_pins_and_liquify_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

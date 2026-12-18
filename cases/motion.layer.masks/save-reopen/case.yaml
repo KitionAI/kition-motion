@@ -1,0 +1,21 @@
+format: 1
+id: motion.layer.masks/save-reopen
+feature: motion.layer.masks
+intent: >-
+  Mask vertices added, moved, deleted, converted and inserted, feather points added, moved and
+  removed, mask motion blur and feather falloff, mask shape, settings, mode, inversion, reset,
+  interpolated Mask Path keyframes, mask locks, and masks removed one at a time and all at once
+  save to .kmotion and reopen from those bytes reading back exactly as before, and the reopened
+  project saves as the same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: layer_masks_and_mask_vertices_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

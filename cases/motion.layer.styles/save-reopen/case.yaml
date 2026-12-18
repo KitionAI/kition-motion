@@ -1,0 +1,20 @@
+format: 1
+id: motion.layer.styles/save-reopen
+feature: motion.layer.styles
+intent: >-
+  All nine layer styles added by their commands, one switched off and one removed, the
+  composition's Global Light, a style added and Show All on a text layer, and Remove All on a shape
+  layer save to .kmotion and reopen from those bytes with the same styles, settings and switches,
+  and the reopened project saves as the same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: layer_styles_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

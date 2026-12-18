@@ -1,0 +1,21 @@
+format: 1
+id: motion.camera.lights/save-reopen
+feature: motion.camera.lights
+intent: >-
+  A camera orbited, panned and dollied, a camera made from a 3D view, focus distances linked and
+  set, an orbit null, a light the camera controls, an environment light's background layer,
+  material options set, copied and reset, and a stereo rig survive saving to .kmotion and reopening
+  from those bytes: the project reads back exactly as before, and the reopened project saves as the
+  same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: camera_moves_rigs_focus_and_materials_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
