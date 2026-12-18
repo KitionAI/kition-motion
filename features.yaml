@@ -679,7 +679,7 @@ features:
     status: has
     paths: [bindings/wasm/src/tools/pen.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/tools/tests.rs, bindings/wasm/src/param_types.json, bindings/wasm/src/lib.rs, web/src/properties/PropertyTree.tsx, web/src/timeline/tree.ts, web/src/strings.ts, web/tests/canvas.mjs]
     gap: "Vertex editing (several selected, box, add, delete, convert, whole path) is motion.editor.shape-paths. No mask feather tool and no RotoBezier; mask vertices take a press before the layer's scale handles, so a mask corner on the layer's corner moves the vertex. Gated by web/tests/canvas.mjs and the pen tests in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.masks/editor]
     since: "2026-11-23"
   - id: motion.editor.sequenceAlign
     title: "Animation ▸ Sequence Layers… asks whether the selected layers overlap, by how long, and with which transition (none, dissolve front layer, cross dissolve) and sequences them in one undo step (layer.sequence); Layer ▸ Align switches between aligning to the composition and to the selection (改为对齐到选区 / 改为对齐到合成), and its rows then line the layers up with the selection's bounds (layer.align to: selection)"
@@ -688,7 +688,7 @@ features:
     status: has
     paths: [web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, web/src/strings.ts, web/tests/menus.mjs]
     gap: "The Align panel is motion.editor.align. Gated by web/tests/menus.mjs (three layers sequenced with a cross dissolve, aligned left to the selection)."
-    cases: []
+    cases: [motion.editor.sequenceAlign/editor]
     since: "2026-11-23"
   - id: motion.editor.ime
     title: "Typing on the canvas with an input method: the text being composed shows in a box where the person pressed to type, no single-letter shortcut fires while composing, and the committed text lands in the text layer exactly, one undo step"
@@ -697,7 +697,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/app.css, web/tests/canvas.mjs]
     gap: "The composing box sits where the canvas was last pressed, not at the text caret; the Source Text box in the Properties panel is the browser's own field (its IME is the browser's). Gated in Chromium by web/tests/canvas.mjs and web/tests/properties.mjs (the Source Text box; while composing there the engine already gets the field's intermediate text) through a real composition over the DevTools protocol; WebKit skips them with a printed reason."
-    cases: []
+    cases: [motion.editor.ime/editor]
     since: "2026-11-23"
   - id: motion.editor.pressAfterDrop
     title: "The first press after an HTML5 drag-and-drop (a project item dragged onto the composition or the timeline) works in WebKit as in Chromium: WebKit delivers it with no pointerdown (the drag's pointer never got its pointerup or pointercancel), so the editor makes the missing pointerdown from its mousedown on the same element before any handler sees it"
@@ -706,7 +706,7 @@ features:
     status: has
     paths: [web/src/pointerFallback.ts, web/src/App.tsx, web/tests/footage.mjs]
     gap: "Observed in Playwright's WebKit (events: mousedown, pointerup, mouseup, click and no pointerdown for the first press, then normal); not checked in Safari itself, which shares the engine. Gated by web/tests/footage.mjs in WebKit (the ruler press right after a drop)."
-    cases: []
+    cases: [motion.editor.pressAfterDrop/editor]
     since: "2026-11-23"
   - id: motion.editor.text-panel
     title: "A text layer's Text section in the Properties panel has the Character settings (font family, searchable, and style; size; leading, auto or set; tracking; kerning; fill, on or off; stroke and its width; baseline shift; horizontal and vertical scale; faux bold and italic, all caps, small caps, superscript, subscript) and the Paragraph settings (seven alignments, left, right and first-line indents, space before and after). They read back the whole text, or while it is edited on the canvas the selected characters (at a caret, the style the next typed text takes), from layer.tree's text (character, paragraph, mixed, range); a setting that differs across them shows as mixed, and a change applies to the same characters (layer.setText with their range), one undo step each"
@@ -769,7 +769,7 @@ features:
     status: has
     paths: [bindings/wasm/src/tools/camera.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/src/Transport.tsx, web/src/HomeTab.tsx, web/src/timeline/tree.ts, web/tests/threeD.mjs]
     gap: "A 3D view other than the active camera's draws the 3D layers only (2D layers belong to the camera's picture), with a ground grid, every 3D layer's outline (one seen edge-on is a line) and each camera and light as an icon with its frustum or its line to its point of interest; the selection box and picking follow the view. The camera tools show on the rail only while the composition has a 3D layer, a camera or a light; Orbit turns about half a turn across an 1100-pixel viewer and Shift keeps a drag to one axis. A new light is a point light in front of the composition's middle; the Light Options have Light Type. Alt+Shift+1, 2 and 3 do what F10, F11 and F12 do. No 3D gizmo (axis arrows and rotation rings) on the canvas: 3D layers move with the Selection tool in x and y and by their values in z; the camera tools have no Unified Camera tool or per-tool cursor icons; no 2- or 4-view layouts. Gated by web/tests/threeD.mjs, web/tests/handFixes.mjs, the 3D view test in crates/render/render/src/three_d/tests.rs and the orbit and view tests in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.three-d/editor]
     since: "2026-11-24"
   - id: motion.editor.preview
     title: "Preview: the viewer keeps the frames it draws (a frame cache of one project revision, its composition, frame, resolution, 3D view and region of interest, up to 400 MB, the frames used longest ago dropped first), so a second playback shows them without rendering; the kept frames show as a bar along the ruler's foot, an edit empties it and View ▸ Purge Preview Cache drops it; playback sends the time with a repaint only and shows the frame rate it reaches in the transport; Skip frames (the transport's switch, View's row, kept in the browser) keeps real time by skipping frames, or plays every frame; the status bar's Region button (View ▸ Region of Interest) draws a region of interest with a drag on the canvas, outside which the viewer renders nothing (grey), Escape stops drawing and a second click clears it (view.setRegionOfInterest)"
@@ -778,7 +778,7 @@ features:
     status: has
     paths: [bindings/wasm/src/frames.rs, bindings/wasm/src/lib.rs, web/src/App.tsx, web/src/RegionOfInterest.tsx, web/src/timeline/Ruler.tsx, web/src/Transport.tsx, web/src/menus.ts, web/tests/preview.mjs]
     gap: "The cache fills only as frames are shown (no render-ahead RAM preview); the region of interest is the session's and not saved with the project. Gated by web/tests/preview.mjs and the cache tests in bindings/wasm/src/frames.rs."
-    cases: []
+    cases: [motion.editor.preview/editor]
     since: "2026-11-24"
   - id: motion.editor.text-animators
     title: "Text animators by hand: the Text section's Animate menu adds an animator animating one property (position, scale, rotation, opacity, anchor, skew, all transform, fill and stroke colour, stroke width, tracking, line spacing, character offset, blur) with a Range Selector; each animator in the panel (and on the timeline) shows its selectors (Start, End, Offset and Advanced: units, based on characters, words or lines, mode, amount, shape, smoothness, ease, randomize) and properties, keyframable; its Add menu adds a property or a Range, Wiggly or Expression selector, its Remove menu removes the animator or one selector or property (prop.removeGroup, which takes an animator's property too); the Presets menu applies a built-in text animation (fade up characters, typewriter, blur slide, bounce in words, drop in lines, tracking in, blur in, scramble, letterpress, jitter) from the current time; one undo step each"
@@ -787,7 +787,7 @@ features:
     status: has
     paths: [web/src/properties/TextAnimators.tsx, web/src/properties/PropertiesPanel.tsx, crates/engine/engine/src/commands/prop_groups.rs, crates/engine/engine/src/tests_text_anim_parts.rs, web/src/strings.ts, web/tests/animators.mjs]
     gap: "Animators keep their engine names (Animator 1, Range Selector 1) and cannot be renamed or reordered here; the presets take their default timing (no options dialog). Gated by web/tests/animators.mjs and crates/engine/engine/src/tests_text_anim_parts.rs."
-    cases: []
+    cases: [motion.editor.text-animators/editor]
     since: "2026-11-24"
   - id: motion.editor.layer-styles
     title: "Layer styles by hand: the Properties panel's Layer Styles section adds drop shadow, inner shadow, outer and inner glow, bevel and emboss, satin, colour and gradient overlay and stroke (as Layer ▸ Layer Styles does), shows each with its parameters (keyframable, also on the timeline) and Blending Options, turns each off and on and removes it or all of them (layer.style.add, layer.style.toggle, layer.style.remove, layer.style.removeAll); one undo step each"
@@ -796,7 +796,7 @@ features:
     status: has
     paths: [web/src/properties/LayerStylesSection.tsx, web/src/properties/PropertiesPanel.tsx, web/src/menus.ts, web/src/strings.ts, web/tests/layerStyles.mjs]
     gap: "No reordering of styles and no Layer Style Options dialog. Gated by web/tests/layerStyles.mjs."
-    cases: []
+    cases: [motion.editor.layer-styles/editor]
     since: "2026-11-24"
   - id: motion.editor.time-remap
     title: "Time remapping by hand: a footage or composition layer's Time section in the Properties panel (and Layer ▸ Time, Cmd+Alt+T) enables time remapping (Time Remap keyed at the in and out points, keyframable in the panel and on the timeline) and removes it, freezes the frame at the current time, and time-reverses the layer (layer.enableTimeRemap, layer.freezeFrame, layer.timeReverse); one undo step each"
@@ -805,7 +805,7 @@ features:
     status: has
     paths: [web/src/properties/TimeSection.tsx, web/src/properties/PropertiesPanel.tsx, web/src/menus.ts, web/src/App.tsx, web/tests/layerStyles.mjs]
     gap: "No Freeze on Last Frame button (the engine's layer.freezeOnLastFrame is for agents). Gated by web/tests/layerStyles.mjs."
-    cases: []
+    cases: [motion.editor.time-remap/editor]
     since: "2026-11-24"
   - id: motion.editor.transport-and-paths
     title: "By hand: the transport keeps room for the frame rate (its buttons stay put, a second click on Play pauses) and has Loop (on by default: playback goes round the work area); switch buttons (Loop, Skip frames, Region, Draw mask, Project) look pressed while on; the status bar keeps to one line (the tool's hint cut short, whole in its tooltip); the cache bar is green and 5 px; Purge Preview Cache says so; camera and light layers and their options, light types, blending modes and layer style settings read in Chinese, numbered default names too (动画制作工具 7, 蒙版 2); a camera or a light has no blending mode, effects, layer styles or switches it cannot use; a box corner that is also a path vertex scales the layer when dragged and picks the vertex when clicked, a double-click on a path edits it (the transform box hides) until Escape or a click on empty space; a shape's quick settings follow the paint on top (a gradient's colours) and stay for Bezier paths; a property added to a text animator takes the focus, the animator shows flat with a hint for the next step; a new drop shadow is 20 px away and fully dark, Layer ▸ Layer Styles marks the styles a layer has; the Time section fits the panel, shows the source time as a timecode and says what Freeze Frame and Time-Reverse did; the names split has a grip and keeps both sides readable; an expression's bracket or quote left open is named with its line and character"
@@ -814,7 +814,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/Transport.tsx, web/src/main.tsx, web/src/keys.ts, web/src/menus.ts, web/src/strings.ts, web/src/app.css, web/src/properties/PropertiesPanel.tsx, web/src/properties/LayerHeader.tsx, web/src/properties/ShapeSection.tsx, web/src/properties/TextAnimators.tsx, web/src/properties/TimeSection.tsx, web/src/properties/LayerStylesSection.tsx, web/src/timeline/SwitchCells.tsx, web/src/timeline/columns.ts, web/src/timeline/ExpressionRow.tsx, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/tools/pen.rs, bindings/wasm/src/tools/camera.rs, bindings/wasm/src/tools/view3d.rs, bindings/wasm/src/tools/geometry.rs, crates/engine/engine/src/commands/query.rs, crates/render/render/src/lib.rs, web/tests/handFixes.mjs]
     gap: "Enter does not start path editing (it renames the layer); the text selection box does not follow characters an animator moves; the fonts are the engine's bundled faces and the CJK fallback the editor gives it: the Kit UI protocol has no way for a host to offer its installed fonts. Gated by web/tests/handFixes.mjs, web/tests/expressions.mjs and the path tests in bindings/wasm/src/tools/tests.rs."
-    cases: []
+    cases: [motion.editor.transport-and-paths/editor]
     since: "2026-11-24"
   - id: motion.editor.project-panel
     title: "The Project panel by hand: folders (New Folder from its header, its menus and File ▸ New, named in the editor's language and renamed at once; items dragged onto a folder go in, onto the list's empty space out to the top; a folder opens and closes by its twirl, a double-click and Left/Right; Delete removes it with what is in it), a search box filtering by name (Escape clears it and gives the list the keys), several items selected (Cmd or Ctrl-click, Shift-click, Shift with the arrows, Cmd+A; the engine's project.select, so File's commands act on it), the selected item's details under the list (type, size, duration, frame rate, how many layers use it, and for footage its alpha, loop, pixel aspect and a missing file), Interpret Footage (frame rate: the file's or conformed; alpha straight, premultiplied, ignored or guessed; loop; pixel aspect ratio), Replace Footage through the host's picker, New Composition from Selection (one composition holding several items), Add to Render Queue for compositions, Remove Unused Footage (also File ▸ Dependencies, hidden while all is used), Reveal Layer Source in Project (Layer menu and a layer's menu: the folders open, the item is selected and scrolled to), Enter or F2 renames, Delete asks first when layers use what goes; one undo step each. project.summary says how many layers use each item, each footage item's interpretation and the panel's selection"
@@ -823,7 +823,7 @@ features:
     status: has
     paths: [web/src/ProjectPanel.tsx, web/src/footage.ts, web/src/dialogs.tsx, web/src/App.tsx, web/src/menus.ts, web/src/timeline/LayerMenu.tsx, web/src/timeline/Timeline.tsx, crates/engine/engine/src/commands/query.rs, bindings/wasm/src/outputs.json, web/tests/project.mjs]
     gap: "No proxies, labels, comments or columns in the panel; Interpret Footage leaves fields, colour profile, timecode and the matte colour to agents (file.interpretFootage). Gated by web/tests/project.mjs and web/tests/footage.mjs."
-    cases: []
+    cases: [motion.editor.project-panel/editor]
     since: "2026-11-24"
   - id: motion.editor.render-queue
     title: "The Render Queue panel (File ▸ Render Queue, under the Project panel): the project's render jobs (renderQueue.*) in order, each with a Render box, its composition, output file, format, size, frame rate and stretch; added from File ▸ Export ▸ Add to Render Queue and a composition's menu in the Project panel with the output settings used last; moved up and down, duplicated and removed (one undo step each); a job's settings dialog sets its stretch (whole composition, work area, or from a timecode to a timecode), format (H.264, HEVC, AV1, ProRes, WebM, GIF, four image sequences, WAV and AIFF), size (full, half, third, quarter or a width and height), frame rate and file name and folder, with named presets kept in this browser. Render runs the jobs one after another on the stepped export with each job's frames, time taken and time left, Stop (the job rendering; the next goes on) and Stop All, and each job's result (the file written beside the project, or why it failed). The rule for edits during a render: Render takes a copy of the project (renderSnapshot) and every job of that run renders from it; the editor stays usable (the engine is left idle between steps, so held keys and edits get their turn) and the jobs of the run cannot be moved or removed until it ends"
@@ -841,7 +841,7 @@ features:
     status: has
     paths: [web/src/timeline/KeyMenu.tsx, web/src/timeline/Timeline.tsx, web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, bindings/wasm/src/lib.rs, web/tests/keyframes.mjs]
     gap: "No Motion Sketch panel (motion.sketch is for agents); Wiggler and Smoother are in motion.editor.graph-tools. Gated by web/tests/keyframes.mjs."
-    cases: []
+    cases: [motion.editor.keyframe-assistants/editor]
     since: "2026-11-24"
   - id: motion.editor.info-audio
     title: "Info and audio: the status bar reads the composition pixel under the pointer and the colour the viewer shows there (pixelAt), in 0-255 or percent (a click switches, kept in this browser); L shows a layer's Audio Levels, LL its waveform too (layerWaveform: its sound on its own, with its levels, from in to out point, muted or not), and an open Audio group shows it; while it plays the transport's meters show the left and right peaks at the playhead (-60 dB to 0 dB) with a held peak; muting a layer, soloing another or changing levels while it plays is heard at once (what was mixed ahead is mixed again)"
@@ -850,7 +850,7 @@ features:
     status: has
     paths: [web/src/audio.tsx, web/src/App.tsx, web/src/Transport.tsx, web/src/timeline/PropertyRows.tsx, web/src/timeline/tree.ts, web/src/timeline/Timeline.tsx, web/src/timeline/samples.ts, web/src/keys.ts, bindings/wasm/src/editor_reads.rs, web/tests/info.mjs]
     gap: "The colour is the viewer's (composited over the background, at the preview resolution): the alpha is that of the picture shown. Waveforms read up to 600 s of a layer. Gated by web/tests/info.mjs and the tests in bindings/wasm/src/editor_reads.rs."
-    cases: []
+    cases: [motion.editor.info-audio/editor]
     since: "2026-11-24"
   - id: motion.editor.pen-and-new-layers
     title: "By hand: Escape ends path editing and V right after the Pen gives the transform box; a new light sits far in front, a little above the middle, so a layer turned 40° stays readable; a text layer typed into from the panel is named after its whole first line until renamed; new shape (the menus and the Pen and shape tools), null and adjustment layers have the editor language's names; the shape Add menus are three submenus (shapes, paints, path operations) that fit the window; the Pen's hints are short enough for the status bar; a new text animator comes into view; cameras and lights have no Align section; Loop has its label; View ▸ 3D View shows Alt+Shift+1, 2, 3; Reset 3D View shows on the active camera only when it would move it; the names split's grip is easier to see; New Folder has no key (scripts/shortcuts.mjs --check fails when two actions share a key); Shift+8, the keypad's * and an input method's ＊ add a marker"
@@ -859,7 +859,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/menus.ts, web/src/keys.ts, web/src/strings.ts, web/src/app.css, web/src/Transport.tsx, web/src/HomeTab.tsx, web/src/properties/ShapeItems.tsx, web/src/properties/TextAnimators.tsx, web/src/properties/PropertiesPanel.tsx, web/scripts/shortcuts.mjs, bindings/wasm/src/tools.rs, bindings/wasm/src/tools/pen.rs, bindings/wasm/src/tools/select.rs, bindings/wasm/src/editor_reads.rs, crates/engine/engine/src/commands/layer.rs, crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/tests_text_edit.rs, web/tests/penAndNewLayers.mjs]
     gap: "Gated by web/tests/penAndNewLayers.mjs, web/tests/shapes.mjs, the test:shortcuts check, the Pen test in bindings/wasm/src/tools/tests.rs and the text naming test in crates/engine/engine/src/tests_text_edit.rs."
-    cases: []
+    cases: [motion.editor.pen-and-new-layers/editor]
     since: "2026-11-24"
   - id: motion.editor.narrow-panels
     title: "By hand: the transport stays on one line beside the Project and Properties panels (the meters and the frame rate give up their room first, then New layer's and Loop's labels; the composition's name stays readable and the time and duration never wrap; the buttons keep their place while playing); the Render Queue's title and job names read in the narrow column, its run buttons sit on their own line and Stop is a filled square; the keyframe dialog names the property in the editor's language and a 2D layer's Position, Anchor Point or Scale has x and y only (z kept); Rove Across Time is off with a tooltip (and says why from the Animation menu) on a first or last keyframe; File ▸ New ▸ New Folder starts renaming as the panel's button does; the pointer readout empties when the pointer leaves the composition (going straight to the status bar it holds, to switch units); the switch columns' short names use two characters where one was ambiguous; the shape Add menu's submenus name what they hold and a search at its top lists matching kinds (Enter adds the first); Alt+Shift+1, 2, 3, F10 and F12 are the 3D views' documented keys; a Project item dropped on the timeline after a single dragover adds its layer in WebKit (dragenter is accepted too); the text selection and caret follow characters moved by animators and Path Options"

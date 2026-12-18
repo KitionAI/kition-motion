@@ -1,0 +1,46 @@
+format: 1
+id: motion.editor.info-audio/editor
+feature: motion.editor.info-audio
+intent: >-
+  With the pointer over a shape, the status bar reads the composition pixel under it and the colour
+  the viewer shows there in 0-255; a click switches the readout to percent and another back, and
+  the readout never takes the focus into a text field. With a sound layer selected, L shows its
+  Audio Levels and LL its waveform too (labelled 波形, with the tone's level, drawn along the
+  layer's bar). While it plays, the transport's meters show the sound with the loudest peak held,
+  muting the layer drops them to silence at once and turning it on brings the sound back, soloing
+  another layer silences it, and the meters hide when playback stops; an undo takes the solo off.
+  The browser test checks this in the page and the engine, in Chromium and WebKit; the engine's
+  tests check that the pixel read is the one the viewer shows (none outside the picture), that a
+  silent layer has no waveform and an unknown layer is refused, and that a tone layer draws its
+  peaks even muted.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/info.mjs, bindings/wasm/src/editor_reads.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: the_pixel_under_the_pointer_is_the_one_the_viewer_shows
+  - cargo-test:
+      package: kition-motion-kit
+      filter: a_silent_layer_has_no_waveform_and_an_unknown_one_is_refused
+  - cargo-test:
+      package: kition-motion-kit
+      filter: a_tone_layer_draws_its_peaks_even_muted
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/info.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/info.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

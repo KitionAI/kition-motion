@@ -1,0 +1,29 @@
+format: 1
+id: motion.editor.time-remap/editor
+feature: motion.editor.time-remap
+intent: >-
+  With a composition layer (a pre-composed solid) selected, the person turns on time remapping in
+  the Properties panel's Time section: the layer gets Time Remap with a key at each end, and the
+  section shows it with its keyframe diamond. After a click on the ruler, 冻结帧 holds the frame at
+  the current time with one hold key (one undo takes the freeze back), 时间反向图层 reverses the
+  layer, and turning remapping off takes Time Remap away. The browser test reads each result from
+  the engine, in Chromium and WebKit.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/layerStyles.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/layerStyles.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/layerStyles.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

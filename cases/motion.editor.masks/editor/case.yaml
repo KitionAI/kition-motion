@@ -1,0 +1,38 @@
+format: 1
+id: motion.editor.masks/editor
+feature: motion.editor.masks
+intent: >-
+  With a solid selected, the person picks the Pen (on the rail, or G) and clicks two corners,
+  drags the third point and clicks the fourth on the canvas: nothing is made until a click on the first point closes the
+  path, which makes one mask of four points with the dragged point curved, and one undo takes the
+  mask away. The Selection tool then drags a mask vertex while the layer stays put (one undo puts
+  it back), and the Properties panel offers the mask's modes in Chinese, sets it to 相减 (Subtract)
+  and 反转 (Inverted), each undone in one step. The browser tests check each result in the engine,
+  in Chromium and WebKit; the engine's Pen tests also check Enter keeping an open path, Backspace
+  taking the last point back, Escape dropping the drawing, a new shape layer drawn with nothing
+  selected, and a mask on a shape layer while the Pen's mask option is on.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/canvas.mjs, bindings/wasm/src/tools/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: tools_the_pen_
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"

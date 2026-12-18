@@ -1,0 +1,34 @@
+format: 1
+id: motion.editor.ime/editor
+feature: motion.editor.ime
+intent: >-
+  The person types Chinese with an input method: with the Text tool on the canvas, the text being
+  composed (中wen) shows in a box on the canvas, no single-letter shortcut fires and nothing lands in
+  the layer while composing, the committed text is exactly 中文, the box goes away, and one undo
+  removes the typed text. In the Properties panel's Source Text box, a composed 北极光 lands exactly
+  and one undo takes it back. The browser tests drive a real composition through the DevTools
+  protocol, so these steps run in Chromium; in WebKit the tests print a SKIP line with the reason
+  for these steps and run the rest of their files.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/canvas.mjs, web/tests/properties.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/canvas.mjs, webkit]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/properties.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/properties.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 300
+since: "2026-12-18"
