@@ -1,0 +1,29 @@
+format: 1
+id: motion.layer.create/save-reopen
+feature: motion.layer.create
+intent: >-
+  Layers made, set and arranged by commands keep what was done to them after saving to .kmotion and
+  reopening from those bytes: adjustment layers, solid settings, switches, quality, sampling, frame
+  blending, comments, hidden and shown video, locks, locked and deleted markers, disabled
+  expressions, slip edits, time stretch, reverse, remapping and freezes, markers from the source,
+  track mattes, order, sequencing, pre-composing, transforms, nudges, alignment, distribution,
+  masks, auto-traced masks, shape items, shapes and masks from text, text edits, cameras, lights,
+  auto-orient, 3D primitives, environment layers and text animators. Each layer's property tree,
+  markers and styles read back exactly as before, and the reopened project saves as the same
+  project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: layer_switches_comments_and_settings_survive_save_and_reopen }
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: layer_order_timing_mattes_and_precomps_survive_save_and_reopen }
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: layer_transforms_masks_shapes_and_text_survive_save_and_reopen }
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: cameras_lights_and_3d_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: text_animators_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

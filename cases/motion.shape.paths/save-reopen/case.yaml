@@ -1,0 +1,21 @@
+format: 1
+id: motion.shape.paths/save-reopen
+feature: motion.shape.paths
+intent: >-
+  Shape layers drawn with the shape and pen tools, their fill and stroke, dashes, taper and wave, a
+  rectangle converted to a Bezier path, shape items grouped and a group ungrouped, nulls that
+  follow a path's points, points that follow nulls, a traced path, and mask paths with RotoBezier,
+  Convert To Bezier, a new first vertex and a free transform save to .kmotion and reopen from those
+  bytes reading back exactly as before, and the reopened project saves as the same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: shape_layers_and_paths_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

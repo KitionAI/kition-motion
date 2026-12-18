@@ -289,6 +289,7 @@ features:
     since: "2026-11-17"
   - id: motion.comp.settings
     title: "Compositions: create, settings, trim, poster time and VR"
+    cases: [motion.comp.settings/save-reopen]
     dimension: [function]
     priority: P1
     status: partial
@@ -298,6 +299,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.styles
     title: "Layer styles"
+    cases: [motion.layer.styles/save-reopen]
     dimension: [function]
     priority: P1
     status: partial
@@ -307,6 +309,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.masks
     title: "Layer masks and mask vertices"
+    cases: [motion.layer.masks/save-reopen]
     dimension: [function]
     priority: P1
     status: partial
@@ -316,7 +319,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.create
     title: "Create, arrange, switch, precompose and transform layers"
-    cases: [regressions/issue-motion-read-timestamp-utf8]
+    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen]
     dimension: [function]
     priority: P1
     status: partial
@@ -375,6 +378,7 @@ features:
     since: "2026-11-17"
   - id: motion.markers.manage
     title: "Markers"
+    cases: [motion.markers.manage/save-reopen]
     dimension: [function]
     priority: P1
     status: partial
@@ -384,6 +388,7 @@ features:
     since: "2026-11-17"
   - id: motion.shape.paths
     title: "Shape layers and paths"
+    cases: [motion.shape.paths/save-reopen]
     dimension: [function]
     priority: P1
     status: partial

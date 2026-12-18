@@ -1,0 +1,20 @@
+format: 1
+id: motion.markers.manage/save-reopen
+feature: motion.markers.manage
+intent: >-
+  A composition marker with a duration, chapter, URL, frame target, cue point, protection and
+  label, edited, deleted and converted to and from layer markers, and a nested composition's
+  markers on its precomp layer save to .kmotion and reopen from those bytes listing the same
+  markers, and the reopened project saves as the same project.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: round_trip, filter: markers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
