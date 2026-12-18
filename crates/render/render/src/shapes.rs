@@ -11,7 +11,7 @@
 use kition_motion_color::{BlendMode, blend_pixel};
 use kition_motion_effects::Buf;
 use kition_motion_geom::{Mat3, vec2};
-use kition_motion_keyframe::{Gradient, Value};
+use kition_motion_keyframe::{GradientRamp, Value};
 use kition_motion_path::{BezPath, Cap, FillRule, Join, StrokeStyle, ops, varstroke};
 use kition_motion_project::{Layer, Node, PropGroup};
 use kition_motion_raster::{Image, Mask};
@@ -31,7 +31,7 @@ enum Paint {
     },
     /// Gradient fill, or gradient stroke when `stroke` is set.
     Gradient {
-        g: Gradient,
+        g: GradientRamp,
         radial: bool,
         start: [f64; 2],
         end: [f64; 2],
@@ -241,7 +241,7 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
             "gradientFill" | "gradientStroke" => {
                 let gr = match ctx.group_value(layer, g, "colors") {
                     Some(Value::Gradient(gr)) => gr,
-                    _ => Gradient::default(),
+                    _ => GradientRamp::default(),
                 };
                 let stroke = (g.match_id == "gradientStroke").then(|| stroke_style(ctx, layer, g));
                 draws.push(Draw {
@@ -397,7 +397,7 @@ fn collect(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Vec<B
 /// `highlight_length` % of the radius at `highlight_angle` from the start→end axis (a focal
 /// two-point gradient: t is measured from the focal point to the circle along the ray).
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct GradientRamp {
+pub(crate) struct GradientGeometry {
     radial: bool,
     s: [f64; 2],
     d: [f64; 2],
@@ -405,7 +405,7 @@ pub(crate) struct GradientRamp {
     focal: Option<[f64; 2]>,
 }
 
-impl GradientRamp {
+impl GradientGeometry {
     pub(crate) fn new(radial: bool, start: [f64; 2], end: [f64; 2], highlight: (f64, f64)) -> Self {
         let d = [end[0] - start[0], end[1] - start[1]];
         let len2 = (d[0] * d[0] + d[1] * d[1]).max(1e-9);
@@ -416,7 +416,7 @@ impl GradientRamp {
             let dist = r * hl.clamp(-0.99, 0.99);
             [start[0] + dist * a.cos(), start[1] + dist * a.sin()]
         });
-        GradientRamp { radial, s: start, d, len2, focal }
+        GradientGeometry { radial, s: start, d, len2, focal }
     }
 
     pub(crate) fn t(&self, x: f64, y: f64) -> f64 {
@@ -583,7 +583,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, s: f64) -> Buf
                 Paint::Fill { color, .. } | Paint::Stroke { color, .. } => paint(&mut img, *r, cov, d.opacity, d.blend, |_, _| *color),
                 Paint::Gradient { g, radial, start, end, highlight, .. } => {
                     let to_local = (m * d.xf).inverse().unwrap_or(Mat3::IDENTITY);
-                    let ramp = GradientRamp::new(*radial, *start, *end, *highlight);
+                    let ramp = GradientGeometry::new(*radial, *start, *end, *highlight);
                     paint(&mut img, *r, cov, d.opacity, d.blend, |x, y| {
                         let p = to_local.apply(vec2(x as f64 + 0.5, y as f64 + 0.5));
                         g.sample(ramp.t(p.x, p.y))

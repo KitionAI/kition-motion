@@ -2,7 +2,7 @@
 //! `.ai` and EPS footage → shape layer), Create Shapes from Text and Create Masks from
 //! Text (glyph outlines), and vector files imported as compositions (one layer per file layer).
 
-use kition_motion_keyframe::{Gradient, ShapePath, Value};
+use kition_motion_keyframe::{GradientRamp, ShapePath, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, Layer, LayerSource, MaskMode, Project, PropGroup};
 use kition_motion_svg::{Affine, Doc, Geom, GradientKind, Node, Paint};
@@ -31,8 +31,8 @@ fn axis_aligned(m: Affine) -> Option<(f64, f64, f64, f64)> {
     (c[1].abs() < 1e-9 && c[2].abs() < 1e-9 && c[0] > 0.0 && c[3] > 0.0).then_some((c[0], c[3], c[4], c[5]))
 }
 
-fn gradient_value(g: &kition_motion_svg::Gradient) -> Gradient {
-    Gradient {
+fn gradient_value(g: &kition_motion_svg::Gradient) -> GradientRamp {
+    GradientRamp {
         colors: g.stops.iter().map(|(o, c)| (*o, [c[0] as f32, c[1] as f32, c[2] as f32, 1.0])).collect(),
         opacities: g.stops.iter().map(|(o, c)| (*o, c[3] as f32)).collect(),
     }

@@ -23,7 +23,7 @@
 use kition_motion_color::{BlendMode, blend_pixel};
 use kition_motion_effects::Buf;
 use kition_motion_effects::util::{Plane, gauss_plane};
-use kition_motion_keyframe::{Gradient, Value};
+use kition_motion_keyframe::{GradientRamp, Value};
 use kition_motion_project::styles::{self as st, style_blend_mode};
 use kition_motion_project::{Layer, PropGroup};
 use kition_motion_raster::{Image, hash_noise};
@@ -131,7 +131,7 @@ struct Glow {
     mode: BlendMode,
     opacity: f32,
     noise: f32,
-    gradient: Option<Gradient>,
+    gradient: Option<GradientRamp>,
     color: [f32; 3],
     precise: bool,
     center: bool,
@@ -172,7 +172,7 @@ struct Overlay {
 struct GradOverlay {
     mode: BlendMode,
     opacity: f32,
-    gradient: Gradient,
+    gradient: GradientRamp,
     angle: f64,
     style: u32,
     reverse: bool,
@@ -223,7 +223,7 @@ fn evaluate(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> Styles {
         let ang = || if ctx.b(layer, sg, "useGlobalLight") { ga } else { f("angle", st::DEFAULT_ANGLE) };
         let grad = || match ctx.group_value(layer, sg, "colors") {
             Some(Value::Gradient(g)) => g,
-            _ => Gradient::default(),
+            _ => GradientRamp::default(),
         };
         match sg.match_id.as_str() {
             "dropShadow" | "innerShadow" => {

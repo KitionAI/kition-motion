@@ -15,7 +15,7 @@ use std::sync::Arc;
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::BlendMode;
 use kition_motion_color::Label;
-use kition_motion_keyframe::{Gradient, Justify, ShapePath, TextDoc, Value};
+use kition_motion_keyframe::{GradientRamp, Justify, ShapePath, TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::styles::{self, STYLE_BLEND_MODES};
 use kition_motion_project::{
@@ -531,7 +531,7 @@ fn common(g: &mut PropGroup, d: &Descriptor) {
     }
 }
 
-fn gradient_of(d: &Descriptor) -> Option<Gradient> {
+fn gradient_of(d: &Descriptor) -> Option<GradientRamp> {
     let g = d.obj("Grad")?;
     let list = |k: &str| match g.get(k) {
         Some(DValue::List(v)) => v.clone(),
@@ -554,7 +554,7 @@ fn gradient_of(d: &Descriptor) -> Option<Gradient> {
             _ => None,
         })
         .collect();
-    (!colors.is_empty()).then(|| Gradient { colors, opacities: if opacities.is_empty() { vec![(0.0, 1.0), (1.0, 1.0)] } else { opacities } })
+    (!colors.is_empty()).then(|| GradientRamp { colors, opacities: if opacities.is_empty() { vec![(0.0, 1.0), (1.0, 1.0)] } else { opacities } })
 }
 
 /// The effect descriptor for `key`, or the first enabled one of its `…Multi` list.

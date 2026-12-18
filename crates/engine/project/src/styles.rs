@@ -12,7 +12,7 @@
 //! in step after any edit.
 
 use kition_motion_color::BlendMode;
-use kition_motion_keyframe::{Gradient, Value};
+use kition_motion_keyframe::{GradientRamp, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::build::Ids;
@@ -155,14 +155,14 @@ fn pop(ids: &mut Ids, m: &str, name: &str, v: u32, opts: &[&str]) -> Property {
 fn angle(ids: &mut Ids, m: &str, name: &str, v: f64) -> Property {
     ids.prop(m, name, Value::Scalar(v)).with_ui(ParamUi::Angle)
 }
-fn gradient(ids: &mut Ids, g: Gradient) -> Property {
+fn gradient(ids: &mut Ids, g: GradientRamp) -> Property {
     ids.prop("colors", "Colors", Value::Gradient(g)).with_ui(ParamUi::Gradient)
 }
 
 /// The default glow gradient: the glow colour fading to transparent.
-fn glow_gradient() -> Gradient {
+fn glow_gradient() -> GradientRamp {
     let c = [1.0, 1.0, 190.0 / 255.0, 1.0];
-    Gradient { colors: vec![(0.0, c), (1.0, c)], opacities: vec![(0.0, 1.0), (1.0, 0.0)] }
+    GradientRamp { colors: vec![(0.0, c), (1.0, c)], opacities: vec![(0.0, 1.0), (1.0, 0.0)] }
 }
 
 /// Global Light properties as they appear on a layer (copied from the comp's setting).
@@ -291,7 +291,7 @@ pub fn style(ids: &mut Ids, id: &str) -> Option<PropGroup> {
             pct(ids, "opacity", "Opacity", 1.0),
             gradient(
                 ids,
-                Gradient { colors: vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [1.0, 1.0, 1.0, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] },
+                GradientRamp { colors: vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [1.0, 1.0, 1.0, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] },
             ),
             pct(ids, "gradientSmoothness", "Gradient Smoothness", 1.0),
             angle(ids, "angle", "Angle", 90.0),

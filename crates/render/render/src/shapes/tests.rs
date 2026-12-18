@@ -2,7 +2,7 @@
 
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
-use kition_motion_keyframe::{Gradient, Value};
+use kition_motion_keyframe::{GradientRamp, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, ItemKind, LayerSource, Project, PropGroup};
 use kition_motion_raster::Image;
@@ -200,7 +200,7 @@ fn trim_individually_vs_simultaneously() {
 #[test]
 fn gradient_stroke_paints_gradient_along_stroke() {
     let (p, cid) = shape_comp(|ids| {
-        let g = Gradient { colors: vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [1.0, 1.0, 1.0, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] };
+        let g = GradientRamp { colors: vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [1.0, 1.0, 1.0, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] };
         vec![build::shape_rect(ids, [60.0, 60.0], [0.0, 0.0], 0.0), build::shape_gradient_stroke(ids, false, [-30.0, 0.0], [30.0, 0.0], g, 6.0)]
     });
     let img = frame(&p, cid);
@@ -420,7 +420,7 @@ fn stroke_wave_and_multi_dashes() {
 fn radial_gradient_highlight_moves_the_focal_point() {
     let build_with = |hl: f64| {
         shape_comp_sized(200, 200, move |ids| {
-            let mut gf = build::shape_gradient_fill(ids, true, [0.0, 0.0], [80.0, 0.0], Gradient::default());
+            let mut gf = build::shape_gradient_fill(ids, true, [0.0, 0.0], [80.0, 0.0], GradientRamp::default());
             set(&mut gf, "highlightLength", Value::Scalar(hl));
             set(&mut gf, "highlightAngle", Value::Scalar(90.0));
             vec![build::shape_rect(ids, [200.0, 200.0], [0.0, 0.0], 0.0), gf]

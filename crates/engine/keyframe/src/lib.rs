@@ -19,7 +19,7 @@ pub use file::{AssetRef, FileRef};
 pub use kition_media_time::{TICKS_PER_SECOND, Tick};
 use serde::{Deserialize, Serialize};
 pub use text_doc::{CharStyle, Composer, Direction, FigureStyle, FigureWidth, Kerning, OpenType, ParaStyle, StyleRun, VerticalPosition};
-pub use value::{FeatherPoint, Gradient, Justify, ShapePath, TextDoc, Value};
+pub use value::{FeatherPoint, GradientRamp, Justify, ShapePath, TextDoc, Value};
 
 /// Temporal interpolation on one side of a keyframe.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -760,7 +760,7 @@ mod tests {
     /// Agents set gradients as plain JSON, not only the tagged form `get` returns.
     #[test]
     fn gradients_coerce_from_plain_json() {
-        let g = Value::Gradient(Gradient::default());
+        let g = Value::Gradient(GradientRamp::default());
         let plain = serde_json::json!({
             "colors": [{"position": 0, "color": {"rgbFloat": [0, 0.5, 1]}}, {"position": 1, "color": {"rgb": "#FFFF00"}}],
             "opacities": [{"position": 0, "opacity": 1}, {"position": 1, "opacity": 0.5}]
@@ -783,7 +783,7 @@ mod tests {
     /// unchanged.
     #[test]
     fn a_gradient_read_back_round_trips() {
-        let g = Value::Gradient(Gradient {
+        let g = Value::Gradient(GradientRamp {
             colors: vec![(0.0, [0.0, 0.5, 1.0, 1.0]), (0.4, [1.0, 0.25, 0.0, 1.0]), (1.0, [1.0, 1.0, 0.0, 1.0])],
             opacities: vec![(0.0, 1.0), (0.6, 0.25), (1.0, 0.5)],
         });

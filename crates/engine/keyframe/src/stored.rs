@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use kition_media_time::Tick;
 
 use crate::file::FileRef;
-use crate::value::{Gradient, ShapePath, TextDoc, Value};
+use crate::value::{GradientRamp, ShapePath, TextDoc, Value};
 
 /// [`Value`] as written: `{"kind":"scalar","value":30}`, `{"kind":"vec3","value":[160,90,0]}`,
 /// `{"kind":"color","value":{"rgb":"#FF0000"}}` for a colour (a `kdm.Color`),
@@ -49,7 +49,7 @@ enum ValueRef<'a> {
         value: Option<u64>,
     },
     Gradient {
-        value: &'a Gradient,
+        value: &'a GradientRamp,
     },
     #[serde(rename = "string")]
     Str {
@@ -98,7 +98,7 @@ enum ValueForm {
         value: Option<u64>,
     },
     Gradient {
-        value: Gradient,
+        value: GradientRamp,
     },
     #[serde(rename = "string")]
     Str {
@@ -301,7 +301,7 @@ mod tests {
             assert_eq!(serde_json::to_value(&value).unwrap(), stored);
             assert_eq!(serde_json::from_value::<Value>(stored).unwrap(), value);
         }
-        let gradient = serde_json::to_value(Value::Gradient(Gradient::default())).unwrap();
+        let gradient = serde_json::to_value(Value::Gradient(GradientRamp::default())).unwrap();
         assert_eq!(gradient["value"]["colors"][1], json!({ "position": 1.0, "color": { "rgb": "#000000" } }));
         assert_eq!(gradient["value"]["opacities"][0], json!({ "position": 0.0, "opacity": 1.0 }));
     }

@@ -3,7 +3,7 @@
 
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::{BlendMode, Label};
-use kition_motion_keyframe::{Ease, Gradient, Interp, Keyframe, ShapePath, TextDoc, Value};
+use kition_motion_keyframe::{Ease, GradientRamp, Interp, Keyframe, ShapePath, TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{
     AlphaMode, Comp, Expression, Footage, FootageKind, GroupKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Marker, MaskMode, MatteKind, Node,
@@ -333,7 +333,7 @@ fn shape_contents_roundtrip() {
                 feather: Vec::new(),
             },
         );
-        let grad = Gradient {
+        let grad = GradientRamp {
             colors: vec![(0.0, [1.0, 1.0, 0.0, 1.0]), (0.5, [0.0, 1.0, 1.0, 1.0]), (1.0, [1.0, 0.0, 1.0, 1.0])],
             opacities: vec![(0.0, 1.0), (1.0, 0.5)],
         };

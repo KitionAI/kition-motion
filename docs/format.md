@@ -585,7 +585,7 @@ A footage item's file and how it is interpreted.
 | `alphabetical` | boolean |  |  | An image sequence plays its files in alphabetical order, ignoring their numbers. |
 | `startTimecode` | integer |  |  | The frame (at the footage's frame rate) its timecode starts at, overriding the file's. |
 
-### `Gradient`
+### `GradientRamp`
 
 A gradient: colour stops and opacity stops.
 
@@ -594,14 +594,14 @@ A gradient: colour stops and opacity stops.
 | `colors` | array of object: `position`, `color` |  | required | The colour stops, each at a position along the gradient. |
 | `opacities` | array of object: `position`, `opacity` |  | required | The opacity stops. |
 
-`Gradient.colors[]` members:
+`GradientRamp.colors[]` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `position` | number (≥ 0, ≤ 1) | fraction | required |  |
 | `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 
-`Gradient.opacities[]` members:
+`GradientRamp.opacities[]` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -872,7 +872,7 @@ Told apart by `kind`:
 - `path`: `value`: [`ShapePath`](#shapepath)
 - `text`: `value`: [`TextDocument`](#textdocument)
 - `layer`: `value`: integer (≥ 0) (optional)
-- `gradient`: `value`: [`Gradient`](#gradient)
+- `gradient`: `value`: [`GradientRamp`](#gradientramp)
 - `string`: `value`: string
 - `time`: `value`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
 - `file`: `value`: object that is one of `asset`, `target` (optional)

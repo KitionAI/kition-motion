@@ -12,7 +12,7 @@
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use kition_media_time::Tick;
-use kition_motion_keyframe::{Gradient, Justify, Keyframe, TextDoc, Value as Kv};
+use kition_motion_keyframe::{GradientRamp, Justify, Keyframe, TextDoc, Value as Kv};
 use kition_motion_project::{Comp, Footage, ItemId, ItemKind, Layer, LayerSource, Project, build};
 use kition_motion_raster::Image;
 use kition_motion_raster::cuts::{self, CutOpts};
@@ -1496,7 +1496,7 @@ impl Builder<'_> {
         let height = h * (bottom - top);
         {
             let ids = &mut build::Ids(&mut self.project.next_id);
-            let gradient = Gradient {
+            let gradient = GradientRamp {
                 colors: vec![(0., [0., 0., 0., 1.]), (1., [0., 0., 0., 1.])],
                 opacities: vec![(0., 0.), (0.55, strength * 0.7), (1., strength)],
             };

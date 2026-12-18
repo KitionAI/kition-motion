@@ -580,7 +580,7 @@
       },
       "description": "A Bezier path (a mask, a shape path)."
     },
-    "Gradient": {
+    "GradientRamp": {
       "members": {
         "colors": {
           "items": { "members": { "position": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1 }, "color": { "type": "kdm.Color" } } },
@@ -765,7 +765,7 @@
         "path": { "members": { "value": { "type": "ShapePath" } } },
         "text": { "members": { "value": { "type": "TextDocument" } } },
         "layer": { "members": { "value": { "kind": "integer", "minimum": 0, "optional": true, "description": "The layer, by its `id`; left out: none." } } },
-        "gradient": { "members": { "value": { "type": "Gradient" } } },
+        "gradient": { "members": { "value": { "type": "GradientRamp" } } },
         "string": { "members": { "value": { "kind": "string", "description": "Text." } } },
         "time": {
           "members": {

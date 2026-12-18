@@ -2,7 +2,7 @@
 
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
-use kition_motion_keyframe::{Gradient, Keyframe, ShapePath, Value};
+use kition_motion_keyframe::{GradientRamp, Keyframe, ShapePath, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::styles::{self as st, GROUP};
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerSource, MaskMode, Project, Solid};
@@ -206,7 +206,7 @@ fn overlays_leave_antialiased_edges_clean() {
     let plain = edge(blue, &|_, _, _| {});
     assert!(near(plain[0][0], 0.5 * (blue[0] + bg[0]), 0.01), "half covered: {:?}", plain[0]);
     let color = Value::Color([blue[0] as f64, blue[1] as f64, blue[2] as f64, 1.0]);
-    let flat = Gradient {
+    let flat = GradientRamp {
         colors: vec![(0.0, [blue[0], blue[1], blue[2], 1.0]), (1.0, [blue[0], blue[1], blue[2], 1.0])],
         opacities: vec![(0.0, 1.0), (1.0, 1.0)],
     };
@@ -470,7 +470,7 @@ fn gradient_glow_uses_gradient() {
         set(
             l,
             "outerGlow/colors",
-            Value::Gradient(Gradient {
+            Value::Gradient(GradientRamp {
                 colors: vec![(0.0, [1.0, 0.0, 0.0, 1.0]), (1.0, [0.0, 0.0, 1.0, 1.0])],
                 opacities: vec![(0.0, 1.0), (1.0, 0.0)],
             }),

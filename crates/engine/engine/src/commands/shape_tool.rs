@@ -5,7 +5,7 @@
 
 use kition_motion_color::BlendMode;
 use kition_motion_geom::vec2;
-use kition_motion_keyframe::{Gradient, ShapePath, Value as KV};
+use kition_motion_keyframe::{GradientRamp, ShapePath, Value as KV};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, LayerId, LayerSource, Project, PropGroup};
 use serde::{Deserialize, Serialize};
@@ -71,7 +71,7 @@ pub struct ToolPaint {
     pub color: [f32; 3],
     pub blend: BlendMode,
     pub opacity: f64,
-    pub gradient: Option<Gradient>,
+    pub gradient: Option<GradientRamp>,
     pub angle: f64,
 }
 
@@ -131,7 +131,7 @@ pub(crate) fn paint_p(p: &Value, base: &ShapeTool, cmd: &str) -> Result<ShapeToo
                 v.as_str().and_then(BlendMode::from_word).ok_or_else(|| bad(cmd, format!("`{key}Blend`: a blending mode (normal, multiply…)")))?;
         }
         if let Some(v) = p.get(format!("{key}Gradient").as_str()) {
-            let stops = KV::Gradient(Gradient::default()).coerce_json(v);
+            let stops = KV::Gradient(GradientRamp::default()).coerce_json(v);
             let Some(KV::Gradient(g)) = stops.filter(|g| matches!(g, KV::Gradient(g) if g.colors.len() >= 2)) else {
                 return Err(bad(
                     cmd,

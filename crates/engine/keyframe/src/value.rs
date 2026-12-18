@@ -148,7 +148,7 @@ pub use crate::text_doc::{Justify, TextDoc};
 
 /// A gradient: colour stops `(position 0..1, rgba)` and opacity stops `(position, alpha)`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Gradient {
+pub struct GradientRamp {
     /// Stored as `[{"position":…,"color":{"rgb":"#RRGGBB"}}]` ([`crate::stored::color_stops`]).
     #[serde(with = "crate::stored::color_stops")]
     pub colors: Vec<(f64, [f32; 4])>,
@@ -157,13 +157,13 @@ pub struct Gradient {
     pub opacities: Vec<(f64, f32)>,
 }
 
-impl Default for Gradient {
+impl Default for GradientRamp {
     fn default() -> Self {
-        Gradient { colors: vec![(0.0, [1.0, 1.0, 1.0, 1.0]), (1.0, [0.0, 0.0, 0.0, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] }
+        GradientRamp { colors: vec![(0.0, [1.0, 1.0, 1.0, 1.0]), (1.0, [0.0, 0.0, 0.0, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] }
     }
 }
 
-impl Gradient {
+impl GradientRamp {
     pub fn sample(&self, t: f64) -> [f32; 4] {
         let t = t.clamp(0.0, 1.0);
         let col = sample_stops(&self.colors, t, |a, b, f| {
@@ -198,7 +198,7 @@ fn sample_stops<T: Copy>(stops: &[(f64, T)], t: f64, lerp: impl Fn(T, T, f64) ->
 /// each colour a `kdm.Color` (`{"rgb": "#RRGGBB"}`, `{"rgbFloat": [r, g, b]}`, with `alpha` 0 to 1);
 /// or a list of two or more colours spread evenly, `[color, color…]`. Opacity stops default to
 /// the colours' alpha.
-fn gradient_json(j: &serde_json::Value) -> Option<Gradient> {
+fn gradient_json(j: &serde_json::Value) -> Option<GradientRamp> {
     use serde_json::Value as J;
     fn color(c: &J) -> Option<[f32; 4]> {
         kition_motion_color::kdm::param(c).ok()
@@ -245,7 +245,7 @@ fn gradient_json(j: &serde_json::Value) -> Option<Gradient> {
     let mut colors = colors;
     colors.sort_by(|a, b| a.0.total_cmp(&b.0));
     let opacities = opacities.unwrap_or_else(|| colors.iter().map(|(p, c)| (*p, c[3])).collect());
-    Some(Gradient { colors: colors.into_iter().map(|(p, c)| (p, [c[0], c[1], c[2], 1.0])).collect(), opacities })
+    Some(GradientRamp { colors: colors.into_iter().map(|(p, c)| (p, [c[0], c[1], c[2], 1.0])).collect(), opacities })
 }
 
 /// The value of a property.
@@ -265,7 +265,7 @@ pub enum Value {
     Text(Box<TextDoc>),
     /// Layer reference (layer id), e.g. Layer Control effects, track matte sources.
     Layer(Option<u64>),
-    Gradient(Gradient),
+    Gradient(GradientRamp),
     Str(String),
     /// A file an effect parameter names ([`crate::file`]): bytes the project owns (an asset
     /// reference) or a file of the workspace (a `media` link); `None` names no file.
@@ -333,7 +333,7 @@ impl Value {
                     })
                     .collect();
                 let opacities = a.opacities.iter().zip(&b.opacities).map(|(x, y)| (x.0 + (y.0 - x.0) * t, x.1 + (y.1 - x.1) * t as f32)).collect();
-                Value::Gradient(Gradient { colors, opacities })
+                Value::Gradient(GradientRamp { colors, opacities })
             }
             _ if self.interpolates() && self.dims() > 0 && self.dims() == o.dims() => {
                 let a = self.components();

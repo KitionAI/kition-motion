@@ -7,7 +7,7 @@
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::BlendMode;
 use kition_motion_color::Label;
-use kition_motion_keyframe::{Ease, Gradient, Interp, Justify, Keyframe, TextDoc, Value};
+use kition_motion_keyframe::{Ease, GradientRamp, Interp, Justify, Keyframe, TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerSource, Project, PropGroup, Solid};
 
@@ -106,7 +106,7 @@ fn lower_third(p: &mut Project) -> Comp {
             false,
             [-280.0, 0.0],
             [280.0, 0.0],
-            Gradient { colors: vec![(0.0, [0.18, 0.55, 0.92, 1.0]), (1.0, [0.55, 0.32, 0.98, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] },
+            GradientRamp { colors: vec![(0.0, [0.18, 0.55, 0.92, 1.0]), (1.0, [0.55, 0.32, 0.98, 1.0])], opacities: vec![(0.0, 1.0), (1.0, 1.0)] },
         );
         let g = build::shape_group(&mut ids, "Bar", vec![rect, gfill]);
         contents(&mut bar, vec![g]);
@@ -377,7 +377,7 @@ pub fn demo_project() -> Project {
             false,
             [-320.0, 0.0],
             [320.0, 0.0],
-            Gradient {
+            GradientRamp {
                 colors: vec![(0.0, [0.24, 0.56, 0.96, 1.0]), (1.0, [0.56, 0.42, 1.0, 1.0])],
                 opacities: vec![(0.0, 0.0), (0.2, 1.0), (0.8, 1.0), (1.0, 0.0)],
             },

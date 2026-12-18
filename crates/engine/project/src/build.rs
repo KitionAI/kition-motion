@@ -2,7 +2,7 @@
 
 use kition_media_time::Tick;
 use kition_motion_color::{BlendMode, Label};
-use kition_motion_keyframe::{Gradient, ShapePath, TextDoc, Value};
+use kition_motion_keyframe::{GradientRamp, ShapePath, TextDoc, Value};
 
 use crate::props::{GroupKind, MaskMode, ParamUi, PropGroup, Property};
 use crate::{Comp, Layer, LayerId, LayerSource, LightKind, Project, Switches};
@@ -557,7 +557,7 @@ pub fn stroke_wave(ids: &mut Ids) -> PropGroup {
 /// Match ids of the optional Dash/Gap pairs the target app adds with the Dashes "+" button.
 pub const EXTRA_DASHES: [(&str, &str); 2] = [("dash2", "gap2"), ("dash3", "gap3")];
 
-pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f64; 2], g: Gradient) -> PropGroup {
+pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f64; 2], g: GradientRamp) -> PropGroup {
     indexed(ids.group("gradientFill", "Gradient Fill 1"))
         .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("rule", "Fill Rule", Value::Enum(0)).with_ui(popup(&["Non-Zero Winding", "Even-Odd"])))
@@ -571,7 +571,7 @@ pub fn shape_gradient_fill(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f
 }
 
 /// Gradient Stroke: a stroke painted with a linear or radial gradient.
-pub fn shape_gradient_stroke(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f64; 2], g: Gradient, width: f64) -> PropGroup {
+pub fn shape_gradient_stroke(ids: &mut Ids, radial: bool, start: [f64; 2], end: [f64; 2], g: GradientRamp, width: f64) -> PropGroup {
     indexed(ids.group("gradientStroke", "Gradient Stroke 1"))
         .with(ids.prop("blend", "Blend Mode", Value::Enum(0)).with_ui(shape_blend_ui()))
         .with(ids.prop("composite", "Composite", Value::Enum(0)).with_ui(popup(&["Below Previous in Same Group", "Above Previous in Same Group"])))

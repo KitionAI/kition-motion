@@ -2,7 +2,7 @@
 //! `gs`, `tm`, `rp`, `rd`, `op`, `pb`, `tw`, `zz`, `mm`, `tr`).
 
 use kition_motion_color::BlendMode;
-use kition_motion_keyframe::{Gradient, ShapePath, Value};
+use kition_motion_keyframe::{GradientRamp, ShapePath, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Node, PropGroup};
 use serde_json::{Map, Value as Json, json};
@@ -57,7 +57,7 @@ pub(crate) fn to_path(j: &Json) -> Option<Value> {
 pub(crate) fn gradient_flat(v: &Value) -> Json {
     let g = match v {
         Value::Gradient(g) => g.clone(),
-        _ => Gradient::default(),
+        _ => GradientRamp::default(),
     };
     let mut out = vec![];
     for (p, c) in &g.colors {
@@ -81,7 +81,7 @@ pub(crate) fn to_gradient(j: &Json, ncolors: usize) -> Option<Value> {
     if opacities.is_empty() {
         opacities = vec![(0.0, 1.0), (1.0, 1.0)];
     }
-    Some(Value::Gradient(Gradient { colors, opacities }))
+    Some(Value::Gradient(GradientRamp { colors, opacities }))
 }
 
 fn blend_index(m: BlendMode) -> u32 {
@@ -483,9 +483,9 @@ pub(crate) fn import_items(im: &mut Im, ids: &mut Ids, items: &[Json]) -> Vec<Pr
             "gf" | "gs" => {
                 let radial = int(j, "t") == Some(2);
                 let mut g = if ty == "gf" {
-                    build::shape_gradient_fill(ids, radial, [0.0, 0.0], [100.0, 0.0], Gradient::default())
+                    build::shape_gradient_fill(ids, radial, [0.0, 0.0], [100.0, 0.0], GradientRamp::default())
                 } else {
-                    build::shape_gradient_stroke(ids, radial, [0.0, 0.0], [100.0, 0.0], Gradient::default(), 2.0)
+                    build::shape_gradient_stroke(ids, radial, [0.0, 0.0], [100.0, 0.0], GradientRamp::default(), 2.0)
                 };
                 set(im, &mut g, "opacity", j.get("o"), &anim::to_scalar);
                 set(im, &mut g, "start", j.get("s"), &anim::to_vec2);
