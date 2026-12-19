@@ -1,4 +1,4 @@
-//! Effect ordinals name nested resources. Retain their actual replica identities privately
+//! Effect ordinals name nested resources. Retain their actual KDM state identities privately
 //! and replay occupancy through coverage, including deleted earlier recipients.
 use kition_kit::{Covered, CoveredAsk, CoveredAt, Covers, DerivedValues, Premise, Under};
 use kition_motion_engine::Session;
@@ -10,8 +10,8 @@ fn order(session: &Session, layer: &Layer) -> Option<Vec<Value>> {
     if effects.children.len() > 65_536 {
         return None;
     }
-    let replica = session.kdm()?;
-    effects.groups().map(|effect| Some(json!(replica.ids().node(layer.id, effect.uid)?.as_str()))).collect()
+    let kdm_state = session.kdm()?;
+    effects.groups().map(|effect| Some(json!(kdm_state.ids().node(layer.id, effect.uid)?.as_str()))).collect()
 }
 
 pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<DerivedValues> {

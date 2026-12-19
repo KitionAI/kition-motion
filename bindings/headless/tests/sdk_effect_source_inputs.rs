@@ -42,7 +42,7 @@ async fn stale(setup: &[(&str, Value)], change: impl FnOnce(&std::path::Path), s
 }
 
 /// [`stale`] with `step` made from the id of the layer `setup` made, as the fixture's own session
-/// minted it (a session mints new ids in its replica's own range: they are read, not foretold).
+/// minted it (a session mints new ids in its KDM state's own range: they are read, not foretold).
 async fn stale_on(setup: &[(&str, Value)], change: impl FnOnce(&std::path::Path), step: impl FnOnce(u64) -> Value) -> Result<Value, Value> {
     let f = Fixture::new(2);
     let before = layers_on_disk(&f.file());

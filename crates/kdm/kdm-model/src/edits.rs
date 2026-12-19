@@ -1,10 +1,10 @@
 //! Validate object-model writes before importing them into the live document.
-use kition_kit::kdm::{ObjectId, Replica};
+use kition_kit::kdm::{KdmState, ObjectId};
 use serde_json::Value;
 
 use crate::{KdmResult, kdm_err};
 
-pub fn check_model_edits(before: &Replica, after: &Replica) -> KdmResult<()> {
+pub fn check_model_edits(before: &KdmState, after: &KdmState) -> KdmResult<()> {
     let root = crate::project_id();
     let listed = before.list(&root, "items")?;
     let wanted: Vec<_> = listed.iter().filter(|item| after.exists(item)).cloned().collect();
@@ -58,7 +58,7 @@ pub fn check_model_edits(before: &Replica, after: &Replica) -> KdmResult<()> {
     Ok(())
 }
 
-fn check_range(before: &Replica, after: &Replica, object: &ObjectId, meta: &Value, max: f64) -> KdmResult<()> {
+fn check_range(before: &KdmState, after: &KdmState, object: &ObjectId, meta: &Value, max: f64) -> KdmResult<()> {
     let value = after.get(object, "value")?;
     if before.exists(object) && before.get(object, "value")? == value {
         return Ok(());

@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ObjectId, Replica};
+use kition_kit::kdm::{KdmState, ObjectId};
 use kition_kit::session::model::Exchange;
 use kition_motion_kit::MotionDocument;
 use serde_json::{Value, json};
@@ -137,7 +137,7 @@ fn deleting_an_item_leaves_no_dangling_entry() {
     }
 }
 
-/// Every project the repository's cases and conformance checks open still opens, and its replica
+/// Every project the repository's cases and conformance checks open still opens, and its KDM state
 /// lists each of its items once, from the root.
 #[test]
 fn every_fixture_opens_with_every_item_listed() {
@@ -161,10 +161,10 @@ fn every_fixture_opens_with_every_item_listed() {
         let mut doc = MotionDocument::open(&name, &bytes).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
         let snapshot = doc.snapshot().unwrap();
         let schema = <kdm_model::MotionModel as kition_kit::session::KitModel>::schema();
-        let replica = Replica::load(schema, &snapshot, kition_kit::kdm::ActorId::from_u64(9).unwrap()).unwrap();
-        let listed = replica.list(&ObjectId::from_string("project"), "items").unwrap();
+        let kdm_state = KdmState::load(schema, &snapshot, kition_kit::kdm::ActorId::from_u64(9).unwrap()).unwrap();
+        let listed = kdm_state.list(&ObjectId::from_string("project"), "items").unwrap();
         let project = kdm_model::file::decode(&bytes).unwrap();
         assert_eq!(listed.len(), project.items.len(), "{}", path.display());
-        assert_eq!(listed.len(), replica.objects_of_type("Item").len(), "{}", path.display());
+        assert_eq!(listed.len(), kdm_state.objects_of_type("Item").len(), "{}", path.display());
     }
 }

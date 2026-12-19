@@ -1,4 +1,4 @@
-//! [`MotionSession`]: one project's replica and its [`MotionModel`] view, for the engine's
+//! [`MotionSession`]: one project's KDM state and its [`MotionModel`] view, for the engine's
 //! command bridge.
 //!
 //! It is [`KitSession<MotionModel>`]'s flow (transactions, per-actor undo, the change exchange,
@@ -6,19 +6,19 @@
 //! [`KitModel::apply`]) with two things [`KitSession`] does not do on its own: a diff-bridged
 //! `record` (the engine already holds the project it wants written; this writes only what
 //! changed since the view) and counting how many of a `record`'s transactions became undo steps
-//! inside an open undo group, so the engine's own history knows how many replica undo steps one
+//! inside an open undo group, so the engine's own history knows how many KDM state undo steps one
 //! of its entries is worth.
 //!
 //! The model never embeds blobs (footage is referenced by path), so a
 //! [`kition_kit::session::MemoryBlobs`] that is never written to is enough.
 
-use kition_kit::kdm::{ActorId, DocId, Origin, Replica, UndoOutcome, UndoScope, Version};
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{Damage, KitError, KitSession, MemoryBlobs};
 use kition_motion_project::Project;
 
-use crate::{Ids, MotionModel, Result, create_replica, normalize, read_document, write_changes};
+use crate::{Ids, MotionModel, Result, create_kdm_state, normalize, read_document, write_changes};
 
-/// One open project as a KDM replica and the engine's view of it. See the module docs.
+/// One open project as a KDM state and the engine's view of it. See the module docs.
 pub struct MotionSession {
     inner: KitSession<MotionModel>,
     /// An undo group is open, and whether a transaction in it already made it an undo step.
@@ -28,28 +28,28 @@ pub struct MotionSession {
 impl std::fmt::Debug for MotionSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("MotionSession")
-            .field("doc", &self.inner.replica().doc_id())
-            .field("actor", &self.inner.replica().actor())
+            .field("doc", &self.inner.kdm_state().doc_id())
+            .field("actor", &self.inner.kdm_state().actor())
             .finish_non_exhaustive()
     }
 }
 
 /// The first id [`Project::alloc`] hands out on behalf of `actor`: a per-actor slot of the id
-/// space. Engine ids are the objects' own data (see the crate docs), so two replicas that each
+/// space. Engine ids are the objects' own data (see the crate docs), so two KDM states that each
 /// mint one without exchanging first must not mint the same: each mints from its own slot.
 ///
 /// The line of changes has one writer at a time; what mints beside the document is a draft, a
-/// replica forked from it (`@kition/sdk/editor` opens a draft's engine as it reopens a document,
-/// from the document's bytes and its replica, under a fresh actor), whose objects and ids merge
+/// KDM state forked from it (`@kition/sdk/editor` opens a draft's engine as it reopens a document,
+/// from the document's bytes and its KDM state, under a fresh actor), whose objects and ids merge
 /// in beside the document's (data model 6.6, rules D1 to D9). The slot is the session's, never
 /// the file's: a `.kmotion` holds the first id past every id its content holds
-/// ([`Project::content_next_id`]), so opening a project, with or without its stored replica,
+/// ([`Project::content_next_id`]), so opening a project, with or without its stored KDM state,
 /// writes nothing of the actor into what it saves.
 ///
 /// `(((actor as u64) % (2^20 − 1)) + 1) << 32`: 2^20 − 1 slots (two actors share one only by a
 /// one-in-a-million chance, and even then collide only on an id both mint before exchanging;
 /// the repair gives one of them a repair id), each a contiguous 2^32-id range above the ids a
-/// file starts with (those stay with the replica that imported it: no other actor mints below
+/// file starts with (those stay with the KDM state that imported it: no other actor mints below
 /// 2^32). The largest slot ends at 2^52, below the repair ids (`crate::repair_id`) and the
 /// ±2^53 a KDM integer holds.
 pub fn slot_base(actor: ActorId) -> u64 {
@@ -60,25 +60,25 @@ pub fn slot_base(actor: ActorId) -> u64 {
 pub(crate) const SLOT_SIZE: u64 = 1 << 32;
 
 impl MotionSession {
-    /// A new replica holding `project`, written in its creating transaction (not an undo step).
+    /// A new KDM state holding `project`, written in its creating transaction (not an undo step).
     /// The view is `project` itself (its compositions shared, not copied); its id counter is
-    /// raised to this replica's own actor's slot if it was not already past it.
+    /// raised to this KDM state's own actor's slot if it was not already past it.
     pub fn create(project: &Project) -> Result<Self> {
         Self::create_as(project, DocId::new(), ActorId::random())
     }
 
     /// [`MotionSession::create`] under the document id `doc` and the actor `actor`: a project
-    /// that already has an identity (a copy written apart from its replica keeps it).
+    /// that already has an identity (a copy written apart from its KDM state keeps it).
     pub fn create_as(project: &Project, doc: DocId, actor: ActorId) -> Result<Self> {
-        let (replica, ids) = create_replica(project, doc, actor, &Origin::system("create")).map_err(KitError::from)?;
-        let mut inner: KitSession<MotionModel> = KitSession::from_replica(replica, Box::new(MemoryBlobs::default()))?;
+        let (kdm_state, ids) = create_kdm_state(project, doc, actor, &Origin::system("create")).map_err(KitError::from)?;
+        let mut inner: KitSession<MotionModel> = KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default()))?;
         let mut project = project.clone();
-        project.next_id = project.next_id.max(slot_base(inner.replica().actor()));
+        project.next_id = project.next_id.max(slot_base(inner.kdm_state().actor()));
         inner.model_mut().adopt(project, ids);
         Ok(Self { inner, group: None })
     }
 
-    /// Opens a snapshot (or a full change export) of another replica as a new replica of a fresh
+    /// Opens a snapshot (or a full change export) of another KDM state as a new KDM state of a fresh
     /// actor; the view's id counter starts in that actor's slot.
     pub fn open_snapshot(bytes: &[u8]) -> Result<Self> {
         let inner: KitSession<MotionModel> = KitSession::open_snapshot(bytes, Box::new(MemoryBlobs::default()), ActorId::random())?;
@@ -95,7 +95,7 @@ impl MotionSession {
     }
 
     /// Makes `project` the view without writing anything: for a caller whose own copy holds
-    /// exactly what the replica holds (compared with [`crate::same_content`]), so the view
+    /// exactly what the KDM state holds (compared with [`crate::same_content`]), so the view
     /// shares its compositions and the next [`MotionSession::record`] compares them by pointer.
     pub fn adopt_view(&mut self, project: &Project) {
         let ids = self.inner.model().ids().clone();
@@ -127,25 +127,25 @@ impl MotionSession {
         Ok(steps)
     }
 
-    /// Whether the replica holds `project`'s content (as the reader reads both back, id
-    /// counters aside). Errs if `project` cannot be written to a replica at all.
+    /// Whether the KDM state holds `project`'s content (as the reader reads both back, id
+    /// counters aside). Errs if `project` cannot be written to a KDM state at all.
     pub fn holds(&self, project: &Project) -> Result<bool> {
-        let (scratch, _) = create_replica(project, DocId::new(), ActorId::random(), &Origin::system("create")).map_err(KitError::from)?;
+        let (scratch, _) = create_kdm_state(project, DocId::new(), ActorId::random(), &Origin::system("create")).map_err(KitError::from)?;
         let (theirs, _) = read_document(&scratch).map_err(KitError::from)?;
-        let (mine, _) = read_document(self.inner.replica()).map_err(KitError::from)?;
+        let (mine, _) = read_document(self.inner.kdm_state()).map_err(KitError::from)?;
         Ok(normalize(&theirs) == normalize(&mine))
     }
 
-    /// Records `project` over the replica as one transaction of `origin` (a diff from the view:
-    /// engine ids are the objects' own, so whatever `project` shares with the replica keeps its
-    /// objects), then makes it the view. For a file that must win over a stored replica that
+    /// Records `project` over the KDM state as one transaction of `origin` (a diff from the view:
+    /// engine ids are the objects' own, so whatever `project` shares with the KDM state keeps its
+    /// objects), then makes it the view. For a file that must win over a stored KDM state that
     /// does not hold it.
     pub fn replace(&mut self, origin: &Origin, project: &Project) -> Result<()> {
         self.end_undo_group();
         self.record(origin, project).map(|_| ())
     }
 
-    /// Applies a file difference without replacing the replica or either undo history.
+    /// Applies a file difference without replacing the KDM state or either undo history.
     pub fn reread(&mut self, project: &Project) -> Result<Damage> {
         let mut ids = self.inner.model().ids().clone();
         let damage = self.inner.reread(|before, tx| write_changes(tx, &before.project, project, &mut ids).map(|_| ()).map_err(KitError::from))?;
@@ -173,18 +173,18 @@ impl MotionSession {
         result.map(|(value, _)| value).map_err(|error| failed.unwrap_or_else(|| error.to_string()))
     }
 
-    /// Makes this replica's comment threads and comments those of `file` (the replica of a
+    /// Makes this KDM state's comment threads and comments those of `file` (the KDM state of a
     /// `.kmotion` file, of the same document): the threads `file` lacks are deleted, its own are
     /// written, as one `system` transaction labelled `import` that is no undo step. The project is
-    /// untouched. What a host's reopen does when the file changed since the replica was stored: a
+    /// untouched. What a host's reopen does when the file changed since the KDM state was stored: a
     /// `.kmotion` holds its comments, and the file wins (data model 7.3). Answers whether anything
     /// changed.
-    pub fn take_comments(&mut self, file: &Replica) -> Result<bool> {
+    pub fn take_comments(&mut self, file: &KdmState) -> Result<bool> {
         use kition_kit::session::{KitModel, state, write_state};
         let is_comment = |object: &serde_json::Value| {
             kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
         };
-        let before = state(self.inner.replica())?;
+        let before = state(self.inner.kdm_state())?;
         let mut after = before.clone();
         after.retain(|_, object| !is_comment(object));
         after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)));
@@ -216,7 +216,7 @@ impl MotionSession {
         self.group.is_some()
     }
 
-    /// Undoes this replica's last undo step in `scope` (never imports or repairs, and never the
+    /// Undoes this KDM state's last undo step in `scope` (never imports or repairs, and never the
     /// other scope's steps, Kition platform KitModel 1.1 M12a), repairs the result and reloads the
     /// view. Answers which steps the undo took off the stack ([`UndoOutcome`]: a step with nothing
     /// left to change, its objects gone since, is passed over and the one below it taken back),
@@ -229,7 +229,7 @@ impl MotionSession {
         self.inner.undo_in_outcome(scope)
     }
 
-    /// Redoes this replica's last undone step in `scope`, answering as [`MotionSession::undo_in`].
+    /// Redoes this KDM state's last undone step in `scope`, answering as [`MotionSession::undo_in`].
     pub fn redo_in(&mut self, scope: UndoScope) -> Result<(UndoOutcome, Damage)> {
         self.group = None;
         if !self.inner.can_redo_in(scope) {
@@ -238,8 +238,8 @@ impl MotionSession {
         self.inner.redo_in_outcome(scope)
     }
 
-    /// Takes a draft's changes (made on a replica forked from this one) in as one transaction of
-    /// `origin` (`Replica::merge_changes`, data model 6.6), the kit's repair of the merged state
+    /// Takes a draft's changes (made on a KDM state forked from this one) in as one transaction of
+    /// `origin` (`KdmState::merge_changes`, data model 6.6), the kit's repair of the merged state
     /// inside it: one undo step of the person, also when an agent made the draft (M12a), whose
     /// undo gives back the exact state before. Answers the undo scope the step went to (none for
     /// an empty draft or a `system` origin) and the damage. A refused merge, or one whose repair
@@ -258,7 +258,7 @@ impl MotionSession {
     }
 
     /// Writes the state `snapshot` holds (a snapshot or content of this document, as a host's
-    /// checkpoint keeps it) over the replica as one transaction of `origin`, keyed by object id,
+    /// checkpoint keeps it) over the KDM state as one transaction of `origin`, keyed by object id,
     /// so every object the two share keeps its id, the kit's repair of the restored state inside
     /// it: one undo step of `origin`'s scope unless it is a `system` or `import` one. Nothing
     /// changes when the states are equal, or when the repair takes back all the restore wrote;
@@ -276,7 +276,7 @@ impl MotionSession {
         self.inner.can_redo_in(scope)
     }
 
-    /// Imports stored changes that follow this replica's version, in order (ending any open undo
+    /// Imports stored changes that follow this KDM state's version, in order (ending any open undo
     /// group first, so it stays one step), repairs the result and reloads the view.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
         self.end_undo_group();
@@ -289,9 +289,9 @@ impl MotionSession {
     }
 
     /// Whether the view can be (and so, after any import, undo or redo, was) loaded from the
-    /// replica as it is now.
+    /// KDM state as it is now.
     pub fn view_loaded(&self) -> bool {
-        read_document(self.inner.replica()).is_ok()
+        read_document(self.inner.kdm_state()).is_ok()
     }
 
     pub fn export_changes(&self, since: &Version) -> Result<Vec<u8>> {
@@ -310,8 +310,8 @@ impl MotionSession {
         self.inner.state_hash()
     }
 
-    pub fn replica(&self) -> &Replica {
-        self.inner.replica()
+    pub fn kdm_state(&self) -> &KdmState {
+        self.inner.kdm_state()
     }
 
     /// The ids of the view's objects.

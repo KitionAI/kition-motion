@@ -370,16 +370,16 @@ impl MotionDocument {
             shape_layer_name: None,
             comments_unsaved: false,
         };
-        doc.keep_replica();
+        doc.keep_kdm_state();
         doc.lend_footage();
         doc
     }
 
-    /// Makes the project's replica now when it has none (a new project, one opened from an XML
-    /// copy, one a command replaced): the document is its replica, so what it saves (its
+    /// Makes the project's KDM state now when it has none (a new project, one opened from an XML
+    /// copy, one a command replaced): the document is its KDM state, so what it saves (its
     /// `.kmotion`, with object ids) and what a host stores (its snapshot) are one document's from
     /// the start.
-    fn keep_replica(&mut self) {
+    fn keep_kdm_state(&mut self) {
         if self.session.kdm().is_none() {
             self.session.ensure_kdm();
         }
@@ -1490,7 +1490,7 @@ impl KitDocument for MotionDocument {
         let layer = params.get("layer").cloned();
         let result = self.session.execute(command, params).map_err(command_failure)?;
         rest_document::after(&mut self.session, command);
-        self.keep_replica();
+        self.keep_kdm_state();
         self.lend_footage();
         Ok(self.with_design(command, layer, result))
     }
@@ -1602,7 +1602,7 @@ impl KitDocument for MotionDocument {
 
     fn fork_for_premises(&self) -> Result<Self, String> {
         let mut copy = match self.session.kdm() {
-            Some(replica) => Self::open_with_replica(&self.name, &[], &replica.snapshot().map_err(|error| error.to_string())?, &[])?,
+            Some(kdm_state) => Self::open_with_kdm_state(&self.name, &[], &kdm_state.snapshot().map_err(|error| error.to_string())?, &[])?,
             None => Self::open(&self.name, &self.save(None)?)?,
         };
         *copy.services.memory.lock().unwrap_or_else(PoisonError::into_inner) =
@@ -1901,7 +1901,7 @@ pub fn add_font(bytes: &[u8]) -> usize {
     kition_motion_text::fonts::add_font_data(bytes.to_vec()).len()
 }
 
-/// Motion's own additions to the exported class: files the engine wrote, and the replica
+/// Motion's own additions to the exported class: files the engine wrote, and the KDM state
 /// members (engine contract 2, see [`collab`] and [`drafts`]).
 #[cfg(target_arch = "wasm32")]
 pub mod web {
@@ -2088,7 +2088,7 @@ pub mod web {
             self.0.export_cancel(job as u64)
         }
 
-        // The replica members (engine contract 2, every one K3a names). Shapes mirror
+        // The KDM state members (engine contract 2, every one K3a names). Shapes mirror
         // `kition-sdk`'s `session::web` (`export_kit_session!` does not apply here; see
         // `crate::collab` and `crate::drafts`).
 
@@ -2194,7 +2194,7 @@ pub mod web {
         }
 
         /// What changed since the version `since` (a receipt): `{"changes": StateDiff}`, or
-        /// `{"changes": null, "unavailable"}` when the replica's log does not hold it.
+        /// `{"changes": null, "unavailable"}` when the KDM state's log does not hold it.
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
@@ -2219,7 +2219,7 @@ pub mod web {
             self.0.execute_as(command, params, &origin).map(|value| value.to_string()).map_err(|message| JsError::new(&message))
         }
 
-        /// The bytes of the assets the replica names that this process holds, as the blob bundle
+        /// The bytes of the assets the KDM state names that this process holds, as the blob bundle
         /// (see [`MotionDocument::blobs`]).
         pub fn blobs(&self) -> Result<Vec<u8>, JsError> {
             self.0.blobs().map_err(|message| JsError::new(&message))
@@ -2256,31 +2256,31 @@ pub mod web {
             self.0.kdm_resets()
         }
 
-        /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
-        /// capability); a replica that does not open is ignored and the file opens plainly.
-        /// `file_unchanged` is the frame's `fileUnchanged`: the file is the one the replica was
-        /// stored with, so the replica's comments stay; otherwise the file's comments win.
-        #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(
+        /// Opens a file with the KDM state a host stored for it (the Kit UI protocol's `kdm_state`
+        /// capability); a KDM state that does not open is ignored and the file opens plainly.
+        /// `file_unchanged` is the frame's `fileUnchanged`: the file is the one the KDM state was
+        /// stored with, so the KDM state's comments stay; otherwise the file's comments win.
+        #[wasm_bindgen(js_name = openWithKdmState)]
+        pub fn open_with_kdm_state(
             name: &str,
             bytes: &[u8],
             snapshot: &[u8],
             blobs: &[u8],
             file_unchanged: Option<bool>,
         ) -> Result<WebDocument, JsError> {
-            crate::MotionDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true))
+            crate::MotionDocument::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true))
                 .map(Self)
                 .map_err(|message| JsError::new(&message))
         }
 
-        /// Whether the project has made its replica yet (it makes one when first asked for it).
-        #[wasm_bindgen(getter, js_name = hasReplica)]
-        pub fn has_replica(&self) -> bool {
-            self.0.has_replica()
+        /// Whether the project has made its KDM state yet (it makes one when first asked for it).
+        #[wasm_bindgen(getter, js_name = hasKdmState)]
+        pub fn has_kdm_state(&self) -> bool {
+            self.0.has_kdm_state()
         }
 
-        /// The replica's own document id, for the Kit UI protocol's `replica/info` message.
-        /// `undefined` before the project has made a replica.
+        /// The KDM state's own document id, for the Kit UI protocol's `kdm_state/info` message.
+        /// `undefined` before the project has made a KDM state.
         #[wasm_bindgen(getter, js_name = docId)]
         pub fn doc_id(&self) -> Option<String> {
             self.0.doc_id()
@@ -2333,10 +2333,10 @@ mod tests {
         }
     }
 
-    /// Every command reported as not changing the document leaves the replica as it was, on a
+    /// Every command reported as not changing the document leaves the KDM state as it was, on a
     /// project with a selected layer (commands that need other parameters fail and are skipped).
     #[test]
-    fn commands_that_do_not_mutate_never_commit_to_the_replica() {
+    fn commands_that_do_not_mutate_never_commit_to_the_kdm_state() {
         let bytes = fixture();
         let ids: Vec<String> =
             MotionDocument::open("Motion.kmotion", &bytes).unwrap().commands().into_iter().filter(|c| !c.mutates).map(|c| c.id).collect();
@@ -2347,7 +2347,7 @@ mod tests {
             let before = doc.version().unwrap();
             if doc.execute(&id, json!({})).is_ok() {
                 ran += 1;
-                assert_eq!(doc.version().unwrap(), before, "{id} committed to the replica");
+                assert_eq!(doc.version().unwrap(), before, "{id} committed to the KDM state");
             }
         }
         assert!(ran > 50, "only {ran} commands ran");

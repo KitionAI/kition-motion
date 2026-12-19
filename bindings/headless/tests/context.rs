@@ -20,7 +20,7 @@ fn params(value: Value) -> Map<String, Value> {
 /// The headless kit as the `kition-motion` executable makes it.
 fn kit() -> Headless<MotionDocument> {
     let info = KitInfo::from_manifest(MANIFEST, &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
-    Headless::<MotionDocument>::with_replica_port(info)
+    Headless::<MotionDocument>::with_kdm_state_port(info)
 }
 
 /// The project the tests open: `Main` (320 x 180, 30 fps, 4 s, open) with a red solid `Red` and a

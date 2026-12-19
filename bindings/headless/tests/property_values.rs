@@ -44,7 +44,7 @@ fn the_agent_keys_and_sets_numbers_and_vectors() {
     doc.execute("layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
@@ -85,7 +85,7 @@ fn an_animated_path_keys_the_same_property_again() {
     doc.execute("layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
@@ -151,7 +151,7 @@ fn the_agent_sets_checkboxes_and_keyframe_speeds_are_refused_naming_the_kept_way
     doc.execute("layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
@@ -197,7 +197,7 @@ fn the_person_sets_one_number_speeds() {
     let band = doc.execute("layer.newSolid", json!({ "name": "Band", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].clone();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();

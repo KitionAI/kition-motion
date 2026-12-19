@@ -10,7 +10,7 @@ use serde_json::json;
 const NAME: &str = "Motion.kmotion";
 
 fn kit() -> Headless<MotionDocument> {
-    Headless::with_replica_port(KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap())
+    Headless::with_kdm_state_port(KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap())
 }
 
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -84,7 +84,7 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
     peer.import_changes(&decode(exported["changes"].as_str().unwrap())).unwrap();
     assert_eq!(layer_names(&peer), ["Blue", "Green", "Red"]);
     let everything = kit.model("model.export", json!({ "documentId": id })).unwrap();
-    let mut joined = MotionDocument::open_with_replica(NAME, &[], &decode(everything["changes"].as_str().unwrap()), &[]).unwrap();
+    let mut joined = MotionDocument::open_with_kdm_state(NAME, &[], &decode(everything["changes"].as_str().unwrap()), &[]).unwrap();
     assert_eq!(joined.version().unwrap(), peer.version().unwrap(), "every change the document has");
 
     let saved = kit.model("model.save", json!({ "documentId": id })).unwrap();
@@ -94,9 +94,9 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
 }
 
 #[test]
-fn never_opens_an_empty_project_for_a_replica_it_cannot_read() {
+fn never_opens_an_empty_project_for_a_kdm_state_it_cannot_read() {
     let mut kit = kit();
-    for snapshot in [&b"not a replica"[..], &b""[..]] {
+    for snapshot in [&b"not a KDM state"[..], &b""[..]] {
         let error = kit.model("model.open", json!({ "name": NAME, "snapshot": encode(snapshot) })).unwrap_err();
         assert_eq!(error.code, ErrorReason::UnsupportedFormat.code(), "{error:?}");
     }
@@ -107,7 +107,7 @@ fn never_opens_an_empty_project_for_a_replica_it_cannot_read() {
 /// closed.
 #[test]
 fn refuses_a_change_validate_cannot_repair_and_closes_the_document() {
-    use kition_kit::kdm::{ActorId, Origin, Replica, Schema};
+    use kition_kit::kdm::{ActorId, KdmState, Origin, Schema};
     use std::sync::Arc;
 
     let mut kit = kit();
@@ -116,7 +116,7 @@ fn refuses_a_change_validate_cannot_repair_and_closes_the_document() {
     let id = opened["documentId"].as_str().unwrap().to_owned();
 
     let schema = Arc::new(Schema::parse(include_str!("../../../crates/kdm/kdm-model/model/schema.json")).unwrap());
-    let mut raw = Replica::load(schema, &snapshot, ActorId::from_u64(77).unwrap()).unwrap();
+    let mut raw = KdmState::load(schema, &snapshot, ActorId::from_u64(77).unwrap()).unwrap();
     let since = raw.version();
     raw.transact(&Origin::person("user:b"), |tx| {
         let layer = tx.objects_of_type("Layer").into_iter().next().ok_or_else(|| kition_kit::kdm::KdmError::NotFound("a layer".into()))?;

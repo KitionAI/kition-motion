@@ -25,7 +25,7 @@ pub fn kit() -> &'static KitDefinition {
 
 /// A 320 x 180, 30 fps, 10 s comp `Main` holding `layers` solids, `L0` at the bottom up to
 /// `L<layers-1>` at the top (each new solid goes on top). Made once per size and test process: a
-/// new document mints its ids in its replica's own range, so every call answers the same file
+/// new document mints its ids in its KDM state's own range, so every call answers the same file
 /// (the same document, the same ids).
 pub fn project(layers: usize) -> Vec<u8> {
     static MADE: std::sync::Mutex<Vec<(usize, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());

@@ -1,6 +1,6 @@
 //! Comment threads on a project (KitModel M23, KitCommon CM-C): the shared `CommentThread` and
 //! `Comment` objects of `kition_kit::kdm::comment`, beside the project (nothing in the project
-//! points at a thread). They live in the replica, so in a `.kmotion` file too.
+//! points at a thread). They live in the KDM state, so in a `.kmotion` file too.
 //!
 //! A Motion anchor is KitCommon's anchor (CM-C3) with two forms, each at a time of its
 //! composition:
@@ -22,7 +22,7 @@
 //! Comments are not part of undo (owner, 2026-12-03): every write is one transaction whose origin
 //! is a `system` one of the caller's principal ([`MotionSession::write_comments`]), never a step of
 //! anyone's undo history, so Undo takes back project changes only and the engine's history (which
-//! counts the replica undo steps each of its entries is worth) is as it was. A comment is written
+//! counts the KDM state undo steps each of its entries is worth) is as it was. A comment is written
 //! as its caller ([`Caller`]); only its author changes its text.
 //!
 //! [`MotionSession::write_comments`]: crate::MotionSession::write_comments
@@ -30,7 +30,7 @@
 use std::collections::BTreeSet;
 
 use kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, NewComment};
-use kition_kit::kdm::{ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmState, ObjectId, Tx};
 use kition_media_time::Tick;
 use kition_motion_project::{ItemId, LayerId};
 use serde_json::{Value, json};
@@ -336,7 +336,7 @@ pub fn place(model: &MotionModel, anchor: &Value) -> Option<Place> {
 /// written, its comments in order, and where it is now (`comp`, `layer`, `time`, from [`place`]),
 /// or `orphaned` when its layers or its composition are gone. `comp` keeps the threads of one
 /// composition (its item's engine id, or its `Comp` object id).
-pub fn list(model: &MotionModel, replica: &Replica, params: &Value) -> Result<Value> {
+pub fn list(model: &MotionModel, kdm_state: &KdmState, params: &Value) -> Result<Value> {
     let resolved = match params.get("resolved") {
         None | Some(Value::Null) => None,
         Some(Value::Bool(flag)) => Some(*flag),
@@ -347,7 +347,7 @@ pub fn list(model: &MotionModel, replica: &Replica, params: &Value) -> Result<Va
         None | Some(Value::Null) => None,
         Some(page) => Some(comp_of(model, page).ok_or_else(|| not_found(format!("no composition {page}")))?),
     };
-    let threads = comment::threads(replica).map_err(invalid)?;
+    let threads = comment::threads(kdm_state).map_err(invalid)?;
     let listed: Vec<Value> = threads
         .iter()
         .filter(|thread| resolved.is_none_or(|wanted| thread.resolved == wanted))

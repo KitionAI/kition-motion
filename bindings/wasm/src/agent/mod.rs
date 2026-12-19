@@ -295,7 +295,7 @@ impl crate::MotionDocument {
                 self.session.set_origin(previous);
                 self.session.restore_call_state(&saved);
                 let keys = done.map_err(crate::command_failure)?;
-                self.keep_replica();
+                self.keep_kdm_state();
                 // Ticks: Kition writes them as seconds by the command's output schema.
                 Ok(json!({ "keys": keys }))
             }
@@ -317,7 +317,7 @@ impl crate::MotionDocument {
                 self.session.restore_call_state(&saved);
                 let results = result.map_err(crate::command_failure)?;
                 crate::rest_document::after(&mut self.session, steps[0].command);
-                self.keep_replica();
+                self.keep_kdm_state();
                 self.lend_footage();
                 Ok(answer(&self.session, &plan_answer, &results))
             }

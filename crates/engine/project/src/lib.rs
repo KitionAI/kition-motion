@@ -1545,7 +1545,7 @@ impl Project {
     }
     /// The first id past every id the content holds (items, layers, property uids, Graphics
     /// Templates controls, Render Queue items; at least 1): what a file writes as `next_id`, so a
-    /// file holds no session's id counter (a replica's actor mints from a slot of its own, far
+    /// file holds no session's id counter (a KDM state's actor mints from a slot of its own, far
     /// above, and two sessions that open one file and save it unchanged write the same bytes).
     pub fn content_next_id(&self) -> u64 {
         fn controls(list: &[template_props::EgControl], m: &mut u64, depth: usize) {

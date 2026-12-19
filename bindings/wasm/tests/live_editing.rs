@@ -1,7 +1,7 @@
-//! Ordered submissions through the same replica ports the host uses.
+//! Ordered submissions through the same KDM state ports the host uses.
 use kition_kit::KitDocument;
 use kition_kit::kdm::live_port::LiveRequest;
-use kition_kit::session::model::ReplicaPort;
+use kition_kit::session::model::KdmStatePort;
 use kition_motion_kit::MotionDocument;
 use serde_json::{Value, json};
 
@@ -10,7 +10,7 @@ fn run(doc: &mut MotionDocument, command: &str, params: Value) -> Value {
 }
 
 fn start(doc: &mut MotionDocument, seq: u64) {
-    LiveRequest::Start(seq).through(|ticket| doc.model_import(ticket), str::to_owned).expect("start the open Motion replica");
+    LiveRequest::Start(seq).through(|ticket| doc.model_import(ticket), str::to_owned).expect("start the open Motion KDM state");
 }
 
 fn export(doc: &mut MotionDocument) -> Vec<u8> {
@@ -20,7 +20,7 @@ fn export(doc: &mut MotionDocument) -> Vec<u8> {
 fn checkpoint(doc: &mut MotionDocument, seq: u64) -> MotionDocument {
     let file = doc.save(None).unwrap();
     let snapshot = doc.snapshot().unwrap();
-    let mut join = MotionDocument::open_with_replica("Live.kmotion", &file, &snapshot, &[]).unwrap();
+    let mut join = MotionDocument::open_with_kdm_state("Live.kmotion", &file, &snapshot, &[]).unwrap();
     assert_eq!(join.version().unwrap(), doc.version().unwrap());
     assert!(join.snapshot().unwrap() == snapshot, "opening a matching checkpoint must preserve every snapshot byte");
     assert_eq!(join.save(None).unwrap(), file);
@@ -140,7 +140,7 @@ fn live_editing_earlier_inline_checkpoint_keeps_both_first_edits() {
     source["value"]["value"]["text"] =
         if let Some(runs) = inline.as_array() { json!(runs.iter().filter_map(|r| r["insert"].as_str()).collect::<String>()) } else { inline };
     let saved = serde_json::to_vec(&old).unwrap();
-    let mut a = MotionDocument::open_with_replica("Live.kmotion", &file, &saved, &[]).unwrap();
+    let mut a = MotionDocument::open_with_kdm_state("Live.kmotion", &file, &saved, &[]).unwrap();
     let mut b = checkpoint(&mut a, 0);
     let mut history = checkpoint(&mut a, 0);
     start(&mut a, 0);

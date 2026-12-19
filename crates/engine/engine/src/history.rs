@@ -33,17 +33,17 @@ pub struct History {
     pub merge_key: Option<String>,
     /// Alternative futures kept when a new step was made after undoing.
     pub branches: Vec<Branch>,
-    /// How many of the project replica's own undo steps each step is worth ([`crate::kdm_bridge`]).
+    /// How many of the project KDM state's own undo steps each step is worth ([`crate::kdm_bridge`]).
     pub kdm: KdmSteps,
     /// A jump to another state ([`Session::goto_history`]) not replicated yet: the bridge writes
     /// it as one change that is no step of anyone's (the history's branches stay this person's).
     pub jumped: bool,
 }
 
-/// The replica undo steps each history step is worth ([`crate::kdm_bridge`]), by the state its
+/// The KDM state undo steps each history step is worth ([`crate::kdm_bridge`]), by the state its
 /// entry holds: an undo entry's state before the step, a redo entry's state after it. Weak, so a
 /// state the history let go frees its entry; a step listed nowhere is worth none (it changed
-/// nothing the replica keeps, or it was taken while there was no replica).
+/// nothing the KDM state keeps, or it was taken while there was no KDM state).
 #[derive(Clone, Default)]
 pub struct KdmSteps {
     undo: Vec<(Weak<Project>, u32)>,
@@ -78,12 +78,12 @@ impl KdmSteps {
         }
     }
 
-    /// The replica steps of the undo entry holding `state`.
+    /// The KDM state steps of the undo entry holding `state`.
     pub fn undo_steps(&self, state: &Arc<Project>) -> u32 {
         Self::position(&self.undo, state).and_then(|i| self.undo.get(i)).map_or(0, |e| e.1)
     }
 
-    /// The replica steps of the redo entry holding `state`.
+    /// The KDM state steps of the redo entry holding `state`.
     pub fn redo_steps(&self, state: &Arc<Project>) -> u32 {
         Self::position(&self.redo, state).and_then(|i| self.redo.get(i)).map_or(0, |e| e.1)
     }
@@ -313,7 +313,7 @@ impl History {
         if self.redo.is_empty() {
             return;
         }
-        // The redo line becomes a branch, which the replica never steps through.
+        // The redo line becomes a branch, which the KDM state never steps through.
         self.kdm.clear_redo();
         let steps: Vec<(String, Arc<Project>)> = self.redo.drain(..).rev().collect();
         self.branches.push(Branch { parent: from.clone(), steps });
@@ -459,7 +459,7 @@ impl Session {
         self.history.redo = redo;
         self.history.branches = branches;
         self.history.merge_key = None;
-        // The working line is a new one: none of its steps is one of the replica's, and the jump
+        // The working line is a new one: none of its steps is one of the KDM state's, and the jump
         // itself is replicated as one change (`kdm_bridge`).
         self.history.kdm = KdmSteps::default();
         self.history.jumped = true;

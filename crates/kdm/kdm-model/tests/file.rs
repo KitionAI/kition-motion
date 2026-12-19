@@ -16,13 +16,17 @@ fn a_saved_project_opens_as_the_same_document_with_the_same_objects() {
     let bytes = file::encode_project(&project).unwrap();
     let opened = file::open_file(&bytes).unwrap();
     assert_same_content(&project, opened.session.project(), "the file holds the project");
-    let doc_id = opened.session.replica().doc_id().to_string();
+    let doc_id = opened.session.kdm_state().doc_id().to_string();
     assert_eq!(opened.base.doc_id(), doc_id, "meta.json names the content's document");
     assert_eq!(file::doc_id_of(&bytes).as_deref(), Some(doc_id.as_str()));
     let saved = file::save_file(&opened.session, Some(&opened.base)).unwrap();
     assert_eq!(saved, bytes, "an unchanged project saves the bytes it was opened from");
     let again = file::open_file(&saved).unwrap();
-    assert_eq!(again.session.replica().state_json().unwrap(), opened.session.replica().state_json().unwrap(), "the same objects under the same ids");
+    assert_eq!(
+        again.session.kdm_state().state_json().unwrap(),
+        opened.session.kdm_state().state_json().unwrap(),
+        "the same objects under the same ids"
+    );
     assert_eq!(again.session.ids().items, opened.session.ids().items);
 }
 
@@ -67,15 +71,15 @@ fn the_earlier_json_layout_and_other_bytes_are_refused() {
 }
 
 #[test]
-fn identity_and_fork_read_and_replace_the_embedded_replica() {
+fn identity_and_fork_read_and_replace_the_embedded_kdm_state() {
     let bytes = file::encode_project(&demo().project).unwrap();
-    assert_eq!(file::embedded_replica(b"").unwrap(), None, "an empty file holds no replica");
-    let content = file::embedded_replica(&bytes).unwrap().unwrap();
+    assert_eq!(file::embedded_kdm_state(b"").unwrap(), None, "an empty file holds no KDM state");
+    let content = file::embedded_kdm_state(&bytes).unwrap().unwrap();
     assert_eq!(content, container::read(&bytes).unwrap().content);
     let other = file::open_file(&file::encode_project(&demo().project).unwrap()).unwrap();
-    let forked = file::replace_replica(&bytes, &other.session.snapshot().unwrap()).unwrap();
-    assert_eq!(file::doc_id_of(&forked), Some(other.session.replica().doc_id().to_string()));
-    assert!(file::embedded_replica(b"not a project").is_err());
+    let forked = file::replace_kdm_state(&bytes, &other.session.snapshot().unwrap()).unwrap();
+    assert_eq!(file::doc_id_of(&forked), Some(other.session.kdm_state().doc_id().to_string()));
+    assert!(file::embedded_kdm_state(b"not a project").is_err());
 }
 
 /// A parent or track matte naming a layer the composition lacks (a project's oddity the checks

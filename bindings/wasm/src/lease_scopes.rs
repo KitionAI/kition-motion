@@ -2,7 +2,7 @@
 //! command runs on a scratch copy of the session (the project shares its compositions until one
 //! is changed, so the copy is cheap), and what it changed, compared object by object, names the
 //! scopes One's lease classes take (`{"type":"page","page"}` for a container, `{"type":"object",
-//! "page","id"}` for an object in one), by the replica's object ids:
+//! "page","id"}` for an object in one), by the KDM state's object ids:
 //!
 //! - an item: the item in its folder (the project's root is `project`); a new or removed item, or
 //!   one moved, also its folders' lists; a removed composition also its layers;
@@ -204,7 +204,7 @@ impl MotionDocument {
     /// project, or `{"failed": message}` when the trial's call fails (the real call fails the same
     /// way and writes nothing).
     pub fn lease_scopes(&mut self, command: &str, params: Value, agent: &Value) -> Value {
-        self.keep_replica_now();
+        self.keep_kdm_state_now();
         let mut scratch = Session {
             project: self.session.project.clone(),
             state: self.session.state.clone(),
@@ -224,11 +224,11 @@ impl MotionDocument {
         if scratch.project.same_content(&before) {
             return json!({ "free": true });
         }
-        let Some(kdm) = self.session.kdm() else { return json!({ "failed": "the project has no replica" }) };
+        let Some(kdm) = self.session.kdm() else { return json!({ "failed": "the project has no KDM state" }) };
         json!({ "scopes": scopes_of(&before, &scratch.project, kdm.ids()) })
     }
 
-    fn keep_replica_now(&mut self) {
+    fn keep_kdm_state_now(&mut self) {
         if self.session.kdm().is_none() {
             self.session.ensure_kdm();
         }

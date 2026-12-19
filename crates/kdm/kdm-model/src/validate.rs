@@ -1,5 +1,5 @@
 //! Deterministic repair after a draft's merge, an undo/redo, or an import ([`KitModel::validate`]):
-//! every replica runs the same steps over the same state, so they all write the same repair.
+//! every KDM state runs the same steps over the same state, so they all write the same repair.
 //!
 //! What a draft's merge (data model 6.6: the draft's edits and the document's made meanwhile, each
 //! valid alone), an undo over later edits, or raw changes (an object-model batch, stored changes
@@ -38,7 +38,7 @@ use crate::{KdmResult, MAX_DEPTH, kdm_err, list, project_id, tick};
 pub(crate) const REPAIR_BASE: u64 = 1 << 52;
 
 /// The id a repair gives an object whose engine id another object already holds: derived from
-/// its object id (the same on every replica), in a range no actor mints from.
+/// its object id (the same on every KDM state), in a range no actor mints from.
 pub fn repair_id(object: &ObjectId) -> u64 {
     // FNV-1a.
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;

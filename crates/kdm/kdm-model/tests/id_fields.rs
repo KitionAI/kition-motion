@@ -1,6 +1,6 @@
-//! Every model field typed with an engine id, and how the replica keeps it. Engine ids are the
+//! Every model field typed with an engine id, and how the KDM state keeps it. Engine ids are the
 //! objects' own data (minted from per-actor slots, `kdm_model::slot_base`), so an id stored as
-//! data names the same thing on every replica; the references a merge must check or repair are
+//! data names the same thing on every KDM state; the references a merge must check or repair are
 //! KDM `ref` fields as well. This lists every such field, so a new one fails here until it is
 //! considered (and, if a merge can leave it dangling, repaired by `validate`).
 
@@ -39,7 +39,7 @@ const HANDLED: &[&str] = &[
     "lib.rs: parent: Option<LayerId>",
     "lib.rs: layer: LayerId",
     "render_queue.rs: comp: ItemId",
-    // Ids stored as data inside a register: the same on every replica. A reference to a layer
+    // Ids stored as data inside a register: the same on every KDM state. A reference to a layer
     // or a property that a concurrent delete removed dangles exactly as it does after a local
     // delete (the engine resolves it to nothing): Graphics Templates controls and links, the
     // Template Properties overrides, a tracker's target layer, a Layer Control's value.

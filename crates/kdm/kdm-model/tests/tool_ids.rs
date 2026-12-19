@@ -40,18 +40,18 @@ fn a_layer_a_draft_created_without_an_id_is_numbered_when_it_merges() {
     let d = demo();
     let mut a = first(&d.project);
     let (mut b, base) = draft(&a, 2);
-    let layer = a.replica().objects_of_type("Layer").into_iter().next().unwrap();
-    let comp = a.replica().objects_of_type("Comp").into_iter().next().unwrap();
+    let layer = a.kdm_state().objects_of_type("Layer").into_iter().next().unwrap();
+    let comp = a.kdm_state().objects_of_type("Comp").into_iter().next().unwrap();
     let mut values = Map::new();
     for field in ["name", "startTime", "inPoint", "outPoint", "attrs", "sourceItem"] {
-        values.insert(field.to_owned(), a.replica().get(&layer, field).unwrap_or(Value::Null));
+        values.insert(field.to_owned(), a.kdm_state().get(&layer, field).unwrap_or(Value::Null));
     }
     values.remove("attrs");
-    let attrs = a.replica().map_entries(&layer, "attrs").unwrap();
-    let root = ObjectId::from_string(a.replica().get(&layer, "props").unwrap().as_str().unwrap());
+    let attrs = a.kdm_state().map_entries(&layer, "attrs").unwrap();
+    let root = ObjectId::from_string(a.kdm_state().get(&layer, "props").unwrap().as_str().unwrap());
     let mut node = Map::new();
     for field in ["uid", "node", "meta"] {
-        node.insert(field.to_owned(), a.replica().get(&root, field).unwrap());
+        node.insert(field.to_owned(), a.kdm_state().get(&root, field).unwrap());
     }
     b.record(&person("b"), |tx| {
         // A property tree of its own: the copied layer's root group, empty.
@@ -67,9 +67,9 @@ fn a_layer_a_draft_created_without_an_id_is_numbered_when_it_merges() {
     })
     .unwrap();
     merge(&mut a, &b, &base);
-    let made: Vec<ObjectId> = a.replica().objects_of_type("Layer");
-    assert_eq!(made.len(), b.replica().objects_of_type("Layer").len(), "the draft's layer merged");
-    let mut stored: Vec<u64> = made.iter().map(|object| a.replica().get(object, "id").unwrap().as_u64().expect("every layer numbered")).collect();
+    let made: Vec<ObjectId> = a.kdm_state().objects_of_type("Layer");
+    assert_eq!(made.len(), b.kdm_state().objects_of_type("Layer").len(), "the draft's layer merged");
+    let mut stored: Vec<u64> = made.iter().map(|object| a.kdm_state().get(object, "id").unwrap().as_u64().expect("every layer numbered")).collect();
     stored.sort_unstable();
     let mut unique = stored.clone();
     unique.dedup();
@@ -83,12 +83,12 @@ fn a_layer_holding_an_items_id_is_given_another() {
     let d = demo();
     let mut a = first(&d.project);
     let (mut b, base) = draft(&a, 2);
-    let item = a.replica().objects_of_type("Item").into_iter().next().unwrap();
-    let item_id = a.replica().get(&item, "id").unwrap();
-    let layer = a.replica().objects_of_type("Layer").into_iter().next().unwrap();
+    let item = a.kdm_state().objects_of_type("Item").into_iter().next().unwrap();
+    let item_id = a.kdm_state().get(&item, "id").unwrap();
+    let layer = a.kdm_state().objects_of_type("Layer").into_iter().next().unwrap();
     b.record(&person("b"), |tx| Ok(tx.set(&layer, "id", item_id.clone())?)).unwrap();
     merge(&mut a, &b, &base);
-    let now = a.replica().get(&layer, "id").unwrap();
+    let now = a.kdm_state().get(&layer, "id").unwrap();
     assert_ne!(now, item_id, "the layer was given an id of its own");
     assert!(now.as_u64().is_some(), "{now}");
 }

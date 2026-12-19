@@ -62,7 +62,7 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
         answer["savedBy"] = json!(saved_by);
         return Ok(answer);
     }
-    // A `.kmotion` file: the document it holds, with its docId and object ids (its replica).
+    // A `.kmotion` file: the document it holds, with its docId and object ids (its KDM state).
     let opened = kdm_model::file::open_file(&bytes).map_err(|e| not_a_project(&e))?;
     let mut proj = opened.session.project().clone();
     resolve_relative_footage(&mut proj, path, s.services.as_ref());

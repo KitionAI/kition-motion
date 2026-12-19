@@ -1,8 +1,8 @@
 //! `file.identity` and `file.fork` (Kit Process Protocol section 5.6, KitModel M7a)
-//! through the real `kition-motion` process: a `.kmotion` embeds its replica as the project's
+//! through the real `kition-motion` process: a `.kmotion` embeds its KDM state as the project's
 //! content (`content.json`, the document's state with no history), so a byte copy of a file is the
 //! same document. A host reads the identity a file carries without opening the project, and forks a
-//! file into a new document: a new docId (in the replica and in `meta.json`'s copy), the same
+//! file into a new document: a new docId (in the KDM state and in `meta.json`'s copy), the same
 //! compositions, layers, ids and values, no history, and everything else in the file as it was.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, Replica};
+use kition_kit::kdm::{ActorId, KdmState};
 use kition_kit::session::KitModel;
 use kition_kit_host::{ClientError, HeadlessKit, LaunchOptions};
 use kition_motion_kit::MotionDocument;
@@ -96,10 +96,10 @@ async fn a_motion_project_tells_its_identity_and_forks_into_a_new_document_witho
     let (source_bytes, fork_bytes) = (std::fs::read(dir.join("Cut.kmotion")).unwrap(), std::fs::read(dir.join("Fork.kmotion")).unwrap());
     let (source, forked) = (kdm_model::container::read(&source_bytes).unwrap(), kdm_model::container::read(&fork_bytes).unwrap());
     assert_eq!(forked.meta.doc_id, fork_id, "meta.json's copy of the docId is the fork's");
-    let replica = Replica::load(<kdm_model::MotionModel as KitModel>::schema(), &forked.content, ActorId::random()).unwrap();
-    assert_eq!(replica.doc_id().to_string(), fork_id, "the fork's content is the new document");
-    let source_replica = Replica::load(<kdm_model::MotionModel as KitModel>::schema(), &source.content, ActorId::random()).unwrap();
-    assert_eq!(replica.state_json().unwrap()["objects"], source_replica.state_json().unwrap()["objects"], "the same objects, ids and values");
+    let kdm_state = KdmState::load(<kdm_model::MotionModel as KitModel>::schema(), &forked.content, ActorId::random()).unwrap();
+    assert_eq!(kdm_state.doc_id().to_string(), fork_id, "the fork's content is the new document");
+    let source_kdm_state = KdmState::load(<kdm_model::MotionModel as KitModel>::schema(), &source.content, ActorId::random()).unwrap();
+    assert_eq!(kdm_state.state_json().unwrap()["objects"], source_kdm_state.state_json().unwrap()["objects"], "the same objects, ids and values");
     assert_eq!(content(&fork_bytes), content(&source_bytes), "the same project");
     assert_eq!((forked.meta.kit.as_str(), forked.meta.schema_version), (source.meta.kit.as_str(), source.meta.schema_version));
     assert_eq!(forked.extra, source.extra, "entries the kit does not know are kept");
@@ -129,12 +129,12 @@ async fn a_motion_project_tells_its_identity_and_forks_into_a_new_document_witho
 async fn an_unsaved_project_has_no_identity_and_bytes_that_are_no_project_are_refused() {
     let dir = workspace("plain");
     let kit = launch(&dir).await;
-    // An empty `.kmotion` (a file made for the kit before it saved a project there) holds no replica.
+    // An empty `.kmotion` (a file made for the kit before it saved a project there) holds no KDM state.
     std::fs::write(dir.join("New.kmotion"), b"").unwrap();
     assert_eq!(kit.identity("New.kmotion", LIMIT).await.unwrap().doc_id, None);
     let fork = kit.fork("New.kmotion", "NewCopy.kmotion", LIMIT).await.unwrap();
     assert_eq!(fork.doc_id, None);
-    assert_eq!(std::fs::read(dir.join("NewCopy.kmotion")).unwrap(), b"", "a file without a replica forks unchanged");
+    assert_eq!(std::fs::read(dir.join("NewCopy.kmotion")).unwrap(), b"", "a file without a KDM state forks unchanged");
 
     // Bytes that are not a project, and a project in the earlier JSON layout, are refused, never
     // answered with no identity.

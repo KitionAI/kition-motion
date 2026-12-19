@@ -34,7 +34,7 @@ fn the_editors_paint_commands_are_refused_to_an_agent_naming_the_kept_way() {
     let doc = MotionDocument::create("countdown.kmotion", 64, 36).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
@@ -92,7 +92,7 @@ fn the_person_paints_shapes_and_text_in_every_form_the_engine_reads() {
     let doc = MotionDocument::create("countdown.kmotion", 64, 36).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();

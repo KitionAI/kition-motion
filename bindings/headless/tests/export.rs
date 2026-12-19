@@ -43,8 +43,8 @@ fn the_agent_exports_the_active_composition_as_an_mp4_and_save_a_copy_is_refused
     doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
-    // As main.rs serves it (run_manifest_model): the agent's calls go through the replica port as the agent.
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    // As main.rs serves it (run_manifest_model): the agent's calls go through the KDM state port as the agent.
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
@@ -122,7 +122,7 @@ fn every_export_entry_runs_the_agent_export_command() {
     let mut doc = MotionDocument::create("title.kmotion", 64, 36).unwrap();
     doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.2).0 })).unwrap();
     std::fs::write(root.join("title.kmotion"), doc.save(None).unwrap()).unwrap();
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();

@@ -1,7 +1,7 @@
 //! Bridges the Motion engine's [`Project`] ([`kition_motion_project`]) to a `kit.motion` KDM
-//! replica.
+//! KDM state.
 //!
-//! [`MotionModel`] implements [`KitModel`]: it is the engine's materialised view of a replica, the
+//! [`MotionModel`] implements [`KitModel`]: it is the engine's materialised view of a KDM state, the
 //! same [`Project`] the rest of the engine already knows. Items, compositions, layers, every group
 //! and property of a layer's property tree, every keyframe and every Render Queue item become KDM
 //! objects of their own, so a draft's edits and the document's made meanwhile to different ones
@@ -11,10 +11,10 @@
 //!
 //! **Ids are data.** Motion's own ids (`ItemId`, `LayerId`, property uids, Graphics Templates
 //! control ids: everything [`Project::alloc`] hands out) are written as fields of their objects
-//! and read back exactly, so every replica — and every reload — names an object by the same id.
+//! and read back exactly, so every KDM state — and every reload — names an object by the same id.
 //! References a model field holds by engine id deep inside a value (a `Value::Layer` of a Layer
 //! Control, a Graphics Templates link, a media-replacement value, a tracker's target) therefore
-//! stay valid across replicas without translation. What keeps a document and its draft from minting
+//! stay valid across KDM states without translation. What keeps a document and its draft from minting
 //! the same id before the draft merges is that each actor mints from its own slot of the id
 //! space ([`slot_base`]); the references a merge must check or repair (a layer's source item,
 //! its parent, its track matte, a Render Queue item's composition, an item's folder) are KDM
@@ -29,7 +29,7 @@
 //! `markers` their markers, a composition's `guides` its guides and `controls` its Graphics
 //! Templates controls (a group's `children` its own), and `Project.renderQueue` the Render
 //! Queue. The writer lists and unlists items in the same transaction;
-//! the repair keeps one listing per live item. A replica of an earlier schema is refused (there is
+//! the repair keeps one listing per live item. A KDM state of an earlier schema is refused (there is
 //! no migration; its room is opened again from the `.kmotion` file).
 //!
 //! **Where each field lives** (`model/schema.json`): a struct's own fields are a KDM `map` (one
@@ -74,7 +74,7 @@ mod write;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use kition_kit::kdm::{ActorId, DocId, KdmError, ObjectId, Origin, Replica, Schema, Tx};
+use kition_kit::kdm::{ActorId, DocId, KdmError, KdmState, ObjectId, Origin, Schema, Tx};
 use kition_kit::session::{BlobSink, BlobSource, Damage, KitError, KitModel};
 use kition_motion_project::Project;
 
@@ -104,7 +104,7 @@ const SCHEMA: &str = include_str!("../model/schema.json");
 /// How deep a property tree may nest (groups within groups) before a write or a read refuses it.
 pub(crate) const MAX_DEPTH: usize = 256;
 
-/// The `Project` object's id: one per replica, minted by [`write_document`] with
+/// The `Project` object's id: one per KDM state, minted by [`write_document`] with
 /// [`Tx::create_with_id`], so every reader finds it without an index.
 pub(crate) fn project_id() -> ObjectId {
     ObjectId::from_string("project")
@@ -120,7 +120,7 @@ pub(crate) fn kdm_err(error: impl std::fmt::Display) -> KdmError {
     KdmError::Engine(error.to_string())
 }
 
-/// The engine's view of a `kit.motion` replica: the same [`Project`] the rest of the engine
+/// The engine's view of a `kit.motion` KDM state: the same [`Project`] the rest of the engine
 /// knows, plus the object ids [`write_changes`] needs to find each object again.
 pub struct MotionModel {
     pub project: Project,
@@ -134,7 +134,7 @@ impl MotionModel {
         Self { project, ids }
     }
 
-    /// Replaces the view after the caller wrote `project` to the replica itself, with the ids
+    /// Replaces the view after the caller wrote `project` to the KDM state itself, with the ids
     /// that write left.
     pub fn adopt(&mut self, project: Project, ids: Ids) {
         self.project = project;
@@ -154,12 +154,12 @@ impl std::fmt::Debug for MotionModel {
     }
 }
 
-/// A new replica of document `doc` and `actor` holding `project`, written in its creating transaction (not an
+/// A new KDM state of document `doc` and `actor` holding `project`, written in its creating transaction (not an
 /// undo step); also answers the ids that write minted.
-pub(crate) fn create_replica(project: &Project, doc: DocId, actor: ActorId, origin: &Origin) -> KdmResult<(Replica, Ids)> {
+pub(crate) fn create_kdm_state(project: &Project, doc: DocId, actor: ActorId, origin: &Origin) -> KdmResult<(KdmState, Ids)> {
     let mut ids = Ids::default();
-    let (replica, ()) = Replica::create_with(MotionModel::schema(), doc, actor, origin, |tx| write_document(tx, project, &mut ids).map(|_| ()))?;
-    Ok((replica, ids))
+    let (kdm_state, ()) = KdmState::create_with(MotionModel::schema(), doc, actor, origin, |tx| write_document(tx, project, &mut ids).map(|_| ()))?;
+    Ok((kdm_state, ids))
 }
 
 impl KitModel for MotionModel {
@@ -168,8 +168,8 @@ impl KitModel for MotionModel {
         Arc::new(Schema::parse(SCHEMA).expect("model/schema.json is a fixed, tested file"))
     }
 
-    fn load(replica: &Replica, _blobs: &dyn BlobSource) -> Result<Self> {
-        let (project, ids) = read::read_document(replica).map_err(kit_err)?;
+    fn load(kdm_state: &KdmState, _blobs: &dyn BlobSource) -> Result<Self> {
+        let (project, ids) = read::read_document(kdm_state).map_err(kit_err)?;
         Ok(Self { project, ids })
     }
 
@@ -177,15 +177,15 @@ impl KitModel for MotionModel {
     /// simple fallback the `KitModel` contract allows. Ids are data, so a reload keeps every
     /// surviving object's engine id (and with it a session's selection) as it was.
     ///
-    /// This machine's render state ([`local`]: not in the replica) stays as it was.
+    /// This machine's render state ([`local`]: not in the KDM state) stays as it was.
     ///
-    /// The id counter never goes down: an id this replica handed out may be gone from the view
+    /// The id counter never goes down: an id this KDM state handed out may be gone from the view
     /// (deleted by a merged draft or an import, or undone) yet still live in an undo or redo step,
     /// so minting it again would give two objects one id.
-    fn apply(&mut self, replica: &Replica, _changed: &BTreeSet<ObjectId>, _blobs: &dyn BlobSource) -> Result<Damage> {
-        let (mut project, ids) = read::read_document(replica).map_err(kit_err)?;
+    fn apply(&mut self, kdm_state: &KdmState, _changed: &BTreeSet<ObjectId>, _blobs: &dyn BlobSource) -> Result<Damage> {
+        let (mut project, ids) = read::read_document(kdm_state).map_err(kit_err)?;
         local::keep(&self.project, &mut project);
-        let slot = slot_base(replica.actor());
+        let slot = slot_base(kdm_state.actor());
         if (slot..slot.saturating_add(session::SLOT_SIZE)).contains(&self.project.next_id) {
             project.next_id = project.next_id.max(self.project.next_id);
         }
@@ -199,12 +199,12 @@ impl KitModel for MotionModel {
     }
 
     /// The document a `.kmotion` file holds, with its docId and object ids ([`file::import_file`]).
-    fn import(_name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
+    fn import(_name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
         file::import_file(bytes, blobs, actor)
     }
 
-    /// The replica as a `.kmotion` file: its content, no history ([`file::save_replica`]).
-    fn export(&self, replica: &Replica, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-        file::save_replica(replica, None)
+    /// The KDM state as a `.kmotion` file: its content, no history ([`file::save_kdm_state`]).
+    fn export(&self, kdm_state: &KdmState, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+        file::save_kdm_state(kdm_state, None)
     }
 }

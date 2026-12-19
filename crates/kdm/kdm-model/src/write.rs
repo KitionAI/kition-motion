@@ -1,4 +1,4 @@
-//! `Project` -> replica: a full write (a new replica, a file import) and an incremental diff (the
+//! `Project` -> KDM state: a full write (a new KDM state, a file import) and an incremental diff (the
 //! engine command bridge) that writes only what changed.
 //!
 //! The order of a write: the project's own fields; items (every item, and every composition's
@@ -132,7 +132,7 @@ fn splice_text(tx: &mut Tx<'_>, object: &ObjectId, field: &str, before: &str, af
     Ok(true)
 }
 
-/// Writes a whole project into a fresh replica's creating transaction (import, or any other bulk
+/// Writes a whole project into a fresh KDM state's creating transaction (import, or any other bulk
 /// build). Returns the `Project` object's id.
 pub fn write_document(tx: &mut Tx<'_>, project: &Project, ids: &mut Ids) -> KdmResult<ObjectId> {
     let proj = project_id();
@@ -142,7 +142,7 @@ pub fn write_document(tx: &mut Tx<'_>, project: &Project, ids: &mut Ids) -> KdmR
     Ok(proj)
 }
 
-/// Writes only what differs between `before` (the project as the replica holds it, with `ids`
+/// Writes only what differs between `before` (the project as the KDM state holds it, with `ids`
 /// its objects) and `after`, and leaves `ids` naming `after`'s objects. Answers whether it wrote
 /// anything.
 pub fn write_changes(tx: &mut Tx<'_>, before: &Project, after: &Project, ids: &mut Ids) -> KdmResult<bool> {

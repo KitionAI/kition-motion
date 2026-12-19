@@ -253,7 +253,7 @@ fn end_edit(s: &mut Session, _: &Value) -> Result<Value> {
         let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
         if let Some(steps) = steps_of_made_layer(s, cid, e.layer) {
             // Withdrawn until the history is back where it was before the click: one withdrawal can
-            // take more than one of those steps (the replica passes over a step that changed nothing
+            // take more than one of those steps (the KDM state passes over a step that changed nothing
             // in the end, typing deleted again, and undoes the step below it with it).
             let keep = s.history.undo.len().saturating_sub(steps);
             while s.history.undo.len() > keep {

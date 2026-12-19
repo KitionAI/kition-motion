@@ -175,7 +175,7 @@ fn the_file_keeps_the_threads_and_a_peer_gets_them() {
     let listed = threads(&mut reopened);
     assert_eq!((listed.len(), listed[0]["time"].as_i64()), (1, Some(127_008_000_000)));
     assert_eq!(listed[0]["comments"][0]["body"], "Saved with the file");
-    let mut peer = MotionDocument::open_with_replica("Review.kmotion", &[], &snapshot, &[]).unwrap();
+    let mut peer = MotionDocument::open_with_kdm_state("Review.kmotion", &[], &snapshot, &[]).unwrap();
     peer.import_changes(&doc.export_changes(&since).unwrap()).unwrap();
     assert_eq!(threads(&mut peer).len(), 1);
 }
@@ -229,22 +229,22 @@ fn bodies(doc: &mut MotionDocument) -> Vec<String> {
 }
 
 /// regressions/issue-changed-kmotion-brings-its-comments: a `.kmotion` holds its comments, so when
-/// the file changed since the host stored its replica (saved by another copy with other comments),
-/// the file's threads replace the replica's; while the file is unchanged, the replica's stay, a
-/// commenter's (which lives in the replica alone) among them.
+/// the file changed since the host stored its KDM state (saved by another copy with other comments),
+/// the file's threads replace the KDM state's; while the file is unchanged, the KDM state's stay, a
+/// commenter's (which lives in the KDM state alone) among them.
 #[test]
-fn a_changed_kmotion_brings_its_own_comments_and_an_unchanged_one_keeps_the_replicas() {
+fn a_changed_kmotion_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_states() {
     let (mut doc, comp, layer) = project();
     run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer], "time": 0 }, "body": "In the file" }));
     let saved = doc.save(None).unwrap();
     doc.mark_saved();
-    // A commenter's thread: written to the replica the host stores, never to the file.
+    // A commenter's thread: written to the KDM state the host stores, never to the file.
     run(&mut doc, "comment.add", json!({ "anchor": { "page": comp, "point": [10, 24], "time": 0 }, "body": "From the commenter" }));
     let stored = doc.snapshot().unwrap();
     let blobs = doc.blobs().unwrap();
 
-    // The file is the one the replica was stored with: the commenter's thread stays.
-    let mut same = MotionDocument::open_with_replica_keeping("Review.kmotion", &saved, &stored, &blobs, true).unwrap();
+    // The file is the one the KDM state was stored with: the commenter's thread stays.
+    let mut same = MotionDocument::open_with_kdm_state_keeping("Review.kmotion", &saved, &stored, &blobs, true).unwrap();
     assert_eq!(bodies(&mut same), ["From the commenter", "In the file"]);
 
     // Another copy changed the file's comments and saved it.
@@ -254,8 +254,8 @@ fn a_changed_kmotion_brings_its_own_comments_and_an_unchanged_one_keeps_the_repl
     run(&mut other, "comment.add", json!({ "anchor": { "page": comp, "point": [20, 24], "time": 0 }, "body": "Saved elsewhere" }));
     let changed = other.save(None).unwrap();
     for mut reopened in [
-        MotionDocument::open_with_replica_keeping("Review.kmotion", &changed, &stored, &blobs, false).unwrap(),
-        MotionDocument::open_with_replica("Review.kmotion", &changed, &stored, &blobs).unwrap(),
+        MotionDocument::open_with_kdm_state_keeping("Review.kmotion", &changed, &stored, &blobs, false).unwrap(),
+        MotionDocument::open_with_kdm_state("Review.kmotion", &changed, &stored, &blobs).unwrap(),
     ] {
         assert_eq!(bodies(&mut reopened), ["Saved elsewhere"], "the changed file's comments win");
     }

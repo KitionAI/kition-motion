@@ -62,7 +62,7 @@ features:
     status: has
     paths: [crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/read.rs, crates/kdm/kdm-model/src/validate.rs, bindings/wasm/src/param_keys.rs, bindings/wasm/src/params.rs, crates/engine/engine/src/commands/mod.rs, crates/engine/engine/src/context.rs, bindings/headless/tests/ids.rs, bindings/headless/tests/outside.rs, agent/guide.md]
     requirements: [AX13]
-    cases: [motion.agent.ids/one-id-space, motion.agent.ids/tool-ids-in-replicas, motion.agent.ids/outside-file]
+    cases: [motion.agent.ids/one-id-space, motion.agent.ids/tool-ids-in-kdm-states, motion.agent.ids/outside-file]
     since: "2026-11-17"
   - id: motion.agent.places
     title: "A write by stack position (\"#3\") or by time has as premise what that place named, and a layer's startTime, inPoint and outPoint are its place, not its content"
@@ -114,7 +114,7 @@ features:
     priority: P0
     status: partial
     paths: [crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/settle.rs, crates/kdm/kdm-model/src/write.rs, crates/kdm/kdm-model/src/read.rs, crates/kdm/kdm-model/src/validate.rs, bindings/wasm/src/collab.rs, kit.json]
-    gap: "Raw assignments, key-list edits, item creation/deletion, owned property creation and layer reordering have guarded contracts. Remaining structural classes and private outside-created receipt fields remain under review. Raw object ids are not stable across a reopen: the kit builds its replica from the plain-JSON file on every open, so an id held from one opening is refused not-found in the next, and an agent re-observes it (tool ids survive, as kition-sdk data-model.md says for such kits); ids stable across reopen are after the launch."
+    gap: "Raw assignments, key-list edits, item creation/deletion, owned property creation and layer reordering have guarded contracts. Remaining structural classes and private outside-created receipt fields remain under review. Raw object ids are not stable across a reopen: the kit builds its KDM state from the plain-JSON file on every open, so an id held from one opening is refused not-found in the next, and an agent re-observes it (tool ids survive, as kition-sdk data-model.md says for such kits); ids stable across reopen are after the launch."
     requirements: [A4, AX4, M1, M2]
     cases: [regressions/issue-root-items-reachable, regressions/issue-root-items-converge, regressions/issue-motion-pin-raw-batch, regressions/issue-motion-pin-raw-key, regressions/issue-motion-pin-key-structure, regressions/issue-motion-pin-item-delete, regressions/issue-motion-pin-raw-containers]
     since: "2026-11-17"
@@ -144,12 +144,12 @@ features:
     cases: [motion.view.state/keeps-view]
     since: "2026-12-03"
   - id: motion.collab.drafts
-    title: "Drafts merge in and earlier versions restore as one undo step; receipts, replies in tool ids and the object model come from the engine; a file changed outside keeps its replica"
+    title: "Drafts merge in and earlier versions restore as one undo step; receipts, replies in tool ids and the object model come from the engine; a file changed outside keeps its KDM state"
     dimension: [collab, ai, data-safety]
     priority: P1
     status: partial
-    paths: [bindings/wasm/src/drafts.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/validate.rs, crates/kdm/kdm-model/tests/replicas.rs, crates/engine/project/src/lib.rs, web/tests/outside.mjs, web/tests/drafts.mjs, web/package.json]
-    target: "Kit UI protocol section 7 (replica/restore, UI-R1); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe (K3a)"
+    paths: [bindings/wasm/src/drafts.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/validate.rs, crates/kdm/kdm-model/tests/kdm_states.rs, crates/engine/project/src/lib.rs, web/tests/outside.mjs, web/tests/drafts.mjs, web/package.json]
+    target: "Kit UI protocol section 7 (kdmState/restore, UI-R1); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe (K3a)"
     gap: Engine tests merge a draft, compare it first, restore a version, answer receipts and replies and run the object model, a browser test reopens a file changed outside, and test:drafts drives a draft's comparison and merge, Undo and Redo, and a checkpoint's restore in the editor. No editor test of a refused draft or a reload yet.
     cases: [motion.collab.drafts/engine-members, motion.collab.drafts/merge-repairs-and-ids, motion.collab.drafts/outside-file, motion.collab.drafts/editor]
     since: "2026-11-26"
@@ -162,12 +162,12 @@ features:
     cases: [motion.platform.document-text/text-layers]
     since: "2026-11-17"
   - id: motion.platform.document-identity
-    title: "A host asks the document id a .kmotion carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kmotion embeds its replica as the project's content, so a byte copy is the same document and a fork is a new one"
+    title: "A host asks the document id a .kmotion carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kmotion embeds its KDM state as the project's content, so a byte copy is the same document and a fork is a new one"
     dimension: [platform, data-safety]
     priority: P1
     status: has
     paths: [bindings/headless/src/main.rs, crates/kdm/kdm-model/src/file.rs, crates/kdm/kdm-model/src/container.rs, kit.json]
-    cases: [motion.platform.document-identity/fork, motion.platform.document-identity/no-replica]
+    cases: [motion.platform.document-identity/fork, motion.platform.document-identity/no-kdm-state]
     since: "2026-11-20"
   - id: motion.effects.list
     title: List the effects and their parameters with defaults in the units prop.set takes
@@ -284,7 +284,7 @@ features:
     status: partial
     commands: [edit.undo, edit.redo, edit.cut, edit.copy, edit.copyWithPropertyLinks, edit.copyWithRelativePropertyLinks, edit.copyExpressionOnly, edit.paste, edit.pasteReversedKeyframes, edit.delete, edit.duplicate, edit.splitLayer, edit.liftWorkArea, edit.extractWorkArea, edit.selectAll, edit.deselectAll, edit.label, edit.selectLabelGroup, edit.purgeUndo, edit.purge, edit.editOriginal, edit.history.list, edit.history.goto, edit.pasteTextMatchFormatting, edit.pasteTextFormattingOnly, edit.history]
     paths: [crates/engine/engine/src/commands/edit.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/prop_groups.rs, crates/engine/engine/src/kdm_bridge.rs]
-    cases: [regressions/issue-undo-past-a-step-the-replica-lacks]
+    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: motion.comp.settings

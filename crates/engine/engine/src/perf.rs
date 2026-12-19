@@ -303,7 +303,7 @@ pub fn ops_bench(spec: &LargeSpec, dir: &std::path::Path, fresh: &dyn Fn() -> Se
     let (ms, bytes) = time_best(3, || std::fs::read(&path).unwrap_or_default());
     out.push(Measure { name: "openRead", ms, note: format!("{} MB", bytes.len() / 1_000_000) });
     let (ms, _) = time_best(3, || kdm_model::file::open_file(&bytes).expect("parse"));
-    out.push(Measure { name: "openParse", ms, note: ".kmotion → replica → Project".into() });
+    out.push(Measure { name: "openParse", ms, note: ".kmotion → KDM state → Project".into() });
     drop(bytes);
 
     // First frame of the main comp at 1/4 resolution (the viewer's first request).

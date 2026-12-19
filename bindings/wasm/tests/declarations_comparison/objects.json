@@ -3129,7 +3129,7 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "restores a whole-project history snapshot / replica inverse ('current project', 'stored fields inverted by replica undo'); edit.rs:60; lib.rs:738",
+  "evidence": "restores a whole-project history snapshot / KDM state inverse ('current project', 'stored fields inverted by KDM state undo'); edit.rs:60; lib.rs:738",
   "note": "a snapshot can restore any part of the document, so every document class is marked; on this probe only comp.enable_motion_blur actually changes",
   "corrections": [
    "undo restores the previous state rebased on outside rereads (engine lib.rs:738-756; sdk_reread.rs outside_reread_keeps_agent_undo_and_the_colleagues_edit), so it assigns exactly what differs from that state; on this probe only comp.enable_motion_blur differs, as the note says. The guard holds the difference (rest_reads.rs history_inputs).",
@@ -10615,7 +10615,7 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "writes 'replace project, reset history/editor/replica'; reads 'entire old project replaced (lost-update)' (file.rs:30)",
+  "evidence": "writes 'replace project, reset history/editor/KDM state'; reads 'entire old project replaced (lost-update)' (file.rs:30)",
   "note": ""
  },
  {

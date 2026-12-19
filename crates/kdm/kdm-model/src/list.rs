@@ -104,17 +104,17 @@ pub(crate) fn align(tx: &mut Tx<'_>, owner: &ObjectId, field: &str, target: &[Ob
 
 #[cfg(test)]
 mod tests {
-    use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, Replica};
+    use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin};
     use kition_kit::session::KitModel;
     use serde_json::json;
 
     use super::align;
     use crate::{MotionModel, project_id};
 
-    /// A replica whose Render Queue lists `n` objects, and those objects.
-    fn queue(n: usize) -> (Replica, Vec<ObjectId>) {
+    /// A KDM state whose Render Queue lists `n` objects, and those objects.
+    fn queue(n: usize) -> (KdmState, Vec<ObjectId>) {
         let actor = ActorId::from_u64(1).unwrap();
-        Replica::create_with(MotionModel::schema(), DocId::new(), actor, &Origin::system("create"), |tx| {
+        KdmState::create_with(MotionModel::schema(), DocId::new(), actor, &Origin::system("create"), |tx| {
             tx.create_with_id("Project", &project_id(), serde_json::Map::new())?;
             let mut objects = Vec::new();
             for i in 0..n {
@@ -127,26 +127,26 @@ mod tests {
         .unwrap()
     }
 
-    fn aligned(replica: &mut Replica, target: &[ObjectId]) -> usize {
-        let ops = replica.transact(&Origin::person("user:test"), |tx| align(tx, &project_id(), "renderQueue", target)).unwrap();
-        assert_eq!(replica.list(&project_id(), "renderQueue").unwrap(), target);
+    fn aligned(kdm_state: &mut KdmState, target: &[ObjectId]) -> usize {
+        let ops = kdm_state.transact(&Origin::person("user:test"), |tx| align(tx, &project_id(), "renderQueue", target)).unwrap();
+        assert_eq!(kdm_state.list(&project_id(), "renderQueue").unwrap(), target);
         ops
     }
 
     #[test]
     fn one_object_moved_is_one_move() {
-        let (mut replica, o) = queue(6);
-        assert_eq!(aligned(&mut replica, &[o[1].clone(), o[2].clone(), o[3].clone(), o[0].clone(), o[4].clone(), o[5].clone()]), 1);
-        assert_eq!(aligned(&mut replica, &[o[5].clone(), o[1].clone(), o[2].clone(), o[3].clone(), o[0].clone(), o[4].clone()]), 1);
+        let (mut kdm_state, o) = queue(6);
+        assert_eq!(aligned(&mut kdm_state, &[o[1].clone(), o[2].clone(), o[3].clone(), o[0].clone(), o[4].clone(), o[5].clone()]), 1);
+        assert_eq!(aligned(&mut kdm_state, &[o[5].clone(), o[1].clone(), o[2].clone(), o[3].clone(), o[0].clone(), o[4].clone()]), 1);
     }
 
     #[test]
     fn reversals_inserts_and_removals_reach_the_target() {
-        let (mut replica, o) = queue(5);
+        let (mut kdm_state, o) = queue(5);
         let mut reversed = o.clone();
         reversed.reverse();
-        assert_eq!(aligned(&mut replica, &reversed), 4, "a reversal of five keeps one in place");
-        assert_eq!(aligned(&mut replica, &[o[0].clone(), o[2].clone()]), 4, "three removed, one moved back in order");
-        assert_eq!(aligned(&mut replica, &[o[0].clone(), o[2].clone()]), 0, "already there");
+        assert_eq!(aligned(&mut kdm_state, &reversed), 4, "a reversal of five keeps one in place");
+        assert_eq!(aligned(&mut kdm_state, &[o[0].clone(), o[2].clone()]), 4, "three removed, one moved back in order");
+        assert_eq!(aligned(&mut kdm_state, &[o[0].clone(), o[2].clone()]), 0, "already there");
     }
 }

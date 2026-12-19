@@ -12,7 +12,7 @@ workspace = true
 [dependencies]
 kition-motion-kit = { path = "../wasm" }
 kition-headless = { workspace = true }
-# file.identity and file.fork: the replica a .kmotion embeds
+# file.identity and file.fork: the KDM state a .kmotion embeds
 kdm-model = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
 kition-kit-server = { workspace = true }

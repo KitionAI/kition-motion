@@ -1,5 +1,5 @@
 format: 1
-id: motion.agent.ids/tool-ids-in-replicas
+id: motion.agent.ids/tool-ids-in-kdm-states
 feature: motion.agent.ids
 intent: >-
   The schema names `id` as the tool id of items and layers (read-only, optional) and owns a

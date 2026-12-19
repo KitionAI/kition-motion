@@ -1,5 +1,5 @@
 // An agent's draft and a restored version in the editor (Kit UI protocol sections 7d and 7m),
-// through the development host with the replica and checkpoints kept (`&replica=1&checkpoints=1`)
+// through the development host with the KDM state and checkpoints kept (`&replica=1&checkpoints=1`)
 // and the sample project (case motion.collab.drafts/editor): node tests/drafts.mjs [chromium|webkit]
 // a. the person adds a null layer (Layer ▸ New ▸ Null Object); an agent's draft adds a solid; the
 //    draft's comparison lists it and the project does not hold it; the person renames the null
@@ -97,7 +97,7 @@ try {
   const saved = await version()
   await kit.getByTestId('motion-save').click()
   await must(async () => (await version()) > saved, 'saved through the host')
-  await must(() => page.evaluate((path) => window.devHost.history.replica(path) != null, PATH), 'the replica is stored with the save')
+  await must(() => page.evaluate((path) => window.devHost.history.kdmState(path) != null, PATH), 'the KDM state is stored with the save')
   const checkpoint = await host('recordCheckpoint', () => window.devHost.recordCheckpoint({ origin: 'save', label: 'Before the later layer' }))
   if (!checkpoint?.id) throw new Error('a checkpoint is recorded')
   const listed = await host('the checkpoint list', (path) => window.devHost.history.checkpoints(path), PATH)

@@ -1,5 +1,5 @@
 //! The project's comment commands (`kdm_model::comments`, KitCommon CM-C): `comment.list` and the
-//! six that write threads. They run on the replica, beside the project: a write is a transaction
+//! six that write threads. They run on the KDM state, beside the project: a write is a transaction
 //! of the caller's principal that is no undo step (comments are not part of undo, owner
 //! 2026-12-03), so Undo and Redo never take a comment back and the project's undo is as it was.
 //! A `.kmotion` keeps the threads (they are in its content).
@@ -55,7 +55,7 @@ impl MotionDocument {
     pub(crate) fn visit_comment(&mut self, command: &str, params: &Value) -> Result<Value, String> {
         self.session.ensure_kdm();
         let listed = match self.session.kdm() {
-            Some(kdm) => kdm_model::comments::list(kdm.model(), kdm.replica(), &json!({}))?,
+            Some(kdm) => kdm_model::comments::list(kdm.model(), kdm.kdm_state(), &json!({}))?,
             None => json!({ "threads": [] }),
         };
         kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string())
@@ -67,7 +67,7 @@ impl MotionDocument {
             self.session.ensure_kdm();
             let listed = {
                 let Some(kdm) = self.session.kdm() else { return Ok(json!({ "threads": [] })) };
-                kdm_model::comments::list(kdm.model(), kdm.replica(), params)?
+                kdm_model::comments::list(kdm.model(), kdm.kdm_state(), params)?
             };
             return Ok(self.placed(listed));
         }

@@ -1,12 +1,12 @@
-// A project changed outside Kition, opened with its stored replica (Kit UI protocol UI-R1,
-// section 7), in a real browser through the development host with a stored replica:
+// A project changed outside Kition, opened with its stored KDM state (Kit UI protocol UI-R1,
+// section 7), in a real browser through the development host with a stored KDM state:
 // node tests/outside.mjs [chromium|webkit]
-// The person's edit is saved (the host keeps the replica); another program renames a layer in the
+// The person's edit is saved (the host keeps the KDM state); another program renames a layer in the
 // .kmotion; the editor reopens it with the stored snapshot: the rename shows, the rest is the
-// project the person saved, every layer keeps its engine id, the replica keeps its document id,
-// and every object of the stored replica keeps its object id (the replica the next save stores). Prints PASS or FAIL per step.
+// project the person saved, every layer keeps its engine id, the KDM state keeps its document id,
+// and every object of the stored KDM state keeps its object id (the KDM state the next save stores). Prints PASS or FAIL per step.
 import { readFileSync } from 'node:fs'
-import { parseSchema, Replica } from '@kition/sdk/kdm'
+import { parseSchema, KdmState } from '@kition/sdk/kdm'
 import { kmotionContent, kmotionWithContent, start } from './harness.mjs'
 
 const PATH = 'Sample.kmotion'
@@ -19,15 +19,15 @@ const { page, kit, step, until } = h
 
 const version = () => page.evaluate((path) => window.devHost.files.get(path).version, PATH)
 const fileBytes = async () => page.evaluate((path) => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), PATH)
-/** The objects of the replica the host stores for the document (object id → object), or null. */
+/** The objects of the KDM state the host stores for the document (object id → object), or null. */
 const storedObjects = async () => {
   const bytes = await page.evaluate((path) => {
-    const stored = window.devHost.history.replica(path)
+    const stored = window.devHost.history.kdmState(path)
     return stored ? Array.from(new Uint8Array(stored.snapshot)) : null
   }, PATH)
-  return bytes ? Replica.load(SCHEMA, new Uint8Array(bytes)).stateJson().objects : null
+  return bytes ? KdmState.load(SCHEMA, new Uint8Array(bytes)).stateJson().objects : null
 }
-const docId = () => page.evaluate(() => window.devHost.connection().replica.info())
+const docId = () => page.evaluate(() => window.devHost.connection().kdmState.info())
 async function save() {
   const before = await version()
   await kit.getByTestId('motion-save').click()
@@ -36,19 +36,19 @@ async function save() {
 
 try {
   await h.open('&replica=1')
-  // The person's edit, saved: the host keeps the replica with the file.
+  // The person's edit, saved: the host keeps the KDM state with the file.
   await h.setUp([{ command: 'layer.newNull', params: {} }])
   await until(async () => (await h.layers()).length > 0)
   step('the save writes the file', await save())
-  step('the host keeps the replica', await until(async () => (await storedObjects()) != null, 100))
+  step('the host keeps the KDM state', await until(async () => (await storedObjects()) != null, 100))
   const before = await storedObjects()
   const id = await docId()
-  step('the document has a replica id', typeof id === 'string' && id.length > 0, String(id))
+  step('the document has a KDM state id', typeof id === 'string' && id.length > 0, String(id))
   const layers = await h.layers()
   const renamed = layers[0]
 
   // Another program renames the top layer in the file's content; the editor reopens it with its
-  // replica.
+  // KDM state.
   const bytes = await fileBytes()
   const content = JSON.parse(kmotionContent(bytes) ?? '{}')
   const layer = Object.values(content.objects ?? {}).find((object) => object.$type === 'Layer' && object.id === renamed.id)
@@ -65,9 +65,9 @@ try {
     JSON.stringify(after.map((layer) => [layer.id, layer.id === renamed.id ? renamed.name : layer.name])) === JSON.stringify(layers.map((layer) => [layer.id, layer.name])),
     JSON.stringify({ before: layers.map((layer) => [layer.id, layer.name]), after: after.map((layer) => [layer.id, layer.name]) }),
   )
-  step('the document keeps its replica id', (await docId()) === id, `${await docId()} vs ${id}`)
+  step('the document keeps its KDM state id', (await docId()) === id, `${await docId()} vs ${id}`)
 
-  // The replica the next save (after another edit: an unchanged document has nothing to save)
+  // The KDM state the next save (after another edit: an unchanged document has nothing to save)
   // stores holds every object it held, under the same object ids.
   await h.setUp([{ command: 'layer.newNull', params: {} }])
   await until(async () => (await h.layers()).length === layers.length + 1)
@@ -76,7 +76,7 @@ try {
     const now = await storedObjects()
     return now != null && Object.values(now).some((object) => object.name === 'Changed outside')
   }, 100)
-  step('the host keeps the replica with the outside change', kept)
+  step('the host keeps the KDM state with the outside change', kept)
   const now = (await storedObjects()) ?? {}
   const lost = Object.keys(before).filter((object) => !(object in now))
   step('every object keeps its object id', lost.length === 0, `lost ${lost.length} of ${Object.keys(before).length}; now ${Object.keys(now).length}`)

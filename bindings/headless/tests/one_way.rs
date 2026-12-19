@@ -804,7 +804,7 @@ fn every_project_of_the_corpus_saves_unchanged() {
         let after = serde_json::to_value(kdm_model::file::decode(&saved).unwrap()).unwrap();
         let mut differ = Vec::new();
         differences("", &before, &after, &mut differ);
-        // `nextId` is where this copy mints new ids (each replica its own range), no content.
+        // `nextId` is where this copy mints new ids (each KDM state its own range), no content.
         differ.retain(|path| !path.starts_with("/nextId:"));
         assert!(differ.is_empty(), "{}: {}", file.display(), differ.join("\n"));
     }

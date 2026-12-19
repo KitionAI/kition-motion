@@ -122,7 +122,7 @@ async fn a_colleagues_change_of_the_target_is_refused_as_changed_and_the_retry_a
 /// The same between two agents of one server: another agent sets the target's opacity, then this
 /// agent's write with the `basis` from before it is refused as `changed` on the layer, nothing
 /// written; the retry after an inspect applies. Here the guard reads change sets from the kit's
-/// replica, where items and layers have their tool ids.
+/// KDM state, where items and layers have their tool ids.
 #[tokio::test(flavor = "multi_thread")]
 async fn another_agents_change_of_the_target_is_refused_as_changed_and_the_retry_applies() {
     let f = Fixture::new(LAYERS);

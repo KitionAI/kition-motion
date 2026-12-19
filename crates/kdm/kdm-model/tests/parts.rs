@@ -9,7 +9,8 @@
 mod common;
 
 use common::{
-    assert_same_content, assert_view_is_replica, demo, draft, first, layer, layer_mut, merge, new_replica, person, read, record, seconds, try_merge,
+    assert_same_content, assert_view_is_kdm_state, demo, draft, first, layer, layer_mut, merge, new_kdm_state, person, read, record, seconds,
+    try_merge,
 };
 use kdm_model::MotionModel;
 use kition_kit::kdm::{FieldKind, ObjectId};
@@ -59,24 +60,28 @@ fn none_of_it_is_left_in_attrs() {
     c.guides = vec![Guide { vertical: true, position: 10.0 }];
     c.graphics_template = Some(GraphicsTemplate { name: "T".into(), controls: vec![note(9001, "hi")] });
     d.project.render_prefs.notify = true;
-    let (replica, ids) = new_replica(&d.project);
+    let (kdm_state, ids) = new_kdm_state(&d.project);
     let red = ids.layers.iter().find(|(key, _)| key.id == d.red).map(|(_, l)| l.object.clone()).unwrap();
     for key in ["markers", "switches"] {
-        assert!(replica.map_get(&red, "attrs", key).unwrap().is_null(), "Layer.attrs.{key}");
+        assert!(kdm_state.map_get(&red, "attrs", key).unwrap().is_null(), "Layer.attrs.{key}");
     }
-    assert_eq!(replica.map_get(&red, "switches", "video").unwrap(), serde_json::json!(true), "one register per switch");
-    assert_eq!(replica.list(&red, "markers").unwrap().len(), 1);
+    assert_eq!(kdm_state.map_get(&red, "switches", "video").unwrap(), serde_json::json!(true), "one register per switch");
+    assert_eq!(kdm_state.list(&red, "markers").unwrap().len(), 1);
     let comp = ids.comps[&d.main].clone();
     for key in ["markers", "guides"] {
-        assert!(replica.map_get(&comp, "attrs", key).unwrap().is_null(), "Comp.attrs.{key}");
+        assert!(kdm_state.map_get(&comp, "attrs", key).unwrap().is_null(), "Comp.attrs.{key}");
     }
-    assert_eq!(replica.map_get(&comp, "attrs", "graphicsTemplate").unwrap(), serde_json::json!({ "name": "T" }), "the template keeps only its name");
-    assert_eq!(replica.list(&comp, "markers").unwrap().len(), 1);
-    assert_eq!(replica.list(&comp, "guides").unwrap().len(), 1);
-    assert_eq!(replica.list(&comp, "controls").unwrap().len(), 1);
-    let start = replica.list(&comp, "markers").unwrap()[0].clone();
-    assert_eq!(replica.text(&start, "comment").unwrap(), "start");
-    assert!(replica.map_get(&ObjectId::from_string("project"), "attrs", "renderPrefs").unwrap().is_null(), "Render Queue preferences stay local");
+    assert_eq!(
+        kdm_state.map_get(&comp, "attrs", "graphicsTemplate").unwrap(),
+        serde_json::json!({ "name": "T" }),
+        "the template keeps only its name"
+    );
+    assert_eq!(kdm_state.list(&comp, "markers").unwrap().len(), 1);
+    assert_eq!(kdm_state.list(&comp, "guides").unwrap().len(), 1);
+    assert_eq!(kdm_state.list(&comp, "controls").unwrap().len(), 1);
+    let start = kdm_state.list(&comp, "markers").unwrap()[0].clone();
+    assert_eq!(kdm_state.text(&start, "comment").unwrap(), "start");
+    assert!(kdm_state.map_get(&ObjectId::from_string("project"), "attrs", "renderPrefs").unwrap().is_null(), "Render Queue preferences stay local");
 }
 
 #[test]
@@ -167,7 +172,7 @@ fn typing_in_one_comment_on_both_sides_is_refused() {
     assert!(try_merge(&mut a, &b, &base).is_err(), "both typed in one text");
     assert_eq!(a.version(), version, "nothing changed");
     assert_eq!(a.model().project.comp(d.main).unwrap().markers[0].comment, "hello brave world");
-    assert_view_is_replica(&a);
+    assert_view_is_kdm_state(&a);
 }
 
 #[test]
@@ -176,12 +181,12 @@ fn a_marker_moved_in_time_keeps_its_object() {
     comp_mut(&mut d.project, d.main).markers = vec![marker(1.0, "one"), marker(2.0, "two")];
     let mut a = first(&d.project);
     let comp = a.model().ids().comps[&d.main].clone();
-    let before = a.replica().list(&comp, "markers").unwrap();
+    let before = a.kdm_state().list(&comp, "markers").unwrap();
     let mut after = a.model().project.clone();
     comp_mut(&mut after, d.main).markers[0].time = seconds(1.5);
     record(&mut a, &person("a"), &after);
-    assert_eq!(a.replica().list(&comp, "markers").unwrap(), before, "the same two objects");
-    assert_same_content(&read(a.replica()), &after, "the replica holds the move");
+    assert_eq!(a.kdm_state().list(&comp, "markers").unwrap(), before, "the same two objects");
+    assert_same_content(&read(a.kdm_state()), &after, "the KDM state holds the move");
 }
 
 #[test]
@@ -247,7 +252,7 @@ fn a_render_on_one_machine_stays_there() {
     after.render_queue[0].last_output = Some("/tmp/out.mov".into());
     after.render_prefs.notify = true;
     record(&mut a, &person("a"), &after);
-    assert_eq!(a.version(), version, "a render's status and the preferences write nothing to the replica");
+    assert_eq!(a.version(), version, "a render's status and the preferences write nothing to the KDM state");
     // A draft's edit merges: this machine's status and preferences stay as they were.
     let mut theirs = b.model().project.clone();
     theirs.render_queue[0].settings.name = "Best".into();

@@ -1,16 +1,16 @@
-//! Kition's replica members (engine contract 2): the project as a KDM replica.
+//! Kition's KDM state members (engine contract 2): the project as a KDM state.
 //!
-//! The engine keeps its own `Session` (the command bridge to the replica,
+//! The engine keeps its own `Session` (the command bridge to the KDM state,
 //! `kition_motion_engine::kdm_bridge`), not a `kition_kit::session::KitSession` directly, so
 //! `kition_kit::export_kit_session!` does not apply here; these members are added by hand with
 //! the exact JS names and shapes `kition-sdk`'s `session::web` gives, so Kition's host code is
 //! the same for every kit. The wasm bindings live in [`crate::web`].
 //!
-//! The replica names footage by path and the copies of files the project keeps (an effect's LUT or
+//! The KDM state names footage by path and the copies of files the project keeps (an effect's LUT or
 //! config, data footage's text) by asset reference (`KitModel` M30): [`MotionDocument::blobs`]
 //! answers the bytes of those assets this process holds as kition-sdk's blob bundle, and
 //! [`MotionDocument::add_blobs`] takes a bundle into the process's asset store, so a host's
-//! generic replica code (which always calls both) carries them to a draft or a peer.
+//! generic KDM state code (which always calls both) carries them to a draft or a peer.
 
 use std::sync::Arc;
 
@@ -22,28 +22,28 @@ use serde_json::Value;
 use crate::{KitServices, MotionDocument};
 
 impl MotionDocument {
-    /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
+    /// Opens a file with the KDM state a host stored for it (the Kit UI protocol's `kdm_state`
     /// capability), which keeps the document's history; the file holds the document's content
-    /// and id, and the stored replica must be of that document. When the replica does not hold
+    /// and id, and the stored KDM state must be of that document. When the KDM state does not hold
     /// what the file holds (the file was saved past it), the file's content is recorded onto it. A
-    /// replica that does not open (damaged, a newer schema, another document) is ignored and the
-    /// file opens as [`MotionDocument::open`] opens it, with the replica the file holds.
+    /// KDM state that does not open (damaged, a newer schema, another document) is ignored and the
+    /// file opens as [`MotionDocument::open`] opens it, with the KDM state the file holds.
     ///
-    /// Empty `bytes` mean there is no file yet, only the replica (a host opening a shared project
+    /// Empty `bytes` mean there is no file yet, only the KDM state (a host opening a shared project
     /// for the first time from its sync room's snapshot, to save it as a new file): the project
-    /// is the replica's alone.
+    /// is the KDM state's alone.
     ///
-    /// A `.kmotion` holds its comments: its comment threads replace the replica's (the file wins),
-    /// as [`MotionDocument::open_with_replica_keeping`] with `file_unchanged` false.
-    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
-        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    /// A `.kmotion` holds its comments: its comment threads replace the KDM state's (the file wins),
+    /// as [`MotionDocument::open_with_kdm_state_keeping`] with `file_unchanged` false.
+    pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, false)
     }
 
-    /// [`MotionDocument::open_with_replica`] told whether the file is unchanged since the replica
-    /// was stored (the frame's `fileUnchanged`, the fifth argument of `openWithReplica`): when it
-    /// is, the replica's comments stay (a commenter's live there alone); when it is not, the
+    /// [`MotionDocument::open_with_kdm_state`] told whether the file is unchanged since the KDM state
+    /// was stored (the frame's `fileUnchanged`, the fifth argument of `openWithKdmState`): when it
+    /// is, the KDM state's comments stay (a commenter's live there alone); when it is not, the
     /// file's comment threads replace them.
-    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
+    pub fn open_with_kdm_state_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         let pool = Arc::new(MediaPool::new());
         let restored = (|| -> Result<Session, String> {
@@ -52,7 +52,7 @@ impl MotionDocument {
                 session.open_snapshot(snapshot).map_err(|error| error.to_string())?;
             } else {
                 services.write_file(name, bytes).map_err(|error| error.to_string())?;
-                session.open_with_replica_keeping(name, snapshot, file_unchanged).map_err(|error| error.to_string())?;
+                session.open_with_kdm_state_keeping(name, snapshot, file_unchanged).map_err(|error| error.to_string())?;
             }
             // The project is saved to `name`.
             session.path = Some(name.to_owned());
@@ -62,27 +62,27 @@ impl MotionDocument {
             Ok(session) => Self::from_session(session, name, services, pool),
             Err(_) => Self::open(name, bytes)?,
         };
-        // The bytes of the assets the replica names (`blobs`, as `blobs()` answers them).
+        // The bytes of the assets the KDM state names (`blobs`, as `blobs()` answers them).
         doc.add_blobs(blobs)?;
         Ok(doc)
     }
 
-    /// Whether the project has its replica: a project opened from a `.kmotion` has the one its
-    /// file holds; any other makes one at once. `false` only after the replica refused a write
+    /// Whether the project has its KDM state: a project opened from a `.kmotion` has the one its
+    /// file holds; any other makes one at once. `false` only after the KDM state refused a write
     /// ([`MotionDocument::kdm_resets`]), until the next command or request makes a fresh one.
-    pub fn has_replica(&self) -> bool {
+    pub fn has_kdm_state(&self) -> bool {
         self.session.kdm().is_some()
     }
 
-    /// The replica's own document id (the one the `.kmotion` file names, stable across saves and
-    /// across opening another replica of the same document, never the file's name): Kit UI's
-    /// generic runtime reads this for the Kit UI protocol's `replica/info` message. `None` only
-    /// while the project has no replica ([`MotionDocument::has_replica`]).
+    /// The KDM state's own document id (the one the `.kmotion` file names, stable across saves and
+    /// across opening another KDM state of the same document, never the file's name): Kit UI's
+    /// generic runtime reads this for the Kit UI protocol's `kdm_state/info` message. `None` only
+    /// while the project has no KDM state ([`MotionDocument::has_kdm_state`]).
     pub fn doc_id(&self) -> Option<String> {
-        self.session.kdm().map(|kdm| kdm.replica().doc_id().to_string())
+        self.session.kdm().map(|kdm| kdm.kdm_state().doc_id().to_string())
     }
 
-    /// The project's replica version (made now if there is none yet).
+    /// The project's KDM state version (made now if there is none yet).
     pub fn version(&mut self) -> Result<Vec<u8>, String> {
         Ok(self.session.version().map_err(|error| error.to_string())?.encode())
     }
@@ -93,8 +93,8 @@ impl MotionDocument {
         self.session.export_changes(&since).map_err(|error| error.to_string())
     }
 
-    /// Imports stored changes that follow the replica's version, in order. Answers what went
-    /// stale on screen: always a full repaint (the engine tracks no finer damage on its replica).
+    /// Imports stored changes that follow the KDM state's version, in order. Answers what went
+    /// stale on screen: always a full repaint (the engine tracks no finer damage on its KDM state).
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
         let damage = if let Some(request) = kition_kit::kdm::live_port::LiveRequest::from_import(bytes) {
             let editing = self.session.state.text_edit.is_some();
@@ -110,13 +110,13 @@ impl MotionDocument {
         Ok(if damage == Damage::None { Damage::None } else { Damage::Full })
     }
 
-    /// The project's replica as a snapshot (with its history), for a host's store or a draft to
-    /// open as a new replica of the same project.
+    /// The project's KDM state as a snapshot (with its history), for a host's store or a draft to
+    /// open as a new KDM state of the same project.
     pub fn snapshot(&mut self) -> Result<Vec<u8>, String> {
         self.session.snapshot().map_err(|error| error.to_string())
     }
 
-    /// Undoes the project's last local step on its replica. `done` is `false`, not an error, when
+    /// Undoes the project's last local step on its KDM state. `done` is `false`, not an error, when
     /// there is nothing to undo.
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
         let done = self.session.undo();
@@ -142,8 +142,8 @@ impl MotionDocument {
         !self.session.history.redo.is_empty()
     }
 
-    /// Runs a command as `origin` (a person, an agent): the replica records it as theirs, and it
-    /// undoes as that replica's own step. Contract 1's `execute` is this with the local person.
+    /// Runs a command as `origin` (a person, an agent): the KDM state records it as theirs, and it
+    /// undoes as that KDM state's own step. Contract 1's `execute` is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         // Comments are beside the project: no editor state, no undo step.
         if crate::comments::is_comment(command) {
@@ -200,7 +200,7 @@ impl MotionDocument {
         }
         let result = result?;
         crate::rest_document::after(&mut self.session, command);
-        self.keep_replica();
+        self.keep_kdm_state();
         self.lend_footage();
         Ok(self.with_design(command, layer, result))
     }
@@ -261,7 +261,7 @@ impl MotionDocument {
 
     /// Every asset the project names whose bytes this process holds, as the blob bundle
     /// (`(64-char hex SHA-256, u64 LE length, bytes) * N`, kition-sdk's blob encoding), for a draft
-    /// or a peer that opens the project's replica.
+    /// or a peer that opens the project's KDM state.
     pub fn blobs(&self) -> Result<Vec<u8>, String> {
         let mut out = Vec::new();
         for asset in kition_motion_engine::assets::referenced(&self.session.project) {
@@ -310,9 +310,9 @@ impl MotionDocument {
         Ok(came)
     }
 
-    /// How many times the project left its replica because it refused a write or an undo. The
+    /// How many times the project left its KDM state because it refused a write or an undo. The
     /// project keeps working, undoing from its own history; the next request makes a fresh
-    /// replica, a new KDM document whose full [`MotionDocument::snapshot`] a host stores again.
+    /// KDM state, a new KDM document whose full [`MotionDocument::snapshot`] a host stores again.
     /// Hosts watch this.
     pub fn kdm_resets(&self) -> u32 {
         u32::try_from(self.session.kdm_resets()).unwrap_or(u32::MAX)
@@ -331,7 +331,7 @@ fn grew(before: (usize, usize), now: (usize, usize)) -> bool {
 
 /// The object model (`KitObjectModel 1.0`) over the document's change exchange: `kition-motion` serves
 /// `model.describe` and `model.batch` headless through `kition_kit::session::model::Exchange`.
-impl kition_kit::session::model::ReplicaPort for MotionDocument {
+impl kition_kit::session::model::KdmStatePort for MotionDocument {
     fn model_schema(&self) -> std::sync::Arc<kition_kit::kdm::Schema> {
         <kdm_model::MotionModel as kition_kit::session::KitModel>::schema()
     }
@@ -357,11 +357,11 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
         if let Some(request) = kition_kit::kdm::live_port::LiveRequest::from_import(bytes) {
             return request.through(|ticket| self.import_changes(ticket), str::to_owned).map(drop);
         }
-        // Import into scratch first: a refusal must not leave rejected fields in the replica.
-        use kition_kit::kdm::{ActorId, Replica};
+        // Import into scratch first: a refusal must not leave rejected fields in the KDM state.
+        use kition_kit::kdm::{ActorId, KdmState};
         let snapshot = self.snapshot()?;
-        let before = Replica::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
-        let mut after = Replica::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
+        let before = KdmState::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
+        let mut after = KdmState::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
         after.import_changes(bytes).map_err(|e| e.to_string())?;
         kdm_model::check_model_edits(&before, &after).map_err(|e| e.to_string())?;
         self.import_changes(bytes).map(|_| ())
@@ -391,9 +391,9 @@ impl kition_kit::session::model::ReplicaPort for MotionDocument {
     }
 
     /// A shared project with no file yet (a server's headless kit opening a sync room): the
-    /// replica alone, failing rather than falling back to an empty project; `blobs` are the bytes
+    /// KDM state alone, failing rather than falling back to an empty project; `blobs` are the bytes
     /// of the assets it names.
-    fn model_open_replica(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+    fn model_open_kdm_state(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         let pool = Arc::new(MediaPool::new());
         let mut session = Self::new_session(&services, &pool);
@@ -433,14 +433,14 @@ mod tests {
         doc.session.active_comp().map(|c| c.layers.iter().map(|l| l.name.clone()).collect()).unwrap_or_default()
     }
 
-    /// A `.kmotion` holds its replica: the project opens with it.
+    /// A `.kmotion` holds its KDM state: the project opens with it.
     #[test]
-    fn version_and_snapshot_come_from_the_files_replica() {
+    fn version_and_snapshot_come_from_the_files_kdm_state() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
-        assert!(doc.has_replica(), "opening a .kmotion opens the replica it holds");
+        assert!(doc.has_kdm_state(), "opening a .kmotion opens the KDM state it holds");
         let version = doc.version().unwrap();
-        assert!(doc.has_replica());
-        assert_eq!(doc.version().unwrap(), version, "asking twice makes no further replica");
+        assert!(doc.has_kdm_state());
+        assert_eq!(doc.version().unwrap(), version, "asking twice makes no further KDM state");
         assert!(!doc.snapshot().unwrap().is_empty());
     }
 
@@ -488,30 +488,30 @@ mod tests {
     }
 
     /// `docId` is the id the file names (`meta.json`, and its content's), not the file's name, the
-    /// same after a save and a reopen with that replica.
+    /// same after a save and a reopen with that KDM state.
     #[test]
     fn doc_id_is_the_files_and_stays_across_a_reopen() {
         let bytes = fixture();
         let mut doc = MotionDocument::open("Motion.kmotion", &bytes).unwrap();
         assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file's document");
         doc.version().unwrap();
-        let id = doc.doc_id().unwrap_or_else(|| panic!("a replica exists"));
+        let id = doc.doc_id().unwrap_or_else(|| panic!("a KDM state exists"));
         assert!(!id.is_empty());
         let bytes = doc.save(None).unwrap();
         let snapshot = doc.snapshot().unwrap();
-        let reopened = MotionDocument::open_with_replica("Motion.kmotion", &bytes, &snapshot, &[]).unwrap();
-        assert_eq!(reopened.doc_id(), Some(id), "the reopened replica keeps its document id");
+        let reopened = MotionDocument::open_with_kdm_state("Motion.kmotion", &bytes, &snapshot, &[]).unwrap();
+        assert_eq!(reopened.doc_id(), Some(id), "the reopened KDM state keeps its document id");
     }
 
-    /// With no file yet (empty bytes), the replica alone opens: another replica's full change export
+    /// With no file yet (empty bytes), the KDM state alone opens: another KDM state's full change export
     /// becomes the same project, identity and version, and it saves as a new `.kmotion`.
     #[test]
-    fn a_replica_opens_without_a_file() {
+    fn a_kdm_state_opens_without_a_file() {
         let mut a = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         a.version().unwrap();
         extra_edit(&mut a);
         let changes = a.export_changes(&[]).unwrap();
-        let mut b = MotionDocument::open_with_replica("Shared.kmotion", &[], &changes, &[]).unwrap();
+        let mut b = MotionDocument::open_with_kdm_state("Shared.kmotion", &[], &changes, &[]).unwrap();
         assert_eq!(b.doc_id(), a.doc_id());
         assert_eq!(b.version().unwrap(), a.version().unwrap());
         assert_eq!(b.session.state_hash().unwrap(), a.session.state_hash().unwrap());
@@ -521,7 +521,7 @@ mod tests {
         let saved = b.save(None).unwrap();
         assert_eq!(kdm_model::file::doc_id_of(&saved), a.doc_id(), "it saves as a .kmotion of the same document");
         assert!(kdm_model::file::decode(&saved).is_ok());
-        assert!(MotionDocument::open_with_replica("Shared.kmotion", &[], b"not a replica", &[]).is_err());
+        assert!(MotionDocument::open_with_kdm_state("Shared.kmotion", &[], b"not a KDM state", &[]).is_err());
     }
 
     /// The project's footage files are its outgoing links, by the paths it stores; a solid is none.
@@ -551,7 +551,7 @@ mod tests {
     }
 
     /// A file parameter's copy of a file is an asset of the project: its bytes travel as a blob to
-    /// a replica opened elsewhere, which draws with them; a linked file is one of the project's
+    /// a KDM state opened elsewhere, which draws with them; a linked file is one of the project's
     /// links.
     #[test]
     fn a_kept_files_bytes_travel_as_a_blob_and_a_linked_file_is_a_link() {
@@ -584,15 +584,15 @@ mod tests {
         assert_eq!(fx["kind"], "media");
         assert!(fx["id"].as_str().unwrap().starts_with(&format!("layer:{layer}/prop:")), "{fx}");
         let (bytes, snapshot) = (doc.save(None).unwrap(), doc.snapshot().unwrap());
-        let other = MotionDocument::open_with_replica("Motion.kmotion", &bytes, &snapshot, &blobs).unwrap();
+        let other = MotionDocument::open_with_kdm_state("Motion.kmotion", &bytes, &snapshot, &blobs).unwrap();
         assert_eq!(other.assets(), assets);
         assert!(other.wanted_assets().is_empty());
     }
 
-    /// A project saved with its replica reopens as that replica: same version, same state, the
+    /// A project saved with its KDM state reopens as that KDM state: same version, same state, the
     /// same frame, not dirty, and it takes new edits (which undo) at once.
     #[test]
-    fn a_project_reopens_with_its_stored_replica() {
+    fn a_project_reopens_with_its_stored_kdm_state() {
         let mut a = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         a.version().unwrap();
         extra_edit(&mut a);
@@ -600,8 +600,8 @@ mod tests {
         let (snapshot, blobs) = (a.snapshot().unwrap(), a.blobs().unwrap());
         let version = a.version().unwrap();
 
-        let mut b = MotionDocument::open_with_replica("Motion.kmotion", &bytes, &snapshot, &blobs).unwrap();
-        assert!(b.has_replica());
+        let mut b = MotionDocument::open_with_kdm_state("Motion.kmotion", &bytes, &snapshot, &blobs).unwrap();
+        assert!(b.has_kdm_state());
         assert_eq!(b.version().unwrap(), version);
         assert_eq!(b.session.state_hash().unwrap(), a.session.state_hash().unwrap());
         assert_eq!(b.render(0.0, 0.0, 1.0, 64, 36).unwrap(), a.render(0.0, 0.0, 1.0, 64, 36).unwrap());
@@ -613,23 +613,23 @@ mod tests {
         assert!(b.undo().unwrap().0);
     }
 
-    /// A damaged (or missing) stored replica, or one of another document, never stops the file
-    /// from opening: it opens with the replica the file holds, never as a blank project.
+    /// A damaged (or missing) stored KDM state, or one of another document, never stops the file
+    /// from opening: it opens with the KDM state the file holds, never as a blank project.
     #[test]
-    fn a_damaged_stored_replica_opens_the_file_plainly() {
+    fn a_damaged_stored_kdm_state_opens_the_file_plainly() {
         let bytes = fixture();
         let a = MotionDocument::open("Motion.kmotion", &bytes).unwrap();
         let mut other = MotionDocument::open("Other.kmotion", &fixture()).unwrap();
         let foreign = other.snapshot().unwrap();
         for snapshot in [&b"not a snapshot"[..], &[][..], &foreign[..]] {
-            let doc = MotionDocument::open_with_replica("Motion.kmotion", &bytes, snapshot, &[]).unwrap();
+            let doc = MotionDocument::open_with_kdm_state("Motion.kmotion", &bytes, snapshot, &[]).unwrap();
             assert_eq!((doc.width(), doc.height()), (a.width(), a.height()));
-            assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file opened with its own replica");
+            assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file opened with its own KDM state");
         }
-        assert!(MotionDocument::open_with_replica("Motion.kmotion", b"not a project", b"not a snapshot", &[]).is_err());
+        assert!(MotionDocument::open_with_kdm_state("Motion.kmotion", b"not a project", b"not a snapshot", &[]).is_err());
     }
 
-    /// `a` saves with its replica; `b` opens with it. `a` edits further (a keyframe moved and a
+    /// `a` saves with its KDM state; `b` opens with it. `a` edits further (a keyframe moved and a
     /// layer moved in the stack); `b.importChanges(a.exportChanges(b.version()))` takes them in
     /// order, and `b` holds what `a` holds.
     #[test]
@@ -639,8 +639,8 @@ mod tests {
         extra_edit(&mut a);
         let bytes = a.save(None).unwrap();
         let snapshot = a.snapshot().unwrap();
-        let mut b = MotionDocument::open_with_replica("Motion.kmotion", &bytes, &snapshot, &[]).unwrap();
-        assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own replica");
+        let mut b = MotionDocument::open_with_kdm_state("Motion.kmotion", &bytes, &snapshot, &[]).unwrap();
+        assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own KDM state");
 
         let red = a.session.active_comp().and_then(|c| c.layers.iter().find(|l| l.name == "Red")).map(|l| l.id.0).unwrap();
         a.execute(
@@ -658,7 +658,7 @@ mod tests {
         assert_eq!(layer_names(&b), layer_names(&a), "the layer move arrived");
         assert_eq!(layer_names(&b).first().map(String::as_str), Some("Red"));
     }
-    /// `kition-motion` serves the object model through `ReplicaPort`: a command and a model edit in
+    /// `kition-motion` serves the object model through `KdmStatePort`: a command and a model edit in
     /// batches reach the engine, and a read-only batch refuses writes.
     #[test]
     fn serves_the_object_model_over_its_change_exchange() {

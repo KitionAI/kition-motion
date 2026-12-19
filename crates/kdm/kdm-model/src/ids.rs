@@ -2,7 +2,7 @@
 //!
 //! Engine ids are the objects' own data (see the crate docs), so these maps are not a
 //! translation the merge depends on: they only let [`crate::write_changes`] find the object it
-//! must change without searching the replica. A project read from a file can hold one id twice
+//! must change without searching the KDM state. A project read from a file can hold one id twice
 //! (two layers of one id in two compositions, a property uid repeated in one layer's tree); every
 //! key carries the occurrence (`nth`, 0 for the first, in a fixed traversal order), so even then
 //! each layer and each node has an object of its own.

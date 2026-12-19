@@ -280,7 +280,7 @@ pub fn description(id: &str) -> &'static str {
             "Splits `layers` (default selected) at the current time into two layers: the original ends there and a copy starts there (placed above or below per the preference). Layers the current time doesn't cross are skipped; returns the new layers."
         }
         "edit.undo" => {
-            "Undoes the last step. A step the replica holds is undone on the replica too, and the project becomes what the replica holds then (any collaborator's edits that arrived since kept); see [`kdm_bridge`]."
+            "Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the project becomes what the KDM state holds then (any collaborator's edits that arrived since kept); see [`kdm_bridge`]."
         }
         "editor.state" => {
             "Returns the editor's session state: active comp, current time, selected layers, properties, keyframes and mask vertices, open panels and viewer settings. Use it to see what selection-based commands will act on."

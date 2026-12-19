@@ -1,9 +1,9 @@
-//! The command bridge to the project's KDM replica: every mutating command replicates as one
-//! transaction and a replica that imports it holds the same project; undo after a file reread
+//! The command bridge to the project's KDM state: every mutating command replicates as one
+//! transaction and a KDM state that imports it holds the same project; undo after a file reread
 //! keeps the file's change; a coalesced drag is one undo step; the playhead and selections write
 //! nothing; a history jump replicates as one change; ids a draft and the document mint never
-//! collide, and a draft's merge is repaired; random commands, undos and redos keep the replica
-//! holding the project; a replica that refuses a write is left (a visible reset) and a fresh one
+//! collide, and a draft's merge is repaired; random commands, undos and redos keep the KDM state
+//! holding the project; a KDM state that refuses a write is left (a visible reset) and a fresh one
 //! is made on the next request.
 
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use kition_motion_engine::{Origin, Services, Session};
 use kition_motion_project::LayerId;
 use serde_json::json;
 
-/// A three-layer composition (Red over Green over Blue), Red's opacity animated, with its replica.
+/// A three-layer composition (Red over Green over Blue), Red's opacity animated, with its KDM state.
 fn new_session() -> Session {
     let mut s = Session::default();
     s.execute(
@@ -31,11 +31,11 @@ fn new_session() -> Session {
         json!({"layer": red, "path": "transform/opacity", "time": kition_media_time::Tick::from_seconds_f64(1.0).0, "value": 1}),
     )
     .unwrap();
-    assert!(s.ensure_kdm().is_some(), "the replica is made on request");
+    assert!(s.ensure_kdm().is_some(), "the KDM state is made on request");
     s
 }
 
-/// A second session holding a replica of `a`'s project (open on its composition): a reader that
+/// A second session holding a KDM state of `a`'s project (open on its composition): a reader that
 /// takes `a`'s later changes in order, or a draft of `a`.
 fn peer(a: &mut Session) -> Session {
     let mut b = Session::default();
@@ -58,19 +58,19 @@ fn merge(doc: &mut Session, draft: &mut Session, base: &kition_motion_engine::Ve
 
 /// `a` and `b` hold the same replicated state and the same project (id counters aside).
 fn assert_same(a: &mut Session, b: &mut Session, what: &str) {
-    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "{what}: replicas differ");
+    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "{what}: KDM states differ");
     let left = serde_json::to_value(kdm_model::normalize(&a.project)).unwrap();
     let right = serde_json::to_value(kdm_model::normalize(&b.project)).unwrap();
     assert!(left == right, "{what}: projects differ");
 }
 
-/// The project as read back fresh from the session's replica.
-fn replica_project(s: &Session) -> kition_motion_project::Project {
-    kdm_model::read_document(s.kdm().expect("a replica").replica()).unwrap().0
+/// The project as read back fresh from the session's KDM state.
+fn kdm_state_project(s: &Session) -> kition_motion_project::Project {
+    kdm_model::read_document(s.kdm().expect("a KDM state").kdm_state()).unwrap().0
 }
 
 fn holds(s: &Session) -> bool {
-    kdm_model::same_content(&replica_project(s), &s.project)
+    kdm_model::same_content(&kdm_state_project(s), &s.project)
 }
 
 fn layer(s: &Session, name: &str) -> u64 {
@@ -146,25 +146,25 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
         let version = a.version().unwrap();
         run(&mut a);
         assert_ne!(a.version().unwrap(), version, "{name}: wrote a change");
-        assert_eq!(top_steps(&a), 1, "{name}: exactly one replica undo step");
-        assert!(holds(&a), "{name}: the replica holds the project");
+        assert_eq!(top_steps(&a), 1, "{name}: exactly one KDM state undo step");
+        assert!(holds(&a), "{name}: the KDM state holds the project");
         send(&mut a, &mut b);
         assert_same(&mut a, &mut b, name);
     }
 }
 
 #[test]
-fn ids_are_the_same_on_every_replica() {
+fn ids_are_the_same_on_every_kdm_state() {
     let mut a = new_session();
     let b = peer(&mut a);
     let ids =
         |s: &Session| s.active_comp().unwrap().layers.iter().map(|l| (l.id, l.props.prop("transform/opacity").unwrap().uid)).collect::<Vec<_>>();
-    assert_eq!(ids(&a), ids(&b), "layer ids and property uids are the replica's own data");
+    assert_eq!(ids(&a), ids(&b), "layer ids and property uids are the KDM state's own data");
 }
 
 /// A file changed outside and read again (`reconcile_reread`: an `import` change, no undo step)
 /// between the person's edit and their undo: the undo takes back only the person's edit, and the
-/// file's change stays; a reader of the replica follows each step.
+/// file's change stays; a reader of the KDM state follows each step.
 #[test]
 fn undo_after_a_file_reread_keeps_it_and_reverts_only_the_local_one() {
     let mut a = new_session();
@@ -215,7 +215,7 @@ fn a_coalesced_drag_is_one_undo_step() {
         s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": v, "merge": "drag"})).unwrap();
     }
     assert_eq!(s.history.undo.len(), past + 1, "one history step");
-    assert_eq!(top_steps(&s), 1, "one replica undo step for the whole drag");
+    assert_eq!(top_steps(&s), 1, "one KDM state undo step for the whole drag");
     assert!(holds(&s));
     assert!(s.undo());
     let rotation =
@@ -240,7 +240,7 @@ fn playhead_and_selection_changes_write_nothing() {
     assert!(b.state.selected_layers.is_empty(), "the peer's own state is untouched");
 }
 
-/// Kition platform KitModel 1.1 M12a: on one replica, the person's undo and an agent's undo each
+/// Kition platform KitModel 1.1 M12a: on one KDM state, the person's undo and an agent's undo each
 /// take back only their own steps and keep the other's.
 #[test]
 fn agent_edits_undo_in_their_own_scope() {
@@ -347,7 +347,7 @@ fn a_history_jump_replicates_as_one_change_and_its_line_undoes() {
 }
 
 #[test]
-fn a_step_taken_before_the_replica_existed_undoes_onto_it() {
+fn a_step_taken_before_the_kdm_state_existed_undoes_onto_it() {
     let mut s = Session::default();
     s.execute(
         "comp.new",
@@ -355,14 +355,14 @@ fn a_step_taken_before_the_replica_existed_undoes_onto_it() {
     )
     .unwrap();
     s.execute("layer.newSolid", json!({"name": "Early"})).unwrap();
-    assert!(s.kdm().is_none(), "no replica until a host asks");
+    assert!(s.kdm().is_none(), "no KDM state until a host asks");
     let mut b = {
         let mut b = Session::default();
         b.open_snapshot(&s.snapshot().unwrap()).unwrap();
         b
     };
     assert!(s.undo(), "the solid's step undoes");
-    assert!(holds(&s), "and the replica follows");
+    assert!(holds(&s), "and the KDM state follows");
     send(&mut s, &mut b);
     assert_same(&mut s, &mut b, "a peer gets the undo");
 }
@@ -385,7 +385,7 @@ fn a_direct_write_outside_a_command_is_replicated_by_the_next_one() {
     assert_same(&mut a, &mut b, "the peer has it");
 }
 
-/// Files in memory, for `open_with_replica`.
+/// Files in memory, for `open_with_kdm_state`.
 #[derive(Default)]
 struct Memory(Mutex<HashMap<String, Vec<u8>>>);
 
@@ -408,10 +408,10 @@ impl Services for Memory {
 }
 
 #[test]
-fn a_file_newer_than_its_stored_replica_wins_on_open() {
+fn a_file_newer_than_its_stored_kdm_state_wins_on_open() {
     let mut a = new_session();
     let snapshot = a.snapshot().unwrap();
-    let doc = a.kdm().unwrap().replica().doc_id();
+    let doc = a.kdm().unwrap().kdm_state().doc_id();
     let red = layer(&a, "Red");
     a.execute("layer.rename", json!({"layer": red, "name": "Newer"})).unwrap();
     let file = a.file_bytes().unwrap();
@@ -419,32 +419,32 @@ fn a_file_newer_than_its_stored_replica_wins_on_open() {
     let memory = Arc::new(Memory::default());
     memory.write_file("Motion.kmotion", &file).unwrap();
     let mut b = Session { services: memory.clone(), ..Session::default() };
-    b.open_with_replica("Motion.kmotion", &snapshot).unwrap();
+    b.open_with_kdm_state("Motion.kmotion", &snapshot).unwrap();
     assert!(names(&b).contains(&"Newer".to_string()), "the file's content");
-    assert!(holds(&b), "recorded onto the replica");
-    assert_eq!(b.kdm().unwrap().replica().doc_id(), doc, "the replica's own identity");
+    assert!(holds(&b), "recorded onto the KDM state");
+    assert_eq!(b.kdm().unwrap().kdm_state().doc_id(), doc, "the KDM state's own identity");
     assert!(!b.is_dirty());
     assert!(b.history.undo.is_empty(), "opening is not an undo step");
 
     let mut c = Session::default();
     c.open_snapshot(&snapshot).unwrap();
     send(&mut b, &mut c);
-    assert!(names(&c).contains(&"Newer".to_string()), "a peer of the older replica gets the file's content");
+    assert!(names(&c).contains(&"Newer".to_string()), "a peer of the older KDM state gets the file's content");
 
-    // A file its replica does hold opens as the replica, writing nothing.
+    // A file its KDM state does hold opens as the KDM state, writing nothing.
     let current = b.snapshot().unwrap();
     let version = b.version().unwrap();
     let mut d = Session { services: memory, ..Session::default() };
-    d.open_with_replica("Motion.kmotion", &current).unwrap();
+    d.open_with_kdm_state("Motion.kmotion", &current).unwrap();
     assert_eq!(d.version().unwrap(), version, "nothing written");
 }
 
 #[test]
-fn a_write_the_replica_refuses_resets_it_and_a_fresh_one_is_made_on_request() {
+fn a_write_the_kdm_state_refuses_resets_it_and_a_fresh_one_is_made_on_request() {
     let mut s = new_session();
     let red = layer(&s, "Red");
-    // A property tree nested past what a replica holds: the write is refused, the project
-    // leaves its replica (a reset hosts see), keeping the edit and its undo.
+    // A property tree nested past what a KDM state holds: the write is refused, the project
+    // leaves its KDM state (a reset hosts see), keeping the edit and its undo.
     s.edit("Deep", None, |p, _| {
         let cid = *p.comps().next().unwrap().0;
         let l = p.comp_mut(cid).unwrap().layer_mut(LayerId(red)).unwrap();
@@ -459,22 +459,22 @@ fn a_write_the_replica_refuses_resets_it_and_a_fresh_one_is_made_on_request() {
     })
     .unwrap();
     s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(0.5).0})).unwrap();
-    assert!(s.kdm().is_none(), "the project left its replica");
+    assert!(s.kdm().is_none(), "the project left its KDM state");
     assert_eq!(s.kdm_resets(), 1);
-    assert!(s.undo(), "undo works without a replica");
-    assert!(s.ensure_kdm().is_some(), "a fresh replica on request");
+    assert!(s.undo(), "undo works without a KDM state");
+    assert!(s.ensure_kdm().is_some(), "a fresh KDM state on request");
     assert_eq!(s.kdm_resets(), 1);
     let mut b = peer(&mut s);
-    assert_same(&mut s, &mut b, "a peer joins the fresh replica");
+    assert_same(&mut s, &mut b, "a peer joins the fresh KDM state");
 }
 
-/// Changes made raw on a replica of `a`'s (stored changes that follow it): a layer whose
+/// Changes made raw on a KDM state of `a`'s (stored changes that follow it): a layer whose
 /// properties' group has settings that are not a group's, listed in the composition (so the
-/// project cannot be read back; the replica takes it, since its times are whole ticks).
+/// project cannot be read back; the KDM state takes it, since its times are whole ticks).
 fn changes_the_view_cannot_load(a: &mut Session) -> Vec<u8> {
-    use kdm_model::kition_kit::kdm::{ActorId, Origin as KdmOrigin, Replica};
+    use kdm_model::kition_kit::kdm::{ActorId, KdmState, Origin as KdmOrigin};
     use kdm_model::kition_kit::session::KitModel;
-    let mut raw = Replica::load(kdm_model::MotionModel::schema(), &a.snapshot().unwrap(), ActorId::from_u64(77).unwrap()).unwrap();
+    let mut raw = KdmState::load(kdm_model::MotionModel::schema(), &a.snapshot().unwrap(), ActorId::from_u64(77).unwrap()).unwrap();
     let since = raw.version();
     raw.transact(&KdmOrigin::person("user:collaborator"), |tx| {
         let comp = tx.objects_of_type("Comp").into_iter().next().unwrap();
@@ -489,15 +489,15 @@ fn changes_the_view_cannot_load(a: &mut Session) -> Vec<u8> {
 }
 
 #[test]
-fn an_import_the_view_cannot_load_leaves_the_replica() {
+fn an_import_the_view_cannot_load_leaves_the_kdm_state() {
     let mut a = new_session();
     let before = names(&a);
     let bytes = changes_the_view_cannot_load(&mut a);
     assert!(a.import_changes(&bytes).is_err());
-    assert!(a.kdm().is_none(), "the project left its replica");
+    assert!(a.kdm().is_none(), "the project left its KDM state");
     assert_eq!(a.kdm_resets(), 1);
     assert_eq!(names(&a), before, "the project is as it was");
-    assert!(a.ensure_kdm().is_some(), "a fresh replica on request");
+    assert!(a.ensure_kdm().is_some(), "a fresh KDM state on request");
 }
 
 /// A tiny deterministic generator (no extra dependency).
@@ -571,10 +571,10 @@ fn random_command(s: &mut Session, rng: &mut Rng) -> String {
     format!("{id} {params} -> {}", if r.is_ok() { "ok" } else { "refused" })
 }
 
-/// Random commands, undos and redos with a short undo limit: after every one the replica holds
+/// Random commands, undos and redos with a short undo limit: after every one the KDM state holds
 /// the project, and a reader that takes the changes in order holds the same.
 #[test]
-fn random_commands_keep_the_replica_holding_the_project() {
+fn random_commands_keep_the_kdm_state_holding_the_project() {
     for seed in [3u64, 11, 2026] {
         let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
         let mut a = new_session();
@@ -586,8 +586,8 @@ fn random_commands_keep_the_replica_holding_the_project() {
             log.push(what);
             let context = || format!("seed {seed}, step {step}; last commands:\n{}", log[log.len().saturating_sub(6)..].join("\n"));
             assert_eq!(a.kdm_resets(), 0, "{}", context());
-            assert!(a.kdm().is_some(), "no replica: {}", context());
-            assert!(holds(&a), "the project is not what its replica holds: {}", context());
+            assert!(a.kdm().is_some(), "no KDM state: {}", context());
+            assert!(holds(&a), "the project is not what its KDM state holds: {}", context());
             if step % 5 == 4 {
                 send(&mut a, &mut b);
                 assert_same(&mut a, &mut b, &format!("seed {seed}, step {step}"));
@@ -596,22 +596,22 @@ fn random_commands_keep_the_replica_holding_the_project() {
         send(&mut a, &mut b);
         assert_same(&mut a, &mut b, &format!("seed {seed}, final"));
         let mut c = peer(&mut a);
-        assert_same(&mut a, &mut c, &format!("seed {seed}: a fresh replica matches"));
+        assert_same(&mut a, &mut c, &format!("seed {seed}: a fresh KDM state matches"));
     }
 }
 
 #[test]
-fn the_demo_project_round_trips_through_its_replica() {
+fn the_demo_project_round_trips_through_its_kdm_state() {
     let mut s = Session::default();
     s.execute("file.openDemoProject", json!({})).unwrap();
     s.ensure_kdm().unwrap();
-    assert!(holds(&s), "the replica holds the whole demo, exactly");
+    assert!(holds(&s), "the KDM state holds the whole demo, exactly");
     let b = peer(&mut s);
     assert!(kdm_model::same_content(&b.project, &s.project), "a peer opens the very same project");
 }
 
 #[test]
-fn a_type_tool_click_left_empty_leaves_no_step_on_the_engine_or_the_replica() {
+fn a_type_tool_click_left_empty_leaves_no_step_on_the_engine_or_the_kdm_state() {
     let mut a = new_session();
     let mut b = peer(&mut a);
     let blue = layer(&a, "Blue");
@@ -624,26 +624,26 @@ fn a_type_tool_click_left_empty_leaves_no_step_on_the_engine_or_the_replica() {
     assert_eq!(a.history.undo.len(), steps, "and no undo step is left");
     assert!(a.history.redo.is_empty(), "nor anything to redo");
     assert_eq!(a.kdm_resets(), 0);
-    assert!(holds(&a), "the replica holds the project");
+    assert!(holds(&a), "the KDM state holds the project");
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after the abandoned click");
     // Undo takes back what was done before the click; Redo brings that back, not the layer.
     a.execute("edit.undo", json!({})).unwrap();
     assert_eq!(names(&a), ["Red", "Green", "Blue"]);
-    assert!(holds(&a), "the replica follows the undo");
+    assert!(holds(&a), "the KDM state follows the undo");
     a.execute("edit.redo", json!({})).unwrap();
     assert_eq!(names(&a), ["Red", "Green", "Sky"]);
     assert!(a.history.redo.is_empty());
-    assert!(holds(&a), "the replica follows the redo");
+    assert!(holds(&a), "the KDM state follows the redo");
     assert_eq!(a.kdm_resets(), 0);
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after undo and redo");
 }
 
 #[test]
-fn undoing_a_step_the_replica_holds_nothing_of_and_redoing_keeps_the_steps_after_it() {
-    // A new project: its composition is made before a host asks for the replica, so that step is
-    // worth no replica steps; the layer's step is the replica's.
+fn undoing_a_step_the_kdm_state_holds_nothing_of_and_redoing_keeps_the_steps_after_it() {
+    // A new project: its composition is made before a host asks for the KDM state, so that step is
+    // worth no KDM state steps; the layer's step is the KDM state's.
     let mut s = Session::default();
     s.execute("file.newProject", json!({})).unwrap();
     s.execute(
@@ -660,7 +660,7 @@ fn undoing_a_step_the_replica_holds_nothing_of_and_redoing_keeps_the_steps_after
     assert!(s.redo() && s.redo(), "and redo");
     let layers: Vec<String> = s.project.comps().next().map(|(_, c)| c.layers.iter().map(|l| l.name.clone()).collect()).unwrap_or_default();
     assert_eq!(layers, ["Solid"], "the layer comes back with its composition");
-    assert!(holds(&s), "the replica holds the project");
+    assert!(holds(&s), "the KDM state holds the project");
     assert_eq!(s.kdm_resets(), 0);
     send(&mut s, &mut b);
     assert_same(&mut s, &mut b, "a peer gets the undos and redos");
@@ -668,8 +668,8 @@ fn undoing_a_step_the_replica_holds_nothing_of_and_redoing_keeps_the_steps_after
 
 #[test]
 fn typing_deleted_again_on_a_type_tool_layer_keeps_the_step_before_the_click() {
-    // The typing, deleted again, is a replica step that changes nothing in the end: undoing it on
-    // the replica passes over it and takes the step that made the layer with it. Withdrawing the
+    // The typing, deleted again, is a KDM state step that changes nothing in the end: undoing it on
+    // the KDM state passes over it and takes the step that made the layer with it. Withdrawing the
     // visit stops there; the step before the click stays, and Undo and Redo walk it.
     let mut a = new_session();
     let blue = layer(&a, "Blue");

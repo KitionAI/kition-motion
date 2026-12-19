@@ -907,7 +907,7 @@ pub fn read_template(bytes: &[u8]) -> std::result::Result<(Value, Project, Vec<(
     }
     let mut project =
         kdm_model::file::decode(&get("project.kmotion").ok_or("template has no project.kmotion")?).map_err(|e| format!("project.kmotion: {e}"))?;
-    // The counter of the template's content, not of the replica that read it.
+    // The counter of the template's content, not of the KDM state that read it.
     project.next_id = project.content_next_id();
     // The bytes of the assets its project names, for it to draw with.
     crate::assets::unpack(&entries);

@@ -29,7 +29,7 @@ fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
     // As the `kition-motion` executable serves its documents (main.rs): the agent's catalogue.
     kition_motion_kit::serve_agents();
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
-    let mut kit = Headless::<MotionDocument>::with_replica_port(info);
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(info);
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("Title.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
@@ -67,7 +67,7 @@ fn an_editor_command_refuses_the_agents_member_in_the_agents_process() {
     std::fs::write(root.join("Two.kmotion"), doc.save(None).unwrap()).unwrap();
     kition_motion_kit::serve_agents();
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
-    let mut kit = Headless::<MotionDocument>::with_replica_port(info);
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(info);
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("Two.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;

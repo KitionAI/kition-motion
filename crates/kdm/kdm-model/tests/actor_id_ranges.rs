@@ -10,7 +10,7 @@ use kition_motion_project::LayerSource;
 
 #[test]
 fn slots_are_distinct_disjoint_and_below_the_repair_ids() {
-    // `u64::MAX` is reserved by the KDM (no replica has it), so `u64::MAX - 1` is the largest actor.
+    // `u64::MAX` is reserved by the KDM (no KDM state has it), so `u64::MAX - 1` is the largest actor.
     let bases: Vec<u64> = [1u64, 2, 3, (1 << 20) - 1, 1 << 20, u64::MAX - 1].iter().map(|a| kdm_model::slot_base(common::actor(*a))).collect();
     for base in &bases {
         assert!(*base >= 1 << 32, "no actor mints among a file's own ids");
@@ -21,7 +21,7 @@ fn slots_are_distinct_disjoint_and_below_the_repair_ids() {
     let object = kition_kit::kdm::ObjectId::from_string("some-object");
     let repair = kdm_model::repair_id(&object);
     assert!((1u64 << 52..1u64 << 53).contains(&repair));
-    assert_eq!(repair, kdm_model::repair_id(&object), "the same on every replica");
+    assert_eq!(repair, kdm_model::repair_id(&object), "the same on every KDM state");
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn layers_added_by_a_draft_and_the_document_get_different_ids_and_both_survive()
 }
 
 fn in_own_slot(session: &common::Session) -> bool {
-    let base = kdm_model::slot_base(session.replica().actor());
+    let base = kdm_model::slot_base(session.kdm_state().actor());
     (base..base + (1 << 32)).contains(&session.model().project.next_id)
 }
 

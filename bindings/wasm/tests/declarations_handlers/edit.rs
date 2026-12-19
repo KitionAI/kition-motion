@@ -21,15 +21,15 @@ pub(super) const ROWS: &[Row] = &[
     route!(
         "edit.undo",
         "scope default/person/agent",
-        &["chosen scope history.undo snapshot and KDM step count", "current project and next_id floor", "stored fields inverted by replica undo"],
-        &["undo restores history state/replica scoped inverse", "history redo entry and sanitized selection"],
+        &["chosen scope history.undo snapshot and KDM step count", "current project and next_id floor", "stored fields inverted by KDM state undo"],
+        &["undo restores history state/KDM state scoped inverse", "history redo entry and sanitized selection"],
         "crates/engine/engine/src/commands/edit.rs:60; crates/engine/engine/src/lib.rs:738"
     ),
     route!(
         "edit.redo",
         "scope default/person/agent",
         &["scope history.redo snapshot and KDM step count", "current project and next_id floor", "stored fields assigned by redo"],
-        &["redo history/replica scoped replay", "history undo entry and selection sanitation"],
+        &["redo history/KDM state scoped replay", "history undo entry and selection sanitation"],
         "crates/engine/engine/src/commands/edit.rs:68; crates/engine/engine/src/lib.rs:758"
     ),
     route!(
@@ -275,7 +275,7 @@ pub(super) const ROWS: &[Row] = &[
         "edit.history.goto",
         "steps undo/redo, id or depth-first tree index",
         &["history working line/branches and snapshot identities", "whole target/current project", "index positional history node"],
-        &["project replaced by snapshot", "history tree rerooted and replica jump", "state sanitized"],
+        &["project replaced by snapshot", "history tree rerooted and KDM state jump", "state sanitized"],
         "crates/engine/engine/src/commands/edit.rs:881; crates/engine/engine/src/history.rs:392"
     ),
 ];

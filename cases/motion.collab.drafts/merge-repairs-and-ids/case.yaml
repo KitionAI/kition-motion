@@ -14,11 +14,11 @@ intent: >-
 layer: gate
 source:
   kind: synthetic
-  from: crates/kdm/kdm-model/tests/replicas.rs
+  from: crates/kdm/kdm-model/tests/kdm_states.rs
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kdm-model, test: replicas }
+  - cargo-test: { package: kdm-model, test: kdm_states }
   - cargo-test: { package: kdm-model, test: actor_id_ranges }
   - cargo-test: { package: kdm-model, test: parts }
   - cargo-test: { package: kition-motion-engine, test: kdm_bridge }

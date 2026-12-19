@@ -1,5 +1,5 @@
 //! Raw key contracts use the typed owning Node.keys list. The SDK maps raw operations to
-//! these premise hooks; execution still uses the original replica operation and settler.
+//! these premise hooks; execution still uses the original KDM state operation and settler.
 use kition_kit::{Covered, CoveredAsk, CoveredAt, Covers, DerivedValues, Premise, Under, Within};
 use kition_motion_engine::Session;
 use kition_motion_project::{ItemId, Layer};
@@ -41,7 +41,7 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
     if !named("container") && !named("keyOrder") {
         return Ok(Vec::new());
     }
-    let Some(replica) = session.kdm() else { return Ok(Vec::new()) };
+    let Some(kdm_state) = session.kdm() else { return Ok(Vec::new()) };
     let mut answer = Vec::new();
     let mut budget = LIMIT;
     for item in session.project.items.values() {
@@ -57,7 +57,7 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
             }
             if named("keyOrder") {
                 let mut orders = serde_json::Map::new();
-                if let Some(objects) = replica.ids().layers.get(&kdm_model::LayerKey { id: layer.id, nth: 0 }) {
+                if let Some(objects) = kdm_state.ids().layers.get(&kdm_model::LayerKey { id: layer.id, nth: 0 }) {
                     for (node, keys) in &objects.keys {
                         if keys.is_empty() {
                             continue;
@@ -144,10 +144,10 @@ fn address<'a>(session: &'a Session, command: &str, params: &Value) -> Result<Op
     } else {
         None
     };
-    let replica = session.kdm().ok_or("raw key premise requires the live replica")?;
-    for (layer, objects) in &replica.ids().layers {
+    let kdm_state = session.kdm().ok_or("raw key premise requires the live KDM state")?;
+    for (layer, objects) in &kdm_state.ids().layers {
         for (node, object) in &objects.nodes {
-            let keys = replica.ids().keys(layer.id, node.uid);
+            let keys = kdm_state.ids().keys(layer.id, node.uid);
             let by_value = command == "model.keyValue" && keys.iter().any(|key| key.as_str() == target);
             if object.as_str() != target && !by_value {
                 continue;
@@ -315,8 +315,8 @@ fn attrs_under(session: &Session, command: &str, params: &Value) -> Result<Optio
         answer.premises.push(Premise::on(json!(comp.0)).fields(Vec::<String>::new()).positions(Vec::<String>::new()));
     } else {
         let raw = target.as_str().ok_or("raw composition attributes need an object reference")?;
-        let replica = session.kdm().ok_or("raw composition attributes need the live replica")?;
-        let comp = replica
+        let kdm_state = session.kdm().ok_or("raw composition attributes need the live KDM state")?;
+        let comp = kdm_state
             .ids()
             .comps
             .iter()
@@ -338,8 +338,8 @@ fn attrs_under(session: &Session, command: &str, params: &Value) -> Result<Optio
 fn marker_layer(session: &Session, params: &Value) -> Option<(ItemId, kition_motion_project::LayerId)> {
     let target = params.get("target")?.as_str()?;
     let layer = {
-        let replica = session.kdm()?;
-        replica.ids().layers.iter().find(|(_, ids)| ids.markers.iter().any(|marker| marker.as_str() == target)).map(|(key, _)| key.id)?
+        let kdm_state = session.kdm()?;
+        kdm_state.ids().layers.iter().find(|(_, ids)| ids.markers.iter().any(|marker| marker.as_str() == target)).map(|(key, _)| key.id)?
     };
     Some((session.project.comp_of_layer(layer)?, layer))
 }
@@ -351,8 +351,8 @@ fn marker_layer(session: &Session, params: &Value) -> Option<(ItemId, kition_mot
 fn marker_under(session: &Session, params: &Value) -> Result<Option<Under>, String> {
     let target = params.get("target").and_then(Value::as_str).ok_or("a raw marker write needs its target")?;
     let field = params.get("field").and_then(Value::as_str).ok_or("a raw marker write needs its field")?;
-    let known = session.kdm().is_some_and(|replica| {
-        let ids = replica.ids();
+    let known = session.kdm().is_some_and(|kdm_state| {
+        let ids = kdm_state.ids();
         ids.parts.values().any(|parts| parts.markers.iter().any(|marker| marker.as_str() == target))
             || ids.layers.values().any(|layer| layer.markers.iter().any(|marker| marker.as_str() == target))
     });

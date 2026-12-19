@@ -2,7 +2,7 @@
 //!
 //! The page keeps no frame threads (a wasm build without shared memory has one thread per
 //! instance), so the web app renders viewer frames in a long-lived Web Worker that holds a
-//! replica of the project. The page sends the replica **project diffs** rather than the whole
+//! KDM state of the project. The page sends the KDM state **project diffs** rather than the whole
 //! project per edit, then render requests; the worker answers each with the frame's pixels.
 //!
 //! - [`diff`] / [`patch`]: a structural JSON diff of the serialized project (object members
@@ -207,7 +207,7 @@ pub enum FrameReply {
     Resync { error: String },
 }
 
-/// The page's record of a worker's replica.
+/// The page's record of a worker's KDM state.
 #[derive(Default)]
 pub struct Mirror {
     sent: Option<(u64, Value)>,
@@ -219,7 +219,7 @@ impl Mirror {
         self.sent.as_ref().map(|s| s.0)
     }
 
-    /// Forget the replica (the next sync sends the whole project).
+    /// Forget the KDM state (the next sync sends the whole project).
     pub fn reset(&mut self) {
         self.sent = None;
     }
@@ -250,7 +250,7 @@ pub fn rgba8_premultiplied(img: &Image) -> Vec<u8> {
     out
 }
 
-/// The worker's side: a project replica and what rendering needs.
+/// The worker's side: a project KDM state and what rendering needs.
 pub struct FrameServer {
     pub footage: Arc<dyn FootageSource>,
     pub expr: Option<Arc<dyn ExprHost>>,
@@ -309,7 +309,7 @@ impl FrameServer {
         self.layer_store.as_ref()
     }
 
-    /// The salt of the replica's layer keys on disk (keys are `(salt, key)`).
+    /// The salt of the KDM state's layer keys on disk (keys are `(salt, key)`).
     pub fn salt(&self) -> u64 {
         self.salt
     }
@@ -363,7 +363,7 @@ impl FrameServer {
             }
             FrameMsg::Patch { from, revision, ops } => {
                 if self.revision != Some(from) {
-                    return self.lost(format!("the replica is at {:?}, the patch starts at {from}", self.revision));
+                    return self.lost(format!("the KDM state is at {:?}, the patch starts at {from}", self.revision));
                 }
                 match patch(&mut self.doc, &ops).and_then(|_| self.load(revision)) {
                     Ok(()) => vec![],
@@ -388,7 +388,7 @@ impl FrameServer {
                 self.cache.set_store(store.map(|s| (s as Arc<dyn LayerStore>, self.salt)));
                 let fail = |error: String, stale: bool| vec![(FrameReply::Failed { id, error, stale }, None)];
                 if self.revision != Some(revision) {
-                    return fail(format!("the replica is at {:?}, not {revision}", self.revision), true);
+                    return fail(format!("the KDM state is at {:?}, not {revision}", self.revision), true);
                 }
                 let Some(p) = self.project.clone() else { return fail("no project".into(), true) };
                 if p.comp(comp).is_none() {
@@ -579,7 +579,7 @@ mod tests {
     }
 
     #[test]
-    fn replica_follows_edits_through_diffs_and_renders_the_same_frames() {
+    fn kdm_state_follows_edits_through_diffs_and_renders_the_same_frames() {
         let mut s = Session::default();
         s.execute("file.openDemoProject", json!({})).unwrap();
         let comp = s.active_comp_id().unwrap();
@@ -600,7 +600,7 @@ mod tests {
         let (FrameReply::Frame { id, width, height, .. }, Some(px)) = &out[0] else { panic!("{:?}", out[0].0) };
         assert_eq!((*id, *width as usize * *height as usize * 4), (1, px.len()));
         assert_eq!(*px, local(&s, comp, t, opts));
-        // An edit travels as a small diff; the replica renders the edited frame.
+        // An edit travels as a small diff; the KDM state renders the edited frame.
         s.execute("layer.newSolid", json!({"color": {"rgb": "#ff8800"}, "name": "Orange"})).unwrap();
         let msg = m.sync(s.revision, &s.project).unwrap();
         let FrameMsg::Patch { ops, .. } = &msg else { panic!("expected a patch") };

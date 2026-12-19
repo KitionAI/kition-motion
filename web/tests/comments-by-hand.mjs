@@ -569,7 +569,7 @@ try {
     const out = await saveBytes()
     let bytes = out.bytes
     if (!bytes) {
-      skip('the commenter\'s comment is kept', `a commenter may not save the file (${out.error}); the installed SDK keeps their comment at most in the document's replica, which opening the file's bytes again does not read`)
+      skip('the commenter\'s comment is kept', `a commenter may not save the file (${out.error}); the installed SDK keeps their comment at most in the document's KDM state, which opening the file's bytes again does not read`)
       before = before.filter((t) => t.id !== theirs?.id)
       theirs = null
       bytes = saved

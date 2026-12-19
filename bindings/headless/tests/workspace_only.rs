@@ -58,7 +58,7 @@ fn act(root: &Path) {
     doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
     std::fs::write(workspace.join(NAME), doc.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(workspace).unwrap();

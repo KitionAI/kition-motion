@@ -4,7 +4,7 @@ import { start, ticks } from './harness.mjs'
 const h = await start(process.argv[2] ?? 'chromium')
 const { kit, page } = h
 const ada = { principal: 'ada', name: 'Ada', color: '#bd4776' }
-const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())))
 const messages = () => kit.locator('body').evaluate(() => window.motionMessages)
 async function peers(selection, caret, scope) {
   await page.evaluate(({ ada, selection, caret, scope }) => window.devHost.setPeers(
@@ -36,7 +36,7 @@ try {
     window.motionMessages = []
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function(message, ...rest) {
-      if (['replica/changed','host/notify','host/leaseAcquire','host/leaseRelease'].includes(message?.method)) window.motionMessages.push(message)
+      if (['kdmState/changed','host/notify','host/leaseAcquire','host/leaseRelease'].includes(message?.method)) window.motionMessages.push(message)
       return post.call(this, message, ...rest)
     }
   })
@@ -170,10 +170,10 @@ try {
     if (initial.changes.byteLength) await c.live.accept(++seq,initial.changes)
     await c.save()
     const path=[...window.devHost.files.keys()].find(p=>p.endsWith('.kmotion'))
-    const checkpoint=window.devHost.history.replica(path)
+    const checkpoint=window.devHost.history.kdmState(path)
     const mod=await import('/engine/kition_motion_kit.js')
     await mod.default()
-    const peer=mod.MotionDocument.openWithReplica('Shared.kmotion',new Uint8Array(),new Uint8Array(checkpoint.snapshot),new Uint8Array())
+    const peer=mod.MotionDocument.openWithKdmState('Shared.kmotion',new Uint8Array(),new Uint8Array(checkpoint.snapshot),new Uint8Array())
     peer.startLive(BigInt(seq))
     window.sendMotionEdit=async(command,params)=>{
       peer.execute(command,JSON.stringify(params))
@@ -240,13 +240,13 @@ try {
   assert(await h.until(()=>kit.getByTestId('motion-preedit').isHidden()), 'deletion closes preedit')
   assert(await h.until(()=>page.evaluate(()=>!window.devHost.presences.at(-1)?.selection.length)), 'deletion clears selection')
   assert((await messages()).some(m=>m.method==='host/notify' && /removed|deleted/i.test(m.params.title)), 'deletion is explained')
-  assert((await messages()).some(m => m.method === 'replica/changed'))
+  assert((await messages()).some(m => m.method === 'kdmState/changed'))
   await page.evaluate(() => window.devHost.connection().save())
   const saved = await version()
   await page.evaluate(() => window.devHost.reload())
   await kit.getByTestId('motion-timeline').waitFor()
   assert.deepEqual(await version(), saved)
-  assert.equal((await messages()).filter(m => m.method === 'replica/changed').length, 0)
+  assert.equal((await messages()).filter(m => m.method === 'kdmState/changed').length, 0)
   await h.open('&replica=1&presence=1&role=viewer')
   const viewerRow = kit.getByTestId('motion-layer-' + layer)
   await viewerRow.locator('.motion-row-name').click()

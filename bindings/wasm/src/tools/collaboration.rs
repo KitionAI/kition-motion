@@ -8,10 +8,10 @@ use serde_json::{Value, json};
 
 impl MotionDocument {
     pub fn collaboration_scene(&mut self, request: &Value) -> Result<Value, String> {
-        self.session.ensure_kdm().ok_or("could not initialize the project replica")?;
+        self.session.ensure_kdm().ok_or("could not initialize the project KDM state")?;
         let session = &self.session;
-        let replica = session.kdm().ok_or("missing project replica")?;
-        let ids = replica.ids();
+        let kdm_state = session.kdm().ok_or("missing project KDM state")?;
+        let ids = kdm_state.ids();
         let active = session.active_comp_id();
         let active_object = active.and_then(|id| ids.comps.get(&id));
         let active_camera = active.and_then(|cid| {

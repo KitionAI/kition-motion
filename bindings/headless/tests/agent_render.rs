@@ -47,7 +47,7 @@ fn workspace(name: &str) -> (std::path::PathBuf, HostFolder) {
 /// The headless kit as the `kition-motion` executable makes it.
 fn kit() -> Headless<MotionDocument> {
     let info = KitInfo::from_manifest(MANIFEST, &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
-    Headless::<MotionDocument>::with_replica_port(info)
+    Headless::<MotionDocument>::with_kdm_state_port(info)
 }
 
 fn run(kit: &mut Headless<MotionDocument>, id: &str, command: &str, value: Value, origin: Origin) -> Value {

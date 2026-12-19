@@ -4,7 +4,7 @@
 //! Each `*_header` copies a struct without its heavy parts (a composition's layers, a layer's
 //! property tree, a property's value and keys), destructuring every field by name: a field added
 //! to the model is a compile error here until it is placed, so nothing new is silently left out
-//! of the replica.
+//! of the KDM state.
 
 use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, Value as PropValue};
@@ -45,7 +45,7 @@ pub(crate) fn rebuild<T: DeserializeOwned>(mut fields: Fields, extra: Vec<(&str,
 
 // --- Project ------------------------------------------------------------------------------
 
-/// The project's own fields: everything but its items, its id counter (each replica keeps its
+/// The project's own fields: everything but its items, its id counter (each KDM state keeps its
 /// own, see `crate::slot_base`), its Render Queue (a list of objects) and its Render Queue
 /// preferences (this machine's own: notification, overflow folders; see [`crate::local`]).
 pub(crate) fn project_attrs(p: &Project) -> KdmResult<Fields> {

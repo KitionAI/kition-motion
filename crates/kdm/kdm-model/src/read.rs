@@ -1,6 +1,6 @@
-//! Replica -> `Project`: rebuilds the engine's project from a committed replica.
+//! KDM state -> `Project`: rebuilds the engine's project from a committed KDM state.
 //!
-//! Reading is lenient where a merge can leave the replica between repairs (a list naming a
+//! Reading is lenient where a merge can leave the KDM state between repairs (a list naming a
 //! deleted object, a reference to a deleted layer, one object listed twice): such an entry is
 //! skipped or read as "none", never a panic. Malformed data (a register that is not what the
 //! schema's writer puts there) is an error the caller reports.
@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use kition_kit::kdm::{ObjectId, Replica};
+use kition_kit::kdm::{KdmState, ObjectId};
 use kition_motion_keyframe::Keyframe;
 use kition_motion_project::props::{Node, PropGroup, Uid};
 use kition_motion_project::render_queue::RenderQueueItem;
@@ -30,15 +30,15 @@ fn as_u64(value: &Value, what: &str) -> KdmResult<u64> {
     value.as_u64().ok_or_else(|| kdm_err(format!("`{what}` is not a whole number")))
 }
 
-fn map_fields(replica: &Replica, object: &ObjectId, field: &str) -> KdmResult<Fields> {
-    Ok(replica.map_entries(object, field)?.into_iter().collect::<Map<String, Value>>())
+fn map_fields(kdm_state: &KdmState, object: &ObjectId, field: &str) -> KdmResult<Fields> {
+    Ok(kdm_state.map_entries(object, field)?.into_iter().collect::<Map<String, Value>>())
 }
 
 /// The registers `names` of `object` that hold a value.
-fn registers(replica: &Replica, object: &ObjectId, names: &[&str]) -> KdmResult<Fields> {
+fn registers(kdm_state: &KdmState, object: &ObjectId, names: &[&str]) -> KdmResult<Fields> {
     let mut fields = Fields::new();
     for name in names {
-        let value = replica.get(object, name)?;
+        let value = kdm_state.get(object, name)?;
         if !value.is_null() {
             fields.insert((*name).to_owned(), value);
         }
@@ -51,17 +51,17 @@ const GUIDE_REGISTERS: [&str; 2] = ["vertical", "position"];
 const CONTROL_REGISTERS: [&str; 4] = ["id", "name", "kind", "controlKind"];
 
 /// The live objects `owner.field` lists, each once, in list order.
-fn listed(replica: &Replica, owner: &ObjectId, field: &str) -> KdmResult<Vec<ObjectId>> {
+fn listed(kdm_state: &KdmState, owner: &ObjectId, field: &str) -> KdmResult<Vec<ObjectId>> {
     let mut seen = HashSet::new();
-    Ok(replica.list(owner, field)?.into_iter().filter(|o| replica.exists(o) && seen.insert(o.clone())).collect())
+    Ok(kdm_state.list(owner, field)?.into_iter().filter(|o| kdm_state.exists(o) && seen.insert(o.clone())).collect())
 }
 
 /// The markers `owner` lists, in time order as the engine keeps them (markers at one time in
 /// list order), with their objects.
-fn read_markers(replica: &Replica, owner: &ObjectId) -> KdmResult<(Vec<Marker>, Vec<ObjectId>)> {
+fn read_markers(kdm_state: &KdmState, owner: &ObjectId) -> KdmResult<(Vec<Marker>, Vec<ObjectId>)> {
     let mut read = Vec::new();
-    for object in listed(replica, owner, "markers")? {
-        let mut marker = fields::marker_from(&registers(replica, &object, &MARKER_REGISTERS)?, replica.text(&object, "comment")?)?;
+    for object in listed(kdm_state, owner, "markers")? {
+        let mut marker = fields::marker_from(&registers(kdm_state, &object, &MARKER_REGISTERS)?, kdm_state.text(&object, "comment")?)?;
         // A marker without an id (an earlier file's, or one a batch made) reads with the repair's
         // id, derived from its object id.
         if marker.id == 0 {
@@ -74,11 +74,11 @@ fn read_markers(replica: &Replica, owner: &ObjectId) -> KdmResult<(Vec<Marker>, 
 }
 
 /// The guides a composition lists, with their objects.
-fn read_guides(replica: &Replica, comp: &ObjectId) -> KdmResult<(Vec<Guide>, Vec<ObjectId>)> {
+fn read_guides(kdm_state: &KdmState, comp: &ObjectId) -> KdmResult<(Vec<Guide>, Vec<ObjectId>)> {
     let mut guides = Vec::new();
     let mut objects = Vec::new();
-    for object in listed(replica, comp, "guides")? {
-        guides.push(fields::guide_from(&registers(replica, &object, &GUIDE_REGISTERS)?)?);
+    for object in listed(kdm_state, comp, "guides")? {
+        guides.push(fields::guide_from(&registers(kdm_state, &object, &GUIDE_REGISTERS)?)?);
         objects.push(object);
     }
     Ok((guides, objects))
@@ -87,7 +87,7 @@ fn read_guides(replica: &Replica, comp: &ObjectId) -> KdmResult<(Vec<Guide>, Vec
 /// Reads Graphics Templates controls, recording each one's object by key in pre-order (the order
 /// [`ids::flatten_controls`] gives).
 struct Controls<'r> {
-    replica: &'r Replica,
+    kdm_state: &'r KdmState,
     objects: HashMap<ControlKey, ObjectId>,
     counts: HashMap<u64, u32>,
     /// Controls already read: one listed twice, or under its own descendant, is read once.
@@ -100,11 +100,11 @@ impl Controls<'_> {
             return Err(kdm_err("Graphics Templates controls are nested too deep to read"));
         }
         let mut out = Vec::new();
-        for object in self.replica.list(owner, field)? {
-            if !self.replica.exists(&object) || !self.seen.insert(object.clone()) {
+        for object in self.kdm_state.list(owner, field)? {
+            if !self.kdm_state.exists(&object) || !self.seen.insert(object.clone()) {
                 continue;
             }
-            let mut control = fields::control_from(&registers(self.replica, &object, &CONTROL_REGISTERS)?)?;
+            let mut control = fields::control_from(&registers(self.kdm_state, &object, &CONTROL_REGISTERS)?)?;
             let nth = self.counts.entry(control.id).or_insert(0);
             self.objects.insert(ControlKey { id: control.id, nth: *nth }, object.clone());
             *nth = nth.saturating_add(1);
@@ -120,31 +120,31 @@ impl Controls<'_> {
 /// One composition's layers as read, before their keys are known: (layer, its ids).
 type ReadLayers = Vec<(kition_motion_project::Layer, LayerIds)>;
 
-/// Rebuilds the whole project from a committed replica, with the object ids of everything in it.
-/// The project's id counter is past every id it holds and never below this replica's own actor's
+/// Rebuilds the whole project from a committed KDM state, with the object ids of everything in it.
+/// The project's id counter is past every id it holds and never below this KDM state's own actor's
 /// slot ([`crate::slot_base`]).
 ///
 /// The project is what the root reaches: the items `Project.items` lists (a deleted item, or a
-/// second listing, skipped), as an agent following fields from the root finds them. A replica of
+/// second listing, skipped), as an agent following fields from the root finds them. A KDM state of
 /// an earlier schema is refused, never read: there is no migration, so a room made before the
 /// root listed its items is opened again from its `.kmotion` file.
-pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
-    let made = replica.min_schema_version();
-    let reads = replica.schema().schema_version;
+pub fn read_document(kdm_state: &KdmState) -> KdmResult<(Project, Ids)> {
+    let made = kdm_state.min_schema_version();
+    let reads = kdm_state.schema().schema_version;
     if made < reads {
         return Err(kdm_err(format!(
-            "this replica was made on schema {made} by an earlier version of the Motion kit, which reads schema {reads} only: open the project's .kmotion file instead"
+            "this KDM state was made on schema {made} by an earlier version of the Motion kit, which reads schema {reads} only: open the project's .kmotion file instead"
         )));
     }
     let proj = project_id();
-    let attrs = map_fields(replica, &proj, "attrs")?;
+    let attrs = map_fields(kdm_state, &proj, "attrs")?;
     let mut project: Project = fields::rebuild(attrs, vec![("items", json!({})), ("nextId", json!(0))])?;
     project.render_queue.clear();
     let mut ids = Ids::default();
 
     // Every item's id first (folders and source items name each other), each id once, in
     // object-id order (the order the repair gives repeated ids new ones in).
-    let mut objects: Vec<ObjectId> = replica.list(&proj, "items")?.into_iter().filter(|o| replica.exists(o)).collect();
+    let mut objects: Vec<ObjectId> = kdm_state.list(&proj, "items")?.into_iter().filter(|o| kdm_state.exists(o)).collect();
     objects.sort();
     objects.dedup();
     let mut item_of: HashMap<ObjectId, ItemId> = HashMap::new();
@@ -152,7 +152,7 @@ pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
     for object in &objects {
         // An item without an id (a batch made it and the repair has not numbered it yet) reads with
         // the repair's id, derived from its object id.
-        let stored = stored_id(&replica.get(object, "id")?, "an item's")?;
+        let stored = stored_id(&kdm_state.get(object, "id")?, "an item's")?;
         let mut id = ItemId(stored.unwrap_or_else(|| repair_id(object)));
         if !taken.insert(id) {
             id = ItemId(repair_id(object));
@@ -163,10 +163,10 @@ pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
     // Every layer's id, by object: parents and mattes name layers.
     let mut layer_of: HashMap<ObjectId, LayerId> = HashMap::new();
     for object in &objects {
-        let Some(comp) = as_ref(&replica.get(object, "comp")?).filter(|c| replica.exists(c)) else { continue };
-        for layer in replica.list(&comp, "layers")? {
-            if replica.exists(&layer) && !layer_of.contains_key(&layer) {
-                layer_of.insert(layer.clone(), LayerId(stored_id(&replica.get(&layer, "id")?, "a layer's")?.unwrap_or_else(|| repair_id(&layer))));
+        let Some(comp) = as_ref(&kdm_state.get(object, "comp")?).filter(|c| kdm_state.exists(c)) else { continue };
+        for layer in kdm_state.list(&comp, "layers")? {
+            if kdm_state.exists(&layer) && !layer_of.contains_key(&layer) {
+                layer_of.insert(layer.clone(), LayerId(stored_id(&kdm_state.get(&layer, "id")?, "a layer's")?.unwrap_or_else(|| repair_id(&layer))));
             }
         }
     }
@@ -175,18 +175,18 @@ pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
     let mut listed: HashSet<ObjectId> = HashSet::new();
     for object in &objects {
         let Some(id) = item_of.get(object).copied() else { continue };
-        let attrs = map_fields(replica, object, "attrs")?;
-        let parent = as_ref(&replica.get(object, "parent")?).and_then(|p| item_of.get(&p).copied());
-        let kind_name = replica.get(object, "kind")?.as_str().map(str::to_owned).ok_or_else(|| kdm_err("an item's kind is not a string"))?;
+        let attrs = map_fields(kdm_state, object, "attrs")?;
+        let parent = as_ref(&kdm_state.get(object, "parent")?).and_then(|p| item_of.get(&p).copied());
+        let kind_name = kdm_state.get(object, "kind")?.as_str().map(str::to_owned).ok_or_else(|| kdm_err("an item's kind is not a string"))?;
         let kind = if kind_name == "comp" {
-            let comp_object = as_ref(&replica.get(object, "comp")?)
-                .filter(|c| replica.exists(c))
+            let comp_object = as_ref(&kdm_state.get(object, "comp")?)
+                .filter(|c| kdm_state.exists(c))
                 .ok_or_else(|| kdm_err("a composition item has no composition"))?;
-            let mut comp = fields::comp_from(map_fields(replica, &comp_object, "attrs")?)?;
+            let mut comp = fields::comp_from(map_fields(kdm_state, &comp_object, "attrs")?)?;
             let mut parts = CompParts::default();
-            (comp.markers, parts.markers) = read_markers(replica, &comp_object)?;
-            (comp.guides, parts.guides) = read_guides(replica, &comp_object)?;
-            let mut controls = Controls { replica, objects: HashMap::new(), counts: HashMap::new(), seen: HashSet::new() };
+            (comp.markers, parts.markers) = read_markers(kdm_state, &comp_object)?;
+            (comp.guides, parts.guides) = read_guides(kdm_state, &comp_object)?;
+            let mut controls = Controls { kdm_state, objects: HashMap::new(), counts: HashMap::new(), seen: HashSet::new() };
             let read_controls = controls.list(&comp_object, "controls", 0)?;
             parts.controls = controls.objects;
             match &mut comp.graphics_template {
@@ -197,13 +197,13 @@ pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
             }
             ids.parts.insert(id, parts);
             let mut read: ReadLayers = Vec::new();
-            let in_comp: HashSet<ObjectId> = replica.list(&comp_object, "layers")?.into_iter().filter(|l| replica.exists(l)).collect();
-            for layer_object in replica.list(&comp_object, "layers")? {
+            let in_comp: HashSet<ObjectId> = kdm_state.list(&comp_object, "layers")?.into_iter().filter(|l| kdm_state.exists(l)).collect();
+            for layer_object in kdm_state.list(&comp_object, "layers")? {
                 // A layer raw changes listed twice is read once, where it is first listed.
-                if !replica.exists(&layer_object) || !listed.insert(layer_object.clone()) {
+                if !kdm_state.exists(&layer_object) || !listed.insert(layer_object.clone()) {
                     continue;
                 }
-                read.push(read_layer(replica, &layer_object, &item_of, &layer_of, &in_comp)?);
+                read.push(read_layer(kdm_state, &layer_object, &item_of, &layer_of, &in_comp)?);
             }
             let mut layer_ids = Vec::with_capacity(read.len());
             for (layer, lids) in read {
@@ -214,9 +214,9 @@ pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
             ids.comps.insert(id, comp_object);
             ItemKind::Comp(Arc::new(comp))
         } else {
-            fields::kind_from(&kind_name, map_fields(replica, object, "data")?)?
+            fields::kind_from(&kind_name, map_fields(kdm_state, object, "data")?)?
         };
-        let name = replica.get(object, "name")?;
+        let name = kdm_state.get(object, "name")?;
         let mut item: Item = fields::rebuild(
             attrs,
             vec![("id", json!(id.0)), ("name", name), ("parent", json!(parent.map(|p| p.0))), ("kind", json!({ "kind": "folder" }))],
@@ -234,36 +234,36 @@ pub fn read_document(replica: &Replica) -> KdmResult<(Project, Ids)> {
         }
     }
 
-    for object in replica.list(&proj, "renderQueue")? {
-        if !replica.exists(&object) {
+    for object in kdm_state.list(&proj, "renderQueue")? {
+        if !kdm_state.exists(&object) {
             continue;
         }
-        let mut item: RenderQueueItem = fields::render_item_from(replica.get(&object, "item")?)?;
-        if let Some(comp) = as_ref(&replica.get(&object, "comp")?).and_then(|c| item_of.get(&c).copied()) {
+        let mut item: RenderQueueItem = fields::render_item_from(kdm_state.get(&object, "item")?)?;
+        if let Some(comp) = as_ref(&kdm_state.get(&object, "comp")?).and_then(|c| item_of.get(&c).copied()) {
             item.comp = comp;
         }
         project.render_queue.push(item);
         ids.render.push(object);
     }
 
-    project.next_id = next_id_hint(&project, crate::slot_base(replica.actor()));
+    project.next_id = next_id_hint(&project, crate::slot_base(kdm_state.actor()));
     Ok((project, ids))
 }
 
 fn read_layer(
-    replica: &Replica,
+    kdm_state: &KdmState,
     object: &ObjectId,
     item_of: &HashMap<ObjectId, ItemId>,
     layer_of: &HashMap<ObjectId, LayerId>,
     in_comp: &HashSet<ObjectId>,
 ) -> KdmResult<(kition_motion_project::Layer, LayerIds)> {
-    let id = LayerId(stored_id(&replica.get(object, "id")?, "a layer's")?.unwrap_or_else(|| repair_id(object)));
-    let attrs = map_fields(replica, object, "attrs")?;
-    let start = tick::from_value(&replica.get(object, "startTime")?)?;
-    let in_point = tick::from_value(&replica.get(object, "inPoint")?)?;
-    let out_point = tick::from_value(&replica.get(object, "outPoint")?)?;
+    let id = LayerId(stored_id(&kdm_state.get(object, "id")?, "a layer's")?.unwrap_or_else(|| repair_id(object)));
+    let attrs = map_fields(kdm_state, object, "attrs")?;
+    let start = tick::from_value(&kdm_state.get(object, "startTime")?)?;
+    let in_point = tick::from_value(&kdm_state.get(object, "inPoint")?)?;
+    let out_point = tick::from_value(&kdm_state.get(object, "outPoint")?)?;
     let same_comp = |field: &str| -> KdmResult<Option<LayerId>> {
-        Ok(as_ref(&replica.get(object, field)?).filter(|l| l != object && in_comp.contains(l)).and_then(|l| layer_of.get(&l).copied()))
+        Ok(as_ref(&kdm_state.get(object, field)?).filter(|l| l != object && in_comp.contains(l)).and_then(|l| layer_of.get(&l).copied()))
     };
     // A reference that resolves wins; else the parent or matte the layer names by engine id and
     // its composition lacks, kept as data (`fields::DANGLING_PARENT`).
@@ -271,7 +271,7 @@ fn read_layer(
         Some(parent) => Some(parent),
         None => attrs.get(fields::DANGLING_PARENT).and_then(Value::as_u64).map(LayerId),
     };
-    let matte = match (same_comp("matteLayer")?, replica.get(object, "matte")?) {
+    let matte = match (same_comp("matteLayer")?, kdm_state.get(object, "matte")?) {
         (Some(layer), kind) if !kind.is_null() => Some(TrackMatte { layer, kind: serde_json::from_value::<MatteKind>(kind).map_err(kdm_err)? }),
         _ => attrs.get(fields::DANGLING_MATTE).and_then(|value| serde_json::from_value::<TrackMatte>(value.clone()).ok()),
     };
@@ -279,19 +279,19 @@ fn read_layer(
         attrs,
         vec![
             ("id", json!(id.0)),
-            ("name", replica.get(object, "name")?),
+            ("name", kdm_state.get(object, "name")?),
             ("startTime", json!(start.0)),
             ("inPoint", json!(in_point.0)),
             ("outPoint", json!(out_point.0)),
             ("parent", json!(parent.map(|p| p.0))),
             ("trackMatte", serde_json::to_value(matte).map_err(kdm_err)?),
             ("props", fields::empty_group_json()),
-            ("switches", fields::switches_from(map_fields(replica, object, "switches")?)?),
+            ("switches", fields::switches_from(map_fields(kdm_state, object, "switches")?)?),
         ],
     )?;
-    let (markers, marker_objects) = read_markers(replica, object)?;
+    let (markers, marker_objects) = read_markers(kdm_state, object)?;
     layer.markers = markers;
-    if let Some(item) = as_ref(&replica.get(object, "sourceItem")?).and_then(|i| item_of.get(&i).copied()) {
+    if let Some(item) = as_ref(&kdm_state.get(object, "sourceItem")?).and_then(|i| item_of.get(&i).copied()) {
         match &mut layer.source {
             LayerSource::Footage { item: slot }
             | LayerSource::Comp { item: slot }
@@ -300,8 +300,8 @@ fn read_layer(
             _ => {}
         }
     }
-    let root = as_ref(&replica.get(object, "props")?).filter(|r| replica.exists(r)).ok_or_else(|| kdm_err("a layer has no property tree"))?;
-    let mut tree = Tree { replica, preorder: Vec::new(), keys: Vec::new(), seen: HashSet::new() };
+    let root = as_ref(&kdm_state.get(object, "props")?).filter(|r| kdm_state.exists(r)).ok_or_else(|| kdm_err("a layer has no property tree"))?;
+    let mut tree = Tree { kdm_state, preorder: Vec::new(), keys: Vec::new(), seen: HashSet::new() };
     let Some(Node::Group(props)) = tree.node(&root, 0)? else { return Err(kdm_err("a layer's property tree is not a group")) };
     layer.props = props;
     // Node keys follow `flatten`'s pre-order, which is the order read.
@@ -319,14 +319,14 @@ fn read_layer(
 /// Reads a property tree, recording its node objects (and each property's key objects) in
 /// pre-order.
 struct Tree<'r> {
-    replica: &'r Replica,
+    kdm_state: &'r KdmState,
     preorder: Vec<ObjectId>,
     keys: Vec<Vec<ObjectId>>,
     /// Nodes already read: one listed twice, or under its own descendant, is read once.
     seen: HashSet<ObjectId>,
 }
 
-fn stored_value(r: &Replica, object: &ObjectId) -> KdmResult<Value> {
+fn stored_value(r: &KdmState, object: &ObjectId) -> KdmResult<Value> {
     let mut value = r.get(object, "value")?;
     if value["kind"] == "text" {
         value["value"]["text"] = match value["value"]["text"].as_str() {
@@ -342,10 +342,10 @@ impl Tree<'_> {
         if depth > MAX_DEPTH {
             return Err(kdm_err("a property tree is nested too deep to read"));
         }
-        if !self.replica.exists(object) || !self.seen.insert(object.clone()) {
+        if !self.kdm_state.exists(object) || !self.seen.insert(object.clone()) {
             return Ok(None);
         }
-        let r = self.replica;
+        let r = self.kdm_state;
         let uid: Uid = as_u64(&r.get(object, "uid")?, "uid")?;
         let meta = r.get(object, "meta")?;
         match r.get(object, "node")?.as_str() {

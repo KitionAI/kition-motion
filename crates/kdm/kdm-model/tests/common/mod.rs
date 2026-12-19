@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use kdm_model::MotionModel;
-use kition_kit::kdm::{ActorId, DocId, Origin, Replica, Version};
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin, Version};
 use kition_kit::session::{KitModel, KitSession, MemoryBlobs};
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
@@ -91,20 +91,20 @@ pub fn person(name: &str) -> Origin {
     Origin::person(format!("user:{name}"))
 }
 
-/// A fresh replica holding `project`, with the ids its write minted.
-pub fn new_replica(project: &Project) -> (Replica, kdm_model::Ids) {
+/// A fresh KDM state holding `project`, with the ids its write minted.
+pub fn new_kdm_state(project: &Project) -> (KdmState, kdm_model::Ids) {
     let mut ids = kdm_model::Ids::default();
-    let (replica, ()) = Replica::create_with(MotionModel::schema(), DocId::new(), actor(1), &Origin::system("create"), |tx| {
+    let (kdm_state, ()) = KdmState::create_with(MotionModel::schema(), DocId::new(), actor(1), &Origin::system("create"), |tx| {
         kdm_model::write_document(tx, project, &mut ids).map(|_| ())
     })
     .unwrap_or_else(|error| panic!("create: {error}"));
-    (replica, ids)
+    (kdm_state, ids)
 }
 
-/// A fresh replica + session holding `project`.
+/// A fresh KDM state + session holding `project`.
 pub fn first(project: &Project) -> Session {
-    let (replica, _) = new_replica(project);
-    KitSession::from_replica(replica, Box::new(MemoryBlobs::default())).unwrap_or_else(|error| panic!("attach: {error}"))
+    let (kdm_state, _) = new_kdm_state(project);
+    KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default())).unwrap_or_else(|error| panic!("attach: {error}"))
 }
 
 /// A session starting from a snapshot of `of`, under a different actor (as a draft's engine or a
@@ -114,7 +114,7 @@ pub fn peer(of: &Session, value: u64) -> Session {
     KitSession::open_snapshot(&snapshot, Box::new(MemoryBlobs::default()), actor(value)).unwrap_or_else(|error| panic!("open_snapshot: {error}"))
 }
 
-/// A draft of `doc`: a replica forked from it now, under actor `value` (so it mints ids in its own
+/// A draft of `doc`: a KDM state forked from it now, under actor `value` (so it mints ids in its own
 /// slot, as a draft's engine does), and the version it forked at.
 pub fn draft(doc: &Session, value: u64) -> (Session, Version) {
     (peer(doc, value), doc.version())
@@ -133,16 +133,16 @@ pub fn try_merge(
 }
 
 /// [`try_merge`], which must apply as one step of the person; the document's view is then
-/// exactly what its replica holds.
+/// exactly what its KDM state holds.
 pub fn merge(doc: &mut Session, draft: &Session, base: &Version) {
     let (scope, _) = try_merge(doc, draft, base).unwrap_or_else(|error| panic!("merge: {error}"));
     assert_eq!(scope, Some(kition_kit::kdm::UndoScope::Person), "the merge is one step of the person's");
-    assert_view_is_replica(doc);
+    assert_view_is_kdm_state(doc);
 }
 
-/// Asserts the session's view is what a fresh read of its replica gives.
-pub fn assert_view_is_replica(session: &Session) {
-    assert_same_content(&session.model().project, &read(session.replica()), "the view is the replica's");
+/// Asserts the session's view is what a fresh read of its KDM state gives.
+pub fn assert_view_is_kdm_state(session: &Session) {
+    assert_same_content(&session.model().project, &read(session.kdm_state()), "the view is the KDM state's");
 }
 
 /// Asserts `a` and `b` hold the same content, id counters aside (the first difference shown).
@@ -196,7 +196,7 @@ pub fn record(session: &mut Session, origin: &Origin, after: &Project) {
     *session.model_mut() = MotionModel::from_parts(after.clone(), ids);
 }
 
-/// The project as the replica holds it, read back fresh.
-pub fn read(replica: &Replica) -> Project {
-    kdm_model::read_document(replica).unwrap_or_else(|error| panic!("read: {error}")).0
+/// The project as the KDM state holds it, read back fresh.
+pub fn read(kdm_state: &KdmState) -> Project {
+    kdm_model::read_document(kdm_state).unwrap_or_else(|error| panic!("read: {error}")).0
 }

@@ -1,6 +1,6 @@
 //! Nothing is lost on a round trip: every `.kmotion` sample in the repository, every one under
 //! `KITION_MOTION_CORPUS` (a folder, searched recursively), and a synthetic project that uses
-//! every kind of reference the model holds, written as a `.kmotion` file, imported into a replica,
+//! every kind of reference the model holds, written as a `.kmotion` file, imported into a KDM state,
 //! loaded back and exported, are the very project they were (ids included: engine ids are the objects' own data), the id
 //! counter aside.
 
@@ -9,7 +9,7 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use common::{add_layer, assert_same_content, demo, layer_mut, new_replica, read, set_key};
+use common::{add_layer, assert_same_content, demo, layer_mut, new_kdm_state, read, set_key};
 use kdm_model::MotionModel;
 use kition_kit::session::{KitModel, MemoryBlobs};
 use kition_motion_project::props::{Expression, GroupKind, Node, PropGroup, Property};
@@ -44,18 +44,18 @@ fn samples() -> Vec<PathBuf> {
 fn round_trip(name: &str, bytes: &[u8]) {
     let original = kdm_model::file::decode(bytes).unwrap_or_else(|error| panic!("{name}: not a project: {error}"));
     let mut blobs = MemoryBlobs::default();
-    let replica = MotionModel::import(name, bytes, &mut blobs, common::actor(1)).unwrap_or_else(|error| panic!("{name}: import: {error}"));
-    assert_eq!(Some(replica.doc_id().to_string()), kdm_model::file::doc_id_of(bytes), "{name}: the file's document");
-    let model = MotionModel::load(&replica, &blobs).unwrap_or_else(|error| panic!("{name}: load: {error}"));
+    let kdm_state = MotionModel::import(name, bytes, &mut blobs, common::actor(1)).unwrap_or_else(|error| panic!("{name}: import: {error}"));
+    assert_eq!(Some(kdm_state.doc_id().to_string()), kdm_model::file::doc_id_of(bytes), "{name}: the file's document");
+    let model = MotionModel::load(&kdm_state, &blobs).unwrap_or_else(|error| panic!("{name}: load: {error}"));
     assert_same_content(&original, &model.project, &format!("{name}: loaded"));
-    let exported = model.export(&replica, name, &blobs).unwrap_or_else(|error| panic!("{name}: export: {error}"));
+    let exported = model.export(&kdm_state, name, &blobs).unwrap_or_else(|error| panic!("{name}: export: {error}"));
     let reread = kdm_model::file::decode(&exported).unwrap_or_else(|error| panic!("{name}: exported file: {error}"));
     assert_same_content(&original, &reread, &format!("{name}: exported"));
-    // A peer opening the replica's snapshot reads the same project too.
-    let snapshot = replica.snapshot().unwrap_or_else(|error| panic!("{name}: snapshot: {error}"));
+    // A peer opening the KDM state's snapshot reads the same project too.
+    let snapshot = kdm_state.snapshot().unwrap_or_else(|error| panic!("{name}: snapshot: {error}"));
     let peer =
-        kition_kit::kdm::Replica::load(MotionModel::schema(), &snapshot, common::actor(2)).unwrap_or_else(|error| panic!("{name}: reload: {error}"));
-    assert_same_content(&original, &read(&peer), &format!("{name}: a peer's replica"));
+        kition_kit::kdm::KdmState::load(MotionModel::schema(), &snapshot, common::actor(2)).unwrap_or_else(|error| panic!("{name}: reload: {error}"));
+    assert_same_content(&original, &read(&peer), &format!("{name}: a peer's KDM state"));
 }
 
 #[test]
@@ -186,8 +186,8 @@ fn a_project_using_every_reference_round_trips() {
 #[test]
 fn write_document_and_read_document_round_trip_exactly() {
     let project = rich_project();
-    let (replica, ids) = new_replica(&project);
-    let (read_back, read_ids) = kdm_model::read_document(&replica).unwrap();
+    let (kdm_state, ids) = new_kdm_state(&project);
+    let (read_back, read_ids) = kdm_model::read_document(&kdm_state).unwrap();
     assert_same_content(&project, &read_back, "read back");
     assert_eq!(ids.items, read_ids.items, "the reader finds every item's object");
     assert_eq!(ids.comps, read_ids.comps);
@@ -200,5 +200,5 @@ fn write_document_and_read_document_round_trip_exactly() {
     }
     assert_eq!(ids.layers.len(), read_ids.layers.len());
     // The counter is past every id, in the reading actor's slot.
-    assert!(read_back.next_id >= kdm_model::slot_base(replica.actor()));
+    assert!(read_back.next_id >= kdm_model::slot_base(kdm_state.actor()));
 }

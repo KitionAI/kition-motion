@@ -667,12 +667,13 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
     );
 }
 
-/// What `kition_kdm::testing::conformance` reports of the replica the `.kmotion` file `bytes`
+/// What `kition_kdm::testing::conformance` reports of the KDM state the `.kmotion` file `bytes`
 /// holds, and whether it is clean: the schema describes every value (`KitModel` M31), every type
 /// it names resolves, and the content holds what it describes.
 fn conforms(bytes: &[u8]) -> (bool, String) {
-    let replica = kdm_model::file::import_file(bytes, &mut kition_kit::session::MemoryBlobs::default(), kition_kit::kdm::ActorId::random()).unwrap();
-    let report = kition_kit::kdm::testing::conformance(&replica).unwrap();
+    let kdm_state =
+        kdm_model::file::import_file(bytes, &mut kition_kit::session::MemoryBlobs::default(), kition_kit::kdm::ActorId::random()).unwrap();
+    let report = kition_kit::kdm::testing::conformance(&kdm_state).unwrap();
     (report.is_clean(), report.to_string())
 }
 

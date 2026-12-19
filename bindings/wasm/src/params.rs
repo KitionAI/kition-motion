@@ -1,5 +1,5 @@
 //! An agent's parameters that contradict a command's schema are refused before the command runs
-//! (KHP A18; [`ReplicaPort::model_command`](kition_kit::session::model::ReplicaPort), the agent's
+//! (KHP A18; [`KdmStatePort::model_command`](kition_kit::session::model::KdmStatePort), the agent's
 //! way in):
 //! the engine's readers take a value of the wrong type as absent and fall back to a default, so
 //! `layer.newSolid {width: "wide"}` would otherwise make a solid of the default size. Only the
@@ -70,7 +70,7 @@ mod tests {
     use crate::MotionDocument;
     use kition_kit::KitDocument;
     use kition_kit::kdm::Origin;
-    use kition_kit::session::model::ReplicaPort;
+    use kition_kit::session::model::KdmStatePort;
     use serde_json::json;
 
     #[test]

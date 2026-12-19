@@ -3,9 +3,9 @@ id: motion.collab.drafts/outside-file
 feature: motion.collab.drafts
 intent: >-
   A .kmotion changed outside Kition (another program renamed a layer) opened again with the
-  replica the host stored for it (Kit UI protocol UI-R1), in the editor through the development
+  KDM state the host stored for it (Kit UI protocol UI-R1), in the editor through the development
   host: the rename shows, the rest is the project the person saved, every layer keeps its engine
-  id, the replica keeps its document id, and every object of the stored replica keeps its object
+  id, the KDM state keeps its document id, and every object of the stored KDM state keeps its object
   id. In Chromium and WebKit.
 layer: gate
 source:

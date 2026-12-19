@@ -18,7 +18,7 @@ fn the_media_tool_runs_all_four_transforms_in_a_read_only_document() {
     std::fs::write(root.join("source.mp4"), doc.render_movie("source.mp4", &json!({"format":"mp4"})).unwrap()).unwrap();
     std::fs::write(root.join("test.kmotion"), doc.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<MotionDocument>::with_replica_port(
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();

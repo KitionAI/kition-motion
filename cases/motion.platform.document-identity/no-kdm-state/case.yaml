@@ -1,5 +1,5 @@
 format: 1
-id: motion.platform.document-identity/no-replica
+id: motion.platform.document-identity/no-kdm-state
 feature: motion.platform.document-identity
 intent: >-
   Through the real kition-motion process: an empty .kmotion (made for the kit before it saved a

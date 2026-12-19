@@ -32,7 +32,7 @@ async fn a_property_cannot_acknowledge_enabled() {
     let before = std::fs::read(f.file()).unwrap();
     f.refused("batch", json!({"ops": [{"op": "set", "target": layer, "field": "transform/opacity.enabled", "value": false}]})).await;
     assert_eq!(std::fs::read(f.file()).unwrap(), before);
-    // A subsequent valid write also proves the refused value did not poison the replica.
+    // A subsequent valid write also proves the refused value did not poison the KDM state.
     f.ok("run", json!({"steps": [set_opacity(layer, 0.75)]})).await;
     assert_eq!(opacity_on_disk(&f.file(), layer), 0.75);
     f.shutdown().await;

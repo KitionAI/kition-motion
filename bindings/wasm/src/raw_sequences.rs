@@ -15,7 +15,7 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
     if !named("nodeOrder") && !named("layerOrder") {
         return Ok(Vec::new());
     }
-    let Some(replica) = session.kdm() else { return Ok(Vec::new()) };
+    let Some(kdm_state) = session.kdm() else { return Ok(Vec::new()) };
     let mut answer = Vec::new();
     let mut budget = LIMIT;
     for item in session.project.items.values() {
@@ -37,14 +37,14 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
             if !wanted(ids, layer.id.0) {
                 continue;
             }
-            let Some(objects) = replica.ids().layers.get(&kdm_model::LayerKey { id: layer.id, nth: 0 }) else { continue };
+            let Some(objects) = kdm_state.ids().layers.get(&kdm_model::LayerKey { id: layer.id, nth: 0 }) else { continue };
             budget = budget.checked_sub(objects.nodes.len().saturating_add(1)).ok_or("too many property identities to retain; split the project")?;
             let mut orders = serde_json::Map::new();
             for (node, object) in &objects.nodes {
                 if node.nth != 0 {
                     return Err("property insertion requires unique property UIDs".to_owned());
                 }
-                let children = replica.replica().list(object, "children").map_err(|error| error.to_string())?;
+                let children = kdm_state.kdm_state().list(object, "children").map_err(|error| error.to_string())?;
                 if children.is_empty() {
                     continue;
                 }
@@ -77,10 +77,10 @@ fn address(session: &Session, command: &str, params: &Value) -> Result<Option<Ad
             .and_then(|number| usize::try_from(number).ok())
             .ok_or_else(|| format!("raw container edit requires `{name}`"))
     };
-    let replica = session.kdm().ok_or("raw container edit requires the live replica")?;
+    let kdm_state = session.kdm().ok_or("raw container edit requires the live KDM state")?;
     if command == "model.layerMove" {
         let owner = params.get("target").ok_or("raw layer move needs its composition reference")?;
-        let (cid, object) = replica
+        let (cid, object) = kdm_state
             .ids()
             .comps
             .iter()
@@ -103,7 +103,7 @@ fn address(session: &Session, command: &str, params: &Value) -> Result<Option<Ad
     let Some(owner) = params.get("in").and_then(Value::as_str).and_then(|place| place.strip_suffix(".children")) else {
         return Err("raw property creation requires its retained owning list".to_owned());
     };
-    for (key, objects) in &replica.ids().layers {
+    for (key, objects) in &kdm_state.ids().layers {
         if let Some((node, object)) = objects.nodes.iter().find(|(_, object)| object.as_str() == owner) {
             if key.nth != 0 || node.nth != 0 || objects.nodes.len() > LIMIT {
                 return Err("raw property creation requires bounded, unique property UIDs".to_owned());
@@ -115,10 +115,10 @@ fn address(session: &Session, command: &str, params: &Value) -> Result<Option<Ad
                 .find(|item| item.as_comp().is_some_and(|comp| comp.layer(key.id).is_some()))
                 .map(|item| item.id)
                 .ok_or("raw property creation has no owning composition")?;
-            if replica.replica().get(object, "node").map_err(|error| error.to_string())?.as_str() != Some("group") {
+            if kdm_state.kdm_state().get(object, "node").map_err(|error| error.to_string())?.as_str() != Some("group") {
                 return Err("raw property creation requires a group as its children owner".to_owned());
             }
-            let children = replica.replica().list(object, "children").map_err(|error| error.to_string())?;
+            let children = kdm_state.kdm_state().list(object, "children").map_err(|error| error.to_string())?;
             if children.len() > LIMIT {
                 return Err("too many property children to guard; split the group".to_owned());
             }

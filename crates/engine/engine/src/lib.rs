@@ -563,7 +563,7 @@ pub struct Session {
     /// Text tool's new layers, and the name an automatically named text layer goes back to when
     /// its text is emptied. None: the engine's `Text` (agents and scripts). Not saved.
     pub text_layer_name: Option<String>,
-    /// The project's link to its KDM replica ([`kdm_bridge`]): the replica (made when a host
+    /// The project's link to its KDM state ([`kdm_bridge`]): the KDM state (made when a host
     /// first asks for it), what it last saw, and who the running command acts for.
     pub bridge: kdm_bridge::Bridge,
 }
@@ -866,8 +866,8 @@ impl Session {
         self.events.push(Event::ProjectChanged { revision: self.revision });
     }
 
-    /// Undoes the last step. A step the replica holds is undone on the replica too, and the
-    /// project becomes what the replica holds then (a merged draft's or an imported file's
+    /// Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the
+    /// project becomes what the KDM state holds then (a merged draft's or an imported file's
     /// changes made since kept); see [`kdm_bridge`].
     pub fn undo(&mut self) -> bool {
         if self.bridge.live {
@@ -895,7 +895,7 @@ impl Session {
         true
     }
 
-    /// Takes the last step back as if it had never been made: undone (on the replica too, as
+    /// Takes the last step back as if it had never been made: undone (on the KDM state too, as
     /// [`Session::undo`] does) and not kept to redo. For a step its own gesture gives up, such as
     /// a Type-tool click left without typing. False (nothing changes) when there is no step.
     pub fn withdraw_last_step(&mut self) -> bool {
@@ -1260,7 +1260,7 @@ impl Session {
         self.drop_tasks();
         p.fix_next_id();
         self.project = Arc::new(p);
-        // A new project: a replica made from here on starts from it, not from the old one.
+        // A new project: a KDM state made from here on starts from it, not from the old one.
         self.reset_kdm();
         self.history = History::default();
         self.other_history = History::default();

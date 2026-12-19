@@ -1,11 +1,11 @@
-//! What one machine keeps of a project that its replica does not hold: the Render Queue
+//! What one machine keeps of a project that its KDM state does not hold: the Render Queue
 //! preferences (notify when done, storage overflow folders: paths on this machine) and what a
 //! render on this machine left on each Render Queue item (its status, when it started, how long
-//! it took, where it wrote). The replica holds the queue's definition (what to render, and how);
+//! it took, where it wrote). The KDM state holds the queue's definition (what to render, and how);
 //! a render on another machine never changes this one's statuses, and a machine that has not rendered
 //! an item shows it queued (its Render box checked) or unqueued.
 //!
-//! [`keep`] carries this state across a reload of the view from the replica; [`strip`] removes
+//! [`keep`] carries this state across a reload of the view from the KDM state; [`strip`] removes
 //! it, for comparing projects by what they replicate.
 
 use std::collections::HashMap;
@@ -15,7 +15,7 @@ use kition_motion_project::render_queue::RenderQueueItem;
 
 use crate::fields::unrendered;
 
-/// Copies `from`'s machine state into `into` (a project just read from the replica): the
+/// Copies `from`'s machine state into `into` (a project just read from the KDM state): the
 /// Render Queue preferences, and each render item's render state by its id.
 pub(crate) fn keep(from: &Project, into: &mut Project) {
     into.render_prefs = from.render_prefs.clone();

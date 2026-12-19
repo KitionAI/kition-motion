@@ -1,8 +1,8 @@
-//! Comparing projects across replicas.
+//! Comparing projects across KDM states.
 //!
-//! Engine ids are data (the crate docs), so two replicas that hold one state hold the very same ids;
+//! Engine ids are data (the crate docs), so two KDM states that hold one state hold the very same ids;
 //! what differs is each one's id counter ([`kition_motion_project::Project::next_id`]), which
-//! bounds the ids that replica may mint next, and each machine's own render state
+//! bounds the ids that KDM state may mint next, and each machine's own render state
 //! ([`crate::local`]): neither is replicated.
 
 use kition_motion_project::Project;
@@ -10,7 +10,7 @@ use kition_motion_project::Project;
 use crate::local;
 
 /// `project` with its id counter at 0 and no machine's render state, for comparisons across
-/// replicas and round trips.
+/// KDM states and round trips.
 pub fn normalize(project: &Project) -> Project {
     let mut out = project.clone();
     out.next_id = 0;

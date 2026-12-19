@@ -9,7 +9,7 @@
 mod common;
 
 use common::{
-    add_layer, assert_same_content, assert_view_is_replica, demo, draft, first, keys, layer, layer_mut, merge, person, record, set_key, try_merge,
+    add_layer, assert_same_content, assert_view_is_kdm_state, demo, draft, first, keys, layer, layer_mut, merge, person, record, set_key, try_merge,
 };
 use kition_motion_project::{LayerSource, Value};
 
@@ -108,14 +108,14 @@ fn deleting_a_precomp_a_draft_uses_removes_the_layer_using_it() {
 }
 
 /// Merges `draft`'s changes since `base` into `doc`, which the repair takes back entirely: no
-/// step, the version and the state stay, and the view is still the replica's.
+/// step, the version and the state stay, and the view is still the KDM state's.
 fn merge_changing_nothing(doc: &mut common::Session, draft: &common::Session, base: &kition_kit::kdm::Version) {
     let (version, state) = (doc.version(), doc.state_hash().unwrap());
     let (scope, _) = try_merge(doc, draft, base).unwrap_or_else(|error| panic!("merge: {error}"));
     assert_eq!(scope, None, "a merge that changes nothing records no step");
     assert_eq!(doc.version(), version, "the version stays");
     assert_eq!(doc.state_hash().unwrap(), state, "the state stays");
-    assert_view_is_replica(doc);
+    assert_view_is_kdm_state(doc);
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn a_draft_editing_a_layer_the_document_deleted_is_refused() {
     assert!(try_merge(&mut a, &b, &base).is_err(), "the draft changes what the document deleted");
     assert_eq!(a.version(), version, "nothing changed");
     assert_eq!(a.state_hash().unwrap(), state);
-    assert_view_is_replica(&a);
+    assert_view_is_kdm_state(&a);
 }
 
 #[test]
