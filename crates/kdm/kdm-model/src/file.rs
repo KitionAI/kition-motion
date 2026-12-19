@@ -14,7 +14,7 @@
 //! The container is [`crate::container`]; this module turns its content into the engine's
 //! [`Project`] and back.
 
-use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, KdmState, Origin, comment};
+use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, KdmState};
 use kition_kit::session::{BlobSink, KitError, KitModel, Result};
 use kition_motion_project::Project;
 
@@ -185,21 +185,6 @@ pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     parts.meta.doc_id = kdm_state.doc_id().to_string();
     parts.content = kdm_state.content_snapshot()?;
     container::write(&parts).map_err(container_error)
-}
-
-/// `bytes` (a `.kmotion` file) without its comment threads (`KitTemplates 1.0` TI5: a project made
-/// from a template holds none of the template author's comments unless the caller keeps them).
-/// The same document id, every other object and entry kept; a file that holds no thread, or no
-/// KDM state, comes back as it was.
-pub fn without_comments(bytes: &[u8]) -> Result<Vec<u8>> {
-    let Some(content) = embedded_kdm_state(bytes)? else { return Ok(bytes.to_vec()) };
-    let mut kdm_state = load(&content, ActorId::random())?;
-    let threads = kdm_state.objects_of_type(comment::COMMENT_THREAD_TYPE);
-    if threads.is_empty() {
-        return Ok(bytes.to_vec());
-    }
-    kdm_state.transact(&Origin::system("template.instantiate"), |tx| threads.iter().try_for_each(|thread| comment::delete_thread(tx, thread)))?;
-    replace_kdm_state(bytes, &kdm_state.content_snapshot()?)
 }
 
 /// A `.kmotion` file as a KDM state of `actor` (`model.import`): the document the file holds, with

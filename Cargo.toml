@@ -23,8 +23,6 @@ kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "4f3f66465c
 kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "4f3f66465cf197b23215b0ec307d452bceeed799" }
 # The `kition` command line's MCP tools (the `kition-kits` library), for the headless kit's end-to-end tests.
 kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "4f3f66465cf197b23215b0ec307d452bceeed799" }
-# A Kition package (a document with the attachment objects it refers to), for the template tests.
-kition-package = { git = "https://github.com/KitionAI/kition-sdk", rev = "4f3f66465cf197b23215b0ec307d452bceeed799" }
 
 # internal
 kition-motion-geom = { path = "crates/support/geom" }

@@ -2,20 +2,19 @@
 //! conformance check (`kition_headless::template_ready`) against the backend the executable serves:
 //! a `.kmotion` embeds its KDM state, so a project made from a template is a new document (TI1)
 //! with none of the template author's comment threads unless the caller keeps them (TI5), and a
-//! template package carries the attachment objects the project refers to (TI3). The page's fork
-//! (`MotionDocument::fork_file`, the engine's static `forkFile`) runs the same code as headless.
+//! template package carries the attachment objects the project refers to (TI3). The page's steps
+//! (`MotionDocument::fork_file` and `instantiate_format`, the engine's static `forkFile` and
+//! `instantiateFormat`) are checked on the same samples (`check_with_page`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use kition_headless::template_ready::{self, Template, TemplateProbe};
+use kition_headless::template_ready::{self, Object, Page, Template, TemplateProbe};
 use kition_headless::{FileIdentity, Headless, KitInfo};
 use kition_kit::KitDocument;
-use kition_kit::template::{InstantiateFormatParams, TemplateComments};
 use kition_motion_kit::MotionDocument;
-use kition_package::Object;
 use serde_json::{Value, json};
 
 #[path = "../src/files.rs"]
@@ -62,7 +61,7 @@ fn graded() -> (Vec<u8>, String) {
     let bytes = doc.save(None).unwrap();
     let hash = kition_kit::kdm::asset::sha256_hex(LUT.as_bytes());
     let mut referred = BTreeSet::new();
-    kition_package::scan_document(&bytes, &mut referred);
+    template_ready::scan_document(&bytes, &mut referred);
     assert_eq!(referred, BTreeSet::from([hash.clone()]), "the project refers to the LUT by its hash");
     (bytes, hash)
 }
@@ -74,26 +73,7 @@ fn motion_projects_instantiate_from_templates_by_the_rules() {
         Template::new("review.kmotion", reviewed()).comments(1),
         Template::new("graded.kmotion", graded).objects([(hash, Object { bytes: LUT.as_bytes().to_vec(), mime: "text/plain".into() })]),
     ];
-    if let Err(failures) = template_ready::check(MANIFEST, &templates, &MotionProbe, backend) {
+    if let Err(failures) = template_ready::check_with_page(MANIFEST, &templates, &MotionProbe, Page::of::<MotionDocument>(), backend) {
         panic!("{failures:#?}");
     }
-}
-
-#[test]
-fn the_page_forks_and_instantiates_as_headless_does() {
-    let template = reviewed();
-    let identity = FileIdentity::Embedded(Arc::new(MotionFiles));
-    let id = |file: &[u8]| identity.identity(file).unwrap().map(|id| id.to_string());
-    let forked = MotionDocument::fork_file(&template, "motion").unwrap();
-    assert!(id(&forked).is_some() && id(&forked) != id(&template), "the page's fork is a new document");
-    assert_eq!(template_ready::kdm_comments(&MotionFiles, &forked).unwrap(), 1, "a fork keeps the comments; instantiating decides");
-
-    let params = |comments| InstantiateFormatParams { comments, now: "2026-12-19T09:30:00Z".into(), ..InstantiateFormatParams::default() };
-    let dropped = MotionDocument::instantiate_format(&forked, "motion", &params(TemplateComments::Drop)).unwrap();
-    assert_eq!((dropped.format.as_str(), dropped.lossy.len()), ("motion", 0));
-    assert_eq!(template_ready::kdm_comments(&MotionFiles, &dropped.bytes).unwrap(), 0);
-    assert_eq!(id(&dropped.bytes), id(&forked), "leaving the comments out keeps the document");
-    MotionDocument::open("New.kmotion", &dropped.bytes).unwrap();
-    let kept = MotionDocument::instantiate_format(&forked, "motion", &params(TemplateComments::Keep)).unwrap();
-    assert_eq!(kept.bytes, forked, "with keep the project is the fork");
 }
