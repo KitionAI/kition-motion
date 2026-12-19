@@ -235,6 +235,9 @@ pub struct MotionDocument {
     /// A comment was written since the last save: the file has unsaved changes although the
     /// project itself is as it was.
     pub(crate) comments_unsaved: bool,
+    /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
+    /// permission says (`setCommentRole`); `edit` until it is set.
+    pub(crate) comment_role: kition_kit::comments::Role,
 }
 
 /// A native host (`bindings/headless`) needs the document to be `Send`: checked here, where the
@@ -369,6 +372,7 @@ impl MotionDocument {
             render_snapshot: None,
             shape_layer_name: None,
             comments_unsaved: false,
+            comment_role: kition_kit::comments::Role::Edit,
         };
         doc.keep_kdm_state();
         doc.lend_footage();
@@ -2198,6 +2202,15 @@ pub mod web {
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
+        }
+
+        /// `setCommentRole(role)`: what the person the editor serves may do with comments, `edit`,
+        /// `comment` or `view` (KitCommon CM-C12), as `export_kit_session!` answers it.
+        #[wasm_bindgen(js_name = setCommentRole)]
+        pub fn set_comment_role(&mut self, role: &str) -> Result<(), JsError> {
+            self.0.comment_role = kition_kit::comments::Role::parse(role)
+                .ok_or_else(|| JsError::new(&format!("{role:?} is not a comment role: edit, comment or view")))?;
+            Ok(())
         }
 
         #[wasm_bindgen(js_name = canUndo)]

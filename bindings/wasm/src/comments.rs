@@ -19,23 +19,23 @@ pub fn commands() -> Vec<KitCommand> {
     let who = "author?: string, name?: string, created?: string";
     [
         ("comment.list", "List Comments", "{resolved?: boolean, author?: string, comp?: string}".to_owned(), false),
-        ("comment.add", "Add Comment", format!("{{{anchor}, body: string, {who}}}"), true),
-        ("comment.reply", "Reply to Comment", format!("{{id: string, body: string, {who}}}"), true),
-        ("comment.edit", "Edit Comment", "{id: string, comment: string, body: string, author?: string}".to_owned(), true),
+        ("comment.add", "Add Comment", format!("{{{anchor}, body: string, {who}, mentions?: json}}"), true),
+        ("comment.reply", "Reply to Comment", format!("{{id: string, body: string, {who}, mentions?: json}}"), true),
+        ("comment.edit", "Edit Comment", "{id: string, comment: string, body: string, author?: string, mentions?: json}".to_owned(), true),
         ("comment.resolve", "Resolve Comment", "{id: string, resolved?: boolean}".to_owned(), true),
-        ("comment.move", "Move Comment", format!("{{id: string, {anchor}}}"), true),
-        ("comment.delete", "Delete Comment", "{id: string, comment?: string}".to_owned(), true),
+        ("comment.move", "Move Comment", format!("{{id: string, {anchor}, author?: string}}"), true),
+        ("comment.delete", "Delete Comment", "{id: string, comment?: string, author?: string}".to_owned(), true),
     ]
     .into_iter()
     .map(|(id, title, params, mutates)| {
         let description = match id {
             "comment.list" => "Lists the comment threads: each with its anchor (layers or a point of a composition, at a time), its comments, and where it is now (comp, layer, time in ticks, at); `orphaned` when its place is gone.",
             "comment.add" => "Starts a comment thread: `anchor` is {ids: [layer ids], page?, point?, time?, label?} on layers of one composition, {page: composition, point: [x, y], time?, label?} at a point of one, or {page: composition, time, label?} on a moment of one; `time` is composition time, ticks (254016000000 a second). Not an undo step.",
-            "comment.reply" => "Adds a comment to thread `id`. Not an undo step.",
-            "comment.edit" => "Changes the text of comment `comment` of thread `id`; only its author may. Not an undo step.",
+            "comment.reply" => "Adds a comment to thread `id`; `mentions` names the people its text mentions, as comment.edit takes them. Not an undo step.",
+            "comment.edit" => "Changes the text of comment `comment` of thread `id`; only its author may. `mentions` ({person, name, start, length} in UTF-16 units of `body`) replace its mentions; none when left out. Not an undo step.",
             "comment.resolve" => "Marks thread `id` resolved (or open again with resolved: false). Not an undo step.",
-            "comment.move" => "Anchors thread `id` somewhere else (`anchor` as comment.add takes it). Not an undo step.",
-            _ => "Deletes thread `id`, or one comment of it (`comment`, the author's own). Not an undo step.",
+            "comment.move" => "Anchors thread `id` somewhere else (`anchor` as comment.add takes it). One who may only comment moves only a thread whose every comment is theirs. Not an undo step.",
+            _ => "Deletes thread `id`, or one comment of it (`comment`). One who may edit deletes any; one who may only comment only their own comments, and a thread only when its every comment is theirs. Not an undo step.",
         };
         let output_schema = (!mutates).then(|| json!({ "type": "object", "additionalProperties": true, "properties": { "threads": { "type": "array", "items": { "type": "json" } } } }));
         KitCommand { id: id.into(), title: title.into(), params: Some(params), mutates, enabled: true, description: description.into(), output_schema, ..Default::default() }
@@ -77,7 +77,7 @@ impl MotionDocument {
         let person = *origin == kition_motion_engine::kdm_bridge::local_person();
         let agent = origin.kind == kition_kit::kdm::OriginKind::Agent;
         let principal = if agent && origin.principal.is_empty() { AGENT.to_owned() } else { origin.principal.clone() };
-        let caller = kdm_model::comments::Caller { principal: &principal, local: person, now: &now };
+        let caller = kdm_model::comments::Caller { principal: &principal, local: person, now: &now, role: self.comment_role };
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // The file keeps the threads: it has something to save now.
         self.comments_unsaved = true;

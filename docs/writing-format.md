@@ -354,22 +354,27 @@ No schema states a default; the parameter descriptions name the defaults that ex
 - `comment.add` (writes): Starts a comment thread: `anchor` is {ids: [layer ids], page?, point?, time?, label?} on layers of one composition, {page: composition, point: [x, y], time?, label?} at a point of one, or {page: composition, time, label?} on a moment of one; `time` is composition time, ticks (254016000000 a second). Not an undo step.
   - `anchor` json
   - `body` string
+  - `mentions` json
   - `name` string
-- `comment.reply` (writes): Adds a comment to thread `id`. Not an undo step.
+- `comment.reply` (writes): Adds a comment to thread `id`; `mentions` names the people its text mentions, as comment.edit takes them. Not an undo step.
   - `body` string
   - `id` string
+  - `mentions` json
   - `name` string
-- `comment.edit` (writes): Changes the text of comment `comment` of thread `id`; only its author may. Not an undo step.
+- `comment.edit` (writes): Changes the text of comment `comment` of thread `id`; only its author may. `mentions` ({person, name, start, length} in UTF-16 units of `body`) replace its mentions; none when left out. Not an undo step.
   - `body` string
   - `comment` string
   - `id` string
+  - `mentions` json
 - `comment.resolve` (writes): Marks thread `id` resolved (or open again with resolved: false). Not an undo step.
   - `id` string
   - `resolved` boolean
-- `comment.move` (writes): Anchors thread `id` somewhere else (`anchor` as comment.add takes it). Not an undo step.
+- `comment.move` (writes): Anchors thread `id` somewhere else (`anchor` as comment.add takes it). One who may only comment moves only a thread whose every comment is theirs. Not an undo step.
   - `anchor` json
+  - `author` string
   - `id` string
-- `comment.delete` (writes): Deletes thread `id`, or one comment of it (`comment`, the author's own). Not an undo step.
+- `comment.delete` (writes): Deletes thread `id`, or one comment of it (`comment`). One who may edit deletes any; one who may only comment only their own comments, and a thread only when its every comment is theirs. Not an undo step.
+  - `author` string
   - `comment` string
   - `id` string
 - `layer.add` (writes): Adds a layer to `comp`, on top or directly above `before`; answers its `id`. The members after `parent` belong to one kind each (their description names it): solid color/width/height, text text/position or frame/character members, shape shape/frame/fill/stroke/strokeWidth, item item, light light.
