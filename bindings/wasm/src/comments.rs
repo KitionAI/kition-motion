@@ -77,8 +77,11 @@ impl MotionDocument {
         let person = *origin == kition_motion_engine::kdm_bridge::local_person();
         let agent = origin.kind == kition_kit::kdm::OriginKind::Agent;
         let principal = if agent && origin.principal.is_empty() { AGENT.to_owned() } else { origin.principal.clone() };
-        let name = if person && !agent { self.comment_name.as_deref() } else { None };
-        let caller = kdm_model::comments::Caller { principal: &principal, local: person, now: &now, role: self.comment_role, name };
+        // The person's name goes on their comments and on those of a step the editor runs for them
+        // (an `ai/run` origin); any other agent keeps its own name (`Caller::serving`).
+        let served = self.comment_name.as_deref().filter(|_| person || agent);
+        let name = kition_kit::comments::Caller::serving(origin, self.comment_role, served).name;
+        let caller = kdm_model::comments::Caller { principal: &principal, local: person, now: &now, role: self.comment_role, name: name.as_deref() };
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // The file keeps the threads: it has something to save now.
         self.comments_unsaved = true;
