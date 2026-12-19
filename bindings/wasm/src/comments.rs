@@ -148,3 +148,37 @@ impl MotionDocument {
         Some(Under { premises, ..Under::default() })
     }
 }
+
+/// The comments as `comment.list {}` gives them, and what a `mirror` comments part gives back to
+/// them (`kition_kit::comments::reconcile_own`): a Motion comment's id is the KDM state's object
+/// id, a token the part keeps as it is.
+impl kition_kit::comments::OwnComments for MotionDocument {
+    fn comment_list(&self) -> kition_kit::session::Result<Value> {
+        match self.session.kdm() {
+            Some(kdm) => kdm_model::comments::list(kdm.model(), kdm.kdm_state(), &json!({})).map_err(kition_kit::session::KitError::new),
+            None => Ok(json!({ "threads": [] })),
+        }
+    }
+
+    fn restore_comments(&mut self, restorations: &[kition_kit::comments::Restoration]) -> kition_kit::session::Result<()> {
+        let kdm = self.session.ensure_kdm().ok_or_else(|| kition_kit::session::KitError::new("the project has no KDM state"))?;
+        kdm.restore_comments(restorations)
+    }
+}
+
+/// The comment members (`reconcileComments`, `setCommentRole`), exported by
+/// `kition_kit::export_comment_members!` beside `export_kit_document!`.
+impl kition_kit::comments::CommentMembers for MotionDocument {
+    /// Gives the comments the user ids the comments part the host stored holds (Kit UI protocol
+    /// UI-R8): a `.kmotion` holds its comments, so its part is a mirror. Answers the damage.
+    fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Value, String> {
+        let changed = kition_kit::comments::reconcile_own(self, part)?;
+        let damage = if changed { kition_motion_engine::Damage::Full } else { kition_motion_engine::Damage::None };
+        Ok(serde_json::to_value(damage).unwrap_or(Value::Null))
+    }
+
+    /// What the person the editor serves may do with comments (KitCommon CM-C12).
+    fn set_comment_role(&mut self, role: kition_kit::comments::Role) {
+        self.comment_role = role;
+    }
+}

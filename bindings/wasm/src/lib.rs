@@ -1896,6 +1896,7 @@ fn output_schema(id: &str, mutates: bool) -> Option<serde_json::Value> {
 }
 
 kition_kit::export_kit_document!(MotionDocument as "MotionDocument");
+kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "MotionDocument");
 kition_kit::export_kit_tools!(MotionDocument as "MotionDocument");
 
 /// Adds a font file's faces for text the bundled faces do not cover, such as Chinese in a web
@@ -2202,15 +2203,6 @@ pub mod web {
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
-        }
-
-        /// `setCommentRole(role)`: what the person the editor serves may do with comments, `edit`,
-        /// `comment` or `view` (KitCommon CM-C12), as `export_kit_session!` answers it.
-        #[wasm_bindgen(js_name = setCommentRole)]
-        pub fn set_comment_role(&mut self, role: &str) -> Result<(), JsError> {
-            self.0.comment_role = kition_kit::comments::Role::parse(role)
-                .ok_or_else(|| JsError::new(&format!("{role:?} is not a comment role: edit, comment or view")))?;
-            Ok(())
         }
 
         #[wasm_bindgen(js_name = canUndo)]

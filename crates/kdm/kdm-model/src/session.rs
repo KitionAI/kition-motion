@@ -173,6 +173,30 @@ impl MotionSession {
         result.map(|(value, _)| value).map_err(|error| failed.unwrap_or_else(|| error.to_string()))
     }
 
+    /// Gives back what a `mirror` comments part restores (`kition_kit::comments::reconcile_own`):
+    /// each named comment's author's user id and its mentioned people's ids, as one `system`
+    /// change labelled `comments` that is no undo step. The project is unchanged.
+    pub fn restore_comments(&mut self, restorations: &[kition_kit::comments::Restoration]) -> Result<()> {
+        use kition_kit::kdm::{ObjectId, comment};
+        self.inner
+            .execute(&Origin::system("comments"), |_, tx| {
+                for restored in restorations {
+                    let id = ObjectId::from_string(&restored.id);
+                    if tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_TYPE) {
+                        return Err(KitError::new(format!("{:?} is not a comment", restored.id)));
+                    }
+                    if let Some(author) = &restored.author {
+                        tx.set(&id, "author", serde_json::json!(author)).map_err(|error| KitError::new(error.to_string()))?;
+                    }
+                    if let Some(mentions) = &restored.mentions {
+                        comment::set_mentions(tx, &id, mentions).map_err(|error| KitError::new(error.to_string()))?;
+                    }
+                }
+                Ok(())
+            })
+            .map(drop)
+    }
+
     /// Makes this KDM state's comment threads and comments those of `file` (the KDM state of a
     /// `.kmotion` file, of the same document): the threads `file` lacks are deleted, its own are
     /// written, as one `system` transaction labelled `import` that is no undo step. The project is
