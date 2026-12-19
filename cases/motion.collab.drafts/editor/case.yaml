@@ -2,7 +2,7 @@ format: 1
 id: motion.collab.drafts/editor
 feature: motion.collab.drafts
 intent: >-
-  In the editor, through the development host (`&replica=1&checkpoints=1`, the sample project): the
+  In the editor, through the development host (`&kdm-state=1&checkpoints=1`, the sample project): the
   person adds a null layer with Layer ▸ New ▸ Null Object; an agent's draft adds a solid (`ai/run`
   on the draft); the draft's comparison (`draft/compare`) lists it and the project does not hold
   it; the person renames the null layer meanwhile; the person accepts the draft (`draft/merge`, the

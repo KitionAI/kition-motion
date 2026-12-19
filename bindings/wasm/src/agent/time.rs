@@ -50,7 +50,7 @@ pub fn from_seconds(value: &Value, member: &str) -> Result<Tick, String> {
 /// other form is refused with both examples.
 pub fn frame_rate_of(value: &Value, member: &str) -> Result<FrameRate, String> {
     let rate = kition_kit::kdm::time::FrameRate::from_value(value).map_err(|why| format!("`{member}`: {why}"))?;
-    Ok(FrameRate::new(i64::from(rate.num), i64::from(rate.den)))
+    Ok(FrameRate::new(i64::from(rate.numerator), i64::from(rate.denominator)))
 }
 
 /// A frame rate as an agent reads it.

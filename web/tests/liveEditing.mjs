@@ -40,7 +40,7 @@ try {
       return post.call(this, message, ...rest)
     }
   })
-  await h.open('&replica=1&live=1&leases=1&presence=1')
+  await h.open('&kdm-state=1&live=1&leases=1&presence=1')
   assert(await page.evaluate(() => !!window.devHost.connection().live), 'Motion negotiates live editing')
   const layer = (await h.layers()).find(l => l.kind === 'text').id
   const row = kit.getByTestId('motion-layer-' + layer)
@@ -247,7 +247,7 @@ try {
   await kit.getByTestId('motion-timeline').waitFor()
   assert.deepEqual(await version(), saved)
   assert.equal((await messages()).filter(m => m.method === 'kdmState/changed').length, 0)
-  await h.open('&replica=1&presence=1&role=viewer')
+  await h.open('&kdm-state=1&presence=1&role=viewer')
   const viewerRow = kit.getByTestId('motion-layer-' + layer)
   await viewerRow.locator('.motion-row-name').click()
   assert(await h.until(() => page.evaluate(() => window.devHost.presences.at(-1)?.selection.length > 0)), 'a viewer shares selection')

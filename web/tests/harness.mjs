@@ -269,7 +269,7 @@ export async function start(which) {
     async items() {
       return (await h.query('project.summary', {})).items
     },
-    /** Opens the sample afresh; `query` adds the development host's switches (`&replica=1`). */
+    /** Opens the sample afresh; `query` adds the development host's switches (`&kdm-state=1`). */
     async open(query = '') {
       const load = async () => {
         await page.goto(`${origin}/dev.html?locale=zh-CN${query}`)

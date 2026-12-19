@@ -1,5 +1,5 @@
 // An agent's draft and a restored version in the editor (Kit UI protocol sections 7d and 7m),
-// through the development host with the KDM state and checkpoints kept (`&replica=1&checkpoints=1`)
+// through the development host with the KDM state and checkpoints kept (`&kdm-state=1&checkpoints=1`)
 // and the sample project (case motion.collab.drafts/editor): node tests/drafts.mjs [chromium|webkit]
 // a. the person adds a null layer (Layer ▸ New ▸ Null Object); an agent's draft adds a solid; the
 //    draft's comparison lists it and the project does not hold it; the person renames the null
@@ -51,7 +51,7 @@ const press = async (testId) => {
 }
 
 try {
-  await h.open('&replica=1&checkpoints=1')
+  await h.open('&kdm-state=1&checkpoints=1')
   page.context().setDefaultTimeout(10000)
   await must(async () => (await page.evaluate(() => window.devHost.connection() != null)) && (await ids()).length > 0, 'the sample project opens')
 

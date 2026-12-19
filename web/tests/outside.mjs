@@ -35,7 +35,7 @@ async function save() {
 }
 
 try {
-  await h.open('&replica=1')
+  await h.open('&kdm-state=1')
   // The person's edit, saved: the host keeps the KDM state with the file.
   await h.setUp([{ command: 'layer.newNull', params: {} }])
   await until(async () => (await h.layers()).length > 0)
