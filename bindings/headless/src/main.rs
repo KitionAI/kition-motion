@@ -30,6 +30,7 @@ fn main() -> std::process::ExitCode {
     // in the agent's forms (typed ids, seconds, one form per value).
     kition_motion_kit::serve_agents();
     let backend = Headless::<kition_motion_kit::MotionDocument>::with_kdm_state_port(kit.clone())
+        .with_comment_members()
         .with_file_identity(FileIdentity::Embedded(Arc::new(MotionFiles)));
     kition_headless::serve_backend(&kit, backend)
 }
