@@ -76,6 +76,9 @@ pub struct Caller<'a> {
     /// What the person the session serves may do with comments (KitCommon CM-C12): the host's
     /// permission, `setCommentRole`.
     pub role: Role,
+    /// The page's person's display name (the host's `document.comments.name`, `setCommentName`),
+    /// by which a comment whose author is only a name is theirs (CM-C12); an agent has none.
+    pub name: Option<&'a str>,
 }
 
 /// Runs comment command `id` (one of [`WRITES`]) in the transaction.
@@ -116,7 +119,7 @@ pub fn write(model: &MotionModel, tx: &mut Tx<'_>, id: &str, params: &Value, cal
             let body = body(params)?;
             let who = author(params, caller)?;
             // Whoever may edit the project changes only their own comments' text, as does a commenter.
-            own(tx, &comment, &who, "changes")?;
+            own(tx, &comment, caller, &who, "changes")?;
             let mentions = mentions(params)?;
             let length = tx.text_len(&comment, "body").map_err(kdm)?;
             if length > 0 {
@@ -156,7 +159,7 @@ pub fn write(model: &MotionModel, tx: &mut Tx<'_>, id: &str, params: &Value, cal
                 Some(_) => {
                     let comment = own_comment(tx, &thread, params)?;
                     if caller.role != Role::Edit {
-                        own(tx, &comment, &who, "deletes")?;
+                        own(tx, &comment, caller, &who, "deletes")?;
                     }
                     comment::delete_comment(tx, &thread, &comment).map_err(kdm)?;
                 }
@@ -190,11 +193,18 @@ fn author_of(tx: &Tx<'_>, comment: &ObjectId) -> String {
     tx.get(comment, "author").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default()
 }
 
+/// Whether `comment` is the own comment of `caller`, who writes as `who` (CM-C12): by id, or for an
+/// author that is only a name, by the person's display name (`kition_kit::comments::is_own`).
+fn owns(tx: &Tx<'_>, comment: &ObjectId, caller: &Caller<'_>, who: &str) -> bool {
+    let name = tx.get(comment, "name").ok().and_then(|value| value.as_str().map(str::to_owned));
+    kition_kit::comments::is_own(&author_of(tx, comment), name.as_deref(), who, caller.name)
+}
+
 /// Refuses `comment` to a caller who is not its author: `does` is what they tried (`changes`,
 /// `deletes`).
-fn own(tx: &Tx<'_>, comment: &ObjectId, who: &str, does: &str) -> Result<()> {
+fn own(tx: &Tx<'_>, comment: &ObjectId, caller: &Caller<'_>, who: &str, does: &str) -> Result<()> {
     let written = author_of(tx, comment);
-    if written != who {
+    if !owns(tx, comment, caller, who) {
         return Err(invalid(format!("the comment is {written:?}'s; only its author {does} it")));
     }
     Ok(())
@@ -208,7 +218,7 @@ fn own_thread(tx: &Tx<'_>, thread: &ObjectId, caller: &Caller<'_>, who: &str, do
     }
     for comment in tx.list_items(thread, "comments").map_err(invalid)?.iter().filter(|comment| tx.exists(comment)) {
         let written = author_of(tx, comment);
-        if written != who {
+        if !owns(tx, comment, caller, who) {
             return Err(invalid(format!(
                 "the thread holds a comment of {written:?}'s: one who may only comment {does} a thread only when its every comment is their own"
             )));

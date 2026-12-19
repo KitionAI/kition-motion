@@ -238,6 +238,9 @@ pub struct MotionDocument {
     /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
     /// permission says (`setCommentRole`); `edit` until it is set.
     pub(crate) comment_role: kition_kit::comments::Role,
+    /// The display name of the person the editor serves (`setCommentName`, KitCommon CM-C12): a
+    /// comment whose author is only a name is theirs when it is this name.
+    pub(crate) comment_name: Option<String>,
 }
 
 /// A native host (`bindings/headless`) needs the document to be `Send`: checked here, where the
@@ -373,6 +376,7 @@ impl MotionDocument {
             shape_layer_name: None,
             comments_unsaved: false,
             comment_role: kition_kit::comments::Role::Edit,
+            comment_name: None,
         };
         doc.keep_kdm_state();
         doc.lend_footage();

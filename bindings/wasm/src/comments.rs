@@ -77,7 +77,8 @@ impl MotionDocument {
         let person = *origin == kition_motion_engine::kdm_bridge::local_person();
         let agent = origin.kind == kition_kit::kdm::OriginKind::Agent;
         let principal = if agent && origin.principal.is_empty() { AGENT.to_owned() } else { origin.principal.clone() };
-        let caller = kdm_model::comments::Caller { principal: &principal, local: person, now: &now, role: self.comment_role };
+        let name = if person && !agent { self.comment_name.as_deref() } else { None };
+        let caller = kdm_model::comments::Caller { principal: &principal, local: person, now: &now, role: self.comment_role, name };
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // The file keeps the threads: it has something to save now.
         self.comments_unsaved = true;
@@ -166,7 +167,7 @@ impl kition_kit::comments::OwnComments for MotionDocument {
     }
 }
 
-/// The comment members (`reconcileComments`, `setCommentRole`), exported by
+/// The comment members (`reconcileComments`, `setCommentRole`, `setCommentName`), exported by
 /// `kition_kit::export_comment_members!` beside `export_kit_document!`.
 impl kition_kit::comments::CommentMembers for MotionDocument {
     /// Gives the comments the user ids the comments part the host stored holds (Kit UI protocol
@@ -180,5 +181,11 @@ impl kition_kit::comments::CommentMembers for MotionDocument {
     /// What the person the editor serves may do with comments (KitCommon CM-C12).
     fn set_comment_role(&mut self, role: kition_kit::comments::Role) {
         self.comment_role = role;
+    }
+
+    /// The display name of the person the editor serves: a comment whose author is only that name
+    /// is theirs (KitCommon CM-C12, `kition_kit::comments::is_own`).
+    fn set_comment_name(&mut self, name: &str) {
+        self.comment_name = (!name.trim().is_empty()).then(|| name.to_owned());
     }
 }
