@@ -760,19 +760,19 @@ Property.prototype.property = function () { return null; };
   });
   def("isDropdownEffect", function () { return false; });
 
-  // Graphics Templates: expose this property in `comp` (its own composition).
-  P.canAddToMotionGraphicsTemplate = function (comp) {
+  // Controls: expose this property in `comp` (its own composition).
+  P.canAddToGraphicPreset = function (comp) {
     if (!comp || comp.__id !== this.__layer.__comp) return false;
-    return __call("templateProps.canAdd", this.__ref()).ok === true;
+    return __call("control.canAdd", this.__ref()).ok === true;
   };
-  P.addToMotionGraphicsTemplateAs = function (comp, name) {
-    if (!this.canAddToMotionGraphicsTemplate(comp)) return false;
+  P.addToGraphicPresetAs = function (comp, name) {
+    if (!this.canAddToGraphicPreset(comp)) return false;
     var p = this.__ref();
     if (name !== undefined && name !== null) p.name = String(name);
-    __call("templateProps.addProperty", p);
+    __call("control.add", p);
     return true;
   };
-  P.addToMotionGraphicsTemplate = function (comp) { return this.addToMotionGraphicsTemplateAs(comp); };
+  P.addToGraphicPreset = function (comp) { return this.addToGraphicPresetAs(comp); };
   P.getSeparationFollower = function (dim) {
     return this.parentProperty.property(["ADBE Position_0", "ADBE Position_1", "ADBE Position_2"][dim]);
   };
@@ -1500,8 +1500,8 @@ CompItem.prototype.constructor = CompItem;
   };
   P.openInViewer = function () { __call("comp.open", { comp: this.__id }); return null; };
   P.duplicate = function () { return __item(__call("project.duplicate", { ids: [this.__id] }).ids[0]); };
-  // Graphics Templates (templates are Kition Motion's open .ectemplate files).
-  P.__eg = function () { return __call("templateProps.list", { comp: this.__id }); };
+  // Controls and graphic presets (files of Kition Motion's own open format).
+  P.__eg = function () { return __call("control.list", { comp: this.__id }); };
   P.__controllers = function () {
     var out = [];
     (function walk(list) {
@@ -1512,11 +1512,11 @@ CompItem.prototype.constructor = CompItem;
     })(this.__eg().controls);
     return out;
   };
-  def("motionGraphicsTemplateName", function () { return this.__eg().name; }, function (v) {
-    __call("templateProps.setName", { comp: this.__id, name: String(v) });
+  def("graphicPresetName", function () { return this.__eg().name; }, function (v) {
+    __call("control.setPresetName", { comp: this.__id, name: String(v) });
   });
-  def("motionGraphicsTemplateControllerCount", function () { return this.__controllers().length; });
-  P.getMotionGraphicsTemplateControllerName = function (i) {
+  def("graphicPresetControlCount", function () { return this.__controllers().length; });
+  P.getGraphicPresetControlName = function (i) {
     var c = this.__controllers();
     i = __num(i, "index");
     if (i < 1 || i > c.length) throw __err("controller index " + i + " is out of range 1.." + c.length);
@@ -1526,19 +1526,19 @@ CompItem.prototype.constructor = CompItem;
     var c = this.__controllers();
     i = __num(i, "index");
     if (i < 1 || i > c.length) throw __err("controller index " + i + " is out of range 1.." + c.length);
-    __call("templateProps.rename", { comp: this.__id, control: c[i - 1].id, name: String(name) });
+    __call("control.rename", { comp: this.__id, control: c[i - 1].id, name: String(name) });
     return String(name);
   };
-  P.openInEssentialGraphics = function () { __call("comp.openInGraphicsTemplates", { comp: this.__id }); };
-  P.exportAsMotionGraphicsTemplate = function (overwrite, path) {
+  P.openInEssentialGraphics = function () { __call("comp.openInControls", { comp: this.__id }); };
+  P.exportAsGraphicPreset = function (overwrite, path) {
     var f = __str(path);
     if (!f) return false;
     if (!/\.[A-Za-z0-9]+$/.test(f)) f += ".ectemplate";
     if (!overwrite && JSON.parse(__file("exists", f)) === true) return false;
     if (this.__controllers().length === 0) return false;
-    // The file gate applies to templates too.
+    // The file gate applies to graphic presets too.
     __file("write", f, "");
-    __call("templateProps.exportTemplate", { comp: this.__id, path: f });
+    __call("control.exportPreset", { comp: this.__id, path: f });
     return true;
   };
 })();
@@ -1607,12 +1607,12 @@ OutputModule.prototype = {
     return p ? new File(p) : null;
   },
   set file(f) { __call("renderQueue.setOutput", { id: this.__rq.__id, module: this.__n, path: __str(f) }); },
-  get templates() { return ["H.264", "ProRes", "PNG Sequence", "JPEG Sequence", "TIFF Sequence", "OpenEXR Sequence", "GIF"]; },
-  applyTemplate: function (name) {
+  get presets() { return ["H.264", "ProRes", "PNG Sequence", "JPEG Sequence", "TIFF Sequence", "OpenEXR Sequence", "GIF"]; },
+  applyPreset: function (name) {
     var n = String(name).toLowerCase();
     var f = n.indexOf("prores") >= 0 ? "proRes" : n.indexOf("png") >= 0 || n.indexOf("lossless") >= 0 ? "pngSequence" : n.indexOf("jpeg") >= 0 || n.indexOf("jpg") >= 0 ? "jpegSequence"
       : n.indexOf("tiff") >= 0 ? "tiffSequence" : n.indexOf("exr") >= 0 ? "exrSequence" : n.indexOf("gif") >= 0 ? "gif" : n.indexOf("264") >= 0 ? "h264" : null;
-    if (!f) throw __err("Unknown output module template \"" + name + "\"");
+    if (!f) throw __err("Unknown output module preset \"" + name + "\"");
     __call("renderQueue.setOutputModule", { id: this.__rq.__id, module: this.__n, format: f });
   },
   remove: function () { throw __err("removing output modules is not supported"); },
@@ -1665,7 +1665,7 @@ RenderQueueItem.prototype = {
     for (var i = 0; i < after.length; i++) if (before.indexOf(after[i].id) < 0) return new RenderQueueItem(after[i].id);
     return null;
   },
-  applyTemplate: function () {},
+  applyPreset: function () {},
   getSettings: function () { return this.__info().settings; },
   setSettings: function (o) { __call("renderQueue.setRenderSettings", Object.assign({ id: this.__id }, o)); },
   toString: function () { return "[object RenderQueueItem]"; },

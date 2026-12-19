@@ -7,10 +7,10 @@
 const SOURCES: &[(&str, &str)] = &[
     ("lib.rs", include_str!("../../../engine/project/src/lib.rs")),
     ("props.rs", include_str!("../../../engine/project/src/props.rs")),
-    ("template_props.rs", include_str!("../../../engine/project/src/template_props.rs")),
+    ("controls.rs", include_str!("../../../engine/project/src/controls.rs")),
     ("tracking.rs", include_str!("../../../engine/project/src/tracking.rs")),
     ("render_queue.rs", include_str!("../../../engine/project/src/render_queue.rs")),
-    ("render_templates.rs", include_str!("../../../engine/project/src/render_templates.rs")),
+    ("render_presets.rs", include_str!("../../../engine/project/src/render_presets.rs")),
     ("styles.rs", include_str!("../../../engine/project/src/styles.rs")),
     ("sequence.rs", include_str!("../../../engine/project/src/sequence.rs")),
     ("build.rs", include_str!("../../../engine/project/src/build.rs")),
@@ -41,18 +41,18 @@ const HANDLED: &[&str] = &[
     "render_queue.rs: comp: ItemId",
     // Ids stored as data inside a register: the same on every KDM state. A reference to a layer
     // or a property that a concurrent delete removed dangles exactly as it does after a local
-    // delete (the engine resolves it to nothing): Graphics Templates controls and links, the
-    // Template Properties overrides, a tracker's target layer, a Layer Control's value.
-    "template_props.rs: layer: LayerId",
-    "template_props.rs: prop: Uid",
-    "template_props.rs: Media { layer: LayerId }",
+    // delete (the engine resolves it to nothing): controls and links, the
+    // Controls overrides, a tracker's target layer, a Layer Control's value.
+    "controls.rs: layer: LayerId",
+    "controls.rs: prop: Uid",
+    "controls.rs: Media { layer: LayerId }",
     "props.rs: overridden: Vec<Uid>",
     "tracking.rs: target_layer: Option<LayerId>",
     "value.rs: Layer(Option<u64>)",
     // Not model fields: parameters of functions written over several lines.
-    "template_props.rs: comp: ItemId",
-    "template_props.rs: over: &[Uid]",
-    "template_props.rs: keep: &mut Vec<Uid>",
+    "controls.rs: comp: ItemId",
+    "controls.rs: over: &[Uid]",
+    "controls.rs: keep: &mut Vec<Uid>",
 ];
 
 #[test]

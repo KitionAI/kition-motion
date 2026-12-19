@@ -7,9 +7,9 @@
 //! - the integer match is refined to **sub-pixel** precision (and, optionally, the feature's
 //!   rotation and scale) by **Lucas–Kanade** Gauss–Newton image alignment (Lucas & Kanade 1981;
 //!   Baker & Matthews, "Lucas-Kanade 20 Years On", 2004) with a gain/bias photometric model;
-//! - **confidence** is the correlation of the template with the matched region, in percent;
+//! - **confidence** is the correlation of the reference patch with the matched region, in percent;
 //!   when it drops below a threshold the tracker continues, stops, extrapolates the motion or
-//!   adapts the feature (re-samples the template), like the usual Motion Tracker Options.
+//!   adapts the feature (re-samples the reference patch), like the usual Motion Tracker Options.
 //!
 //! Only the pixels around each search region are converted and pre-processed, so tracking cost is
 //! independent of the frame size. Points are tracked in parallel and the coarse correlation search
@@ -164,7 +164,7 @@ pub struct PointResult {
     pub status: Status,
 }
 
-/// A template sampled on a unit grid around the feature centre at one pyramid level.
+/// A reference patch sampled on a unit grid around the feature centre at one pyramid level.
 #[derive(Clone, Debug)]
 struct Patch {
     r: [i32; 2],
@@ -307,10 +307,10 @@ struct PointState {
     spec: PointSpec,
     /// Current centre in image pixels.
     center: [f64; 2],
-    /// Current similarity `[s cos θ, s sin θ]` relative to the template's frame.
+    /// Current similarity `[s cos θ, s sin θ]` relative to the reference patch's frame.
     shape: [f64; 2],
     velocity: [f64; 2],
-    templates: Vec<Patch>,
+    patches: Vec<Patch>,
     levels: usize,
 }
 
@@ -342,7 +342,7 @@ impl PointState {
 
     fn new(spec: PointSpec, frame: &Frame, opts: &TrackOptions) -> PointState {
         let c = [spec.center[0] + frame.offset[0], spec.center[1] + frame.offset[1]];
-        let mut st = PointState { spec, center: c, shape: [1.0, 0.0], velocity: [0.0; 2], templates: vec![], levels: 0 };
+        let mut st = PointState { spec, center: c, shape: [1.0, 0.0], velocity: [0.0; 2], patches: vec![], levels: 0 };
         let range = st.range();
         let fr = st.feature_r();
         let mut l = 0;
@@ -356,9 +356,9 @@ impl PointState {
         st
     }
 
-    /// Re-sample the templates from `crop` at the current centre and shape.
+    /// Re-sample the patches from `crop` at the current centre and shape.
     fn resample(&mut self, crop: &Crop) {
-        self.templates =
+        self.patches =
             (0..=self.levels).map(|k| Patch::sample(&crop.levels[k], crop.to_level(self.center, k), self.shape, self.level_r(k))).collect();
     }
 
@@ -375,7 +375,7 @@ impl PointState {
         let ctop = crop.to_level(sc, top);
         let (rx, ry) = ((range[0] / s).ceil() as i32, (range[1] / s).ceil() as i32);
         let plane = &crop.levels[top];
-        let tpl = &self.templates[top];
+        let tpl = &self.patches[top];
         let shape = self.shape;
         let mut cands: Vec<(f64, [f64; 2])> = (-ry..=ry)
             .into_par_iter()
@@ -407,7 +407,7 @@ impl PointState {
             let mut score = f64::MIN;
             for k in (0..top).rev() {
                 c = [c[0] * 2.0, c[1] * 2.0];
-                let (pl, tp) = (&crop.levels[k], &self.templates[k]);
+                let (pl, tp) = (&crop.levels[k], &self.patches[k]);
                 // Start from the projected match; neighbours must beat it (no drift on ties).
                 let mut lb = (ncc(pl, tp, c, shape), c);
                 for j in -2..=2 {
@@ -425,7 +425,7 @@ impl PointState {
                 (score, c) = lb;
             }
             if top == 0 {
-                score = ncc(&crop.levels[0], &self.templates[0], c, shape);
+                score = ncc(&crop.levels[0], &self.patches[0], c, shape);
             }
             if score > best.0 + 1e-9 {
                 best = (score, crop.level_to_image(c, 0));
@@ -437,26 +437,26 @@ impl PointState {
         if opts.subpixel {
             let mut ok = false;
             if opts.track_shape
-                && let Some((cr, ar)) = lk_refine(&crop, &self.templates[0], c0, shape, true)
+                && let Some((cr, ar)) = lk_refine(&crop, &self.patches[0], c0, shape, true)
             {
                 (c, a) = (cr, ar);
                 ok = true;
             }
             if !ok {
-                if let Some((cr, _)) = lk_refine(&crop, &self.templates[0], c0, shape, false) {
+                if let Some((cr, _)) = lk_refine(&crop, &self.patches[0], c0, shape, false) {
                     c = cr;
                 } else {
-                    c = parabolic(&crop.levels[0], &self.templates[0], c0, shape);
+                    c = parabolic(&crop.levels[0], &self.patches[0], c0, shape);
                 }
             }
         }
-        // A featureless template can't be matched: stay put.
-        if self.templates[0].ss < 1e-6 {
+        // A featureless reference patch can't be matched: stay put.
+        if self.patches[0].ss < 1e-6 {
             (c, a) = (crop.to_level(predicted, 0), shape);
         }
-        let mut conf = ncc(&crop.levels[0], &self.templates[0], c, a);
+        let mut conf = ncc(&crop.levels[0], &self.patches[0], c, a);
         // Keep the coarse match if refinement made it worse.
-        let coarse = ncc(&crop.levels[0], &self.templates[0], c0, shape);
+        let coarse = ncc(&crop.levels[0], &self.patches[0], c0, shape);
         if coarse > conf + 0.02 {
             (c, a, conf) = (c0, shape, coarse);
         }
@@ -510,7 +510,7 @@ fn parabolic(plane: &Plane, p: &Patch, c: [f64; 2], a: [f64; 2]) -> [f64; 2] {
     [c[0] + off(f(-1.0, 0.0), f(1.0, 0.0)), c[1] + off(f(0.0, -1.0), f(0.0, 1.0))]
 }
 
-/// Forward-additive Lucas–Kanade (Gauss–Newton) alignment of the level-0 template with gain and
+/// Forward-additive Lucas–Kanade (Gauss–Newton) alignment of the level-0 reference patch with gain and
 /// bias: minimise Σ (I(c + A u) − g T(u) − b)² over the centre `c` and, with `shape`, the
 /// similarity `A`. Returns `None` when it diverges.
 fn lk_refine(crop: &Crop, p: &Patch, c0: [f64; 2], a0: [f64; 2], shape: bool) -> Option<([f64; 2], [f64; 2])> {

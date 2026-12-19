@@ -1,17 +1,17 @@
 //! Render Queue: Composition ▸ Add to Render Queue, the queue's Render Settings / Output Module /
 //! Output To / Log, Render and Stop, Notify, storage overflow folders, and the Render Settings /
-//! Output Module templates (Edit ▸ Templates).
+//! Output Module presets (Edit ▸ Presets).
 //!
 //! Items are addressed by `item` (the stable id from `renderQueue.add` / `renderQueue.list`) or
 //! `index` (1-based, the # column).
 
 use kition_media_time::{FrameRate, Tick};
+use kition_motion_project::render_presets::{PresetKind, PresetSlot, RenderPresets};
 use kition_motion_project::render_queue::{
-    AlphaMode, AudioFormat, AudioOutput, Channels, CurrentOrOff, DEFAULT_SEQUENCE_TEMPLATE, DEFAULT_TEMPLATE, EffectsMode, FieldRender, OutputFormat,
-    OutputModule, PostRenderAction, ProResProfile, Pulldown, RESIZE_PRESETS, RenderLog, RenderQuality, RenderQueueItem, RenderSettings, RenderStatus,
-    ResizeQuality, SwitchOverride, TimeSpan, post_render_parse, without_project_extension,
+    AlphaMode, AudioFormat, AudioOutput, Channels, CurrentOrOff, DEFAULT_OUTPUT_PATTERN, DEFAULT_SEQUENCE_PATTERN, EffectsMode, FieldRender,
+    OutputFormat, OutputModule, PostRenderAction, ProResProfile, Pulldown, RESIZE_PRESETS, RenderLog, RenderQuality, RenderQueueItem, RenderSettings,
+    RenderStatus, ResizeQuality, SwitchOverride, TimeSpan, post_render_parse, without_project_extension,
 };
-use kition_motion_project::render_templates::{RenderTemplates, TemplateKind, TemplateSlot};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, comp_id, f_p, has_comp, str_p};
@@ -76,12 +76,12 @@ fn enum_p<T>(p: &Value, k: &str, cmd: &str, parse: fn(&str) -> Option<T>, help: 
     }
 }
 
-/// Apply Render Settings parameters (`template` first, then the individual settings). Any
+/// Apply Render Settings parameters (`preset` first, then the individual settings). Any
 /// individual change makes the settings "Custom".
-fn apply_settings(rs: &mut RenderSettings, templates: &RenderTemplates, p: &Value, cmd: &str) -> Result<bool> {
+fn apply_settings(rs: &mut RenderSettings, presets: &RenderPresets, p: &Value, cmd: &str) -> Result<bool> {
     let mut any = false;
-    if let Some(t) = str_p(p, "template") {
-        *rs = templates.render_settings(t).ok_or_else(|| bad(cmd, format!("no Render Settings template “{t}”")))?;
+    if let Some(t) = str_p(p, "preset") {
+        *rs = presets.render_settings(t).ok_or_else(|| bad(cmd, format!("no Render Settings preset “{t}”")))?;
         any = true;
     }
     let before = rs.clone();
@@ -202,8 +202,8 @@ fn apply_settings(rs: &mut RenderSettings, templates: &RenderTemplates, p: &Valu
     Ok(any)
 }
 
-/// Apply a template to a module, keeping its output path (with the extension fixed).
-fn apply_om_template(om: &mut OutputModule, t: &OutputModule) {
+/// Apply a preset to a module, keeping its output path (with the extension fixed).
+fn apply_om_preset(om: &mut OutputModule, t: &OutputModule) {
     let keep = om.output.clone();
     let old = om.format;
     *om = t.clone();
@@ -286,13 +286,13 @@ fn resize_form(r: &serde_json::Map<String, Value>, cmd: &str) -> Result<()> {
     Ok(())
 }
 
-/// Apply Output Module parameters (`template` first). `roi`: the viewer's region of interest
+/// Apply Output Module parameters (`preset` first). `roi`: the viewer's region of interest
 /// (captured by `crop.useRoi`).
-fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<[f64; 4]>, p: &Value, cmd: &str) -> Result<bool> {
+fn apply_output(om: &mut OutputModule, presets: &RenderPresets, roi: Option<[f64; 4]>, p: &Value, cmd: &str) -> Result<bool> {
     let mut any = false;
-    if let Some(t) = str_p(p, "template") {
-        let t = templates.output_module(t).ok_or_else(|| bad(cmd, format!("no Output Module template “{t}”")))?;
-        apply_om_template(om, &t);
+    if let Some(t) = str_p(p, "preset") {
+        let t = presets.output_module(t).ok_or_else(|| bad(cmd, format!("no Output Module preset “{t}”")))?;
+        apply_om_preset(om, &t);
         any = true;
     }
     let before = om.clone();
@@ -661,22 +661,22 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let cid = s.comp_for_queue(p)?;
     let mut it = RenderQueueItem::new(0, cid);
-    // New items start from the Movie Default templates (Edit ▸ Templates).
-    let templates = s.project.render_templates.clone();
-    it.settings = templates.default_render_settings(TemplateSlot::Movie);
-    it.output = templates.default_output_module(TemplateSlot::Movie);
+    // New items start from the Movie Default presets (Edit ▸ Presets).
+    let presets = s.project.render_presets.clone();
+    it.settings = presets.default_render_settings(PresetSlot::Movie);
+    it.output = presets.default_output_module(PresetSlot::Movie);
     if let Some(f) = format_p(p, "renderQueue.add")?
         && f != it.output.format
     {
         it.output = OutputModule::for_format(f);
     }
-    apply_settings(&mut it.settings, &templates, p, "renderQueue.add")?;
-    // "template" belongs to Render Settings on add, not Output Module.
+    apply_settings(&mut it.settings, &presets, p, "renderQueue.add")?;
+    // "preset" belongs to Render Settings on add, not Output Module.
     let mut output_params = p.clone();
     if let Some(object) = output_params.as_object_mut() {
-        object.remove("template");
+        object.remove("preset");
     }
-    apply_output(&mut it.output, &templates, s.state.region_of_interest, &output_params, "renderQueue.add")?;
+    apply_output(&mut it.output, &presets, s.state.region_of_interest, &output_params, "renderQueue.add")?;
     if let Some(l) = enum_p(p, "log", "renderQueue.add", RenderLog::parse, "errorsOnly|plusSettings|plusPerFrameInfo")? {
         it.log = l;
     }
@@ -714,7 +714,7 @@ fn set_render(s: &mut Session, p: &Value) -> Result<Value> {
 fn set_render_settings(s: &mut Session, p: &Value) -> Result<Value> {
     let i = item_index(s, p, "renderQueue.setRenderSettings")?;
     let mut rs = s.project.render_queue[i].settings.clone();
-    if !apply_settings(&mut rs, &s.project.render_templates, p, "renderQueue.setRenderSettings")? {
+    if !apply_settings(&mut rs, &s.project.render_presets, p, "renderQueue.setRenderSettings")? {
         return Err(bad("renderQueue.setRenderSettings", "nothing to change"));
     }
     s.edit("Render Settings", None, |proj, _| {
@@ -730,7 +730,7 @@ fn set_output_module(s: &mut Session, p: &Value) -> Result<Value> {
     let i = item_index(s, p, "renderQueue.setOutputModule")?;
     let m = module_p(s, i, p, "renderQueue.setOutputModule")?;
     let mut om = module_ref(&s.project.render_queue[i], m).clone();
-    let changed = apply_output(&mut om, &s.project.render_templates, s.state.region_of_interest, p, "renderQueue.setOutputModule")?;
+    let changed = apply_output(&mut om, &s.project.render_presets, s.state.region_of_interest, p, "renderQueue.setOutputModule")?;
 
     // When aspect is locked, an explicit height-only edit must drive the size.
     // frame_size() derives height from width; calculate the matching width from the
@@ -770,10 +770,10 @@ fn set_output_module(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn set_output(s: &mut Session, p: &Value) -> Result<Value> {
     let i = item_index(s, p, "renderQueue.setOutput")?;
-    let path = str_p(p, "path").or(str_p(p, "output")).ok_or_else(|| bad("renderQueue.setOutput", "pass `path` (file path or template)"))?;
+    let path = str_p(p, "path").or(str_p(p, "output")).ok_or_else(|| bad("renderQueue.setOutput", "pass `path` (file path or pattern)"))?;
     let m = module_p(s, i, p, "renderQueue.setOutput")?;
     let mut om = module_ref(&s.project.render_queue[i], m).clone();
-    apply_output(&mut om, &s.project.render_templates, None, &json!({"output": path}), "renderQueue.setOutput")?;
+    apply_output(&mut om, &s.project.render_presets, None, &json!({"output": path}), "renderQueue.setOutput")?;
     s.edit("Output To", None, |proj, _| {
         let it = &mut proj.render_queue[i];
         *module_mut(it, m) = om;
@@ -900,7 +900,7 @@ fn add_output_module(s: &mut Session, p: &Value) -> Result<Value> {
             None => format!("{}_{n}", om.output),
         };
     }
-    apply_output(&mut om, &s.project.render_templates, s.state.region_of_interest, p, "render.addOutputModule")?;
+    apply_output(&mut om, &s.project.render_presets, s.state.region_of_interest, p, "render.addOutputModule")?;
     s.edit("Add Output Module", None, |proj, _| {
         let it = &mut proj.render_queue[i];
         it.extra_outputs.push(om);
@@ -917,11 +917,11 @@ fn add_output_module(s: &mut Session, p: &Value) -> Result<Value> {
 fn pre_render(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = s.comp_for_queue(p)?;
     let mut it = RenderQueueItem::new(0, cid);
-    let templates = s.project.render_templates.clone();
-    it.settings = templates.default_render_settings(TemplateSlot::PreRender);
-    it.output = templates.default_output_module(TemplateSlot::PreRender);
+    let presets = s.project.render_presets.clone();
+    it.settings = presets.default_render_settings(PresetSlot::PreRender);
+    it.output = presets.default_output_module(PresetSlot::PreRender);
     it.output.output = "[compName]_prerender.[fileExtension]".into();
-    apply_output(&mut it.output, &templates, s.state.region_of_interest, p, "render.preRender")?;
+    apply_output(&mut it.output, &presets, s.state.region_of_interest, p, "render.preRender")?;
     it.post_render = PostRenderAction::ImportAndReplace;
     s.edit("Pre-render", None, |proj, _| {
         it.id = proj.alloc();
@@ -961,48 +961,48 @@ fn save_current_preview(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(serde_json::to_value(&r).unwrap_or_default())
 }
 
-// ---------------------------------------------------------------- templates (Edit ▸ Templates)
+// ---------------------------------------------------------------- presets (Edit ▸ Presets)
 
-fn kind_p(p: &Value, cmd: &str) -> Result<TemplateKind> {
-    str_p(p, "kind").and_then(TemplateKind::parse).ok_or_else(|| bad(cmd, "kind: renderSettings|outputModule"))
+fn kind_p(p: &Value, cmd: &str) -> Result<PresetKind> {
+    str_p(p, "kind").and_then(PresetKind::parse).ok_or_else(|| bad(cmd, "kind: renderSettings|outputModule"))
 }
 
 fn name_p<'a>(p: &'a Value, cmd: &str) -> Result<&'a str> {
     str_p(p, "name").map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| bad(cmd, "pass `name`"))
 }
 
-/// Templates as JSON (lists, built-in flags, defaults per slot).
-fn templates_json(t: &RenderTemplates) -> Value {
+/// Presets as JSON (lists, built-in flags, defaults per slot).
+fn presets_json(t: &RenderPresets) -> Value {
     let rs: Vec<Value> = t
         .render_settings_list()
         .iter()
-        .map(|r| json!({"name": r.name, "builtin": RenderTemplates::is_builtin(TemplateKind::RenderSettings, &r.name), "settings": r}))
+        .map(|r| json!({"name": r.name, "builtin": RenderPresets::is_builtin(PresetKind::RenderSettings, &r.name), "settings": r}))
         .collect();
     let om: Vec<Value> = t
         .output_module_list()
         .iter()
-        .map(|m| json!({"name": m.name, "builtin": RenderTemplates::is_builtin(TemplateKind::OutputModule, &m.name), "summary": format!("{} · {}", m.format.label(), m.channels.label()), "module": m}))
+        .map(|m| json!({"name": m.name, "builtin": RenderPresets::is_builtin(PresetKind::OutputModule, &m.name), "summary": format!("{} · {}", m.format.label(), m.channels.label()), "module": m}))
         .collect();
-    let slots = |k: TemplateKind| -> Value {
-        TemplateSlot::ALL.iter().map(|sl| (word(sl), json!(t.default_name(k, *sl)))).collect::<serde_json::Map<String, Value>>().into()
+    let slots = |k: PresetKind| -> Value {
+        PresetSlot::ALL.iter().map(|sl| (word(sl), json!(t.default_name(k, *sl)))).collect::<serde_json::Map<String, Value>>().into()
     };
     json!({
         "renderSettings": rs,
         "outputModules": om,
-        "defaults": {"renderSettings": slots(TemplateKind::RenderSettings), "outputModules": slots(TemplateKind::OutputModule)},
-        "slots": TemplateSlot::ALL.iter().map(|sl| json!({"id": word(sl), "label": sl.label()})).collect::<Vec<_>>(),
+        "defaults": {"renderSettings": slots(PresetKind::RenderSettings), "outputModules": slots(PresetKind::OutputModule)},
+        "slots": PresetSlot::ALL.iter().map(|sl| json!({"id": word(sl), "label": sl.label()})).collect::<Vec<_>>(),
         "resizePresets": RESIZE_PRESETS.iter().map(|(n, w, h)| json!({"name": n, "width": w, "height": h})).collect::<Vec<_>>(),
     })
 }
 
-fn templates(s: &mut Session, _: &Value) -> Result<Value> {
-    Ok(templates_json(&s.project.render_templates))
+fn list_presets(s: &mut Session, _: &Value) -> Result<Value> {
+    Ok(presets_json(&s.project.render_presets))
 }
 
-/// Save a template: from an item's settings (`item`/`index`, `module`), or the slot default,
+/// Save a preset: from an item's settings (`item`/`index`, `module`), or the slot default,
 /// adjusted by `params` (the same keys as setRenderSettings / setOutputModule).
-fn save_template(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "renderQueue.saveTemplate";
+fn save_preset(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "renderQueue.savePreset";
     let kind = kind_p(p, C)?;
     let name = name_p(p, C)?.to_string();
     if name.eq_ignore_ascii_case("custom") {
@@ -1011,90 +1011,90 @@ fn save_template(s: &mut Session, p: &Value) -> Result<Value> {
     let item = if p.get("id").is_some() || p.get("index").is_some() { Some(item_index(s, p, C)?) } else { None };
     let params = p.get("params").cloned().unwrap_or(Value::Null);
     let from = str_p(p, "from");
-    let mut t = s.project.render_templates.clone();
+    let mut t = s.project.render_presets.clone();
     match kind {
-        TemplateKind::RenderSettings => {
+        PresetKind::RenderSettings => {
             let mut rs = match (item, from) {
                 (Some(i), _) => s.project.render_queue[i].settings.clone(),
-                (None, Some(f)) => t.render_settings(f).ok_or_else(|| bad(C, format!("no Render Settings template “{f}”")))?,
-                (None, None) => t.default_render_settings(TemplateSlot::Movie),
+                (None, Some(f)) => t.render_settings(f).ok_or_else(|| bad(C, format!("no Render Settings preset “{f}”")))?,
+                (None, None) => t.default_render_settings(PresetSlot::Movie),
             };
             if params.is_object() {
                 apply_settings(&mut rs, &t, &params, C)?;
             }
             t.save_render_settings(&name, rs);
         }
-        TemplateKind::OutputModule => {
+        PresetKind::OutputModule => {
             let mut om = match (item, from) {
                 (Some(i), _) => module_ref(&s.project.render_queue[i], module_p(s, i, p, C)?).clone(),
-                (None, Some(f)) => t.output_module(f).ok_or_else(|| bad(C, format!("no Output Module template “{f}”")))?,
-                (None, None) => t.default_output_module(TemplateSlot::Movie),
+                (None, Some(f)) => t.output_module(f).ok_or_else(|| bad(C, format!("no Output Module preset “{f}”")))?,
+                (None, None) => t.default_output_module(PresetSlot::Movie),
             };
             if params.is_object() {
                 apply_output(&mut om, &t, s.state.region_of_interest, &params, C)?;
             }
-            // Templates name files after the composition, not a particular path.
-            om.output = if om.format.is_sequence() { DEFAULT_SEQUENCE_TEMPLATE } else { DEFAULT_TEMPLATE }.into();
+            // Presets name files after the composition, not a particular path.
+            om.output = if om.format.is_sequence() { DEFAULT_SEQUENCE_PATTERN } else { DEFAULT_OUTPUT_PATTERN }.into();
             t.save_output_module(&name, om);
         }
     }
-    s.edit("Save Template", None, |proj, _| {
-        proj.render_templates = t;
+    s.edit("Save Preset", None, |proj, _| {
+        proj.render_presets = t;
         Ok(())
     })?;
-    Ok(json!({"saved": name, "templates": templates_json(&s.project.render_templates)}))
+    Ok(json!({"saved": name, "presets": presets_json(&s.project.render_presets)}))
 }
 
-fn delete_template(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "renderQueue.deleteTemplate";
+fn delete_preset(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "renderQueue.deletePreset";
     let kind = kind_p(p, C)?;
     let name = name_p(p, C)?.to_string();
-    let mut t = s.project.render_templates.clone();
+    let mut t = s.project.render_presets.clone();
     t.delete(kind, &name).map_err(|e| bad(C, e))?;
-    s.edit("Delete Template", None, |proj, _| {
-        proj.render_templates = t;
+    s.edit("Delete Preset", None, |proj, _| {
+        proj.render_presets = t;
         Ok(())
     })?;
     Ok(json!({"deleted": name}))
 }
 
-fn set_template_default(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "renderQueue.setTemplateDefault";
+fn set_preset_default(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "renderQueue.setPresetDefault";
     let kind = kind_p(p, C)?;
-    let slot = str_p(p, "slot").and_then(TemplateSlot::parse).ok_or_else(|| bad(C, "slot: movie|still|preRender|movieProxy|stillProxy"))?;
+    let slot = str_p(p, "slot").and_then(PresetSlot::parse).ok_or_else(|| bad(C, "slot: movie|still|preRender|movieProxy|stillProxy"))?;
     let name = name_p(p, C)?.to_string();
-    let mut t = s.project.render_templates.clone();
+    let mut t = s.project.render_presets.clone();
     t.set_default(kind, slot, &name).map_err(|e| bad(C, e))?;
-    s.edit("Template Default", None, |proj, _| {
-        proj.render_templates = t;
+    s.edit("Preset Default", None, |proj, _| {
+        proj.render_presets = t;
         Ok(())
     })?;
     Ok(json!({"slot": word(&slot), "name": name}))
 }
 
-/// Apply templates to an item: `renderSettings` and/or `outputModule` (to `module`).
-fn apply_template(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "renderQueue.applyTemplate";
+/// Apply presets to an item: `renderSettings` and/or `outputModule` (to `module`).
+fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = "renderQueue.applyPreset";
     let i = item_index(s, p, C)?;
     let m = module_p(s, i, p, C)?;
-    let t = s.project.render_templates.clone();
+    let t = s.project.render_presets.clone();
     let rs = match str_p(p, "renderSettings") {
-        Some(n) => Some(t.render_settings(n).ok_or_else(|| bad(C, format!("no Render Settings template “{n}”")))?),
+        Some(n) => Some(t.render_settings(n).ok_or_else(|| bad(C, format!("no Render Settings preset “{n}”")))?),
         None => None,
     };
     let om = match str_p(p, "outputModule") {
         Some(n) => {
-            let tpl = t.output_module(n).ok_or_else(|| bad(C, format!("no Output Module template “{n}”")))?;
+            let tpl = t.output_module(n).ok_or_else(|| bad(C, format!("no Output Module preset “{n}”")))?;
             let mut om = module_ref(&s.project.render_queue[i], m).clone();
-            apply_om_template(&mut om, &tpl);
+            apply_om_preset(&mut om, &tpl);
             Some(om)
         }
         None => None,
     };
     if rs.is_none() && om.is_none() {
-        return Err(bad(C, "pass `renderSettings` and/or `outputModule` (template names)"));
+        return Err(bad(C, "pass `renderSettings` and/or `outputModule` (preset names)"));
     }
-    s.edit("Apply Template", None, |proj, _| {
+    s.edit("Apply Preset", None, |proj, _| {
         let it = &mut proj.render_queue[i];
         if let Some(rs) = rs {
             it.settings = rs;
@@ -1149,7 +1149,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Add to Render Queue",
             ["Composition"],
             Some("Cmd+M"),
-            "{comp?: id|name, export?: file.export parameters, template?: Render Settings template, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, output?: path|template, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: ticks, end?: ticks, duration?: ticks, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
+            "{comp?: id|name, export?: file.export parameters, preset?: Render Settings preset, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, output?: path|pattern, log?: errorsOnly|plusSettings|plusPerFrameInfo, quality?: best|draft|1-100 (jpeg, webm), resolution?: full|half|third|quarter|scale, proxyUse?, effects?, solo?, guideLayers?, colorDepth?, frameBlending?, fieldRender?, pulldown?, motionBlur?, timeSpan?: workArea|comp|custom, start?: ticks, end?: ticks, duration?: ticks, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool, channels?: rgb|rgba|alpha, color?, bitrate?: kbps, webmBitrate?, keyframeInterval?, proresProfile?, profile?, level?, rateControl?, webmCodec?, audioBitrate?, opusApplication?, crop?, resize?, includeProjectLink?, audio?: auto|on|off, sampleRate?, audioChannels?, audioFormat?, loop?: bool (values as in setRenderSettings / setOutputModule)}",
             can_add,
             add
         ),
@@ -1176,7 +1176,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Render Settings...",
             [],
             None,
-            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), template?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: 8|16|32|null (bits per channel; null: the project's depth), frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks, end?: ticks, duration?: ticks, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), preset?: name, quality?: best|draft, resolution?: full|half|third|quarter|scale, proxyUse?: current|all|comp|none, effects?: current|allOn|allOff, solo?: current|allOff, guideLayers?: current|allOff, colorDepth?: 8|16|32|null (bits per channel; null: the project's depth), frameBlending?: current|onForChecked|offForAll, fieldRender?: off|upper|lower, pulldown?: off|WSSWW|SSWWW|SWWWS|WWWSS|WWSSW, motionBlur?: bool|current|onForChecked|offForAll, timeSpan?: workArea|comp|custom, start?: ticks, end?: ticks, duration?: ticks, frameRate?: fps|null, skipExisting?: bool, storageOverflow?: bool}",
             has_items,
             set_render_settings
         ),
@@ -1185,7 +1185,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Output Module Settings...",
             [],
             None,
-            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), module?: n (1 = first), template?: name, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, channels?: rgb|rgba|alpha, color?: straight|premultiplied, quality?: 1-100, bitrate?: kbps, webmBitrate?: bool, keyframeInterval?: frames (0 = auto), proresProfile?: proxy|lt|standard|hq|4444|4444xq, profile?: main|main10 (HEVC/AV1), level?: auto|4.1, rateControl?: bitrate|quality, webmCodec?: vp9|av1, audioBitrate?: Opus kbps, opusApplication?: audio|voice, crop?: bool|{enabled?, useRoi?, roi?, top?, left?, bottom?, right?}, cropTop?, cropLeft?, cropBottom?, cropRight?, resize?: bool|{enabled?, preset?, width?, height?, lockAspect?, quality?: low|high}, resizeWidth?, resizeHeight?, postRenderAction?: none|import|importAndReplace|setProxy, includeProjectLink?: bool, audio?: auto|on|off, sampleRate?, audioChannels?: mono|stereo, audioFormat?: 16|24|32, loop?: bool, output?}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), module?: n (1 = first), preset?: name, format?: h264|hevc|av1|proRes|webm|pngSequence|jpegSequence|tiffSequence|exrSequence|gif|wav|aiff, channels?: rgb|rgba|alpha, color?: straight|premultiplied, quality?: 1-100, bitrate?: kbps, webmBitrate?: bool, keyframeInterval?: frames (0 = auto), proresProfile?: proxy|lt|standard|hq|4444|4444xq, profile?: main|main10 (HEVC/AV1), level?: auto|4.1, rateControl?: bitrate|quality, webmCodec?: vp9|av1, audioBitrate?: Opus kbps, opusApplication?: audio|voice, crop?: bool|{enabled?, useRoi?, roi?, top?, left?, bottom?, right?}, cropTop?, cropLeft?, cropBottom?, cropRight?, resize?: bool|{enabled?, preset?, width?, height?, lockAspect?, quality?: low|high}, resizeWidth?, resizeHeight?, postRenderAction?: none|import|importAndReplace|setProxy, includeProjectLink?: bool, audio?: auto|on|off, sampleRate?, audioChannels?: mono|stereo, audioFormat?: 16|24|32, loop?: bool, output?}",
             has_items,
             set_output_module
         ),
@@ -1194,7 +1194,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Output To...",
             [],
             None,
-            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), module?: n, path: file path or template like [compName].[fileExtension]}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), module?: n, path: file path or pattern like [compName].[fileExtension]}",
             has_items,
             set_output
         ),
@@ -1207,7 +1207,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_items,
             add_output_module
         ),
-        cmd!("render.preRender", "Pre-render...", ["Composition"], None, "{comp?, output?: path|template, format?}", can_add, pre_render),
+        cmd!("render.preRender", "Pre-render...", ["Composition"], None, "{comp?, output?: path|pattern, format?}", can_add, pre_render),
         cmd!("render.saveCurrentPreview", "Save Current Preview...", ["Composition"], None, "{comp?, path}", has_comp, save_current_preview),
         cmd!(
             "renderQueue.move",
@@ -1230,34 +1230,34 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("renderQueue.render", "Render", [], None, "{wait?: bool (default true; the UI renders in the background)}", has_queued, render),
         cmd!("renderQueue.stop", "Stop Rendering", [], None, "{}", rendering, stop),
         query!("renderQueue.list", "Render Queue Items", "{}", list),
-        query!("renderQueue.templates", "Render Templates", "{}", templates),
+        query!("renderQueue.listPresets", "Render Presets", "{}", list_presets),
         cmd!(
-            "renderQueue.saveTemplate",
-            "Save Template...",
+            "renderQueue.savePreset",
+            "Save Preset...",
             [],
             None,
-            "{kind: renderSettings|outputModule, name, id?|index?: n (save from the item at this place in the queue counted from 1), from?: template to copy, module?, params?: {setRenderSettings / setOutputModule keys}}",
+            "{kind: renderSettings|outputModule, name, id?|index?: n (save from the item at this place in the queue counted from 1), from?: preset to copy, module?, params?: {setRenderSettings / setOutputModule keys}}",
             always,
-            save_template
+            save_preset
         ),
-        cmd!("renderQueue.deleteTemplate", "Delete Template", [], None, "{kind: renderSettings|outputModule, name}", always, delete_template),
+        cmd!("renderQueue.deletePreset", "Delete Preset", [], None, "{kind: renderSettings|outputModule, name}", always, delete_preset),
         cmd!(
-            "renderQueue.setTemplateDefault",
-            "Set Template Default",
+            "renderQueue.setPresetDefault",
+            "Set Preset Default",
             [],
             None,
             "{kind: renderSettings|outputModule, slot: movie|still|preRender|movieProxy|stillProxy, name}",
             always,
-            set_template_default
+            set_preset_default
         ),
         cmd!(
-            "renderQueue.applyTemplate",
-            "Apply Template",
+            "renderQueue.applyPreset",
+            "Apply Preset",
             [],
             None,
-            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), renderSettings?: template name, outputModule?: template name, module?: n}",
+            "{id?|index?: n (the item's place in the queue counted from 1 as renderQueue.list reads it), renderSettings?: preset name, outputModule?: preset name, module?: n}",
             has_items,
-            apply_template
+            apply_preset
         ),
         cmd!(
             "renderQueue.setLog",

@@ -40,7 +40,7 @@ pub fn specs() -> Vec<CommandSpec> {
         fe!("app.quit", "Quit Kition Motion", [], Some("Cmd+Q"), "{}", always),
         fe!("app.commandPalette", "Quick Apply...", ["Edit"], Some("Cmd+Shift+Space"), "{query?}", always),
         fe!("app.keyboardShortcuts", "Keyboard Shortcuts", ["Edit"], Some("Cmd+Alt+'"), "{}", always),
-        fe!("app.templates", "Templates", [], None, "{kind: renderSettings|outputModule}", always),
+        fe!("app.renderPresets", "Render Presets", [], None, "{kind: renderSettings|outputModule}", always),
         // Preview.
         fe!(
             "playback.toggle",
@@ -110,7 +110,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Workspace",
             [],
             None,
-            "{name: \"default|review|learn|smallScreen|standard|allPanels|animation|color|effects|graphicsTemplates|minimal|motionTracking|paint|text|undockedPanels|…\" (a built-in workspace's word, or the name of a workspace the user saved)}",
+            "{name: \"default|review|learn|smallScreen|standard|allPanels|animation|color|effects|graphicPresets|minimal|motionTracking|paint|text|undockedPanels|…\" (a built-in workspace's word, or the name of a workspace the user saved)}",
             always
         ),
         fe!("window.saveWorkspace", "Save Changes to this Workspace", ["Window", "Workspace"], None, "{}", always),

@@ -19,9 +19,9 @@
 //!
 //! An entry's shortcut is the command's default shortcut unless the line gives one (needed for
 //! entries with bound parameters). Entries for the target app's online services and companion apps
-//! (team projects, cloud libraries, an asset browser, an external encoder…) are intentionally absent; the Graphics Templates workspace
-//! uses the Properties panel and the Graphics Templates panel, whose templates use Kition Motion's
-//! own open `.ectemplate` format.
+//! (team projects, cloud libraries, an asset browser, an external encoder…) are intentionally absent; the Controls workspace
+//! uses the Properties panel and the Controls panel, whose graphic presets are files of Kition
+//! Motion's own open format.
 
 use std::sync::OnceLock;
 
@@ -192,7 +192,7 @@ pub const WORKSPACES: &[(&str, &str)] = &[
     ("animation", "Animation"),
     ("color", "Color"),
     ("effects", "Effects"),
-    ("graphicsTemplates", "Graphics Templates"),
+    ("graphicPresets", "Controls"),
     ("minimal", "Minimal"),
     ("motionTracking", "Motion Tracking"),
     ("paint", "Paint"),
@@ -571,7 +571,7 @@ File
     Solid... | file.importSolid
     Lottie... | file.importLottie
     Vanishing Point (.vpe)... | file.importVanishingPoint
-    Graphics Template... | templateProps.importTemplate
+    Graphic Preset... | control.importPreset
   Import Recent Footage
     @dynamic:recentFootage
     ---
@@ -580,7 +580,7 @@ File
     Add to Render Queue | renderQueue.add
     Editing Timeline... | file.exportTimeline
     Lottie JSON... | file.export {"format":"json"}
-    Graphics Template... | templateProps.exportTemplate
+    Graphic Preset... | control.exportPreset
   ---
   Add Footage to Comp | layer.addItem
   New Comp from Selection... | comp.newFromSelection
@@ -693,9 +693,9 @@ Edit
   ---
   Edit Original... | edit.editOriginal
   ---
-  Templates
-    Render Settings... | app.templates {"kind":"renderSettings"}
-    Output Module... | app.templates {"kind":"outputModule"}
+  Render Presets
+    Render Settings... | app.renderPresets {"kind":"renderSettings"}
+    Output Module... | app.renderPresets {"kind":"outputModule"}
   Keyboard Shortcuts | app.keyboardShortcuts
   [!mac] Preferences
     [!mac] General... | app.settings {"page":"general"} | Cmd+Alt+;
@@ -738,7 +738,7 @@ Composition
   Pre-render... | render.preRender
   Save Current Preview... | render.saveCurrentPreview
   ---
-  Open in Graphics Templates | comp.openInGraphicsTemplates
+  Open in Controls | comp.openInControls
   Responsive Design — Time
     Create Intro | comp.responsiveTime {"op":"intro"}
     Create Outro | comp.responsiveTime {"op":"outro"}
@@ -1080,7 +1080,7 @@ Animation
   Remove All Text Animators | text.removeAllAnimators
   ---
   Add Expression | prop.setExpression
-  Add Property to Graphics Templates | templateProps.addProperty
+  Add Property to Controls | control.add
   Separate Dimensions | prop.separateDimensions
   Track Camera | track.camera
   Warp Stabilizer VFX | track.warpStabilizer
@@ -1192,7 +1192,7 @@ Window
     Animation | window.workspace {"name":"animation"}
     Color | window.workspace {"name":"color"}
     Effects | window.workspace {"name":"effects"}
-    Graphics Templates | window.workspace {"name":"graphicsTemplates"}
+    Controls | window.workspace {"name":"graphicPresets"}
     Minimal | window.workspace {"name":"minimal"}
     Motion Tracking | window.workspace {"name":"motionTracking"}
     Paint | window.workspace {"name":"paint"}
@@ -1213,7 +1213,7 @@ Window
   Character | window.panel {"panel":"character"} | Cmd+6
   Content-Aware Fill | window.panel {"panel":"contentAwareFill"}
   Effects & Presets | window.panel {"panel":"effectsPresets"} | Cmd+5
-  Graphics Templates | window.panel {"panel":"graphicsTemplates"}
+  Controls | window.panel {"panel":"graphicPresets"}
   Info | window.panel {"panel":"info"} | Cmd+2
   Learn | help.inAppTutorials
   Scopes | window.panel {"panel":"scopes"}

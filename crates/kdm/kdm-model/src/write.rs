@@ -6,7 +6,7 @@
 //! deleted one leaves it in the same transaction); item folders; layers (deleted, created —
 //! their property trees and keys first — or diffed; then each changed composition's layer list,
 //! then the references of every layer written: source item, parent, track matte); the Render
-//! Queue last. A composition's markers, guides and Graphics Templates controls, and a layer's
+//! Queue last. A composition's markers, guides and controls, and a layer's
 //! markers, are written with their composition or layer.
 
 use std::collections::{HashMap, HashSet};
@@ -14,9 +14,9 @@ use std::sync::Arc;
 
 use kition_kit::kdm::{ObjectId, Tx};
 use kition_motion_keyframe::Keyframe;
+use kition_motion_project::controls::EgControl;
 use kition_motion_project::props::{ParamUi, PropGroup};
 use kition_motion_project::render_queue::RenderQueueItem;
-use kition_motion_project::template_props::EgControl;
 use kition_motion_project::{Comp, Guide, Item, ItemId, ItemKind, Layer, LayerId, Marker, Project};
 use serde_json::{Map, Value, json};
 
@@ -94,7 +94,7 @@ impl<'a> Parts<'a> {
     const NONE: Parts<'static> = Parts { markers: &[], guides: &[], controls: &[] };
 
     fn of(comp: &'a Comp) -> Self {
-        Parts { markers: &comp.markers, guides: &comp.guides, controls: comp.graphics_template.as_ref().map_or(&[], |t| t.controls.as_slice()) }
+        Parts { markers: &comp.markers, guides: &comp.guides, controls: comp.graphic_preset.as_ref().map_or(&[], |t| t.controls.as_slice()) }
     }
 }
 
@@ -221,7 +221,7 @@ impl Writer<'_, '_> {
         Ok(())
     }
 
-    /// Creates composition `id`'s `Comp` object with its markers, guides and template controls
+    /// Creates composition `id`'s `Comp` object with its markers, guides and controls
     /// (deleting any it had), and records them in the ids.
     fn create_comp(&mut self, id: ItemId, comp: &Comp) -> KdmResult<ObjectId> {
         if let Some(stale) = self.ids.parts.remove(&id) {
@@ -235,7 +235,7 @@ impl Writer<'_, '_> {
         Ok(object)
     }
 
-    /// Writes a composition's markers, guides and template controls over `before`'s (`objects`
+    /// Writes a composition's markers, guides and controls over `before`'s (`objects`
     /// their objects). Answers whether it wrote anything, and the objects of `after`'s.
     fn diff_parts(&mut self, comp: &ObjectId, before: Parts<'_>, objects: &CompParts, after: Parts<'_>) -> KdmResult<(bool, CompParts)> {
         let mut wrote = false;
@@ -743,9 +743,9 @@ impl Writer<'_, '_> {
         Ok(wrote)
     }
 
-    // --- Graphics Templates controls -------------------------------------------------------
+    // --- controls -------------------------------------------------------
 
-    /// Writes a composition's template controls over `before`'s (`objects` their objects by
+    /// Writes a composition's controls over `before`'s (`objects` their objects by
     /// key), keeping every control whose key survives; a group's children are a list of its
     /// own. Answers whether it wrote anything, and the objects of `after`'s controls.
     fn diff_controls(

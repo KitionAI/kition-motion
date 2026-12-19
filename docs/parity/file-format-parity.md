@@ -25,9 +25,9 @@ trips and renders, checked by tests, not against After Effects), **partial** (na
 | Project `.aep` | R/W (native) | none | none | Main file format; needs a maintainer decision on scope under [Other vendors' products and code](../development.md#other-vendors-products-and-code) (py-aep as an external converter). Blocks beta | — |
 | XML project `.aepx` | R/W | none | none | Same decision as `.aep` | — |
 | Templates `.aet` / `.aetx` | R/W | none | none | None of its own: any `.kmotion` serves as a document template through the host | — |
-| Motion Graphics template `.mogrt` | W (and R in Premiere) | none | none | Own `.ectemplate` graphics templates; Kition Film rejects our `.fcgt` export | `template_props.rs` tests |
+| Motion Graphics template `.mogrt` | W (and R in Premiere) | none | none | Own `.ectemplate` graphic presets; Kition Film rejects our `.fcgt` export | `controls.rs` tests |
 | Animation preset `.ffx` | R/W, 621 bundled | none | none | Own JSON `.ecpreset`; `.ffx` is out of scope ([development.md](../development.md#other-vendors-products-and-code)) | `animation.rs` tests |
-| Render Settings / Output Module templates `.ars` / `.aom` | R/W | none | none | Templates are stored in the project and settings instead | `render_templates.rs` tests |
+| Render Settings / Output Module templates `.ars` / `.aom` | R/W | none | none | Render presets are stored in the project and settings instead | `render_presets.rs` tests |
 | Scripts `.jsx` | R (run) | yes | — | After Effects object model and ScriptUI ([scripting-parity.md](scripting-parity.md)) | `crates/engine/script` tests |
 | Binary scripts `.jsxbin` | R (run) | none | — | No public specification: out of scope | — |
 | Motion graphics JSON `.mgjson` | R (data) | none | none | Media Browser lists it; import accepts only `.json` / `.csv` / `.tsv` data | — |

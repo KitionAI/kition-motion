@@ -165,7 +165,7 @@ fn make_layer(p: &mut Project, comp: &Comp, spec: &LargeSpec, n: usize, solid: I
 /// is the first comp; the nesting chain is `Nest 1` (inside Main) … `Nest {depth}`.
 pub fn large_project(spec: &LargeSpec) -> Project {
     let mut p = Project::default();
-    let template = base_comp("Main");
+    let prototype = base_comp("Main");
     let media = p.add_item("Media", crate::color::Label::None, None, ItemKind::Folder);
     let comps_folder = p.add_item("Comps", crate::color::Label::None, None, ItemKind::Folder);
     let footage: Vec<ItemId> = (0..spec.footage)
@@ -199,7 +199,7 @@ pub fn large_project(spec: &LargeSpec) -> Project {
     // Nesting chain: Nest {depth} (deepest) … Nest 1.
     let mut below: Option<ItemId> = None;
     for d in (1..=depth).rev() {
-        let mut c = template.clone();
+        let mut c = prototype.clone();
         fill(&mut p, &mut c, spec.comp_layers.saturating_sub(1), &mut n);
         if let Some(b) = below {
             let l = build::layer(&mut p, &c, &format!("Nest {}", d + 1), LayerSource::Comp { item: b }, (1920, 1080), None);
@@ -209,12 +209,12 @@ pub fn large_project(spec: &LargeSpec) -> Project {
     }
     let mut leaves = vec![];
     for i in depth..others {
-        let mut c = template.clone();
+        let mut c = prototype.clone();
         fill(&mut p, &mut c, spec.comp_layers, &mut n);
         leaves.push(p.add_item(&format!("Shot {:03}", i + 1), crate::color::Label::None, Some(comps_folder), ItemKind::Comp(Arc::new(c))));
     }
     // Main: the chain's top, a few leaf precomps, then the bulk.
-    let mut main = template;
+    let mut main = prototype;
     let mut layers = vec![];
     if let Some(b) = below {
         layers.push(build::layer(&mut p, &main, "Nest 1", LayerSource::Comp { item: b }, (1920, 1080), None));

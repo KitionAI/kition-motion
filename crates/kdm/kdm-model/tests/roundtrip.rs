@@ -91,7 +91,7 @@ fn the_corpus_round_trips() {
 
 /// A project with every kind of reference and every container the model has: folders, footage
 /// by path, a precomposition layer, parenting, a track matte, a Layer Control value naming a
-/// layer, an expression, markers, guides, Graphics Templates with a link, a Render Queue item, a
+/// layer, an expression, markers, guides, Controls with a link, a Render Queue item, a
 /// text layer and a shape layer, an effect group, a hold keyframe and an eased one; and the
 /// oddities a file may hold (one uid twice in one tree, one layer id in two compositions).
 fn rich_project() -> Project {
@@ -148,7 +148,7 @@ fn rich_project() -> Project {
         c.markers = vec![serde_json::from_value(json!({ "time": 0, "comment": "start", "chapter": "One" })).unwrap()];
         let position_uid = c.layer(d.green).and_then(|l| l.props.prop("transform/position")).map(|p| p.uid).unwrap();
         let opacity_uid = c.layer(d.red).and_then(|l| l.props.prop("transform/opacity")).map(|p| p.uid).unwrap();
-        c.graphics_template = Some(
+        c.graphic_preset = Some(
             serde_json::from_value(json!({
                 "name": "Lower third",
                 "controls": [

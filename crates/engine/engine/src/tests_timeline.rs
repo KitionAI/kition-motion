@@ -388,7 +388,7 @@ fn alt_click_stopwatch_toggles_a_self_reference_expression() {
 #[test]
 fn add_expression_without_path_uses_the_selected_property() {
     let (mut s, l) = setup();
-    // Nothing selected: the same hint as Add Property to Graphics Templates.
+    // Nothing selected: the same hint as Add Property to Controls.
     let err = s.execute("prop.setExpression", json!({})).unwrap_err().to_string();
     assert!(err.contains("select a property in the timeline"), "{err}");
     assert!(prop(&s, l, "transform/opacity").expr.is_none());

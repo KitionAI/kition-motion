@@ -2,7 +2,7 @@
 //! quality, resolution, time span, frame rate) and an Output Module (how to write it: format,
 //! channels, codec options, output path). Saved with the project, as is usual.
 //!
-//! Output paths are templates: `[compName].[fileExtension]` (the default), with the tokens
+//! Output paths are patterns: `[compName].[fileExtension]` (the default), with the tokens
 //! `[compName]`, `[projectName]`, `[fileExtension]`, `[width]`, `[height]`, `[frameRate]`,
 //! `[startFrame]`, `[endFrame]`, `[outputModuleName]` and, for image sequences, a run of `#`
 //! (`[#####]`) that becomes the zero-padded frame number. A relative result is resolved against the
@@ -13,10 +13,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Comp, ItemId};
 
-/// The default output path template.
-pub const DEFAULT_TEMPLATE: &str = "[compName].[fileExtension]";
-/// The default template for image sequences.
-pub const DEFAULT_SEQUENCE_TEMPLATE: &str = "[compName]_[#####].[fileExtension]";
+/// The default output path pattern.
+pub const DEFAULT_OUTPUT_PATTERN: &str = "[compName].[fileExtension]";
+/// The default pattern for image sequences.
+pub const DEFAULT_SEQUENCE_PATTERN: &str = "[compName]_[#####].[fileExtension]";
 
 /// Render Settings ▸ Quality.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -298,7 +298,7 @@ fn default_true() -> bool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RenderSettings {
-    /// The template these settings came from ("" or "Custom" once edited).
+    /// The preset these settings came from ("" or "Custom" once edited).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     pub quality: RenderQuality,
@@ -436,7 +436,7 @@ impl RenderSettings {
             _ => "Custom",
         }
     }
-    /// One-line summary shown next to "Render Settings:" (the template name, as is usual).
+    /// One-line summary shown next to "Render Settings:" (the preset name, as is usual).
     pub fn summary(&self) -> String {
         if !self.name.is_empty() {
             return self.name.clone();
@@ -457,7 +457,7 @@ impl RenderSettings {
             (None, None) => "Use comp's frame rate".into(),
         };
         vec![
-            ("Template", if self.name.is_empty() { "Custom".into() } else { self.name.clone() }),
+            ("Preset", if self.name.is_empty() { "Custom".into() } else { self.name.clone() }),
             ("Quality", format!("{:?}", self.quality)),
             ("Resolution", format!("{} ({:.3})", self.resolution_label(), self.resolution)),
             ("Proxy Use", self.proxy_use.label().into()),
@@ -648,7 +648,7 @@ impl OutputFormat {
         stem
     }
     /// `path` ending in this format's extension exactly once (see [`OutputFormat::output_stem`]);
-    /// a path that already does is kept as it is. Templates still to expand `[fileExtension]` are
+    /// a path that already does is kept as it is. Patterns still to expand `[fileExtension]` are
     /// kept too.
     pub fn with_extension(self, path: &str) -> String {
         if path.contains("[fileExtension]") {
@@ -1040,14 +1040,14 @@ impl OpusApplication {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct OutputModule {
-    /// The template this module came from ("" or "Custom" once edited).
+    /// The preset this module came from ("" or "Custom" once edited).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     pub format: OutputFormat,
     pub channels: Channels,
     /// Color: straight or premultiplied RGB with alpha.
     pub alpha_mode: AlphaMode,
-    /// Output path or template (see the module docs).
+    /// Output path or pattern (see the module docs).
     pub output: String,
     /// JPEG / WebM quality 1–100.
     pub quality: u8,
@@ -1086,7 +1086,7 @@ impl Default for OutputModule {
             format: OutputFormat::H264,
             channels: Channels::Rgb,
             alpha_mode: AlphaMode::Straight,
-            output: DEFAULT_TEMPLATE.into(),
+            output: DEFAULT_OUTPUT_PATTERN.into(),
             quality: 90,
             bitrate: 10_000,
             webm_bitrate: false,
@@ -1137,7 +1137,7 @@ impl OutputModule {
     /// Every setting as `(label, value)` lines (render logs).
     pub fn describe(&self) -> Vec<(&'static str, String)> {
         let mut v = vec![
-            ("Template", if self.name.is_empty() { "Custom".into() } else { self.name.clone() }),
+            ("Preset", if self.name.is_empty() { "Custom".into() } else { self.name.clone() }),
             ("Format", self.format.label().into()),
             ("Channels", self.channels.label().into()),
             ("Output To", self.output.clone()),
@@ -1181,7 +1181,7 @@ impl OutputModule {
     pub fn for_format(format: OutputFormat) -> OutputModule {
         let mut m = OutputModule { format, ..Default::default() };
         if format.is_sequence() {
-            m.output = DEFAULT_SEQUENCE_TEMPLATE.into();
+            m.output = DEFAULT_SEQUENCE_PATTERN.into();
         }
         m
     }
@@ -1491,8 +1491,8 @@ impl RenderQueueItem {
     }
 }
 
-/// Values for template tokens.
-pub struct TemplateVars<'a> {
+/// Values for pattern tokens.
+pub struct PatternVars<'a> {
     pub comp_name: &'a str,
     pub project_name: &'a str,
     pub width: u32,
@@ -1502,11 +1502,11 @@ pub struct TemplateVars<'a> {
     pub end_frame: i64,
 }
 
-/// Expand template tokens (all but the `#` frame-number run).
-pub fn expand_template(template: &str, format: OutputFormat, v: &TemplateVars) -> String {
+/// Expand pattern tokens (all but the `#` frame-number run).
+pub fn expand_pattern(pattern: &str, format: OutputFormat, v: &PatternVars) -> String {
     let fps =
         if (v.frame_rate - v.frame_rate.round()).abs() < 1e-6 { format!("{}", v.frame_rate.round() as i64) } else { format!("{:.2}", v.frame_rate) };
-    template
+    pattern
         .replace("[compName]", &sanitize(v.comp_name))
         .replace("[projectName]", &sanitize(v.project_name))
         .replace("[fileExtension]", format.extension())
@@ -1547,12 +1547,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn templates_and_sequences() {
+    fn patterns_and_sequences() {
         let v =
-            TemplateVars { comp_name: "Main/Title", project_name: "P", width: 1920, height: 1080, frame_rate: 29.97, start_frame: 0, end_frame: 9 };
-        assert_eq!(expand_template(DEFAULT_TEMPLATE, OutputFormat::H264, &v), "Main_Title.mp4");
+            PatternVars { comp_name: "Main/Title", project_name: "P", width: 1920, height: 1080, frame_rate: 29.97, start_frame: 0, end_frame: 9 };
+        assert_eq!(expand_pattern(DEFAULT_OUTPUT_PATTERN, OutputFormat::H264, &v), "Main_Title.mp4");
         assert_eq!(
-            expand_template("[compName]_[width]x[height]@[frameRate].[fileExtension]", OutputFormat::Gif, &v),
+            expand_pattern("[compName]_[width]x[height]@[frameRate].[fileExtension]", OutputFormat::Gif, &v),
             "Main_Title_1920x1080@29.97.gif"
         );
         assert_eq!(sequence_path("out/a_[#####].png", 42), "out/a_00042.png");
@@ -1566,7 +1566,7 @@ mod tests {
         m.set_format(OutputFormat::PngSequence);
         assert_eq!(m.output, "[compName]_[#####].[fileExtension]");
         m.set_format(OutputFormat::ProRes);
-        assert_eq!(m.output, DEFAULT_TEMPLATE);
+        assert_eq!(m.output, DEFAULT_OUTPUT_PATTERN);
         m.output = "/tmp/x.mov".into();
         m.set_format(OutputFormat::JpegSequence);
         assert_eq!(m.output, "/tmp/x_[#####].jpg");

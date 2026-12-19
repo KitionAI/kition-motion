@@ -101,8 +101,8 @@ pub fn wiggle_keys(
     let step = ((fps / o.frequency.max(0.01)).round() as i64).max(1);
     let orig = keys.to_vec();
     let mut out: Vec<Keyframe> = keys.iter().filter(|k| k.time <= t0 || k.time >= t1).cloned().collect();
-    let template = keys[a].clone();
-    let dims = template.value.components().len();
+    let prototype = keys[a].clone();
+    let dims = prototype.value.components().len();
     let mut k = 1;
     loop {
         let f = f0 + k * step;
@@ -176,9 +176,9 @@ pub fn smooth_keys(keys: &[Keyframe], a: usize, b: usize, samples: &[(Tick, Vec<
     }
     let (t0, t1) = (first.time, last.time);
     let path = spatial && matches!(first.value, KValue::Vec2(_) | KValue::Vec3(_));
-    let template = first.value.clone();
+    let prototype = first.value.clone();
     let make = |t: Tick, c: &[f64]| {
-        let mut k = Keyframe::new(t, template.with_components(c));
+        let mut k = Keyframe::new(t, prototype.with_components(c));
         if !spatial {
             k.in_interp = Interp::Bezier;
             k.out_interp = Interp::Bezier;

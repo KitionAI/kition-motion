@@ -26,7 +26,7 @@ our own scripts; no real-world script library has been run against both apps.
 | `.jsxbin` | yes | no | out of scope | No public specification |
 | Keyboard shortcuts for scripts | yes | no | missing | plugins.md |
 | Command-line rendering `aerender` | yes | none (Kition renders headlessly through `bindings/headless`) | n/a | `bindings/headless` |
-| Graphics Templates scripting hooks | `addToMotionGraphicsTemplate…` | yes | good | — |
+| Graphic preset scripting hooks | `addToGraphicPreset…` | yes | good | — |
 | Agent control (every command) | none | yes, through Kition's agent over the Kit Protocol | beyond | `bindings/headless`, `bindings/wasm` |
 | Real-world script corpus | — | none run | gap | Run popular free scripts (the 11 sample scripts After Effects ships are a good start, run as behaviour tests, never copied) |
 

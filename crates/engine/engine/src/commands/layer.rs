@@ -1824,9 +1824,9 @@ mod parent_chain_tests {
     fn well_formed_chain_beyond_renderer_depth_is_not_unnecessarily_rejected() {
         let (s, _, _, c) = fixture();
         let mut comp = s.active_comp().unwrap().clone();
-        let template = comp.layers.first().unwrap().clone();
+        let prototype = comp.layers.first().unwrap().clone();
         for n in 0..80 {
-            let mut layer = template.clone();
+            let mut layer = prototype.clone();
             layer.id = LayerId(10_000 + n);
             layer.parent = (n < 79).then_some(LayerId(10_001 + n));
             comp.layers.push(layer);

@@ -12,9 +12,9 @@
           "entries": {
             "schema": { "kind": "integer", "const": 1, "description": "The project format version." },
             "settings": { "type": "ProjectSettings" },
-            "renderTemplates": { "type": "RenderTemplates", "optional": true, "description": "Left out: the built-in templates." }
+            "renderPresets": { "type": "RenderPresets", "optional": true, "description": "Left out: the built-in presets." }
           },
-          "description": "The project's own settings: its format version, its settings and its render templates."
+          "description": "The project's own settings: its format version, its settings and its render presets."
         },
         "renderQueue": { "kind": "list", "of": "RenderItem" },
         "items": { "kind": "list", "of": "Item", "sample": false }
@@ -92,13 +92,13 @@
               "members": { "angle": { "type": "Property", "description": "In degrees." }, "altitude": { "type": "Property", "description": "In degrees." } },
               "description": "The Global Light every layer's layer styles can follow."
             },
-            "graphicsTemplate": {
+            "graphicPreset": {
               "members": { "name": { "kind": "string" } },
               "optional": true,
-              "description": "A Graphics Templates definition: its name; its controls are `controls`. Left out: none."
+              "description": "A graphic preset definition: its name; its controls are `controls`. Left out: none."
             }
           },
-          "description": "The composition's settings; its layers, markers, guides and template controls are lists of objects."
+          "description": "The composition's settings; its layers, markers, guides and controls are lists of objects."
         },
         "layers": { "kind": "list", "of": "Layer" },
         "markers": { "kind": "list", "of": "Marker" },
@@ -408,7 +408,7 @@
             "comment": { "members": { "text": { "kind": "string" } } },
             "group": { "description": "A group; its controls are `children`." }
           },
-          "description": "What a Graphics Templates control drives."
+          "description": "What a control drives."
         },
         "controlKind": {
           "kind": "enum",
@@ -897,7 +897,7 @@
         },
         "effect": { "members": { "effect": { "kind": "string", "description": "The effect, by its id (`ec.blur.gaussian`)." } } },
         "tracker": { "members": { "settings": { "type": "TrackerSettings" } } },
-        "templateProps": {
+        "controls": {
           "members": {
             "overridden": { "items": { "kind": "integer", "minimum": 0 }, "description": "The children (by uid) whose values this layer overrides." }
           }
@@ -1071,7 +1071,7 @@
     },
     "RenderSettings": {
       "members": {
-        "name": { "kind": "string", "optional": true, "description": "The template the settings came from; left out: none." },
+        "name": { "kind": "string", "optional": true, "description": "The preset the settings came from; left out: none." },
         "quality": { "values": ["best", "draft"] },
         "resolution": { "kind": "number", "unit": "ratio", "minimum": 0, "description": "The output scale, 1 for full size." },
         "timeSpan": { "type": "TimeSpan" },
@@ -1093,11 +1093,11 @@
     },
     "OutputModule": {
       "members": {
-        "name": { "kind": "string", "optional": true, "description": "The template the module came from; left out: none." },
+        "name": { "kind": "string", "optional": true, "description": "The preset the module came from; left out: none." },
         "format": { "values": ["h264", "proRes", "pngSequence", "jpegSequence", "tiffSequence", "exrSequence", "gif", "webm", "wav", "aiff", "hevc", "av1"] },
         "channels": { "values": ["rgb", "rgba", "alpha"] },
         "alphaMode": { "values": ["straight", "premultiplied"] },
-        "output": { "kind": "string", "description": "Where the render writes: a path or a file name template. A destination, not a link." },
+        "output": { "kind": "string", "description": "Where the render writes: a path or a file name pattern. A destination, not a link." },
         "quality": { "kind": "integer", "minimum": 0, "maximum": 100, "description": "The encoder's quality, 1 to 100." },
         "bitrate": { "kind": "integer", "minimum": 0, "unit": "kbps", "description": "Kilobits per second." },
         "webmBitrate": { "kind": "boolean", "description": "WebM: by `bitrate` rather than `quality`." },
@@ -1152,20 +1152,20 @@
       },
       "description": "What a render writes and how."
     },
-    "SlotTemplate": {
+    "SlotPreset": {
       "members": {
         "slot": { "values": ["movie", "still", "preRender", "movieProxy", "stillProxy"] },
-        "template": { "kind": "string", "description": "The template, by name." }
+        "preset": { "kind": "string", "description": "The preset, by name." }
       },
-      "description": "The default template of one kind of render."
+      "description": "The default preset of one kind of render."
     },
-    "RenderTemplates": {
+    "RenderPresets": {
       "members": {
         "renderSettings": { "items": { "type": "RenderSettings" }, "optional": true, "description": "Named render settings; left out: none." },
         "outputModules": { "items": { "type": "OutputModule" }, "optional": true, "description": "Named output modules; left out: none." },
-        "defaults": { "members": { "renderSettings": { "items": { "type": "SlotTemplate" } }, "outputModules": { "items": { "type": "SlotTemplate" } } } }
+        "defaults": { "members": { "renderSettings": { "items": { "type": "SlotPreset" } }, "outputModules": { "items": { "type": "SlotPreset" } } } }
       },
-      "description": "The project's render templates and their defaults."
+      "description": "The project's render presets and their defaults."
     }
   }
 }

@@ -189,11 +189,11 @@ pipeline are written from the Rust values, so their output does not follow from 
   `{"kind":"layer"}` for a layer reference that names no layer), a layer's source
   (`{"kind":"solid","item":3}`, `{"kind":"light","light":"spot"}`), an item's kind
   (`{"kind":"footage","data":{…}}`), a property group's kind (`groupKind`, beside the node's own
-  `kind`), a parameter's control (`{"kind":"slider","min":0,…}`), a Graphics Templates control, a
+  `kind`), a parameter's control (`{"kind":"slider","min":0,…}`), a control, a
   render's time span, a text run's kerning (`{"kind":"manual","amount":-20}`) and a render's status.
   Pairs are objects with named members: a gradient's stops (`{"position":0.5,"color":[…]}`,
   `{"position":0.5,"opacity":1}`), a variable font's axes (`{"axis":"wght","value":700}`), a cue
-  point's parameters (`{"name":…,"value":…}`) and the default templates (`{"slot":"movie","template":…}`).
+  point's parameters (`{"name":…,"value":…}`) and the default render presets (`{"slot":"movie","preset":…}`).
   No `null` is written: an unset member is left out, an unset register is not in the content, and
   a reader takes a missing member as unset. The KDM schema's own fields (`Node.node` with `prop`
   and `group`, `Item.kind`, `Marker.label`) take the same words.
@@ -435,14 +435,14 @@ positions, rendered as a per-pixel mesh lookup; Synthesize Edges fills the
 borders from neighbouring frames read with `EffectHost::self_at`. The effect lives in the
 effects crate, hence the `effects → track` edge.
 
-**Graphics Templates** (`project::template_props`, `engine::commands::template_props`): a comp's
-`graphics_template` field lists its exposed controls (properties, Media Replacement, groups, comments).
-Every precomp layer of such a comp gets a Template Properties group (`GroupKind::TemplateProps`,
+**Controls** (`project::controls`, `engine::commands::controls`): a comp's
+`graphic_preset` field lists its exposed controls (properties, Media Replacement, groups, comments).
+Every precomp layer of such a comp gets a Controls group (`GroupKind::Controls`,
 children `eg<control id>`), kept in step by `Session::edit`; editing a child overrides it for
 that instance. The renderer draws an instance with overrides from a copy of the project with the
-overridden source properties set (`template_props::with_overrides`). Templates are `.ectemplate`
+overridden source properties set (`controls::with_overrides`). Graphic presets are `.ectemplate`
 ZIPs: `manifest.json` (controls), `project.kmotion` (a `.kmotion` file: the comp and its dependencies), `media/…` and
-`poster.png`; importing offsets every id past the project's (`template_props::offset_ids`).
+`poster.png`; importing offsets every id past the project's (`controls::offset_ids`).
 **Responsive Design — Time**: a time-stretched precomp maps time piecewise so its protected
 marker regions play at 100 % (`eval::responsive_source_time`).
 
@@ -676,9 +676,9 @@ The headless `kition-motion` serves the same live members (`model.liveStart`, `m
 | Typing and personal navigation | Characters use positional KDM text. Typing, the playhead, view and selection use no object lease. |
 | Comments | A thread's reply, edit, resolve, move or delete holds `thread:<id>` with the comment permission; a new thread takes no lease. Comments never take the project's leases. |
 
-The scopes come from a trial run (`MotionDocument::lease_scopes`, the page's `leaseScopes`): the engine runs the command on a scratch copy of the session (in the agent's call context for an agent's call) and compares the project before and after, object by object, by the KDM state's object ids; the table above is what that comparison names. A changed layer also names what hangs on it as the person sees it (its child layers, a precomposition's source composition and its layers); a property or keyframe edit names only the nodes it changed, so two people change different properties of one layer at once. A trial that changes nothing of the project needs no lease; one whose call fails tells nothing, and the edit is refused like any edit whose scopes cannot be told. The project's own commands (import, the Render Queue, footage and template items, a montage) take the project's scope without a trial. Pointer gestures and focused fields hold the layers under them from the press (the collaboration scene), as before.
+The scopes come from a trial run (`MotionDocument::lease_scopes`, the page's `leaseScopes`): the engine runs the command on a scratch copy of the session (in the agent's call context for an agent's call) and compares the project before and after, object by object, by the KDM state's object ids; the table above is what that comparison names. A changed layer also names what hangs on it as the person sees it (its child layers, a precomposition's source composition and its layers); a property or keyframe edit names only the nodes it changed, so two people change different properties of one layer at once. A trial that changes nothing of the project needs no lease; one whose call fails tells nothing, and the edit is refused like any edit whose scopes cannot be told. The project's own commands (import, the Render Queue, footage and graphic preset items, a montage) take the project's scope without a trial. Pointer gestures and focused fields hold the layers under them from the press (the collaboration scene), as before.
 
-The wire strings are JSON. A container uses `{"type":"page","page":"<container>"}`. An object uses `{"type":"object","page":"<container>","id":"<object>"}`. Commands acquiring several scopes run after all are granted. Refusal releases any provisional grants and reports the holder. A grant held through a gesture or a focused field is confirmed before the command that ends it writes: when the host's list no longer has it (it lapsed while the connection was down) it is asked for again, and a refusal writes nothing and says who holds it, or that the other editors cannot be reached. Commands on the project itself (import, the Render Queue, footage and template items, a montage) take the project's scope `{"type":"page","page":"project"}`. A writing command whose scopes cannot be told (no composition, no selection, no named item) is refused with a notice rather than run without a lease. Personal undo runs through the live KDM state, including for one command changing several layers.
+The wire strings are JSON. A container uses `{"type":"page","page":"<container>"}`. An object uses `{"type":"object","page":"<container>","id":"<object>"}`. Commands acquiring several scopes run after all are granted. Refusal releases any provisional grants and reports the holder. A grant held through a gesture or a focused field is confirmed before the command that ends it writes: when the host's list no longer has it (it lapsed while the connection was down) it is asked for again, and a refusal writes nothing and says who holds it, or that the other editors cannot be reached. Commands on the project itself (import, the Render Queue, footage and graphic preset items, a montage) take the project's scope `{"type":"page","page":"project"}`. A writing command whose scopes cannot be told (no composition, no selection, no named item) is refused with a notice rather than run without a lease. Personal undo runs through the live KDM state, including for one command changing several layers.
 
 The editor sends durable selections and Unicode text positions in presence. The SDK collaboration overlay places peer and history marks using Motion's layer bounds, animated text layout and visible rows. Rendering and file export read only project content. Remote delivery preserves the local editing session. Removing the active canvas text layer clears its selection and preedit and displays a notice.
 

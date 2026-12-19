@@ -10,9 +10,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use kition_motion_project::render_queue::{
-    OutputFormat, OutputModule, PostRenderAction, RenderQueueItem, RenderStatus, TemplateVars, expand_template,
-};
+use kition_motion_project::render_queue::{OutputFormat, OutputModule, PatternVars, PostRenderAction, RenderQueueItem, RenderStatus, expand_pattern};
 use kition_motion_project::{ItemId, ItemKind, LayerSource, Project};
 use kition_motion_render::{ExprHost, FootageSource};
 use serde::{Deserialize, Serialize};
@@ -27,7 +25,7 @@ pub struct ExportJob<'a> {
     pub item: &'a RenderQueueItem,
     /// GPU compositor to render with when the project's renderer is Mercury GPU Acceleration.
     pub accel: Option<&'a dyn kition_motion_render::Accelerator>,
-    /// Resolved output path (templates expanded except the `#` frame-number run).
+    /// Resolved output path (patterns expanded except the `#` frame-number run).
     pub path: &'a str,
     /// Free-space hook (Use Storage Overflow).
     pub storage: Option<&'a dyn kition_motion_project::render_queue::StorageQuota>,
@@ -405,7 +403,7 @@ impl Session {
             .unwrap_or_else(|| "Untitled Project".into())
     }
 
-    /// The output path of a queue item: template tokens expanded, ending in the format's
+    /// The output path of a queue item: pattern tokens expanded, ending in the format's
     /// extension exactly once ([`OutputFormat::with_extension`]), relative paths resolved against
     /// the project's folder (an unsaved project's against ~/Movies or home). `None` when the comp is gone or the
     /// output is empty ("Needs Output").
@@ -421,7 +419,7 @@ impl Session {
         let n = item.settings.frame_count(comp) as i64;
         let f0 = item.settings.first_frame(comp);
         let pname = self.project_name();
-        let vars = TemplateVars {
+        let vars = PatternVars {
             comp_name: &name,
             project_name: &pname,
             width: w,
@@ -431,7 +429,7 @@ impl Session {
             end_frame: f0 + n - 1,
         };
         // The format's extension exactly once, whatever the name or a save dialog added.
-        let p = item.output.format.with_extension(&expand_template(tpl, item.output.format, &vars));
+        let p = item.output.format.with_extension(&expand_pattern(tpl, item.output.format, &vars));
         let path = std::path::Path::new(&p);
         if path.is_absolute() {
             return Some(p);

@@ -493,7 +493,7 @@
    "type": "integer"
   }
  },
- "comp.openInGraphicsTemplates": {
+ "comp.openInControls": {
   "comp": {
    "oneOf": [
     {
@@ -901,7 +901,7 @@
    ]
   }
  },
- "templateProps.addComment": {
+ "control.addComment": {
   "comp": {
    "oneOf": [
     {
@@ -918,7 +918,7 @@
    "type": "integer"
   }
  },
- "templateProps.addGroup": {
+ "control.addGroup": {
   "comp": {
    "oneOf": [
     {
@@ -932,12 +932,12 @@
    ]
   }
  },
- "templateProps.addMedia": {
+ "control.addMedia": {
   "group": {
    "type": "integer"
   }
  },
- "templateProps.addMirror": {
+ "control.addMirror": {
   "comp": {
    "oneOf": [
     {
@@ -957,7 +957,7 @@
    "type": "integer"
   }
  },
- "templateProps.addProperty": {
+ "control.add": {
   "as": {
    "description": "font (Source Text font family/style/size) | scale (uniform Scale); Source Text font family/style/size; uniform Scale",
    "type": "string"
@@ -987,12 +987,12 @@
    "type": "integer"
   }
  },
- "templateProps.canAdd": {
+ "control.canAdd": {
   "as": {
    "type": "string"
   }
  },
- "templateProps.exportTemplate": {
+ "control.exportPreset": {
   "comp": {
    "oneOf": [
     {
@@ -1006,12 +1006,12 @@
    ]
   }
  },
- "templateProps.importTemplate": {
+ "control.importPreset": {
   "comp": {
    "type": "integer"
   }
  },
- "templateProps.linkProperty": {
+ "control.linkProperty": {
   "comp": {
    "oneOf": [
     {
@@ -1032,12 +1032,12 @@
    "type": "integer"
   }
  },
- "templateProps.list": {
+ "control.list": {
   "comp": {
    "type": "integer"
   }
  },
- "templateProps.move": {
+ "control.move": {
   "comp": {
    "oneOf": [
     {
@@ -1054,13 +1054,13 @@
    "type": "integer"
   }
  },
- "templateProps.pushToComp": {
+ "control.pushToComp": {
   "control": {
    "description": "default: all overridden",
    "type": "integer"
   }
  },
- "templateProps.remove": {
+ "control.delete": {
   "comp": {
    "oneOf": [
     {
@@ -1077,7 +1077,7 @@
    "type": "integer"
   }
  },
- "templateProps.rename": {
+ "control.rename": {
   "comp": {
    "oneOf": [
     {
@@ -1094,13 +1094,13 @@
    "type": "integer"
   }
  },
- "templateProps.revert": {
+ "control.revert": {
   "control": {
    "description": "default: all overridden",
    "type": "integer"
   }
  },
- "templateProps.set": {
+ "control.setValue": {
   "control": {
    "description": "id|name",
    "type": "integer"
@@ -1114,7 +1114,7 @@
    "type": "string"
   }
  },
- "templateProps.setName": {
+ "control.setPresetName": {
   "comp": {
    "oneOf": [
     {
@@ -1128,7 +1128,7 @@
    ]
   }
  },
- "templateProps.setPrimary": {
+ "control.setPrimary": {
   "comp": {
    "oneOf": [
     {
@@ -1142,12 +1142,12 @@
    ]
   }
  },
- "templateProps.soloSupported": {
+ "control.soloSupported": {
   "on": {
    "type": "boolean"
   }
  },
- "templateProps.unlinkProperty": {
+ "control.unlinkProperty": {
   "comp": {
    "oneOf": [
     {
@@ -1204,7 +1204,7 @@
  },
  "file.addProxy": {
   "output": {
-   "description": "template; one of several alternative parameters",
+   "description": "pattern; one of several alternative parameters",
    "type": "string"
   },
   "resolution": {
@@ -4889,7 +4889,7 @@
    "type": "string"
   },
   "output": {
-   "description": "path|template",
+   "description": "path|pattern",
    "type": "string"
   }
  },
@@ -5030,7 +5030,11 @@
    "type": "string"
   },
   "output": {
-   "description": "path|template",
+   "description": "path|pattern",
+   "type": "string"
+  },
+  "preset": {
+   "description": "Render Settings preset",
    "type": "string"
   },
   "profile": {
@@ -5096,10 +5100,6 @@
    "unit": "tick",
    "description": "ticks, 254016000000 a second"
   },
-  "template": {
-   "description": "Render Settings template",
-   "type": "string"
-  },
   "webmBitrate": {
    "type": "boolean"
   },
@@ -5107,19 +5107,19 @@
    "type": "string"
   }
  },
- "renderQueue.applyTemplate": {
+ "renderQueue.applyPreset": {
   "outputModule": {
-   "description": "template name",
+   "description": "preset name",
    "type": "string"
   },
   "renderSettings": {
-   "description": "template name",
+   "description": "preset name",
    "type": "string"
   }
  },
- "renderQueue.saveTemplate": {
+ "renderQueue.savePreset": {
   "from": {
-   "description": "template to copy",
+   "description": "preset to copy",
    "type": "string"
   },
   "module": {
@@ -6993,7 +6993,7 @@
  },
  "window.workspace": {
   "name": {
-   "description": "a built-in workspace's word (default, review, learn, smallScreen, standard, allPanels, animation, color, effects, graphicsTemplates, minimal, motionTracking, paint, text, undockedPanels), or the name of a workspace the user saved",
+   "description": "a built-in workspace's word (default, review, learn, smallScreen, standard, allPanels, animation, color, effects, graphicPresets, minimal, motionTracking, paint, text, undockedPanels), or the name of a workspace the user saved",
    "type": "string"
   }
  },

@@ -9,11 +9,11 @@
 //! the engine command bridge's entry points: writing a whole project in one creating
 //! transaction, or only what a command changed.
 //!
-//! **Ids are data.** Motion's own ids (`ItemId`, `LayerId`, property uids, Graphics Templates
+//! **Ids are data.** Motion's own ids (`ItemId`, `LayerId`, property uids, Controls
 //! control ids: everything [`Project::alloc`] hands out) are written as fields of their objects
 //! and read back exactly, so every KDM state — and every reload — names an object by the same id.
 //! References a model field holds by engine id deep inside a value (a `Value::Layer` of a Layer
-//! Control, a Graphics Templates link, a media-replacement value, a tracker's target) therefore
+//! Control, a Controls link, a media-replacement value, a tracker's target) therefore
 //! stay valid across KDM states without translation. What keeps a document and its draft from minting
 //! the same id before the draft merges is that each actor mints from its own slot of the id
 //! space ([`slot_base`]); the references a merge must check or repair (a layer's source item,
@@ -26,8 +26,8 @@
 //! The folder tree is each item's `parent` reference;
 //! an item's `comp` names its composition, a composition's `layers` its layers, a layer's
 //! `props` its property tree, a property's `keys` its keyframes, a composition's and a layer's
-//! `markers` their markers, a composition's `guides` its guides and `controls` its Graphics
-//! Templates controls (a group's `children` its own), and `Project.renderQueue` the Render
+//! `markers` their markers, a composition's `guides` its guides and `controls` its
+//! controls (a group's `children` its own), and `Project.renderQueue` the Render
 //! Queue. The writer lists and unlists items in the same transaction;
 //! the repair keeps one listing per live item. A KDM state of an earlier schema is refused (there is
 //! no migration; its room is opened again from the `.kmotion` file).
@@ -37,7 +37,7 @@
 //! background colour keeps both changes), except the fields that are objects, lists or references of their
 //! own, and an item's and a layer's `name`, a `string` field of its own an agent renames with one
 //! `set`. A layer's switches are a map of their own (one register per switch). Markers, guides
-//! and template controls are objects of their own, so a draft and the document adding one each
+//! and controls are objects of their own, so a draft and the document adding one each
 //! keep both; a marker's comment is a `text` field (a draft that typed in a comment the document
 //! also changed does not merge, rule D5). Footage is referenced by path, never
 //! embedded (no blobs). What one machine's renders leave on the Render Queue (statuses) and its

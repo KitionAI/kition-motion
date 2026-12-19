@@ -1,6 +1,6 @@
 //! Schema 1 (task schema-freeze): what people add and edit one at a time is replicated one at a
 //! time. A layer's switches are one register each (a `map`); a composition's and a layer's
-//! markers, a composition's guides and its Graphics Templates controls are lists of objects of
+//! markers, a composition's guides and its controls are lists of objects of
 //! their own, a marker's comment a `text` field merged by character; and what one machine's
 //! renders leave on the Render Queue, and its Render Queue preferences, stay on that machine.
 //! Each case with a draft: the document and a draft forked from it edit, the draft merges (data
@@ -16,8 +16,8 @@ use kdm_model::MotionModel;
 use kition_kit::kdm::{FieldKind, ObjectId};
 use kition_kit::session::KitModel;
 use kition_motion_color::Label;
+use kition_motion_project::controls::{EgControl, EgKind, GraphicPreset};
 use kition_motion_project::render_queue::{RenderQueueItem, RenderStatus};
-use kition_motion_project::template_props::{EgControl, EgKind, GraphicsTemplate};
 use kition_motion_project::{Guide, ItemId, Marker, Project};
 
 fn comp_mut(project: &mut Project, id: ItemId) -> &mut kition_motion_project::Comp {
@@ -58,7 +58,7 @@ fn none_of_it_is_left_in_attrs() {
     let c = comp_mut(&mut d.project, d.main);
     c.markers = vec![marker(0.0, "start")];
     c.guides = vec![Guide { vertical: true, position: 10.0 }];
-    c.graphics_template = Some(GraphicsTemplate { name: "T".into(), controls: vec![note(9001, "hi")] });
+    c.graphic_preset = Some(GraphicPreset { name: "T".into(), controls: vec![note(9001, "hi")] });
     d.project.render_prefs.notify = true;
     let (kdm_state, ids) = new_kdm_state(&d.project);
     let red = ids.layers.iter().find(|(key, _)| key.id == d.red).map(|(_, l)| l.object.clone()).unwrap();
@@ -72,9 +72,9 @@ fn none_of_it_is_left_in_attrs() {
         assert!(kdm_state.map_get(&comp, "attrs", key).unwrap().is_null(), "Comp.attrs.{key}");
     }
     assert_eq!(
-        kdm_state.map_get(&comp, "attrs", "graphicsTemplate").unwrap(),
+        kdm_state.map_get(&comp, "attrs", "graphicPreset").unwrap(),
         serde_json::json!({ "name": "T" }),
-        "the template keeps only its name"
+        "the graphic preset keeps only its name"
     );
     assert_eq!(kdm_state.list(&comp, "markers").unwrap().len(), 1);
     assert_eq!(kdm_state.list(&comp, "guides").unwrap().len(), 1);
@@ -205,37 +205,36 @@ fn guides_added_by_a_draft_and_the_document_are_both_kept() {
 }
 
 #[test]
-fn template_controls_added_and_renamed_by_a_draft_and_the_document_are_all_kept() {
+fn controls_added_and_renamed_by_a_draft_and_the_document_are_all_kept() {
     let mut d = demo();
     let group = EgControl { id: 9100, name: "Group".into(), kind: EgKind::Group { children: vec![note(9101, "inside")] }, control_kind: None };
-    comp_mut(&mut d.project, d.main).graphics_template =
-        Some(GraphicsTemplate { name: "Lower third".into(), controls: vec![note(9001, "first"), group] });
+    comp_mut(&mut d.project, d.main).graphic_preset = Some(GraphicPreset { name: "Lower third".into(), controls: vec![note(9001, "first"), group] });
     let mut a = first(&d.project);
     let (mut b, base) = draft(&a, 2);
     let mut after = a.model().project.clone();
     {
-        let template = comp_mut(&mut after, d.main).graphics_template.as_mut().unwrap();
-        template.controls.push(note(9002, "from a"));
-        template.controls[0].name = "Renamed".into();
+        let preset = comp_mut(&mut after, d.main).graphic_preset.as_mut().unwrap();
+        preset.controls.push(note(9002, "from a"));
+        preset.controls[0].name = "Renamed".into();
     }
     record(&mut a, &person("a"), &after);
     let mut after = b.model().project.clone();
     {
-        let template = comp_mut(&mut after, d.main).graphics_template.as_mut().unwrap();
-        template.controls.push(note(9003, "from b"));
-        if let EgKind::Group { children } = &mut template.controls[1].kind {
+        let preset = comp_mut(&mut after, d.main).graphic_preset.as_mut().unwrap();
+        preset.controls.push(note(9003, "from b"));
+        if let EgKind::Group { children } = &mut preset.controls[1].kind {
             children.push(note(9102, "also inside"));
         }
     }
     record(&mut b, &person("b"), &after);
     merge(&mut a, &b, &base);
-    let template = a.model().project.comp(d.main).unwrap().graphics_template.clone().unwrap();
-    assert_eq!(template.name, "Lower third");
-    let ids: Vec<u64> = template.controls.iter().map(|c| c.id).collect();
+    let preset = a.model().project.comp(d.main).unwrap().graphic_preset.clone().unwrap();
+    assert_eq!(preset.name, "Lower third");
+    let ids: Vec<u64> = preset.controls.iter().map(|c| c.id).collect();
     assert_eq!(ids.len(), 4, "{ids:?}");
     assert!(ids.contains(&9002) && ids.contains(&9003), "both added controls: {ids:?}");
-    assert_eq!(template.controls[0].name, "Renamed");
-    let Some(EgKind::Group { children }) = template.controls.iter().find(|c| c.id == 9100).map(|c| &c.kind) else { panic!("the group") };
+    assert_eq!(preset.controls[0].name, "Renamed");
+    let Some(EgKind::Group { children }) = preset.controls.iter().find(|c| c.id == 9100).map(|c| &c.kind) else { panic!("the group") };
     assert_eq!(children.iter().map(|c| c.id).collect::<Vec<_>>(), [9101, 9102], "b's child of the group");
 }
 

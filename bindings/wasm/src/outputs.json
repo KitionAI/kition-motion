@@ -152,7 +152,7 @@
   },
   "type": "object"
  },
- "app.templates": {
+ "app.renderPresets": {
   "additionalProperties": true,
   "properties": {
    "frontend": {
@@ -600,10 +600,10 @@
    "currentTrack": {
     "type": "json"
    },
-   "templatePropsPrimary": {
+   "controlsPrimary": {
     "type": "json"
    },
-   "templatePropsSolo": {
+   "controlsSolo": {
     "type": "boolean"
    },
    "footagePanel": {
@@ -1249,15 +1249,15 @@
   "description": "{steps, results: [each step's result]}; a string param \"$N\" or \"$N.key.0\" is step N's result (1-based), e.g. {\"layer\": \"$1.layer\"}",
   "type": "json"
  },
- "templateProps.canAdd": {
+ "control.canAdd": {
   "description": "{ok, controlKind?, reason?}",
   "type": "json"
  },
- "templateProps.instance": {
+ "control.instance": {
   "description": "The command's answer",
   "type": "json"
  },
- "templateProps.list": {
+ "control.list": {
   "additionalProperties": true,
   "properties": {
    "comp": {
@@ -1284,7 +1284,7 @@
   },
   "type": "object"
  },
- "templateProps.templateInfo": {
+ "control.presetInfo": {
   "description": "The command's answer",
   "type": "json"
  },
@@ -3817,7 +3817,7 @@
   },
   "type": "object"
  },
- "renderQueue.templates": {
+ "renderQueue.listPresets": {
   "additionalProperties": true,
   "properties": {
    "defaults": {

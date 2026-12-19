@@ -55,7 +55,7 @@ mod promo_moves;
 pub(crate) mod promo_text;
 mod prop;
 pub(crate) use prop::key_refs;
-pub mod template_props;
+pub mod controls;
 mod transforms;
 mod video;
 pub use prop::written_key_time;
@@ -219,7 +219,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(promo_carry::specs());
         v.extend(promo_moves::specs());
         v.extend(promo_light::specs());
-        v.extend(template_props::specs());
+        v.extend(controls::specs());
         v.extend(expr_tools::specs());
         v.extend(proxy::specs());
         v.extend(scripts::specs());

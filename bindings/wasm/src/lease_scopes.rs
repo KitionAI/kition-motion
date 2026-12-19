@@ -6,7 +6,7 @@
 //!
 //! - an item: the item in its folder (the project's root is `project`); a new or removed item, or
 //!   one moved, also its folders' lists; a removed composition also its layers;
-//! - a composition's own settings, markers, guides and template controls, and its layer list
+//! - a composition's own settings, markers, guides and controls, and its layer list
 //!   (new, removed or reordered layers): the composition;
 //! - a layer's own fields (timing, switches, name, source, parent, matte, markers), or the layer
 //!   going: the layer in its composition and its property container, and what hangs on it (its
@@ -16,7 +16,7 @@
 //! - the project's settings and Render Queue: `project`.
 //!
 //! The editor keeps the free cases (typing, undo, the playhead) and the project's own commands
-//! (import, the Render Queue, footage, templates, a montage: `project` without a trial, so a
+//! (import, the Render Queue, footage, presets, a montage: `project` without a trial, so a
 //! montage's analysis does not run twice) in `web/src/collaboration.ts`.
 
 use std::collections::{BTreeSet, HashMap};
@@ -107,7 +107,7 @@ fn layer_tree(scopes: &mut Scopes, project: &Project, ids: &Ids, comp: ItemId, l
 /// What `after` changed of `before`, as scopes (see the module).
 fn scopes_of(before: &Project, after: &Project, ids: &Ids) -> Vec<Value> {
     let mut scopes = Scopes::default();
-    if before.settings != after.settings || before.render_queue != after.render_queue || before.render_templates != after.render_templates {
+    if before.settings != after.settings || before.render_queue != after.render_queue || before.render_presets != after.render_presets {
         scopes.push(page(PROJECT));
     }
     let all: BTreeSet<ItemId> = before.items.keys().chain(after.items.keys()).copied().collect();

@@ -77,7 +77,7 @@ puppet.follow | declared-wider: time | over-declared | sets expressions on the p
 renderQueue.render | declared-wider: part, selection, time | over-declared | renders the queue's items from the project (render_queue.rs:671); no editor state
 roto.freeze | declared-wider: time | over-declared | freezes the Roto Brush propagation from its frame data (roto_cmds.rs:294); no time
 scriptWindow.get | declared-wider: part, time | over-declared | returns the window's control tree and runs no callback (script_windows.rs:651)
-templateProps.templateInfo | declared-wider: part, time | over-declared | reads a template file's manifest only (template_props.rs:973)
+control.presetInfo | declared-wider: part, time | over-declared | reads a preset file's manifest only (controls.rs:973)
 track.warpStabilizer | declared-wider: time | over-declared | analyses the layer's frames (warp_cmds.rs:92); the selection and comp only, no time
 view.displayColor | declared-wider: time | over-declared | reads the viewer's options and settings (viewer_cmds.rs:451); no time
 view.extendedViewer | declared-wider: part, selection, time | over-declared | toggles a setting (view.rs:94); no editor state
@@ -110,26 +110,26 @@ puppet.recordPin | declared-wider: mode | scanner-blind-kind | uses the Puppet t
 render.addOutputModule | declared-wider: area | scanner-blind-kind | an output module's crop follows the region of interest (`state.region_of_interest`, render_queue.rs `apply_output`), declared as `area`; the scan does not look for it
 render.preRender | declared-wider: area | scanner-blind-kind | an output module's crop follows the region of interest (`state.region_of_interest`, render_queue.rs `apply_output`), declared as `area`; the scan does not look for it
 renderQueue.add | declared-wider: area | scanner-blind-kind | an output module's crop follows the region of interest (`state.region_of_interest`, render_queue.rs `apply_output`), declared as `area`; the scan does not look for it
-renderQueue.saveTemplate | declared-wider: area | scanner-blind-kind | an output module's crop follows the region of interest (`state.region_of_interest`, render_queue.rs `apply_output`), declared as `area`; the scan does not look for it
+renderQueue.savePreset | declared-wider: area | scanner-blind-kind | an output module's crop follows the region of interest (`state.region_of_interest`, render_queue.rs `apply_output`), declared as `area`; the scan does not look for it
 renderQueue.setOutputModule | declared-wider: area | scanner-blind-kind | an output module's crop follows the region of interest (`state.region_of_interest`, render_queue.rs `apply_output`), declared as `area`; the scan does not look for it
 roto.options | declared-wider: mode | scanner-blind-kind | uses the Roto Brush options (`state.roto`), declared as `mode`; the scan does not look for it
 roto.stroke | declared-wider: mode | scanner-blind-kind | uses the Roto Brush options (`state.roto`), declared as `mode`; the scan does not look for it
 shape.newPath | declared-wider: mode | scanner-blind-kind | uses the shape tool's options (`state.shape_tool`), declared as `mode`; the scan does not look for it
 shape.newShape | declared-wider: mode | scanner-blind-kind | uses the shape tool's options (`state.shape_tool`), declared as `mode`; the scan does not look for it
 shape.toolOptions | declared-wider: mode | scanner-blind-kind | uses the shape tool's options (`state.shape_tool`), declared as `mode`; the scan does not look for it
-templateProps.addComment | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.addGroup | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.addMedia | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.addMirror | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.addProperty | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.exportTemplate | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.linkProperty | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.move | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.remove | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.rename | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.setName | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
-templateProps.soloSupported | declared-wider: mode | scanner-blind-kind | toggles Solo Supported Properties (`state.template_props_solo`), declared as `mode`; the scan does not look for it
-templateProps.unlinkProperty | declared-wider: active | scanner-blind-kind | works on the Graphics Templates panel's primary composition (`state.template_props_primary`), declared as `active`; the scan does not look for it
+control.addComment | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.addGroup | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.addMedia | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.addMirror | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.add | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.exportPreset | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.linkProperty | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.move | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.delete | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.rename | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.setPresetName | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
+control.soloSupported | declared-wider: mode | scanner-blind-kind | toggles Solo Supported Properties (`state.controls_solo`), declared as `mode`; the scan does not look for it
+control.unlinkProperty | declared-wider: active | scanner-blind-kind | works on the Controls panel's primary composition (`state.controls_primary`), declared as `active`; the scan does not look for it
 text.delete | declared-wider: mode | scanner-blind-kind | works in the Type tool's editing state (`state.text_edit`), declared as `mode`; the scan does not look for it
 text.edit | declared-wider: mode | scanner-blind-kind | works in the Type tool's editing state (`state.text_edit`), declared as `mode`; the scan does not look for it
 text.endEdit | declared-wider: mode | scanner-blind-kind | works in the Type tool's editing state (`state.text_edit`), declared as `mode`; the scan does not look for it

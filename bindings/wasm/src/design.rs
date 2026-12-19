@@ -442,7 +442,7 @@ pub fn review(project: &Project, comp: &Comp) -> Vec<Value> {
         };
         out.push(advice(
             "design.flat-background",
-            "The frame is flat: a plain colour or a plain linear gradient, with no vignette, radial light or grain, which reads as plain and template-like. \
+            "The frame is flat: a plain colour or a plain linear gradient, with no vignette, radial light or grain, which reads as plain and generic. \
              Give the background depth: a radial ramp of its own colour, lighter behind the subject and darker at the edges, or a vignette. The commands below run as written."
                 .into(),
             &try_,

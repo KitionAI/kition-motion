@@ -35,7 +35,7 @@ pub(super) const ROWS: &[Row] = &[
         command: "file.save",
         path: "explicit path or current session path",
         resolves: &["path or session.path -> host file"],
-        reads: &["whole project serialized including queue/templates/settings/items", "session.path fallback", "extension decides XML"],
+        reads: &["whole project serialized including queue/presets/settings/items", "session.path fallback", "extension decides XML"],
         checks: &["destination available", "serialization roundtrip parses", "host write succeeds"],
         writes: &["host bytes", "session.path/saved_project/recent project preferences"],
         state: &["session.path fallback"],

@@ -64,9 +64,9 @@ fn comp_of(project: &mut Project, id: ItemId) -> &mut kition_motion_engine::proj
     Arc::make_mut(comp)
 }
 
-/// A copy of `template` as a new layer showing `source`, with fresh ids.
-fn layer_like(project: &mut Project, template: &Layer, name: &str, source: LayerSource) -> Layer {
-    let mut layer = template.clone();
+/// A copy of `prototype` as a new layer showing `source`, with fresh ids.
+fn layer_like(project: &mut Project, prototype: &Layer, name: &str, source: LayerSource) -> Layer {
+    let mut layer = prototype.clone();
     layer.id = LayerId(project.alloc());
     layer.name = name.into();
     layer.source = source;
@@ -202,12 +202,12 @@ fn everything_file() -> Vec<u8> {
     let data = Footage { path: "data/stats.json".into(), kind: FootageKind::Data, data: Some(stats), ..Footage::default() };
     project.add_item("stats.json", Label::Fuchsia, None, ItemKind::Footage(data));
 
-    let template = project.comp(comp).unwrap().layer(LayerId(plate)).unwrap().clone();
-    let footage = layer_like(&mut project, &template, "Shot", LayerSource::Footage { item: shot_item });
-    let frames_layer = layer_like(&mut project, &template, "Frames", LayerSource::Footage { item: sequence_item });
-    let model_layer = layer_like(&mut project, &template, "Cube", LayerSource::Model { item: model_item });
+    let prototype = project.comp(comp).unwrap().layer(LayerId(plate)).unwrap().clone();
+    let footage = layer_like(&mut project, &prototype, "Shot", LayerSource::Footage { item: shot_item });
+    let frames_layer = layer_like(&mut project, &prototype, "Frames", LayerSource::Footage { item: sequence_item });
+    let model_layer = layer_like(&mut project, &prototype, "Cube", LayerSource::Model { item: model_item });
     let keys = {
-        let mut plate = template.clone();
+        let mut plate = prototype.clone();
         let opacity = plate.props.prop_mut("transform/opacity").unwrap();
         let mut eased = Keyframe::new(Tick(SECOND), PropValue::Scalar(0.5));
         (eased.in_interp, eased.out_interp) = (Interp::Bezier, Interp::Bezier);
@@ -243,7 +243,7 @@ fn everything_file() -> Vec<u8> {
         c.layers.push(footage);
         c.layers.push(frames_layer);
         c.layers.push(model_layer);
-        c.graphics_template = Some(
+        c.graphic_preset = Some(
             serde_json::from_value(json!({
                 "name": "Lower third",
                 "controls": [

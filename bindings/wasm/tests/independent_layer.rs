@@ -3,7 +3,7 @@
 pub(crate) const ROWS: &[(&str, &str)] = &[
     (
         "renderQueue.add",
-        "path=append; resolves=comp explicit else active else first selected comp; reads=movie default templates/names,queue ids,comp name/dimensions/frameRate/workArea/duration for result/output path; holds=editor.activeComp/projectSelection,ROI for crop.useRoi,prefs output folder/session.path; checks=not rendering,valid settings/output/codec enums,time span,alpha support,ROI when requested; writes=new queue item; source=commands/render_queue.rs:add,apply_settings,apply_output,item_json; Session::resolve_output",
+        "path=append; resolves=comp explicit else active else first selected comp; reads=movie default presets/names,queue ids,comp name/dimensions/frameRate/workArea/duration for result/output path; holds=editor.activeComp/projectSelection,ROI for crop.useRoi,prefs output folder/session.path; checks=not rendering,valid settings/output/codec enums,time span,alpha support,ROI when requested; writes=new queue item; source=commands/render_queue.rs:add,apply_settings,apply_output,item_json; Session::resolve_output",
     ),
     (
         "renderQueue.remove",
@@ -15,11 +15,11 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "renderQueue.setRenderSettings",
-        "path=settings; resolves=queue item id/index/singleton,template name; reads=current full settings to preserve fields,custom start for duration,motionBlurMode,template contents,render/status requeue,comp/result facts; holds=render job state,prefs output folder/session.path; checks=nonempty change,valid settings/span; writes=settings clone with supplied fields,status requeue; source=commands/render_queue.rs:set_render_settings,apply_settings,item_json",
+        "path=settings; resolves=queue item id/index/singleton,preset name; reads=current full settings to preserve fields,custom start for duration,motionBlurMode,preset contents,render/status requeue,comp/result facts; holds=render job state,prefs output folder/session.path; checks=nonempty change,valid settings/span; writes=settings clone with supplied fields,status requeue; source=commands/render_queue.rs:set_render_settings,apply_settings,item_json",
     ),
     (
         "renderQueue.setOutputModule",
-        "path=module-fields; resolves=queue item id/index/singleton,module 1-based,template; reads=current full module/format/channels/codec/output/crop/resize,template,render/status,postRenderAction same-field lost-update,result comp/settings/queue facts; holds=editor.ROI for crop.useRoi,prefs output folder/session.path,render job state; checks=module range,valid enum/alpha/ROI,nonempty change; writes=module clone changed fields,postRenderAction optional,status requeue; source=commands/render_queue.rs:set_output_module,apply_output,apply_om_template",
+        "path=module-fields; resolves=queue item id/index/singleton,module 1-based,preset; reads=current full module/format/channels/codec/output/crop/resize,preset,render/status,postRenderAction same-field lost-update,result comp/settings/queue facts; holds=editor.ROI for crop.useRoi,prefs output folder/session.path,render job state; checks=module range,valid enum/alpha/ROI,nonempty change; writes=module clone changed fields,postRenderAction optional,status requeue; source=commands/render_queue.rs:set_output_module,apply_output,apply_om_preset",
     ),
     (
         "renderQueue.setOutputModule",
@@ -31,11 +31,11 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "render.addOutputModule",
-        "path=append; resolves=queue item/id/index else last; reads=primary full output module,extra output count,templates when selected,render/status,result comp/settings/output path facts; holds=editor.ROI,prefs output folder/session.path; checks=queue nonempty,valid format/options; writes=extra output module clone with unique suffix/options,status requeue; source=commands/render_queue.rs:add_output_module,apply_output",
+        "path=append; resolves=queue item/id/index else last; reads=primary full output module,extra output count,presets when selected,render/status,result comp/settings/output path facts; holds=editor.ROI,prefs output folder/session.path; checks=queue nonempty,valid format/options; writes=extra output module clone with unique suffix/options,status requeue; source=commands/render_queue.rs:add_output_module,apply_output",
     ),
     (
         "render.preRender",
-        "path=append; resolves=comp explicit else active else first selected; reads=preRender default templates,queue ids,comp/result facts; holds=editor.activeComp/projectSelection,ROI,prefs output folder/session.path; checks=not rendering,output parameters valid; writes=new queue item postRenderAction=ImportAndReplace; source=commands/render_queue.rs:pre_render",
+        "path=append; resolves=comp explicit else active else first selected; reads=preRender default presets,queue ids,comp/result facts; holds=editor.activeComp/projectSelection,ROI,prefs output folder/session.path; checks=not rendering,output parameters valid; writes=new queue item postRenderAction=ImportAndReplace; source=commands/render_queue.rs:pre_render",
     ),
     (
         "render.saveCurrentPreview",
@@ -51,7 +51,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "renderQueue.render",
-        "path=start; resolves=all queued items and output modules; reads=queue.render/status/settings/modules,comp/source render dependency graph,project bitDepth/templates for filenames/output prefs,render_prefs overflow; holds=exporter/hosts,prefs autosave/output/segments/nestedSwitches,session.path,job state; checks=not already rendering,supported formats/valid output,queued items; writes=queue status/run metadata,render jobs/files,optional autosave; source=commands/render_queue.rs:render; Session::start_render,resolve_output,segments,poll_render",
+        "path=start; resolves=all queued items and output modules; reads=queue.render/status/settings/modules,comp/source render dependency graph,project bitDepth/patterns for filenames/output prefs,render_prefs overflow; holds=exporter/hosts,prefs autosave/output/segments/nestedSwitches,session.path,job state; checks=not already rendering,supported formats/valid output,queued items; writes=queue status/run metadata,render jobs/files,optional autosave; source=commands/render_queue.rs:render; Session::start_render,resolve_output,segments,poll_render",
     ),
     (
         "renderQueue.render",
@@ -66,28 +66,28 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
         "path=poll-writes; resolves=pending render update item ids; reads=live queue membership/postRender action,notify preference,full comp/settings/modules for returned facts; holds=render job/updates/hosts; checks=completed statuses and postrender conditions; writes=queue status/start/renderDuration/lastOutput,postrender proxy/import/source replacement,events; source=commands/render_queue.rs:list; Session::poll_render_apply,post_render_action",
     ),
     (
-        "renderQueue.saveTemplate",
-        "path=render-settings; resolves=kind,name,item/index or from template else movie default; reads=source settings,all template clone/current same-name template same-field lost-update,params settings reads,returned all template facts; holds=none; checks=kind/name,Custom reserved,source exists,params valid; writes=renderTemplates updated named render settings; source=commands/render_queue.rs:save_template; RenderTemplates::save_render_settings",
+        "renderQueue.savePreset",
+        "path=render-settings; resolves=kind,name,item/index or from preset else movie default; reads=source settings,all preset clone/current same-name preset same-field lost-update,params settings reads,returned all preset facts; holds=none; checks=kind/name,Custom reserved,source exists,params valid; writes=renderPresets updated named render settings; source=commands/render_queue.rs:save_preset; RenderPresets::save_render_settings",
     ),
     (
-        "renderQueue.saveTemplate",
-        "path=output-module; resolves=kind,name,item/index/module or from template else movie default; reads=source module,all template clone/current same-name template same-field lost-update,params output reads; holds=editor.ROI for crop.useRoi; checks=kind/name,Custom reserved,module/source exists,options valid; writes=renderTemplates named module with default output naming; source=commands/render_queue.rs:save_template; RenderTemplates::save_output_module",
+        "renderQueue.savePreset",
+        "path=output-module; resolves=kind,name,item/index/module or from preset else movie default; reads=source module,all preset clone/current same-name preset same-field lost-update,params output reads; holds=editor.ROI for crop.useRoi; checks=kind/name,Custom reserved,module/source exists,options valid; writes=renderPresets named module with default output naming; source=commands/render_queue.rs:save_preset; RenderPresets::save_output_module",
     ),
     (
-        "renderQueue.deleteTemplate",
-        "path=delete; resolves=kind,name case-insensitive; reads=all template clone,deleted template full content,builtin status; holds=none; checks=template exists,not undeletable builtin; writes=renderTemplates without custom/override; source=commands/render_queue.rs:delete_template; RenderTemplates::delete",
+        "renderQueue.deletePreset",
+        "path=delete; resolves=kind,name case-insensitive; reads=all preset clone,deleted preset full content,builtin status; holds=none; checks=preset exists,not undeletable builtin; writes=renderPresets without custom/override; source=commands/render_queue.rs:delete_preset; RenderPresets::delete",
     ),
     (
-        "renderQueue.setTemplateDefault",
-        "path=assign; resolves=kind,slot,name; reads=template existence,current slot default same-field lost-update,all template clone; holds=none; checks=valid slot/name/template; writes=renderTemplates default slot; source=commands/render_queue.rs:set_template_default; RenderTemplates::set_default",
+        "renderQueue.setPresetDefault",
+        "path=assign; resolves=kind,slot,name; reads=preset existence,current slot default same-field lost-update,all preset clone; holds=none; checks=valid slot/name/preset; writes=renderPresets default slot; source=commands/render_queue.rs:set_preset_default; RenderPresets::set_default",
     ),
     (
-        "renderQueue.applyTemplate",
-        "path=render-settings; resolves=queue item,module,renderSettings template name; reads=template settings,current settings same-field lost-update,render/status,comp/result facts; holds=prefs output folder/session.path; checks=module exists,template exists; writes=item.settings,status requeue; source=commands/render_queue.rs:apply_template",
+        "renderQueue.applyPreset",
+        "path=render-settings; resolves=queue item,module,renderSettings preset name; reads=preset settings,current settings same-field lost-update,render/status,comp/result facts; holds=prefs output folder/session.path; checks=module exists,preset exists; writes=item.settings,status requeue; source=commands/render_queue.rs:apply_preset",
     ),
     (
-        "renderQueue.applyTemplate",
-        "path=output-module; resolves=queue item,module,outputModule template name; reads=template module,current module same-field lost-update/current output path and old format,render/status,comp/result facts; holds=prefs output folder/session.path; checks=module/template exists; writes=module from template preserving output path adjusted extension,status requeue; source=commands/render_queue.rs:apply_template,apply_om_template",
+        "renderQueue.applyPreset",
+        "path=output-module; resolves=queue item,module,outputModule preset name; reads=preset module,current module same-field lost-update/current output path and old format,render/status,comp/result facts; holds=prefs output folder/session.path; checks=module/preset exists; writes=module from preset preserving output path adjusted extension,status requeue; source=commands/render_queue.rs:apply_preset,apply_om_preset",
     ),
     (
         "renderQueue.setLog",
@@ -179,7 +179,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "comp.newFromSelection",
-        "path=individual-or-single; resolves=projectSelection,dimensionsFrom index; reads=selected item kind/name/dimensions/rate/duration/pixelAspect/audio/containment,render templates if queued; holds=editor.projectSelection,prefs still duration and layer start; checks=nonfolders selected,valid dimensionsFrom; writes=new comps/layers,optional sequence timing/opacity and queue,open comp,selection,grouped undo; source=file_more.rs:new_comp_from_selection; layer.addItem,layer.sequence,renderQueue.add",
+        "path=individual-or-single; resolves=projectSelection,dimensionsFrom index; reads=selected item kind/name/dimensions/rate/duration/pixelAspect/audio/containment,render presets if queued; holds=editor.projectSelection,prefs still duration and layer start; checks=nonfolders selected,valid dimensionsFrom; writes=new comps/layers,optional sequence timing/opacity and queue,open comp,selection,grouped undo; source=file_more.rs:new_comp_from_selection; layer.addItem,layer.sequence,renderQueue.add",
     ),
     (
         "file.removeUnusedFootage",
@@ -291,11 +291,11 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "file.addProxy",
-        "path=still; resolves=comp/item explicit else selected comp else active; reads=comp.posterTime when inactive,frameRate,still-proxy templates,queue ids,comp name/output resolution; holds=editor.projectSelection/activeComp/currentTime; checks=kind valid; writes=new queue item one frame,proxy post-action; source=proxy.rs:create_proxy",
+        "path=still; resolves=comp/item explicit else selected comp else active; reads=comp.posterTime when inactive,frameRate,still-proxy presets,queue ids,comp name/output resolution; holds=editor.projectSelection/activeComp/currentTime; checks=kind valid; writes=new queue item one frame,proxy post-action; source=proxy.rs:create_proxy",
     ),
     (
         "file.addProxy",
-        "path=movie; resolves=comp/item explicit else selected comp else active; reads=movie-proxy templates,queue ids,comp name/output resolution; holds=editor.projectSelection/activeComp; checks=kind valid; writes=new queue item full span,proxy post-action; source=proxy.rs:create_proxy",
+        "path=movie; resolves=comp/item explicit else selected comp else active; reads=movie-proxy presets,queue ids,comp name/output resolution; holds=editor.projectSelection/activeComp; checks=kind valid; writes=new queue item full span,proxy post-action; source=proxy.rs:create_proxy",
     ),
     (
         "layer.sceneEditDetection",
@@ -581,7 +581,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "comp.saveFrameAs",
-        "path=queue; resolves=comp; reads=comp.frameRate,still default render/output templates,queue ids,comp name/output path resolution; holds=editor.currentTime fallback; checks=comp exists; writes=new queue item with custom one-frame span; source=comp_more.rs:queue_frame",
+        "path=queue; resolves=comp; reads=comp.frameRate,still default render/output presets,queue ids,comp name/output path resolution; holds=editor.currentTime fallback; checks=comp exists; writes=new queue item with custom one-frame span; source=comp_more.rs:queue_frame",
     ),
     (
         "comp.saveFrameAs",
@@ -1040,10 +1040,10 @@ pub(crate) const DECLARATIONS: &[(&str, &str, &str, &str)] = &[
     ("renderQueue.render", "pst", "", ""),
     ("renderQueue.stop", "", "", ""),
     ("renderQueue.list", "", "", ""),
-    ("renderQueue.saveTemplate", "", "", ""),
-    ("renderQueue.deleteTemplate", "", "", ""),
-    ("renderQueue.setTemplateDefault", "", "", ""),
-    ("renderQueue.applyTemplate", "", "", ""),
+    ("renderQueue.savePreset", "", "", ""),
+    ("renderQueue.deletePreset", "", "", ""),
+    ("renderQueue.setPresetDefault", "", "", ""),
+    ("renderQueue.applyPreset", "", "", ""),
     ("renderQueue.setLog", "", "", ""),
     ("renderQueue.setNotify", "", "", ""),
     ("renderQueue.setOverflowFolders", "", "", ""),
@@ -1220,7 +1220,7 @@ pub(crate) const ADDITIONAL_READS: &[(&str, &[&str])] = &[
     ("comp.cropToRegionOfInterest", &["area"]),
     ("renderQueue.add", &["area"]),
     ("renderQueue.setOutputModule", &["area"]),
-    ("renderQueue.saveTemplate", &["area"]),
+    ("renderQueue.savePreset", &["area"]),
     ("render.addOutputModule", &["area"]),
     ("render.preRender", &["area"]),
     ("edit.delete", &["active", "mode"]),

@@ -7,13 +7,13 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod build;
+pub mod controls;
 pub mod props;
+pub mod render_presets;
 pub mod render_queue;
-pub mod render_templates;
 pub mod sequence;
 pub mod stored;
 pub mod styles;
-pub mod template_props;
 pub mod tracking;
 
 use std::collections::BTreeMap;
@@ -395,9 +395,9 @@ pub struct Comp {
     /// Viewer guides (View ▸ Add Guide…), in comp pixels.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guides: Vec<Guide>,
-    /// Graphics Templates: the controls this comp exposes to instances and templates.
+    /// Controls: the controls this comp exposes to instances and graphic presets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub graphics_template: Option<template_props::GraphicsTemplate>,
+    pub graphic_preset: Option<controls::GraphicPreset>,
 }
 
 /// A viewer guide line: vertical guides sit at an x position, horizontal ones at a y position.
@@ -443,7 +443,7 @@ impl Comp {
             poster_time: Tick::ZERO,
             guides: vec![],
             global_light: styles::GlobalLight::default(),
-            graphics_template: None,
+            graphic_preset: None,
         }
     }
     /// Whether the composition has a frame at its time `t`: nested, it shows nothing before it
@@ -795,7 +795,7 @@ impl Comp {
             poster_time,
             global_light,
             guides,
-            graphics_template,
+            graphic_preset,
         } = self;
         *width == o.width
             && *height == o.height
@@ -819,7 +819,7 @@ impl Comp {
             && *poster_time == o.poster_time
             && *global_light == o.global_light
             && *guides == o.guides
-            && *graphics_template == o.graphics_template
+            && *graphic_preset == o.graphic_preset
             && layers.len() == o.layers.len()
             && layers.iter().zip(&o.layers).all(|(a, b)| a.same_pixels(b))
     }
@@ -1327,9 +1327,9 @@ pub struct Project {
     /// The Render Queue (Composition ▸ Add to Render Queue).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub render_queue: Vec<render_queue::RenderQueueItem>,
-    /// Render Settings / Output Module templates and their defaults.
-    #[serde(default, skip_serializing_if = "render_templates::RenderTemplates::is_default")]
-    pub render_templates: render_templates::RenderTemplates,
+    /// Render Settings / Output Module presets and their defaults.
+    #[serde(default, skip_serializing_if = "render_presets::RenderPresets::is_default")]
+    pub render_presets: render_presets::RenderPresets,
     /// Render Queue preferences (Notify, storage overflow folders).
     #[serde(default, skip_serializing_if = "render_queue::RenderQueuePrefs::is_default")]
     pub render_prefs: render_queue::RenderQueuePrefs,
@@ -1343,7 +1343,7 @@ impl Default for Project {
             items: BTreeMap::new(),
             next_id: 1,
             render_queue: Vec::new(),
-            render_templates: Default::default(),
+            render_presets: Default::default(),
             render_prefs: Default::default(),
         }
     }
@@ -1543,15 +1543,15 @@ impl Project {
             }
         }
     }
-    /// The first id past every id the content holds (items, layers, property uids, Graphics
-    /// Templates controls, Render Queue items; at least 1): what a file writes as `next_id`, so a
+    /// The first id past every id the content holds (items, layers, property uids,
+    /// controls, Render Queue items; at least 1): what a file writes as `next_id`, so a
     /// file holds no session's id counter (a KDM state's actor mints from a slot of its own, far
     /// above, and two sessions that open one file and save it unchanged write the same bytes).
     pub fn content_next_id(&self) -> u64 {
-        fn controls(list: &[template_props::EgControl], m: &mut u64, depth: usize) {
+        fn controls(list: &[controls::EgControl], m: &mut u64, depth: usize) {
             for control in list {
                 *m = (*m).max(control.id.saturating_add(1));
-                if let template_props::EgKind::Group { children } = &control.kind
+                if let controls::EgKind::Group { children } = &control.kind
                     && depth < 256
                 {
                     controls(children, m, depth + 1);
@@ -1565,8 +1565,8 @@ impl Project {
                 for l in &c.layers {
                     m = m.max(l.id.0.saturating_add(1)).max(l.props.max_uid().saturating_add(1));
                 }
-                if let Some(template) = &c.graphics_template {
-                    controls(&template.controls, &mut m, 0);
+                if let Some(preset) = &c.graphic_preset {
+                    controls(&preset.controls, &mut m, 0);
                 }
             }
         }
@@ -1592,7 +1592,7 @@ impl Project {
             && self.items.len() == other.items.len()
             && self.items.iter().zip(&other.items).all(|((ka, a), (kb, b))| ka == kb && item_eq(a, b))
             && self.render_queue == other.render_queue
-            && self.render_templates == other.render_templates
+            && self.render_presets == other.render_presets
             && self.render_prefs == other.render_prefs
     }
     /// Forgets this machine's state: its Render Queue preferences and what its renders left on
@@ -1608,7 +1608,7 @@ impl Project {
     /// Render Queue preferences, and each queue item's render state) and without the session's id
     /// counter (`next_id` is [`Project::content_next_id`]).
     fn content_text(&self, saved_by: Option<&str>) -> Result<String, serde_json::Error> {
-        fn default_templates(t: &&render_templates::RenderTemplates) -> bool {
+        fn default_presets(t: &&render_presets::RenderPresets) -> bool {
             t.is_default()
         }
         #[derive(Serialize)]
@@ -1622,10 +1622,10 @@ impl Project {
             next_id: u64,
             #[serde(skip_serializing_if = "Vec::is_empty")]
             render_queue: Vec<render_queue::RenderDefinition<'a>>,
-            #[serde(skip_serializing_if = "default_templates")]
-            render_templates: &'a render_templates::RenderTemplates,
+            #[serde(skip_serializing_if = "default_presets")]
+            render_presets: &'a render_presets::RenderPresets,
         }
-        let Project { schema, settings, items, next_id: _, render_queue, render_templates, render_prefs: _ } = self;
+        let Project { schema, settings, items, next_id: _, render_queue, render_presets, render_prefs: _ } = self;
         serde_json::to_string_pretty(&Content {
             saved_by,
             schema: *schema,
@@ -1633,11 +1633,11 @@ impl Project {
             items,
             next_id: self.content_next_id(),
             render_queue: render_queue.iter().map(render_queue::RenderQueueItem::definition).collect(),
-            render_templates,
+            render_presets,
         })
     }
     /// The project as a content file holds it, without `savedBy`: content only. For the
-    /// kit's save, Collect Files, templates.
+    /// kit's save, Collect Files, graphic presets.
     pub fn to_content_json(&self) -> String {
         self.content_text(None).unwrap_or_default()
     }

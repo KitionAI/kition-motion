@@ -145,7 +145,7 @@ pub trait Services: Send + Sync {
         let modified = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
         Some((meta.len(), modified.as_nanos()))
     }
-    /// Keep a file the app made for itself (footage extracted from a template): like
+    /// Keep a file the app made for itself (footage extracted from a graphic preset): like
     /// [`Services::write_file`], creating its folder, but never offered as a download (web: it
     /// goes to browser storage only).
     fn store_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
@@ -185,7 +185,7 @@ pub trait Importer: Send + Sync {
     /// Probe one file and return footage metadata. Image sequences are the engine's
     /// ([`sequence`]): it groups numbered stills and probes their first file here.
     fn probe(&self, path: &str) -> std::result::Result<kition_motion_project::Footage, String>;
-    /// A footage file's bytes are now at `path` (extracted from a template): hosts whose media
+    /// A footage file's bytes are now at `path` (extracted from a graphic preset): hosts whose media
     /// layer reads from memory (the browser) register them; file-based ones need nothing.
     fn register(&self, _path: &str, _data: &[u8]) {}
     /// What a media file holds, as a decoder sees it: container, duration, the video stream
@@ -347,13 +347,13 @@ pub struct EditorState {
     /// Composition viewer display options (Show Channel, exposure, snapshot, Fast Previews).
     #[serde(default)]
     pub viewer: commands::viewer_cmds::ViewOptions,
-    /// Graphics Templates panel ▸ Primary composition (`None` = the active comp).
+    /// Controls panel ▸ Primary composition (`None` = the active comp).
     #[serde(default)]
-    pub template_props_primary: Option<ItemId>,
-    /// Graphics Templates panel ▸ Solo Supported Properties (the timeline shows only properties
-    /// Graphics Templates can expose).
+    pub controls_primary: Option<ItemId>,
+    /// Controls panel ▸ Solo Supported Properties (the timeline shows only properties
+    /// Controls can expose).
     #[serde(default)]
-    pub template_props_solo: bool,
+    pub controls_solo: bool,
     /// File ▸ Watch Folder: the folder being watched for projects to render (frontends call
     /// `file.watchFolder.poll` periodically while it is set).
     #[serde(default)]
@@ -810,8 +810,8 @@ impl Session {
         p.number_markers(Some(&before));
         // Layer styles: one Global Light per comp, whichever layer edited it.
         kition_motion_project::styles::sync_global_light(&before, &mut p);
-        // Template Properties of precomp layers follow their comps' Graphics Templates.
-        kition_motion_project::template_props::sync_project(&before, &mut p);
+        // Controls of precomp layers follow their comps' Controls.
+        kition_motion_project::controls::sync_project(&before, &mut p);
         // Values whose unit a Units drop-down chooses follow it (Range Selector bounds, stroke
         // Taper lengths, 3D Glasses offsets: ratios or plain numbers).
         kition_motion_project::build::sync_units(&before, &mut p);
@@ -1289,6 +1289,10 @@ mod tests_codec_options;
 #[cfg(test)]
 mod tests_color_view;
 #[cfg(test)]
+mod tests_controls;
+#[cfg(test)]
+mod tests_controls_more;
+#[cfg(test)]
 mod tests_disk_cache;
 #[cfg(test)]
 mod tests_editor_queries;
@@ -1340,10 +1344,6 @@ mod tests_stubs;
 mod tests_styles;
 #[cfg(test)]
 mod tests_tail;
-#[cfg(test)]
-mod tests_template_props;
-#[cfg(test)]
-mod tests_template_props_more;
 #[cfg(test)]
 mod tests_text;
 #[cfg(test)]

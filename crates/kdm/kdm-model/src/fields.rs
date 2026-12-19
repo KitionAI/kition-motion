@@ -8,9 +8,9 @@
 
 use kition_media_time::Tick;
 use kition_motion_keyframe::{Keyframe, Value as PropValue};
+use kition_motion_project::controls::{EgControl, EgKind, GraphicPreset};
 use kition_motion_project::props::{ParamUi, PropGroup, Property};
 use kition_motion_project::render_queue::{RenderQueueItem, RenderStatus};
-use kition_motion_project::template_props::{EgControl, EgKind, GraphicsTemplate};
 use kition_motion_project::{Comp, Guide, Item, ItemKind, Layer, Marker, Project, Switches};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -49,14 +49,14 @@ pub(crate) fn rebuild<T: DeserializeOwned>(mut fields: Fields, extra: Vec<(&str,
 /// own, see `crate::slot_base`), its Render Queue (a list of objects) and its Render Queue
 /// preferences (this machine's own: notification, overflow folders; see [`crate::local`]).
 pub(crate) fn project_attrs(p: &Project) -> KdmResult<Fields> {
-    let Project { schema, settings, items: _, next_id: _, render_queue: _, render_templates, render_prefs: _ } = p;
+    let Project { schema, settings, items: _, next_id: _, render_queue: _, render_presets, render_prefs: _ } = p;
     let header = Project {
         schema: *schema,
         settings: settings.clone(),
         items: Default::default(),
         next_id: 0,
         render_queue: Vec::new(),
-        render_templates: render_templates.clone(),
+        render_presets: render_presets.clone(),
         render_prefs: Default::default(),
     };
     Ok(without(object_of(&header)?, &["items", "nextId", "renderQueue", "renderPrefs"]))
@@ -149,8 +149,8 @@ pub(crate) fn kind_from(kind: &str, data: Fields) -> KdmResult<ItemKind> {
 
 // --- Compositions -------------------------------------------------------------------------
 
-/// A composition without its layers, markers, guides and Graphics Templates controls (each a
-/// list of objects; the template keeps its name here).
+/// A composition without its layers, markers, guides and controls (each a
+/// list of objects; the graphic preset keeps its name here).
 pub(crate) fn comp_header(c: &Comp) -> Comp {
     let Comp {
         width,
@@ -177,7 +177,7 @@ pub(crate) fn comp_header(c: &Comp) -> Comp {
         poster_time,
         global_light,
         guides: _,
-        graphics_template,
+        graphic_preset,
     } = c;
     Comp {
         width: *width,
@@ -204,27 +204,27 @@ pub(crate) fn comp_header(c: &Comp) -> Comp {
         poster_time: *poster_time,
         global_light: global_light.clone(),
         guides: Vec::new(),
-        graphics_template: graphics_template.as_ref().map(|t| GraphicsTemplate { name: t.name.clone(), controls: Vec::new() }),
+        graphic_preset: graphic_preset.as_ref().map(|t| GraphicPreset { name: t.name.clone(), controls: Vec::new() }),
     }
 }
 
-/// The composition's own fields: everything but its layers, markers, guides and template
-/// controls (lists of objects). A Graphics Templates definition is its name alone.
+/// The composition's own fields: everything but its layers, markers, guides and
+/// controls (lists of objects). A graphic preset definition is its name alone.
 pub(crate) fn comp_attrs(c: &Comp) -> KdmResult<Fields> {
     let mut attrs = without(object_of(&comp_header(c))?, &["layers", "markers", "guides"]);
-    if let Some(Value::Object(template)) = attrs.get_mut("graphicsTemplate") {
-        template.remove("controls");
+    if let Some(Value::Object(preset)) = attrs.get_mut("graphicPreset") {
+        preset.remove("controls");
     }
     Ok(attrs)
 }
 
-/// A composition from its `attrs` (layers, markers, guides and template controls added by the
+/// A composition from its `attrs` (layers, markers, guides and controls added by the
 /// caller).
 pub(crate) fn comp_from(attrs: Fields) -> KdmResult<Comp> {
     rebuild(attrs, vec![("layers", json!([])), ("markers", json!([])), ("guides", json!([]))])
 }
 
-// --- Markers, guides, template controls -----------------------------------------------------
+// --- Markers, guides, controls -----------------------------------------------------
 
 /// A marker as its registers (everything but its comment) and its comment (a `text` field).
 pub(crate) fn marker_parts(m: &Marker) -> KdmResult<(Fields, String)> {
@@ -285,7 +285,7 @@ pub(crate) fn guide_from(fields: &Fields) -> KdmResult<Guide> {
     })
 }
 
-/// A Graphics Templates control as its registers: its id, name, kind (a group's without its
+/// A control as its registers: its id, name, kind (a group's without its
 /// children, which are a list of objects) and the control it shows as.
 pub(crate) fn control_parts(c: &EgControl) -> KdmResult<Fields> {
     let EgControl { id, name, kind, control_kind } = c;
@@ -305,7 +305,7 @@ pub(crate) fn control_parts(c: &EgControl) -> KdmResult<Fields> {
 
 /// A control from its registers (a group's children added by the caller).
 pub(crate) fn control_from(fields: &Fields) -> KdmResult<EgControl> {
-    let id = fields.get("id").and_then(Value::as_u64).ok_or_else(|| kdm_err("a template control's id is not a whole number"))?;
+    let id = fields.get("id").and_then(Value::as_u64).ok_or_else(|| kdm_err("a control's id is not a whole number"))?;
     let name = fields.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
     let mut kind = fields.get("kind").cloned().unwrap_or(Value::Null);
     if kind.get("kind").and_then(Value::as_str) == Some("group")

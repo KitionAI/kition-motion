@@ -50,10 +50,10 @@ pub(super) const ROWS: &[Row] = &[
         resolves: &["comp: id/numeric string/name else active_comp", "time explicit seconds else CTI"],
         reads: &[
             "comp.frame_rate",
-            "project.render_templates Still default render settings",
-            "project.render_templates Still default output module",
+            "project.render_presets Still default render settings",
+            "project.render_presets Still default output module",
             "project.render_queue[*].id to mint unique id",
-            "output format determines default output template",
+            "output format determines default output preset",
         ],
         checks: &["comp exists"],
         writes: &["project.render_queue appends item with custom span one comp frame at time"],

@@ -309,10 +309,10 @@ const ALLOWED_IDS: &[(&str, &str)] = &[
     // A step of the undo history: the session's, not in the file.
     ("edit.history.goto", "id"),
     ("edit.history.goto", "index"),
-    // A Graphics Templates group or control: an entry of the comp's json, no tool id, no object to hold.
-    ("templateProps.addProperty", "group"),
-    ("templateProps.move", "group"),
-    ("templateProps.set", "control"),
+    // A Controls group or control: an entry of the comp's json, no tool id, no object to hold.
+    ("control.add", "group"),
+    ("control.move", "group"),
+    ("control.setValue", "control"),
     // A script window or widget: a script's panel in the session, not in the file.
     ("scriptWindow.get", "window"),
     ("scriptWindow.click", "widget"),
@@ -335,8 +335,8 @@ const ALLOWED_IDS: &[(&str, &str)] = &[
     ("render.addOutputModule", "id"),
     ("renderQueue.move", "id"),
     ("renderQueue.duplicate", "id"),
-    ("renderQueue.saveTemplate", "id"),
-    ("renderQueue.applyTemplate", "id"),
+    ("renderQueue.savePreset", "id"),
+    ("renderQueue.applyPreset", "id"),
     ("renderQueue.setLog", "id"),
 ];
 

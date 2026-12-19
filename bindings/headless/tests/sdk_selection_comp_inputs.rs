@@ -18,14 +18,14 @@ fn seed() -> (Vec<u8>, u64) {
 }
 
 /// A composition from the Project selection (project.select, comp.newFromSelection) is the
-/// person's editor's (decision 2026-12-11): after a colleague's queue, template or opacity change
+/// person's editor's (decision 2026-12-11): after a colleague's queue, render preset or opacity change
 /// the agent's call is refused as the person's selection, and the file keeps their change. That it
-/// holds the queue allocation and the default templates is asserted on the editor's path
+/// holds the queue allocation and the default render presets is asserted on the editor's path
 /// (`closed_premises_inputs.rs`).
 #[tokio::test]
 async fn comp_from_selection_is_refused_to_an_agent_as_the_persons_selection() {
     let (bytes, source) = seed();
-    for change in ["queue", "template", "opacity"] {
+    for change in ["queue", "preset", "opacity"] {
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (info, _, basis) = f.inspect().await;
         let layer = layer_ids(&info)[0];
@@ -33,10 +33,10 @@ async fn comp_from_selection_is_refused_to_an_agent_as_the_persons_selection() {
             "queue" => {
                 f.colleague(&[("renderQueue.add", json!({}))]);
             }
-            "template" => {
+            "preset" => {
                 f.colleague(&[
-                    ("renderQueue.saveTemplate", json!({"kind":"renderSettings","name":"Draft","params":{"quality":"draft"}})),
-                    ("renderQueue.setTemplateDefault", json!({"kind":"renderSettings","slot":"movie","name":"Draft"})),
+                    ("renderQueue.savePreset", json!({"kind":"renderSettings","name":"Draft","params":{"quality":"draft"}})),
+                    ("renderQueue.setPresetDefault", json!({"kind":"renderSettings","slot":"movie","name":"Draft"})),
                 ]);
             }
             _ => {

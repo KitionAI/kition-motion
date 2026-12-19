@@ -78,8 +78,8 @@ fn classify(row: &Row, phrase: &str) -> Mapping {
         | "active_comp if omitted; active_comp comparison affects default start"
         | "active_comp if omitted; emits timeline reveal/toast"
         | "active_comp if omitted; time fetched but unused"
-        | "active_comp if omitted; writes template_props_primary and bumps revision"
-        | "active_comp if omitted; writes template_props_primary, bump and frontend panel event"
+        | "active_comp if omitted; writes controls_primary and bumps revision"
+        | "active_comp if omitted; writes controls_primary, bump and frontend panel event"
         | "active_comp if omitted; writes project_selection and frontend panel"
         | "active_comp only if comp omitted"
         | "active_comp only if comp omitted; time fetched but unused"
@@ -95,9 +95,9 @@ fn classify(row: &Row, phrase: &str) -> Mapping {
         | "active_comp if omitted; selected_layers insertion default; writes selection"
         | "active_comp target fallback; selected_layers insertion default; writes project_selection=new comp and inserted layer selection"
         | "active_comp/selected_layers defaults"
-        | "active_comp/selected_layers defaults; initializes template_props_primary if absent"
+        | "active_comp/selected_layers defaults; initializes controls_primary if absent"
         | "active_comp/selected_layers defaults; no CTI"
-        | "active_comp/selected_layers for property defaults; selected_props when no explicit property; writes template_props_primary only if absent"
+        | "active_comp/selected_layers for property defaults; selected_props when no explicit property; writes controls_primary only if absent"
         | "active_comp/selected_layers if omitted; emits OpenUrl"
         | "active_comp/selected_layers if omitted; may open source comp or emit frontend event"
         | "active_comp/selected_layers if omitted; writes project_selection and frontend panel"
@@ -295,15 +295,15 @@ fn classify(row: &Row, phrase: &str) -> Mapping {
         "region_of_interest" | "region_of_interest fallback" => context(AREA),
         "region_of_interest only crop.useRoi=true without crop.roi" => match row.command {
             "renderQueue.setOutputModule" | "render.addOutputModule" => context(AREA),
-            "renderQueue.saveTemplate" if row.path == "kind=outputModule; item/module or from or Movie default" => context(AREA),
+            "renderQueue.savePreset" if row.path == "kind=outputModule; item/module or from or Movie default" => context(AREA),
             "renderQueue.remove"
             | "renderQueue.setRender"
             | "renderQueue.setRenderSettings"
             | "renderQueue.setOutput"
             | "renderQueue.move"
             | "renderQueue.duplicate"
-            | "renderQueue.saveTemplate"
-            | "renderQueue.applyTemplate"
+            | "renderQueue.savePreset"
+            | "renderQueue.applyPreset"
             | "renderQueue.setLog" => non_context(
                 "render_queue.rs:550-580,626-665,854-876,926-969: these handlers never give editor ROI to apply_output; the shared STATE phrase's crop condition cannot occur.",
             ),
@@ -336,19 +336,18 @@ fn classify(row: &Row, phrase: &str) -> Mapping {
             "text_edit.rs:476-480 uses the editing target and range to choose the implicit font. Selection and Mode are inputs; the exact caret/range/style representation remains unresolved.",
         ),
 
-        "template_props_primary/active_comp defaults"
-        | "template_props_primary/active_comp defaults; initializes primary if absent"
-        | "template_props_primary/active_comp fallback; sets template_props_primary only if absent" => unresolved(
+        "controls_primary/active_comp defaults"
+        | "controls_primary/active_comp defaults; initializes primary if absent"
+        | "controls_primary/active_comp fallback; sets controls_primary only if absent" => unresolved(
             PART,
-            "Active composition is explicit; Template Properties primary composition is a distinct active destination and remains separately unresolved.",
+            "Active composition is explicit; Controls primary composition is a distinct active destination and remains separately unresolved.",
         ),
-        "template_props_primary/active_comp defaults; selected_props if target omitted" => {
-            unresolved(PART_SELECTION, "Part and property selection are explicit; Template Properties primary destination remains unresolved.")
+        "controls_primary/active_comp defaults; selected_props if target omitted" => {
+            unresolved(PART_SELECTION, "Part and property selection are explicit; Controls primary destination remains unresolved.")
         }
-        "template_props_primary/active_comp defaults; render host state closure unresolved" => unresolved(
-            PART,
-            "The phrase explicitly leaves the rendering closure unresolved; Template Properties primary also needs a distinct mapping.",
-        ),
+        "controls_primary/active_comp defaults; render host state closure unresolved" => {
+            unresolved(PART, "The phrase explicitly leaves the rendering closure unresolved; Controls primary also needs a distinct mapping.")
+        }
         "active_comp/project_selection fallbacks" | "project_selection and active_comp only if no comp/item" => {
             unresolved(PART, "Project-panel item selection is not the layer selection that on sets; its exact EditorState mapping is unresolved.")
         }
@@ -441,7 +440,7 @@ fn classify(row: &Row, phrase: &str) -> Mapping {
         | "content_fill settings"
         | "content_fill settings retain unspecified fields"
         | "current_track"
-        | "template_props_solo; writes template_props_solo and bumps revision"
+        | "controls_solo; writes controls_solo and bumps revision"
         | "footage_panel"
         | "footage_panel source/range fallback"
         | "hide_locked_masks"
@@ -795,17 +794,17 @@ effect.remove|filters selected_props matching removed UID
 engine.batch|editor state snapshot
 engine.batch|nested command reads
 engine.batch|union of nested command editor-state reads
-templateProps.addComment|template_props_primary/active_comp defaults; initializes primary if absent
-templateProps.addGroup|template_props_primary/active_comp defaults; initializes primary if absent
-templateProps.addMirror|template_props_primary/active_comp defaults
-templateProps.exportTemplate|template_props_primary/active_comp defaults; render host state closure unresolved
-templateProps.linkProperty|template_props_primary/active_comp defaults; selected_props if target omitted
-templateProps.move|template_props_primary/active_comp defaults
-templateProps.remove|template_props_primary/active_comp defaults
-templateProps.rename|template_props_primary/active_comp defaults
-templateProps.setName|template_props_primary/active_comp fallback; sets template_props_primary only if absent
-templateProps.soloSupported|template_props_solo; writes template_props_solo and bumps revision
-templateProps.unlinkProperty|template_props_primary/active_comp defaults; selected_props if target omitted
+control.addComment|controls_primary/active_comp defaults; initializes primary if absent
+control.addGroup|controls_primary/active_comp defaults; initializes primary if absent
+control.addMirror|controls_primary/active_comp defaults
+control.exportPreset|controls_primary/active_comp defaults; render host state closure unresolved
+control.linkProperty|controls_primary/active_comp defaults; selected_props if target omitted
+control.move|controls_primary/active_comp defaults
+control.delete|controls_primary/active_comp defaults
+control.rename|controls_primary/active_comp defaults
+control.setPresetName|controls_primary/active_comp fallback; sets controls_primary only if absent
+control.soloSupported|controls_solo; writes controls_solo and bumps revision
+control.unlinkProperty|controls_primary/active_comp defaults; selected_props if target omitted
 file.applyInterpretation|items_p fallback selection
 file.close|active_comp/open_comps; removes open comp; may change active_comp and clear selected_layers/props/keys
 file.consolidateFootage|sanitize_state filters removed editor references
@@ -928,9 +927,9 @@ camera.move|selection
 comp.new|part
 comp.vr.extractCubemap|time
 edit.splitLayer|part
-templateProps.addMedia|active
-templateProps.addProperty|active
-templateProps.importTemplate|time
+control.addMedia|active
+control.add|active
+control.importPreset|time
 file.autoSave|part
 file.autoSave|selection
 file.autoSave|time

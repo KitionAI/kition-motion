@@ -123,7 +123,7 @@ pub fn referenced(project: &Project) -> Vec<AssetRef> {
     out
 }
 
-/// Where a package (a template, a copy sent with its assets) keeps an asset's bytes.
+/// Where a package (a graphic preset, a copy sent with its assets) keeps an asset's bytes.
 pub const PACKED: &str = "assets/";
 
 /// The `assets/<sha256>` entries of the assets `project` names whose bytes this process holds,

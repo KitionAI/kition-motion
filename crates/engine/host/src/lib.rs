@@ -633,7 +633,7 @@ mod tests {
             sq.transform.position.setValueAtTime(0, [8, 24]);
             sq.transform.position.setValueAtTime(0.1, [56, 24]);
             var item = app.project.renderQueue.items.add(comp);
-            item.outputModule(1).applyTemplate("GIF");
+            item.outputModule(1).applyPreset("GIF");
             item.outputModule(1).file = new File({});
             app.project.renderQueue.render();
             [item.status == RQItemStatus.DONE, item.outputModule(1).file.fsName, app.project.renderQueue.numItems]

@@ -147,14 +147,14 @@ var c = app.project.activeItem;
 var t = c.layer(1);
 var st = t.property("ADBE Text Properties").property("ADBE Text Document");
 var op = t.property("ADBE Transform Group").property("ADBE Opacity");
-var r = [st.canAddToMotionGraphicsTemplate(c), st.addToMotionGraphicsTemplate(c), op.addToMotionGraphicsTemplateAs(c, "Fade")];
-c.motionGraphicsTemplateName = "Lower Third";
+var r = [st.canAddToGraphicPreset(c), st.addToGraphicPreset(c), op.addToGraphicPresetAs(c, "Fade")];
+c.graphicPresetName = "Lower Third";
 c.setMotionGraphicsControllerName(1, "Title");
-r.concat([c.motionGraphicsTemplateName, c.motionGraphicsTemplateControllerCount, c.getMotionGraphicsTemplateControllerName(1), c.getMotionGraphicsTemplateControllerName(2)]).join("|")
+r.concat([c.graphicPresetName, c.graphicPresetControlCount, c.getGraphicPresetControlName(1), c.getGraphicPresetControlName(2)]).join("|")
 "#;
 
 #[test]
-fn graphics_templates_scripting_hooks() {
+fn graphic_preset_scripting_hooks() {
     let mut s = session();
     s.execute("comp.new", json!({"name": "Card", "width": 64, "height": 64, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     s.execute("layer.newText", json!({"text": "Hi"})).unwrap();
@@ -162,10 +162,10 @@ fn graphics_templates_scripting_hooks() {
     assert!(o.error.is_none(), "{:?} {:?}", o.error, o.output);
     assert_eq!(o.result, json!("true|true|true|Lower Third|2|Title|Fade"));
     let cid = s.active_comp_id().unwrap();
-    assert_eq!(s.project.comp(cid).unwrap().graphics_template.as_ref().unwrap().name, "Lower Third");
+    assert_eq!(s.project.comp(cid).unwrap().graphic_preset.as_ref().unwrap().name, "Lower Third");
     // Another comp can't take this comp's properties.
     s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64, "duration": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
-    let code = "var card = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === 'Card') card = app.project.item(i); var o = app.project.activeItem; var p = card.layer(1).property('ADBE Transform Group').property('ADBE Position'); [p.canAddToMotionGraphicsTemplate(o), p.canAddToMotionGraphicsTemplate(card)].join('|')";
+    let code = "var card = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === 'Card') card = app.project.item(i); var o = app.project.activeItem; var p = card.layer(1).property('ADBE Transform Group').property('ADBE Position'); [p.canAddToGraphicPreset(o), p.canAddToGraphicPreset(card)].join('|')";
     let o = run_code(&mut s, code, "x.jsx");
     assert_eq!(o.result, json!("false|true"), "{:?}", o.error);
     // Export (behind the file-write preference).
@@ -173,7 +173,7 @@ fn graphics_templates_scripting_hooks() {
     let _ = std::fs::create_dir_all(&dir);
     let path = dir.join("lower.ectemplate");
     let export = format!(
-        "var card = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === 'Card') card = app.project.item(i); card.exportAsMotionGraphicsTemplate(false, {:?})",
+        "var card = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === 'Card') card = app.project.item(i); card.exportAsGraphicPreset(false, {:?})",
         path.to_string_lossy()
     );
     assert!(run_code(&mut s, &export, "x.jsx").error.is_some());

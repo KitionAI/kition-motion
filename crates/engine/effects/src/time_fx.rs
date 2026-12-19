@@ -162,7 +162,7 @@ pub fn specs() -> Vec<EffectSpec> {
 
 /// Frames of the layer at several layer times, resampled onto one common pixel grid.
 struct Frames {
-    /// Template buffer (geometry of the output: offset/scale/size).
+    /// Reference buffer (geometry of the output: offset/scale/size).
     grid: Buf,
     imgs: Vec<Image>,
 }

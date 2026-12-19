@@ -72,7 +72,7 @@ pub(super) const ROWS: &[Row] = &[
         reads: &[
             "selected item.kind/name/dimensions/frame_rate/pixel_aspect/duration/label/has_audio and source nesting cycle eligibility",
             "prefs.import.still_footage/still_seconds if duration absent",
-            "optional queue default templates",
+            "optional queue default presets",
             "sequence layers timing/transition dependencies",
         ],
         checks: &[

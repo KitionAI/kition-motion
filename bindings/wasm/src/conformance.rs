@@ -79,9 +79,9 @@ fn fixture(code: &str) -> MotionDocument {
         "motion.empty-comp" => comp_mut(&mut document).1.layers.clear(),
         "motion.truncated" => {
             let (_, comp) = comp_mut(&mut document);
-            let template = comp.layers[1].clone();
+            let prototype = comp.layers[1].clone();
             for n in 0..=PER_CODE as u64 {
-                let mut layer = template.clone();
+                let mut layer = prototype.clone();
                 layer.id = LayerId(10_000 + n);
                 layer.parent = Some(LayerId(9_999));
                 comp.layers.push(layer);

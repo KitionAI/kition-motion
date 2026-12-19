@@ -366,9 +366,9 @@ fn post_render_actions_import_and_set_proxy() {
 }
 
 #[test]
-fn templates_save_apply_default_and_persist() {
+fn presets_save_apply_default_and_persist() {
     let (mut s, _) = rq();
-    let t = s.execute("renderQueue.templates", json!({})).unwrap();
+    let t = s.execute("renderQueue.listPresets", json!({})).unwrap();
     let names: Vec<&str> = t["renderSettings"].as_array().unwrap().iter().map(|r| r["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["Best Settings", "Draft Settings", "DV Settings", "Multi-Machine Settings", "Current Settings"]);
     assert!(t["outputModules"].as_array().unwrap().iter().any(|m| m["name"] == "High Quality with Alpha"));
@@ -377,7 +377,7 @@ fn templates_save_apply_default_and_persist() {
     let a = s.execute("renderQueue.add", json!({"output": "/tmp/t/a.mp4"})).unwrap();
     assert_eq!(a["renderSettingsSummary"], "Best Settings");
     assert_eq!(a["outputModuleSummary"], "H.264 - Match Render Settings - 15 Mbps");
-    // Edit it: Custom; save templates from it; make them the defaults.
+    // Edit it: Custom; save presets from it; make them the defaults.
     let r = s
         .execute(
             "renderQueue.setRenderSettings",
@@ -391,11 +391,11 @@ fn templates_save_apply_default_and_persist() {
         json!({"id": a["id"], "format": "pngSequence", "channels": "rgba", "color": "premultiplied", "crop": {"top": 2, "bottom": 2}, "resize": {"width": 320, "height": 200, "lockAspect": false, "quality": "low"}}),
     )
     .unwrap();
-    s.execute("renderQueue.saveTemplate", json!({"kind": "renderSettings", "name": "Interlaced 16", "id": a["id"]})).unwrap();
-    s.execute("renderQueue.saveTemplate", json!({"kind": "outputModule", "name": "Small PNG", "id": a["id"], "params": {"quality": 50}})).unwrap();
-    s.execute("renderQueue.setTemplateDefault", json!({"kind": "renderSettings", "slot": "movie", "name": "Interlaced 16"})).unwrap();
-    s.execute("renderQueue.setTemplateDefault", json!({"kind": "outputModule", "slot": "movie", "name": "Small PNG"})).unwrap();
-    assert!(s.execute("renderQueue.setTemplateDefault", json!({"kind": "outputModule", "slot": "movie", "name": "Nope"})).is_err());
+    s.execute("renderQueue.savePreset", json!({"kind": "renderSettings", "name": "Interlaced 16", "id": a["id"]})).unwrap();
+    s.execute("renderQueue.savePreset", json!({"kind": "outputModule", "name": "Small PNG", "id": a["id"], "params": {"quality": 50}})).unwrap();
+    s.execute("renderQueue.setPresetDefault", json!({"kind": "renderSettings", "slot": "movie", "name": "Interlaced 16"})).unwrap();
+    s.execute("renderQueue.setPresetDefault", json!({"kind": "outputModule", "slot": "movie", "name": "Small PNG"})).unwrap();
+    assert!(s.execute("renderQueue.setPresetDefault", json!({"kind": "outputModule", "slot": "movie", "name": "Nope"})).is_err());
     let b = s.execute("renderQueue.add", json!({"output": "/tmp/t/b_[####].png"})).unwrap();
     assert_eq!(b["renderSettingsSummary"], "Interlaced 16");
     assert_eq!(b["outputModuleSummary"], "Small PNG");
@@ -404,26 +404,26 @@ fn templates_save_apply_default_and_persist() {
     assert_eq!(it.output.output, "/tmp/t/b_[####].png");
     assert_eq!((b["width"].as_u64(), b["height"].as_u64()), (Some(320), Some(200)));
     // Apply built-ins to an item; the output path keeps its name with the new extension.
-    let r = s.execute("renderQueue.applyTemplate", json!({"id": a["id"], "renderSettings": "DV Settings", "outputModule": "High Quality"})).unwrap();
+    let r = s.execute("renderQueue.applyPreset", json!({"id": a["id"], "renderSettings": "DV Settings", "outputModule": "High Quality"})).unwrap();
     assert_eq!(r["renderSettingsSummary"], "DV Settings");
     assert_eq!(r["outputModuleSummary"], "High Quality");
     assert!(r["outputPath"].as_str().unwrap().ends_with("a.mov"), "{r}");
     // Persisted with the project.
     let p = kition_motion_project::Project::from_json(&s.project.to_json()).unwrap();
-    assert_eq!(p.render_templates, s.project.render_templates);
+    assert_eq!(p.render_presets, s.project.render_presets);
     assert_eq!(p.render_queue, s.project.render_queue);
     // Delete: saved ones go; built-ins stay. Undo restores.
-    s.execute("renderQueue.deleteTemplate", json!({"kind": "outputModule", "name": "Small PNG"})).unwrap();
-    assert!(s.project.render_templates.output_module("Small PNG").is_none());
-    assert!(s.execute("renderQueue.deleteTemplate", json!({"kind": "renderSettings", "name": "Best Settings"})).is_err());
+    s.execute("renderQueue.deletePreset", json!({"kind": "outputModule", "name": "Small PNG"})).unwrap();
+    assert!(s.project.render_presets.output_module("Small PNG").is_none());
+    assert!(s.execute("renderQueue.deletePreset", json!({"kind": "renderSettings", "name": "Best Settings"})).is_err());
     s.execute("edit.undo", json!({})).unwrap();
-    assert!(s.project.render_templates.output_module("Small PNG").is_some());
+    assert!(s.project.render_presets.output_module("Small PNG").is_some());
 }
 
 #[test]
 fn save_frame_as_queues_with_the_frame_defaults() {
     let (mut s, _) = rq();
-    s.execute("renderQueue.setTemplateDefault", json!({"kind": "outputModule", "slot": "still", "name": "TIFF Sequence with Alpha"})).unwrap();
+    s.execute("renderQueue.setPresetDefault", json!({"kind": "outputModule", "slot": "still", "name": "TIFF Sequence with Alpha"})).unwrap();
     let r = s.execute("comp.saveFrameAs", json!({"queue": true, "time": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
     assert_eq!(r["queued"], true);
     let it = s.project.render_queue.last().unwrap();

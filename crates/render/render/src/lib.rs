@@ -269,17 +269,17 @@ impl EffectHost for FxHost<'_, '_, '_> {
     }
 }
 
-/// The Template Properties overrides of a precomp layer, evaluated at the context time.
-pub fn instance_overrides(ctx: &EvalCtx, layer: &Layer) -> Vec<kition_motion_project::template_props::Override> {
-    use kition_motion_project::template_props;
-    let over = template_props::overridden(layer);
-    let Some(g) = template_props::group(layer).filter(|_| !over.is_empty()) else { return vec![] };
+/// The Controls overrides of a precomp layer, evaluated at the context time.
+pub fn instance_overrides(ctx: &EvalCtx, layer: &Layer) -> Vec<kition_motion_project::controls::Override> {
+    use kition_motion_project::controls;
+    let over = controls::overridden(layer);
+    let Some(g) = controls::group(layer).filter(|_| !over.is_empty()) else { return vec![] };
     let mut out = vec![];
     g.walk("", &mut |_, p| {
         if over.contains(&p.uid)
-            && let Some(control) = template_props::control_of(&p.match_id)
+            && let Some(control) = controls::control_of(&p.match_id)
         {
-            out.push(template_props::Override { control, value: ctx.value(layer, p) });
+            out.push(controls::Override { control, value: ctx.value(layer, p) });
         }
     });
     out
@@ -632,7 +632,7 @@ impl<'a> Renderer<'a> {
     /// A precomp layer's nested comp for an accelerator to render resident (no CPU render and
     /// upload of the nested frame): the renderer one level down, the comp, its time and the
     /// buffer scale, exactly as [`Self::layer_source`]'s comp branch would render it. `None`
-    /// when that branch does more (composition proxy, Template Properties overrides, frame
+    /// when that branch does more (composition proxy, Controls overrides, frame
     /// blending, recursion) or draws nothing (outside the nested comp's span): use the CPU path.
     pub fn precomp_source(&self, ctx: &EvalCtx, layer: &Layer) -> Option<(Renderer<'a>, ItemId, Tick, f64)> {
         let LayerSource::Comp { item } = layer.source else { return None };
@@ -677,8 +677,8 @@ impl<'a> Renderer<'a> {
         if styles::active(ctx, layer) {
             return None;
         }
-        // Instance overrides (Template Properties) need the nested comp rendered on its own.
-        if !kition_motion_project::template_props::overridden(layer).is_empty() {
+        // Instance overrides (Controls) need the nested comp rendered on its own.
+        if !kition_motion_project::controls::overridden(layer).is_empty() {
             return None;
         }
         Some(*item)
@@ -1137,10 +1137,10 @@ impl<'a> Renderer<'a> {
                     let img = self.footage.frame(*item, pf, lt)?;
                     return Some(self.footage_buf(&img, pf, nc.width, nc.height));
                 }
-                // Template Properties overrides render the nested comp with this instance's
+                // Controls overrides render the nested comp with this instance's
                 // values.
                 let ov = instance_overrides(ctx, layer);
-                let tmp = if ov.is_empty() { None } else { kition_motion_project::template_props::with_overrides(self.project, *item, &ov) };
+                let tmp = if ov.is_empty() { None } else { kition_motion_project::controls::with_overrides(self.project, *item, &ov) };
                 // Preserve resolution when nested: drawn at full size even when this comp renders
                 // smaller (the buffer's scale places it).
                 let full = s < 1.0 && self.project.comp(*item).is_some_and(|nc| nc.preserve_resolution);

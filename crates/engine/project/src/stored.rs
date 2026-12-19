@@ -124,23 +124,23 @@ pub(crate) mod region {
     }
 }
 
-/// The default template of each slot: `[{"slot":"movie","template":"Best Settings"}]`.
-pub(crate) mod slot_templates {
+/// The default preset of each slot: `[{"slot":"movie","preset":"Best Settings"}]`.
+pub(crate) mod slot_presets {
     use super::*;
-    use crate::render_templates::TemplateSlot;
+    use crate::render_presets::PresetSlot;
 
     #[derive(Serialize, Deserialize)]
     struct SlotDefault {
-        slot: TemplateSlot,
-        template: String,
+        slot: PresetSlot,
+        preset: String,
     }
 
-    pub fn serialize<S: Serializer>(defaults: &[(TemplateSlot, String)], s: S) -> Result<S::Ok, S::Error> {
-        s.collect_seq(defaults.iter().map(|(slot, template)| SlotDefault { slot: *slot, template: template.clone() }))
+    pub fn serialize<S: Serializer>(defaults: &[(PresetSlot, String)], s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(defaults.iter().map(|(slot, preset)| SlotDefault { slot: *slot, preset: preset.clone() }))
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(TemplateSlot, String)>, D::Error> {
-        Ok(Vec::<SlotDefault>::deserialize(d)?.into_iter().map(|default| (default.slot, default.template)).collect())
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(PresetSlot, String)>, D::Error> {
+        Ok(Vec::<SlotDefault>::deserialize(d)?.into_iter().map(|default| (default.slot, default.preset)).collect())
     }
 }
 

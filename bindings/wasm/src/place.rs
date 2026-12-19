@@ -64,7 +64,6 @@ pub fn names_nothing(id: &str) -> bool {
         "project.",
         "renderQueue.",
         "scope.",
-        "template.",
         "scriptWindow.",
         "footage.",
         "face.model.",
@@ -88,7 +87,7 @@ pub fn names_nothing(id: &str) -> bool {
                 | "comp.workArea"
                 | "expr.errors"
                 | "effect.warning"
-                | "templateProps.templateInfo"
+                | "control.presetInfo"
                 | "camera.solveStatus"
                 | "roto.status"
                 | "track.status"
@@ -423,8 +422,8 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Result<Option<
                 });
             }
         }
-        if params.get("template").is_some() {
-            answer.premises.push(Premise::on("project").fields(["attrs.renderTemplates"]).positions(Vec::<String>::new()));
+        if params.get("preset").is_some() {
+            answer.premises.push(Premise::on("project").fields(["attrs.renderPresets"]).positions(Vec::<String>::new()));
         }
     }
     let Some((comp_id, comp)) = comp_of(session, params) else { return Ok(under) };

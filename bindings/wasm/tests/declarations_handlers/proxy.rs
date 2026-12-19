@@ -77,7 +77,7 @@ pub(super) const ROWS: &[Row] = &[
         path: "movie",
         resolves: &["comp|item via shared comp_id else first selected comp else active_comp"],
         reads: &[
-            "MovieProxy default render/output templates",
+            "MovieProxy default render/output presets",
             "project.render_queue[*].id to allocate",
             "source comp existence; duration read later by queued render (not captured in queued item)",
         ],
@@ -90,7 +90,7 @@ pub(super) const ROWS: &[Row] = &[
         command: "file.addProxy",
         path: "still",
         resolves: &["comp|item via shared comp_id else first selected comp else active_comp", "time: CTI if target active, else comp.poster_time"],
-        reads: &["StillProxy default render/output templates", "comp.frame_rate", "comp.poster_time when target inactive", "render_queue[*].id to allocate"],
+        reads: &["StillProxy default render/output presets", "comp.frame_rate", "comp.poster_time when target inactive", "render_queue[*].id to allocate"],
         checks: &["comp exists; kind=still"],
         writes: &["render_queue appends one-frame draft item with PostRenderAction::SetProxy"],
         state: &["active_comp comparison", "time only if target active", "project_selection if no comp/item"],

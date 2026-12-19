@@ -352,9 +352,9 @@ fn layer_project_and_source_edits_hold_the_fields_they_read() {
 }
 
 /// sdk_selection_comp_inputs: a queued composition from the Project selection holds the queue and
-/// the default templates.
+/// the default presets.
 #[test]
-fn comp_from_selection_holds_the_queue_and_templates() {
+fn comp_from_selection_holds_the_queue_and_presets() {
     let (mut d, _, _) = doc(1);
     let placeholder = d
         .execute(
@@ -367,7 +367,7 @@ fn comp_from_selection_holds_the_queue_and_templates() {
     d.execute("project.select", json!({"ids":[placeholder]})).unwrap();
     let u = under(&d, "comp.newFromSelection", json!({"addToRenderQueue":true}));
     let queue = u["within"].as_array().is_some_and(|list| list.iter().any(|w| w["parent"] == "project" && w["field"] == "renderQueue"));
-    assert!(queue && holds(&u, "project", "attrs.renderTemplates"), "the queue and templates are held: {u}");
+    assert!(queue && holds(&u, "project", "attrs.renderPresets"), "the queue and presets are held: {u}");
 }
 
 /// sdk_source_inputs: updating markers from the source holds the source's markers, not its

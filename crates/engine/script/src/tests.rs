@@ -521,7 +521,7 @@ fn layer_switches_timing_and_comp_settings() {
 }
 
 #[test]
-fn motion_graphics_template_hooks_add_mirrors_and_controllers() {
+fn graphic_preset_hooks_add_mirrors_and_controls() {
     let mut s = session();
     let o = ok(
         &mut s,
@@ -529,20 +529,20 @@ fn motion_graphics_template_hooks_add_mirrors_and_controllers() {
         var comp = app.project.items.addComp("Card", 64, 64, 1, 2, 30);
         var bg = comp.layers.addSolid([1, 1, 1], "BG", 64, 64, 1);
         var op = bg.transform.opacity;
-        var r = [op.canAddToMotionGraphicsTemplate(comp), op.addToMotionGraphicsTemplateAs(comp, "Fade")];
+        var r = [op.canAddToGraphicPreset(comp), op.addToGraphicPresetAs(comp, "Fade")];
         // Again: a mirror of the same property (a controller of its own).
-        r.push(op.addToMotionGraphicsTemplate(comp));
-        r.push(comp.motionGraphicsTemplateControllerCount);
-        r.push(comp.getMotionGraphicsTemplateControllerName(1), comp.getMotionGraphicsTemplateControllerName(2));
+        r.push(op.addToGraphicPreset(comp));
+        r.push(comp.graphicPresetControlCount);
+        r.push(comp.getGraphicPresetControlName(1), comp.getGraphicPresetControlName(2));
         comp.setMotionGraphicsControllerName(2, "Fade Again");
-        r.push(comp.getMotionGraphicsTemplateControllerName(2));
+        r.push(comp.getGraphicPresetControlName(2));
         r
         "#,
     );
     assert_eq!(o.result, json!([true, true, true, 2, "Fade", "Fade", "Fade Again"]));
     let (_, c) = comp_named(&s, "Card");
-    let eg = c.graphics_template.as_ref().unwrap();
-    assert!(matches!(eg.controls[1].kind, kition_motion_engine::project::template_props::EgKind::Mirror { of } if of == eg.controls[0].id));
+    let eg = c.graphic_preset.as_ref().unwrap();
+    assert!(matches!(eg.controls[1].kind, kition_motion_engine::project::controls::EgKind::Mirror { of } if of == eg.controls[0].id));
 }
 
 #[test]

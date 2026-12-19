@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 use kition_kit::kdm::{KdmState, ObjectId};
 use kition_motion_keyframe::Keyframe;
+use kition_motion_project::controls::{EgControl, EgKind, GraphicPreset};
 use kition_motion_project::props::{Node, PropGroup, Uid};
 use kition_motion_project::render_queue::RenderQueueItem;
-use kition_motion_project::template_props::{EgControl, EgKind, GraphicsTemplate};
 use kition_motion_project::{Guide, Item, ItemId, ItemKind, LayerId, LayerSource, Marker, MatteKind, Project, TrackMatte};
 use serde_json::{Map, Value, json};
 
@@ -84,7 +84,7 @@ fn read_guides(kdm_state: &KdmState, comp: &ObjectId) -> KdmResult<(Vec<Guide>, 
     Ok((guides, objects))
 }
 
-/// Reads Graphics Templates controls, recording each one's object by key in pre-order (the order
+/// Reads controls, recording each one's object by key in pre-order (the order
 /// [`ids::flatten_controls`] gives).
 struct Controls<'r> {
     kdm_state: &'r KdmState,
@@ -97,7 +97,7 @@ struct Controls<'r> {
 impl Controls<'_> {
     fn list(&mut self, owner: &ObjectId, field: &str, depth: usize) -> KdmResult<Vec<EgControl>> {
         if depth > MAX_DEPTH {
-            return Err(kdm_err("Graphics Templates controls are nested too deep to read"));
+            return Err(kdm_err("controls are nested too deep to read"));
         }
         let mut out = Vec::new();
         for object in self.kdm_state.list(owner, field)? {
@@ -189,10 +189,10 @@ pub fn read_document(kdm_state: &KdmState) -> KdmResult<(Project, Ids)> {
             let mut controls = Controls { kdm_state, objects: HashMap::new(), counts: HashMap::new(), seen: HashSet::new() };
             let read_controls = controls.list(&comp_object, "controls", 0)?;
             parts.controls = controls.objects;
-            match &mut comp.graphics_template {
-                Some(template) => template.controls = read_controls,
-                // Controls raw changes listed while the template was not there.
-                None if !read_controls.is_empty() => comp.graphics_template = Some(GraphicsTemplate { name: String::new(), controls: read_controls }),
+            match &mut comp.graphic_preset {
+                Some(preset) => preset.controls = read_controls,
+                // Controls raw changes listed while the graphic preset was not there.
+                None if !read_controls.is_empty() => comp.graphic_preset = Some(GraphicPreset { name: String::new(), controls: read_controls }),
                 None => {}
             }
             ids.parts.insert(id, parts);
@@ -386,7 +386,7 @@ impl Tree<'_> {
     }
 }
 
-/// An id counter past every id `project` holds (items, layers, property uids, Graphics Templates
+/// An id counter past every id `project` holds (items, layers, property uids, Controls
 /// controls, Render Queue items) in the slot that starts at `floor` ([`crate::slot_base`]), and never below `floor`.
 /// Ids outside that slot are not counted: a file's own ids sit below every slot, repair ids
 /// ([`crate::repair_id`]) above them all, and another actor's ids in that actor's slot (counting
@@ -430,7 +430,7 @@ pub(crate) fn next_id_hint(project: &Project, floor: u64) -> u64 {
     for (id, item) in &project.items {
         bump(id.0);
         if let ItemKind::Comp(comp) = &item.kind {
-            if let Some(eg) = &comp.graphics_template {
+            if let Some(eg) = &comp.graphic_preset {
                 controls(&eg.controls, &mut bump, 0);
             }
             for layer in &comp.layers {

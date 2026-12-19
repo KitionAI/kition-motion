@@ -10,8 +10,8 @@
 use std::collections::HashMap;
 
 use kition_kit::kdm::ObjectId;
+use kition_motion_project::controls::{EgControl, EgKind};
 use kition_motion_project::props::{Node, PropGroup, Property, Uid};
-use kition_motion_project::template_props::{EgControl, EgKind};
 use kition_motion_project::{ItemId, LayerId, Project};
 
 use crate::{KdmResult, MAX_DEPTH, kdm_err};
@@ -42,7 +42,7 @@ pub struct LayerIds {
     pub markers: Vec<ObjectId>,
 }
 
-/// A Graphics Templates control of one composition: its id and which occurrence of that id it
+/// A control of one composition: its id and which occurrence of that id it
 /// is in the controls' pre-order (a group, then its children).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ControlKey {
@@ -50,7 +50,7 @@ pub struct ControlKey {
     pub nth: u32,
 }
 
-/// The objects of a composition's markers, guides and Graphics Templates controls.
+/// The objects of a composition's markers, guides and controls.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CompParts {
     /// `Marker` objects, in the composition's marker order.
@@ -66,7 +66,7 @@ pub struct Ids {
     pub items: HashMap<ItemId, ObjectId>,
     /// The `Comp` object of each composition item.
     pub comps: HashMap<ItemId, ObjectId>,
-    /// The markers, guides and template controls of each composition item.
+    /// The markers, guides and controls of each composition item.
     pub parts: HashMap<ItemId, CompParts>,
     pub layers: HashMap<LayerKey, LayerIds>,
     /// The Render Queue's objects, in queue order.
@@ -165,7 +165,7 @@ fn visit<'a>(group: &'a PropGroup, out: &mut Vec<Flat<'a>>, seen: &mut HashMap<U
     Ok(key)
 }
 
-/// One control of a flattened Graphics Templates control list.
+/// One control of a flattened control list.
 #[derive(Debug)]
 pub(crate) struct FlatControl<'a> {
     pub key: ControlKey,
@@ -190,7 +190,7 @@ fn visit_controls<'a>(
     depth: usize,
 ) -> KdmResult<Vec<ControlKey>> {
     if depth > MAX_DEPTH {
-        return Err(kdm_err("Graphics Templates controls are nested too deep to replicate"));
+        return Err(kdm_err("controls are nested too deep to replicate"));
     }
     let mut keys = Vec::with_capacity(controls.len());
     for control in controls {

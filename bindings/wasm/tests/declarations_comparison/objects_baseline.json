@@ -167,6 +167,56 @@
    "target:unread",
    "layers:unread"
   ],
+  "controls/0": [
+   "target:whole-for-fields",
+   "comp:unread",
+   "layers:unread"
+  ],
+  "controls/1": [
+   "target:whole-for-fields"
+  ],
+  "controls/11": [
+   "target:whole-for-fields"
+  ],
+  "controls/12": [
+   "target:unread",
+   "layers:unread"
+  ],
+  "controls/14": [
+   "target:whole-for-fields"
+  ],
+  "controls/15": [
+   "target:whole-for-fields"
+  ],
+  "controls/16": [
+   "target:whole-for-fields"
+  ],
+  "controls/17": [
+   "target:whole-for-fields"
+  ],
+  "controls/19": [
+   "target:whole-for-fields"
+  ],
+  "controls/20": [
+   "target:whole-for-fields",
+   "comp:unread",
+   "layers:unread"
+  ],
+  "controls/22": [
+   "target:unread"
+  ],
+  "controls/3": [
+   "target:whole-for-fields"
+  ],
+  "controls/7": [
+   "target:whole-for-fields"
+  ],
+  "controls/8": [
+   "target:whole-for-fields"
+  ],
+  "controls/9": [
+   "target:whole-for-fields"
+  ],
   "edit/10": [
    "target:whole-for-fields",
    "layers:unread"
@@ -267,64 +317,11 @@
   "effect/9": [
    "target:whole-for-fields"
   ],
-  "template_props/0": [
-   "target:whole-for-fields",
-   "comp:unread",
-   "layers:unread"
-  ],
-  "template_props/1": [
-   "target:whole-for-fields"
-  ],
-  "template_props/11": [
-   "target:whole-for-fields"
-  ],
-  "template_props/12": [
-   "target:unread",
-   "layers:unread"
-  ],
-  "template_props/14": [
-   "target:whole-for-fields"
-  ],
-  "template_props/15": [
-   "target:whole-for-fields"
-  ],
-  "template_props/16": [
-   "target:whole-for-fields"
-  ],
-  "template_props/17": [
-   "target:whole-for-fields"
-  ],
-  "template_props/19": [
-   "target:whole-for-fields"
-  ],
-  "template_props/20": [
-   "target:whole-for-fields",
-   "comp:unread",
-   "layers:unread"
-  ],
-  "template_props/22": [
-   "target:unread"
-  ],
-  "template_props/3": [
-   "target:whole-for-fields"
-  ],
-  "template_props/7": [
-   "target:whole-for-fields"
-  ],
-  "template_props/8": [
-   "target:whole-for-fields"
-  ],
-  "template_props/9": [
-   "target:whole-for-fields"
-  ],
   "file/7": [
    "comp:unread"
   ],
   "file_more/1": [
    "comp:whole-for-fields"
-  ],
-  "file_more/9": [
-   "comp:unread"
   ],
   "file_more/12": [
    "comp:unread"
@@ -348,6 +345,9 @@
    "comp:unread"
   ],
   "file_more/8": [
+   "comp:unread"
+  ],
+  "file_more/9": [
    "comp:unread"
   ],
   "focus/0": [
@@ -1282,18 +1282,18 @@
   "camera_cmds/5",
   "camera_cmds/6",
   "camera_cmds/7",
+  "controls/13",
+  "controls/18",
+  "controls/5",
+  "controls/6",
+  "controls_sync/0",
+  "controls_sync/1",
+  "controls_sync/2",
   "create/0",
   "create/3",
   "edit/1",
   "edit/32",
   "edit/6",
-  "template_props/13",
-  "template_props/18",
-  "template_props/5",
-  "template_props/6",
-  "template_props_sync/0",
-  "template_props_sync/1",
-  "template_props_sync/2",
   "file_more/15",
   "file_more/16",
   "file_more/18",

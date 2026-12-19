@@ -666,7 +666,7 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "reads comp.frame_rate (one-frame span), project.render_templates Still defaults (render settings + output module), render_queue ids; appends render_queue item (commands/comp_more.rs:86-102)",
+  "evidence": "reads comp.frame_rate (one-frame span), project.render_presets Still defaults (render settings + output module), render_queue ids; appends render_queue item (commands/comp_more.rs:86-102)",
   "note": ""
  },
  {
@@ -4145,13 +4145,13 @@
   ]
  },
  {
-  "id": "template_props_sync/0",
+  "id": "controls_sync/0",
   "command": "*Session.edit",
-  "path": "global Template Properties link synchronization after handler closure",
+  "path": "global Controls link synchronization after handler closure",
   "params": null,
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp}",
      "layer": "{A}",
@@ -4160,7 +4160,7 @@
     }
    ],
    [
-    "templateProps.linkProperty",
+    "control.linkProperty",
     {
      "comp": "{comp}",
      "control": "Spin",
@@ -4184,11 +4184,11 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "resolves EVERY comp's graphics_template.flat targets (this comp's graphics_template = comp fields; other comps = items); reads/writes linked layer property value/keys (layers); lib.rs:684; template_props.rs:336",
-  "note": "Not a command: a hook run after every successful edit closure (lib.rs:684). params null because there is no command to call; the fixture has no Template Properties, so the path needs the listed setup and then any edit (e.g. prop.set) to drive it. Linked properties live on layers other than any command target, hence layers=true."
+  "evidence": "resolves EVERY comp's graphic_preset.flat targets (this comp's graphic_preset = comp fields; other comps = items); reads/writes linked layer property value/keys (layers); lib.rs:684; controls.rs:336",
+  "note": "Not a command: a hook run after every successful edit closure (lib.rs:684). params null because there is no command to call; the fixture has no Controls, so the path needs the listed setup and then any edit (e.g. prop.set) to drive it. Linked properties live on layers other than any command target, hence layers=true."
  },
  {
-  "id": "template_props_sync/1",
+  "id": "controls_sync/1",
   "command": "*Session.edit",
   "path": "global edited instance mirror propagates to master and override detection",
   "params": null,
@@ -4199,18 +4199,18 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "EVERY precomp instance's source comp graphics_template controls (items) and instance eg<control> groups on precomp layers (layers); lib.rs:684; template_props.rs:511,551",
-  "note": "Not a command: a hook run after every successful edit closure (lib.rs:684). params null because there is no command to call; the fixture has no Template Properties, so the path needs the listed setup and then any edit (e.g. prop.set) to drive it. Needs {comp2} to have instance controls (templateProps.addProperty on comp {comp2} layer 'Inner') and an edit of the instance mirror on {P}; comp=fields because EVERY comp, including the active one, is scanned. uncertain on comp.",
+  "evidence": "EVERY precomp instance's source comp graphic_preset controls (items) and instance eg<control> groups on precomp layers (layers); lib.rs:684; controls.rs:511,551",
+  "note": "Not a command: a hook run after every successful edit closure (lib.rs:684). params null because there is no command to call; the fixture has no Controls, so the path needs the listed setup and then any edit (e.g. prop.set) to drive it. Needs {comp2} to have instance controls (control.add on comp {comp2} layer 'Inner') and an edit of the instance mirror on {P}; comp=fields because EVERY comp, including the active one, is scanned. uncertain on comp.",
   "dynamic": true
  },
  {
-  "id": "template_props_sync/2",
+  "id": "controls_sync/2",
   "command": "*Session.edit",
-  "path": "global rebuild of every precomp instance Template Properties group",
+  "path": "global rebuild of every precomp instance Controls group",
   "params": null,
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -4226,8 +4226,8 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "EVERY comp layer.source Comp item -> source graphics_template (items: {comp2} controls, footage media item ids); writes instance templateProps group on precomp layer {P} (layers); lib.rs:684; template_props.rs:402,596",
-  "note": "Not a command: a hook run after every successful edit closure (lib.rs:684). params null because there is no command to call; the fixture has no Template Properties, so the path needs the listed setup and then any edit (e.g. prop.set) to drive it. comp=fields because every comp's layers are scanned for instances. project.next_id is treated as an id allocator, not a project setting, so project=false."
+  "evidence": "EVERY comp layer.source Comp item -> source graphic_preset (items: {comp2} controls, footage media item ids); writes instance controls group on precomp layer {P} (layers); lib.rs:684; controls.rs:402,596",
+  "note": "Not a command: a hook run after every successful edit closure (lib.rs:684). params null because there is no command to call; the fixture has no Controls, so the path needs the listed setup and then any edit (e.g. prop.set) to drive it. comp=fields because every comp's layers are scanned for instances. project.next_id is treated as an id allocator, not a project setting, so project=false."
  },
  {
   "id": "liquify/0",
@@ -10649,7 +10649,7 @@
   "project": true,
   "queue": true,
   "host": true,
-  "evidence": "reads 'whole project serialized including queue/templates/settings/items'; writes 'host bytes' (file.rs:103, project lib.rs:1317)",
+  "evidence": "reads 'whole project serialized including queue/presets/settings/items'; writes 'host bytes' (file.rs:103, project lib.rs:1317)",
   "note": ""
  },
  {
@@ -12213,8 +12213,8 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "reads 'Movie default slot names and corresponding settings/output template', 'queue maximum id and end gap', 'comp exists'; writes 'new queued item ... comp ref' (crates/engine/engine/src/commands/render_queue.rs:515; project render_templates.rs:280)",
-  "note": "target = comp named by `comp` (existence + reference only); project = render templates/defaults"
+  "evidence": "reads 'Movie default slot names and corresponding settings/output preset', 'queue maximum id and end gap', 'comp exists'; writes 'new queued item ... comp ref' (crates/engine/engine/src/commands/render_queue.rs:515; project render_presets.rs:280)",
+  "note": "target = comp named by `comp` (existence + reference only); project = render presets/defaults"
  },
  {
   "id": "render_queue/1",
@@ -12254,7 +12254,7 @@
  {
   "id": "render_queue/3",
   "command": "renderQueue.setRenderSettings",
-  "path": "template and/or optional settings fields",
+  "path": "preset and/or optional settings fields",
   "params": {
    "id": "{render}",
    "quality": "draft"
@@ -12267,12 +12267,12 @@
   "queue": true,
   "host": false,
   "evidence": "reads 'only assigned settings fields plus name/status', 'old time_span'; writes supplied fields, name=Custom, status (crates/engine/engine/src/commands/render_queue.rs:571,74,473)",
-  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; with `template` supplied the named RenderSettings template (project) would also be read"
+  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; with `preset` supplied the named RenderSettings preset (project) would also be read"
  },
  {
   "id": "render_queue/4",
   "command": "renderQueue.setOutputModule",
-  "path": "ordinary module/template/codec/crop/resize/audio settings",
+  "path": "ordinary module/preset/codec/crop/resize/audio settings",
   "params": {
    "id": "{render}",
    "quality": 80
@@ -12285,7 +12285,7 @@
   "queue": true,
   "host": false,
   "evidence": "reads 'only assigned output fields plus name/status', 'format/webm_codec/channels'; writes supplied module fields/name/status (crates/engine/engine/src/commands/render_queue.rs:586,210)",
-  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; with `template` supplied the named output template (project) would also be read"
+  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; with `preset` supplied the named output preset (project) would also be read"
  },
  {
   "id": "render_queue/5",
@@ -12390,7 +12390,7 @@
  {
   "id": "render_queue/10",
   "command": "render.preRender",
-  "path": "PreRender default templates and output overrides",
+  "path": "PreRender default presets and output overrides",
   "params": {
    "comp": "{comp}"
   },
@@ -12401,8 +12401,8 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "reads 'PreRender default slots/templates', 'queue max id and end gap'; writes new queue item (crates/engine/engine/src/commands/render_queue.rs:765)",
-  "note": "target = comp named by `comp` (reference only); project = render templates/defaults"
+  "evidence": "reads 'PreRender default slots/presets', 'queue max id and end gap'; writes new queue item (crates/engine/engine/src/commands/render_queue.rs:765)",
+  "note": "target = comp named by `comp` (reference only); project = render presets/defaults"
  },
  {
   "id": "render_queue/11",
@@ -12464,7 +12464,7 @@
  },
  {
   "id": "render_queue/14",
-  "command": "renderQueue.saveTemplate",
+  "command": "renderQueue.savePreset",
   "path": "kind=renderSettings; item overrides from overrides Movie default",
   "params": {
    "kind": "renderSettings",
@@ -12478,12 +12478,12 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "reads 'source item.settings', 'same-name destination template assigned'; writes 'named render settings template' (crates/engine/engine/src/commands/render_queue.rs:854)",
-  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; project = render templates"
+  "evidence": "reads 'source item.settings', 'same-name destination preset assigned'; writes 'named render settings preset' (crates/engine/engine/src/commands/render_queue.rs:854)",
+  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; project = render presets"
  },
  {
   "id": "render_queue/15",
-  "command": "renderQueue.saveTemplate",
+  "command": "renderQueue.savePreset",
   "path": "kind=outputModule; item/module or from or Movie default",
   "params": {
    "kind": "outputModule",
@@ -12497,12 +12497,12 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "reads 'source whole module', 'same-name destination template assigned'; writes 'named output template' (crates/engine/engine/src/commands/render_queue.rs:875)",
-  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; project = render templates"
+  "evidence": "reads 'source whole module', 'same-name destination preset assigned'; writes 'named output preset' (crates/engine/engine/src/commands/render_queue.rs:875)",
+  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; project = render presets"
  },
  {
   "id": "render_queue/16",
-  "command": "renderQueue.deleteTemplate",
+  "command": "renderQueue.deletePreset",
   "path": "user entry or override; built-in protected",
   "params": {
    "kind": "renderSettings",
@@ -12510,7 +12510,7 @@
   },
   "setup": [
    [
-    "renderQueue.saveTemplate",
+    "renderQueue.savePreset",
     {
      "kind": "renderSettings",
      "name": "Probe RS",
@@ -12525,13 +12525,13 @@
   "project": true,
   "queue": false,
   "host": false,
-  "evidence": "reads 'named template identity/content'; writes 'named user template removed' (crates/engine/engine/src/commands/render_queue.rs:898)",
-  "note": "setup saves the user template"
+  "evidence": "reads 'named preset identity/content'; writes 'named user preset removed' (crates/engine/engine/src/commands/render_queue.rs:898)",
+  "note": "setup saves the user preset"
  },
  {
   "id": "render_queue/17",
-  "command": "renderQueue.setTemplateDefault",
-  "path": "slot selects named template",
+  "command": "renderQueue.setPresetDefault",
+  "path": "slot selects named preset",
   "params": {
    "kind": "renderSettings",
    "slot": "movie",
@@ -12544,12 +12544,12 @@
   "project": true,
   "queue": false,
   "host": false,
-  "evidence": "reads 'named template exists', 'kind.defaults[slot]'; writes defaults (crates/engine/engine/src/commands/render_queue.rs:911)",
+  "evidence": "reads 'named preset exists', 'kind.defaults[slot]'; writes defaults (crates/engine/engine/src/commands/render_queue.rs:911)",
   "note": ""
  },
  {
   "id": "render_queue/18",
-  "command": "renderQueue.applyTemplate",
+  "command": "renderQueue.applyPreset",
   "path": "named settings and/or module; module index checked even settings-only",
   "params": {
    "id": "{render}",
@@ -12562,8 +12562,8 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "reads 'named template values', 'assigned settings/module fields', 'render/status'; writes settings/module template assignment, status (crates/engine/engine/src/commands/render_queue.rs:926,193)",
-  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; project = render templates"
+  "evidence": "reads 'named preset values', 'assigned settings/module fields', 'render/status'; writes settings/module preset assignment, status (crates/engine/engine/src/commands/render_queue.rs:926,193)",
+  "note": "target = the queue item named by `item`; queue=true because queue entries (the target entry and the has_items/queue checks) are read or written; project = render presets"
  },
  {
   "id": "render_queue/19",
@@ -13045,8 +13045,8 @@
   "note": "needs a real .wasm plug-in file on the host and a plugin_loader service; the fixture has neither, so this path is reachable only with that host setup"
  },
  {
-  "id": "template_props/0",
-  "command": "templateProps.setPrimary",
+  "id": "controls/0",
+  "command": "control.setPrimary",
   "path": "editor primary composition",
   "params": {
    "comp": "{comp}"
@@ -13058,13 +13058,13 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads only 'composition exists'; writes editor template_props_primary (template_props.rs:70)",
+  "evidence": "reads only 'composition exists'; writes editor controls_primary (controls.rs:70)",
   "note": "target fields = existence of the named comp only"
  },
  {
-  "id": "template_props/1",
-  "command": "templateProps.setName",
-  "path": "assign template name",
+  "id": "controls/1",
+  "command": "control.setPresetName",
+  "path": "assign preset name",
   "params": {
    "comp": "{comp2}",
    "name": "Lower Third"
@@ -13076,15 +13076,15 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "writes 'comp.graphics_template.name (creates GraphicsTemplate if absent)'; reads 'comp item.name' when creating (template_props.rs:77, 46)",
-  "note": "target is the composition named by `comp` ({comp2}); its graphics_template tree is a comp attribute, so comp=fields as well",
+  "evidence": "writes 'comp.graphic_preset.name (creates GraphicPreset if absent)'; reads 'comp item.name' when creating (controls.rs:77, 46)",
+  "note": "target is the composition named by `comp` ({comp2}); its graphic_preset tree is a comp attribute, so comp=fields as well",
   "corrections": [
-   "the composition this row reads and writes is {comp2} (its graphics_template tree, template_props.rs:77, 46), which objects.rs counts among project items (ITEMS); comp names the open composition {comp}, which is not read."
+   "the composition this row reads and writes is {comp2} (its graphic_preset tree, controls.rs:77, 46), which objects.rs counts among project items (ITEMS); comp names the open composition {comp}, which is not read."
   ]
  },
  {
-  "id": "template_props/2",
-  "command": "templateProps.addProperty",
+  "id": "controls/2",
+  "command": "control.add",
   "path": "new property control or mirror, explicit property or selected leaves",
   "params": {
    "comp": "{comp2}",
@@ -13099,18 +13099,18 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'property value TYPE/ui', 'property.name/layer.name', 'comp graphics_template control tree', 'item.name'; sync_project scans every precomp instance of the graphics_template comp (here layer {P} in {comp}, another comp's layer) -> layers and items; writes new controls, 'project.next_id' (template_props.rs:89; project template_props.rs:596)",
+  "evidence": "reads 'property value TYPE/ui', 'property.name/layer.name', 'comp graphic_preset control tree', 'item.name'; sync_project scans every precomp instance of the graphic_preset comp (here layer {P} in {comp}, another comp's layer) -> layers and items; writes new controls, 'project.next_id' (controls.rs:89; project controls.rs:596)",
   "note": "target = the property of layer Inner (named by name; its id is not in the fixture). project=true for next_id",
   "normalized": [
    "project: next_id only -> false"
   ],
   "corrections": [
-   "the composition templateProps.addProperty reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
+   "the composition control.add reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
   ]
  },
  {
-  "id": "template_props/3",
-  "command": "templateProps.addMirror",
+  "id": "controls/3",
+  "command": "control.addMirror",
   "path": "resolve mirror chain to master property, insert new mirror",
   "params": {
    "comp": "{comp2}",
@@ -13118,7 +13118,7 @@
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13134,18 +13134,18 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'source control kind/binding/name and mirror chain; destination group and gap', 'sync_project affected instance groups and source metadata/value_at(0)'; writes new Mirror control, instance rebuild, next_id (template_props.rs:161)",
-  "note": "target = the named control (part of comp2's graphics_template tree)",
+  "evidence": "reads 'source control kind/binding/name and mirror chain; destination group and gap', 'sync_project affected instance groups and source metadata/value_at(0)'; writes new Mirror control, instance rebuild, next_id (controls.rs:161)",
+  "note": "target = the named control (part of comp2's graphic_preset tree)",
   "normalized": [
    "project: next_id only -> false"
   ],
   "corrections": [
-   "the composition templateProps.addMirror reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
+   "the composition control.addMirror reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
   ]
  },
  {
-  "id": "template_props/4",
-  "command": "templateProps.linkProperty",
+  "id": "controls/4",
+  "command": "control.linkProperty",
   "path": "add linked target and synchronize value/keys",
   "params": {
    "comp": "{comp2}",
@@ -13155,7 +13155,7 @@
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13171,16 +13171,16 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads target property value discriminant, 'existing driver_of target across all control links', 'source value/keys and source/destination start/stretch'; writes 'control.kind.links appends target', 'sync_links copies main.value/keys to newly linked target', sync_project instances (template_props.rs:194)",
+  "evidence": "reads target property value discriminant, 'existing driver_of target across all control links', 'source value/keys and source/destination start/stretch'; writes 'control.kind.links appends target', 'sync_links copies main.value/keys to newly linked target', sync_project instances (controls.rs:194)",
   "note": "target = linked property Inner/rotation (value/keys assigned) plus the control; the master property (Inner/opacity) is another property of the same layer; layers/items for sync_project instances. uncertain whether opacity and rotation share a linkable type",
   "resolution": "a failing setup makes the probe unresolved, never equal",
   "corrections": [
-   "the composition templateProps.linkProperty reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
+   "the composition control.linkProperty reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
   ]
  },
  {
-  "id": "template_props/5",
-  "command": "templateProps.unlinkProperty",
+  "id": "controls/5",
+  "command": "control.unlinkProperty",
   "path": "remove matching layer/property link from resolved master",
   "params": {
    "comp": "{comp2}",
@@ -13190,7 +13190,7 @@
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13199,7 +13199,7 @@
     }
    ],
    [
-    "templateProps.linkProperty",
+    "control.linkProperty",
     {
      "comp": "{comp2}",
      "control": "Fade",
@@ -13215,15 +13215,15 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'control mirror chain and Property.links membership'; writes 'master Property.links removes matching target' only, no sync_project (template_props.rs:229)",
+  "evidence": "reads 'control mirror chain and Property.links membership'; writes 'master Property.links removes matching target' only, no sync_project (controls.rs:229)",
   "note": "",
   "corrections": [
-   "the composition templateProps.unlinkProperty reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
+   "the composition control.unlinkProperty reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
   ]
  },
  {
-  "id": "template_props/6",
-  "command": "templateProps.addMedia",
+  "id": "controls/6",
+  "command": "control.addMedia",
   "path": "new footage replacement control",
   "params": null,
   "target": "fields",
@@ -13233,15 +13233,15 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "checks 'Footage layer'; reads layer.source, layer.name, 'graphics_template.flat Media bindings', 'item.name', affected precomp instance groups and 'source footage reference'; writes new Media control, sync_project, next_id (template_props.rs:284)",
+  "evidence": "checks 'Footage layer'; reads layer.source, layer.name, 'graphic_preset.flat Media bindings', 'item.name', affected precomp instance groups and 'source footage reference'; writes new Media control, sync_project, next_id (controls.rs:284)",
   "note": "params null: the fixture has no footage layer (all layers are solid/text/null/shape/camera/light/precomp). With one, params {layer: <footage layer>}",
   "normalized": [
    "project: next_id only -> false"
   ]
  },
  {
-  "id": "template_props/7",
-  "command": "templateProps.addGroup",
+  "id": "controls/7",
+  "command": "control.addGroup",
   "path": "top-level group insertion",
   "params": {
    "comp": "{comp2}",
@@ -13254,18 +13254,18 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'top-level control order/gap; item.name', 'affected instance control/group structures for sync_project'; writes new Group control, instance structure, next_id (template_props.rs:306)",
-  "note": "target is the composition named by `comp` ({comp2}); its graphics_template tree is a comp attribute, so comp=fields as well",
+  "evidence": "reads 'top-level control order/gap; item.name', 'affected instance control/group structures for sync_project'; writes new Group control, instance structure, next_id (controls.rs:306)",
+  "note": "target is the composition named by `comp` ({comp2}); its graphic_preset tree is a comp attribute, so comp=fields as well",
   "normalized": [
    "project: next_id only -> false"
   ],
   "corrections": [
-   "the composition templateProps.addGroup reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
+   "the composition control.addGroup reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
   ]
  },
  {
-  "id": "template_props/8",
-  "command": "templateProps.addComment",
+  "id": "controls/8",
+  "command": "control.addComment",
   "path": "append comment to group or top level",
   "params": {
    "comp": "{comp2}",
@@ -13278,18 +13278,18 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'group kind/membership; item.name when creating graphics_template'; writes 'new Comment control', 'project.next_id'; no sync_project (template_props.rs:319)",
-  "note": "target is the composition named by `comp` ({comp2}); its graphics_template tree is a comp attribute, so comp=fields as well",
+  "evidence": "reads 'group kind/membership; item.name when creating graphic_preset'; writes 'new Comment control', 'project.next_id'; no sync_project (controls.rs:319)",
+  "note": "target is the composition named by `comp` ({comp2}); its graphic_preset tree is a comp attribute, so comp=fields as well",
   "normalized": [
    "project: next_id only -> false"
   ],
   "corrections": [
-   "as template_props/1: the graphics_template tree is {comp2}'s (template_props.rs:319), a project item in objects.rs."
+   "as controls/1: the graphic_preset tree is {comp2}'s (controls.rs:319), a project item in objects.rs."
   ]
  },
  {
-  "id": "template_props/9",
-  "command": "templateProps.rename",
+  "id": "controls/9",
+  "command": "control.rename",
   "path": "rename control or comment text",
   "params": {
    "comp": "{comp2}",
@@ -13298,7 +13298,7 @@
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13314,15 +13314,15 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'control kind', 'affected instances for new displayed names'; writes control.name and instance names via sync_project (template_props.rs:338)",
+  "evidence": "reads 'control kind', 'affected instances for new displayed names'; writes control.name and instance names via sync_project (controls.rs:338)",
   "note": "",
   "corrections": [
-   "the composition templateProps.rename reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
+   "the composition control.rename reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
   ]
  },
  {
-  "id": "template_props/10",
-  "command": "templateProps.remove",
+  "id": "controls/10",
+  "command": "control.delete",
   "path": "remove control and its mirrors (group removes descendants)",
   "params": {
    "comp": "{comp2}",
@@ -13330,7 +13330,7 @@
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13346,15 +13346,15 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'target full control subtree; mirror relationships and order; affected instances and override group membership'; writes removes subtree, mirrors, instance children (template_props.rs:355)",
+  "evidence": "reads 'target full control subtree; mirror relationships and order; affected instances and override group membership'; writes removes subtree, mirrors, instance children (controls.rs:355)",
   "note": "target = the control (whole subtree removed)",
   "corrections": [
-   "the composition templateProps.remove reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
+   "the composition control.delete reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
   ]
  },
  {
-  "id": "template_props/11",
-  "command": "templateProps.move",
+  "id": "controls/11",
+  "command": "control.move",
   "path": "remove then insert control at post-removal gap",
   "params": {
    "comp": "{comp2}",
@@ -13363,7 +13363,7 @@
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13372,7 +13372,7 @@
     }
    ],
    [
-    "templateProps.addComment",
+    "control.addComment",
     {
      "comp": "{comp2}",
      "text": "Note"
@@ -13386,15 +13386,15 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'target identity/source placement; destination group identity/kind and insertion gap', 'affected instance structures'; writes 'control order/group membership; sync_project instance child/group order' (template_props.rs:372)",
+  "evidence": "reads 'target identity/source placement; destination group identity/kind and insertion gap', 'affected instance structures'; writes 'control order/group membership; sync_project instance child/group order' (controls.rs:372)",
   "note": "setup adds a comment so there is a gap to move to",
   "corrections": [
-   "the composition templateProps.move reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
+   "the composition control.move reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read."
   ]
  },
  {
-  "id": "template_props/12",
-  "command": "templateProps.soloSupported",
+  "id": "controls/12",
+  "command": "control.soloSupported",
   "path": "editor flag absolute/toggle",
   "params": {
    "on": true
@@ -13406,12 +13406,12 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "writes only editor template_props_solo (template_props.rs:466)",
+  "evidence": "writes only editor controls_solo (controls.rs:466)",
   "note": ""
  },
  {
-  "id": "template_props/13",
-  "command": "templateProps.set",
+  "id": "controls/13",
+  "command": "control.setValue",
   "path": "media item branch writes numeric control property regardless control kind",
   "params": null,
   "target": "fields",
@@ -13421,12 +13421,12 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'instance.source and templateProps child structure', 'replacement item.kind Footage/has_video', mirror/override definitions; writes 'instance child.value=Scalar(item ID)', sync_project (template_props.rs:620)",
+  "evidence": "reads 'instance.source and controls child structure', 'replacement item.kind Footage/has_video', mirror/override definitions; writes 'instance child.value=Scalar(item ID)', sync_project (controls.rs:620)",
   "note": "params null: the fixture has no footage item with video to name as `item`. With one: {layer:'{P}', control:'Fade', item:<footage id>}"
  },
  {
-  "id": "template_props/14",
-  "command": "templateProps.set",
+  "id": "controls/14",
+  "command": "control.setValue",
   "path": "value branch delegates prop.set, Font merges stored source text first",
   "params": {
    "layer": "{P}",
@@ -13435,7 +13435,7 @@
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13451,19 +13451,19 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "resolves instance {P} -> source comp {comp2} controls (items); reads 'prop.set current value_at(layer_time CTI)... layer start/stretch', 'mirrors/overrides through sync_project'; writes instance child value and mirror/override lists (template_props.rs:641; prop.rs:369)",
+  "evidence": "resolves instance {P} -> source comp {comp2} controls (items); reads 'prop.set current value_at(layer_time CTI)... layer start/stretch', 'mirrors/overrides through sync_project'; writes instance child value and mirror/override lists (controls.rs:641; prop.rs:369)",
   "note": "default_spatial_linear is an editor preference, not counted"
  },
  {
-  "id": "template_props/15",
-  "command": "templateProps.revert",
+  "id": "controls/15",
+  "command": "control.revert",
   "path": "numeric control plus mirrors or all overridden children",
   "params": {
    "layer": "{P}"
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13472,7 +13472,7 @@
     }
    ],
    [
-    "templateProps.set",
+    "control.setValue",
     {
      "layer": "{P}",
      "control": "Fade",
@@ -13487,19 +13487,19 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'instance source/templateProps tree/overridden set and source control mirror definitions', 'source bound property metadata/value_at(0)' (Inner in {comp2} -> items); writes overridden list, keys/expr, sync_project refresh (template_props.rs:655)",
+  "evidence": "reads 'instance source/controls tree/overridden set and source control mirror definitions', 'source bound property metadata/value_at(0)' (Inner in {comp2} -> items); writes overridden list, keys/expr, sync_project refresh (controls.rs:655)",
   "note": "control omitted: reverts all overridden children (a string control would act as omitted)"
  },
  {
-  "id": "template_props/16",
-  "command": "templateProps.pushToComp",
+  "id": "controls/16",
+  "command": "control.pushToComp",
   "path": "property controls copy static value/keys into master and links",
   "params": {
    "layer": "{P}"
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13508,7 +13508,7 @@
     }
    ],
    [
-    "templateProps.set",
+    "control.setValue",
     {
      "layer": "{P}",
      "control": "Fade",
@@ -13523,12 +13523,12 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'instance child.value/keys', 'each destination layer start/stretch', related instances; writes 'source main+linked property.value/keys' (Inner in {comp2} -> items), instance overrides cleared, sync_project (template_props.rs:711)",
+  "evidence": "reads 'instance child.value/keys', 'each destination layer start/stretch', related instances; writes 'source main+linked property.value/keys' (Inner in {comp2} -> items), instance overrides cleared, sync_project (controls.rs:711)",
   "note": ""
  },
  {
-  "id": "template_props/17",
-  "command": "templateProps.pushToComp",
+  "id": "controls/17",
+  "command": "control.pushToComp",
   "path": "Font control only font attributes in source stored/all-key text",
   "params": {
    "layer": "{P}",
@@ -13543,7 +13543,7 @@
     }
    ],
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Hi",
@@ -13553,7 +13553,7 @@
     }
    ],
    [
-    "templateProps.set",
+    "control.setValue",
     {
      "layer": "{P}",
      "control": "Font",
@@ -13570,12 +13570,12 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'instance child.value Text font/style/size; source target text value/all-key text structures'; writes 'source MAIN property.value and every key.value font/style/size' in {comp2} (items), instance override clearing and sync (template_props.rs:728)",
+  "evidence": "reads 'instance child.value Text font/style/size; source target text value/all-key text structures'; writes 'source MAIN property.value and every key.value font/style/size' in {comp2} (items), instance override clearing and sync (controls.rs:728)",
   "note": "setup adds a text layer to {comp2} (named 'Hi' by its text) and a Font control; the Font value shape {font} and string control name are assumptions (revert/push take numeric controls only; a string may act as omitted, which still pushes all overridden)"
  },
  {
-  "id": "template_props/18",
-  "command": "templateProps.pushToComp",
+  "id": "controls/18",
+  "command": "control.pushToComp",
   "path": "Media control assigns source Footage reference",
   "params": null,
   "target": "fields",
@@ -13585,11 +13585,11 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'control Media layer binding; instance child.value numeric'; writes 'source target.source=Footage {item}' in the source comp (items), overrides cleared, sync (template_props.rs:757)",
+  "evidence": "reads 'control Media layer binding; instance child.value numeric'; writes 'source target.source=Footage {item}' in the source comp (items), overrides cleared, sync (controls.rs:757)",
   "note": "params null: a Media control needs a footage layer, absent from the fixture"
  },
  {
-  "id": "template_props/19",
+  "id": "controls/19",
   "command": "effect.editDropdown",
   "path": "explicit property or first dropdown effect menu, clamp all old enum values",
   "params": {
@@ -13617,15 +13617,15 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'target.ui must Popup; stored and EVERY-key enum value', 'effect order/type', 'affected templateProps property metadata for sync_project'; writes property.ui options, enum values, 'graphics_template linked/instance metadata/value propagation through sync_project' (template_props.rs:393)",
-  "note": "layers/items only through sync_project's scan of graphics_template links/instances; in the fixture nothing is linked to {A}",
+  "evidence": "reads 'target.ui must Popup; stored and EVERY-key enum value', 'effect order/type', 'affected controls property metadata for sync_project'; writes property.ui options, enum values, 'graphic_preset linked/instance metadata/value propagation through sync_project' (controls.rs:393)",
+  "note": "layers/items only through sync_project's scan of graphic_preset links/instances; in the fixture nothing is linked to {A}",
   "corrections": [
-   "latent, as the note says: layers and items enter only through sync_project's scan of graphics_template links and instances, and nothing in the fixture is linked to {A} or instances its comp. Instances are held when they exist (rest_reads.rs template_props_instances)."
+   "latent, as the note says: layers and items enter only through sync_project's scan of graphic_preset links and instances, and nothing in the fixture is linked to {A} or instances its comp. Instances are held when they exist (rest_reads.rs controls_instances)."
   ]
  },
  {
-  "id": "template_props/20",
-  "command": "comp.openInGraphicsTemplates",
+  "id": "controls/20",
+  "command": "comp.openInControls",
   "path": "editor primary composition and frontend panel",
   "params": {
    "comp": "{comp}"
@@ -13637,12 +13637,12 @@
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "reads 'composition exists; item.name only response'; writes editor template_props_primary and a panel event (template_props.rs:438)",
+  "evidence": "reads 'composition exists; item.name only response'; writes editor controls_primary and a panel event (controls.rs:438)",
   "note": ""
  },
  {
-  "id": "template_props/21",
-  "command": "templateProps.exportTemplate",
+  "id": "controls/21",
+  "command": "control.exportPreset",
   "path": "host archive output, dependency subset and poster render",
   "params": {
    "comp": "{comp2}",
@@ -13650,7 +13650,7 @@
   },
   "setup": [
    [
-    "templateProps.addProperty",
+    "control.add",
     {
      "comp": "{comp2}",
      "layer": "Inner",
@@ -13666,16 +13666,16 @@
   "project": true,
   "queue": false,
   "host": true,
-  "evidence": "reads 'comp settings/poster_time; project.settings', 'full transitive source/dependency items', 'external footage path/sequence bytes through services', poster render closure; writes 'host path .ectemplate bytes' (template_props.rs:806; project template_props.rs:801)",
+  "evidence": "reads 'comp settings/poster_time; project.settings', 'full transitive source/dependency items', 'external footage path/sequence bytes through services', poster render closure; writes 'host path .ectemplate bytes' (controls.rs:806; project controls.rs:801)",
   "note": "target = {comp2} whose whole content goes into the archive; layers=true for its layers and render closure",
   "corrections": [
-   "the composition templateProps.exportTemplate reads is {comp2} (named by `comp`; its graphics_template tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read.",
+   "the composition control.exportPreset reads is {comp2} (named by `comp`; its graphic_preset tree and settings), which objects.rs counts among project items (ITEMS); the open composition {comp} is not read.",
    "{comp2}'s only layer {Inner} is the step's place object (counted as its target by objects.rs); the archive's closure holds no other layer. All of {comp2}'s layers are held whole (rest_reads.rs geometry_inputs)."
   ]
  },
  {
-  "id": "template_props/22",
-  "command": "templateProps.importTemplate",
+  "id": "controls/22",
+  "command": "control.importPreset",
   "path": "read host archive, extract media, merge remapped IDs, optional layer.addItem",
   "params": {
    "path": "/tmp/kition-fixture/pre.ectemplate"
@@ -13687,13 +13687,13 @@
   "project": false,
   "queue": false,
   "host": true,
-  "evidence": "reads 'archive manifest/project/media bytes' (host), 'current project.next_id', 'target comp settings/name gap/source-cycle facts through layer.addItem'; writes 'host extracted media files', 'new root folder/imported items', 'next_id', 'optional new precomp layer' into the active comp (template_props.rs:894; layer.rs:238)",
-  "note": "needs a template archive on the host (e.g. produced by template_props/21's setup). The active comp is the insertion comp; render queue is discarded in the subset, so queue=false",
+  "evidence": "reads 'archive manifest/project/media bytes' (host), 'current project.next_id', 'target comp settings/name gap/source-cycle facts through layer.addItem'; writes 'host extracted media files', 'new root folder/imported items', 'next_id', 'optional new precomp layer' into the active comp (controls.rs:894; layer.rs:238)",
+  "note": "needs a preset archive on the host (e.g. produced by controls/21's setup). The active comp is the insertion comp; render queue is discarded in the subset, so queue=false",
   "normalized": [
    "project: next_id only -> false"
   ],
   "corrections": [
-   "M2: importTemplate creates the archive's folder and items (creation is not a read); next_id is the id allocator. The insertion comp's attributes and layers are held (rest_reads.rs geometry_inputs)."
+   "M2: importPreset creates the archive's folder and items (creation is not a read); next_id is the id allocator. The insertion comp's attributes and layers are held (rest_reads.rs geometry_inputs)."
   ]
  },
  {
@@ -13836,8 +13836,8 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "resolves project_selection items; reads 'selected item.kind/name/dimensions/frame_rate/...', 'optional queue default templates'; writes 'new comp(s), new layers', 'optional render queue item(s)', 'project.next_id' (file_more.rs:162)",
-  "note": "target = the selected source item {solidItem} (selection stands for the item parameter); new comps and their layers are items; queue templates are project-level settings"
+  "evidence": "resolves project_selection items; reads 'selected item.kind/name/dimensions/frame_rate/...', 'optional queue default presets'; writes 'new comp(s), new layers', 'optional render queue item(s)', 'project.next_id' (file_more.rs:162)",
+  "note": "target = the selected source item {solidItem} (selection stands for the item parameter); new comps and their layers are items; queue presets are project-level settings"
  },
  {
   "id": "file_more/7",
@@ -14768,7 +14768,7 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "reads 'MovieProxy default render/output templates' (project), 'project.render_queue[*].id', 'source comp existence'; writes 'render_queue appends draft ... movie item' (proxy.rs:150)",
+  "evidence": "reads 'MovieProxy default render/output presets' (project), 'project.render_queue[*].id', 'source comp existence'; writes 'render_queue appends draft ... movie item' (proxy.rs:150)",
   "note": "target = comp {comp2} (existence only now; its duration is read later by the queued render)"
  },
  {
@@ -14786,7 +14786,7 @@
   "project": true,
   "queue": true,
   "host": false,
-  "evidence": "reads 'StillProxy default render/output templates', 'comp.frame_rate', 'comp.poster_time when target inactive', 'render_queue[*].id'; writes one-frame queue item (proxy.rs:150)",
+  "evidence": "reads 'StillProxy default render/output presets', 'comp.frame_rate', 'comp.poster_time when target inactive', 'render_queue[*].id'; writes one-frame queue item (proxy.rs:150)",
   "note": "target = {comp2}, not the active comp, so its frame_rate/poster_time are target fields; with comp={comp} it would read the CTI and comp would be fields"
  },
  {

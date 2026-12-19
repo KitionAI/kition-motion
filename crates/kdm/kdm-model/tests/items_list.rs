@@ -54,7 +54,7 @@ fn reachable(kdm_state: &KdmState) -> Vec<(ObjectId, String)> {
     out
 }
 
-/// A demo project with a Render Queue entry, a marker, a guide and a Graphics Templates control,
+/// A demo project with a Render Queue entry, a marker, a guide and a control,
 /// so every type of the schema has an object.
 fn full_demo() -> common::Demo {
     let mut d = demo();
@@ -62,12 +62,12 @@ fn full_demo() -> common::Demo {
     if let Some(c) = d.project.comp_mut(d.main) {
         c.markers.push(kition_motion_project::Marker { comment: "start".into(), ..Default::default() });
         c.guides.push(kition_motion_project::Guide { vertical: true, position: 10.0 });
-        c.graphics_template = Some(kition_motion_project::template_props::GraphicsTemplate {
+        c.graphic_preset = Some(kition_motion_project::controls::GraphicPreset {
             name: "Main".into(),
-            controls: vec![kition_motion_project::template_props::EgControl {
+            controls: vec![kition_motion_project::controls::EgControl {
                 id: 9001,
                 name: "Note".into(),
-                kind: kition_motion_project::template_props::EgKind::Comment { text: "hi".into() },
+                kind: kition_motion_project::controls::EgKind::Comment { text: "hi".into() },
                 control_kind: None,
             }],
         });

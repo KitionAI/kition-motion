@@ -77,7 +77,7 @@ pub(crate) fn extend(session: &Session, command: &str, params: &Value, answer: &
     item_inputs(session, command, params, comp, &mut found);
     select_inputs(command, params, comp, &mut found);
     parent_inputs(session, command, params, cid, comp, &mut found);
-    template_props_inputs(session, command, params, cid, comp, &mut found);
+    controls_inputs(session, command, params, cid, comp, &mut found);
     naming_inputs(session, command, params, cid, comp, &mut found);
     stack_view_inputs(session, command, params, cid, comp, &mut found);
     expression_inputs(session, command, params, comp, &mut found);
@@ -453,43 +453,37 @@ fn parent_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
     }
 }
 
-/// Graphics Templates edits rebuild every instance of the edited composition through
-/// `sync_project` (project template_props.rs:596-642): each layer whose source is that composition
-/// gets its `templateProps` property group rebuilt from the controls and its own overrides, or
+/// Controls edits rebuild every instance of the edited composition through
+/// `sync_project` (project controls.rs:596-642): each layer whose source is that composition
+/// gets its `controls` property group rebuilt from the controls and its own overrides, or
 /// inserted at the top of its properties. The property a control is made from or linked to is
-/// read by value, name and timing (engine template_props.rs addProperty / linkProperty).
-fn template_props_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, comp: &Comp, answer: &mut Under) {
+/// read by value, name and timing (engine controls.rs addProperty / linkProperty).
+fn controls_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, comp: &Comp, answer: &mut Under) {
     let syncs = matches!(
         command,
-        "templateProps.addProperty"
-            | "templateProps.addMirror"
-            | "templateProps.linkProperty"
-            | "templateProps.addGroup"
-            | "templateProps.rename"
-            | "templateProps.remove"
-            | "templateProps.move"
+        "control.add" | "control.addMirror" | "control.linkProperty" | "control.addGroup" | "control.rename" | "control.delete" | "control.move"
     );
     if !syncs {
         return;
     }
-    let template_comp = if params.get("comp").is_some() { Some(cid) } else { session.state.template_props_primary.or(Some(cid)) };
-    template_props_instances(session, template_comp, answer);
-    if matches!(command, "templateProps.addProperty" | "templateProps.linkProperty") {
-        template_props_property(comp, params, answer);
+    let preset_comp = if params.get("comp").is_some() { Some(cid) } else { session.state.controls_primary.or(Some(cid)) };
+    controls_instances(session, preset_comp, answer);
+    if matches!(command, "control.add" | "control.linkProperty") {
+        controls_property(comp, params, answer);
     }
 }
 
-/// templateProps.set / revert / pushToComp edit an instance layer (`layer`) of a Graphics
-/// Templates composition and sync every instance of it (engine template_props.rs:641-728,
-/// project template_props.rs:596-642): that composition's instances, and pushToComp writes the
+/// control.setValue / revert / pushToComp edit an instance layer (`layer`) of a
+/// Controls composition and sync every instance of it (engine controls.rs:641-728,
+/// project controls.rs:596-642): that composition's instances, and pushToComp writes the
 /// source composition's controlled properties (held whole as the instance's source item).
 fn instance_inputs(session: &Session, command: &str, params: &Value, comp: &Comp, answer: &mut Under) {
-    if !matches!(command, "templateProps.set" | "templateProps.revert" | "templateProps.pushToComp") {
+    if !matches!(command, "control.setValue" | "control.revert" | "control.pushToComp") {
         return;
     }
     let Some(instance) = layer_of(session, comp, params).and_then(|id| comp.layer(id)) else { return };
     let LayerSource::Comp { item } = instance.source else { return };
-    template_props_instances(session, Some(item), answer);
+    controls_instances(session, Some(item), answer);
     // The edited instance stays held whole, as its own target.
     answer.premises.push(Premise::on(json!(instance.id.0)));
     if let Some(source) = session.project.comp(item) {
@@ -500,22 +494,21 @@ fn instance_inputs(session: &Session, command: &str, params: &Value, comp: &Comp
     }
 }
 
-fn template_props_instances(session: &Session, template_comp: Option<ItemId>, answer: &mut Under) {
-    let Some(template_comp) = template_comp else { return };
+fn controls_instances(session: &Session, preset_comp: Option<ItemId>, answer: &mut Under) {
+    let Some(preset_comp) = preset_comp else { return };
     for (_, other) in session.project.comps() {
         for layer in &other.layers {
-            if !matches!(layer.source, LayerSource::Comp { item } if item == template_comp) {
+            if !matches!(layer.source, LayerSource::Comp { item } if item == preset_comp) {
                 continue;
             }
-            let group =
-                layer.props.children.iter().find(|node| node.match_id() == kition_motion_project::template_props::GROUP).map(|node| node.uid());
+            let group = layer.props.children.iter().find(|node| node.match_id() == kition_motion_project::controls::GROUP).map(|node| node.uid());
             let path = group.and_then(|uid| layer.props.match_path_of(uid)).unwrap_or_else(|| "props.children".to_owned());
             answer.premises.push(field(json!(layer.id.0), [path, "attrs.source".to_owned(), "sourceItem".to_owned()]));
         }
     }
 }
 
-fn template_props_property(comp: &Comp, params: &Value, answer: &mut Under) {
+fn controls_property(comp: &Comp, params: &Value, answer: &mut Under) {
     if let Some(layer) = params.get("layer").and_then(|value| resolve_layer(comp, value)).and_then(|id| comp.layer(id)) {
         let path = match (params.get("prop").and_then(Value::as_u64), params.get("path").and_then(Value::as_str)) {
             (Some(uid), _) => layer.props.match_path_of(uid),
@@ -749,8 +742,8 @@ fn differences(now: &kition_motion_project::Project, then: &kition_motion_projec
     if now.settings != then.settings {
         project.push("attrs.settings");
     }
-    if now.render_templates != then.render_templates {
-        project.push("attrs.renderTemplates");
+    if now.render_presets != then.render_presets {
+        project.push("attrs.renderPresets");
     }
     if !project.is_empty() {
         answer.premises.push(field("project", project));
@@ -1189,7 +1182,7 @@ fn reveal_inputs(session: &Session, command: &str, cid: ItemId, comp: &Comp, ans
     }
 }
 
-/// Geometry, tracking and template commands:
+/// Geometry, tracking and control commands:
 /// - comp.cropToLayerBounds (comp_more.rs:18-60): the layers' content bounds through their world
 ///   matrices, then the frame, every unparented layer's Position and the guides it shifts.
 /// - camera.setFocusToLayer (focus.rs): the camera's and the layer's world positions.
@@ -1197,8 +1190,8 @@ fn reveal_inputs(session: &Session, command: &str, cid: ItemId, comp: &Comp, ans
 /// - track.property tracks `source` (else the next trackable layer in the stack), sized like
 ///   track.new (track.rs:228-247); track.setType's Stabilize-to-other default target is the layer
 ///   above, and added points are sized by the layer (track.rs:152-167, 263-305).
-/// - templateProps.exportTemplate archives the composition's whole closure and project settings
-///   (template_props.rs:806); templateProps.importTemplate adds its composition to the active one through
+/// - control.exportPreset archives the composition's whole closure and project settings
+///   (controls.rs:806); control.importPreset adds its composition to the active one through
 ///   layer.addItem.
 /// - layer.sceneEditDetection's split modes insert new layers named among the siblings.
 fn geometry_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, comp: &Comp, answer: &mut Under) {
@@ -1280,7 +1273,7 @@ fn geometry_inputs(session: &Session, command: &str, params: &Value, cid: ItemId
                 }
             }
         }
-        "templateProps.exportTemplate" => {
+        "control.exportPreset" => {
             let _ = crate::rest_geometry::pixels(session, cid, answer);
             answer.premises.push(Premise::on(json!(cid.0)).positions(Vec::<String>::new()));
             for layer in &comp.layers {
@@ -1288,7 +1281,7 @@ fn geometry_inputs(session: &Session, command: &str, params: &Value, cid: ItemId
             }
             render_settings(answer);
         }
-        "templateProps.importTemplate" => {
+        "control.importPreset" => {
             if let Some(active) = session.active_comp_id().and_then(|id| Some((id, session.project.comp(id)?))) {
                 sibling_names(active.0, active.1, answer);
                 answer

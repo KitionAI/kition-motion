@@ -431,10 +431,10 @@ pub enum GroupKind {
     },
     /// A motion tracker (Motion Trackers ▸ Tracker n) with its Tracker panel settings.
     Tracker { settings: Box<crate::tracking::TrackerSettings> },
-    /// The Template Properties of a precomp layer (master properties): one child per control
-    /// of the nested comp's Graphics Templates; `overridden` lists the children (uids) whose
+    /// The Controls of a precomp layer (master properties): one child per control
+    /// of the nested comp's Controls; `overridden` lists the children (uids) whose
     /// values this instance overrides.
-    TemplateProps {
+    Controls {
         #[serde(default)]
         overridden: Vec<Uid>,
     },

@@ -40,7 +40,7 @@ fn template_media_rejects_parent_and_root_components_before_any_write() {
         memory.files.lock().unwrap().insert("templates/source.ectemplate".into(), archive(&["media/1/safe.bin", invalid]));
         let mut session = Session { services: memory.clone(), host_files_only: true, ..Session::default() };
         let before = session.project.to_json();
-        let result = session.execute("templateProps.importTemplate", json!({"path":"templates/source.ectemplate","addToComp":false}));
+        let result = session.execute("control.importPreset", json!({"path":"templates/source.ectemplate","addToComp":false}));
         assert!(result.is_err(), "accepted {invalid}: {result:?}");
         assert!(memory.writes.lock().unwrap().is_empty(), "extracted media before refusing {invalid}");
         assert_eq!(session.project.to_json(), before, "changed document for {invalid}");
@@ -52,7 +52,7 @@ fn template_media_accepts_nested_normal_components() {
     let memory = Arc::new(Memory::default());
     memory.files.lock().unwrap().insert("templates/source.ectemplate".into(), archive(&["media/1/nested/safe.bin"]));
     let mut session = Session { services: memory.clone(), host_files_only: true, ..Session::default() };
-    session.execute("templateProps.importTemplate", json!({"path":"templates/source.ectemplate","addToComp":false})).unwrap();
+    session.execute("control.importPreset", json!({"path":"templates/source.ectemplate","addToComp":false})).unwrap();
     assert_eq!(*memory.writes.lock().unwrap(), ["templates/source Media/1/nested/safe.bin"]);
 }
 
@@ -64,7 +64,7 @@ fn template_id_offset_overflow_refuses_before_media_or_document_writes() {
     // A template's file holds no id counter: the offset overflows on the importing project's.
     Arc::make_mut(&mut session.project).next_id = u64::MAX;
     let before = session.project.to_json();
-    let result = session.execute("templateProps.importTemplate", json!({"path":"templates/source.ectemplate","addToComp":false}));
+    let result = session.execute("control.importPreset", json!({"path":"templates/source.ectemplate","addToComp":false}));
     assert!(result.is_err(), "accepted overflowing template: {result:?}");
     assert!(memory.writes.lock().unwrap().is_empty(), "extracted media before refusing overflowing ids");
     assert_eq!(session.project.to_json(), before);

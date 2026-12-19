@@ -56,8 +56,8 @@ pub fn description(id: &str) -> &'static str {
             "Editor window only: opens Settings at `page` (general, previews, import, export, audio, disk, memory, threeD, scripting…; the ids prefs.pages lists). Headless sessions accept it and change nothing."
         }
         "app.showAll" => "Editor window only: shows all hidden applications (macOS). Headless sessions accept it and change nothing.",
-        "app.templates" => {
-            "Editor window only: opens the render settings or output module templates (`kind`). Headless sessions accept it and change nothing."
+        "app.renderPresets" => {
+            "Editor window only: opens the render settings or output module presets (`kind`). Headless sessions accept it and change nothing."
         }
         "cache.diskStats" => {
             "Returns the disk cache's state: enabled, folder, entries, cached frames and layers, bytes used and limit, hits, misses, writes and evictions ({enabled:false} when there is none)."
@@ -168,7 +168,7 @@ pub fn description(id: &str) -> &'static str {
             "Creates a composition (default 1920×1080, 29.97 fps, 10 s) and makes it active: set `name`, `width`, `height`, `frameRate`, `duration` (ticks), `background` (an opaque kdm.Color, {\"rgb\": \"#RRGGBB\"}) and `renderer`. Returns its id; add layers to it afterwards."
         }
         "comp.open" => "Opens the composition `comp` (id or name) in a viewer tab and makes it the active comp.",
-        "comp.openInGraphicsTemplates" => "Composition ▸ Open in Graphics Templates.",
+        "comp.openInControls" => "Composition ▸ Open in Controls.",
         "comp.renderer" => {
             "Reads (no arguments) or sets the comp's 3D renderer: `renderer` advanced3d (draws 3D model layers, extrusions) or classic3d. Returns {renderer}."
         }
@@ -331,57 +331,53 @@ pub fn description(id: &str) -> &'static str {
         "engine.batch" => {
             "Runs several commands in one call and one undo step: `steps` [{command, params}]; a string \"$N\" or \"$N.key\" in params is step N's result (1-based), e.g. {\"layer\": \"$1.layer\"}. `atomic` (default true) rolls all back if a step fails."
         }
-        "templateProps.addComment" => {
-            "Adds a comment entry with `text` to the Graphics Templates panel of `comp`, optionally inside group `group`. Returns {control}. Comments only label the panel; they drive nothing."
+        "control.addComment" => {
+            "Adds a comment entry with `text` to the Controls panel of `comp`, optionally inside group `group`. Returns {control}. Comments only label the panel; they drive nothing."
         }
-        "templateProps.addGroup" => {
-            "Adds an empty group (`name`) to the Graphics Templates panel of `comp` at `index`; move controls into it with templateProps.move. Groups can't nest. Returns {control}."
+        "control.addGroup" => {
+            "Adds an empty group (`name`) to the Controls panel of `comp` at `index`; move controls into it with control.move. Groups can't nest. Returns {control}."
         }
-        "templateProps.addMedia" => "Media Replacement for a footage layer.",
-        "templateProps.addMirror" => "Add a mirror of a property control (the same property shown again, e.g. in another group).",
-        "templateProps.addProperty" => "Add Property to Graphics Templates: `{layer, path|prop}` or the selected properties.",
-        "templateProps.canAdd" => {
-            "Checks whether a property (`layer` plus `path` or `prop`) can be added to Graphics Templates, optionally `as` a given control type. Returns {ok, type, reason}; changes nothing."
+        "control.addMedia" => "Media Replacement for a footage layer.",
+        "control.addMirror" => "Add a mirror of a property control (the same property shown again, e.g. in another group).",
+        "control.add" => "Add Property to Controls: `{layer, path|prop}` or the selected properties.",
+        "control.canAdd" => {
+            "Checks whether a property (`layer` plus `path` or `prop`) can be added to Controls, optionally `as` a given control type. Returns {ok, type, reason}; changes nothing."
         }
-        "templateProps.exportTemplate" => {
-            "Writes `comp` and everything it uses, with its Graphics Templates controls, as a template file at `path` (.ectemplate); footage is packed beside it. Fails if the comp has no Graphics Templates controls."
+        "control.exportPreset" => {
+            "Writes `comp` and everything it uses, with its controls, as a graphic preset file at `path` (.ectemplate); footage is packed beside it. Fails if the comp has no controls."
         }
-        "templateProps.importTemplate" => {
-            "Imports an .ectemplate from `path`: its compositions and media enter the project; `addToComp: true` also places the template's comp as a layer in `comp`. Returns the imported items."
+        "control.importPreset" => {
+            "Imports an .ectemplate from `path`: its compositions and media enter the project; `addToComp: true` also places the graphic preset's comp as a layer in `comp`. Returns the imported items."
         }
-        "templateProps.instance" => {
-            "Returns the Template Properties of a precomp `layer`: each control of the source comp with its kind, current value at the current time and whether this instance overrides it."
+        "control.instance" => {
+            "Returns the Controls of a precomp `layer`: each control of the source comp with its kind, current value at the current time and whether this instance overrides it."
         }
-        "templateProps.linkProperty" => "Make a property control drive another property too (same kind of value).",
-        "templateProps.list" => {
-            "Returns the Graphics Templates of `comp`: its name, the primary comp, the solo state and every control (id, name, kind, group, linked properties); `supported: true` also lists the properties that could be added."
+        "control.linkProperty" => "Make a property control drive another property too (same kind of value).",
+        "control.list" => {
+            "Returns the Controls of `comp`: its name, the primary comp, the solo state and every control (id, name, kind, group, linked properties); `supported: true` also lists the properties that could be added."
         }
-        "templateProps.move" => {
-            "Moves a Graphics Templates control (`control` id) into group `group` (null = top level) at `index`. Groups can't nest or contain themselves."
-        }
-        "templateProps.pushToComp" => {
+        "control.move" => "Moves a control (`control` id) into group `group` (null = top level) at `index`. Groups can't nest or contain themselves.",
+        "control.pushToComp" => {
             "Push to Comp: write the instance's override values into the source comp's properties (and replaced media into the source layer), then drop the overrides."
         }
-        "templateProps.remove" => "Removes the control `control` (id) from the Template Properties of `comp` (default the active comp).",
-        "templateProps.rename" => {
-            "Renames a Graphics Templates control (`control` id) in `comp` to `name`. The name is what instances of the comp show for that property."
+        "control.delete" => "Removes the control `control` (id) from the Controls of `comp` (default the active comp).",
+        "control.rename" => "Renames a control (`control` id) in `comp` to `name`. The name is what instances of the comp show for that property.",
+        "control.revert" => {
+            "Removes a precomp instance's overrides so its Controls follow the source comp again: `control` one, or all overridden ones by default, on `layer`. Clears their keys and expressions."
         }
-        "templateProps.revert" => {
-            "Removes a precomp instance's overrides so its Template Properties follow the source comp again: `control` one, or all overridden ones by default, on `layer`. Clears their keys and expressions."
+        "control.setValue" => "Set an instance's value for a control (`value`, or `source`, an item id or name, for Media Replacement).",
+        "control.setPresetName" => "Sets the name the Controls panel and graphic presets use for `comp`. Returns {comp, name}.",
+        "control.setPrimary" => {
+            "Makes `comp` the primary composition whose controls the panel and control.* commands edit by default. Changes no content."
         }
-        "templateProps.set" => "Set an instance's value for a control (`value`, or `source`, an item id or name, for Media Replacement).",
-        "templateProps.setName" => "Sets the name the Graphics Templates panel and templates use for `comp`. Returns {comp, name}.",
-        "templateProps.setPrimary" => {
-            "Makes `comp` the primary composition whose Graphics Templates controls the panel and templateProps.* commands edit by default. Changes no content."
+        "control.soloSupported" => {
+            "Shows only the properties that can be added to Controls in the timeline (`on`, default toggles). Returns {on}; changes no content."
         }
-        "templateProps.soloSupported" => {
-            "Shows only the properties that can be added to Graphics Templates in the timeline (`on`, default toggles). Returns {on}; changes no content."
+        "control.presetInfo" => {
+            "Reads an .ectemplate file's manifest at `path` without importing it: its name, the graphic preset's comp and the controls it exposes."
         }
-        "templateProps.templateInfo" => {
-            "Reads an .ectemplate file's manifest at `path` without importing it: its name, the template comp and the controls it exposes."
-        }
-        "templateProps.unlinkProperty" => {
-            "Disconnects one layer property (`layer` plus `path`/`prop`, default the selected property) from Graphics Templates control `control`; the control keeps its other links. Fails if that property isn't linked to it."
+        "control.unlinkProperty" => {
+            "Disconnects one layer property (`layer` plus `path`/`prop`, default the selected property) from control `control`; the control keeps its other links. Fails if that property isn't linked to it."
         }
         "expr.errors" => {
             "Lists the expression errors in `comp` at `time` (comp time, ticks; default now): each failing property with layer, path and message, plus text lines like the error bar shows. Use after setting expressions with prop.setExpression."
@@ -1299,10 +1295,10 @@ pub fn description(id: &str) -> &'static str {
         }
         "render.saveCurrentPreview" => "Composition ▸ Save Current Preview…: render the work area of the comp straight to a movie file.",
         "renderQueue.add" => {
-            "Adds `comp` to the Render Queue with output `format` (the stored words: h264, hevc, av1, proRes, webm, pngSequence, jpegSequence, tiffSequence, exrSequence, gif, wav, aiff), `output` path, `template`, `resolution` and `quality`, or with `export` (file.export's parameters). Start it with renderQueue.render."
+            "Adds `comp` to the Render Queue with output `format` (the stored words: h264, hevc, av1, proRes, webm, pngSequence, jpegSequence, tiffSequence, exrSequence, gif, wav, aiff), `output` path, `preset`, `resolution` and `quality`, or with `export` (file.export's parameters). Start it with renderQueue.render."
         }
-        "renderQueue.applyTemplate" => "Apply templates to an item: `renderSettings` and/or `outputModule` (to `module`).",
-        "renderQueue.deleteTemplate" => "Deletes a render settings or output module template (`kind`, `name`) from the project's templates.",
+        "renderQueue.applyPreset" => "Apply presets to an item: `renderSettings` and/or `outputModule` (to `module`).",
+        "renderQueue.deletePreset" => "Deletes a render settings or output module preset (`kind`, `name`) from the project's presets.",
         "renderQueue.duplicate" => {
             "Duplicates a render queue item (`id`, or `index`: its place counted from 1) with its render settings and output module."
         }
@@ -1317,16 +1313,16 @@ pub fn description(id: &str) -> &'static str {
         }
         "renderQueue.remove" => "Removes an item from the render queue: `id`, or `index` (its place counted from 1, as renderQueue.list reads it).",
         "renderQueue.render" => "Render a comp frame with the session's footage + expression hosts.",
-        "renderQueue.saveTemplate" => {
-            "Save a template: from an item's settings (`id`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule)."
+        "renderQueue.savePreset" => {
+            "Save a preset: from an item's settings (`id`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule)."
         }
         "renderQueue.setLog" => "Sets a Render Queue item's log level: `log` errorsOnly, plusSettings or plusPerFrameInfo. Returns the item.",
         "renderQueue.setNotify" => "Turns the notification when the queue finishes on or off (`notify`, default toggles).",
         "renderQueue.setOutput" => {
-            "Sets where a Render Queue item's output module (`module`, default the first) writes: `path` a file path or a template such as [compName].[fileExtension]. Re-queues a finished item. Returns the item."
+            "Sets where a Render Queue item's output module (`module`, default the first) writes: `path` a file path or a pattern such as [compName].[fileExtension]. Re-queues a finished item. Returns the item."
         }
         "renderQueue.setOutputModule" => {
-            "Changes a Render Queue item's output module: `format` (the stored words: h264, hevc, av1, proRes, webm, pngSequence, jpegSequence, tiffSequence, exrSequence, gif, wav, aiff), channels and alpha, quality or bitrate, codec profile, crop, resize, audio settings and post-render action, or a `template`."
+            "Changes a Render Queue item's output module: `format` (the stored words: h264, hevc, av1, proRes, webm, pngSequence, jpegSequence, tiffSequence, exrSequence, gif, wav, aiff), channels and alpha, quality or bitrate, codec profile, crop, resize, audio settings and post-render action, or a `preset`."
         }
         "renderQueue.setOverflowFolders" => {
             "Sets the folders used in order when the output volume is full (`folders`, an empty list turns overflow off)."
@@ -1335,14 +1331,14 @@ pub fn description(id: &str) -> &'static str {
             "Ticks or unticks an item's Render checkbox (`render`, default toggles): only ticked (queued) items render. Returns {render}."
         }
         "renderQueue.setRenderSettings" => {
-            "Changes a Render Queue item's render settings: `quality`, `resolution`, proxies, effects and solo overrides, `colorDepth`, frame blending, motion blur, `timeSpan` (workArea, comp or custom with `start`/`end`, ticks), `frameRate`, or a `template`."
+            "Changes a Render Queue item's render settings: `quality`, `resolution`, proxies, effects and solo overrides, `colorDepth`, frame blending, motion blur, `timeSpan` (workArea, comp or custom with `start`/`end`, ticks), `frameRate`, or a `preset`."
         }
-        "renderQueue.setTemplateDefault" => {
-            "Makes template `name` the default for a `slot` (movie, still, preRender, movieProxy, stillProxy) of `kind` renderSettings or outputModule; new queue items use it."
+        "renderQueue.setPresetDefault" => {
+            "Makes preset `name` the default for a `slot` (movie, still, preRender, movieProxy, stillProxy) of `kind` renderSettings or outputModule; new queue items use it."
         }
         "renderQueue.stop" => "Stops the render in progress; finished items keep their output. Returns {stopped}.",
-        "renderQueue.templates" => {
-            "Lists the render settings and output module templates with their settings and which ones are the defaults per slot."
+        "renderQueue.listPresets" => {
+            "Lists the render settings and output module presets with their settings and which ones are the defaults per slot."
         }
         "roto.cancel" => "Stops the Rotoscope Brush propagation running in the background; frames done so far are kept.",
         "roto.clearStrokes" => {

@@ -3,7 +3,7 @@ id: regressions/issue-motion-read-template-ids
 feature: motion.agent.premises
 dimension: [robustness, data-safety]
 layer: gate
-intent: Template ID remapping refuses arithmetic overflow before extracting media or changing the document.
+intent: Graphic preset ID remapping refuses arithmetic overflow before extracting media or changing the document.
 since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []

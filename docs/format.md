@@ -44,7 +44,7 @@ Kition Motion edits one kind of file:
 
 The project is the root `Project` object: its items (folders, compositions, footage, solids) are
 `Item` objects; a composition's settings are a `Comp` object with its layers, markers, guides and
-Graphics Templates controls as lists of objects; a layer's property tree is `Node` objects
+controls as lists of objects; a layer's property tree is `Node` objects
 (groups and properties) with each property's keys as `Key` objects; the Render Queue is
 `RenderItem` objects; comment threads are kition-sdk's `CommentThread` and `Comment`.
 
@@ -188,7 +188,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `attrs` | map | entries `schema`, `settings`, `renderTemplates` | The project's own settings: its format version, its settings and its render templates. |
+| `attrs` | map | entries `schema`, `settings`, `renderPresets` | The project's own settings: its format version, its settings and its render presets. |
 | `items` | list | `Item` |  |
 | `renderQueue` | list | `RenderItem` |  |
 
@@ -198,7 +198,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | --- | --- | --- | --- | --- |
 | `schema` | `1` |  | required | The project format version. |
 | `settings` | [`ProjectSettings`](#projectsettings) |  | required |  |
-| `renderTemplates` | [`RenderTemplates`](#rendertemplates) |  |  | Left out: the built-in templates. |
+| `renderPresets` | [`RenderPresets`](#renderpresets) |  |  | Left out: the built-in presets. |
 
 ### `Comment`
 
@@ -228,7 +228,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `attrs` | map | entries `width`, `height`, `pixelAspect`, `frameRate`, `duration`, `displayStart`, `background`, `workArea` and 14 more | The composition's settings; its layers, markers, guides and template controls are lists of objects. |
+| `attrs` | map | entries `width`, `height`, `pixelAspect`, `frameRate`, `duration`, `displayStart`, `background`, `workArea` and 14 more | The composition's settings; its layers, markers, guides and controls are lists of objects. |
 | `controls` | list | `Control` |  |
 | `guides` | list | `Guide` |  |
 | `layers` | list | `Layer` |  |
@@ -259,7 +259,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `preserveResolution` | boolean |  | required | Nested: keeps its own resolution. |
 | `posterTime` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The frame shown for the composition. |
 | `globalLight` | object: `angle`, `altitude` |  | required | The Global Light every layer's layer styles can follow. |
-| `graphicsTemplate` | object: `name` |  |  | A Graphics Templates definition: its name; its controls are `controls`. Left out: none. |
+| `graphicPreset` | object: `name` |  |  | A graphic preset definition: its name; its controls are `controls`. Left out: none. |
 
 `Comp.attrs.globalLight` members:
 
@@ -268,7 +268,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `angle` | [`Property`](#property) |  | required | In degrees. |
 | `altitude` | [`Property`](#property) |  | required | In degrees. |
 
-`Comp.attrs.graphicsTemplate` members:
+`Comp.attrs.graphicPreset` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -281,7 +281,7 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `children` | list | `Control` |  |
 | `controlKind` | enum | one of `text`, `color`, `slider`, `checkbox`, `point`, `angle`, `dropdown`, `media`, `font`, `scale` | optional, The kind of control a property is shown as when it is not its own (a Source Text as `font`, a Scale as `scale`); left out: its own. |
 | `id` | integer |  | read-only |
-| `kind` | json | object tagged by `kind`: `property`, `mirror`, `media`, `comment`, `group` | What a Graphics Templates control drives. |
+| `kind` | json | object tagged by `kind`: `property`, `mirror`, `media`, `comment`, `group` | What a control drives. |
 | `name` | string |  |  |
 
 `Control.kind` variants:
@@ -607,7 +607,7 @@ A gradient: colour stops and opacity stops.
 
 What a group represents, with its settings.
 
-Value: object tagged by `kind`: `plain`, `indexed`, `mask`, `effect`, `tracker`, `templateProps`.
+Value: object tagged by `kind`: `plain`, `indexed`, `mask`, `effect`, `tracker`, `controls`.
 
 Told apart by `kind`:
 
@@ -616,7 +616,7 @@ Told apart by `kind`:
 - `mask`: `mode`: one of `none`, `add`, `subtract`, `intersect`, `lighten`, `darken`, `difference`; `inverted`: boolean; `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `locked`: boolean; `motionBlur`: one of `sameAsLayer`, `on`, `off`; `featherFalloff`: one of `smooth`, `linear`; `rotoBezier`: boolean
 - `effect`: `effect`: string
 - `tracker`: `settings`: [`TrackerSettings`](#trackersettings)
-- `templateProps`: `overridden`: array of integer (≥ 0)
+- `controls`: `overridden`: array of integer (≥ 0)
 
 ### `ItemData`
 
@@ -731,11 +731,11 @@ What a render writes and how.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `name` | string |  |  | The template the module came from; left out: none. |
+| `name` | string |  |  | The preset the module came from; left out: none. |
 | `format` | one of `h264`, `proRes`, `pngSequence`, `jpegSequence`, `tiffSequence`, `exrSequence`, `gif`, `webm`, `wav`, `aiff`, `hevc`, `av1` |  | required |  |
 | `channels` | one of `rgb`, `rgba`, `alpha` |  | required |  |
 | `alphaMode` | one of `straight`, `premultiplied` |  | required |  |
-| `output` | string |  | required | Where the render writes: a path or a file name template. A destination, not a link. |
+| `output` | string |  | required | Where the render writes: a path or a file name pattern. A destination, not a link. |
 | `quality` | integer (≥ 0, ≤ 100) |  | required | The encoder's quality, 1 to 100. |
 | `bitrate` | integer (≥ 0) | [`kbps`](#domain-units) | required | Kilobits per second. |
 | `webmBitrate` | boolean |  | required | WebM: by `bitrate` rather than `quality`. |
@@ -898,13 +898,30 @@ A property written whole, with its keys (a composition's Global Light).
 | `shownDims` | integer (≥ 0) |  | required |  |
 | `staticOnly` | boolean |  | required |  |
 
+### `RenderPresets`
+
+The project's render presets and their defaults.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `renderSettings` | array of [`RenderSettings`](#rendersettings) |  |  | Named render settings; left out: none. |
+| `outputModules` | array of [`OutputModule`](#outputmodule) |  |  | Named output modules; left out: none. |
+| `defaults` | object: `renderSettings`, `outputModules` |  | required |  |
+
+`RenderPresets.defaults` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `renderSettings` | array of [`SlotPreset`](#slotpreset) |  | required |  |
+| `outputModules` | array of [`SlotPreset`](#slotpreset) |  | required |  |
+
 ### `RenderSettings`
 
 A render's settings.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `name` | string |  |  | The template the settings came from; left out: none. |
+| `name` | string |  |  | The preset the settings came from; left out: none. |
 | `quality` | one of `best`, `draft` |  | required |  |
 | `resolution` | number (≥ 0) | fraction | required | The output scale, 1 for full size. |
 | `timeSpan` | [`TimeSpan`](#timespan) |  | required |  |
@@ -921,23 +938,6 @@ A render's settings.
 | `skipExisting` | boolean |  | required |  |
 | `proxyUse` | one of `currentSettings`, `useAll`, `useCompOnly`, `useNone` |  | required |  |
 | `storageOverflow` | boolean |  | required |  |
-
-### `RenderTemplates`
-
-The project's render templates and their defaults.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `renderSettings` | array of [`RenderSettings`](#rendersettings) |  |  | Named render settings; left out: none. |
-| `outputModules` | array of [`OutputModule`](#outputmodule) |  |  | Named output modules; left out: none. |
-| `defaults` | object: `renderSettings`, `outputModules` |  | required |  |
-
-`RenderTemplates.defaults` members:
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `renderSettings` | array of [`SlotTemplate`](#slottemplate) |  | required |  |
-| `outputModules` | array of [`SlotTemplate`](#slottemplate) |  | required |  |
 
 ### `ShapePath`
 
@@ -960,14 +960,14 @@ A Bezier path (a mask, a shape path).
 | `radius` | number | pixels | required | The feather; above 0 outward, below 0 inward. |
 | `tension` | number (≥ 0, ≤ 1) | fraction | required | 0: the radius blends smoothly into the neighbouring points; 1: linearly. |
 
-### `SlotTemplate`
+### `SlotPreset`
 
-The default template of one kind of render.
+The default preset of one kind of render.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `slot` | one of `movie`, `still`, `preRender`, `movieProxy`, `stillProxy` |  | required |  |
-| `template` | string |  | required | The template, by name. |
+| `preset` | string |  | required | The preset, by name. |
 
 ### `SourceLayer`
 

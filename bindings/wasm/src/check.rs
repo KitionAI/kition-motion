@@ -333,10 +333,10 @@ mod tests {
         let mut document = project();
         solid(&mut document);
         let (_, comp) = comp_mut(&mut document);
-        let template = comp.layers[0].clone();
+        let prototype = comp.layers[0].clone();
         comp.layers = (0..PER_CODE as u64 + 3)
             .map(|n| {
-                let mut layer = template.clone();
+                let mut layer = prototype.clone();
                 layer.id = LayerId(10_000 + n);
                 layer.parent = Some(LayerId(1));
                 layer

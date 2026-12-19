@@ -16,7 +16,7 @@
 //! - `Project.items` lists every live item once, repairing missing, stale or duplicate listings;
 //! - a property's keys are put back in time order, two keys at one time (one the draft added, one
 //!   the document) keep one;
-//! - a marker, guide or Graphics Templates control listed twice keeps its first listing, and one
+//! - a marker, guide or control listed twice keeps its first listing, and one
 //!   nothing live lists any more (raw changes that deleted its composition, layer or control
 //!   group) is deleted;
 //! - an id two objects hold alike (raw changes that numbered one so, two Render Queue items a
@@ -74,7 +74,7 @@ pub(crate) fn validate(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>) -> KdmResu
     Ok(wrote)
 }
 
-/// Compositions' and layers' markers, compositions' guides and Graphics Templates controls: each
+/// Compositions' and layers' markers, compositions' guides and controls: each
 /// listed once, by a live owner; whatever nothing live lists is deleted.
 fn parts(tx: &mut Tx<'_>) -> KdmResult<bool> {
     let mut wrote = false;
@@ -98,7 +98,7 @@ fn parts(tx: &mut Tx<'_>) -> KdmResult<bool> {
             while let Some(control) = pending.pop() {
                 steps += 1;
                 if steps > 1_000_000 {
-                    return Err(kdm_err("Graphics Templates controls are nested too deep to repair"));
+                    return Err(kdm_err("controls are nested too deep to repair"));
                 }
                 let (cleaned, children) = clean_list(tx, &control, "children", &mut listed)?;
                 wrote |= cleaned;

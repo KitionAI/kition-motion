@@ -8,18 +8,18 @@ const ITEM: &[&str] = &[
 ];
 const STATE: &[&str] = &["render job running state for enablement", "region_of_interest only crop.useRoi=true without crop.roi"];
 const SETTINGS: &[&str] = &[
-    "named RenderSettings template when template supplied",
+    "named RenderSettings preset when preset supplied",
     "only assigned settings fields plus name/status lost-update",
     "old time_span for partial start/end/duration and end>start eligibility",
     "old motion_blur_mode for bool motionBlur=true mode repair",
 ];
 const OUTPUT: &[&str] = &[
-    "named output template if template supplied",
+    "named output preset if preset supplied",
     "only assigned output fields plus name/status lost-update",
     "format/webm_codec/channels for alpha eligibility and channel normalization",
     "old format/output path for format extension/sequence token rewrite",
     "old crop/resize fields used by height-only aspect correction",
-    "old module fields retained from named template except preserved output path",
+    "old module fields retained from named preset except preserved output path",
 ];
 macro_rules! item {
     ($id:literal,$path:literal,$reads:expr,$writes:expr,$source:literal) => {
@@ -31,7 +31,7 @@ macro_rules! item {
             checks: &[
                 "queue item exists or sole-item fallback when item path used",
                 "module in bounds when used",
-                "has_items/not_rendering enablement unless explicit item bypass, except saveTemplate uses always",
+                "has_items/not_rendering enablement unless explicit item bypass, except savePreset uses always",
                 "enum/field constraints in apply_settings/apply_output when called",
             ],
             writes: $writes,
@@ -45,9 +45,9 @@ pub(super) const ROWS: &[Row] = &[
     Row {
         command: "renderQueue.add",
         path: "Movie defaults then optional overrides",
-        resolves: &["comp id/numeric-string/name else active else first selected project comp", "template names -> render_templates lookup"],
+        resolves: &["comp id/numeric-string/name else active else first selected project comp", "preset names -> render_presets lookup"],
         reads: &[
-            "Movie default slot names and corresponding settings/output template",
+            "Movie default slot names and corresponding settings/output preset",
             "SETTINGS and OUTPUT inputs for overrides",
             "queue maximum id and end gap",
             "comp exists",
@@ -55,7 +55,7 @@ pub(super) const ROWS: &[Row] = &[
         checks: &["not_rendering and comp_for_queue enablement", "valid settings/output enums", "custom end>start", "alpha support"],
         writes: &["new queued item, id=max+1, comp ref, configured settings/output/log"],
         state: &["active_comp/project_selection fallbacks", "region_of_interest fallback", "render job state"],
-        source: "crates/engine/engine/src/commands/render_queue.rs:515; crates/engine/engine/src/render_queue.rs:689; crates/engine/project/src/render_templates.rs:280",
+        source: "crates/engine/engine/src/commands/render_queue.rs:515; crates/engine/engine/src/render_queue.rs:689; crates/engine/project/src/render_presets.rs:280",
     },
     item!(
         "renderQueue.remove",
@@ -73,10 +73,10 @@ pub(super) const ROWS: &[Row] = &[
     ),
     item!(
         "renderQueue.setRenderSettings",
-        "template and/or optional settings fields",
+        "preset and/or optional settings fields",
         SETTINGS,
         &[
-            "template whole settings if supplied, else supplied fields",
+            "preset whole settings if supplied, else supplied fields",
             "settings.name=Custom if individual edit changes value",
             "status requeued iff render && status!=Rendering"
         ],
@@ -84,10 +84,10 @@ pub(super) const ROWS: &[Row] = &[
     ),
     item!(
         "renderQueue.setOutputModule",
-        "ordinary module/template/codec/crop/resize/audio settings",
+        "ordinary module/preset/codec/crop/resize/audio settings",
         OUTPUT,
         &[
-            "template output module except retained output path, or only supplied fields",
+            "preset output module except retained output path, or only supplied fields",
             "set_format changes format/output and possibly rgba->rgb",
             "codec options may normalize channels",
             "name=Custom when non-output-only edit changes value",
@@ -132,7 +132,7 @@ pub(super) const ROWS: &[Row] = &[
     Row {
         command: "render.addOutputModule",
         path: "item/index or last item; clone main output unless format supplied",
-        resolves: &["item/index as ITEM, omitted selects last queue entry", "template names as OUTPUT"],
+        resolves: &["item/index as ITEM, omitted selects last queue entry", "preset names as OUTPUT"],
         reads: &[
             "main output module whole when cloned",
             "extra_outputs count for suffix and end gap",
@@ -146,9 +146,9 @@ pub(super) const ROWS: &[Row] = &[
     },
     Row {
         command: "render.preRender",
-        path: "PreRender default templates and output overrides",
+        path: "PreRender default presets and output overrides",
         resolves: &["comp_for_queue as renderQueue.add"],
-        reads: &["PreRender default slots/templates", "OUTPUT override dependencies", "queue max id and end gap"],
+        reads: &["PreRender default slots/presets", "OUTPUT override dependencies", "queue max id and end gap"],
         checks: &["not rendering/comp eligibility", "output params validity"],
         writes: &["new queue item.post_render=ImportAndReplace,output=[compName]_prerender.[fileExtension] overridden by params"],
         state: &["active_comp/project_selection fallbacks", "region_of_interest fallback", "render job state"],
@@ -173,7 +173,7 @@ pub(super) const ROWS: &[Row] = &[
         path: "wait true or asynchronous worker/offload",
         resolves: &[
             "all entries where is_queued",
-            "entry.comp and output module path templates",
+            "entry.comp and output module path patterns",
             "post-render affected layer source references across project",
         ],
         reads: &[
@@ -205,53 +205,53 @@ pub(super) const ROWS: &[Row] = &[
         source: "crates/engine/engine/src/commands/render_queue.rs:686; crates/engine/engine/src/render_queue.rs:542",
     },
     item!(
-        "renderQueue.saveTemplate",
+        "renderQueue.savePreset",
         "kind=renderSettings; item overrides from overrides Movie default",
-        &["source item.settings or named from template or Movie default", "SETTINGS override inputs", "same-name destination template assigned"],
-        &["named render settings template (not unrelated template entries)"],
-        "crates/engine/engine/src/commands/render_queue.rs:854; crates/engine/project/src/render_templates.rs"
+        &["source item.settings or named from preset or Movie default", "SETTINGS override inputs", "same-name destination preset assigned"],
+        &["named render settings preset (not unrelated preset entries)"],
+        "crates/engine/engine/src/commands/render_queue.rs:854; crates/engine/project/src/render_presets.rs"
     ),
     item!(
-        "renderQueue.saveTemplate",
+        "renderQueue.savePreset",
         "kind=outputModule; item/module or from or Movie default",
         &[
-            "source whole module/template/default except final output reset",
+            "source whole module/preset/default except final output reset",
             "OUTPUT override dependencies",
-            "same-name destination template assigned"
+            "same-name destination preset assigned"
         ],
-        &["named output template with generic sequence/movie output"],
-        "crates/engine/engine/src/commands/render_queue.rs:875; crates/engine/project/src/render_templates.rs"
+        &["named output preset with generic sequence/movie output"],
+        "crates/engine/engine/src/commands/render_queue.rs:875; crates/engine/project/src/render_presets.rs"
     ),
     Row {
-        command: "renderQueue.deleteTemplate",
+        command: "renderQueue.deletePreset",
         path: "user entry or override; built-in protected",
-        resolves: &["kind and trimmed name -> render_templates entry"],
-        reads: &["named template identity/content", "builtin/override existence"],
-        checks: &["valid kind/name", "delete supported by RenderTemplates.delete"],
-        writes: &["named user template removed"],
+        resolves: &["kind and trimmed name -> render_presets entry"],
+        reads: &["named preset identity/content", "builtin/override existence"],
+        checks: &["valid kind/name", "delete supported by RenderPresets.delete"],
+        writes: &["named user preset removed"],
         state: &[],
-        source: "crates/engine/engine/src/commands/render_queue.rs:898; crates/engine/project/src/render_templates.rs:240",
+        source: "crates/engine/engine/src/commands/render_queue.rs:898; crates/engine/project/src/render_presets.rs:240",
     },
     Row {
-        command: "renderQueue.setTemplateDefault",
-        path: "slot selects named template",
-        resolves: &["kind/slot/name static enums and template name"],
-        reads: &["named template exists", "kind.defaults[slot] assigned entry"],
-        checks: &["kind/slot/name valid", "template exists"],
+        command: "renderQueue.setPresetDefault",
+        path: "slot selects named preset",
+        resolves: &["kind/slot/name static enums and preset name"],
+        reads: &["named preset exists", "kind.defaults[slot] assigned entry"],
+        checks: &["kind/slot/name valid", "preset exists"],
         writes: &["defaults for selected kind and slot"],
         state: &[],
-        source: "crates/engine/engine/src/commands/render_queue.rs:911; crates/engine/project/src/render_templates.rs:265",
+        source: "crates/engine/engine/src/commands/render_queue.rs:911; crates/engine/project/src/render_presets.rs:265",
     },
     item!(
-        "renderQueue.applyTemplate",
+        "renderQueue.applyPreset",
         "named settings and/or module; module index checked even settings-only",
         &[
-            "named template values",
+            "named preset values",
             "output path preserved and old format for extension changes",
             "assigned settings/module fields",
             "render/status for requeue"
         ],
-        &["settings and/or module template assignment preserving output path", "status requeue"],
+        &["settings and/or module preset assignment preserving output path", "status requeue"],
         "crates/engine/engine/src/commands/render_queue.rs:926; crates/engine/engine/src/commands/render_queue.rs:193"
     ),
     item!("renderQueue.setLog", "absolute log enum", &["entry.log assigned"], &["entry.log"], "crates/engine/engine/src/commands/renderQueue.rs:961"),

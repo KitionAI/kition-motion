@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A document template belongs to the host and the SDK: the kit's own project template library is
+  gone (`template.list`, `template.thumbnail`, `template.add`, `template.saveAs`,
+  `template.delete`, `file.newFromTemplate`, the settings `project.useTemplate` and
+  `project.templatePath`); any `.kmotion` serves as a template through the host.
+- A composition's exposed properties are its controls (`control.*`, the Controls panel; was
+  `templateProps.*` and Graphics Templates), stored as `Comp.attrs.graphicPreset` and the layer
+  group kind `controls`; the Render Queue's saved settings are presets (`renderQueue.listPresets`,
+  `savePreset`, `deletePreset`, `setPresetDefault`, `applyPreset`, `app.renderPresets`, the
+  parameter `preset`, stored as `Project.attrs.renderPresets` with `SlotPreset.preset`). The old
+  names are not read.
+
 - Comments follow the one permission rule by the person's role (KitCommon CM-C12): the editor sets
   the role (`setCommentRole`); one who may edit deletes and moves any comment or thread, one who may
   only comment only their own comments and a thread whose every comment is theirs, one who may only

@@ -290,7 +290,7 @@ fn classify(path: &str) -> &'static str {
         "keyframes and easing" => "lottie keyframes and easing",
         "expressions" => "lottie expressions",
         "markers" => "lottie markers",
-        "graphics templates" => "lottie graphics templates",
+        "controls" => "lottie controls",
         "assets" => "lottie assets",
         "render queue" => "lottie render queue",
         _ => "lottie project settings",
@@ -307,8 +307,8 @@ fn native_class(path: &str) -> &'static str {
     if path.contains(".markers") {
         return "markers";
     }
-    if path.contains(".graphics_template") {
-        return "graphics templates";
+    if path.contains(".graphic_preset") {
+        return "controls";
     }
     if let Some(at) = path.find(".props[].") {
         let rest = &path[at + ".props[].".len()..];

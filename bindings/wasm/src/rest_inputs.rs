@@ -136,13 +136,13 @@ fn project_inputs(command: &str, params: &Value, answer: &mut Option<Under>) {
         }
         "file.cycleBitDepth" => names.push("attrs.settings.bitDepth"),
         "render.backend" if params.get("backend").is_some() => names.push("attrs.settings.gpuAcceleration"),
-        "renderQueue.saveTemplate" | "renderQueue.deleteTemplate" | "renderQueue.setTemplateDefault" => {
-            // These handlers clone and replace the template collection, including defaults.
-            names.push("attrs.renderTemplates");
+        "renderQueue.savePreset" | "renderQueue.deletePreset" | "renderQueue.setPresetDefault" => {
+            // These handlers clone and replace the preset collection, including defaults.
+            names.push("attrs.renderPresets");
         }
-        "renderQueue.add" | "render.preRender" | "file.addProxy" | "renderQueue.applyTemplate" => names.push("attrs.renderTemplates"),
-        "comp.saveFrameAs" if params.get("queue").and_then(Value::as_bool) == Some(true) => names.push("attrs.renderTemplates"),
-        "comp.newFromSelection" if params.get("addToRenderQueue").and_then(Value::as_bool) == Some(true) => names.push("attrs.renderTemplates"),
+        "renderQueue.add" | "render.preRender" | "file.addProxy" | "renderQueue.applyPreset" => names.push("attrs.renderPresets"),
+        "comp.saveFrameAs" if params.get("queue").and_then(Value::as_bool) == Some(true) => names.push("attrs.renderPresets"),
+        "comp.newFromSelection" if params.get("addToRenderQueue").and_then(Value::as_bool) == Some(true) => names.push("attrs.renderPresets"),
         _ => {}
     }
     if !names.is_empty() {

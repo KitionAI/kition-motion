@@ -1,13 +1,13 @@
-//! Graphics Templates: a composition's exposed controls (the Graphics Templates panel) and the
-//! "Template Properties" of precomp layers that nest it (per-instance override values on
+//! Controls: a composition's exposed controls (the Controls panel) and the
+//! **Controls** group of precomp layers that nest it (per-instance override values on
 //! master properties).
 //!
-//! - A comp's [`GraphicsTemplate`] lists controls: properties of its layers (shown as text,
+//! - A comp's [`GraphicPreset`] lists controls: properties of its layers (shown as text,
 //!   colour, slider, checkbox, point, angle or dropdown controls; Source Text also as a font
 //!   control and Scale as one uniform slider), Media Replacement slots for
 //!   footage layers, comments and groups.
-//! - Every layer that nests such a comp gets a **Template Properties** group (match id
-//!   `templateProps`, [`GroupKind::TemplateProps`]) mirroring the controls, one child per control with
+//! - Every layer that nests such a comp gets a **Controls** group (match id
+//!   `controls`, [`GroupKind::Controls`]) mirroring the controls, one child per control with
 //!   match id `eg<control id>`. Changing a child marks it *overridden* for that instance only;
 //!   [`sync_project`] keeps the groups in step with the controls (and refreshes the values of
 //!   controls that are not overridden), [`with_overrides`] builds the project an instance renders.
@@ -17,21 +17,21 @@ use serde::{Deserialize, Serialize};
 use crate::props::{GroupKind, Node, ParamUi, PropGroup, Property, Uid};
 use crate::{ItemId, ItemKind, Layer, LayerId, LayerSource, Project, Value};
 
-/// Match id of the Template Properties group on precomp layers.
-pub const GROUP: &str = "templateProps";
+/// Match id of the Controls group on precomp layers.
+pub const GROUP: &str = "controls";
 
-/// A composition's Graphics Templates definition.
+/// A composition's graphic preset definition.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GraphicsTemplate {
-    /// Template name (Graphics Templates panel ▸ name field; the exported template's title).
+pub struct GraphicPreset {
+    /// Preset name (Controls panel ▸ name field; the exported graphic preset's title).
     #[serde(default)]
     pub name: String,
     #[serde(default)]
     pub controls: Vec<EgControl>,
 }
 
-/// One entry of the Graphics Templates panel.
+/// One entry of the Controls panel.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EgControl {
@@ -132,7 +132,7 @@ impl ControlType {
     }
 }
 
-/// The control a property is shown as, `None` when Graphics Templates can't expose it (paths,
+/// The control a property is shown as, `None` when Controls can't expose it (paths,
 /// gradients, layer pickers, hidden data).
 pub fn control_type(p: &Property) -> Option<ControlType> {
     if p.ui.is_hidden() {
@@ -179,7 +179,7 @@ pub fn merge_font(to: &mut Value, from: &Value) {
     }
 }
 
-impl GraphicsTemplate {
+impl GraphicPreset {
     /// Every control, depth first (groups before their children).
     pub fn flat(&self) -> Vec<&EgControl> {
         fn go<'a>(v: &'a [EgControl], out: &mut Vec<&'a EgControl>) {
@@ -292,12 +292,12 @@ pub fn match_id(control: u64) -> String {
     format!("eg{control}")
 }
 
-/// Control id of a Template Properties child (`eg42` → 42).
+/// Control id of a Controls child (`eg42` → 42).
 pub fn control_of(match_id: &str) -> Option<u64> {
     match_id.strip_prefix("eg")?.parse().ok()
 }
 
-/// The Template Properties group of a layer.
+/// The Controls group of a layer.
 pub fn group(layer: &Layer) -> Option<&PropGroup> {
     layer.props.sub(GROUP)
 }
@@ -305,7 +305,7 @@ pub fn group(layer: &Layer) -> Option<&PropGroup> {
 /// Uids of the overridden master properties of a layer.
 pub fn overridden(layer: &Layer) -> Vec<Uid> {
     match group(layer).map(|g| &g.kind) {
-        Some(GroupKind::TemplateProps { overridden }) => overridden.clone(),
+        Some(GroupKind::Controls { overridden }) => overridden.clone(),
         _ => vec![],
     }
 }
@@ -315,7 +315,7 @@ pub fn overridden(layer: &Layer) -> Vec<Uid> {
 pub fn source_prop<'a>(project: &'a Project, comp: ItemId, c: &EgControl) -> Option<(&'a Layer, &'a Property)> {
     let (layer, prop) = match c.kind {
         EgKind::Property { layer, prop, .. } => (layer, prop),
-        EgKind::Mirror { .. } => match project.comp(comp)?.graphics_template.as_ref()?.resolve(c.id)?.kind {
+        EgKind::Mirror { .. } => match project.comp(comp)?.graphic_preset.as_ref()?.resolve(c.id)?.kind {
             EgKind::Property { layer, prop, .. } => (layer, prop),
             _ => return None,
         },
@@ -346,7 +346,7 @@ fn sync_links(before: &Project, p: &mut Project) {
     let ids: Vec<ItemId> = p.comps().map(|(i, _)| *i).collect();
     for cid in ids {
         let Some(comp) = p.comp(cid) else { continue };
-        let Some(eg) = &comp.graphics_template else { continue };
+        let Some(eg) = &comp.graphic_preset else { continue };
         let old = before.comp(cid);
         let mut writes: Vec<(LayerId, Uid, Value, Vec<crate::Keyframe>)> = vec![];
         for c in eg.flat() {
@@ -406,11 +406,11 @@ pub fn source_media(project: &Project, comp: ItemId, c: &EgControl) -> Option<It
     }
 }
 
-/// Build the Template Properties group a layer nesting `comp` should have, reusing uids and
+/// Build the Controls group a layer nesting `comp` should have, reusing uids and
 /// override values from `old`. Uids for new nodes come from `next`.
-fn build_group(project: &Project, comp: ItemId, eg: &GraphicsTemplate, old: Option<&PropGroup>, next: &mut u64) -> PropGroup {
+fn build_group(project: &Project, comp: ItemId, eg: &GraphicPreset, old: Option<&PropGroup>, next: &mut u64) -> PropGroup {
     let over = match old.map(|g| &g.kind) {
-        Some(GroupKind::TemplateProps { overridden }) => overridden.clone(),
+        Some(GroupKind::Controls { overridden }) => overridden.clone(),
         _ => vec![],
     };
     let mut alloc = || {
@@ -496,14 +496,7 @@ fn build_group(project: &Project, comp: ItemId, eg: &GraphicsTemplate, old: Opti
             }
         }
     }
-    PropGroup {
-        uid,
-        match_id: GROUP.into(),
-        name: "Template Properties".into(),
-        kind: GroupKind::TemplateProps { overridden: keep },
-        enabled: true,
-        children,
-    }
+    PropGroup { uid, match_id: GROUP.into(), name: "Controls".into(), kind: GroupKind::Controls { overridden: keep }, enabled: true, children }
 }
 
 fn find_prop<'a>(nodes: &'a [Node], m: &str) -> Option<&'a Property> {
@@ -531,7 +524,7 @@ fn propagate_mirrors(before: &Project, after: &mut Project) {
         let mut writes: Vec<(usize, String, Property)> = vec![];
         for (i, l) in comp.layers.iter().enumerate() {
             let LayerSource::Comp { item } = l.source else { continue };
-            let Some(eg) = after.comp(item).and_then(|c| c.graphics_template.as_ref()) else { continue };
+            let Some(eg) = after.comp(item).and_then(|c| c.graphic_preset.as_ref()) else { continue };
             let (Some(g), Some(og)) = (group(l), old_comp.layer(l.id).and_then(group)) else { continue };
             for c in eg.flat() {
                 if !matches!(c.kind, EgKind::Mirror { .. }) {
@@ -599,7 +592,7 @@ fn mark_overrides(before: &Project, after: &mut Project) {
         let Some(c) = after.comp_mut(cid) else { continue };
         for (lid, add) in changes {
             if let Some(g) = c.layer_mut(lid).and_then(|l| l.props.sub_mut(GROUP))
-                && let GroupKind::TemplateProps { overridden } = &mut g.kind
+                && let GroupKind::Controls { overridden } = &mut g.kind
             {
                 overridden.extend(add);
             }
@@ -608,7 +601,7 @@ fn mark_overrides(before: &Project, after: &mut Project) {
 }
 
 /// After an edit: mark changed master properties as overridden, then add, update or remove the
-/// Template Properties groups of every precomp layer so they match their comp's controls.
+/// Controls groups of every precomp layer so they match their comp's controls.
 pub fn sync_project(before: &Project, after: &mut Project) {
     sync_links(before, after);
     propagate_mirrors(before, after);
@@ -621,7 +614,7 @@ pub fn sync_project(before: &Project, after: &mut Project) {
         for (i, l) in comp.layers.iter().enumerate() {
             let want = match l.source {
                 LayerSource::Comp { item } => {
-                    after.comp(item).and_then(|c| c.graphics_template.as_ref()).filter(|e| e.has_instance_controls()).map(|e| (item, e))
+                    after.comp(item).and_then(|c| c.graphic_preset.as_ref()).filter(|e| e.has_instance_controls()).map(|e| (item, e))
                 }
                 _ => None,
             };
@@ -668,7 +661,7 @@ pub struct Override {
 /// set to the instance value (keyframes dropped; its expression, if any, still applies) and
 /// replaced media swapped in. `None` when nothing applies.
 pub fn with_overrides(project: &Project, comp: ItemId, overrides: &[Override]) -> Option<Project> {
-    let eg = project.comp(comp)?.graphics_template.clone()?;
+    let eg = project.comp(comp)?.graphic_preset.clone()?;
     let mut p = project.clone();
     let c = p.comp_mut(comp)?;
     let mut any = false;
@@ -718,8 +711,8 @@ pub fn with_overrides(project: &Project, comp: ItemId, overrides: &[Override]) -
 
 // ------------------------------------------------------------------------------ id remapping
 
-/// Shift every id (items, layers, property uids, Graphics Templates controls) of `p` by
-/// `offset`, keeping all references consistent: used when merging a template project into
+/// Shift every id (items, layers, property uids, controls) of `p` by
+/// `offset`, keeping all references consistent: used when merging a graphic preset project into
 /// another project.
 pub fn offset_ids(p: &mut Project, offset: u64) -> Result<(), crate::ProjectError> {
     let mut shifted = p.clone();
@@ -732,7 +725,7 @@ pub fn offset_ids(p: &mut Project, offset: u64) -> Result<(), crate::ProjectErro
             for l in &mut c.layers {
                 offset_layer(l, offset)?;
             }
-            if let Some(eg) = &mut c.graphics_template {
+            if let Some(eg) = &mut c.graphic_preset {
                 fn go(v: &mut [EgControl], o: u64) -> Result<(), crate::ProjectError> {
                     for c in v {
                         c.id = shift_id(c.id, o)?;
@@ -765,7 +758,7 @@ pub fn offset_ids(p: &mut Project, offset: u64) -> Result<(), crate::ProjectErro
 }
 
 fn shift_id(id: u64, offset: u64) -> Result<u64, crate::ProjectError> {
-    id.checked_add(offset).ok_or_else(|| crate::ProjectError::Invalid("template ID offset exceeds the supported range".into()))
+    id.checked_add(offset).ok_or_else(|| crate::ProjectError::Invalid("graphic preset ID offset exceeds the supported range".into()))
 }
 
 fn offset_layer(l: &mut Layer, o: u64) -> Result<(), crate::ProjectError> {
@@ -780,14 +773,14 @@ fn offset_layer(l: &mut Layer, o: u64) -> Result<(), crate::ProjectError> {
         }
         _ => {}
     }
-    fn group(g: &mut PropGroup, o: u64, template_props_parent: bool) -> Result<(), crate::ProjectError> {
+    fn group(g: &mut PropGroup, o: u64, controls_parent: bool) -> Result<(), crate::ProjectError> {
         g.uid = shift_id(g.uid, o)?;
-        if let GroupKind::TemplateProps { overridden } = &mut g.kind {
+        if let GroupKind::Controls { overridden } = &mut g.kind {
             for u in overridden.iter_mut() {
                 *u = shift_id(*u, o)?;
             }
         }
-        let is_template_props = matches!(g.kind, GroupKind::TemplateProps { .. }) || template_props_parent;
+        let is_controls = matches!(g.kind, GroupKind::Controls { .. }) || controls_parent;
         for c in &mut g.children {
             match c {
                 Node::Prop(p) => {
@@ -802,7 +795,7 @@ fn offset_layer(l: &mut Layer, o: u64) -> Result<(), crate::ProjectError> {
                     for k in &mut p.keys {
                         fix(&mut k.value)?;
                     }
-                    if is_template_props && control_of(&p.match_id).is_some() {
+                    if is_controls && control_of(&p.match_id).is_some() {
                         p.match_id = match_id(shift_id(control_of(&p.match_id).unwrap_or(0), o)?);
                         // Media replacement values are item ids.
                         if p.ui.is_hidden()
@@ -813,10 +806,10 @@ fn offset_layer(l: &mut Layer, o: u64) -> Result<(), crate::ProjectError> {
                     }
                 }
                 Node::Group(sub) => {
-                    if is_template_props && let Some(id) = control_of(&sub.match_id) {
+                    if is_controls && let Some(id) = control_of(&sub.match_id) {
                         sub.match_id = match_id(shift_id(id, o)?);
                     }
-                    group(sub, o, is_template_props)?;
+                    group(sub, o, is_controls)?;
                 }
             }
         }

@@ -165,7 +165,7 @@ pub fn position_independent(id: &str) -> bool {
 /// comp, a folder, footage, by its item's id) and layers. `None` for a parameter that names no
 /// object of the object model: a render queue entry (`renderQueue.*`, `render.*`: no tool id), a
 /// layer of a file being imported (`file.import`'s `layer`, a position in that file), and an
-/// `id` (a history step, a model, a template).
+/// `id` (a history step, a model).
 /// The commands whose `id` / `ids` name project items (a render queue entry's `id` names no
 /// object of the object model).
 const PROJECT_ITEM_COMMANDS: &[&str] = &[
@@ -227,7 +227,7 @@ pub(crate) fn object_type(id: &str, name: &str) -> Option<&'static str> {
         "target.comp" if id == "prop.pickWhip" => "Item",
         "center" if id == "transition.iris" => "Layer",
         "id" | "ids" if PROJECT_ITEM_COMMANDS.contains(&id) => "Item",
-        "source" if matches!(id, "layer.addItem" | "layer.newModel" | "templateProps.set") => "Item",
+        "source" if matches!(id, "layer.addItem" | "layer.newModel" | "control.setValue") => "Item",
         "comp" | "folder" | "sourceItem" | "footage" | "precomp" => "Item",
         "parent" if id == "project.newFolder" => "Item",
         "layer" if id == "file.import" => return None,

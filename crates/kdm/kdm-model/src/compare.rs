@@ -21,7 +21,7 @@ pub fn normalize(project: &Project) -> Project {
 /// Whether `a` and `b` hold the same content, their id counters and render state aside.
 /// Compositions that are one `Arc` compare by pointer first.
 pub fn same_content(a: &Project, b: &Project) -> bool {
-    let Project { schema, settings, items, next_id: _, render_queue, render_templates, render_prefs: _ } = a;
+    let Project { schema, settings, items, next_id: _, render_queue, render_presets, render_prefs: _ } = a;
     let queue = |p: &Project| {
         let mut p = Project { render_queue: p.render_queue.clone(), ..Project::default() };
         local::strip(&mut p);
@@ -31,7 +31,7 @@ pub fn same_content(a: &Project, b: &Project) -> bool {
         && *settings == b.settings
         && render_queue.len() == b.render_queue.len()
         && queue(a) == queue(b)
-        && *render_templates == b.render_templates
+        && *render_presets == b.render_presets
         && items.len() == b.items.len()
         && items.iter().zip(&b.items).all(|((ka, x), (kb, y))| {
             ka == kb

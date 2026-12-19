@@ -76,17 +76,17 @@ pub(crate) fn encode_png(rgba: &[u8], w: u32, h: u32) -> std::result::Result<Vec
 }
 
 /// Save Frame As ▸ File with `queue`: a Render Queue item for the current frame, from the Frame
-/// Default templates (Edit ▸ Templates).
+/// Default presets (Edit ▸ Presets).
 fn queue_frame(s: &mut Session, p: &Value) -> Result<Value> {
+    use kition_motion_project::render_presets::PresetSlot;
     use kition_motion_project::render_queue::{RenderQueueItem, TimeSpan};
-    use kition_motion_project::render_templates::TemplateSlot;
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or(s.time());
     let mut it = RenderQueueItem::new(0, cid);
-    it.settings = s.project.render_templates.default_render_settings(TemplateSlot::Still);
+    it.settings = s.project.render_presets.default_render_settings(PresetSlot::Still);
     it.settings.time_span = TimeSpan::Custom { start: t, end: t + comp.frame_duration() };
-    it.output = s.project.render_templates.default_output_module(TemplateSlot::Still);
+    it.output = s.project.render_presets.default_output_module(PresetSlot::Still);
     if let Some(path) = str_p(p, "path") {
         it.output.output = path.to_string();
     } else if !it.output.format.is_sequence() {
@@ -152,7 +152,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["Composition", "Save Frame As"],
             Some("Cmd+Alt+S"),
-            "{path (.png; with queue: an output path or template), time?: ticks (comp time), scale?, queue?: bool (add a Render Queue item from the Frame Default templates instead of writing now)}",
+            "{path (.png; with queue: an output path or pattern), time?: ticks (comp time), scale?, queue?: bool (add a Render Queue item from the Frame Default presets instead of writing now)}",
             has_comp,
             save_frame
         ),

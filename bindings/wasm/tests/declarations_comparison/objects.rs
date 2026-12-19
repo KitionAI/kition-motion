@@ -155,7 +155,7 @@ fn numbers(value: Option<&Value>, out: &mut BTreeSet<u64>) {
 }
 
 thread_local! {
-    /// Project items a probe's setup created (a placeholder footage, a template's folder): ids
+    /// Project items a probe's setup created (a placeholder footage, a graphic preset's folder): ids
     /// the fixed `ITEMS` list cannot name, classed as items rather than as other layers.
     static PROBE_ITEMS: std::cell::RefCell<BTreeSet<u64>> = const { std::cell::RefCell::new(BTreeSet::new()) };
 }
@@ -374,7 +374,7 @@ fn compare(command: &str, requirement: &Value, held: &Held) -> Verdict {
             Some("queue")
         } else if command == "comp.newFromSelection" || ["footage.", "file.", "project."].iter().any(|prefix| command.starts_with(prefix)) {
             Some("items")
-        } else if command.starts_with("comp.") || command.starts_with("view.") || command.starts_with("templateProps.") {
+        } else if command.starts_with("comp.") || command.starts_with("view.") || command.starts_with("control.") {
             None
         } else {
             Some("layers")
