@@ -34,7 +34,7 @@ fn archive(media: &[&str]) -> Vec<u8> {
 }
 
 #[test]
-fn template_media_rejects_parent_and_root_components_before_any_write() {
+fn preset_media_rejects_parent_and_root_components_before_any_write() {
     for invalid in ["media/../../escape.bin", "media/1/../escape.bin", "media//escape.bin", "media/C:/escape.bin", "media/..\\escape.bin"] {
         let memory = Arc::new(Memory::default());
         memory.files.lock().unwrap().insert("templates/source.ectemplate".into(), archive(&["media/1/safe.bin", invalid]));
@@ -48,7 +48,7 @@ fn template_media_rejects_parent_and_root_components_before_any_write() {
 }
 
 #[test]
-fn template_media_accepts_nested_normal_components() {
+fn preset_media_accepts_nested_normal_components() {
     let memory = Arc::new(Memory::default());
     memory.files.lock().unwrap().insert("templates/source.ectemplate".into(), archive(&["media/1/nested/safe.bin"]));
     let mut session = Session { services: memory.clone(), host_files_only: true, ..Session::default() };
@@ -57,15 +57,15 @@ fn template_media_accepts_nested_normal_components() {
 }
 
 #[test]
-fn template_id_offset_overflow_refuses_before_media_or_document_writes() {
+fn preset_id_offset_overflow_refuses_before_media_or_document_writes() {
     let memory = Arc::new(Memory::default());
     memory.files.lock().unwrap().insert("templates/source.ectemplate".into(), archive(&["media/1/safe.bin"]));
     let mut session = Session { services: memory.clone(), host_files_only: true, ..Session::default() };
-    // A template's file holds no id counter: the offset overflows on the importing project's.
+    // A graphic preset's file holds no id counter: the offset overflows on the importing project's.
     Arc::make_mut(&mut session.project).next_id = u64::MAX;
     let before = session.project.to_json();
     let result = session.execute("control.importPreset", json!({"path":"templates/source.ectemplate","addToComp":false}));
-    assert!(result.is_err(), "accepted overflowing template: {result:?}");
+    assert!(result.is_err(), "accepted overflowing graphic preset: {result:?}");
     assert!(memory.writes.lock().unwrap().is_empty(), "extracted media before refusing overflowing ids");
     assert_eq!(session.project.to_json(), before);
 }

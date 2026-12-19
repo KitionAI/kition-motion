@@ -1,5 +1,5 @@
 format: 1
-id: regressions/issue-motion-read-template-media
+id: regressions/issue-motion-read-preset-media
 feature: motion.agent.premises
 dimension: [security, data-safety]
 layer: gate
@@ -8,6 +8,6 @@ since: "2026-11-17"
 source: { kind: synthetic, from: an independent reading of the command handlers, license: Apache-2.0 }
 input: []
 steps:
-  - cargo-test: { package: kition-motion-engine, test: template_media_paths }
+  - cargo-test: { package: kition-motion-engine, test: preset_media_paths }
 expected:
   - { actual: "out:exit", compare: exit, value: 0 }
