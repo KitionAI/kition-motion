@@ -38,8 +38,6 @@ Commands:
 - `general.recentItems`: Recent Projects Shown
 - `general.createLayersAtCompStart`: Create Layers at Composition Start Time
 - `general.defaultSpatialLinear`: Default Spatial Interpolation to Linear
-- `project.useTemplate`: New Project Loads Template
-- `project.templatePath`: Template Project
 - `previews.fastPreviews`: Fast Previews (Draft 3D, Faster Effects)
 - `import.stillFootage`: Still Footage
 - `import.stillSeconds`: Still Duration

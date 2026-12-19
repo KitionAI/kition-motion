@@ -208,7 +208,6 @@
       "shape.*": "nothing: a person's tool, not offered to an agent",
       "shortcut.*": "nothing: the person's editor (views, windows, preferences, help)",
       "storage.*": "nothing: the person's editor (views, windows, preferences, help)",
-      "template.*": "nothing: the person's editor (views, windows, preferences, help)",
       "templateProps.*": "nothing: a person's tool, not offered to an agent",
       "time.*": "nothing: the current time is the person's; give the command its own time in seconds",
       "warp.*": "nothing: a person's tool, not offered to an agent",
@@ -624,8 +623,7 @@
       "layer.nudge": "layer.set {ids, name?, blend?, parent?, trackMatte?, start?, duration?, sourceIn?, stretch?, switches?}",
       "layer.align": "layer.set {ids, name?, blend?, parent?, trackMatte?, start?, duration?, sourceIn?, stretch?, switches?}",
       "layer.distribute": "layer.set {ids, name?, blend?, parent?, trackMatte?, start?, duration?, sourceIn?, stretch?, switches?}",
-      "layer.newContentAwareFill": "layer.add {comp, kind, before?, name?, start?, duration?, …}: kind solid, adjustment, null, text, shape, item, camera or light",
-      "file.newFromTemplate": "motion_create, motion_run (it saves), motion_export"
+      "layer.newContentAwareFill": "layer.add {comp, kind, before?, name?, start?, duration?, …}: kind solid, adjustment, null, text, shape, item, camera or light"
     },
     "describe": {
       "noun": "motion graphics project",

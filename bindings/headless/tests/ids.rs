@@ -326,9 +326,6 @@ const ALLOWED_IDS: &[(&str, &str)] = &[
     ("face.model.remove", "id"),
     // A built-in tutorial: the app's, not in the file.
     ("learn.start", "id"),
-    // A saved project template: the app's, not in the file.
-    ("template.thumbnail", "id"),
-    ("template.add", "id"),
     // A render queue entry: an item of the project's `renderQueue` with no tool id, no object to hold.
     ("renderQueue.remove", "id"),
     ("renderQueue.setRender", "id"),

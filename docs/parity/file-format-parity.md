@@ -24,7 +24,7 @@ trips and renders, checked by tests, not against After Effects), **partial** (na
 |---|---|---|---|---|---|
 | Project `.aep` | R/W (native) | none | none | Main file format; needs a maintainer decision on scope under [Other vendors' products and code](../development.md#other-vendors-products-and-code) (py-aep as an external converter). Blocks beta | — |
 | XML project `.aepx` | R/W | none | none | Same decision as `.aep` | — |
-| Templates `.aet` / `.aetx` | R/W | none | none | Own `.ectemplate` (Home ▸ Templates, Save as Template) | `templates.rs` tests |
+| Templates `.aet` / `.aetx` | R/W | none | none | None of its own: any `.kmotion` serves as a document template through the host | — |
 | Motion Graphics template `.mogrt` | W (and R in Premiere) | none | none | Own `.ectemplate` graphics templates; Kition Film rejects our `.fcgt` export | `template_props.rs` tests |
 | Animation preset `.ffx` | R/W, 621 bundled | none | none | Own JSON `.ecpreset`; `.ffx` is out of scope ([development.md](../development.md#other-vendors-products-and-code)) | `animation.rs` tests |
 | Render Settings / Output Module templates `.ars` / `.aom` | R/W | none | none | Templates are stored in the project and settings instead | `render_templates.rs` tests |

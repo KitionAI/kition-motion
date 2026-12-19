@@ -103,7 +103,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "file.newProject",
-        "path=template-or-empty; resolves=template preference path; reads=current project being replaced for lost work,template bytes; holds=prefs.project.useTemplate/templatePath,editor state/history; checks=template readable/valid when enabled; writes=replaced whole project,path/history/editor reset,sentinel; source=file.rs:new_project; Session::replace_project",
+        "path=empty; resolves=none; reads=current project being replaced for lost work; holds=editor state/history; checks=none; writes=replaced whole project,path/history/editor reset,sentinel; source=file.rs:new_project; Session::replace_project",
     ),
     (
         "file.openDemoProject",

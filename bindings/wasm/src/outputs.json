@@ -3369,18 +3369,6 @@
     },
     "type": "object"
    },
-   "project": {
-    "additionalProperties": true,
-    "properties": {
-     "templatePath": {
-      "type": "string"
-     },
-     "useTemplate": {
-      "type": "boolean"
-     }
-    },
-    "type": "object"
-   },
    "recentFonts": {
     "items": {
      "type": "json"
@@ -4415,56 +4403,6 @@
    }
   },
   "type": "object"
- },
- "template.list": {
-  "items": {
-   "additionalProperties": true,
-   "properties": {
-    "builtin": {
-     "type": "boolean"
-    },
-    "category": {
-     "type": "string"
-    },
-    "controls": {
-     "items": {
-      "type": "string"
-     },
-     "type": "array"
-    },
-    "description": {
-     "type": "string"
-    },
-    "duration": {
-     "type": "integer",
-     "unit": "tick"
-    },
-    "frameRate": {
-     "type": "number",
-     "unit": "fps"
-    },
-    "height": {
-     "type": "integer",
-     "unit": "px"
-    },
-    "id": {
-     "type": "string"
-    },
-    "name": {
-     "type": "string"
-    },
-    "width": {
-     "type": "integer",
-     "unit": "px"
-    }
-   },
-   "type": "object"
-  },
-  "type": "array"
- },
- "template.thumbnail": {
-  "description": "{id, width, height, rgb (hex)}",
-  "type": "json"
  },
  "text.animatorProperties": {
   "items": {

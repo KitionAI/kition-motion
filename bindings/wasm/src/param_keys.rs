@@ -317,7 +317,6 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("shape.stroke.taper", &[("comp", Kind::Integer), ("merge", Kind::String)]),
     ("shape.stroke.wave", &[("comp", Kind::Integer), ("merge", Kind::String)]),
     ("shape.toolOptions", &[("strokeWidth", Kind::Number)]),
-    ("template.saveAs", &[("comp", Kind::Integer)]),
     ("text.animatorFontAxes", &[("comp", Kind::Integer)]),
     ("text.delete", &[("comp", Kind::Integer)]),
     ("text.edit", &[("comp", Kind::Integer)]),

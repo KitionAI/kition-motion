@@ -78,9 +78,6 @@ renderQueue.render | declared-wider: part, selection, time | over-declared | ren
 roto.freeze | declared-wider: time | over-declared | freezes the Roto Brush propagation from its frame data (roto_cmds.rs:294); no time
 scriptWindow.get | declared-wider: part, time | over-declared | returns the window's control tree and runs no callback (script_windows.rs:651)
 templateProps.templateInfo | declared-wider: part, time | over-declared | reads a template file's manifest only (template_props.rs:973)
-template.add | declared-wider: time | over-declared | the time is read only inside the template builders, on a scratch session (templates.rs:410); afterwards it only sets the time
-template.list | declared-wider: time | over-declared | the time is read only inside the template builders, on a scratch session (templates.rs:410), never the caller's
-template.thumbnail | declared-wider: time | over-declared | the time is read only inside the template builders, on a scratch session (templates.rs:410), never the caller's
 track.warpStabilizer | declared-wider: time | over-declared | analyses the layer's frames (warp_cmds.rs:92); the selection and comp only, no time
 view.displayColor | declared-wider: time | over-declared | reads the viewer's options and settings (viewer_cmds.rs:451); no time
 view.extendedViewer | declared-wider: part, selection, time | over-declared | toggles a setting (view.rs:94); no editor state

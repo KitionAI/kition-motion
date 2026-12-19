@@ -6016,38 +6016,6 @@
    "type": "string"
   }
  },
- "template.add": {
-  "footageDir": {
-   "type": "string"
-  },
-  "id": {
-   "description": "(template.list) | path (.ectemplate)",
-   "type": "string"
-  },
-  "projectPath": {
-   "description": "save the new project there; embedded footage goes to `<stem> Footage/` next to it",
-   "type": "string"
-  }
- },
- "template.delete": {
-  "id": {
-   "description": "user/<file>",
-   "type": "string"
-  }
- },
- "template.saveAs": {
-  "category": {
-   "type": "string"
-  },
-  "description": {
-   "type": "string"
-  },
-  "embedLimit": {
-   "description": "megabytes, default 256: footage beyond it stays linked, with a warning",
-   "type": "number",
-   "unit": "MB"
-  }
- },
  "text.addSelector": {
   "animator": {
    "description": "uid|index",

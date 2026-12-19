@@ -15,7 +15,6 @@ const IMPORTABLE: &[&str] = &[
 pub const FILES: &[FileParam] = &[
     FileParam::read("effect.plugins.load", "path", &["wasm", "wat"]),
     FileParam::folder("effect.plugins.load", "folder"),
-    FileParam::create("template.add", "path", &["ectemplate"]),
     FileParam::read("file.openRecent", "path", &[]),
     FileParam::read("file.importRecent", "path", &[]),
     FileParam::read("animation.applyPreset", "path", &[]),

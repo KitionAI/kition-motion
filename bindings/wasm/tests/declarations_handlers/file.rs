@@ -3,12 +3,12 @@ use super::Row;
 pub(super) const ROWS: &[Row] = &[
     Row {
         command: "file.newProject",
-        path: "empty or configured host template",
-        resolves: &["prefs.project.template_path host file when enabled"],
-        reads: &["prefs.project.use_template/template_path", "entire old project replaced (lost-update)", "host template content/schema"],
-        checks: &["template UTF8/project parse if enabled"],
+        path: "empty project replaces old project",
+        resolves: &[],
+        reads: &["entire old project replaced (lost-update)"],
+        checks: &[],
         writes: &["replace entire project and reset KDM/history/editor state, cancel workers, mark saved"],
-        state: &["project template preference", "all editor state reset"],
+        state: &["all editor state reset"],
         source: "crates/engine/engine/src/commands/file.rs:15; crates/engine/engine/src/lib.rs:1016; crates/engine/project/src/lib.rs:1338",
     },
     Row {

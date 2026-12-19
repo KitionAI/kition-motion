@@ -10591,7 +10591,7 @@
  {
   "id": "file/0",
   "command": "file.newProject",
-  "path": "empty or configured host template",
+  "path": "empty project replaces old project",
   "params": {},
   "target": "none",
   "comp": "whole",
@@ -10599,9 +10599,9 @@
   "items": true,
   "project": true,
   "queue": true,
-  "host": true,
-  "evidence": "writes 'replace entire project and reset KDM/history...'; reads 'entire old project replaced (lost-update)', 'host template content/schema' when prefs.project.use_template (file.rs:15, lib.rs:1016)",
-  "note": "host read only when the template preference is enabled (pref is app state); with defaults host may not be touched"
+  "host": false,
+  "evidence": "writes 'replace entire project and reset KDM/history...'; reads 'entire old project replaced (lost-update)' (file.rs:15, lib.rs:1016)",
+  "note": ""
  },
  {
   "id": "file/1",
@@ -12618,81 +12618,6 @@
   "host": false,
   "evidence": "reads/writes 'render_prefs.overflow_folders'; 'folders host path strings' not read (crates/engine/engine/src/commands/render_queue.rs:981)",
   "note": "render_prefs are this machine's own Render Queue preferences, not the document's (schema 1): the command holds nothing of the document"
- },
- {
-  "id": "templates/0",
-  "command": "template.add",
-  "path": "builtin id, user/id, or host path; optional extraction/save",
-  "params": {
-   "id": "title-card"
-  },
-  "target": "none",
-  "comp": "whole",
-  "layers": true,
-  "items": true,
-  "project": true,
-  "queue": true,
-  "host": true,
-  "evidence": "reads 'entire old project replaced (lost-update)', 'external template bytes/config entry'; writes 'host embedded footage', 'whole project replacement' (templates.rs:629,709,788)",
-  "note": ""
- },
- {
-  "id": "templates/1",
-  "command": "template.saveAs",
-  "path": "archive project, optional footage, poster and thumbnail",
-  "params": {
-   "name": "Probe Template"
-  },
-  "target": "none",
-  "comp": "whole",
-  "layers": true,
-  "items": true,
-  "project": true,
-  "queue": true,
-  "host": true,
-  "evidence": "reads 'whole project serialized', 'main comp settings/name/graphics_template controls', 'external footage bytes', 'render dependency closure for poster'; writes 'config user template bytes only' (templates.rs:660,813)",
-  "note": "comp is the active comp (editor state) so not a target; host=config store + footage bytes"
- },
- {
-  "id": "templates/2",
-  "command": "template.delete",
-  "path": "remove user config entry",
-  "params": {
-   "id": "user/Probe Template.ectemplate"
-  },
-  "setup": [
-   [
-    "template.saveAs",
-    {
-     "name": "Probe Template",
-     "embedFootage": false
-    }
-   ]
-  ],
-  "target": "none",
-  "comp": "none",
-  "layers": false,
-  "items": false,
-  "project": false,
-  "queue": false,
-  "host": true,
-  "evidence": "reads 'named config entry existence/content removed'; writes 'named config entry removed only' (templates.rs:582,896)",
-  "note": "setup creates the user template"
- },
- {
-  "id": "templates/3",
-  "command": "file.newFromTemplate",
-  "path": "frontend event only",
-  "params": {},
-  "target": "none",
-  "comp": "none",
-  "layers": false,
-  "items": false,
-  "project": false,
-  "queue": false,
-  "host": false,
-  "evidence": "writes 'frontend event with provided params' only (templates.rs:941)",
-  "note": ""
  },
  {
   "id": "timeline/0",

@@ -1709,13 +1709,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // would rebuild every menu while playback runs).
   const latestById = useRef(editor.byId)
   latestById.current = editor.byId
-  const fileKey = ['file.newFromTemplate', 'file.import', 'file.place', 'file.saveCopy', 'file.export', 'file.print', 'file.properties', ...FILE_OWN_COMMANDS]
+  const fileKey = ['file.import', 'file.place', 'file.saveCopy', 'file.export', 'file.print', 'file.properties', ...FILE_OWN_COMMANDS]
     .filter((id) => editor.byId.has(id))
     .map((id) => `${id}:${editor.byId.get(id)?.shortcut ?? ''}`)
     .join(' ')
   const fileRows = useMemo(
     () =>
-      fileMenu({ byId: latestById.current, host, t }, { own: FILE_OWN, hidden: (id) => id === 'file.newFromTemplate' })
+      fileMenu({ byId: latestById.current, host, t }, { own: FILE_OWN })
         .map((row) => (row.command in SHORTCUT_OVERRIDES ? { ...row, shortcut: SHORTCUT_OVERRIDES[row.command] } : row)),
     [fileKey, host, t], // eslint-disable-line react-hooks/exhaustive-deps
   )

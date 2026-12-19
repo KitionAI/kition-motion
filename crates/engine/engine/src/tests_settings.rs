@@ -361,20 +361,13 @@ fn default_spatial_interpolation_linear() {
 }
 
 #[test]
-fn new_project_template_and_default_renderer() {
-    let d = tmp("template");
-    let tpl = d.join("tpl.kmotion");
-    let mut a = session_with_comp();
-    a.execute("file.saveAs", json!({"path": tpl.to_string_lossy()})).unwrap();
+fn new_project_default_renderer() {
     let mut s = Session::default();
-    s.execute("prefs.set", json!({"values": {"project.useTemplate": true, "project.templatePath": tpl.to_string_lossy()}})).unwrap();
     s.execute("file.newProject", json!({})).unwrap();
-    assert_eq!(s.project.comps().count(), 1);
-    assert!(s.path.is_none(), "a template opens untitled");
+    assert!(s.path.is_none(), "a new project is untitled");
     s.execute("prefs.set", json!({"key": "threeD.defaultRenderer", "value": "advanced3d"})).unwrap();
     s.execute("comp.new", json!({})).unwrap();
     assert_eq!(s.active_comp().unwrap().renderer, kition_motion_project::Renderer::Advanced3D);
-    let _ = std::fs::remove_dir_all(d);
 }
 
 // ---------------------------------------------------------------- shortcuts

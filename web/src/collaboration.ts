@@ -77,7 +77,7 @@ const FREE = null
  * Commands that change the project itself (its items, Render Queue, settings): the project's
  * scope, without a trial run (an import reads files, a montage analyses a movie: once is enough).
  */
-const projectCommands = /^(?:file\.(?:import|importRecent|place|removeUnusedFootage|collect|consolidate|reduce)|renderQueue\.|render\.|footage\.|item\.|template\.|video\.montage$)/
+const projectCommands = /^(?:file\.(?:import|importRecent|place|removeUnusedFootage|collect|consolidate|reduce)|renderQueue\.|render\.|footage\.|item\.|video\.montage$)/
 
 /** What the engine's trial run answers (`leaseScopes`, bindings/wasm/src/lease_scopes.rs). */
 type Trial = { scopes?: Scope[]; free?: boolean; failed?: string }

@@ -547,7 +547,6 @@ pub const TREE: &str = r#"
 File
   New
     New Project | file.newProject
-    New Project from Template... | file.newFromTemplate
     New Folder | project.newFolder
   Open Project... | file.open
   Open Recent
@@ -562,7 +561,6 @@ File
     Save As... | file.saveAs
     Save a Copy... | file.saveCopy
     Save a Copy As XML... | file.saveCopyAsXml
-  Save as Template... | template.saveAs
   Increment and Save | file.incrementAndSave
   Revert | file.revert
   ---

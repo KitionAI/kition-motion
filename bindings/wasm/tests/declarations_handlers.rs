@@ -95,7 +95,6 @@ families!(
     styles,
     template_props,
     template_props_sync,
-    templates,
     text_anim,
     text_edit,
     three_d,

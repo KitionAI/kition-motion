@@ -135,12 +135,6 @@ page!(Startup {
     window_graphics: String = "auto".into(),
 });
 
-page!(ProjectPrefs {
-    /// Open a template project for File ▸ New ▸ New Project.
-    use_template: bool = false,
-    template_path: String = String::new(),
-});
-
 page!(AutoSave {
     enabled: bool = true,
     /// Save Every: a wall-clock span in whole milliseconds (1 to 240 minutes; the Settings page
@@ -400,7 +394,6 @@ pub struct Prefs {
     pub version: u32,
     pub general: General,
     pub startup: Startup,
-    pub project: ProjectPrefs,
     pub auto_save: AutoSave,
     pub composition: CompositionPrefs,
     pub previews: Previews,
@@ -445,7 +438,6 @@ impl Default for Prefs {
             version: PREFS_VERSION,
             general: General::default(),
             startup: Startup::default(),
-            project: ProjectPrefs::default(),
             auto_save: AutoSave::default(),
             composition: CompositionPrefs::default(),
             previews: Previews::default(),
@@ -864,9 +856,9 @@ pub fn page_id(name: &str) -> Option<&'static str> {
     pages().into_iter().map(|p| p.id).find(|id| *id == name)
 }
 
-/// The settings keys a page holds: its id, and for the Project page also `autoSave`.
+/// The settings keys a page holds: its id; the Project page holds `autoSave`.
 fn page_sections(page: &'static str) -> Vec<&'static str> {
-    if page == "project" { vec!["project", "autoSave"] } else { vec![page] }
+    if page == "project" { vec!["autoSave"] } else { vec![page] }
 }
 
 /// An unknown page, with the ids there are.
@@ -1075,9 +1067,6 @@ pub fn pages() -> Vec<Page> {
             id: "project",
             title: "Project",
             items: vec![
-                Section("New Project"),
-                s("project.useTemplate", "New Project Loads Template", B, true),
-                s("project.templatePath", "Template Project", Kind::Path, true),
                 Section("Auto-Save"),
                 s("autoSave.enabled", "Automatically Save Projects", B, true),
                 s("autoSave.interval", "Save Every", Kind::Int(60_000, 14_400_000, "ms"), true),

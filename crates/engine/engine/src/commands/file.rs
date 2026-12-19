@@ -13,17 +13,6 @@ fn has_path(s: &Session) -> std::result::Result<(), String> {
 }
 
 fn new_project(s: &mut Session, _: &Value) -> Result<Value> {
-    // Settings ▸ Project ▸ New Project Loads Template: open the template as an untitled project.
-    let tpl = s.prefs.project.template_path.trim().to_string();
-    if s.prefs.project.use_template && !tpl.is_empty() {
-        let bytes = s.services.read_file(&tpl).map_err(|e| EngineError::Other(format!("cannot read the new project template {tpl}: {e}")))?;
-        // A new document with the template's content (its own docId, not the template's).
-        let template =
-            kdm_model::file::decode(&bytes).map_err(|e| EngineError::Other(format!("the new project template {tpl} is not a project file: {e}")))?;
-        s.replace_project(template, None);
-        s.update_sentinel();
-        return Ok(json!({"template": tpl}));
-    }
     s.replace_project(Project::default(), None);
     s.update_sentinel();
     Ok(Value::Null)

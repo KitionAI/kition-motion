@@ -233,7 +233,6 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(stubs::specs());
         v.extend(crate::storage::specs());
         v.extend(crate::learn::specs());
-        v.extend(crate::templates::specs());
         v.extend(crate::preview::specs());
         // The keyframe commands name their keys with `keys`; the selection is only the default.
         for spec in v.iter_mut().filter(|spec| KEY_COMMANDS.contains(&spec.id)) {

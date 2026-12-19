@@ -473,12 +473,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "file.interpretProxy" => "File ▸ Interpret Footage ▸ Proxy: Interpret Footage settings for the proxy file.",
         "comp.newFromSelection" => "File ▸ New Comp from Selection.",
-        "file.newFromTemplate" => {
-            "Editor window only: opens the Home screen's Templates tab to start a project from a template. Headless sessions accept it and change nothing."
-        }
-        "file.newProject" => {
-            "Replaces the open project with a new empty one (or the template set in Settings › Project), discarding unsaved changes. Not undoable; save first."
-        }
+        "file.newProject" => "Replaces the open project with a new empty one, discarding unsaved changes. Not undoable; save first.",
         "file.open" => {
             "Opens the project file at `path` (.kmotion, or an XML .ecprojx), replacing the open project; returns its `docId` (and for an XML copy `savedBy`, the version that saved it, warning when it is newer). A .kmotion of a newer format, one in the earlier JSON layout, or a file that is not a project fails."
         }
@@ -1454,17 +1449,6 @@ pub fn description(id: &str) -> &'static str {
             "Returns the browser storage the web app uses: availability, backend, usage and quota, whether storage is persistent, stored files by kind and the disk cache statistics. {available: false} on desktop."
         }
         "storage.persist" => "Asks the browser to make the web app's storage persistent so it isn't evicted. Returns {requested, persisted}.",
-        "template.add" => {
-            "Replaces the open project with an untitled copy of a project template (`id` from template.list, or `path` to an .ectemplate) and opens its main comp; embedded footage is extracted beside `projectPath` or into `footageDir`."
-        }
-        "template.delete" => "Deletes a saved user template (`id`, `user/<file>`). Built-in templates cannot be deleted.",
-        "template.list" => {
-            "Lists the project templates: id, name, description, category, built-in or user, size, frame rate, duration and controls; `thumbnails: true` adds a 256×144 thumbnail."
-        }
-        "template.saveAs" => {
-            "Saves the current project as a user project template `name` (with `description`, `category`); the active comp becomes its main comp. Footage is embedded up to `embedLimit` (MB) (256), larger files stay linked."
-        }
-        "template.thumbnail" => "Returns a template's thumbnail (`id`): width, height and RGB pixels as hex.",
         "text.addSelector" => "Animation ▸ Add Text Selector ▸ Range / Wiggly / Expression (see `layer.addTextSelector`).",
         "text.animatorFontAxes" => {
             "Animation ▸ Animate Text ▸ Variable Font Axes: the axes of the layer's font, or (with `axis`) a new animator — or a property on `animator` — that offsets that axis (user units, weighted by the selectors, added to the axis default)."

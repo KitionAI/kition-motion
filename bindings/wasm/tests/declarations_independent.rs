@@ -223,22 +223,6 @@ pub const ROWS: &[(&str, &str)] = &[
         "path=host-owned; resolves=autosave destination; reads=project,path,autosave preferences; holds=project snapshot saved externally; checks=host-files-only refuses own autosaves; writes=autosave file or error; source=commands/settings.rs:246,autosave.rs",
     ),
     (
-        "file.newFromTemplate",
-        "path=frontend; resolves=none; reads=none; holds=none; checks=always; writes=frontend event only; source=templates.rs:935",
-    ),
-    (
-        "template.add",
-        "path=replace; resolves=template id builtin/user or lent path; reads=template bytes,settings store,footage/project destination defaults; holds=entire current project assigned replacement; checks=template valid,footage extraction host writes succeed; writes=replaces project,optional saveAs,opens main comp poster time; source=templates.rs:629,788",
-    ),
-    (
-        "template.saveAs",
-        "path=export; resolves=name settings-store file; reads=part,time,entire project,footage bytes,user template names; holds=project snapshot and rendered frame dependency closure; checks=nonblank name,composition exists,overwrite eligibility; writes=template package file only; source=templates.rs:813",
-    ),
-    (
-        "template.delete",
-        "path=remove; resolves=user template id only; reads=settings store; holds=none project; checks=user prefix,safe file,settings store exists; writes=template file removed; source=templates.rs:896",
-    ),
-    (
         "storage.persist",
         "path=host; resolves=storage host; reads=storage host availability; holds=none project; checks=host present; writes=storage persistence request; source=storage.rs:63",
     ),

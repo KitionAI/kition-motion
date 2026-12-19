@@ -60,9 +60,6 @@ Both engines embed Smiley Sans Oblique by atelierAnchor and the Regular and Bold
 ## Code-drawn assets (Apache-2.0; the code started from the upstream project credited in NOTICE)
 
 - Procedural demo content (solids, shapes, gradients, text animations): `crates/engine/engine/src/demo.rs`.
-- Built-in project templates (Lower Third, Title Card, Logo Reveal, Kinetic Type, Social Square, Vertical Story,
-  Slideshow, 3D Text Orbit) built from engine commands, and their thumbnails rendered by our own renderer:
-  `crates/engine/engine/src/templates.rs`.
 - Example effect plug-in: `examples/plugins/posterize-bands` (plug-in API v1, WebAssembly).
 
 ## Presets and scripts from upstream (MIT)
