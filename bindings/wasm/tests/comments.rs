@@ -279,3 +279,29 @@ fn a_step_the_editor_runs_writes_the_persons_name_and_an_agent_its_own() {
     assert!(names.contains(&("From the page".to_owned(), json!("Robin"))), "{names:?}");
     assert!(names.contains(&("From the agent".to_owned(), json!("claude-code-x3k9"))), "{names:?}");
 }
+
+#[test]
+fn ids_are_thread_and_comment_kdm_object_ids_and_only_those_forms_are_taken() {
+    let (mut doc, _, layer) = project();
+    let added = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "Here", "author": "ann" }));
+    let (thread, comment) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+    assert!(thread.starts_with("thread:") && comment.starts_with("comment:"), "{added}");
+    let listed = threads(&mut doc);
+    assert_eq!(listed[0]["id"], thread.as_str());
+    assert_eq!(listed[0]["comments"][0]["id"], comment.as_str());
+    // The bare KDM object id, or a comment's id where the thread's is asked, is refused.
+    let bare = thread.trim_start_matches("thread:");
+    assert!(doc.execute("comment.reply", json!({ "id": bare, "body": "x" })).is_err(), "a bare id is no thread's id");
+    assert!(doc.execute("comment.reply", json!({ "id": comment, "body": "x" })).is_err(), "a comment's id is no thread's id");
+    let bare_comment = comment.trim_start_matches("comment:");
+    assert!(
+        doc.execute("comment.edit", json!({ "id": thread, "comment": bare_comment, "body": "x", "author": "ann" })).is_err(),
+        "a bare id is no comment's id"
+    );
+    let edited = run(&mut doc, "comment.edit", json!({ "id": thread, "comment": comment, "body": "There", "author": "ann" }));
+    assert_eq!(edited, json!({ "thread": thread, "comment": comment }));
+    // What an agent's edit rests on names the KDM objects themselves.
+    let under = doc.under("comment.edit", &json!({ "id": thread, "comment": comment, "body": "x" })).unwrap().unwrap();
+    let named: Vec<Value> = under.premises.iter().map(|premise| premise.id.clone()).collect();
+    assert_eq!(named, vec![json!(bare), json!(bare_comment)]);
+}

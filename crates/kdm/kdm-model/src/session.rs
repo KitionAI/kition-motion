@@ -181,7 +181,9 @@ impl MotionSession {
         self.inner
             .execute(&Origin::system("comments"), |_, tx| {
                 for restored in restorations {
-                    let id = ObjectId::from_string(&restored.id);
+                    let Some(id) = restored.id.strip_prefix(kition_kit::comments::COMMENT).map(ObjectId::from_string) else {
+                        return Err(KitError::new(format!("{:?} is not a comment's id (comment:<id>)", restored.id)));
+                    };
                     if tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_TYPE) {
                         return Err(KitError::new(format!("{:?} is not a comment", restored.id)));
                     }

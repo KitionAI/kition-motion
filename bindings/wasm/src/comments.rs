@@ -130,8 +130,9 @@ impl MotionDocument {
                 }
             }
         }
-        let thread = params.get("id").and_then(Value::as_str);
-        let comment = params.get("comment").and_then(Value::as_str);
+        // A premise names the KDM object: the id the command takes less its `thread:`/`comment:`.
+        let thread = params.get("id").and_then(Value::as_str).map(|id| id.strip_prefix(kition_kit::comments::THREAD).unwrap_or(id));
+        let comment = params.get("comment").and_then(Value::as_str).map(|id| id.strip_prefix(kition_kit::comments::COMMENT).unwrap_or(id));
         if let Some(thread) = thread {
             match (command, comment) {
                 ("comment.reply", _) => premises.push(on(thread).fields(none())),

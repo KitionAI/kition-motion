@@ -37,7 +37,7 @@
 
 use std::collections::BTreeSet;
 
-use kition_kit::comments::{Role, mentions_problem};
+use kition_kit::comments::{COMMENT, Role, THREAD, comment_id, mentions_problem, thread_id};
 use kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, CommentMention, NewComment};
 use kition_kit::kdm::{KdmState, ObjectId, Tx};
 use kition_media_time::Tick;
@@ -103,7 +103,7 @@ pub fn write(model: &MotionModel, tx: &mut Tx<'_>, id: &str, params: &Value, cal
             if let Some(mentions) = mentions {
                 store_mentions(tx, &first, &mentions)?;
             }
-            Ok(json!({ "thread": thread.as_str(), "comment": first.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&first) }))
         }
         "comment.reply" => {
             let thread = thread(tx, params)?;
@@ -113,7 +113,7 @@ pub fn write(model: &MotionModel, tx: &mut Tx<'_>, id: &str, params: &Value, cal
             if let Some(mentions) = mentions {
                 store_mentions(tx, &id, &mentions)?;
             }
-            Ok(json!({ "thread": thread.as_str(), "comment": id.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&id) }))
         }
         "comment.edit" => {
             let thread = thread(tx, params)?;
@@ -130,7 +130,7 @@ pub fn write(model: &MotionModel, tx: &mut Tx<'_>, id: &str, params: &Value, cal
             tx.text_insert(&comment, "body", 0, &body).map_err(kdm)?;
             // The new text's mentions replace the old ones: none when left out.
             store_mentions(tx, &comment, &mentions.unwrap_or_default())?;
-            Ok(json!({ "thread": thread.as_str(), "comment": comment.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&comment) }))
         }
         "comment.resolve" => {
             let thread = thread(tx, params)?;
@@ -140,7 +140,7 @@ pub fn write(model: &MotionModel, tx: &mut Tx<'_>, id: &str, params: &Value, cal
                 Some(_) => return Err(invalid("`resolved` must be true or false")),
             };
             comment::set_resolved(tx, &thread, resolved).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "resolved": resolved }))
+            Ok(json!({ "thread": thread_id(&thread), "resolved": resolved }))
         }
         "comment.move" => {
             let thread = thread(tx, params)?;
@@ -148,7 +148,7 @@ pub fn write(model: &MotionModel, tx: &mut Tx<'_>, id: &str, params: &Value, cal
             own_thread(tx, &thread, caller, &who, "moves")?;
             let (_, stored) = anchor(model, params.get("anchor"))?;
             tx.set(&thread, "anchor", stored).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread) }))
         }
         "comment.delete" => {
             let thread = thread(tx, params)?;
@@ -166,26 +166,37 @@ pub fn write(model: &MotionModel, tx: &mut Tx<'_>, id: &str, params: &Value, cal
                     comment::delete_comment(tx, &thread, &comment).map_err(kdm)?;
                 }
             }
-            Ok(json!({ "thread": thread.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread) }))
         }
         other => Err(invalid(format!("{other} is not a comment command"))),
     }
 }
 
-/// The thread `id` names: a `CommentThread` of the project.
+/// The thread `id` names (`thread:<id>`, as `comment.list` gives it): a `CommentThread` of the
+/// project.
 fn thread(tx: &Tx<'_>, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(params.get("id").and_then(Value::as_str).ok_or_else(|| invalid("`id` must be a comment thread's id"))?);
+    let named = params.get("id").and_then(Value::as_str).ok_or_else(|| invalid("`id` must be a comment thread's id (thread:<id>)"))?;
+    let id = ObjectId::from_string(
+        named
+            .strip_prefix(THREAD)
+            .ok_or_else(|| invalid(format!("`id` {named:?} is no thread's id: a thread's id is thread:<id>, as comment.list gives it")))?,
+    );
     if !tx.exists(&id) || tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_THREAD_TYPE) {
-        return Err(not_found(format!("no comment thread {}", id.as_str())));
+        return Err(not_found(format!("no comment thread {named}")));
     }
     Ok(id)
 }
 
-/// The comment `comment` names, one of `thread`'s.
+/// The comment `comment` names (`comment:<id>`, as `comment.list` gives it), one of `thread`'s.
 fn own_comment(tx: &Tx<'_>, thread: &ObjectId, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(params.get("comment").and_then(Value::as_str).ok_or_else(|| invalid("`comment` must be a comment's id"))?);
+    let named = params.get("comment").and_then(Value::as_str).ok_or_else(|| invalid("`comment` must be a comment's id (comment:<id>)"))?;
+    let id = ObjectId::from_string(
+        named
+            .strip_prefix(COMMENT)
+            .ok_or_else(|| invalid(format!("`comment` {named:?} is no comment's id: a comment's id is comment:<id>, as comment.list gives it")))?,
+    );
     if !tx.exists(&id) || !tx.list_items(thread, "comments").map_err(invalid)?.contains(&id) {
-        return Err(not_found(format!("no comment {} in thread {}", id.as_str(), thread.as_str())));
+        return Err(not_found(format!("no comment {named} in thread {}", thread_id(thread))));
     }
     Ok(id)
 }
@@ -459,7 +470,7 @@ pub fn list(model: &MotionModel, kdm_state: &KdmState, params: &Value) -> Result
                 .comments
                 .iter()
                 .map(|comment| {
-                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
+                    let mut out = json!({ "id": comment_id(&comment.id), "author": comment.author, "body": comment.body });
                     if let Some(fields) = out.as_object_mut() {
                         // A comment whose time is not known leaves `created` out.
                         if let Some(created) = &comment.created {
@@ -475,7 +486,7 @@ pub fn list(model: &MotionModel, kdm_state: &KdmState, params: &Value) -> Result
                     out
                 })
                 .collect();
-            let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
+            let mut out = json!({ "id": thread_id(&thread.id), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
             if let Some(fields) = out.as_object_mut() {
                 match &shown {
                     Some(place) => {

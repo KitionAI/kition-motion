@@ -11,9 +11,9 @@ export function isCommentCommand(command: string): boolean {
   return command === 'comment.list' || (COMMENT_COMMANDS as readonly string[]).includes(command)
 }
 
-/** The lease a comment command takes, or null (a new thread, a list, a command that is no comment's). */
+/** The lease a comment command takes, the thread's id (`thread:<id>`, as comment.list gives it), or null (a new thread, a list, a command that is no comment's). */
 export function threadScope(command: string, params: Record<string, unknown> | undefined): string | null {
-  return THREAD_COMMANDS.has(command) && typeof params?.id === 'string' ? `thread:${params.id}` : null
+  return THREAD_COMMANDS.has(command) && typeof params?.id === 'string' ? params.id : null
 }
 
 /** The engine, from this package's own folder. */
