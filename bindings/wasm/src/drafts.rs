@@ -80,8 +80,8 @@ impl MotionDocument {
     ///
     /// The editor sends every `ai/inspect`, `document/check` and `ai/run` reply through here, and
     /// Motion's replies name items, layers and Render Queue items by the engine's own ids, which
-    /// are their tool ids: what is left to name is an object id the KDM state made (a hyphenated
-    /// UUID). A reply holding none comes back as it is, only checked to be JSON; otherwise only the
+    /// are their tool ids: what is left to name is an object id the KDM state made (22 base-62
+    /// digits, or a hyphenated UUID). A reply holding none comes back as it is, only checked to be JSON; otherwise only the
     /// objects it names are read (`KdmState::tool_ids_of`), never the whole document's. The
     /// project object's id (`project`) is a word a reply also uses as a key, so it is never taken
     /// for an object.
@@ -116,20 +116,21 @@ impl MotionDocument {
     }
 }
 
-/// Whether `text` is an object id the KDM state made: a hyphenated, lower-case UUID.
+/// Whether `text` is an object id the KDM state made: 22 base-62 digits, or (as it made them
+/// before SDK 0.2.10) a hyphenated, lower-case UUID (`ObjectId::is_minted_form`).
 fn is_object_id(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() == 36
-        && bytes
-            .iter()
-            .enumerate()
-            .all(|(at, byte)| if matches!(at, 8 | 13 | 18 | 23) { *byte == b'-' } else { matches!(*byte, b'0'..=b'9' | b'a'..=b'f') })
+    ObjectId::is_minted_form(text)
 }
 
-/// Whether `text` holds an object id the KDM state made anywhere.
+/// Whether `text` holds an object id the KDM state made anywhere, in either form.
 fn holds_object_id(text: &str) -> bool {
-    text.as_bytes().windows(36).any(|window| std::str::from_utf8(window).is_ok_and(is_object_id))
+    let bytes = text.as_bytes();
+    [COMPACT_ID_LEN, UUID_LEN].into_iter().any(|len| bytes.windows(len).any(|window| std::str::from_utf8(window).is_ok_and(is_object_id)))
 }
+
+/// The length of an object id in the compact form, and of one in the hyphenated UUID form.
+const COMPACT_ID_LEN: usize = 22;
+const UUID_LEN: usize = 36;
 
 /// The objects of `kdm_state` that `value` names: a string, a key, or a `:`-separated part of a key
 /// that is an object id the KDM state made and holds.
