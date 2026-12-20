@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.6
+
 - A document template belongs to the host and the SDK: the kit's own project template library is
   gone (`template.list`, `template.thumbnail`, `template.add`, `template.saveAs`,
   `template.delete`, `file.newFromTemplate`, the settings `project.useTemplate` and
