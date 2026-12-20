@@ -413,7 +413,7 @@
    "type": "integer"
   },
   "frameRate": {
-   "description": "frames a second: a number (25), or {num, den} exactly (29.97 is {\"num\": 30000, \"den\": 1001})",
+   "description": "frames a second: a number (25), or {numerator, denominator} exactly (29.97 is {\"numerator\": 30000, \"denominator\": 1001})",
    "oneOf": [
     {
      "type": "number",
@@ -423,11 +423,11 @@
      "type": "object",
      "additionalProperties": false,
      "properties": {
-      "num": {
+      "numerator": {
        "type": "integer",
        "minimum": 1
       },
-      "den": {
+      "denominator": {
        "type": "integer",
        "minimum": 1
       }
@@ -572,7 +572,7 @@
    ]
   },
   "frameRate": {
-   "description": "frames a second: a number (25), or {num, den} exactly (29.97 is {\"num\": 30000, \"den\": 1001})",
+   "description": "frames a second: a number (25), or {numerator, denominator} exactly (29.97 is {\"numerator\": 30000, \"denominator\": 1001})",
    "oneOf": [
     {
      "type": "number",
@@ -582,11 +582,11 @@
      "type": "object",
      "additionalProperties": false,
      "properties": {
-      "num": {
+      "numerator": {
        "type": "integer",
        "minimum": 1
       },
-      "den": {
+      "denominator": {
        "type": "integer",
        "minimum": 1
       }

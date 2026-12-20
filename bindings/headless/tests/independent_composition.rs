@@ -62,7 +62,9 @@ async fn refused(command: &str, params: Value, change: (&str, Value), says: &str
 /// and `closed_premises_context.rs::composition_settings_hold_each_assigned_field_not_the_background`.
 #[tokio::test]
 async fn scalar_settings_hold_assignments_accept_unrelated_fields_and_refuse_the_editors_members_to_an_agent() {
-    for (mine, theirs) in [(json!({"name":"Mine"}), json!({"name":"Theirs"})), (json!({"frameRate":{"num":24,"den":1}}), json!({"frameRate":15}))] {
+    for (mine, theirs) in
+        [(json!({"name":"Mine"}), json!({"name":"Theirs"})), (json!({"frameRate":{"numerator":24,"denominator":1}}), json!({"frameRate":15}))]
+    {
         check(mine.clone(), ("comp.settings", theirs), true).await;
         check(mine, ("comp.settings", json!({"background": {"rgb":"#123456"}})), false).await;
     }

@@ -63,7 +63,7 @@ fn the_work_area_comp_info_reads_writes_back() {
 #[test]
 fn a_frame_rate_or_a_size_in_another_form_is_refused() {
     let (mut doc, comp) = motion();
-    for rate in [json!([24, 1]), json!("24"), json!({ "num": 24, "den": 1, "drop": true })] {
+    for rate in [json!([24, 1]), json!("24"), json!({ "numerator": 24, "denominator": 1, "drop": true })] {
         refused(&mut doc, "comp.new", json!({ "name": "F", "frameRate": rate }), "`frameRate`");
         refused(&mut doc, "comp.settings", json!({ "comp": comp, "frameRate": rate }), "`frameRate`");
     }
@@ -72,7 +72,9 @@ fn a_frame_rate_or_a_size_in_another_form_is_refused() {
     }
     refused(&mut doc, "comp.new", json!({ "name": 7 }), "`name`");
     // The forms it takes still run.
-    let made = run(&mut doc, "comp.new", json!({ "name": "G", "frameRate": { "num": 24, "den": 1 }, "width": 640, "height": 360 }))["comp"].clone();
+    let made =
+        run(&mut doc, "comp.new", json!({ "name": "G", "frameRate": { "numerator": 24, "denominator": 1 }, "width": 640, "height": 360 }))["comp"]
+            .clone();
     assert_eq!(run(&mut doc, "comp.info", json!({ "comp": made }))["frameRate"], json!(24.0));
     run(&mut doc, "comp.settings", json!({ "comp": made, "frameRate": 25 }));
     assert_eq!(run(&mut doc, "comp.info", json!({ "comp": made }))["frameRate"], json!(25.0));

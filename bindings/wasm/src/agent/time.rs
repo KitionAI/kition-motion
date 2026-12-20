@@ -1,6 +1,6 @@
 //! Time on the agent's face (kition-plan decisions batch 3, F1, F2, F5). An agent writes and reads
 //! every time and duration as a JSON number of seconds of the composition, and a frame rate as
-//! `{num, den}`. Kition converts at the agent boundary (kition-sdk `tools::time`): the members the
+//! `{numerator, denominator}`. Kition converts at the agent boundary (kition-sdk `tools::time`): the members the
 //! offered commands mark `"unit": "tick"` ([`schema`]) reach the kit as ticks, and the times their
 //! answers mark go back as seconds, as do the times `kit.json` `agent.details` marks in
 //! `motion_inspect`'s details. What Kition does not convert, the kit writes with the same shared
@@ -46,7 +46,7 @@ pub fn from_seconds(value: &Value, member: &str) -> Result<Tick, String> {
     kition_kit::kdm::tick::Tick::from_seconds_value(value).map(|t| Tick(t.ticks())).map_err(|why| format!("`{member}`: {why}"))
 }
 
-/// `frameRate` as an agent writes it: `{num, den}` (kition-sdk `kdm.FrameRate`); a number or any
+/// `frameRate` as an agent writes it: `{numerator, denominator}` (kition-sdk `kdm.FrameRate`); a number or any
 /// other form is refused with both examples.
 pub fn frame_rate_of(value: &Value, member: &str) -> Result<FrameRate, String> {
     let rate = kition_kit::kdm::time::FrameRate::from_value(value).map_err(|why| format!("`{member}`: {why}"))?;
@@ -55,7 +55,7 @@ pub fn frame_rate_of(value: &Value, member: &str) -> Result<FrameRate, String> {
 
 /// A frame rate as an agent reads it.
 pub fn frame_rate(rate: FrameRate) -> Value {
-    json!({ "num": rate.num, "den": rate.den })
+    json!({ "numerator": rate.num, "denominator": rate.den })
 }
 
 #[cfg(test)]
@@ -80,8 +80,11 @@ mod tests {
     #[test]
     fn a_frame_rate_is_num_over_den_and_a_number_is_refused_with_both_examples() {
         let error = frame_rate_of(&json!(29.97), "frameRate").err().unwrap_or_default();
-        assert!(error.contains("30000") && error.contains("\"num\": 30,"), "{error}");
-        assert_eq!(frame_rate_of(&json!({ "num": 30000, "den": 1001 }), "frameRate").map(frame_rate), Ok(json!({ "num": 30000, "den": 1001 })));
+        assert!(error.contains("30000") && error.contains("\"numerator\": 30,"), "{error}");
+        assert_eq!(
+            frame_rate_of(&json!({ "numerator": 30000, "denominator": 1001 }), "frameRate").map(frame_rate),
+            Ok(json!({ "numerator": 30000, "denominator": 1001 }))
+        );
         assert!(time_of(&json!({ "seconds": 2 }), "start").is_err());
     }
 }

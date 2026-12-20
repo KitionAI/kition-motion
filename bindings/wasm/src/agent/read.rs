@@ -1,7 +1,7 @@
 //! What an agent reads, in the names and forms it writes back (check 1): `motion_inspect`'s
 //! details, `prop.get`, and the answers of the offered commands. Objects by typed id ([`super::ids`]),
 //! times in seconds of composition time (the details' times as ticks Kition converts by
-//! `agent.details`, a property's value by [`super::time`]), a frame rate as `{num, den}`, colours
+//! `agent.details`, a property's value by [`super::time`]), a frame rate as `{numerator, denominator}`, colours
 //! as `kdm.Color`, layers top first.
 
 use kition_motion_engine::Session;

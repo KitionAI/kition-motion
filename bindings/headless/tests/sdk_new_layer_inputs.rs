@@ -64,7 +64,7 @@ async fn a_spotlight_holds_the_frame_it_builds_its_solid_from() {
     let layer = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
     let steps = json!([{"command":"light.spotlight","params":{"targetLayer":common::layer(layer)}}]);
     refuses_and_applies(&bytes, ("height", json!(90)), red(), steps.clone()).await;
-    refuses_and_applies(&bytes, ("frameRate", json!({"num":24,"den":1})), red(), steps).await;
+    refuses_and_applies(&bytes, ("frameRate", json!({"numerator":24,"denominator":1})), red(), steps).await;
 }
 
 /// A light's settings through layer.lightSettings are the person's editor's (decision
@@ -99,9 +99,9 @@ async fn a_lift_shadow_ramp_holds_the_frame_rate_but_explicit_keys_do_not() {
     let bytes = project(1);
     let layer = layer_ids(&MotionDocument::open(FILE, &bytes).unwrap().inspect().unwrap()["info"])[0];
     let ramp = json!([{"command":"layer.liftShadow","params":{"id":common::layer(layer),"elevation":6,"to":12,"duration":0.6,"start":0}}]);
-    refuses_and_applies(&bytes, ("frameRate", json!({"num":24,"den":1})), red(), ramp).await;
+    refuses_and_applies(&bytes, ("frameRate", json!({"numerator":24,"denominator":1})), red(), ramp).await;
     let keys = json!([{"command":"layer.liftShadow","params":{"id":common::layer(layer),"keys":[{"time":0,"value":6},{"time":1,"value":12}]}}]);
-    let applied = stale(&bytes, "frameRate", json!({"num":24,"den":1}), keys).await;
+    let applied = stale(&bytes, "frameRate", json!({"numerator":24,"denominator":1}), keys).await;
     assert!(applied.is_ok(), "{applied:?}");
 }
 

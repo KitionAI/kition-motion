@@ -131,7 +131,7 @@ async fn the_start_example_runs_as_written_through_the_tools() {
     let seen = call("motion_inspect", json!({ "path": "Intro.kmotion" })).await;
     let comp = &seen["details"]["comps"][0];
     assert_eq!(comp["id"], "comp:1", "{seen}");
-    assert_eq!(comp["frameRate"], json!({ "num": 30, "den": 1 }));
+    assert_eq!(comp["frameRate"], json!({ "numerator": 30, "denominator": 1 }));
     assert_eq!(comp["duration"], json!(6));
     let names: Vec<&str> = comp["layers"].as_array().unwrap().iter().map(|l| l["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["Kition Motion", "Create", "Shape Layer 1", "Background"], "top first: {seen}");
@@ -155,8 +155,8 @@ async fn every_member_of_the_written_types_is_taken() {
         &f,
         &basis,
         json!([
-            { "command": "comp.settings", "params": { "id": item(ids.comp), "name": "Main", "width": 320, "height": 180, "frameRate": { "num": 30000, "den": 1001 }, "duration": 8, "background": { "rgb": "#102030" } } },
-            { "command": "comp.new", "params": { "name": "Other", "width": 640, "height": 360, "frameRate": { "num": 25, "den": 1 }, "duration": 2, "background": { "rgbFloat": [0.1, 0.2, 0.3] } } },
+            { "command": "comp.settings", "params": { "id": item(ids.comp), "name": "Main", "width": 320, "height": 180, "frameRate": { "numerator": 30000, "denominator": 1001 }, "duration": 8, "background": { "rgb": "#102030" } } },
+            { "command": "comp.new", "params": { "name": "Other", "width": 640, "height": 360, "frameRate": { "numerator": 25, "denominator": 1 }, "duration": 2, "background": { "rgbFloat": [0.1, 0.2, 0.3] } } },
             { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "solid", "name": "S", "color": { "rgb": "#ff0000" }, "width": 100, "height": 50, "before": layer(l1), "start": 1, "duration": 2, "blend": "multiply", "parent": layer(l2) } },
             { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "shape", "shape": "star", "frame": { "x": 0, "y": 0, "width": 50, "height": 50 }, "fill": { "rgb": "#00ff00" }, "stroke": { "rgb": "#000000" }, "strokeWidth": 2 } },
             { "command": "layer.add", "params": { "comp": item(ids.comp), "kind": "text", "text": "Box", "frame": { "x": 10, "y": 10, "width": 200, "height": 60 }, "fontFamily": "Inter", "style": "Bold", "fontSize": 20, "fill": { "rgb": "#ffffff" }, "stroke": { "rgb": "#000000" }, "strokeWidth": 1, "tracking": 10, "leading": 24, "justify": "center" } },

@@ -599,7 +599,7 @@ fn a_layer_a_keyframed_property_a_text_a_footage_item_and_a_render_queue_item_ar
                 "width": 320,
                 "height": 180,
                 "pixelAspect": 1,
-                "frameRate": { "num": 24, "den": 1 },
+                "frameRate": { "numerator": 24, "denominator": 1 },
                 "duration": 10 * SECOND,
                 "hasVideo": true,
                 "hasAudio": true,

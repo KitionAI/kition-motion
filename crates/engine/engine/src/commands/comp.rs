@@ -12,10 +12,10 @@ pub(crate) fn rate_p(p: &Value) -> Option<FrameRate> {
     exact_rate(p).or_else(|| f_p(p, "frameRate").or(f_p(p, "fps")).map(FrameRate::from_f64))
 }
 
-/// `frameRate` as it is stored, `{num, den}` (`{num: 30000, den: 1001}`): exactly that rate.
+/// `frameRate` as it is stored, `kdm.FrameRate` `{numerator, denominator}` (`{numerator: 30000, denominator: 1001}`): exactly that rate.
 fn exact_rate(p: &Value) -> Option<FrameRate> {
     let rate = p.get("frameRate")?.as_object()?;
-    let (num, den) = (rate.get("num")?.as_i64()?, rate.get("den")?.as_i64()?);
+    let (num, den) = (rate.get("numerator")?.as_i64()?, rate.get("denominator")?.as_i64()?);
     (num > 0 && den > 0).then(|| FrameRate::new(num, den))
 }
 
@@ -36,23 +36,28 @@ const SETTING_FORMS: &[(&str, Form)] = &[
 ];
 
 /// A zero, negative or tiny rate would make a zero-length frame (and divide by zero later). A rate
-/// in another form than a number or `{num, den}` (`[24, 1]`, `"24"`) is refused, never taken as
+/// in another form than a number or `{numerator, denominator}` (`[24, 1]`, `"24"`) is refused, never taken as
 /// left out; so is a setting in another form than it takes.
 fn check_rate(p: &Value, cmd: &str) -> Result<()> {
     forms_p(p, cmd, SETTING_FORMS)?;
     for key in ["frameRate", "fps"] {
         if let Some(v) = p.get(key).filter(|v| !(v.is_null() || v.is_number() || (key == "frameRate" && v.is_object()))) {
-            return Err(bad(cmd, format!("`{key}` is frames a second, a number (25) or {{num, den}} ({{\"num\": 30000, \"den\": 1001}}), not {v}")));
+            return Err(bad(
+                cmd,
+                format!(
+                    "`{key}` is frames a second, a number (25) or {{numerator, denominator}} ({{\"numerator\": 30000, \"denominator\": 1001}}), not {v}"
+                ),
+            ));
         }
     }
     if let Some(rate) = p.get("frameRate").filter(|rate| rate.is_object()) {
-        let members_known = rate.as_object().is_some_and(|o| o.keys().all(|k| k == "num" || k == "den"));
+        let members_known = rate.as_object().is_some_and(|o| o.keys().all(|k| k == "numerator" || k == "denominator"));
         return match exact_rate(p) {
             Some(r) if members_known && (0.001..=1000.0).contains(&r.as_f64()) => Ok(()),
             _ => Err(bad(
                 cmd,
                 format!(
-                    "`frameRate` {rate}: {{num, den}}, whole numbers above 0, from 0.001 to 1000 frames a second ({{\"num\": 30, \"den\": 1}}, {{\"num\": 30000, \"den\": 1001}})"
+                    "`frameRate` {rate}: {{numerator, denominator}}, whole numbers above 0, from 0.001 to 1000 frames a second ({{\"numerator\": 30, \"denominator\": 1}}, {{\"numerator\": 30000, \"denominator\": 1001}})"
                 ),
             )),
         };

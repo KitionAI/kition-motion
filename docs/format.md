@@ -102,7 +102,7 @@ its colour and size:
 
 ```json
 { "file": { "kind": "media", "target": { "path": "clips/shot.mov" } }, "kind": "video",
-  "width": 320, "height": 180, "pixelAspect": 1, "frameRate": { "num": 24, "den": 1 },
+  "width": 320, "height": 180, "pixelAspect": 1, "frameRate": { "numerator": 24, "denominator": 1 },
   "duration": 2540160000000, "hasVideo": true, "hasAudio": true, "alphaChannel": "straight",
   "premulColor": [0, 0, 0], "loopCount": 1, "codec": "H.264", "missing": false }
 { "color": [0.2, 0.4, 0.6], "width": 640, "height": 360, "pixelAspect": 1 }
@@ -129,7 +129,7 @@ one whose domain is pixels use them. Kition Motion's are:
 | Value | Unit |
 | --- | --- |
 | A time or a duration: a layer's `startTime`, `inPoint` and `outPoint`, a key's `time`, a marker's `time` and `duration`, a composition's `duration`, `displayStart`, `workArea` and `posterTime`, a footage item's `duration`, a render's custom `timeSpan`, a comment anchor's `time` | ticks, 254,016,000,000 per second, exact for every frame rate and sample rate: the shared `kdm.Tick`, a JSON integer within ±2^53 (about 9.85 hours) and nothing else. A project with a time beyond that is not written. Commands take and answer a time as ticks only |
-| A frame rate | a fraction, `{"num": 30000, "den": 1001}` |
+| A frame rate | a fraction, `{"numerator": 30000, "denominator": 1001}` |
 | A composition's, a solid's and a footage item's size, a guide's position, a mask's vertices and feather, a text's size, leading, baseline shift, indents and box, an output's crop and resize | pixels (of the composition, or of the layer for a path) |
 | A pixel aspect ratio | a pixel's width over its height |
 | An angle (a rotation, a composition's shutter angle and phase, the Global Light's angle and altitude) | degrees |
@@ -1166,7 +1166,7 @@ project.
         "duration": 2540160000000,
         "enableFrameBlending": true,
         "enableMotionBlur": true,
-        "frameRate": { "den": 1, "num": 30 },
+        "frameRate": { "denominator": 1, "numerator": 30 },
         "globalLight": {
           "altitude": {
             "holdOnly": false,

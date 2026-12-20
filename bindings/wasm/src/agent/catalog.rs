@@ -102,10 +102,10 @@ pub fn color(description: &str) -> Value {
     })
 }
 
-/// A frame rate: `{num, den}`. Its form is checked by the kit, whose refusal gives both examples.
+/// A frame rate: `{numerator, denominator}`. Its form is checked by the kit, whose refusal gives both examples.
 pub fn frame_rate() -> Value {
     json!({
-        "description": "Frames a second as a fraction, `{\"num\": 30, \"den\": 1}` (whole numbers); 29.97 is `{\"num\": 30000, \"den\": 1001}`"
+        "description": "Frames a second as a fraction, `{\"numerator\": 30, \"denominator\": 1}` (whole numbers); 29.97 is `{\"numerator\": 30000, \"denominator\": 1001}`"
     })
 }
 

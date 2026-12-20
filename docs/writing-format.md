@@ -76,14 +76,14 @@ No schema states a default; the parameter descriptions name the defaults that ex
 - `comp.new` (writes): Makes a composition; answers its `id`. A project starts with one (motion_inspect `comps`).
   - `background` object, Its background colour (opaque): a kdm.Color, `{"rgb": "#RRGGBB"}` or `{"rgbFloat": [r, g, b]}`, with `alpha` 0 to 1 where the value has one
   - `duration` number, seconds, Its length (10 when left out), in seconds
-  - `frameRate` value, Frames a second as a fraction, `{"num": 30, "den": 1}` (whole numbers); 29.97 is `{"num": 30000, "den": 1001}`
+  - `frameRate` value, Frames a second as a fraction, `{"numerator": 30, "denominator": 1}` (whole numbers); 29.97 is `{"numerator": 30000, "denominator": 1001}`
   - `height` integer, Pixels (1080 when left out)
   - `name` string, The composition's name
   - `width` integer, Pixels (1920 when left out)
 - `comp.settings` (writes): Changes a composition's settings: the members given, read as motion_inspect reads them.
   - `background` object, Its background colour (opaque): a kdm.Color, `{"rgb": "#RRGGBB"}` or `{"rgbFloat": [r, g, b]}`, with `alpha` 0 to 1 where the value has one
   - `duration` number, seconds, Its length (10 when left out), in seconds
-  - `frameRate` value, Frames a second as a fraction, `{"num": 30, "den": 1}` (whole numbers); 29.97 is `{"num": 30000, "den": 1001}`
+  - `frameRate` value, Frames a second as a fraction, `{"numerator": 30, "denominator": 1}` (whole numbers); 29.97 is `{"numerator": 30000, "denominator": 1001}`
   - `height` integer, Pixels (1080 when left out)
   - `id` value, required, The composition: its id, `"comp:<n>"`
   - `name` string, The composition's name
