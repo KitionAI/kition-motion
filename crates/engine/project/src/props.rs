@@ -434,6 +434,8 @@ pub enum GroupKind {
     /// The Controls of a precomp layer (master properties): one child per control
     /// of the nested comp's Controls; `overridden` lists the children (uids) whose
     /// values this instance overrides.
+    /// Motion 0.2.5 and earlier stored it as `templateProps`.
+    #[serde(alias = "templateProps")]
     Controls {
         #[serde(default)]
         overridden: Vec<Uid>,
@@ -512,7 +514,7 @@ impl MaskMode {
 #[serde(rename_all = "camelCase")]
 pub struct PropGroup {
     pub uid: Uid,
-    #[serde(rename = "match")]
+    #[serde(rename = "match", deserialize_with = "crate::stored::group_match")]
     pub match_id: String,
     pub name: String,
     #[serde(rename = "groupKind", default)]

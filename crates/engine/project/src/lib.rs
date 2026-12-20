@@ -346,6 +346,7 @@ pub struct Comp {
     pub width: u32,
     pub height: u32,
     pub pixel_aspect: f64,
+    #[serde(with = "stored::frame_rate")]
     pub frame_rate: FrameRate,
     pub duration: Tick,
     /// Start timecode/frame shown for time 0.
@@ -396,7 +397,8 @@ pub struct Comp {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guides: Vec<Guide>,
     /// Controls: the controls this comp exposes to instances and graphic presets.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Motion 0.2.5 and earlier stored it as `graphicsTemplate`.
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "graphicsTemplate")]
     pub graphic_preset: Option<controls::GraphicPreset>,
 }
 
@@ -1044,9 +1046,10 @@ pub struct Footage {
     pub width: u32,
     pub height: u32,
     pub pixel_aspect: f64,
+    #[serde(with = "stored::frame_rate")]
     pub frame_rate: FrameRate,
     /// Native rate before "Conform to frame rate".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "stored::frame_rate::optional")]
     pub native_rate: Option<FrameRate>,
     pub duration: Tick,
     pub has_video: bool,
@@ -1328,7 +1331,8 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub render_queue: Vec<render_queue::RenderQueueItem>,
     /// Render Settings / Output Module presets and their defaults.
-    #[serde(default, skip_serializing_if = "render_presets::RenderPresets::is_default")]
+    /// Motion 0.2.5 and earlier stored them as `renderTemplates`.
+    #[serde(default, skip_serializing_if = "render_presets::RenderPresets::is_default", alias = "renderTemplates")]
     pub render_presets: render_presets::RenderPresets,
     /// Render Queue preferences (Notify, storage overflow folders).
     #[serde(default, skip_serializing_if = "render_queue::RenderQueuePrefs::is_default")]
