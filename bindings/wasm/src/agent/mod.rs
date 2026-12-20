@@ -1,5 +1,5 @@
-//! The Motion kit as an agent sees it: one way per thing (kition-plan
-//! `standards/agent-interface.md`, decisions batch 3). A small set of commands ([`catalog`],
+//! The Motion kit as an agent sees it: one way per thing (the agent interface standard,
+//! kition-sdk `docs/standards/agent-interface.md`). A small set of commands ([`catalog`],
 //! [`recipes`]) that name objects by typed ids ([`ids`]: `layer:<n>`, `item:<n>`, `effect:<n>`,
 //! `mask:<n>`), take times in seconds of composition time and a frame rate as `{numerator, denominator}`
 //! ([`time`], the one place times convert), and each value in one form; reads in the same names

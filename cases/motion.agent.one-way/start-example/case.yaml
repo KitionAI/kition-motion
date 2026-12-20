@@ -6,7 +6,7 @@ intent: >-
   example, run as written as an agent's calls: through the kits' tools from a new project (`as`
   naming a step's layer for later steps, every write with basis), leaving no warning.
 layer: gate
-source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+source: {kind: synthetic, from: kition-sdk docs/standards/agent-interface.md T3, license: Apache-2.0}
 input: []
 steps:
   - cargo-test: {package: kition-motion, test: one_way, filter: the_start_example_runs_as_written_through_the_tools}

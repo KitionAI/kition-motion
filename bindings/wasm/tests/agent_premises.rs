@@ -1,8 +1,7 @@
-//! The toolid-guard check (kition-plan reports 2026-12-10-all-kits-one-way, toolid-guard-alert):
-//! in the process that serves Kition's agent, every offered write on objects the project has
-//! answers a premise, and every object its premise answer names is named by the typed tool id the
-//! guard sees in others' changes (`layer:<n>`, `item:<n>`, the schema's prefixes), never by a bare
-//! number, so a colleague's change of the same object is held.
+//! The toolid-guard check: in the process that serves Kition's agent, every offered write on
+//! objects the project has answers a premise, and every object its premise answer names is named
+//! by the typed tool id the guard sees in others' changes (`layer:<n>`, `item:<n>`, the schema's
+//! prefixes), never by a bare number, so a colleague's change of the same object is held.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use kition_kit::KitDocument;

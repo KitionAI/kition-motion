@@ -1,6 +1,6 @@
 //! A property's keys as one list, read and written whole: the form an agent reads and writes
-//! (`keys: [{time, value, easing?}]`, kition-plan decisions batch 3, F6). Times are the
-//! composition's (comp time) and snap to its frames; `easing` is the segment from a key to the
+//! (`keys: [{time, value, easing?}]`). Times are the composition's (comp time) and snap to its
+//! frames; `easing` is the segment from a key to the
 //! next: absent is linear, `"hold"` holds the key's value, `[x1, y1, x2, y2]` a CSS cubic Bezier,
 //! converted exactly into the stored speed and influence ([`super::promo_ease`]). The editor's
 //! per-key commands stay as they are; this is no command of its own.

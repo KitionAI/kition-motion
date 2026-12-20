@@ -5,7 +5,7 @@ intent: >-
   Every project of the conformance corpus, opened and saved, holds the same project: no part more
   or less, every object keeping its id.
 layer: gate
-source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+source: {kind: synthetic, from: kition-sdk docs/standards/agent-interface.md T6, license: Apache-2.0}
 input: []
 steps:
   - cargo-test: {package: kition-motion, test: one_way, filter: every_project_of_the_corpus_saves_unchanged}

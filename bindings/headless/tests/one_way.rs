@@ -1,5 +1,5 @@
-//! One way per thing (kition-plan `standards/agent-interface.md`, section 4; decisions batch 3),
-//! through the `kition-motion` executable and the kits' MCP server's tools, as an agent drives them:
+//! One way per thing (the agent interface standard, kition-sdk `docs/standards/agent-interface.md`,
+//! tests T1-T8), through the `kition-motion` executable and the kits' MCP server's tools, as an agent drives them:
 //!
 //! - The guide's start section stays within 3,500 characters and its example runs as written from
 //!   a new project.

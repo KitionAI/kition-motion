@@ -7,7 +7,7 @@ intent: >-
   the tools close), and the kit itself refuses an agent every command it does not offer, including
   one the engine gains later, leaving the project unchanged.
 layer: gate
-source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+source: {kind: synthetic, from: kition-sdk docs/standards/agent-interface.md T8, license: Apache-2.0}
 input: []
 steps:
   - cargo-test: {package: kition-motion-kit, test: agent_allow_list, filter: every_engine_command_is_offered_shared_or_a_persons_and_no_other}

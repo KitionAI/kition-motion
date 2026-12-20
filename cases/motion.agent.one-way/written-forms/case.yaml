@@ -7,7 +7,7 @@ intent: >-
   paths); a member a command does not list, or a value in another form, is refused saying the one
   form, and the file is unchanged.
 layer: gate
-source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+source: {kind: synthetic, from: kition-sdk docs/standards/agent-interface.md T1, license: Apache-2.0}
 input: []
 steps:
   - cargo-test: {package: kition-motion, test: one_way, filter: every_member_of_the_written_types_is_taken}

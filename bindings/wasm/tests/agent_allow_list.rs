@@ -1,4 +1,4 @@
-//! The kit's own check is an allow-list (kition-plan `standards/agent-interface.md` section 4): every
+//! The kit's own check is an allow-list (kition-sdk `docs/standards/agent-interface.md` T8): every
 //! engine command is exactly one of the commands an agent is offered, a shared command, or a
 //! person's (`kit.json` `agent.editorOnly`, or the three reads Kition's tools close in every kit);
 //! the kit itself refuses an agent every command it does not offer, also one the engine gains

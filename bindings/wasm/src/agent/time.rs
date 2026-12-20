@@ -1,6 +1,5 @@
-//! Time on the agent's face (kition-plan decisions batch 3, F1, F2, F5). An agent writes and reads
-//! every time and duration as a JSON number of seconds of the composition, and a frame rate as
-//! `{numerator, denominator}`. Kition converts at the agent boundary (kition-sdk `tools::time`): the members the
+//! Time on the agent's face. An agent writes and reads every time and duration as a JSON number of
+//! seconds of the composition, and a frame rate as `{numerator, denominator}`. Kition converts at the agent boundary (kition-sdk `tools::time`): the members the
 //! offered commands mark `"unit": "tick"` ([`schema`]) reach the kit as ticks, and the times their
 //! answers mark go back as seconds, as do the times `kit.json` `agent.details` marks in
 //! `motion_inspect`'s details. What Kition does not convert, the kit writes with the same shared
