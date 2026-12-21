@@ -14,6 +14,13 @@ const view = async () => (await kit.getByTestId('motion-workspace').getAttribute
 const fileText = async () => Buffer.from(await page.evaluate((name) => Array.from(new Uint8Array(window.devHost.files.get(name).bytes)), NAME)).toString('utf8')
 /** Opens `bytes` as the project again in the same host (its kept view states stay). */
 const reopen = (bytes) => page.evaluate(async ([name, data]) => window.devHost.open(name, new Uint8Array(data).buffer), [NAME, bytes])
+/** Zooms in one step, and waits until the view shows it: a press answers before its zoom is drawn. */
+const zoomIn = async () => {
+  await h.until(async () => (await view())[0] > 0)
+  const [from] = await view()
+  await page.keyboard.press('Period')
+  await h.until(async () => (await view())[0] > from)
+}
 
 try {
   await h.open('&view-state=1')
@@ -21,8 +28,8 @@ try {
 
   // 1. The view rests: written a second later, with the composition, the camera and the time.
   await h.focusEditor()
-  await page.keyboard.press('Period')
-  await page.keyboard.press('Period')
+  await zoomIn()
+  await zoomIn()
   await page.keyboard.press('End')
   const zoomed = await view()
   h.step('the view zooms in', zoomed[0] > 0)
@@ -38,7 +45,7 @@ try {
   await h.until(async () => (await h.details()).comp.id === second, 40)
   h.step('a second composition opened', second !== undefined && second !== first && (await h.details()).comp.id === second)
   h.step('the composition shown is kept at once', await h.until(async () => (await kept())?.page === `comp:${second}`, 20), JSON.stringify(await kept()))
-  await page.keyboard.press('Period')
+  await zoomIn()
   const secondView = await view()
   await h.until(async () => (await kept())?.camera?.zoom === secondView[0], 40)
   const keptSecond = await kept()
