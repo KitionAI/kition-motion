@@ -70,6 +70,18 @@ fn the_earlier_json_layout_and_other_bytes_are_refused() {
     assert!(error.starts_with("damaged:"), "{error}");
 }
 
+/// A frame rate is stored as `kdm.FrameRate`, `{"numerator": n, "denominator": d}`: a file that
+/// stores it as `{"num": n, "den": d}` does not open, and the error names the member.
+#[test]
+fn a_frame_rate_stored_as_num_and_den_is_refused() {
+    let mut parts = container::read(&file::encode_project(&demo().project).unwrap()).unwrap();
+    let content = String::from_utf8(parts.content.clone()).unwrap();
+    assert!(content.contains("\"numerator\":"), "the demo stores its frame rates in the current form");
+    parts.content = content.replace("\"numerator\":", "\"num\":").replace("\"denominator\":", "\"den\":").into_bytes();
+    let error = file::open_file(&container::write(&parts).unwrap()).unwrap_err().to_string();
+    assert!(error.starts_with("damaged:") && error.contains("numerator"), "{error}");
+}
+
 #[test]
 fn identity_and_fork_read_and_replace_the_embedded_kdm_state() {
     let bytes = file::encode_project(&demo().project).unwrap();

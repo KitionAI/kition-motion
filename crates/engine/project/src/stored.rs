@@ -129,11 +129,9 @@ pub(crate) mod slot_presets {
     use super::*;
     use crate::render_presets::PresetSlot;
 
-    /// Motion 0.2.5 and earlier stored the preset as `template`.
     #[derive(Serialize, Deserialize)]
     struct SlotDefault {
         slot: PresetSlot,
-        #[serde(alias = "template")]
         preset: String,
     }
 
@@ -144,56 +142,6 @@ pub(crate) mod slot_presets {
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(PresetSlot, String)>, D::Error> {
         Ok(Vec::<SlotDefault>::deserialize(d)?.into_iter().map(|default| (default.slot, default.preset)).collect())
     }
-}
-
-/// A frame rate as stored: `kdm.FrameRate`, `{"numerator": 30, "denominator": 1}`. Motion 0.2.5 and
-/// earlier stored `{"num": 30, "den": 1}`, which still reads.
-pub(crate) mod frame_rate {
-    use kition_media_time::FrameRate;
-
-    use super::*;
-
-    #[derive(Deserialize)]
-    struct Stored {
-        #[serde(alias = "num")]
-        numerator: i64,
-        #[serde(alias = "den")]
-        denominator: i64,
-    }
-
-    impl From<Stored> for FrameRate {
-        fn from(Stored { numerator, denominator }: Stored) -> Self {
-            FrameRate { num: numerator, den: denominator }
-        }
-    }
-
-    pub fn serialize<S: Serializer>(value: &FrameRate, s: S) -> Result<S::Ok, S::Error> {
-        value.serialize(s)
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<FrameRate, D::Error> {
-        Ok(Stored::deserialize(d)?.into())
-    }
-
-    /// The same for an optional value (left out when it is `None`).
-    pub mod optional {
-        use super::*;
-
-        pub fn serialize<S: Serializer>(value: &Option<FrameRate>, s: S) -> Result<S::Ok, S::Error> {
-            value.serialize(s)
-        }
-
-        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<FrameRate>, D::Error> {
-            Ok(Option::<Stored>::deserialize(d)?.map(FrameRate::from))
-        }
-    }
-}
-
-/// A property group's `match` id as stored. The Controls group of a precomp layer was
-/// `templateProps` in Motion 0.2.5 and earlier; it reads as `controls`.
-pub(crate) fn group_match<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
-    let id = String::deserialize(d)?;
-    Ok(if id == "templateProps" { crate::controls::GROUP.to_owned() } else { id })
 }
 
 #[cfg(test)]

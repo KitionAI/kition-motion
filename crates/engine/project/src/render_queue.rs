@@ -306,7 +306,7 @@ pub struct RenderSettings {
     pub resolution: f64,
     pub time_span: TimeSpan,
     /// `None` = use the comp's frame rate (Time Sampling ▸ Use comp's frame rate).
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::stored::frame_rate::optional")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub frame_rate: Option<FrameRate>,
     /// Motion blur allowed at all (false = Off for All Layers; see `motion_blur_mode`).
     pub motion_blur: bool,
