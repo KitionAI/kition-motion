@@ -1336,7 +1336,7 @@ dependencies = [
 
 [[package]]
 name = "kdm-model"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-container",
  "kition-kit",
@@ -1790,7 +1790,7 @@ source = "git+https://github.com/KitionAI/kition-sdk?rev=8004dc958f9344c8d2928e1
 
 [[package]]
 name = "kition-motion"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kdm-model",
  "kition-headless",
@@ -1808,7 +1808,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-color"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-kdm",
  "serde",
@@ -1817,7 +1817,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-effects"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-motion-color",
  "kition-motion-geom",
@@ -1834,7 +1834,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-engine"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "exr",
  "image",
@@ -1869,7 +1869,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-export"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "gif",
  "image",
@@ -1901,7 +1901,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-expr"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "boa_engine",
  "kition-media-time",
@@ -1918,7 +1918,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-geom"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "proptest",
  "serde",
@@ -1926,7 +1926,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-host"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "exr",
  "gif",
@@ -1951,7 +1951,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-interchange"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-film-geom",
  "kition-film-interchange",
@@ -1967,7 +1967,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-keyframe"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-media-time",
  "kition-motion-color",
@@ -1978,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-kit"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kdm-model",
@@ -1998,7 +1998,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-lottie"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-media-time",
  "kition-motion-color",
@@ -2015,7 +2015,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-media"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "exr",
  "gif",
@@ -2043,7 +2043,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-model"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kition-motion-geom",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-path"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-motion-geom",
  "kition-motion-keyframe",
@@ -2066,7 +2066,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-pdf"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kition-motion-raster",
@@ -2080,7 +2080,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-plugin"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-motion-effects",
  "kition-motion-keyframe",
@@ -2091,7 +2091,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-project"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-media-time",
  "kition-motion-color",
@@ -2104,14 +2104,14 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-psd"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "miniz_oxide 0.8.9",
 ]
 
 [[package]]
 name = "kition-motion-raster"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-motion-color",
  "kition-motion-geom",
@@ -2120,7 +2120,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-render"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-media-time",
  "kition-motion-color",
@@ -2141,7 +2141,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-script"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "boa_engine",
  "kition-media-time",
@@ -2156,7 +2156,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-segment"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "miniz_oxide 0.8.9",
  "ndarray",
@@ -2165,7 +2165,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-svg"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-motion-geom",
  "kition-motion-path",
@@ -2177,7 +2177,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-text"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "harfrust",
  "kition-motion-keyframe",
@@ -2189,7 +2189,7 @@ dependencies = [
 
 [[package]]
 name = "kition-motion-track"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-motion-raster",
  "kition-motion-segment",
@@ -4106,7 +4106,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xtask"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "serde_json",
 ]

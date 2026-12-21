@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.7
+
 - Files saved by Motion 0.2.5 open again: a frame rate stored as `{num, den}`,
   `Project.attrs.renderTemplates` (a default's `template`), `Comp.attrs.graphicsTemplate` and a
   precomp layer's `templateProps` group read under their current names; a file writes the current
