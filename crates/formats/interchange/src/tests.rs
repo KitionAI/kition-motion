@@ -325,6 +325,17 @@ fn imports_fcp7_xml_fcpxml_and_otio() {
     }
 }
 
+/// Another kit's OpenTimelineIO document keeps its picture size, transforms, opacity and levels.
+#[test]
+fn imports_another_kits_otio_with_its_transforms() {
+    let (doc, main) = edit();
+    let other = tl::Producer { name: "Other Kit".into(), namespace: "other-kit".into(), version: "1".into() };
+    let bytes = formats::export(&doc, main, formats::Format::Otio, &Default::default(), &other).unwrap().0;
+    let (p, r) = import_doc(&bytes, "Main.otio", &mut probe);
+    assert!(r.missing.is_empty(), "{:?}", r.missing);
+    check_structure(&p, &r, true);
+}
+
 #[test]
 fn imports_aaf_and_omf() {
     let (doc, main) = edit();

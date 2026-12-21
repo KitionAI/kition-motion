@@ -584,8 +584,9 @@ public specification; supporting it awaits a decision). `crates/formats/intercha
 maps the SDK's neutral edit timeline (`kition-media-timeline`, parsed and written by
 `kition-media-interchange`, pinned at the same git revision as the other kition-sdk crates; pure
 Rust, builds for wasm32) to compositions and back. Documents name Kition Motion as their producer
-(`kition_motion_interchange::producer`); the private metadata another product writes into a
-document is not read:
+(`kition_motion_interchange::producer`). What the timeline types (picture size, transforms,
+opacity, levels) is read from any kit's OpenTimelineIO document; what is another product's own in
+its metadata is not:
 
 - **Import** (`file.importTimeline {path, format?, edlFrameRate?}`): Final Cut Pro 7 XML (`xmeml`),
   FCPXML 1.9–1.11, OpenTimelineIO, CMX 3600 EDL, AAF and OMF.
