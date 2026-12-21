@@ -8,8 +8,8 @@
 //! - **CMX 3600 EDL** (`.edl`);
 //! - **AAF** (`.aaf`) and **OMF** (`.omf`) (embedded audio is not extracted).
 //!
-//! Parsing and writing is Kition Film's `kition-film-interchange` (our first-party sibling project);
-//! this crate maps its timeline model to compositions and back:
+//! Parsing and writing is the Kition SDK's `kition-media-interchange`, on the SDK's neutral edit
+//! timeline (`kition-media-timeline`); this crate maps that timeline to compositions and back:
 //!
 //! - [`import`]: sequences → compositions (size, rate, duration, pixel aspect, start timecode,
 //!   markers); video tracks → layers stacked by track (top track = top layer); clips → footage
@@ -39,13 +39,69 @@ mod tests;
 pub use export::{ExportOptions, ExportOutput, PrecompMode, PrerenderMode, Prerendered, export, plan_prerender, prerender_reason};
 pub use import::{ImportOptions, ImportResult, import};
 
-pub use kition_film_geom as fc_geom;
-/// Kition Film's interchange crate (format readers/writers) and timeline model, re-exported so
-/// tests and tools can build documents in code.
-pub use kition_film_interchange as fc;
-pub use kition_film_project as fc_project;
+/// The SDK's interchange formats (readers and writers) and its neutral edit timeline, re-exported
+/// so tests and tools can build documents in code.
+pub use kition_media_interchange as formats;
+pub use kition_media_timeline as timeline;
 
+use kition_media_timeline::{Catalog, Effect, EffectKind, Producer, StandardTransition};
 use serde::{Deserialize, Serialize};
+
+/// Kition Motion as the product that writes and reads timeline documents (the formats name it in
+/// AAF and OMF identification, OpenTimelineIO metadata, Final Cut Pro 7 XML generator ids and FCPXML
+/// uids).
+pub fn producer() -> Producer {
+    Producer { name: "Kition Motion".into(), namespace: "kition-motion".into(), version: env!("CARGO_PKG_VERSION").into() }
+}
+
+/// What the readers may ask of Kition Motion's effects. A composition has no clip effects a
+/// document can name, so every effect is unknown (the reader reports it); the transitions are the
+/// ones an import turns into overlapping layers with opacity keyframes.
+pub(crate) struct MotionCatalog;
+
+/// The transitions an import knows: id, name, kind.
+const TRANSITIONS: [(&str, &str, EffectKind); 10] = [
+    ("crossDissolve", "Cross Dissolve", EffectKind::VideoTransition),
+    ("filmDissolve", "Film Dissolve", EffectKind::VideoTransition),
+    ("additiveDissolve", "Additive Dissolve", EffectKind::VideoTransition),
+    ("nonAdditiveDissolve", "Non-Additive Dissolve", EffectKind::VideoTransition),
+    ("dipToBlack", "Dip to Black", EffectKind::VideoTransition),
+    ("dipToWhite", "Dip to White", EffectKind::VideoTransition),
+    ("wipe", "Wipe", EffectKind::VideoTransition),
+    ("constantPower", "Constant Power", EffectKind::AudioTransition),
+    ("constantGain", "Constant Gain", EffectKind::AudioTransition),
+    ("exponentialFade", "Exponential Fade", EffectKind::AudioTransition),
+];
+
+fn transition_effect((id, name, kind): (&str, &str, EffectKind)) -> Effect {
+    Effect { id: id.into(), name: name.into(), category: Vec::new(), kind, enabled: true, params: Vec::new(), ext: None }
+}
+
+impl Catalog for MotionCatalog {
+    fn effect(&self, id: &str) -> Option<Effect> {
+        TRANSITIONS.into_iter().find(|t| t.0 == id).map(transition_effect)
+    }
+
+    fn effect_named(&self, name: &str) -> Option<Effect> {
+        TRANSITIONS.into_iter().find(|t| t.1.eq_ignore_ascii_case(name)).map(transition_effect)
+    }
+
+    fn transition(&self, standard: StandardTransition) -> Effect {
+        let id = match standard {
+            StandardTransition::CrossDissolve => "crossDissolve",
+            StandardTransition::FilmDissolve => "filmDissolve",
+            StandardTransition::AdditiveDissolve => "additiveDissolve",
+            StandardTransition::NonAdditiveDissolve => "nonAdditiveDissolve",
+            StandardTransition::DipToBlack => "dipToBlack",
+            StandardTransition::Wipe(_) => "wipe",
+            StandardTransition::ConstantPower => "constantPower",
+            StandardTransition::ConstantGain => "constantGain",
+            StandardTransition::ExponentialFade => "exponentialFade",
+        };
+        let t = TRANSITIONS.into_iter().find(|t| t.0 == id).unwrap_or(TRANSITIONS[0]);
+        transition_effect(t)
+    }
+}
 
 /// A timeline interchange format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -94,7 +150,7 @@ impl TimelineFormat {
 
     /// File extension (without the dot).
     pub fn extension(self) -> &'static str {
-        self.fc().extension()
+        self.interchange().extension()
     }
 
     /// Parse a command parameter: a format id, a name or an extension.
@@ -116,34 +172,35 @@ impl TimelineFormat {
         if ext.contains('/') || ext.contains('\\') {
             return None;
         }
-        kition_film_interchange::Format::from_extension(ext).map(TimelineFormat::from_fc)
+        kition_media_interchange::Format::from_extension(ext).map(TimelineFormat::from_interchange)
     }
 
     /// Sniff a document (bytes first, the extension as a hint for ambiguous `.xml`).
     pub fn detect(bytes: &[u8], path: Option<&str>) -> Option<TimelineFormat> {
         let ext = path.and_then(|p| p.rsplit_once('.')).map(|(_, e)| e);
-        kition_film_interchange::detect(bytes, ext).map(TimelineFormat::from_fc)
+        kition_media_interchange::detect(bytes, ext).map(TimelineFormat::from_interchange)
     }
 
-    pub(crate) fn fc(self) -> kition_film_interchange::Format {
+    /// The SDK's format.
+    pub fn interchange(self) -> kition_media_interchange::Format {
         match self {
-            TimelineFormat::Fcp7Xml => kition_film_interchange::Format::Fcp7Xml,
-            TimelineFormat::Fcpxml => kition_film_interchange::Format::Fcpxml,
-            TimelineFormat::Otio => kition_film_interchange::Format::Otio,
-            TimelineFormat::Edl => kition_film_interchange::Format::Edl,
-            TimelineFormat::Aaf => kition_film_interchange::Format::Aaf,
-            TimelineFormat::Omf => kition_film_interchange::Format::Omf,
+            TimelineFormat::Fcp7Xml => kition_media_interchange::Format::Fcp7Xml,
+            TimelineFormat::Fcpxml => kition_media_interchange::Format::Fcpxml,
+            TimelineFormat::Otio => kition_media_interchange::Format::Otio,
+            TimelineFormat::Edl => kition_media_interchange::Format::Edl,
+            TimelineFormat::Aaf => kition_media_interchange::Format::Aaf,
+            TimelineFormat::Omf => kition_media_interchange::Format::Omf,
         }
     }
 
-    pub(crate) fn from_fc(f: kition_film_interchange::Format) -> TimelineFormat {
+    pub(crate) fn from_interchange(f: kition_media_interchange::Format) -> TimelineFormat {
         match f {
-            kition_film_interchange::Format::Fcp7Xml => TimelineFormat::Fcp7Xml,
-            kition_film_interchange::Format::Fcpxml => TimelineFormat::Fcpxml,
-            kition_film_interchange::Format::Otio => TimelineFormat::Otio,
-            kition_film_interchange::Format::Edl => TimelineFormat::Edl,
-            kition_film_interchange::Format::Aaf => TimelineFormat::Aaf,
-            kition_film_interchange::Format::Omf => TimelineFormat::Omf,
+            kition_media_interchange::Format::Fcp7Xml => TimelineFormat::Fcp7Xml,
+            kition_media_interchange::Format::Fcpxml => TimelineFormat::Fcpxml,
+            kition_media_interchange::Format::Otio => TimelineFormat::Otio,
+            kition_media_interchange::Format::Edl => TimelineFormat::Edl,
+            kition_media_interchange::Format::Aaf => TimelineFormat::Aaf,
+            kition_media_interchange::Format::Omf => TimelineFormat::Omf,
         }
     }
 }
@@ -151,7 +208,7 @@ impl TimelineFormat {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{0}")]
-    Interchange(#[from] kition_film_interchange::Error),
+    Interchange(#[from] kition_media_interchange::Error),
     #[error("not a timeline document (expected Final Cut Pro XML, FCPXML, OpenTimelineIO or EDL)")]
     UnknownFormat,
     #[error("no composition {0}")]

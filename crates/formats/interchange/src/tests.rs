@@ -1,10 +1,10 @@
-//! Import of documents written in code with Kition Film's writers, and export → re-import.
+//! Import of documents written in code with the SDK's writers, and export → re-import.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use kition_film_project as fp;
 use kition_media_time::{FrameRate, Tick};
+use kition_media_timeline as tl;
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::{Comp, Footage, FootageKind, ItemId, ItemKind, Layer, LayerSource, Project};
 
@@ -48,84 +48,87 @@ fn info(kind: kition_media_source::MediaKind, video: bool, audio: bool) -> kitio
     }
 }
 
-fn media(
-    p: &mut fp::Project,
-    name: &str,
-    path: &str,
-    kind: kition_media_source::MediaKind,
-    video: bool,
-    audio: bool,
-    bin: Option<fp::BinId>,
-) -> fp::ItemId {
-    let clip = fp::MediaClip {
-        media: fp::MediaRef::File { path: path.into() },
-        info: info(kind, video, audio),
-        interpret: Default::default(),
-        mark_in: None,
-        mark_out: None,
-        markers: vec![],
-        offline: false,
-        proxy: None,
-        identity: None,
-    };
-    p.add_item(name, fp::Label::Iris, fp::ItemKind::Media(clip), bin)
+fn media(p: &mut tl::Timeline, name: &str, path: &str, kind: kition_media_source::MediaKind, video: bool, audio: bool, bin: Option<u64>) -> u64 {
+    let clip = tl::Media::new(tl::MediaSource::File { path: path.into() }, info(kind, video, audio));
+    p.add_item(name, tl::Label::Iris, tl::ItemKind::Media(clip), bin)
 }
 
 fn rate() -> kition_media_time::FrameRate {
     kition_media_time::FrameRate { num: 25, den: 1 }
 }
 
-fn item(p: &mut fp::Project, it: fp::ItemId, kind: fp::TrackKind, start: f64, src: f64, dur: f64) -> fp::TrackItem {
-    p.make_track_item(it, kind, secs(start), kition_media_time::TimeRange::new(secs(src), secs(dur)), rate()).unwrap()
+/// A clip of `it` named and labelled as the item, its duration on the sequence's frames.
+fn item(p: &mut tl::Timeline, it: u64, start: f64, src: f64, dur: f64) -> tl::Clip {
+    let (name, label) = p.item(it).map(|i| (i.name.clone(), i.label)).unwrap();
+    let duration = rate().snap_nearest(secs(dur)).max(rate().frame_duration());
+    tl::Clip::new(p.alloc_id(), it, &name, label, secs(start), duration, secs(src))
+}
+
+/// A sequence of `v` video and `a` audio tracks.
+fn sequence(p: &mut tl::Timeline, name: &str, v: usize, a: usize) -> u64 {
+    let mut seq = tl::Sequence::new(W, H, rate(), false);
+    for i in 0..v {
+        seq.video_tracks.push(tl::Track::new(p.alloc_id(), tl::TrackKind::Video, format!("Video {}", i + 1)));
+    }
+    for i in 0..a {
+        seq.audio_tracks.push(tl::Track::new(p.alloc_id(), tl::TrackKind::Audio, format!("Audio {}", i + 1)));
+    }
+    p.add_item(name, tl::Label::Forest, tl::ItemKind::Sequence(Box::new(seq)), None)
+}
+
+/// A document of `doc`'s sequence `seq` in `format`, as an editing timeline writes it.
+fn write(doc: &tl::Timeline, seq: u64, format: formats::Format) -> Vec<u8> {
+    formats::export(doc, seq, format, &Default::default(), &producer()).unwrap().0
 }
 
 /// An edit as an editing timeline makes it: two clips with a cross dissolve on V1, a speed-changed, scaled and
 /// faded clip on V2, a nested sequence on V3, and an audio clip at -6 dB on A1.
-fn edit() -> (fp::Project, fp::ItemId) {
-    let mut p = fp::Project::new("Edit");
+fn edit() -> (tl::Timeline, u64) {
+    let mut p = tl::Timeline::new("Edit");
     let bin = p.add_bin("Footage", None);
     let a = media(&mut p, "a.png", "/media/a.mov", kition_media_source::MediaKind::Movie, true, false, Some(bin));
     let b = media(&mut p, "b.png", "/media/b.mov", kition_media_source::MediaKind::Movie, true, false, Some(bin));
     let s = media(&mut p, "tone.wav", "/media/tone.wav", kition_media_source::MediaKind::AudioOnly, false, true, Some(bin));
-    let settings = fp::SequenceSettings { width: W, height: H, frame_rate: rate(), ..Default::default() };
-    let nested = p.new_sequence("Nested", settings.clone(), 1, 0, None);
-    let n_clip = item(&mut p, a, fp::TrackKind::Video, 0.0, 0.0, 2.0);
-    p.sequence_mut(nested).unwrap().video_tracks[0].items.push(n_clip);
-    let main = p.new_sequence("Main", settings, 3, 1, None);
+    let nested = sequence(&mut p, "Nested", 1, 0);
+    let n_clip = item(&mut p, a, 0.0, 0.0, 2.0);
+    p.sequence_mut(nested).unwrap().video_tracks[0].clips.push(n_clip);
+    let main = sequence(&mut p, "Main", 3, 1);
 
-    let ca = item(&mut p, a, fp::TrackKind::Video, 0.0, 0.0, 2.0);
-    let cb = item(&mut p, b, fp::TrackKind::Video, 2.0, 1.0, 2.0);
-    let tr = fp::Transition {
-        id: fp::TransitionId(p.alloc_id()),
-        effect: fp::find_effect("crossDissolve").unwrap().instance(),
+    let ca = item(&mut p, a, 0.0, 0.0, 2.0);
+    let cb = item(&mut p, b, 2.0, 1.0, 2.0);
+    let tr = tl::Transition {
+        id: p.alloc_id(),
+        effect: MotionCatalog.transition(tl::StandardTransition::CrossDissolve),
+        standard: Some(tl::StandardTransition::CrossDissolve),
         start: secs(1.6),
         duration: secs(0.8),
         from: Some(ca.id),
         to: Some(cb.id),
-        align: fp::TransitionAlign::CenterAtCut,
+        align: tl::TransitionAlign::CenterAtCut,
         reverse: false,
+        ext: None,
     };
-    let mut cc = item(&mut p, b, fp::TrackKind::Video, 1.0, 2.0, 2.0);
+    let mut cc = item(&mut p, b, 1.0, 2.0, 2.0);
     cc.speed = 2.0;
-    let m = cc.effect_mut("motion").unwrap();
-    m.params.insert("scale".into(), fp::Param::new(fp::ParamValue::Float(0.5)));
-    m.params.insert("rotation".into(), fp::Param::new(fp::ParamValue::Float(30.0)));
-    let mut pos = fp::Param::new(fp::ParamValue::Vec2(kition_film_geom::Vec2 { x: 100.0, y: 100.0 }));
+    let m = &mut cc.transform;
+    m.scale = tl::Property::number(0.5);
+    m.rotation = tl::Property::number(30.0);
+    let mut pos = tl::Property::new(tl::Value::Point(tl::Point::new(100.0, 100.0)));
     pos.keyframes = vec![
-        fp::Keyframe::new(secs(0.0), fp::ParamValue::Vec2(kition_film_geom::Vec2 { x: 100.0, y: 100.0 })),
-        fp::Keyframe::new(secs(1.0), fp::ParamValue::Vec2(kition_film_geom::Vec2 { x: 300.0, y: 200.0 })),
+        tl::Keyframe::new(secs(0.0), tl::Value::Point(tl::Point::new(100.0, 100.0))),
+        tl::Keyframe::new(secs(1.0), tl::Value::Point(tl::Point::new(300.0, 200.0))),
     ];
-    m.params.insert("position".into(), pos);
-    cc.effect_mut("opacity").unwrap().params.insert("opacity".into(), fp::Param::new(fp::ParamValue::Float(0.5)));
-    let cn = item(&mut p, nested, fp::TrackKind::Video, 4.0, 0.0, 2.0);
-    let mut cs = item(&mut p, s, fp::TrackKind::Audio, 0.0, 0.0, 3.0);
-    cs.effect_mut("volume").unwrap().params.insert("level".into(), fp::Param::new(fp::ParamValue::Float(-6.0)));
+    m.position = pos;
+    cc.opacity = tl::Property::number(0.5);
+    let cn = item(&mut p, nested, 4.0, 0.0, 2.0);
+    let mut cs = item(&mut p, s, 0.0, 0.0, 3.0);
+    cs.volume = tl::Property::number(-6.0);
     let seq = p.sequence_mut(main).unwrap();
-    seq.video_tracks[0].items = vec![ca, cb];
+    seq.video_tracks[0].clips = vec![ca, cb];
     seq.video_tracks[0].transitions = vec![tr];
-    seq.video_tracks[1].items = vec![cc];
-    seq.video_tracks[2].items = vec![cn];
-    seq.audio_tracks[0].items = vec![cs];
+    seq.video_tracks[1].clips = vec![cc];
+    seq.video_tracks[2].clips = vec![cn];
+    seq.audio_tracks[0].clips = vec![cs];
     (p, main)
 }
 
@@ -312,10 +315,10 @@ fn xmeml_bins_motion_and_opacity() {
 #[test]
 fn imports_fcp7_xml_fcpxml_and_otio() {
     let (doc, main) = edit();
-    for (fmt, motion) in [(fc::Format::Fcp7Xml, true), (fc::Format::Fcpxml, false), (fc::Format::Otio, false)] {
-        let (bytes, _) = fc::export(&doc, main, fmt, &Default::default()).unwrap();
+    for (fmt, motion) in [(formats::Format::Fcp7Xml, true), (formats::Format::Fcpxml, false), (formats::Format::Otio, false)] {
+        let bytes = write(&doc, main, fmt);
         let name = format!("Main.{}", fmt.extension());
-        assert_eq!(TimelineFormat::detect(&bytes, Some(&name)).map(|f| f.fc()), Some(fmt));
+        assert_eq!(TimelineFormat::detect(&bytes, Some(&name)).map(|f| f.interchange()), Some(fmt));
         let (p, r) = import_doc(&bytes, &name, &mut probe);
         assert!(r.missing.is_empty(), "{fmt:?}: {:?}", r.missing);
         check_structure(&p, &r, motion);
@@ -325,19 +328,19 @@ fn imports_fcp7_xml_fcpxml_and_otio() {
 #[test]
 fn imports_aaf_and_omf() {
     let (doc, main) = edit();
-    for fmt in [fc::Format::Aaf, fc::Format::Omf] {
-        let (bytes, _) = fc::export(&doc, main, fmt, &Default::default()).unwrap();
+    for fmt in [formats::Format::Aaf, formats::Format::Omf] {
+        let bytes = write(&doc, main, fmt);
         let name = format!("Main.{}", fmt.extension());
-        assert_eq!(TimelineFormat::detect(&bytes, Some(&name)).map(|f| f.fc()), Some(fmt));
+        assert_eq!(TimelineFormat::detect(&bytes, Some(&name)).map(|f| f.interchange()), Some(fmt));
         let (p, r) = import_doc(&bytes, &name, &mut probe);
         let c = p.comp(r.comps[0]).unwrap();
-        if fmt == fc::Format::Aaf {
+        if fmt == formats::Format::Aaf {
             assert_eq!((c.width, c.height), (W, H));
         }
         // Audio: an audio-only layer for the A1 clip (OMF carries the audio tracks only).
         let au = c.layers.iter().find(|l| !l.switches.video && l.switches.audio).expect("audio layer");
         assert!(near(au.in_point, Tick::ZERO) && near(au.out_point, t(3.0)));
-        if fmt == fc::Format::Aaf {
+        if fmt == formats::Format::Aaf {
             // The dissolve's clips overlap over the transition, the incoming one on top.
             let a = layer(c, "a.png");
             assert!(near(a.out_point, t(2.4)), "{}", a.out_point.seconds());
@@ -351,7 +354,7 @@ fn imports_aaf_and_omf() {
 #[test]
 fn missing_media_become_placeholders() {
     let (doc, main) = edit();
-    let (bytes, _) = fc::export(&doc, main, fc::Format::Fcp7Xml, &Default::default()).unwrap();
+    let bytes = write(&doc, main, formats::Format::Fcp7Xml);
     let (p, r) = import_doc(&bytes, "Main.xml", &mut |_| None);
     assert_eq!(r.missing.len(), 3, "{:?}", r.missing);
     let a = p.items.values().find(|i| i.name == "a.png").unwrap();
@@ -365,7 +368,7 @@ fn missing_media_become_placeholders() {
 #[test]
 fn edl_imports_one_track() {
     let (doc, main) = edit();
-    let (bytes, _) = fc::export(&doc, main, fc::Format::Edl, &Default::default()).unwrap();
+    let bytes = write(&doc, main, formats::Format::Edl);
     let mut p = Project::default();
     let r = import(&mut p, &bytes, None, &ImportOptions { name: "Main.edl".into(), edl_frame_rate: Some(25.0), ..Default::default() }, &mut probe)
         .unwrap();

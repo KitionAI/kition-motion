@@ -3,10 +3,9 @@
 
 use std::collections::HashMap;
 
-use kition_film_geom::Vec2;
-use kition_film_project as fp;
 use kition_media_source::{AudioStreamInfo, Generator, MediaInfo, MediaKind, VideoStreamInfo};
 use kition_media_time::{FrameRate, Tick};
+use kition_media_timeline as tl;
 use kition_motion_keyframe::{Interp, Value};
 use kition_motion_project::{Comp, Footage, FootageKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Project, Property};
 use serde::{Deserialize, Serialize};
@@ -151,8 +150,7 @@ fn unsupported(project: &Project, comp: &Comp, l: &Layer, format: TimelineFormat
     if expr {
         return Some("expressions".into());
     }
-    if l.blend_mode != kition_motion_color::BlendMode::Normal && !fp::effect::BLEND_MODES.iter().any(|m| m.eq_ignore_ascii_case(l.blend_mode.label()))
-    {
+    if l.blend_mode != kition_motion_color::BlendMode::Normal && tl::BlendMode::from_label(l.blend_mode.label()).is_none() {
         return Some(format!("blend mode {}", l.blend_mode.label()));
     }
     // Basic Motion in the interchange formats has one (uniform) scale.
@@ -248,7 +246,7 @@ pub fn export(project: &Project, comp: ItemId, opts: &ExportOptions, prerendered
         p: project,
         opts,
         pre: prerendered,
-        fp: fp::Project::new(&name),
+        tl: tl::Timeline::new(&name),
         out: ExportOutput::default(),
         seqs: HashMap::new(),
         media: HashMap::new(),
@@ -256,8 +254,8 @@ pub fn export(project: &Project, comp: ItemId, opts: &ExportOptions, prerendered
         stack: vec![],
     };
     let seq = ex.sequence(comp).ok_or(Error::NoComp(comp.0))?;
-    let fc_opts = kition_film_interchange::ExportOptions { relative_to: opts.relative_to.clone(), name: Some(name), ..Default::default() };
-    let (bytes, report) = kition_film_interchange::export(&ex.fp, seq, opts.format.fc(), &fc_opts)?;
+    let sdk_opts = kition_media_interchange::ExportOptions { relative_to: opts.relative_to.clone(), name: Some(name), ..Default::default() };
+    let (bytes, report) = kition_media_interchange::export(&ex.tl, seq, opts.format.interchange(), &sdk_opts, &crate::producer())?;
     for e in report.entries {
         let m = if e.count > 1 { format!("{} (×{})", e.message, e.count) } else { e.message };
         ex.warn(m);
@@ -270,12 +268,13 @@ struct Exporter<'a> {
     p: &'a Project,
     opts: &'a ExportOptions,
     pre: &'a HashMap<(ItemId, LayerId), Prerendered>,
-    fp: fp::Project,
+    /// The timeline the formats write (its own ids, counted from 1).
+    tl: tl::Timeline,
     out: ExportOutput,
-    seqs: HashMap<ItemId, fp::ItemId>,
+    seqs: HashMap<ItemId, u64>,
     /// Media items by (path or solid key).
-    media: HashMap<String, fp::ItemId>,
-    bins: HashMap<ItemId, fp::BinId>,
+    media: HashMap<String, u64>,
+    bins: HashMap<ItemId, u64>,
     stack: Vec<ItemId>,
 }
 
@@ -309,19 +308,19 @@ impl Exporter<'_> {
     }
 
     /// The bin mirroring a Project panel folder.
-    fn bin(&mut self, folder: Option<ItemId>) -> Option<fp::BinId> {
+    fn bin(&mut self, folder: Option<ItemId>) -> Option<u64> {
         let f = folder?;
         if let Some(b) = self.bins.get(&f) {
             return Some(*b);
         }
         let it = self.p.item(f)?;
         let parent = self.bin(it.parent);
-        let b = self.fp.add_bin(&it.name, parent);
+        let b = self.tl.add_bin(&it.name, parent);
         self.bins.insert(f, b);
         Some(b)
     }
 
-    fn footage_item(&mut self, item: ItemId, f: &Footage) -> fp::ItemId {
+    fn footage_item(&mut self, item: ItemId, f: &Footage) -> u64 {
         let path = if f.kind == FootageKind::Sequence { f.sequence.first().cloned().unwrap_or_else(|| f.path.clone()) } else { f.path.clone() };
         if let Some(id) = self.media.get(&path) {
             return *id;
@@ -344,35 +343,35 @@ impl Exporter<'_> {
                 .then(|| (f.width, f.height, f.frame_rate, f.pixel_aspect, f.codec.clone(), f.alpha != kition_motion_project::AlphaMode::Ignore)),
             f.has_audio,
         );
-        let mut clip = media_clip(fp::MediaRef::File { path: path.clone() }, info);
-        clip.offline = f.missing;
+        let mut media = tl::Media::new(tl::MediaSource::File { path: path.clone() }, info);
+        media.offline = f.missing;
         let bin = self.bin(it.and_then(|i| i.parent));
-        let id = self.fp.add_item(&name, fp::Label::Iris, fp::ItemKind::Media(clip), bin);
+        let id = self.tl.add_item(&name, tl::Label::Iris, tl::ItemKind::Media(media), bin);
         self.media.insert(path, id);
         id
     }
 
-    fn prerendered_item(&mut self, name: &str, r: &Prerendered) -> fp::ItemId {
+    fn prerendered_item(&mut self, name: &str, r: &Prerendered) -> u64 {
         if let Some(id) = self.media.get(&r.path) {
             return *id;
         }
         let info =
             media_info(name, MediaKind::Movie, r.duration, Some((r.width, r.height, r.frame_rate, 1.0, "Apple ProRes 4444".into(), true)), false);
-        let clip = media_clip(fp::MediaRef::File { path: r.path.clone() }, info);
+        let media = tl::Media::new(tl::MediaSource::File { path: r.path.clone() }, info);
         let bin = match self.bins.get(&ItemId(u64::MAX)) {
             Some(b) => Some(*b),
             None => {
-                let b = self.fp.add_bin("Pre-rendered Layers", None);
+                let b = self.tl.add_bin("Pre-rendered Layers", None);
                 self.bins.insert(ItemId(u64::MAX), b);
                 Some(b)
             }
         };
-        let id = self.fp.add_item(name, fp::Label::Violet, fp::ItemKind::Media(clip), bin);
+        let id = self.tl.add_item(name, tl::Label::Violet, tl::ItemKind::Media(media), bin);
         self.media.insert(r.path.clone(), id);
         id
     }
 
-    fn solid_item(&mut self, item: ItemId, color: [f32; 3], comp: &Comp) -> fp::ItemId {
+    fn solid_item(&mut self, item: ItemId, color: [f32; 3], comp: &Comp) -> u64 {
         let key = format!("solid:{}:{}x{}", item.0, comp.width, comp.height);
         if let Some(id) = self.media.get(&key) {
             return *id;
@@ -386,41 +385,35 @@ impl Exporter<'_> {
             Some((comp.width, comp.height, comp.frame_rate, 1.0, String::new(), false)),
             false,
         );
-        let clip = media_clip(fp::MediaRef::Generator(Generator::ColorMatte { color: [color[0], color[1], color[2], 1.0] }), info);
+        let media = tl::Media::new(tl::MediaSource::Generator(Generator::ColorMatte { color: [color[0], color[1], color[2], 1.0] }), info);
         let bin = self.bin(it.and_then(|i| i.parent));
-        let id = self.fp.add_item(&name, fp::Label::Rose, fp::ItemKind::Media(clip), bin);
+        let id = self.tl.add_item(&name, tl::Label::Rose, tl::ItemKind::Media(media), bin);
         self.media.insert(key, id);
         id
     }
 
     /// The sequence for a comp (created once); None if `cid` is not a composition.
-    fn sequence(&mut self, cid: ItemId) -> Option<fp::ItemId> {
+    fn sequence(&mut self, cid: ItemId) -> Option<u64> {
         if let Some(s) = self.seqs.get(&cid) {
             return Some(*s);
         }
         let comp = self.p.comp_arc(cid)?;
         let it = self.p.item(cid);
         let name = it.map(|i| i.name.clone()).unwrap_or_default();
-        let settings = fp::SequenceSettings {
-            width: comp.width,
-            height: comp.height,
-            frame_rate: comp.frame_rate,
-            par: par_fraction(comp.pixel_aspect),
-            preset: "Custom".into(),
-            ..Default::default()
-        };
+        let mut seq = tl::Sequence::new(comp.width, comp.height, comp.frame_rate, false);
+        seq.par = par_fraction(comp.pixel_aspect);
         let bin = if self.stack.is_empty() { None } else { self.bin(it.and_then(|i| i.parent)) };
-        let sid = self.fp.new_sequence(&name, settings, 0, 0, bin);
+        let sid = self.tl.add_item(&name, tl::Label::Forest, tl::ItemKind::Sequence(Box::new(seq)), bin);
         self.seqs.insert(cid, sid);
         self.stack.push(cid);
         self.out.sequences += 1;
         let rate = comp.frame_rate;
-        let mut video: Vec<fp::Track> = vec![];
-        let mut audio: Vec<fp::Track> = vec![];
+        let mut video: Vec<tl::Track> = vec![];
+        let mut audio: Vec<tl::Track> = vec![];
         for l in comp.layers.iter().rev() {
             let pl = plan(self.p, &comp, l, self.opts);
             let Some(tm) = timing(l, &comp) else { continue };
-            let link = self.fp.alloc_id();
+            let link = self.tl.alloc_id();
             let mut has_video_clip = false;
             let clip = match &pl {
                 Plan::Skip(why) => {
@@ -433,7 +426,7 @@ impl Exporter<'_> {
                 Plan::Render(why) => match self.pre.get(&(cid, l.id)).cloned() {
                     Some(r) => {
                         let item = self.prerendered_item(&format!("{} (pre-rendered)", l.name), &r);
-                        self.track_item(item, &l.name, fp::TrackKind::Video, &tm, rate).map(|mut ti| {
+                        self.track_item(item, &l.name, &tm).map(|mut ti| {
                             ti.source_in = Tick::ZERO;
                             ti.speed = 1.0;
                             ti.reverse = false;
@@ -465,7 +458,7 @@ impl Exporter<'_> {
                         _ => None,
                     };
                     item.and_then(|item| {
-                        let mut ti = self.track_item(item, &l.name, fp::TrackKind::Video, &tm, rate)?;
+                        let mut ti = self.track_item(item, &l.name, &tm)?;
                         self.motion(&mut ti, l, &comp, &tm);
                         if let Some(h) = l.props.get("timeRemap").filter(|p| !p.is_animated()) {
                             ti.frame_hold = Some(h.value.as_time().unwrap_or(Tick::ZERO));
@@ -477,8 +470,8 @@ impl Exporter<'_> {
             if let Some(mut ti) = clip {
                 ti.enabled = l.switches.video;
                 ti.link = Some(link);
-                let mut t = fp::Track::new(fp::TrackId(self.fp.alloc_id()), fp::TrackKind::Video, format!("Video {}", video.len() + 1));
-                t.items.push(ti);
+                let mut t = tl::Track::new(self.tl.alloc_id(), tl::TrackKind::Video, format!("Video {}", video.len() + 1));
+                t.clips.push(ti);
                 video.push(t);
                 has_video_clip = true;
                 self.out.clips += 1;
@@ -496,13 +489,13 @@ impl Exporter<'_> {
             };
             if let Some(item) = sound
                 && !matches!(pl, Plan::Skip(_))
-                && let Some(mut ti) = self.track_item(item, &l.name, fp::TrackKind::Audio, &tm, rate)
+                && let Some(mut ti) = self.track_item(item, &l.name, &tm)
             {
                 ti.enabled = l.switches.audio;
                 ti.link = has_video_clip.then_some(link);
                 self.levels(&mut ti, l, &tm);
-                let mut t = fp::Track::new(fp::TrackId(self.fp.alloc_id()), fp::TrackKind::Audio, format!("Audio {}", audio.len() + 1));
-                t.items.push(ti);
+                let mut t = tl::Track::new(self.tl.alloc_id(), tl::TrackKind::Audio, format!("Audio {}", audio.len() + 1));
+                t.clips.push(ti);
                 audio.push(t);
                 self.out.clips += 1;
             }
@@ -510,45 +503,43 @@ impl Exporter<'_> {
         self.out.video_tracks += video.len();
         self.out.audio_tracks += audio.len();
         if video.is_empty() {
-            video.push(fp::Track::new(fp::TrackId(self.fp.alloc_id()), fp::TrackKind::Video, "Video 1".into()));
+            video.push(tl::Track::new(self.tl.alloc_id(), tl::TrackKind::Video, "Video 1".into()));
         }
-        let markers: Vec<fp::Marker> = comp
+        let markers: Vec<tl::Marker> = comp
             .markers
             .iter()
-            .map(|m| fp::Marker {
-                id: fp::MarkerId(self.fp.alloc_id()),
+            .map(|m| tl::Marker {
+                id: self.tl.alloc_id(),
                 start: m.time,
                 duration: m.duration,
                 name: if m.chapter.is_empty() { m.comment.clone() } else { m.chapter.clone() },
                 comment: if m.chapter.is_empty() { String::new() } else { m.comment.clone() },
-                kind: if m.chapter.is_empty() { fp::MarkerKind::Comment } else { fp::MarkerKind::Chapter },
-                color: fp::Label::Green,
+                kind: if m.chapter.is_empty() { tl::MarkerKind::Comment } else { tl::MarkerKind::Chapter },
+                color: tl::Label::Green,
             })
             .collect();
-        if let Some(seq) = self.fp.sequence_mut(sid) {
+        if let Some(seq) = self.tl.sequence_mut(sid) {
             seq.video_tracks = video;
             seq.audio_tracks = audio;
             seq.markers = markers;
             seq.start_timecode = rate.frame_at(comp.display_start);
-            seq.work_area = None;
         }
         self.stack.pop();
         Some(sid)
     }
 
-    fn track_item(&mut self, item: fp::ItemId, name: &str, kind: fp::TrackKind, tm: &Timing, rate: FrameRate) -> Option<fp::TrackItem> {
-        let range = kition_media_time::TimeRange::new(tm.source_in, Tick((tm.duration.0 as f64 * tm.speed).round() as i64));
-        let mut ti = self.fp.make_track_item(item, kind, tm.start, range, rate)?;
-        ti.name = name.to_string();
-        ti.duration = tm.duration;
-        ti.source_in = tm.source_in;
+    /// A clip of `item` named after the layer, with the layer's timing; its fixed properties
+    /// (transform, opacity, volume…) are at their defaults.
+    fn track_item(&mut self, item: u64, name: &str, tm: &Timing) -> Option<tl::Clip> {
+        let label = self.tl.item(item)?.label;
+        let mut ti = tl::Clip::new(self.tl.alloc_id(), item, name, label, tm.start, tm.duration, tm.source_in);
         ti.speed = tm.speed;
         ti.reverse = tm.reverse;
         Some(ti)
     }
 
-    /// Transform → Motion + Opacity (clip-time keyframes).
-    fn motion(&mut self, ti: &mut fp::TrackItem, l: &Layer, comp: &Comp, tm: &Timing) {
+    /// Transform → the clip's transform and opacity (clip-time keyframes).
+    fn motion(&mut self, ti: &mut tl::Clip, l: &Layer, comp: &Comp, tm: &Timing) {
         let Some(tr) = l.transform() else { return };
         let to_clip = |t: Tick| l.comp_time(t) - tm.start;
         let (sw, sh) = match &l.source {
@@ -557,30 +548,24 @@ impl Exporter<'_> {
             }
             _ => (comp.width, comp.height),
         };
-        let center = |x: f64, y: f64| -> fp::ParamValue { fp::ParamValue::Vec2(Vec2 { x, y }) };
-        let Some(mut m) = effect_or_new(ti, "motion") else { return };
+        let center = |x: f64, y: f64| -> tl::Value { tl::Value::Point(tl::Point::new(x, y)) };
+        let m = &mut ti.transform;
         if let Some(p) = tr.get("position") {
             let def = [comp.width as f64 / 2.0, comp.height as f64 / 2.0];
             if p.is_animated() || differs(&p.value, def) {
-                m.params.insert(
-                    "position".into(),
-                    param_out(p, &to_clip, |v| {
-                        let a = v.as_vec3();
-                        center(a[0], a[1])
-                    }),
-                );
+                m.position = param_out(p, &to_clip, |v| {
+                    let a = v.as_vec3();
+                    center(a[0], a[1])
+                });
             }
         }
         if let Some(p) = tr.get("origin") {
             let def = [sw as f64 / 2.0, sh as f64 / 2.0];
             if p.is_animated() || differs(&p.value, def) {
-                m.params.insert(
-                    "origin".into(),
-                    param_out(p, &to_clip, |v| {
-                        let a = v.as_vec3();
-                        center(a[0], a[1])
-                    }),
-                );
+                m.origin = param_out(p, &to_clip, |v| {
+                    let a = v.as_vec3();
+                    center(a[0], a[1])
+                });
             }
         }
         if let Some(p) = tr.get("scale") {
@@ -588,30 +573,26 @@ impl Exporter<'_> {
                 let a = v.as_vec3();
                 (a[0] - a[1]).abs() < 1e-9
             });
-            m.params.insert("scale".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[1])));
+            m.scale = param_out(p, &to_clip, |v| tl::Value::Number(v.as_vec3()[1]));
             if !uniform {
-                m.params.insert("scaleWidth".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec3()[0])));
-                m.params.insert("uniformScale".into(), fp::Param::new(fp::ParamValue::Bool(false)));
+                m.scale_width = param_out(p, &to_clip, |v| tl::Value::Number(v.as_vec3()[0]));
+                m.uniform_scale = false;
             }
         }
         if let Some(p) = tr.get("rotation") {
-            m.params.insert("rotation".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_f64())));
+            m.rotation = param_out(p, &to_clip, |v| tl::Value::Number(v.as_f64()));
         }
-        set_effect(ti, m);
-        if let Some(p) = tr.get("opacity")
-            && let Some(mut o) = effect_or_new(ti, "opacity")
-        {
-            o.params.insert("opacity".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_f64())));
+        if let Some(p) = tr.get("opacity") {
+            ti.opacity = param_out(p, &to_clip, |v| tl::Value::Number(v.as_f64()));
             if l.blend_mode != kition_motion_color::BlendMode::Normal
-                && let Some(i) = fp::effect::BLEND_MODES.iter().position(|m| m.eq_ignore_ascii_case(l.blend_mode.label()))
+                && let Some(b) = tl::BlendMode::from_label(l.blend_mode.label())
             {
-                o.params.insert("blend".into(), fp::Param::new(fp::ParamValue::Choice(i as u32)));
+                ti.blend = b;
             }
-            set_effect(ti, o);
         }
     }
 
-    fn levels(&mut self, ti: &mut fp::TrackItem, l: &Layer, tm: &Timing) {
+    fn levels(&mut self, ti: &mut tl::Clip, l: &Layer, tm: &Timing) {
         let Some(p) = l.props.prop("audio/levels") else { return };
         let to_clip = |t: Tick| l.comp_time(t) - tm.start;
         if !p.is_animated() && p.value.as_vec2() == [0.0, 0.0] {
@@ -620,9 +601,7 @@ impl Exporter<'_> {
         if (p.value.as_vec2()[0] - p.value.as_vec2()[1]).abs() > 1e-9 {
             self.warn("separate left/right audio levels were exported as the left level");
         }
-        let Some(mut v) = effect_or_new(ti, "volume") else { return };
-        v.params.insert("level".into(), param_out(p, &to_clip, |v| fp::ParamValue::Float(v.as_vec2()[0])));
-        set_effect(ti, v);
+        ti.volume = param_out(p, &to_clip, |v| tl::Value::Number(v.as_vec2()[0]));
     }
 }
 
@@ -639,27 +618,15 @@ fn differs(v: &Value, def: [f64; 2]) -> bool {
     (a[0] - def[0]).abs() > 1e-6 || (a[1] - def[1]).abs() > 1e-6
 }
 
-/// The clip's `id` effect, or a new instance of it (None if the registry has no such effect).
-fn effect_or_new(ti: &fp::TrackItem, id: &str) -> Option<fp::EffectInstance> {
-    ti.effect(id).cloned().or_else(|| fp::find_effect(id).map(|e| e.instance()))
-}
-
-fn set_effect(ti: &mut fp::TrackItem, e: fp::EffectInstance) {
-    match ti.effects.iter_mut().find(|x| x.effect == e.effect) {
-        Some(x) => *x = e,
-        None => ti.effects.push(e),
-    }
-}
-
-/// A property → a Kition Film parameter (layer-time keys → clip-time keys).
-fn param_out(p: &Property, to_clip: &impl Fn(Tick) -> Tick, conv: impl Fn(&Value) -> fp::ParamValue) -> fp::Param {
-    let mut out = fp::Param::new(conv(&p.value));
+/// A property → a timeline property (layer-time keys → clip-time keys).
+fn param_out(p: &Property, to_clip: &impl Fn(Tick) -> Tick, conv: impl Fn(&Value) -> tl::Value) -> tl::Property {
+    let mut out = tl::Property::new(conv(&p.value));
     for k in &p.keys {
-        let mut fk = fp::Keyframe::new(to_clip(k.time), conv(&k.value));
-        fk.interp = match k.out_interp {
-            Interp::Linear => fp::Interpolation::Linear,
-            Interp::Hold => fp::Interpolation::Hold,
-            Interp::Bezier => fp::Interpolation::Bezier,
+        let mut fk = tl::Keyframe::new(to_clip(k.time), conv(&k.value));
+        fk.interpolation = match k.out_interp {
+            Interp::Linear => tl::Interpolation::Linear,
+            Interp::Hold => tl::Interpolation::Hold,
+            Interp::Bezier => tl::Interpolation::Bezier,
         };
         out.keyframes.push(fk);
     }
@@ -696,19 +663,5 @@ fn media_info(name: &str, kind: MediaKind, duration: Tick, video: Option<VideoSp
         container: String::new(),
         start_timecode: None,
         file_size: None,
-    }
-}
-
-fn media_clip(media: fp::MediaRef, info: MediaInfo) -> fp::MediaClip {
-    fp::MediaClip {
-        media,
-        info,
-        interpret: Default::default(),
-        mark_in: None,
-        mark_out: None,
-        markers: vec![],
-        offline: false,
-        proxy: None,
-        identity: None,
     }
 }

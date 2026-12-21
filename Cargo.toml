@@ -77,12 +77,9 @@ harfrust = { version = "0.12", default-features = false, features = ["std"] }
 exr = "1.74"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
-# timeline interchange (EDL, FCP7 XML, FCPXML, OTIO) for editing-app interop (crates/formats/interchange only)
-kition-film-interchange = { git = "https://github.com/KitionAI/kition-film", rev = "d2e45ea51796b8fbdee42759c4f51692e302a6d5" }
-kition-film-project = { git = "https://github.com/KitionAI/kition-film", rev = "d2e45ea51796b8fbdee42759c4f51692e302a6d5" }
-kition-film-geom = { git = "https://github.com/KitionAI/kition-film", rev = "d2e45ea51796b8fbdee42759c4f51692e302a6d5" }
-
-# SDK media. Timeline interchange reaches the same revision through Film.
+# SDK media. The timeline interchange formats (EDL, FCP7 XML, FCPXML, OTIO, AAF, OMF) and the
+# neutral edit timeline they read and write are kition-media-interchange and kition-media-timeline
+# (crates/formats/interchange only).
 kition-media-aac = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-av1enc = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-codecs = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
@@ -90,12 +87,14 @@ kition-media-color = { git = "https://github.com/KitionAI/kition-sdk", rev = "7f
 kition-media-frame = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-h264enc = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-hevcenc = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
+kition-media-interchange = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-isobmff = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-opus = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-opusenc = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-prores = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-source = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-time = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
+kition-media-timeline = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-videotoolbox = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-vp9 = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }
 kition-media-vp9enc = { git = "https://github.com/KitionAI/kition-sdk", rev = "7ff70e9fff9f43c2a29647061624bed50bb8cfab" }

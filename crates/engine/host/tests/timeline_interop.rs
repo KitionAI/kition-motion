@@ -1,11 +1,12 @@
 //! Editing-timeline interop through timeline interchange, with real media: documents written in code
-//! with Kition Film's writers are imported (`file.importTimeline`) and rendered; compositions are
+//! with the SDK's writers are imported (`file.importTimeline`) and rendered; compositions are
 //! exported (`file.exportTimeline`, with a ProRes 4444 pre-render) and re-imported, and both
 //! render the same pixels.
 
 use kition_media_time::Tick;
 use kition_motion_engine::render::RenderOpts;
-use kition_motion_interchange::{fc, fc_project as fp};
+use kition_motion_interchange::timeline as tl;
+use kition_motion_interchange::{formats, producer};
 use kition_motion_project::{ItemId, LayerSource};
 use kition_motion_raster::Image;
 use serde_json::json;
@@ -41,7 +42,7 @@ fn secs(s: f64) -> kition_media_time::Tick {
     kition_media_time::Tick::from_seconds_f64(s)
 }
 
-fn still(p: &mut fp::Project, path: &str) -> fp::ItemId {
+fn still(p: &mut tl::Timeline, path: &str) -> u64 {
     let info = kition_media_source::MediaInfo {
         name: String::new(),
         kind: kition_media_source::MediaKind::Still,
@@ -63,50 +64,59 @@ fn still(p: &mut fp::Project, path: &str) -> fp::ItemId {
         start_timecode: None,
         file_size: None,
     };
-    let clip = fp::MediaClip {
-        media: fp::MediaRef::File { path: path.into() },
-        info,
-        interpret: Default::default(),
-        mark_in: None,
-        mark_out: None,
-        markers: vec![],
-        offline: false,
-        proxy: None,
-        identity: None,
-    };
+    let clip = tl::Media::new(tl::MediaSource::File { path: path.into() }, info);
     let name = path.rsplit('/').next().unwrap().to_string();
-    p.add_item(&name, fp::Label::Iris, fp::ItemKind::Media(clip), None)
+    p.add_item(&name, tl::Label::Iris, tl::ItemKind::Media(clip), None)
+}
+
+/// A clip of `item` named and labelled as the item, its duration on the sequence's frames.
+fn clip(p: &mut tl::Timeline, item: u64, start: f64, src: f64, dur: f64) -> tl::Clip {
+    let (name, label) = p.item(item).map(|i| (i.name.clone(), i.label)).unwrap();
+    let duration = rate().snap_nearest(secs(dur)).max(rate().frame_duration());
+    tl::Clip::new(p.alloc_id(), item, &name, label, secs(start), duration, secs(src))
 }
 
 /// V1: red for 2 s; V2: blue at 50 % opacity and 50 % scale; a cross dissolve from red to green
 /// at the 2 s cut on V1.
-fn document(fmt: fc::Format) -> Vec<u8> {
+fn document(fmt: formats::Format) -> Vec<u8> {
     let (red, green, blue) = (png("red.png", [255, 0, 0]), png("green.png", [0, 255, 0]), png("blue.png", [0, 0, 255]));
-    let mut p = fp::Project::new("Interop");
+    let mut p = tl::Timeline::new("Interop");
     let (r, g, b) = (still(&mut p, &red), still(&mut p, &green), still(&mut p, &blue));
-    let settings = fp::SequenceSettings { width: W, height: H, frame_rate: rate(), ..Default::default() };
-    let seq = p.new_sequence("Interop", settings, 2, 0, None);
-    let range = |s, d| kition_media_time::TimeRange::new(secs(s), secs(d));
-    let cr = p.make_track_item(r, fp::TrackKind::Video, secs(0.0), range(0.0, 2.0), rate()).unwrap();
-    let cg = p.make_track_item(g, fp::TrackKind::Video, secs(2.0), range(0.0, 2.0), rate()).unwrap();
-    let mut cb = p.make_track_item(b, fp::TrackKind::Video, secs(0.0), range(0.0, 1.6), rate()).unwrap();
-    cb.effect_mut("motion").unwrap().params.insert("scale".into(), fp::Param::new(fp::ParamValue::Float(0.5)));
-    cb.effect_mut("opacity").unwrap().params.insert("opacity".into(), fp::Param::new(fp::ParamValue::Float(0.5)));
-    let tr = fp::Transition {
-        id: fp::TransitionId(p.alloc_id()),
-        effect: fp::find_effect("crossDissolve").unwrap().instance(),
+    let mut sequence = tl::Sequence::new(W, H, rate(), false);
+    for i in 0..2 {
+        sequence.video_tracks.push(tl::Track::new(p.alloc_id(), tl::TrackKind::Video, format!("Video {}", i + 1)));
+    }
+    let seq = p.add_item("Interop", tl::Label::Forest, tl::ItemKind::Sequence(Box::new(sequence)), None);
+    let cr = clip(&mut p, r, 0.0, 0.0, 2.0);
+    let cg = clip(&mut p, g, 2.0, 0.0, 2.0);
+    let mut cb = clip(&mut p, b, 0.0, 0.0, 1.6);
+    cb.transform.scale = tl::Property::number(0.5);
+    cb.opacity = tl::Property::number(0.5);
+    let tr = tl::Transition {
+        id: p.alloc_id(),
+        effect: tl::Effect {
+            id: "crossDissolve".into(),
+            name: "Cross Dissolve".into(),
+            category: Vec::new(),
+            kind: tl::EffectKind::VideoTransition,
+            enabled: true,
+            params: Vec::new(),
+            ext: None,
+        },
+        standard: Some(tl::StandardTransition::CrossDissolve),
         start: secs(1.6),
         duration: secs(0.8),
         from: Some(cr.id),
         to: Some(cg.id),
-        align: fp::TransitionAlign::CenterAtCut,
+        align: tl::TransitionAlign::CenterAtCut,
         reverse: false,
+        ext: None,
     };
     let s = p.sequence_mut(seq).unwrap();
-    s.video_tracks[0].items = vec![cr, cg];
+    s.video_tracks[0].clips = vec![cr, cg];
     s.video_tracks[0].transitions = vec![tr];
-    s.video_tracks[1].items = vec![cb];
-    fc::export(&p, seq, fmt, &Default::default()).unwrap().0
+    s.video_tracks[1].clips = vec![cb];
+    formats::export(&p, seq, fmt, &Default::default(), &producer()).unwrap().0
 }
 
 fn render(s: &kition_motion_engine::Session, cid: ItemId, secs: f64) -> Image {
@@ -115,7 +125,7 @@ fn render(s: &kition_motion_engine::Session, cid: ItemId, secs: f64) -> Image {
 
 #[test]
 fn imported_timelines_render_as_edited() {
-    for (fmt, motion) in [(fc::Format::Fcp7Xml, true), (fc::Format::Otio, false)] {
+    for (fmt, motion) in [(formats::Format::Fcp7Xml, true), (formats::Format::Otio, false)] {
         let path = tmp(&format!("interop.{}", fmt.extension()));
         std::fs::write(&path, document(fmt)).unwrap();
         let mut s = kition_motion_host::session();

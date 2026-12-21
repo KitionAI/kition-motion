@@ -1,6 +1,6 @@
 [package]
 name = "kition-motion-interchange"
-description = "Editing-timeline interop through timeline interchange: Final Cut Pro 7 XML (xmeml), FCPXML, OpenTimelineIO and CMX 3600 EDL sequences to and from compositions (via kition-film-interchange)"
+description = "Editing-timeline interop through timeline interchange: Final Cut Pro 7 XML (xmeml), FCPXML, OpenTimelineIO and CMX 3600 EDL sequences to and from compositions (on the Kition SDK's kition-media-interchange)"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -14,10 +14,9 @@ workspace = true
 kition-motion-color = { workspace = true }
 kition-motion-keyframe = { workspace = true }
 kition-motion-project = { workspace = true }
-kition-film-interchange = { workspace = true }
-kition-film-project = { workspace = true }
+kition-media-interchange = { workspace = true }
 kition-media-source = { workspace = true }
 kition-media-time = { workspace = true }
-kition-film-geom = { workspace = true }
+kition-media-timeline = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }

@@ -2,9 +2,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use kition_film_project as fp;
 use kition_media_source::{Generator, MediaKind};
 use kition_media_time::{FrameRate, Tick};
+use kition_media_timeline as tl;
 use kition_motion_color::{BlendMode, Label};
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::build::Ids;
@@ -145,35 +145,35 @@ pub fn import(
     if depth > MAX_DEPTH {
         return Err(Error::TooDeep(MAX_DEPTH));
     }
-    let fc_opts = kition_film_interchange::ImportOptions {
+    let sdk_opts = kition_media_interchange::ImportOptions {
         base_dir: opts.base_dir.clone(),
         edl_frame_rate: opts.edl_frame_rate.map(FrameRate::from_f64),
         name: Some(opts.name.trim_end_matches(|c| c != '.').trim_end_matches('.').to_string()).filter(|s| !s.is_empty()),
     };
-    let (imported, report) = kition_film_interchange::import_with(bytes, format.fc(), &fc_opts)?;
+    let (imported, report) =
+        kition_media_interchange::import_with(bytes, format.interchange(), &sdk_opts, &crate::producer(), &crate::MotionCatalog)?;
     let mut res = ImportResult { format: Some(format), ..Default::default() };
     for e in &report.entries {
         if e.count > 1 { res.warnings.push(format!("{} (×{})", e.message, e.count)) } else { res.warnings.push(e.message.clone()) }
     }
     let folder_name = if opts.name.is_empty() { "Imported Timeline".to_string() } else { opts.name.clone() };
     res.folder = project.add_item(&folder_name, Label::None, None, ItemKind::Folder);
-    let mut im =
-        Importer { src: &imported.project, project, res, items: HashMap::new(), solids: HashMap::new(), solids_folder: None, bins: HashMap::new() };
+    let mut im = Importer { src: &imported, project, res, items: HashMap::new(), solids: HashMap::new(), solids_folder: None, bins: HashMap::new() };
     im.run(&imported.sequences, probe);
     Ok(im.res)
 }
 
 struct Importer<'a> {
-    src: &'a fp::Project,
+    src: &'a tl::Timeline,
     project: &'a mut Project,
     res: ImportResult,
     /// Source item → created item (footage, comp).
-    items: HashMap<fp::ItemId, ItemId>,
+    items: HashMap<u64, ItemId>,
     /// Generator / adjustment solids by (source item, width, height).
-    solids: HashMap<(fp::ItemId, u32, u32), ItemId>,
+    solids: HashMap<(u64, u32, u32), ItemId>,
     solids_folder: Option<ItemId>,
     /// Folder of each source item (from the bins).
-    bins: HashMap<fp::ItemId, ItemId>,
+    bins: HashMap<u64, ItemId>,
 }
 
 impl Importer<'_> {
@@ -184,18 +184,18 @@ impl Importer<'_> {
         }
     }
 
-    fn run(&mut self, top: &[fp::ItemId], probe: &mut dyn FnMut(&str) -> Option<Footage>) {
+    fn run(&mut self, top: &[u64], probe: &mut dyn FnMut(&str) -> Option<Footage>) {
         // Bins → folders.
         let root = self.src.root.clone();
         self.walk_bin(&root, self.res.folder);
         // Media → footage; sequences → (empty) comps first, so nested sequences resolve.
-        let ids: Vec<fp::ItemId> = self.src.items.keys().copied().collect();
+        let ids: Vec<u64> = self.src.items.keys().copied().collect();
         for id in &ids {
             let it = &self.src.items[id];
             let folder = self.bins.get(id).copied().unwrap_or(self.res.folder);
             match &it.kind {
-                fp::ItemKind::Media(m) => {
-                    if let fp::MediaRef::File { path } = &m.media {
+                tl::ItemKind::Media(m) => {
+                    if let tl::MediaSource::File { path } = &m.source {
                         let f = self.footage(&it.name, path, m, probe);
                         let label = match f.kind {
                             FootageKind::Still | FootageKind::Sequence => Label::Lavender,
@@ -207,13 +207,12 @@ impl Importer<'_> {
                         self.res.items.push(nid);
                     }
                 }
-                fp::ItemKind::Sequence(seq) => {
-                    let s = &seq.settings;
+                tl::ItemKind::Sequence(s) => {
                     let rate = rate_in(s.frame_rate);
-                    let dur = rate.snap_nearest(seq.duration()).max(rate.frame_duration());
+                    let dur = rate.snap_nearest(s.duration()).max(rate.frame_duration());
                     let mut c = Comp::new(s.width.max(1), s.height.max(1), rate, dur);
                     c.pixel_aspect = if s.par.1 > 0 { s.par.0 as f64 / s.par.1 as f64 } else { 1.0 };
-                    c.display_start = rate.tick_of(seq.start_timecode);
+                    c.display_start = rate.tick_of(s.start_timecode);
                     let nid = self.project.add_item(&it.name, Label::Sandstone, Some(folder), ItemKind::Comp(std::sync::Arc::new(c)));
                     self.items.insert(*id, nid);
                     self.res.all_comps.push(nid);
@@ -222,7 +221,7 @@ impl Importer<'_> {
             }
         }
         for id in &ids {
-            if let fp::ItemKind::Sequence(seq) = &self.src.items[id].kind {
+            if let tl::ItemKind::Sequence(seq) = &self.src.items[id].kind {
                 let cid = self.items[id];
                 self.fill_comp(cid, seq);
             }
@@ -231,13 +230,13 @@ impl Importer<'_> {
         self.res.all_comps.sort_by_key(|c| (!self.res.comps.contains(c), self.res.comps.iter().position(|x| x == c), c.0));
     }
 
-    fn walk_bin(&mut self, bin: &fp::Bin, folder: ItemId) {
+    fn walk_bin(&mut self, bin: &tl::Bin, folder: ItemId) {
         for e in &bin.children {
             match e {
-                fp::BinEntry::Item(i) => {
+                tl::BinEntry::Item(i) => {
                     self.bins.insert(*i, folder);
                 }
-                fp::BinEntry::Bin(b) => {
+                tl::BinEntry::Bin(b) => {
                     let f = self.project.add_item(&b.name, Label::None, Some(folder), ItemKind::Folder);
                     self.walk_bin(b, f);
                 }
@@ -245,20 +244,16 @@ impl Importer<'_> {
         }
     }
 
-    fn footage(&mut self, name: &str, path: &str, m: &fp::MediaClip, probe: &mut dyn FnMut(&str) -> Option<Footage>) -> Footage {
+    fn footage(&mut self, name: &str, path: &str, m: &tl::Media, probe: &mut dyn FnMut(&str) -> Option<Footage>) -> Footage {
         if !m.offline
             && let Some(mut f) = probe(path)
         {
-            if let Some(r) = m.interpret.frame_rate
+            if let Some(r) = m.interpreted_rate
                 && matches!(f.kind, FootageKind::Video | FootageKind::Sequence)
             {
                 f.native_rate = Some(f.frame_rate);
                 f.frame_rate = rate_in(r);
             }
-            if m.interpret.ignore_alpha {
-                f.alpha = AlphaMode::Ignore;
-            }
-            f.invert_alpha |= m.interpret.invert_alpha;
             return f;
         }
         // Placeholder from the document's metadata.
@@ -293,7 +288,7 @@ impl Importer<'_> {
     }
 
     /// A solid for a generator / adjustment layer item at a sequence's frame size.
-    fn solid(&mut self, src: fp::ItemId, name: &str, color: [f32; 3], w: u32, h: u32) -> ItemId {
+    fn solid(&mut self, src: u64, name: &str, color: [f32; 3], w: u32, h: u32) -> ItemId {
         if let Some(id) = self.solids.get(&(src, w, h)) {
             return *id;
         }
@@ -311,13 +306,13 @@ impl Importer<'_> {
         id
     }
 
-    fn fill_comp(&mut self, cid: ItemId, seq: &fp::Sequence) {
+    fn fill_comp(&mut self, cid: ItemId, seq: &tl::Sequence) {
         let mut comp = self.project.comp(cid).cloned().unwrap_or_else(|| Comp::new(1920, 1080, FrameRate::new(30, 1), Tick(1)));
         comp.markers = seq.markers.iter().map(marker_in).collect();
         // Video: the top track's clips first (layer #1); later clips of a track above earlier ones
         // so incoming clips of dissolves cover outgoing ones.
         for track in seq.video_tracks.iter().rev() {
-            let mut items: Vec<&fp::TrackItem> = track.items.iter().collect();
+            let mut items: Vec<&tl::Clip> = track.clips.iter().collect();
             items.sort_by_key(|i| std::cmp::Reverse(i.start));
             for ti in items {
                 if let Some(l) = self.clip_layer(&comp, seq, track, ti) {
@@ -326,7 +321,7 @@ impl Importer<'_> {
             }
         }
         for track in &seq.audio_tracks {
-            let mut items: Vec<&fp::TrackItem> = track.items.iter().collect();
+            let mut items: Vec<&tl::Clip> = track.clips.iter().collect();
             items.sort_by_key(|i| std::cmp::Reverse(i.start));
             for ti in items {
                 if let Some(l) = self.clip_layer(&comp, seq, track, ti) {
@@ -334,24 +329,18 @@ impl Importer<'_> {
                 }
             }
         }
-        if !seq.caption_tracks.is_empty() {
-            self.warn("caption tracks are not imported");
-        }
         if let Some(c) = self.project.comp_mut(cid) {
             *c = comp;
         }
     }
 
     /// The layer source for a clip's item (creating solids on demand).
-    fn source_of(&mut self, ti: &fp::TrackItem, w: u32, h: u32) -> Option<(LayerSource, (u32, u32), bool)> {
-        let mut id = ti.item;
-        if let Some(fp::ItemKind::Subclip { parent, .. }) = self.src.item(id).map(|i| &i.kind) {
-            id = *parent;
-        }
+    fn source_of(&mut self, ti: &tl::Clip, w: u32, h: u32) -> Option<(LayerSource, (u32, u32), bool)> {
+        let id = ti.item;
         let it = self.src.item(id)?;
         match &it.kind {
-            fp::ItemKind::Media(m) => match &m.media {
-                fp::MediaRef::File { .. } => {
+            tl::ItemKind::Media(m) => match &m.source {
+                tl::MediaSource::File { .. } => {
                     let nid = *self.items.get(&id)?;
                     let (sz, has_audio) = match self.project.item(nid).map(|i| &i.kind) {
                         Some(ItemKind::Footage(f)) => ((f.width, f.height), f.has_audio),
@@ -359,7 +348,7 @@ impl Importer<'_> {
                     };
                     Some((LayerSource::Footage { item: nid }, sz, has_audio))
                 }
-                fp::MediaRef::Generator(g) => {
+                tl::MediaSource::Generator(g) => {
                     let color = match g {
                         Generator::ColorMatte { color } => [color[0], color[1], color[2]],
                         Generator::BlackVideo => [0.0; 3],
@@ -376,29 +365,26 @@ impl Importer<'_> {
                     Some((LayerSource::Solid { item: sid }, (w, h), false))
                 }
             },
-            fp::ItemKind::Sequence(s) => {
+            tl::ItemKind::Sequence(s) => {
                 let nid = *self.items.get(&id)?;
-                if s.multicam.is_some() {
-                    self.warn("multi-camera clips were imported as precomps of their source sequence");
-                }
-                Some((LayerSource::Comp { item: nid }, (s.settings.width, s.settings.height), !s.audio_tracks.is_empty()))
+                Some((LayerSource::Comp { item: nid }, (s.width, s.height), !s.audio_tracks.is_empty()))
             }
-            fp::ItemKind::AdjustmentLayer { .. } => {
+            tl::ItemKind::Uncarried { kind: tl::Uncarried::AdjustmentLayer, .. } => {
                 let sid = self.solid(id, &it.name, [1.0; 3], w, h);
                 Some((LayerSource::Solid { item: sid }, (w, h), false))
             }
-            fp::ItemKind::Graphic { .. } => {
+            tl::ItemKind::Uncarried { kind: tl::Uncarried::Graphic, .. } => {
                 self.warn("graphics (titles, shapes) are not imported");
                 None
             }
-            fp::ItemKind::Subclip { .. } => None,
         }
     }
 
-    fn clip_layer(&mut self, comp: &Comp, seq: &fp::Sequence, track: &fp::Track, ti: &fp::TrackItem) -> Option<Layer> {
-        let audio_track = track.kind == fp::TrackKind::Audio;
+    fn clip_layer(&mut self, comp: &Comp, seq: &tl::Sequence, track: &tl::Track, ti: &tl::Clip) -> Option<Layer> {
+        let audio_track = track.kind == tl::TrackKind::Audio;
         let (source, size, has_audio) = self.source_of(ti, comp.width, comp.height)?;
-        let is_adjustment = matches!(self.src.item(ti.item).map(|i| &i.kind), Some(fp::ItemKind::AdjustmentLayer { .. }));
+        let is_adjustment =
+            matches!(self.src.item(ti.item).map(|i| &i.kind), Some(tl::ItemKind::Uncarried { kind: tl::Uncarried::AdjustmentLayer, .. }));
         if audio_track && !has_audio {
             return None;
         }
@@ -433,12 +419,13 @@ impl Importer<'_> {
         let mut fades: Vec<(Tick, Tick, f64, f64)> = vec![];
         for tr in &track.transitions {
             let (ts, te) = (tr.start, tr.end());
-            let id = tr.effect.effect.as_str();
+            let id = tr.effect.id.as_str();
             let dip = id.starts_with("dipTo");
             if !audio_track
                 && !matches!(id, "crossDissolve" | "dipToBlack" | "dipToWhite" | "filmDissolve" | "additiveDissolve" | "nonAdditiveDissolve")
             {
-                self.warn(format!("transition \"{}\" was imported as a cross dissolve", tr.effect.def().map(|d| d.name).unwrap_or(id)));
+                let name = if tr.effect.name.is_empty() { id } else { tr.effect.name.as_str() };
+                self.warn(format!("transition \"{name}\" was imported as a cross dissolve"));
             }
             if dip && id == "dipToWhite" {
                 self.warn("Dip to White was imported as a dip to the background");
@@ -466,7 +453,7 @@ impl Importer<'_> {
         // ---- switches
         if audio_track {
             l.switches.video = false;
-            l.switches.audio = ti.enabled && !track.muted;
+            l.switches.audio = ti.enabled;
             l.name = comp.unique_layer_name(&format!("{} (audio)", ti.name));
         } else {
             l.switches.video = ti.enabled && track.enabled;
@@ -475,7 +462,7 @@ impl Importer<'_> {
                 l.switches.audio = false;
             }
         }
-        if ti.frame_hold.is_some() || ti.effects.iter().any(|e| e.effect == "timeRemap" && e.params.values().any(|p| p.is_animated())) {
+        if ti.frame_hold.is_some() || ti.time_remap.is_animated() {
             self.time_remap(&mut l, ti);
         }
         // Keyframe times: clip time → layer time.
@@ -485,24 +472,16 @@ impl Importer<'_> {
         } else {
             self.motion(&mut l, ti, comp, size, to_layer);
             self.opacity(&mut l, ti, &fades, to_layer);
-            let other: Vec<&str> = ti
-                .effects
-                .iter()
-                .filter(|e| !matches!(e.effect.as_str(), "motion" | "opacity" | "timeRemap"))
-                .filter_map(|e| e.def().map(|d| d.name))
-                .collect();
+            let other: Vec<&str> = ti.effects.iter().map(|e| if e.name.is_empty() { e.id.as_str() } else { e.name.as_str() }).collect();
             for n in other {
                 self.warn(format!("effect \"{n}\" is not imported"));
-            }
-            if ti.effects.iter().any(|e| !e.masks.is_empty()) {
-                self.warn("effect masks are not imported");
             }
         }
         let _ = seq;
         Some(l)
     }
 
-    fn time_remap(&mut self, l: &mut Layer, ti: &fp::TrackItem) {
+    fn time_remap(&mut self, l: &mut Layer, ti: &tl::Clip) {
         if !matches!(l.source, LayerSource::Footage { .. } | LayerSource::Comp { .. }) {
             return;
         }
@@ -517,8 +496,8 @@ impl Importer<'_> {
         l.props.children.insert(0, Node::Prop(p));
     }
 
-    fn motion(&mut self, l: &mut Layer, ti: &fp::TrackItem, comp: &Comp, size: (u32, u32), to_layer: impl Fn(&Layer, Tick) -> Tick) {
-        let Some(m) = ti.effect("motion") else { return };
+    fn motion(&mut self, l: &mut Layer, ti: &tl::Clip, comp: &Comp, size: (u32, u32), to_layer: impl Fn(&Layer, Tick) -> Tick) {
+        let m = &ti.transform;
         if !m.enabled {
             return;
         }
@@ -529,19 +508,17 @@ impl Importer<'_> {
         };
         let lc = l.clone();
         let Some(tr) = l.transform_mut() else { return };
-        // Position / anchor (NaN = centred).
-        for key in ["position", "origin"] {
-            let Some(p) = m.param(key) else { continue };
-            let v2 = |v: &fp::ParamValue| v.as_vec2().filter(|v| v.x.is_finite() && v.y.is_finite()).map(|v| Value::Vec3([v.x, v.y, 0.0]));
+        // Position / anchor (automatic = centred).
+        for (key, p) in [("position", &m.position), ("origin", &m.origin)] {
+            let v2 = |v: &tl::Value| v.as_point().filter(|v| v.x.is_finite() && v.y.is_finite()).map(|v| Value::Vec3([v.x, v.y, 0.0]));
             if let Some(dp) = tr.get_mut(key) {
                 set_prop(dp, p, |v| v2(v), &lc, &to_layer);
             }
         }
         // The layer and timeline both store scale as a ratio.
-        if let (Some(s), Some(dp)) = (m.param("scale"), tr.get_mut("scale")) {
-            let uniform = m.param("uniformScale").and_then(|p| p.value.as_bool()).unwrap_or(true);
-            let sw = m.param("scaleWidth").filter(|_| !uniform);
-            match sw {
+        if let Some(dp) = tr.get_mut("scale") {
+            let s = &m.scale;
+            match (!m.uniform_scale).then_some(&m.scale_width) {
                 None => set_prop(dp, s, |v| v.as_f64().map(|x| Value::Vec3([x * fit, x * fit, 1.0])), &lc, &to_layer),
                 Some(w) => {
                     let mut times: Vec<Tick> = s.keyframes.iter().chain(&w.keyframes).map(|k| k.time).collect();
@@ -559,26 +536,20 @@ impl Importer<'_> {
                 }
             }
         }
-        if let (Some(r), Some(dp)) = (m.param("rotation"), tr.get_mut("rotation")) {
-            set_prop(dp, r, |v| v.as_f64().map(Value::Scalar), &lc, &to_layer);
+        if let Some(dp) = tr.get_mut("rotation") {
+            set_prop(dp, &m.rotation, |v| v.as_f64().map(Value::Scalar), &lc, &to_layer);
         }
     }
 
-    fn opacity(&mut self, l: &mut Layer, ti: &fp::TrackItem, fades: &[(Tick, Tick, f64, f64)], to_layer: impl Fn(&Layer, Tick) -> Tick) {
+    fn opacity(&mut self, l: &mut Layer, ti: &tl::Clip, fades: &[(Tick, Tick, f64, f64)], to_layer: impl Fn(&Layer, Tick) -> Tick) {
         let lc = l.clone();
-        if let Some(o) = ti.effect("opacity").filter(|e| e.enabled) {
-            if let Some(b) = o.param("blend").and_then(|p| match p.value {
-                fp::ParamValue::Choice(i) => fp::effect::BLEND_MODES.get(i as usize).copied(),
-                _ => None,
-            }) {
-                match BlendMode::from_name(b) {
-                    Some(m) => l.blend_mode = m,
-                    None => self.warn(format!("blend mode \"{b}\" was imported as Normal")),
-                }
-            }
-            if let (Some(p), Some(dp)) = (o.param("opacity"), l.transform_mut().and_then(|t| t.get_mut("opacity"))) {
-                set_prop(dp, p, |v| v.as_f64().map(Value::Scalar), &lc, &to_layer);
-            }
+        let b = ti.blend.label();
+        match BlendMode::from_name(b) {
+            Some(m) => l.blend_mode = m,
+            None => self.warn(format!("blend mode \"{b}\" was imported as Normal")),
+        }
+        if let Some(dp) = l.transform_mut().and_then(|t| t.get_mut("opacity")) {
+            set_prop(dp, &ti.opacity, |v| v.as_f64().map(Value::Scalar), &lc, &to_layer);
         }
         if !fades.is_empty() {
             let fades: Vec<(Tick, Tick, f64, f64)> = fades.iter().map(|f| (lc.layer_time(f.0), lc.layer_time(f.1), f.2, f.3)).collect();
@@ -591,19 +562,16 @@ impl Importer<'_> {
     fn audio_levels(
         &mut self,
         l: &mut Layer,
-        ti: &fp::TrackItem,
-        track: &fp::Track,
+        ti: &tl::Clip,
+        track: &tl::Track,
         fades: &[(Tick, Tick, f64, f64)],
         to_layer: impl Fn(&Layer, Tick) -> Tick,
     ) {
         let lc = l.clone();
+        // Levels: clip volume + clip gain + track volume.
         let base = ti.gain + track.volume;
         let Some(dp) = l.props.prop_mut("audio/levels") else { return };
-        if let Some(v) = ti.effect("volume").filter(|e| e.enabled).and_then(|e| e.param("level")) {
-            set_prop(dp, v, |v| v.as_f64().map(|db| Value::Vec2([db + base, db + base])), &lc, &to_layer);
-        } else if base != 0.0 {
-            dp.value = Value::Vec2([base, base]);
-        }
+        set_prop(dp, &ti.volume, |v| v.as_f64().map(|db| Value::Vec2([db + base, db + base])), &lc, &to_layer);
         if !fades.is_empty() {
             let fades: Vec<(Tick, Tick, f64, f64)> = fades.iter().map(|f| (lc.layer_time(f.0), lc.layer_time(f.1), f.2, f.3)).collect();
             apply_fades(dp, &fades, |v, f| {
@@ -615,7 +583,7 @@ impl Importer<'_> {
     }
 }
 
-fn marker_in(m: &fp::Marker) -> Marker {
+fn marker_in(m: &tl::Marker) -> Marker {
     let comment = match (m.name.is_empty(), m.comment.is_empty()) {
         (false, false) => format!("{}: {}", m.name, m.comment),
         (false, true) => m.name.clone(),
@@ -625,15 +593,15 @@ fn marker_in(m: &fp::Marker) -> Marker {
         time: m.start,
         duration: m.duration,
         comment,
-        chapter: if m.kind == fp::MarkerKind::Chapter { m.name.clone() } else { String::new() },
+        chapter: if m.kind == tl::MarkerKind::Chapter { m.name.clone() } else { String::new() },
         ..Default::default()
     }
 }
 
-fn interp_in(k: Keyframe, i: fp::Interpolation) -> Keyframe {
+fn interp_in(k: Keyframe, i: tl::Interpolation) -> Keyframe {
     match i {
-        fp::Interpolation::Linear => k,
-        fp::Interpolation::Hold => {
+        tl::Interpolation::Linear => k,
+        tl::Interpolation::Hold => {
             let mut k = k;
             k.out_interp = kition_motion_keyframe::Interp::Hold;
             k
@@ -642,8 +610,8 @@ fn interp_in(k: Keyframe, i: fp::Interpolation) -> Keyframe {
     }
 }
 
-/// Copy a Kition Film parameter (static value or clip-time keyframes) to a property.
-fn set_prop(dp: &mut Property, p: &fp::Param, conv: impl Fn(&fp::ParamValue) -> Option<Value>, l: &Layer, to_layer: &impl Fn(&Layer, Tick) -> Tick) {
+/// Copy a timeline property (static value or clip-time keyframes) to a property.
+fn set_prop(dp: &mut Property, p: &tl::Property, conv: impl Fn(&tl::Value) -> Option<Value>, l: &Layer, to_layer: &impl Fn(&Layer, Tick) -> Tick) {
     if p.keyframes.is_empty() {
         if let Some(v) = conv(&p.value) {
             dp.value = v;
@@ -654,7 +622,7 @@ fn set_prop(dp: &mut Property, p: &fp::Param, conv: impl Fn(&fp::ParamValue) -> 
     for k in &p.keyframes {
         if let Some(v) = conv(&k.value) {
             let t = to_layer(l, k.time);
-            keys.insert(t, interp_in(Keyframe::new(t, v), k.interp));
+            keys.insert(t, interp_in(Keyframe::new(t, v), k.interpolation));
         }
     }
     if keys.is_empty() {

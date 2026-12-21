@@ -27,9 +27,9 @@ and drive it through the same command registry.
   filesystem directly and never writes outside memory, and treats a missing file as offline
   footage.
 - [Kition SDK media crates](https://github.com/KitionAI/kition-sdk/tree/main/crates/media)
-  provide the time base, frame types, file readers, codecs and encoders. Motion handles
-  footage placement, rendering and export jobs. Film supplies the timeline interchange
-  model. Both kits use one revision of the SDK so they share the same time and frame types.
+  provide the time base, frame types, file readers, codecs, encoders and the timeline
+  interchange formats with the neutral edit timeline they read and write. Motion handles
+  footage placement, rendering and export jobs. Motion depends on no other kit.
 
 ## Never crash
 
@@ -94,7 +94,7 @@ behind `bindings/wasm`.
 | L3 | `media` | Footage decoding (Kition SDK codecs and VideoToolbox AV1 thumbnails on macOS), image sequences, PSD and SVG stills, frame cache |
 | L3 | `expr` | The expression engine (JavaScript via boa) with the After Effects object model |
 | L3 | `export` | Render queue encoding: H.264, HEVC and AV1 MP4, ProRes, WebM (VP9 + alpha or AV1, Opus), PNG/JPEG/TIFF/EXR sequences, GIF, WAV/AIFF |
-| L3 | `interchange` | Editing-app interop through timeline interchange (FCP7 XML, FCPXML, OTIO, EDL, AAF, OMF via Kition Film's `kition-film-interchange`): sequences ↔ compositions (§6a) |
+| L3 | `interchange` | Editing-app interop through timeline interchange (FCP7 XML, FCPXML, OTIO, EDL, AAF, OMF via the SDK's `kition-media-interchange`): sequences ↔ compositions (§6a) |
 | L3 | `lottie` | Lottie JSON / dotLottie import and export (layers, precomps, eased and spatial keyframes, shapes, masks, mattes) with a warnings list for what Lottie cannot express |
 | L3 | `kdm-model` | The project on Kition's document model (KDM): schema, full and incremental writes, the reader, the post-merge repair and `MotionSession`, the KDM state the engine's command bridge (`engine::kdm_bridge`) writes each command to |
 | L3 | `plugin` | Effect plug-ins: loads sandboxed WebAssembly effect modules (plug-in API v1; the wasmi interpreter behind the `wasm` feature, on for native hosts) into the effect registry ([plugins.md](features/plugins.md)) |
@@ -581,9 +581,11 @@ background task runs inline (`engine::jobs`) unless the session has an `Offload`
 File ▸ Import / Export ▸ Editing Timeline… go through the public
 interchange formats editing apps read and write, not the native `.prproj` file (it has no
 public specification; supporting it awaits a decision). `crates/formats/interchange` (L3, no file I/O)
-maps Kition Film's timeline model (`kition-film-project`, parsed and written by `kition-film-interchange`,
-pinned at the same git revision as the other `kition-film-*` crates; pure Rust, builds for wasm32)
-to compositions and back:
+maps the SDK's neutral edit timeline (`kition-media-timeline`, parsed and written by
+`kition-media-interchange`, pinned at the same git revision as the other kition-sdk crates; pure
+Rust, builds for wasm32) to compositions and back. Documents name Kition Motion as their producer
+(`kition_motion_interchange::producer`); the private metadata another product writes into a
+document is not read:
 
 - **Import** (`file.importTimeline {path, format?, edlFrameRate?}`): Final Cut Pro 7 XML (`xmeml`),
   FCPXML 1.9–1.11, OpenTimelineIO, CMX 3600 EDL, AAF and OMF.
@@ -597,7 +599,7 @@ to compositions and back:
   Levels (clip volume + gain + track volume, crossfades as level keyframes); colour mattes and
   adjustment layers become solids; bins become project folders under a folder named after
   the document; media that cannot be found become placeholders with the document's metadata
-  (`missing` in the result). Effects, effect masks, titles/graphics and speed ramps are reported
+  (`missing` in the result). Effects, titles/graphics and speed ramps are reported
   in `warnings`.
 - **Export** (`file.exportTimeline {comp?, path, format?, prerender?, precomps?}`): one sequence
   per comp, one track per layer (bottom layer = V1), footage clips with their timing, Motion,
@@ -610,7 +612,7 @@ to compositions and back:
   (no other product's name in the editor), and the file written is Final Cut Pro XML
   (`.xml`), which editing apps import. FCPXML, OTIO, EDL, AAF and OMF are the other formats.
 
-AAF and OMF (Kition Film's structured-storage and Bento readers/writers) import and export too;
+AAF and OMF (the SDK's structured-storage and Bento readers/writers) import and export too;
 media embedded in them is not extracted, and the AAF writer keeps neither speed nor nesting.
 
 ## 7. Performance of everyday operations
