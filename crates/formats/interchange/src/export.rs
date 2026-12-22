@@ -459,7 +459,7 @@ impl Exporter<'_> {
                     };
                     item.and_then(|item| {
                         let mut ti = self.track_item(item, &l.name, &tm)?;
-                        self.motion(&mut ti, l, &comp, &tm);
+                        self.motion(&mut ti, l, &comp);
                         if let Some(h) = l.props.get("timeRemap").filter(|p| !p.is_animated()) {
                             ti.frame_hold = Some(h.value.as_time().unwrap_or(Tick::ZERO));
                         }
@@ -493,7 +493,7 @@ impl Exporter<'_> {
             {
                 ti.enabled = l.switches.audio;
                 ti.link = has_video_clip.then_some(link);
-                self.levels(&mut ti, l, &tm);
+                self.levels(&mut ti, l);
                 let mut t = tl::Track::new(self.tl.alloc_id(), tl::TrackKind::Audio, format!("Audio {}", audio.len() + 1));
                 t.clips.push(ti);
                 audio.push(t);
@@ -538,10 +538,9 @@ impl Exporter<'_> {
         Some(ti)
     }
 
-    /// Transform → the clip's transform and opacity (clip-time keyframes).
-    fn motion(&mut self, ti: &mut tl::Clip, l: &Layer, comp: &Comp, tm: &Timing) {
+    /// Transform → the clip's transform and opacity.
+    fn motion(&mut self, ti: &mut tl::Clip, l: &Layer, comp: &Comp) {
         let Some(tr) = l.transform() else { return };
-        let to_clip = |t: Tick| l.comp_time(t) - tm.start;
         let (sw, sh) = match &l.source {
             LayerSource::Footage { item } | LayerSource::Comp { item } | LayerSource::Solid { item } => {
                 self.p.item(*item).and_then(|i| i.dimensions()).unwrap_or((comp.width, comp.height))
@@ -553,7 +552,7 @@ impl Exporter<'_> {
         if let Some(p) = tr.get("position") {
             let def = [comp.width as f64 / 2.0, comp.height as f64 / 2.0];
             if p.is_animated() || differs(&p.value, def) {
-                m.position = param_out(p, &to_clip, |v| {
+                m.position = param_out(p, |v| {
                     let a = v.as_vec3();
                     center(a[0], a[1])
                 });
@@ -562,7 +561,7 @@ impl Exporter<'_> {
         if let Some(p) = tr.get("origin") {
             let def = [sw as f64 / 2.0, sh as f64 / 2.0];
             if p.is_animated() || differs(&p.value, def) {
-                m.origin = param_out(p, &to_clip, |v| {
+                m.origin = param_out(p, |v| {
                     let a = v.as_vec3();
                     center(a[0], a[1])
                 });
@@ -573,17 +572,17 @@ impl Exporter<'_> {
                 let a = v.as_vec3();
                 (a[0] - a[1]).abs() < 1e-9
             });
-            m.scale = param_out(p, &to_clip, |v| tl::Value::Number(v.as_vec3()[1]));
+            m.scale = param_out(p, |v| tl::Value::Number(v.as_vec3()[1]));
             if !uniform {
-                m.scale_width = param_out(p, &to_clip, |v| tl::Value::Number(v.as_vec3()[0]));
+                m.scale_width = param_out(p, |v| tl::Value::Number(v.as_vec3()[0]));
                 m.uniform_scale = false;
             }
         }
         if let Some(p) = tr.get("rotation") {
-            m.rotation = param_out(p, &to_clip, |v| tl::Value::Number(v.as_f64()));
+            m.rotation = param_out(p, |v| tl::Value::Number(v.as_f64()));
         }
         if let Some(p) = tr.get("opacity") {
-            ti.opacity = param_out(p, &to_clip, |v| tl::Value::Number(v.as_f64()));
+            ti.opacity = param_out(p, |v| tl::Value::Number(v.as_f64()));
             if l.blend_mode != kition_motion_color::BlendMode::Normal
                 && let Some(b) = tl::BlendMode::from_label(l.blend_mode.label())
             {
@@ -592,16 +591,15 @@ impl Exporter<'_> {
         }
     }
 
-    fn levels(&mut self, ti: &mut tl::Clip, l: &Layer, tm: &Timing) {
+    fn levels(&mut self, ti: &mut tl::Clip, l: &Layer) {
         let Some(p) = l.props.prop("audio/levels") else { return };
-        let to_clip = |t: Tick| l.comp_time(t) - tm.start;
         if !p.is_animated() && p.value.as_vec2() == [0.0, 0.0] {
             return;
         }
         if (p.value.as_vec2()[0] - p.value.as_vec2()[1]).abs() > 1e-9 {
             self.warn("separate left/right audio levels were exported as the left level");
         }
-        ti.volume = param_out(p, &to_clip, |v| tl::Value::Number(v.as_vec2()[0]));
+        ti.volume = param_out(p, |v| tl::Value::Number(v.as_vec2()[0]));
     }
 }
 
@@ -618,11 +616,11 @@ fn differs(v: &Value, def: [f64; 2]) -> bool {
     (a[0] - def[0]).abs() > 1e-6 || (a[1] - def[1]).abs() > 1e-6
 }
 
-/// A property → a timeline property (layer-time keys → clip-time keys).
-fn param_out(p: &Property, to_clip: &impl Fn(Tick) -> Tick, conv: impl Fn(&Value) -> tl::Value) -> tl::Property {
+/// A property → a timeline property. A layer's time is its media's, which a clip's keyframes are in.
+fn param_out(p: &Property, conv: impl Fn(&Value) -> tl::Value) -> tl::Property {
     let mut out = tl::Property::new(conv(&p.value));
     for k in &p.keys {
-        let mut fk = tl::Keyframe::new(to_clip(k.time), conv(&k.value));
+        let mut fk = tl::Keyframe::new(k.time, conv(&k.value));
         fk.interpolation = match k.out_interp {
             Interp::Linear => tl::Interpolation::Linear,
             Interp::Hold => tl::Interpolation::Hold,

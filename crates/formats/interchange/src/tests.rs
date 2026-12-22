@@ -114,9 +114,10 @@ fn edit() -> (tl::Timeline, u64) {
     m.scale = tl::Property::number(0.5);
     m.rotation = tl::Property::number(30.0);
     let mut pos = tl::Property::new(tl::Value::Point(tl::Point::new(100.0, 100.0)));
+    // Media time: the clip starts at 2 s of its media and plays it at 200 %.
     pos.keyframes = vec![
-        tl::Keyframe::new(secs(0.0), tl::Value::Point(tl::Point::new(100.0, 100.0))),
-        tl::Keyframe::new(secs(1.0), tl::Value::Point(tl::Point::new(300.0, 200.0))),
+        tl::Keyframe::new(secs(2.0), tl::Value::Point(tl::Point::new(100.0, 100.0))),
+        tl::Keyframe::new(secs(4.0), tl::Value::Point(tl::Point::new(300.0, 200.0))),
     ];
     m.position = pos;
     cc.opacity = tl::Property::number(0.5);
@@ -269,8 +270,8 @@ const XMEML_EXPORT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
                   <effect>
                     <name>Opacity</name><effectid>opacity</effectid><effectcategory>motion</effectcategory><effecttype>motion</effecttype><mediatype>video</mediatype>
                     <parameter><parameterid>opacity</parameterid><name>Opacity</name>
-                      <keyframe><when>0</when><value>0</value></keyframe>
-                      <keyframe><when>25</when><value>100</value></keyframe>
+                      <keyframe><when>25</when><value>0</value></keyframe>
+                      <keyframe><when>50</when><value>100</value></keyframe>
                     </parameter>
                   </effect>
                 </filter>
@@ -566,4 +567,79 @@ fn deeply_nested_documents_error_instead_of_overflowing_the_stack() {
     }
     assert_eq!(super::import::xml_depth(b"<a><!-- <b><b> --><c x='>'/><![CDATA[<d>]]><e></e></a>"), 2);
     assert_eq!(super::import::json_depth(br#"{"a": "[[[{{", "b": [[1], {"c": "\\\"["}]}"#), 3);
+}
+
+/// A clip's keyframes are in media time: a layer shows each of them when it plays that media, also
+/// at another speed and in reverse.
+#[test]
+fn keyframes_come_in_on_the_media_they_belong_to() {
+    for (speed, reverse, first, second) in [(1.0, false, 1.0, 2.0), (2.0, false, 0.5, 1.0), (2.0, true, 1.5, 1.0)] {
+        let (mut doc, main) = edit();
+        let clip = &mut doc.sequence_mut(main).unwrap().video_tracks[1].clips[0];
+        // Media 2 s to 6 s at 200 %, or 2 s to 4 s at 100 %, from 1 s on the sequence.
+        (clip.speed, clip.reverse) = (speed, reverse);
+        clip.opacity = tl::Property::number(0.0);
+        clip.opacity.keyframes = vec![tl::Keyframe::new(secs(3.0), tl::Value::Number(0.25)), tl::Keyframe::new(secs(4.0), tl::Value::Number(0.75))];
+        let bytes = write(&doc, main, formats::Format::Otio);
+        let (p, r) = import_doc(&bytes, "Main.otio", &mut probe);
+        let c = p.comp(r.comps.iter().copied().find(|c| p.item(*c).unwrap().name == "Main").unwrap()).unwrap();
+        let l = c.layers.iter().find(|l| near(l.in_point, t(1.0)) && near(l.out_point, t(3.0))).expect("the clip's layer");
+        let op = l.transform().unwrap().get("opacity").unwrap();
+        for (at, value) in [(first, 0.25), (second, 0.75)] {
+            let got = op.value_at(l.layer_time(t(1.0 + at))).as_f64();
+            assert!((got - value).abs() < 0.01, "speed {speed}, reverse {reverse}: {got} for {value} at {at} s");
+        }
+    }
+}
+
+/// A layer has no switch for its opacity, its transform or its levels: what is off in the document
+/// does not apply here, and a muted track is silent.
+#[test]
+fn what_is_off_in_the_document_does_not_apply() {
+    let (mut doc, main) = edit();
+    let seq = doc.sequence_mut(main).unwrap();
+    let clip = &mut seq.video_tracks[1].clips[0];
+    clip.fixed_enabled.opacity = false;
+    clip.transform.enabled = false;
+    seq.audio_tracks[0].clips[0].fixed_enabled.volume = false;
+    let read = |doc: &tl::Timeline| {
+        let (p, r) = import_doc(&write(doc, main, formats::Format::Otio), "Main.otio", &mut probe);
+        let main = r.comps.iter().copied().find(|c| p.item(*c).unwrap().name == "Main").unwrap();
+        p.comp(main).unwrap().clone()
+    };
+    let c = read(&doc);
+    let fast = c.layers.iter().find(|l| (l.stretch - 0.5).abs() < 1e-6).unwrap();
+    let tr = fast.transform().unwrap();
+    assert_eq!((tr.get("opacity").unwrap().value.as_f64(), tr.get("rotation").unwrap().value.as_f64()), (1.0, 0.0));
+    let sound = c.layers.last().unwrap();
+    assert!(sound.switches.audio);
+    assert_eq!(sound.props.prop("audio/levels").unwrap().value.as_vec2(), [0.0, 0.0]);
+
+    doc.sequence_mut(main).unwrap().audio_tracks[0].muted = true;
+    assert!(!read(&doc).layers.last().unwrap().switches.audio, "a muted track is silent");
+}
+
+/// What motion writes is in media time too, whatever the layer's stretch.
+#[test]
+fn keyframes_go_out_in_media_time() {
+    let (mut p, cid) = stretched_project();
+    for stretch in [2.0, -2.0] {
+        let mut c = p.comp(cid).unwrap().clone();
+        let i = c.layers.iter().position(|l| l.name == "clip a").unwrap();
+        c.layers[i].stretch = stretch;
+        c.layers[i].start_time = if stretch < 0.0 { t(6.0) } else { t(-1.0) };
+        p.item_mut(cid).unwrap().kind = ItemKind::Comp(Arc::new(c));
+        let out = export(&p, cid, &ExportOptions { format: TimelineFormat::Otio, ..Default::default() }, &HashMap::new()).unwrap();
+        let (doc, _) = formats::import(&out.bytes, formats::Format::Otio, None, &producer(), &MotionCatalog).unwrap();
+        let clip = doc
+            .sequences
+            .iter()
+            .filter_map(|s| doc.sequence(*s))
+            .flat_map(|s| &s.video_tracks)
+            .flat_map(|t| &t.clips)
+            .find(|c| c.name == "clip a")
+            .unwrap();
+        let times: Vec<Tick> = clip.transform.position.keyframes.iter().map(|k| k.time).collect();
+        assert_eq!(times, [t(1.0), t(2.0)], "stretch {stretch}");
+    }
 }

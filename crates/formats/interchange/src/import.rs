@@ -381,6 +381,8 @@ impl Importer<'_> {
     }
 
     fn clip_layer(&mut self, comp: &Comp, seq: &tl::Sequence, track: &tl::Track, ti: &tl::Clip) -> Option<Layer> {
+        // A layer has no switch for its transform, opacity or levels: one that is off is at its default.
+        let ti = &ti.applied();
         let audio_track = track.kind == tl::TrackKind::Audio;
         let (source, size, has_audio) = self.source_of(ti, comp.width, comp.height)?;
         let is_adjustment =
@@ -453,7 +455,7 @@ impl Importer<'_> {
         // ---- switches
         if audio_track {
             l.switches.video = false;
-            l.switches.audio = ti.enabled;
+            l.switches.audio = ti.enabled && track.enabled && !track.muted;
             l.name = comp.unique_layer_name(&format!("{} (audio)", ti.name));
         } else {
             l.switches.video = ti.enabled && track.enabled;
@@ -465,13 +467,12 @@ impl Importer<'_> {
         if ti.frame_hold.is_some() || ti.time_remap.is_animated() {
             self.time_remap(&mut l, ti);
         }
-        // Keyframe times: clip time → layer time.
-        let to_layer = |l: &Layer, k: Tick| l.layer_time(start + k);
+        // A clip's keyframes are in media time, which is the layer's own time.
         if audio_track {
-            self.audio_levels(&mut l, ti, track, &fades, to_layer);
+            self.audio_levels(&mut l, ti, track, &fades);
         } else {
-            self.motion(&mut l, ti, comp, size, to_layer);
-            self.opacity(&mut l, ti, &fades, to_layer);
+            self.motion(&mut l, ti, comp, size);
+            self.opacity(&mut l, ti, &fades);
             let other: Vec<&str> = ti.effects.iter().map(|e| if e.name.is_empty() { e.id.as_str() } else { e.name.as_str() }).collect();
             for n in other {
                 self.warn(format!("effect \"{n}\" is not imported"));
@@ -496,30 +497,26 @@ impl Importer<'_> {
         l.props.children.insert(0, Node::Prop(p));
     }
 
-    fn motion(&mut self, l: &mut Layer, ti: &tl::Clip, comp: &Comp, size: (u32, u32), to_layer: impl Fn(&Layer, Tick) -> Tick) {
+    fn motion(&mut self, l: &mut Layer, ti: &tl::Clip, comp: &Comp, size: (u32, u32)) {
         let m = &ti.transform;
-        if !m.enabled {
-            return;
-        }
         let fit = if ti.scale_to_frame && size.0 > 0 && size.1 > 0 {
             (comp.width as f64 / size.0 as f64).min(comp.height as f64 / size.1 as f64)
         } else {
             1.0
         };
-        let lc = l.clone();
         let Some(tr) = l.transform_mut() else { return };
         // Position / anchor (automatic = centred).
         for (key, p) in [("position", &m.position), ("origin", &m.origin)] {
             let v2 = |v: &tl::Value| v.as_point().filter(|v| v.x.is_finite() && v.y.is_finite()).map(|v| Value::Vec3([v.x, v.y, 0.0]));
             if let Some(dp) = tr.get_mut(key) {
-                set_prop(dp, p, |v| v2(v), &lc, &to_layer);
+                set_prop(dp, p, |v| v2(v));
             }
         }
         // The layer and timeline both store scale as a ratio.
         if let Some(dp) = tr.get_mut("scale") {
             let s = &m.scale;
             match (!m.uniform_scale).then_some(&m.scale_width) {
-                None => set_prop(dp, s, |v| v.as_f64().map(|x| Value::Vec3([x * fit, x * fit, 1.0])), &lc, &to_layer),
+                None => set_prop(dp, s, |v| v.as_f64().map(|x| Value::Vec3([x * fit, x * fit, 1.0]))),
                 Some(w) => {
                     let mut times: Vec<Tick> = s.keyframes.iter().chain(&w.keyframes).map(|k| k.time).collect();
                     times.sort();
@@ -527,21 +524,18 @@ impl Importer<'_> {
                     if times.is_empty() {
                         dp.value = Value::Vec3([w.f64_at(Tick::ZERO) * fit, s.f64_at(Tick::ZERO) * fit, 1.0]);
                     } else {
-                        dp.keys = times
-                            .iter()
-                            .map(|t| Keyframe::new(to_layer(&lc, *t), Value::Vec3([w.f64_at(*t) * fit, s.f64_at(*t) * fit, 1.0])))
-                            .collect();
+                        dp.keys = times.iter().map(|t| Keyframe::new(*t, Value::Vec3([w.f64_at(*t) * fit, s.f64_at(*t) * fit, 1.0]))).collect();
                         dp.value = dp.keys[0].value.clone();
                     }
                 }
             }
         }
         if let Some(dp) = tr.get_mut("rotation") {
-            set_prop(dp, &m.rotation, |v| v.as_f64().map(Value::Scalar), &lc, &to_layer);
+            set_prop(dp, &m.rotation, |v| v.as_f64().map(Value::Scalar));
         }
     }
 
-    fn opacity(&mut self, l: &mut Layer, ti: &tl::Clip, fades: &[(Tick, Tick, f64, f64)], to_layer: impl Fn(&Layer, Tick) -> Tick) {
+    fn opacity(&mut self, l: &mut Layer, ti: &tl::Clip, fades: &[(Tick, Tick, f64, f64)]) {
         let lc = l.clone();
         let b = ti.blend.label();
         match BlendMode::from_name(b) {
@@ -549,7 +543,7 @@ impl Importer<'_> {
             None => self.warn(format!("blend mode \"{b}\" was imported as Normal")),
         }
         if let Some(dp) = l.transform_mut().and_then(|t| t.get_mut("opacity")) {
-            set_prop(dp, &ti.opacity, |v| v.as_f64().map(Value::Scalar), &lc, &to_layer);
+            set_prop(dp, &ti.opacity, |v| v.as_f64().map(Value::Scalar));
         }
         if !fades.is_empty() {
             let fades: Vec<(Tick, Tick, f64, f64)> = fades.iter().map(|f| (lc.layer_time(f.0), lc.layer_time(f.1), f.2, f.3)).collect();
@@ -559,19 +553,12 @@ impl Importer<'_> {
         }
     }
 
-    fn audio_levels(
-        &mut self,
-        l: &mut Layer,
-        ti: &tl::Clip,
-        track: &tl::Track,
-        fades: &[(Tick, Tick, f64, f64)],
-        to_layer: impl Fn(&Layer, Tick) -> Tick,
-    ) {
+    fn audio_levels(&mut self, l: &mut Layer, ti: &tl::Clip, track: &tl::Track, fades: &[(Tick, Tick, f64, f64)]) {
         let lc = l.clone();
         // Levels: clip volume + clip gain + track volume.
         let base = ti.gain + track.volume;
         let Some(dp) = l.props.prop_mut("audio/levels") else { return };
-        set_prop(dp, &ti.volume, |v| v.as_f64().map(|db| Value::Vec2([db + base, db + base])), &lc, &to_layer);
+        set_prop(dp, &ti.volume, |v| v.as_f64().map(|db| Value::Vec2([db + base, db + base])));
         if !fades.is_empty() {
             let fades: Vec<(Tick, Tick, f64, f64)> = fades.iter().map(|f| (lc.layer_time(f.0), lc.layer_time(f.1), f.2, f.3)).collect();
             apply_fades(dp, &fades, |v, f| {
@@ -610,8 +597,8 @@ fn interp_in(k: Keyframe, i: tl::Interpolation) -> Keyframe {
     }
 }
 
-/// Copy a timeline property (static value or clip-time keyframes) to a property.
-fn set_prop(dp: &mut Property, p: &tl::Property, conv: impl Fn(&tl::Value) -> Option<Value>, l: &Layer, to_layer: &impl Fn(&Layer, Tick) -> Tick) {
+/// Copy a timeline property (static value or keyframes) to a property.
+fn set_prop(dp: &mut Property, p: &tl::Property, conv: impl Fn(&tl::Value) -> Option<Value>) {
     if p.keyframes.is_empty() {
         if let Some(v) = conv(&p.value) {
             dp.value = v;
@@ -621,15 +608,13 @@ fn set_prop(dp: &mut Property, p: &tl::Property, conv: impl Fn(&tl::Value) -> Op
     let mut keys: BTreeMap<Tick, Keyframe> = BTreeMap::new();
     for k in &p.keyframes {
         if let Some(v) = conv(&k.value) {
-            let t = to_layer(l, k.time);
-            keys.insert(t, interp_in(Keyframe::new(t, v), k.interpolation));
+            keys.insert(k.time, interp_in(Keyframe::new(k.time, v), k.interpolation));
         }
     }
     if keys.is_empty() {
         return;
     }
     dp.keys = keys.into_values().collect();
-    // Keys from a reversed layer arrive in reverse order of clip time; holds stay on the left key.
     dp.value = dp.keys[0].value.clone();
 }
 
