@@ -94,10 +94,10 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
             std::fs::write(&tmp, updated).map_err(|e| format!("write {}: {e}", tmp.display()))?;
             std::fs::rename(&tmp, &path).map_err(|e| format!("replace {}: {e}", path.display()))?;
             // Refresh the workspace members' entries in Cargo.lock (no dependency upgrades).
-            let mut c = std::process::Command::new(env!("CARGO"));
+            let mut c = crate::cargo();
             c.current_dir(root).args(["update", "--workspace", "--offline"]);
             if crate::run(&mut c).is_err() {
-                let mut c = std::process::Command::new(env!("CARGO"));
+                let mut c = crate::cargo();
                 c.current_dir(root).args(["update", "--workspace"]);
                 crate::run(&mut c)?;
             }

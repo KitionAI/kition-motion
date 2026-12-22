@@ -76,8 +76,15 @@ fn layer_of(name: &str) -> Option<u8> {
     LAYERS.iter().find(|(n, _)| *n == short(name)).map(|(_, l)| *l)
 }
 
+/// The cargo this runs with: the one the environment names (Kition's kit CI sets its own), else the
+/// one on the path. Not the one this was compiled with: started directly, that one leaves the Rust
+/// version to each dependency's own toolchain file.
+fn cargo() -> Command {
+    Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+}
+
 fn metadata() -> Result<Value, String> {
-    let out = Command::new(env!("CARGO")).args(["metadata", "--format-version", "1", "--no-deps"]).output().map_err(|e| e.to_string())?;
+    let out = cargo().args(["metadata", "--format-version", "1", "--no-deps"]).output().map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).into());
     }
@@ -208,7 +215,7 @@ fn run(cmd: &mut Command) -> Result<(), String> {
 
 fn wasm() -> Result<(), String> {
     let md = metadata()?;
-    let mut cmd = Command::new(env!("CARGO"));
+    let mut cmd = cargo();
     cmd.args(["check", "--target", "wasm32-unknown-unknown"]);
     let mut n = 0;
     for (name, _) in workspace_crates(&md) {
@@ -226,13 +233,12 @@ fn wasm() -> Result<(), String> {
 }
 
 fn ci() -> Result<(), String> {
-    let cargo = env!("CARGO");
-    run(Command::new(cargo).args(["fmt", "--check"]))?;
+    run(cargo().args(["fmt", "--check"]))?;
     // The dev profile, as Kition's kit CI builds clippy and the tests before this runs (the pixel
     // crates at opt-level 3), so this reuses that build: the release profile's second build of
     // the whole workspace did not finish within the CI job's 90 minutes.
-    run(Command::new(cargo).args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))?;
-    run(Command::new(cargo).args(["test", "--workspace"]))?;
+    run(cargo().args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))?;
+    run(cargo().args(["test", "--workspace"]))?;
     layers()?;
     assets()?;
     wasm()
