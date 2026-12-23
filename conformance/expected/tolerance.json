@@ -1,5 +1,5 @@
 {
   "maxChannelDelta": 2,
   "maxDifferentPixels": 300,
-  "note": "The engine's own compositor draws the preview at the composition's current time; edges may differ by a step between platforms."
+  "note": "The engine's own compositor draws the contact sheet of basic.kmotion, each frame labelled with its time; edges may differ by a step between platforms."
 }

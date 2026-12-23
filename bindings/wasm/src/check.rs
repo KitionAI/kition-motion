@@ -65,6 +65,15 @@ pub const CATALOGUE: &[Entry] = &[
     entry("motion.truncated", Severity::Info, "One code was found more often than the check lists; the rest are counted in one diagnostic."),
 ];
 
+/// The fixture the catalogue names for `code`. Missing footage no layer uses has nothing to draw, so the
+/// catalogue's is the one where a layer uses it, as the summary says.
+pub fn fixture(code: &str) -> String {
+    match code {
+        "motion.missing-footage" => "check-missing-footage-used.kmotion".to_owned(),
+        _ => format!("check-{}.kmotion", code.trim_start_matches("motion.")),
+    }
+}
+
 /// The catalogue as `agent/checks.json` holds it: code, severity, summary, and its fixture.
 pub fn catalogue_json() -> serde_json::Value {
     serde_json::Value::Array(
@@ -75,7 +84,7 @@ pub fn catalogue_json() -> serde_json::Value {
                     "code": entry.code,
                     "severity": entry.severity,
                     "summary": entry.summary,
-                    "fixture": format!("check-{}.kmotion", entry.code.trim_start_matches("motion.")),
+                    "fixture": fixture(entry.code),
                 })
             })
             .collect(),

@@ -1,6 +1,7 @@
 //! The KHP conformance fixtures (`conformance/`) and the check catalogue (`agent/checks.json`,
 //! from [`crate::check::CATALOGUE`]): `basic.kmotion` (no diagnostics), `edit.json` (steps that
-//! change it), one `check-<code>.kmotion` per catalogue code, and `expected/` previews of `basic`.
+//! change it), one `check-<code>.kmotion` per catalogue code (and one more of missing footage, which a
+//! layer uses), and `expected/`, the previews an agent gets of `basic`.
 //! Each fixture starts from a new project made with the engine's own commands; what a project can
 //! hold but the commands never make (a layer whose source, parent or matte is gone, footage whose
 //! file moved away) is made by editing the project, as a project damaged elsewhere would be.
@@ -140,13 +141,21 @@ fn edit() -> Value {
     ] })
 }
 
-fn png(document: &MotionDocument, scale: f64) -> Vec<u8> {
-    let (width, height) = ((f64::from(document.width()) * scale) as u32, (f64::from(document.height()) * scale) as u32);
-    let rgba = document.render(0.0, 0.0, scale, width, height).expect("render");
-    let picture = image::RgbaImage::from_raw(width, height, rgba).expect("pixels");
-    let mut out = std::io::Cursor::new(Vec::new());
-    picture.write_to(&mut out, image::ImageFormat::Png).expect("png");
-    out.into_inner()
+/// The preview an agent gets of `document`, as a PNG: what `khp check` compares.
+fn png(document: &mut MotionDocument, scale: u32) -> Vec<u8> {
+    let answer = run(document, "file.render", json!({ "scale": scale }));
+    crate::base64_decode(answer["png"].as_str().expect("png")).expect("base64")
+}
+
+/// Missing footage that a layer uses, as the catalogue's summary says: the check's target draws that
+/// layer's frame. In `check-missing-footage.kmotion` no layer uses it, and its target has no picture.
+fn missing_footage_used() -> MotionDocument {
+    let mut document = fixture("motion.missing-footage");
+    let target = document.check().into_iter().find(|found| found.code == "motion.missing-footage").and_then(|found| found.target.path);
+    let item: u64 = target.and_then(|path| path.strip_prefix("item:").and_then(|id| id.parse().ok())).expect("the footage's item");
+    let comp = document.session.active_comp_id().expect("a composition").0;
+    run(&mut document, "layer.addItem", json!({ "comp": comp, "source": item, "time": 0 }));
+    document
 }
 
 /// The file `document` saves to, opened and saved once more: what a save after opening writes.
@@ -163,22 +172,27 @@ fn codes(document: &MotionDocument) -> Vec<String> {
 fn every_fixture_reports_its_code_and_basic_is_clean() {
     let write = std::env::var_os("KITION_WRITE_CONFORMANCE").is_some();
     let out = repo().join("conformance");
-    let basic = basic();
+    let mut basic = basic();
     assert_eq!(codes(&basic), Vec::<String>::new(), "basic.kmotion is clean");
     if write {
         std::fs::create_dir_all(out.join("expected")).expect("conformance/expected");
         std::fs::create_dir_all(repo().join("agent")).expect("agent");
         std::fs::write(out.join("basic.kmotion"), settled(&basic)).expect("basic");
         std::fs::write(out.join("edit.json"), format!("{:#}\n", edit())).expect("edit.json");
-        std::fs::write(out.join("expected/basic.png"), png(&basic, 1.0)).expect("expected");
-        std::fs::write(out.join("expected/basic-scale-2.png"), png(&basic, 2.0)).expect("expected scale 2");
+        std::fs::write(out.join("expected/basic.png"), png(&mut basic, 1)).expect("expected");
+        std::fs::write(out.join("expected/basic-scale-2.png"), png(&mut basic, 2)).expect("expected scale 2");
         let tolerance = json!({
             "maxChannelDelta": 2,
             "maxDifferentPixels": 300,
-            "note": "The engine's own compositor draws the preview at the composition's current time; edges may differ by a step between platforms."
+            "note": "The engine's own compositor draws the contact sheet of basic.kmotion, each frame labelled with its time; edges may differ by a step between platforms."
         });
         std::fs::write(out.join("expected/tolerance.json"), format!("{tolerance:#}\n")).expect("tolerance");
         std::fs::write(repo().join("agent/checks.json"), format!("{:#}\n", catalogue_json())).expect("checks.json");
+    }
+    let used = settled(&missing_footage_used());
+    assert!(codes(&MotionDocument::open("fixture.kmotion", &used).expect("reopen")).iter().any(|code| code == "motion.missing-footage"));
+    if write {
+        std::fs::write(out.join(crate::check::fixture("motion.missing-footage")), used).expect("fixture");
     }
     let mut failures = Vec::new();
     for entry in CATALOGUE {

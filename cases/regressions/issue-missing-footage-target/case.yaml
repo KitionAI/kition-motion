@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-missing-footage-target
+feature: motion.agent.preview
+intent: >-
+  The catalogue's fixture for motion.missing-footage has a layer that uses the footage, as the
+  code's summary says, so previewing the target the check gives draws that layer's frame. Its former
+  fixture has no such layer, and that target has no picture.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (the preview of the catalogue's first target was refused)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: agent_render, filter: the_catalogues_missing_footage_has_a_layer_to_draw }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

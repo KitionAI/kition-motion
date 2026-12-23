@@ -1,7 +1,7 @@
 [
   {
     "code": "motion.missing-footage",
-    "fixture": "check-missing-footage.kmotion",
+    "fixture": "check-missing-footage-used.kmotion",
     "severity": "error",
     "summary": "Footage cannot find its file, so the layers that use it show nothing."
   },

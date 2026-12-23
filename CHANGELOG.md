@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `kit.json` claims conformance level `agent-ready`.
 - What `footage.analyze`, `media.audioReport` and `media.cutsOnBeat` answer says of every time in it
   that it is one, so `motion_media` answers the shots, the music, the visual cues, the silences and
   the black spans in seconds; they were in ticks.

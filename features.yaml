@@ -43,8 +43,7 @@ features:
     status: has
     commands: [file.render]
     paths: [bindings/wasm/src/render.rs, crates/render/render/src/label.rs, bindings/headless/src/main.rs, kit.json, agent/guide.md]
-    gap: "kit.json claims KHP level basic: conformance/expected/basic.png is one frame (320 x 180), and the preview of a whole composition is a contact sheet (964 x 362)."
-    cases: [motion.agent.preview/explicit-view, motion.agent.preview/headless-agent-view, motion.agent.preview/agent-ready, regressions/issue-preview-scale-two]
+    cases: [motion.agent.preview/explicit-view, motion.agent.preview/headless-agent-view, motion.agent.preview/agent-ready, regressions/issue-preview-scale-two, regressions/issue-missing-footage-target]
     since: "2026-11-17"
   - id: motion.agent.context
     title: An agent's call names the comp, time and layers it acts on, and leaves the editor's open comp, current time and selection as they were

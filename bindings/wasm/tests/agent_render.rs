@@ -445,3 +445,18 @@ fn a_missing_footage_target_draws_the_layer_that_uses_it() {
     let error = refused(&mut doc, json!({ "target": { "path": "item:999999" } }));
     assert!(error.contains("/target/path") && error.contains("no project item"), "{error}");
 }
+
+/// The fixture the catalogue names for `motion.missing-footage` has a layer that uses the footage, as
+/// the summary says, so the target the check gives for it draws that layer's one frame.
+#[test]
+fn the_catalogues_missing_footage_has_a_layer_to_draw() {
+    let fixture = kition_motion_kit::check::fixture("motion.missing-footage");
+    let bytes = std::fs::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance")).join(&fixture)).unwrap();
+    let mut doc = MotionDocument::open(&fixture, &bytes).unwrap();
+    let found = doc.check().into_iter().find(|d| d.code == "motion.missing-footage").expect("the fixture's finding");
+    let target = serde_json::to_value(&found.target).unwrap();
+    assert!(target["path"].as_str().is_some_and(|path| path.starts_with("item:")), "{target}");
+    let part = render(&mut doc, json!({ "target": target }));
+    assert_eq!(part["frames"].as_array().map(Vec::len), Some(1), "{target}");
+    assert_ne!(part["png"], render(&mut doc, json!({}))["png"], "not the whole preview");
+}
