@@ -962,10 +962,10 @@ async fn time_remap_keys_are_seconds_and_written_back_as_read() {
     let nested = results(&made)[0]["layer"].clone();
     // The person turns time remapping on in the editor; an agent reads and writes its keys.
     f.colleague(&[("layer.enableTimeRemap", json!({ "comp": ids.comp, "layers": [number(&nested)], "value": true }))]);
-    // The agent looks at the file someone else changed before it runs anything on it.
-    f.ok("inspect", json!({})).await;
+    // Someone else changed the file: the agent looks again, and runs on the revision it read.
+    let basis = revision(&f.ok("inspect", json!({})).await);
     let get = json!([{ "command": "prop.get", "params": { "id": nested, "property": "timeRemap" } }]);
-    let read = results(&f.ok("run", json!({ "steps": get })).await)[0]["keys"].clone();
+    let read = results(&run(&f, &basis, get.clone()).await.unwrap_or_else(|error| panic!("the keys: {error}")))[0]["keys"].clone();
     assert_eq!(read.as_array().map(Vec::len), Some(2), "{read}");
     for member in ["/0/time", "/0/value", "/1/time", "/1/value"] {
         answered(&read, member);
