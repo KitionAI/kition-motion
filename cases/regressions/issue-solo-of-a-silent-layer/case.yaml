@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-solo-of-a-silent-layer
+feature: motion.editor.info-audio
+intent: >-
+  A soloed layer that is only seen, such as a shape, silences the sound of the others, in playback and
+  in an export. Before, only soloing a layer with sound did.
+layer: gate
+source:
+  kind: issue
+  from: Kition Motion regression suite
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-render, filter: a_layer_that_is_only_seen_silences_the_others_when_it_is_soloed }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-23"

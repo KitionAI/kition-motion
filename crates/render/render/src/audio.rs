@@ -227,7 +227,8 @@ fn mix_into(
     }
     let env = MixEnv { project, footage, expr, comp_id, comp, rate, depth };
     let frames = out.len() / 2;
-    let any_solo = comp.layers.iter().any(|l| l.switches.solo && audible(project, l));
+    // One that is only seen silences the others too.
+    let any_solo = comp.layers.iter().any(|l| l.switches.solo && l.source.is_av());
     let s0 = start.to_units_floor(rate as i64);
     for l in &comp.layers {
         if !audible(project, l) || (any_solo && !l.switches.solo) || l.stretch <= 0.0 {
@@ -325,8 +326,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn mixes_layers_with_levels_and_in_out() {
+    /// A project with ten seconds of it.
+    fn with_a_tone() -> (Project, ItemId) {
         let mut p = Project::default();
         let f = Footage {
             path: "x.wav".into(),
@@ -349,6 +350,30 @@ mod tests {
             ..Default::default()
         };
         let fid = p.add_item("x.wav", kition_motion_color::Label::SeaFoam, None, ItemKind::Footage(f));
+        (p, fid)
+    }
+
+    #[test]
+    fn a_layer_that_is_only_seen_silences_the_others_when_it_is_soloed() {
+        let (mut p, fid) = with_a_tone();
+        let mut comp = Comp::new(64, 64, FrameRate::new(25, 1), Tick::from_seconds_f64(2.0));
+        let sound = build::layer(&mut p, &comp, "sound", LayerSource::Footage { item: fid }, (0, 0), None);
+        let shape = build::layer(&mut p, &comp, "shape", LayerSource::Shape, (0, 0), None);
+        comp.layers = vec![sound, shape];
+        let cid = p.add_item("C", kition_motion_color::Label::Sandstone, None, ItemKind::Comp(comp.into()));
+        for (solo, first) in [(None, 0.25), (Some(1), 0.0), (Some(0), 0.25)] {
+            let layers = &mut p.comp_mut(cid).unwrap().layers;
+            for (at, layer) in layers.iter_mut().enumerate() {
+                layer.switches.solo = solo == Some(at);
+            }
+            let m = mix_comp(&p, &Dc, None, cid, Tick::ZERO, 100, 1000);
+            assert_eq!(m[0], first, "layer {solo:?} soloed");
+        }
+    }
+
+    #[test]
+    fn mixes_layers_with_levels_and_in_out() {
+        let (mut p, fid) = with_a_tone();
         let comp = Comp::new(64, 64, FrameRate::new(25, 1), Tick::from_seconds_f64(2.0));
         let mut l1 = build::layer(&mut p, &comp, "a", LayerSource::Footage { item: fid }, (0, 0), None);
         l1.in_point = Tick::from_seconds_f64(1.0);

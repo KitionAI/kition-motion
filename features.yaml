@@ -862,9 +862,9 @@ features:
     dimension: [function]
     priority: P1
     status: has
-    paths: [web/src/audio.tsx, web/src/App.tsx, web/src/Transport.tsx, web/src/timeline/PropertyRows.tsx, web/src/timeline/tree.ts, web/src/timeline/Timeline.tsx, web/src/timeline/samples.ts, web/src/keys.ts, bindings/wasm/src/editor_reads.rs, web/tests/info.mjs]
+    paths: [web/src/audio.tsx, web/src/App.tsx, web/src/Transport.tsx, web/src/timeline/PropertyRows.tsx, web/src/timeline/tree.ts, web/src/timeline/Timeline.tsx, web/src/timeline/samples.ts, web/src/keys.ts, bindings/wasm/src/editor_reads.rs, crates/render/render/src/audio.rs, web/tests/info.mjs]
     gap: "The colour is the viewer's (composited over the background, at the preview resolution): the alpha is that of the picture shown. Waveforms read up to 600 s of a layer. Gated by web/tests/info.mjs and the tests in bindings/wasm/src/editor_reads.rs."
-    cases: [motion.editor.info-audio/editor]
+    cases: [motion.editor.info-audio/editor, regressions/issue-solo-of-a-silent-layer]
     since: "2026-11-24"
   - id: motion.editor.pen-and-new-layers
     title: "By hand: Escape ends path editing and V right after the Pen gives the transform box; a new light sits far in front, a little above the middle, so a layer turned 40° stays readable; a text layer typed into from the panel is named after its whole first line until renamed; new shape (the menus and the Pen and shape tools), null and adjustment layers have the editor language's names; the shape Add menus are three submenus (shapes, paints, path operations) that fit the window; the Pen's hints are short enough for the status bar; a new text animator comes into view; cameras and lights have no Align section; Loop has its label; View ▸ 3D View shows Alt+Shift+1, 2, 3; Reset 3D View shows on the active camera only when it would move it; the names split's grip is easier to see; New Folder has no key (scripts/shortcuts.mjs --check fails when two actions share a key); Shift+8, the keypad's * and an input method's ＊ add a marker"

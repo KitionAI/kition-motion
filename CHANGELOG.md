@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A soloed layer that is only seen, such as a shape, silences the other layers, in playback and in an
+  export. Only soloing a layer with sound did.
+
 ## 0.2.8
 
 - An agent's run with `basis` works on a project that is open in an editor. The editor's page answered
