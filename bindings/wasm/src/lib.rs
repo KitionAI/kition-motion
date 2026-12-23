@@ -1655,7 +1655,12 @@ impl KitDocument for MotionDocument {
         if agent::face() && !comments::is_comment(command) && !agent::passes_as_editor(command) {
             return self.agent_under(command, params);
         }
-        self.editor_under(command, params)
+        let under = self.editor_under(command, params)?;
+        // A comment's anchor holds its layers by the typed ids the guard sees.
+        if agent::face() && comments::is_comment(command) {
+            return Ok(under.map(|under| agent::typed_under(&self.session.project, under)));
+        }
+        Ok(under)
     }
 
     fn under_step(&self, command: &str, params: &Value, step: &kition_kit::PremiseStep) -> Result<Option<kition_kit::Under>, String> {

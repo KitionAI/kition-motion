@@ -132,8 +132,8 @@ features:
     priority: P1
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
-    paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/timeline/Timeline.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/LayerMenu.tsx, web/src/engine.ts, web/src/collaboration.ts, kit.json]
-    cases: [motion.review.comments/threads, regressions/issue-comment-navigation, motion.review.comments/editor, regressions/issue-comment-panel-anchor, motion.review.comments/by-hand, motion.review.comments/moment]
+    paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, bindings/wasm/src/agent/mod.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/timeline/Timeline.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/LayerMenu.tsx, web/src/engine.ts, web/src/collaboration.ts, kit.json]
+    cases: [motion.review.comments/threads, regressions/issue-comment-navigation, motion.review.comments/editor, regressions/issue-comment-panel-anchor, motion.review.comments/by-hand, motion.review.comments/moment, regressions/issue-comment-typed-ids]
     since: "2026-12-04"
   - id: motion.view.state
     title: The person's view (composition, camera, time) is kept by the host, never in the file, and comes back when the project opens

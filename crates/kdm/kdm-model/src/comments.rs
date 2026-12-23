@@ -318,6 +318,16 @@ fn layer_of(model: &MotionModel, value: &Value, comp: Option<ItemId>) -> Option<
     })
 }
 
+/// The number of the layer an anchor's object id `id` names (`None` once it is gone).
+pub fn layer_number(model: &MotionModel, id: &str) -> Option<LayerId> {
+    layer_keys(&model.project).into_iter().find_map(|(_, _, key)| (model.ids().layer(key)?.as_str() == id).then_some(key.id))
+}
+
+/// The number of the composition an anchor's `page` names by its `Comp` object id (`None` once it is gone).
+pub fn comp_number(model: &MotionModel, id: &str) -> Option<ItemId> {
+    model.ids().comps.iter().find(|(_, object)| object.as_str() == id).map(|(cid, _)| *cid)
+}
+
 /// The composition a `page` names: its `Comp` object id, its item's engine id, or its name.
 fn comp_of(model: &MotionModel, page: &Value) -> Option<ItemId> {
     let ids = model.ids();

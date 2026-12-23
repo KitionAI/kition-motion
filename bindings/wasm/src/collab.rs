@@ -148,7 +148,16 @@ impl MotionDocument {
         // Comments are beside the project: no editor state, no undo step.
         if crate::comments::is_comment(command) {
             self.refuse_unknown(command, &params)?;
-            return self.comment_command(command, &params, origin);
+            if origin.kind != kition_kit::kdm::OriginKind::Agent {
+                return self.comment_command(command, &params, origin);
+            }
+            // An agent names layers and compositions as its reads do.
+            let params = crate::agent::comment_params(&self.session.project, command, params).map_err(crate::params_failure)?;
+            let answer = self.comment_command(command, &params, origin)?;
+            return Ok(match self.session.kdm() {
+                Some(kdm) => crate::agent::comment_answer(kdm.model(), answer),
+                None => answer,
+            });
         }
         // An agent runs the offered commands in its own forms, and nothing else (the kit's own
         // allow-list, besides `agent.editorOnly`); the tools' own preview and export pass.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An agent's `comment.add` and `comment.move` take the ids the tools answer in their `anchor`
+  (`layer:4`, `comp:1`), and `comment.list` answers the same ids. `layer:4` was refused as no layer;
+  only the bare number worked, which every other command refuses and these now do too.
 - `kit.json` claims conformance level `agent-ready`.
 - What `footage.analyze`, `media.audioReport` and `media.cutsOnBeat` answer says of every time in it
   that it is one, so `motion_media` answers the shots, the music, the visual cues, the silences and

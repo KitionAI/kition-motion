@@ -496,6 +496,9 @@ pub fn describe(commands: &mut Vec<KitCommand>) {
         } else if let Some(recipe) = recipes::recipe(&command.id) {
             (recipes::schema(recipe, command.schema.as_ref()), recipe.description, recipe.writes)
         } else {
+            if command.id == "comment.add" {
+                command.description = COMMENT_ADD.to_owned();
+            }
             continue;
         };
         let mut objects: Vec<&'static str> = Vec::new();
@@ -527,6 +530,60 @@ pub fn describe(commands: &mut Vec<KitCommand>) {
         };
         command.output_schema = catalog::output(&command.id);
     }
+}
+
+/// What `comment.add` says to an agent: its anchor by typed ids.
+const COMMENT_ADD: &str = "Starts a comment thread: `anchor` is {ids: [\"layer:<n>\", …], page?, point?, time?, label?} on layers of one composition, {page: \"comp:<n>\", point: {x, y}, time?, label?} at a point of one, or {page: \"comp:<n>\", time, label?} on a moment of one; `time` is composition time, ticks (254016000000 a second). Not an undo step.";
+
+/// The engine's call of an agent's comment command: the layers and the composition its `anchor`
+/// names, and the `comp` `comment.list` takes, by the numbers their typed ids spell. A process that
+/// serves agents takes typed ids only; through the person's editor a step the editor itself runs
+/// has an agent's origin too, and names layers by number.
+pub fn comment_params(project: &Project, command: &str, mut params: Value) -> Result<Value, String> {
+    let engines = |value: &Value| value.is_null() || (!face() && ids::any_number(value).is_none());
+    if let Some(anchor) = params.get_mut("anchor").and_then(Value::as_object_mut) {
+        for (i, one) in anchor.get_mut("ids").and_then(Value::as_array_mut).into_iter().flatten().enumerate() {
+            if !engines(one) {
+                *one = json!(ids::layer(project, one, &format!("anchor.ids[{i}]"))?.1.0);
+            }
+        }
+        if let Some(page) = anchor.get_mut("page").filter(|page| !engines(page)) {
+            *page = json!(ids::comp(project, page, "anchor.page")?.0);
+        }
+    }
+    if command == "comment.list"
+        && let Some(comp) = params.get_mut("comp").filter(|comp| !engines(comp))
+    {
+        *comp = json!(ids::comp(project, comp, "comp")?.0);
+    }
+    Ok(params)
+}
+
+/// A comment command's answer as an agent reads it: the threads `comment.list` lists name their
+/// layers and composition by typed ids, in the anchor as `comment.add` takes it and in where the
+/// thread is now. A layer that is gone keeps the id the thread was made with.
+pub fn comment_answer(model: &kdm_model::MotionModel, mut answer: Value) -> Value {
+    use kdm_model::comments::{comp_number, layer_number};
+    for thread in answer.get_mut("threads").and_then(Value::as_array_mut).into_iter().flatten() {
+        for id in thread["anchor"].get_mut("ids").and_then(Value::as_array_mut).into_iter().flatten() {
+            if let Some(layer) = id.as_str().and_then(|id| layer_number(model, id)) {
+                *id = ids::typed(Kind::Layer, layer.0);
+            }
+        }
+        if let Some(page) = thread["anchor"].get_mut("page")
+            && let Some(comp) = page.as_str().and_then(|id| comp_number(model, id))
+        {
+            *page = ids::typed(Kind::Comp, comp.0);
+        }
+        for (member, kind) in [("comp", Kind::Comp), ("layer", Kind::Layer)] {
+            if let Some(value) = thread.get_mut(member)
+                && let Some(n) = value.as_u64()
+            {
+                *value = ids::typed(kind, n);
+            }
+        }
+    }
+    answer
 }
 
 /// The commands an agent's call runs as the editor has them: its own undo and redo, and the

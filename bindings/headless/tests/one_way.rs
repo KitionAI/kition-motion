@@ -827,3 +827,64 @@ fn differences(at: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
         _ => {}
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// A comment on what the tools answered
+
+/// `comment.add` and `comment.move` take the ids the tools answer in their anchor, a layer's
+/// (`layer:4`) and a composition's (`comp:1`), and `comment.list` gives the same ids back, so an
+/// anchor read is one that can be written; `comment.list {comp}` takes a composition's too. Before,
+/// `layer:4` was "no layer" and only the bare `4` worked, which every other command refuses.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_comment_is_on_what_the_tools_answered() {
+    let (f, ids, basis) = prepared().await;
+    let (comp, first, second) = (item(ids.comp), layer(ids.layers[0]), layer(ids.layers[1]));
+    let anchors = [
+        json!({ "ids": [first] }),
+        json!({ "ids": [second, first], "page": comp, "point": { "x": 4.0, "y": 8.0 } }),
+        json!({ "ids": [layer(ids.text)], "time": 254_016_000_000u64 }),
+        json!({ "page": comp, "point": { "x": 80.0, "y": 90.0 } }),
+        json!({ "page": comp, "time": 508_032_000_000u64 }),
+    ];
+    let steps: Vec<Value> =
+        anchors.iter().map(|anchor| json!({ "command": "comment.add", "params": { "anchor": anchor, "body": "Look here" } })).collect();
+    let made = run(&f, &basis, json!(steps)).await.unwrap_or_else(|error| panic!("the comments: {error}"));
+    let threads: Vec<Value> = results(&made).iter().map(|answer| answer["thread"].clone()).collect();
+
+    let list = |params: Value| json!({ "steps": [{ "command": "comment.list", "params": params }] });
+    let listed = results(&f.ok("run", list(json!({}))).await)[0].clone();
+    let shown = listed["threads"].as_array().unwrap();
+    assert_eq!(shown.len(), anchors.len(), "{listed}");
+    for (thread, anchor) in shown.iter().zip(&anchors) {
+        assert!(thread.get("orphaned").is_none_or(|gone| gone == &json!(false)), "{thread}");
+        assert_eq!(thread["comp"], comp, "{thread}");
+        for (key, value) in anchor.as_object().unwrap() {
+            assert_eq!(&thread["anchor"][key], value, "{key}: {thread}");
+        }
+        assert_eq!(thread.get("layer"), anchor.get("ids").map(|ids| &ids[0]), "{thread}");
+    }
+    let of_comp = results(&f.ok("run", list(json!({ "comp": comp }))).await)[0].clone();
+    assert_eq!(of_comp["threads"].as_array().unwrap().len(), anchors.len(), "{of_comp}");
+
+    // An anchor as it was read is one to write.
+    let step = json!({ "command": "comment.move", "params": { "id": threads[0], "anchor": shown[1]["anchor"] } });
+    f.ok("run", json!({ "steps": [step] })).await;
+    let listed = results(&f.ok("run", list(json!({}))).await)[0].clone();
+    assert_eq!(listed["threads"][0]["anchor"]["ids"], json!([second, first]), "{listed}");
+
+    // One form: any other is refused naming it, and what names nothing by the name it was given.
+    for (anchor, says) in [
+        (json!({ "ids": [ids.layers[0]] }), "layer:"),
+        (json!({ "ids": ["L0"] }), "layer:"),
+        (json!({ "ids": [comp] }), "layer:"),
+        (json!({ "ids": ["layer:99999"] }), "layer:99999"),
+        (json!({ "page": ids.comp, "point": [1, 1] }), "comp:"),
+        (json!({ "page": "Main", "point": [1, 1] }), "comp:"),
+        (json!({ "page": "comp:99999", "point": [1, 1] }), "comp:99999"),
+    ] {
+        let step = json!({ "command": "comment.add", "params": { "anchor": anchor, "body": "Nowhere" } });
+        let error = f.refused("run", json!({ "steps": [step] })).await.to_string();
+        assert!(error.contains(says), "{anchor}: {error}");
+    }
+    f.shutdown().await;
+}

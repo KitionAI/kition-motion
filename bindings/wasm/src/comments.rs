@@ -125,7 +125,8 @@ impl MotionDocument {
         let mut premises = Vec::new();
         if let Some(Value::Array(ids)) = params.get("anchor").and_then(|anchor| anchor.get("ids")) {
             for id in ids {
-                if let Some(layer) = id.as_u64().or_else(|| id.as_str().and_then(|text| text.parse().ok())) {
+                let typed = crate::agent::ids::number(id, crate::agent::ids::Kind::Layer);
+                if let Some(layer) = typed.or_else(|| id.as_u64()).or_else(|| id.as_str().and_then(|text| text.parse().ok())) {
                     premises.push(Premise::on(json!(layer)).positions(none()).fields(none()));
                 }
             }

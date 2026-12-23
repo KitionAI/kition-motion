@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-comment-typed-ids
+feature: motion.review.comments
+intent: >-
+  An agent comments on what the tools answered: the anchor of comment.add and comment.move takes a
+  layer's id (`layer:4`) and a composition's (`comp:1`) as motion_inspect gives them, and
+  comment.list gives the same ids back, so an anchor read can be written. A bare number, a name and
+  an id that names nothing are refused saying the form. `layer:4` was refused as no layer.
+layer: gate
+source: { kind: issue, from: bindings/headless/tests/one_way.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: one_way, filter: a_comment_is_on_what_the_tools_answered }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60
