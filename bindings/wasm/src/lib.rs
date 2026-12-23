@@ -1539,6 +1539,12 @@ impl KitDocument for MotionDocument {
         commands
     }
 
+    /// What an agent's step depends on, asked of the person's editor (`ai/premise`): answered by the
+    /// typed ids and in the agent's forms, as the headless `kition-motion` answers it.
+    fn as_agent<T>(&self, read: impl FnOnce(&Self) -> T) -> T {
+        agent::as_agent(|| read(self))
+    }
+
     /// The project as an agent reads it through the person's editor (`ai/inspect`): what the
     /// headless `kition-motion` serves it ([`agent::read::project`]), compositions and layers by
     /// their typed ids, times in seconds, no editor state; the person's `inspect()` is unchanged.

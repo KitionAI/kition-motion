@@ -49,7 +49,8 @@ pub fn face() -> bool {
 
 /// Runs `call` in the agent's face, whatever the process serves: the page's engine serves the
 /// person and, through the same document, the agent working in the open editor
-/// (`KitDocument::agent_inspect`, `agent_commands`, an agent's `executeAs`).
+/// (`KitDocument::agent_inspect`, `agent_commands`, an agent's `executeAs`, and what the guard asks of
+/// an agent's step, `KitDocument::as_agent`).
 pub fn as_agent<T>(call: impl FnOnce() -> T) -> T {
     let before = CALL.with(|flag| flag.replace(true));
     let answer = call();

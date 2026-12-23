@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An agent's run with `basis` works on a project that is open in an editor. The editor's page answered
+  what a step depends on by the editor's own ids, and `comp.settings`, `comp.new`, `layer.set` and
+  others were refused as an internal error.
 - `motion_check` looks for covered and cut text in the frames as they are drawn. It did not run
   expressions, which most text presets move by, so it judged such a text as it is before its
   entrance, at 0 s: a subtitle that comes in later was reported as hiding the title. A text nobody
