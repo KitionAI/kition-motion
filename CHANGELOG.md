@@ -14,6 +14,9 @@
 - An agent's `comment.add` and `comment.move` take the ids the tools answer in their `anchor`
   (`layer:4`, `comp:1`), and `comment.list` answers the same ids. `layer:4` was refused as no layer;
   only the bare number worked, which every other command refuses and these now do too.
+- The `time` of an agent's comment is a number of seconds, in the `anchor` of `comment.add` and
+  `comment.move` and in what `comment.list` answers, as every other time an agent writes or reads.
+  It was ticks (254016000000 a second).
 - Every example in `agent/guide.md` runs as it is written; two were parameters without their tool.
   The guide's first one, `motion_media {"command":"analyze","file":…}`, always failed in
   `@kition/cli` 0.2.11.

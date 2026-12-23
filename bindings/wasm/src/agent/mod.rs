@@ -497,9 +497,7 @@ pub fn describe(commands: &mut Vec<KitCommand>) {
         } else if let Some(recipe) = recipes::recipe(&command.id) {
             (recipes::schema(recipe, command.schema.as_ref()), recipe.description, recipe.writes)
         } else {
-            if command.id == "comment.add" {
-                command.description = COMMENT_ADD.to_owned();
-            }
+            offer_comment(command);
             continue;
         };
         let mut objects: Vec<&'static str> = Vec::new();
@@ -533,8 +531,42 @@ pub fn describe(commands: &mut Vec<KitCommand>) {
     }
 }
 
-/// What `comment.add` says to an agent: its anchor by typed ids.
-const COMMENT_ADD: &str = "Starts a comment thread: `anchor` is {ids: [\"layer:<n>\", …], page?, point?, time?, label?} on layers of one composition, {page: \"comp:<n>\", point: {x, y}, time?, label?} at a point of one, or {page: \"comp:<n>\", time, label?} on a moment of one; `time` is composition time, ticks (254016000000 a second). Not an undo step.";
+/// What `comment.add` says to an agent: its anchor by typed ids, its time in seconds.
+const COMMENT_ADD: &str = "Starts a comment thread: `anchor` is {ids: [\"layer:<n>\", …], page?, point?, time?, label?} on layers of one composition, {page: \"comp:<n>\", point: {x, y}, time?, label?} at a point of one, or {page: \"comp:<n>\", time, label?} on a moment of one; `time` is a time of the composition in seconds. Not an undo step.";
+
+/// What `comment.list` answers an agent.
+const COMMENT_LIST: &str = "Lists the comment threads: each with its anchor as comment.add takes it (layers or a point of a composition, at a time), its comments, and where it is now (comp, layer, time, at); times are seconds of the composition; `orphaned` when its place is gone.";
+
+/// A comment command as an agent runs it: the time of the anchor it takes, and those of the
+/// threads `comment.list` answers, are declared as times, so Kition takes and shows them in
+/// seconds like every other time ([`time`]); the engine keeps ticks.
+fn offer_comment(command: &mut KitCommand) {
+    match command.id.as_str() {
+        "comment.add" => command.description = COMMENT_ADD.to_owned(),
+        "comment.move" => {}
+        "comment.list" => {
+            command.description = COMMENT_LIST.to_owned();
+            // A time from the start of the composition; it is kept as given, not snapped to a frame.
+            let time = || time::duration_schema("The moment the thread is about, from the start of the composition");
+            command.output_schema = Some(json!({ "type": "object", "additionalProperties": true, "properties": {
+                "threads": { "type": "array", "items": { "type": "object", "additionalProperties": true, "properties": {
+                    "anchor": { "type": "object", "additionalProperties": true, "properties": { "time": time() } },
+                    "time": time(),
+                } } },
+            } }));
+            return;
+        }
+        _ => return,
+    }
+    if let Some(anchor) = command.schema.as_mut().and_then(|schema| schema.get_mut("anchor")).and_then(Value::as_object_mut) {
+        anchor.insert("type".into(), json!("object"));
+        anchor.insert("additionalProperties".into(), json!(true));
+        anchor.insert(
+            "properties".into(),
+            json!({ "time": time::duration_schema("The moment the thread is about, from the start of the composition") }),
+        );
+    }
+}
 
 /// The engine's call of an agent's comment command: the layers and the composition its `anchor`
 /// names, and the `comp` `comment.list` takes, by the numbers their typed ids spell. A process that

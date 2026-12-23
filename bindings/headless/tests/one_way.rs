@@ -831,6 +831,41 @@ fn differences(at: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
 // ---------------------------------------------------------------------------------------------
 // A comment on what the tools answered
 
+/// A comment's time is seconds to an agent like every other time, in what it writes and in both
+/// places `comment.list` answers it (it was ticks, the one time an agent met in another unit); the
+/// kit keeps the tick, and a time as it was read is one to write.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_comments_time_is_seconds() {
+    let (f, ids, basis) = prepared().await;
+    let (comp, first) = (item(ids.comp), layer(ids.layers[0]));
+    let steps = json!([
+        { "command": "comment.add", "params": { "anchor": { "ids": [first], "time": 1.5 }, "body": "On the layer" } },
+        { "command": "comment.add", "params": { "anchor": { "page": comp, "time": 0.25 }, "body": "On the moment" } }
+    ]);
+    let made = run(&f, &basis, steps).await.unwrap_or_else(|error| panic!("the comments: {error}"));
+    let thread = results(&made)[0]["thread"].clone();
+    let list = json!({ "steps": [{ "command": "comment.list" }] });
+    let listed = results(&f.ok("run", list.clone()).await)[0].clone();
+    for (n, time) in [(0, 1.5), (1, 0.25)] {
+        assert_eq!(listed["threads"][n]["anchor"]["time"], json!(time), "{listed}");
+        assert_eq!(listed["threads"][n]["time"], json!(time), "{listed}");
+    }
+
+    let step = json!({ "command": "comment.move", "params": { "id": thread, "anchor": listed["threads"][1]["anchor"] } });
+    f.ok("run", json!({ "steps": [step] })).await;
+    let listed = results(&f.ok("run", list).await)[0].clone();
+    assert_eq!(listed["threads"][0]["anchor"]["time"], json!(0.25), "{listed}");
+
+    // Seconds are the one form: ticks and `{seconds}` are refused, and nothing is written.
+    for time in [json!({ "seconds": 1.5 }), json!("1.5"), json!(381_024_000_000u64), json!(-1)] {
+        let step = json!({ "command": "comment.add", "params": { "anchor": { "page": comp, "time": time }, "body": "Nowhere" } });
+        f.refused("run", json!({ "steps": [step] })).await;
+    }
+    let listed = results(&f.ok("run", json!({ "steps": [{ "command": "comment.list" }] })).await)[0].clone();
+    assert_eq!(listed["threads"].as_array().unwrap().len(), 2, "{listed}");
+    f.shutdown().await;
+}
+
 /// `comment.add` and `comment.move` take the ids the tools answer in their anchor, a layer's
 /// (`layer:4`) and a composition's (`comp:1`), and `comment.list` gives the same ids back, so an
 /// anchor read is one that can be written; `comment.list {comp}` takes a composition's too. Before,
@@ -842,9 +877,9 @@ async fn a_comment_is_on_what_the_tools_answered() {
     let anchors = [
         json!({ "ids": [first] }),
         json!({ "ids": [second, first], "page": comp, "point": { "x": 4, "y": 8 } }),
-        json!({ "ids": [layer(ids.text)], "time": 254_016_000_000u64 }),
+        json!({ "ids": [layer(ids.text)], "time": 1 }),
         json!({ "page": comp, "point": { "x": 80, "y": 90 } }),
-        json!({ "page": comp, "time": 508_032_000_000u64 }),
+        json!({ "page": comp, "time": 2 }),
     ];
     let steps: Vec<Value> =
         anchors.iter().map(|anchor| json!({ "command": "comment.add", "params": { "anchor": anchor, "body": "Look here" } })).collect();
