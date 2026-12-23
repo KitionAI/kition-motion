@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.8
+
 - An agent's run with `basis` works on a project that is open in an editor. The editor's page answered
   what a step depends on by the editor's own ids, and `comp.settings`, `comp.new`, `layer.set` and
   others were refused as an internal error.
