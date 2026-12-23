@@ -325,6 +325,11 @@ independent). Export's render-queue mixdown uses it; the kit has no live audio p
 switches that don't change pixels (Audio, Lock, Shy, Hide Shy Layers: `Switches::pixels`,
 `Comp::same_pixels`), so toggling them keeps the cached frames.
 
+What an effect does to sound is the Kition SDK's (`kition-media-audio-dsp`), shared with the other
+kits; `audio_fx` keeps the parameters a project stores and says what each is to the SDK's. An effect
+there has a memory, so each block makes a new one, runs it over the pre-roll and the block, and drops
+it. Tone and Storyboard Score make sound and are Motion's own.
+
 **Layer styles** (Layer ▸ Layer Styles; `crates/render/render/src/styles.rs`) render in layer space and
 may grow the layer's bounds. Drop Shadow and Outer Glow become separate passes composited below the
 layer with their own blend modes; the interior styles, Stroke and Bevel and Emboss are baked into

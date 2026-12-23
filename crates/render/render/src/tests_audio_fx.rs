@@ -231,6 +231,68 @@ fn a_null_with_a_tone_can_be_soloed() {
     assert!(both.iter().zip(sound.iter().zip(&tone)).all(|(b, (s, t))| (b - s - t).abs() < 1e-5), "and nothing else");
 }
 
+/// So are effects that hold much sound, and ones that follow the clock, at settings far from their own.
+#[test]
+fn blocks_match_one_long_mix_at_any_setting() {
+    fn noise(t: f64) -> (f32, f32) {
+        let of = |k: f64| ((t * k).sin() * 43758.5453).fract() as f32 * 0.8;
+        (of(12345.678), of(9876.543))
+    }
+    let n = Value::Scalar;
+    for (id, vals) in [
+        ("ec.audio.reverb", vec![("decay", n(0.6)), ("diffusion", n(1.0)), ("reverbTime", n(150.0)), ("wetOut", n(0.5))]),
+        (
+            "ec.audio.flangechorus",
+            vec![
+                ("voices", n(8.0)),
+                ("voiceSeparationTime", n(60.0)),
+                ("modulationDepth", n(1.0)),
+                ("modulationRate", n(3.0)),
+                ("voicePhaseChange", n(90.0)),
+                ("stereoVoices", Value::Bool(true)),
+            ],
+        ),
+        (
+            "ec.audio.modulator",
+            vec![("modulationType", Value::Enum(1)), ("modulationRate", n(31.0)), ("modulationDepth", n(1.0)), ("amplitudeModulation", n(0.8))],
+        ),
+        ("ec.audio.delay", vec![("delayTime", n(130.0)), ("feedback", n(0.7))]),
+        ("ec.audio.parametriceq", vec![("band1BoostCut", n(12.0)), ("band1Frequency", n(40.0)), ("band1Bandwidth", n(5.0))]),
+        ("ec.audio.distortion", vec![("downsample", n(7.0)), ("distortionType", Value::Enum(5))]),
+        (
+            "ec.audio.compressor",
+            vec![
+                ("autoRelease", Value::Bool(false)),
+                ("release", n(50.0)),
+                ("threshold", n(-30.0)),
+                ("makeupGain", n(6.0)),
+                ("outputLimit", n(-6.0)),
+            ],
+        ),
+    ] {
+        let (p, cid) = comp_with(Some(id), &vals, false);
+        let long = mix(&p, &Signal(noise), cid, 0.2, 4800);
+        let blocks: Vec<f32> = (0..15).flat_map(|k| mix(&p, &Signal(noise), cid, 0.2 + k as f64 * 0.04, 320)).collect();
+        let worst = long.iter().zip(&blocks).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+        assert!(worst < 2e-3, "{id}: {worst}");
+        assert!(rms(&long) > 0.01, "{id} is heard");
+    }
+}
+
+/// A reverb that starts five seconds late is heard in a block of its own.
+#[test]
+fn a_late_reverb_is_heard_in_a_block() {
+    fn click(t: f64) -> (f32, f32) {
+        if (t * SR as f64).round() as i64 == 800 { (1.0, 1.0) } else { (0.0, 0.0) }
+    }
+    let vals = [("reverbTime", Value::Scalar(5000.0)), ("dryOut", Value::Scalar(0.0)), ("wetOut", Value::Scalar(1.0))];
+    let (mut p, cid) = comp_with(Some("ec.audio.reverb"), &vals, false);
+    p.comp_mut(cid).unwrap().layers[0].out_point = Tick::from_seconds_f64(6.0);
+    let late = mix(&p, &Signal(click), cid, 5.12, 320);
+    assert!(late.iter().any(|v| v.abs() > 1e-3), "0.02 to 0.06 s after it starts");
+    assert!(mix(&p, &Signal(click), cid, 5.0, 320).iter().all(|v| *v == 0.0), "and not before");
+}
+
 #[test]
 fn peak_summary_bins() {
     let s: Vec<f32> = (0..10).flat_map(|i| [i as f32 * 0.1, -(i as f32) * 0.1]).collect();

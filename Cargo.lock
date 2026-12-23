@@ -1512,6 +1512,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kition-media-audio-dsp"
+version = "0.2.12"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=0a76ab86284206d45ac8601386e5b4d72a9657f0#0a76ab86284206d45ac8601386e5b4d72a9657f0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "kition-media-av1"
 version = "0.2.12"
 source = "git+https://github.com/KitionAI/kition-sdk?rev=0a76ab86284206d45ac8601386e5b4d72a9657f0#0a76ab86284206d45ac8601386e5b4d72a9657f0"
@@ -1809,6 +1817,7 @@ dependencies = [
 name = "kition-motion-effects"
 version = "0.2.8"
 dependencies = [
+ "kition-media-audio-dsp",
  "kition-motion-color",
  "kition-motion-geom",
  "kition-motion-keyframe",

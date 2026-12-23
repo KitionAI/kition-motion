@@ -81,6 +81,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 # neutral edit timeline they read and write are kition-media-interchange and kition-media-timeline
 # (crates/formats/interchange only).
 kition-media-aac = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
+kition-media-audio-dsp = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
 kition-media-av1enc = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
 kition-media-codecs = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
 kition-media-color = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
@@ -182,6 +183,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.kition-media-aac]
+opt-level = 3
+
+[profile.dev.package.kition-media-audio-dsp]
 opt-level = 3
 
 [profile.dev.package.kition-media-opus]
