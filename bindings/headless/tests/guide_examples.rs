@@ -78,13 +78,19 @@ fn object(text: &str) -> &str {
     panic!("an example without an end: {text:.80}")
 }
 
-/// 16 s of footage with shots and a steady beat, as `source.mp4`.
+/// Seconds of each shot of `source.mp4`: with ten of them the guide's edit of 15 s has enough to choose from,
+/// and each is long enough to hold its ending.
+const SHOT: usize = 4;
+
+/// Footage with shots and a steady beat, as `source.mp4`.
 fn source_movie() -> Vec<u8> {
+    let shots = ["#c0392b", "#9fd3f0", "#2e7d32", "#f2c14e", "#4a2a7a", "#7fe0d0", "#8e1d50", "#d8e86a", "#1f3a93", "#f5b7b1"];
+    let length = shots.len() * SHOT;
     let mut doc = MotionDocument::create("source.kmotion", 160, 90).unwrap();
-    doc.execute("comp.settings", json!({ "frameRate": 12, "duration": Tick::from_seconds_f64(16.0).0 })).unwrap();
-    for (i, colour) in ["#c0392b", "#9fd3f0", "#2e7d32", "#f2c14e", "#4a2a7a", "#7fe0d0", "#8e1d50", "#d8e86a"].iter().enumerate() {
+    doc.execute("comp.settings", json!({ "frameRate": 12, "duration": Tick::from_seconds_f64(length as f64).0 })).unwrap();
+    for (i, colour) in shots.iter().enumerate() {
         let layer = doc.execute("layer.newSolid", json!({ "name": format!("Shot {i}"), "color": { "rgb": colour } })).unwrap()["layer"].clone();
-        let (from, to) = (Tick::from_seconds_f64(i as f64 * 2.0).0, Tick::from_seconds_f64((i + 1) as f64 * 2.0).0);
+        let (from, to) = (Tick::from_seconds_f64((i * SHOT) as f64).0, Tick::from_seconds_f64(((i + 1) * SHOT) as f64).0);
         doc.execute("layer.timing", json!({ "layers": [layer], "startTime": 0, "inPoint": from, "outPoint": to })).unwrap();
         let cell = 8 + 3 * i;
         doc.execute(
@@ -94,7 +100,7 @@ fn source_movie() -> Vec<u8> {
         .unwrap();
     }
     let score = doc.execute("layer.newNull", json!({ "name": "Score" })).unwrap()["layer"].clone();
-    doc.execute("effect.apply", json!({ "layers": [score], "effect": "ec.audio.score", "params": { "bpm": 120, "length": 16 } })).unwrap();
+    doc.execute("effect.apply", json!({ "layers": [score], "effect": "ec.audio.score", "params": { "bpm": 120, "length": length } })).unwrap();
     doc.render_movie("source.mp4", &json!({ "format": "mp4" })).unwrap()
 }
 

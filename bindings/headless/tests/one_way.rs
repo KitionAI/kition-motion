@@ -841,9 +841,9 @@ async fn a_comment_is_on_what_the_tools_answered() {
     let (comp, first, second) = (item(ids.comp), layer(ids.layers[0]), layer(ids.layers[1]));
     let anchors = [
         json!({ "ids": [first] }),
-        json!({ "ids": [second, first], "page": comp, "point": { "x": 4.0, "y": 8.0 } }),
+        json!({ "ids": [second, first], "page": comp, "point": { "x": 4, "y": 8 } }),
         json!({ "ids": [layer(ids.text)], "time": 254_016_000_000u64 }),
-        json!({ "page": comp, "point": { "x": 80.0, "y": 90.0 } }),
+        json!({ "page": comp, "point": { "x": 80, "y": 90 } }),
         json!({ "page": comp, "time": 508_032_000_000u64 }),
     ];
     let steps: Vec<Value> =
