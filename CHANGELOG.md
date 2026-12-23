@@ -14,6 +14,9 @@
   `Project.attrs.renderTemplates` (a default's `template`), `Comp.attrs.graphicsTemplate` and a
   precomp layer's `templateProps` group are no longer read (a frame rate `{num, den}` is refused
   with an error naming `numerator`).
+- New effect Audio Scope (`audioScope`, Generate): a stereo audio layer moves a beam as on an XY
+  oscilloscope, the left channel sideways and the right channel up and down. The beam is thinner
+  where it runs faster, and what it drew before fades (`persistence`, `afterglow`).
 
 ## 0.2.7
 

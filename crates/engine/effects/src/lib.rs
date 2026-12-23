@@ -50,6 +50,7 @@ pub mod plugin;
 pub mod psim;
 pub mod puppet;
 pub mod roto;
+mod scope;
 mod sim;
 mod sim2;
 mod sim3;
@@ -520,6 +521,7 @@ pub fn registry() -> &'static [EffectSpec] {
         v.extend(camera_tracker::specs());
         v.extend(face_track::specs());
         v.extend(roto::specs());
+        v.extend(scope::specs());
         v.sort_by(|a, b| a.category.cmp(b.category).then(a.name.cmp(b.name)));
         for s in v.iter_mut() {
             if GPU_EFFECTS.contains(&s.id) {
@@ -1166,6 +1168,7 @@ pub const TIME_DEPENDENT: &[&str] = &[
     // The audio visualisers read the Audio Layer's samples around the frame time.
     "ec.generate.audiospectrum",
     "ec.generate.audiowaveform",
+    "ec.generate.audioscope",
     // Path Text's jitter changes every frame.
     "ec.obsolete.pathtext",
     // Time effects read neighbouring frames of the layer.
