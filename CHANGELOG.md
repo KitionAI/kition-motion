@@ -14,6 +14,8 @@
 - Every example in `agent/guide.md` runs as it is written; two were parameters without their tool.
   The guide's first one, `motion_media {"command":"analyze","file":…}`, always failed in
   `@kition/cli` 0.2.11.
+- Korean text is drawn in NanumGothic when its font has no Korean and the machine has none: in the
+  editor, a preview and an export. It showed as boxes.
 - `kit.json` claims conformance level `agent-ready`.
 - What `footage.analyze`, `media.audioReport` and `media.cutsOnBeat` answer says of every time in it
   that it is one, so `motion_media` answers the shots, the music, the visual cues, the silences and

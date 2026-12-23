@@ -24,7 +24,9 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_motion_kit',
     documentClass: 'MotionDocument',
     commentCommands: COMMENT_COMMANDS,
-    // The web build embeds no CJK face (build-engine.sh copies this one from kition-fonts).
-    fonts: [new URL('./fonts/DroidSansFallbackFull.ttf', document.baseURI).href],
+    // The web build embeds no CJK face (build-engine.sh copies these from kition-fonts): Droid Sans
+    // Fallback for Chinese and Japanese, then NanumGothic for Korean, which Droid has no face for.
+    // They are given before the project opens: a frame drawn without them would stay in the cache.
+    fonts: ['DroidSansFallbackFull.ttf', 'NanumGothic-Regular.ttf'].map((file) => new URL(`./fonts/${file}`, document.baseURI).href),
   }
 }

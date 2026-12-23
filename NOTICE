@@ -14,6 +14,10 @@ Third-party material
   Open Font License 1.1 (text below).
 - JetBrains Mono (assets/fonts/JetBrainsMono-Regular.ttf): Copyright 2020 The JetBrains Mono
   Project Authors, SIL Open Font License 1.1 (text below).
+- NanumGothic (not in this repository: built into the kition-motion executable, and copied unmodified
+  from KitionAI/kition-fonts to web/public/fonts/ by web/scripts/build-engine.sh with its OFL.txt):
+  Copyright (c) 2010 NHN Corporation, Reserved Font Names "Nanum" and "NanumGothic", SIL Open Font
+  License 1.1 (text below).
 - MPL-2.0 crates used unmodified (source on crates.io): symphonia, symphonia-bundle-flac,
   symphonia-bundle-mp3, symphonia-codec-aac, symphonia-codec-alac, symphonia-codec-pcm,
   symphonia-codec-vorbis, symphonia-core, symphonia-format-isomp4, symphonia-format-ogg,
@@ -41,7 +45,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-SIL Open Font License 1.1 (Inter, Noto Serif, JetBrains Mono)
+SIL Open Font License 1.1 (Inter, Noto Serif, JetBrains Mono, NanumGothic)
 
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 -----------------------------------------------------------

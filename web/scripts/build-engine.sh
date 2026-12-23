@@ -38,6 +38,15 @@ if [ -f "$fonts/DroidSansFallbackFull.ttf" ]; then
 else
   echo "warning: no kition-fonts checkout at $fonts; Chinese text will show as boxes" >&2
 fi
+# Korean, which Droid Sans Fallback has no face for.
+korean="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts/nanum-gothic"
+if [ -f "$korean/NanumGothic-Regular.ttf" ]; then
+  mkdir -p "$web/public/fonts"
+  cp "$korean/NanumGothic-Regular.ttf" "$web/public/fonts/"
+  cp "$korean/OFL.txt" "$web/public/fonts/NanumGothic-OFL.txt"
+else
+  echo "warning: no kition-fonts checkout at $korean; Korean text will show as boxes" >&2
+fi
 for family in smiley-sans screen-sans-sc; do
   cp "${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts/$family/OFL.txt" "$web/public/fonts/$family-OFL.txt"
 done

@@ -30,6 +30,9 @@ const DISPLAY_FACES: &[&[u8]] = &[
     include_bytes!(concat!(env!("MOTION_SHARED_FONTS"), "/smiley-sans/SmileySans-Oblique.otf")),
     include_bytes!(concat!(env!("MOTION_SHARED_FONTS"), "/screen-sans-sc/ScreenSansSC-Regular.otf")),
     include_bytes!(concat!(env!("MOTION_SHARED_FONTS"), "/screen-sans-sc/ScreenSansSC-Bold.otf")),
+    // Korean. The web build is served this one beside the engine (web/src/engine.ts).
+    #[cfg(not(target_arch = "wasm32"))]
+    include_bytes!(concat!(env!("MOTION_SHARED_FONTS"), "/nanum-gothic/NanumGothic-Regular.ttf")),
 ];
 
 /// The default family for new text.
@@ -850,6 +853,9 @@ pub fn fallback_for(c: char, prefer: FaceId) -> FaceId {
 /// The script-aware then exhaustive search behind [`fallback_for`].
 fn system_fallback(c: char, style: &str) -> Option<FaceId> {
     let script = script_of(c);
+    // A Korean face without Han (NanumGothic) has the punctuation all the same: that of Chinese and
+    // Japanese text stays with the face that draws its words.
+    let draws = |face: &Face| face.has_char(c) && (script != FallbackScript::Han || face.has_char('\u{4e00}'));
     let order: Vec<FallbackScript> = match script {
         FallbackScript::Other => vec![],
         FallbackScript::Han => han_order().to_vec(),
@@ -863,7 +869,7 @@ fn system_fallback(c: char, style: &str) -> Option<FaceId> {
     for s in order {
         for fam in families_for(s) {
             if let Some(r) = resolve_in(fam, style)
-                && face(r.face).has_char(c)
+                && draws(&face(r.face))
             {
                 return Some(r.face);
             }
@@ -1045,6 +1051,23 @@ mod tests {
         assert!(!has_bold || w >= 600, "{} {}", f.info.family, f.info.style);
         // Cached: the second call is a lookup.
         assert_eq!(fallback_for('水', inter), f.id);
+    }
+
+    /// Hangul in a Latin family is drawn in a Korean face on every machine, one with no Korean font
+    /// too (NanumGothic is built in); the punctuation of Chinese and Japanese text does not follow
+    /// it there, to a face without their words.
+    #[test]
+    fn hangul_has_a_face_and_han_punctuation_keeps_its_own() {
+        let inter = resolve("Inter", "Regular").face;
+        for c in ['한', '국', '힣', 'ㄱ'] {
+            let f = face(fallback_for(c, inter));
+            assert!(f.has_char(c), "{c}: {} lacks it", f.info.family);
+        }
+        assert!(all_faces().iter().any(|f| f.info.family == "NanumGothic"), "it is built in");
+        for c in ['、', '。', '「', '」', '《'] {
+            let f = face(fallback_for(c, inter));
+            assert!(f.has_char(c) && f.has_char('一'), "{c} → {}", f.info.family);
+        }
     }
 
     /// A minimal TrueType font built in code (no font file in the repo): U+0020 and U+E000 map to

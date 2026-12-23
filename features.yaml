@@ -78,7 +78,7 @@ features:
     dimension: [ai]
     priority: P0
     status: has
-    paths: [bindings/wasm/src/agent, crates/engine/engine/src/commands/agent_keys.rs, kit.json, agent/guide.md, bindings/headless/tests/one_way.rs, bindings/wasm/tests/agent_allow_list.rs, bindings/wasm/tests/agent_premises.rs, bindings/wasm/src/outputs.json, bindings/wasm/tests/footage_montage.rs]
+    paths: [bindings/wasm/src/agent, crates/engine/engine/src/commands/agent_keys.rs, kit.json, agent/guide.md, bindings/headless/tests/one_way.rs, bindings/headless/tests/guide_examples.rs, bindings/wasm/tests/agent_allow_list.rs, bindings/wasm/tests/agent_premises.rs, bindings/wasm/src/outputs.json, bindings/wasm/tests/footage_montage.rs]
     requirements: [AX13]
     cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list, regressions/issue-media-answer-times, regressions/issue-guide-examples-run]
     since: "2026-12-11"
@@ -360,9 +360,9 @@ features:
     priority: P1
     status: partial
     commands: [text.animatorFontAxes, text.presets, text.animatorProperties, text.edit, text.endEdit, text.fontFeatures, text.fonts, text.setSelection, text.moveCaret, text.insert, text.delete, text.addSelector, text.removeAllAnimators]
-    paths: [crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/text_anim.rs, bindings/wasm/src/design.rs, crates/engine/engine/src/commands/animation.rs]
+    paths: [crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/text_anim.rs, bindings/wasm/src/design.rs, crates/engine/engine/src/commands/animation.rs, crates/support/text/src/fonts.rs, web/src/engine.ts, web/scripts/build-engine.sh]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/text-presets-start-at-start, motion.text.animate/save-reopen]
+    cases: [regressions/text-presets-start-at-start, motion.text.animate/save-reopen, regressions/issue-korean-text-boxes]
     since: "2026-11-17"
   - id: motion.keys.properties
     title: "Properties, keyframes, easing, animation presets and expressions"

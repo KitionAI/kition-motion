@@ -55,6 +55,10 @@ iconography, images or other Adobe assets; open licenses only; every asset attri
 as `fonts/DroidSansFallback-NOTICE.txt`; the editor gives it to the engine for Chinese text. Author:
 Ascender Corporation for Google; copyright (c) 2005-2008 The Android Open Source Project. License: Apache-2.0.
 
+The same script copies NanumGothic (`NanumGothic-Regular.ttf`) for Korean text, with its licence as
+`fonts/NanumGothic-OFL.txt`; the `kition-motion` executable embeds it. Copyright (c) 2010 NHN Corporation, Reserved
+Font Names "Nanum" and "NanumGothic". License: OFL-1.1.
+
 Both engines embed Smiley Sans Oblique by atelierAnchor and the Regular and Bold Screen Sans SC subsets of IBM Plex Sans SC by IBM. The fonts and OFL 1.1 notices are in the shared font manifest. The editor package includes both licenses.
 
 ## Code-drawn assets (Apache-2.0; the code started from the upstream project credited in NOTICE)
