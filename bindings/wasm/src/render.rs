@@ -26,18 +26,18 @@ use serde_json::{Value, json};
 /// The command's id.
 pub const RENDER: &str = "file.render";
 
-/// The largest `scale` (picture pixels per comp pixel), and `maxSize`'s range and default (pixels
-/// on the picture's longer side).
+/// The largest `scale` (picture pixels per comp pixel), and `maxSize`'s range (pixels on the
+/// picture's longer side). Without `maxSize` the picture is as large as `scale` asks for, up to the
+/// largest (KHP A39).
 const MAX_SCALE: f64 = 2.0;
 const MIN_SIZE: u64 = 16;
 const MAX_SIZE: u64 = 4096;
-const DEFAULT_SIZE: u64 = 1024;
 /// How many frames a contact sheet holds, and how many a whole composition's preview shows.
 const MIN_FRAMES: u64 = 2;
 const MAX_FRAMES: u64 = 12;
 const WHOLE_FRAMES: u64 = 6;
-/// Black pixels between a contact sheet's frames.
-const GAP: u32 = 2;
+/// Black comp pixels between a contact sheet's frames, drawn at the picture's scale (at least 1).
+const GAP: f64 = 2.0;
 /// The most layers a refusal lists.
 const LISTED_LAYERS: usize = 20;
 
@@ -48,7 +48,7 @@ pub fn command() -> KitCommand {
         title: "Render Preview".to_owned(),
         description: "Renders what the Composition viewer shows of a composition at a time, as a PNG, without moving the current time or opening the comp: `target.time` (comp time: ticks, 254016000000 a second) for one frame, or `target.range` [start, end] (comp times) with `target.frames` (2 to 12) for a contact sheet of frames laid out in a grid, each labelled with its time. `target.comp` names the comp by its item id; without it, the project's main comp (the only one no other comp uses as a layer). Without a target it answers a contact sheet of the whole comp. Changes nothing.".to_owned(),
         params: Some(
-            "{target?: {time?: ticks, comp?: item id, range?: [start, end] (ticks), frames?: 2-12, path?: \"comp:<id>[/layer:<id>]\"}, scale?: >0-2 (default 1), maxSize?: 16-4096 (default 1024)} → {png (base64), mimeType, width, height, scale, comp, frames: [{time, frame, label}], columns, rows}".to_owned(),
+            "{target?: {time?: ticks, comp?: item id, range?: [start, end] (ticks), frames?: 2-12, path?: \"comp:<id>[/layer:<id>]\"}, scale?: >0-2 (default 1), maxSize?: 16-4096 (default 4096)} → {png (base64), mimeType, width, height, scale, comp, frames: [{time, frame, label}], columns, rows}".to_owned(),
         ),
         schema: Some(json!({
             "target": {
@@ -64,7 +64,7 @@ pub fn command() -> KitCommand {
                 },
             },
             "scale": { "type": "number", "unit": "ratio", "description": "Picture pixels per comp pixel, above 0 and at most 2 (default 1). A contact sheet's frames are each drawn at this scale. Reduced so the picture fits `maxSize`." },
-            "maxSize": { "type": "integer", "unit": "px", "description": "The most pixels on the picture's longer side, 16 to 4096 (default 1024)." },
+            "maxSize": { "type": "integer", "unit": "px", "description": "The most pixels on the picture's longer side, 16 to 4096 (default 4096)." },
         })),
         output_schema: Some(json!({
             "type": "object",
@@ -447,7 +447,7 @@ fn scale_of(params: &Value) -> Result<f64, String> {
 
 fn max_size_of(params: &Value) -> Result<u64, String> {
     match params.get("maxSize") {
-        None | Some(Value::Null) => Ok(DEFAULT_SIZE),
+        None | Some(Value::Null) => Ok(MAX_SIZE),
         Some(value) => value.as_u64().filter(|size| (MIN_SIZE..=MAX_SIZE).contains(size)).ok_or_else(|| {
             wrong("/maxSize", format!("`maxSize` is {value}: the most pixels on the picture's longer side, {MIN_SIZE} to {MAX_SIZE}"), "16 to 4096")
         }),
@@ -491,11 +491,13 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
     let columns = if view.sheet { (count as f64).sqrt().ceil().max(1.0) as usize } else { 1 };
     let rows = count.div_ceil(columns);
     // Room for the gaps, and a pixel per frame for rounding, within maxSize.
-    let room = |cells: usize| max_size - f64::from(GAP) * (cells.saturating_sub(1)) as f64 - if view.sheet { cells as f64 } else { 0.0 };
+    let gap_at = |scale: f64| (GAP * scale).round().max(1.0) as u32;
+    let room = |cells: usize| max_size - f64::from(gap_at(scale)) * (cells.saturating_sub(1)) as f64 - if view.sheet { cells as f64 } else { 0.0 };
     let fitted = scale.min(room(columns) / (columns as f64 * cw)).min(room(rows) / (rows as f64 * ch));
     if !(fitted.is_finite() && fitted > 0.0) {
         return Err(wrong("/maxSize", format!("`maxSize` {max_size} is too small for {count} frames: give a larger one"), "a larger maxSize"));
     }
+    let gap = gap_at(fitted);
     let frames: Vec<Value> = view
         .times
         .iter()
@@ -508,11 +510,11 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
         let cells: Vec<(Vec<u8>, u32, u32)> =
             view.times.iter().zip(&frames).map(|(t, info)| frame(session, view.comp, comp, fitted, rate.snap(*t), info["label"].as_str())).collect();
         let (cw, ch) = cells.first().map_or((1, 1), |(_, w, h)| (*w, *h));
-        let width = cw.saturating_mul(columns as u32).saturating_add(GAP.saturating_mul(columns as u32 - 1));
-        let height = ch.saturating_mul(rows as u32).saturating_add(GAP.saturating_mul(rows as u32 - 1));
+        let width = cw.saturating_mul(columns as u32).saturating_add(gap.saturating_mul(columns as u32 - 1));
+        let height = ch.saturating_mul(rows as u32).saturating_add(gap.saturating_mul(rows as u32 - 1));
         let mut sheet = [0u8, 0, 0, 255].repeat(width as usize * height as usize);
         for (index, (pixels, w, h)) in cells.iter().enumerate() {
-            let (x0, y0) = ((index % columns) as u32 * (cw + GAP), (index / columns) as u32 * (ch + GAP));
+            let (x0, y0) = ((index % columns) as u32 * (cw + gap), (index / columns) as u32 * (ch + gap));
             for y in 0..(*h).min(height.saturating_sub(y0)) {
                 let row = (y * w * 4) as usize;
                 let take = ((*w).min(width.saturating_sub(x0)) * 4) as usize;

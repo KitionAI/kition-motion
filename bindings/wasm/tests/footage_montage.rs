@@ -218,3 +218,65 @@ fn analysis_hands_stable_takes_for_a_montage_to_the_editor() {
     };
     assert_eq!(montage(Some(&full["analysis"])), montage(None), "the handed-off takes give the same edit");
 }
+
+/// The numbers in `value` so large that only a time in ticks can be one, at the places where `schema` (the
+/// command's `output_schema`) does not say that they are.
+fn undeclared_ticks(schema: &Value, value: &Value, at: &str, found: &mut Vec<String>) {
+    let branches = schema["oneOf"].as_array().cloned().unwrap_or_else(|| vec![schema.clone()]);
+    match value {
+        Value::Number(number) => {
+            let large = number.as_f64().is_some_and(|number| number.abs() > 1e9);
+            if large && !branches.iter().any(|branch| branch["unit"] == "tick") {
+                found.push(format!("{at}: {number}"));
+            }
+        }
+        Value::Array(items) => {
+            let list = branches.iter().find(|branch| branch["type"] == "array").cloned().unwrap_or_default();
+            // A list's unit is that of the numbers in it.
+            let mut item = list["items"].clone();
+            if let (Some(unit), Some(item)) = (list.get("unit"), item.as_object_mut()) {
+                item.insert("unit".into(), unit.clone());
+            }
+            items.iter().enumerate().for_each(|(i, value)| undeclared_ticks(&item, value, &format!("{at}/{i}"), found));
+        }
+        Value::Object(members) => {
+            let object = branches.iter().find(|branch| branch["type"] == "object").cloned().unwrap_or_default();
+            members.iter().for_each(|(key, value)| undeclared_ticks(&object["properties"][key], value, &format!("{at}/{key}"), found));
+        }
+        _ => {}
+    }
+}
+
+/// An agent reads these answers in seconds (`motion_media`), converted where the command's
+/// `output_schema` says a number is a time: every time in them is declared.
+#[test]
+fn the_answers_about_media_declare_every_time_in_them() {
+    workspace();
+    let mut doc = MotionDocument::create("read.kmotion", 180, 320).unwrap();
+    let mut undeclared = Vec::new();
+    // Every generated shot is a checkerboard, which the analysis takes for a divided frame and gives no
+    // visual cue for: handed back as whole frames, the shots have cues.
+    let mut analysis = doc.execute("footage.analyze", json!({"footage": "source.mp4", "full": true})).unwrap()["analysis"].take();
+    for frame in analysis["visual"].as_array_mut().unwrap() {
+        frame["divided"] = json!(false);
+    }
+    for (command, params, held) in [
+        (
+            "footage.analyze",
+            json!({"footage": "source.mp4", "analysis": analysis}),
+            vec!["/duration", "/shots/0/end", "/shots/0/usable/1", "/music/start", "/visualCues/0/at"],
+        ),
+        ("media.audioReport", json!({"file": "source.mp4", "silenceThreshold": 0, "onset": true}), vec!["/duration", "/beats/1", "/silences/0/1"]),
+        ("media.cutsOnBeat", json!({"file": "source.mp4"}), vec!["/duration", "/cuts/0", "/blackSpans/0/1", "/beats/1"]),
+        ("media.probe", json!({"file": "source.mp4"}), vec!["/duration"]),
+    ] {
+        let schema = doc.commands().into_iter().find(|listed| listed.id == command).unwrap().output_schema.unwrap();
+        kition_kit::schema::validate_output(&schema).unwrap();
+        let answer = doc.execute(command, params).unwrap();
+        for time in held {
+            assert!(answer.pointer(time).is_some_and(Value::is_i64), "{command} answers {time} in ticks: {answer}");
+        }
+        undeclared_ticks(&schema, &answer, command, &mut undeclared);
+    }
+    assert!(undeclared.is_empty(), "times without a unit: {undeclared:#?}");
+}

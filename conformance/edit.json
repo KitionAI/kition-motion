@@ -1,12 +1,14 @@
 {
   "steps": [
     {
-      "command": "layer.newSolid",
+      "command": "layer.add",
       "params": {
         "color": {
           "rgb": "#ff0000"
         },
+        "comp": "comp:1",
         "height": 80,
+        "kind": "solid",
         "name": "Red",
         "width": 80
       }

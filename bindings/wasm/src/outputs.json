@@ -5420,7 +5420,8 @@
   "additionalProperties": true,
   "properties": {
    "analysis": {
-    "type": "json"
+    "type": "json",
+    "description": "the whole analysis (with `full: true`), given back as it is to footage.analyze or video.montage as `analysis`"
    },
    "codec": {
     "type": "string"
@@ -5439,12 +5440,46 @@
     "type": "json"
    },
    "music": {
-    "type": "json"
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+       "start": {
+        "type": "integer",
+        "unit": "tick"
+       },
+       "bpm": {
+        "type": "number"
+       },
+       "clarity": {
+        "type": "number"
+       }
+      }
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "description": "the stretch of the soundtrack with the clearest beat, or null"
    },
    "visualCues": {
     "type": "array",
     "items": {
-     "type": "json"
+     "type": "object",
+     "additionalProperties": true,
+     "properties": {
+      "at": {
+       "type": "integer",
+       "unit": "tick"
+      },
+      "subject": {
+       "type": "string"
+      },
+      "palette": {
+       "type": "string"
+      }
+     }
     }
    },
    "letteringDetected": {
@@ -5454,10 +5489,36 @@
     "type": "integer"
    },
    "shots": {
+    "type": "array",
     "items": {
-     "type": "json"
-    },
-    "type": "array"
+     "type": "object",
+     "additionalProperties": true,
+     "properties": {
+      "start": {
+       "type": "integer",
+       "unit": "tick"
+      },
+      "end": {
+       "type": "integer",
+       "unit": "tick"
+      },
+      "usable": {
+       "oneOf": [
+        {
+         "type": "array",
+         "unit": "tick",
+         "items": {
+          "type": "integer"
+         },
+         "description": "[start, end] of the part of the shot an edit can use"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    }
    },
    "size": {
     "items": {
@@ -5646,10 +5707,15 @@
     "type": "json"
    },
    "silences": {
+    "type": "array",
     "items": {
-     "type": "json"
-    },
-    "type": "array"
+     "type": "array",
+     "unit": "tick",
+     "items": {
+      "type": "integer"
+     },
+     "description": "[start, end] of one quiet stretch"
+    }
    },
    "analysisRate": {
     "type": "integer",
@@ -5688,10 +5754,15 @@
     "unit": "tick"
    },
    "blackSpans": {
+    "type": "array",
     "items": {
-     "type": "json"
-    },
-    "type": "array"
+     "type": "array",
+     "unit": "tick",
+     "items": {
+      "type": "integer"
+     },
+     "description": "[start, end] of one black stretch"
+    }
    },
    "bpm": {
     "type": "json"
@@ -5718,7 +5789,16 @@
     "type": "json"
    },
    "medianOffset": {
-    "type": "json"
+    "oneOf": [
+     {
+      "type": "integer",
+      "unit": "tick"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "description": "the middle one of the cuts' distances from their nearest beats"
    },
    "offsets": {
     "items": {
@@ -5732,7 +5812,15 @@
     "type": "json"
    },
    "silences": {
-    "type": "json"
+    "type": "array",
+    "items": {
+     "type": "array",
+     "unit": "tick",
+     "items": {
+      "type": "integer"
+     },
+     "description": "[start, end] of one quiet stretch"
+    }
    },
    "tolerance": {
     "type": "integer",

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- What `footage.analyze`, `media.audioReport` and `media.cutsOnBeat` answer says of every time in it
+  that it is one, so `motion_media` answers the shots, the music, the visual cues, the silences and
+  the black spans in seconds; they were in ticks.
+- `motion_inspect` with `preview: true` draws at the `scale` asked for up to 4096 pixels on the longer
+  side; without `maxSize` it was cut down to 1024, so `scale: 2` was not twice `scale: 1`. The gaps
+  of a contact sheet scale with it.
+- `motion_check` and `motion_inspect` tell a stored value the schema does not allow
+  (`motion.invalid-value`), and a tool call with an argument the tool does not have is refused.
 - A project is read in the current stored form only: a frame rate stored as `{num, den}`,
   `Project.attrs.renderTemplates` (a default's `template`), `Comp.attrs.graphicsTemplate` and a
   precomp layer's `templateProps` group are no longer read (a frame rate `{num, den}` is refused

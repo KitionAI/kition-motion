@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-media-answer-times
+feature: motion.agent.one-way
+intent: >-
+  What footage.analyze, media.audioReport, media.cutsOnBeat and media.probe answer about a movie says
+  of every time in it that it is one, so an agent reads them in seconds. Before, the shots' starts,
+  ends and usable parts, the start of the clearest music, the visual cues' times, the silences, the
+  black spans and the median offset had no unit, and an agent read ticks (508032000000 for 2 s).
+layer: gate
+source: { kind: issue, from: Kition Motion regression suite, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: footage_montage, filter: the_answers_about_media_declare_every_time_in_them }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-22"

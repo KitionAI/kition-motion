@@ -136,7 +136,7 @@ fn fixture(code: &str) -> MotionDocument {
 
 fn edit() -> Value {
     json!({ "steps": [
-        { "command": "layer.newSolid", "params": { "name": "Red", "color": {"rgb": "#ff0000"}, "width": 80, "height": 80 } },
+        { "command": "layer.add", "params": { "comp": "comp:1", "kind": "solid", "name": "Red", "color": {"rgb": "#ff0000"}, "width": 80, "height": 80 } },
     ] })
 }
 

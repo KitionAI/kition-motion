@@ -43,7 +43,8 @@ features:
     status: has
     commands: [file.render]
     paths: [bindings/wasm/src/render.rs, crates/render/render/src/label.rs, bindings/headless/src/main.rs, kit.json, agent/guide.md]
-    cases: [motion.agent.preview/explicit-view, motion.agent.preview/headless-agent-view]
+    gap: "kit.json claims KHP level basic: conformance/expected/basic.png is one frame (320 x 180), and the preview of a whole composition is a contact sheet (964 x 362)."
+    cases: [motion.agent.preview/explicit-view, motion.agent.preview/headless-agent-view, motion.agent.preview/agent-ready, regressions/issue-preview-scale-two]
     since: "2026-11-17"
   - id: motion.agent.context
     title: An agent's call names the comp, time and layers it acts on, and leaves the editor's open comp, current time and selection as they were
@@ -78,9 +79,9 @@ features:
     dimension: [ai]
     priority: P0
     status: has
-    paths: [bindings/wasm/src/agent, crates/engine/engine/src/commands/agent_keys.rs, kit.json, agent/guide.md, bindings/headless/tests/one_way.rs, bindings/wasm/tests/agent_allow_list.rs, bindings/wasm/tests/agent_premises.rs]
+    paths: [bindings/wasm/src/agent, crates/engine/engine/src/commands/agent_keys.rs, kit.json, agent/guide.md, bindings/headless/tests/one_way.rs, bindings/wasm/tests/agent_allow_list.rs, bindings/wasm/tests/agent_premises.rs, bindings/wasm/src/outputs.json, bindings/wasm/tests/footage_montage.rs]
     requirements: [AX13]
-    cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list]
+    cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list, regressions/issue-media-answer-times]
     since: "2026-12-11"
   - id: motion.agent.premises
     title: A write with basis is refused only for others' changes to what its command reads of the layer, by id, by name or by place

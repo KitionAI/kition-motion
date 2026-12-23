@@ -248,6 +248,24 @@ fn scale_and_max_size_size_the_picture() {
     }
 }
 
+/// Without `maxSize`, `scale` 2 is twice the picture at `scale` 1, up to 4096 pixels on the longer side
+/// (KHP A39): a picture wider than 512 pixels was cut down to 1024.
+#[test]
+fn scale_two_is_twice_the_picture() {
+    let size = |answer: &Value| (answer["width"].as_u64().unwrap(), answer["height"].as_u64().unwrap());
+    let one = |scale: u32| json!({ "target": { "time": 0 }, "scale": scale });
+    let mut large = MotionDocument::create("Large.kmotion", 1280, 720).unwrap();
+    assert_eq!(size(&render(&mut large, one(1))), (1280, 720));
+    assert_eq!(size(&render(&mut large, one(2))), (2560, 1440));
+    let mut huge = MotionDocument::create("Huge.kmotion", 3840, 2160).unwrap();
+    assert_eq!(size(&render(&mut huge, one(2))), (4096, 2304), "at most 4096 on the longer side");
+    // A contact sheet's gaps double with its frames.
+    let (mut doc, _, _, _) = motion();
+    let sheet = |scale: u32| json!({ "target": { "range": [0, kition_media_time::Tick::from_seconds_f64(2.0).0], "frames": 4 }, "scale": scale });
+    assert_eq!(size(&render(&mut doc, sheet(1))), (642, 362));
+    assert_eq!(size(&render(&mut doc, sheet(2))), (1284, 724));
+}
+
 #[test]
 fn a_contact_sheet_shows_frames_over_a_range_with_their_times() {
     let (mut doc, _, _, _) = motion();
