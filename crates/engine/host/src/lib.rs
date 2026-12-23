@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use kition_motion_engine::project::render_queue::OutputFormat;
 use kition_motion_engine::{ExportJob, ExportResult, Exporter, Importer, Session};
+pub use kition_motion_expr::Expressions;
 use kition_motion_project::Footage;
 pub use kition_motion_script as script;
 

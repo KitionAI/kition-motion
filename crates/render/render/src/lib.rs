@@ -2262,6 +2262,19 @@ pub fn content_bounds(ctx: &EvalCtx, layer: &kition_motion_project::Layer) -> Op
     }
 }
 
+/// [`content_bounds`] of what can be seen of a layer at the context time: nothing of a layer less
+/// than `alpha` opaque, and of a text layer the bounds of the characters whose paint is at least
+/// that.
+pub fn seen_bounds(ctx: &EvalCtx, layer: &kition_motion_project::Layer, alpha: f64) -> Option<[f64; 4]> {
+    if ctx.opacity(layer) < alpha {
+        return None;
+    }
+    match &layer.source {
+        LayerSource::Text => kition_motion_path::bounds(&text::seen_paths(ctx, layer, alpha as f32)).map(|r| [r.x0, r.y0, r.x1, r.y1]),
+        _ => content_bounds(ctx, layer),
+    }
+}
+
 /// A mask/shape path as a kurbo path (for drawing overlays).
 pub fn kurbo_path(sp: &kition_motion_keyframe::ShapePath) -> kurbo::BezPath {
     kition_motion_path::to_kurbo(sp)

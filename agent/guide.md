@@ -365,7 +365,7 @@ when it is what the person asked for.
 | `motion.flat-background`, `motion.no-depth` | info | The frame looks flat: a radial ramp of the background's colour, or a glow on the key elements |
 | `motion.small-title`, `motion.weak-hierarchy`, `motion.thin-type`, `motion.small-text`, `motion.low-contrast` | info | Type that reads small, close in size, faint or low in contrast: `fix` sets the size, weight or colour |
 | `motion.static-text` | info | Text that never moves: `fix` gives it a `blurSlide` entrance |
-| `motion.text-offscreen`, `motion.text-covered` | warning | Text cut by the frame or covered by another layer |
+| `motion.text-offscreen`, `motion.text-covered` | warning | Text cut by the frame or covered by another layer at a time when it is seen |
 | `motion.missing-font` | info | The font is drawn with a fallback: pick another family |
 | `motion.short-read`, `motion.dense-text`, `motion.safe-area` | info | Extend the visible span, split text across scenes, or move the title into the safe area |
 | `motion.truncated` | info | More of one code than listed: fix those and check again |

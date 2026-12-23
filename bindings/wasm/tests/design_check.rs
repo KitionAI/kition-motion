@@ -157,3 +157,97 @@ fn contrast_is_measured_once_the_plate_has_arrived_and_through_faint_layers() {
     let low = on(&doc, "motion.low-contrast");
     assert!(!low.contains(&live) && low.contains(&small), "{low:?}");
 }
+
+/// `seconds` of a composition, in ticks.
+fn ticks(seconds: f64) -> i64 {
+    kition_media_time::Tick::from_seconds_f64(seconds).0
+}
+
+/// A text layer in `doc`: `text` at `position`, `size` px.
+fn text(doc: &mut MotionDocument, text: &str, position: [i64; 2], size: u32) -> u64 {
+    let params = json!({ "text": text, "position": position, "fontSize": size, "fill": {"rgb": "#ffffff"}, "style": "Bold" });
+    run(doc, "layer.newText", params)["layer"].as_u64().unwrap()
+}
+
+/// Brings `layer` in at `start`: with a text preset, or by keys on the layer's opacity.
+fn enters(doc: &mut MotionDocument, layer: u64, how: &str, start: f64) {
+    if how == "opacity" {
+        for (time, value) in [(start, 0.0), (start + 0.5, 1.0)] {
+            run(doc, "prop.addKey", json!({ "layer": layer, "path": "transform/opacity", "time": ticks(time), "value": value }));
+        }
+    } else {
+        run(doc, "layer.applyTextPreset", json!({ "layer": layer, "preset": how, "start": ticks(start) }));
+    }
+}
+
+/// The messages of the two checks on where a text is.
+fn hidden(doc: &MotionDocument) -> Vec<String> {
+    doc.check().into_iter().filter(|d| ["motion.text-covered", "motion.text-offscreen"].contains(&d.code.as_str())).map(|d| d.message).collect()
+}
+
+/// The entrances under which nobody sees a text before it comes in: the preset makes every
+/// character transparent, or the layer is.
+const ENTRANCES: [&str; 4] = ["blurSlide", "trackingIn", "typewriter", "opacity"];
+
+#[test]
+fn a_text_that_has_not_come_in_is_not_covered_does_not_cover_and_is_not_cut() {
+    for how in ENTRANCES {
+        // One line takes another's place: gone by 1.5 s, the next one from 2 s; either on top.
+        for next_on_top in [true, false] {
+            let mut doc = MotionDocument::create("swap.kmotion", 1280, 720).unwrap();
+            let first = text(&mut doc, "Before", [640, 360], 90);
+            let next = text(&mut doc, "After", [640, 360], 90);
+            for (time, value) in [(1.0, 1.0), (1.5, 0.0)] {
+                run(&mut doc, "prop.addKey", json!({ "layer": first, "path": "transform/opacity", "time": ticks(time), "value": value }));
+            }
+            enters(&mut doc, next, how, 2.0);
+            if !next_on_top {
+                run(&mut doc, "layer.arrange", json!({ "layers": [first], "index": 0 }));
+            }
+            assert!(hidden(&doc).is_empty(), "{how}, next on top {next_on_top}: {:?}", hidden(&doc));
+        }
+        // Parked over the frame's edge until it comes in from there.
+        let mut doc = MotionDocument::create("edge.kmotion", 1280, 720).unwrap();
+        let label = text(&mut doc, "From the edge", [20, 360], 60);
+        for (time, value) in [(2.0, [20, 360]), (2.1, [640, 360])] {
+            run(&mut doc, "prop.addKey", json!({ "layer": label, "path": "transform/position", "time": ticks(time), "value": value }));
+        }
+        enters(&mut doc, label, how, 2.0);
+        assert!(hidden(&doc).is_empty(), "{how} at the edge: {:?}", hidden(&doc));
+    }
+}
+
+#[test]
+fn a_text_that_has_come_in_is_still_reported_where_it_is_covered_or_cut() {
+    /// The time a message names, `… at 2.40 s …`.
+    fn at(message: &str) -> f64 {
+        let (time, _) = message.rsplit_once(" at ").and_then(|(_, rest)| rest.split_once(" s")).unwrap();
+        time.parse().unwrap()
+    }
+    for how in ENTRANCES {
+        // Cut by the frame where it comes to rest.
+        let mut doc = MotionDocument::create("cut.kmotion", 1280, 720).unwrap();
+        let label = text(&mut doc, "Past the edge", [20, 360], 60);
+        enters(&mut doc, label, how, 2.0);
+        assert_eq!(on(&doc, "motion.text-offscreen"), [label], "{how}: {:?}", doc.check());
+        assert!(hidden(&doc).iter().all(|m| at(m) > 2.0), "{how}: {:?}", hidden(&doc));
+        // Under a picture that was there first.
+        let mut doc = MotionDocument::create("under.kmotion", 1280, 720).unwrap();
+        let label = text(&mut doc, "Under the logo", [640, 360], 90);
+        enters(&mut doc, label, how, 2.0);
+        run(
+            &mut doc,
+            "shape.newShape",
+            json!({ "name": "Logo", "kind": "ellipse", "size": [140, 140], "position": [640, 330], "fill": {"rgb": "#3ddc97"} }),
+        );
+        assert_eq!(on(&doc, "motion.text-covered"), [label], "{how}: {:?}", doc.check());
+        assert!(hidden(&doc).iter().all(|m| at(m) > 2.0), "{how}: {:?}", hidden(&doc));
+        // Over a line that stays.
+        let mut doc = MotionDocument::create("over.kmotion", 1280, 720).unwrap();
+        let stays = text(&mut doc, "It stays", [640, 360], 90);
+        let over = text(&mut doc, "Drawn over", [640, 360], 90);
+        enters(&mut doc, over, how, 2.0);
+        assert_eq!(on(&doc, "motion.text-covered"), [stays], "{how}: {:?}", doc.check());
+        assert!(hidden(&doc).iter().all(|m| at(m) > 2.0), "{how}: {:?}", hidden(&doc));
+    }
+}

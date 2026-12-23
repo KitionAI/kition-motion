@@ -761,6 +761,18 @@ pub fn glyph_paths(ctx: &EvalCtx, layer: &Layer) -> Vec<(BezPath, CharXf)> {
     text_geom(ctx, layer).map(|t| t.glyphs.iter().map(|g| (g.path(), g.xf)).collect()).unwrap_or_default()
 }
 
+/// The outlines, in layer space, of the characters whose paint is at least `alpha` opaque at the
+/// context time: a character an animator makes transparent (an entrance that has not begun) is not
+/// one of them.
+pub fn seen_paths(ctx: &EvalCtx, layer: &Layer, alpha: f32) -> Vec<BezPath> {
+    let seen = |g: &&PlacedGlyph| {
+        let opacity = (g.xf.opacity / 100.0) as f32;
+        let filled = g.apply_fill && g.fill[3] * opacity >= alpha;
+        filled || g.stroke_width > 0.0 && g.stroke[3] * opacity >= alpha
+    };
+    text_geom(ctx, layer).map(|t| t.glyphs.iter().filter(seen).map(PlacedGlyph::path).collect()).unwrap_or_default()
+}
+
 /// One paint pass of a glyph: fill (false) or stroke (true).
 type Pass = (usize, bool);
 

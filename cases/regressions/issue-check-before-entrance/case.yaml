@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-check-before-entrance
+feature: motion.agent.design
+intent: >-
+  A text nobody can see at a time is not covered, does not cover another and is not cut by the frame
+  then: before a Blur Slide, a Tracking In or a Typewriter begins (they make each character
+  transparent, not the layer), or while the layer's opacity is 0. Once it is in, a text under a
+  picture, over another text or past the frame's edge is reported, at a time after its entrance.
+  The check did not run the presets' expressions, so subtitles that come in later were reported at
+  0 s, where the preset holds them before the entrance.
+layer: gate
+source: { kind: issue, from: bindings/wasm/tests/design_check.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: design_check, filter: a_text_that_has }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60

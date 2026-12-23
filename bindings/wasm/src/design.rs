@@ -7,8 +7,13 @@
 //!
 //! Advice is not a diagnostic: nothing here is wrong, only plainer than a designer would leave it.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
 use kition_kit::diagnostics::{Diagnostic, Severity, Target};
 use kition_media_time::Tick;
+use kition_motion_engine::render::EvalCtx;
+use kition_motion_host::Expressions;
 use kition_motion_project::keyframe::TextDoc;
 use kition_motion_project::{Comp, ItemId, ItemKind, Layer, LayerId, LayerSource, Project};
 use serde_json::{Value, json};
@@ -146,16 +151,50 @@ fn moves(comp: &Comp, layer: &Layer) -> bool {
     false
 }
 
-/// The layer's content box in composition pixels at the context's time: the corners of its
-/// content bounds through its transform, as `[left, top, right, bottom]`.
-fn comp_box(ctx: &kition_motion_engine::render::EvalCtx, layer: &Layer) -> Option<[f64; 4]> {
-    let [x0, y0, x1, y1] = kition_motion_engine::render::content_bounds(ctx, layer)?;
-    let matrix = ctx.layer_to_comp(layer).0;
-    let corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(|[x, y]| matrix.apply(kition_motion_engine::geom::vec2(x, y)));
-    let fold = |pick: fn(&kition_motion_engine::geom::Vec2) -> f64, min: bool| {
-        corners.iter().map(pick).fold(if min { f64::INFINITY } else { f64::NEG_INFINITY }, |a, b| if min { a.min(b) } else { a.max(b) })
-    };
-    Some([fold(|p| p.x, true), fold(|p| p.y, true), fold(|p| p.x, false), fold(|p| p.y, false)])
+/// Under this opacity a layer, or a character of a text, is not seen.
+const SEEN: f64 = 0.05;
+
+/// A composition as its frames draw it, its expressions run: most text presets move the text by
+/// one, and without it the text stays for ever as it is before its entrance.
+struct Drawn<'a> {
+    project: &'a Project,
+    comp_id: ItemId,
+    comp: &'a Comp,
+    /// The boxes found so far: the checks look at the same layers at the same times.
+    boxes: RefCell<BTreeMap<(LayerId, Tick), Option<[f64; 4]>>>,
+}
+
+impl<'a> Drawn<'a> {
+    fn at(&self, time: Tick) -> EvalCtx<'a> {
+        EvalCtx { expr: Some(&Expressions), ..EvalCtx::new(self.project, self.comp_id, self.comp, time) }
+    }
+
+    /// The box in composition pixels of what can be seen of the layer at `time`: the corners of
+    /// its content bounds through its transform, as `[left, top, right, bottom]`. None for a
+    /// transparent layer and for a text whose entrance has not begun (a preset makes each
+    /// character transparent, not the layer); a text part of the way in is the characters that
+    /// are there.
+    fn seen(&self, layer: &Layer, time: Tick) -> Option<[f64; 4]> {
+        if let Some(found) = self.boxes.borrow().get(&(layer.id, time)) {
+            return *found;
+        }
+        let ctx = self.at(time);
+        let found = kition_motion_engine::render::seen_bounds(&ctx, layer, SEEN).map(|[x0, y0, x1, y1]| {
+            let matrix = ctx.layer_to_comp(layer).0;
+            let corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(|[x, y]| matrix.apply(kition_motion_engine::geom::vec2(x, y)));
+            let fold = |pick: fn(&kition_motion_engine::geom::Vec2) -> f64, min: bool| {
+                corners.iter().map(pick).fold(if min { f64::INFINITY } else { f64::NEG_INFINITY }, |a, b| if min { a.min(b) } else { a.max(b) })
+            };
+            [fold(|p| p.x, true), fold(|p| p.y, true), fold(|p| p.x, false), fold(|p| p.y, false)]
+        });
+        self.boxes.borrow_mut().insert((layer.id, time), found);
+        found
+    }
+
+    /// Whether the layer is where it was at `time`, its box `then`, a frame later: at rest.
+    fn rests(&self, layer: &Layer, time: Tick, then: [f64; 4]) -> bool {
+        self.seen(layer, Tick(time.0 + self.comp.frame_duration().0)).is_some_and(|next| same_box(then, next))
+    }
 }
 
 /// Times to look at a layer: 25 evenly over the part of its span inside the composition, the last
@@ -182,22 +221,16 @@ fn area(b: [f64; 4]) -> f64 {
 }
 
 /// Text at rest that the frame cuts: part of it inside the frame and part outside (text parked
-/// wholly outside before an entrance, or passing an edge while it moves, is not reported). The
-/// first such time and the edges it crosses.
-fn cut_by_frame(project: &Project, comp_id: ItemId, comp: &Comp, layer: &Layer) -> Option<(Tick, Vec<&'static str>, f64)> {
-    let (w, h) = (f64::from(comp.width), f64::from(comp.height));
-    let frame = comp.frame_duration();
-    for at in samples(comp, layer) {
-        let ctx = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, at);
-        let Some(b) = comp_box(&ctx, layer) else { continue };
-        let next = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, Tick(at.0 + frame.0));
-        if !comp_box(&next, layer).is_some_and(|n| same_box(b, n)) {
-            continue;
-        }
+/// wholly outside before an entrance, not seen yet, or passing an edge while it moves, is not
+/// reported). The first such time and the edges it crosses.
+fn cut_by_frame(drawn: &Drawn, layer: &Layer) -> Option<(Tick, Vec<&'static str>, f64)> {
+    let (w, h) = (f64::from(drawn.comp.width), f64::from(drawn.comp.height));
+    for at in samples(drawn.comp, layer) {
+        let Some(b) = drawn.seen(layer, at) else { continue };
         let inside = b[2] > 0.0 && b[0] < w && b[3] > 0.0 && b[1] < h;
         let over = [(-b[0], "left"), (-b[1], "top"), (b[2] - w, "right"), (b[3] - h, "bottom")];
         let edges: Vec<&'static str> = over.iter().filter(|(by, _)| *by > 0.5).map(|(_, edge)| *edge).collect();
-        if inside && !edges.is_empty() {
+        if inside && !edges.is_empty() && drawn.rests(layer, at, b) {
             return Some((at, edges, over.iter().map(|(by, _)| *by).fold(0.0, f64::max)));
         }
     }
@@ -205,30 +238,22 @@ fn cut_by_frame(project: &Project, comp_id: ItemId, comp: &Comp, layer: &Layer) 
 }
 
 /// A layer drawn over text at rest that hides part of it: the first such layer and time. Layers
-/// that draw nothing of their own (adjustment, guide, hidden, transparent) do not count.
-fn covering<'a>(project: &Project, comp_id: ItemId, comp: &'a Comp, text: &Layer) -> Option<(&'a Layer, Tick)> {
-    let above: Vec<&Layer> = comp.layers.iter().take_while(|l| l.id != text.id).collect();
+/// that draw nothing of their own (adjustment, guide, hidden, transparent) do not count, and
+/// neither does a time when the text, or a text over it, is not seen.
+fn covering<'a>(drawn: &Drawn<'a>, text: &Layer) -> Option<(&'a Layer, Tick)> {
+    let above: Vec<&Layer> = drawn.comp.layers.iter().take_while(|l| l.id != text.id).collect();
     if above.is_empty() {
         return None;
     }
-    let frame = comp.frame_duration();
-    for at in samples(comp, text) {
-        let ctx = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, at);
-        let next = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, Tick(at.0 + frame.0));
-        let Some(t) = comp_box(&ctx, text) else { continue };
-        if area(t) <= 0.0 || !comp_box(&next, text).is_some_and(|n| same_box(t, n)) {
-            continue;
-        }
+    for at in samples(drawn.comp, text) {
+        let Some(t) = drawn.seen(text, at).filter(|t| area(*t) > 0.0) else { continue };
         for layer in &above {
-            if !layer.is_active_at(at) || !layer.switches.video || layer.switches.adjustment || layer.switches.guide || ctx.opacity(layer) < 0.05 {
+            if !layer.is_active_at(at) || !layer.switches.video || layer.switches.adjustment || layer.switches.guide {
                 continue;
             }
-            let Some(o) = comp_box(&ctx, layer) else { continue };
-            if !comp_box(&next, layer).is_some_and(|n| same_box(o, n)) {
-                continue;
-            }
+            let Some(o) = drawn.seen(layer, at) else { continue };
             let shared = [t[0].max(o[0]), t[1].max(o[1]), t[2].min(o[2]), t[3].min(o[3])];
-            if area(shared) >= area(t) * 0.05 {
+            if area(shared) >= area(t) * 0.05 && drawn.rests(text, at, t) && drawn.rests(layer, at, o) {
                 return Some((layer, at));
             }
         }
@@ -542,6 +567,7 @@ pub fn diagnostics(project: &Project, comp_id: ItemId, comp: &Comp) -> Vec<Diagn
     }
     let height = f64::from(comp.height.max(1));
     let back = backdrop(project, comp);
+    let drawn = Drawn { project, comp_id, comp, boxes: RefCell::default() };
     let whole = || Target { path: Some(format!("item:{}", comp_id.0)), ..Target::default() };
     let on = |l: &Layer| Target { path: Some(format!("comp:{}/layer:{}", comp_id.0, l.id.0)), ..Target::default() };
     let info = |code: &str, message: String| Diagnostic::new(code, Severity::Info, message);
@@ -618,7 +644,7 @@ pub fn diagnostics(project: &Project, comp_id: ItemId, comp: &Comp) -> Vec<Diagn
                 );
             }
             let at = Tick(start.0 + (end.0 - start.0) / 2);
-            let ctx = kition_motion_engine::render::EvalCtx::new(project, comp_id, comp, at);
+            let ctx = drawn.at(at);
             if comp.height > comp.width
                 && let Some([x0, y0, x1, y1]) = kition_motion_engine::render::content_bounds(&ctx, layer)
             {
@@ -634,7 +660,7 @@ pub fn diagnostics(project: &Project, comp_id: ItemId, comp: &Comp) -> Vec<Diagn
                     );
                 }
             }
-            if let Some((at, edges, by)) = cut_by_frame(project, comp_id, comp, layer) {
+            if let Some((at, edges, by)) = cut_by_frame(&drawn, layer) {
                 out.push(
                     Diagnostic::new(
                         "motion.text-offscreen",
@@ -650,7 +676,7 @@ pub fn diagnostics(project: &Project, comp_id: ItemId, comp: &Comp) -> Vec<Diagn
                     .on(on(layer)),
                 );
             }
-            if let Some((over, at)) = covering(project, comp_id, comp, layer) {
+            if let Some((over, at)) = covering(&drawn, layer) {
                 out.push(
                     Diagnostic::new(
                         "motion.text-covered",

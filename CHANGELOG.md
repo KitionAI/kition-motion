@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `motion_check` looks for covered and cut text in the frames as they are drawn. It did not run
+  expressions, which most text presets move by, so it judged such a text as it is before its
+  entrance, at 0 s: a subtitle that comes in later was reported as hiding the title. A text nobody
+  can see at a time (its preset keeps every character transparent, or the layer is) is not covered,
+  covers nothing and is not cut then; one that is covered or cut once it is in is reported, at that
+  time.
 - An agent's `comment.add` and `comment.move` take the ids the tools answer in their `anchor`
   (`layer:4`, `comp:1`), and `comment.list` answers the same ids. `layer:4` was refused as no layer;
   only the bare number worked, which every other command refuses and these now do too.
