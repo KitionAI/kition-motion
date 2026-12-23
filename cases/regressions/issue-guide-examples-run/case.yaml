@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-guide-examples-run
+feature: motion.agent.one-way
+intent: >-
+  Every example in agent/guide.md runs as it is written, through the kition-motion executable and
+  the tools an agent has: each motion_media, motion_create, motion_run, motion_inspect,
+  motion_commands, motion_check and motion_export with its parameters, in the guide's order. The
+  first, motion_media analyze, always failed in the published kit while footage.analyze worked.
+layer: gate
+source: { kind: issue, from: bindings/headless/tests/guide_examples.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: guide_examples }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 300
