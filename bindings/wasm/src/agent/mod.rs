@@ -295,9 +295,9 @@ impl crate::MotionDocument {
                 let done = kition_motion_engine::commands::agent_keys::set_keys(&mut self.session, layer, &path, &keys, "prop.set");
                 self.session.set_origin(previous);
                 self.session.restore_call_state(&saved);
-                let keys = done.map_err(crate::command_failure)?;
+                done.map_err(crate::command_failure)?;
                 self.keep_kdm_state();
-                // Ticks: Kition writes them as seconds by the command's output schema.
+                let keys = read::keys(&self.session, layer, &path, command).map_err(crate::command_failure)?;
                 Ok(json!({ "keys": keys }))
             }
             Plan::Steps { comp, steps, answer: plan_answer } => {
@@ -527,7 +527,7 @@ pub fn describe(commands: &mut Vec<KitCommand>) {
             "effect.apply" => vec!["blur".into(), "glow".into(), "gradient".into(), "effect".into()],
             _ => Vec::new(),
         };
-        command.output_schema = catalog::output(&command.id);
+        command.output_schema = catalog::output(&command.id).or_else(|| recipes::output(&command.id, command.output_schema.take()));
     }
 }
 

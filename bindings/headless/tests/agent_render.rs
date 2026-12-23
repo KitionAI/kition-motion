@@ -84,6 +84,27 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+/// In the process that serves Kition's agent, a preview reads its time in seconds whoever the call
+/// says it is from: the tools draw it as the person, a host may call it as the agent itself. The
+/// agent's own call was converted twice and refused as a time far past the end.
+#[test]
+fn a_preview_in_the_agents_process_converts_its_time_once() {
+    let (root, folder) = workspace("agent-render-once");
+    let mut kit = kit();
+    kit.set_host(folder.host());
+    let id = kit.open(OpenRequest { file: &folder.file("Motion.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
+    let preview = json!({ "target": { "range": { "start": 0.5, "duration": 1 }, "frames": 2 } });
+    for wanted in [json!({ "target": { "time": 1.5 } }), preview] {
+        let mut draw = |origin: Origin| kition_motion_kit::agent::as_agent(|| run(&mut kit, &id, "file.render", wanted.clone(), origin));
+        let (person, agent) = (draw(Origin::User), draw(Origin::Agent));
+        let first = agent["frames"][0]["time"].as_f64().unwrap_or_else(|| panic!("a time: {agent}"));
+        assert!((0.4..=1.5).contains(&first), "seconds: {}", agent["frames"]);
+        assert_eq!((&agent["frames"], &agent["comp"]), (&person["frames"], &person["comp"]));
+        assert_eq!(agent["png"], person["png"], "the same picture");
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[test]
 fn the_current_time_and_the_selection_are_no_part_of_the_description() {
     let (root, folder) = workspace("describe-time");

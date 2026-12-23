@@ -166,3 +166,80 @@ fn an_agents_check_target_previews_as_given() {
         .expect_err("id and path both");
     assert!(error.contains("target.id") && error.contains("target.path"), "{error}");
 }
+
+/// Every time an offered command takes or answers is declared as one (`"unit": "tick"`), however
+/// deep it sits, so Kition gives and takes it in seconds; no text an agent reads speaks of ticks.
+#[test]
+fn every_time_an_agent_meets_is_declared_as_one() {
+    const TIMES: [&str; 21] = [
+        "time",
+        "start",
+        "end",
+        "duration",
+        "at",
+        "land",
+        "settle",
+        "boundary",
+        "source",
+        "shot",
+        "holds",
+        "usable",
+        "sourceIn",
+        "period",
+        "ramp",
+        "stagger",
+        "hold",
+        "musicFrom",
+        "ranges",
+        "avoid",
+        "montageDuration",
+    ];
+    fn walk(node: &Value, name: &str, at: &str, found: &mut Vec<String>) {
+        match node {
+            Value::Object(members) => {
+                if members
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .is_some_and(|text| text.split(|c: char| !c.is_alphanumeric()).any(|word| matches!(word, "tick" | "ticks")))
+                {
+                    found.push(format!("{at} speaks of ticks"));
+                }
+                let number = matches!(members.get("type").and_then(Value::as_str), Some("integer" | "number"));
+                if number && (TIMES.contains(&name) || name.ends_with("Duration")) && members.get("unit") != Some(&json!("tick")) {
+                    found.push(format!("{at} is a time without its unit"));
+                }
+                for (key, inner) in members {
+                    match key.as_str() {
+                        "properties" => {
+                            for (member, inner) in inner.as_object().into_iter().flatten() {
+                                walk(inner, member, &format!("{at}.{member}"), found);
+                            }
+                        }
+                        // A list of times keeps its unit on the list or on its numbers.
+                        "items" if members.get("unit") == Some(&json!("tick")) => {}
+                        "items" | "oneOf" | "anyOf" => walk(inner, name, at, found),
+                        _ => {}
+                    }
+                }
+            }
+            Value::Array(items) => items.iter().for_each(|inner| walk(inner, name, at, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for command in motion().agent_commands() {
+        let id = command.id.as_str();
+        walk(&json!({ "description": command.description }), "", id, &mut found);
+        for (name, node) in command.schema.as_ref().and_then(Value::as_object).into_iter().flatten() {
+            // The characters of a text, not times.
+            if id == "layer.setText" && matches!(name.as_str(), "start" | "end") {
+                continue;
+            }
+            walk(node, name, &format!("{id} {name}"), &mut found);
+        }
+        if let Some(output) = &command.output_schema {
+            walk(output, "", &format!("{id} answers"), &mut found);
+        }
+    }
+    assert!(found.is_empty(), "{found:#?}");
+}

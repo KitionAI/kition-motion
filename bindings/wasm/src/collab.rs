@@ -385,9 +385,14 @@ impl kition_kit::session::model::KdmStatePort for MotionDocument {
         // A preview an agent asked for (`motion_inspect {preview, target}`, which Kition's tools
         // draw as the system) names the composition and the times as the agent reads them.
         if command == crate::render::RENDER && crate::agent::face() {
-            let params = crate::agent::preview_params(&self.session.project, params).map_err(crate::params_failure)?;
-            crate::params::check(command, &params).map_err(crate::params_failure)?;
-            return self.execute_as(command, params, origin).map(crate::agent::preview_answer);
+            let engine = crate::agent::preview_params(&self.session.project, params.clone()).map_err(crate::params_failure)?;
+            crate::params::check(command, &engine).map_err(crate::params_failure)?;
+            // A call with an agent's own origin is read in the agent's forms where it runs
+            // (`execute_as`): converted here too, its seconds would be converted twice.
+            if agent {
+                return self.execute_as(command, params, origin);
+            }
+            return self.execute_as(command, engine, origin).map(crate::agent::preview_answer);
         }
         if !agent || crate::agent::passes_as_editor(command) || crate::comments::is_comment(command) {
             crate::params::check(command, &params).map_err(crate::params_failure)?;

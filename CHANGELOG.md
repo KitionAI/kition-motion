@@ -17,6 +17,12 @@
 - The `time` of an agent's comment is a number of seconds, in the `anchor` of `comment.add` and
   `comment.move` and in what `comment.list` answers, as every other time an agent writes or reads.
   It was ticks (254016000000 a second).
+- So are the times an agent still met in ticks: the `duration` of a scene of `video.storyboard`
+  (`1.5` was refused), the values of Time Remap's keys in `prop.get` and `prop.set` (keys read could
+  not be written back), and the times the recipes answer (`layer.shake`, `layer.handheld`,
+  `layer.hop`, `video.storyboard`, `video.montage`, `footage.analyze` and others).
+- A preview (`file.render`) a host asks for as the agent, in the process that serves the agent, is
+  drawn at the second asked for; its time was converted twice and refused.
 - Every example in `agent/guide.md` runs as it is written; two were parameters without their tool.
   The guide's first one, `motion_media {"command":"analyze","file":…}`, always failed in
   `@kition/cli` 0.2.11.

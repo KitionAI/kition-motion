@@ -343,7 +343,7 @@ pub fn project(session: &Session) -> Value {
 
 /// `prop.get`'s answer: the members `prop.set` writes.
 pub fn property(session: &Session, layer: kition_motion_project::LayerId, path: &str) -> Result<Value, String> {
-    let keys = agent_keys::keys_of(session, layer, path, "prop.get").map_err(|error| error.to_string())?;
+    let keys = keys(session, layer, path, "prop.get").map_err(|error| error.to_string())?;
     let project = &session.project;
     let (cid, lid) = project.comp_of_layer(layer).map(|cid| (cid, layer)).ok_or("the layer is gone")?;
     let l = project.comp(cid).and_then(|c| c.layer(lid)).ok_or("the layer is gone")?;
@@ -352,11 +352,26 @@ pub fn property(session: &Session, layer: kition_motion_project::LayerId, path: 
     if pr.keys.is_empty() {
         out["value"] = value_read(pr, &pr.value);
     } else {
-        // Ticks: Kition writes them as seconds by prop.get's output schema.
         out["keys"] = Value::Array(keys);
     }
     out["expression"] = pr.expr.as_ref().filter(|e| e.enabled).map(|e| json!(e.text)).unwrap_or(Value::Null);
     Ok(out)
+}
+
+/// The keys of property `path` of `layer` as an agent reads and writes them: each `time` in ticks,
+/// which Kition writes as seconds by the command's output schema, each `value` as [`value_read`]
+/// reads it, so Time Remap's values, times themselves, are seconds here already.
+pub fn keys(session: &Session, layer: kition_motion_project::LayerId, path: &str, command: &str) -> kition_motion_engine::Result<Vec<Value>> {
+    let mut keys = agent_keys::keys_of(session, layer, path, command)?;
+    let project = &session.project;
+    let property =
+        project.comp_of_layer(layer).and_then(|cid| project.comp(cid)).and_then(|c| c.layer(layer)).and_then(|l| agent_keys::find(&l.props, path));
+    if let Some(property) = property {
+        for (read, key) in keys.iter_mut().zip(&property.keys) {
+            read["value"] = value_read(property, &key.value);
+        }
+    }
+    Ok(keys)
 }
 
 /// A property's value as an agent reads it: a layer it names by its typed id, a time in seconds,

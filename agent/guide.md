@@ -128,7 +128,8 @@ charcoal). `tag` keeps a small label in the top corner. A scene's `cue` adds a `
 next cut or a `stinger` hit as it opens.
 
 Timing is fitted, never refused: leave out scene durations and Motion gives each scene its reading
-time and shares out the rest; the answer's `warnings` lists each change. To add one scene, use
+time and shares out the rest; a scene's `duration` is seconds, as every time a recipe takes or
+answers. The answer's `warnings` lists each change. To add one scene, use
 `video.scene` with the same scene members, `comp`, `theme`, `start` and `duration` (seconds). To
 change copy or pace, run the storyboard again with the revised scenes and `replace: true`; it
 rebuilds only the generated scenes.

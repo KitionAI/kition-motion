@@ -866,6 +866,125 @@ async fn a_comments_time_is_seconds() {
     f.shutdown().await;
 }
 
+/// A member an answer gives as a time, in seconds: a number of the 10 s composition, not ticks.
+fn answered(answer: &Value, member: &str) -> f64 {
+    let time = answer.pointer(member).and_then(Value::as_f64).unwrap_or_else(|| panic!("{member} of {answer}"));
+    assert!((0.0..=10.0).contains(&time), "{member} is seconds of a 10 s composition: {answer}");
+    time
+}
+
+/// The duration of each of a storyboard's scenes is seconds, like its own `duration`: the scenes
+/// last as long as written, and the answer reads the same. Another form is refused naming the
+/// member, and nothing is made.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_storyboards_scenes_last_the_seconds_they_say() {
+    let (f, ids, basis) = prepared().await;
+    let scenes = json!([{ "component": "title", "text": "Hello", "duration": 2 }, { "component": "title", "text": "Go", "duration": 3 }]);
+    let board = |scenes: Value| json!([{ "command": "video.storyboard", "params": { "comp": item(ids.comp), "bpm": 120, "scenes": scenes } }]);
+    for wrong in [json!({ "seconds": 2 }), json!("2")] {
+        let one = json!([{ "component": "title", "text": "Hello", "duration": wrong }]);
+        let error = run(&f, &basis, board(one)).await.expect_err("one form").to_string();
+        assert!(error.contains("scenes[0].duration"), "{error}");
+    }
+    let made = run(&f, &basis, board(scenes)).await.unwrap_or_else(|error| panic!("the storyboard: {error}"));
+    let answer = &results(&made)[0];
+    assert!(answer.get("warnings").is_none(), "nothing was lengthened or rushed: {answer}");
+    let read = ["/duration", "/scenes/0/start", "/scenes/0/duration", "/scenes/1/start", "/scenes/1/duration"].map(|member| answered(answer, member));
+    assert_eq!(read, [5.0, 0.0, 2.0, 2.0, 3.0], "{answer}");
+    f.shutdown().await;
+}
+
+/// A recipe's call: its command, its parameters and the times it answers, in seconds.
+type RecipeCall = (&'static str, Value, Vec<(&'static str, f64)>);
+
+/// The recipes on [`prepared`]'s project, each with the times it answers.
+fn recipes(ids: &Ids) -> Vec<RecipeCall> {
+    let (comp, top, under, text) = (item(ids.comp), layer(ids.layers[2]), layer(ids.layers[0]), layer(ids.text));
+    vec![
+        ("layer.shake", json!({ "comp": comp, "layer": top, "time": 1 }), vec![("/time", 1.0)]),
+        (
+            "layer.handheld",
+            json!({ "comp": comp, "layer": top, "start": 0.5, "end": 4, "holds": [[1, 2]] }),
+            vec![("/start", 0.5), ("/end", 4.0), ("/holds/0/0", 1.0), ("/holds/0/1", 2.0)],
+        ),
+        (
+            "layer.hop",
+            json!({ "comp": comp, "layer": top, "to": [200, 100], "start": 1, "duration": 0.5, "ringDuration": 0.5 }),
+            vec![("/land", 1.5), ("/end", 2.0)],
+        ),
+        ("layer.gather", json!({ "comp": comp, "layers": [top, under], "start": 1, "duration": 1, "stagger": 0.5 }), vec![("/end", 2.5)]),
+        ("camera.move", json!({ "comp": comp, "preset": "orbit", "targetLayer": top, "start": 1, "duration": 2 }), vec![("/end", 3.0)]),
+        ("light.spotlight", json!({ "comp": comp, "targetLayer": top, "start": 1, "duration": 1 }), vec![("/settle", 2.0)]),
+        ("light.sheen", json!({ "id": top, "start": 1, "duration": 1 }), vec![("/end", 2.0)]),
+        ("transition.iris", json!({ "comp": comp, "layer": top, "start": 1, "duration": 0.5 }), vec![("/end", 1.5)]),
+        ("transition.morphRect", json!({ "comp": comp, "from": under, "to": top, "start": 1, "duration": 0.5 }), vec![("/end", 1.5)]),
+        (
+            "transition.zoomThrough",
+            json!({ "comp": comp, "layer": under, "toLayer": top, "start": 1, "duration": 0.5, "settleDuration": 0.5 }),
+            vec![("/boundary", 1.5), ("/end", 2.0)],
+        ),
+        ("layer.applyTextPreset", json!({ "id": text, "preset": "countUp", "start": 1, "duration": 2, "from": 0, "to": 9 }), vec![("/end", 3.0)]),
+        (
+            "video.scene",
+            json!({ "comp": comp, "component": "title", "text": "Hello", "start": 1, "duration": 4 }),
+            vec![("/duration", 4.0), ("/scenes/0/start", 1.0), ("/scenes/0/duration", 4.0)],
+        ),
+    ]
+}
+
+/// Every recipe that answers a time answers it in seconds, as it takes them.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_recipe_answers_its_times_in_seconds() {
+    for n in 0.. {
+        let (f, ids, basis) = prepared().await;
+        let Some((command, params, times)) = recipes(&ids).into_iter().nth(n) else {
+            f.shutdown().await;
+            break;
+        };
+        let ran = run(&f, &basis, json!([{ "command": command, "params": params }])).await.unwrap_or_else(|error| panic!("{command}: {error}"));
+        let answer = &results(&ran)[0];
+        for (member, time) in times {
+            let read = answered(answer, member);
+            assert!((read - time).abs() < 0.001, "{command} {member} is {time} s: {answer}");
+        }
+        f.shutdown().await;
+    }
+}
+
+/// Time Remap's values are times too: prop.get and prop.set read its keys, the time and the value
+/// alike, in seconds, and the keys written back as they were read are taken and change nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn time_remap_keys_are_seconds_and_written_back_as_read() {
+    let (f, ids, basis) = prepared().await;
+    let made = run(&f, &basis, json!([{ "command": "layer.precompose", "params": { "ids": [layer(ids.layers[2])], "name": "Inside" } }]))
+        .await
+        .unwrap_or_else(|error| panic!("the composition layer: {error}"));
+    let nested = results(&made)[0]["layer"].clone();
+    // The person turns time remapping on in the editor; an agent reads and writes its keys.
+    f.colleague(&[("layer.enableTimeRemap", json!({ "comp": ids.comp, "layers": [number(&nested)], "value": true }))]);
+    let get = json!([{ "command": "prop.get", "params": { "id": nested, "property": "timeRemap" } }]);
+    let read = results(&f.ok("run", json!({ "steps": get })).await)[0]["keys"].clone();
+    assert_eq!(read.as_array().map(Vec::len), Some(2), "{read}");
+    for member in ["/0/time", "/0/value", "/1/time", "/1/value"] {
+        answered(&read, member);
+    }
+    assert_eq!(answered(&read, "/1/value"), answered(&read, "/1/time"), "nothing is remapped yet: {read}");
+
+    let set = |keys: &Value| json!({ "steps": [{ "command": "prop.set", "params": { "id": nested, "property": "timeRemap", "keys": keys } }] });
+    let back = results(&f.ok("run", set(&read)).await)[0]["keys"].clone();
+    assert_eq!(back, read, "written back as read");
+
+    let half = json!([{ "time": 0, "value": 0 }, { "time": 4, "value": 1.5 }]);
+    let wrote = results(&f.ok("run", set(&half)).await)[0]["keys"].clone();
+    let again = results(&f.ok("run", json!({ "steps": get })).await)[0]["keys"].clone();
+    for keys in [&wrote, &again] {
+        assert_eq!((answered(keys, "/1/time"), answered(keys, "/1/value")), (4.0, 1.5), "{keys}");
+    }
+    let stored = keys_on_disk(&f.file(), number(&nested), "timeRemap");
+    assert_eq!(stored[1], (4.0, json!(381_024_000_000_i64)), "the file keeps ticks: {stored:?}");
+    f.shutdown().await;
+}
+
 /// `comment.add` and `comment.move` take the ids the tools answer in their anchor, a layer's
 /// (`layer:4`) and a composition's (`comp:1`), and `comment.list` gives the same ids back, so an
 /// anchor read is one that can be written; `comment.list {comp}` takes a composition's too. Before,

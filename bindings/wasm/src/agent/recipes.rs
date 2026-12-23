@@ -35,6 +35,8 @@ pub enum Conv {
     Spans,
     /// Captions `[{text, at?, duration?}]`, times in seconds.
     Captions,
+    /// A storyboard's scenes `[{component, text, …, duration?}]`, the duration in seconds.
+    Scenes,
     /// A key list in the one form `[{time, value}]` (as prop.set's `keys`), time in seconds →
     /// the engine's `[[ticks, value], …]`.
     Keys,
@@ -62,6 +64,12 @@ pub static RECIPES: &[Recipe] = &[
             COMP,
             ("duration", "duration", Conv::Seconds, "The total length, seconds"),
             ("start", "start", Conv::Seconds, "Where it starts, seconds"),
+            (
+                "scenes",
+                "scenes",
+                Conv::Scenes,
+                "The scenes in order, `[{component, text, subtitle?, items?, accent?, from?, cue?, duration?}]`, `duration` in seconds",
+            ),
         ],
         left_out: &[],
         layer: None,
@@ -306,6 +314,48 @@ fn seconds_node(description: &str) -> Value {
     json!({ "type": "integer", "unit": "tick", "description": description })
 }
 
+/// What recipe `command` answers, where it holds times (ticks, which Kition writes as seconds);
+/// `engine` is what the engine's own command declares, which footage.analyze's answer is.
+pub fn output(command: &str, engine: Option<Value>) -> Option<Value> {
+    let time = seconds_node;
+    let list = |items: Value| json!({ "type": "array", "items": items });
+    let of = |properties: Value| json!({ "type": "object", "additionalProperties": true, "properties": properties });
+    let answer = match command {
+        "footage.analyze" => return engine,
+        "video.storyboard" | "video.scene" => json!({
+            "duration": time("The whole length, seconds"),
+            "scenes": list(of(json!({ "start": time("When it starts, seconds"), "duration": time("How long, seconds") }))),
+        }),
+        "video.montage" => json!({
+            "duration": time("The edit's length, seconds"),
+            "music": of(json!({ "start": time("Seconds of the footage"), "end": time("Seconds of the footage") })),
+            "cuts": list(of(json!({
+                "start": time("When the shot shows, seconds"),
+                "duration": time("How long, seconds"),
+                "source": time("Where in the footage it is from, seconds"),
+                "shot": list(time("The footage's shot, [start, end] in seconds")),
+            }))),
+            "captions": list(of(json!({ "start": time("When it shows, seconds"), "end": time("Until, seconds") }))),
+        }),
+        "layer.shake" => json!({ "time": time("When the hit is, seconds") }),
+        "layer.handheld" => json!({
+            "start": time("From, seconds"),
+            "end": time("To, seconds"),
+            "holds": list(list(time("A time, seconds"))),
+        }),
+        "layer.hop" => json!({ "land": time("When it lands, seconds"), "end": time("When the ring-out is over, seconds") }),
+        "light.spotlight" => json!({ "settle": time("When the light has its second radius, seconds") }),
+        "transition.zoomThrough" => {
+            json!({ "boundary": time("When the layers cross, seconds"), "end": time("When the incoming layer has settled, seconds") })
+        }
+        "layer.applyTextPreset" | "camera.move" | "light.sheen" | "layer.gather" | "transition.iris" | "transition.morphRect" => {
+            json!({ "end": time("When it is over, seconds") })
+        }
+        _ => return None,
+    };
+    Some(of(answer))
+}
+
 /// The recipe's members as an agent writes them: the engine's, with the members of
 /// [`Recipe::members`] in their agent form and [`Recipe::left_out`] gone.
 pub fn schema(recipe: &Recipe, engine: Option<&Value>) -> Value {
@@ -340,6 +390,15 @@ pub fn schema(recipe: &Recipe, engine: Option<&Value>) -> Value {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": { "time": req(seconds_node("When")), "value": req(json!({ "type": "number", "description": "The value at that time" })) }
+                }
+            }),
+            Conv::Scenes => json!({
+                "type": "array",
+                "description": description,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": { "duration": seconds_node("How long it shows, seconds (its reading time when left out)") }
                 }
             }),
             Conv::Captions => {
@@ -437,6 +496,15 @@ pub fn translate(project: &Project, recipe: &Recipe, params: &Value) -> Result<V
                         })
                         .collect::<Result<_, String>>()?,
                 )
+            }
+            Conv::Scenes => {
+                let mut scenes = value.clone();
+                for (i, scene) in scenes.as_array_mut().into_iter().flatten().enumerate() {
+                    if let Some(duration) = scene.get("duration").filter(|duration| !duration.is_null()) {
+                        time::duration_of(duration, &format!("{key}[{i}].duration"))?;
+                    }
+                }
+                scenes
             }
             Conv::Captions => {
                 let list = value.as_array().ok_or_else(|| format!("`{key}` is a list of captions; got {value}"))?;
