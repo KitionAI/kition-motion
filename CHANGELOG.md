@@ -5,11 +5,13 @@
 - A soloed layer that is only seen, such as a shape, silences the other layers, in playback and in an
   export. Only soloing a layer with sound did.
 - The sound effects are the Kition SDK's, shared with the other kits; what a project stores, their
-  parameters and ranges are as before. Most sound the same. Reverb is another room, about as
-  loud and as bright: its echoes come at other times. Gate opens more slowly, closes sooner and leaves
-  -80 dB instead of silence. Tube (Distortion) limits the lower half of a loud wave at -0.625 instead of -1.
-- Reverb with a Reverb Time near four seconds or more, and Flange & Chorus with many voices far
-  apart, are whole in playback; they lost their late part, as playback mixes in short blocks.
+  parameters and ranges are as before, and so is what they do to a sound. Only Reverb is another room, about
+  as loud, as bright and as long: its echoes come at other times, and a single steady note may be louder or
+  quieter in it.
+- In playback, which mixes in short blocks, Reverb with a Reverb Time near four seconds or more, Flange &
+  Chorus with many voices far apart, and a narrow low band of Parametric EQ no longer lose their late part.
+- A sound effect's setting that a keyframe or an expression takes past the end of its control acts as that
+  end. Bass of 500 % was a boost of 60 dB.
 
 ## 0.2.8
 

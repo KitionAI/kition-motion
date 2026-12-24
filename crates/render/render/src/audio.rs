@@ -5,9 +5,12 @@
 //! its levels; Backwards plays the layer's [in, out) span reversed.
 //!
 //! Callers mix in short blocks (one video frame, or an audio device buffer). Effects and levels
-//! are evaluated once per block. To make the result independent of block boundaries, layer
-//! effects are run from a cleared state over a pre-roll of earlier audio and only the block's
-//! tail is kept — so preview playback and export produce identical samples.
+//! are evaluated once per block, at its start. Layer effects are run from a cleared state over a
+//! pre-roll of earlier audio and only the block's tail is kept, so a block can be rendered by itself.
+//! Where it was cut is then hardly heard, but blocks of other lengths are not the same to the bit:
+//! what an effect remembers for longer than its pre-roll
+//! ([`preroll`](kition_motion_effects::audio_fx::preroll)) is missing, and a value that moves takes
+//! its steps elsewhere.
 //!
 //! Time-stretched layers are resampled nearest-sample; reversed (negative stretch) layers are
 //! silent for now.
@@ -196,10 +199,10 @@ impl MixEnv<'_> {
             return self.layer_raw(l, i0, n, false);
         }
         let reversed = fx.iter().any(|(id, _)| audio_fx::reverses(id));
-        let pre_s: f64 = fx.iter().map(|(id, p)| audio_fx::preroll(id, p)).sum();
-        let pre = (pre_s * self.rate as f64).ceil() as usize;
-        let mut buf = self.layer_raw(l, i0 - pre as i64, n + pre, reversed);
-        let start = l.layer_time(sample_tick(i0 - pre as i64, self.rate)).seconds();
+        let pre = audio_fx::chain_preroll(fx.iter().map(|(id, p)| (*id, p)), self.rate);
+        let from = i0.saturating_sub(pre as i64);
+        let mut buf = self.layer_raw(l, from, n.saturating_add(pre), reversed);
+        let start = l.layer_time(sample_tick(from, self.rate)).seconds();
         for (id, p) in &fx {
             audio_fx::process(id, p, &mut buf, self.rate, start);
         }

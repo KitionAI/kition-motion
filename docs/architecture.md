@@ -320,15 +320,29 @@ effects before it) at that layer time via `Renderer::layer_input`, cached under 
 keys, with a nesting-depth guard.
 
 **Audio** is mixed by `render::audio::mix_comp` in blocks: Audio switch, solo, Audio Levels and
-the Effect > Audio effects (`effects::audio_fx`, applied per layer with a pre-roll so blocks are
-independent). Export's render-queue mixdown uses it; the kit has no live audio playback. Layer and frame caches ignore the
+the Effect > Audio effects (`effects::audio_fx`). An export's mixdown and playback in the editor
+(`mixAudio`) both use it, each with blocks of its own length. Layer and frame caches ignore the
 switches that don't change pixels (Audio, Lock, Shy, Hide Shy Layers: `Switches::pixels`,
 `Comp::same_pixels`), so toggling them keeps the cached frames.
 
 What an effect does to sound is the Kition SDK's (`kition-media-audio-dsp`), shared with the other
-kits; `audio_fx` keeps the parameters a project stores and says what each is to the SDK's. An effect
-there has a memory, so each block makes a new one, runs it over the pre-roll and the block, and drops
-it. Tone and Storyboard Score make sound and are Motion's own.
+kits; `audio_fx` keeps the parameters a project stores and says what each is to the SDK's. Tone and
+Storyboard Score make sound and are Motion's own. `audio_fx/formulas.rs` has every effect written out
+sample by sample, and its tests hold the SDK's to that; Reverb, a room of the SDK's, is held to the level
+and the length of its own.
+
+An effect has a memory, so each block makes a new one, runs it over some of the layer's sound before the
+block (the pre-roll) and the block, and drops it. A block can so be rendered by itself, and is close to
+what it is in a longer one, not the same to the bit:
+
+- The pre-roll of an effect is as long as it takes the sound to fall by 60 dB in it, up to 10 s, and for
+  Reverb up to 5 s and its Reverb Time. What lasts longer ends there. A chain has the sum, up to 2^25
+  frames (11 minutes at 48 kHz).
+- Settings, expressions and Audio Levels are read once per block, at its first sample, and hold for the
+  block and its pre-roll. An oscillator whose rate moves is where it would be had it always had the last.
+- The sound before the layer's in point is silence, but Tone and Storyboard Score sound in the pre-roll
+  too. On a stretched layer the effects' clock goes on at the comp's speed from the layer time at which
+  the pre-roll starts. A layer with a negative stretch is silent.
 
 **Layer styles** (Layer ▸ Layer Styles; `crates/render/render/src/styles.rs`) render in layer space and
 may grow the layer's bounds. Drop Shadow and Outer Glow become separate passes composited below the

@@ -293,6 +293,17 @@ fn a_late_reverb_is_heard_in_a_block() {
     assert!(mix(&p, &Signal(click), cid, 5.0, 320).iter().all(|v| *v == 0.0), "and not before");
 }
 
+/// However far a value goes past its control, a block takes no more of the sound before it than at its end.
+#[test]
+fn a_block_has_a_bound_whatever_the_settings() {
+    let mixed = |ms: f64| {
+        let (p, cid) = comp_with(Some("ec.audio.reverb"), &[("reverbTime", Value::Scalar(ms)), ("wetOut", Value::Scalar(1.0))], false);
+        mix(&p, &Signal(ramp), cid, 0.9, 320)
+    };
+    let last = mixed(5000.0);
+    assert!(mixed(1e8) == last && mixed(1e300) == last && rms(&last) > 0.1);
+}
+
 #[test]
 fn peak_summary_bins() {
     let s: Vec<f32> = (0..10).flat_map(|i| [i as f32 * 0.1, -(i as f32) * 0.1]).collect();
