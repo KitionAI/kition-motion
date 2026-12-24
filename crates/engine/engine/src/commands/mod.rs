@@ -23,6 +23,7 @@ mod file;
 pub(crate) mod file_more;
 pub mod find;
 mod focus;
+pub mod font_needs;
 pub mod footage_panel;
 pub(crate) mod frame_export;
 mod frontend;

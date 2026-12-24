@@ -35,6 +35,11 @@ pub fn vector_doc(
     )
 }
 
+/// Whether the footage may be drawn with the kit's own fonts: a PDF, an `.ai` or an EPS file.
+pub(crate) fn may_need_fonts(footage: &Footage) -> bool {
+    matches!(footage.codec.as_str(), "PDF" | "AI" | "EPS")
+}
+
 fn is_pdf_like(path: &str, bytes: &[u8]) -> bool {
     let ext = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     kition_motion_pdf::sniff(bytes).is_some() && (kition_motion_pdf::EXTENSIONS.contains(&ext.as_str()) || bytes.starts_with(b"%PDF"))

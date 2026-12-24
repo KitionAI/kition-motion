@@ -131,7 +131,7 @@ const NOT_ATTRS: &[&str] = &["layer", "layers", "comp", "merge", "text", "range"
 
 /// Apply `layer.setText` keys to `d`: `text` replaces characters `r` (or everything), then each
 /// character / paragraph / document attribute applies to `r` (or everything).
-fn apply_text_params(cmd: &str, p: &Value, d: &mut TextDoc, r: Option<std::ops::Range<usize>>) -> Result<()> {
+pub(super) fn apply_text_params(cmd: &str, p: &Value, d: &mut TextDoc, r: Option<std::ops::Range<usize>>) -> Result<()> {
     let mut r = r;
     if let Some(t) = str_p(p, "text") {
         match r.clone() {
@@ -157,7 +157,7 @@ fn apply_text_params(cmd: &str, p: &Value, d: &mut TextDoc, r: Option<std::ops::
 /// `range`: `[start, end]` (characters counted from 0), or `[at]` for a caret; left out, the whole
 /// text. A `range` in another form is refused: taken as left out, the change would land on the
 /// whole text.
-fn text_range_p(p: &Value) -> Result<Option<std::ops::Range<usize>>> {
+pub(super) fn text_range_p(p: &Value) -> Result<Option<std::ops::Range<usize>>> {
     let Some(v) = p.get("range").filter(|v| !v.is_null()) else { return Ok(None) };
     let ends: Option<Vec<usize>> =
         v.as_array().filter(|a| (1..=2).contains(&a.len())).and_then(|a| a.iter().map(|n| n.as_u64().map(|n| n as usize)).collect());
@@ -168,10 +168,21 @@ fn text_range_p(p: &Value) -> Result<Option<std::ops::Range<usize>>> {
     Ok(Some(x.min(y)..x.max(y)))
 }
 
+/// The text `layer.newText` makes, and what is wrong with a parameter that sets it.
+pub(super) fn new_text_doc(p: &Value) -> (TextDoc, Result<()>) {
+    let mut doc = TextDoc { text: "Text".into(), justify: Justify::Center, ..Default::default() };
+    let mut q = p.clone();
+    if let Some(o) = q.as_object_mut() {
+        o.remove("frame");
+        o.remove("name");
+    }
+    let set = apply_text_params("layer.newText", &q, &mut doc, None);
+    (doc, set)
+}
+
 fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let mut doc = TextDoc { text: "Text".into(), justify: Justify::Center, ..Default::default() };
     // A paragraph box given in comp space: the layer sits at its centre.
     let bx = match p.get("frame") {
         None | Some(Value::Null) => None,
@@ -180,13 +191,9 @@ fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
                 .ok_or_else(|| bad("layer.newText", "`frame`: {x, y, width, height} of the paragraph box in comp space"))?,
         ),
     };
-    let mut q = p.clone();
-    if let Some(o) = q.as_object_mut() {
-        o.remove("frame");
-        o.remove("name");
-    }
     let layer_name = str_p(p, "name").map(str::to_string);
-    apply_text_params("layer.newText", &q, &mut doc, None)?;
+    let (mut doc, set) = new_text_doc(p);
+    set?;
     let mut pos = position_p(p, "layer.newText")?;
     if let Some([x, y, w, h]) = bx {
         let (w, h) = (w.abs().max(1.0), h.abs().max(1.0));

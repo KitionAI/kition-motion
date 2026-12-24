@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-package-fonts
+feature: motion.text.animate
+intent: >-
+  The editor's engine reads the files of its package a project's text and PDF footage are drawn with
+  and no others (engine contract E9c; it held six fonts and Chinese ones for every project, and loaded
+  two more), and draws each frame as with every font in memory, whichever files came first. They are
+  found once per change, before a frame is drawn or a command measures its copy. A file that cannot be
+  read leaves its text to the next font that would do.
+layer: gate
+source: { kind: synthetic, from: kition-sdk issue 16, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: package_fonts }
+  - cargo-test: { package: kition-motion-text, test: package_fonts }
+  - cargo-test: { package: kition-motion-text, filter: the_package_is_described_as_its_files_are }
+  - cargo-test: { package: kition-motion-text, filter: a_font_to_come_draws_the_characters_its_file_does }
+  - cargo-test: { package: kition-motion-text, filter: the_page_is_built_with_the_whole_package }
+  - cargo-test: { package: kition-motion-engine, filter: a_command_names_the_families_of_the_text_it_makes }
+  - cargo-test: { package: kition-motion-engine, filter: a_scene_names_the_faces_of_its_copy }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-24"
+timeout_s: 120

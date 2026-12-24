@@ -52,14 +52,14 @@ iconography, images or other Adobe assets; open licenses only; every asset attri
 
 `web/scripts/build-engine.sh` copies Droid Sans Fallback (`DroidSansFallbackFull.ttf`) from a
 [kition-fonts](https://github.com/KitionAI/kition-fonts) checkout into the editor package's `fonts/`, with its notice
-as `fonts/DroidSansFallback-NOTICE.txt`; the editor gives it to the engine for Chinese text. Author:
+as `fonts/DroidSansFallback-NOTICE.txt`; the editor gives it to the engine when a text needs it. Author:
 Ascender Corporation for Google; copyright (c) 2005-2008 The Android Open Source Project. License: Apache-2.0.
 
 The same script copies NanumGothic (`NanumGothic-Regular.ttf`) for Korean text, with its licence as
 `fonts/NanumGothic-OFL.txt`; the `kition-motion` executable embeds it. Copyright (c) 2010 NHN Corporation, Reserved
 Font Names "Nanum" and "NanumGothic". License: OFL-1.1.
 
-Both engines embed Smiley Sans Oblique by atelierAnchor and the Regular and Bold Screen Sans SC subsets of IBM Plex Sans SC by IBM. The fonts and OFL 1.1 notices are in the shared font manifest. The editor package includes both licenses.
+Smiley Sans Oblique by atelierAnchor and the Regular and Bold Screen Sans SC subsets of IBM Plex Sans SC by IBM are copied the same way for the editor, and compiled into the native engine. The fonts and OFL 1.1 notices are in the shared font manifest. The editor package includes both licenses. The kit's own fonts (`assets/fonts/`) are in the package's `fonts/` too, with their licences.
 
 ## Code-drawn assets (Apache-2.0; the code started from the upstream project credited in NOTICE)
 

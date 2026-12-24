@@ -61,7 +61,10 @@ fast checks (`cargo fmt --all -- --check`, `cargo check -p <touched crates> --al
 wasm `cargo check`, `pnpm typecheck`); a change is done when the CI run of HEAD is green and HEAD
 is on `origin/main`.
 
-`pnpm engine` builds the engine into `web/public/engine/`. The native and WebAssembly engines embed Chinese display and body fonts from the sibling kition-fonts checkout or the directory selected by `KITION_FONTS_DIR`.
+`pnpm engine` builds the engine into `web/public/engine/`. It also copies the
+fonts into `web/public/fonts/`: the kit's own (`assets/fonts/`) and the Chinese and Korean ones of the sibling
+kition-fonts checkout, or of the directory `KITION_FONTS_DIR` names. The page's engine reads the ones a project needs from
+there ([architecture.md](architecture.md), "Fonts"); a native build has them compiled in.
 `features.yaml` and its cases under `cases/` are the feature catalogue ([quality.md](quality.md)),
 and [writing-format.md](writing-format.md) lists every command.
 

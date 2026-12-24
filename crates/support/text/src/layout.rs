@@ -403,6 +403,7 @@ pub fn feature_substitutes(face: FaceId, tag: &[u8; 4], c: char) -> bool {
         return *v;
     }
     let f = fonts::face(face);
+    let kept = !f.is_to_come();
     let v = f.has_feature(tag)
         && match (f.font(), f.shaper_data()) {
             (Some(font), Some(data)) => {
@@ -419,6 +420,9 @@ pub fn feature_substitutes(face: FaceId, tag: &[u8; 4], c: char) -> bool {
             }
             _ => false,
         };
+    if !kept {
+        return v;
+    }
     let mut m = cache.lock().unwrap_or_else(|e| e.into_inner());
     if m.len() > 100_000 {
         m.clear();
@@ -437,8 +441,26 @@ fn ink_x(face: FaceId, gid: u32) -> Option<(f32, f32)> {
     Some((r.x0 as f32, r.x1 as f32))
 }
 
+/// Room for the characters of a face whose file is still to come: an em for an ideograph, half an
+/// em for any other, and nothing to draw.
+fn guess_item(chars: &[(usize, char, char)], face: FaceId, size: f32, style: &TextStyle, run: usize) -> Vec<ShapedGlyph> {
+    let advance = |c: char| if crate::is_cjk(c) { size } else { size * 0.5 } * style.h_scale;
+    chars
+        .iter()
+        .map(|&(cluster, _, c)| ShapedGlyph { face, id: 0, cluster, adv: advance(c), pre: 0.0, dx: 0.0, dy: 0.0, size, run, rise: style.rise() })
+        .collect()
+}
+
 fn shape_item(chars: &[(usize, char, char)], rtl: bool, face: FaceId, size: f32, style: &TextStyle, run: usize, form: Form) -> Vec<ShapedGlyph> {
     let f = fonts::face(face);
+    if f.is_to_come() {
+        f.need_file();
+        let mut room = guess_item(chars, face, size, style, run);
+        if rtl {
+            room.reverse();
+        }
+        return room;
+    }
     let (Some(font), Some(data)) = (f.font(), f.shaper_data()) else { return Vec::new() };
     let instance = (!style.variations.is_empty()).then(|| {
         harfrust::ShaperInstance::from_variations(
@@ -1038,6 +1060,26 @@ pub fn layout_rich_uncached(text: &str, runs: &[(Range<usize>, TextStyle)], para
     lay
 }
 
+/// Asks for the files of the faces `text` is laid out with, as [`layout_rich_uncached`] picks them.
+pub(crate) fn want_fonts(text: &str, runs: &[(Range<usize>, TextStyle)]) {
+    let mut asked: std::collections::HashSet<(FaceId, char)> = std::collections::HashSet::new();
+    for (range, style) in runs {
+        let primary = fonts::resolve(&style.family, &style.style).face;
+        // Its metrics set the line, whatever the line holds.
+        fonts::face(primary).need_file();
+        let small = style.caps == Caps::Small || style.opentype.all_small_caps;
+        for c in text.get(range.clone()).unwrap_or_default().chars().filter(|c| !c.is_whitespace()) {
+            let capital = (style.caps == Caps::All || small).then(|| upper_single(c));
+            let written = (style.caps != Caps::All).then_some(c);
+            for c in written.into_iter().chain(capital) {
+                if asked.insert((primary, c)) {
+                    fonts::face(fonts::fallback_for(c, primary)).need_file();
+                }
+            }
+        }
+    }
+}
+
 fn cache() -> &'static Mutex<HashMap<u64, (u64, Arc<Layout>)>> {
     static C: OnceLock<Mutex<HashMap<u64, (u64, Arc<Layout>)>>> = OnceLock::new();
     C.get_or_init(Default::default)
@@ -1048,13 +1090,13 @@ pub fn layout(text: &str, style: &TextStyle, para: &ParagraphStyle) -> Arc<Layou
     layout_rich(text, &[(0..text.len(), style.clone())], std::slice::from_ref(para))
 }
 
-/// [`layout_rich_uncached`], cached by text, runs, paragraph settings and the fonts the host has lent.
+/// [`layout_rich_uncached`], cached by text, runs, paragraph settings and the fonts that came.
 pub fn layout_rich(text: &str, runs: &[(Range<usize>, TextStyle)], paras: &[ParagraphStyle]) -> Arc<Layout> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut h);
     runs.hash(&mut h);
     paras.hash(&mut h);
-    fonts::lendings().hash(&mut h);
+    fonts::revision().hash(&mut h);
     let key = h.finish();
     static CLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let now = CLOCK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

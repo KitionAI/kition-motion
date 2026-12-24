@@ -27,26 +27,25 @@ fi
 cd "$repo"
 wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "$web/public/engine"
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
-# Chinese text needs a CJK face the web build does not embed: the editor gives the engine this one
-# (from the kition-fonts checkout next to the repository, or KITION_FONTS_DIR) before it opens.
-fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts/droid-sans-fallback"
+# The fonts the engine draws text with, each a file it asks for when a project needs it (the names
+# in crates/support/text/src/shipped.rs): the kit's own, and those of the kition-fonts checkout next
+# to the repository, or KITION_FONTS_DIR, each with its licence.
+shared="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
 rm -rf "$web/public/fonts"
-if [ -f "$fonts/DroidSansFallbackFull.ttf" ]; then
-  mkdir -p "$web/public/fonts"
-  cp "$fonts/DroidSansFallbackFull.ttf" "$web/public/fonts/"
-  cp "$fonts/NOTICE" "$web/public/fonts/DroidSansFallback-NOTICE.txt"
-else
-  echo "warning: no kition-fonts checkout at $fonts; Chinese text will show as boxes" >&2
-fi
-# Korean, which Droid Sans Fallback has no face for.
-korean="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts/nanum-gothic"
-if [ -f "$korean/NanumGothic-Regular.ttf" ]; then
-  mkdir -p "$web/public/fonts"
-  cp "$korean/NanumGothic-Regular.ttf" "$web/public/fonts/"
-  cp "$korean/OFL.txt" "$web/public/fonts/NanumGothic-OFL.txt"
-else
-  echo "warning: no kition-fonts checkout at $korean; Korean text will show as boxes" >&2
-fi
-for family in smiley-sans screen-sans-sc; do
-  cp "${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts/$family/OFL.txt" "$web/public/fonts/$family-OFL.txt"
+mkdir -p "$web/public/fonts"
+cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/fonts/"
+for entry in \
+  smiley-sans/SmileySans-Oblique.otf:OFL.txt:smiley-sans-OFL.txt \
+  screen-sans-sc/ScreenSansSC-Regular.otf:OFL.txt:screen-sans-sc-OFL.txt \
+  screen-sans-sc/ScreenSansSC-Bold.otf:OFL.txt:screen-sans-sc-OFL.txt \
+  droid-sans-fallback/DroidSansFallbackFull.ttf:NOTICE:DroidSansFallback-NOTICE.txt \
+  nanum-gothic/NanumGothic-Regular.ttf:OFL.txt:NanumGothic-OFL.txt; do
+  file="${entry%%:*}"
+  licences="${entry#*:}"
+  if [ ! -f "$shared/$file" ]; then
+    echo "error: no $file in $shared: set KITION_FONTS_DIR to a kition-fonts checkout" >&2
+    exit 1
+  fi
+  cp "$shared/$file" "$web/public/fonts/"
+  cp "$shared/${file%%/*}/${licences%%:*}" "$web/public/fonts/${licences#*:}"
 done

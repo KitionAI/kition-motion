@@ -12,6 +12,7 @@ pub mod layout;
 pub mod path_text;
 pub mod selectors;
 pub mod sfnt;
+pub mod shipped;
 pub mod variable;
 
 pub use kurbo;
@@ -55,12 +56,16 @@ pub(crate) fn outline_units(face: FaceId, gid: u32) -> Option<Arc<BezPath>> {
         return v.clone();
     }
     let f = fonts::face(face);
+    let kept = !f.is_to_come();
     let v = f.font().and_then(|font| {
         let g = font.outline_glyphs().get(GlyphId::new(gid))?;
         let mut pen = Pen(BezPath::new());
         g.draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::default()), &mut pen).ok()?;
         Some(Arc::new(pen.0))
     });
+    if !kept {
+        return v;
+    }
     let mut m = c.lock().unwrap_or_else(|e| e.into_inner());
     if m.len() > 50_000 {
         m.clear();
@@ -215,12 +220,13 @@ pub fn is_cjk(c: char) -> bool {
 /// running right to left), characters kept upright.
 const ROT90: Affine = Affine::new([0.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
 
-/// Lay out a Source Text value in layer space. Point text: the origin is the start of the first
-/// baseline (left), its centre (centre) or end (right). Paragraph text fills `box_size` from
-/// `box_pos`. Vertical text runs down from the origin (point) or the box's top-right corner.
-pub fn layout_doc(doc: &TextDoc) -> TextLayout {
-    let text = doc.text.as_str();
-    let byte_of_char: Vec<usize> = text.char_indices().map(|(b, _)| b).chain(std::iter::once(text.len())).collect();
+/// The byte each character of `text` starts at, then its length.
+fn byte_of_char(text: &str) -> Vec<usize> {
+    text.char_indices().map(|(b, _)| b).chain(std::iter::once(text.len())).collect()
+}
+
+/// The style runs of a Source Text value by byte, and each one's character style.
+fn runs_of(doc: &TextDoc, byte_of_char: &[usize]) -> (Vec<(std::ops::Range<usize>, TextStyle)>, Vec<CharStyle>) {
     let nchars = byte_of_char.len() - 1;
     let mut runs = Vec::new();
     let mut styles = Vec::new();
@@ -234,6 +240,25 @@ pub fn layout_doc(doc: &TextDoc) -> TextLayout {
         runs.push((a..b, runtime_style));
         styles.push(r.style);
     }
+    (runs, styles)
+}
+
+/// Asks for the fonts [`layout_doc`] lays `doc` out with that are still to come
+/// ([`fonts::package_wants`]), without laying it out.
+pub fn want_fonts(doc: &TextDoc) {
+    if fonts::is_package_to_come() {
+        layout::want_fonts(&doc.text, &runs_of(doc, &byte_of_char(&doc.text)).0);
+    }
+}
+
+/// Lay out a Source Text value in layer space. Point text: the origin is the start of the first
+/// baseline (left), its centre (centre) or end (right). Paragraph text fills `box_size` from
+/// `box_pos`. Vertical text runs down from the origin (point) or the box's top-right corner.
+pub fn layout_doc(doc: &TextDoc) -> TextLayout {
+    let text = doc.text.as_str();
+    let byte_of_char = byte_of_char(text);
+    let nchars = byte_of_char.len() - 1;
+    let (runs, styles) = runs_of(doc, &byte_of_char);
     let width = doc.box_size.map(|b| if doc.vertical { b[1] } else { b[0] } as f32);
     let paras: Vec<ParagraphStyle> = doc.paras().iter().map(|p| paragraph_style(p, width)).collect();
     let lay = layout::layout_rich(text, &runs, &paras);

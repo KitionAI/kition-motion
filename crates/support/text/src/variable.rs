@@ -96,6 +96,7 @@ pub fn outline_units_at(face: FaceId, gid: u32, coords: &[(String, f32)]) -> Opt
         return v.clone();
     }
     let f = fonts::face(face);
+    let kept = !f.is_to_come();
     let v = f.font().and_then(|font| {
         let loc = font.axes().location(coords.iter().map(|(t, v)| (tag_of(t), *v)));
         let g = font.outline_glyphs().get(GlyphId::new(gid))?;
@@ -103,6 +104,9 @@ pub fn outline_units_at(face: FaceId, gid: u32, coords: &[(String, f32)]) -> Opt
         g.draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::from(&loc)), &mut pen).ok()?;
         Some(Arc::new(pen.0))
     });
+    if !kept {
+        return v;
+    }
     let mut m = c.lock().unwrap_or_else(|e| e.into_inner());
     if m.len() > 20_000 {
         m.clear();

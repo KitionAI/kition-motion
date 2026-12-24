@@ -87,7 +87,7 @@ behind `bindings/wasm`.
 | L2 | `text` | Fonts, shaping, layout, per-glyph geometry, text animators and selectors |
 | L2 | `effects` | The effect registry (306 effects) and their CPU implementations |
 | L2 | `svg` | SVG import (W3C SVG 1.1/2 static subset: shapes, paths, transforms, `use`, CSS, gradients) and rasterisation at any scale |
-| L2 | `pdf` | PDF, PDF-compatible Illustrator (`.ai`) and EPS (PostScript subset) vector footage into the `svg` render tree: paths, fills, strokes, shadings, tiling patterns, clipping, text (embedded TrueType / CFF / Type 1 / Type 3 fonts; the bundled `text` fonts for the standard 14), images, blend modes, soft masks, optional-content layers |
+| L2 | `pdf` | PDF, PDF-compatible Illustrator (`.ai`) and EPS (PostScript subset) vector footage into the `svg` render tree: paths, fills, strokes, shadings, tiling patterns, clipping, text (embedded TrueType / CFF / Type 1 / Type 3 fonts; the kit's `text` fonts for the standard 14), images, blend modes, soft masks, optional-content layers |
 | L2 | `model` | 3D models for Advanced 3D: glTF 2.0 (`.gltf`/`.glb`) and OBJ/MTL import (meshes, PBR metallic-roughness materials and textures, node hierarchy, skins, animations), parametric primitives, extruded/bevelled outline meshes and polygon triangulation |
 | L2 | `track` | Motion tracking: feature/search region point tracking (pyramid normalized cross-correlation, Lucas–Kanade sub-pixel refinement), confidence, homography/affine/similarity solves |
 | L3 | `render` | Evaluation and compositing: sources, masks, effects, transforms, 3D, motion blur, mattes, blending, layer cache, audio mixdown |
@@ -687,6 +687,30 @@ commit before these optimizations, with the same benchmark code:
 Left for later: per-layer
 structural sharing (so a one-layer edit doesn't copy its comp), a binary or compact project format (pretty
 JSON parsing is now the bulk of open), and rendering 5,000-layer comps faster.
+
+## Fonts
+
+A text gets its face from three sources: a font the host lends (engine contract E9b), the kit's own fonts, and on a
+native build the ones installed on the computer. A lent font comes before one of the same name the kit has, and draws
+only the text that names it: a frame does not depend on the projects opened before it.
+
+The kit has twelve font files: five Inter, JetBrains Mono and Noto Serif (`assets/fonts/`), and Smiley Sans, two Screen
+Sans SC, Droid Sans Fallback and NanumGothic from kition-fonts. A native build has them compiled in (Droid Sans Fallback aside). The page's
+engine has none: they are files of the package's `fonts/` folder, read when a project needs them (E9c).
+
+- `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
+  held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as
+  they would the font itself, and ask for nothing. It keeps its id when the file comes.
+- What needs the file (shaping, metrics, an outline) notes it as wanted; `package_fonts()` of the kit answers what was noted.
+  When fonts came, `fonts::revision` moves: layouts, layer pictures and frames drawn before are made again.
+- Before the first frame, and once after each change, the project's text is looked through (`font_needs::want_fonts`:
+  every Source Text and its keyframes, the words of its expressions, the text a nesting layer's Controls set), and its PDF
+  footage for the fonts standing in for those it names and does not hold. So a frame is not drawn twice, and playing or
+  exporting a composition finds its fonts here and asks for none.
+- A command that measures text to place it (`video.scene`, `video.storyboard`, `video.montage`, a batch that makes text and
+  then animates it) says so before it runs (`command_fonts`): what it writes into the project is measured with the fonts themselves.
+- Until a file came, a text takes its room and draws nothing: no box flashes up. A file that cannot be read leaves its
+  text to the next font that would do.
 
 ## Live co-editing
 

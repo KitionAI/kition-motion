@@ -26,8 +26,8 @@ pub const MAX_BUDGET: usize = 1536 * 1024 * 1024;
 
 /// What a frame depends on besides the project: the composition, its frame's time, the preview
 /// divisor, the 3D view's camera (bit patterns of its eye, view matrix and zoom; empty for the
-/// active camera), the region of interest (bit patterns; empty for none) and how often the
-/// host has lent fonts (a text is drawn again once its font is there).
+/// active camera), the region of interest (bit patterns; empty for none) and how often fonts came
+/// (a text is drawn again once its font is there).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FrameKey {
     pub comp: ItemId,

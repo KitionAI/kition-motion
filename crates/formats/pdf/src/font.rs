@@ -19,6 +19,8 @@ use skrifa::raw::TableProvider;
 use skrifa::raw::tables::cmap::PlatformId;
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 
+use kition_motion_text::fonts::{Face, bundled};
+
 use crate::cff::Cff;
 use crate::encoding::{Base, name_to_unicode};
 use crate::object::{Dict, File, Lexer, Obj, decode_stream};
@@ -29,7 +31,7 @@ pub(crate) enum Program {
     Cff(Box<Cff>),
     Type1(Box<Type1>),
     /// A bundled stand-in (not embedded).
-    Fallback(&'static [u8]),
+    Fallback(Arc<Face>),
     /// Glyph procedures: (name → content stream, resources).
     Type3 {
         procs: HashMap<String, Vec<u8>>,
@@ -88,11 +90,10 @@ impl OutlinePen for Pen {
 }
 
 /// A bundled stand-in for a font that is not embedded, by its PostScript name.
-fn fallback(base: &str) -> &'static [u8] {
-    use kition_motion_text::fonts::*;
+fn fallback(base: &str) -> Arc<Face> {
     let b = base.to_ascii_lowercase();
     if b.contains("courier") || b.contains("mono") || b.contains("consol") {
-        return JETBRAINS_MONO_REGULAR;
+        return bundled("JetBrains Mono", "Regular");
     }
     if b.contains("times")
         || b.contains("serif") && !b.contains("sans")
@@ -101,18 +102,24 @@ fn fallback(base: &str) -> &'static [u8] {
         || b.contains("minion")
         || b.contains("roman")
     {
-        return NOTO_SERIF_REGULAR;
+        return bundled("Noto Serif", "Regular");
     }
     if b.contains("bold") || b.contains("black") || b.contains("heavy") {
-        return INTER_BOLD;
+        return bundled("Inter", "Bold");
     }
     if b.contains("semibold") || b.contains("demi") {
-        return INTER_SEMIBOLD;
+        return bundled("Inter", "SemiBold");
     }
     if b.contains("italic") || b.contains("oblique") {
-        return INTER_ITALIC;
+        return bundled("Inter", "Italic");
     }
-    INTER_REGULAR
+    bundled("Inter", "Regular")
+}
+
+/// The file of a stand-in: nothing while it is still to come, which asks for it (the document is
+/// then read again).
+fn stand_in(face: &Face) -> &[u8] {
+    face.bytes().unwrap_or_default()
 }
 
 fn sfnt_upem(data: &[u8]) -> f64 {
@@ -637,11 +644,14 @@ impl Font {
         }
         // No /Widths (standard 14 fonts): the program's own advance.
         match &self.program {
-            Program::Fallback(data) => self
-                .sfnt_gid(data, code)
-                .and_then(|g| sfnt_advance(data, g))
-                .map(|a| a / sfnt_upem(data))
-                .unwrap_or(if code == 32 { 0.25 } else { 0.5 }),
+            Program::Fallback(face) => {
+                let data = stand_in(face);
+                self.sfnt_gid(data, code).and_then(|g| sfnt_advance(data, g)).map(|a| a / sfnt_upem(data)).unwrap_or(if code == 32 {
+                    0.25
+                } else {
+                    0.5
+                })
+            }
             Program::TrueType(data) => self.sfnt_gid(data, code).and_then(|g| sfnt_advance(data, g)).map(|a| a / sfnt_upem(data)).unwrap_or(0.5),
             Program::Type1(t) => self.name(code).and_then(|n| t.outline(n)).map(|(_, w)| self.matrix.as_coeffs()[0] * w).unwrap_or(0.5),
             Program::Cff(c) => {
@@ -693,7 +703,7 @@ impl Font {
     fn glyph_uncached(&self, code: u32) -> Option<BezPath> {
         match &self.program {
             Program::TrueType(data) => self.sfnt_path(data, code),
-            Program::Fallback(data) => self.sfnt_path(data, code),
+            Program::Fallback(face) => self.sfnt_path(stand_in(face), code),
             Program::Cff(c) => {
                 let g = if self.composite {
                     c.gid_by_cid(self.cid(code) as u16)?

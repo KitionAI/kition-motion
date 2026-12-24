@@ -60,12 +60,13 @@ use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
 use kition_media_time::Tick;
 use kition_motion_engine::commands::export::{self, ExportRequest};
-use kition_motion_engine::commands::prop_path;
+use kition_motion_engine::commands::{font_needs, prop_path};
 use kition_motion_engine::context::LayerRef;
 use kition_motion_engine::render::{RenderOpts, Renderer};
 use kition_motion_engine::{Importer, Services, Session};
 use kition_motion_media::MediaPool;
 use kition_motion_project::{Footage, ItemKind};
+use kition_motion_text::fonts;
 use serde_json::{Map, Value, json};
 
 fn io_error(message: String) -> std::io::Error {
@@ -237,6 +238,11 @@ pub struct MotionDocument {
     pool: Arc<MediaPool>,
     /// Footage files already lent to the pool.
     lent: HashSet<String>,
+    /// The project whose text was last looked through for fonts still to come, and how many had
+    /// come ([`fonts::revision`]).
+    fonts_sought: RefCell<Option<(Weak<kition_motion_project::Project>, usize)>>,
+    /// The commands about to run, whose fonts were asked for.
+    next_commands: RefCell<Vec<(String, Value)>>,
     /// The viewer's frames already drawn (see [`frames`]).
     frames: RefCell<frames::FrameCache>,
     /// The last frame the viewer was given, at the composition's size (unpacked and blown up
@@ -285,6 +291,19 @@ const _: fn() = || {
 };
 
 impl MotionDocument {
+    /// Asks for the fonts of the package `command` draws text with while it runs, and answers the
+    /// families that text names.
+    fn want_command_fonts(&self, command: &str, params: &Value) -> Vec<String> {
+        if command == render::RENDER {
+            // A contact sheet's frame times; a single frame has none.
+            if params.pointer("/target/time").is_none_or(Value::is_null) {
+                kition_motion_engine::render::label::want_font();
+            }
+            return Vec::new();
+        }
+        font_needs::command_fonts(&self.session, command, params)
+    }
+
     /// The commands in the editor's forms, the engine's own: what the person's editor runs, and
     /// what [`Self::refuse_unknown`] checks a call in those forms against, in the process that
     /// serves Kition's agent too ([`agent::describe`] gives the agent's forms of the offered ones).
@@ -400,6 +419,8 @@ impl MotionDocument {
             services,
             pool,
             lent: HashSet::new(),
+            fonts_sought: RefCell::default(),
+            next_commands: RefCell::default(),
             frames: RefCell::new(frames::FrameCache::default()),
             shown: RefCell::new(None),
             sound: RefCell::default(),
@@ -478,7 +499,7 @@ impl MotionDocument {
             })
             .unwrap_or_default();
         let roi = self.region(comp).map(|r| r.iter().map(|v| v.to_bits()).collect()).unwrap_or_default();
-        Some(frames::FrameKey { comp: comp_id, time, preview: self.preview, view, roi, fonts: kition_motion_text::fonts::lendings() })
+        Some(frames::FrameKey { comp: comp_id, time, preview: self.preview, view, roi, fonts: fonts::revision() })
     }
 
     /// The region of interest the viewer renders (View ▸ Region of Interest), inside the
@@ -1571,6 +1592,7 @@ impl KitDocument for MotionDocument {
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        self.next_commands.get_mut().clear();
         self.refuse_unknown(command, &params)?;
         // Comments are beside the project: no editor state, no undo step.
         if kition_kit::comments::NAVIGATION.contains(&command) {
@@ -1818,17 +1840,56 @@ impl KitDocument for MotionDocument {
     /// The font families the project's text layers use (engine contract E9b): what the host is
     /// asked to lend. Any face of each, since a family's bold and italic come with it.
     fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
-        text::font_families(&self.session.project).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+        font_needs::font_families(&self.session.project).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
+    /// The families of the text `command` lays out while it runs, such as a scene's copy, which is
+    /// measured to be fitted (E9b). The files of the package that text needs are answered by the
+    /// next `package_fonts`.
+    fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
+        let families = self.want_command_fonts(command, params);
+        if fonts::is_package_to_come() {
+            self.next_commands.borrow_mut().push((command.to_owned(), params.clone()));
+        }
+        families.into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
+    /// The files of the kit's own `fonts/` folder the project's text and its PDF footage are drawn
+    /// with (engine contract E9c). The project is looked through once, and again when it or the
+    /// fonts changed: a frame that is played or exported finds them here.
+    fn package_fonts(&self) -> Vec<String> {
+        if !fonts::is_package_to_come() {
+            return Vec::new();
+        }
+        let sought = (Arc::downgrade(&self.session.project), fonts::revision());
+        let known = self.fonts_sought.borrow().as_ref().is_some_and(|(project, revision)| project.ptr_eq(&sought.0) && *revision == sought.1);
+        if !known {
+            font_needs::want_fonts(&self.session.project);
+            for item in self.session.project.items.values() {
+                if let ItemKind::Footage(footage) = &item.kind {
+                    self.pool.want_fonts(footage);
+                }
+            }
+            for (command, params) in self.next_commands.borrow().iter() {
+                self.want_command_fonts(command, params);
+            }
+            *self.fonts_sought.borrow_mut() = Some(sought);
+        }
+        fonts::package_wants().into_iter().map(str::to_owned).collect()
+    }
+
+    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
+        fonts::add_package_font(file, bytes)
     }
 
     /// The font files the host lent, chosen before a face built in under the same name (E9b).
     fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
-        kition_motion_text::fonts::add_lent(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
+        fonts::add_lent(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
     }
 
     /// The families the host can lend: the font menu and `text.fonts` offer them (E9b).
     fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
-        kition_motion_text::fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
+        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
     }
 
     /// The project's `.kmotion` file: its content with its document id and object ids, no history
@@ -2065,13 +2126,6 @@ kition_kit::export_kit_document!(MotionDocument as "MotionDocument");
 kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "MotionDocument");
 kition_kit::export_kit_tools!(MotionDocument as "MotionDocument");
 
-/// Adds a font file's faces for text the bundled faces do not cover, such as Chinese in a web
-/// build, which has no system fonts (standard E9): text layers fall back to them. Returns the
-/// faces added.
-pub fn add_font(bytes: &[u8]) -> usize {
-    kition_motion_text::fonts::add_font_data(bytes.to_vec()).len()
-}
-
 /// Motion's own additions to the exported class: files the engine wrote, and the KDM state
 /// members (engine contract 2, see [`collab`] and [`drafts`]).
 #[cfg(target_arch = "wasm32")]
@@ -2089,12 +2143,6 @@ pub mod web {
         } else {
             Err(JsError::new(&format!("`{what}` must be a whole number of ticks")))
         }
-    }
-
-    /// Adds a font file's faces for text the bundled faces do not cover; returns how many.
-    #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn add_font(bytes: &[u8]) -> u32 {
-        crate::add_font(bytes) as u32
     }
 
     #[wasm_bindgen(js_class = "MotionDocument", wasm_bindgen = kition_kit::wasm_bindgen)]
@@ -3049,13 +3097,5 @@ mod tests {
         assert!(MotionDocument::open("Broken.kmotion", b"").is_err());
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
         assert!(doc.execute("no.such.command", json!({})).is_err());
-    }
-
-    #[test]
-    fn takes_a_font_for_text_its_bundled_faces_do_not_cover() {
-        assert_eq!(add_font(b"not a font"), 0);
-        let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts/fonts/droid-sans-fallback/DroidSansFallbackFull.ttf");
-        let Ok(bytes) = std::fs::read(font) else { return };
-        assert!(add_font(&bytes) > 0);
     }
 }

@@ -45,6 +45,8 @@ struct Key {
     matte: [u32; 3],
     /// A movie frame made at this size for a reduced-resolution render ((0, 0): as decoded).
     size: (u32, u32),
+    /// How often fonts came, for a PDF: it is drawn with the kit's where it holds none of its own.
+    fonts: usize,
 }
 
 struct Entry {
@@ -199,6 +201,9 @@ struct Inner {
     /// Decoded animated GIFs by path, loaded by the first caller while the others wait (an
     /// `Err` is not retried until `forget`).
     gifs: Mutex<HashMap<Arc<str>, GifSlot>>,
+    /// The PDFs whose fonts were asked for, by path and page, and how many had come by then
+    /// ([`MediaPool::want_fonts`]).
+    fonts_sought: Mutex<HashMap<(String, u32), usize>>,
     cache: Mutex<CacheState>,
     done: Condvar,
     budget: AtomicU64,
@@ -274,6 +279,7 @@ impl MediaPool {
                 reader: Mutex::default(),
                 models: Mutex::default(),
                 gifs: Mutex::default(),
+                fonts_sought: Mutex::default(),
                 cache: Mutex::default(),
                 done: Condvar::new(),
                 budget: AtomicU64::new(bytes as u64),
@@ -349,11 +355,28 @@ impl MediaPool {
         lock(&self.inner.sources).clear();
     }
 
+    /// Asks for the kit's fonts a PDF is drawn with that are still to come: those standing in for
+    /// the fonts it names and does not hold (`kition_motion_text::fonts::package_wants`). Nothing for
+    /// any other footage. A file is read for it once, and again when fonts came.
+    pub fn want_fonts(&self, footage: &Footage) {
+        if footage.missing || !crate::layered::may_need_fonts(footage) {
+            return;
+        }
+        let now = kition_motion_text::fonts::revision();
+        let before = lock(&self.inner.fonts_sought).insert((footage.path.clone(), footage.page), now);
+        if before != Some(now)
+            && let Ok(bytes) = self.inner.read(&footage.path)
+        {
+            let _ = crate::vector_doc(&footage.path, &bytes, None, footage.page);
+        }
+    }
+
     /// Forget a file (after it changed on disk, or to retry a file that failed to open).
     pub fn forget(&self, path: &str) {
         lock(&self.inner.sources).remove(path);
         lock(&self.inner.models).remove(path);
         lock(&self.inner.gifs).remove(path);
+        lock(&self.inner.fonts_sought).retain(|(known, _), _| known != path);
         let mut c = lock(&self.inner.cache);
         let keys: Vec<Key> = c.lru.map.keys().filter(|k| &*k.path == path).cloned().collect();
         for k in keys {
@@ -667,7 +690,8 @@ impl Inner {
         };
         let interp = alpha | (u8::from(footage.preserve_rgb) << 2);
         let matte = if footage.alpha == AlphaMode::Premultiplied { footage.matte_color.map(f32::to_bits) } else { [0; 3] };
-        let key = |path: &str, frame| Key { path: path.into(), frame, interp, matte, size: (0, 0) };
+        let fonts = if crate::layered::may_need_fonts(footage) { kition_motion_text::fonts::revision() } else { 0 };
+        let key = |path: &str, frame| Key { path: path.into(), frame, interp, matte, size: (0, 0), fonts };
         match footage.kind {
             FootageKind::Sequence if !footage.sequence.is_empty() => {
                 let i = Self::frame_index(footage.frame_rate, t, footage.sequence_frames(), footage.loop_count);
@@ -1072,7 +1096,7 @@ mod tests {
     fn lru_respects_budget_and_recycles() {
         let mut c = Lru::default();
         let img = || Arc::new(Image::new(16, 16)); // 4 KiB + overhead
-        let k = |i| Key { path: "a".into(), frame: i, interp: 0, matte: [0; 3], size: (0, 0) };
+        let k = |i| Key { path: "a".into(), frame: i, interp: 0, matte: [0; 3], size: (0, 0), fonts: 0 };
         let budget = 3 * (4096 + 64);
         for i in 0..10 {
             c.insert(k(i), img(), budget);

@@ -1159,6 +1159,44 @@ pub(super) fn video_font(copy: &str, headline: bool, subtitle: bool) -> Result<(
     Err(bad(SCENE, "The bundled Chinese faces cannot cover the entire line. Replace the unsupported characters."))
 }
 
+/// The copy a scene, a storyboard or a montage sets, each text in the face it is set in; nothing for
+/// another command, or for copy no bundled face has.
+pub(super) fn copy_of(command: &str, p: &Value) -> Vec<TextDoc> {
+    fn scene(p: &Value, texts: &mut Vec<TextDoc>) {
+        let text = |key: &str| p.get(key).and_then(Value::as_str);
+        texts.extend(text("text").and_then(|copy| {
+            // A stat counts through digits its headline does not show.
+            set_copy(&format!("{copy}{}", if text("component") == Some("stat") { "0123456789" } else { "" }), true, false)
+        }));
+        texts.extend(text("subtitle").and_then(|copy| set_copy(copy, false, true)));
+        texts.extend(p.get("items").and_then(Value::as_array).into_iter().flatten().filter_map(|item| set_copy(item.as_str()?, false, false)));
+    }
+    let mut texts = Vec::new();
+    match command {
+        SCENE | BOARD => {
+            texts.extend(p.get("tag").and_then(Value::as_str).and_then(|tag| set_copy(tag, false, true)));
+            if command == SCENE {
+                scene(p, &mut texts);
+            } else {
+                p.get("scenes").and_then(Value::as_array).into_iter().flatten().for_each(|given| scene(given, &mut texts));
+            }
+        }
+        super::montage::MONTAGE => {
+            let captions = p.get("captions").and_then(Value::as_array).into_iter().flatten();
+            let copy = captions.filter_map(|caption| caption.as_str().or_else(|| caption.get("text")?.as_str()));
+            let titles = ["title", "end"].into_iter().filter_map(|key| p.get(key)?.as_str());
+            texts.extend(copy.chain(titles).filter_map(|copy| set_copy(copy, false, false)));
+        }
+        _ => {}
+    }
+    texts
+}
+
+fn set_copy(copy: &str, headline: bool, subtitle: bool) -> Option<TextDoc> {
+    let (font, style) = video_font(copy, headline, subtitle).ok().filter(|_| !copy.trim().is_empty())?;
+    Some(TextDoc { font: font.into(), style: style.into(), ..TextDoc::plain(copy) })
+}
+
 pub(super) fn animate(layer: &mut Layer, path: &str, from: Kv, to: Kv, seconds: f64) {
     if let Some(p) = layer.props.prop_mut(path) {
         p.value = to.clone();

@@ -16,6 +16,7 @@ kition-motion-raster = { workspace = true }
 kition-motion-render = { workspace = true }
 kition-motion-psd = { workspace = true }
 kition-motion-svg = { workspace = true }
+kition-motion-text = { workspace = true }
 kition-motion-pdf = { workspace = true }
 kition-motion-model = { workspace = true }
 kition-media-codecs = { workspace = true }

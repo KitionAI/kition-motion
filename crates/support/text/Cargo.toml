@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 kition-motion-keyframe = { workspace = true }
+# What the fonts of the package hold, before their files are here.
+kition-fontbook = { workspace = true }
 kurbo = { workspace = true }
 # Font tables, glyph outlines and metrics (Apache-2.0).
 skrifa = { workspace = true }
@@ -21,3 +23,6 @@ harfrust = { workspace = true }
 unicode-bidi = "0.3.18"
 # UAX #14 line breaking (Apache-2.0).
 unicode-linebreak = "0.1.5"
+
+[dev-dependencies]
+kition-fontbook = { workspace = true, features = ["testing"] }

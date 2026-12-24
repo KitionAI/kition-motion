@@ -562,13 +562,17 @@ fn key_any(ctx: &EvalCtx, layer: &Layer, scale: f64, draft: bool, blur: bool, fo
             let ItemKind::Solid(s) = &it.kind else { return None };
             hash_debug(&mut h, s);
         }
-        // A face the host has lent since may be the one the text asks for.
-        LayerSource::Text => kition_motion_text::fonts::lendings().hash(&mut h),
+        // A face that has come since may be the one the text asks for.
+        LayerSource::Text => kition_motion_text::fonts::revision().hash(&mut h),
         LayerSource::Shape => {}
         LayerSource::Footage { item } if footage => {
             let it = ctx.project.item(*item)?;
             let ItemKind::Footage(f) = &it.kind else { return None };
             hash_debug(&mut h, f);
+            // A PDF is drawn with the kit's fonts where it holds none of its own.
+            if crate::is_vector_footage(f) {
+                kition_motion_text::fonts::revision().hash(&mut h);
+            }
             // A proxy (and its Use Proxy switch) changes the pixels.
             hash_debug(&mut h, &it.proxy);
             item.hash(&mut h);

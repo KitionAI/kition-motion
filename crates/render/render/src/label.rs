@@ -11,10 +11,19 @@ use kurbo::{Affine, BezPath};
 /// The box behind the text: black at this opacity.
 const BOX_ALPHA: f32 = 0.72;
 
+fn label(text: &str, size: f64) -> TextDoc {
+    TextDoc { font: kition_motion_text::fonts::DEFAULT_FAMILY.into(), style: "Bold".into(), size, ..TextDoc::plain(text) }
+}
+
+/// Asks for the font labels are drawn in, when it is still to come
+/// ([`kition_motion_text::fonts::package_wants`]).
+pub fn want_font() {
+    kition_motion_text::want_fonts(&label("0", 9.0));
+}
+
 /// `text`'s glyph outlines at `size` pixels, origin on the first baseline.
 fn outlines(text: &str, size: f64) -> Vec<BezPath> {
-    let doc = TextDoc { font: kition_motion_text::fonts::DEFAULT_FAMILY.into(), style: "Bold".into(), size, ..TextDoc::plain(text) };
-    kition_motion_text::layout_doc(&doc)
+    kition_motion_text::layout_doc(&label(text, size))
         .glyphs
         .iter()
         .filter(|g| !g.is_space)
