@@ -336,3 +336,41 @@ fn a_shot_starts_on_its_first_frame() {
         }
     }
 }
+
+/// `media.cutsOnBeat` on a movie that is dark, then cards on black, then lit by a light that jumps as
+/// in old film: a cut from each to the next, and none where only the light jumps.
+#[test]
+fn cuts_are_found_in_the_dark_and_not_in_flickering_light() {
+    let dir = workspace();
+    let mut doc = MotionDocument::create("dark.kmotion", 320, 180).unwrap();
+    doc.execute("comp.settings", json!({"frameRate": 24, "duration": Tick::from_seconds_f64(8.0).0})).unwrap();
+    // A shot from second `from` to `to`: boxes of a grey, a width and a height, with their middle at x, y.
+    let mut show = |from: f64, to: f64, boxes: &[(u8, u32, u32, u32, u32)]| {
+        let mut last = 0;
+        for (grey, w, h, x, y) in boxes {
+            let colour = format!("#{grey:02x}{grey:02x}{grey:02x}");
+            let made = doc.execute("layer.newSolid", json!({"name": "Box", "color": {"rgb": colour}, "width": w, "height": h})).unwrap();
+            last = made["layer"].as_u64().unwrap();
+            doc.execute("prop.set", json!({"layer": last, "path": "transform/position", "value": [x, y]})).unwrap();
+            let [start, end] = [from, to].map(|s| Tick::from_seconds_f64(s).0);
+            doc.execute("layer.timing", json!({"layers": [last], "startTime": 0, "inPoint": start, "outPoint": end})).unwrap();
+        }
+        last
+    };
+    // Two shots at night, two cards on black, two shots in the light of an old projector.
+    show(0.0, 1.0, &[(6, 320, 180, 160, 90), (34, 90, 120, 70, 110), (22, 60, 60, 250, 50), (46, 14, 14, 190, 120)]);
+    show(1.0, 2.0, &[(8, 320, 180, 160, 90), (30, 200, 40, 200, 150), (40, 40, 70, 160, 60), (18, 50, 50, 40, 40)]);
+    show(2.0, 3.0, &[(200, 90, 8, 160, 90)]);
+    show(3.0, 4.0, &[(200, 30, 24, 160, 90)]);
+    show(4.0, 6.0, &[(150, 320, 180, 160, 90), (90, 120, 80, 70, 130), (215, 70, 50, 240, 45), (40, 30, 90, 180, 110), (120, 60, 30, 290, 150)]);
+    show(6.0, 8.0, &[(170, 320, 180, 160, 90), (60, 60, 150, 270, 100), (110, 110, 60, 110, 60), (235, 40, 40, 60, 150), (20, 50, 26, 180, 160)]);
+    // The light: black over both, more or less of it every frame or two.
+    let dim = show(4.0, 8.0, &[(0, 320, 180, 160, 90)]);
+    let light = "[0, 14, 3, 3, 17, 6, 12, 12, 1, 9, 18, 4][Math.floor(time * 24 + 0.01) % 12]";
+    doc.execute("prop.setExpression", json!({"layer": dim, "path": "transform/opacity", "expression": light})).unwrap();
+
+    std::fs::write(dir.join("dark.mp4"), doc.render_movie("dark.mp4", &json!({"format": "mp4"})).unwrap()).unwrap();
+    let answer = doc.execute("media.cutsOnBeat", json!({"file": "dark.mp4"})).unwrap();
+    let found: Vec<f64> = answer["cuts"].as_array().unwrap().iter().map(seconds).collect();
+    assert_eq!(found, [1.0, 2.0, 3.0, 4.0, 6.0], "{answer}");
+}

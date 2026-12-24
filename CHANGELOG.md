@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `media.cutsOnBeat` finds a cut in the dark, and the first and last frame of a card on black: such a change moves
+  few levels of light, and one fixed threshold passed it over. It no longer takes the flickering light of an old
+  film for cuts, and where light flickers beside a cut it answers the cut's own frame.
 - `footage.analyze` answers each shot from its first frame, and `video.montage` cuts from the same shots. A
   movie is sampled four times a second (less often past three minutes), and a shot started at the nearest
   sample: up to three frames off at 24 frames a second.

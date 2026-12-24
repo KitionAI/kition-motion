@@ -269,7 +269,7 @@ fn cuts_on_beat(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(ON_BEAT, "Choose an edit with 1 to 72000 video frames."));
     }
     let mut previous = None;
-    let mut change = Vec::with_capacity(frames);
+    let mut steps = Vec::with_capacity(frames);
     let mut black = vec![];
     let mut dark_start = None;
     // Free each batch of thumbnails before decoding the next, retaining the boundary frame.
@@ -295,7 +295,7 @@ fn cuts_on_beat(s: &mut Session, p: &Value) -> Result<Value> {
                 .into_inner()
                 .unwrap_or_else(|e| e.into_inner())
                 .ok_or_else(|| bad(ON_BEAT, format!("Could not decode frame {k} at {} seconds.", k as f64 / fps)))?;
-            change.push(previous.as_ref().map_or(0., |p| cuts::dissimilarity(p, &signature)));
+            steps.push(cuts::Step::new(previous.as_ref(), &signature));
             previous = Some(signature);
             if luma < 0.06 {
                 dark_start.get_or_insert(k);
@@ -312,7 +312,7 @@ fn cuts_on_beat(s: &mut Session, p: &Value) -> Result<Value> {
         black.push([in_ticks(a as f64 / fps), tick_json(footage.duration)]);
     }
     let opts = CutOpts { threshold: 0.15, peak_ratio: 2.5, window: 4, min_shot: 3 };
-    let cut_times: Vec<f64> = cuts::detect(&change, &opts).into_iter().map(|k| (k as f64 / fps * 1000.).round() / 1000.).collect();
+    let cut_times: Vec<f64> = cuts::movie_cuts(&steps, fps, &opts).into_iter().map(|k| (k as f64 / fps * 1000.).round() / 1000.).collect();
     let audio = sound(s, &footage, p, ON_BEAT)?;
     let beats: Vec<f64> = audio["beats"].as_array().into_iter().flatten().filter_map(|b| Tick::from_value(b).ok()).map(Tick::seconds).collect();
     // Offsets in whole milliseconds, as measured; answered in ticks.

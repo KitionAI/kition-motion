@@ -80,7 +80,7 @@ features:
     status: has
     paths: [bindings/wasm/src/agent, crates/engine/engine/src/commands/agent_keys.rs, kit.json, agent/guide.md, bindings/headless/tests/one_way.rs, bindings/headless/tests/guide_examples.rs, bindings/wasm/tests/agent_allow_list.rs, bindings/wasm/tests/agent_premises.rs, bindings/wasm/src/outputs.json, bindings/wasm/tests/footage_montage.rs]
     requirements: [AX13]
-    cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list, regressions/issue-media-answer-times, regressions/issue-shot-start-frame, regressions/issue-guide-examples-run]
+    cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list, regressions/issue-media-answer-times, regressions/issue-shot-start-frame, regressions/issue-cuts-in-the-dark, regressions/issue-guide-examples-run]
     since: "2026-12-11"
   - id: motion.agent.premises
     title: A write with basis is refused only for others' changes to what its command reads of the layer, by id, by name or by place

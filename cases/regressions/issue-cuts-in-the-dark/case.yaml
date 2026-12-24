@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-cuts-in-the-dark
+feature: motion.agent.one-way
+intent: >-
+  `media.cutsOnBeat` finds the cuts between two shots at night and between cards on black, and none
+  where only the light of an old film jumps; a cut with a stronger flicker beside it is answered at its
+  own frame. One fixed threshold passed over the first and reported the others.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: breaking down reference films shot by shot
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: footage_montage, filter: cuts_are_found_in_the_dark_and_not_in_flickering_light }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"
