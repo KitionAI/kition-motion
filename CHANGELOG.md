@@ -20,6 +20,8 @@
   point as if it had sounded before.
 - A sound effect's setting that a keyframe or an expression takes past the end of its control acts as that
   end. Bass of 500 % was a boost of 60 dB.
+- A damaged sound file is an error of the file and no longer stops the editor. ALAC in CAF, and A-law and
+  mu-law in QuickTime, can be read. Of a film with several sound tracks the first that holds anything is heard.
 
 ## 0.2.8
 
