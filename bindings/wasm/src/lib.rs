@@ -1537,6 +1537,21 @@ impl KitDocument for MotionDocument {
         self.comp_size().map_or(0, |(_, h)| h)
     }
 
+    /// What is in the project: its compositions, the layers in them and the length of the longest,
+    /// `empty` with no layer and nothing imported or made to place.
+    fn summary(&self) -> String {
+        let project = &self.session.project;
+        let comps: Vec<_> = project.comps().map(|(_, comp)| comp).collect();
+        let layers: usize = comps.iter().map(|comp| comp.layers.len()).sum();
+        if layers == 0 && project.items.len() == comps.len() {
+            return "empty".to_owned();
+        }
+        let count = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
+        // To a tenth of a second, without a trailing `.0`.
+        let seconds = (comps.iter().map(|comp| comp.duration.seconds()).fold(0.0, f64::max) * 10.0).round() / 10.0;
+        format!("{}, {}, {seconds} s", count(comps.len(), "composition"), count(layers, "layer"))
+    }
+
     fn revision(&self) -> u64 {
         self.session.revision
     }
@@ -2366,13 +2381,16 @@ pub mod web {
             self.0.can_redo()
         }
 
-        /// `origin` is the KDM's commit form, the JSON array `[kind, principal, label]`.
+        /// `origin` is the KDM's commit form, the JSON array `[kind, principal, label]`; `published`
+        /// says the parameters are in the form the kit's tools list (a host's step from the tools).
         #[wasm_bindgen(js_name = executeAs)]
-        pub fn execute_as(&mut self, command: &str, params: &str, origin: &str) -> Result<String, JsError> {
+        pub fn execute_as(&mut self, command: &str, params: &str, origin: &str, published: Option<bool>) -> Result<String, JsError> {
             let params = kition_kit::parse_params(params).map_err(|message| JsError::new(&message))?;
             let origin = kition_motion_engine::Origin::decode(origin)
                 .ok_or_else(|| JsError::new(&format!("origin is not [kind, principal, label]: {origin}")))?;
-            self.0.execute_as(command, params, &origin).map(|value| value.to_string()).map_err(|message| JsError::new(&message))
+            kition_kit::dispatch::in_page(origin.kind, published.unwrap_or(false), || self.0.execute_as(command, params, &origin))
+                .map(|value| value.to_string())
+                .map_err(|message| JsError::new(&message))
         }
 
         /// The bytes of the assets the KDM state names that this process holds, as the blob bundle

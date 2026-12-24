@@ -58,6 +58,18 @@ pub fn as_agent<T>(call: impl FnOnce() -> T) -> T {
     answer
 }
 
+/// Whether `command`, run for `origin`, is in the form `motion_commands` lists: an agent's call, and
+/// an offered command a host runs through the tools (`origin: "system"`), on a closed project and on
+/// an open one. The editor's other commands have the editor's form alone.
+pub(crate) fn listed(command: &str, origin: &kition_kit::kdm::Origin) -> bool {
+    origin.kind == kition_kit::kdm::OriginKind::Agent || takes(command) && kition_kit::dispatch::takes_listed_form(origin.kind)
+}
+
+/// Whether the tools run `command`: one an agent is offered, or their own preview and export.
+fn takes(command: &str) -> bool {
+    catalog::offered(command) || passes_as_editor(command)
+}
+
 /// Why an agent may not run `command`: it is the person's editor's. Kition's tools refuse it first
 /// (`kit.json` `agent.editorOnly`); the kit refuses it too, so a command missing there, or one the
 /// engine gains later, is never an agent's.

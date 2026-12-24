@@ -145,13 +145,14 @@ impl MotionDocument {
     /// Runs a command as `origin` (a person, an agent): the KDM state records it as theirs, and it
     /// undoes as that KDM state's own step. Contract 1's `execute` is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
+        let listed = crate::agent::listed(command, origin);
         // Comments are beside the project: no editor state, no undo step.
         if crate::comments::is_comment(command) {
             self.refuse_unknown(command, &params)?;
-            if origin.kind != kition_kit::kdm::OriginKind::Agent {
+            if !listed {
                 return self.comment_command(command, &params, origin);
             }
-            // An agent names layers and compositions as its reads do.
+            // An agent, and a host through the tools, names layers and compositions as its reads do.
             let params = crate::agent::comment_params(&self.session.project, command, params).map_err(crate::params_failure)?;
             let answer = self.comment_command(command, &params, origin)?;
             return Ok(match self.session.kdm() {
@@ -160,8 +161,9 @@ impl MotionDocument {
             });
         }
         // An agent runs the offered commands in its own forms, and nothing else (the kit's own
-        // allow-list, besides `agent.editorOnly`); the tools' own preview and export pass.
-        if origin.kind == kition_kit::kdm::OriginKind::Agent && !crate::agent::passes_as_editor(command) {
+        // allow-list, besides `agent.editorOnly`); a host's step through the tools has those forms
+        // too. The tools' own preview and export pass.
+        if listed && !crate::agent::passes_as_editor(command) {
             return self.agent_execute(command, &params, origin);
         }
         if kition_kit::comments::NAVIGATION.contains(&command) {
@@ -172,13 +174,13 @@ impl MotionDocument {
             if params.get("path").is_some() && origin.kind != kition_kit::kdm::OriginKind::Person {
                 return Err("Export returns bytes to the host. Leave path out.".into());
             }
-            let agent = crate::agent::face() || origin.kind == kition_kit::kdm::OriginKind::Agent;
-            return if agent { self.export_command(&params) } else { self.file_export(&params) };
+            return if crate::agent::face() || listed { self.export_command(&params) } else { self.file_export(&params) };
         }
         if command == crate::render::RENDER {
-            // An agent's preview through the person's editor names the composition and its times
-            // as the agent reads them, as in the headless kit.
-            if origin.kind == kition_kit::kdm::OriginKind::Agent {
+            // The tools' preview through the person's editor names the composition and its times
+            // as an agent reads them, as in the headless kit, which has read a host's already
+            // (`model_command`).
+            if origin.kind == kition_kit::kdm::OriginKind::Agent || listed && !crate::agent::face() {
                 return crate::agent::as_agent(|| self.execute(command, params));
             }
             return crate::render::render(&self.session, &params);
@@ -380,8 +382,8 @@ impl kition_kit::session::model::KdmStatePort for MotionDocument {
     fn model_command(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         // An agent's call is checked against the command's schema first (KHP A18); the kit's own
         // editor calls `execute` with what it built.
-        // An agent's offered command is checked in the agent's forms when it runs
-        // ([`crate::agent`]).
+        // An offered command of an agent, or of a host through the tools, is checked in the agent's
+        // forms when it runs ([`crate::agent`]).
         let agent = origin.kind == kition_kit::kdm::OriginKind::Agent;
         // A preview an agent asked for (`motion_inspect {preview, target}`, which Kition's tools
         // draw as the system) names the composition and the times as the agent reads them.
@@ -395,7 +397,7 @@ impl kition_kit::session::model::KdmStatePort for MotionDocument {
             }
             return self.execute_as(command, engine, origin).map(crate::agent::preview_answer);
         }
-        if !agent || crate::agent::passes_as_editor(command) || crate::comments::is_comment(command) {
+        if !crate::agent::listed(command, origin) || crate::agent::passes_as_editor(command) || crate::comments::is_comment(command) {
             crate::params::check(command, &params).map_err(crate::params_failure)?;
         }
         self.execute_as(command, params, origin)

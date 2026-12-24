@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.
+- The summary of a project says what is in it (`2 compositions, 9 layers, 6 s`, or `empty`). It was the size of the picture.
 - `media.cutsOnBeat` finds a cut in the dark, and the first and last frame of a card on black: such a change moves
   few levels of light, and one fixed threshold passed it over. It no longer takes the flickering light of an old
   film for cuts, and where light flickers beside a cut it answers the cut's own frame.

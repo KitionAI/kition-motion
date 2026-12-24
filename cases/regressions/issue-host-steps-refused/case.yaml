@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-host-steps-refused
+feature: motion.agent.act
+intent: >-
+  A host's steps through the tools (`origin: "system"`) are in the form `motion_commands` lists, as an
+  agent's are: a scene of layers built as the guide builds one runs for both and answers the same typed ids
+  (`comp:…`, `layer:…`), on a closed file and on an open one. Before, only an agent's call was read in that
+  form. `motion_media`, which runs its steps as the host, takes a wide movie's frame at the movie's size.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an app that writes into open and closed files through the gateway", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: host_steps, filter: a_hosts_ }
+  - cargo-test: { package: kition-motion, test: media_frame, filter: a_frame_of_a_wide_movie_keeps_its_size }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-24"
+timeout_s: 900

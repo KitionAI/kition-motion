@@ -10,7 +10,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [motion.agent.observe/top-label, regressions/issue-agent-prop-group]
+    cases: [motion.agent.observe/top-label, regressions/issue-agent-prop-group, regressions/issue-summary-is-a-size]
     since: "2026-11-17"
   - id: motion.agent.act
     title: An agent animates properties with keyframes
@@ -18,7 +18,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [motion.agent.act/fade-out, regressions/issue-agent-layer-delete, regressions/issue-agent-paint-params, regressions/issue-agent-near-misses, regressions/issue-agent-checkbox-values, regressions/issue-file-open-description, regressions/issue-agent-command-descriptions, regressions/issue-agent-effect-params, regressions/issue-agent-shape-gradient, regressions/issue-schema-additional-properties, regressions/issue-unreadable-param-notes, regressions/issue-agent-float-compositing]
+    cases: [motion.agent.act/fade-out, regressions/issue-agent-layer-delete, regressions/issue-agent-paint-params, regressions/issue-agent-near-misses, regressions/issue-agent-checkbox-values, regressions/issue-file-open-description, regressions/issue-agent-command-descriptions, regressions/issue-agent-effect-params, regressions/issue-agent-shape-gradient, regressions/issue-schema-additional-properties, regressions/issue-unreadable-param-notes, regressions/issue-agent-float-compositing, regressions/issue-host-steps-refused]
     since: "2026-11-17"
   - id: motion.agent.storyboard
     title: Compose timed video scenes from copy and a theme
