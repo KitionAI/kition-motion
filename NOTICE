@@ -19,9 +19,9 @@ Third-party material
   Copyright (c) 2010 NHN Corporation, Reserved Font Names "Nanum" and "NanumGothic", SIL Open Font
   License 1.1 (text below).
 - MPL-2.0 crates used unmodified (source on crates.io): symphonia, symphonia-bundle-flac,
-  symphonia-bundle-mp3, symphonia-codec-aac, symphonia-codec-alac, symphonia-codec-pcm,
-  symphonia-codec-vorbis, symphonia-core, symphonia-format-isomp4, symphonia-format-ogg,
-  symphonia-format-riff, symphonia-metadata, symphonia-utils-xiph.
+  symphonia-bundle-mp3, symphonia-codec-aac, symphonia-codec-adpcm, symphonia-codec-alac,
+  symphonia-codec-pcm, symphonia-codec-vorbis, symphonia-common, symphonia-core,
+  symphonia-format-caf, symphonia-format-ogg, symphonia-format-riff, symphonia-metadata.
 
 MIT License (EffectCraft)
 

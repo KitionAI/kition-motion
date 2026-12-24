@@ -162,9 +162,10 @@ enum Audio {
 }
 
 /// The comp's audio over `n` samples from `start`, interleaved with the module's channel count
-/// (mono = the average of left and right).
+/// (mono = the average of left and right). A block goes on from the one before it.
 pub(crate) fn mix(cx: &Cx, start: kition_media_time::Tick, n: usize, sr: u32) -> Vec<f32> {
-    let st = kition_motion_render::audio::mix_comp(&cx.project, cx.footage, cx.expr, cx.comp, start, n, sr);
+    let mut sound = cx.sound.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let st = sound.mix(&cx.project, cx.footage, cx.expr, cx.comp, start, n, sr);
     if cx.output.audio_channels == 1 { pcm::stereo_to_mono(&st) } else { st }
 }
 

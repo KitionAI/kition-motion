@@ -29,6 +29,8 @@ pub(crate) struct Cx<'a> {
     /// Files written to an overflow folder.
     pub overflowed: Mutex<Vec<String>>,
     written: Mutex<Vec<String>>,
+    /// The sound so far.
+    pub sound: Mutex<kition_motion_render::audio::Mixdown>,
 }
 
 impl<'a> std::ops::Deref for Cx<'a> {
@@ -76,7 +78,7 @@ impl<'a> Cx<'a> {
         let cache = LayerCache::default();
         // With deferred readbacks, buffers computed from a missed pass's placeholders are not kept.
         cache.set_gate(job.accel.and_then(|a| a.miss_gate()));
-        Cx { job, project, cache, frame_times, overflowed: Mutex::new(vec![]), written: Mutex::new(vec![]) }
+        Cx { job, project, cache, frame_times, overflowed: Mutex::new(vec![]), written: Mutex::new(vec![]), sound: Mutex::default() }
     }
 
     pub fn comp(&self) -> Option<&Comp> {

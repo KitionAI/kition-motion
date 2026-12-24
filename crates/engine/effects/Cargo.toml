@@ -11,6 +11,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+kition-media-audio-dsp = { workspace = true }
 kition-motion-geom = { workspace = true }
 kition-motion-color = { workspace = true }
 kition-motion-keyframe = { workspace = true }

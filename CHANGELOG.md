@@ -29,6 +29,26 @@
 - An agent's `file.import` takes `sequence` and `frameRate`: numbered pictures always came in at 30 frames a second.
 - An agent's `layer.add` takes `name` for kind item, as for every other kind.
 - A path string given for an effect's file setting (`applyColorLut`'s `lut`) is refused with the form a file takes.
+- A soloed layer that is only seen, such as a shape, silences the other layers, in playback and in an
+  export. Only soloing a layer with sound did.
+- The sound effects are the Kition SDK's, shared with the other kits; what a project stores, their
+  parameters and ranges are as before, and so is what they do to a sound. Only Reverb is another room, about
+  as loud, as bright and as long: its echoes come at other times, and a single steady note may be louder or
+  quieter in it.
+- In playback Reverb with a Reverb Time near four seconds or more, Flange & Chorus with many voices far
+  apart, and a narrow low band of Parametric EQ no longer lose their late part.
+- Sound follows its picture on a layer that is stretched, runs backwards or has Time Remap: it is as much
+  slower and deeper or faster and higher, runs backwards, and is silent where the picture stands still. A
+  stretched layer sounded rough, a reversed one was silent, and Time Remap only moved the picture.
+- What an effect still holds of a sound goes on for as long as it lasts, in playback and in an export: long
+  echoes ended after ten seconds. A keyframed setting of an effect, a keyframed level and a rising Tone go
+  smoothly and sound the same in both; they went in steps, longer ones in an export than in playback.
+- The echoes and the reverb of a Tone or a Storyboard Score start with its layer. They were heard at its in
+  point as if it had sounded before.
+- A sound effect's setting that a keyframe or an expression takes past the end of its control acts as that
+  end. Bass of 500 % was a boost of 60 dB.
+- A damaged sound file is an error of the file and no longer stops the editor. ALAC in CAF, and A-law and
+  mu-law in QuickTime, can be read. Of a film with several sound tracks the first that holds anything is heard.
 
 ## 0.2.8
 

@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use kition_media_time::{FrameRate, Tick};
-use kition_motion_keyframe::Value;
+use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project, Solid};
 
-use crate::audio::{comp_has_audio, footage_peaks, mix_comp, peak_summary};
+use crate::audio::{Mixdown, comp_has_audio, footage_peaks, mix_comp, peak_summary};
 use crate::{FootageSource, Image};
 
 const SR: u32 = 8000;
@@ -205,6 +205,390 @@ fn blocks_match_one_long_mix() {
         let worst = long.iter().zip(&blocks).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
         assert!(worst < 2e-3, "{id}: {worst}");
     }
+}
+
+/// A null has no picture, but one that carries a Tone is heard: soloed, it is the only one.
+#[test]
+fn a_null_with_a_tone_can_be_soloed() {
+    let (mut p, cid) = comp_with(None, &[], false);
+    let comp = p.comp(cid).unwrap().clone();
+    let mut null = build::layer(&mut p, &comp, "n", LayerSource::Null, (64, 64), None);
+    let spec = kition_motion_effects::find("ec.audio.tone").unwrap();
+    let mut next = p.next_id;
+    let tone = kition_motion_effects::instantiate(spec, &mut Ids(&mut next), spec.name, [64.0, 64.0]);
+    p.next_id = next;
+    null.props.sub_mut("effects").unwrap().children.push(tone.into());
+    p.comp_mut(cid).unwrap().layers.push(null);
+    let solo = |p: &mut Project, at: Option<usize>| {
+        for (index, layer) in p.comp_mut(cid).unwrap().layers.iter_mut().enumerate() {
+            layer.switches.solo = at == Some(index);
+        }
+        mix(p, &Signal(|_| (0.25, 0.25)), cid, 0.2, 400)
+    };
+    let (both, sound, tone) = (solo(&mut p, None), solo(&mut p, Some(0)), solo(&mut p, Some(1)));
+    assert!(sound.iter().all(|v| (v - 0.25).abs() < 1e-6));
+    assert!(rms(&tone) > 0.01, "the tone is heard");
+    assert!(both.iter().zip(sound.iter().zip(&tone)).all(|(b, (s, t))| (b - s - t).abs() < 1e-5), "and nothing else");
+}
+
+/// So are effects that hold much sound, and ones that follow the clock, at settings far from their own.
+#[test]
+fn blocks_match_one_long_mix_at_any_setting() {
+    fn noise(t: f64) -> (f32, f32) {
+        let of = |k: f64| ((t * k).sin() * 43758.5453).fract() as f32 * 0.8;
+        (of(12345.678), of(9876.543))
+    }
+    let n = Value::Scalar;
+    for (id, vals) in [
+        ("ec.audio.reverb", vec![("decay", n(0.6)), ("diffusion", n(1.0)), ("reverbTime", n(150.0)), ("wetOut", n(0.5))]),
+        (
+            "ec.audio.flangechorus",
+            vec![
+                ("voices", n(8.0)),
+                ("voiceSeparationTime", n(60.0)),
+                ("modulationDepth", n(1.0)),
+                ("modulationRate", n(3.0)),
+                ("voicePhaseChange", n(90.0)),
+                ("stereoVoices", Value::Bool(true)),
+            ],
+        ),
+        (
+            "ec.audio.modulator",
+            vec![("modulationType", Value::Enum(1)), ("modulationRate", n(31.0)), ("modulationDepth", n(1.0)), ("amplitudeModulation", n(0.8))],
+        ),
+        ("ec.audio.delay", vec![("delayTime", n(130.0)), ("feedback", n(0.7))]),
+        ("ec.audio.parametriceq", vec![("band1BoostCut", n(12.0)), ("band1Frequency", n(40.0)), ("band1Bandwidth", n(5.0))]),
+        ("ec.audio.distortion", vec![("downsample", n(7.0)), ("distortionType", Value::Enum(5))]),
+        (
+            "ec.audio.compressor",
+            vec![
+                ("autoRelease", Value::Bool(false)),
+                ("release", n(50.0)),
+                ("threshold", n(-30.0)),
+                ("makeupGain", n(6.0)),
+                ("outputLimit", n(-6.0)),
+            ],
+        ),
+    ] {
+        let (p, cid) = comp_with(Some(id), &vals, false);
+        let long = mix(&p, &Signal(noise), cid, 0.2, 4800);
+        let blocks: Vec<f32> = (0..15).flat_map(|k| mix(&p, &Signal(noise), cid, 0.2 + k as f64 * 0.04, 320)).collect();
+        let worst = long.iter().zip(&blocks).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+        assert!(worst < 2e-3, "{id}: {worst}");
+        assert!(rms(&long) > 0.01, "{id} is heard");
+    }
+}
+
+/// A reverb that starts five seconds late is heard in a block of its own.
+#[test]
+fn a_late_reverb_is_heard_in_a_block() {
+    fn click(t: f64) -> (f32, f32) {
+        if (t * SR as f64).round() as i64 == 800 { (1.0, 1.0) } else { (0.0, 0.0) }
+    }
+    let vals = [("reverbTime", Value::Scalar(5000.0)), ("dryOut", Value::Scalar(0.0)), ("wetOut", Value::Scalar(1.0))];
+    let (mut p, cid) = comp_with(Some("ec.audio.reverb"), &vals, false);
+    p.comp_mut(cid).unwrap().layers[0].out_point = Tick::from_seconds_f64(6.0);
+    let late = mix(&p, &Signal(click), cid, 5.12, 320);
+    assert!(late.iter().any(|v| v.abs() > 1e-3), "0.02 to 0.06 s after it starts");
+    assert!(mix(&p, &Signal(click), cid, 5.0, 320).iter().all(|v| *v == 0.0), "and not before");
+}
+
+/// However far a value goes past its control, a block takes no more of the sound before it than at its end.
+#[test]
+fn a_block_has_a_bound_whatever_the_settings() {
+    let mixed = |ms: f64| {
+        let (p, cid) = comp_with(Some("ec.audio.reverb"), &[("reverbTime", Value::Scalar(ms)), ("wetOut", Value::Scalar(1.0))], false);
+        mix(&p, &Signal(ramp), cid, 0.9, 320)
+    };
+    let last = mixed(5000.0);
+    assert!(mixed(1e8) == last && mixed(1e300) == last && rms(&last) > 0.1);
+}
+
+/// A setting that goes from one value to another between two times (seconds of the layer).
+fn moves(p: &mut Project, cid: ItemId, group: &str, name: &str, keys: &[(f64, Value)]) {
+    let layer = &mut p.comp_mut(cid).unwrap().layers[0];
+    let prop = if group == "effect" {
+        layer.props.sub_mut("effects").unwrap().children.iter_mut().find_map(|child| child.as_group_mut()).unwrap().prop_mut(name).unwrap()
+    } else {
+        layer.props.sub_mut(group).unwrap().prop_mut(name).unwrap()
+    };
+    prop.keys = keys.iter().map(|(at, value)| Keyframe::new(Tick::from_seconds_f64(*at), value.clone())).collect();
+}
+
+fn remapped(p: &mut Project, cid: ItemId, keys: &[(f64, f64)]) {
+    let mut next = p.next_id;
+    let mut prop = Ids(&mut next).prop("timeRemap", "Time Remap", Value::Time(Tick::ZERO));
+    p.next_id = next;
+    prop.keys = keys.iter().map(|(at, to)| Keyframe::new(Tick::from_seconds_f64(*at), Value::Time(Tick::from_seconds_f64(*to)))).collect();
+    p.comp_mut(cid).unwrap().layers[0].props.children.push(prop.into());
+}
+
+/// The sound from `from` on in blocks of these many samples, one after the other.
+fn in_blocks(p: &Project, src: &dyn FootageSource, cid: ItemId, from: usize, blocks: &[usize]) -> Vec<f32> {
+    let mut sound = Mixdown::default();
+    let mut at = from as i64;
+    let mut out = vec![];
+    for frames in blocks {
+        out.extend(sound.mix(p, src, None, cid, Tick::from_units(at, i64::from(SR)), *frames, SR));
+        at += *frames as i64;
+    }
+    out
+}
+
+fn apart(a: &[f32], b: &[f32]) -> f32 {
+    assert_eq!(a.len(), b.len());
+    a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+}
+
+fn rough(t: f64) -> (f32, f32) {
+    let of = |k: f64| ((t * k).sin() * 43758.5453).fract() as f32 * 0.8;
+    (of(12345.678), of(9876.543))
+}
+
+/// Where a block ends is not heard, nor where the first one starts, also while a setting of the effect moves.
+#[test]
+fn a_moving_setting_sounds_the_same_in_any_blocks() {
+    let n = Value::Scalar;
+    for (id, name, from, to) in [
+        ("ec.audio.basstreble", "bass", n(-1.0), n(1.0)),
+        ("ec.audio.highlowpass", "cutoffFrequency", n(200.0), n(3000.0)),
+        ("ec.audio.parametriceq", "band1BoostCut", n(-12.0), n(18.0)),
+        ("ec.audio.compressor", "threshold", n(-10.0), n(-50.0)),
+        ("ec.audio.gate", "threshold", n(-60.0), n(-6.0)),
+        ("ec.audio.delay", "feedback", n(0.0), n(0.8)),
+        ("ec.audio.delay", "delayTime", n(20.0), n(60.0)),
+        ("ec.audio.distortion", "drive", n(0.0), n(1.0)),
+        ("ec.audio.flangechorus", "modulationRate", n(1.0), n(9.0)),
+        ("ec.audio.modulator", "modulationRate", n(2.0), n(40.0)),
+        ("ec.audio.modulator", "modulationDepth", n(0.0), n(1.0)),
+        ("ec.audio.reverb", "wetOut", n(0.0), n(1.0)),
+        ("ec.audio.reverb", "reverbTime", n(20.0), n(200.0)),
+        ("ec.audio.stereomixer", "leftPan", n(-100.0), n(100.0)),
+        ("ec.audio.tone", "frequency1", n(100.0), n(900.0)),
+    ] {
+        let (mut p, cid) = comp_with(Some(id), &[], false);
+        moves(&mut p, cid, "effect", name, &[(0.1, from), (0.9, to)]);
+        let long = mix(&p, &Signal(rough), cid, 0.0, 8000);
+        assert!(rms(&long) > 0.01, "{id} is heard");
+        let blocks = [1, 37, 320, 21, 2000, 5, 1600, 16, 4000];
+        assert!(apart(&long, &in_blocks(&p, &Signal(rough), cid, 0, &blocks)) < 1e-5, "{id}: {name} in blocks");
+        for from in [1000usize, 4801, 7000] {
+            let worst = apart(&long[from * 2..], &in_blocks(&p, &Signal(rough), cid, from, &[8000 - from]));
+            assert!(worst < 1e-3, "{id}: {name} from {from}: {worst}");
+        }
+    }
+}
+
+/// An echo is heard for as long as it lasts, wherever the sound begins.
+#[test]
+fn a_long_echo_is_heard_from_the_middle() {
+    fn click(t: f64) -> (f32, f32) {
+        if (t * SR as f64).round() as i64 == 80 { (1.0, 1.0) } else { (0.0, 0.0) }
+    }
+    let vals = [("delayTime", Value::Scalar(1000.0)), ("feedback", Value::Scalar(0.9)), ("delayAmount", Value::Scalar(1.0))];
+    let (mut p, cid) = comp_with(Some("ec.audio.delay"), &vals, false);
+    let comp = p.comp_mut(cid).unwrap();
+    (comp.duration, comp.layers[0].out_point) = (Tick::from_seconds_f64(40.0), Tick::from_seconds_f64(40.0));
+    // The thirtieth echo: 0.75 × 0.9²⁹.
+    let m = mix(&p, &Signal(click), cid, 30.0, 160);
+    assert!((m[160] - 0.75 * 0.9f32.powi(29)).abs() < 1e-4, "{}", m[160]);
+}
+
+/// A layer that makes its own sound is silent before its in point, and so are its echoes.
+#[test]
+fn a_tone_has_no_echo_from_before_its_in_point() {
+    let vals: Vec<(&str, Value)> = vec![("frequency1", Value::Scalar(500.0))];
+    let (mut p, cid) = comp_with(Some("ec.audio.tone"), &vals, true);
+    let layer = &mut p.comp_mut(cid).unwrap().layers[0];
+    layer.in_point = Tick::from_seconds_f64(0.5);
+    let alone = mix(&p, &Signal(rough), cid, 0.5, 1600);
+    let spec = kition_motion_effects::find("ec.audio.delay").unwrap();
+    let mut next = p.next_id;
+    let mut delay = kition_motion_effects::instantiate(spec, &mut Ids(&mut next), spec.name, [64.0, 64.0]);
+    p.next_id = next;
+    delay.prop_mut("delayTime").unwrap().value = Value::Scalar(100.0);
+    p.comp_mut(cid).unwrap().layers[0].props.sub_mut("effects").unwrap().children.push(delay.into());
+    let echoed = mix(&p, &Signal(rough), cid, 0.5, 1600);
+    let dry: Vec<f32> = alone.iter().map(|v| v * 0.75).collect();
+    assert!(apart(&echoed[..1600], &dry[..1600]) < 1e-6, "the first 0.1 s are the tone alone");
+    assert!(apart(&echoed[1600..], &dry[1600..]) > 0.05, "then its echo comes");
+}
+
+/// The effects of a layer, with one more after them.
+fn followed_by(p: &mut Project, cid: ItemId, id: &str, vals: &[(&str, Value)]) {
+    let spec = kition_motion_effects::find(id).unwrap();
+    let mut next = p.next_id;
+    let mut effect = kition_motion_effects::instantiate(spec, &mut Ids(&mut next), spec.name, [64.0, 64.0]);
+    p.next_id = next;
+    for (name, value) in vals {
+        effect.prop_mut(name).unwrap().value = value.clone();
+    }
+    p.comp_mut(cid).unwrap().layers[0].props.sub_mut("effects").unwrap().children.push(effect.into());
+}
+
+/// A layer that makes its own sound begins at its level: what turns it down has settled, and what opens to it
+/// is open, whether the level they go by stands still or moves. What echoes it has not heard it yet.
+#[test]
+fn a_tone_begins_at_its_level() {
+    let n = Value::Scalar;
+    let strong = [("threshold", n(-40.0)), ("attack", n(20.0)), ("makeupGain", n(12.0))];
+    for (id, vals, moved) in [
+        ("ec.audio.compressor", &strong[..], None),
+        ("ec.audio.compressor", &strong[..], Some("threshold")),
+        ("ec.audio.gate", &[("attack", n(50.0))][..], None),
+    ] {
+        let tone = |in_point: f64, echo: bool| {
+            let (mut p, cid) = comp_with(Some("ec.audio.tone"), &[("frequency1", n(500.0)), ("level", n(0.5))], true);
+            p.comp_mut(cid).unwrap().layers[0].in_point = Tick::from_seconds_f64(in_point);
+            followed_by(&mut p, cid, id, vals);
+            if let Some(name) = moved {
+                let effects = p.comp_mut(cid).unwrap().layers[0].props.sub_mut("effects").unwrap();
+                let effect = effects.children.iter_mut().filter_map(|child| child.as_group_mut()).next_back().unwrap();
+                effect.prop_mut(name).unwrap().keys =
+                    [(0.0, -40.0), (1.5, -20.0)].map(|(at, to)| Keyframe::new(Tick::from_seconds_f64(at), n(to))).into();
+            }
+            if echo {
+                followed_by(&mut p, cid, "ec.audio.delay", &[("delayTime", n(100.0))]);
+            }
+            (p, cid)
+        };
+        let from = |(p, cid): &(Project, ItemId), at: f64, frames: usize| mix(p, &Signal(rough), *cid, at, frames);
+        let (late, early) = (from(&tone(0.5, false), 0.5, 4000), from(&tone(0.0, false), 0.5, 4000));
+        assert!(rms(&late[..160]) > 0.01, "{id} is heard at once");
+        assert!(apart(&late, &early) < 1e-3, "{id}: as when it has sounded for half a second");
+        // Alone for a tenth of a second, then with its echo.
+        let echoed = from(&tone(0.5, true), 0.5, 4000);
+        let dry: Vec<f32> = late.iter().map(|v| v * 0.75).collect();
+        assert!(apart(&echoed[..1600], &dry[..1600]) < 1e-6 && apart(&echoed[1600..], &dry[1600..]) > 0.01, "{id}: and its echo comes after it");
+        // The same in blocks, and from the middle.
+        let p = tone(0.5, true);
+        assert!(apart(&echoed, &in_blocks(&p.0, &Signal(rough), p.1, 4000, &[7, 313, 1280, 2400])) < 1e-5, "{id} in blocks");
+        assert!(apart(&echoed[4000..], &from(&p, 0.75, 2000)) < 1e-3, "{id} from the middle");
+    }
+}
+
+/// A tone that rises goes through what lies between, once.
+#[test]
+fn a_rising_tone_has_no_jumps() {
+    let mut vals: Vec<(&str, Value)> = vec![("frequency1", Value::Scalar(200.0)), ("level", Value::Scalar(1.0))];
+    for k in ["frequency2", "frequency3", "frequency4", "frequency5"] {
+        vals.push((k, Value::Scalar(0.0)));
+    }
+    let (mut p, cid) = comp_with(Some("ec.audio.tone"), &vals, true);
+    moves(&mut p, cid, "effect", "frequency1", &[(0.0, Value::Scalar(200.0)), (1.0, Value::Scalar(400.0))]);
+    let left: Vec<f32> = mix(&p, &Signal(rough), cid, 0.0, SR as usize).iter().step_by(2).copied().collect();
+    let ups = left.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
+    assert!((299..=301).contains(&ups), "{ups} times round");
+    // No faster than a sine of 400 Hz at its steepest.
+    let steepest = left.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    assert!(steepest < 0.32, "{steepest}");
+}
+
+/// Audio Levels that move go straight from one look to the next, without steps.
+#[test]
+fn moving_levels_have_no_steps() {
+    let (mut p, cid) = comp_with(None, &[], false);
+    let db = |v: f64| Value::Vec2([v, v]);
+    moves(&mut p, cid, "audio", "levels", &[(0.0, db(0.0)), (0.5, db(-24.0)), (1.0, db(6.0))]);
+    let steady = Signal(|_| (0.5, 0.5));
+    let long = mix(&p, &steady, cid, 0.0, 8000);
+    let steepest = long.chunks(2).map(|f| f[0]).collect::<Vec<_>>().windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    assert!(steepest < 1e-3, "{steepest}");
+    for (at, level) in [(0usize, 0.0), (2000, -12.0), (4000, -24.0), (6000, -9.0)] {
+        let want = 0.5 * 10f32.powf(level / 20.0);
+        assert!((long[at * 2] - want).abs() < 2e-3, "{at}: {} and {want}", long[at * 2]);
+    }
+    assert!(apart(&long, &in_blocks(&p, &steady, cid, 0, &[7, 320, 1, 5000, 2672])) < 1e-6);
+}
+
+fn times_round(m: &[f32]) -> usize {
+    let left: Vec<f32> = m.iter().step_by(2).copied().collect();
+    left.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count()
+}
+
+/// The sound of a layer goes as fast as its picture, and backwards with it.
+#[test]
+fn a_stretched_layer_sounds_stretched() {
+    fn tone(t: f64) -> (f32, f32) {
+        let v = (2.0 * std::f64::consts::PI * 1000.0 * t).sin() as f32;
+        (v, v)
+    }
+    for (stretch, hertz) in [(2.0, 500i64), (0.5, 2000), (1.25, 800)] {
+        let (mut p, cid) = comp_with(None, &[], false);
+        p.comp_mut(cid).unwrap().layers[0].stretch = stretch;
+        let long = mix(&p, &Signal(tone), cid, 0.0, 6400);
+        assert!((times_round(&long) as i64 - hertz * 8 / 10).abs() <= 1, "{stretch}: {}", times_round(&long));
+        assert!((rms(&long) - 0.707).abs() < 0.02, "{stretch}: as loud, {}", rms(&long));
+        assert!(apart(&long, &in_blocks(&p, &Signal(tone), cid, 0, &[320, 1, 1279, 4800])) < 1e-6);
+    }
+    // What is too high to be heard at that speed is left out, not folded back.
+    fn high(t: f64) -> (f32, f32) {
+        let v = (2.0 * std::f64::consts::PI * 3000.0 * t).sin() as f32;
+        (v, v)
+    }
+    let (mut p, cid) = comp_with(None, &[], false);
+    p.comp_mut(cid).unwrap().layers[0].stretch = 0.5;
+    assert!(rms(&mix(&p, &Signal(high), cid, 0.1, 4000)) < 0.01);
+    // Backwards: at comp time t the source is at 1 − t.
+    let layer = &mut p.comp_mut(cid).unwrap().layers[0];
+    (layer.stretch, layer.start_time) = (-1.0, Tick::from_seconds_f64(1.0));
+    let m = mix(&p, &Signal(ramp), cid, 0.0, 8000);
+    for at in [100usize, 2000, 4000, 7900] {
+        assert!((f64::from(m[at * 2]) - (1.0 - at as f64 / 8000.0)).abs() < 1e-4, "{at}: {}", m[at * 2]);
+    }
+}
+
+/// Time Remap plays the sound of what is seen, and none of a picture that stands still.
+#[test]
+fn time_remap_is_heard() {
+    let (p, cid) = comp_with(None, &[], false);
+    let plain = mix(&p, &Signal(rough), cid, 0.0, 8000);
+    let with = |keys: &[(f64, f64)], src: fn(f64) -> (f32, f32)| {
+        let mut p = p.clone();
+        remapped(&mut p, cid, keys);
+        let long = mix(&p, &Signal(src), cid, 0.0, 8000);
+        assert!(apart(&long, &in_blocks(&p, &Signal(src), cid, 0, &[21, 320, 3000, 1, 4658])) < 1e-6);
+        long
+    };
+    assert!(apart(&with(&[(0.0, 0.0), (2.0, 2.0)], rough), &plain) < 1e-5, "one that changes nothing is not heard");
+    // Nor on a layer that starts and ends anywhere, with its keys right there.
+    let mut p = p.clone();
+    let layer = &mut p.comp_mut(cid).unwrap().layers[0];
+    (layer.start_time, layer.in_point) = (Tick::from_seconds_f64(0.1007), Tick::from_seconds_f64(0.1007));
+    let low = Signal(|t| ((2.0 * std::f64::consts::PI * 100.0 * t).sin() as f32, 0.0));
+    let plain = mix(&p, &low, cid, 0.0, 8000);
+    remapped(&mut p, cid, &[(0.0, 0.0), (0.8993, 0.8993)]);
+    let worst = apart(&mix(&p, &low, cid, 0.0, 8000), &plain);
+    assert!(rms(&plain) > 0.3 && worst < 0.01, "{worst}");
+    // Forwards at double speed to 1 s, back to where it began, and there it stands.
+    let m = with(&[(0.0, 0.0), (0.5, 1.0), (0.75, 0.5), (0.8, 0.5)], ramp);
+    let left = |at: f64| f64::from(m[(at * 8000.0) as usize * 2]);
+    for (at, place) in [(0.2, 0.4), (0.45, 0.9), (0.6, 0.8), (0.7, 0.6)] {
+        assert!((left(at) - place).abs() < 2e-3, "{at}: {}", left(at));
+    }
+    assert!(m[(0.78 * 16000.0) as usize..].iter().all(|v| *v == 0.0), "a still has no sound");
+}
+
+/// A precomp is heard as fast as it is seen too, with the effects inside it.
+#[test]
+fn a_stretched_precomp_sounds_stretched() {
+    let mut vals: Vec<(&str, Value)> = vec![("frequency1", Value::Scalar(1000.0))];
+    for k in ["frequency2", "frequency3", "frequency4", "frequency5"] {
+        vals.push((k, Value::Scalar(0.0)));
+    }
+    let (mut p, inner) = comp_with(Some("ec.audio.tone"), &vals, true);
+    let comp = Comp::new(64, 64, FrameRate::new(25, 1), Tick::from_seconds_f64(4.0));
+    let mut l = build::layer(&mut p, &comp, "pre", LayerSource::Comp { item: inner }, (64, 64), None);
+    l.out_point = Tick::from_seconds_f64(4.0);
+    let mut outer = comp;
+    outer.layers = vec![l];
+    let cid = p.add_item("Outer", kition_motion_color::Label::Sandstone, None, ItemKind::Comp(outer.into()));
+    assert_eq!(times_round(&mix(&p, &Signal(ramp), cid, 0.1, 800)), 100);
+    p.comp_mut(cid).unwrap().layers[0].stretch = 2.0;
+    let long = mix(&p, &Signal(ramp), cid, 0.0, 24_000);
+    assert!((times_round(&long[1600..3200]) as i64 - 50).abs() <= 1, "an octave deeper");
+    assert!(rms(&long[4 * 8000 + 200..]) < 1e-3, "and it ends after two seconds, not one");
+    assert!(apart(&long, &in_blocks(&p, &Signal(ramp), cid, 0, &[320, 7, 9000, 14_673])) < 1e-6);
 }
 
 #[test]

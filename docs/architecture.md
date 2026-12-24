@@ -319,11 +319,37 @@ the host owns every file (`Session::host_files_only`).
 effects before it) at that layer time via `Renderer::layer_input`, cached under separate *input*
 keys, with a nesting-depth guard.
 
-**Audio** is mixed by `render::audio::mix_comp` in blocks: Audio switch, solo, Audio Levels and
-the Effect > Audio effects (`effects::audio_fx`, applied per layer with a pre-roll so blocks are
-independent). Export's render-queue mixdown uses it; the kit has no live audio playback. Layer and frame caches ignore the
+**Audio** is mixed by `render::audio::Mixdown` in blocks: Audio switch, solo, Audio Levels and
+the Effect > Audio effects (`effects::audio_fx`). An export's mixdown and playback in the editor
+(`mixAudio`) both use it, each with blocks of its own length. Layer and frame caches ignore the
 switches that don't change pixels (Audio, Lock, Shy, Hide Shy Layers: `Switches::pixels`,
 `Comp::same_pixels`), so toggling them keeps the cached frames.
+
+What an effect does to sound is the Kition SDK's (`kition-media-audio-dsp`), shared with the other
+kits; `audio_fx` keeps the parameters a project stores and says what each is to the SDK's. Tone and
+Storyboard Score make sound and are Motion's own. `audio_fx/formulas.rs` has every effect written out
+sample by sample, and its tests hold the SDK's to that; Reverb, a room of the SDK's, is held to the level
+and the length of its own.
+
+An effect has a memory (`audio_fx::Running`), and `Mixdown` keeps it from one block to the next, so how
+long the blocks are is not heard. A block that does not start where the last one ended begins anew:
+
+- Each effect of a layer is given the layer's sound from before the block (the pre-roll), as much as it
+  takes to fall by 90 dB in it, up to a minute, and no more than there is since the layer's in point. A
+  chain has the sum, up to two minutes. Of an echo that lasts longer the rest is only heard when playback
+  comes from before it. An oscillator, and the pitch of Tone, is where its rate would have brought it since
+  the layer's start.
+- Settings, expressions and Audio Levels that move are read every 1/375 s of the comp's time, whatever the
+  blocks are, and go straight from one reading to the next.
+- A project that has changed is another one: the editor begins anew after each edit.
+
+The sound of a layer follows its picture (`render::audio::speed`): stretched it is as much slower and
+deeper, with a negative stretch it runs backwards, and Time Remap plays the sound of what is seen. Slower
+than a hundredth of its speed, or faster than 32 times, it is silent, so that a still has no sound and a leap
+is not run through. The layer's effects work on what is then heard, by the comp's clock. Before its in point a
+layer is silent, Tone and Storyboard Score too, so nothing echoes it there. What makes its own sound begins
+at its level all the same: the effects that hold no echo are run through the time before, so a compressor
+has settled and a gate is open.
 
 **Layer styles** (Layer ▸ Layer Styles; `crates/render/render/src/styles.rs`) render in layer space and
 may grow the layer's bounds. Drop Shadow and Outer Glow become separate passes composited below the
