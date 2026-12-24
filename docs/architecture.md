@@ -347,7 +347,9 @@ The sound of a layer follows its picture (`render::audio::speed`): stretched it 
 deeper, with a negative stretch it runs backwards, and Time Remap plays the sound of what is seen. Slower
 than a hundredth of its speed, or faster than 32 times, it is silent, so that a still has no sound and a leap
 is not run through. The layer's effects work on what is then heard, by the comp's clock. Before its in point a
-layer is silent, Tone and Storyboard Score too.
+layer is silent, Tone and Storyboard Score too, so nothing echoes it there. What makes its own sound begins
+at its level all the same: the effects that hold no echo are run through the time before, so a compressor
+has settled and a gate is open.
 
 **Layer styles** (Layer ▸ Layer Styles; `crates/render/render/src/styles.rs`) render in layer space and
 may grow the layer's bounds. Drop Shadow and Outer Glow become separate passes composited below the

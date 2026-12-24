@@ -303,37 +303,47 @@ impl MixEnv<'_> {
     /// A layer whose effects are at the comp sample `from` as if they had run since `first`, its in point.
     fn begin(&self, l: &Layer, first: i64, from: i64) -> Playing {
         let effects: Vec<(&str, &PropGroup)> = audio_effect_groups(l).collect();
+        let moving = effects.iter().any(|(_, g)| self.is_moving(g));
+        // The frames before the comp sample `at` that these effects need.
+        let needed = |at: i64, of: &dyn Fn(&str) -> bool| {
+            let settings: Vec<(&str, Params)> = effects.iter().filter(|(id, _)| of(id)).map(|(id, g)| (*id, self.params(l, g, at))).collect();
+            // The effects of the SDK go after a setting that moves, and take up to a tenth of a second for
+            // two thirds of the way: after eleven of them it does not matter where they began.
+            let glides = if moving { i64::from(self.rate) * 11 / 10 } else { 0 };
+            audio_fx::chain_preroll(settings.iter().map(|(id, p)| (*id, p)), self.rate) as i64 + glides
+        };
+        let looked_at = |at: i64| if moving { at.div_euclid(self.step()) * self.step() } else { at };
+        let running = |(id, g): &(&str, &PropGroup), at: i64| {
+            let params = self.params(l, g, at);
+            Running::new(id, &params, self.rate, self.is_moving(g), self.clock(l, at), &|rate| self.turned(l, g, rate, &params, at))
+        };
+        let run = |playing: &mut Playing, to: i64| {
+            while playing.at < to {
+                let n = (to - playing.at).min(i64::from(self.rate)) as usize;
+                self.play(l, playing, n);
+            }
+        };
         let mut at = from;
         if !effects.is_empty() {
-            let moving = effects.iter().any(|(_, g)| self.is_moving(g));
-            let needed = |at: i64| {
-                let settings: Vec<(&str, Params)> = effects.iter().map(|(id, g)| (*id, self.params(l, g, at))).collect();
-                // The effects of the SDK go after a setting that moves, and take up to a tenth of a second for
-                // two thirds of the way: after eleven of them it does not matter where they began.
-                let glides = if moving { i64::from(self.rate) * 11 / 10 } else { 0 };
-                audio_fx::chain_preroll(settings.iter().map(|(id, p)| (*id, p)), self.rate) as i64 + glides
-            };
-            at = from.saturating_sub(needed(from));
+            at = from.saturating_sub(needed(from, &|_| true));
             if moving {
                 // It may need more where it starts than where it is going.
-                at = at.min(from.saturating_sub(needed(at.max(first))));
-                at = at.div_euclid(self.step()) * self.step();
+                at = at.min(from.saturating_sub(needed(at.max(first), &|_| true)));
             }
-            at = at.clamp(first.min(from), from);
+            at = looked_at(at).clamp(first.min(from), from);
         }
-        let chain = effects
-            .iter()
-            .map(|(id, g)| {
-                let clock = self.clock(l, at);
-                let params = self.params(l, g, at);
-                Running::new(id, &params, self.rate, self.is_moving(g), clock, &|rate| self.turned(l, g, rate, &params, at))
-            })
-            .collect();
-        let mut playing = Playing { at, chain, source: Source::default() };
-        while playing.at < from {
-            let n = (from - playing.at).min(i64::from(self.rate)) as usize;
-            self.play(l, &mut playing, n);
+        let settles = at == first && generates(l);
+        let start = if settles { looked_at(first.saturating_sub(needed(first, &|id| !audio_fx::echoes(id)))) } else { at };
+        let mut playing = Playing { at: start, chain: effects.iter().map(|effect| running(effect, start)).collect(), source: Source::default() };
+        if settles {
+            // A sound that the layer makes is there at once, at its level: a compressor has settled to it and a
+            // gate is open. It was not heard before, so nothing repeats it.
+            run(&mut playing, first);
+            for (effect, at_work) in effects.iter().zip(&mut playing.chain).filter(|((id, _), _)| audio_fx::echoes(id)) {
+                *at_work = running(effect, first);
+            }
         }
+        run(&mut playing, from);
         playing
     }
 

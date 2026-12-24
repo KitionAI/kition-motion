@@ -16,8 +16,8 @@
 - What an effect still holds of a sound goes on for as long as it lasts, in playback and in an export: long
   echoes ended after ten seconds. A keyframed setting of an effect, a keyframed level and a rising Tone go
   smoothly and sound the same in both; they went in steps, longer ones in an export than in playback.
-- The echoes and the reverb of a Tone start with its layer. They were heard at its in point as if it had
-  sounded before.
+- The echoes and the reverb of a Tone or a Storyboard Score start with its layer. They were heard at its in
+  point as if it had sounded before.
 - A sound effect's setting that a keyframe or an expression takes past the end of its control acts as that
   end. Bass of 500 % was a boost of 60 dB.
 

@@ -236,6 +236,11 @@ pub fn generates_audio(id: &str) -> bool {
     matches!(id, "ec.audio.tone" | "ec.audio.score")
 }
 
+/// Does the effect let what it was given be heard again later?
+pub fn echoes(id: &str) -> bool {
+    matches!(id, "ec.audio.delay" | "ec.audio.flangechorus" | "ec.audio.reverb")
+}
+
 /// Does the effect play the layer's audio backwards (a time mapping the mixer applies)?
 pub fn reverses(id: &str) -> bool {
     id == "ec.audio.backwards"

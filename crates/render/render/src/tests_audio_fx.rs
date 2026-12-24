@@ -414,6 +414,59 @@ fn a_tone_has_no_echo_from_before_its_in_point() {
     assert!(apart(&echoed[1600..], &dry[1600..]) > 0.05, "then its echo comes");
 }
 
+/// The effects of a layer, with one more after them.
+fn followed_by(p: &mut Project, cid: ItemId, id: &str, vals: &[(&str, Value)]) {
+    let spec = kition_motion_effects::find(id).unwrap();
+    let mut next = p.next_id;
+    let mut effect = kition_motion_effects::instantiate(spec, &mut Ids(&mut next), spec.name, [64.0, 64.0]);
+    p.next_id = next;
+    for (name, value) in vals {
+        effect.prop_mut(name).unwrap().value = value.clone();
+    }
+    p.comp_mut(cid).unwrap().layers[0].props.sub_mut("effects").unwrap().children.push(effect.into());
+}
+
+/// A layer that makes its own sound begins at its level: what turns it down has settled, and what opens to it
+/// is open, whether the level they go by stands still or moves. What echoes it has not heard it yet.
+#[test]
+fn a_tone_begins_at_its_level() {
+    let n = Value::Scalar;
+    let strong = [("threshold", n(-40.0)), ("attack", n(20.0)), ("makeupGain", n(12.0))];
+    for (id, vals, moved) in [
+        ("ec.audio.compressor", &strong[..], None),
+        ("ec.audio.compressor", &strong[..], Some("threshold")),
+        ("ec.audio.gate", &[("attack", n(50.0))][..], None),
+    ] {
+        let tone = |in_point: f64, echo: bool| {
+            let (mut p, cid) = comp_with(Some("ec.audio.tone"), &[("frequency1", n(500.0)), ("level", n(0.5))], true);
+            p.comp_mut(cid).unwrap().layers[0].in_point = Tick::from_seconds_f64(in_point);
+            followed_by(&mut p, cid, id, vals);
+            if let Some(name) = moved {
+                let effects = p.comp_mut(cid).unwrap().layers[0].props.sub_mut("effects").unwrap();
+                let effect = effects.children.iter_mut().filter_map(|child| child.as_group_mut()).next_back().unwrap();
+                effect.prop_mut(name).unwrap().keys =
+                    [(0.0, -40.0), (1.5, -20.0)].map(|(at, to)| Keyframe::new(Tick::from_seconds_f64(at), n(to))).into();
+            }
+            if echo {
+                followed_by(&mut p, cid, "ec.audio.delay", &[("delayTime", n(100.0))]);
+            }
+            (p, cid)
+        };
+        let from = |(p, cid): &(Project, ItemId), at: f64, frames: usize| mix(p, &Signal(rough), *cid, at, frames);
+        let (late, early) = (from(&tone(0.5, false), 0.5, 4000), from(&tone(0.0, false), 0.5, 4000));
+        assert!(rms(&late[..160]) > 0.01, "{id} is heard at once");
+        assert!(apart(&late, &early) < 1e-3, "{id}: as when it has sounded for half a second");
+        // Alone for a tenth of a second, then with its echo.
+        let echoed = from(&tone(0.5, true), 0.5, 4000);
+        let dry: Vec<f32> = late.iter().map(|v| v * 0.75).collect();
+        assert!(apart(&echoed[..1600], &dry[..1600]) < 1e-6 && apart(&echoed[1600..], &dry[1600..]) > 0.01, "{id}: and its echo comes after it");
+        // The same in blocks, and from the middle.
+        let p = tone(0.5, true);
+        assert!(apart(&echoed, &in_blocks(&p.0, &Signal(rough), p.1, 4000, &[7, 313, 1280, 2400])) < 1e-5, "{id} in blocks");
+        assert!(apart(&echoed[4000..], &from(&p, 0.75, 2000)) < 1e-3, "{id} from the middle");
+    }
+}
+
 /// A tone that rises goes through what lies between, once.
 #[test]
 fn a_rising_tone_has_no_jumps() {
