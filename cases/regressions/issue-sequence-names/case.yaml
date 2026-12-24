@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-sequence-names
+feature: motion.editor.footage
+intent: >-
+  A sequence whose files are named by their number alone is named with their folder,
+  `beauty/[0001-0250].exr`, so two passes of one shot are told apart. Files with a name keep it,
+  `shot_[0001-0250].png`.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: agent work on a film's plates (both passes were `[0001-1754].exr`)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-project, filter: files_named_by_their_number_alone_are_named_with_their_folder }
+  - cargo-test: { package: kition-motion, test: film_plates, filter: two_passes_named_by_number_alone_are_told_apart_by_their_folder }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

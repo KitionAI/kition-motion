@@ -18,7 +18,8 @@ Agents: `file.import {"paths": ["/shots/plate.mov", "/shots/logo.psd"]}`.
 VFX plates, 3D renders and hand-drawn animation usually come as numbered stills:
 `shot_0001.png`, `shot_0002.png`, … Kition Motion imports such a run as **one footage item** that
 plays like a movie. Its name shows the range, for example `shot_[0001-0250].png`, and its type is
-*Image Sequence*.
+*Image Sequence*. Files named by their number alone (`beauty/0001.exr`) are named with their folder:
+`beauty/[0001-0250].exr`. The files are read as their frames are drawn, not when the sequence is imported.
 
 `file.import` takes these options for numbered files:
 
@@ -69,6 +70,9 @@ false` goes back to Use Source File Timecode).
 ## Multi-layer OpenEXR
 
 Float OpenEXR renders hold linear light; Kition Motion sRGB-encodes them as they are read (as Interpret As Linear Light does for 32 bpc), unless the item preserves RGB (above).
+Light brighter than white is kept only in a project of 32 bits a channel (`file.projectSettings`
+`bitDepth`; for an agent, `comp.settings` `bitDepth`); at 8 and 16 bits it is cut to white before any
+effect sees it, and the check says so (`motion.clipped-light`).
 A multi-layer file shows its main RGBA channels. Renders that keep every
 pass in named layers (`ViewLayer.Combined`, a compositor's File Output `Image`,
 `beauty`) show the beauty pass: the layer named Combined, Beauty, Image, RGBA, RGB or

@@ -314,6 +314,7 @@ pub fn comp(project: &Project, id: kition_motion_project::ItemId, comp: &Comp) -
         "frameRate": frame_rate(comp.frame_rate),
         "duration": detail_time(comp.duration),
         "background": color(comp.background),
+        "bitDepth": project.settings.bit_depth.bits(),
         "markers": markers(&comp.markers, None),
         "layers": comp.layers.iter().map(|l| layer(project, l)).collect::<Vec<_>>(),
     })
@@ -335,7 +336,14 @@ pub fn project(session: &Session) -> Value {
                 ItemKind::Solid(_) => "solid",
                 ItemKind::Comp(_) => "comp",
             };
-            json!({ "id": typed(Kind::Item, item.id.0), "kind": kind, "name": item.name, "parent": item.parent.map(|p| typed(Kind::Item, p.0)) })
+            let mut one =
+                json!({ "id": typed(Kind::Item, item.id.0), "kind": kind, "name": item.name, "parent": item.parent.map(|p| typed(Kind::Item, p.0)) });
+            if let ItemKind::Footage(footage) = &item.kind
+                && footage.has_video
+            {
+                one["preserveRgb"] = json!(footage.preserve_rgb);
+            }
+            one
         })
         .collect();
     json!({ "comps": comps, "items": items, "canUndo": !session.history.undo.is_empty() })

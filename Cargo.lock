@@ -1782,6 +1782,8 @@ source = "git+https://github.com/KitionAI/kition-sdk?rev=0a76ab86284206d45ac8601
 name = "kition-motion"
 version = "0.2.8"
 dependencies = [
+ "exr",
+ "image",
  "kdm-model",
  "kition-headless",
  "kition-kit",

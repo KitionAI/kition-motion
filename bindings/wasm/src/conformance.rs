@@ -77,6 +77,23 @@ fn fixture(code: &str) -> MotionDocument {
             layer.in_point = duration;
             layer.out_point = Tick(duration.0 + 10);
         }
+        // No path: a file that is not there is another check's subject.
+        "motion.clipped-light" => {
+            let id = ItemId(document.session.project.next_id + 1000);
+            let footage = kition_motion_project::Footage {
+                kind: kition_motion_project::FootageKind::Still,
+                width: 320,
+                height: 180,
+                has_video: true,
+                codec: "EXR".into(),
+                ..Default::default()
+            };
+            let comp = document.session.active_comp_id().expect("a composition");
+            let mut item = document.session.project.items[&comp].clone();
+            (item.id, item.name, item.kind) = (id, "sun.exr".into(), ItemKind::Footage(footage));
+            Arc::make_mut(&mut document.session.project).items.insert(id, item);
+            run(&mut document, "layer.addItem", json!({ "comp": comp.0, "source": id.0, "time": 0 }));
+        }
         "motion.empty-comp" => comp_mut(&mut document).1.layers.clear(),
         "motion.truncated" => {
             let (_, comp) = comp_mut(&mut document);

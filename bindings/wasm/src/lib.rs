@@ -66,7 +66,7 @@ use kition_motion_engine::render::{RenderOpts, Renderer};
 use kition_motion_engine::{Importer, Services, Session};
 use kition_motion_media::MediaPool;
 use kition_motion_project::{Footage, ItemKind};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 fn io_error(message: String) -> std::io::Error {
     let kind = if message.contains("NotFound") || message.contains("not found") { std::io::ErrorKind::NotFound } else { std::io::ErrorKind::Other };
@@ -77,11 +77,37 @@ fn io_error(message: String) -> std::io::Error {
 #[derive(Default)]
 struct KitServices {
     memory: Mutex<HashMap<String, Arc<[u8]>>>,
+    /// Lent files found where the project names them, until one cannot be read.
+    found: Mutex<HashSet<String>>,
 }
 
 impl KitServices {
     fn memory(&self, path: &str) -> Option<Arc<[u8]>> {
         self.memory.lock().unwrap_or_else(PoisonError::into_inner).get(path).cloned()
+    }
+
+    fn found(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.found.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether a footage file is there, asking the host about it once: a check looks at every
+    /// frame of a sequence.
+    fn has_footage(&self, path: &str) -> bool {
+        if self.found().contains(path) {
+            return true;
+        }
+        let there = self.exists(path);
+        if there {
+            self.found().insert(path.to_owned());
+        }
+        there
+    }
+
+    /// A file the pool holds no bytes of, read for one picture (the frames of a sequence).
+    fn read_footage(&self, path: &str) -> Result<Vec<u8>, String> {
+        kition_kit::host::read(path).inspect_err(|_| {
+            self.found().remove(path);
+        })
     }
 }
 
@@ -190,9 +216,11 @@ impl Importer for LentImporter {
         self.pool.add_bytes(path, data.into());
     }
 
+    /// Each is read when it is drawn ([`MediaPool::set_reader`]); what was drawn of an earlier
+    /// file of that name is not that file.
     fn add_frames(&self, paths: &[String]) {
         for path in paths {
-            let _ = lend(&self.pool, path);
+            self.pool.forget(path);
         }
     }
 }
@@ -217,6 +245,8 @@ pub struct MotionDocument {
     /// The movie the Export dialog is rendering, a little at a time (kept per thread, see
     /// [`movie::ExportKey`]).
     export: movie::ExportKey,
+    /// The files of an agent's export until its host has taken them ([`Self::export_command`]).
+    outputs: kition_kit::outputs::Outputs,
     /// Whether a moved layer snaps to the composition's guides and to the grid (View ▸ Snap to
     /// Guides, Snap to Grid: the person's view, which the editor sets).
     snap_guides: bool,
@@ -348,6 +378,8 @@ impl MotionDocument {
         // pool (lent files only) nor effect parameters naming files (a LUT, an OCIO config).
         session.host_files_only = true;
         pool.set_memory_only(true);
+        let files = services.clone();
+        pool.set_reader(Arc::new(move |path: &str| files.read_footage(path)));
         kition_motion_engine::effects::files::deny_paths();
         // A file an effect parameter links (a LUT, an OCIO config) is read as footage is: a file
         // the host lends.
@@ -367,6 +399,7 @@ impl MotionDocument {
             frames: RefCell::new(frames::FrameCache::default()),
             shown: RefCell::new(None),
             export: movie::ExportKey::new(),
+            outputs: kition_kit::outputs::Outputs::default(),
             removed_text_edits: 0,
             snap_guides: true,
             snap_grid: false,
@@ -394,13 +427,15 @@ impl MotionDocument {
     }
 
     /// Lends every footage file the project names that is not lent yet; a missing one renders
-    /// as offline footage.
+    /// as offline footage. An image sequence's files are read when they are drawn
+    /// ([`MediaPool::set_reader`]): a minute of film is thousands of them.
     fn lend_footage(&mut self) {
         let mut paths = Vec::new();
         for item in self.session.project.items.values() {
-            if let ItemKind::Footage(footage) = &item.kind {
+            if let ItemKind::Footage(footage) = &item.kind
+                && footage.sequence.is_empty()
+            {
                 paths.push(footage.path.clone());
-                paths.extend(footage.sequence.iter().cloned());
             }
         }
         for path in paths {
@@ -746,10 +781,37 @@ impl MotionDocument {
         report
     }
 
+    /// `file.export` for an agent ([`Self::file_export`] for a person). Its host writes one file
+    /// from the answer's `data`; several, the numbered pictures of a `timeSpan`, are answered under
+    /// `outputs`, which the host takes one by one (engine contract E16).
+    pub(crate) fn export_command(&mut self, params: &Value) -> Result<Value, String> {
+        let (request, files, facts) = self.export_files(params)?;
+        if request.path.is_some() || files.len() < 2 {
+            return self.export_answer(&request, files, facts);
+        }
+        self.outputs.clear();
+        let mime = request.format.mime();
+        let mut answer = Map::from_iter([
+            ("count".to_owned(), json!(files.len())),
+            ("bytes".to_owned(), json!(files.iter().map(|(_, bytes)| bytes.len()).sum::<usize>())),
+            ("mime".to_owned(), json!(mime)),
+        ]);
+        let outputs: Vec<_> = files.into_iter().map(|(name, bytes)| self.outputs.keep(bytes, &name, mime)).collect();
+        answer.insert("outputs".into(), json!(outputs));
+        answer.extend(facts);
+        Ok(Value::Object(answer))
+    }
+
     /// `file.export` (KitCommon CM-F1), the one export: its job run to the end, and the files it
     /// made answered (base64) or, with `path`, written there. `path` is refused to an agent, in a
     /// kit whose host owns every file, and in a browser, which has no file system.
     pub(crate) fn file_export(&self, params: &Value) -> Result<Value, String> {
+        let (request, files, facts) = self.export_files(params)?;
+        self.export_answer(&request, files, facts)
+    }
+
+    /// The files `file.export` makes with `params`, by name, and its facts about them.
+    fn export_files(&self, params: &Value) -> Result<(ExportRequest, Vec<(String, Vec<u8>)>, Map<String, Value>), String> {
         let request = ExportRequest::parse(params).map_err(command_failure)?;
         if let Some(path) = &request.path
             && host_owns_output()
@@ -771,13 +833,18 @@ impl MotionDocument {
             let bytes = self.take_file(&name).ok_or_else(|| format!("the export kept no {name}"))?;
             files.push((name, bytes));
         }
+        Ok((request, files, report.facts))
+    }
+
+    /// `file.export`'s answer for `files`: their bytes (base64), or where `path` had them written.
+    fn export_answer(&self, request: &ExportRequest, files: Vec<(String, Vec<u8>)>, facts: Map<String, Value>) -> Result<Value, String> {
         match &request.path {
-            None => Ok(export::answer(request.format, files, report.facts)),
+            None => Ok(export::answer(request.format, files, facts)),
             Some(path) => {
                 for (target, (_, bytes)) in export::paths_of(path, &files).iter().zip(&files) {
                     self.services.write_output(target, bytes).map_err(|error| format!("cannot write {target}: {error}"))?;
                 }
-                Ok(export::written(request.format, path, &files, report.facts))
+                Ok(export::written(request.format, path, &files, facts))
             }
         }
     }
@@ -1398,8 +1465,9 @@ impl KitDocument for MotionDocument {
     /// What is wrong with the project (KHP A21): see [`check`]. Footage counts as
     /// present when it was lent to the engine or the host can read it.
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        let found =
-            check::check(&self.session.project, self.session.active_comp_id(), &mut |path| self.lent.contains(path) || self.services.exists(path));
+        let found = check::check(&self.session.project, self.session.active_comp_id(), &mut |path| {
+            self.lent.contains(path) || self.services.has_footage(path)
+        });
         if agent::face() { agent::diagnostics::for_agent(&self.session.project, found) } else { found }
     }
 
@@ -1480,7 +1548,7 @@ impl KitDocument for MotionDocument {
             return self.comment_command(command, &params, &origin);
         }
         if command == EXPORT {
-            return self.file_export(&params);
+            return if agent::face() { self.export_command(&params) } else { self.file_export(&params) };
         }
         if command == render::RENDER {
             // In the process serving Kition's agent, a preview the agent asked for names the
@@ -1501,6 +1569,10 @@ impl KitDocument for MotionDocument {
         self.keep_kdm_state();
         self.lend_footage();
         Ok(self.with_design(command, layer, result))
+    }
+
+    fn take_output(&mut self, id: &str, max: Option<usize>) -> Result<Vec<u8>, String> {
+        self.outputs.take(id, max)
     }
 
     /// The project, the active composition (layers, timing), the current time, and history.
@@ -2797,8 +2869,12 @@ mod tests {
         assert_eq!(&doc.take_file(&names[0]).unwrap()[..3], b"GIF");
     }
 
+    /// The lent root is process-wide: the tests that set it take turns.
+    static LENT_ROOT: Mutex<()> = Mutex::new(());
+
     #[test]
     fn imports_footage_through_lent_files() {
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
         let dir = std::env::temp_dir().join(format!("kition-motion-lent-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("art")).unwrap();
         std::fs::write(
@@ -2815,6 +2891,62 @@ mod tests {
         let saved = doc.save(None).unwrap();
         let reopened = MotionDocument::open("Motion.kmotion", &saved).unwrap();
         assert_eq!(&reopened.render(32.0, 18.0, 1.0, 1, 1).unwrap(), &[0, 255, 0, 255]);
+        kition_kit::host::set_root(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Every frame's file was read on import and on opening and kept: 1754 frames of film, two
+    /// passes, took 4.9 GB before anything was drawn.
+    #[test]
+    fn an_image_sequence_is_read_as_it_is_drawn_not_kept() {
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("kition-motion-sequence-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("shot")).unwrap();
+        // 30 noisy pictures (a flat one packs to nothing), each with its frame number as its red.
+        let mut one = 0;
+        for n in 1..=30u8 {
+            let mut noise = u32::from(n);
+            let picture = image::RgbImage::from_fn(64, 36, |x, y| {
+                noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let grain = (noise >> 24) as u8;
+                if (x, y) == (32, 18) { image::Rgb([n * 8, 0, 0]) } else { image::Rgb([grain, grain, grain]) }
+            });
+            let path = dir.join(format!("shot/{n:04}.png"));
+            picture.save(&path).unwrap();
+            one = one.max(std::fs::metadata(&path).unwrap().len() as usize);
+        }
+        kition_kit::host::set_root(Some(dir.clone()));
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        doc.execute("comp.settings", json!({ "frameRate": 30 })).unwrap();
+        doc.execute("file.import", json!({ "path": "shot/0001.png", "addToComp": true })).unwrap();
+        assert!(doc.pool.stats().held <= one, "{} bytes kept of files of {one}", doc.pool.stats().held);
+        let red = |doc: &mut MotionDocument, frame: i64| {
+            let time = kition_media_time::FrameRate::FPS_30.tick_of(frame).0;
+            doc.execute("time.set", json!({ "time": time })).unwrap();
+            doc.render(32.0, 18.0, 1.0, 1, 1).unwrap()[0]
+        };
+        for frame in [0, 29, 14] {
+            assert_eq!(i64::from(red(&mut doc, frame)), (frame + 1) * 8, "frame {frame}");
+        }
+        assert!(doc.pool.stats().held <= one, "drawing keeps no file either");
+        assert!(!doc.check().iter().any(|found| found.code == "motion.missing-footage"));
+
+        // Reopened, nothing is read until it is drawn.
+        let saved = doc.save(None).unwrap();
+        let mut reopened = MotionDocument::open("Motion.kmotion", &saved).unwrap();
+        assert_eq!(reopened.pool.stats().held, 0);
+        assert_eq!(red(&mut reopened, 9), 80);
+        assert!(!reopened.check().iter().any(|found| found.code == "motion.missing-footage"));
+
+        // A frame deleted since: found missing when it is drawn, and by the check from then on.
+        std::fs::remove_file(dir.join("shot/0020.png")).unwrap();
+        red(&mut reopened, 19);
+        assert!(reopened.check().iter().any(|found| found.code == "motion.missing-footage"));
+
+        // The run rendered again and imported again shows the new pictures.
+        image::RgbImage::from_pixel(64, 36, image::Rgb([250, 0, 0])).save(dir.join("shot/0015.png")).unwrap();
+        doc.execute("file.import", json!({ "path": "shot/0015.png", "sequence": true })).unwrap();
+        assert_eq!(red(&mut doc, 14), 250);
         kition_kit::host::set_root(None);
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -194,8 +194,8 @@ pub trait Importer: Send + Sync {
     fn describe(&self, path: &str) -> std::result::Result<serde_json::Value, String> {
         Err(format!("{path}: media probing is not available in this build"))
     }
-    /// An image sequence's other frames (its first was probed) are footage now: hosts whose
-    /// media layer reads from memory (the browser) register them; file-based ones need nothing.
+    /// An image sequence's other frames (its first was probed) are footage now, as their files are
+    /// now: a host that drew an earlier import of them drops those pictures; others need nothing.
     fn add_frames(&self, _paths: &[String]) {}
 }
 

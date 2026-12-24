@@ -48,6 +48,12 @@
     "summary": "A layer drawn over text at rest hides part of it."
   },
   {
+    "code": "motion.clipped-light",
+    "fixture": "check-clipped-light.kmotion",
+    "severity": "warning",
+    "summary": "An EXR picture can hold light brighter than white, and the project's bit depth cuts it to white."
+  },
+  {
     "code": "motion.empty-comp",
     "fixture": "check-empty-comp.kmotion",
     "severity": "info",

@@ -1417,6 +1417,12 @@
    "name": {
     "type": "string"
    },
+   "outputs": {
+    "items": {
+     "type": "json"
+    },
+    "type": "array"
+   },
    "time": {
     "type": "integer",
     "unit": "tick"

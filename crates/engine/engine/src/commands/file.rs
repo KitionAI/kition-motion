@@ -259,6 +259,8 @@ struct Prober {
     /// Image sequences' frames per second: the import's `frameRate`, or Settings ▸ Import ▸
     /// Sequence Footage.
     sequence_rate: kition_media_time::FrameRate,
+    /// Interpret Footage ▸ Preserve RGB, for the pictures and movies imported.
+    preserve_rgb: Option<bool>,
     /// PDF / `.ai` page (0-based).
     page: u32,
     /// Choose Layer: one layer of a PSD document.
@@ -310,6 +312,9 @@ impl Prober {
                 Some(a) => f.alpha = a,
                 None => ask_alpha = true,
             }
+        }
+        if let Some(preserve) = self.preserve_rgb {
+            f.preserve_rgb = preserve;
         }
         // Page: another page of a PDF / `.ai` file.
         if self.page > 0 && matches!(f.codec.as_str(), "PDF" | "AI") {
@@ -442,6 +447,7 @@ fn prepare_import(s: &mut Session, p: &Value) -> Result<PendingImport> {
         still_alpha: s.prefs.unlabeled_alpha(false),
         movie_alpha: s.prefs.unlabeled_alpha(true),
         sequence_rate: kition_media_time::FrameRate::from_f64(fps),
+        preserve_rgb: b_p(p, "preserveRgb"),
         page,
         psd_layer: p.get("layer").cloned(),
     };
@@ -772,7 +778,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["File", "Import"],
             Some("Cmd+I"),
-            "{path?: string (one file), paths?: [string] (a batch of files or folders, mutually exclusive with path), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?: ticks, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
+            "{path?: string (one file), paths?: [string] (a batch of files or folders, mutually exclusive with path), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), preserveRgb?: bool (the values as the file holds them, not converted to the display's curve: linear light in an EXR; as in file.interpretFootage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?: ticks, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
             always,
             import_cmd
         ),

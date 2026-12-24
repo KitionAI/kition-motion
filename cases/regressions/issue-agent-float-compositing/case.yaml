@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-agent-float-compositing
+feature: motion.agent.act
+intent: >-
+  An agent composites an EXR's light above white: `comp.settings` sets the project's `bitDepth`,
+  motion_inspect reads it, 4.0 three stops down is 188 at 32 bits a channel and 99 at 8, where
+  motion_check says the light is cut and its fix is that very step. `file.import` with
+  `preserveRgb` keeps the file's own values.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: agent work on a film's plates (the light was cut and nothing said so)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: film_plates, filter: light_brighter_than_white_survives_at_32_bits_and_the_check_says_when_it_is_cut }
+  - cargo-test: { package: kition-motion, test: film_plates, filter: the_depth_is_set_with_the_other_settings }
+  - cargo-test: { package: kition-motion, test: film_plates, filter: footage_can_keep_its_files_own_values }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

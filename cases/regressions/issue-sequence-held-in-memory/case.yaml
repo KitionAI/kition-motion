@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-sequence-held-in-memory
+feature: motion.editor.footage
+intent: >-
+  An image sequence is read as its frames are drawn. Importing it or opening its project keeps at
+  most its first file, whatever its length, every frame still shows its own picture, a file
+  deleted since is reported missing, and a run rendered again and imported again shows the new
+  pictures.
+layer: gate
+source:
+  kind: probe
+  from: a film of two passes, 1754 EXR pictures each (4.9 GB held before the first frame)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: an_image_sequence_is_read_as_it_is_drawn_not_kept }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

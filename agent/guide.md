@@ -140,6 +140,14 @@ Use Kition for video work. Never run ffmpeg, ffprobe, PyAV, Swift or Python medi
 `motion_media` tool on a workspace file without creating a project (probe, a frame, a contact
 sheet, an audio report, transcode, trim, concat, remux). Inside a project, `file.import {path}` for one file or `file.import {paths}` for a batch
 brings files in and answers their item `ids`; `layer.add {comp, kind: "item", item}` places one.
+One picture of a numbered run (`beauty/0001.exr`) brings the whole run as one item.
+
+An EXR render holds light brighter than white. Composite it at 32 bits a channel,
+`comp.settings {id, bitDepth: 32}` (the whole project's): at 8, a new project's, that light is cut
+to white before any effect sees it. `preserveRgb: true` in `file.import` keeps the file's linear values as they are.
+
+`motion_export` to png or jpg writes the picture at `options.time`, or with `options.timeSpan`
+(`"comp"`, or `{start, end}` in seconds) one numbered file for each frame.
 
 ## Tools
 
@@ -180,7 +188,7 @@ taken. A member the command does not list is refused, saying the ones it takes.
 | Text animators | `text.addAnimator {id, properties, selectors?, name?}` → `{id, path}` |
 | Shape items | `layer.addShapeItem {id, kind, in?, before?}` → `{id, path}` |
 | Markers | `marker.add {id, start, duration?, comment?, label?, chapter?, url?, frameTarget?, protected?, cuePoint?}` → `{id}`; `marker.set {id, …the same}` |
-| Files | `file.import {path}` or `file.import {paths}` → `{ids}` |
+| Files | `file.import {path, preserveRgb?}` or `file.import {paths, preserveRgb?}` → `{ids}` |
 | Undo | `edit.undo`, `edit.redo`: your own steps only |
 | Comments | `comment.add {anchor, body}`: `anchor` on layers `{ids: ["layer:4"], time?}`, at a point of a composition `{page: "comp:1", point: {x, y}, time?}`, or on a moment of one `{page: "comp:1", time}` (`time` in seconds, as `comment.list` answers it); `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`, `comment.list` |
 
@@ -362,6 +370,7 @@ when it is what the person asked for.
 | `motion.missing-matte` | error | `fix` drops the matte (`layer.set {ids, trackMatte: null}`) |
 | `motion.zero-duration` | warning | `fix` deletes the layer; or give it a `duration` |
 | `motion.outside-comp` | warning | Move it into the composition (`layer.set {ids, start}`), or lengthen the composition (`comp.settings {id, duration}`) |
+| `motion.clipped-light` | warning | `fix` composites the project at 32 bits a channel, which keeps an EXR's light above white |
 | `motion.empty-comp` | info | A new project starts empty; add layers |
 | `motion.flat-background`, `motion.no-depth` | info | The frame looks flat: a radial ramp of the background's colour, or a glow on the key elements |
 | `motion.small-title`, `motion.weak-hierarchy`, `motion.thin-type`, `motion.small-text`, `motion.low-contrast` | info | Type that reads small, close in size, faint or low in contrast: `fix` sets the size, weight or colour |

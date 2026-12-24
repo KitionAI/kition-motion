@@ -973,10 +973,20 @@ pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, St
         }
         "comp.settings" => {
             let cid = ids::comp(project, &params["id"], "id")?;
+            let mut given = members(params);
+            let depth = given.remove("bitDepth");
             let mut engine = Map::new();
             engine.insert("comp".into(), json!(cid.0));
-            comp_members(&members(params), &mut engine)?;
-            Ok(Plan::Steps { comp: Some(cid), steps: vec![step("comp.settings", Value::Object(engine))], answer: Answer::Done })
+            comp_members(&given, &mut engine)?;
+            let mut steps = Vec::new();
+            // The composition's own members, unless only the project's depth is given.
+            if engine.len() > 1 || depth.is_none() {
+                steps.push(step("comp.settings", Value::Object(engine)));
+            }
+            if let Some(depth) = depth {
+                steps.push(step("file.projectSettings", json!({ "bitDepth": depth })));
+            }
+            Ok(Plan::Steps { comp: Some(cid), steps, answer: Answer::Done })
         }
         "layer.add" => layer_add(project, params),
         "layer.set" => layer_set(project, params),

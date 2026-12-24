@@ -29,3 +29,6 @@ kition-kits = { workspace = true }
 kition-kit-host = { workspace = true }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tempfile = "3"
+# tests/film_plates.rs writes the pictures a renderer would, and reads the exported ones.
+exr = { workspace = true }
+image = { workspace = true }

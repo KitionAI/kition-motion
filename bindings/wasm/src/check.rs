@@ -5,8 +5,8 @@
 //! take in `comp` and `layers`).
 //!
 //! Codes: `motion.missing-footage`, `motion.missing-source`, `motion.missing-parent`,
-//! `motion.missing-matte`, `motion.zero-duration`, `motion.outside-comp`, `motion.empty-comp`, the
-//! design advice on the active composition (`motion.flat-background`, `motion.no-depth`, … at
+//! `motion.missing-matte`, `motion.zero-duration`, `motion.outside-comp`, `motion.clipped-light`,
+//! `motion.empty-comp`, the design advice on the active composition (`motion.flat-background`, `motion.no-depth`, … at
 //! Info), and `motion.truncated` when a code is found more often than [`PER_CODE`].
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -41,6 +41,11 @@ pub const CATALOGUE: &[Entry] = &[
     entry("motion.outside-comp", Severity::Warning, "A layer lies outside its composition's duration, so it never shows."),
     entry("motion.text-offscreen", Severity::Warning, "Text at rest runs past an edge of the frame, so part of it is cut off."),
     entry("motion.text-covered", Severity::Warning, "A layer drawn over text at rest hides part of it."),
+    entry(
+        "motion.clipped-light",
+        Severity::Warning,
+        "An EXR picture can hold light brighter than white, and the project's bit depth cuts it to white.",
+    ),
     entry("motion.empty-comp", Severity::Info, "A composition has no layers, so it renders only its background."),
     entry(
         "motion.flat-background",
@@ -101,9 +106,33 @@ pub fn check(project: &Project, active: Option<ItemId>, exists: &mut dyn FnMut(&
             found.push(diagnostic);
         }
     }
+    let bits = project.settings.bit_depth.bits();
+    // The first layer that shows each item.
+    let mut shown: BTreeMap<ItemId, String> = BTreeMap::new();
+    for (comp_id, comp) in project.comps() {
+        for layer in &comp.layers {
+            if let Some(item) = layer.source.item() {
+                shown.entry(item).or_insert_with(|| format!("comp:{}/layer:{}", comp_id.0, layer.id.0));
+            }
+        }
+    }
     for (id, item) in &project.items {
         match &item.kind {
             ItemKind::Footage(footage) => {
+                if let Some(layer) = shown.get(id).filter(|_| bits < 32 && footage.codec == "EXR") {
+                    found.push(
+                        Diagnostic::new(
+                            "motion.clipped-light",
+                            Severity::Warning,
+                            format!(
+                                "\"{}\" is an EXR, which can hold light brighter than white; at {bits} bits a channel it is cut to white before any effect sees it. Composite the project at 32 bits a channel.",
+                                item.name
+                            ),
+                        )
+                        .on(Target { path: Some(layer.clone()), ..Target::default() })
+                        .fix("file.projectSettings", Some(json!({ "bitDepth": 32 }))),
+                    );
+                }
                 let files: Vec<&str> = if footage.kind == FootageKind::Sequence && !footage.sequence.is_empty() {
                     footage.sequence.iter().map(String::as_str).collect()
                 } else {

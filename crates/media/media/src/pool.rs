@@ -160,6 +160,8 @@ pub struct PoolStats {
     pub bytes: usize,
     /// Movie and audio files opened (each path once, however many callers ask for it at once).
     pub opened: u64,
+    /// The bytes of the files kept as they are ([`MediaPool::add_bytes`]).
+    pub held: usize,
 }
 
 #[derive(Default)]
@@ -175,6 +177,9 @@ struct CacheState {
 /// (`None`: failed to open; not retried until `forget`).
 type SourceSlot = Arc<OnceLock<Option<SharedSource>>>;
 
+/// Reads a file by the path the project names ([`MediaPool::set_reader`]).
+pub type Reader = Arc<dyn Fn(&str) -> std::result::Result<Vec<u8>, String> + Send + Sync>;
+
 /// An animated GIF by path, as [`SourceSlot`] (the error message when it failed to load).
 type GifSlot = Arc<OnceLock<std::result::Result<Arc<Anim>, String>>>;
 
@@ -187,6 +192,8 @@ struct Inner {
     files: Mutex<HashMap<String, Arc<[u8]>>>,
     /// Read only `files`, never the file system ([`MediaPool::set_memory_only`]).
     memory_only: AtomicBool,
+    /// Reads the files not in `files` when `memory_only` ([`MediaPool::set_reader`]).
+    reader: Mutex<Option<Reader>>,
     /// Parsed 3D models by path (`None`: failed to load; not retried until `forget`).
     models: Mutex<HashMap<String, Option<Arc<kition_motion_model::Model>>>>,
     /// Decoded animated GIFs by path, loaded by the first caller while the others wait (an
@@ -264,6 +271,7 @@ impl MediaPool {
                 sources: Mutex::default(),
                 files: Mutex::default(),
                 memory_only: AtomicBool::new(false),
+                reader: Mutex::default(),
                 models: Mutex::default(),
                 gifs: Mutex::default(),
                 cache: Mutex::default(),
@@ -297,6 +305,14 @@ impl MediaPool {
         self.inner.memory_only.store(on, Ordering::Relaxed);
     }
 
+    /// How a pool that never reads the file system ([`MediaPool::set_memory_only`]) gets a file
+    /// nobody registered: asked for it each time its picture is decoded, and keeping none of its
+    /// bytes. The frames of an image sequence come this way, so a sequence takes the memory of the
+    /// frames being drawn, not of every file it has.
+    pub fn set_reader(&self, reader: Reader) {
+        *lock(&self.inner.reader) = Some(reader);
+    }
+
     /// Enable or disable reading one frame ahead during sequential playback (on by default on
     /// native builds; ignored on wasm32).
     pub fn set_read_ahead(&self, on: bool) {
@@ -313,6 +329,7 @@ impl MediaPool {
             frames: c.lru.map.len(),
             bytes: c.lru.bytes,
             opened: i.opened.load(Ordering::Relaxed),
+            held: lock(&i.files).values().map(|bytes| bytes.len()).sum(),
         }
     }
 
@@ -580,7 +597,12 @@ impl Inner {
             return Ok(b.clone());
         }
         if self.memory_only.load(Ordering::Relaxed) {
-            return Err(MediaError::Io(format!("{path}: not lent by the host")));
+            // Cloned out of the lock: other files are read meanwhile.
+            let reader = lock(&self.reader).clone();
+            return match reader {
+                Some(read) => read(path).map(Into::into).map_err(MediaError::Io),
+                None => Err(MediaError::Io(format!("{path}: not lent by the host"))),
+            };
         }
         std::fs::read(path).map(Into::into).map_err(|e| MediaError::Io(format!("{path}: {e}")))
     }

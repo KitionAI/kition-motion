@@ -36,8 +36,9 @@ pub fn frame_number(path: &str) -> Option<i64> {
     digits.get(digits.len().saturating_sub(15)..)?.parse().ok()
 }
 
-/// The usual name of a numbered sequence: `shot_[0001-0250].png`. `None` when the first
-/// file isn't numbered.
+/// The usual name of a numbered sequence: `shot_[0001-0250].png`; files named by their number
+/// alone take their folder's name with it, `beauty/[0001-0250].png`, which tells two of them
+/// apart. `None` when the first file isn't numbered.
 pub fn sequence_name(files: &[String]) -> Option<String> {
     let (first, last) = (files.first()?, files.last()?);
     let name = |p: &str| p.rsplit(['/', '\\']).next().unwrap_or(p).to_string();
@@ -45,7 +46,9 @@ pub fn sequence_name(files: &[String]) -> Option<String> {
     let (_, b) = split_frame_number(stem_of(last))?;
     let first_name = name(first);
     let ext = first_name.rsplit_once('.').map(|(_, e)| format!(".{e}")).unwrap_or_default();
-    Some(format!("{prefix}[{a}-{b}]{ext}"))
+    let folder = if prefix.is_empty() { first.rsplit(['/', '\\']).nth(1).filter(|folder| !matches!(*folder, "" | "." | "..")) } else { None };
+    let folder = folder.map(|folder| format!("{folder}/")).unwrap_or_default();
+    Some(format!("{folder}{prefix}[{a}-{b}]{ext}"))
 }
 
 /// Frame numbers missing from a run of numbered files, as `(from, to)` ranges.
@@ -135,6 +138,18 @@ mod tests {
         let files: Vec<String> = ["/s/fx_0998.png", "/s/fx_1002.png"].map(String::from).to_vec();
         assert_eq!(sequence_name(&files).as_deref(), Some("fx_[0998-1002].png"));
         assert_eq!(sequence_name(&["/s/a.png".to_string()]), None);
+    }
+
+    /// Two passes of one shot in folders of their own were both `[0001-0250].exr`.
+    #[test]
+    fn files_named_by_their_number_alone_are_named_with_their_folder() {
+        let name = |first: &str, last: &str| sequence_name(&[first.to_string(), last.to_string()]).unwrap();
+        assert_eq!(name("beauty/0001.exr", "beauty/0250.exr"), "beauty/[0001-0250].exr");
+        assert_eq!(name("/shots/010/matte/0001.exr", "/shots/010/matte/0250.exr"), "matte/[0001-0250].exr");
+        assert_eq!(name("C:\\shots\\matte\\0001.exr", "C:\\shots\\matte\\0250.exr"), "matte/[0001-0250].exr");
+        for bare in ["", "/", "./", "../"] {
+            assert_eq!(name(&format!("{bare}0001.exr"), &format!("{bare}0002.exr")), "[0001-0002].exr", "`{bare}`");
+        }
     }
 
     #[test]

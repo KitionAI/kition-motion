@@ -18,7 +18,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [motion.agent.act/fade-out, regressions/issue-agent-layer-delete, regressions/issue-agent-paint-params, regressions/issue-agent-near-misses, regressions/issue-agent-checkbox-values, regressions/issue-file-open-description, regressions/issue-agent-command-descriptions, regressions/issue-agent-effect-params, regressions/issue-agent-shape-gradient, regressions/issue-schema-additional-properties, regressions/issue-unreadable-param-notes]
+    cases: [motion.agent.act/fade-out, regressions/issue-agent-layer-delete, regressions/issue-agent-paint-params, regressions/issue-agent-near-misses, regressions/issue-agent-checkbox-values, regressions/issue-file-open-description, regressions/issue-agent-command-descriptions, regressions/issue-agent-effect-params, regressions/issue-agent-shape-gradient, regressions/issue-schema-additional-properties, regressions/issue-unreadable-param-notes, regressions/issue-agent-float-compositing]
     since: "2026-11-17"
   - id: motion.agent.storyboard
     title: Compose timed video scenes from copy and a theme
@@ -247,7 +247,7 @@ features:
     status: has
     commands: [mask.new, mask.setClosed]
     paths: [crates/engine/engine/src/commands/mask.rs, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.mask.basics/save-reopen]
+    cases: [motion.mask.basics/save-reopen, regressions/issue-mask-feather-past-layer]
     since: "2026-11-17"
   - id: motion.file.projects
     title: "Projects: new, open, save, import, export and recovery"
@@ -257,7 +257,7 @@ features:
     commands: [file.newProject, file.inspect, file.properties, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions]
+    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures]
     since: "2026-11-17"
   - id: motion.file.links
     title: "The project reports the footage files it links, by the paths it stores (KitLinks LK1, LK4), so Kition packs them with a copy it sends"
@@ -549,7 +549,7 @@ features:
     status: has
     paths: [web/src/footage.ts, web/src/ProjectPanel.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, web/src/devHost.ts, web/vite.config.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file.rs, crates/engine/engine/src/tests_sequence.rs, web/tests/footage.mjs]
     gap: "A VP8 movie (older WebM) is refused on import with a message (no decoder reads VP8; VP9 WebM, H.264 MP4 and MOV draw), and a project that already holds one draws it black. Preview playback plays the composition's sound (mixAudio, a second ahead), with no audio while scrubbing and no level meters. The development host lends its in-memory workspace over Vite (vite.config.ts), as Kition lends a project's folder; its picker answers the first picture, movie or sound in the workspace. Gated by web/tests/footage.mjs (the test:footage job of the kit's CI run); no case under cases/ runs it yet."
-    cases: [regressions/issue-import-path]
+    cases: [regressions/issue-import-path, regressions/issue-sequence-held-in-memory, regressions/issue-sequence-names]
     since: "2026-11-23"
   - id: motion.editor.precomp
     title: "A precomp layer opens its composition from a double-click on its timeline bar, its layer menu's Open Composition, or a double-click on it with the Selection tool on the canvas; a breadcrumb before the composition switcher names each composition gone through, with Back to the one just outside, and switching any other way starts it over; Pre-compose (menus, Home, the layer menu) names the new composition in the editor's language (预合成 1, the next free number), says the new layer opens with a double-click and offers to open it"

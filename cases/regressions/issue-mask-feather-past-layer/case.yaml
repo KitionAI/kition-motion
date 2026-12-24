@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-mask-feather-past-layer
+feature: motion.mask.basics
+intent: >-
+  A mask fades across its own edge only. Where its path runs past the layer, the layer's edge
+  stays as opaque as the mask makes it there, with a smooth and a linear feather, whether the
+  path ends far outside or within the feather's reach. The path was cut at the layer first, so
+  the blur faded the layer's edges.
+layer: gate
+source:
+  kind: probe
+  from: a vignette over a film (a solid inside a mask, feather 400 px, was darker at its edges)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-render, filter: tests_mask_feather }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

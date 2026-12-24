@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A feathered mask whose path runs past its layer no longer fades the layer's own edges. The path was
+  cut at the layer before it was blurred, so a layer wholly inside a mask with a wide feather was
+  darker towards every edge.
+- An image sequence is read as its frames are drawn. Every file of it was read on import and each time
+  the project opened, and kept: 1,754 frames of film in two passes took 4.9 GB before the first frame.
+- An agent exports a stretch of pictures: `motion_export` to png or jpg with a `timeSpan` writes one
+  numbered file for each frame. It failed with "answered no `data`".
+- An agent composites in floating point: `comp.settings` takes `bitDepth` (8, 16 or 32, for the whole
+  project) and `motion_inspect` reads it, `file.import` takes `preserveRgb` to keep an EXR's linear
+  values as they are, and `motion_check` reports `motion.clipped-light` when a composition below 32
+  bits a channel shows an EXR, whose light above white it cuts.
+- A sequence whose files are named by their number alone takes its folder's name with it,
+  `beauty/[0001-0250].exr`. Two of them had the same name.
+
 ## 0.2.8
 
 - An agent's run with `basis` works on a project that is open in an editor. The editor's page answered

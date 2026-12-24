@@ -60,6 +60,70 @@ fn coverage(ctx: &EvalCtx, layer: &Layer, g: &kition_motion_project::PropGroup, 
     coverage_at(ctx, layer, g, buf)
 }
 
+/// The widest feather, as its blur's standard deviation in buffer pixels, that a mask running past
+/// the layer is blurred with at full size. Beyond it the mask is drawn smaller: so soft an edge
+/// holds nothing finer, and the part drawn outside the layer would otherwise dwarf the layer.
+const FULL_SIZE_SIGMA: f64 = 256.0;
+
+/// Where a mask's coverage is drawn: a buffer that reaches `left` and `top` pixels past the layer's,
+/// each of its pixels `shrink` of the layer's wide.
+#[derive(Clone, Copy)]
+struct Canvas {
+    left: u32,
+    top: u32,
+    width: u32,
+    height: u32,
+    shrink: u32,
+}
+
+impl Canvas {
+    /// The layer's own `w` × `h` buffer.
+    fn of_layer(w: u32, h: u32) -> Self {
+        Self { left: 0, top: 0, width: w, height: h, shrink: 1 }
+    }
+
+    /// The canvas a feather that reaches `reach` pixels (across and down) needs for a mask that
+    /// covers `covered` of the `w` × `h` buffer: past each side the mask crosses, as far as it goes
+    /// and the feather reaches. Without this the mask was cut at the layer's edge, and the blur
+    /// faded that edge as though the mask ended there.
+    fn for_feather(w: u32, h: u32, covered: kurbo::Rect, reach: [f64; 2], sigma: f64) -> Self {
+        let past = |over: f64, reach: f64| if over > 0.0 { over.min(reach).min(65_536.0).ceil() as u32 } else { 0 };
+        let (left, right) = (past(-covered.x0, reach[0]), past(covered.x1 - f64::from(w), reach[0]));
+        let (top, bottom) = (past(-covered.y0, reach[1]), past(covered.y1 - f64::from(h), reach[1]));
+        if left + right + top + bottom == 0 {
+            return Self::of_layer(w, h);
+        }
+        let shrink = (sigma / FULL_SIZE_SIGMA).ceil().clamp(1.0, 4096.0) as u32;
+        // A smaller canvas is read between its pixels, which takes one more on every side.
+        let rim = if shrink > 1 { 2 * shrink } else { 0 };
+        let size = |before: u32, size: u32, after: u32| (before + size + after + 2 * rim).div_ceil(shrink);
+        Self { left: left + rim, top: top + rim, width: size(left, w, right), height: size(top, h, bottom), shrink }
+    }
+
+    /// `m`, which places the mask in the layer's buffer, on this canvas.
+    fn place(&self, m: &Mat3) -> Mat3 {
+        let k = 1.0 / f64::from(self.shrink);
+        Mat3::scale(vec2(k, k)) * Mat3::translate(vec2(f64::from(self.left), f64::from(self.top))) * *m
+    }
+
+    /// The layer's `w` × `h` part of `drawn`, coverage in the alpha of this canvas.
+    fn cut(&self, drawn: &kition_motion_raster::Image, w: u32, h: u32) -> Mask {
+        if (self.width, self.height, self.shrink) == (w, h, 1) {
+            return Mask::from_alpha(drawn);
+        }
+        let mut out = Mask::new(w, h, 0.0);
+        let k = 1.0 / f64::from(self.shrink);
+        out.data.par_chunks_mut((w as usize).max(1)).enumerate().for_each(|(y, row)| {
+            let from_y = (f64::from(self.top) + y as f64 + 0.5) * k;
+            for (x, c) in row.iter_mut().enumerate() {
+                // At full size this reads a pixel's own centre, which is that pixel.
+                *c = drawn.sample_bilinear((f64::from(self.left) + x as f64 + 0.5) * k, from_y)[3];
+            }
+        });
+        out
+    }
+}
+
 fn coverage_at(ctx: &EvalCtx, layer: &Layer, g: &kition_motion_project::PropGroup, buf: &Buf) -> Option<Mask> {
     let Value::Path(sp) = ctx.group_value(layer, g, "path")? else { return None };
     let path = kition_motion_path::to_kurbo(&sp);
@@ -70,36 +134,54 @@ fn coverage_at(ctx: &EvalCtx, layer: &Layer, g: &kition_motion_project::PropGrou
     // Variable-width feather (Mask Feather tool points): expansion and the per-point feather
     // are applied together from the signed distance to the path.
     let variable = !sp.feather.is_empty();
-    let mut cov = if variable {
-        kition_motion_path::feather::variable_feather_coverage(&sp, &m, w, h, exp, linear)
-    } else {
-        kition_motion_path::fill_coverage(std::slice::from_ref(&path), &m, w, h, FillRule::NonZero)
-    };
-    if exp.abs() > 0.01 && !variable {
-        let ring = kition_motion_path::stroke_coverage(
-            std::slice::from_ref(&path),
-            &StrokeStyle { width: exp.abs() * 2.0, join: kition_motion_path::Join::Round, ..Default::default() },
-            &m,
-            w,
-            h,
-        );
-        cov.data.par_iter_mut().zip(ring.data.par_iter()).for_each(|(c, r)| {
-            *c = if exp > 0.0 { (*c + r - *c * r).min(1.0) } else { (*c * (1.0 - r)).max(0.0) };
-        });
-    }
-    let feather = ctx.v2(layer, g, "feather", [0.0; 2]);
-    if feather[0] > 0.0 || feather[1] > 0.0 {
-        let img = cov.to_image();
-        let b = if linear {
-            // One box pass: a straight ramp `feather` pixels wide across the edge.
-            let r = |f: f64| ((f * buf.scale / 2.0).round() as usize).max(if f > 0.0 { 1 } else { 0 });
-            box_blur(&img, r(feather[0]), r(feather[1]), 1, false)
+    let draw = |canvas: Canvas| -> Mask {
+        let (m, w, h) = (canvas.place(&m), canvas.width, canvas.height);
+        let mut cov = if variable {
+            kition_motion_path::feather::variable_feather_coverage(&sp, &m, w, h, exp, linear)
         } else {
-            gaussian_blur(&img, feather[0] * buf.scale / 2.0, feather[1] * buf.scale / 2.0, false)
+            kition_motion_path::fill_coverage(std::slice::from_ref(&path), &m, w, h, FillRule::NonZero)
         };
-        cov = Mask::from_alpha(&b);
+        if exp.abs() > 0.01 && !variable {
+            let ring = kition_motion_path::stroke_coverage(
+                std::slice::from_ref(&path),
+                &StrokeStyle { width: exp.abs() * 2.0, join: kition_motion_path::Join::Round, ..Default::default() },
+                &m,
+                w,
+                h,
+            );
+            cov.data.par_iter_mut().zip(ring.data.par_iter()).for_each(|(c, r)| {
+                *c = if exp > 0.0 { (*c + r - *c * r).min(1.0) } else { (*c * (1.0 - r)).max(0.0) };
+            });
+        }
+        cov
+    };
+    let feather = ctx.v2(layer, g, "feather", [0.0; 2]);
+    if feather[0] <= 0.0 && feather[1] <= 0.0 {
+        return Some(draw(Canvas::of_layer(w, h)));
     }
-    Some(cov)
+    // Half the feather's width, in buffer pixels: the linear ramp's radius, the Gaussian's
+    // standard deviation (its three box passes reach three times that and a pixel each).
+    let half = feather.map(|f| f.max(0.0) * buf.scale / 2.0);
+    let reach = half.map(|half| if linear { half + 1.0 } else { half * 3.0 + 3.0 });
+    let grown = exp.max(0.0) + sp.feather.iter().map(|point| point.radius.max(0.0)).fold(0.0, f64::max);
+    let bounds = kurbo::Shape::bounding_box(&path).inflate(grown, grown);
+    let (from, to) = (m.apply(vec2(bounds.x0, bounds.y0)), m.apply(vec2(bounds.x1, bounds.y1)));
+    let mut covered = kurbo::Rect::new(from.x, from.y, to.x, to.y);
+    if !linear {
+        // Each pass of the Gaussian reads what the one before it spread past the layer.
+        covered = covered.inflate(reach[0], reach[1]);
+    }
+    let canvas = Canvas::for_feather(w, h, covered, reach, half[0].max(half[1]));
+    let img = draw(canvas).to_image();
+    let half = half.map(|half| half / f64::from(canvas.shrink));
+    let blurred = if linear {
+        // One box pass: a straight ramp `feather` pixels wide across the edge.
+        let r = |half: f64| (half.round() as usize).max(if half > 0.0 { 1 } else { 0 });
+        box_blur(&img, r(half[0]), r(half[1]), 1, false)
+    } else {
+        gaussian_blur(&img, half[0], half[1], false)
+    };
+    Some(canvas.cut(&blurred, w, h))
 }
 
 /// The layer's enabled masks at the context time, flattened to polylines in layer space (for

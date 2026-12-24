@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-agent-exports-pictures
+feature: motion.file.projects
+intent: >-
+  `motion_export` to png or jpg with a `timeSpan` writes one numbered picture for each frame, in
+  the order they play, and one picture keeps the name asked for. The export failed with
+  "answered no `data`".
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: agent work on a film's plates
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: film_plates, filter: a_time_span_of_pictures_is_exported_as_numbered_files }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

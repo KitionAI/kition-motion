@@ -19,13 +19,18 @@ fn rest(params: &Value, without: &[&str]) -> Map<String, Value> {
 }
 
 /// A fix's step in the agent's form, or none.
-fn fix(fix: &Fix) -> Option<Fix> {
+fn fix(project: &Project, fix: &Fix) -> Option<Fix> {
     let params = fix.params.clone().unwrap_or(Value::Null);
     let ids = layer_ids(&params);
     let (command, params) = match fix.command.as_str() {
         "edit.delete" if !ids.is_empty() => ("edit.delete", json!({ "ids": ids })),
         "layer.setParent" if !ids.is_empty() && params["parent"].is_null() => ("layer.set", json!({ "ids": ids, "parent": null })),
         "layer.setTrackMatte" if !ids.is_empty() && params["matte"].is_null() => ("layer.set", json!({ "ids": ids, "trackMatte": null })),
+        // The project's depth is a member of each of its compositions here.
+        "file.projectSettings" if params["bitDepth"].is_u64() => {
+            let comp = project.comps().next().map(|(id, _)| typed(Kind::Comp, id.0))?;
+            ("comp.settings", json!({ "id": comp, "bitDepth": params["bitDepth"] }))
+        }
         "layer.setText" if ids.len() == 1 => {
             let mut out = rest(&params, &["layer", "comp"]);
             out.insert("id".into(), ids[0].clone());
@@ -72,7 +77,7 @@ pub fn for_agent(project: &Project, found: Vec<Diagnostic>) -> Vec<Diagnostic> {
             {
                 *path = format!("comp:{}", &path["item:".len()..]);
             }
-            one.fix = one.fix.as_ref().and_then(fix);
+            one.fix = one.fix.as_ref().and_then(|step| fix(project, step));
             one
         })
         .collect()

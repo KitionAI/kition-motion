@@ -238,6 +238,10 @@ fn comp_settings() -> Value {
     if let Value::Object(more) = comp_new() {
         members.extend(more.into_iter().map(|(key, node)| (&*Box::leak(key.into_boxed_str()), node)));
     }
+    members.push((
+        "bitDepth",
+        json!({ "type": "integer", "enum": [8, 16, 32], "description": "Bits a channel the frames are composited in, for the whole project: every composition has the same. 32 keeps light brighter than white, as EXR pictures hold it; 8 (a new project's) and 16 cut it to white" }),
+    ));
     of(members)
 }
 
@@ -580,6 +584,7 @@ fn file_import() -> Value {
     of(vec![
         ("path", string("One workspace file. Omit paths.")),
         ("paths", json!({ "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "A batch of workspace files. Omit path." })),
+        ("preserveRgb", boolean("true keeps the values as the file holds them (an EXR's linear light) instead of converting them for the screen")),
     ])
 }
 

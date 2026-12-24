@@ -172,7 +172,8 @@ impl MotionDocument {
             if params.get("path").is_some() && origin.kind != kition_kit::kdm::OriginKind::Person {
                 return Err("Export returns bytes to the host. Leave path out.".into());
             }
-            return self.file_export(&params);
+            let agent = crate::agent::face() || origin.kind == kition_kit::kdm::OriginKind::Agent;
+            return if agent { self.export_command(&params) } else { self.file_export(&params) };
         }
         if command == crate::render::RENDER {
             // An agent's preview through the person's editor names the composition and its times
