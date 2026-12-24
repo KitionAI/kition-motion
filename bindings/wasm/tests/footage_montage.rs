@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use kition_kit::KitDocument;
-use kition_media_time::Tick;
+use kition_media_time::{FrameRate, Tick};
 use kition_motion_kit::MotionDocument;
 use serde_json::{Value, json};
 
@@ -279,4 +279,60 @@ fn the_answers_about_media_declare_every_time_in_them() {
         undeclared_ticks(&schema, &answer, command, &mut undeclared);
     }
     assert!(undeclared.is_empty(), "times without a unit: {undeclared:#?}");
+}
+
+/// Shots of these lengths, in frames: no cut falls on the quarter seconds the movie is sampled at.
+const UNEVEN: [i64; 7] = [17, 26, 31, 22, 29, 13, 30];
+
+/// A movie of [`UNEVEN`] shots at `rate`, each a pattern of its own.
+fn uneven_movie(rate: FrameRate) -> Vec<u8> {
+    let mut doc = MotionDocument::create("uneven.kmotion", 320, 180).unwrap();
+    let total: i64 = UNEVEN.iter().sum();
+    doc.execute("comp.settings", json!({"frameRate": {"numerator": rate.num, "denominator": rate.den}, "duration": rate.tick_of(total).0})).unwrap();
+    let mut from = 0;
+    for (i, (frames, colour)) in UNEVEN.iter().zip(["#c0392b", "#9fd3f0", "#2e7d32", "#f2c14e", "#4a2a7a", "#7fe0d0", "#8e1d50"]).enumerate() {
+        let made = doc.execute("layer.newSolid", json!({"name": format!("Shot {i}"), "color": {"rgb": colour}})).unwrap();
+        let layer = made["layer"].as_u64().or_else(|| made["id"].as_u64()).unwrap();
+        let to = from + frames;
+        doc.execute("layer.timing", json!({"layers": [layer], "startTime": 0, "inPoint": rate.tick_of(from).0, "outPoint": rate.tick_of(to).0}))
+            .unwrap();
+        let cell = 10. + 6. * i as f64;
+        doc.execute(
+            "effect.apply",
+            json!({"layers": [layer], "effect": "ec.generate.checkerboard", "params": {"width": cell, "height": cell, "color": {"rgb": "#ffe6c8"}, "opacity": 0.55, "blendingMode": "normal"}}),
+        )
+        .unwrap();
+        from = to;
+    }
+    doc.render_movie("uneven.mp4", &json!({"format": "mp4"})).unwrap()
+}
+
+/// `footage.analyze` answers each shot from its first frame. The movie is sampled four times a
+/// second, and a shot was answered from the nearest quarter second: up to three frames off at 24.
+#[test]
+fn a_shot_starts_on_its_first_frame() {
+    let root = workspace();
+    for (name, rate) in [("uneven-24.mp4", FrameRate::new(24, 1)), ("uneven-23976.mp4", FrameRate::new(24000, 1001))] {
+        std::fs::write(root.join(name), uneven_movie(rate)).unwrap();
+        let mut doc = MotionDocument::create("read.kmotion", 320, 180).unwrap();
+        let answer = doc.execute("footage.analyze", json!({"footage": name})).unwrap();
+        let starts: Vec<i64> = answer["shots"].as_array().unwrap().iter().map(|shot| rate.frame_at(Tick(shot["start"].as_i64().unwrap()))).collect();
+        let wanted: Vec<i64> = UNEVEN
+            .iter()
+            .scan(0, |at, frames| {
+                let from = *at;
+                *at += frames;
+                Some(from)
+            })
+            .collect();
+        assert_eq!(starts, wanted, "{name}: {answer}");
+        // The time is the frame's own, so what is cut there shows the new shot from its start.
+        for shot in answer["shots"].as_array().unwrap() {
+            let start = Tick(shot["start"].as_i64().unwrap());
+            assert_eq!(rate.snap(start), start, "{name}: {shot}");
+        }
+        for pair in answer["shots"].as_array().unwrap().windows(2) {
+            assert_eq!(pair[0]["end"], pair[1]["start"], "{name}");
+        }
+    }
 }

@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-export-comp-id
+feature: motion.file.projects
+intent: >-
+  `motion_export` takes `comp` as the id `motion_inspect` lists, `comp:<n>`, as every other agent
+  tool does; its number and its name still work, and an id the project does not have is refused by
+  name. The export answered `no composition "comp:3"` for a composition just made.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: exporting a composition an agent had just made
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: export, filter: the_agent_exports_a_composition_by_the_id_the_tools_list }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

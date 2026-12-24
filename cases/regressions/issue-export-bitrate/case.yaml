@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-export-bitrate
+feature: motion.render.queue
+intent: >-
+  `file.export` takes a `bitrate` in bits per second for mp4, and refuses it for the other formats.
+  H.264 was always 10 Mbit/s, too little for detailed pictures.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: finishing a short film with Kition Motion
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_movie_takes_its_bitrate_in_bits_per_second }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

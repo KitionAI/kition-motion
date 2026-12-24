@@ -132,6 +132,8 @@ pub struct ExportRequest {
     pub size: Option<(u32, u32)>,
     pub fps: Option<f64>,
     pub quality: Option<u8>,
+    /// An MP4's video bits per second; absent: the encoder's own (10 Mbit/s for H.264).
+    pub bitrate: Option<u32>,
     pub background: Background,
     pub include_expressions: bool,
     pub text_as_shapes: bool,
@@ -151,6 +153,7 @@ pub const APPLIES: &[(&str, &str)] = &[
     ("height", "mp4, webm, gif, png and jpg"),
     ("fps", "mp4, webm, gif, and png or jpg sequences"),
     ("quality", "jpg"),
+    ("bitrate", "mp4"),
     ("background", "png"),
     ("includeExpressions", "json and lottie"),
     ("textAsShapes", "json and lottie"),
@@ -160,6 +163,8 @@ pub const APPLIES: &[(&str, &str)] = &[
 pub const FORMATS: &str = "mp4|webm|gif|png|jpg|wav|json|lottie";
 /// The smallest and largest side of a `width` and `height`.
 const SIDE: std::ops::RangeInclusive<u64> = 16..=8192;
+/// The least and the most bits per second of a `bitrate`: what the encoders take.
+const BITRATE: std::ops::RangeInclusive<u64> = 50_000..=500_000_000;
 /// The JPEG quality when `quality` is absent.
 pub const DEFAULT_QUALITY: u8 = 90;
 
@@ -188,6 +193,7 @@ impl ExportRequest {
             size: None,
             fps: None,
             quality: None,
+            bitrate: None,
             background: Background::Comp,
             include_expressions: false,
             text_as_shapes: false,
@@ -199,7 +205,7 @@ impl ExportRequest {
         for (key, value) in given {
             let applies = match key.as_str() {
                 "format" | "comp" | "path" => true,
-                "codec" => format == Format::Mp4,
+                "codec" | "bitrate" => format == Format::Mp4,
                 "time" => format.still(),
                 "timeSpan" => spans,
                 "scale" | "width" | "height" => pictures,
@@ -269,6 +275,18 @@ impl ExportRequest {
                             .and_then(|q| u8::try_from(q).ok())
                             .ok_or_else(|| bad(CMD, format!("quality: a whole number from 1 to 100, not {value}")))?,
                     )
+                }
+                "bitrate" => {
+                    request.bitrate = Some(value.as_u64().filter(|b| BITRATE.contains(b)).and_then(|b| u32::try_from(b).ok()).ok_or_else(|| {
+                        bad(
+                            CMD,
+                            format!(
+                                "bitrate: whole bits per second from {} to {} (20000000 is 20 Mbit/s), not {value}",
+                                BITRATE.start(),
+                                BITRATE.end()
+                            ),
+                        )
+                    })?)
                 }
                 "background" => request.background = background(value)?,
                 "includeExpressions" => request.include_expressions = flag("includeExpressions", value)?,
@@ -354,6 +372,13 @@ impl ExportRequest {
         }
         if let Some(quality) = self.quality {
             params.insert("quality".into(), json!(quality));
+        }
+        if let Some(bitrate) = self.bitrate {
+            // The Render Queue counts in thousands; HEVC and AV1 aim at a quality unless told so.
+            params.insert("bitrate".into(), json!(f64::from(bitrate) / 1000.0));
+            if matches!(self.codec, Some("hevc" | "av1")) {
+                params.insert("rateControl".into(), json!("bitrate"));
+            }
         }
         Some(Value::Object(params))
     }
@@ -582,7 +607,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Export...",
         ["File", "Export"],
         None,
-        "{format: mp4|webm|gif|png|jpg|wav|json|lottie, path?: file, comp?: id|name, time?: s, timeSpan?, codec?: h264|hevc|av1, scale?: number, width?: px, height?: px, fps?: number, quality?: 1-100, background?, includeExpressions?: bool, textAsShapes?: bool}",
+        "{format: mp4|webm|gif|png|jpg|wav|json|lottie, path?: file, comp?: id|name, time?: s, timeSpan?, codec?: h264|hevc|av1, scale?: number, width?: px, height?: px, fps?: number, quality?: 1-100, bitrate?: number, background?, includeExpressions?: bool, textAsShapes?: bool}",
         has_comp,
         export
     )]
@@ -594,6 +619,25 @@ mod tests {
 
     fn parse(p: Value) -> Result<ExportRequest> {
         ExportRequest::parse(&p)
+    }
+
+    #[test]
+    fn a_movie_takes_its_bitrate_in_bits_per_second() {
+        let queued = |p: Value| parse(p).unwrap().queue_params(None).unwrap();
+        assert_eq!(queued(json!({ "format": "mp4", "bitrate": 20_000_000 }))["bitrate"], 20_000.0);
+        assert!(queued(json!({ "format": "mp4", "bitrate": 20_000_000 })).get("rateControl").is_none());
+        for codec in ["hevc", "av1"] {
+            let params = queued(json!({ "format": "mp4", "codec": codec, "bitrate": 8_000_000 }));
+            assert_eq!((&params["bitrate"], &params["rateControl"]), (&json!(8000.0), &json!("bitrate")), "{codec}");
+        }
+        assert!(queued(json!({ "format": "mp4" })).get("bitrate").is_none(), "the encoder's own");
+        for bad in [json!(0), json!(20), json!(1e12), json!("20M"), json!(null), json!(1000000.5)] {
+            let error = parse(json!({ "format": "mp4", "bitrate": bad })).unwrap_err().to_string();
+            assert!(error.contains("bits per second"), "{bad}: {error}");
+        }
+        for format in ["webm", "gif", "png", "jpg", "wav", "json"] {
+            assert!(parse(json!({ "format": format, "bitrate": 20_000_000 })).is_err(), "{format}");
+        }
     }
 
     #[test]

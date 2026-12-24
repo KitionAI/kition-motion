@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `footage.analyze` answers each shot from its first frame, and `video.montage` cuts from the same shots. A
+  movie is sampled four times a second (less often past three minutes), and a shot started at the nearest
+  sample: up to three frames off at 24 frames a second.
 - A feathered mask whose path runs past its layer no longer fades the layer's own edges. The path was
   cut at the layer before it was blurred, so a layer wholly inside a mask with a wide feather was
   darker towards every edge.
@@ -15,6 +18,17 @@
   bits a channel shows an EXR, whose light above white it cuts.
 - A sequence whose files are named by their number alone takes its folder's name with it,
   `beauty/[0001-0250].exr`. Two of them had the same name.
+- An agent's export of a movie larger than about 48 MB finishes. The movie was one message of more than the Kit
+  Protocol's 64 MiB, which the host drops unread, and `motion_export` never answered. Files of more than 32 MB are
+  handed over in chunks (`file.takeOutput`).
+- A text is drawn in the installed font it names: the kit asks its host for it (engine contract E9b), and draws the
+  text again once it has it. Fonts a person installed for themselves were never found, only the system's. The font
+  menu and `text.fonts` list the families the host has.
+- `motion_export` takes the id `motion_inspect` lists for `comp`, `comp:3`. It knew the number and the name only.
+- `motion_export` takes a `bitrate` for mp4, in bits per second. H.264 was always 10 Mbit/s.
+- An agent's `file.import` takes `sequence` and `frameRate`: numbered pictures always came in at 30 frames a second.
+- An agent's `layer.add` takes `name` for kind item, as for every other kind.
+- A path string given for an effect's file setting (`applyColorLut`'s `lut`) is refused with the form a file takes.
 
 ## 0.2.8
 

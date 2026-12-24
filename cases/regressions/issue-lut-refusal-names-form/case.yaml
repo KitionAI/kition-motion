@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-lut-refusal-names-form
+feature: motion.effect.apply
+intent: >-
+  A path string given for an effect's file setting (`applyColorLut`'s `lut`) is refused with the form a
+  file takes, and that form works. The refusal did not say what to give.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: finishing a short film with Kition Motion
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: agent_files, filter: a_file_setting_takes_a_link_and_the_refusal_says_so }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

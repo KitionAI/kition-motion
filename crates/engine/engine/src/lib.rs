@@ -1361,14 +1361,21 @@ mod tests_vector_import;
 #[cfg(test)]
 mod tests_viewer;
 
-/// Font families available to text layers (bundled + scanned system fonts).
 /// Text animation presets: (id, name), for menus.
 pub fn text_presets() -> Vec<(String, String)> {
     commands::text_preset_list()
 }
 
+/// Every font family a text can be set in: those here and those the host can lend, by name.
 pub fn text_families() -> Vec<String> {
-    kition_motion_text::families().into_iter().map(|(f, _)| f).collect()
+    let mut all: Vec<String> = kition_motion_text::families().into_iter().map(|(f, _)| f).collect();
+    for (family, _) in kition_motion_text::fonts::lendable() {
+        if !all.iter().any(|known| known.eq_ignore_ascii_case(&family)) {
+            all.push(family);
+        }
+    }
+    all.sort();
+    all
 }
 
 /// The styles a family offers (its own faces, in weight order), for the style menus. A family

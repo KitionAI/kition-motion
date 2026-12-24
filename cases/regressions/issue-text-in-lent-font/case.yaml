@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-text-in-lent-font
+feature: motion.text.animate
+intent: >-
+  A text is drawn in the installed font it names: the kit asks its host for the families the project
+  uses (engine contract E9b) and draws the text again once it has them. It was drawn in a built-in
+  face, and nothing said so but the check.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: finishing a short film with Kition Motion
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: lent_fonts, filter: a_text_is_drawn_in_the_installed_font_it_names }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

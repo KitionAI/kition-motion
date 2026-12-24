@@ -580,11 +580,24 @@ fn mask_set() -> Value {
     mask_members(vec![("id", req(id(Kind::Mask, "The mask"))), ("path", mask_path())])
 }
 
+fn sequence_rate() -> Value {
+    json!({
+        "description": "How fast a run of numbered pictures plays, frames a second as a fraction, `{\"numerator\": 24, \"denominator\": 1}` (30 when left out: give the composition's `frameRate` to show each picture for one frame)"
+    })
+}
+
 fn file_import() -> Value {
     of(vec![
         ("path", string("One workspace file. Omit paths.")),
         ("paths", json!({ "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "A batch of workspace files. Omit path." })),
         ("preserveRgb", boolean("true keeps the values as the file holds them (an EXR's linear light) instead of converting them for the screen")),
+        (
+            "sequence",
+            boolean(
+                "Numbered pictures (`shot_0001.png`, `shot_0002.png`, …): true (also when left out) brings one named picture's whole run as one item, false brings the pictures one by one",
+            ),
+        ),
+        ("frameRate", sequence_rate()),
     ])
 }
 
@@ -711,7 +724,7 @@ pub static KEPT: &[Kept] = &[
     Kept { id: "marker.set", description: "Changes a marker: the members given, as motion_inspect reads it.", schema: marker_set, writes: true },
     Kept {
         id: "file.import",
-        description: "Import one workspace file with `path` or a batch with `paths`. Returns the new items' `ids`.",
+        description: "Import one workspace file with `path` or a batch with `paths`. One picture of a numbered run brings the whole run as one item, played at `frameRate`. Returns the new items' `ids`.",
         schema: file_import,
         writes: true,
     },

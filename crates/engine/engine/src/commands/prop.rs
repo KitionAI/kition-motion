@@ -520,7 +520,9 @@ pub(crate) fn cant_use(v: &Value, pr: &kition_motion_project::Property, cur: &ki
             let form = match cur {
                 kition_motion_keyframe::Value::Color(_) => "; a colour is a kdm.Color, {\"rgb\": \"#RRGGBB\"} (or {\"rgbFloat\": [r, g, b]})",
                 kition_motion_keyframe::Value::Time(_) => "; a time is ticks (254016000000 a second)",
-
+                kition_motion_keyframe::Value::File(_) => {
+                    "; a file of the workspace is {\"kind\": \"media\", \"target\": {\"path\": \"look.cube\"}}, a file's text {\"text\": \"…\", \"name\": \"look.cube\"}, no file null"
+                }
                 _ if pr.ui.is_ratio() => "; it is a ratio (1 is 100 %)",
                 _ => "",
             };

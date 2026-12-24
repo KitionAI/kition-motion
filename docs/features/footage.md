@@ -40,7 +40,7 @@ WebP. Layered and vector documents (PSD, SVG, PDF) import one by one.
 Effects does, so every other frame stays at its number. Render or copy the missing files into the
 folder and choose File ▸ Reload Footage (`file.reloadFootage`) to fill the gaps.
 
-Agents: `file.import {"paths": ["/shots/shot_0001.png"], "sequence": true, "frameRate": 24}`.
+Agents: `file.import {"path": "shots/shot_0001.png", "frameRate": {"numerator": 24, "denominator": 1}}`.
 
 ## Interpret Footage
 

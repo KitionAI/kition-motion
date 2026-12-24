@@ -223,6 +223,8 @@ fn layer_add(project: &Project, p: &Value) -> Result<Plan, String> {
                 return Err("layer.add: `item` is a folder; a layer shows footage, a composition or a solid".into());
             }
             create.insert("source".into(), json!(item.0));
+            // The editor's command names the layer after its item; the agent's name is its own step.
+            create.remove("name");
             "layer.addItem"
         }
         "camera" => {
@@ -239,6 +241,12 @@ fn layer_add(project: &Project, p: &Value) -> Result<Plan, String> {
     };
     let mut steps = vec![step(command, Value::Object(create))];
     let made = json!("$1.layer");
+    if kind == "item"
+        && let Some(name) = m.get("name")
+    {
+        let name = name.as_str().ok_or_else(|| format!("`name` is a string; got {name}"))?;
+        steps.push(step("layer.rename", json!({ "comp": cid.0, "layer": made, "name": name })));
+    }
     let place = match m.get("before") {
         Some(before) => {
             let (bc, bl) = layer_n(project, before, "before")?;
@@ -269,6 +277,16 @@ fn layer_add(project: &Project, p: &Value) -> Result<Plan, String> {
         steps.push(step("layer.setParent", json!({ "comp": cid.0, "layers": [made], "parent": pl.0 })));
     }
     Ok(Plan::Steps { comp: Some(cid), steps, answer: Answer::Made("layer", Kind::Layer) })
+}
+
+/// `file.import`'s `frameRate` as the engine's import takes it, frames a second.
+fn sequence_rate(rate: &Value) -> Result<f64, String> {
+    let part = |key: &str| rate.get(key).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).filter(|n| *n > 0).map(f64::from);
+    let members_known = rate.as_object().is_some_and(|o| o.keys().all(|k| k == "numerator" || k == "denominator"));
+    match (part("numerator"), part("denominator")) {
+        (Some(n), Some(d)) if members_known && n / d <= 999.0 => Ok(n / d),
+        _ => Err(format!("`frameRate` is {{\"numerator\": 24, \"denominator\": 1}}, whole numbers above 0, up to 999 frames a second; got {rate}")),
+    }
 }
 
 fn list_ids(layers: &[LayerId]) -> Vec<u64> {
@@ -1047,7 +1065,11 @@ pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, St
                 (None, Some(Value::Array(paths))) if !paths.is_empty() && paths.iter().all(Value::is_string) => {}
                 _ => return Err("use `path` for one workspace file or `paths` for a batch".into()),
             }
-            Ok(Plan::Steps { comp: None, steps: vec![step("file.import", params.clone())], answer: Answer::Imported })
+            let mut import = params.clone();
+            if let Some(rate) = params.get("frameRate") {
+                import["frameRate"] = json!(sequence_rate(rate)?);
+            }
+            Ok(Plan::Steps { comp: None, steps: vec![step("file.import", import)], answer: Answer::Imported })
         }
         other => Err(format!("{other} is not one of the commands an agent runs")),
     }

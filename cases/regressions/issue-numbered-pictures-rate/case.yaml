@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-numbered-pictures-rate
+feature: motion.file.projects
+intent: >-
+  An agent's `file.import` takes `sequence` and `frameRate`: a run of numbered pictures comes in at the
+  rate given. It always came in at 30 frames a second, so a film rendered at 24 played too fast.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: finishing a short film with Kition Motion
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: agent_files, filter: numbered_pictures_come_in_at_the_rate_given }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

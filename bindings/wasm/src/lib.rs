@@ -245,7 +245,8 @@ pub struct MotionDocument {
     /// The movie the Export dialog is rendering, a little at a time (kept per thread, see
     /// [`movie::ExportKey`]).
     export: movie::ExportKey,
-    /// The files of an agent's export until its host has taken them ([`Self::export_command`]).
+    /// The files of an export too large to answer at once, until the host has taken them
+    /// ([`Self::export_command`]).
     outputs: kition_kit::outputs::Outputs,
     /// Whether a moved layer snaps to the composition's guides and to the grid (View ▸ Snap to
     /// Guides, Snap to Grid: the person's view, which the editor sets).
@@ -473,7 +474,7 @@ impl MotionDocument {
             })
             .unwrap_or_default();
         let roi = self.region(comp).map(|r| r.iter().map(|v| v.to_bits()).collect()).unwrap_or_default();
-        Some(frames::FrameKey { comp: comp_id, time, preview: self.preview, view, roi })
+        Some(frames::FrameKey { comp: comp_id, time, preview: self.preview, view, roi, fonts: kition_motion_text::fonts::lendings() })
     }
 
     /// The region of interest the viewer renders (View ▸ Region of Interest), inside the
@@ -782,20 +783,32 @@ impl MotionDocument {
     }
 
     /// `file.export` for an agent ([`Self::file_export`] for a person). Its host writes one file
-    /// from the answer's `data`; several, the numbered pictures of a `timeSpan`, are answered under
-    /// `outputs`, which the host takes one by one (engine contract E16).
+    /// from the answer's `data`; several (the numbered pictures of a `timeSpan`), or more than one
+    /// message of the Kit Protocol holds, are answered under `outputs`, which the host takes a
+    /// chunk at a time (engine contract E16). A movie of more than 48 MB in `data` was a message
+    /// the host dropped, and the export never answered.
     pub(crate) fn export_command(&mut self, params: &Value) -> Result<Value, String> {
-        let (request, files, facts) = self.export_files(params)?;
-        if request.path.is_some() || files.len() < 2 {
+        self.export_or_hand_over(params, AT_ONCE)
+    }
+
+    /// [`Self::export_command`], answering at most `at_once` bytes in `data`.
+    fn export_or_hand_over(&mut self, params: &Value, at_once: usize) -> Result<Value, String> {
+        let mut params = params.clone();
+        // A composition by the id every tool lists, `comp:<n>`; its number or its name is the engine's to find.
+        if let Some(comp) = params.get_mut("comp")
+            && comp.as_str().and_then(|id| id.strip_prefix("comp:")).is_some_and(|n| n.parse::<u64>().is_ok())
+        {
+            *comp = json!(agent::ids::comp(&self.session.project, comp, "comp")?.0);
+        }
+        let (request, files, facts) = self.export_files(&params)?;
+        let size: usize = files.iter().map(|(_, bytes)| bytes.len()).sum();
+        if request.path.is_some() || (files.len() < 2 && size <= at_once) {
             return self.export_answer(&request, files, facts);
         }
         self.outputs.clear();
         let mime = request.format.mime();
-        let mut answer = Map::from_iter([
-            ("count".to_owned(), json!(files.len())),
-            ("bytes".to_owned(), json!(files.iter().map(|(_, bytes)| bytes.len()).sum::<usize>())),
-            ("mime".to_owned(), json!(mime)),
-        ]);
+        let mut answer =
+            Map::from_iter([("count".to_owned(), json!(files.len())), ("bytes".to_owned(), json!(size)), ("mime".to_owned(), json!(mime))]);
         let outputs: Vec<_> = files.into_iter().map(|(name, bytes)| self.outputs.keep(bytes, &name, mime)).collect();
         answer.insert("outputs".into(), json!(outputs));
         answer.extend(facts);
@@ -1153,6 +1166,9 @@ pub const MAX_AUDIO_SPAN: Tick = Tick(10 * kition_media_time::TICKS_PER_SECOND);
 /// `path` is refused to an agent and wherever the host owns the files
 /// ([`MotionDocument::file_export`]). Rendered from a copy, as [`MotionDocument::render_movie`].
 const EXPORT: &str = "file.export";
+/// The most bytes `file.export` answers in `data` to a host that takes `outputs`: base64 makes them
+/// a third longer, and a message of the Kit Protocol holds 64 MiB.
+const AT_ONCE: usize = 32 * 1024 * 1024;
 
 /// `file.export`'s parameters (KitCommon CM-F2, CM-F3): each one that applies to some formats only
 /// names them (`Formats: png, jpg.`); the defaults are the engine's.
@@ -1160,7 +1176,7 @@ const EXPORT_SCHEMA: &str = r##"{
 "format":{"type":"string","enum":["mp4","webm","gif","png","jpg","wav","json","lottie"],"required":true,"description":"The format, also the file's extension: mp4, webm and gif movies, png and jpg pictures (one per frame with `timeSpan`), wav sound, json (Lottie) and lottie (dotLottie)."},
 "codec":{"type":"string","enum":["h264","hevc","av1"],"default":"h264","description":"Formats: mp4. Video codec for the movie."},
 "path":{"type":"string","description":"Where to write the file (a sequence's frames: `[#####]` in the name, else the frame number before the extension). Absent: the bytes come back in the answer as base64 `data` (`files` for a sequence). Refused to an agent and where the host owns the files."},
-"comp":{"oneOf":[{"type":"integer","description":"item id"},{"type":"string","description":"comp name"}],"description":"The composition, an item id or a name; absent: the active composition."},
+"comp":{"oneOf":[{"type":"integer","description":"item id"},{"type":"string","description":"comp name"}],"description":"The composition, an item id or a name; an agent gives the id motion_inspect lists, `comp:<n>`. Absent: the active composition."},
 "time":{"type":"integer","unit":"tick","minimum":0,"description":"Formats: png, jpg. One picture at this composition time (kdm.Tick: ticks); absent: the current time. Not with `timeSpan`."},
 "timeSpan":{"oneOf":[{"type":"string","enum":["comp","workArea"]},{"type":"object","additionalProperties":false,"properties":{"start":{"type":"integer","unit":"tick","description":"ticks"},"end":{"type":"integer","unit":"tick","description":"ticks"}}}],"description":"Formats: mp4, webm, gif, wav, png, jpg. The stretch written: \"comp\" (the whole composition, the default), \"workArea\", or {start, end} in composition time (kdm.Tick: ticks); for png and jpg, a numbered picture per frame of it (an image sequence)."},
 "scale":{"type":"number","unit":"ratio","minimum":0.01,"maximum":4,"default":1,"description":"Formats: mp4, webm, gif, png, jpg. The raster scale, 1 the composition's own size, at most 4. Not with `width` and `height`."},
@@ -1168,6 +1184,7 @@ const EXPORT_SCHEMA: &str = r##"{
 "height":{"type":"integer","unit":"px","minimum":16,"maximum":8192,"description":"Formats: mp4, webm, gif, png, jpg. The picture's height in pixels, with `width` (not with `scale`)."},
 "fps":{"type":"number","unit":"fps","minimum":1,"maximum":240,"description":"Formats: mp4, webm, gif, png, jpg. Frames per second of a movie or an image sequence (png and jpg with `timeSpan`); absent: the composition's rate."},
 "quality":{"type":"integer","minimum":1,"maximum":100,"default":90,"description":"Formats: jpg. The JPEG quality, 1 to 100."},
+"bitrate":{"type":"integer","unit":"bitPerSecond","minimum":50000,"maximum":500000000,"description":"Formats: mp4. The video's bits per second: 20000000 is 20 Mbit/s, for a detailed 1080p movie; absent: 10 Mbit/s for h264, a steady quality for hevc and av1."},
 "background":{"oneOf":[{"type":"string","enum":["transparent"]},{"type":"object","additionalProperties":false,"properties":{"rgb":{"type":"string","description":"#RRGGBB"},"rgbFloat":{"type":"array","items":{"type":"number"},"description":"[r, g, b], 1 is nominal white"},"gray":{"type":"number","unit":"ratio"},"preset":{"type":"string"}}}],"description":"Formats: png. \"transparent\" keeps the alpha channel, or an opaque colour (kdm.Color) the picture is flattened onto; absent: the composition's background colour."},
 "includeExpressions":{"type":"boolean","default":false,"description":"Formats: json, lottie. Keep expressions in the animation."},
 "textAsShapes":{"type":"boolean","default":false,"description":"Formats: json, lottie. Write text layers as shapes."}
@@ -1780,6 +1797,22 @@ impl KitDocument for MotionDocument {
     /// `document.text` (`KitText 1.0`): every composition's text layers as plain text ([`text`]).
     fn text(&self, limit: usize) -> Result<kition_kit::text::DocumentText, String> {
         Ok(text::document_text(&self.session.project, limit))
+    }
+
+    /// The font families the project's text layers use (engine contract E9b): what the host is
+    /// asked to lend. Any face of each, since a family's bold and italic come with it.
+    fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
+        text::font_families(&self.session.project).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
+    /// The font files the host lent, chosen before a face built in under the same name (E9b).
+    fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
+        kition_motion_text::fonts::add_lent(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
+    }
+
+    /// The families the host can lend: the font menu and `text.fonts` offer them (E9b).
+    fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
+        kition_motion_text::fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
     }
 
     /// The project's `.kmotion` file: its content with its document id and object ids, no history
@@ -2826,6 +2859,46 @@ mod tests {
         assert!(doc.session.project.render_queue.is_empty());
         assert!(doc.export("gif", &json!({ "width": 64, "height": 36 })).unwrap().starts_with(b"GIF"));
         assert!(doc.export("png", &json!({ "timeSpan": "comp" })).is_err(), "a sequence is many files");
+    }
+
+    /// A movie of more than 48 MB was one message past the Kit Protocol's 64 MiB: the host dropped
+    /// it and the export never answered. The process that serves the agent hands larger files over
+    /// a chunk at a time, the same bytes; the person's editor answers `data` as before.
+    #[test]
+    fn a_large_export_is_handed_over_in_chunks_to_the_agents_host() {
+        let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
+        doc.execute("comp.settings", json!({ "duration": kition_media_time::Tick::from_seconds_f64(0.2).0, "frameRate": 10 })).unwrap();
+        let revision = doc.revision();
+        for params in [json!({ "format": "mp4", "scale": 0.5 }), json!({ "format": "png", "timeSpan": "comp", "width": 32, "height": 18 })] {
+            let whole = doc.file_export(&params).unwrap();
+            let wanted: Vec<Vec<u8>> = match whole["files"].as_array() {
+                Some(files) => files.iter().map(|file| base64_decode(file["data"].as_str().unwrap()).unwrap()).collect(),
+                None => vec![base64_decode(whole["data"].as_str().unwrap()).unwrap()],
+            };
+            assert_eq!(doc.execute("file.export", params.clone()).unwrap(), whole, "the person's editor gets the bytes at once");
+            let answer = agent::as_agent(|| doc.export_or_hand_over(&params, 16)).unwrap();
+            assert!(answer.get("data").is_none() && answer.get("files").is_none(), "{answer}");
+            let outputs = answer["outputs"].as_array().unwrap().clone();
+            assert_eq!(outputs.len(), wanted.len());
+            for (output, wanted) in outputs.iter().zip(&wanted) {
+                assert_eq!((output["size"].as_u64(), &output["mime"]), (Some(wanted.len() as u64), &whole["mime"]));
+                let id = output["id"].as_str().unwrap();
+                let mut bytes = Vec::new();
+                while bytes.len() < wanted.len() {
+                    let chunk = doc.take_output(id, Some(1000)).unwrap();
+                    assert!(!chunk.is_empty() && chunk.len() <= 1000);
+                    bytes.extend(chunk);
+                }
+                assert!(bytes == *wanted, "the same file");
+                assert!(doc.take_output(id, None).is_err(), "a file is taken once");
+            }
+            if wanted.len() == 1 {
+                assert_eq!(agent::as_agent(|| doc.export_or_hand_over(&params, usize::MAX)).unwrap(), whole, "a small file is answered at once");
+            }
+        }
+        assert_eq!(doc.revision(), revision);
+        let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+        assert!(manifest["headless"]["features"].as_array().unwrap().contains(&json!("file.takeOutput")), "the host reads it to take them");
     }
 
     #[test]

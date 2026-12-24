@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-shot-start-frame
+feature: motion.agent.one-way
+intent: >-
+  `footage.analyze` answers each shot from its first frame, at 24 and at 23.976 frames a second.
+  The movie is sampled four times a second, and a shot was answered from the nearest quarter
+  second: up to three frames early or late, so a cut made there showed the shot before.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: breaking down reference films shot by shot
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: footage_montage, filter: a_shot_starts_on_its_first_frame }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

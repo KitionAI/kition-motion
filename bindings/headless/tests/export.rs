@@ -8,7 +8,7 @@ use kition_kit::KitDocument;
 use kition_kit_server::protocol::Origin;
 use kition_kit_server::{KitBackend, OpenRequest};
 use kition_motion_kit::MotionDocument;
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 
 fn decode(text: &str) -> Vec<u8> {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -71,6 +71,38 @@ fn the_agent_exports_the_active_composition_as_an_mp4_and_save_a_copy_is_refused
     let target = root.join("agent.kmotion");
     let refused = kit.execute(&id, "file.saveCopy", Map::from_iter([("path".into(), json!(target))]), Origin::Agent);
     assert!(refused.is_err() && !target.exists(), "{refused:?}");
+}
+
+/// `motion_inspect` lists a composition as `comp:<n>`, and the export refused that very id: it knew
+/// the number and the name only.
+#[test]
+fn the_agent_exports_a_composition_by_the_id_the_tools_list() {
+    let root = std::env::temp_dir().join(format!("kition-motion-export-comp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let root = std::fs::canonicalize(root).unwrap();
+    let mut doc = MotionDocument::create("two.kmotion", 64, 36).unwrap();
+    let other = doc.execute("comp.new", json!({ "name": "Other", "width": 48, "height": 48 })).unwrap();
+    let other = other["comp"].as_u64().or_else(|| other["id"].as_u64()).unwrap_or_else(|| panic!("{other}"));
+    std::fs::write(root.join("two.kmotion"), doc.save(None).unwrap()).unwrap();
+    let mut kit = Headless::<MotionDocument>::with_kdm_state_port(
+        KitInfo::from_manifest(include_str!("../../../kit.json"), kition_motion_kit::SANDBOXED, kition_motion_kit::EDITOR_STATE).unwrap(),
+    );
+    let folder = HostFolder::new(&root).unwrap();
+    kit.set_host(folder.host());
+    let id = kit.open(OpenRequest { file: &folder.file("two.kmotion").unwrap(), read_only: false, create: None }).unwrap().id;
+    let mut export = |comp: Value| {
+        kit.execute(&id, "file.export", Map::from_iter([("format".into(), json!("png")), ("comp".into(), comp)]), Origin::Agent)
+            .map(|done| decode(done.result.unwrap()["data"].as_str().unwrap()))
+            .map_err(|error| format!("{error:?}"))
+    };
+    let width = |png: &[u8]| u32::from_be_bytes(png[16..20].try_into().unwrap());
+    for comp in [json!(format!("comp:{other}")), json!(other), json!("Other")] {
+        assert_eq!(export(comp.clone()).map(|png| width(&png)), Ok(48), "{comp}");
+    }
+    let refused = export(json!("comp:9999")).unwrap_err();
+    assert!(refused.contains("comp:9999") && refused.contains("motion_inspect"), "{refused}");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]

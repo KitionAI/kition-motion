@@ -59,7 +59,7 @@ pub struct FaceInfo {
     pub italic: bool,
     pub index: u32,
     pub data: FaceData,
-    /// "bundled", "system", …
+    /// "bundled", "display", "system", "user" or "lent" ([`add_lent`]).
     pub origin: &'static str,
     /// The family name in the font's own (non-English) language, when it has one.
     pub native_family: Option<String>,
@@ -310,12 +310,14 @@ impl Face {
 struct Db {
     faces: Vec<Arc<Face>>,
     scanned: bool,
+    /// The families the host can lend ([`set_lendable`]).
+    lendable: Vec<(String, Option<String>)>,
 }
 
 fn db() -> &'static RwLock<Db> {
     static DB: OnceLock<RwLock<Db>> = OnceLock::new();
     DB.get_or_init(|| {
-        let mut db = Db { faces: Vec::new(), scanned: false };
+        let mut db = Db { faces: Vec::new(), scanned: false, lendable: Vec::new() };
         for b in [INTER_REGULAR, INTER_MEDIUM, INTER_SEMIBOLD, INTER_BOLD, INTER_ITALIC, JETBRAINS_MONO_REGULAR, NOTO_SERIF_REGULAR] {
             for n in read_faces_bytes(b) {
                 push(&mut db, info_from(n, FaceData::Static(b), "bundled"));
@@ -369,6 +371,65 @@ pub fn add_font_data(data: Vec<u8>) -> Vec<FaceId> {
         clear_fallback_cache();
     }
     ids
+}
+
+/// Adds the faces of font files the host lent, all in one step: a lookup sees every one of them or
+/// none, never a family with only some of its styles (engine contract E9b). Each file comes with
+/// the faces wanted of a collection, by index (every face when empty). A lent face is chosen
+/// before one of the same family from anywhere else; one lent already is skipped. Returns how
+/// many faces were added.
+pub fn add_lent(files: Vec<(Vec<u8>, Vec<u32>)>) -> usize {
+    let mut lent = Vec::new();
+    for (bytes, indices) in files {
+        let data = Arc::new(bytes);
+        for names in read_faces_bytes(&data) {
+            if indices.is_empty() || indices.contains(&names.index) {
+                lent.push(info_from(names, FaceData::Shared(data.clone()), LENT));
+            }
+        }
+    }
+    let mut d = db().write().unwrap_or_else(|e| e.into_inner());
+    let mut added = 0;
+    for face in lent {
+        let known = d
+            .faces
+            .iter()
+            .any(|f| f.info.origin == LENT && f.info.family.eq_ignore_ascii_case(&face.family) && f.info.style.eq_ignore_ascii_case(&face.style));
+        if !known {
+            push(&mut d, face);
+            added += 1;
+        }
+    }
+    drop(d);
+    if added > 0 {
+        LENDINGS.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        clear_fallback_cache();
+    }
+    added
+}
+
+/// Where a face [`add_lent`] added comes from.
+const LENT: &str = "lent";
+
+/// Sets the families the host can lend (engine contract E9b), each with its name in the font's
+/// own language when it has one: [`lendable`].
+pub fn set_lendable(families: Vec<(String, Option<String>)>) {
+    db().write().unwrap_or_else(|e| e.into_inner()).lendable = families;
+}
+
+/// The families the host can lend ([`set_lendable`]): choosing one has its files lent.
+pub fn lendable() -> Vec<(String, Option<String>)> {
+    db().read().unwrap_or_else(|e| e.into_inner()).lendable.clone()
+}
+
+/// Moves each time the host lends faces: a text drawn before may ask for one of them, so what was
+/// laid out or drawn is kept only while it stays. (The system's fonts are looked for before a text
+/// is first drawn without its own, so finding them changes nothing drawn.)
+static LENDINGS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How often the host has lent faces ([`add_lent`]): part of the key of whatever keeps drawn text.
+pub fn lendings() -> usize {
+    LENDINGS.load(std::sync::atomic::Ordering::Acquire)
 }
 
 /// Forget every recorded fallback: a new face may cover a block recorded as covered by nothing,
@@ -524,10 +585,12 @@ pub fn resolve(family: &str, style: &str) -> Resolved {
 
 fn resolve_in(family: &str, style: &str) -> Option<Resolved> {
     let faces = all_faces();
-    let fam: Vec<&Arc<Face>> = faces.iter().filter(|f| f.info.family.eq_ignore_ascii_case(family)).collect();
+    let mut fam: Vec<&Arc<Face>> = faces.iter().filter(|f| f.info.family.eq_ignore_ascii_case(family)).collect();
     if fam.is_empty() {
         return None;
     }
+    // The host's own copy of a family comes before the one built in (E9b).
+    fam.sort_by_key(|f| f.info.origin != LENT);
     if let Some(f) = fam.iter().find(|f| f.info.style.eq_ignore_ascii_case(style)) {
         return Some(Resolved { face: f.id, synth_bold: false, synth_italic: false, missing: false });
     }

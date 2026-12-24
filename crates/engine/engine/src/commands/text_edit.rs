@@ -631,6 +631,20 @@ pub fn fonts(_s: &mut Session, p: &Value) -> Result<Value> {
     for f in fonts::all_faces() {
         origin.entry(f.info.family.clone()).or_insert(f.info.origin);
     }
+    // The families the host can lend and has not lent yet: setting a text in one brings its files.
+    let lendable = fonts::lendable().into_iter().filter(|(family, name)| {
+        !origin.keys().any(|known| known.eq_ignore_ascii_case(family))
+            && (query.is_empty() || [Some(family), name.as_ref()].into_iter().flatten().any(|n| n.to_lowercase().contains(&query)))
+    });
+    let lendable: Vec<Value> = lendable
+        .map(|(family, name)| {
+            let mut v = json!({"fontFamily": family, "styles": [], "origin": "available"});
+            if let Some(name) = name {
+                v["nativeName"] = json!(name);
+            }
+            v
+        })
+        .collect();
     let list: Vec<Value> = kition_motion_text::families()
         .into_iter()
         .filter(|(f, _)| query.is_empty() || f.to_lowercase().contains(&query) || native.get(f).is_some_and(|n| n.to_lowercase().contains(&query)))
@@ -641,6 +655,7 @@ pub fn fonts(_s: &mut Session, p: &Value) -> Result<Value> {
             }
             v
         })
+        .chain(lendable)
         .collect();
     Ok(json!({"count": list.len(), "families": list, "added": added}))
 }
@@ -679,7 +694,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "List Fonts",
             [],
             None,
-            "{query?, rescan?} → {count, families: [{family, styles, origin: bundled|system|user, nativeName?}], added} (rescan picks up fonts installed since launch)",
+            "{query?, rescan?} → {count, families: [{family, styles, origin: bundled|display|system|user|lent|available, nativeName?}], added} (available: installed where the host runs; its styles are listed once a text is set in it. rescan picks up fonts installed since launch)",
             always_ok,
             fonts
         ),

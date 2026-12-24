@@ -34,6 +34,7 @@ title, captions and closing line, changing only what was asked (`pace`: `slow`, 
 `motion_export` writes H.264 by default. For HEVC use
 `motion_export {"path":"Intro.kmotion","to":"Intro.mp4","options":{"codec":"hevc"}}`.
 For AV1 use `"codec":"av1"`. All three keep the composition's audio mix in the movie.
+A detailed or fast 1080p movie needs more than H.264's 10 Mbit/s: `"options":{"bitrate":20000000}`.
 The editor's Render Queue also writes ProRes MOV with optional alpha, AIFF, TIFF and OpenEXR.
 
 ## One prompt to a short video
@@ -188,7 +189,7 @@ taken. A member the command does not list is refused, saying the ones it takes.
 | Text animators | `text.addAnimator {id, properties, selectors?, name?}` → `{id, path}` |
 | Shape items | `layer.addShapeItem {id, kind, in?, before?}` → `{id, path}` |
 | Markers | `marker.add {id, start, duration?, comment?, label?, chapter?, url?, frameTarget?, protected?, cuePoint?}` → `{id}`; `marker.set {id, …the same}` |
-| Files | `file.import {path, preserveRgb?}` or `file.import {paths, preserveRgb?}` → `{ids}` |
+| Files | `file.import {path, preserveRgb?}` or `file.import {paths, preserveRgb?}` → `{ids}`; numbered pictures: `file.import {path: "shot/0001.png", frameRate: {"numerator": 24, "denominator": 1}}` brings the whole run as one item (30 frames a second when left out), `sequence: false` one picture |
 | Undo | `edit.undo`, `edit.redo`: your own steps only |
 | Comments | `comment.add {anchor, body}`: `anchor` on layers `{ids: ["layer:4"], time?}`, at a point of a composition `{page: "comp:1", point: {x, y}, time?}`, or on a moment of one `{page: "comp:1", time}` (`time` in seconds, as `comment.list` answers it); `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`, `comment.list` |
 
@@ -266,6 +267,8 @@ easing: it is an expression (`prop.setExpression`).
 options). `effect.apply {id: "layer:4", effect: {kind: "gradientRamp", startColor: {"rgb": "#3a4566"}}}`
 adds one and answers its `id` and its settings' property paths (`effects/#1/startColor`): animate a
 setting with prop.set on that path. `effect.move {id, before}` reorders; `edit.delete {ids}` removes.
+A setting of kind `file` (`applyColorLut`'s `lut`) takes a workspace file as a link, not a path string:
+`{kind: "applyColorLut", lut: {"kind": "media", "target": {"path": "look.cube"}}}`.
 
 ## Layer styles, text animators, shape items
 

@@ -1048,12 +1048,13 @@ pub fn layout(text: &str, style: &TextStyle, para: &ParagraphStyle) -> Arc<Layou
     layout_rich(text, &[(0..text.len(), style.clone())], std::slice::from_ref(para))
 }
 
-/// [`layout_rich_uncached`], cached by text, runs and paragraph settings.
+/// [`layout_rich_uncached`], cached by text, runs, paragraph settings and the fonts the host has lent.
 pub fn layout_rich(text: &str, runs: &[(Range<usize>, TextStyle)], paras: &[ParagraphStyle]) -> Arc<Layout> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut h);
     runs.hash(&mut h);
     paras.hash(&mut h);
+    fonts::lendings().hash(&mut h);
     let key = h.finish();
     static CLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let now = CLOCK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

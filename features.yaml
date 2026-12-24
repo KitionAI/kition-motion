@@ -80,7 +80,7 @@ features:
     status: has
     paths: [bindings/wasm/src/agent, crates/engine/engine/src/commands/agent_keys.rs, kit.json, agent/guide.md, bindings/headless/tests/one_way.rs, bindings/headless/tests/guide_examples.rs, bindings/wasm/tests/agent_allow_list.rs, bindings/wasm/tests/agent_premises.rs, bindings/wasm/src/outputs.json, bindings/wasm/tests/footage_montage.rs]
     requirements: [AX13]
-    cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list, regressions/issue-media-answer-times, regressions/issue-guide-examples-run]
+    cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list, regressions/issue-media-answer-times, regressions/issue-shot-start-frame, regressions/issue-guide-examples-run]
     since: "2026-12-11"
   - id: motion.agent.premises
     title: A write with basis is refused only for others' changes to what its command reads of the layer, by id, by name or by place
@@ -257,7 +257,7 @@ features:
     commands: [file.newProject, file.inspect, file.properties, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures]
+    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate]
     since: "2026-11-17"
   - id: motion.file.links
     title: "The project reports the footage files it links, by the paths it stores (KitLinks LK1, LK4), so Kition packs them with a copy it sends"
@@ -275,6 +275,7 @@ features:
     commands: [render.backend, cache.diskStats, renderQueue.add, renderQueue.remove, renderQueue.setRender, renderQueue.setRenderSettings, renderQueue.setOutputModule, renderQueue.setOutput, render.addOutputModule, render.preRender, render.saveCurrentPreview, renderQueue.move, renderQueue.duplicate, renderQueue.render, renderQueue.stop, renderQueue.list, renderQueue.listPresets, renderQueue.savePreset, renderQueue.deletePreset, renderQueue.setPresetDefault, renderQueue.applyPreset, renderQueue.setLog, renderQueue.setNotify, renderQueue.setOverflowFolders, renderQueue.formats, playback.toggle, playback.cacheWhenIdle, playback.audio, playback.scrubAudio, playback.settings.get, playback.settings.set]
     paths: [crates/engine/engine/src/commands/render_queue.rs, crates/engine/engine/src/commands/frontend.rs, crates/engine/host/src/lib.rs, bindings/wasm/src/files.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-export-bitrate]
     since: "2026-11-17"
   - id: motion.ai.models
     title: "Rotoscope Brush and face tracking models"
@@ -327,7 +328,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.create
     title: "Create, arrange, switch, precompose and transform layers"
-    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen]
+    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name]
     dimension: [function]
     priority: P1
     status: partial
@@ -362,7 +363,7 @@ features:
     commands: [text.animatorFontAxes, text.presets, text.animatorProperties, text.edit, text.endEdit, text.fontFeatures, text.fonts, text.setSelection, text.moveCaret, text.insert, text.delete, text.addSelector, text.removeAllAnimators]
     paths: [crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/text_anim.rs, bindings/wasm/src/design.rs, crates/engine/engine/src/commands/animation.rs, crates/support/text/src/fonts.rs, web/src/engine.ts, web/scripts/build-engine.sh]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/text-presets-start-at-start, motion.text.animate/save-reopen, regressions/issue-korean-text-boxes]
+    cases: [regressions/text-presets-start-at-start, motion.text.animate/save-reopen, regressions/issue-korean-text-boxes, regressions/issue-text-in-lent-font]
     since: "2026-11-17"
   - id: motion.keys.properties
     title: "Properties, keyframes, easing, animation presets and expressions"
@@ -412,7 +413,7 @@ features:
     commands: [effect.pickColor, effect.applyLast, effect.removeAll, effect.remove, effect.toggle, effect.duplicate, effect.copy, effect.paste, effect.reset, effect.warning, effect.plugins.list, effect.plugins.load, effect.manage, effect.editDropdown]
     paths: [crates/engine/engine/src/commands/effect.rs, crates/engine/engine/src/commands/edit.rs, web/src/HomeTab.tsx, bindings/wasm/src/design.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/command-params-take-documented-keys, motion.effect.apply/save-reopen]
+    cases: [regressions/command-params-take-documented-keys, motion.effect.apply/save-reopen, regressions/issue-lut-refusal-names-form]
     since: "2026-11-17"
   - id: motion.time.navigate
     title: "Time navigation and time remapping"

@@ -26,7 +26,8 @@ pub const MAX_BUDGET: usize = 1536 * 1024 * 1024;
 
 /// What a frame depends on besides the project: the composition, its frame's time, the preview
 /// divisor, the 3D view's camera (bit patterns of its eye, view matrix and zoom; empty for the
-/// active camera) and the region of interest (bit patterns; empty for none).
+/// active camera), the region of interest (bit patterns; empty for none) and how often the
+/// host has lent fonts (a text is drawn again once its font is there).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FrameKey {
     pub comp: ItemId,
@@ -34,6 +35,7 @@ pub struct FrameKey {
     pub preview: u32,
     pub view: Vec<u64>,
     pub roi: Vec<u64>,
+    pub fonts: usize,
 }
 
 impl FrameKey {
@@ -277,7 +279,7 @@ mod tests {
     use super::*;
 
     fn key(time: i64) -> FrameKey {
-        FrameKey { comp: ItemId(1), time: Tick(time), preview: 1, view: Vec::new(), roi: Vec::new() }
+        FrameKey { comp: ItemId(1), time: Tick(time), preview: 1, view: Vec::new(), roi: Vec::new(), fonts: 0 }
     }
 
     /// `n` bytes that do not pack (a simple generator's noise), so a frame takes about its size.

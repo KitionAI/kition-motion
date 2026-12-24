@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-large-export-never-answers
+feature: motion.file.projects
+intent: >-
+  `motion_export` answers a file too large for one message of the Kit Protocol (64 MiB, about 48 MB
+  of movie) under `outputs`, and its host takes it a chunk at a time, the same bytes; the person's
+  editor gets the bytes at once, as before. The whole movie went out in one message, which the host
+  skips unread, and the export never answered.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: finishing a short film with Kition Motion
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_large_export_is_handed_over_in_chunks_to_the_agents_host }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

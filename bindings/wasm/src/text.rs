@@ -48,6 +48,24 @@ fn layer_texts(layer: &Layer) -> Vec<&str> {
     texts
 }
 
+/// Every font family the project's text layers name, each once, in project order: of the whole
+/// text, of a run of it and of every keyframe, whether the layer is shown or not.
+pub fn font_families(project: &Project) -> Vec<String> {
+    let mut families: Vec<String> = Vec::new();
+    for (_, comp) in project.comps() {
+        for source in comp.layers.iter().filter_map(|layer| layer.props.prop("text/sourceText")) {
+            for doc in std::iter::once(&source.value).chain(source.keys.iter().map(|key| &key.value)).filter_map(PropValue::as_text) {
+                for name in std::iter::once(&doc.font).chain(doc.runs.iter().map(|run| &run.style.font)) {
+                    if !name.is_empty() && !families.iter().any(|known| known.eq_ignore_ascii_case(name)) {
+                        families.push(name.clone());
+                    }
+                }
+            }
+        }
+    }
+    families
+}
+
 /// The words of `project`, at most `limit` characters.
 pub fn document_text(project: &Project, limit: usize) -> DocumentText {
     let mut builder = TextBuilder::new(limit);
