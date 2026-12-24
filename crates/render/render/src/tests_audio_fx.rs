@@ -207,6 +207,30 @@ fn blocks_match_one_long_mix() {
     }
 }
 
+/// A null has no picture, but one that carries a Tone is heard: soloed, it is the only one.
+#[test]
+fn a_null_with_a_tone_can_be_soloed() {
+    let (mut p, cid) = comp_with(None, &[], false);
+    let comp = p.comp(cid).unwrap().clone();
+    let mut null = build::layer(&mut p, &comp, "n", LayerSource::Null, (64, 64), None);
+    let spec = kition_motion_effects::find("ec.audio.tone").unwrap();
+    let mut next = p.next_id;
+    let tone = kition_motion_effects::instantiate(spec, &mut Ids(&mut next), spec.name, [64.0, 64.0]);
+    p.next_id = next;
+    null.props.sub_mut("effects").unwrap().children.push(tone.into());
+    p.comp_mut(cid).unwrap().layers.push(null);
+    let solo = |p: &mut Project, at: Option<usize>| {
+        for (index, layer) in p.comp_mut(cid).unwrap().layers.iter_mut().enumerate() {
+            layer.switches.solo = at == Some(index);
+        }
+        mix(p, &Signal(|_| (0.25, 0.25)), cid, 0.2, 400)
+    };
+    let (both, sound, tone) = (solo(&mut p, None), solo(&mut p, Some(0)), solo(&mut p, Some(1)));
+    assert!(sound.iter().all(|v| (v - 0.25).abs() < 1e-6));
+    assert!(rms(&tone) > 0.01, "the tone is heard");
+    assert!(both.iter().zip(sound.iter().zip(&tone)).all(|(b, (s, t))| (b - s - t).abs() < 1e-5), "and nothing else");
+}
+
 #[test]
 fn peak_summary_bins() {
     let s: Vec<f32> = (0..10).flat_map(|i| [i as f32 * 0.1, -(i as f32) * 0.1]).collect();

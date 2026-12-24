@@ -228,7 +228,7 @@ fn mix_into(
     let env = MixEnv { project, footage, expr, comp_id, comp, rate, depth };
     let frames = out.len() / 2;
     // One that is only seen silences the others too.
-    let any_solo = comp.layers.iter().any(|l| l.switches.solo && l.source.is_av());
+    let any_solo = comp.layers.iter().any(|l| l.switches.solo && (l.source.is_av() || audible(project, l)));
     let s0 = start.to_units_floor(rate as i64);
     for l in &comp.layers {
         if !audible(project, l) || (any_solo && !l.switches.solo) || l.stretch <= 0.0 {
