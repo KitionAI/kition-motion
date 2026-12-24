@@ -7,7 +7,7 @@ use kition_media_audio_dsp::biquad::{Coeffs, FilterType};
 use kition_motion_keyframe::Value;
 use kition_motion_project::ParamUi;
 
-use super::{chain_preroll, preroll, process};
+use super::{LONGEST, chain_preroll, preroll, process};
 use crate::{Params, num};
 
 /// The sound of effect `id` by its formula. `start` is the time (seconds) of the first sample.
@@ -666,7 +666,7 @@ fn a_preroll_is_long_enough_and_has_an_end() {
     for spec in crate::registry().iter().filter(|spec| super::is_audio_effect(spec.id)) {
         for p in settings(spec.id, 500) {
             let (is, least) = (preroll(spec.id, &p), least_preroll(spec.id, &p));
-            assert!(is >= least && is <= 10.0, "{}: {is} s, at least {least}: {p:?}", spec.id);
+            assert!(is >= least && is <= LONGEST, "{}: {is} s, at least {least}: {p:?}", spec.id);
         }
     }
     // Whatever a keyframe or an expression gives.
@@ -683,14 +683,14 @@ fn a_preroll_is_long_enough_and_has_an_end() {
             process(spec.id, &p, &mut b, 8_000, 0.0);
             assert!(super::generates_audio(spec.id) || b.iter().all(|v| v.is_finite()), "{} with {wild}", spec.id);
             let seconds = preroll(spec.id, &p);
-            assert!((0.0..=10.0).contains(&seconds), "{} with {wild}: {seconds} s", spec.id);
+            assert!((0.0..=LONGEST).contains(&seconds), "{} with {wild}: {seconds} s", spec.id);
             all.push((spec.id, p));
         }
         let chain = || all.iter().map(|(id, p)| (*id, p));
         let sum: f64 = chain().map(|(id, p)| preroll(id, p)).sum();
-        assert_eq!(chain_preroll(chain(), 48_000), (sum * 48_000.0).ceil() as usize);
+        assert_eq!(chain_preroll(chain(), 48_000), (sum.min(2.0 * LONGEST) * 48_000.0).ceil() as usize);
         let long = std::iter::repeat_with(chain).take(10_000).flatten();
-        assert_eq!(chain_preroll(long, u32::MAX), 1 << 25);
+        assert_eq!(chain_preroll(long, 48_000), 2 * 60 * 48_000);
     }
 }
 
@@ -723,7 +723,10 @@ fn db(b: &[f32]) -> f64 {
 
 fn through(b: &[f32], kind: FilterType, hertz: f64, q: f64) -> Vec<f32> {
     let mut b = b.to_vec();
-    (0..2).for_each(|_| super::filter(&mut b, Coeffs::design(kind, 48_000.0, hertz, q, 0.0)));
+    let design = Some(Coeffs::design(kind, 48_000.0, hertz, q, 0.0));
+    let mut sections = vec![];
+    super::retune(&mut sections, vec![design; 2], false);
+    sections.iter_mut().for_each(|section| section.run(&mut b));
     b
 }
 

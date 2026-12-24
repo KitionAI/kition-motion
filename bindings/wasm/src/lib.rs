@@ -54,7 +54,7 @@ pub use agent::serve_agents;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
@@ -214,6 +214,9 @@ pub struct MotionDocument {
     /// The last frame the viewer was given, at the composition's size (unpacked and blown up
     /// from the cache once, not at each repaint or pixel read): its revision and key.
     shown: RefCell<Option<(u64, frames::FrameKey, Arc<Vec<u8>>, u32, u32)>>,
+    /// The sound the player asked for last, for the next block to go on from, and the project it is of: a
+    /// changed one is another.
+    sound: RefCell<(Weak<kition_motion_project::Project>, kition_motion_engine::render::audio::Mixdown)>,
     /// The movie the Export dialog is rendering, a little at a time (kept per thread, see
     /// [`movie::ExportKey`]).
     export: movie::ExportKey,
@@ -366,6 +369,7 @@ impl MotionDocument {
             lent: HashSet::new(),
             frames: RefCell::new(frames::FrameCache::default()),
             shown: RefCell::new(None),
+            sound: RefCell::default(),
             export: movie::ExportKey::new(),
             removed_text_edits: 0,
             snap_guides: true,
@@ -990,7 +994,8 @@ impl MotionDocument {
 
     /// The active composition's sound from `from` for `duration` (ticks; at most
     /// [`MAX_AUDIO_SPAN`]) at `rate` Hz, stereo and interleaved (L R L R …): what preview playback
-    /// plays. Empty when the composition has nothing audible.
+    /// plays. One that starts where the last ended goes on from it. Empty when the composition has nothing
+    /// audible.
     pub fn mix_audio(&self, from: Tick, duration: Tick, rate: u32) -> Result<Vec<f32>, String> {
         let comp = self.session.active_comp_id().ok_or("no composition is open")?;
         if duration <= Tick::ZERO || !(8_000..=192_000).contains(&rate) {
@@ -1001,15 +1006,11 @@ impl MotionDocument {
         }
         let frames = duration.min(MAX_AUDIO_SPAN).to_units_floor(i64::from(rate)) as usize;
         let start = from.max(Tick::ZERO);
-        Ok(kition_motion_engine::render::audio::mix_comp(
-            &self.session.project,
-            &*self.session.footage,
-            self.session.expr.as_deref(),
-            comp,
-            start,
-            frames,
-            rate,
-        ))
+        let mut sound = self.sound.borrow_mut();
+        if sound.0.as_ptr() != Arc::as_ptr(&self.session.project) {
+            *sound = (Arc::downgrade(&self.session.project), Default::default());
+        }
+        Ok(sound.1.mix(&self.session.project, &*self.session.footage, self.session.expr.as_deref(), comp, start, frames, rate))
     }
 
     /// Whether running `command` with `params` (JSON) now would change the project, tried on a copy

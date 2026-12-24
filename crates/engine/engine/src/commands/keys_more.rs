@@ -85,10 +85,20 @@ fn audio_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
     const RATE: u32 = 48_000;
     let per = ((RATE as f64 / fr.as_f64()).round() as usize).max(1);
     let mut rows = vec![];
+    // The sound is mixed once, from the first frame on. `held` starts at the sample `from`: a frame that is not a
+    // whole number of samples may take the last one of the frame before.
+    let mut sound = kition_motion_render::audio::Mixdown::default();
+    let mut held: Vec<f32> = vec![];
+    let sample = |t: Tick| t.to_units_floor(i64::from(RATE));
+    let mut from = sample(fr.tick_of(f0));
     for f in f0..f1 {
         let t = fr.tick_of(f);
-        let buf = kition_motion_render::audio::mix_comp(&s.project, s.footage.as_ref(), s.expr.as_deref(), cid, t, per, RATE);
-        rows.push((t, amplitudes(&buf)));
+        held.drain(..held.len().min((sample(t) - from).max(0) as usize * 2));
+        from = sample(t);
+        let (at, more) = (from + held.len() as i64 / 2, per.saturating_sub(held.len() / 2));
+        let start = Tick::from_units(at, i64::from(RATE));
+        held.extend(sound.mix(&s.project, s.footage.as_ref(), s.expr.as_deref(), cid, start, more, RATE));
+        rows.push((t, amplitudes(&held)));
     }
     let spec = kition_motion_effects::lookup("ec.control.slider").ok_or_else(|| EngineError::Other("Slider Control is missing".into()))?;
     let peak = rows.iter().map(|(_, (_, _, both))| *both).fold(0.0, f64::max);

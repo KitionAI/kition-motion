@@ -319,7 +319,7 @@ the host owns every file (`Session::host_files_only`).
 effects before it) at that layer time via `Renderer::layer_input`, cached under separate *input*
 keys, with a nesting-depth guard.
 
-**Audio** is mixed by `render::audio::mix_comp` in blocks: Audio switch, solo, Audio Levels and
+**Audio** is mixed by `render::audio::Mixdown` in blocks: Audio switch, solo, Audio Levels and
 the Effect > Audio effects (`effects::audio_fx`). An export's mixdown and playback in the editor
 (`mixAudio`) both use it, each with blocks of its own length. Layer and frame caches ignore the
 switches that don't change pixels (Audio, Lock, Shy, Hide Shy Layers: `Switches::pixels`,
@@ -331,18 +331,23 @@ Storyboard Score make sound and are Motion's own. `audio_fx/formulas.rs` has eve
 sample by sample, and its tests hold the SDK's to that; Reverb, a room of the SDK's, is held to the level
 and the length of its own.
 
-An effect has a memory, so each block makes a new one, runs it over some of the layer's sound before the
-block (the pre-roll) and the block, and drops it. A block can so be rendered by itself, and is close to
-what it is in a longer one, not the same to the bit:
+An effect has a memory (`audio_fx::Running`), and `Mixdown` keeps it from one block to the next, so how
+long the blocks are is not heard. A block that does not start where the last one ended begins anew:
 
-- The pre-roll of an effect is as long as it takes the sound to fall by 60 dB in it, up to 10 s, and for
-  Reverb up to 5 s and its Reverb Time. What lasts longer ends there. A chain has the sum, up to 2^25
-  frames (11 minutes at 48 kHz).
-- Settings, expressions and Audio Levels are read once per block, at its first sample, and hold for the
-  block and its pre-roll. An oscillator whose rate moves is where it would be had it always had the last.
-- The sound before the layer's in point is silence, but Tone and Storyboard Score sound in the pre-roll
-  too. On a stretched layer the effects' clock goes on at the comp's speed from the layer time at which
-  the pre-roll starts. A layer with a negative stretch is silent.
+- Each effect of a layer is given the layer's sound from before the block (the pre-roll), as much as it
+  takes to fall by 90 dB in it, up to a minute, and no more than there is since the layer's in point. A
+  chain has the sum, up to two minutes. Of an echo that lasts longer the rest is only heard when playback
+  comes from before it. An oscillator, and the pitch of Tone, is where its rate would have brought it since
+  the layer's start.
+- Settings, expressions and Audio Levels that move are read every 1/375 s of the comp's time, whatever the
+  blocks are, and go straight from one reading to the next.
+- A project that has changed is another one: the editor begins anew after each edit.
+
+The sound of a layer follows its picture (`render::audio::speed`): stretched it is as much slower and
+deeper, with a negative stretch it runs backwards, and Time Remap plays the sound of what is seen. Slower
+than a hundredth of its speed, or faster than 32 times, it is silent, so that a still has no sound and a leap
+is not run through. The layer's effects work on what is then heard, by the comp's clock. Before its in point a
+layer is silent, Tone and Storyboard Score too.
 
 **Layer styles** (Layer ▸ Layer Styles; `crates/render/render/src/styles.rs`) render in layer space and
 may grow the layer's bounds. Drop Shadow and Outer Glow become separate passes composited below the

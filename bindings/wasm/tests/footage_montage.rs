@@ -122,7 +122,7 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
             assert!(strip(edge) > 40, "a black bar along the {name} edge at {t} s");
         }
     }
-    // Levels are read once per mixed block, so mix in short blocks as playback and export do.
+    // Half a second at a time, as playback and export go on from block to block.
     let peaks: Vec<f32> = (0..12)
         .map(|k| {
             doc.mix_audio(Tick::from_seconds_f64(k as f64 * 0.5), Tick::from_seconds_f64(0.5), 24000)

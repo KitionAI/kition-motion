@@ -9,20 +9,17 @@
 //! here are the parameters a project stores, and what each is to the SDK's effect. Tone and Storyboard
 //! Score make their sound here: they are not effects on one.
 //!
-//! The mixdown renders in short blocks, in any order. An effect of the SDK's has a memory (delay lines,
-//! envelopes, oscillators), so [`process`] makes a new one each time and keeps none: the mixer feeds
-//! [`chain_preroll`] frames of the layer's audio before the block, in which it comes near to the state it
-//! would have had, and keeps the tail. What moves with the clock takes the phase of the layer's time.
-//! What an effect still holds of the sound before the pre-roll is not in the block, see [`preroll`].
+//! An effect has a memory (delay lines, envelopes, oscillators), and [`Running`] is an effect with it: the
+//! mixer makes one, gives it the layer's sound piece after piece, and tells it when a setting moves. To
+//! begin in the middle it is given the sound of [`chain_preroll`] frames before that, in which it comes to
+//! the state it would have had, and is told how far its oscillators have turned.
 
 use std::f64::consts::PI;
 
 use kition_media_audio_dsp::biquad::{Biquad, Coeffs, FilterType};
 use kition_media_audio_dsp::effects::special::shape;
-use kition_media_audio_dsp::effects::{
-    BitCrusher, ChannelMixer, DynamicsRack, LongDelay, Route, Routing, SurroundReverb, Tremolo, Vibrato, VoiceChorus,
-};
-use kition_media_audio_dsp::{AudioEffect, db_to_gain};
+use kition_media_audio_dsp::effects::{BitCrusher, ChannelMixer, DynamicsRack, LongDelay, SurroundReverb, Tremolo, Vibrato, VoiceChorus};
+use kition_media_audio_dsp::{AudioEffect, Smoothed, db_to_gain};
 use kition_motion_keyframe::Value;
 use kition_motion_project::ParamUi;
 
@@ -256,15 +253,21 @@ fn in_range(id: &str, params: &Params) -> Params {
     params
 }
 
-/// Seconds of input history the effect needs before a block to come within 60 dB of the state it
-/// would have had when processing continuously. No more than ten, and for a reverb five and its
-/// Reverb Time: of an echo, an envelope or a tail that lasts longer the rest is not heard.
+/// What an effect still holds of a sound is not heard when it is so little of it: 90 dB less.
+const GONE: f64 = 0.000_031_622_776_601_683_795;
+
+/// The longest any effect is given of the sound before the one asked for (seconds).
+const LONGEST: f64 = 60.0;
+
+/// Seconds of the sound before a place that the effect needs to be there as if it had run all along: what it
+/// held before them is [`GONE`]. No more than [`LONGEST`]: of an echo that lasts longer the rest is only
+/// heard by who listens from before it.
 pub fn preroll(id: &str, params: &Params) -> f64 {
     let params = &in_range(id, params);
-    match id {
+    let seconds = match id {
         "ec.audio.basstreble" => 0.05,
-        "ec.audio.highlowpass" => rings(&pass(params, FILTER_RATE)).clamp(0.05, 10.0),
-        "ec.audio.parametriceq" => bands(params, FILTER_RATE).map(|band| rings(&band)).sum::<f64>().clamp(0.05, 10.0),
+        "ec.audio.highlowpass" => rings(&pass(params, FILTER_RATE)).max(0.05),
+        "ec.audio.parametriceq" => bands(params, FILTER_RATE).into_iter().flatten().map(|band| rings(&band)).sum::<f64>().max(0.05),
         "ec.audio.modulator" => 0.06,
         "ec.audio.flangechorus" => {
             let last = params.f("voiceSeparationTime") * params.f("voices").round();
@@ -279,116 +282,356 @@ pub fn preroll(id: &str, params: &Params) -> f64 {
             let rel = if auto { 900.0 } else { params.f("release") } / 1000.0;
             let att = params.f("attack") / 1000.0;
             let hold = if id == "ec.audio.gate" { params.f("hold") / 1000.0 } else { 0.0 };
-            (9.0 * rel + 9.0 * att + hold + 0.01).min(10.0)
+            -GONE.ln() * (rel + att) + hold + 0.01
         }
         "ec.audio.delay" => {
             let d = params.f("delayTime") / 1000.0;
             let fb = params.f("feedback").min(0.99);
-            let taps = if fb > 1e-3 { (1e-3f64.ln() / fb.ln()).ceil() + 1.0 } else { 1.0 };
-            (d * taps).min(10.0)
+            let taps = if fb > GONE { (GONE.ln() / fb.ln()).ceil() + 1.0 } else { 1.0 };
+            d * taps
         }
-        "ec.audio.reverb" => (room_decay(room_feedback(params)) + 0.3).min(5.0) + room_late(params),
+        // The room falls by 90 dB in one and a half times the time in which it falls by 60.
+        "ec.audio.reverb" => 1.5 * room_decay(room_feedback(params)) + 0.3 + room_late(params),
         _ => 0.0,
-    }
+    };
+    seconds.min(LONGEST)
 }
 
-/// The frames before a block that a layer's whole chain of effects needs at `rate` Hz: what each needs
-/// ([`preroll`]), one after the other. A chain of very many gets no more than can be held in memory.
+/// The frames before a place that a layer's whole chain of effects needs at `rate` Hz: what each needs
+/// ([`preroll`]), one after the other. A chain of very many gets no more than twice the [`LONGEST`].
 pub fn chain_preroll<'a>(chain: impl IntoIterator<Item = (&'a str, &'a Params)>, rate: u32) -> usize {
-    // 11 minutes at 48 kHz, as much as 69 effects that need the most.
-    const MOST: f64 = (1 << 25) as f64;
     let seconds: f64 = chain.into_iter().map(|(id, params)| preroll(id, params)).sum();
-    (seconds * f64::from(rate)).ceil().min(MOST) as usize
+    (seconds.min(2.0 * LONGEST) * f64::from(rate)).ceil() as usize
 }
 
-/// Run audio effect `id` over interleaved stereo `buf` (L R L R …) at `rate` Hz, from a cleared
-/// state. `start` is the layer time (seconds) of the first sample (oscillator phase).
-pub fn process(id: &str, params: &Params, buf: &mut [f32], rate: u32, start: f64) {
-    if rate == 0 || buf.len() < 2 {
-        return;
-    }
-    let sr = rate as f64;
-    // The two that make sound keep theirs.
-    let in_range = (!generates_audio(id)).then(|| in_range(id, params));
-    let params = in_range.as_ref().unwrap_or(params);
-    match id {
-        "ec.audio.backwards" if params.b("swapChannels") => run(&mut Route::new(Routing::Swap), buf),
-        "ec.audio.basstreble" => {
-            for (kind, frequency, amount) in [(FilterType::LowShelf, 200.0, "bass"), (FilterType::HighShelf, 4000.0, "treble")] {
-                let gain = params.f(amount) * 12.0;
-                // At 8 kHz there is no sound above 4000 Hz.
-                if gain != 0.0 && frequency < sr / 2.0 {
-                    filter(buf, Coeffs::design(kind, sr, frequency, std::f64::consts::FRAC_1_SQRT_2, gain));
+/// The frames between two looks at a setting that moves: 1/375 s, 128 at 48 kHz.
+pub fn step(rate: u32) -> usize {
+    (rate / 375).max(1) as usize
+}
+
+/// An audio effect at work on one layer's sound: its settings, and what it holds of the sound so far.
+pub struct Running {
+    params: Params,
+    rate: u32,
+    /// Whether a setting moves while it runs. One that stands still leaves out what it has no use for.
+    moving: bool,
+    work: Work,
+    /// The levels at which the sound before the effect and the one after it are heard.
+    dry: Smoothed,
+    wet: Smoothed,
+}
+
+type Designs = fn(&Params, f64) -> Vec<Option<Coeffs>>;
+
+enum Work {
+    Nothing,
+    Swap,
+    /// By what makes their designs, and whether the sound before them is heard too.
+    Filters(Designs, bool, Vec<Section>),
+    /// With the Output Limit, over which nothing is.
+    Compressor(DynamicsRack, f32),
+    Gate(DynamicsRack),
+    Delay(LongDelay),
+    Distortion {
+        amplified: Smoothed,
+        crusher: BitCrusher,
+    },
+    Voices(VoiceChorus),
+    Modulator(Vibrato, Tremolo),
+    Reverb {
+        late: Late,
+        room: Box<SurroundReverb>,
+        lows: Vec<Section>,
+    },
+    Mixer([Smoothed; 2], ChannelMixer),
+    Score,
+    /// How far each voice had turned when its frequency was last set, and when that was.
+    Tone([(f64, f64); 5]),
+}
+
+impl Running {
+    /// The effect `id` from a cleared state, at `clock` seconds of the layer's clock. `turned` is how many
+    /// times an oscillator has gone round by then, given the setting that is its rate: with one that has
+    /// always been the same, `clock` times it. With `moving`, [`change`](Self::change) will be called.
+    pub fn new(id: &str, params: &Params, rate: u32, moving: bool, clock: f64, turned: &dyn Fn(&str) -> f64) -> Running {
+        let params = settings(id, params);
+        let hz = rate as f32;
+        let work = match id {
+            "ec.audio.backwards" if moving || params.b("swapChannels") => Work::Swap,
+            "ec.audio.basstreble" => Work::Filters(shelves, false, Vec::new()),
+            "ec.audio.highlowpass" => Work::Filters(|params, sr| vec![Some(pass(params, sr))], true, Vec::new()),
+            "ec.audio.parametriceq" => Work::Filters(bands, false, Vec::new()),
+            "ec.audio.compressor" => Work::Compressor(DynamicsRack::exact(hz, 2), 1.0),
+            "ec.audio.gate" => Work::Gate(DynamicsRack::exact(hz, 2)),
+            "ec.audio.delay" => Work::Delay(LongDelay::new(hz, 2)),
+            "ec.audio.distortion" => Work::Distortion { amplified: glide(rate), crusher: BitCrusher::new(hz, 2) },
+            "ec.audio.flangechorus" => Work::Voices(VoiceChorus::new(hz, 2)),
+            "ec.audio.modulator" => Work::Modulator(Vibrato::new(hz, 2), Tremolo::new(hz, 2)),
+            "ec.audio.reverb" => {
+                let longest = if moving { 5.0 } else { room_late(&params) };
+                let late = Late::new((longest * f64::from(rate)).round() as usize, step(rate));
+                Work::Reverb { late, room: Box::new(SurroundReverb::new(hz, 2)), lows: Vec::new() }
+            }
+            "ec.audio.stereomixer" => Work::Mixer([glide(rate); 2], ChannelMixer::new(hz, 2)),
+            "ec.audio.score" => Work::Score,
+            "ec.audio.tone" => Work::Tone([(0.0, 0.0); 5]),
+            _ => Work::Nothing,
+        };
+        let mut running = Running { params, rate, moving, work, dry: glide(rate), wet: glide(rate) };
+        running.apply();
+        running.dry.snap();
+        running.wet.snap();
+        // What was set is so at once, and what goes round is where it would be.
+        let place = |effect: &mut dyn AudioEffect, of: &str| {
+            effect.reset();
+            // The SDK has the rate in single precision, and would be up to a thousandth of a turn off an hour in.
+            let held = f64::from(running.params.f(of) as f32);
+            effect.seek(if held > 0.0 { turned(of) / held } else { 0.0 });
+        };
+        match &mut running.work {
+            Work::Nothing | Work::Swap | Work::Filters(..) | Work::Score => {}
+            Work::Compressor(rack, _) => rack.reset(),
+            Work::Gate(rack) => {
+                rack.reset();
+                // What comes before the first sound over the threshold is not heard.
+                rack.close_gate();
+            }
+            Work::Delay(delay) => delay.reset(),
+            Work::Distortion { amplified, crusher } => {
+                amplified.snap();
+                crusher.reset();
+                crusher.seek(clock);
+            }
+            Work::Voices(voices) => place(voices, "modulationRate"),
+            Work::Modulator(vibrato, tremolo) => {
+                place(vibrato, "modulationRate");
+                place(tremolo, "modulationRate");
+            }
+            Work::Reverb { late, room, .. } => {
+                late.snap();
+                room.reset();
+            }
+            Work::Mixer(levels, mixer) => {
+                levels.iter_mut().for_each(Smoothed::snap);
+                mixer.reset();
+            }
+            Work::Tone(voices) if moving => {
+                for (n, voice) in voices.iter_mut().enumerate() {
+                    *voice = (turned(&frequency(n)), clock);
                 }
             }
+            Work::Tone(_) => {}
         }
-        "ec.audio.highlowpass" => {
-            let sound = buf.to_vec();
-            filter(buf, pass(params, sr));
-            mix_dry_wet(buf, &sound, params.f("dryOut"), params.f("wetOut"));
-        }
-        "ec.audio.parametriceq" => bands(params, sr).for_each(|band| filter(buf, band)),
-        "ec.audio.compressor" => {
-            run(&mut compressor(params, rate), buf);
-            // Output Limit: nothing is louder.
-            let limit = db_to_gain(params.f("outputLimit") as f32);
-            buf.iter_mut().for_each(|v| *v = v.clamp(-limit, limit));
-        }
-        "ec.audio.gate" => {
-            let mut gate = gate(params, rate);
-            // What comes before the first sound over the threshold is not heard.
-            gate.close_gate();
-            run(&mut gate, buf);
-        }
-        "ec.audio.delay" => {
-            let mut delay = LongDelay::new(rate as f32, 2);
-            // Whole samples, counted in double precision.
-            let time = (params.f("delayTime") / 1000.0 * sr).round() * 1000.0 / sr;
-            set(&mut delay, &[("time", time), ("feedback", 100.0 * params.f("feedback")), ("mix", 100.0)]);
-            let sound = buf.to_vec();
-            run(&mut delay, buf);
-            mix_dry_wet(buf, &sound, params.f("dryOut"), params.f("wetOut") * params.f("delayAmount"));
-        }
-        "ec.audio.distortion" => distortion(params, buf, rate, start),
-        "ec.audio.flangechorus" => {
-            let mut voices = voices(params, rate);
-            place(&mut voices, params.f("modulationRate"), start);
-            let sound = buf.to_vec();
-            run(&mut voices, buf);
-            mix_dry_wet(buf, &sound, params.f("dryOut"), params.f("wetOut"));
-        }
-        "ec.audio.modulator" => modulator(params, buf, rate, start),
-        "ec.audio.reverb" => reverb(params, buf, rate),
-        "ec.audio.stereomixer" => {
-            let levels = [params.f("leftLevel") as f32, params.f("rightLevel") as f32];
-            for f in buf.as_chunks_mut::<2>().0 {
-                f.iter_mut().zip(levels).for_each(|(v, level)| *v *= level);
-            }
-            run(&mut stereo_mixer(params, rate), buf);
-        }
-        "ec.audio.score" => score(params, buf, sr, start),
-        "ec.audio.tone" => tone(params, buf, sr, start),
-        _ => {}
+        running
     }
+
+    /// The effect's settings from `clock` seconds of the layer's clock on. Levels go to theirs in a
+    /// [`step`], and so does what the SDK's effects let glide.
+    pub fn change(&mut self, id: &str, params: &Params, clock: f64) {
+        let params = settings(id, params);
+        if let Work::Tone(voices) = &mut self.work {
+            for (n, (turns, since)) in voices.iter_mut().enumerate() {
+                (*turns, *since) = (*turns + self.params.f(&frequency(n)) * (clock - *since), clock);
+            }
+        }
+        self.params = params;
+        self.apply();
+    }
+
+    /// Give the parts of the effect the settings there are.
+    fn apply(&mut self) {
+        let (p, sr) = (&self.params, f64::from(self.rate));
+        let (mut dry, mut wet) = (p.f("dryOut"), p.f("wetOut"));
+        match &mut self.work {
+            Work::Nothing | Work::Swap | Work::Score | Work::Tone(_) => {}
+            Work::Filters(designs, _, sections) => retune(sections, designs(p, sr), self.moving),
+            Work::Compressor(rack, limit) => {
+                set(
+                    rack,
+                    &[
+                        ("compThreshold", p.f("threshold")),
+                        ("compRatio", p.f("ratio")),
+                        ("compKnee", p.f("knee")),
+                        ("compAttack", p.f("attack")),
+                        ("compRelease", p.f("release")),
+                        ("compAutoRelease", f64::from(p.b("autoRelease"))),
+                        ("compMakeup", p.f("makeupGain")),
+                    ],
+                );
+                *limit = db_to_gain(p.f("outputLimit") as f32);
+            }
+            Work::Gate(rack) => set(
+                rack,
+                &[
+                    ("compOn", 0.0),
+                    ("gateOn", 1.0),
+                    ("gateThreshold", p.f("threshold")),
+                    ("gateAttack", p.f("attack")),
+                    ("gateHold", p.f("hold")),
+                    ("gateRelease", p.f("release")),
+                ],
+            ),
+            Work::Delay(delay) => {
+                // Whole samples, counted in double precision.
+                let time = (p.f("delayTime") / 1000.0 * sr).round() * 1000.0 / sr;
+                set(delay, &[("time", time), ("feedback", 100.0 * p.f("feedback")), ("mix", 100.0)]);
+                wet *= p.f("delayAmount");
+            }
+            Work::Distortion { amplified, crusher } => {
+                // Gain: pre-distortion amplification (25 = unity); Volume: output level (11 = unity).
+                amplified.set((p.f("gain") / 25.0) as f32 * (1.0 + p.f("drive") as f32 * 24.0));
+                set(crusher, &[("bits", p.f("bitDepth")), ("downsample", p.f("downsample")), ("mix", 100.0)]);
+                let (mix, volume) = (p.f("mix"), p.f("volume") / 11.0);
+                (dry, wet) = ((1.0 - mix) * volume, mix * volume);
+            }
+            Work::Voices(voices) => set(
+                voices,
+                &[
+                    ("voices", p.f("voices")),
+                    ("separation", p.f("voiceSeparationTime")),
+                    ("rate", p.f("modulationRate")),
+                    ("depth", 100.0 * p.f("modulationDepth")),
+                    ("phase", p.f("voicePhaseChange").rem_euclid(360.0)),
+                    ("stereo", f64::from(p.b("stereoVoices"))),
+                    ("inverted", f64::from(p.b("invertPhase"))),
+                    ("mix", 100.0),
+                ],
+            ),
+            Work::Modulator(vibrato, tremolo) => {
+                let (shape, rate) = (f64::from(p.e("modulationType") == 1), p.f("modulationRate"));
+                set(vibrato, &[("shape", shape), ("rate", rate), ("depth", 5.0 * p.f("modulationDepth"))]);
+                set(tremolo, &[("shape", shape), ("rate", rate), ("depth", 100.0 * p.f("amplitudeModulation"))]);
+            }
+            Work::Reverb { late, room, lows } => {
+                late.set((room_late(p) * sr).round() as usize);
+                furnish(room, p);
+                retune(lows, room_lows(p, sr).map(Some).to_vec(), self.moving);
+                wet *= room_level(p);
+            }
+            Work::Mixer(levels, mixer) => {
+                levels[0].set(p.f("leftLevel") as f32);
+                levels[1].set(p.f("rightLevel") as f32);
+                // Linear pan law: −100 = all left, 0 = both at full, +100 = all right.
+                let sides = |pan: &str| {
+                    let pan = p.f(pan);
+                    ((100.0 - pan).min(100.0), (100.0 + pan).min(100.0))
+                };
+                let ((l_to_l, l_to_r), (r_to_l, r_to_r)) = (sides("leftPan"), sides("rightPan"));
+                let invert = f64::from(p.b("invertPhase"));
+                set(
+                    mixer,
+                    &[("lFromL", l_to_l), ("lFromR", r_to_l), ("rFromL", l_to_r), ("rFromR", r_to_r), ("invertL", invert), ("invertR", invert)],
+                );
+            }
+        }
+        self.dry.set(dry as f32);
+        self.wet.set(wet as f32);
+    }
+
+    /// The next piece of the layer's sound, interleaved stereo (L R L R …), whose first sample is at `clock`
+    /// seconds of the layer's clock.
+    pub fn run(&mut self, buf: &mut [f32], clock: f64) {
+        if self.rate == 0 || buf.len() < 2 {
+            return;
+        }
+        let (p, sr) = (&self.params, f64::from(self.rate));
+        match &mut self.work {
+            Work::Nothing => {}
+            Work::Swap if p.b("swapChannels") => buf.as_chunks_mut::<2>().0.iter_mut().for_each(|f| f.swap(0, 1)),
+            Work::Swap => {}
+            Work::Filters(_, mixed, sections) => {
+                let sound = mixed.then(|| buf.to_vec());
+                sections.iter_mut().for_each(|section| section.run(buf));
+                if let Some(sound) = sound {
+                    mix_dry_wet(buf, &sound, &mut self.dry, &mut self.wet);
+                }
+            }
+            Work::Compressor(rack, limit) => {
+                run(rack, buf);
+                buf.iter_mut().for_each(|v| *v = v.clamp(-*limit, *limit));
+            }
+            Work::Gate(rack) => run(rack, buf),
+            Work::Delay(delay) => {
+                let sound = buf.to_vec();
+                run(delay, buf);
+                mix_dry_wet(buf, &sound, &mut self.dry, &mut self.wet);
+            }
+            Work::Distortion { amplified, crusher } => {
+                let curve = CURVES.get(p.e("distortionType") as usize).copied().unwrap_or(0);
+                let sound = buf.to_vec();
+                for f in buf.as_chunks_mut::<2>().0 {
+                    let amplified = amplified.tick();
+                    f.iter_mut().for_each(|v| *v = shape(curve, *v * amplified));
+                }
+                if self.moving || p.f("bitDepth") < 24.0 || p.f("downsample") > 1.0 {
+                    run(crusher, buf);
+                }
+                mix_dry_wet(buf, &sound, &mut self.dry, &mut self.wet);
+            }
+            Work::Voices(voices) => {
+                let sound = buf.to_vec();
+                run(voices, buf);
+                mix_dry_wet(buf, &sound, &mut self.dry, &mut self.wet);
+            }
+            // Vibrato, the sound read from up to 5 ms behind and back, then tremolo, both on one oscillator.
+            Work::Modulator(vibrato, tremolo) => {
+                if self.moving || p.f("modulationDepth") > 0.0 {
+                    run(vibrato, buf);
+                }
+                if self.moving || p.f("amplitudeModulation") > 0.0 {
+                    run(tremolo, buf);
+                }
+            }
+            Work::Reverb { late, room, lows } => {
+                let sound = buf.to_vec();
+                late.run(buf);
+                run(room.as_mut(), buf);
+                lows.iter_mut().for_each(|section| section.run(buf));
+                mix_dry_wet(buf, &sound, &mut self.dry, &mut self.wet);
+            }
+            Work::Mixer(levels, mixer) => {
+                for f in buf.as_chunks_mut::<2>().0 {
+                    f.iter_mut().zip(levels.iter_mut()).for_each(|(v, level)| *v *= level.tick());
+                }
+                run(mixer, buf);
+            }
+            Work::Score => score(p, buf, sr, clock),
+            Work::Tone(voices) => tone(p, voices, buf, sr, clock),
+        }
+    }
+}
+
+/// The settings an effect works with. The two that make sound keep theirs.
+fn settings(id: &str, params: &Params) -> Params {
+    if generates_audio(id) { params.clone() } else { in_range(id, params) }
+}
+
+/// The settings of the oscillators of an effect, each the rate (Hz) of one.
+pub fn rates(id: &str) -> &'static [&'static str] {
+    match id {
+        "ec.audio.flangechorus" | "ec.audio.modulator" => &["modulationRate"],
+        "ec.audio.tone" => &["frequency1", "frequency2", "frequency3", "frequency4", "frequency5"],
+        _ => &[],
+    }
+}
+
+fn frequency(voice: usize) -> String {
+    format!("frequency{}", voice + 1)
 }
 
 // ---------------------------------------------------------------- the SDK's effects on a layer's sound
 
-/// Give an effect its settings, by the SDK's ids and in its units; it keeps them in its ranges. Its state is
-/// cleared, and it does not glide from one setting to another.
+/// Give an effect its settings, by the SDK's ids and in its units; it keeps them in its ranges.
 fn set(effect: &mut dyn AudioEffect, settings: &[(&str, f64)]) {
     for (id, value) in settings {
         let known = effect.set_param(id, *value as f32);
         debug_assert!(known, "{} has no {id}", effect.id());
     }
-    effect.reset();
 }
 
-/// Put the oscillator of an effect, `hertz` its rate, where it is `start` seconds into the layer. The SDK has
-/// the rate in single precision, and would be up to a thousandth of a turn off an hour in.
-fn place(effect: &mut dyn AudioEffect, hertz: f64, start: f64) {
-    let held = f64::from(hertz as f32);
-    effect.seek(if held > 0.0 { start * hertz / held } else { 0.0 });
+/// A level that goes to the one it is set to in a [`step`].
+fn glide(rate: u32) -> Smoothed {
+    Smoothed::new(0.0, step(rate) as u32)
 }
 
 /// Run an effect over interleaved stereo.
@@ -401,22 +644,88 @@ fn run(effect: &mut dyn AudioEffect, buf: &mut [f32]) {
     }
 }
 
-/// Run a filter over both channels of an interleaved buffer.
-fn filter(buf: &mut [f32], section: Coeffs) {
-    let mut sides = [Biquad::new(); 2];
-    for f in buf.as_chunks_mut::<2>().0 {
-        for (v, side) in f.iter_mut().zip(&mut sides) {
-            *v = side.tick(&section, f64::from(*v)) as f32;
+/// A filter over both channels; `None` lets the sound through.
+struct Section {
+    design: Option<Coeffs>,
+    sides: [Biquad; 2],
+}
+
+impl Section {
+    fn run(&mut self, buf: &mut [f32]) {
+        let Some(design) = self.design else { return };
+        for f in buf.as_chunks_mut::<2>().0 {
+            for (v, side) in f.iter_mut().zip(&mut self.sides) {
+                *v = side.tick(&design, f64::from(*v)) as f32;
+            }
+        }
+    }
+}
+
+/// Give filters their designs. While settings move, one that lets the sound through now still goes on: it
+/// may not in a moment, and knows then what came before.
+fn retune(sections: &mut Vec<Section>, to: Vec<Option<Coeffs>>, moving: bool) {
+    sections.resize_with(to.len(), || Section { design: None, sides: [Biquad::new(); 2] });
+    for (section, design) in sections.iter_mut().zip(to) {
+        section.design = design.or(moving.then_some(Coeffs::IDENTITY));
+    }
+}
+
+/// The sound some samples late. When the time changes, the one is faded into the other.
+struct Late {
+    held: Vec<[f32; 2]>,
+    at: usize,
+    now: usize,
+    before: usize,
+    /// The samples of a fade, and those of it that are left.
+    fade: usize,
+    left: usize,
+}
+
+impl Late {
+    fn new(most: usize, fade: usize) -> Late {
+        Late { held: vec![[0.0; 2]; most + 1], at: 0, now: 0, before: 0, fade, left: 0 }
+    }
+    fn set(&mut self, late: usize) {
+        let late = late.min(self.held.len() - 1);
+        if late != self.now {
+            (self.before, self.now, self.left) = (self.now, late, self.fade);
+        }
+    }
+    fn snap(&mut self) {
+        self.left = 0;
+    }
+    fn run(&mut self, buf: &mut [f32]) {
+        let size = self.held.len();
+        for f in buf.as_chunks_mut::<2>().0 {
+            self.held[self.at] = *f;
+            let read = |late: usize| self.held[(self.at + size - late) % size];
+            *f = read(self.now);
+            if self.left > 0 {
+                let (old, share) = (read(self.before), self.left as f32 / self.fade as f32);
+                f.iter_mut().zip(old).for_each(|(v, old)| *v += (old - *v) * share);
+                self.left -= 1;
+            }
+            self.at = (self.at + 1) % size;
         }
     }
 }
 
 /// An effect's `buf` and the sound before it, each at a level of its own.
-fn mix_dry_wet(buf: &mut [f32], sound: &[f32], dry: f64, wet: f64) {
-    let (dry, wet) = (dry as f32, wet as f32);
-    for (o, d) in buf.iter_mut().zip(sound) {
-        *o = *o * wet + *d * dry;
+fn mix_dry_wet(buf: &mut [f32], sound: &[f32], dry: &mut Smoothed, wet: &mut Smoothed) {
+    for (o, d) in buf.as_chunks_mut::<2>().0.iter_mut().zip(sound.as_chunks::<2>().0) {
+        let (dry, wet) = (dry.tick(), wet.tick());
+        o.iter_mut().zip(d).for_each(|(o, d)| *o = *o * wet + *d * dry);
     }
+}
+
+/// The two shelves of Bass & Treble, where they do something.
+fn shelves(params: &Params, sr: f64) -> Vec<Option<Coeffs>> {
+    let of = |(kind, frequency, amount)| {
+        let gain = params.f(amount) * 12.0;
+        // At 8 kHz there is no sound above 4000 Hz.
+        (gain != 0.0 && frequency < sr / 2.0).then(|| Coeffs::design(kind, sr, frequency, std::f64::consts::FRAC_1_SQRT_2, gain))
+    };
+    [(FilterType::LowShelf, 200.0, "bass"), (FilterType::HighShelf, 4000.0, "treble")].map(of).to_vec()
 }
 
 /// The filter of High-Low Pass.
@@ -425,118 +734,33 @@ fn pass(params: &Params, sr: f64) -> Coeffs {
     Coeffs::design(kind, sr, params.f("cutoffFrequency"), std::f64::consts::FRAC_1_SQRT_2, 0.0)
 }
 
-/// The bands of the Parametric EQ that do something.
-fn bands(params: &Params, sr: f64) -> impl Iterator<Item = Coeffs> {
-    (1..=3).filter_map(move |n| {
+/// The bands of the Parametric EQ, those that do something.
+fn bands(params: &Params, sr: f64) -> Vec<Option<Coeffs>> {
+    let band = |n| {
         let of = |what: &str| params.f(&format!("band{n}{what}"));
         let gain = of("BoostCut");
         // Bandwidth 1 to 100 is up to three octaves, between the points where the gain is half.
         let octaves = (of("Bandwidth") / 100.0 * 3.0).max(0.05);
         (params.b(&format!("band{n}Enable")) && gain != 0.0).then(|| Coeffs::peaking_octaves(sr, of("Frequency"), octaves, gain))
-    })
+    };
+    (1..=3).map(band).collect()
 }
 
 /// The rate (Hz) at which [`rings`] looks at a filter. One that rings for long is a low one, and those ring
 /// as long at any.
 const FILTER_RATE: f64 = 48_000.0;
 
-/// The seconds in which what a filter holds falls by 60 dB.
+/// The seconds in which what a filter holds is [`GONE`].
 fn rings(section: &Coeffs) -> f64 {
     // Its slower pole is this far from the centre: of two on the axis the farther one.
     let half = section.a1 / 2.0;
     let apart = half * half - section.a2;
     let radius = if apart > 0.0 { half.abs() + apart.sqrt() } else { section.a2.sqrt() };
-    1e-3f64.ln() / radius.ln() / FILTER_RATE
-}
-
-fn compressor(params: &Params, rate: u32) -> DynamicsRack {
-    let mut rack = DynamicsRack::exact(rate as f32, 2);
-    set(
-        &mut rack,
-        &[
-            ("compThreshold", params.f("threshold")),
-            ("compRatio", params.f("ratio")),
-            ("compKnee", params.f("knee")),
-            ("compAttack", params.f("attack")),
-            ("compRelease", params.f("release")),
-            ("compAutoRelease", f64::from(params.b("autoRelease"))),
-            ("compMakeup", params.f("makeupGain")),
-        ],
-    );
-    rack
-}
-
-fn gate(params: &Params, rate: u32) -> DynamicsRack {
-    let mut rack = DynamicsRack::exact(rate as f32, 2);
-    set(
-        &mut rack,
-        &[
-            ("compOn", 0.0),
-            ("gateOn", 1.0),
-            ("gateThreshold", params.f("threshold")),
-            ("gateAttack", params.f("attack")),
-            ("gateHold", params.f("hold")),
-            ("gateRelease", params.f("release")),
-        ],
-    );
-    rack
+    GONE.ln() / radius.ln() / FILTER_RATE
 }
 
 /// The SDK's curve ([`shape`]) of each of [`DISTORTION_TYPES`].
 const CURVES: [usize; 6] = [0, 1, 4, 5, 7, 6];
-
-fn distortion(params: &Params, buf: &mut [f32], rate: u32, start: f64) {
-    let curve = CURVES.get(params.e("distortionType") as usize).copied().unwrap_or(0);
-    // Gain: pre-distortion amplification (25 = unity); Volume: output level (11 = unity).
-    let gain = (params.f("gain") / 25.0) as f32;
-    let drive = 1.0 + params.f("drive") as f32 * 24.0;
-    let mix = params.f("mix");
-    let volume = params.f("volume") / 11.0;
-    let sound = buf.to_vec();
-    buf.iter_mut().for_each(|v| *v = shape(curve, *v * gain * drive));
-    let (bits, hold) = (params.f("bitDepth"), params.f("downsample"));
-    if bits < 24.0 || hold > 1.0 {
-        let mut crusher = BitCrusher::new(rate as f32, 2);
-        set(&mut crusher, &[("bits", bits), ("downsample", hold), ("mix", 100.0)]);
-        crusher.seek(start);
-        run(&mut crusher, buf);
-    }
-    mix_dry_wet(buf, &sound, (1.0 - mix) * volume, mix * volume);
-}
-
-/// The voices of Flange & Chorus, without the sound itself.
-fn voices(params: &Params, rate: u32) -> VoiceChorus {
-    let mut voices = VoiceChorus::new(rate as f32, 2);
-    set(
-        &mut voices,
-        &[
-            ("voices", params.f("voices")),
-            ("separation", params.f("voiceSeparationTime")),
-            ("rate", params.f("modulationRate")),
-            ("depth", 100.0 * params.f("modulationDepth")),
-            ("phase", params.f("voicePhaseChange").rem_euclid(360.0)),
-            ("stereo", f64::from(params.b("stereoVoices"))),
-            ("inverted", f64::from(params.b("invertPhase"))),
-            ("mix", 100.0),
-        ],
-    );
-    voices
-}
-
-/// Vibrato, the sound read from up to 5 ms behind and back, then tremolo, both on one oscillator.
-fn modulator(params: &Params, buf: &mut [f32], rate: u32, start: f64) {
-    let (vibrato, tremolo) = (5.0 * params.f("modulationDepth"), 100.0 * params.f("amplitudeModulation"));
-    let effects: [(Box<dyn AudioEffect>, f64); 2] =
-        [(Box::new(Vibrato::new(rate as f32, 2)), vibrato), (Box::new(Tremolo::new(rate as f32, 2)), tremolo)];
-    for (mut effect, depth) in effects {
-        if depth > 0.0 {
-            let (shape, rate) = (f64::from(params.e("modulationType") == 1), params.f("modulationRate"));
-            set(effect.as_mut(), &[("shape", shape), ("rate", rate), ("depth", depth)]);
-            place(effect.as_mut(), rate, start);
-            run(effect.as_mut(), buf);
-        }
-    }
-}
 
 /// How long the sound takes to go round in the Reverb's room, on average (seconds), and the SDK's
 /// `roomSize` (%) of which that is true.
@@ -582,11 +806,10 @@ fn room_lows(params: &Params, sr: f64) -> [Coeffs; 2] {
     ]
 }
 
-/// The reverb alone, from the sound at once.
-fn room(params: &Params, rate: u32) -> SurroundReverb {
-    let mut room = SurroundReverb::new(rate as f32, 2);
+/// Make the SDK's room the Reverb's: the reverb alone, from the sound at once.
+fn furnish(room: &mut SurroundReverb, params: &Params) {
     set(
-        &mut room,
+        room,
         &[
             ("roomSize", ROOM_SIZE),
             ("decay", room_decay(room_feedback(params))),
@@ -604,34 +827,6 @@ fn room(params: &Params, rate: u32) -> SurroundReverb {
             ("wet", 100.0),
         ],
     );
-    room
-}
-
-fn reverb(params: &Params, buf: &mut [f32], rate: u32) {
-    let sound = buf.to_vec();
-    // It may start 5 s late, and the SDK's pre-delay ends at 0.2 s.
-    let late = (2 * (room_late(params) * rate as f64).round() as usize).min(buf.len());
-    let heard = buf.len() - late;
-    buf.copy_within(..heard, late);
-    buf[..late].fill(0.0);
-    run(&mut room(params, rate), buf);
-    room_lows(params, f64::from(rate)).into_iter().for_each(|section| filter(buf, section));
-    mix_dry_wet(buf, &sound, params.f("dryOut"), params.f("wetOut") * room_level(params));
-}
-
-/// Where each side goes, after its level.
-fn stereo_mixer(params: &Params, rate: u32) -> ChannelMixer {
-    // Linear pan law: −100 = all left, 0 = both at full, +100 = all right.
-    let sides = |pan: &str| {
-        let pan = params.f(pan);
-        ((100.0 - pan).min(100.0), (100.0 + pan).min(100.0))
-    };
-    let (l_to_l, l_to_r) = sides("leftPan");
-    let (r_to_l, r_to_r) = sides("rightPan");
-    let invert = f64::from(params.b("invertPhase"));
-    let mut mixer = ChannelMixer::new(rate as f32, 2);
-    set(&mut mixer, &[("lFromL", l_to_l), ("lFromR", r_to_l), ("rFromL", l_to_r), ("rFromR", r_to_r), ("invertL", invert), ("invertR", invert)]);
-    mixer
 }
 
 // ---------------------------------------------------------------- the two that make sound
@@ -790,16 +985,18 @@ fn warm(t: f64, beat: f64) -> (f64, f64) {
     (keys(1.002) + body + melody * 0.9, keys(0.998) + body + melody)
 }
 
-fn tone(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
+/// Each voice of `turned` has gone round so many times at so many seconds, and goes on at its frequency.
+fn tone(params: &Params, turned: &[(f64, f64); 5], buf: &mut [f32], sr: f64, start: f64) {
     let kind = params.e("waveformOptions");
     let level = params.f("level") as f32;
-    let freqs: Vec<f64> = (1..=5).map(|i| params.f(&format!("frequency{i}"))).filter(|f| *f > 0.0).collect();
+    let voices: Vec<(f64, f64, f64)> =
+        turned.iter().enumerate().map(|(n, (turns, since))| (params.f(&frequency(n)), *turns, *since)).filter(|voice| voice.0 > 0.0).collect();
     let n = buf.len() / 2;
     for i in 0..n {
         let t = start + i as f64 / sr;
         let mut v = 0.0f64;
-        for f in &freqs {
-            let ph = (f * t).rem_euclid(1.0);
+        for (f, turns, since) in &voices {
+            let ph = (turns + f * (t - since)).rem_euclid(1.0);
             v += match kind {
                 1 => 1.0 - 4.0 * ((ph - 0.25).rem_euclid(1.0) - 0.5).abs(),
                 2 => 2.0 * ph - 1.0,
@@ -828,12 +1025,39 @@ fn tone(params: &Params, buf: &mut [f32], sr: f64, start: f64) {
 #[cfg(test)]
 mod formulas;
 
+/// Run audio effect `id` over a whole sound from a cleared state.
+#[cfg(test)]
+fn process(id: &str, params: &Params, buf: &mut [f32], rate: u32, start: f64) {
+    let settings = settings(id, params);
+    Running::new(id, params, rate, false, start, &|of| start * settings.f(of)).run(buf, start);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn db_to_lin(db: f64) -> f64 {
         10f64.powf(db / 20.0)
+    }
+
+    /// The effect of a layer at work.
+    fn work(id: &str, params: &Params, rate: u32) -> Work {
+        Running::new(id, params, rate, false, 0.0, &|_| 0.0).work
+    }
+
+    fn compressor(params: &Params, rate: u32) -> DynamicsRack {
+        let Work::Compressor(rack, _) = work("ec.audio.compressor", params, rate) else { panic!("a compressor") };
+        rack
+    }
+
+    fn gate(params: &Params, rate: u32) -> DynamicsRack {
+        let Work::Gate(rack) = work("ec.audio.gate", params, rate) else { panic!("a gate") };
+        rack
+    }
+
+    fn voices(params: &Params, rate: u32) -> VoiceChorus {
+        let Work::Voices(voices) = work("ec.audio.flangechorus", params, rate) else { panic!("voices") };
+        voices
     }
 
     /// The gain (dB) at a level of the compressor a layer gets.
@@ -1199,7 +1423,7 @@ mod tests {
     #[test]
     fn an_eq_band_is_as_wide_as_it_says() {
         let p = with("ec.audio.parametriceq", &[("band1Frequency", 1000.0), ("band1Bandwidth", 50.0), ("band1BoostCut", 12.0)]);
-        let sections: Vec<Coeffs> = bands(&p, 48000.0).collect();
+        let sections: Vec<Coeffs> = bands(&p, 48000.0).into_iter().flatten().collect();
         let [section] = sections[..] else { panic!("bands 2 and 3 are off") };
         // 50 is one and a half octaves, between the points with half the gain.
         let edge = 2f64.powf(0.75);
@@ -1288,8 +1512,10 @@ mod tests {
         for (decay, brightness, diffusion) in [(0.0, 0.0, 0.0), (0.25, 0.1, 0.75), (1.0, 1.0, 1.0)] {
             let p = with("ec.audio.reverb", &[("decay", decay), ("brightness", brightness), ("diffusion", diffusion)]);
             let seconds = [(0.0, 0.678), (0.25, 0.925), (1.0, 11.97)].iter().find(|s| s.0 == decay).unwrap().1;
-            has(&room(&p, 48000), &[("damping", 70.588 * (1.0 - brightness)), ("diffusion", 100.0 * diffusion)]);
-            assert!((f64::from(room(&p, 48000).param("decay").unwrap()) - seconds).abs() < 0.01);
+            let mut room = SurroundReverb::new(48000.0, 2);
+            furnish(&mut room, &p);
+            has(&room, &[("damping", 70.588 * (1.0 - brightness)), ("diffusion", 100.0 * diffusion)]);
+            assert!((f64::from(room.param("decay").unwrap()) - seconds).abs() < 0.01);
         }
     }
 

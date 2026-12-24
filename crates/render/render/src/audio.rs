@@ -4,28 +4,33 @@
 //! (Effect > Audio, see [`kition_motion_effects::audio_fx`]) run on each layer's audio before
 //! its levels; Backwards plays the layer's [in, out) span reversed.
 //!
-//! Callers mix in short blocks (one video frame, or an audio device buffer). Effects and levels
-//! are evaluated once per block, at its start. Layer effects are run from a cleared state over a
-//! pre-roll of earlier audio and only the block's tail is kept, so a block can be rendered by itself.
-//! Where it was cut is then hardly heard, but blocks of other lengths are not the same to the bit:
-//! what an effect remembers for longer than its pre-roll
-//! ([`preroll`](kition_motion_effects::audio_fx::preroll)) is missing, and a value that moves takes
-//! its steps elsewhere.
+//! Callers mix in blocks (one video frame, or an audio device buffer), and [`Mixdown`] keeps what the
+//! effects hold from one block to the next. To begin in the middle, a layer's effects are given its sound
+//! before that ([`preroll`](kition_motion_effects::audio_fx::preroll)), so that they are where they would
+//! be had they run from the layer's in point. Settings, expressions and levels that move are read every
+//! 1/375 s, always at the same samples, and go straight from one reading to the next: how long the blocks
+//! are, and where the first one starts, is not heard.
 //!
-//! Time-stretched layers are resampled nearest-sample; reversed (negative stretch) layers are
-//! silent for now.
+//! The sound of a layer follows its picture: a stretched one is as much slower and deeper, a reversed one
+//! runs backwards, and Time Remap plays what is seen ([`speed`]). A layer makes no sound before its in
+//! point, nor do its effects.
+
+mod speed;
+
+use std::collections::HashMap;
+use std::ops::Range;
 
 use kition_media_time::{TICKS_PER_SECOND, Tick};
 use kition_motion_effects::Params;
-use kition_motion_effects::audio_fx;
-use kition_motion_project::{Comp, GroupKind, ItemId, ItemKind, Layer, LayerSource, Node, Project};
+use kition_motion_effects::audio_fx::{self, Running};
+use kition_motion_project::{Comp, GroupKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Node, Project, PropGroup, Property};
 
 use crate::{EvalCtx, ExprHost, FootageSource};
 
 const MAX_DEPTH: usize = 16;
 
-/// `frames` stereo sample frames of `comp`'s mix from comp time `start` at `rate` Hz,
-/// interleaved (L R L R …).
+/// `frames` stereo sample frames of `comp`'s mix from comp time `start` at `rate` Hz, interleaved (L R L R …).
+/// For one block after another use [`Mixdown`].
 pub fn mix_comp(
     project: &Project,
     footage: &dyn FootageSource,
@@ -35,9 +40,65 @@ pub fn mix_comp(
     frames: usize,
     rate: u32,
 ) -> Vec<f32> {
-    let mut out = vec![0.0f32; frames * 2];
-    mix_into(project, footage, expr, comp, start, rate, &mut out, 1.0, 1.0, 0);
-    out
+    Mixdown::default().mix(project, footage, expr, comp, start, frames, rate)
+}
+
+/// The mix of a comp from one block to the next. It goes on where the last block ended; a block that starts
+/// elsewhere, or is of another comp or at another rate, begins anew and takes a little longer. A project
+/// that has changed needs a new one.
+#[derive(Default)]
+pub struct Mixdown {
+    of: Option<(ItemId, u32)>,
+    mix: Mix,
+}
+
+impl Mixdown {
+    /// The next `frames` stereo sample frames, as [`mix_comp`] has them.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mix(
+        &mut self,
+        project: &Project,
+        footage: &dyn FootageSource,
+        expr: Option<&dyn ExprHost>,
+        comp: ItemId,
+        start: Tick,
+        frames: usize,
+        rate: u32,
+    ) -> Vec<f32> {
+        let mut out = vec![0.0f32; frames * 2];
+        if self.of != Some((comp, rate)) {
+            *self = Mixdown { of: Some((comp, rate)), mix: Mix::default() };
+        }
+        let Some(found) = project.comp(comp).filter(|_| rate > 0) else { return out };
+        let env = MixEnv { project, footage, expr, comp_id: comp, comp: found, rate, depth: 0 };
+        env.mix_into(&mut self.mix, start.to_units_floor(i64::from(rate)), &mut out);
+        out
+    }
+}
+
+/// What a comp's layers hold of their sound so far.
+#[derive(Default)]
+struct Mix {
+    layers: HashMap<LayerId, Playing>,
+    /// The comp sample after the last block.
+    next: Option<i64>,
+}
+
+/// A layer whose sound goes on.
+struct Playing {
+    /// The comp sample that comes next.
+    at: i64,
+    chain: Vec<Running>,
+    source: Source,
+}
+
+/// What a layer reads its sound from.
+#[derive(Default)]
+struct Source {
+    /// The comp in a precomp layer.
+    inner: Mix,
+    /// Where the sound is not read as it lies there.
+    read: speed::Held,
 }
 
 /// Whether the comp has anything audible (footage with audio, a sound generator, or a precomp
@@ -62,7 +123,7 @@ pub fn comp_has_audio(project: &Project, comp: ItemId) -> bool {
 }
 
 /// Enabled audio effects of a layer (in stack order) with their effect ids.
-fn audio_effect_groups(l: &Layer) -> impl Iterator<Item = (&str, &kition_motion_project::PropGroup)> {
+fn audio_effect_groups(l: &Layer) -> impl Iterator<Item = (&str, &PropGroup)> {
     l.effects().filter(|_| l.switches.effects).into_iter().flat_map(|fx| fx.groups()).filter(|g| g.enabled).filter_map(|g| match &g.kind {
         GroupKind::Effect { effect } if audio_fx::is_audio_effect(effect) => Some((effect.as_str(), g)),
         _ => None,
@@ -118,69 +179,113 @@ impl MixEnv<'_> {
         ctx
     }
 
-    /// The layer's own (pre-effect) audio for comp sample indices `i0 .. i0 + n`, silent
-    /// outside its [in, out) span. Comp sample index `k` maps to `in + out − 1 − k` when
-    /// `reversed`.
-    fn layer_raw(&self, l: &Layer, i0: i64, n: usize, reversed: bool) -> Vec<f32> {
-        let rate = self.rate;
-        let mut out = vec![0.0f32; n * 2];
-        let (in_i, out_i) = (units_ceil(l.in_point, rate), units_ceil(l.out_point, rate));
-        if reversed {
-            // Mirror the clipped range, fetch it forwards, reverse.
-            let a = i0.max(in_i);
-            let b = (i0 + n as i64).min(out_i);
-            if a >= b {
-                return out;
-            }
-            let (ma, mb) = (in_i + out_i - b, in_i + out_i - a);
-            let fwd = self.layer_raw(l, ma, (mb - ma) as usize, false);
-            for k in a..b {
-                let j = (in_i + out_i - 1 - k - ma) as usize;
-                let o = (k - i0) as usize;
-                out[o * 2] = fwd[j * 2];
-                out[o * 2 + 1] = fwd[j * 2 + 1];
-            }
-            return out;
-        }
-        let a = (in_i - i0).clamp(0, n as i64) as usize;
-        let b = (out_i - i0).clamp(0, n as i64) as usize;
-        if a >= b {
-            return out;
-        }
-        let m = b - a;
-        let speed = 1.0 / l.stretch;
-        let src_n = ((m as f64 * speed).ceil() as usize).max(1);
-        let lt = l.layer_time(sample_tick(i0 + a as i64, rate));
-        let buf = match &l.source {
-            LayerSource::Footage { item } => match self.project.item(*item).map(|i| &i.kind) {
-                Some(ItemKind::Footage(f)) if f.has_audio => self.footage.audio(*item, f, lt, src_n, rate).unwrap_or_else(|| vec![0.0; src_n * 2]),
-                _ => return out,
-            },
-            LayerSource::Comp { item } => {
-                if self.project.comp_contains(*item, self.comp_id) {
-                    return out;
-                }
-                let mut sub = vec![0.0f32; src_n * 2];
-                mix_into(self.project, self.footage, self.expr, *item, lt, rate, &mut sub, 1.0, 1.0, self.depth + 1);
-                sub
-            }
-            _ => return out,
-        };
-        let same = (speed - 1.0).abs() < 1e-9;
-        for i in 0..m {
-            let j = if same { i } else { ((i as f64 * speed) as usize).min(src_n - 1) };
-            if j * 2 + 1 >= buf.len() {
-                break;
-            }
-            out[(a + i) * 2] = buf[j * 2];
-            out[(a + i) * 2 + 1] = buf[j * 2 + 1];
-        }
-        out
+    /// The same for the comp in a precomp layer; none where comps hold one another.
+    fn inside(&self, item: ItemId) -> Option<MixEnv<'_>> {
+        let comp = self.project.comp(item).filter(|_| self.depth + 1 < MAX_DEPTH && !self.project.comp_contains(item, self.comp_id))?;
+        Some(MixEnv { comp_id: item, comp, depth: self.depth + 1, ..*self })
     }
 
-    /// Effect parameters at comp time `t`.
-    fn params(&self, l: &Layer, g: &kition_motion_project::PropGroup, t: Tick) -> Params {
-        let ctx = self.ctx(t);
+    /// The samples between two looks at a value that moves.
+    fn step(&self) -> i64 {
+        audio_fx::step(self.rate) as i64
+    }
+
+    /// Whether a value is not the same all along.
+    fn moves(&self, prop: &Property) -> bool {
+        prop.is_animated() || (self.expr.is_some() && prop.has_expression())
+    }
+
+    /// Adds the comp's samples from `s0` on to `out`.
+    fn mix_into(&self, mix: &mut Mix, s0: i64, out: &mut [f32]) {
+        let (comp, rate) = (self.comp, self.rate);
+        let frames = out.len() / 2;
+        // A clock that the rate does not divide may be a sample off where the block before ended.
+        let s0 = mix.next.filter(|next| (s0 - next).abs() <= 1).unwrap_or(s0);
+        mix.next = Some(s0 + frames as i64);
+        // One that is only seen silences the others too.
+        let any_solo = comp.layers.iter().any(|l| l.switches.solo && (l.source.is_av() || audible(self.project, l)));
+        for l in &comp.layers {
+            if !audible(self.project, l) || (any_solo && !l.switches.solo) || !l.stretch.is_finite() || l.stretch == 0.0 {
+                continue;
+            }
+            // Sample range of the block that falls inside the layer's [in, out).
+            let (first, end) = (units_ceil(l.in_point, rate), units_ceil(l.out_point, rate));
+            let a = (first - s0).clamp(0, frames as i64) as usize;
+            let b = (end - s0).clamp(0, frames as i64) as usize;
+            if a >= b {
+                continue;
+            }
+            let from = s0 + a as i64;
+            let levels = self.levels(l, from, b - a);
+            // One that is silent is not followed; it begins anew when it is heard.
+            if levels.iter().all(|(_, at, to)| *at == [0.0; 2] && *to == [0.0; 2]) {
+                continue;
+            }
+            let mut playing = mix.layers.remove(&l.id).filter(|playing| playing.at == from).unwrap_or_else(|| self.begin(l, first, from));
+            let buf = self.play(l, &mut playing, b - a);
+            let mut heard = out[a * 2..b * 2].as_chunks_mut::<2>().0.iter_mut().zip(buf.as_chunks::<2>().0);
+            for (count, at, to) in levels {
+                for (i, (o, f)) in heard.by_ref().take(count).enumerate() {
+                    for side in 0..2 {
+                        // A level that stands still is itself, to the bit.
+                        let level = if at == to { at[side] } else { at[side] + (to[side] - at[side]) * (i as f32 / count as f32) };
+                        o[side] += f[side] * level;
+                    }
+                }
+            }
+            if playing.at < end {
+                mix.layers.insert(l.id, playing);
+            }
+        }
+    }
+
+    /// The samples `from .. from + n` in pieces that end where a value that moves is looked at, each with its
+    /// first sample and how many it has.
+    fn pieces(&self, from: i64, n: usize) -> impl Iterator<Item = (i64, usize)> + use<> {
+        let (step, end) = (self.step(), from + n as i64);
+        let mut at = from;
+        std::iter::from_fn(move || {
+            let to = ((at.div_euclid(step) + 1) * step).min(end);
+            let piece = (at < end).then_some((at, (to - at) as usize));
+            at = to;
+            piece
+        })
+    }
+
+    /// The Audio Levels of the comp samples `from .. from + n`: for so many samples from the one (left and
+    /// right, as gains) straight to the other.
+    fn levels(&self, l: &Layer, from: i64, n: usize) -> Vec<(usize, [f32; 2], [f32; 2])> {
+        let Some(group) = l.props.sub("audio") else { return vec![(n, [1.0; 2], [1.0; 2])] };
+        let at = |sample: i64| self.ctx(sample_tick(sample, self.rate)).v2(l, group, "levels", [0.0; 2]).map(db_to_gain);
+        if !group.get("levels").is_some_and(|prop| self.moves(prop)) {
+            let level = at(from);
+            return vec![(n, level, level)];
+        }
+        let step = self.step();
+        let mut last = None;
+        self.pieces(from, n)
+            .map(|(sample, count)| {
+                let start = sample.div_euclid(step) * step;
+                let (before, after) = (last.unwrap_or_else(|| at(start)), at(start + step));
+                last = Some(after);
+                let along = |sample: i64| {
+                    let part = (sample - start) as f32 / step as f32;
+                    [0, 1].map(|side| if part == 1.0 { after[side] } else { before[side] + (after[side] - before[side]) * part })
+                };
+                (count, along(sample), along(sample + count as i64))
+            })
+            .collect()
+    }
+
+    /// The seconds of the clock that a layer's effects go by, at a comp sample: from the layer's start, or, of
+    /// one that runs backwards, from where it is first seen. It goes as fast as the comp's.
+    fn clock(&self, l: &Layer, sample: i64) -> f64 {
+        (sample_tick(sample, self.rate) - if l.stretch < 0.0 { l.in_point } else { l.start_time }).seconds()
+    }
+
+    /// Effect parameters at the comp sample `at`, or where they were last looked at.
+    fn params(&self, l: &Layer, g: &PropGroup, at: i64) -> Params {
+        let ctx = self.ctx(sample_tick(at.div_euclid(self.step()) * self.step(), self.rate));
         let mut p = Params::default();
         for c in &g.children {
             if let Node::Prop(pr) = c {
@@ -190,77 +295,165 @@ impl MixEnv<'_> {
         p
     }
 
-    /// The layer's processed audio (effects applied, levels not) for comp sample indices
-    /// `i0 .. i0 + n`.
-    fn layer_audio(&self, l: &Layer, i0: i64, n: usize) -> Vec<f32> {
-        let t = sample_tick(i0, self.rate);
-        let fx: Vec<(&str, Params)> = audio_effect_groups(l).map(|(id, g)| (id, self.params(l, g, t))).collect();
-        if fx.is_empty() {
-            return self.layer_raw(l, i0, n, false);
+    /// Whether a setting of an effect moves.
+    fn is_moving(&self, g: &PropGroup) -> bool {
+        g.children.iter().any(|c| matches!(c, Node::Prop(prop) if self.moves(prop)))
+    }
+
+    /// A layer whose effects are at the comp sample `from` as if they had run since `first`, its in point.
+    fn begin(&self, l: &Layer, first: i64, from: i64) -> Playing {
+        let effects: Vec<(&str, &PropGroup)> = audio_effect_groups(l).collect();
+        let mut at = from;
+        if !effects.is_empty() {
+            let moving = effects.iter().any(|(_, g)| self.is_moving(g));
+            let needed = |at: i64| {
+                let settings: Vec<(&str, Params)> = effects.iter().map(|(id, g)| (*id, self.params(l, g, at))).collect();
+                // The effects of the SDK go after a setting that moves, and take up to a tenth of a second for
+                // two thirds of the way: after eleven of them it does not matter where they began.
+                let glides = if moving { i64::from(self.rate) * 11 / 10 } else { 0 };
+                audio_fx::chain_preroll(settings.iter().map(|(id, p)| (*id, p)), self.rate) as i64 + glides
+            };
+            at = from.saturating_sub(needed(from));
+            if moving {
+                // It may need more where it starts than where it is going.
+                at = at.min(from.saturating_sub(needed(at.max(first))));
+                at = at.div_euclid(self.step()) * self.step();
+            }
+            at = at.clamp(first.min(from), from);
         }
-        let reversed = fx.iter().any(|(id, _)| audio_fx::reverses(id));
-        let pre = audio_fx::chain_preroll(fx.iter().map(|(id, p)| (*id, p)), self.rate);
-        let from = i0.saturating_sub(pre as i64);
-        let mut buf = self.layer_raw(l, from, n.saturating_add(pre), reversed);
-        let start = l.layer_time(sample_tick(from, self.rate)).seconds();
-        for (id, p) in &fx {
-            audio_fx::process(id, p, &mut buf, self.rate, start);
+        let chain = effects
+            .iter()
+            .map(|(id, g)| {
+                let clock = self.clock(l, at);
+                let params = self.params(l, g, at);
+                Running::new(id, &params, self.rate, self.is_moving(g), clock, &|rate| self.turned(l, g, rate, &params, at))
+            })
+            .collect();
+        let mut playing = Playing { at, chain, source: Source::default() };
+        while playing.at < from {
+            let n = (from - playing.at).min(i64::from(self.rate)) as usize;
+            self.play(l, &mut playing, n);
         }
-        buf.drain(..pre * 2);
+        playing
+    }
+
+    /// How many times an oscillator has gone round at a comp sample, from the start of the layer's clock, by
+    /// its rate in Hz.
+    fn turned(&self, l: &Layer, g: &PropGroup, rate: &str, params: &Params, at: i64) -> f64 {
+        /// The most looks at a rate that moves, six minutes of them.
+        const MOST: i64 = 1 << 17;
+        let Some(prop) = g.get(rate).filter(|prop| self.moves(prop)) else { return self.clock(l, at) * params.f(rate) };
+        let start = at - (self.clock(l, at) * f64::from(self.rate)).round() as i64;
+        let (from, to, sign) = if start <= at { (start, at, 1.0) } else { (at, start, -1.0) };
+        let step = self.step();
+        let apart = ((to - from) / step / MOST + 1) * step;
+        let mut turns = 0.0;
+        let mut sample = from;
+        while sample < to {
+            let next = ((sample.div_euclid(step) * step) + apart).min(to);
+            let hertz = self.ctx(sample_tick(sample.div_euclid(step) * step, self.rate)).value(l, prop).as_f64();
+            turns += if hertz.is_finite() { hertz } else { 0.0 } * (next - sample) as f64;
+            sample = next;
+        }
+        sign * turns / f64::from(self.rate)
+    }
+
+    /// The layer's next `n` samples (effects applied, levels not).
+    fn play(&self, l: &Layer, playing: &mut Playing, n: usize) -> Vec<f32> {
+        let from = playing.at;
+        playing.at += n as i64;
+        let reversed = audio_effect_groups(l).any(|(id, _)| audio_fx::reverses(id));
+        let mut buf = self.layer_raw(l, &mut playing.source, from, n, reversed);
+        let moving: Vec<_> = audio_effect_groups(l).enumerate().filter(|(_, (_, g))| self.is_moving(g)).map(|(at, (id, g))| (at, id, g)).collect();
+        if moving.is_empty() {
+            let clock = self.clock(l, from);
+            playing.chain.iter_mut().for_each(|effect| effect.run(&mut buf, clock));
+            return buf;
+        }
+        let mut rest = &mut buf[..];
+        for (at, count) in self.pieces(from, n) {
+            let (piece, after) = rest.split_at_mut(count * 2);
+            rest = after;
+            let clock = self.clock(l, at);
+            for (effect, id, g) in &moving {
+                if let Some(effect) = playing.chain.get_mut(*effect) {
+                    effect.change(id, &self.params(l, g, at), clock);
+                }
+            }
+            playing.chain.iter_mut().for_each(|effect| effect.run(piece, clock));
+        }
         buf
     }
-}
 
-#[allow(clippy::too_many_arguments)]
-fn mix_into(
-    project: &Project,
-    footage: &dyn FootageSource,
-    expr: Option<&dyn ExprHost>,
-    comp_id: ItemId,
-    start: Tick,
-    rate: u32,
-    out: &mut [f32],
-    gl: f32,
-    gr: f32,
-    depth: usize,
-) {
-    let Some(comp) = project.comp(comp_id) else { return };
-    if depth >= MAX_DEPTH || rate == 0 {
-        return;
-    }
-    let env = MixEnv { project, footage, expr, comp_id, comp, rate, depth };
-    let frames = out.len() / 2;
-    // One that is only seen silences the others too.
-    let any_solo = comp.layers.iter().any(|l| l.switches.solo && (l.source.is_av() || audible(project, l)));
-    let s0 = start.to_units_floor(rate as i64);
-    for l in &comp.layers {
-        if !audible(project, l) || (any_solo && !l.switches.solo) || l.stretch <= 0.0 {
-            continue;
-        }
-        // Sample range of the block that falls inside the layer's [in, out).
-        let a = (units_ceil(l.in_point, rate) - s0).clamp(0, frames as i64) as usize;
-        let b = (units_ceil(l.out_point, rate) - s0).clamp(0, frames as i64) as usize;
+    /// The layer's own (pre-effect) sound of the comp samples `i0 .. i0 + n`, silent outside its [in, out)
+    /// span. Comp sample `k` plays what is at `in + out − 1 − k` when `reversed`.
+    fn layer_raw(&self, l: &Layer, source: &mut Source, i0: i64, n: usize, reversed: bool) -> Vec<f32> {
+        let rate = self.rate;
+        let mut out = vec![0.0f32; n * 2];
+        let (in_i, out_i) = (units_ceil(l.in_point, rate), units_ceil(l.out_point, rate));
+        let (a, b) = (i0.max(in_i), (i0 + n as i64).min(out_i));
         if a >= b {
-            continue;
+            return out;
         }
-        let t_a = sample_tick(s0 + a as i64, rate);
-        let (ll, lr) = levels(&env, l, t_a);
-        let (ll, lr) = (ll * gl, lr * gr);
-        if ll == 0.0 && lr == 0.0 {
-            continue;
+        // Read forwards, and turned round after.
+        let from = if reversed { in_i + out_i - b } else { a };
+        let count = (b - a) as usize;
+        let as_it_lies = l.props.get("timeRemap").is_none() && (l.stretch - 1.0).abs() < 1e-9;
+        let start = l.layer_time(sample_tick(from, rate));
+        let mut buf = match &l.source {
+            LayerSource::Footage { item } => match self.project.item(*item).map(|i| &i.kind) {
+                Some(ItemKind::Footage(f)) if f.has_audio => {
+                    let silent = |n: usize| vec![0.0; n * 2];
+                    if as_it_lies {
+                        self.footage.audio(*item, f, start, count, rate).unwrap_or_else(|| silent(count))
+                    } else {
+                        let mut read = |at: i64, n: usize| self.footage.audio(*item, f, sample_tick(at, rate), n, rate).unwrap_or_else(|| silent(n));
+                        self.at_speed(l, &mut source.read, &mut read, in_i..out_i, from, count)
+                    }
+                }
+                _ => return out,
+            },
+            LayerSource::Comp { item } => {
+                let Some(inside) = self.inside(*item) else { return out };
+                let inner = &mut source.inner;
+                let mut read = |at: i64, n: usize| {
+                    let mut sub = vec![0.0f32; n * 2];
+                    inside.mix_into(inner, at, &mut sub);
+                    sub
+                };
+                if as_it_lies && !reversed {
+                    read(start.to_units_floor(i64::from(rate)), count)
+                } else {
+                    self.at_speed(l, &mut source.read, &mut read, in_i..out_i, from, count)
+                }
+            }
+            _ => return out,
+        };
+        buf.resize(count * 2, 0.0);
+        if reversed {
+            buf.as_chunks_mut::<2>().0.reverse();
         }
-        let buf = env.layer_audio(l, s0 + a as i64, b - a);
-        for (i, f) in buf.as_chunks::<2>().0.iter().enumerate() {
-            out[(a + i) * 2] += f[0] * ll;
-            out[(a + i) * 2 + 1] += f[1] * lr;
-        }
+        let at = (a - i0) as usize * 2;
+        out[at..at + buf.len()].copy_from_slice(&buf);
+        out
     }
-}
 
-fn levels(env: &MixEnv, l: &Layer, t: Tick) -> (f32, f32) {
-    let Some(g) = l.props.sub("audio") else { return (1.0, 1.0) };
-    let [a, b] = env.ctx(t).v2(l, g, "levels", [0.0, 0.0]);
-    (db_to_gain(a), db_to_gain(b))
+    /// The comp samples `from .. from + n` of the sound of a layer, seen in `span`, that is not read as it lies
+    /// there.
+    fn at_speed(
+        &self,
+        l: &Layer,
+        held: &mut speed::Held,
+        read: &mut dyn FnMut(i64, usize) -> Vec<f32>,
+        span: Range<i64>,
+        from: i64,
+        n: usize,
+    ) -> Vec<f32> {
+        let place = |sample: i64| speed::place(self.ctx(sample_tick(sample, self.rate)).source_time(l), self.rate);
+        let mut out = Vec::with_capacity(n * 2);
+        speed::play(held, read, &speed::Way { place: &place, span, step: self.step() }, self.pieces(from, n), &mut out);
+        out
+    }
 }
 
 /// A min/max peak summary of interleaved stereo audio for waveform drawing: one entry per
