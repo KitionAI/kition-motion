@@ -696,12 +696,12 @@ only the text that names it: a frame does not depend on the projects opened befo
 
 The kit has twelve font files: five Inter, JetBrains Mono and Noto Serif (`assets/fonts/`), and Smiley Sans, two Screen
 Sans SC, Droid Sans Fallback and NanumGothic from kition-fonts. A native build has them compiled in (Droid Sans Fallback aside). The page's
-engine has none: they are files of the package's `fonts/` folder, read when a project needs them (E9c).
+engine has none: they are files of the package's `resources/fonts/` folder, read when a project needs them (E9c).
 
 - `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
   held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as
   they would the font itself, and ask for nothing. It keeps its id when the file comes.
-- What needs the file (shaping, metrics, an outline) notes it as wanted; `package_fonts()` of the kit answers what was noted.
+- What needs the file (shaping, metrics, an outline) notes it as wanted; `package_resources()` of the kit answers what was noted.
   When fonts came, `fonts::revision` moves: layouts, layer pictures and frames drawn before are made again.
 - Before the first frame, and once after each change, the project's text is looked through (`font_needs::want_fonts`:
   every Source Text and its keyframes, the words of its expressions, the text a nesting layer's Controls set), and its PDF

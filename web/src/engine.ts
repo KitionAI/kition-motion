@@ -24,8 +24,5 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_motion_kit',
     documentClass: 'MotionDocument',
     commentCommands: COMMENT_COMMANDS,
-    // The engine has no font of its own: it asks for the files a project's text is drawn with
-    // (build-engine.sh puts all of them here), so a project in English loads no Chinese font.
-    packageFonts: new URL('./fonts/', document.baseURI).href,
   }
 }

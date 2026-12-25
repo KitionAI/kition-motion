@@ -1,5 +1,5 @@
 //! Korean text in a Latin family is drawn, not shown as boxes: the page gives the engine the Korean
-//! face it asks for (web/src/engine.ts `packageFonts`), and the executable has it built in.
+//! face it asks for (`packageResources`), and the executable has it built in.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;
@@ -9,8 +9,27 @@ use kition_motion_kit::MotionDocument;
 use kition_motion_text::shipped::FONTS;
 use serde_json::json;
 
-const ENGINE_TS: &str = include_str!("../../../web/src/engine.ts");
 const BUILD_ENGINE: &str = include_str!("../../../web/scripts/build-engine.sh");
+
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for MotionDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    MotionDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
 
 /// The bytes of a file of the package: the kit's own, or one of the kition-fonts checkout.
 fn read(file: &str) -> Vec<u8> {
@@ -27,12 +46,12 @@ fn drawn(text: &str) -> Vec<u8> {
     doc.execute("layer.newText", json!({ "text": text, "fontFamily": "Inter", "fontSize": 72, "position": [80, 90], "fill": {"rgb": "#ffffff"} }))
         .unwrap();
     loop {
-        let files = doc.package_fonts();
+        let files = doc.fonts_wanted();
         if files.is_empty() {
             break;
         }
         for file in files {
-            assert!(MotionDocument::add_package_font(&file, read(&file)) > 0, "{file}");
+            assert!(give_font(&file, read(&file)), "{file}");
         }
     }
     doc.render(0.0, 0.0, 1.0, 160, 120).unwrap()
@@ -40,7 +59,7 @@ fn drawn(text: &str) -> Vec<u8> {
 
 #[test]
 fn korean_text_is_drawn_with_the_faces_the_editor_gives() {
-    assert!(ENGINE_TS.contains("packageFonts: new URL('./fonts/', document.baseURI).href"), "engine.ts says where the fonts are");
+    assert!(BUILD_ENGINE.contains("$web/public/resources/fonts/"), "build-engine.sh puts the fonts into the editor's package");
     let served: Vec<&str> = FONTS.iter().map(|font| font.file).collect();
     assert!(served.ends_with(&["DroidSansFallbackFull.ttf", "NanumGothic-Regular.ttf"]), "the Korean face after the Chinese one");
     assert!(BUILD_ENGINE.contains("nanum-gothic/NanumGothic-Regular.ttf:"), "build-engine.sh copies it");

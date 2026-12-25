@@ -13,6 +13,26 @@ use kition_motion_text::fonts::{fonts_from_package, package_wants};
 use kition_motion_text::shipped::FONTS;
 use serde_json::{Value, json};
 
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for MotionDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    MotionDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 fn turn() -> MutexGuard<'static, ()> {
     static TURN: Mutex<()> = Mutex::new(());
     let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
@@ -34,12 +54,12 @@ fn read(file: &str) -> Vec<u8> {
 fn settle(doc: &MotionDocument) -> Vec<String> {
     let mut given = Vec::new();
     loop {
-        let files = doc.package_fonts();
+        let files = doc.fonts_wanted();
         if files.is_empty() {
             return given;
         }
         for file in files {
-            assert_eq!(MotionDocument::add_package_font(&file, read(&file)), 1, "{file}");
+            assert!(give_font(&file, read(&file)), "{file}");
             given.push(file);
         }
     }
@@ -68,7 +88,7 @@ fn frame(doc: &MotionDocument) -> Vec<u8> {
 
 fn all_here() {
     for font in FONTS {
-        MotionDocument::add_package_font(font.file, read(font.file));
+        give_font(font.file, read(font.file));
     }
 }
 
@@ -84,21 +104,21 @@ fn a_project_loads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() 
     assert_eq!(files, ["Inter-Bold.ttf"]);
     assert!(size(&files) < 1 << 20, "{}", size(&files));
     let english = frame(&doc);
-    assert!(doc.package_fonts().is_empty(), "drawing it needs nothing more");
+    assert!(doc.fonts_wanted().is_empty(), "drawing it needs nothing more");
 
     // Text on a layer that is switched off, in keyframes and out of sight is looked through as well.
     text(&mut doc, json!({"text": "三件事", "fontFamily": "Screen Sans SC", "style": "Bold", "position": [160, 140]}));
     assert_eq!(settle(&doc), ["ScreenSansSC-Bold.otf"]);
     let chinese = frame(&doc);
     assert!(chinese != english);
-    assert!(doc.package_fonts().is_empty());
+    assert!(doc.fonts_wanted().is_empty());
 
     // The same project with every font in memory.
     let file = doc.save(None).unwrap();
     fonts_from_package();
     all_here();
     let whole = MotionDocument::open("Fonts.kmotion", &file).unwrap();
-    assert!(whole.package_fonts().is_empty());
+    assert!(whole.fonts_wanted().is_empty());
     assert!(frame(&whole) == chinese, "the same frame");
 }
 
@@ -179,10 +199,10 @@ fn a_command_keeps_its_wants_when_the_host_lends_a_font() {
 fn takes_a_font_for_text_its_bundled_faces_do_not_cover() {
     let _turn = turn();
     let droid = "DroidSansFallbackFull.ttf";
-    let add_font = |bytes: &[u8]| MotionDocument::add_package_font(droid, bytes.to_vec());
-    assert_eq!(add_font(b"not a font"), 0);
+    let add_font = |bytes: &[u8]| give_font(droid, bytes.to_vec());
+    assert!(!add_font(b"not a font"));
     fonts_from_package();
-    assert!(add_font(&read(droid)) > 0);
+    assert!(add_font(&read(droid)));
     let lend = |bytes: &[u8]| MotionDocument::add_fonts(vec![FontFile { bytes: bytes.to_vec(), indices: Vec::new() }]);
     assert_eq!(lend(b"not a font"), 0);
     assert!(lend(&read(droid)) > 0);

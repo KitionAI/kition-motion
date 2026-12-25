@@ -62,7 +62,7 @@ wasm `cargo check`, `pnpm typecheck`); a change is done when the CI run of HEAD 
 is on `origin/main`.
 
 `pnpm engine` builds the engine into `web/public/engine/`. It also copies the
-fonts into `web/public/fonts/`: the kit's own (`assets/fonts/`) and the Chinese and Korean ones of the sibling
+fonts into `web/public/resources/fonts/`: the kit's own (`assets/fonts/`) and the Chinese and Korean ones of the sibling
 kition-fonts checkout, or of the directory `KITION_FONTS_DIR` names. The page's engine reads the ones a project needs from
 there ([architecture.md](architecture.md), "Fonts"); a native build has them compiled in.
 `features.yaml` and its cases under `cases/` are the feature catalogue ([quality.md](quality.md)),

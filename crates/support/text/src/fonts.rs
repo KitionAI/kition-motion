@@ -2,7 +2,7 @@
 //! discovered by [`FontSource`]s (system font folders on native platforms).
 //!
 //! A native build has its own fonts compiled in. The web build compiles in none: they are files of
-//! the package's `fonts/` folder ([`crate::shipped`]), each read once a text needs it (engine contract
+//! the package's `resources/fonts/` folder ([`crate::shipped`]), each read once a text needs it (engine contract
 //! E9c). A face whose file is still to come answers a lookup by its description, so a text gets the
 //! face it would get with every file here; what is shaped, measured or drawn with it asks for its
 //! file ([`package_wants`]) and takes a guessed width and no ink until it came ([`revision`] moves).
@@ -411,7 +411,7 @@ pub fn fonts_from_package() {
     *db().write().unwrap_or_else(|e| e.into_inner()) = Db::from_package();
 }
 
-/// The files of the package's `fonts/` folder that text was laid out with, or is to be
+/// The files of the package's `resources/fonts/` folder that text was laid out with, or is to be
 /// ([`crate::want_fonts`]), and that are not here (engine contract E9c).
 pub fn package_wants() -> Vec<&'static str> {
     db().read().unwrap_or_else(|e| e.into_inner()).package.wanted()

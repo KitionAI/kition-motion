@@ -31,9 +31,9 @@ rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # in crates/support/text/src/shipped.rs): the kit's own, and those of the kition-fonts checkout next
 # to the repository, or KITION_FONTS_DIR, each with its licence.
 shared="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
-rm -rf "$web/public/fonts"
-mkdir -p "$web/public/fonts"
-cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/fonts/"
+rm -rf "$web/public/resources/fonts"
+mkdir -p "$web/public/resources/fonts"
+cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/resources/fonts/"
 for entry in \
   smiley-sans/SmileySans-Oblique.otf:OFL.txt:smiley-sans-OFL.txt \
   screen-sans-sc/ScreenSansSC-Regular.otf:OFL.txt:screen-sans-sc-OFL.txt \
@@ -46,6 +46,6 @@ for entry in \
     echo "error: no $file in $shared: set KITION_FONTS_DIR to a kition-fonts checkout" >&2
     exit 1
   fi
-  cp "$shared/$file" "$web/public/fonts/"
-  cp "$shared/${file%%/*}/${licences%%:*}" "$web/public/fonts/${licences#*:}"
+  cp "$shared/$file" "$web/public/resources/fonts/"
+  cp "$shared/${file%%/*}/${licences%%:*}" "$web/public/resources/fonts/${licences#*:}"
 done
