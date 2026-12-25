@@ -363,7 +363,7 @@ features:
     commands: [text.animatorFontAxes, text.presets, text.animatorProperties, text.edit, text.endEdit, text.fontFeatures, text.fonts, text.setSelection, text.moveCaret, text.insert, text.delete, text.addSelector, text.removeAllAnimators]
     paths: [crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/text_anim.rs, bindings/wasm/src/design.rs, crates/engine/engine/src/commands/animation.rs, crates/support/text/src/fonts.rs, crates/support/text/src/shipped.rs, crates/engine/engine/src/commands/font_needs.rs, web/src/engine.ts, web/scripts/build-engine.sh]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/text-presets-start-at-start, motion.text.animate/save-reopen, regressions/issue-korean-text-boxes, regressions/issue-text-in-lent-font, regressions/issue-package-fonts]
+    cases: [regressions/text-presets-start-at-start, motion.text.animate/save-reopen, regressions/issue-korean-text-boxes, regressions/issue-text-in-lent-font, regressions/issue-package-fonts, regressions/issue-headless-package-fonts]
     since: "2026-11-17"
   - id: motion.keys.properties
     title: "Properties, keyframes, easing, animation presets and expressions"
