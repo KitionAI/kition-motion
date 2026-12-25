@@ -222,7 +222,7 @@ async fn a_layer_named_by_its_name_is_refused_to_an_agent_naming_the_id_form() {
         f.colleague(&theirs);
         let before = std::fs::read(f.file()).unwrap();
         let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity("L5", 0.5)] })).await;
-        assert_eq!(refused["error"]["code"], "command-failed", "{refused}");
+        assert_eq!(refused["error"]["code"], "invalid-params", "{refused}");
         let message = refused["error"]["message"].as_str().unwrap_or_default();
         assert!(message.contains("takes a layer by its id, `layer:<n>`") && message.contains("L5"), "{refused}");
         assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}: nothing written");

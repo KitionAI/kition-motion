@@ -62,7 +62,7 @@ fn assert_editors_command(refused: &Value, command: &str, kept: &str) {
 /// A refusal of a layer named by its stack position (`"#3"`) or its name: an agent names a layer
 /// by its id, and the refusal says the form; nothing was saved.
 fn assert_layer_by_id_only(refused: &Value, given: &str) {
-    assert_eq!(refused["error"]["code"], "command-failed", "{refused}");
+    assert_eq!(refused["error"]["code"], "invalid-params", "{refused}");
     let message = refused["error"]["message"].as_str().unwrap_or_default();
     assert!(message.contains("takes a layer by its id, `layer:<n>`") && message.contains(given), "{refused}");
     assert_eq!(refused["saved"], json!(false), "{refused}");
