@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122601
+
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.
 - The summary of a project says what is in it (`2 compositions, 9 layers, 6 s`, or `empty`). It was the size of the picture.
 - The editor reads the fonts a project's text is set in and no others: a title in English loads 0.4 MB. Every
