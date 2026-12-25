@@ -752,15 +752,14 @@ fn uniform_parent_pose(m: kition_motion_geom::Mat4, orientation: [f64; 3]) -> Op
 /// re-expressed in the new parent's space (`None`: the composition), evaluated at the current
 /// time.
 pub(crate) fn parent_fixes(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>) -> Vec<ParentFix> {
+    parent_fixes_at(s, s.time(), cid, ids, parent)
+}
+
+/// [`parent_fixes`] with the parents evaluated at `time`.
+fn parent_fixes_at(s: &Session, time: Tick, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>) -> Vec<ParentFix> {
     let Some(comp) = s.project.comp(cid) else { return vec![] };
-    let ectx = kition_motion_render::EvalCtx {
-        project: &s.project,
-        comp_id: cid,
-        comp,
-        time: s.time(),
-        expr: s.expr.as_deref(),
-        footage: Some(s.footage.as_ref()),
-    };
+    let ectx =
+        kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time, expr: s.expr.as_deref(), footage: Some(s.footage.as_ref()) };
     let space = |id: Option<LayerId>| -> kition_motion_geom::Mat3 {
         id.and_then(|i| comp.layer(i)).filter(|l| !l.is_3d()).map(|l| ectx.layer_to_comp(l).0).unwrap_or(kition_motion_geom::Mat3::IDENTITY)
     };
@@ -1125,12 +1124,25 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         (a, b)
     };
     let (offset, dur) = if adjust && span.1 > span.0 { (span.0, span.1 - span.0) } else { (Tick(0), comp.duration) };
+    // A layer whose parent stays behind is unparented: its transform is re-expressed in
+    // composition space first, as layer.setParent does. That is one static conversion, so it
+    // cannot stand in for a parent that moves over time.
+    let orphans: Vec<&Layer> = comp.layers.iter().filter(|l| ids.contains(&l.id) && l.parent.is_some_and(|p| !ids.contains(&p))).collect();
+    if let Some(l) = orphans.iter().find(|l| parents_move(&comp, l)) {
+        let why = format!("`{}` has a parent that moves over time and is not selected; select its parents too", l.name);
+        return Err(bad(c, why));
+    }
+    // The parents stand still, so any time gives the same conversion.
+    let fixes = parent_fixes_at(s, Tick::ZERO, cid, &orphans.iter().map(|l| l.id).collect::<Vec<_>>(), None);
     let new = s.edit("Pre-compose", None, |proj, st| {
         let mut inner = comp.nested_like(comp.width, comp.height, dur);
         inner.layers = comp.layers.iter().filter(|l| ids.contains(&l.id)).cloned().collect();
         for l in &mut inner.layers {
             if l.parent.is_some_and(|p| !ids.contains(&p)) {
                 l.parent = None;
+                if let Some(f) = fixes.iter().find(|f| f.layer == l.id) {
+                    f.apply(l);
+                }
             }
             if l.track_matte.is_some_and(|m| !ids.contains(&m.layer)) {
                 l.track_matte = None;
@@ -1157,6 +1169,25 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         s.open_comp(new.0);
     }
     Ok(json!({"comp": new.0.0, "layer": new.1.0}))
+}
+
+/// Whether a parent of `layer`, direct or further up, can move over time: a keyframed or
+/// expression-driven transform, or a turn towards the camera.
+fn parents_move(comp: &Comp, layer: &Layer) -> bool {
+    let mut cur = layer.parent;
+    // The renderer follows at most this many parents, so a loaded cycle ends here too.
+    for _ in 0..64 {
+        let Some(parent) = cur.and_then(|id| comp.layer(id)) else { break };
+        let mut moves = parent.auto_orient == kition_motion_project::AutoOrient::TowardsCamera;
+        if let Some(tr) = parent.transform() {
+            tr.walk("", &mut |_, pr| moves |= pr.match_id != "opacity" && (pr.is_animated() || pr.has_expression()));
+        }
+        if moves {
+            return true;
+        }
+        cur = parent.parent;
+    }
+    false
 }
 
 /// Why Layer ▸ Mask ▸ New Mask cannot run on the layer it would add to (the editor turns it into

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-precompose-unparent
+feature: motion.layer.create
+intent: >-
+  Pre-composing a layer without its parent leaves it where it was drawn, every key with it, and is
+  refused when that parent moves over time. Before, the layer kept its parent-space values and moved.
+  An agent's call rests on the parent's transform it folds in.
+layer: gate
+source:
+  kind: probe
+  from: agent editing runs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: precompose_without_ }
+  - cargo-test: { package: kition-motion, test: sdk_precompose_inputs, filter: precompose_holds_the_transform_of_a_parent_left_behind }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-25"

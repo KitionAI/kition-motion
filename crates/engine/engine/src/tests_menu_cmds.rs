@@ -1027,6 +1027,73 @@ fn precompose_takes_the_compositions_settings() {
     assert_eq!((inner.renderer, inner.background), (kition_motion_project::Renderer::Advanced3D, [51.0 / 255.0, 77.0 / 255.0, 102.0 / 255.0]));
 }
 
+/// Two points of layer `id` of composition `comp`, as drawn in it at `seconds`.
+fn drawn_at(s: &Session, comp: u64, id: u64, seconds: f64) -> [[f64; 2]; 2] {
+    let cid = kition_motion_project::ItemId(comp);
+    let comp = s.project.comp(cid).unwrap();
+    let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, Tick::from_seconds_f64(seconds));
+    let (m, _) = ctx.layer_to_comp(comp.layer(kition_motion_project::LayerId(id)).unwrap());
+    [[0.0, 0.0], [200.0, 100.0]].map(|[x, y]| {
+        let p = m.apply(kition_motion_geom::vec2(x, y));
+        [p.x, p.y]
+    })
+}
+
+/// Pre-compose drops the link to a parent that stays behind, so the layer's transform is
+/// re-expressed in composition space, as unparenting does: it stays where it was, every key too.
+#[test]
+fn precompose_without_the_parent_keeps_the_layer_in_place() {
+    let mut s = comp();
+    let parent = solid(&mut s, "#ff0000");
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [300, 200]})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 30})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/scale", "value": [1.5, 1.5]})).unwrap();
+    let child = solid(&mut s, "#00ff00");
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+    for (seconds, value) in [(0.0, [40, 20]), (1.0, [120, 60])] {
+        let time = Tick::from_seconds_f64(seconds).0;
+        s.execute("prop.addKey", json!({"layer": child, "path": "transform/position", "time": time, "value": value})).unwrap();
+    }
+    let outer = s.active_comp_id().unwrap().0;
+    let before = [0.0, 1.0].map(|t| drawn_at(&s, outer, child, t));
+    let r = s.execute("layer.precompose", json!({"layers": [child], "name": "Inner"})).unwrap();
+    let inner = r["comp"].as_u64().unwrap();
+    let after = [0.0, 1.0].map(|t| drawn_at(&s, inner, child, t));
+    for (a, b) in before.iter().flatten().flatten().zip(after.iter().flatten().flatten()) {
+        assert!((a - b).abs() < 1e-6, "{before:?} {after:?}");
+    }
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(layer(&s, child).parent.map(|l| l.0), Some(parent));
+}
+
+/// One static conversion cannot carry a parent's motion, so pre-composing without an animated
+/// parent (or parent of the parent) is refused and nothing changes; with them it is allowed.
+#[test]
+fn precompose_without_an_animated_parent_is_refused() {
+    let mut s = comp();
+    let grandparent = solid(&mut s, "#ff0000");
+    let parent = solid(&mut s, "#00ff00");
+    let child = solid(&mut s, "#0000ff");
+    s.execute("layer.setParent", json!({"layers": [parent], "parent": grandparent})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    s.execute("prop.addKey", json!({"layer": grandparent, "path": "transform/rotation", "time": 0, "value": 0})).unwrap();
+    let project = s.project.clone();
+    for layers in [vec![child], vec![child, parent]] {
+        let e = s.execute("layer.precompose", json!({"layers": layers, "name": "Inner"})).unwrap_err().to_string();
+        assert!(e.contains("moves over time"), "{e}");
+        assert!(std::sync::Arc::ptr_eq(&s.project, &project));
+    }
+    s.execute("layer.precompose", json!({"layers": [child, parent, grandparent], "name": "Inner"})).unwrap();
+    // A parent that turns towards the camera moves with it, keys of its own or not.
+    let mut s = comp();
+    let parent = solid(&mut s, "#ff0000");
+    s.execute("layer.setSwitch", json!({"layers": [parent], "switch": "threeD", "value": true})).unwrap();
+    s.execute("layer.autoOrient", json!({"layer": parent, "mode": "towardsCamera"})).unwrap();
+    let child = solid(&mut s, "#00ff00");
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    assert!(s.execute("layer.precompose", json!({"layers": [child], "name": "Inner"})).is_err());
+}
+
 #[test]
 fn new_comp_from_selection_is_one_undo_step_with_the_dialog_options() {
     let mut s = Session::default();

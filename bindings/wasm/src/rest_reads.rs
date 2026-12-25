@@ -1095,7 +1095,8 @@ fn footage_inputs(session: &Session, command: &str, params: &Value, comp: &Comp,
 /// - file.import / mediaBrowser.import with `addToComp` add each item through layer.addItem
 ///   (file.rs:186-215): named among the siblings, built in the frame at its rate.
 /// - layer.precompose clears other layers' parents and mattes on the moved layers
-///   (layer.rs:1062): those dependents.
+///   (layer.rs:1062): those dependents. A moved layer whose parent stays is re-expressed through
+///   that parent's chain: their transforms.
 fn source_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, comp: &Comp, answer: &mut Under) {
     let named = |names: &[&str]| -> Vec<LayerId> {
         names.iter().filter_map(|name| params.get(*name)).filter_map(|value| resolve_layer(comp, value)).collect()
@@ -1155,7 +1156,13 @@ fn source_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
                 }
             }
             // Each moved layer is held whole by default, its `~dependents` included: a layer tied
-            // to it since refuses.
+            // to it since refuses. A parent left behind is folded into the moved layer's
+            // transform, through its own parents (layer.rs precompose).
+            for layer in targets.iter().filter_map(|id| comp.layer(*id)) {
+                if let Some(parent) = layer.parent.filter(|parent| !targets.contains(parent)) {
+                    crate::rest_geometry::matrix(session, cid, comp, parent, answer);
+                }
+            }
         }
         _ => {}
     }
