@@ -67,6 +67,7 @@ use kition_motion_engine::{Importer, Services, Session};
 use kition_motion_media::MediaPool;
 use kition_motion_project::{Footage, ItemKind};
 use kition_motion_text::fonts;
+pub use kition_motion_text::fonts::fonts_from_package;
 use serde_json::{Map, Value, json};
 
 fn io_error(message: String) -> std::io::Error {
@@ -1844,8 +1845,8 @@ impl KitDocument for MotionDocument {
     }
 
     /// The families of the text `command` lays out while it runs, such as a scene's copy, which is
-    /// measured to be fitted (E9b). The files of the package that text needs are answered by the
-    /// next `package_fonts`.
+    /// measured to be fitted (E9b). The files of the kit that text needs are answered by the
+    /// next `package_resources`.
     fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
         let families = self.want_command_fonts(command, params);
         if fonts::is_package_to_come() {
@@ -1854,7 +1855,7 @@ impl KitDocument for MotionDocument {
         families.into_iter().map(kition_kit::fonts::FontUse::family).collect()
     }
 
-    /// The files of the kit's own `resources/fonts/` folder the project's text and its PDF footage are drawn
+    /// The fonts of the kit's `resources.lock.json` the project's text and its PDF footage are drawn
     /// with (engine contract E9c). The project is looked through once, and again when it or the
     /// fonts changed: a frame that is played or exported finds them here.
     fn package_resources(&self) -> Vec<String> {
@@ -1882,7 +1883,7 @@ impl KitDocument for MotionDocument {
         kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| fonts::add_package_font(file, bytes) > 0)
     }
 
-    /// The font files the host lent, chosen before a face built in under the same name (E9b).
+    /// The font files the host lent, chosen before a face of the kit under the same name (E9b).
     fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
         fonts::add_lent(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
     }

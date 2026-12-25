@@ -37,7 +37,7 @@ that was not there before.
 | `conformance/` | The agent conformance fixtures (`.kmotion` projects) that cases and tests refer to |
 | `features.yaml`, `cases/` | The feature catalogue and its cases ([quality.md](quality.md)) |
 | `docs/` | These documents: the entry documents, `features/` (one document per feature) and `parity/` (the comparison with After Effects) |
-| `assets/` | The bundled Latin fonts (`assets/fonts/`) and the README's pictures (`assets/readme/`), each with its `.attribution` sidecar |
+| `assets/` | The README's pictures (`assets/readme/`), each with its `.attribution` sidecar |
 | `examples/` | `plugins/posterize-bands`: a complete WebAssembly effect plug-in ([plugins.md](features/plugins.md)) |
 | `tools/` | `tools/xtask` (`cargo xtask layers`, `assets`, `wasm`, `version`, `ci` and `eval`) |
 
@@ -61,10 +61,14 @@ fast checks (`cargo fmt --all -- --check`, `cargo check -p <touched crates> --al
 wasm `cargo check`, `pnpm typecheck`); a change is done when the CI run of HEAD is green and HEAD
 is on `origin/main`.
 
-`pnpm engine` builds the engine into `web/public/engine/`. It also copies the
-fonts into `web/public/resources/fonts/`: the kit's own (`assets/fonts/`) and the Chinese and Korean ones of the sibling
-kition-fonts checkout, or of the directory `KITION_FONTS_DIR` names. The page's engine reads the ones a project needs from
-there ([architecture.md](architecture.md), "Fonts"); a native build has them compiled in.
+`pnpm engine` builds the engine into `web/public/engine/`. Neither the engine nor the executable holds a
+font. `kit.json` names the groups the kit draws with (`resources`), and `resources.lock.json` lists their
+files with their SHA-256, license and npm package; kition-sdk's `tools/resources.mjs lock --kit .` writes it
+from a kition-fonts checkout beside this repository (or `KITION_FONTS_DIR`). The engine build copies them
+into `web/public/resources/`, and `bindings/headless/build.rs` beside the executable it builds, each named
+by its SHA-256; the packages have the list and not the fonts, which the host lends
+([architecture.md](architecture.md), "Fonts"). The tests that draw with no host read the same files from the
+checkout (feature `from-repository` of `kition-motion-text`, in `[dev-dependencies]` alone).
 `features.yaml` and its cases under `cases/` are the feature catalogue ([quality.md](quality.md)),
 and [writing-format.md](writing-format.md) lists every command.
 

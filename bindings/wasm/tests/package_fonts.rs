@@ -1,16 +1,15 @@
-//! The page has the kit's fonts as files (engine contract E9c): a project is drawn as with every one of
+//! The kit's fonts are files it brings (engine contract E9c): a project is drawn as with every one of
 //! them in memory, and loads only those its text is set in, found once and before a frame is drawn.
 //! A test binary of its own, whose tests take turns: fonts are the process's.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
-use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use kition_kit::KitDocument;
 use kition_kit::fonts::FontFile;
 use kition_motion_kit::MotionDocument;
 use kition_motion_text::fonts::{fonts_from_package, package_wants};
-use kition_motion_text::shipped::FONTS;
+use kition_motion_text::shipped::{FONTS, repository_file};
 use serde_json::{Value, json};
 
 /// The font files a document needs of the kit's package, by name.
@@ -40,13 +39,8 @@ fn turn() -> MutexGuard<'static, ()> {
     turn
 }
 
-/// The bytes of a file of the package, which `web/scripts/build-engine.sh` copies from the
-/// repository and from its kition-fonts checkout.
 fn read(file: &str) -> Vec<u8> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let fonts = std::env::var_os("KITION_FONTS_DIR").map_or_else(|| root.join("../kition-fonts"), PathBuf::from).join("fonts");
-    let folders = std::fs::read_dir(fonts).unwrap().flatten().map(|entry| entry.path());
-    std::iter::once(root.join("assets/fonts")).chain(folders).find_map(|folder| std::fs::read(folder.join(file)).ok()).expect(file)
+    std::fs::read(repository_file(file)).unwrap()
 }
 
 /// Gives the engine what it asks for until it needs nothing new, as the editor does before it
@@ -101,14 +95,14 @@ fn a_project_loads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() 
     let mut doc = project();
     text(&mut doc, json!({"text": "Northern Lights", "fontFamily": "Inter", "style": "Bold", "position": [160, 60]}));
     let files = settle(&doc);
-    assert_eq!(files, ["Inter-Bold.ttf"]);
+    assert_eq!(files, ["inter-static/Inter-Bold.ttf"]);
     assert!(size(&files) < 1 << 20, "{}", size(&files));
     let english = frame(&doc);
     assert!(doc.fonts_wanted().is_empty(), "drawing it needs nothing more");
 
     // Text on a layer that is switched off, in keyframes and out of sight is looked through as well.
     text(&mut doc, json!({"text": "三件事", "fontFamily": "Screen Sans SC", "style": "Bold", "position": [160, 140]}));
-    assert_eq!(settle(&doc), ["ScreenSansSC-Bold.otf"]);
+    assert_eq!(settle(&doc), ["screen-sans-sc/ScreenSansSC-Bold.otf"]);
     let chinese = frame(&doc);
     assert!(chinese != english);
     assert!(doc.fonts_wanted().is_empty());
@@ -128,7 +122,7 @@ fn a_frame_drawn_before_its_font_came_is_drawn_again() {
     let mut doc = project();
     text(&mut doc, json!({"text": "한국어", "fontFamily": "Inter", "position": [160, 90], "fill": {"rgb": "#ffffff"}}));
     let before = frame(&doc);
-    assert_eq!(settle(&doc), ["Inter-Regular.ttf", "NanumGothic-Regular.ttf"]);
+    assert_eq!(settle(&doc), ["inter-static/Inter-Regular.ttf", "nanum-gothic/NanumGothic-Regular.ttf"]);
     let after = frame(&doc);
     let lit = |frame: &[u8]| frame.as_chunks::<4>().0.iter().filter(|px| px[0] > 128).count();
     assert_eq!(lit(&before), 0, "no boxes while the font is on its way");
@@ -154,7 +148,16 @@ fn a_command_that_measures_its_text_asks_for_its_fonts_first() {
         (files, doc.save(None).unwrap())
     };
     let (files, project_file) = made(false);
-    assert_eq!(files, ["Inter-Regular.ttf", "Inter-Bold.ttf", "SmileySans-Oblique.otf", "ScreenSansSC-Regular.otf", "ScreenSansSC-Bold.otf"]);
+    assert_eq!(
+        files,
+        [
+            "inter-static/Inter-Regular.ttf",
+            "inter-static/Inter-Bold.ttf",
+            "smiley-sans/SmileySans-Oblique.otf",
+            "screen-sans-sc/ScreenSansSC-Regular.otf",
+            "screen-sans-sc/ScreenSansSC-Bold.otf"
+        ]
+    );
     let (none, with_every_font) = made(true);
     assert!(none.is_empty());
     let placed = |file: &[u8]| {
@@ -171,12 +174,12 @@ fn a_command_that_measures_its_text_asks_for_its_fonts_first() {
         {"command": "layer.newText", "params": {"text": "Count to 100", "fontFamily": "Noto Serif"}},
         {"command": "layer.applyTextPreset", "params": {"layer": "$1.layer", "preset": "digitRoll"}},
     ]);
-    assert_eq!(run(&mut doc, "engine.batch", json!({"steps": steps})).0, ["NotoSerif-Regular.ttf"]);
+    assert_eq!(run(&mut doc, "engine.batch", json!({"steps": steps})).0, ["noto-serif/NotoSerif-Regular.ttf"]);
 
     // A contact sheet's labels.
     fonts_from_package();
     let mut doc = project();
-    assert_eq!(run(&mut doc, "file.render", json!({})).0, ["Inter-Bold.ttf"]);
+    assert_eq!(run(&mut doc, "file.render", json!({})).0, ["inter-static/Inter-Bold.ttf"]);
     fonts_from_package();
     assert!(run(&mut doc, "file.render", json!({"target": {"time": 0}})).0.is_empty(), "a single frame has none");
 }
@@ -191,14 +194,14 @@ fn a_command_keeps_its_wants_when_the_host_lends_a_font() {
     // The host has an Inter of its own: the kit's is not read.
     let inter = kition_fontbook::testing::TestFont::new("Inter").chars("every day").build();
     assert_eq!(MotionDocument::add_fonts(vec![FontFile { bytes: inter, indices: Vec::new() }]), 1);
-    assert_eq!(settle(&doc), ["SmileySans-Oblique.otf"]);
+    assert_eq!(settle(&doc), ["smiley-sans/SmileySans-Oblique.otf"]);
 }
 
 /// A file of the package, and one the host lends.
 #[test]
 fn takes_a_font_for_text_its_bundled_faces_do_not_cover() {
     let _turn = turn();
-    let droid = "DroidSansFallbackFull.ttf";
+    let droid = "droid-sans-fallback/DroidSansFallbackFull.ttf";
     let add_font = |bytes: &[u8]| give_font(droid, bytes.to_vec());
     assert!(!add_font(b"not a font"));
     fonts_from_package();

@@ -25,6 +25,7 @@ boa_engine = { workspace = true }
 boa_engine = { workspace = true, features = ["js"] }
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-motion-text = { workspace = true, features = ["from-repository"] }
 kition-motion-color = { workspace = true }
 kition-motion-effects = { workspace = true }
-kition-motion-text = { workspace = true }

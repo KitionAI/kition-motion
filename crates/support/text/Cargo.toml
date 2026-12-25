@@ -24,5 +24,11 @@ unicode-bidi = "0.3.18"
 # UAX #14 line breaking (Apache-2.0).
 unicode-linebreak = "0.1.5"
 
+[features]
+# The kit's fonts read from where the repository has them, for the tests that draw without a host:
+# in [dev-dependencies] alone.
+from-repository = []
+
 [dev-dependencies]
+kition-motion-text = { path = ".", features = ["from-repository"] }
 kition-fontbook = { workspace = true, features = ["testing"] }

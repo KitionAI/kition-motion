@@ -470,7 +470,7 @@ fn text_with_a_type3_font() {
 #[test]
 fn text_with_standard_fonts_embedded_truetype_and_cid_fonts() {
     use skrifa::MetadataProvider;
-    let inter = kition_motion_text::fonts::INTER_REGULAR.to_vec();
+    let inter = kition_motion_text::fonts::bundled("Inter", "Regular").bytes().unwrap().to_vec();
     // Not embedded: Helvetica drawn with the bundled sans serif.
     let std14 = page_pdf("BT /F1 60 Tf 10 30 Td (Hi) Tj ET", "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>", vec![]);
     let doc = parse(&std14).unwrap();

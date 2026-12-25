@@ -33,6 +33,8 @@ thiserror = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-motion-text = { workspace = true, features = ["from-repository"] }
 kition-motion-media = { workspace = true }
 kition-motion-effects = { workspace = true }
 kition-motion-color = { workspace = true }

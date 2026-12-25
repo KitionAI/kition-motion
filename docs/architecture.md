@@ -654,8 +654,7 @@ What keeps it fast:
 
 - **Lazy open.** A project file carries its footage metadata, so File ▸ Open is read + parse +
   swap. Nothing is decoded until a frame needs it, expressions compile on first evaluation
-  (cached by text), and system fonts are scanned on first need (a text layer asking for a family
-  that isn't bundled, or `text.fonts` listing the families). The footage files can be checked
+  (cached by text), and a font's file is read when a text needs it. The footage files can be checked
   afterwards in the background (`footage.check`, a "Checking footage" job): missing items are
   flagged, items saved without metadata are probed, and the project is not marked modified.
   `Session::check_footage_on_open` starts it after every open; the kit leaves that off, and agents
@@ -690,13 +689,13 @@ JSON parsing is now the bulk of open), and rendering 5,000-layer comps faster.
 
 ## Fonts
 
-A text gets its face from three sources: a font the host lends (engine contract E9b), the kit's own fonts, and on a
-native build the ones installed on the computer. A lent font comes before one of the same name the kit has, and draws
-only the text that names it: a frame does not depend on the projects opened before it.
+A text gets its face from two sources: a font the host lends, such as one installed on the computer (engine contract
+E9b), and the kit's own fonts. A lent font comes before one of the same name the kit has, and draws only the text that
+names it: a frame does not depend on the projects opened before it. The engine looks for no font itself.
 
-The kit has twelve font files: five Inter, JetBrains Mono and Noto Serif (`assets/fonts/`), and Smiley Sans, two Screen
-Sans SC, Droid Sans Fallback and NanumGothic from kition-fonts. A native build has them compiled in (Droid Sans Fallback aside). The page's
-engine has none: they are files of the package's `resources/fonts/` folder, read when a project needs them (E9c).
+The kit has twelve font files of kition-fonts: five Inter, JetBrains Mono, Noto Serif, Smiley Sans, two Screen Sans SC,
+Droid Sans Fallback and NanumGothic. The page's engine and `kition-motion` hold none of them: they are files
+`resources.lock.json` lists, read when a project needs them (E9c), so both draw a project alike.
 
 - `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
   held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as

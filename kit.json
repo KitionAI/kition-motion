@@ -26,6 +26,10 @@
     "crate": "kition-motion-kit",
     "editorState": ["/time", "/info/transform", "selected"]
   },
+  "resources": {
+    "kit": ["fonts/inter-static", "fonts/smiley-sans", "fonts/screen-sans-sc", "fonts/droid-sans-fallback", "fonts/nanum-gothic"],
+    "use": ["fonts/jetbrains-mono-static", "fonts/noto-serif"]
+  },
   "formats": [
     {
       "id": "motion",

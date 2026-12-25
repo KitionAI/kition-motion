@@ -27,25 +27,7 @@ fi
 cd "$repo"
 wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "$web/public/engine"
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
-# The fonts the engine draws text with, each a file it asks for when a project needs it (the names
-# in crates/support/text/src/shipped.rs): the kit's own, and those of the kition-fonts checkout next
-# to the repository, or KITION_FONTS_DIR, each with its licence.
-shared="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
-rm -rf "$web/public/resources/fonts"
-mkdir -p "$web/public/resources/fonts"
-cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/resources/fonts/"
-for entry in \
-  smiley-sans/SmileySans-Oblique.otf:OFL.txt:smiley-sans-OFL.txt \
-  screen-sans-sc/ScreenSansSC-Regular.otf:OFL.txt:screen-sans-sc-OFL.txt \
-  screen-sans-sc/ScreenSansSC-Bold.otf:OFL.txt:screen-sans-sc-OFL.txt \
-  droid-sans-fallback/DroidSansFallbackFull.ttf:NOTICE:DroidSansFallback-NOTICE.txt \
-  nanum-gothic/NanumGothic-Regular.ttf:OFL.txt:NanumGothic-OFL.txt; do
-  file="${entry%%:*}"
-  licences="${entry#*:}"
-  if [ ! -f "$shared/$file" ]; then
-    echo "error: no $file in $shared: set KITION_FONTS_DIR to a kition-fonts checkout" >&2
-    exit 1
-  fi
-  cp "$shared/$file" "$web/public/resources/fonts/"
-  cp "$shared/${file%%/*}/${licences%%:*}" "$web/public/resources/fonts/${licences#*:}"
-done
+# The files the kit brings that are not in the engine (kit.json `resources`), and their lock, where a
+# page reads them that no host keeps them for: the fonts the engine draws text with, each once a
+# project needs it (crates/support/text/src/shipped.rs names them).
+node "${KITION_SDK_DIR:-$repo/../kition-sdk}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"

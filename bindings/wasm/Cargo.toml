@@ -33,6 +33,8 @@ serde_json = { workspace = true }
 web-time = { workspace = true }
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-motion-text = { workspace = true, features = ["from-repository"] }
 # The project writers (the conformance test with KITION_WRITE_CONFORMANCE, examples/inputs.rs and
 # examples/sample.rs) count the ids a .kmotion names (document id, actors, object ids) from
 # KITION_REPRODUCIBLE_IDS, so every run writes the same bytes (kition-kdm `reproducible-ids`,

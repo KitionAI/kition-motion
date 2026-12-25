@@ -26,3 +26,7 @@ kurbo = { workspace = true }
 rayon = { workspace = true }
 web-time = { workspace = true }
 serde = { workspace = true }
+
+[dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-motion-text = { workspace = true, features = ["from-repository"] }

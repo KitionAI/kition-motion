@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-package-fonts
 feature: motion.text.animate
 intent: >-
-  The editor's engine reads the files of its package a project's text and PDF footage are drawn with
+  The engine reads the fonts the kit brings a project's text and PDF footage are drawn with
   and no others (engine contract E9c; it held six fonts and Chinese ones for every project, and loaded
   two more), and draws each frame as with every font in memory, whichever files came first. They are
   found once per change, before a frame is drawn or a command measures its copy. A file that cannot be

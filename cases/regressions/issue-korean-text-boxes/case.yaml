@@ -2,8 +2,8 @@ format: 1
 id: regressions/issue-korean-text-boxes
 feature: motion.text.animate
 intent: >-
-  Korean text in a Latin family is drawn, not shown as boxes: the editor gives the engine NanumGothic
-  after Droid Sans Fallback, the executable has it built in, and three syllables draw three shapes.
+  Korean text in a Latin family is drawn, not shown as boxes: the kit brings NanumGothic after Droid
+  Sans Fallback, for the editor and the executable, and three syllables draw three shapes.
   The punctuation of Chinese and Japanese text stays with the face that draws its words.
 layer: gate
 source: { kind: issue, from: bindings/wasm/tests/korean_fallback.rs, license: owned }

@@ -17,7 +17,13 @@ kdm-model = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
 kition-kit-server = { workspace = true }
 
+[build-dependencies]
+kition-resources = { workspace = true }
+
 [dev-dependencies]
+kition-resources = { workspace = true }
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-motion-text = { workspace = true, features = ["from-repository"] }
 serde_json = { workspace = true }
 # common/mod.rs rewrites a file's project as JSON, as another program does.
 kition-motion-project = { workspace = true }

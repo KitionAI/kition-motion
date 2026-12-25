@@ -16,7 +16,7 @@ export function threadScope(command: string, params: Record<string, unknown> | u
   return THREAD_COMMANDS.has(command) && typeof params?.id === 'string' ? params.id : null
 }
 
-/** The engine, from this package's own folder. */
+/** The engine, from this package's own folder. Its fonts are files the kit brings (`resources.lock.json`), each read once a project's text needs it. */
 export function engineManifest(): KitModuleManifest {
   return {
     kitId: 'kit.motion',
@@ -24,5 +24,6 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_motion_kit',
     documentClass: 'MotionDocument',
     commentCommands: COMMENT_COMMANDS,
+    locked: true,
   }
 }

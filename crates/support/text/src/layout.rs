@@ -441,10 +441,10 @@ fn ink_x(face: FaceId, gid: u32) -> Option<(f32, f32)> {
     Some((r.x0 as f32, r.x1 as f32))
 }
 
-/// Room for the characters of a face whose file is still to come: an em for an ideograph, half an
-/// em for any other, and nothing to draw.
-fn guess_item(chars: &[(usize, char, char)], face: FaceId, size: f32, style: &TextStyle, run: usize) -> Vec<ShapedGlyph> {
-    let advance = |c: char| if crate::is_cjk(c) { size } else { size * 0.5 } * style.h_scale;
+/// Room for the characters of a face whose file is still to come (`Face::room_for`), and nothing to draw.
+fn room_item(chars: &[(usize, char, char)], face: FaceId, size: f32, style: &TextStyle, run: usize) -> Vec<ShapedGlyph> {
+    let of = fonts::face(face);
+    let advance = |c: char| size * of.room_for(c) * style.h_scale;
     chars
         .iter()
         .map(|&(cluster, _, c)| ShapedGlyph { face, id: 0, cluster, adv: advance(c), pre: 0.0, dx: 0.0, dy: 0.0, size, run, rise: style.rise() })
@@ -455,7 +455,7 @@ fn shape_item(chars: &[(usize, char, char)], rtl: bool, face: FaceId, size: f32,
     let f = fonts::face(face);
     if f.is_to_come() {
         f.need_file();
-        let mut room = guess_item(chars, face, size, style, run);
+        let mut room = room_item(chars, face, size, style, run);
         if rtl {
             room.reverse();
         }

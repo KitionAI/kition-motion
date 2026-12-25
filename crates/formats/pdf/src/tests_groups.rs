@@ -118,7 +118,7 @@ fn ink_box(img: &kition_motion_raster::Image) -> (i64, i64, i64, i64) {
 #[test]
 fn vertical_metrics_w2_and_dw2() {
     use skrifa::MetadataProvider;
-    let inter = kition_motion_text::fonts::INTER_REGULAR.to_vec();
+    let inter = kition_motion_text::fonts::bundled("Inter", "Regular").bytes().unwrap().to_vec();
     let font = skrifa::FontRef::new(&inter).unwrap();
     let h = font.charmap().map('H').unwrap().to_u32();
     let doc = |desc_extra: &str| {

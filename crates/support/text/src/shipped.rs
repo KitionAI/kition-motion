@@ -1,32 +1,23 @@
-//! The fonts the kit ships as files beside the page's engine (engine contract E9c), known before any of
-//! them is read: which face a text gets is decided from this, and its file is read then.
+//! The fonts the kit brings (engine contract E9c), known before any of them is read: which face a
+//! text gets is decided from this, and its file is read then.
 //!
-//! `web/scripts/build-engine.sh` copies the files into the editor package's `resources/fonts/`: the kit's own
-//! from `assets/fonts`, the others from kition-fonts. The tests hold the descriptions to the files.
+//! They are files of kition-fonts that `resources.lock.json` lists and the host brings, to a page and
+//! to `kition-motion` alike. The tests hold the descriptions to the files.
 
 use kition_fontbook::{PackagedFont, kition_fonts};
 
 use crate::fonts::{FaceData, FaceInfo};
 
-/// The kit's own fonts, described (`cargo run -p kition-fontbook --example catalogue` of kition-sdk
-/// writes this over `assets/fonts`).
-#[allow(dead_code)]
-mod own {
-    use kition_fontbook::PackagedFont;
-
-    include!("own_fonts.rs");
-}
-
 /// The files, in the order of their faces: a character the text's own face lacks is looked for in
 /// them in this order.
 pub static FONTS: &[&PackagedFont] = &[
-    &own::INTER_REGULAR,
-    &own::INTER_MEDIUM,
-    &own::INTER_SEMI_BOLD,
-    &own::INTER_BOLD,
-    &own::INTER_ITALIC,
-    &own::JET_BRAINS_MONO_REGULAR,
-    &own::NOTO_SERIF_REGULAR,
+    &kition_fonts::INTER_REGULAR,
+    &kition_fonts::INTER_MEDIUM,
+    &kition_fonts::INTER_SEMI_BOLD,
+    &kition_fonts::INTER_BOLD,
+    &kition_fonts::INTER_ITALIC,
+    &kition_fonts::JET_BRAINS_MONO_REGULAR,
+    &kition_fonts::NOTO_SERIF_REGULAR,
     &kition_fonts::SMILEY_SANS_OBLIQUE,
     &kition_fonts::SCREEN_SANS_SC_REGULAR,
     &kition_fonts::SCREEN_SANS_SC_BOLD,
@@ -83,29 +74,39 @@ pub(crate) fn info(at: usize) -> FaceInfo {
 }
 
 /// Characters a file maps to a glyph without an outline: it does not draw them (`Face::has_char`).
-static EMPTY: &[(&str, char)] = &[("JetBrainsMono-Regular.ttf", '\u{16910}'), ("NanumGothic-Regular.ttf", '`')];
+static EMPTY: &[(&str, char)] = &[("jetbrains-mono-static/JetBrainsMono-Regular.ttf", '\u{16910}'), ("nanum-gothic/NanumGothic-Regular.ttf", '`')];
 
 /// Whether the font at `at` draws `c`.
 pub(crate) fn covers(at: usize, c: char) -> bool {
     FONTS.get(at).is_some_and(|font| font.covers(c) && !EMPTY.contains(&(font.file, c)))
 }
 
+/// The room the ideograph, kana or syllable `c` takes in the font at `at`, in ems.
+pub(crate) fn room_for(at: usize, c: char) -> f32 {
+    FONTS.get(at).map_or(1.0, |font| f32::from(font.room_for(u32::from(c))) / 1000.0)
+}
+
+/// Where the repository has a file of [`FONTS`]: in the kition-fonts checkout, `KITION_FONTS_DIR` or
+/// the one beside it.
+#[cfg(feature = "from-repository")]
+pub fn repository_file(file: &str) -> std::path::PathBuf {
+    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../kition-fonts");
+    let fonts = std::env::var_os("KITION_FONTS_DIR").filter(|dir| !dir.is_empty()).map_or_else(|| beside.into(), std::path::PathBuf::from);
+    let path = fonts.join("fonts").join(file);
+    assert!(path.is_file(), "no {} (KITION_FONTS_DIR, or a kition-fonts checkout beside the repository)", path.display());
+    path
+}
+
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
-
     use kition_fontbook::packaged::describe;
 
     use super::*;
     use crate::fonts::covers as draws;
     use crate::sfnt::read_faces_bytes;
 
-    /// The file of `font`: in the repository, or in the kition-fonts checkout the kit is built with.
     fn read(font: &PackagedFont) -> Vec<u8> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        let folders = std::fs::read_dir(env!("MOTION_SHARED_FONTS")).unwrap().flatten().map(|entry| entry.path());
-        let mut folders = std::iter::once(root.join("assets/fonts")).chain(folders);
-        folders.find_map(|folder: PathBuf| std::fs::read(folder.join(font.file)).ok()).unwrap_or_else(|| panic!("no {}", font.file))
+        std::fs::read(repository_file(font.file)).unwrap()
     }
 
     #[test]
@@ -139,14 +140,18 @@ mod tests {
         assert!(differ.is_empty(), "{} characters: {:?}", differ.len(), differ.iter().take(400).collect::<Vec<_>>());
     }
 
-    /// The page is built with every file the engine may ask for.
+    /// The page is built with the files of the kit's lock: every one the engine may ask for, and no
+    /// other font.
     #[test]
     fn the_page_is_built_with_the_whole_package() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        let script = std::fs::read_to_string(root.join("web/scripts/build-engine.sh")).unwrap();
-        assert!(script.contains("cp \"$repo\"/assets/fonts/*.ttf"));
-        for font in FONTS {
-            assert!(root.join("assets/fonts").join(font.file).exists() || script.contains(&format!("/{}:", font.file)), "{}", font.file);
-        }
+        let script = include_str!("../../../../web/scripts/build-engine.sh");
+        assert!(script.contains("tools/resources.mjs\" folder --kit \"$repo\""));
+        let lock = include_str!("../../../../resources.lock.json");
+        let listed: Vec<&str> = lock.lines().filter_map(|line| line.trim().strip_prefix("\"path\": \"fonts/")?.strip_suffix("\",")).collect();
+        let mut fonts: Vec<&str> = listed.into_iter().filter(|file| !file.ends_with(".txt")).collect();
+        let mut asked: Vec<&str> = FONTS.iter().map(|font| font.file).collect();
+        fonts.sort_unstable();
+        asked.sort_unstable();
+        assert_eq!(fonts, asked);
     }
 }

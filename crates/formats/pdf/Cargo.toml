@@ -21,6 +21,8 @@ skrifa = { workspace = true }
 zune-jpeg = "0.5"
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-motion-text = { workspace = true, features = ["from-repository"] }
 # Encodes JPEG fixtures for the DCT image test.
 image = { workspace = true }
 kition-motion-raster = { workspace = true }
