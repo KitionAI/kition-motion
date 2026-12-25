@@ -48,12 +48,12 @@ fn object(value: Value) -> Map<String, Value> {
 /// asked its host for a font.
 #[test]
 fn a_text_is_drawn_in_the_installed_font_it_names() {
-    let fonts = std::env::var_os("KITION_FONTS_DIR")
+    let fonts = std::env::var_os("KITION_RESOURCES_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
     let lora = fonts.join("fonts/lora/Lora-Variable.ttf");
-    assert!(lora.is_file(), "needs the kition-fonts checkout");
+    assert!(lora.is_file(), "needs the kition-resources checkout");
     let root = std::env::temp_dir().join(format!("kition-motion-lent-fonts-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();

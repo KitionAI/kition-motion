@@ -64,7 +64,7 @@ is on `origin/main`.
 `pnpm engine` builds the engine into `web/public/engine/`. Neither the engine nor the executable holds a
 font. `kit.json` names the groups the kit draws with (`resources`), and `resources.lock.json` lists their
 files with their SHA-256, license and npm package; kition-sdk's `tools/resources.mjs lock --kit .` writes it
-from a kition-fonts checkout beside this repository (or `KITION_FONTS_DIR`). The engine build copies them
+from a kition-resources checkout beside this repository (or `KITION_RESOURCES_DIR`). The engine build copies them
 into `web/public/resources/`, and `bindings/headless/build.rs` beside the executable it builds, each named
 by its SHA-256; the packages have the list and not the fonts, which the host lends
 ([architecture.md](architecture.md), "Fonts"). The tests that draw with no host read the same files from the

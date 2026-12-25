@@ -693,7 +693,7 @@ A text gets its face from two sources: a font the host lends, such as one instal
 E9b), and the kit's own fonts. A lent font comes before one of the same name the kit has, and draws only the text that
 names it: a frame does not depend on the projects opened before it. The engine looks for no font itself.
 
-The kit has twelve font files of kition-fonts: five Inter, JetBrains Mono, Noto Serif, Smiley Sans, two Screen Sans SC,
+The kit has twelve font files of kition-resources: five Inter, JetBrains Mono, Noto Serif, Smiley Sans, two Screen Sans SC,
 Droid Sans Fallback and NanumGothic. The page's engine and `kition-motion` hold none of them: they are files
 `resources.lock.json` lists, read when a project needs them (E9c), so both draw a project alike.
 
