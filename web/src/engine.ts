@@ -24,6 +24,5 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_motion_kit',
     documentClass: 'MotionDocument',
     commentCommands: COMMENT_COMMANDS,
-    locked: true,
   }
 }
