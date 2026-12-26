@@ -59,28 +59,23 @@ fn has_selected_footage(s: &Session) -> std::result::Result<(), String> {
 
 fn undo(s: &mut Session, p: &Value) -> Result<Value> {
     let scope = undo_scope(p)?;
-    s.in_scope(scope, |s| {
-        let label = s.history.undo.last().map(|u| u.0.clone());
-        step(s, true, "edit.undo")?;
-        Ok(json!({"undone": label}))
-    })
+    s.in_scope(scope, |s| Ok(json!({"undone": step(s, true, "edit.undo")?})))
 }
 fn redo(s: &mut Session, p: &Value) -> Result<Value> {
     let scope = undo_scope(p)?;
-    s.in_scope(scope, |s| {
-        let label = s.history.redo.last().map(|u| u.0.clone());
-        step(s, false, "edit.redo")?;
-        Ok(json!({"redone": label}))
-    })
+    s.in_scope(scope, |s| Ok(json!({"redone": step(s, false, "edit.redo")?})))
 }
 
-/// One undo (`undo`) or redo; whether there was a step. A step that is refused is an error with the
-/// reason.
-pub(crate) fn step(s: &mut Session, undo: bool, cmd: &str) -> Result<bool> {
-    match s.step_refused(undo) {
-        Some(why) => Err(bad(cmd, why)),
-        None => Ok(if undo { s.undo() } else { s.redo() }),
+/// One undo (`undo`) or redo: the label of the step it took, `None` when it took none. A step that
+/// is refused is an error with the reason.
+pub(crate) fn step(s: &mut Session, undo: bool, cmd: &str) -> Result<Option<String>> {
+    if let Some(why) = s.step_refused(undo) {
+        return Err(bad(cmd, why));
     }
+    let line = if undo { &s.history.undo } else { &s.history.redo };
+    let label = line.last().map(|(label, _)| label.clone());
+    let done = if undo { s.undo() } else { s.redo() };
+    Ok(done.then(|| label.unwrap_or_else(|| "Edit".to_owned())))
 }
 
 fn select_all(s: &mut Session, _: &Value) -> Result<Value> {
@@ -963,7 +958,7 @@ fn history_goto(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "edit.history.goto";
     if let Some(n) = p.get("steps").and_then(Value::as_i64) {
         for _ in 0..n.unsigned_abs() {
-            if !step(s, n < 0, c)? {
+            if step(s, n < 0, c)?.is_none() {
                 break;
             }
         }

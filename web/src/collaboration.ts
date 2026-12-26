@@ -66,6 +66,11 @@ function itemScopes(scene: Scene, picked: Item[]): Scope[] {
 }
 
 type Agent = Parameters<KitEngine['execute']>[3]
+/**
+ * Whose call a command is, when it is in the form the kit's tools list: an agent's step, or a
+ * host's (`published`). Its parameters are read as that form, never as the editor's own.
+ */
+type Listed = { origin: NonNullable<Parameters<KitEngine['execute']>[2]>; published?: boolean }
 
 /**
  * Writes that coordinate with nobody (positional text, personal history): no lease. A writing
@@ -86,15 +91,18 @@ type Trial = { scopes?: Scope[]; free?: boolean; failed?: string }
  * The scopes `command` needs: `FREE` (null) for none, an empty list when they cannot be told. The
  * engine runs the command on a scratch copy of the project (in the agent's call context for an
  * agent's call) and names what it changed, by object id (kit-data motion N7). A trial whose call
- * fails tells nothing, so the edit is refused (L4).
+ * fails tells nothing, so the edit is refused (L4): a `listed` call with the engine's reason, which
+ * the agent reads and acts on, the editor's own with a notice to the person.
  */
-async function commandScopes(doc: KitEngine, command: string, params: Params, agent?: Agent): Promise<Scope[] | null> {
+async function commandScopes(doc: KitEngine, command: string, params: Params, agent?: Agent, listed?: Listed): Promise<Scope[] | null> {
   if (/^(?:text\.(?:edit|endEdit|setSelection|moveCaret|insert|delete)|edit\.(?:undo|redo|pasteTextMatchFormatting))$/.test(command)) return FREE
   if (command === 'layer.setText' && typeof params.text === 'string' &&
       Object.keys(params).every(key => ['text', 'layer', 'comp', 'time', 'merge', 'range'].includes(key))) return FREE
   if (projectCommands.test(command)) return [page('project')]
-  const trial = JSON.parse(await doc.invoke<string>('leaseScopes', command, JSON.stringify(params), JSON.stringify(agent ?? null))) as Trial
+  const by = listed ? [JSON.stringify([listed.origin.kind, listed.origin.principal, listed.origin.label ?? null]), listed.published === true] : []
+  const trial = JSON.parse(await doc.invoke<string>('leaseScopes', command, JSON.stringify(params), JSON.stringify(agent ?? null), ...by)) as Trial
   if (trial.free) return FREE
+  if (listed && trial.failed !== undefined) throw new Error(trial.failed)
   // A trial whose call failed tells nothing of what the edit changes: refused (L4).
   if (trial.failed !== undefined) return []
   // Rebuilt here so every scope is written the one way the host compares (its keys in order).
@@ -429,7 +437,10 @@ export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unk
     if (host.readOnly) {
       // A commenter's page: only comment commands write, each with its thread's lease.
       const execute = doc.execute.bind(doc)
-      doc.execute = (command, params = {}, origin, agent) => isCommentCommand(command) ? commentEdit(host, command, params, () => execute(command, params, origin, agent)) : execute(command, params, origin, agent)
+      doc.execute = (command, params = {}, origin, agent, published) => {
+        const edit = () => execute(command, params, origin, agent, published)
+        return isCommentCommand(command) ? commentEdit(host, command, params, edit) : edit()
+      }
       return () => { doc.execute = execute }
     }
     const closePanelLeases = installPanelLeases(host, doc)
@@ -447,11 +458,13 @@ export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unk
     let pointer: Release | null = null
     let refused = false
     const release = async () => { const held = pointer; pointer = null; await held?.() }
-    doc.execute = (command, params = {}, origin, agent) => ordered(async () => {
-      const edit = () => execute(command, params, origin, agent)
+    doc.execute = (command, params = {}, origin, agent, published) => ordered(async () => {
+      const edit = () => execute(command, params, origin, agent, published)
       if (isCommentCommand(command)) return commentEdit(host, command, params, edit)
-      if (command !== 'engine.batch' && !(await catalog).has(command)) return edit()
-      const scopes = await commandScopes(doc,command,params,agent)
+      const listed = origin && (origin.kind === 'agent' || published) ? { origin, published } : undefined
+      // The editor's catalogue lists the editor's commands: the engine tells a listed one's writes itself.
+      if (!listed && command !== 'engine.batch' && !(await catalog).has(command)) return edit()
+      const scopes = await commandScopes(doc,command,params,agent,listed)
       return guarded(host, scopes, edit, command)
     })
     doc.tool = <T,>(method: Parameters<KitEngine['tool']>[0], args: unknown[] = [], settled = false, quiet = false) => ordered(async () => {

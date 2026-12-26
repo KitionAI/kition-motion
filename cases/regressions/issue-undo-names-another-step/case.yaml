@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-undo-names-another-step
+feature: motion.edit.history
+intent: >-
+  Undo, Redo and History answer the steps they took and no other. History ends at the first step that
+  cannot be taken, says why, and names those before it. In a project edited live with more steps than the
+  editor's history keeps, Undo named a step already taken back, and History did not say that it had undone
+  steps before it was refused.
+layer: gate
+dimension: data-safety
+source: { kind: issue, from: "a review of undoing past the steps the KDM state keeps", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: undo_and_history_name_the_steps_they_took }
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: undo_names_the_step_it_took_in_a_project_edited_live }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

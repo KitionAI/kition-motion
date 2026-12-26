@@ -160,6 +160,48 @@ try {
   await peers([], null, null)
   await h.query('edit.delete', {layers:[wrapper.layer]})
 
+  // An agent's step, and a host's through the tools, is in the form the tools list: its scopes come
+  // from what it changes, as the person's do. A layer nobody holds is changed; Ada's is not.
+  const compId = 'comp:' + (await h.details()).comp.id
+  const listed = (command, params, options = { times: 'seconds' }) => page.evaluate(([step, options]) => window.devHost.connection().ai.run([step], false, options), [{ command, params }, options])
+  const leasesSince = async at => (await messages()).slice(at).filter(m => m.method === 'host/leaseAcquire').map(m => m.params.scope)
+  let listedAt = (await messages()).length
+  const added = (await listed('layer.add', { comp: compId, kind: 'null', name: 'Agent null' })).completed[0].result.id
+  assert((await leasesSince(listedAt)).some(scope => JSON.parse(scope).type === 'page'), 'an added layer holds its composition')
+  listedAt = (await messages()).length
+  await listed('layer.set', { ids: [added], name: 'Agent renamed' })
+  assert.equal((await h.layer(Number(added.split(':')[1]))).name, 'Agent renamed')
+  const agentsLayer = (await leasesSince(listedAt)).find(scope => JSON.parse(scope).type === 'object')
+  assert(agentsLayer, 'a changed layer is held')
+  await listed('prop.set', { id: added, property: 'transform/opacity', value: 0.5 })
+  await listed('layer.set', { ids: [added], name: 'Host renamed' }, { origin: 'system', originLabel: 'test', form: 'published', times: 'seconds' })
+  assert.equal((await h.layer(Number(added.split(':')[1]))).name, 'Host renamed')
+  await peers([], null, agentsLayer)
+  const listedVersion = await version()
+  await assert.rejects(() => listed('layer.set', { ids: [added], name: 'Not written' }), /Ada|held|editing/i)
+  assert.deepEqual(await version(), listedVersion, 'the refused step wrote nothing')
+  await peers([], null, null)
+  // A step the kit refuses says why, not that its scopes cannot be told.
+  await assert.rejects(() => listed('layer.set', { ids: ['layer:987654'], name: 'x' }), /987654/)
+  // The commands that only move something, each changing what the one before it left.
+  const last = async (command, params) => (await listed(command, params)).completed[0].result.id
+  const other = await last('layer.add', { comp: compId, kind: 'null', name: 'Agent other' })
+  const onTop = async () => `layer:${(await h.layers())[0].id}`
+  for (const [command, params, top] of [
+    ['layer.move', { ids: [added], before: other }, added],
+    ['arrange.sendBackward', { ids: [added] }, other],
+    ['arrange.bringForward', { ids: [added] }, added],
+    ['arrange.sendToBack', { ids: [added] }, other],
+    ['arrange.bringToFront', { ids: [added] }, added],
+  ]) {
+    await listed(command, params)
+    assert.equal(await onTop(), top, command)
+  }
+  const blur = await last('effect.apply', { id: added, effect: { kind: 'gaussianBlur' } })
+  await last('effect.apply', { id: added, effect: { kind: 'gaussianBlur' } })
+  await listed('effect.move', { id: blur })
+  await listed('edit.delete', { ids: [added, other] })
+
   // The second engine starts exactly at the host's accepted checkpoint. Its edits arrive
   // through the normal ordered protocol while the editor holds the pointer or the IME.
   await page.evaluate(async () => {
