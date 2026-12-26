@@ -1124,3 +1124,39 @@ fn keys_written_back_as_they_were_read_keep_what_the_form_cannot_say() {
     assert_eq!((after[2].label, after[2].roving, after[4].label), (3, true, 0));
     assert_eq!(after[3], before[3]);
 }
+
+/// Two keys at the time of one that roves were both taken for it, and then spread over the time
+/// between its neighbours.
+#[test]
+fn two_keys_at_the_time_of_a_roving_one_are_refused() {
+    use crate::commands::agent_keys::{Easing, KeyIn, set_keys};
+    let path = "transform/position";
+    // On a frame (halfway along a straight path) and between two.
+    for halfway in [100, 37] {
+        let (mut s, l) = setup();
+        let layer = kition_motion_project::LayerId(l);
+        animate(&mut s, l, path, &[(0.0, json!([0, 0])), (1.0, json!([halfway, 0])), (2.0, json!([200, 0]))]);
+        s.edit("Test Keys", None, |proj, st| {
+            let cid = st.active_comp.unwrap();
+            let pr = proj.comp_mut(cid).unwrap().layer_mut(layer).unwrap().props.prop_mut(path).unwrap();
+            pr.keys[1].roving = true;
+            kition_motion_keyframe::retime_roving(&mut pr.keys, true);
+            Ok(())
+        })
+        .unwrap();
+        let before = prop(&s, l, path).keys;
+        let steps = s.history.undo.len();
+        let key = |n: usize, x: i32| KeyIn {
+            time: s.active_comp().unwrap().layer(layer).unwrap().comp_time(before[n].time),
+            value: json!([x, 0]),
+            easing: Easing::Linear,
+            in_tangent: None,
+            out_tangent: None,
+        };
+        let keys = [key(0, 0), key(1, 50), key(1, 150), key(2, 200)];
+        let answer = set_keys(&mut s, layer, path, &keys, "test");
+        assert!(answer.as_ref().is_err_and(|error| error.to_string().contains("`keys[2].time` falls on the same frame")), "{answer:?}");
+        assert_eq!(prop(&s, l, path).keys, before);
+        assert_eq!(s.history.undo.len(), steps);
+    }
+}

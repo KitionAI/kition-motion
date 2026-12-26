@@ -73,18 +73,17 @@ pub fn set_keys(s: &mut Session, layer: LayerId, path: &str, keys: &[KeyIn], cmd
         let mut replaced: Vec<Option<Keyframe>> = Vec::with_capacity(keys.len());
         for (n, key) in keys.iter().enumerate() {
             // A key that roves lies between frames: read and written back it is still the same.
-            if let Some(old) = there.iter().find(|old| old.roving && l.comp_time(old.time) == key.time) {
-                times.push(old.time);
-                replaced.push(Some(old.clone()));
-                continue;
-            }
-            let lt = key_time(l, comp.frame_rate, &json!({ "time": key.time.0 }), "time", KeyTimeBase::Comp, cmd, true)?
-                .ok_or_else(|| bad(cmd, format!("`keys[{n}].time` is missing")))?;
+            let roves = there.iter().find(|old| old.roving && l.comp_time(old.time) == key.time);
+            let lt = match roves {
+                Some(old) => old.time,
+                None => key_time(l, comp.frame_rate, &json!({ "time": key.time.0 }), "time", KeyTimeBase::Comp, cmd, true)?
+                    .ok_or_else(|| bad(cmd, format!("`keys[{n}].time` is missing")))?,
+            };
             if times.contains(&lt) {
                 return Err(bad(cmd, format!("`keys[{n}].time` falls on the same frame as an earlier key: one key per frame")));
             }
             times.push(lt);
-            replaced.push(there.iter().find(|old| old.time == lt || l.comp_time(old.time) == key.time).cloned());
+            replaced.push(roves.or_else(|| there.iter().find(|old| old.time == lt || l.comp_time(old.time) == key.time)).cloned());
         }
         (times, replaced)
     };

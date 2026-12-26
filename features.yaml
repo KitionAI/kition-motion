@@ -229,7 +229,7 @@ features:
     status: has
     commands: [prop.get, prop.set, prop.addKey, prop.setExpression, keyframe.easyEase]
     paths: [crates/engine/engine/src/commands/prop.rs, crates/engine/engine/src/commands/anim.rs, crates/engine/keyframe, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.keys.basics/save-reopen, regressions/issue-keys-written-back-lose-roving]
+    cases: [motion.keys.basics/save-reopen, regressions/issue-keys-written-back-lose-roving, regressions/issue-two-keys-at-a-roving-one]
     since: "2026-11-17"
   - id: motion.effect.basics
     title: Apply effects, set their parameters and reorder the stack
