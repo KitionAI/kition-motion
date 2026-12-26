@@ -37,7 +37,8 @@ impl Agent {
             std::fs::write(root.join(format!("shot/{n:04}.png")), RED).unwrap();
         }
         let doc = MotionDocument::create("Film.kmotion", 320, 180).unwrap();
-        let comp = format!("comp:{}", doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap());
+        // Another test may already have switched the whole process to the agent's view.
+        let comp = doc.agent_inspect().unwrap()["comps"][0]["id"].as_str().unwrap().to_owned();
         std::fs::write(root.join("Film.kmotion"), doc.save(None).unwrap()).unwrap();
         kition_motion_kit::serve_agents();
         let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
