@@ -826,7 +826,15 @@ impl MotionDocument {
         {
             *comp = json!(agent::ids::comp(&self.session.project, comp, "comp")?.0);
         }
-        let (request, files, facts) = self.export_files(&params)?;
+        let (request, files, mut facts) = self.export_files(&params)?;
+        // The host forwards `note` to motion_export's summary and structured result.
+        // Keep Lottie's warnings array on both the inline and chunked answers.
+        if let Some(warnings) = facts.get("warnings").and_then(Value::as_array) {
+            let note = warnings.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(". ");
+            if !note.is_empty() {
+                facts.insert("note".into(), Value::String(note));
+            }
+        }
         let size: usize = files.iter().map(|(_, bytes)| bytes.len()).sum();
         if request.path.is_some() || (files.len() < 2 && size <= at_once) {
             return self.export_answer(&request, files, facts);
