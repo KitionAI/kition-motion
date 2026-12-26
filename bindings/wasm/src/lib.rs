@@ -341,6 +341,10 @@ pub struct MotionDocument {
     /// Comments written since the document opened: each moves its revision, so a save under way
     /// does not count one written meanwhile as saved.
     pub(crate) comments_written: u64,
+    /// The revision whose unsaved content was last taken to be written ([`KitDocument::save`]), with
+    /// the project saved before it, until a save is marked or another project takes this one's place:
+    /// the file may hold it, whatever is undone meanwhile.
+    writing: RefCell<Option<(u64, Arc<kition_motion_project::Project>)>>,
     /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
     /// permission says (`setCommentRole`); `edit` until it is set.
     pub(crate) comment_role: kition_kit::comments::Role,
@@ -519,6 +523,7 @@ impl MotionDocument {
             shape_layer_name: None,
             comments_unsaved: false,
             comments_written: 0,
+            writing: RefCell::new(None),
             comment_role: kition_kit::comments::Role::Edit,
             comment_name: None,
         };
@@ -1701,7 +1706,10 @@ impl KitDocument for MotionDocument {
     }
 
     fn dirty(&self) -> bool {
-        self.comments_unsaved || self.session.is_dirty()
+        let undone_while_saved = |(taken, saved): &(u64, Arc<kition_motion_project::Project>)| {
+            *taken != self.session.revision && Arc::ptr_eq(saved, &self.session.saved_project)
+        };
+        self.comments_unsaved || self.session.is_dirty() || self.writing.borrow().as_ref().is_some_and(undone_while_saved)
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -1874,7 +1882,7 @@ impl KitDocument for MotionDocument {
     fn fork_for_premises(&self) -> Result<Self, String> {
         let mut copy = match self.session.kdm() {
             Some(kdm_state) => Self::open_with_kdm_state(&self.name, &[], &kdm_state.snapshot().map_err(|error| error.to_string())?, &[])?,
-            None => Self::open(&self.name, &self.save(None)?)?,
+            None => Self::open(&self.name, &self.session.file_bytes().map_err(|error| error.to_string())?)?,
         };
         *copy.services.memory.lock().unwrap_or_else(PoisonError::into_inner) =
             self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).clone();
@@ -2025,6 +2033,9 @@ impl KitDocument for MotionDocument {
     /// The project's `.kmotion` file: its content with its document id and object ids, no history
     /// (`Session::file_bytes`); the person's view is their view state, not the file's.
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
+        if self.session.is_dirty() {
+            *self.writing.borrow_mut() = Some((self.session.revision, self.session.saved_project.clone()));
+        }
         self.session.file_bytes().map_err(|error| error.to_string())
     }
 
@@ -2060,6 +2071,7 @@ impl KitDocument for MotionDocument {
 
     fn mark_saved(&mut self) {
         self.comments_unsaved = false;
+        *self.writing.get_mut() = None;
         self.session.mark_saved();
         if self.session.path.is_none() {
             self.session.path = Some(self.name.clone());

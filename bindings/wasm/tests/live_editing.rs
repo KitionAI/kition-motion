@@ -97,6 +97,38 @@ fn an_edit_undone_to_the_save_leaves_nothing_unsaved() {
     assert!(doc.dirty(), "edited again");
 }
 
+/// An edit undone while a save writes it is unsaved, although the project is what was saved before: the
+/// host marks a save only when nothing changed since it took the bytes, and the file holds the edit.
+// regressions/issue-undo-while-saving
+#[test]
+fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
+    for live in [false, true] {
+        let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+        let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+        doc.mark_saved();
+        if live {
+            start(&mut doc, 0);
+        }
+        run(&mut doc, "prop.set", json!({"layer":layer,"path":"transform/opacity","value":0.5}));
+        let taken = doc.revision();
+        doc.save(None).unwrap();
+        assert!(doc.undo().unwrap().0);
+        assert_ne!(doc.revision(), taken, "the save is not marked");
+        assert!(doc.dirty(), "live {live}: the file holds the undone edit");
+        // The next save writes the project as it is.
+        doc.save(None).unwrap();
+        doc.mark_saved();
+        assert!(!doc.dirty(), "live {live}");
+    }
+    // What was taken of a project is not of the one read in its place.
+    let file = MotionDocument::create("Live.kmotion", 64, 48).unwrap().save(None).unwrap();
+    let mut doc = MotionDocument::open("Live.kmotion", &file).unwrap();
+    run(&mut doc, "layer.newNull", json!({"name":"Title"}));
+    doc.save(None).unwrap();
+    run(&mut doc, "file.revert", json!({}));
+    assert!(!doc.dirty());
+}
+
 #[test]
 fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
     let mut a = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
