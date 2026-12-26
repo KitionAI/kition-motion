@@ -462,6 +462,7 @@ impl Session {
         }
         self.follow_kdm();
         self.align_live_history();
+        self.settle_saved();
         true
     }
 

@@ -253,3 +253,22 @@ async fn a_recipes_answer_names_its_objects_as_the_next_command_takes_them() {
         f.shutdown().await;
     }
 }
+
+/// A run that fails part way takes back its own steps, and leaves the agent the steps of the runs
+/// before it to undo.
+// regressions/issue-failed-run-drops-undo
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_run_leaves_the_agent_its_undo_steps() {
+    let f = Fixture::new(1);
+    let (info, ..) = f.inspect().await;
+    let id = info["layers"][0]["id"].clone();
+    let rename = |id: &Value, name: &str| json!({ "command": "layer.set", "params": { "ids": [id], "name": name } });
+    run(&f, json!([rename(&id, "First")])).await;
+    let nothing = json!({ "command": "prop.set", "params": { "id": id, "property": "transform/nosuch", "value": 1 } });
+    let refused = f.refused("run", json!({ "steps": [rename(&id, "Second"), nothing] })).await;
+    assert_eq!(refused["rolledBack"].as_array().map(Vec::len), Some(1), "{refused}");
+    assert_eq!(seen(&f, &id).await["name"], "First");
+    run(&f, json!([{ "command": "edit.undo", "params": {} }])).await;
+    assert_eq!(seen(&f, &id).await["name"], "L0", "the run before the failed one is undone");
+    f.shutdown().await;
+}

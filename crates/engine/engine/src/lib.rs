@@ -897,6 +897,15 @@ impl Session {
         self.events.push(Event::ProjectChanged { revision: self.revision });
     }
 
+    /// After an undo or a redo of a document edited live, whose project is read from the KDM state
+    /// anew: holding what was saved, it is saved ([`Session::bump`] knows only the very project that
+    /// was). An empty saved project is no file's content ([`Session::mark_unsaved`]).
+    pub(crate) fn settle_saved(&mut self) {
+        if self.is_dirty() && !self.saved_project.items.is_empty() && kdm_model::same_content(&self.project, &self.saved_project) {
+            self.saved_revision = self.revision;
+        }
+    }
+
     /// Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the
     /// project becomes what the KDM state holds then (a merged draft's or an imported file's
     /// changes made since kept); see [`kdm_bridge`]. False (nothing changes) when there is no step,

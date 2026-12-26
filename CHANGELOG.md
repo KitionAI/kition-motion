@@ -45,6 +45,8 @@
 - A refused `motion_preview` says what is wrong in seconds and by `comp:1`, as the agent gives them. It
   answered in ticks.
 - An export whose frame cannot be drawn ends with an error that names the frame.
+- A failed run of an agent on a project edited live no longer loses the agent's undo steps: a change undone
+  back to what was saved leaves nothing unsaved there either.
 
 ## 0.2.2026122601
 

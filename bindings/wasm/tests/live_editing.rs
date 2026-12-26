@@ -72,6 +72,31 @@ fn live_editing_same_gap_and_personal_undo() {
     assert!(a.snapshot().unwrap() == b.snapshot().unwrap());
 }
 
+/// What is undone back to the save leaves nothing unsaved, live as alone: a failed run of an agent is
+/// taken back this way, and a document that still said "unsaved" was read again without its undo steps.
+// regressions/issue-failed-run-drops-undo
+#[test]
+fn an_edit_undone_to_the_save_leaves_nothing_unsaved() {
+    let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+    let opacity = |doc: &mut MotionDocument, value: f64| run(doc, "prop.set", json!({"layer":layer,"path":"transform/opacity","value":value}));
+    // A save that reached no file is no save.
+    doc.save(None).unwrap();
+    assert!(doc.dirty());
+    doc.mark_saved();
+    start(&mut doc, 0);
+    assert!(!doc.dirty());
+    opacity(&mut doc, 0.5);
+    assert!(doc.dirty());
+    assert!(doc.undo().unwrap().0);
+    assert!(!doc.dirty(), "undone to what was saved");
+    assert!(doc.redo().unwrap().0);
+    assert!(doc.dirty(), "redone");
+    assert!(doc.undo().unwrap().0);
+    opacity(&mut doc, 0.25);
+    assert!(doc.dirty(), "edited again");
+}
+
 #[test]
 fn live_editing_three_writers_checkpoint_and_multi_object_undo() {
     let mut a = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
