@@ -18,7 +18,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [motion.agent.act/fade-out, regressions/issue-agent-layer-delete, regressions/issue-agent-paint-params, regressions/issue-agent-near-misses, regressions/issue-agent-checkbox-values, regressions/issue-file-open-description, regressions/issue-agent-command-descriptions, regressions/issue-agent-effect-params, regressions/issue-agent-shape-gradient, regressions/issue-schema-additional-properties, regressions/issue-unreadable-param-notes, regressions/issue-agent-float-compositing, regressions/issue-host-steps-refused]
+    cases: [motion.agent.act/fade-out, regressions/issue-agent-layer-delete, regressions/issue-agent-paint-params, regressions/issue-agent-near-misses, regressions/issue-agent-checkbox-values, regressions/issue-file-open-description, regressions/issue-agent-command-descriptions, regressions/issue-agent-effect-params, regressions/issue-agent-shape-gradient, regressions/issue-schema-additional-properties, regressions/issue-unreadable-param-notes, regressions/issue-agent-float-compositing, regressions/issue-host-steps-refused, regressions/issue-effect-layer-ref-dropped, regressions/issue-layer-set-start-held-by-old-end, regressions/issue-path-needs-tangents]
     since: "2026-11-17"
   - id: motion.agent.storyboard
     title: Compose timed video scenes from copy and a theme
@@ -43,7 +43,7 @@ features:
     status: has
     commands: [file.render]
     paths: [bindings/wasm/src/render.rs, crates/render/render/src/label.rs, bindings/headless/src/main.rs, kit.json, agent/guide.md]
-    cases: [motion.agent.preview/explicit-view, motion.agent.preview/headless-agent-view, motion.agent.preview/agent-ready, regressions/issue-preview-scale-two, regressions/issue-missing-footage-target]
+    cases: [motion.agent.preview/explicit-view, motion.agent.preview/headless-agent-view, motion.agent.preview/agent-ready, regressions/issue-preview-scale-two, regressions/issue-missing-footage-target, regressions/issue-preview-refusal-in-ticks]
     since: "2026-11-17"
   - id: motion.agent.context
     title: An agent's call names the comp, time and layers it acts on, and leaves the editor's open comp, current time and selection as they were
@@ -62,7 +62,7 @@ features:
     status: has
     paths: [crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/read.rs, crates/kdm/kdm-model/src/validate.rs, bindings/wasm/src/param_keys.rs, bindings/wasm/src/params.rs, crates/engine/engine/src/commands/mod.rs, crates/engine/engine/src/context.rs, bindings/headless/tests/ids.rs, bindings/headless/tests/outside.rs, agent/guide.md]
     requirements: [AX13]
-    cases: [motion.agent.ids/one-id-space, motion.agent.ids/tool-ids-in-kdm-states, motion.agent.ids/outside-file]
+    cases: [motion.agent.ids/one-id-space, motion.agent.ids/tool-ids-in-kdm-states, motion.agent.ids/outside-file, regressions/issue-recipe-answers-bare-numbers]
     since: "2026-11-17"
   - id: motion.agent.places
     title: "A write by stack position (\"#3\") or by time has as premise what that place named, and a layer's startTime, inPoint and outPoint are its place, not its content"
@@ -124,7 +124,7 @@ features:
     priority: P0
     status: has
     paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lease_scopes.rs, bindings/wasm/src/tools/collaboration.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src, web/src/collaboration.ts, web/src/MotionCollaboration.tsx]
-    cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours, motion.collab.live/lease-scopes, regressions/issue-agent-keys-undone-by-the-person]
+    cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours, motion.collab.live/lease-scopes, regressions/issue-agent-keys-undone-by-the-person, regressions/issue-agent-layer-commands-refused-in-coedit]
     since: "2026-12-02"
   - id: motion.review.comments
     title: "Comment threads on layers, at a point or on a moment of a composition, at a time (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel, marks on the time ruler and the layers' rows, pins over the viewer near the thread's time, New Comment on what the person points at; comments are not part of undo; a .kmotion keeps them"
@@ -257,7 +257,7 @@ features:
     commands: [file.newProject, file.inspect, file.properties, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-unused-footage-in-expressions, regressions/issue-composition-name-of-two, regressions/issue-collected-sequence-frames, regressions/issue-collect-files-left-links, regressions/issue-collect-files-wrote-over-files, regressions/issue-collected-file-held-twice, regressions/issue-19]
+    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-unused-footage-in-expressions, regressions/issue-composition-name-of-two, regressions/issue-collected-sequence-frames, regressions/issue-collect-files-left-links, regressions/issue-collect-files-wrote-over-files, regressions/issue-collected-file-held-twice, regressions/issue-picture-ending-in-digit-is-sequence, regressions/issue-export-failure-names-its-frame, regressions/issue-19]
     since: "2026-11-17"
   - id: motion.file.links
     title: "The project reports the footage files it links, by the paths it stores (KitLinks LK1, LK4), so Kition packs them with a copy it sends"
@@ -293,7 +293,7 @@ features:
     status: partial
     commands: [edit.undo, edit.redo, edit.cut, edit.copy, edit.copyWithPropertyLinks, edit.copyWithRelativePropertyLinks, edit.copyExpressionOnly, edit.paste, edit.pasteReversedKeyframes, edit.delete, edit.duplicate, edit.splitLayer, edit.liftWorkArea, edit.extractWorkArea, edit.selectAll, edit.deselectAll, edit.label, edit.selectLabelGroup, edit.purgeUndo, edit.purge, edit.editOriginal, edit.history.list, edit.history.goto, edit.pasteTextMatchFormatting, edit.pasteTextFormattingOnly, edit.history]
     paths: [crates/engine/engine/src/commands/edit.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/prop_groups.rs, crates/engine/engine/src/kdm_bridge.rs]
-    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks, regressions/issue-cut-of-a-property-took-its-layer, regressions/issue-undo-past-the-steps-kept, regressions/issue-clear-after-select-all-took-the-layers, regressions/issue-undo-far-back-took-others-changes]
+    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks, regressions/issue-cut-of-a-property-took-its-layer, regressions/issue-undo-past-the-steps-kept, regressions/issue-clear-after-select-all-took-the-layers, regressions/issue-undo-far-back-took-others-changes, regressions/issue-failed-run-drops-undo, regressions/issue-host-change-in-persons-undo, regressions/issue-undo-while-saving, regressions/issue-undo-names-another-step]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: motion.comp.settings
@@ -892,7 +892,7 @@ features:
     status: has
     paths: [web/src/timeline/ExpressionRow.tsx, web/src/timeline/KeyMenu.tsx, web/src/properties/MultiLayers.tsx, web/src/App.tsx, web/src/menus.ts, web/src/labels.tsx, web/src/effects.tsx, web/src/effectAbout.ts, web/src/effectNames.ts, web/src/SecondView.tsx, web/src/dialogs.tsx, web/src/HomeTab.tsx, web/src/Transport.tsx, web/src/strings.ts, web/src/app.css, bindings/wasm/src/tools/gizmo.rs, bindings/wasm/src/tools/view3d.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/editor_reads.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/lib.rs, crates/engine/engine/src/commands/link.rs, crates/engine/engine/src/commands/prop.rs, web/tests/expressionDrafts.mjs]
     gap: "In the menu bar a row that cannot run yet is listed with its reason in its label (the editor frame has no disabled state for a kit's rows); audio layers keep their footage item's label. Gated by web/tests/expressionDrafts.mjs, the edge-on ring test in bindings/wasm/src/tools/tests.rs, the new-layer label test in bindings/wasm/src/editor_reads.rs, and the pick-whip, Convert Expression to Keyframes and Smoother tests in crates/engine/engine/src."
-    cases: [motion.editor.expression-drafts/editor]
+    cases: [motion.editor.expression-drafts/editor, regressions/issue-typed-expression-lost]
     since: "2026-11-24"
   - id: motion.editor.dividers-and-graph-fit
     title: "By hand: the second view's and the timeline's dividers take their press (no text selection, so WebKit keeps the pointer) and stop following the pointer once the press ends; the graph editor fits its time to the keys of the layers shown once their curves are read, and never re-fits while a press in it is held or after a change made in it (only after a selection made elsewhere); a 3D layer's three numbers (Anchor Point, Position, Scale, Orientation) sit on one line in the timeline, each showing the decimals that fit and its whole value when typed in or in its tooltip; the second view renders at its pane's shape (viewFrame takes the pane's aspect; the view sees more of the scene beside the frame); a full-frame solid added over other layers says once per session that it covers them, with Send to Back (one undo step); every effect name and drop-down option reads in Chinese but for proper nouns and abbreviations (names that are other products' are translated by effect id); the label menus tick no colour when the layers or items differ; Keyframe Assistant rows that cannot run look greyed in the menu bar (a style sheet keyed by their Kit UI ids) and still say why; when the cache is full in a browser that does not report its memory, Use more memory (1 GB) raises its budget for the session (never above 1536 MB); the 3D handles name their axes (X, Y, Z at the tips, Z beside the depth dot)"

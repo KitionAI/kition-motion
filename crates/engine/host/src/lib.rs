@@ -5,6 +5,7 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+use std::io::Read;
 use std::sync::Arc;
 
 use kition_motion_engine::project::render_queue::OutputFormat;
@@ -18,6 +19,13 @@ struct MediaImporter;
 impl Importer for MediaImporter {
     fn probe(&self, path: &str) -> Result<Footage, String> {
         kition_motion_media::probe(path).map_err(|e| e.to_string())
+    }
+    fn size(&self, path: &str) -> Option<(u32, u32)> {
+        kition_motion_media::picture_size(path, |len| {
+            let mut head = Vec::new();
+            std::fs::File::open(path).ok()?.take(len as u64).read_to_end(&mut head).ok()?;
+            Some(head)
+        })
     }
     fn describe(&self, path: &str) -> Result<serde_json::Value, String> {
         let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
