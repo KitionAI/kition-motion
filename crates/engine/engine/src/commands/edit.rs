@@ -158,22 +158,26 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Records that `layers` are selected by their own name: a property of theirs selected before no
-/// longer stands for them ([`fixed_selected`]).
+/// longer stands for them ([`fixed_selected`]). What Clear takes from a layer (an effect, a mask,
+/// Time Remap) stays selected.
 pub(crate) fn name_layers(s: &mut Session, layers: &[LayerId]) {
-    s.state.selected_props.retain(|(l, _)| !layers.contains(l));
+    let remapped = super::layer_time::selected_time_remap(s);
+    let named = |l: &LayerId| layers.contains(l) && !remapped.contains(l);
+    let fixed: Vec<(LayerId, Uid)> = fixed_selected(s).into_iter().map(|(l, uid, _)| (l, uid)).filter(|(l, _)| named(l)).collect();
+    s.state.selected_props.retain(|selected| !fixed.contains(selected));
 }
 
 /// The selected properties and property groups that cannot be taken from their layer: all but the
 /// masks, effects, shape items, animators and pins. Selecting one selects its layer with it
 /// (`prop.select`), so a layer of this list is selected for its property and not by its own name.
-fn fixed_selected(s: &Session) -> Vec<(LayerId, String)> {
+fn fixed_selected(s: &Session) -> Vec<(LayerId, Uid, String)> {
     let Some(comp) = s.active_comp() else { return vec![] };
     let fixed = |lid: LayerId, uid: Uid| {
         let props = &comp.layer(lid)?.props;
         let group = || props.find_group(uid).filter(|g| !super::prop_groups::is_instance(g)).map(|g| g.name.clone());
         props.find(uid).map(|p| p.name.clone()).or_else(group)
     };
-    s.state.selected_props.iter().filter_map(|(lid, uid)| Some((*lid, fixed(*lid, *uid)?))).collect()
+    s.state.selected_props.iter().filter_map(|(lid, uid)| Some((*lid, *uid, fixed(*lid, *uid)?))).collect()
 }
 
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
@@ -521,7 +525,7 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("layers").is_none()
         && s.state.selected_vertices.is_empty()
         && super::layer_time::selected_time_remap(s).is_empty()
-        && let Some((_, name)) = fixed_selected(s).first()
+        && let Some((_, _, name)) = fixed_selected(s).first()
     {
         return Err(bad("edit.cut", format!("{name} stays with its layer and can't be cut; to cut the layer, select it by its name")));
     }

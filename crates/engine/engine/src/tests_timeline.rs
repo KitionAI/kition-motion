@@ -1044,6 +1044,34 @@ fn a_layer_selected_by_its_name_is_cut() {
     }
 }
 
+/// Clear takes the effect that is selected, or turns Time Remap off, and not the layers: selecting
+/// the layers by name forgot both, so Clear after Select All deleted every layer.
+#[test]
+fn clear_after_selecting_layers_takes_the_selected_effect() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    for step in [json!(["edit.selectAll", {}]), json!(["edit.selectLabelGroup", {}]), json!(["layer.select", {"layers": [l]}])] {
+        s.execute("effect.apply", json!({"layers": [l], "effect": "ec.blur.gaussian"})).unwrap();
+        s.execute(step[0].as_str().unwrap(), step[1].clone()).unwrap();
+        s.execute("edit.delete", json!({})).unwrap();
+        let comp = s.active_comp().unwrap();
+        assert_eq!(comp.layers.iter().map(|l| l.id.0).collect::<Vec<_>>(), [other, l], "{step}: both layers stay");
+        assert_eq!(comp.layer(LayerId(l)).unwrap().effects().map_or(0, |fx| fx.children.len()), 0, "{step}: the effect goes");
+    }
+
+    let (mut s, l) = precomp_setup();
+    s.execute("layer.newNull", json!({})).unwrap();
+    s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+    let uid = prop(&s, l, "timeRemap").uid;
+    s.execute("prop.select", json!({"layer": l, "prop": uid})).unwrap();
+    s.execute("edit.selectAll", json!({})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    let comp = s.active_comp().unwrap();
+    assert_eq!(comp.layers.len(), 2);
+    assert!(comp.layer(LayerId(l)).unwrap().props.get("timeRemap").is_none(), "time remapping is off");
+}
+
 /// Keys read in an agent's form and written back are the keys that were there: what the form has
 /// no words for (roving, the colour label, the depth of a tangent) stays.
 #[test]
