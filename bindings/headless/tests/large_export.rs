@@ -1,8 +1,7 @@
 //! `motion_export` of a file larger than one message of the Kit Protocol holds (64 MiB, about 48 MB
-//! of a file), through the `kition-motion` executable and Kition's tools: it is written whole. The
-//! host dropped the message unread and the call never answered, with the engine idle; a movie of
-//! 776 frames met it, one of 626 did not. The sound of a long composition is as large in seconds of
-//! work, and takes the same way out as a movie.
+//! of a file), through the `kition-motion` executable and Kition's tools: it is written whole (a host
+//! skips a longer message unread). It is the sound of a long composition, as large in seconds of work,
+//! which takes the same way out as a movie; no movie is drawn or encoded here.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;

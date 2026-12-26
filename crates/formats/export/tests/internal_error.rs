@@ -1,5 +1,5 @@
 //! A frame that fails inside the renderer (a bug, on whichever thread draws it) ends the export with
-//! an error that names the frame, so who waits for the export hears of it.
+//! an error that names the frame.
 
 use std::sync::Arc;
 

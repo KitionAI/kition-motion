@@ -1,7 +1,7 @@
-//! A panic inside a job (a bug, never an expected error) ends the job with an error that says at
-//! which frame and why, wherever it happened: the frames render on other threads, and whoever waits
-//! for the export must hear that it stopped. Where a panic cannot be caught (a browser's engine) the
-//! engine itself stops, which its page sees.
+//! A panic inside a job (a bug, never an expected error) ends the job with an error that says why,
+//! and at which frame when one was being drawn, on whichever thread. A job that waits without failing
+//! is not ended by this. Where a panic cannot be caught (a browser's engine) the engine itself stops,
+//! which its page sees.
 
 use std::any::Any;
 use std::future::Future;

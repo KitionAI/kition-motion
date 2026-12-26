@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-export-failure-names-its-frame
+feature: motion.file.projects
+intent: >-
+  An export that fails while it draws a frame ends with an error that names the frame and says what failed,
+  for a movie, a GIF and numbered pictures. It says nothing of an export that waits without failing.
+layer: gate
+dimension: robustness
+source: { kind: issue, from: "an agent that waited for a long movie", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-export, test: internal_error, filter: a_frame_that_breaks_ends_the_export_with_an_error_naming_it }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900
