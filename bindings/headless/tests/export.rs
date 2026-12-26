@@ -3,10 +3,13 @@
 //! `document.export` writes it as a new file. The Render Queue's commands name files and are
 //! disabled headless. Neither changes the project.
 
+mod common;
+
 use kition_headless::{Headless, HostFolder, KitInfo};
 use kition_kit::KitDocument;
 use kition_kit_server::protocol::Origin;
 use kition_kit_server::{KitBackend, OpenRequest};
+use kition_kits::tools;
 use kition_motion_kit::MotionDocument;
 use serde_json::{Map, Value, json};
 
@@ -22,6 +25,28 @@ fn decode(text: &str) -> Vec<u8> {
         }
     }
     out
+}
+
+#[tokio::test]
+async fn motion_export_reports_skipped_lottie_effects() {
+    let mut doc = MotionDocument::create(common::FILE, 64, 36).unwrap();
+    let solid = doc.execute("layer.newSolid", json!({ "name": "Background", "color": { "rgb": "#123456" } })).unwrap();
+    doc.execute("effect.apply", json!({ "layers": [solid["layer"]], "effect": "ec.generate.gradientramp" })).unwrap();
+    let f = common::Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
+    for format in ["json", "lottie"] {
+        let native = doc.execute("file.export", json!({ "format": format })).unwrap();
+        let warning = native["warnings"][0].as_str().unwrap();
+        assert!(warning.contains("Gradient Ramp") && warning.contains("skipped"), "{warning}");
+        let to = format!("Ramp.{format}");
+        let input = json!({ "path": common::FILE, "to": to });
+        let result = tools::call_as(&f.kits, "motion_export", &input, f.options, common::ME).await.unwrap().unwrap();
+        assert!(f.workspace.path().join(&to).is_file());
+        assert_eq!(result.output["note"], warning, "motion_export omitted the {format} warning");
+        assert!(result.summary.contains(warning), "{}", result.summary);
+    }
+    let png = f.ok("export", json!({ "to": "Ramp.png" })).await;
+    assert!(png.get("note").is_none(), "{png}");
+    f.shutdown().await;
 }
 
 /// The agent exports the active composition as an MP4 (`file.export`, the bytes in the answer) and

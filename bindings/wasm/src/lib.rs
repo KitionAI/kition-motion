@@ -2929,6 +2929,30 @@ mod tests {
         assert!(doc.export("png", &json!({ "timeSpan": "comp" })).is_err(), "a sequence is many files");
     }
 
+    #[test]
+    fn lottie_export_notes_survive_chunked_transfer() {
+        let mut doc = MotionDocument::create("Title.kmotion", 64, 36).unwrap();
+        let params = json!({ "format": "json" });
+        let solid = doc.execute("layer.newSolid", json!({ "name": "Title", "color": { "rgb": "#123456" } })).unwrap();
+        let clean = agent::as_agent(|| doc.export_command(&params)).unwrap();
+        assert_eq!(clean["warnings"], json!([]));
+        assert!(clean.get("note").is_none());
+
+        for effect in ["ec.generate.gradientramp", "ec.generate.checkerboard"] {
+            doc.execute("effect.apply", json!({ "layers": [solid["layer"]], "effect": effect })).unwrap();
+        }
+        let native = doc.file_export(&params).unwrap();
+        let warnings = native["warnings"].as_array().unwrap();
+        assert_eq!(warnings.len(), 2);
+        let chunked = agent::as_agent(|| doc.export_or_hand_over(&params, 16)).unwrap();
+        assert!(chunked["outputs"].is_array());
+        assert_eq!(chunked["warnings"], native["warnings"]);
+        let note = chunked["note"].as_str().unwrap();
+        for warning in warnings {
+            assert!(note.contains(warning.as_str().unwrap()), "{note}");
+        }
+    }
+
     /// A movie of more than 48 MB was one message past the Kit Protocol's 64 MiB: the host dropped
     /// it and the export never answered. The process that serves the agent hands larger files over
     /// a chunk at a time, the same bytes; the person's editor answers `data` as before.
