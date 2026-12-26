@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-addressed-composition-frame
+feature: motion.comp.settings
+intent: >-
+  Save and queue the frame showing in the addressed composition while another viewer is active.
+  Crop an animated layer and set the protected intro and outro at that same frame.
+  Explicit export times still take precedence.
+layer: gate
+source: { kind: synthetic, from: crates/engine/engine/src/tests_timeline.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: background_clock_composition_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

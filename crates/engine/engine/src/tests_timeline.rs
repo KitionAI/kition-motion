@@ -978,6 +978,55 @@ fn background_keys_light_settings_keep_the_earlier_intensity() {
     assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 0.25), (2.0, 1.5)], "light overwrote the earlier intensity");
 }
 
+#[test]
+fn background_clock_material_uses_the_target_unless_given_time_or_frame() {
+    let (mut s, _) = setup();
+    let target = s.active_comp_id().unwrap();
+    let layer = s.execute("layer.newPrimitive", json!({"kind": "cube"})).unwrap()["layer"].as_u64().unwrap();
+    let path = "materialOptions/roughness";
+    animate(&mut s, layer, path, &[(0.5, json!(0.25))]);
+    open_other_viewer(&mut s);
+    let mut params = json!({"comp": target.0, "layers": [layer], "roughness": 0.75});
+    s.execute_checked("material.set", params.clone()).unwrap();
+    let keys = |s: &Session| scalar_keys(s, target, layer, path);
+    assert_eq!(keys(&s), [(0.5, 0.25), (2.0, 0.75)], "material overwrote the earlier roughness");
+
+    params["frame"] = json!(30);
+    s.execute_checked("material.set", params.clone()).unwrap();
+    params["time"] = json!(kition_media_time::Tick::from_seconds_f64(1.5).0);
+    params["roughness"] = json!(0.5);
+    s.execute_checked("material.set", params.clone()).unwrap();
+    params["time"] = json!(0.5);
+    assert!(s.execute_checked("material.set", params).is_err(), "invalid ticks must not fall back to frame");
+    assert_eq!(keys(&s), [(0.5, 0.25), (1.0, 0.75), (1.5, 0.5), (2.0, 0.75)]);
+}
+
+#[test]
+fn background_clock_global_light_keeps_the_earlier_angle() {
+    let (mut s, layer) = setup();
+    let target = s.active_comp_id().unwrap();
+    s.execute("layer.style.dropShadow", json!({"layers": [layer]})).unwrap();
+    let path = "layerStyles/blendingOptions/globalLightAngle";
+    animate(&mut s, layer, path, &[(0.5, json!(45))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.style.globalLight", json!({"comp": "T", "angle": 90})).unwrap();
+    assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 45.0), (2.0, 90.0)], "global light overwrote the earlier angle");
+    assert!(s.undo());
+    assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 45.0)]);
+}
+
+#[test]
+fn background_clock_starts_a_puppet_pin_at_the_target_frame() {
+    let (mut s, layer) = setup();
+    let target = s.active_comp_id().unwrap();
+    open_other_viewer(&mut s);
+    let pin = s.execute_checked("puppet.addPin", json!({"comp": target.0, "layer": layer, "position": [50, 50]})).unwrap();
+    let solid = s.project.comp(target).unwrap().layer(kition_motion_project::LayerId(layer)).unwrap();
+    let group = solid.props.find_group(pin["pin"].as_u64().unwrap()).unwrap();
+    assert_eq!(group.get("position").unwrap().keys[0].time.seconds(), 2.0, "puppet pin used the active viewer");
+    assert_eq!(s.time().seconds(), 0.5);
+}
+
 fn background_precomp() -> (Session, u64) {
     let (mut s, layer) = precomp_setup();
     open_other_viewer(&mut s);
@@ -1396,4 +1445,61 @@ fn two_keys_at_the_time_of_a_roving_one_are_refused() {
         assert_eq!(prop(&s, l, path).keys, before);
         assert_eq!(s.history.undo.len(), steps);
     }
+}
+
+#[test]
+fn background_clock_composition_png_matches_the_target_frame() {
+    let (mut s, _) = background_precomp();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/test-out");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("background-clock.png");
+    let result = s.execute_checked("comp.saveFrameAs", json!({"comp": "Outer", "path": path})).unwrap();
+    let image = image::open(&path).unwrap().to_rgba8();
+    assert!(image.get_pixel(50, 50)[0] > 240, "PNG shows the moving square at the viewer time");
+    assert_eq!(result["time"], kition_media_time::Tick::from_seconds_f64(2.0).0);
+    assert_eq!(s.time().seconds(), 0.5);
+}
+
+#[test]
+fn background_clock_composition_queue_uses_one_target_frame() {
+    use kition_motion_project::render_queue::TimeSpan;
+    let (mut s, _) = precomp_setup();
+    let cid = s.active_comp_id().unwrap();
+    let dt = s.active_comp().unwrap().frame_duration();
+    open_other_viewer(&mut s);
+    let mut params = json!({"comp": cid.0, "queue": true});
+    for start in [kition_media_time::Tick::from_seconds_f64(2.0), kition_media_time::Tick::ZERO] {
+        let result = s.execute_checked("comp.saveFrameAs", params.clone()).unwrap();
+        let job = s.project.render_queue.last().unwrap();
+        assert_eq!(job.comp, cid);
+        assert_eq!(job.settings.time_span, TimeSpan::Custom { start, end: start + dt }, "queued the wrong frame");
+        assert_eq!(result["time"], start.0);
+        params["time"] = json!(0);
+    }
+}
+
+#[test]
+fn background_clock_composition_protects_the_intro_and_outro() {
+    let (mut s, _) = background_precomp();
+    let intro = s.execute_checked("comp.responsiveTime", json!({"comp": "Outer", "op": "intro"})).unwrap();
+    assert_eq!(intro["end"], kition_media_time::Tick::from_seconds_f64(2.0).0, "intro ends at the viewer time");
+    let outro = s.execute_checked("comp.responsiveTime", json!({"comp": "Outer", "op": "outro"})).unwrap();
+    assert_eq!(outro["start"], intro["end"]);
+    assert_eq!(s.time().seconds(), 0.5);
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let markers = &s.active_comp().unwrap().markers;
+    assert_eq!(markers.len(), 2);
+    assert!(markers.iter().all(|m| m.protected && m.duration.seconds() == 2.0));
+}
+
+#[test]
+fn background_clock_composition_crops_to_the_animated_layer() {
+    let (mut s, layer) = setup();
+    let cid = s.active_comp_id().unwrap();
+    animate(&mut s, layer, "transform/position", &[(0.5, json!([100, 100])), (2.0, json!([250, 150]))]);
+    open_other_viewer(&mut s);
+    let crop = s.execute_checked("comp.cropToLayerBounds", json!({"comp": cid.0, "layers": [layer]})).unwrap();
+    assert_eq!(crop["offset"], json!([200.0, 100.0]), "cropped around the earlier position");
+    assert_eq!(s.time().seconds(), 0.5);
+    undo_redo_roundtrip(&mut s, |s| assert_eq!(s.project.comp(cid).unwrap().width, 100), |s| assert_eq!(s.project.comp(cid).unwrap().width, 400));
 }

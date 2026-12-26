@@ -298,7 +298,7 @@ features:
     since: "2026-11-17"
   - id: motion.comp.settings
     title: "Compositions: create, settings, trim, poster time and VR"
-    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped, regressions/issue-background-comp-playhead]
+    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped, regressions/issue-background-comp-playhead, regressions/issue-addressed-composition-frame]
     dimension: [function]
     priority: P1
     status: partial
@@ -353,7 +353,7 @@ features:
     commands: [camera.fromView, camera.orbit, camera.pan, camera.dolly, material.set, material.revealSource, material.reset, material.duplicateAssign, camera.stereoRig, camera.orbitNull, camera.fromModel, light.fromModel, light.controlWithCamera, light.environmentBackground, camera.linkFocusToPoi, camera.linkFocusToLayer, camera.setFocusToLayer, camera.analyze, camera.cancel, camera.solveStatus, camera.points, camera.selectPoints, camera.addFromSolve, camera.add, camera.setGroundPlane, camera.deletePoints]
     paths: [crates/engine/engine/src/commands/camera_cmds.rs, crates/engine/engine/src/commands/rig3d.rs, crates/engine/engine/src/commands/model3d.rs, crates/engine/engine/src/commands/three_d.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/material-units-and-pin-all, motion.camera.lights/save-reopen]
+    cases: [regressions/material-units-and-pin-all, motion.camera.lights/save-reopen, regressions/issue-background-property-time]
     since: "2026-11-17"
   - id: motion.text.animate
     title: "Text editing and text animators"
