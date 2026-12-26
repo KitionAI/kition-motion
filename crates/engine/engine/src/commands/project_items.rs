@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use kition_motion_project::controls::{self, EgControl, EgKind};
-use kition_motion_project::{GroupKind, ItemId, LayerId, Project, Uid};
+use kition_motion_project::controls::{EgControl, EgKind};
+use kition_motion_project::{ItemId, LayerId, Project, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, str_p};
@@ -258,19 +258,10 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
                     l.id = LayerId(proj.alloc());
                     map.insert(old, l.id);
                     let mut next = proj.next_id;
-                    if comp.graphic_preset.is_some() || controls::group(l).is_some() {
+                    if comp.graphic_preset.is_some() {
                         l.props.reassign_uids_with(&mut next, &mut |from, to| {
                             props.insert((old, from), to);
                         });
-                        // A nested composition is still the same source. Only the instance's
-                        // local override properties have new ids.
-                        if let Some(group) = l.props.sub_mut(controls::GROUP)
-                            && let GroupKind::Controls { overridden } = &mut group.kind
-                        {
-                            for uid in overridden {
-                                *uid = props.get(&(old, *uid)).copied().unwrap_or(*uid);
-                            }
-                        }
                     } else {
                         l.props.reassign_uids(&mut next);
                     }

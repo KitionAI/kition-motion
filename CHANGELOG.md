@@ -14,7 +14,8 @@
   dimensions have keys at different times, for its movement would be lost.
 - A layer that gets a parent with non-square pixels, or loses one, keeps its place and its width.
 - Duplicating a composition in the Project panel keeps its Controls connected to the copied layers, including linked
-  properties and media slots. Nested compositions in the copy keep their instance overrides.
+  properties and media slots. Nested compositions keep their instance overrides when copying the composition or
+  duplicating, pasting or splitting a layer in the timeline.
 - Collect Files keeps the frames of an image sequence in a folder of their own with their names, takes the files of
   proxies and those that effects link, and names each file it cannot read. Frames were numbered anew and got mixed up.
 - Collect Files writes over nothing in the folder it collects into: a file whose name is taken gets a number.

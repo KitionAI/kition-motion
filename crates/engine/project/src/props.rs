@@ -847,10 +847,29 @@ impl PropGroup {
         self.reassign_uids_with(next, &mut |_, _| {});
     }
     /// Also report each property's old and new uid so the copy can reconnect references to it.
-    pub fn reassign_uids_with(&mut self, next: &mut Uid, assigned: &mut impl FnMut(Uid, Uid)) {
+    pub fn reassign_uids_with(&mut self, next: &mut Uid, assigned: &mut dyn FnMut(Uid, Uid)) {
         *next += 1;
         self.uid = *next;
-        for c in &mut self.children {
+        // Instance overrides name properties anywhere under Controls, including nested groups.
+        // The control match ids still refer to the same source composition.
+        if let GroupKind::Controls { overridden } = &mut self.kind
+            && !overridden.is_empty()
+        {
+            let mut ids = std::collections::HashMap::new();
+            Self::reassign_children(&mut self.children, next, &mut |from, to| {
+                ids.insert(from, to);
+                assigned(from, to);
+            });
+            for uid in overridden {
+                *uid = ids.get(uid).copied().unwrap_or(*uid);
+            }
+        } else {
+            Self::reassign_children(&mut self.children, next, assigned);
+        }
+    }
+
+    fn reassign_children(children: &mut [Node], next: &mut Uid, assigned: &mut dyn FnMut(Uid, Uid)) {
+        for c in children {
             match c {
                 Node::Prop(p) => {
                     *next += 1;
