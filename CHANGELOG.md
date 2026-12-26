@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Cut with only a property selected leaves its layer, and says how to cut the layer. The whole layer went.
+- Pre-composing keeps the place of layers that are parted from their parent, and is refused, with the layers' names,
+  when it would part a layer from its track matte.
+- Remove Unused Footage, Reduce Project and Consolidate All Footage keep the footage an expression names.
+- Keyframes an agent writes back as it read them keep roving, their colour label and the depth of their tangents.
+- `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
+
 ## 0.2.2026122601
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.

@@ -252,27 +252,95 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------------------------------------------------------------- dependencies
 
+/// The names an expression calls `footage` with; `None` when it takes one it builds, or passes the
+/// function on, and so may use any footage.
+fn footage_named(expression: &str) -> Option<Vec<String>> {
+    const CALL: &str = "footage";
+    let part_of_name = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    let mut names = Vec::new();
+    // Inside a '…' or "…" on this line; what a `…` holds may be code.
+    let mut quote: Option<char> = None;
+    let mut before = ' ';
+    let mut rest = expression;
+    while let Some(c) = rest.chars().next() {
+        if let Some(after) = rest.strip_prefix(CALL)
+            && !part_of_name(before)
+            && !after.starts_with(part_of_name)
+        {
+            match after.trim_start().strip_prefix('(') {
+                Some(argument) => {
+                    let argument = argument.trim_start();
+                    let mark = argument.chars().next().filter(|c| matches!(c, '"' | '\'' | '`'))?;
+                    let (name, after) = argument[1..].split_once(mark)?;
+                    if name.contains(['\\', '\n']) || (mark == '`' && name.contains("${")) || !after.trim_start().starts_with(')') {
+                        return None;
+                    }
+                    names.push(name.to_owned());
+                    (before, rest) = (mark, after);
+                    continue;
+                }
+                // The word in a text (a layer's name) is no use of the function.
+                None if quote.is_some() => {}
+                None => return None,
+            }
+        }
+        rest = &rest[c.len_utf8()..];
+        match quote {
+            Some(_) if c == '\\' => rest = rest.get(rest.chars().next().map_or(0, char::len_utf8)..).unwrap_or(""),
+            Some(mark) if c == mark || c == '\n' => quote = None,
+            None if matches!(c, '"' | '\'') => quote = Some(c),
+            _ => {}
+        }
+        before = c;
+    }
+    Some(names)
+}
+
+/// The footage items the expressions in `comps` find by name (`footage("logo.png")`), turned off
+/// or not; every one when an expression builds the name it asks for.
+fn expression_footage<'a>(proj: &Project, comps: impl Iterator<Item = &'a Comp>) -> BTreeSet<ItemId> {
+    let mut names: Option<BTreeSet<String>> = Some(BTreeSet::new());
+    for layer in comps.flat_map(|c| &c.layers) {
+        layer.props.walk("", &mut |_, pr| {
+            if let (Some(e), Some(known)) = (&pr.expr, &mut names) {
+                match footage_named(&e.text) {
+                    Some(more) => known.extend(more),
+                    None => names = None,
+                }
+            }
+        });
+    }
+    let named = |it: &kition_motion_project::Item| names.as_ref().is_none_or(|names| names.contains(&it.name));
+    proj.items.iter().filter(|(_, it)| matches!(it.kind, ItemKind::Footage(_)) && named(it)).map(|(id, _)| *id).collect()
+}
+
 /// Items used (transitively) by `roots`.
 fn used_items(proj: &Project, roots: &[ItemId]) -> BTreeSet<ItemId> {
-    let mut seen = BTreeSet::new();
-    let mut stack: Vec<ItemId> = roots.to_vec();
-    while let Some(i) = stack.pop() {
-        if !seen.insert(i) {
-            continue;
-        }
-        if let Some(c) = proj.comp(i) {
-            stack.extend(c.layers.iter().filter_map(|l| l.source.item()));
-        }
-        // Parent folders stay so the structure is kept.
-        if let Some(parent) = proj.item(i).and_then(|x| x.parent) {
-            stack.push(parent);
+    fn with(proj: &Project, mut stack: Vec<ItemId>, seen: &mut BTreeSet<ItemId>) {
+        while let Some(i) = stack.pop() {
+            if !seen.insert(i) {
+                continue;
+            }
+            if let Some(c) = proj.comp(i) {
+                stack.extend(c.layers.iter().filter_map(|l| l.source.item()));
+            }
+            // Parent folders stay so the structure is kept.
+            if let Some(parent) = proj.item(i).and_then(|x| x.parent) {
+                stack.push(parent);
+            }
         }
     }
+    let mut seen = BTreeSet::new();
+    with(proj, roots.to_vec(), &mut seen);
+    let named = expression_footage(proj, seen.iter().filter_map(|i| proj.comp(*i)));
+    with(proj, named.into_iter().collect(), &mut seen);
     seen
 }
 
 fn referenced_sources(proj: &Project) -> BTreeSet<ItemId> {
-    proj.comps().flat_map(|(_, c)| c.layers.iter().filter_map(|l| l.source.item())).collect()
+    let mut used: BTreeSet<ItemId> = proj.comps().flat_map(|(_, c)| c.layers.iter().filter_map(|l| l.source.item())).collect();
+    used.extend(expression_footage(proj, proj.comps().map(|(_, c)| c)));
+    used
 }
 
 fn remove_unused(s: &mut Session, _: &Value) -> Result<Value> {
@@ -306,7 +374,10 @@ fn consolidate(s: &mut Session, _: &Value) -> Result<Value> {
             }
         }
     }
-    let n = remap.len();
+    // An expression finds its footage by name, which the item kept instead may not have.
+    let named = expression_footage(&s.project, s.project.comps().map(|(_, c)| c));
+    let gone: BTreeSet<ItemId> = remap.keys().filter(|id| !named.contains(id)).copied().collect();
+    let n = gone.len();
     s.edit("Consolidate All Footage", None, |proj, _| {
         let ids: Vec<ItemId> = proj.comps().map(|(id, _)| *id).collect();
         for cid in ids {
@@ -320,7 +391,7 @@ fn consolidate(s: &mut Session, _: &Value) -> Result<Value> {
                 }
             }
         }
-        proj.items.retain(|id, _| !remap.contains_key(id));
+        proj.items.retain(|id, _| !gone.contains(id));
         Ok(())
     })?;
     s.sanitize_state();

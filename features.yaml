@@ -211,7 +211,7 @@ features:
     status: has
     commands: [layer.newText, layer.newSolid, layer.newNull, layer.newShape, layer.rename, layer.setBlendMode, layer.setParent, layer.timing]
     paths: [crates/engine/engine/src/commands/layer.rs, crates/engine/engine/src/commands/layer_menu.rs, crates/engine/engine/src/commands/layer_time.rs, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.layer.basics/save-reopen]
+    cases: [motion.layer.basics/save-reopen, regressions/issue-precompose-parts-layers]
     since: "2026-11-17"
   - id: motion.comp.basics
     title: Set a composition's size, frame rate, duration and background, and mark it; read it back
@@ -229,7 +229,7 @@ features:
     status: has
     commands: [prop.get, prop.set, prop.addKey, prop.setExpression, keyframe.easyEase]
     paths: [crates/engine/engine/src/commands/prop.rs, crates/engine/engine/src/commands/anim.rs, crates/engine/keyframe, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.keys.basics/save-reopen]
+    cases: [motion.keys.basics/save-reopen, regressions/issue-keys-written-back-lose-roving]
     since: "2026-11-17"
   - id: motion.effect.basics
     title: Apply effects, set their parameters and reorder the stack
@@ -257,7 +257,7 @@ features:
     commands: [file.newProject, file.inspect, file.properties, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate]
+    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-unused-footage-in-expressions, regressions/issue-composition-name-of-two]
     since: "2026-11-17"
   - id: motion.file.links
     title: "The project reports the footage files it links, by the paths it stores (KitLinks LK1, LK4), so Kition packs them with a copy it sends"
@@ -293,7 +293,7 @@ features:
     status: partial
     commands: [edit.undo, edit.redo, edit.cut, edit.copy, edit.copyWithPropertyLinks, edit.copyWithRelativePropertyLinks, edit.copyExpressionOnly, edit.paste, edit.pasteReversedKeyframes, edit.delete, edit.duplicate, edit.splitLayer, edit.liftWorkArea, edit.extractWorkArea, edit.selectAll, edit.deselectAll, edit.label, edit.selectLabelGroup, edit.purgeUndo, edit.purge, edit.editOriginal, edit.history.list, edit.history.goto, edit.pasteTextMatchFormatting, edit.pasteTextFormattingOnly, edit.history]
     paths: [crates/engine/engine/src/commands/edit.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/prop_groups.rs, crates/engine/engine/src/kdm_bridge.rs]
-    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks]
+    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks, regressions/issue-cut-of-a-property-took-its-layer]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: motion.comp.settings

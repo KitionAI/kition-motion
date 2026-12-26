@@ -118,6 +118,9 @@ pub enum EngineError {
     /// A `comp` reference (name or id) that names no composition.
     #[error("no composition {0}")]
     NoSuchComp(String),
+    /// A `comp` reference that names several compositions.
+    #[error("{comp} names several compositions, with the ids {ids}: give the id of the one you mean, or give them different names")]
+    SeveralComps { comp: String, ids: String },
     #[error("{0}")]
     Project(#[from] kition_motion_project::ProjectError),
     #[error("{0}")]

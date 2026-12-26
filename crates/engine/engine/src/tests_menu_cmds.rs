@@ -1524,3 +1524,76 @@ fn collect_files_writes_a_kmotion_file_of_the_project() {
     assert!(kdm_model::same_content(opened.session.project(), &s.project), "it holds the project");
     assert_eq!(opened.base.doc_id(), s.doc_id(), "a copy of the same document");
 }
+
+/// Expressions find footage by its name (`footage("logo.png")`): footage no layer shows is used
+/// all the same when one asks for it.
+#[test]
+fn footage_an_expression_names_is_not_unused() {
+    let setup = |expression: &str| {
+        let mut s = comp();
+        let l = solid(&mut s, "#ff0000");
+        for name in ["logo.png", "data.csv", "spare.mov"] {
+            s.execute("file.importPlaceholder", json!({"name": name})).unwrap();
+        }
+        let set = json!({"layer": l, "path": "transform/rotation", "expression": expression});
+        s.execute("prop.setExpression", set).unwrap();
+        s
+    };
+    let left = |s: &Session| -> Vec<String> {
+        s.project.items.values().filter(|i| matches!(i.kind, ItemKind::Footage(_))).map(|i| i.name.clone()).collect()
+    };
+    let every = ["logo.png", "data.csv", "spare.mov"];
+    for (expression, kept) in [
+        ("footage(\"logo.png\").width / 10", &every[..1]),
+        ("// don't\nfootage( 'logo.png' ).width + footage(`data.csv`).dataValue([0, 1])", &every[..2]),
+        ("comp(\"footage\"); thisLayer.name == \"my footage\" ? 1 : 2", &every[..0]),
+        ("value + 1", &every[..0]),
+        // The name is built, or the function passed on: any footage may be meant.
+        ("footage(\"logo\" + \".png\").width", &every[..]),
+        ("footage(`${thisLayer.name}.png`).width", &every[..]),
+        ("const f = footage; f(\"logo.png\").width", &every[..]),
+    ] {
+        let mut s = setup(expression);
+        s.execute("file.removeUnusedFootage", json!({})).unwrap();
+        assert_eq!(left(&s), kept, "{expression}");
+        let mut s = setup(expression);
+        s.state.project_selection = vec![s.active_comp_id().unwrap()];
+        s.execute("file.reduceProject", json!({})).unwrap();
+        assert_eq!(left(&s), kept, "{expression}");
+    }
+    // Turned off, the expression still asks for it when it is turned on again.
+    let mut s = setup("footage(\"logo.png\").width");
+    let l = s.active_comp().unwrap().layers[0].id.0;
+    s.execute("prop.setExpression", json!({"layer": l, "path": "transform/rotation", "enabled": false})).unwrap();
+    s.execute("file.removeUnusedFootage", json!({})).unwrap();
+    assert_eq!(left(&s), ["logo.png"]);
+}
+
+/// Renaming lets two compositions have one name; a command that names it took the first.
+#[test]
+fn a_composition_name_that_two_have_is_refused_with_their_ids() {
+    let mut s = comp();
+    let first = s.active_comp_id().unwrap().0;
+    let second = s.execute("comp.new", json!({"name": "Other", "width": 48, "height": 48})).unwrap()["comp"].as_u64().unwrap();
+    let export = crate::commands::export::ExportRequest::parse(&json!({"format": "png", "comp": "Final"})).unwrap();
+    s.execute("project.rename", json!({"id": first, "name": "Final"})).unwrap();
+    assert_eq!(crate::commands::export::comp_of(&s, &export).unwrap().0.0, first);
+    s.execute("project.rename", json!({"id": second, "name": "Final"})).unwrap();
+    let before = s.project.clone();
+    let mut refusals = vec![crate::commands::export::comp_of(&s, &export).unwrap_err().to_string()];
+    for (command, params) in [
+        ("comp.open", json!({"comp": "Final"})),
+        ("comp.settings", json!({"comp": "Final", "width": 100})),
+        ("renderQueue.add", json!({"comp": "Final"})),
+    ] {
+        refusals.push(s.execute(command, params).unwrap_err().to_string());
+    }
+    for refused in refusals {
+        assert!(refused.contains(&first.to_string()) && refused.contains(&second.to_string()), "{refused}");
+    }
+    assert_eq!(s.project, before);
+    for id in [first, second] {
+        assert_eq!(s.execute("comp.open", json!({"comp": id})).unwrap()["comp"], id);
+        assert_eq!(s.execute("comp.open", json!({"comp": id.to_string()})).unwrap()["comp"], id);
+    }
+}

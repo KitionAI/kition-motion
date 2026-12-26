@@ -1970,7 +1970,9 @@ pub(crate) fn command_failure(error: kition_motion_engine::EngineError) -> Strin
     match error {
         EngineError::UnknownCommand(_) => failure(CommandFailure::NotFound, error),
         EngineError::Disabled(..) | EngineError::NoComp => failure(CommandFailure::Disabled, error),
-        EngineError::BadParams { .. } | EngineError::NoSuchComp(_) => failure(CommandFailure::InvalidParams, error),
+        EngineError::BadParams { .. } | EngineError::NoSuchComp(_) | EngineError::SeveralComps { .. } => {
+            failure(CommandFailure::InvalidParams, error)
+        }
         EngineError::Project(_) | EngineError::Other(_) => error.to_string(),
     }
 }

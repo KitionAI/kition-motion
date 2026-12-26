@@ -2,10 +2,10 @@
 
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
-use kition_motion_project::{Comp, ItemId, ItemKind, Marker};
+use kition_motion_project::{Comp, ItemKind, Marker};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, Form, always, b_p, bad, comp_id, f_p, forms_p, has_comp, str_p, time_p};
+use super::{CommandSpec, Form, always, b_p, bad, comp_id, comp_ref, f_p, forms_p, has_comp, str_p, time_p};
 use crate::{EngineError, Result, Session, cmd};
 
 pub(crate) fn rate_p(p: &Value) -> Option<FrameRate> {
@@ -205,15 +205,9 @@ fn settings(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn open(s: &mut Session, p: &Value) -> Result<Value> {
     let id = match p.get("comp") {
-        Some(Value::Number(n)) => ItemId(n.as_u64().unwrap_or(0)),
-        Some(Value::String(name)) => {
-            s.project.items.values().find(|i| &i.name == name && i.as_comp().is_some()).map(|i| i.id).ok_or(EngineError::NoComp)?
-        }
+        Some(v @ (Value::Number(_) | Value::String(_))) => comp_ref(&s.project, v)?,
         _ => *s.state.project_selection.iter().find(|i| s.project.comp(**i).is_some()).ok_or_else(|| bad("comp.open", "missing `comp`"))?,
     };
-    if s.project.comp(id).is_none() {
-        return Err(EngineError::NoComp);
-    }
     s.open_comp(id);
     Ok(json!({"comp": id.0}))
 }

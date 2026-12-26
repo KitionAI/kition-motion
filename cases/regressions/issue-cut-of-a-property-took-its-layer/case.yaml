@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-cut-of-a-property-took-its-layer
+feature: motion.edit.history
+intent: >-
+  Cut with a property selected that stays with its layer (Opacity, the whole Transform) is refused by
+  the property's name, and the layer and the clipboard stay as they were; a layer selected by its own
+  name is cut. The property was copied and the whole layer deleted.
+layer: gate
+source:
+  kind: probe
+  from: cutting with a property selected in the timeline
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: cut_with_a_property_selected_leaves_its_layer }
+  - cargo-test: { package: kition-motion-engine, filter: a_layer_selected_by_its_name_is_cut }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

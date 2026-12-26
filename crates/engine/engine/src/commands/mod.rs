@@ -100,7 +100,7 @@ pub use query::prop_path;
 use std::sync::OnceLock;
 
 use kition_media_time::Tick;
-use kition_motion_project::{Comp, ItemId, Layer, LayerId};
+use kition_motion_project::{Comp, ItemId, Layer, LayerId, Project};
 use serde_json::Value;
 
 use crate::{EngineError, Result, Session};
@@ -574,17 +574,31 @@ pub(crate) fn merge_p(p: &Value) -> Option<&str> {
 /// `comp`: item id (a number, or the id as a string, as receipts print it) or name; default the
 /// active comp.
 pub(crate) fn comp_id(s: &Session, p: &Value) -> Result<ItemId> {
-    let missing = |v: &Value| EngineError::NoSuchComp(v.to_string());
     match p.get("comp") {
-        Some(v @ Value::Number(n)) => n.as_u64().map(ItemId).filter(|id| s.project.comp(*id).is_some()).ok_or_else(|| missing(v)),
-        Some(v @ Value::String(name)) => name
-            .parse::<u64>()
-            .ok()
-            .map(ItemId)
-            .filter(|id| s.project.comp(*id).is_some())
-            .or_else(|| s.project.items.values().find(|i| &i.name == name && i.as_comp().is_some()).map(|i| i.id))
-            .ok_or_else(|| missing(v)),
+        Some(v @ (Value::Number(_) | Value::String(_))) => comp_ref(&s.project, v),
         _ => s.active_comp_id().ok_or(EngineError::NoComp),
+    }
+}
+
+/// The composition `v` names: by its id (a number, or the id as a string, as receipts print it) or
+/// by its name. A text that fits several is refused with their ids; the first of them need not be
+/// the one that is meant.
+pub(crate) fn comp_ref(proj: &Project, v: &Value) -> Result<ItemId> {
+    let found: Vec<ItemId> = match v {
+        Value::Number(n) => n.as_u64().map(ItemId).filter(|id| proj.comp(*id).is_some()).into_iter().collect(),
+        Value::String(name) => {
+            let id = name.parse::<u64>().ok().map(ItemId);
+            proj.items.iter().filter(|(i, it)| it.as_comp().is_some() && (Some(**i) == id || &it.name == name)).map(|(i, _)| *i).collect()
+        }
+        _ => vec![],
+    };
+    match found[..] {
+        [one] => Ok(one),
+        [] => Err(EngineError::NoSuchComp(v.to_string())),
+        _ => {
+            let ids: Vec<String> = found.iter().map(|id| id.0.to_string()).collect();
+            Err(EngineError::SeveralComps { comp: v.to_string(), ids: ids.join(", ") })
+        }
     }
 }
 

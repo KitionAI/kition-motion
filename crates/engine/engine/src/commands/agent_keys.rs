@@ -6,7 +6,7 @@
 //! per-key commands stay as they are; this is no command of its own.
 
 use kition_media_time::Tick;
-use kition_motion_keyframe::{Ease, Interp, Keyframe, spatial_segment_length};
+use kition_motion_keyframe::{Ease, Interp, Keyframe, retime_roving, spatial_segment_length};
 use kition_motion_project::{ItemId, Layer, LayerId, PropGroup, Property};
 use serde_json::{Value, json};
 
@@ -44,24 +44,49 @@ fn resolve(s: &Session, layer: LayerId, path: &str, cmd: &str) -> Result<(ItemId
     }
 }
 
+/// Gives `k` what `old`, the key it takes the place of, has and [`KeyIn`] cannot say: whether it
+/// roves, its colour label, the depth of its tangents and whether the two are joined.
+fn keep_unsaid(k: &mut Keyframe, old: &Keyframe) {
+    k.roving = old.roving;
+    k.label = old.label;
+    if k.spatial_auto || old.spatial_auto {
+        return;
+    }
+    let same = |new: [f64; 3], old: [f64; 3]| [tidy(old[0]), tidy(old[1])] == [tidy(new[0]), tidy(new[1])];
+    k.spatial_continuous = old.spatial_continuous && same(k.spatial_in, old.spatial_in) && same(k.spatial_out, old.spatial_out);
+    k.spatial_in[2] = old.spatial_in[2];
+    k.spatial_out[2] = old.spatial_out[2];
+}
+
 /// Replaces the keys of property `path` of `layer` with `keys` (none: the property keeps the value
 /// it shows at its first key and is no longer animated), as one undo step. Times snap to the
-/// comp's frames; two keys on one frame are refused. Answers the keys as [`read_keys`] reads them.
+/// comp's frames; two keys on one frame are refused. A key written at the time of one that is
+/// there keeps what a [`KeyIn`] cannot say of it, and a roving key its time between its
+/// neighbours, wherever that falls. Answers the keys as [`read_keys`] reads them.
 pub fn set_keys(s: &mut Session, layer: LayerId, path: &str, keys: &[KeyIn], cmd: &str) -> Result<Value> {
     let (cid, lid, uid) = resolve(s, layer, path, cmd)?;
-    let times = {
+    let (times, replaced) = {
         let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
         let l = comp.layer(lid).ok_or(EngineError::NoComp)?;
+        let there = l.props.find(uid).map_or(&[][..], |pr| &pr.keys);
         let mut times = Vec::with_capacity(keys.len());
+        let mut replaced: Vec<Option<Keyframe>> = Vec::with_capacity(keys.len());
         for (n, key) in keys.iter().enumerate() {
+            // A key that roves lies between frames: read and written back it is still the same.
+            if let Some(old) = there.iter().find(|old| old.roving && l.comp_time(old.time) == key.time) {
+                times.push(old.time);
+                replaced.push(Some(old.clone()));
+                continue;
+            }
             let lt = key_time(l, comp.frame_rate, &json!({ "time": key.time.0 }), "time", KeyTimeBase::Comp, cmd, true)?
                 .ok_or_else(|| bad(cmd, format!("`keys[{n}].time` is missing")))?;
             if times.contains(&lt) {
                 return Err(bad(cmd, format!("`keys[{n}].time` falls on the same frame as an earlier key: one key per frame")));
             }
             times.push(lt);
+            replaced.push(there.iter().find(|old| old.time == lt || l.comp_time(old.time) == key.time).cloned());
         }
-        times
+        (times, replaced)
     };
     s.edit("Set Keyframes", None, |proj, _| {
         let l = layer_mut(proj, cid, lid)?;
@@ -77,7 +102,7 @@ pub fn set_keys(s: &mut Session, layer: LayerId, path: &str, keys: &[KeyIn], cmd
             return Ok(());
         }
         let mut ks: Vec<(Keyframe, Easing)> = Vec::with_capacity(keys.len());
-        for ((n, key), lt) in keys.iter().enumerate().zip(&times) {
+        for (((n, key), lt), old) in keys.iter().enumerate().zip(&times).zip(&replaced) {
             let cur = pr.value_at(*lt);
             let input = crate::assets::input_for(&cur, &key.value);
             let v = pr.ui.value_from_input(&cur, &input).ok_or_else(|| bad(cmd, format!("`keys[{n}]`: {}", cant_use(&key.value, pr, &cur))))?;
@@ -95,11 +120,15 @@ pub fn set_keys(s: &mut Session, layer: LayerId, path: &str, keys: &[KeyIn], cmd
                 k.spatial_out = t(key.out_tangent);
                 k.spatial_auto = false;
             }
+            if let Some(old) = old {
+                keep_unsaid(&mut k, old);
+            }
             ks.push((k, key.easing));
         }
         ks.sort_by_key(|(k, _)| k.time);
         let easings: Vec<Easing> = ks.iter().map(|(_, e)| *e).collect();
         pr.keys = ks.into_iter().map(|(k, _)| k).collect();
+        retime_roving(&mut pr.keys, pr.spatial);
         if let Some(k) = pr.keys.first() {
             pr.value = k.value.clone();
         }
