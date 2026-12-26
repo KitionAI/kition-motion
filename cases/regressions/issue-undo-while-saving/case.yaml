@@ -4,13 +4,15 @@ feature: motion.edit.history
 intent: >-
   An edit undone while a save is writing it leaves the project unsaved, so the next save takes it out of
   the file. The project is again what was saved before, and it counted as saved, while the save under way
-  had put the edit in the file.
+  had put the edit in the file. Bytes that reached no file, asked for alone or of a save that failed, leave
+  nothing unsaved once the edit is undone.
 layer: gate
 dimension: data-safety
 source: { kind: issue, from: "found while making an undone project count as saved in a project edited live", license: owned }
 input: []
 steps:
   - cargo-test: { package: kition-motion-kit, test: live_editing, filter: an_edit_undone_while_it_is_being_saved_is_unsaved }
+  - cargo-test: { package: kition-motion, test: kdm_state, filter: bytes_that_reach_no_file_leave_nothing_unsaved_once_undone }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-26"

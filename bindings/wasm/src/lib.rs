@@ -341,10 +341,14 @@ pub struct MotionDocument {
     /// Comments written since the document opened: each moves its revision, so a save under way
     /// does not count one written meanwhile as saved.
     pub(crate) comments_written: u64,
-    /// The revision whose unsaved content was last taken to be written ([`KitDocument::save`]), with
-    /// the project saved before it, until a save is marked or another project takes this one's place:
-    /// the file may hold it, whatever is undone meanwhile.
+    /// The revision whose unsaved content was last taken to be written ([`KitDocument::save`]) by a
+    /// host that writes later, with the project saved before it, until a save is marked or another
+    /// project takes this one's place: the file may hold it, whatever is undone meanwhile.
     writing: RefCell<Option<(u64, Arc<kition_motion_project::Project>)>>,
+    /// The host writes the bytes of a save after [`KitDocument::save`] returned them, while the person
+    /// goes on: a page's does. The headless host writes and marks a save within one call, so there
+    /// bytes that no mark followed were asked for alone, or their write failed: no file holds them.
+    writes_later: bool,
     /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
     /// permission says (`setCommentRole`); `edit` until it is set.
     pub(crate) comment_role: kition_kit::comments::Role,
@@ -361,6 +365,12 @@ const _: fn() = || {
 };
 
 impl MotionDocument {
+    /// Makes this document one whose host writes a save after taking its bytes, as a page's does.
+    #[doc(hidden)]
+    pub fn set_writes_later(&mut self) {
+        self.writes_later = true;
+    }
+
     /// Asks for the fonts of the package `command` draws text with while it runs, and answers the
     /// families that text names.
     fn want_command_fonts(&self, command: &str, params: &Value) -> Vec<String> {
@@ -524,6 +534,7 @@ impl MotionDocument {
             comments_unsaved: false,
             comments_written: 0,
             writing: RefCell::new(None),
+            writes_later: cfg!(target_arch = "wasm32"),
             comment_role: kition_kit::comments::Role::Edit,
             comment_name: None,
         };
@@ -2033,7 +2044,7 @@ impl KitDocument for MotionDocument {
     /// The project's `.kmotion` file: its content with its document id and object ids, no history
     /// (`Session::file_bytes`); the person's view is their view state, not the file's.
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
-        if self.session.is_dirty() {
+        if self.writes_later && self.session.is_dirty() {
             *self.writing.borrow_mut() = Some((self.session.revision, self.session.saved_project.clone()));
         }
         self.session.file_bytes().map_err(|error| error.to_string())

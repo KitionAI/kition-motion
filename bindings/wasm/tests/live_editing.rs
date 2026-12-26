@@ -104,6 +104,8 @@ fn an_edit_undone_to_the_save_leaves_nothing_unsaved() {
 fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
     for live in [false, true] {
         let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+        // A page writes the bytes after it took them.
+        doc.set_writes_later();
         let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
         doc.mark_saved();
         if live {
@@ -123,6 +125,7 @@ fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
     // What was taken of a project is not of the one read in its place.
     let file = MotionDocument::create("Live.kmotion", 64, 48).unwrap().save(None).unwrap();
     let mut doc = MotionDocument::open("Live.kmotion", &file).unwrap();
+    doc.set_writes_later();
     run(&mut doc, "layer.newNull", json!({"name":"Title"}));
     doc.save(None).unwrap();
     run(&mut doc, "file.revert", json!({}));
