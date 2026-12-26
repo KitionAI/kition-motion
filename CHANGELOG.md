@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A refused preview names a composition's layers by the ids an agent gives, `layer:5`, and a project
+  item `item:3`. It gave their bare numbers.
 - A person's drag stays one undo step when an agent reads or changes the project in the middle of it. Every call of
   the agent's cut the drag in two.
 - A project that was saved empty has nothing unsaved once an edit is undone, while it is edited live. It stayed marked

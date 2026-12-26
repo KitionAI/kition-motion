@@ -106,10 +106,15 @@ fn time_said(t: Tick) -> String {
     if crate::agent::face() { format!("{} s", crate::agent::time::seconds(t)) } else { format!("{} ticks ({} s)", t.0, seconds(t)) }
 }
 
-/// The composition as its reader's calls name it: `comp:1` for an agent, `comp 1` (its item id) for
+/// The object `id` of `kind` as its reader's calls name it: `layer:5` for an agent, `layer 5` for
 /// the editor.
+fn said(kind: &str, id: u64) -> String {
+    format!("{kind}{}{id}", if crate::agent::face() { ':' } else { ' ' })
+}
+
+/// The composition as its reader's calls name it ([`said`]).
 fn comp_said(id: ItemId) -> String {
-    format!("comp{}{}", if crate::agent::face() { ':' } else { ' ' }, id.0)
+    said("comp", id.0)
 }
 
 /// What a time is given in, in the reader's form.
@@ -253,7 +258,7 @@ fn item_view(project: &Project, item: ItemId, only: Option<ItemId>) -> Result<(I
     let Some(found) = project.item(item) else {
         return Err(wrong(
             "/target/path",
-            format!("`target.path` is \"item:{}\": there is no project item {}", item.0, item.0),
+            format!("`target.path` is \"item:{}\": there is no project {}", item.0, said("item", item.0)),
             "comp:<id>[/layer:<id>] or item:<id>",
         ));
     };
@@ -264,13 +269,13 @@ fn item_view(project: &Project, item: ItemId, only: Option<ItemId>) -> Result<(I
             return Ok((comp_id, Some(layer.id)));
         }
     }
-    let within = only.map_or_else(|| "any composition".to_owned(), |comp| format!("composition {}", comp.0));
+    let within = only.map_or_else(|| "any composition".to_owned(), comp_said);
     Err(wrong(
         "/target/path",
         format!(
-            "`target.path` is \"item:{}\": project item {} \"{}\" is no composition, and no layer of {within} shows it, so no frame draws it; pass `target.{}` (and `target.time`) to show a composition",
+            "`target.path` is \"item:{}\": project {} \"{}\" is no composition, and no layer of {within} shows it, so no frame draws it; pass `target.{}` (and `target.time`) to show a composition",
             item.0,
-            item.0,
+            said("item", item.0),
             found.name,
             comp_member()
         ),
@@ -324,14 +329,14 @@ fn spread(from: Tick, to: Tick, n: u64, comp: &Comp) -> Vec<Tick> {
 fn layer_middle(project: &Project, comp: &Comp, id: ItemId, layer: LayerId) -> Result<Tick, String> {
     let name = name_of(project, id);
     let Some(found) = comp.layer(layer) else {
-        let layers: Vec<String> = comp.layers.iter().take(LISTED_LAYERS).map(|l| format!("{} \"{}\"", l.id.0, l.name)).collect();
+        let layers: Vec<String> = comp.layers.iter().take(LISTED_LAYERS).map(|l| format!("{} \"{}\"", said("layer", l.id.0), l.name)).collect();
         let more = if comp.layers.len() > LISTED_LAYERS { ", …" } else { "" };
         return Err(wrong(
             "/target/path",
             format!(
-                "comp {} \"{name}\" has no layer {}: its layers are {}{more}",
-                id.0,
-                layer.0,
+                "{} \"{name}\" has no {}: its layers are {}{more}",
+                comp_said(id),
+                said("layer", layer.0),
                 if layers.is_empty() { "none".to_owned() } else { layers.join(", ") }
             ),
             "a layer of the comp",
@@ -342,10 +347,10 @@ fn layer_middle(project: &Project, comp: &Comp, id: ItemId, layer: LayerId) -> R
         return Err(wrong(
             "/target/path",
             format!(
-                "layer {} \"{}\" never shows in comp {} \"{name}\": it runs from {} to {} s, and the comp from 0 to {} s; pass `target.time` to show the comp at another time",
-                layer.0,
+                "{} \"{}\" never shows in {} \"{name}\": it runs from {} to {} s, and the comp from 0 to {} s; pass `target.time` to show the comp at another time",
+                said("layer", layer.0),
                 found.name,
-                id.0,
+                comp_said(id),
                 seconds(found.in_point),
                 seconds(found.out_point),
                 seconds(comp.duration)
