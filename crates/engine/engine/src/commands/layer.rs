@@ -651,24 +651,11 @@ impl ParentFix {
                 }
             }
             if let Some(pr) = tr.get_mut("position") {
-                pr.value = map_position(&pr.value);
-                for key in &mut pr.keys {
-                    key.value = map_position(&key.value);
-                    // Spatial tangents are vectors, so the parent's translation is excluded.
-                    for tangent in [&mut key.spatial_in, &mut key.spatial_out] {
-                        let v = m.apply_vec(kition_motion_geom::Vec3::from(*tangent));
-                        *tangent = [v.x, v.y, v.z];
-                    }
-                }
-                if let Some(factor) = position_speed.filter(|_| pr.spatial).filter(|factor| {
-                    pr.keys.iter().flat_map(|key| key.in_ease.iter().chain(&key.out_ease)).all(|ease| (ease.speed * *factor).is_finite())
-                }) {
-                    for key in &mut pr.keys {
-                        for ease in key.in_ease.iter_mut().chain(&mut key.out_ease) {
-                            ease.speed *= factor;
-                        }
-                    }
-                }
+                let turned = |v: [f64; 3]| {
+                    let v = m.apply_vec(kition_motion_geom::Vec3::from(v));
+                    [v.x, v.y, v.z]
+                };
+                map_path(pr, &map_position, &turned, position_speed);
             }
             if let Some((orientation, factor)) = self.pose_3d {
                 if let Some(pr) = tr.get_mut("orientation") {
@@ -720,11 +707,17 @@ impl ParentFix {
                 }
             }
         } else if let Some(pr) = tr.get_mut("position") {
-            map(pr, &|v| {
+            let a = m.0;
+            let moved = |v: &KV| {
                 let c = v.as_vec3();
                 let q = m.apply(kition_motion_geom::vec2(c[0], c[1]));
                 KV::Vec3([q.x, q.y, c[2]])
-            });
+            };
+            let turned = |v: [f64; 3]| [a[0][0] * v[0] + a[0][1] * v[1], a[1][0] * v[0] + a[1][1] * v[1], v[2]];
+            // One factor in every direction, or there is none for the speed along the path.
+            let (across, down) = (a[0][0].hypot(a[1][0]), a[0][1].hypot(a[1][1]));
+            let uniform = (across - down).abs() <= across * 1e-9 && (a[0][0] * a[0][1] + a[1][0] * a[1][1]).abs() <= across * across * 1e-9;
+            map_path(pr, &moved, &turned, uniform.then_some(across));
         }
         let (dr, k) = (self.rotation, self.scale);
         if let Some(pr) = tr.get_mut("rotation") {
@@ -735,6 +728,28 @@ impl ParentFix {
                 let c = v.as_vec3();
                 KV::Vec3([c[0] * k[0], c[1] * k[1], c[2]])
             });
+        }
+    }
+}
+
+/// Takes Position, or its motion path, into another space: each value with `moved`, the tangents,
+/// which are vectors, with `turned`, and the speeds along the path times `speed`.
+fn map_path(pr: &mut kition_motion_project::Property, moved: &dyn Fn(&KV) -> KV, turned: &dyn Fn([f64; 3]) -> [f64; 3], speed: Option<f64>) {
+    pr.value = moved(&pr.value);
+    for key in &mut pr.keys {
+        key.value = moved(&key.value);
+        for tangent in [&mut key.spatial_in, &mut key.spatial_out] {
+            *tangent = turned(*tangent);
+        }
+    }
+    if let Some(factor) = speed
+        .filter(|_| pr.spatial)
+        .filter(|factor| pr.keys.iter().flat_map(|key| key.in_ease.iter().chain(&key.out_ease)).all(|ease| (ease.speed * *factor).is_finite()))
+    {
+        for key in &mut pr.keys {
+            for ease in key.in_ease.iter_mut().chain(&mut key.out_ease) {
+                ease.speed *= factor;
+            }
         }
     }
 }

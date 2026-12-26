@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A motion path keeps its bends when its 2D layer gets a turned or scaled parent, or loses one. Its tangents kept
+  their old direction and length, so the layer left its way between two keys.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.

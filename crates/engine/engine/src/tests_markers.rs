@@ -309,6 +309,47 @@ fn precompose_refuses_to_lose_a_separated_movement() {
     assert!(same(was, now), "{was:?} {now:?}");
 }
 
+/// A motion path bends where it did when its layer gets a turned and scaled parent, and when it
+/// loses it. Its tangents kept the direction and length they had, so the layer left its way between
+/// two keys.
+#[test]
+fn a_motion_path_keeps_its_bends_under_another_parent() {
+    use kition_motion_project::LayerId;
+    let (mut s, parent) = setup();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    for (path, value) in [("position", json!([300, 200])), ("rotation", json!(90)), ("scale", json!([0.5, 0.5]))] {
+        s.execute("prop.set", json!({"layer": parent, "path": format!("transform/{path}"), "value": value})).unwrap();
+    }
+    for (time, value, tangents) in [(0.0, [100, 50], [[0, 0], [0, 80]]), (2.0, [300, 200], [[-60, 0], [0, 0]])] {
+        let at = json!({"layer": child, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(time).0});
+        let with = |more: serde_json::Value| {
+            let mut params = at.clone();
+            params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            params
+        };
+        s.execute("prop.addKey", with(json!({"value": value}))).unwrap();
+        s.execute("keyframe.setSpatialTangents", with(json!({"inTangent": tangents[0], "outTangent": tangents[1]}))).unwrap();
+    }
+    let way = |s: &crate::Session| {
+        let (comp, c) = (s.active_comp_id().unwrap(), s.active_comp().unwrap());
+        [0.0, 0.25, 0.5, 1.0, 1.5, 1.75, 2.0].map(|time| {
+            let time = kition_media_time::Tick::from_seconds_f64(time);
+            let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, time).layer_to_comp(c.layer(LayerId(child)).unwrap());
+            m.apply(kition_motion_geom::vec2(50.0, 50.0))
+        })
+    };
+    let before = way(&s);
+    // The way is a bend, not the straight line between the keys.
+    assert!((before[3].x - 200.0).abs() + (before[3].y - 125.0).abs() > 5.0, "{before:?}");
+    for to in [json!(parent), json!(null)] {
+        s.execute("layer.setParent", json!({"layers": [child], "parent": to})).unwrap();
+        let after = way(&s);
+        for (was, is) in before.iter().zip(&after) {
+            assert!((was.x - is.x).abs() < 1e-3 && (was.y - is.y).abs() < 1e-3, "{to}: {before:?} {after:?}");
+        }
+    }
+}
+
 /// The renderer keeps a parent's own pixel aspect from its children; parting a child from such a
 /// parent stretched it by that.
 #[test]

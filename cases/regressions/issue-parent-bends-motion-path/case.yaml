@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-parent-bends-motion-path
+feature: motion.layer.basics
+intent: >-
+  A bent motion path stays where it is when its 2D layer gets a turned and scaled parent, and when it loses it:
+  the tangents are turned and scaled with the keys, and so is the speed along the path.
+layer: gate
+source:
+  kind: probe
+  from: giving a layer with a bent motion path a turned and scaled parent, and taking it away
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_motion_path_keeps_its_bends_under_another_parent }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
