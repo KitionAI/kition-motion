@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-large-composition-sound
+feature: motion.comp.basics
+intent: >-
+  A composition whose picture cannot be held exports its sound alone, as WAV and AIFF, directly and through
+  the Render Queue: none of the picture is drawn for it. It was refused for the size of the picture.
+layer: gate
+source:
+  kind: probe
+  from: exporting the sound of a composition too large to hold
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_composition_too_large_to_hold_exports_its_sound }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

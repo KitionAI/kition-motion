@@ -98,6 +98,9 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     if times.len() < 2 {
         return Err(bad(c, "the layer is too short"));
     }
+    if mode == Mode::SplitPrecompose {
+        super::layer::mattes_together(comp, &[lid], c)?;
+    }
     let o =
         CutOpts { threshold: f_p(p, "threshold").map(|t| (t as f32).clamp(0.01, 1.0)).unwrap_or(CutOpts::default().threshold), ..Default::default() };
     let lf = LayerFrames::new(s, cid, lid);
@@ -129,11 +132,6 @@ fn apply(s: &mut Session, cid: ItemId, lid: LayerId, mode: Mode, cuts: &[Tick]) 
             Ok(())
         })?;
         return Ok(json!({"cuts": secs, "layers": [lid.0]}));
-    }
-    if mode == Mode::SplitPrecompose {
-        // Check before splitting. The first piece keeps the original layer id.
-        let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-        super::layer::check_precompose_dependents(comp, &[lid], "layer.sceneEditDetection")?;
     }
     let snap = s.project.clone();
     // Split from the source layer: each piece ends at the next cut (pieces stacked like Split

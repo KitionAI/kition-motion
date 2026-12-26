@@ -10,7 +10,7 @@ use kition_motion_project::render_queue::{
 };
 use kition_motion_project::{Comp, Project};
 use kition_motion_raster::Image;
-use kition_motion_render::{Backend, LayerCache, RenderOpts, Renderer};
+use kition_motion_render::{Backend, LayerCache, RenderOpts, Renderer, Watched};
 use web_time::Instant;
 
 use crate::{Job, RenderQuality, out};
@@ -20,6 +20,8 @@ use crate::{Job, RenderQuality, out};
 pub(crate) struct Cx<'a> {
     pub job: &'a Job<'a>,
     pub project: Project,
+    /// The job's footage, read so that the job knows what it could not draw or hear.
+    pub footage: Watched<'a>,
     /// Processed layer buffers shared by the job's frames, as the viewer's layer cache: static
     /// and transform-only layers render once per job (the GPU compositor then uploads them
     /// once). Dropped with the job.
@@ -28,7 +30,7 @@ pub(crate) struct Cx<'a> {
     pub frame_times: Option<Mutex<Vec<(u64, f64)>>>,
     /// Files written to an overflow folder.
     pub overflowed: Mutex<Vec<String>>,
-    written: Mutex<Vec<String>>,
+    written: Mutex<Vec<out::Written>>,
     /// The sound so far.
     pub sound: Mutex<kition_motion_render::audio::Mixdown>,
 }
@@ -78,7 +80,8 @@ impl<'a> Cx<'a> {
         let cache = LayerCache::default();
         // With deferred readbacks, buffers computed from a missed pass's placeholders are not kept.
         cache.set_gate(job.accel.and_then(|a| a.miss_gate()));
-        Cx { job, project, cache, frame_times, overflowed: Mutex::new(vec![]), written: Mutex::new(vec![]), sound: Mutex::default() }
+        let footage = Watched::new(job.footage);
+        Cx { job, project, footage, cache, frame_times, overflowed: Mutex::new(vec![]), written: Mutex::new(vec![]), sound: Mutex::default() }
     }
 
     pub fn comp(&self) -> Option<&Comp> {
@@ -106,7 +109,7 @@ impl<'a> Cx<'a> {
             draft_shadows: true,
             proxy: s.proxy_use,
         };
-        let mut r = Renderer::new(&self.project, self.job.footage, opts);
+        let mut r = Renderer::new(&self.project, &self.footage, opts);
         r.expr = self.job.expr;
         r.accel = self.job.accel;
         r.cache = Some(&self.cache);
@@ -118,24 +121,34 @@ impl<'a> Cx<'a> {
         kition_motion_render::passes::comp_frame(&self.renderer(), self.job.comp, t).await
     }
 
+    /// Fails the job when footage it uses gave no picture or sound: nothing that lacks it is
+    /// written.
+    pub fn complete(&self) -> crate::Result<()> {
+        self.footage.complete().map_err(crate::ExportError::Footage)
+    }
+
     /// Whether frames render in passes (an accelerator with deferred readbacks).
     pub fn deferred(&self) -> bool {
         kition_motion_render::passes::is_deferred(self.job.accel)
     }
 
     /// Output frames `ks`, each mapped by `f` (encoding): rendered in parallel batches, or one
-    /// by one in passes when readbacks are deferred ([`Cx::deferred`]).
-    pub async fn frames<T: Send>(&self, comp: &Comp, ks: Vec<u64>, f: impl Fn(u64, Image) -> T + Sync + Send) -> Vec<T> {
+    /// by one in passes when readbacks are deferred ([`Cx::deferred`]). An error when footage
+    /// they show could not be drawn ([`Cx::complete`]).
+    pub async fn frames<T: Send>(&self, comp: &Comp, ks: Vec<u64>, f: impl Fn(u64, Image) -> T + Sync + Send) -> crate::Result<Vec<T>> {
         if self.deferred() {
             let mut out = Vec::with_capacity(ks.len());
             for k in ks {
                 let img = self.frame_async(comp, k).await;
                 out.push(f(k, img));
             }
-            return out;
+            self.complete()?;
+            return Ok(out);
         }
         use rayon::prelude::*;
-        ks.into_par_iter().map(|k| f(k, self.frame(comp, k))).collect()
+        let out = ks.into_par_iter().map(|k| f(k, self.frame(comp, k))).collect();
+        self.complete()?;
+        Ok(out)
     }
 
     /// Output frame `i`: sampled (fields, pulldown), at the colour depth, cropped and resized.
@@ -205,22 +218,21 @@ impl<'a> Cx<'a> {
         crate::fit(px, img.width, img.height, w, h)
     }
 
-    /// Open a file and remember ownership for cancellation cleanup (including overflow paths).
+    /// Open a file, remembered for [`Cx::remove_outputs`] (including overflow paths).
     pub fn create(&self, path: &str) -> crate::Result<out::Out<'_>> {
-        let file = out::create(self.sink, path)?;
-        if self.sink.is_none() {
-            self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.to_owned());
-        }
-        Ok(file)
+        out::create(self.sink, path, &self.written)
     }
 
-    pub fn remove_cancelled_outputs(&self) -> crate::Result<()> {
+    /// Removes what the job has written so far: it was cancelled, or lacks footage. A frame is seen
+    /// as soon as it is made: one replaced since, by a person or another export, stays.
+    pub fn remove_outputs(&self) -> crate::Result<()> {
         let mut failure = None;
-        for path in self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter() {
+        for file in self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().filter(|file| file.unchanged()) {
+            let path = &file.path;
             if let Err(e) = std::fs::remove_file(path)
                 && e.kind() != std::io::ErrorKind::NotFound
             {
-                failure.get_or_insert_with(|| crate::ExportError::Io(format!("cannot remove cancelled output {path}: {e}")));
+                failure.get_or_insert_with(|| crate::ExportError::Io(format!("cannot remove the unfinished output {path}: {e}")));
             }
         }
         match failure {

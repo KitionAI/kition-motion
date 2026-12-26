@@ -2,9 +2,9 @@ format: 1
 id: regressions/issue-16
 feature: motion.layer.create
 intent: >-
-  Moving a parent or track matte into a new composition must not strand a dependent
-  layer in the original composition. Refuse before editing, identify the dependent,
-  and keep the link across save and reopen when both layers are moved together.
+  A precomposition that would part a track matte or lose separate Position keys
+  must be refused without a partial edit, even when Scene Edit Detection splits
+  the layer first. Moving both layers together keeps the link on save and reopen.
 layer: gate
 source: { kind: synthetic, from: crates/engine/engine/src/tests_markers.rs, license: Apache-2.0 }
 input: []

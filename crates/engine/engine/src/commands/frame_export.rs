@@ -13,7 +13,7 @@ use kition_media_time::Tick;
 use kition_motion_color::BlendMode;
 use kition_motion_project::{ItemId, LayerId, Project};
 use kition_motion_raster::Image;
-use kition_motion_render::{Backend, RenderOpts, Renderer};
+use kition_motion_render::{Backend, FootageSource, RenderOpts, Renderer, Watched};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, comp_id, f_p, has_comp, str_p};
@@ -27,7 +27,7 @@ struct Isolated {
     image: Image,
 }
 
-fn render_with(s: &Session, project: &Project, comp: ItemId, t: Tick, scale: f64) -> Image {
+fn render_with(s: &Session, project: &Project, footage: &dyn FootageSource, comp: ItemId, t: Tick, scale: f64) -> Image {
     let opts = RenderOpts {
         scale,
         backend: Backend::Auto,
@@ -35,7 +35,7 @@ fn render_with(s: &Session, project: &Project, comp: ItemId, t: Tick, scale: f64
         draft_shadows: s.prefs.three_d.realtime_shadows,
         ..Default::default()
     };
-    let mut r = Renderer::new(project, s.footage.as_ref(), opts);
+    let mut r = Renderer::new(project, footage, opts);
     r.expr = s.expr.as_deref();
     r.accel = s.accel.as_deref();
     r.comp_frame(comp, t)
@@ -44,7 +44,11 @@ fn render_with(s: &Session, project: &Project, comp: ItemId, t: Tick, scale: f64
 /// The comp frame and each visible layer rendered alone (top layer first).
 fn isolate(s: &Session, cid: ItemId, t: Tick, scale: f64) -> Result<(Image, Vec<Isolated>)> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let full = render_with(s, &s.project, cid, t, scale);
+    let side = |n: u32| (f64::from(n) * scale).round() as u32;
+    s.check_picture(side(comp.width), side(comp.height)).map_err(EngineError::Other)?;
+    let footage = Watched::new(s.footage.as_ref());
+    let full = render_with(s, &s.project, &footage, cid, t, scale);
+    footage.complete().map_err(EngineError::Other)?;
     let any_solo = comp.layers.iter().any(|l| l.switches.solo && l.has_video());
     let ids: Vec<LayerId> = comp
         .layers
@@ -74,7 +78,7 @@ fn isolate(s: &Session, cid: ItemId, t: Tick, scale: f64) -> Result<(Image, Vec<
             }
         }
         let Some((name, blend, opacity)) = info else { continue };
-        let image = render_with(s, &p, cid, t, scale);
+        let image = render_with(s, &p, s.footage.as_ref(), cid, t, scale);
         out.push(Isolated { name, blend, opacity, image });
     }
     Ok((full, out))

@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-collected-file-held-twice
+feature: motion.file.projects
+intent: >-
+  Collect Files reads and holds a file once also when it goes by two names, as a still that is a frame of an
+  image sequence too does. It was read and held for each name, which a large set of stills has no room for
+  in a browser.
+layer: gate
+source:
+  kind: probe
+  from: collecting stills that are frames of a sequence too
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_file_collected_under_two_names_is_held_once }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

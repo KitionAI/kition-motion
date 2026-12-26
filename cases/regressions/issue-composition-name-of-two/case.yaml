@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-composition-name-of-two
+feature: motion.file.projects
+intent: >-
+  A command given `comp` by a name that several compositions have is refused with their ids. It took the
+  first of them, so an export could be of the wrong composition.
+layer: gate
+source:
+  kind: probe
+  from: exporting by a name two compositions have
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_composition_name_that_two_have_is_refused_with_their_ids }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

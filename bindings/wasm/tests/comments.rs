@@ -305,3 +305,23 @@ fn ids_are_thread_and_comment_kdm_object_ids_and_only_those_forms_are_taken() {
     let named: Vec<Value> = under.premises.iter().map(|premise| premise.id.clone()).collect();
     assert_eq!(named, vec![json!(bare), json!(bare_comment)]);
 }
+
+/// Writing a file takes a moment: the host counts the document as saved only when its revision is
+/// still the one the bytes were taken at, so a comment moves it as any change does.
+#[test]
+fn a_comment_written_while_the_file_is_saved_stays_unsaved() {
+    let (mut doc, _, layer) = project();
+    doc.mark_saved();
+    assert!(!doc.dirty());
+    doc.save(None).unwrap();
+    let taken = doc.revision();
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "Too bright?" }))["thread"].clone();
+    assert!(doc.dirty());
+    let first = doc.revision();
+    assert_ne!(first, taken);
+    run(&mut doc, "comment.reply", json!({ "id": thread, "body": "A little" }));
+    let second = doc.revision();
+    assert!(second != first && second != taken);
+    threads(&mut doc);
+    assert_eq!(doc.revision(), second, "reading them changes nothing");
+}
