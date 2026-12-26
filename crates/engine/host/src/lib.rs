@@ -414,6 +414,29 @@ mod tests {
     }
 
     #[test]
+    fn property_links_keep_slashes_in_effect_and_parameter_names() {
+        for command in ["edit.copyWithPropertyLinks", "edit.copyWithRelativePropertyLinks"] {
+            let mut s = super::session();
+            s.execute("comp.new", json!({"name": "Main", "width": 200, "height": 200})).unwrap();
+            let src = s.execute("layer.newSolid", json!({"name": "Source", "color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
+            for effect in ["Shadow/Highlight", "Key Light"] {
+                let added = s.execute("effect.apply", json!({"layers": [src], "effect": effect})).unwrap();
+                s.execute("prop.deselect", json!({"layer": src, "prop": added["effects"][0]})).unwrap();
+            }
+            s.execute(command, json!({"layers": [src]})).unwrap();
+            let copy = s.execute("edit.paste", json!({})).unwrap()[0].as_u64().unwrap();
+
+            // A slash in the effect name, then one in the parameter name (Screen Shrink/Grow).
+            for (path, changed) in [("effects/#1/moreOptions/shadowRadius", 72.0), ("effects/#2/screenMatte/screenShrinkGrow", 3.0)] {
+                s.execute("prop.set", json!({"layer": src, "path": path, "value": changed})).unwrap();
+                let linked = s.execute("prop.get", json!({"layer": copy, "path": path})).unwrap();
+                assert!(linked.get("expressionError").is_none(), "{command}: could not evaluate the linked effect: {linked}");
+                assert_eq!(linked["evaluated"].as_f64(), Some(changed), "{command}: {linked}");
+            }
+        }
+    }
+
+    #[test]
     fn pick_whip_expressions_evaluate() {
         let mut s = super::session();
         s.execute(
