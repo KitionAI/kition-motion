@@ -358,3 +358,46 @@ fn precompose_refuses_to_part_a_layer_from_its_matte() {
     let inner = s.project.comp(ItemId(made["comp"].as_u64().unwrap())).unwrap();
     assert_eq!(inner.layer(LayerId(picture)).unwrap().track_matte.unwrap().layer, LayerId(matte));
 }
+
+#[test]
+fn precompose_refuses_to_strand_a_child_or_matted_layer() {
+    use kition_motion_project::{ItemId, LayerId};
+
+    for role in ["parent", "track matte"] {
+        let (mut s, source) = setup();
+        let child = s.execute("layer.newSolid", json!({"name": "Pointer"})).unwrap()["layer"].as_u64().unwrap();
+        if role == "parent" {
+            s.execute("prop.set", json!({"layer": source, "path": "transform/rotation", "value": 90})).unwrap();
+            s.execute("layer.setParent", json!({"layers": [child], "parent": source, "compensate": false})).unwrap();
+            s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+            crate::tests_timeline::animate(&mut s, child, "transform/positionX", &[(0.0, json!(0)), (1.0, json!(200))]);
+        } else {
+            s.execute("layer.setTrackMatte", json!({"layer": child, "matte": source})).unwrap();
+        }
+        let before = s.project.to_json();
+        let undo = s.history.undo.len();
+        let error = s.execute("layer.precompose", json!({"layers": [source]})).expect_err("precompose stranded a dependent layer");
+        let message = error.to_string();
+        let reason = if role == "parent" { "keys at different times" } else { "track matte" };
+        assert!(message.contains(reason) && message.contains("`Pointer`"), "{message}");
+        assert_eq!(s.project.to_json(), before);
+        assert_eq!(s.history.undo.len(), undo);
+
+        // Leaving attributes in the original comp keeps the source layer there under the same id.
+        let left = s.execute("layer.precompose", json!({"layers": [source], "mode": "leave"})).unwrap();
+        assert_eq!(left["layer"], source);
+        assert!(s.undo());
+
+        let moved = s.execute("layer.precompose", json!({"layers": [source, child]})).unwrap();
+        let bytes = kdm_model::file::encode_project(&s.project).unwrap();
+        let reopened = kdm_model::file::decode(&bytes).unwrap();
+        let inner = reopened.comp(ItemId(moved["comp"].as_u64().unwrap())).unwrap();
+        assert!(inner.layer(LayerId(source)).is_some());
+        let dependent = inner.layer(LayerId(child)).unwrap();
+        if role == "parent" {
+            assert_eq!(dependent.parent, Some(LayerId(source)));
+        } else {
+            assert_eq!(dependent.track_matte.unwrap().layer, LayerId(source));
+        }
+    }
+}

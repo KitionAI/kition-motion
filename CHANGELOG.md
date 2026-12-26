@@ -58,6 +58,8 @@
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it. What you type right after letting a
   pick-whip go stays too, beside the reference; the reference's text could replace it.
+- Scene Edit Detection checks whether each piece can be pre-composed before splitting a layer.
+  A refusal to lose separate Position keys could leave the layer cut and add undo steps.
 
 ## 0.2.2026122601
 

@@ -24,7 +24,8 @@ fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("Title.kmotion");
     let doc = MotionDocument::create("Title.kmotion", 320, 180).unwrap();
-    let comp = format!("comp:{}", doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap());
+    // Either test can already have enabled the agent catalogue for this process.
+    let comp = doc.agent_inspect().unwrap()["comps"][0]["id"].as_str().unwrap().to_owned();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
     // As the `kition-motion` executable serves its documents (main.rs): the agent's catalogue.
     kition_motion_kit::serve_agents();
@@ -61,9 +62,8 @@ fn an_editor_command_refuses_the_agents_member_in_the_agents_process() {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     let mut doc = MotionDocument::create("Two.kmotion", 320, 180).unwrap();
-    let first = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
-    let second = doc.execute("comp.new", json!({ "name": "Second", "width": 320, "height": 180 })).unwrap()["comp"].as_u64().unwrap();
-    doc.execute("comp.open", json!({ "comp": first })).unwrap();
+    // Leave the first composition open without relying on the process-wide inspection mode.
+    let second = doc.execute("comp.new", json!({ "name": "Second", "width": 320, "height": 180, "open": false })).unwrap()["comp"].as_u64().unwrap();
     std::fs::write(root.join("Two.kmotion"), doc.save(None).unwrap()).unwrap();
     kition_motion_kit::serve_agents();
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
