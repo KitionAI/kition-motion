@@ -306,6 +306,55 @@ fn convert_expression_to_keyframes_needs_an_expression_turned_on() {
 }
 
 #[test]
+fn reversed_key_velocity_mirrors_the_curve_in_place_and_on_paste() {
+    use kition_media_time::Tick;
+
+    let (mut s, l) = setup();
+    let path = "transform/rotation";
+    animate(&mut s, l, path, &[(0.0, json!(0)), (1.0, json!(100))]);
+    select_prop_keys(&mut s, l, path);
+    let third = 1.0 / 3.0;
+    s.execute("keyframe.velocity", json!({"outSpeed": 90, "inSpeed": 0, "outInfluence": third, "inInfluence": third})).unwrap();
+    let original = prop(&s, l, path);
+    let sample = |p: &Property, t| p.value_at(Tick::from_seconds_f64(t)).as_f64();
+    assert!((sample(&original, 0.5) - 61.25).abs() < 1e-6);
+    let check = |s: &Session, start: f64| {
+        let reversed = prop(s, l, path);
+        for t in [0.25, 0.5, 0.75] {
+            let want = sample(&original, 1.0 - t);
+            let got = sample(&reversed, start + t);
+            assert!((got - want).abs() < 1e-6, "reversed rotation at {start} + {t} s was {got}, expected {want}");
+        }
+    };
+    s.execute("keyframe.copy", json!({})).unwrap();
+    let clipboard = s.state.key_clipboard.clone();
+    s.execute("keyframe.timeReverse", json!({})).unwrap();
+    check(&s, 0.0);
+    s.execute("keyframe.timeReverse", json!({})).unwrap();
+    assert_eq!(prop(&s, l, path).keys, original.keys);
+    s.execute("edit.pasteReversedKeyframes", json!({"layers": [l], "path": path, "time": Tick::from_seconds_f64(2.0).0})).unwrap();
+    check(&s, 2.0);
+    assert_eq!(s.state.key_clipboard, clipboard);
+}
+
+#[test]
+fn reversed_key_velocity_distinguishes_scale_from_motion_path_speed() {
+    for (path, spatial) in [("transform/scale", false), ("transform/position", true)] {
+        let (mut s, l) = setup();
+        animate(&mut s, l, path, &[(0.0, json!([1, 1])), (1.0, json!([2, 0.5]))]);
+        select_prop_keys(&mut s, l, path);
+        s.execute("keyframe.velocity", json!({"outSpeed": [0.9, -0.2], "inSpeed": 0})).unwrap();
+        s.execute("keyframe.timeReverse", json!({})).unwrap();
+        let p = prop(&s, l, path);
+        let incoming = &p.keys[1].in_ease;
+        assert_eq!(incoming[0].speed, if spatial { 0.9 } else { -0.9 });
+        if !spatial {
+            assert_eq!(incoming[1].speed, 0.2);
+        }
+    }
+}
+
+#[test]
 fn time_reverse_keyframes() {
     let (mut s, l) = setup();
     animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(0.3)), (3.0, json!(1))]);
