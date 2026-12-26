@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-comment-during-a-save
+feature: motion.review.comments
+intent: >-
+  A comment moves the document's revision, so one written while a save is on its way stays unsaved. The
+  document was counted as saved without it.
+layer: gate
+source:
+  kind: probe
+  from: commenting while the file is being written
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: comments, filter: a_comment_written_while_the_file_is_saved_stays_unsaved }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

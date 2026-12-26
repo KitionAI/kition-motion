@@ -22,6 +22,17 @@ pub use warp::{Sampling, WarpOpts, accumulate_warp, composite_warp, composite_wa
 
 pub type Px = [f32; 4];
 
+/// The most pixels one picture is drawn at: sixteen bytes each, for the picture and for every
+/// layer drawn into it. A WebAssembly build has 4 GB in all, which takes 8K (8192 × 4320); a native
+/// one 16384 × 8192.
+pub const MAX_PIXELS: u64 = if cfg!(target_arch = "wasm32") { 36_000_000 } else { 1 << 27 };
+
+/// The scale, `scale` or less, at which a picture of `width` × `height` has at most `most` pixels.
+pub fn scale_within(width: u32, height: u32, scale: f64, most: u64) -> f64 {
+    let full = f64::from(width.max(1)) * f64::from(height.max(1));
+    if full * scale * scale <= most as f64 { scale } else { (most as f64 / full).sqrt() }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Image {
     pub width: u32,
@@ -324,6 +335,20 @@ impl Mask {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scale_is_lowered_only_as_far_as_the_pixels_need() {
+        assert_eq!(scale_within(1920, 1080, 1.0, 36_000_000), 1.0);
+        assert_eq!(scale_within(1920, 1080, 4.0, 36_000_000), 4.0, "33 million pixels");
+        // Too large at the scale asked for, not at a smaller one.
+        assert_eq!(scale_within(30_000, 30_000, 0.1, 36_000_000), 0.1);
+        for (width, height) in [(30_000, 30_000), (30_000, 2_000), (9_000, 30_000)] {
+            let scale = scale_within(width, height, 1.0, 36_000_000);
+            let pixels = f64::from(width) * f64::from(height) * scale * scale;
+            assert!(scale < 1.0 && (pixels - 36_000_000.0).abs() < 1.0, "{width} × {height}: {scale}");
+        }
+        assert_eq!(scale_within(0, 0, 1.0, 36_000_000), 1.0);
+    }
 
     #[test]
     fn rgba8_roundtrip() {

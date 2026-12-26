@@ -14,6 +14,9 @@ import { ticks } from './ticks'
 /** What Import offers: the pictures, movies and sounds the web build reads. */
 export const IMPORT_TYPES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'mp4', 'mov', 'm4v', 'webm', 'mp3', 'wav']
 
+/** The largest file Import takes: the engine's `MAX_FOOTAGE_BYTES`. It reads a file whole into the page's memory. */
+const MAX_BYTES = 2 ** 30
+
 /** The MIME type a project item carries while it is dragged onto the timeline or the composition. */
 export const ITEM_MIME = 'application/x-kition-motion-item'
 
@@ -97,7 +100,8 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
         const known = IMPORT_TYPES.includes(extension(name))
         // A movie in a codec the build names but cannot decode (VP8) says so, with what to do.
         const codec = /cannot be decoded/.test(error) ? /\b(VP8)\b/.exec(error)?.[1] : undefined
-        failed(t, t(codec ? 'import.codec' : known ? 'import.unreadable' : 'import.unsupported', { name, codec: codec ?? '' }), error)
+        const large = error.includes('too large to import')
+        failed(t, t(large ? 'import.tooLarge' : codec ? 'import.codec' : known ? 'import.unreadable' : 'import.unsupported', { name, codec: codec ?? '' }), error)
       }
       if (placement) for (const item of items) await run('layer.addItem', { source: item, ...placementParams(placement) })
       if (items.length) toast.success(items.length === 1 ? t('import.done', { name: names[0] }) : t('import.doneMany', { count: items.length }))
@@ -129,6 +133,10 @@ export function useFootage({ host, run, t }: { host: HostConnection; run: (comma
       for (const file of files) {
         if (!IMPORT_TYPES.includes(extension(file.name))) {
           toast.error(t('import.unsupported', { name: file.name }), { description: t('import.types', { types: IMPORT_TYPES.join(', ') }) })
+          continue
+        }
+        if (file.size > MAX_BYTES) {
+          toast.error(t('import.tooLarge', { name: file.name }))
           continue
         }
         try {

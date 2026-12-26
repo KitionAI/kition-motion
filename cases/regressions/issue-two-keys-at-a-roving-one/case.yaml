@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-two-keys-at-a-roving-one
+feature: motion.keys.basics
+intent: >-
+  Writing a property's keys whole refuses two of them at the time of a key that roves, as it does two on any
+  other frame, and leaves the keys and the undo history alone. Both were taken for the roving key and spread
+  over the time between its neighbours.
+layer: gate
+source:
+  kind: probe
+  from: writing two keys at the time of a roving one
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: two_keys_at_the_time_of_a_roving_one_are_refused }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

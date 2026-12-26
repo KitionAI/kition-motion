@@ -302,10 +302,9 @@ impl crate::MotionDocument {
             }
             Plan::Keys { comp, layer, path, keys } => {
                 let saved = self.session.call_state();
-                let previous = self.session.set_origin(Some(origin.clone()));
                 let _ = self.session.set_call_context(Some(comp.0), None, &[]);
-                let done = kition_motion_engine::commands::agent_keys::set_keys(&mut self.session, layer, &path, &keys, "prop.set");
-                self.session.set_origin(previous);
+                let set = |s: &mut Session| kition_motion_engine::commands::agent_keys::set_keys(s, layer, &path, &keys, "prop.set");
+                let done = self.session.run_as("prop.set", origin, set);
                 self.session.restore_call_state(&saved);
                 done.map_err(crate::command_failure)?;
                 self.keep_kdm_state();

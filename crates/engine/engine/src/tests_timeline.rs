@@ -1037,3 +1037,175 @@ fn property_edits_apply_to_every_selected_layer() {
     s.execute("prop.set", json!({"layer": a, "path": "transform/rotation", "value": 30})).unwrap();
     assert_eq!(prop(&s, b, "transform/rotation").value.as_f64(), 0.0);
 }
+
+/// Selecting a property selects its layer with it. Cut takes neither: a property that stays with
+/// its layer is refused by its name.
+#[test]
+fn cut_with_a_property_selected_leaves_its_layer() {
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    let layers = |s: &Session| s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>();
+    let transform = s.active_comp().unwrap().layer(kition_motion_project::LayerId(l)).unwrap().props.sub("transform").unwrap().uid;
+    s.execute("layer.select", json!({"layers": [other]})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    let steps = s.history.undo.len();
+    for (what, name) in [(json!({"layer": l, "path": "transform/opacity"}), "Opacity"), (json!({"layer": l, "prop": transform}), "Transform")] {
+        s.execute("layer.select", json!({"layers": [l]})).unwrap();
+        s.execute("prop.select", what).unwrap();
+        let e = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+        assert!(e.contains(name) && e.contains("its layer"), "{e}");
+        assert_eq!(layers(&s), [other, l], "the layer stays");
+    }
+    assert_eq!(s.history.undo.len(), steps, "nothing to undo");
+    assert_eq!(s.state.clipboard.len(), 1, "a refused Cut leaves the clipboard");
+    // An effect cut together with a fixed property would go without having been copied.
+    s.execute("effect.apply", json!({"layers": [l], "effect": "ec.blur.gaussian"})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity", "add": true})).unwrap();
+    assert!(s.execute("edit.cut", json!({})).is_err());
+    let effects = s.active_comp().unwrap().layer(kition_motion_project::LayerId(l)).unwrap().effects().unwrap().children.len();
+    assert_eq!(effects, 1);
+}
+
+/// A layer selected by its own name is cut, whatever property of it was selected before.
+#[test]
+fn a_layer_selected_by_its_name_is_cut() {
+    let layers = |s: &Session| s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>();
+    for by_name in [
+        json!([["layer.select", {"layers": ["L"]}]]),
+        json!([["layer.select", {"layers": ["L"], "add": true}]]),
+        json!([["layer.select", {"layers": ["L"], "toggle": true}], ["layer.select", {"layers": ["L"], "toggle": true}]]),
+        json!([["edit.selectAll", {}]]),
+        json!([["edit.selectLabelGroup", {}]]),
+    ] {
+        let (mut s, l) = setup();
+        s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+        for step in by_name.as_array().unwrap() {
+            let mut p = step[1].clone();
+            if p.get("layers").is_some() {
+                p["layers"] = json!([l]);
+            }
+            s.execute(step[0].as_str().unwrap(), p).unwrap();
+        }
+        s.execute("edit.cut", json!({})).unwrap();
+        assert!(layers(&s).is_empty(), "{by_name}");
+        s.execute("edit.paste", json!({})).unwrap();
+        assert_eq!(layers(&s).len(), 1, "{by_name}");
+    }
+}
+
+/// Clear takes the effect that is selected, or turns Time Remap off, and not the layers: selecting
+/// the layers by name forgot both, so Clear after Select All deleted every layer.
+#[test]
+fn clear_after_selecting_layers_takes_the_selected_effect() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    for step in [json!(["edit.selectAll", {}]), json!(["edit.selectLabelGroup", {}]), json!(["layer.select", {"layers": [l], "add": true}])] {
+        s.execute("effect.apply", json!({"layers": [l], "effect": "ec.blur.gaussian"})).unwrap();
+        s.execute(step[0].as_str().unwrap(), step[1].clone()).unwrap();
+        s.execute("edit.delete", json!({})).unwrap();
+        let comp = s.active_comp().unwrap();
+        assert_eq!(comp.layers.iter().map(|l| l.id.0).collect::<Vec<_>>(), [other, l], "{step}: both layers stay");
+        assert_eq!(comp.layer(LayerId(l)).unwrap().effects().map_or(0, |fx| fx.children.len()), 0, "{step}: the effect goes");
+    }
+
+    let (mut s, l) = precomp_setup();
+    s.execute("layer.newNull", json!({})).unwrap();
+    s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+    let uid = prop(&s, l, "timeRemap").uid;
+    s.execute("prop.select", json!({"layer": l, "prop": uid})).unwrap();
+    s.execute("edit.selectAll", json!({})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    let comp = s.active_comp().unwrap();
+    assert_eq!(comp.layers.len(), 2);
+    assert!(comp.layer(LayerId(l)).unwrap().props.get("timeRemap").is_none(), "time remapping is off");
+}
+
+/// Keys read in an agent's form and written back are the keys that were there: what the form has
+/// no words for (roving, the colour label, the depth of a tangent) stays.
+#[test]
+fn keys_written_back_as_they_were_read_keep_what_the_form_cannot_say() {
+    use crate::commands::agent_keys::{Easing, KeyIn, keys_of, set_keys};
+    let (mut s, l) = setup();
+    let layer = kition_motion_project::LayerId(l);
+    let path = "transform/position";
+    s.execute("layer.setSwitch", json!({"layer": l, "switch": "threeD", "value": true})).unwrap();
+    let places = [(0.0, [0, 0, 0]), (0.5, [300, 0, 50]), (0.7, [300, 100, 0]), (2.0, [310, 110, 0]), (3.0, [0, 0, 0])];
+    animate(&mut s, l, path, &places.map(|(t, v)| (t, json!(v))));
+    s.edit("Test Keys", None, |proj, st| {
+        let cid = st.active_comp.unwrap();
+        let pr = proj.comp_mut(cid).unwrap().layer_mut(layer).unwrap().props.prop_mut(path).unwrap();
+        pr.keys[1].roving = true;
+        pr.keys[2].roving = true;
+        pr.keys[2].label = 3;
+        let tangents = &mut pr.keys[3];
+        (tangents.spatial_auto, tangents.spatial_continuous) = (false, true);
+        (tangents.spatial_in, tangents.spatial_out) = ([-10.0, 0.0, -5.0], [10.0, 0.0, 5.0]);
+        kition_motion_keyframe::retime_roving(&mut pr.keys, true);
+        Ok(())
+    })
+    .unwrap();
+    let before = prop(&s, l, path).keys;
+    let ticks = s.active_comp().unwrap().frame_rate.frame_duration().0;
+    assert!(before[1].time.0 % ticks != 0, "a roving key lies between frames: {:?}", before[1].time);
+    let as_read = |s: &Session| -> Vec<KeyIn> {
+        let pair = |v: &Value| -> Option<[f64; 2]> { serde_json::from_value(v.clone()).ok() };
+        keys_of(s, layer, path, "test")
+            .unwrap()
+            .iter()
+            .map(|k| KeyIn {
+                time: kition_media_time::Tick(k["time"].as_i64().unwrap()),
+                value: k["value"].clone(),
+                easing: Easing::Linear,
+                in_tangent: pair(&k["inTangent"]),
+                out_tangent: pair(&k["outTangent"]),
+            })
+            .collect()
+    };
+    let mut keys = as_read(&s);
+    set_keys(&mut s, layer, path, &keys, "test").unwrap();
+    assert_eq!(prop(&s, l, path).keys, before);
+    // Another value at a key's time: the key is the same one; a key at a new time starts plain.
+    keys[2].value = json!([290, 120, 0]);
+    keys[4].time = kition_media_time::Tick::from_seconds_f64(3.5);
+    set_keys(&mut s, layer, path, &keys, "test").unwrap();
+    let after = prop(&s, l, path).keys;
+    assert_eq!((after[2].label, after[2].roving, after[4].label), (3, true, 0));
+    assert_eq!(after[3], before[3]);
+}
+
+/// Two keys at the time of one that roves were both taken for it, and then spread over the time
+/// between its neighbours.
+#[test]
+fn two_keys_at_the_time_of_a_roving_one_are_refused() {
+    use crate::commands::agent_keys::{Easing, KeyIn, set_keys};
+    let path = "transform/position";
+    // On a frame (halfway along a straight path) and between two.
+    for halfway in [100, 37] {
+        let (mut s, l) = setup();
+        let layer = kition_motion_project::LayerId(l);
+        animate(&mut s, l, path, &[(0.0, json!([0, 0])), (1.0, json!([halfway, 0])), (2.0, json!([200, 0]))]);
+        s.edit("Test Keys", None, |proj, st| {
+            let cid = st.active_comp.unwrap();
+            let pr = proj.comp_mut(cid).unwrap().layer_mut(layer).unwrap().props.prop_mut(path).unwrap();
+            pr.keys[1].roving = true;
+            kition_motion_keyframe::retime_roving(&mut pr.keys, true);
+            Ok(())
+        })
+        .unwrap();
+        let before = prop(&s, l, path).keys;
+        let steps = s.history.undo.len();
+        let key = |n: usize, x: i32| KeyIn {
+            time: s.active_comp().unwrap().layer(layer).unwrap().comp_time(before[n].time),
+            value: json!([x, 0]),
+            easing: Easing::Linear,
+            in_tangent: None,
+            out_tangent: None,
+        };
+        let keys = [key(0, 0), key(1, 50), key(1, 150), key(2, 200)];
+        let answer = set_keys(&mut s, layer, path, &keys, "test");
+        assert!(answer.as_ref().is_err_and(|error| error.to_string().contains("`keys[2].time` falls on the same frame")), "{answer:?}");
+        assert_eq!(prop(&s, l, path).keys, before);
+        assert_eq!(s.history.undo.len(), steps);
+    }
+}

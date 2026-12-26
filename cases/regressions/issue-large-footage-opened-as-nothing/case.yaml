@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-large-footage-opened-as-nothing
+feature: motion.project.items
+intent: >-
+  The most an import takes (1 GB) is not asked of footage a project has: its file is read whatever its size,
+  and looking at a file (media.probe) is not an import. A file that is there and cannot be read is named
+  with the reason by the check, and to the person when the project opens. Such a project opened with nothing
+  in its place, and the check found nothing wrong.
+layer: gate
+source:
+  kind: probe
+  from: opening a project with a film over 1 GB
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_project_shows_footage_larger_than_an_import_takes }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

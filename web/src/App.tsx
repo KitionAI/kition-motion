@@ -510,6 +510,18 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       .then((text) => linkReporter.report(JSON.parse(text)))
       .catch(() => undefined)
   }, [session.doc, session.change.revision, linkReporter])
+  // Footage whose file is there and cannot be read (larger than the browser can hold) draws
+  // nothing: said once, when the project opens. The document's check goes on saying it.
+  useEffect(() => {
+    if (!session.doc) return
+    void session.doc
+      .invoke<string>('unreadFootage')
+      .then((text) => {
+        const files = JSON.parse(text) as { path: string; reason: string }[]
+        if (files.length) toast.warning(t('footage.unread', { names: files.map((file) => file.path).join(', ') }), { description: files.map((file) => file.reason).join('; ') })
+      })
+      .catch(() => undefined)
+  }, [session.doc, t])
   // Failures read as short sentences; the engine's English goes in the details.
   const report = useMemo(() => motionReport(t, t('commandFailed')), [t])
   const editor = useKitEditorState(session, host, t, 'motion', phrase, undefined, { report })

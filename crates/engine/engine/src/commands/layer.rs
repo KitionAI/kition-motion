@@ -93,8 +93,8 @@ fn new_solid_like(s: &mut Session, p: &Value, adjustment: bool) -> Result<Value>
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let cmd = if adjustment { "layer.newAdjustment" } else { "layer.newSolid" };
     let color = color_p(p, "color", cmd)?.unwrap_or(if adjustment { [1.0, 1.0, 1.0] } else { [0.85, 0.2, 0.2] });
-    let w = p.get("width").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(comp.width);
-    let h = p.get("height").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(comp.height);
+    let (w, h) = super::size_p(p, cmd, 1)?;
+    let (w, h) = (w.unwrap_or(comp.width), h.unwrap_or(comp.height));
     let pixel_aspect = pixel_aspect_p(p)?.unwrap_or(comp.pixel_aspect);
     let default_name = if adjustment { "Adjustment Layer 1".to_string() } else { "Solid 1".to_string() };
     let name = str_p(p, "name").map(str::to_string).unwrap_or(default_name);
@@ -331,6 +331,7 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let add = b_p(p, "add").unwrap_or(false);
     let toggle = b_p(p, "toggle").unwrap_or(false);
+    super::edit::name_layers(s, &ids);
     if toggle {
         for id in ids {
             if let Some(i) = s.state.selected_layers.iter().position(|l| *l == id) {
@@ -375,6 +376,7 @@ fn select_step(s: &mut Session, p: &Value, dir: i64) -> Result<Value> {
     let Some(i) = next.or(cur.map(|i| i as i64)) else { return Ok(Value::Null) };
     let id = comp.layers[i as usize].id;
     let add = b_p(p, "add").unwrap_or(false);
+    super::edit::name_layers(s, &[id]);
     if add {
         if !s.state.selected_layers.contains(&id) {
             s.state.selected_layers.insert(0, id);
@@ -603,6 +605,23 @@ pub(crate) struct ParentFix {
 }
 
 impl ParentFix {
+    /// Whether the new space turns or shears one of the layer's separated Position dimensions into
+    /// another whose keys are at other times: [`Self::apply`] writes each dimension at its own
+    /// keys, so the movement between them would be lost.
+    fn loses_keys(&self, l: &Layer) -> bool {
+        let Some(tr) = l.props.sub("transform").filter(|tr| tr.get("positionX").is_some()) else { return false };
+        let of = |name| tr.get(name).map(|pr| pr.keys.iter().map(|key| key.time).collect::<Vec<_>>()).unwrap_or_default();
+        let times = ["positionX", "positionY", "positionZ"].map(of);
+        let into = |to: usize, from: usize| match &self.position_3d {
+            Some(m) => m.0[to][from],
+            None if to < 2 && from < 2 => self.m.0[to][from],
+            None => 0.0,
+        };
+        let axes = [0, 1, 2];
+        let most = axes.iter().flat_map(|to| axes.map(|from| into(*to, from).abs())).fold(0.0, f64::max);
+        axes.iter().any(|to| axes.iter().any(|from| to != from && into(*to, *from).abs() > most * 1e-9 && times[*to] != times[*from]))
+    }
+
     /// Re-express the layer's Position, Rotation and Scale (every key) in the new parent's space.
     pub fn apply(&self, l: &mut Layer) {
         let Some(tr) = l.props.sub_mut("transform") else { return };
@@ -759,17 +778,18 @@ fn uniform_parent_pose(m: kition_motion_geom::Mat4, orientation: [f64; 3]) -> Op
 /// re-expressed in the new parent's space (`None`: the composition), evaluated at the current
 /// time.
 pub(crate) fn parent_fixes(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>) -> Vec<ParentFix> {
+    parent_fixes_at(s, cid, ids, parent, s.time())
+}
+
+/// [`parent_fixes`] evaluated at comp time `time`.
+fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>, time: Tick) -> Vec<ParentFix> {
     let Some(comp) = s.project.comp(cid) else { return vec![] };
-    let ectx = kition_motion_render::EvalCtx {
-        project: &s.project,
-        comp_id: cid,
-        comp,
-        time: s.time(),
-        expr: s.expr.as_deref(),
-        footage: Some(s.footage.as_ref()),
-    };
+    let ectx =
+        kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time, expr: s.expr.as_deref(), footage: Some(s.footage.as_ref()) };
     let space = |id: Option<LayerId>| -> kition_motion_geom::Mat3 {
-        id.and_then(|i| comp.layer(i)).filter(|l| !l.is_3d()).map(|l| ectx.layer_to_comp(l).0).unwrap_or(kition_motion_geom::Mat3::IDENTITY)
+        let Some(l) = id.and_then(|i| comp.layer(i)).filter(|l| !l.is_3d()) else { return kition_motion_geom::Mat3::IDENTITY };
+        let m = ectx.children_matrix(l).0;
+        kition_motion_geom::Mat3([[m[0][0], m[0][1], m[0][3]], [m[1][0], m[1][1], m[1][3]], [0.0, 0.0, 1.0]])
     };
     let decompose = |m: &kition_motion_geom::Mat3| {
         let a = m.0;
@@ -1076,6 +1096,25 @@ fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
+/// Refuses to move `ids` into a composition of their own while a layer that stays uses one of them
+/// as its track matte, or one of them uses a layer that stays: a matte must be in the same
+/// composition.
+pub(crate) fn mattes_together(comp: &kition_motion_project::Comp, ids: &[LayerId], cmd: &str) -> Result<()> {
+    let parted = |l: &&Layer| l.track_matte.is_some_and(|m| ids.contains(&l.id) != ids.contains(&m.layer));
+    let names: Vec<String> = comp.layers.iter().filter(parted).map(|l| format!("`{}`", l.name)).collect();
+    if names.is_empty() {
+        return Ok(());
+    }
+    let (who, them) = if names.len() == 1 { ("uses", "it") } else { ("use", "them") };
+    Err(bad(
+        cmd,
+        format!(
+            "{} {who} a track matte that would not be in the same composition: move {them} and the matte together, or remove the track matte first",
+            names.join(", ")
+        ),
+    ))
+}
+
 /// Layer ▸ Pre-compose. `mode: move` (default; "Move all attributes into the new composition")
 /// nests the selected layers as they are; `mode: leave` ("Leave all attributes in", one footage,
 /// solid or precomp layer) nests only the layer's source, sized to it, and keeps the layer's
@@ -1125,6 +1164,31 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         }
         return Ok(json!({"comp": new.0.0, "layer": new.1.0}));
     }
+    mattes_together(&comp, &ids, c)?;
+    // Layers parted from their parent, on either side, stay where they are (under a parent that
+    // moves, where they are when they first show).
+    let parted = |l: &&Layer| l.parent.is_some_and(|parent| ids.contains(&l.id) != ids.contains(&parent));
+    let orphans: Vec<LayerId> = comp.layers.iter().filter(parted).map(|l| l.id).collect();
+    let first_shown = |l: &Layer| parent_fixes_at(s, cid, &[l.id], None, l.in_point.max(Tick::ZERO));
+    let fixes: Vec<ParentFix> = comp.layers.iter().filter(parted).flat_map(first_shown).collect();
+    if let Some(l) = comp.layers.iter().find(|l| fixes.iter().any(|f| f.layer == l.id && f.loses_keys(l))) {
+        return Err(bad(
+            c,
+            format!(
+                "`{}` is turned or skewed by its parent, and its separate Position dimensions have keys at different times, so its movement would be lost: \
+                 give the dimensions keys at the same times, turn Separate Dimensions off, or move the layer and its parent together",
+                l.name
+            ),
+        ));
+    }
+    let unparent = |l: &mut Layer| {
+        if orphans.contains(&l.id) {
+            l.parent = None;
+            if let Some(f) = fixes.iter().find(|f| f.layer == l.id) {
+                f.apply(l);
+            }
+        }
+    };
     let span = {
         let sel: Vec<&kition_motion_project::Layer> = comp.layers.iter().filter(|l| ids.contains(&l.id)).collect();
         let a = sel.iter().map(|l| l.in_point).min().unwrap_or(Tick(0)).max(Tick(0));
@@ -1136,12 +1200,7 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         let mut inner = comp.nested_like(comp.width, comp.height, dur);
         inner.layers = comp.layers.iter().filter(|l| ids.contains(&l.id)).cloned().collect();
         for l in &mut inner.layers {
-            if l.parent.is_some_and(|p| !ids.contains(&p)) {
-                l.parent = None;
-            }
-            if l.track_matte.is_some_and(|m| !ids.contains(&m.layer)) {
-                l.track_matte = None;
-            }
+            unparent(l);
             l.start_time -= offset;
             l.in_point -= offset;
             l.out_point -= offset;
@@ -1155,6 +1214,7 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let at = c.layers.iter().position(|l| ids.contains(&l.id)).unwrap_or(0);
         c.layers.retain(|l| !ids.contains(&l.id));
+        c.layers.iter_mut().for_each(unparent);
         let lid = l.id;
         c.layers.insert(at.min(c.layers.len()), l);
         st.selected_layers = vec![lid];
@@ -1498,8 +1558,7 @@ fn layer_settings(s: &mut Session, p: &Value) -> Result<Value> {
         _ => {}
     }
     let color = color_p(p, "color", "layer.settings")?;
-    let w = p.get("width").and_then(Value::as_u64).map(|v| v.max(1) as u32);
-    let h = p.get("height").and_then(Value::as_u64).map(|v| v.max(1) as u32);
+    let (w, h) = super::size_p(p, "layer.settings", 1)?;
     let pixel_aspect = pixel_aspect_p(p)?;
     let name = str_p(p, "name").map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
     let affect_all = p.get("affectAll").and_then(Value::as_bool).unwrap_or(true);

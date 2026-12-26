@@ -41,9 +41,9 @@ fn gcd(a: u32, b: u32) -> u32 {
 }
 
 /// Describe an animated GIF as a movie. `None` for a GIF with fewer than two frames (a still) or
-/// one whose headers can't be read.
-pub(crate) fn probe(path: &str, bytes: &[u8]) -> Option<Footage> {
-    let mut dec = gif::DecodeOptions::new().read_info(Cursor::new(bytes)).ok()?;
+/// one whose headers can't be read; an error for one with more frames than [`Anim::load`] holds.
+pub(crate) fn probe(path: &str, bytes: &[u8]) -> Result<Option<Footage>> {
+    let Ok(mut dec) = gif::DecodeOptions::new().read_info(Cursor::new(bytes)) else { return Ok(None) };
     let (width, height) = (u32::from(dec.width()), u32::from(dec.height()));
     let mut delays: Vec<u32> = Vec::new();
     while delays.len() < MAX_FRAMES {
@@ -54,11 +54,20 @@ pub(crate) fn probe(path: &str, bytes: &[u8]) -> Option<Footage> {
         }
     }
     if delays.len() < 2 || width == 0 || height == 0 {
-        return None;
+        return Ok(None);
+    }
+    let size = [width as usize, height as usize, 4, delays.len()].into_iter().fold(1usize, usize::saturating_mul);
+    if size > MAX_BYTES {
+        return Err(MediaError::Unsupported(format!(
+            "{path}: this GIF holds {} frames of {width} × {height}, {} MB once decoded; the most is {} MB. Make it smaller, or bring it in as a movie",
+            delays.len(),
+            size >> 20,
+            MAX_BYTES >> 20
+        )));
     }
     let step = delays.iter().fold(0, |g, &d| gcd(g, d)).max(1);
     let total: i64 = delays.iter().map(|&d| i64::from(d)).sum();
-    Some(Footage {
+    Ok(Some(Footage {
         path: path.to_string(),
         kind: FootageKind::Video,
         width,
@@ -70,7 +79,7 @@ pub(crate) fn probe(path: &str, bytes: &[u8]) -> Option<Footage> {
         alpha: AlphaMode::Straight,
         codec: CODEC.to_string(),
         ..Default::default()
-    })
+    }))
 }
 
 /// Every frame of a GIF, composited onto the full canvas.

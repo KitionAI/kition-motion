@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-failed-export-took-others-files
+feature: motion.render.queue
+intent: >-
+  An export that is cancelled or lacks footage takes away only the files it wrote and nobody changed since.
+  It took away every file at the names it had written, also one a person or another export had put there
+  while it ran.
+layer: gate
+source:
+  kind: probe
+  from: an image sequence whose export fails after its first frames
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-export, filter: a_failed_export_leaves_a_frame_replaced_since }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
