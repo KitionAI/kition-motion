@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-layer-target-playhead
+feature: motion.layer.basics
+intent: >-
+  With two compositions open at different frames, trimming or moving a layer to the current
+  time, stretching it around that frame and freezing the frame all use the playhead of the
+  composition named in the command. An opacity edit changes the key there and keeps the key
+  at the active viewer’s time intact.
+layer: gate
+source:
+  kind: probe
+  from: layer timing edits in a background composition containing a moving square
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: target_playhead_ }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

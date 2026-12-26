@@ -202,7 +202,7 @@ features:
     status: has
     commands: [layer.addMarker, marker.list]
     paths: [crates/engine/engine/src/commands/layer_menu.rs]
-    cases: [regressions/issue-layer-add-marker-reply]
+    cases: [regressions/issue-layer-add-marker-reply, regressions/issue-layer-marker-target-playhead]
     since: "2026-11-17"
   - id: motion.layer.basics
     title: Make solid, text, shape and null layers, rename, blend, parent and trim them; text edits keep CJK and emoji
@@ -211,7 +211,7 @@ features:
     status: has
     commands: [layer.newText, layer.newSolid, layer.newNull, layer.newShape, layer.rename, layer.setBlendMode, layer.setParent, layer.timing]
     paths: [crates/engine/engine/src/commands/layer.rs, crates/engine/engine/src/commands/layer_menu.rs, crates/engine/engine/src/commands/layer_time.rs, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.layer.basics/save-reopen, regressions/issue-precompose-parts-layers, regressions/issue-precompose-lost-separated-movement, regressions/issue-precompose-stretched-children]
+    cases: [motion.layer.basics/save-reopen, regressions/issue-precompose-parts-layers, regressions/issue-precompose-lost-separated-movement, regressions/issue-precompose-stretched-children, regressions/issue-layer-target-playhead]
     since: "2026-11-17"
   - id: motion.comp.basics
     title: Set a composition's size, frame rate, duration and background, and mark it; read it back
@@ -328,7 +328,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.create
     title: "Create, arrange, switch, precompose and transform layers"
-    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name]
+    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name, regressions/issue-background-layer-edits]
     dimension: [function]
     priority: P1
     status: partial

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-layer-marker-target-playhead
+feature: motion.markers.layer
+intent: >-
+  Setting a layer marker without a time uses the named composition's playhead.
+  An existing marker set explicitly at the other viewer's time must survive.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: target_playhead_for_layer_markers }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

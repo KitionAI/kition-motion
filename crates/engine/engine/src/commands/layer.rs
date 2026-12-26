@@ -778,7 +778,7 @@ fn uniform_parent_pose(m: kition_motion_geom::Mat4, orientation: [f64; 3]) -> Op
 /// re-expressed in the new parent's space (`None`: the composition), evaluated at the current
 /// time.
 pub(crate) fn parent_fixes(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>) -> Vec<ParentFix> {
-    parent_fixes_at(s, cid, ids, parent, s.time())
+    parent_fixes_at(s, cid, ids, parent, s.time_of(cid))
 }
 
 /// [`parent_fixes`] evaluated at comp time `time`.
@@ -931,7 +931,7 @@ fn set_parent(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn timing(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let op = str_p(p, "op").unwrap_or("set").to_string();
     // Layer times stay on frame boundaries of the comp (as is usual).
     let fr = s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_rate;
@@ -1379,7 +1379,7 @@ fn set_text(s: &mut Session, p: &Value) -> Result<Value> {
         s.prefs.push_recent_font(f);
         s.save_prefs();
     }
-    let t = s.time();
+    let t = s.time_of(cid);
     let default = super::text_edit::default_text_name(s);
     // Character attributes with only a caret (no selected text) set the insertion style.
     if let Some(r) = range.clone().filter(|r| r.is_empty() && str_p(p, "text").is_none())
@@ -1497,7 +1497,7 @@ fn transform_op(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = unlocked(s, cid, ids, "layer.transform")?;
     let op = str_p(p, "op").unwrap_or("reset").to_string();
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let t = s.time();
+    let t = s.time_of(cid);
     let sizes: Vec<(LayerId, (u32, u32))> =
         comp.layers.iter().filter(|l| ids.contains(&l.id)).map(|l| (l.id, kition_motion_render::source_size(&s.project, l))).collect();
     s.edit("Transform", None, |proj, _| {
