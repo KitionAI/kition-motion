@@ -8,7 +8,7 @@ use kition_motion_project::render_presets::PresetSlot;
 use kition_motion_project::render_queue::{
     Channels, OutputFormat, OutputModule, PostRenderAction, ProResProfile, RenderQuality, RenderQueueItem, TimeSpan,
 };
-use kition_motion_project::{Footage, ItemId, ItemKind, Proxy};
+use kition_motion_project::{Footage, Item, ItemId, ItemKind, Proxy};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, has_project_selection, str_p};
@@ -16,28 +16,34 @@ use crate::{EngineError, Result, Session, cmd};
 
 /// Footage items and comps a proxy command acts on: `ids` (ids or names), else the Project panel
 /// selection.
-fn targets(s: &Session, p: &Value) -> Vec<ItemId> {
+fn targets(s: &Session, p: &Value, cmd: &str) -> Result<Vec<ItemId>> {
+    let takes = |i: &Item| matches!(i.kind, ItemKind::Footage(_) | ItemKind::Comp(_));
     let ids: Vec<ItemId> = match p.get("ids") {
-        Some(Value::Array(a)) => a
-            .iter()
-            .filter_map(|v| match v {
-                Value::String(name) => s.project.find_by_name(name).map(|i| i.id),
-                _ => v.as_u64().map(ItemId),
-            })
-            .collect(),
+        Some(Value::Array(a)) => {
+            let ids = a.iter().map(|v| match v {
+                Value::String(name) => super::item_named(&s.project, name, cmd, takes),
+                _ => Ok(v.as_u64().map(ItemId)),
+            });
+            ids.collect::<Result<Vec<_>>>()?.into_iter().flatten().collect()
+        }
         _ => s.state.project_selection.clone(),
     };
-    ids.into_iter().filter(|i| matches!(s.project.item(*i).map(|x| &x.kind), Some(ItemKind::Footage(_) | ItemKind::Comp(_)))).collect()
+    Ok(ids.into_iter().filter(|i| s.project.item(*i).is_some_and(takes)).collect())
+}
+
+/// The selected ones of [`targets`].
+fn selected(s: &Session) -> Vec<ItemId> {
+    targets(s, &Value::Null, "").unwrap_or_default()
 }
 
 fn has_targets(s: &Session) -> std::result::Result<(), String> {
     has_project_selection(s)?;
-    if targets(s, &Value::Null).is_empty() { Err("select footage or a composition in the Project panel".into()) } else { Ok(()) }
+    if selected(s).is_empty() { Err("select footage or a composition in the Project panel".into()) } else { Ok(()) }
 }
 
 fn has_proxy(s: &Session) -> std::result::Result<(), String> {
     has_targets(s)?;
-    if targets(s, &Value::Null).iter().any(|i| s.project.item(*i).is_some_and(|x| x.proxy.is_some())) {
+    if selected(s).iter().any(|i| s.project.item(*i).is_some_and(|x| x.proxy.is_some())) {
         Ok(())
     } else {
         Err("the selected items have no proxy".into())
@@ -72,7 +78,7 @@ pub(crate) fn set_proxy_footage(s: &mut Session, items: &[ItemId], footage: Foot
 
 fn set_proxy(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "file.setProxy";
-    let items = targets(s, p);
+    let items = targets(s, p, C)?;
     if items.is_empty() {
         return Err(bad(C, "select footage or a composition"));
     }
@@ -84,7 +90,7 @@ fn set_proxy(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn set_proxy_none(s: &mut Session, p: &Value) -> Result<Value> {
-    let items = targets(s, p);
+    let items = targets(s, p, "file.setProxyNone")?;
     s.edit("Set Proxy None", None, |proj, _| {
         for i in &items {
             if let Some(it) = proj.item_mut(*i) {
@@ -99,7 +105,7 @@ fn set_proxy_none(s: &mut Session, p: &Value) -> Result<Value> {
 /// The Project panel's proxy switch: use the proxy (filled box) or the full-resolution source.
 fn use_proxy(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "file.useProxy";
-    let items: Vec<ItemId> = targets(s, p).into_iter().filter(|i| s.project.item(*i).is_some_and(|x| x.proxy.is_some())).collect();
+    let items: Vec<ItemId> = targets(s, p, C)?.into_iter().filter(|i| s.project.item(*i).is_some_and(|x| x.proxy.is_some())).collect();
     if items.is_empty() {
         return Err(bad(C, "the selected items have no proxy"));
     }
@@ -119,7 +125,7 @@ fn use_proxy(s: &mut Session, p: &Value) -> Result<Value> {
 /// File ▸ Interpret Footage ▸ Proxy: Interpret Footage settings for the proxy file.
 fn interpret_proxy(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "file.interpretProxy";
-    let items: Vec<ItemId> = targets(s, p).into_iter().filter(|i| s.project.item(*i).is_some_and(|x| x.proxy.is_some())).collect();
+    let items: Vec<ItemId> = targets(s, p, C)?.into_iter().filter(|i| s.project.item(*i).is_some_and(|x| x.proxy.is_some())).collect();
     if items.is_empty() {
         return Err(bad(C, "the selected items have no proxy"));
     }

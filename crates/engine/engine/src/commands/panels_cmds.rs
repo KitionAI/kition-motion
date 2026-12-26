@@ -129,17 +129,17 @@ fn file_info(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------------------------------------------------------------- Metadata
 
-fn item_ref(s: &Session, p: &Value) -> Option<ItemId> {
-    match p.get("id") {
+fn item_ref(s: &Session, p: &Value) -> Result<Option<ItemId>> {
+    Ok(match p.get("id") {
         Some(Value::Number(n)) => n.as_u64().map(ItemId),
-        Some(Value::String(name)) => s.project.items.values().find(|i| &i.name == name).map(|i| i.id),
+        Some(Value::String(name)) => super::item_named(&s.project, name, "item.metadata", |_| true)?,
         _ => s.state.project_selection.first().copied(),
-    }
+    })
 }
 
 fn metadata(s: &mut Session, p: &Value) -> Result<Value> {
     let project = mb::project_metadata(&s.project, s.path.as_deref());
-    let item = match item_ref(s, p) {
+    let item = match item_ref(s, p)? {
         Some(id) => Some(mb::item_metadata(
             &s.project,
             s.project.item(id).ok_or_else(|| bad("item.metadata", format!("no item {}", id.0)))?,

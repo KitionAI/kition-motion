@@ -5,7 +5,7 @@
 use kition_media_time::Tick;
 use kition_motion_keyframe::Value as KV;
 use kition_motion_project::build::{self, Ids};
-use kition_motion_project::{FootageKind, ItemId, ItemKind, Layer, LayerSource, Node, PrimitiveKind, PropGroup, Renderer};
+use kition_motion_project::{FootageKind, Item, ItemId, ItemKind, Layer, LayerSource, Node, PrimitiveKind, PropGroup, Renderer};
 use serde_json::{Value, json};
 
 use super::layer::{color_p, index_p, insert_layer, insert_layer_at, place, position_p};
@@ -115,7 +115,8 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
     let item = match (p.get("source"), str_p(p, "path")) {
         (Some(Value::Number(n)), _) => ItemId(n.as_u64().unwrap_or(0)),
         (Some(Value::String(name)), _) => {
-            s.project.find_by_name(name).map(|i| i.id).ok_or_else(|| bad("layer.newModel", format!("no item `{name}`")))?
+            let is_model = |i: &Item| matches!(&i.kind, ItemKind::Footage(f) if f.kind == FootageKind::Model);
+            super::item_named(&s.project, name, "layer.newModel", is_model)?.ok_or_else(|| bad("layer.newModel", format!("no item `{name}`")))?
         }
         (_, Some(path)) => {
             let r = s.execute("file.import", json!({"paths": [path]}))?;

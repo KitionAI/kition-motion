@@ -270,7 +270,8 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let item = match p.get("source") {
         Some(Value::Number(n)) => ItemId(n.as_u64().unwrap_or(0)),
-        Some(Value::String(name)) => s.project.find_by_name(name).map(|i| i.id).ok_or_else(|| bad("layer.addItem", format!("no item `{name}`")))?,
+        Some(Value::String(name)) => super::item_named(&s.project, name, "layer.addItem", |i| !i.is_folder())?
+            .ok_or_else(|| bad("layer.addItem", format!("no item `{name}`")))?,
         _ => *s.state.project_selection.first().ok_or_else(|| bad("layer.addItem", "missing `source`"))?,
     };
     if s.project.comp_contains(item, cid) {

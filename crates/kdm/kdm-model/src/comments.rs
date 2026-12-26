@@ -328,20 +328,30 @@ pub fn comp_number(model: &MotionModel, id: &str) -> Option<ItemId> {
     model.ids().comps.iter().find(|(_, object)| object.as_str() == id).map(|(cid, _)| *cid)
 }
 
-/// The composition a `page` names: its `Comp` object id, its item's engine id, or its name.
-fn comp_of(model: &MotionModel, page: &Value) -> Option<ItemId> {
+/// The composition a `page` names: its `Comp` object id, its item's engine id, or its name, which
+/// is refused when several have it.
+fn comp_of(model: &MotionModel, page: &Value) -> Result<ItemId> {
     let ids = model.ids();
     if let Some(text) = page.as_str()
         && let Some((cid, _)) = ids.comps.iter().find(|(_, object)| object.as_str() == text)
     {
-        return Some(*cid);
+        return Ok(*cid);
     }
     let engine = page.as_u64().or_else(|| page.as_str().and_then(|text| text.parse().ok())).map(ItemId);
     if let Some(cid) = engine.filter(|cid| model.project.comp(*cid).is_some()) {
-        return Some(cid);
+        return Ok(cid);
     }
-    let name = page.as_str()?;
-    model.project.comps().find(|(cid, _)| model.project.items.get(cid).is_some_and(|item| item.name.eq_ignore_ascii_case(name))).map(|(cid, _)| *cid)
+    let named =
+        |cid: &ItemId| model.project.items.get(cid).is_some_and(|item| page.as_str().is_some_and(|name| item.name.eq_ignore_ascii_case(name)));
+    let found: Vec<ItemId> = model.project.comps().map(|(cid, _)| *cid).filter(named).collect();
+    match found[..] {
+        [one] => Ok(one),
+        [] => Err(not_found(format!("no composition {page}"))),
+        _ => {
+            let ids: Vec<String> = found.iter().map(|cid| cid.0.to_string()).collect();
+            Err(invalid(format!("{page} names several compositions, with the ids {}: give the id of the one you mean", ids.join(", "))))
+        }
+    }
 }
 
 fn point(value: &Value) -> Result<AnchorPoint> {
@@ -369,7 +379,7 @@ pub fn anchor(model: &MotionModel, value: Option<&Value>) -> Result<(CommentAnch
     }
     let named = match fields.get("page") {
         None | Some(Value::Null) => None,
-        Some(page @ (Value::String(_) | Value::Number(_))) => Some(comp_of(model, page).ok_or_else(|| not_found(format!("no composition {page}")))?),
+        Some(page @ (Value::String(_) | Value::Number(_))) => Some(comp_of(model, page)?),
         Some(_) => return Err(invalid("`anchor.page` must be a composition's id or name")),
     };
     let mut ids: Vec<ObjectId> = Vec::new();
@@ -464,7 +474,7 @@ pub fn list(model: &MotionModel, kdm_state: &KdmState, params: &Value) -> Result
     let author = opt_string(params, "author")?;
     let only = match params.get("comp") {
         None | Some(Value::Null) => None,
-        Some(page) => Some(comp_of(model, page).ok_or_else(|| not_found(format!("no composition {page}")))?),
+        Some(page) => Some(comp_of(model, page)?),
     };
     let threads = comment::threads(kdm_state).map_err(invalid)?;
     let listed: Vec<Value> = threads

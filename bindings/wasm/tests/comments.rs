@@ -325,3 +325,20 @@ fn a_comment_written_while_the_file_is_saved_stays_unsaved() {
     threads(&mut doc);
     assert_eq!(doc.revision(), second, "reading them changes nothing");
 }
+
+/// A comment on a composition named by a name that two have went to the first of them.
+#[test]
+fn a_composition_name_that_two_have_is_refused_with_their_ids() {
+    let (mut doc, comp, _) = project();
+    let other = run(&mut doc, "comp.new", json!({ "name": "Other", "width": 48, "height": 48 }))["comp"].as_u64().unwrap();
+    run(&mut doc, "project.rename", json!({ "id": comp, "name": "Final" }));
+    let on = |page: Value| json!({ "anchor": { "page": page, "point": [1, 2], "time": 0 }, "body": "Here" });
+    run(&mut doc, "comment.add", on(json!("Final")));
+    run(&mut doc, "project.rename", json!({ "id": other, "name": "final" }));
+    for refused in [doc.execute("comment.add", on(json!("Final"))), doc.execute("comment.list", json!({ "comp": "Final" }))] {
+        let why = refused.unwrap_err();
+        assert!(why.contains(&comp.to_string()) && why.contains(&other.to_string()), "{why}");
+    }
+    run(&mut doc, "comment.add", on(json!(other)));
+    assert_eq!(threads(&mut doc).len(), 2);
+}

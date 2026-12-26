@@ -27,7 +27,7 @@ pub struct FootageView {
 fn footage_item(s: &Session, p: &Value, cmd: &str) -> Result<ItemId> {
     let id = match p.get("id") {
         Some(Value::Number(n)) => n.as_u64().map(ItemId),
-        Some(Value::String(name)) => s.project.find_by_name(name).map(|i| i.id),
+        Some(Value::String(name)) => super::item_named(&s.project, name, cmd, |i| matches!(i.kind, ItemKind::Footage(_) | ItemKind::Solid(_)))?,
         _ => s.state.footage_panel.as_ref().map(|f| f.item).or_else(|| s.state.project_selection.first().copied()),
     }
     .ok_or_else(|| bad(cmd, "no footage: pass `id` or open one in the Footage panel"))?;

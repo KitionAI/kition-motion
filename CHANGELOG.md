@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The items of the project are taken by a name only when one of them has it: `layer.addItem`, `project.rename`,
+  `project.delete`, the proxies, Metadata and a comment's composition refuse a name that several have, with their ids.
+  The first of them was taken.
 - Copy and Cut with a mask selected take the mask, and Paste puts it onto the selected layers. The whole layer was
   copied, so pasting a cut mask made a second layer. Cut is refused for a text animator, a tracker and a puppet pin,
   which it did the same with.

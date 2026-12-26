@@ -11,7 +11,7 @@ use crate::{EngineError, Result, Session, cmd, query};
 fn item_ref(s: &Session, v: &Value, cmd: &str) -> Result<ItemId> {
     match v {
         Value::Number(n) => n.as_u64().map(ItemId).filter(|i| s.project.item(*i).is_some()),
-        Value::String(name) => s.project.find_by_name(name).map(|i| i.id),
+        Value::String(name) => super::item_named(&s.project, name, cmd, |_| true)?,
         _ => None,
     }
     .ok_or_else(|| bad(cmd, format!("no project item {v}")))
@@ -85,7 +85,8 @@ fn move_items(s: &mut Session, p: &Value) -> Result<Value> {
     let folder = match p.get("folder") {
         None | Some(Value::Null) => None,
         Some(v) => {
-            let f = item_ref(s, v, c)?;
+            let named = v.as_str().map(|name| super::item_named(&s.project, name, c, |i| i.is_folder())).transpose()?.flatten();
+            let f = named.map_or_else(|| item_ref(s, v, c), Ok)?;
             if !s.project.item(f).is_some_and(|i| i.is_folder()) {
                 return Err(bad(c, format!("{v} is not a folder")));
             }

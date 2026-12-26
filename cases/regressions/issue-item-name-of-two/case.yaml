@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-item-name-of-two
+feature: motion.file.projects
+intent: >-
+  A command that names an item of the project (a composition, footage) by a name that several have is refused
+  with their ids, and so is a comment on a composition; the first of them was taken. A folder of that name is
+  not in the way of placing the composition, nor the composition in the way of moving into the folder.
+layer: gate
+source:
+  kind: probe
+  from: placing, renaming and deleting a project item by a name two items have, and commenting on a composition by such a name
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_project_item_name_that_two_have_is_refused_with_their_ids }
+  - cargo-test: { package: kition-motion-kit, test: comments, filter: a_composition_name_that_two_have_is_refused_with_their_ids }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
