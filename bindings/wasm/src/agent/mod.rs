@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use kition_kit::{KitCommand, Under};
 use kition_motion_engine::Session;
+use kition_motion_engine::commands::agent_keys;
 use kition_motion_project::Project;
 use serde_json::{Value, json};
 
@@ -127,6 +128,37 @@ pub fn typed_answer(project: &Project, value: &mut Value) {
     }
 }
 
+/// The numbers at `path` in `value` (a list on the way stands for each of its members), as typed ids.
+fn typed_at(project: &Project, value: &mut Value, path: &str) {
+    match value {
+        Value::Array(list) => list.iter_mut().for_each(|one| typed_at(project, one, path)),
+        Value::Object(members) => {
+            let (member, rest) = path.split_once('/').unwrap_or((path, ""));
+            if let Some(held) = members.get_mut(member) {
+                typed_at(project, held, rest);
+            }
+        }
+        _ if path.is_empty() => ids::type_numbers(project, value),
+        _ => {}
+    }
+}
+
+/// The settings of the new effect or style `uid` as `params` (the engine's answer) lists them by
+/// path, each value as prop.get reads it.
+fn settings(project: &Project, uid: Option<u64>, params: Option<&Value>) -> Vec<Value> {
+    let layer = uid.and_then(|uid| ids::layer_of(project, uid)).and_then(|(cid, lid, _)| project.comp(cid)?.layer(lid));
+    params
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|setting| {
+            let held = setting.get("path").and_then(Value::as_str).and_then(|path| agent_keys::find(&layer?.props, path));
+            let value = held.map_or_else(|| setting.get("value").cloned().unwrap_or(Value::Null), |held| read::value_read(held, &held.value));
+            json!({ "property": setting.get("path"), "value": value })
+        })
+        .collect()
+}
+
 /// The answer of an offered call: what the plan's steps answered, in the agent's form.
 fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
     let project = &session.project;
@@ -138,6 +170,14 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
                 out = Value::Null;
             }
             typed_answer(project, &mut out);
+            if out.is_null() { json!({}) } else { out }
+        }
+        Answer::Recipe(command) => {
+            let mut out = first;
+            typed_answer(project, &mut out);
+            for path in recipes::named(command) {
+                typed_at(project, &mut out, path);
+            }
             if out.is_null() { json!({}) } else { out }
         }
         Answer::Made(key, kind) => match first.get(*key).and_then(Value::as_u64) {
@@ -163,14 +203,7 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
         Answer::Effect => {
             let id = first.get("effects").and_then(Value::as_array).and_then(|l| l.first()).and_then(Value::as_u64);
             let path = first.get("paths").and_then(Value::as_array).and_then(|l| l.first()).cloned();
-            let settings: Vec<Value> = first
-                .get("params")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .map(|p| json!({ "property": p.get("path"), "value": p.get("value") }))
-                .collect();
-            json!({ "id": id.map(|n| ids::typed(Kind::Effect, n)), "path": path, "settings": settings })
+            json!({ "id": id.map(|n| ids::typed(Kind::Effect, n)), "path": path, "settings": settings(project, id, first.get("params")) })
         }
         Answer::Imported => {
             let mut out = json!({ "ids": first.get("ids").cloned().unwrap_or(json!([])) });
@@ -179,6 +212,16 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
                     if let Some(n) = one.as_u64() {
                         *one = ids::typed_in(project, n);
                     }
+                }
+            }
+            // The runs of numbered pictures brought as one item each, so a call that meant one
+            // picture sees that it got more.
+            for one in first.get("sequences").and_then(Value::as_array).into_iter().flatten() {
+                let mut run = one.clone();
+                run["id"] = one.get("id").and_then(Value::as_u64).map_or(Value::Null, |n| ids::typed_in(project, n));
+                match out.get_mut("sequences").and_then(Value::as_array_mut) {
+                    Some(list) => list.push(run),
+                    None => out["sequences"] = json!([run]),
                 }
             }
             for key in ["errors", "warnings"] {
@@ -201,8 +244,9 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
                 .and_then(|(cid, lid, _)| project.comp(cid).and_then(|c| c.layer(lid)))
                 .and_then(|l| read::property_path(&l.props, uid));
             let mut out = json!({ "id": ids::typed(*kind, uid), "path": path });
-            if let Some(params) = first.get("params").and_then(Value::as_array).filter(|l| !l.is_empty()) {
-                out["settings"] = Value::Array(params.iter().map(|p| json!({ "property": p.get("path"), "value": p.get("value") })).collect());
+            let settings = settings(project, Some(uid), first.get("params"));
+            if !settings.is_empty() {
+                out["settings"] = Value::Array(settings);
             }
             out
         }
@@ -324,15 +368,11 @@ impl crate::MotionDocument {
                 if let Some(comp) = comp {
                     self.session.set_call_context(Some(comp.0), None, &[]).map_err(crate::params_failure)?;
                 }
-                let result = if steps.len() == 1 {
-                    let one = &steps[0];
-                    self.session.execute_as(one.command, one.params.clone(), origin).map(|r| vec![r])
-                } else {
-                    let batch: Vec<Value> = steps.iter().map(|s| json!({ "command": s.command, "params": s.params })).collect();
-                    self.session
-                        .execute_as("engine.batch", json!({ "steps": batch, "label": command }), origin)
-                        .map(|r| r.get("results").and_then(Value::as_array).cloned().unwrap_or_default())
-                };
+                let (engine, params) = run::as_one(command, &steps);
+                let result = self.session.execute_as(engine, params, origin).map(|r| match steps.len() {
+                    1 => vec![r],
+                    _ => r.get("results").and_then(Value::as_array).cloned().unwrap_or_default(),
+                });
                 // What the call made stays selected or open in no editor: the agent names it by id.
                 self.session.restore_call_state(&saved);
                 let results = result.map_err(crate::command_failure)?;
@@ -648,14 +688,17 @@ pub fn passes_as_editor(command: &str) -> bool {
 /// `file.render`'s parameters from a preview an agent asked for (`motion_inspect {preview,
 /// target}`, decisions batch 3 F11): `id` the composition (`comp:<n>`) or a layer (`layer:<n>`),
 /// `time` and `range: {start, duration}` in seconds, as the render command takes them (`comp` and
-/// `path` by number, ticks, `[start, end]`). A check's `path` passes as it is: the render command
-/// reads the check's paths.
+/// `path` by number, ticks, `[start, end]`), any other form of a time or a range refused. A check's
+/// `path` passes as it is: the render command reads the check's paths.
 pub fn preview_params(project: &Project, mut params: Value) -> Result<Value, String> {
     let Some(target) = params.get_mut("target").and_then(Value::as_object_mut) else { return Ok(params) };
-    if let Some(t) = target.get("time").cloned().filter(Value::is_number) {
+    if let Some(t) = target.get("time").cloned().filter(|t| !t.is_null()) {
         target.insert("time".into(), json!(time::from_seconds(&t, "target.time")?.0));
     }
-    if let Some(range) = target.get("range").and_then(Value::as_object).cloned() {
+    if let Some(range) = target.get("range").cloned().filter(|range| !range.is_null()) {
+        let Some(range) = range.as_object() else {
+            return Err(format!("`target.range` is {{start, duration}} in seconds; got {range}"));
+        };
         if let Some(other) = range.keys().find(|k| k.as_str() != "start" && k.as_str() != "duration") {
             return Err(format!("`target.range` is {{start, duration}} in seconds; it takes no `{other}`"));
         }
@@ -664,7 +707,9 @@ pub fn preview_params(project: &Project, mut params: Value) -> Result<Value, Str
             range.get("duration").ok_or("`target.range` is {start, duration} in seconds: give `duration`")?,
             "target.range.duration",
         )?;
-        target.insert("range".into(), json!([start.0, start.0 + duration.0]));
+        // No composition is longer than the longest time.
+        let end = start.0.saturating_add(duration.0).min(kition_kit::kdm::tick::MAX_TICKS);
+        target.insert("range".into(), json!([start.0, end]));
     }
     if target.contains_key("id") && target.get("path").is_some_and(|path| !path.is_null()) {
         return Err("`target.id` and `target.path` both name what to show: give one of them".into());

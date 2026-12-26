@@ -152,6 +152,23 @@ fn a_montage_of_footage_cuts_on_its_beat_and_skips_black_and_cards() {
     assert!(movie.windows(4).any(|w| w == b"avc1") && movie.windows(4).any(|w| w == b"mp4a"));
 }
 
+/// An agent reads the title's and the closing line's layers of a montage as the ids its next command
+/// takes, as every layer in the answer.
+#[test]
+fn a_montage_answers_an_agent_the_ids_its_next_command_takes() {
+    workspace();
+    let agent = kition_kit::kdm::Origin::agent("agent:montage");
+    let mut doc = MotionDocument::create("ids.kmotion", 180, 320).unwrap();
+    let comp = format!("comp:{}", doc.inspect().unwrap()["comp"]["id"]);
+    let params = json!({"comp": comp, "footage": "source.mp4", "duration": Tick::from_seconds_f64(6.0).0, "title": "Opening", "end": "Closing"});
+    let answer = doc.execute_as("video.montage", params, &agent).unwrap();
+    for member in ["title", "end"] {
+        let id = &answer[member];
+        assert!(id.as_str().is_some_and(|id| id.starts_with("layer:")), "{member}: {answer}");
+        doc.execute_as("layer.set", json!({"ids": [id], "name": member}), &agent).unwrap();
+    }
+}
+
 #[test]
 fn a_montage_names_what_it_cannot_cut() {
     workspace();

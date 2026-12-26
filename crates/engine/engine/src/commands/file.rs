@@ -440,7 +440,9 @@ fn prepare_import(s: &mut Session, p: &Value) -> Result<PendingImport> {
         None | Some(Value::Null) => s.prefs.import.sequence_frame_rate,
         Some(v) => v.as_f64().filter(|x| *x > 0.0 && *x <= 999.0).ok_or_else(|| bad("file.import", "frameRate: frames per second, up to 999"))?,
     };
-    let sources = crate::sequence::group(s.services.as_ref(), &paths, opts);
+    let importer = s.importer.as_deref();
+    let is_run = |files: &[String]| crate::sequence::asked(p) || importer.is_none_or(|importer| crate::sequence::one_size(importer, files));
+    let sources = crate::sequence::group_if(s.services.as_ref(), &paths, opts, &is_run);
     let prober = Prober {
         importer: s.importer.clone(),
         services: s.services.clone(),
@@ -471,6 +473,8 @@ fn add_footage(s: &mut Session, pending: PendingImport, probed: Vec<std::result:
         }
     }
     let mut asked: Vec<u64> = vec![];
+    // The numbered pictures that became one item, so whoever meant one picture sees it.
+    let mut sequences: Vec<Value> = vec![];
     let made: Vec<ItemId> = comps.iter().map(|c| ItemId(*c)).collect();
     if !found.is_empty() {
         s.edit("Import", None, |proj, st| {
@@ -483,6 +487,8 @@ fn add_footage(s: &mut Session, pending: PendingImport, probed: Vec<std::result:
                     None if footage.page > 0 => format!("{name} (Page {})", footage.page + 1),
                     None => name,
                 };
+                let frames = (footage.kind == FootageKind::Sequence)
+                    .then(|| (footage.sequence.first().cloned(), footage.sequence.last().cloned(), footage.sequence.len()));
                 let label = match footage.kind {
                     FootageKind::Still | FootageKind::Sequence => Label::Lavender,
                     FootageKind::Audio => Label::SeaFoam,
@@ -491,6 +497,9 @@ fn add_footage(s: &mut Session, pending: PendingImport, probed: Vec<std::result:
                 };
                 let id = proj.add_item(&name, label, None, ItemKind::Footage(footage));
                 items.push(id.0);
+                if let Some((first, last, count)) = frames {
+                    sequences.push(json!({"id": id.0, "first": first, "last": last, "count": count}));
+                }
                 if f.ask_alpha {
                     asked.push(id.0);
                 }
@@ -513,7 +522,7 @@ fn add_footage(s: &mut Session, pending: PendingImport, probed: Vec<std::result:
     }
     // Every item the import made: the compositions layered files became first, then footage.
     let ids: Vec<u64> = comps.iter().chain(&items).copied().collect();
-    Ok(json!({"ids": ids, "errors": errors, "warnings": warnings, "unlabeledAlpha": asked}))
+    Ok(json!({"ids": ids, "sequences": sequences, "errors": errors, "warnings": warnings, "unlabeledAlpha": asked}))
 }
 
 /// Whether a file format states how its alpha is stored (PNG, GIF, WebP and PSD are straight by
@@ -779,7 +788,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["File", "Import"],
             Some("Cmd+I"),
-            "{path?: string (one file), paths?: [string] (a batch of files or folders, mutually exclusive with path), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), preserveRgb?: bool (the values as the file holds them, not converted to the display's curve: linear light in an EXR; as in file.interpretFootage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?: ticks, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})}",
+            "{path?: string (one file), paths?: [string] (a batch of files or folders, mutually exclusive with path), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default: a numbered still brings its run when the pictures are of one size, except dropped files (drag), which import as stills as is usual; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), preserveRgb?: bool (the values as the file holds them, not converted to the display's curve: linear light in an EXR; as in file.interpretFootage), importAs?: footage|composition|compositionLayerSizes (PSD, PDF, .ai and EPS files), layer?: name|index (footage of one PSD layer), page?: number from 1 (PDF / .ai page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?: ticks, index?, position?: as in layer.addItem), background?: bool (probe the files in a background job, job.list / job.wait; returns {job})} → {ids, sequences: [{id, first, last, count}] (the runs of numbered pictures that became one item), errors, warnings, unlabeledAlpha}",
             always,
             import_cmd
         ),
