@@ -29,6 +29,8 @@
 - Footage whose file is there and cannot be read is named with the reason when the project opens and by `motion_check`.
 - Purging memory lets go of the files of footage the project no longer has, but for what is being rendered.
 - A comment written while the file is being saved stays unsaved until the next save.
+- Scene Edit Detection checks whether each piece can be pre-composed before splitting a layer.
+  A refusal to lose separate Position keys could leave the layer cut and add undo steps.
 
 ## 0.2.2026122601
 

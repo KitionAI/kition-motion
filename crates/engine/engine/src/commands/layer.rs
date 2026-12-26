@@ -1115,6 +1115,35 @@ pub(crate) fn mattes_together(comp: &kition_motion_project::Comp, ids: &[LayerId
     ))
 }
 
+/// Layers on either side of the move keep their place when parted from their parents.
+/// Scene Edit Detection moves each piece separately, so check the parent's transform
+/// at the start of every piece before allowing the split.
+pub(super) fn precompose_parents(s: &Session, cid: ItemId, ids: &[LayerId], cuts: &[Tick], c: &str) -> Result<(Vec<LayerId>, Vec<ParentFix>)> {
+    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
+    let parted = |l: &&Layer| l.parent.is_some_and(|parent| ids.contains(&l.id) != ids.contains(&parent));
+    let mut orphans = Vec::new();
+    let mut fixes = Vec::new();
+    for l in comp.layers.iter().filter(parted) {
+        let at = |time| parent_fixes_at(s, cid, &[l.id], None, time);
+        let first = at(l.in_point.max(Tick::ZERO));
+        let loses_keys = |fixes: &[ParentFix]| fixes.iter().any(|f| f.loses_keys(l));
+        if loses_keys(&first) || (ids.contains(&l.id) && cuts.iter().any(|&t| loses_keys(&at(t)))) {
+            return Err(bad(
+                c,
+                format!(
+                    "`{}` is turned or skewed by its parent, and its separate Position dimensions have keys at different times, \
+                     so its movement would be lost: give the dimensions keys at the same times, turn Separate Dimensions off, \
+                     or move the layer and its parent together",
+                    l.name
+                ),
+            ));
+        }
+        orphans.push(l.id);
+        fixes.extend(first);
+    }
+    Ok((orphans, fixes))
+}
+
 /// Layer ▸ Pre-compose. `mode: move` (default; "Move all attributes into the new composition")
 /// nests the selected layers as they are; `mode: leave` ("Leave all attributes in", one footage,
 /// solid or precomp layer) nests only the layer's source, sized to it, and keeps the layer's
@@ -1165,22 +1194,7 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!({"comp": new.0.0, "layer": new.1.0}));
     }
     mattes_together(&comp, &ids, c)?;
-    // Layers parted from their parent, on either side, stay where they are (under a parent that
-    // moves, where they are when they first show).
-    let parted = |l: &&Layer| l.parent.is_some_and(|parent| ids.contains(&l.id) != ids.contains(&parent));
-    let orphans: Vec<LayerId> = comp.layers.iter().filter(parted).map(|l| l.id).collect();
-    let first_shown = |l: &Layer| parent_fixes_at(s, cid, &[l.id], None, l.in_point.max(Tick::ZERO));
-    let fixes: Vec<ParentFix> = comp.layers.iter().filter(parted).flat_map(first_shown).collect();
-    if let Some(l) = comp.layers.iter().find(|l| fixes.iter().any(|f| f.layer == l.id && f.loses_keys(l))) {
-        return Err(bad(
-            c,
-            format!(
-                "`{}` is turned or skewed by its parent, and its separate Position dimensions have keys at different times, so its movement would be lost: \
-                 give the dimensions keys at the same times, turn Separate Dimensions off, or move the layer and its parent together",
-                l.name
-            ),
-        ));
-    }
+    let (orphans, fixes) = precompose_parents(s, cid, &ids, &[], c)?;
     let unparent = |l: &mut Layer| {
         if orphans.contains(&l.id) {
             l.parent = None;

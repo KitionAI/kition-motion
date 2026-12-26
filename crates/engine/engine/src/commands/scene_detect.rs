@@ -133,6 +133,9 @@ fn apply(s: &mut Session, cid: ItemId, lid: LayerId, mode: Mode, cuts: &[Tick]) 
         })?;
         return Ok(json!({"cuts": secs, "layers": [lid.0]}));
     }
+    if mode == Mode::SplitPrecompose {
+        super::layer::precompose_parents(s, cid, &[lid], cuts, "layer.sceneEditDetection")?;
+    }
     let snap = s.project.clone();
     // Split from the source layer: each piece ends at the next cut (pieces stacked like Split
     // Layer: later pieces above).
