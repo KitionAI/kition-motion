@@ -58,6 +58,8 @@
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it. What you type right after letting a
   pick-whip go stays too, beside the reference; the reference's text could replace it.
+- Exporting text as shapes to Lottie keeps the fill and stroke of each styled character
+  range. A multicolour title could come out entirely in the first letter's colour.
 
 ## 0.2.2026122601
 

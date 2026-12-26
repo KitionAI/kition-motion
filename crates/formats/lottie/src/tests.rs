@@ -561,6 +561,49 @@ fn text_layers_roundtrip_as_text_and_as_shapes() {
 }
 
 #[test]
+fn outlined_text_keeps_range_paint() {
+    let (mut p, cid) = setup();
+    let c = comp(&p, cid);
+    let mut l = build::layer(&mut p, &c, "Title", LayerSource::Text, (c.width, c.height), None);
+    let mut doc = TextDoc { text: "AB".into(), size: 60.0, ..Default::default() };
+    let orange = [1.0, 80.0 / 255.0, 48.0 / 255.0, 1.0];
+    doc.apply_style(1..2, |st| st.fill = orange);
+    l.props.prop_mut("text/sourceText").unwrap().value = Value::Text(Box::new(doc.clone()));
+    l.props.prop_mut("transform/position").unwrap().value = Value::Vec3([30.0, 80.0, 0.0]);
+    push(&mut p, cid, l);
+
+    let opts = ExportOptions { text_as_shapes: true, ..Default::default() };
+    let (q, nc, _, json) = roundtrip(&p, cid, &opts);
+    assert_eq!(json["layers"][0]["ty"], json!(4));
+    for (project, id) in [(&p, cid), (&q, nc)] {
+        let frame = render_frame(project, id, Tick::ZERO, 1.0);
+        let pixels = |color: [f32; 4]| frame.data.iter().filter(|px| (0..4).all(|i| (px[i] - color[i]).abs() < 0.01)).count();
+        assert!(pixels(orange) > 50, "outlined B lost its orange fill");
+        assert!(pixels(doc.fill) > 50, "A lost its white fill");
+    }
+
+    // The same range can have a stroke instead of a fill. The last glyph paints on top.
+    doc.apply_style(1..2, |st| {
+        st.apply_fill = false;
+        st.apply_stroke = true;
+        st.stroke = [0.0, 0.0, 1.0, 0.5];
+        st.stroke_width = 3.0;
+    });
+    let layer = &mut p.comp_mut(cid).unwrap().layers[0];
+    layer.props.prop_mut("text/sourceText").unwrap().value = Value::Text(Box::new(doc));
+    let res = export_comp(&p, cid, &opts, &no_read).unwrap();
+    let groups = res.json["layers"][0]["shapes"].as_array().unwrap();
+    assert_eq!(groups.len(), 2);
+    let items = groups[0]["it"].as_array().unwrap();
+    assert_eq!(items[0]["nm"], "B");
+    assert!(items.iter().all(|item| item["ty"] != "fl"));
+    let stroke = items.iter().find(|item| item["ty"] == "st").unwrap();
+    assert_eq!(stroke["w"]["k"], 3.0);
+    assert_eq!(stroke["o"]["k"], 50.0);
+    assert_eq!(stroke["c"]["k"], json!([0.0, 0.0, 1.0, 1.0]));
+}
+
+#[test]
 fn effects_expressions_and_warnings() {
     let (mut p, cid) = setup();
     let mut l = solid_layer(&mut p, cid, [1.0, 1.0, 1.0], 80, 60);
