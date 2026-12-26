@@ -184,6 +184,14 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
             Some(n) => json!({ "id": ids::typed(*kind, n) }),
             None => json!({}),
         },
+        Answer::CompSettings(cid) => {
+            // Keep the editor's dimensions and snapped duration, but avoid rounding the rate to a float.
+            let mut settings = first;
+            if let Some(comp) = project.comp(*cid) {
+                settings["frameRate"] = time::frame_rate(comp.frame_rate);
+            }
+            settings
+        }
         Answer::Precomposed => json!({
             "id": first.get("comp").and_then(Value::as_u64).map(|n| ids::typed(Kind::Comp, n)),
             "layer": first.get("layer").and_then(Value::as_u64).map(|n| ids::typed(Kind::Layer, n)),

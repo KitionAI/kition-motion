@@ -58,6 +58,8 @@
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it. What you type right after letting a
   pick-whip go stays too, beside the reference; the reference's text could replace it.
+- `comp.settings` now returns the saved duration in seconds and the exact frame rate as a fraction
+  through `motion_run`. Both values can be used again as they appear in `motion_inspect`.
 
 ## 0.2.2026122601
 
