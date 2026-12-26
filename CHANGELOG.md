@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Pre-compose now names the layer to include when moving its parent or track matte would leave
+  a broken link. Scene Edit Detection checks for the same problem before splitting a layer into
+  separate compositions.
+
 ## 0.2.2026122601
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.

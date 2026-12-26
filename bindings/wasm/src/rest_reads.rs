@@ -1094,8 +1094,7 @@ fn footage_inputs(session: &Session, command: &str, params: &Value, comp: &Comp,
 ///   pixels (mask_interp.rs).
 /// - file.import / mediaBrowser.import with `addToComp` add each item through layer.addItem
 ///   (file.rs:186-215): named among the siblings, built in the frame at its rate.
-/// - layer.precompose clears other layers' parents and mattes on the moved layers
-///   (layer.rs:1062): those dependents.
+/// - layer.precompose checks whether any layer left behind uses a moved parent or track matte.
 fn source_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, comp: &Comp, answer: &mut Under) {
     let named = |names: &[&str]| -> Vec<LayerId> {
         names.iter().filter_map(|name| params.get(*name)).filter_map(|value| resolve_layer(comp, value)).collect()

@@ -180,7 +180,7 @@ taken. A member the command does not list is refused, saying the ones it takes.
 | Change layers | `layer.set {ids, name?, blend?, parent?, trackMatte?, start?, duration?, sourceIn?, stretch?, switches?, markersLocked?, label?}` → `{layers}` |
 | Text | `layer.setText {id, text?, start?, end?, fontFamily?, style?, fontSize?, fill?, stroke?, strokeWidth?, tracking?, leading?, justify?}` |
 | Order | `layer.move {ids, before?}`; `arrange.bringToFront`, `arrange.bringForward`, `arrange.sendBackward`, `arrange.sendToBack {ids}` |
-| Nest | `layer.precompose {ids, name?}` → `{id, layer}` |
+| Nest | `layer.precompose {ids, name?}` → `{id, layer}`. Include every layer that uses one of these layers as a parent or track matte. |
 | Delete, duplicate | `edit.delete {ids}` (layers, effects, masks, markers, styles, animators, shape items); `edit.duplicate {ids}` → `{ids}` |
 | A property | `prop.get {id, property}`; `prop.set {id, property, value}` or `{id, property, keys}`; `prop.setExpression {id, property, expression}` |
 | Effects | `effect.list {filter?}`; `effect.apply {id, effect: {kind, …settings}}` → `{id}`; `effect.move {id, before?}` |

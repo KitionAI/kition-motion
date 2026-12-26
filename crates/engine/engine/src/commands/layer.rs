@@ -1076,6 +1076,22 @@ fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
+/// A layer can only use a parent or track matte from its own composition.
+pub(super) fn check_precompose_dependents(comp: &Comp, ids: &[LayerId], command: &str) -> Result<()> {
+    for layer in comp.layers.iter().filter(|layer| !ids.contains(&layer.id)) {
+        let role = if layer.parent.is_some_and(|parent| ids.contains(&parent)) {
+            "parent"
+        } else if layer.track_matte.is_some_and(|matte| ids.contains(&matte.layer)) {
+            "track matte"
+        } else {
+            continue;
+        };
+        let message = format!("include `{}` (layer:{}) when precomposing its {role}", layer.name, layer.id.0);
+        return Err(bad(command, message));
+    }
+    Ok(())
+}
+
 /// Layer ▸ Pre-compose. `mode: move` (default; "Move all attributes into the new composition")
 /// nests the selected layers as they are; `mode: leave` ("Leave all attributes in", one footage,
 /// solid or precomp layer) nests only the layer's source, sized to it, and keeps the layer's
@@ -1125,6 +1141,7 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         }
         return Ok(json!({"comp": new.0.0, "layer": new.1.0}));
     }
+    check_precompose_dependents(&comp, &ids, c)?;
     let span = {
         let sel: Vec<&kition_motion_project::Layer> = comp.layers.iter().filter(|l| ids.contains(&l.id)).collect();
         let a = sel.iter().map(|l| l.in_point).min().unwrap_or(Tick(0)).max(Tick(0));
