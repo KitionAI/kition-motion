@@ -358,3 +358,51 @@ fn precompose_refuses_to_part_a_layer_from_its_matte() {
     let inner = s.project.comp(ItemId(made["comp"].as_u64().unwrap())).unwrap();
     assert_eq!(inner.layer(LayerId(picture)).unwrap().track_matte.unwrap().layer, LayerId(matte));
 }
+
+fn precomp_with_beats() -> (crate::Session, u64) {
+    let mut s = crate::Session::default();
+    let comp = |name| json!({"name": name, "width": 32, "height": 32, "frameRate": 10, "duration": ticks(4.0)});
+    s.execute("comp.new", comp("Beats")).unwrap();
+    for time in [0.5, 1.5, 2.5, 3.5] {
+        s.execute("marker.set", json!({"new": true, "time": ticks(time)})).unwrap();
+    }
+    s.execute("comp.new", comp("Main")).unwrap();
+    let layer = s.execute("layer.addItem", json!({"source": "Beats"})).unwrap()["layer"].as_u64().unwrap();
+    (s, layer)
+}
+
+fn nested_beats(s: &mut crate::Session, layer: u64) -> Vec<(u64, serde_json::Value)> {
+    let markers = s.execute_checked("marker.nested", json!({"layer": layer})).unwrap();
+    markers.as_array().unwrap().iter().map(|m| (m["index"].as_u64().unwrap(), m["time"].clone())).collect()
+}
+
+#[test]
+fn remapped_nested_markers_stay_trimmed() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("layer.timing", json!({"layers": [layer], "inPoint": ticks(1.5), "outPoint": ticks(3.5)})).unwrap();
+    let before = nested_beats(&mut s, layer);
+    assert_eq!(before, [(1, ticks(1.5)), (2, ticks(2.5))]);
+    s.execute("layer.enableTimeRemap", json!({"layers": [layer]})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), before, "identity remapping restored a trimmed marker");
+}
+
+#[test]
+fn remapped_nested_markers_follow_a_freeze() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("time.set", json!({"time": ticks(1.5)})).unwrap();
+    s.execute("layer.freezeFrame", json!({"layers": [layer]})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.0))], "the frozen layer showed an earlier marker");
+}
+
+#[test]
+fn remapped_nested_markers_use_the_first_backward_crossing() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("layer.enableTimeRemap", json!({"layers": [layer]})).unwrap();
+    // Play from 3 s to 0 in the first second, then return to 3 s. The first
+    // and third beats fall between sampled frames on the backward pass.
+    for (time, source) in [(0.0, 3.0), (1.0, 0.0), (4.0, 3.0)] {
+        s.execute("prop.addKey", json!({"layer": layer, "path": "timeRemap", "time": ticks(time), "value": ticks(source)})).unwrap();
+    }
+    let expected = [(0, ticks(0.9)), (1, ticks(0.5)), (2, ticks(0.2))];
+    assert_eq!(nested_beats(&mut s, layer), expected, "the backward pass put every beat at the In point");
+}

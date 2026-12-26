@@ -387,7 +387,7 @@ features:
     since: "2026-11-17"
   - id: motion.markers.manage
     title: "Markers"
-    cases: [motion.markers.manage/save-reopen]
+    cases: [motion.markers.manage/save-reopen, regressions/issue-remapped-nested-markers]
     dimension: [function]
     priority: P1
     status: partial
