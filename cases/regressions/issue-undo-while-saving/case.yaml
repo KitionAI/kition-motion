@@ -13,6 +13,7 @@ input: []
 steps:
   - cargo-test: { package: kition-motion-kit, test: live_editing, filter: an_edit_undone_while_it_is_being_saved_is_unsaved }
   - cargo-test: { package: kition-motion, test: kdm_state, filter: bytes_that_reach_no_file_leave_nothing_unsaved_once_undone }
+  - cargo-test: { package: kition-motion-kit, filter: a_save_that_failed_leaves_nothing_unsaved_once_undone }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-26"

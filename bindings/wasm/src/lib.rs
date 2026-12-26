@@ -2043,10 +2043,12 @@ impl KitDocument for MotionDocument {
     /// The project's `.kmotion` file: its content with its document id and object ids, no history
     /// (`Session::file_bytes`); the person's view is their view state, not the file's.
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
+        let bytes = self.session.file_bytes().map_err(|error| error.to_string())?;
+        // Only now: a save that failed here wrote nothing.
         if self.writes_later && self.session.is_dirty() {
             *self.writing.borrow_mut() = Some((self.session.revision, self.session.saved_project.clone()));
         }
-        self.session.file_bytes().map_err(|error| error.to_string())
+        Ok(bytes)
     }
 
     /// A `.kmotion` as a new document (`KitTemplates 1.0` TI1): its KDM state copied under a new
@@ -2693,6 +2695,26 @@ mod tests {
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
         doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
         doc.save(None).unwrap()
+    }
+
+    /// A save that failed before it had the file's bytes wrote none: once the edit is undone nothing is
+    /// unsaved.
+    // regressions/issue-undo-while-saving
+    #[test]
+    fn a_save_that_failed_leaves_nothing_unsaved_once_undone() {
+        let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
+        // A page writes the bytes after it took them.
+        doc.set_writes_later();
+        doc.execute("layer.newNull", json!({ "name": "Title" })).unwrap();
+        // A value a project file cannot hold.
+        let edited = doc.session.project.clone();
+        let comp = doc.session.active_comp_id().unwrap();
+        let layers = &mut Arc::make_mut(&mut doc.session.project).comp_mut(comp).unwrap().layers;
+        layers[0].props.prop_mut("transform/opacity").unwrap().value = kition_motion_project::Value::Scalar(f64::NAN);
+        assert!(doc.save(None).is_err());
+        doc.session.project = edited;
+        assert!(doc.undo().unwrap().0);
+        assert!(!doc.dirty());
     }
 
     #[test]
