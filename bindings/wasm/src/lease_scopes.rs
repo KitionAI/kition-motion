@@ -465,4 +465,51 @@ mod tests {
         // The trial changes nothing of the document.
         assert_eq!(doc.revision(), revision);
     }
+
+    /// The listed commands that only move something, each changing what the one before it left: the
+    /// trial names the list they reorder, and the call itself runs.
+    #[test]
+    fn a_call_in_the_listed_form_that_moves_something_holds_its_list_and_runs() {
+        let mut doc = MotionDocument::create("Lease.kmotion", 320, 180).unwrap();
+        let agent = Origin::agent("agent:test");
+        let cid = doc.session.active_comp_id().unwrap();
+        let made = |doc: &mut MotionDocument, command: &str, params: Value| -> String {
+            let answer = doc.execute_as(command, params, &agent).unwrap();
+            answer["id"].as_str().unwrap_or_else(|| panic!("{command}: {answer}")).to_owned()
+        };
+        let comp = format!("comp:{}", cid.0);
+        let red = made(&mut doc, "layer.add", json!({ "comp": comp, "kind": "null", "name": "Red" }));
+        let top = made(&mut doc, "layer.add", json!({ "comp": comp, "kind": "null", "name": "Top" }));
+        let blur = made(&mut doc, "effect.apply", json!({ "id": red, "effect": { "kind": "gaussianBlur" } }));
+        let last = made(&mut doc, "effect.apply", json!({ "id": red, "effect": { "kind": "gaussianBlur" } }));
+        let red_id = kition_motion_project::LayerId(red.trim_start_matches("layer:").parse().unwrap());
+        let (comp_page, red_object) = {
+            let kdm = doc.session.kdm().unwrap();
+            let ids = kdm.ids();
+            (ids.comps[&cid].as_str().to_owned(), ids.layers[&kdm_model::LayerKey { id: red_id, nth: 0 }].object.as_str().to_owned())
+        };
+        // Which layer is on top, and which of Red's effects renders first.
+        let read = |doc: &MotionDocument| {
+            let comp = doc.session.project.comp(cid).unwrap();
+            let effects = comp.layer(red_id).unwrap().props.sub("effects").unwrap();
+            (format!("layer:{}", comp.layers[0].id.0), format!("effect:{}", effects.children[0].uid()))
+        };
+        assert_eq!(read(&doc), (top.clone(), blur.clone()));
+        for (command, params, on_top, first, held) in [
+            ("layer.move", json!({ "ids": [red], "before": top }), &red, &blur, &comp_page),
+            ("arrange.sendBackward", json!({ "ids": [red] }), &top, &blur, &comp_page),
+            ("arrange.bringForward", json!({ "ids": [red] }), &red, &blur, &comp_page),
+            ("arrange.sendToBack", json!({ "ids": [red] }), &top, &blur, &comp_page),
+            ("arrange.bringToFront", json!({ "ids": [red] }), &red, &blur, &comp_page),
+            ("effect.move", json!({ "id": blur }), &red, &last, &red_object),
+        ] {
+            let answer = doc.lease_scopes_as(command, params.clone(), &Value::Null, &agent);
+            assert!(answer["scopes"].as_array().is_some_and(|scopes| !scopes.is_empty()), "{command} {params}: {answer}");
+            assert!(kinds(&answer).iter().any(|(_, page, _)| page == held), "{command} holds {held}: {answer}");
+            if let Err(why) = doc.execute_as(command, params, &agent) {
+                panic!("{command}: {why}");
+            }
+            assert_eq!(read(&doc), (on_top.clone(), first.clone()), "{command}");
+        }
+    }
 }

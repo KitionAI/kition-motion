@@ -12,7 +12,7 @@ dimension: collab
 source: { kind: issue, from: "an agent working in a project two people have open", license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-motion-kit, filter: a_call_in_the_listed_form_names_what_it_changes }
+  - cargo-test: { package: kition-motion-kit, filter: a_call_in_the_listed_form_ }
   - cargo-test: { package: kition-motion-kit, test: live_editing, filter: live_editing_the_keys_an_agent_writes_undo_in_the_agents_scope }
   - exec:
       cmd: [pnpm, --dir, web, exec, node, tests/liveEditing.mjs, chromium]

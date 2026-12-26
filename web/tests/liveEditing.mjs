@@ -183,7 +183,24 @@ try {
   await peers([], null, null)
   // A step the kit refuses says why, not that its scopes cannot be told.
   await assert.rejects(() => listed('layer.set', { ids: ['layer:987654'], name: 'x' }), /987654/)
-  await listed('edit.delete', { ids: [added] })
+  // The commands that only move something, each changing what the one before it left.
+  const last = async (command, params) => (await listed(command, params)).completed[0].result.id
+  const other = await last('layer.add', { comp: compId, kind: 'null', name: 'Agent other' })
+  const onTop = async () => `layer:${(await h.layers())[0].id}`
+  for (const [command, params, top] of [
+    ['layer.move', { ids: [added], before: other }, added],
+    ['arrange.sendBackward', { ids: [added] }, other],
+    ['arrange.bringForward', { ids: [added] }, added],
+    ['arrange.sendToBack', { ids: [added] }, other],
+    ['arrange.bringToFront', { ids: [added] }, added],
+  ]) {
+    await listed(command, params)
+    assert.equal(await onTop(), top, command)
+  }
+  const blur = await last('effect.apply', { id: added, effect: { kind: 'gaussianBlur' } })
+  await last('effect.apply', { id: added, effect: { kind: 'gaussianBlur' } })
+  await listed('effect.move', { id: blur })
+  await listed('edit.delete', { ids: [added, other] })
 
   // The second engine starts exactly at the host's accepted checkpoint. Its edits arrive
   // through the normal ordered protocol while the editor holds the pointer or the IME.
