@@ -502,6 +502,58 @@ fn time_set_reads_frames_style_digits_as_a_frame_count() {
 }
 
 #[test]
+fn separate_dimensions_velocity_after_a_hold() {
+    use kition_media_time::Tick;
+
+    let (mut s, layer) = setup();
+    let path = "transform/position";
+    animate(&mut s, layer, path, &[(0.0, json!([0, 0])), (1.0, json!([200, 50])), (2.0, json!([200, 150]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.interpolation", json!({"spatial": "linear"})).unwrap();
+    s.execute("keyframe.easyEase", json!({})).unwrap();
+    let uid = prop(&s, layer, path).uid;
+    s.execute("keyframe.select", json!({"keys": [{"layer": layer, "prop": uid, "time": 0}]})).unwrap();
+    s.execute("keyframe.toggleHold", json!({})).unwrap();
+    let original = prop(&s, layer, path);
+    let mid = Tick::from_seconds_f64(1.5);
+    assert_eq!(original.value_at(mid).as_vec3()[0], 200.0);
+
+    s.execute("prop.separateDimensions", json!({"layer": layer})).unwrap();
+    let x = prop(&s, layer, "transform/positionX");
+    assert_eq!(x.value_at(Tick::from_seconds_f64(0.5)).as_f64(), 0.0);
+    assert_eq!(x.value_at(mid).as_f64(), 200.0, "a held jump leaked into the next move");
+    assert_eq!(x.keys[1].out_ease[0].speed, 0.0);
+}
+
+#[test]
+fn separate_dimensions_velocity_on_a_diagonal() {
+    use kition_media_time::Tick;
+
+    let (mut s, layer) = setup();
+    let path = "transform/position";
+    animate(&mut s, layer, path, &[(0.0, json!([100, 20])), (1.0, json!([40, 100]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.velocity", json!({"outSpeed": 80, "outInfluence": 0.4, "inSpeed": 40, "inInfluence": 0.25})).unwrap();
+    let original = prop(&s, layer, path);
+    s.execute("prop.separateDimensions", json!({"layer": layer})).unwrap();
+    let after = |s: &Session| {
+        let x = prop(s, layer, "transform/positionX");
+        let y = prop(s, layer, "transform/positionY");
+        // The path travels 60 pixels left and 80 down in 100 pixels.
+        let speed = x.keys[0].out_ease[0].speed;
+        assert!((speed + 48.0).abs() < 1e-6, "separation changed the outgoing X velocity to {speed}");
+        assert!((y.keys[1].in_ease[0].speed - 32.0).abs() < 1e-6);
+        for seconds in [0.25, 0.5, 0.75] {
+            let t = Tick::from_seconds_f64(seconds);
+            let expected = original.value_at(t).as_vec3();
+            assert!((x.value_at(t).as_f64() - expected[0]).abs() < 1e-6);
+            assert!((y.value_at(t).as_f64() - expected[1]).abs() < 1e-6);
+        }
+    };
+    undo_redo_roundtrip(&mut s, after, |s| assert_eq!(prop(s, layer, path).keys, original.keys));
+}
+
+#[test]
 fn separate_dimensions_split_and_rejoin() {
     let (mut s, l) = setup();
     animate(&mut s, l, "transform/position", &[(0.0, json!([0, 100])), (2.0, json!([200, 50]))]);
