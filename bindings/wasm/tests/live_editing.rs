@@ -1,5 +1,6 @@
 //! Ordered submissions through the same KDM state ports the host uses.
 use kition_kit::KitDocument;
+use kition_kit::kdm::Origin;
 use kition_kit::kdm::live_port::LiveRequest;
 use kition_kit::session::model::KdmStatePort;
 use kition_motion_kit::MotionDocument;
@@ -70,6 +71,41 @@ fn live_editing_same_gap_and_personal_undo() {
     submit(&mut history, &mut a, &mut [&mut b], 3);
     assert_eq!(source_text(&mut b, &layer), "x青y");
     assert!(a.snapshot().unwrap() == b.snapshot().unwrap());
+}
+
+/// Keys an agent writes in a project edited live are the agent's step: the person's Undo leaves them,
+/// and the agent's undo takes back those alone, also after the host read the version and the changes.
+// regressions/issue-agent-layer-commands-refused-in-coedit
+#[test]
+fn live_editing_the_keys_an_agent_writes_undo_in_the_agents_scope() {
+    let agent = Origin::agent("agent:test");
+    let second = kition_media_time::Tick::from_seconds_f64(1.0).0;
+    for person_first in [true, false] {
+        let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+        let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+        start(&mut doc, 0);
+        run(&mut doc, "layer.rename", json!({"layer":layer,"name":"Mine"}));
+        let keys = json!([{"time":0,"value":0},{"time":second,"value":1}]);
+        doc.execute_as("prop.set", json!({"id":format!("layer:{layer}"),"property":"transform/opacity","keys":keys}), &agent).unwrap();
+        doc.version().unwrap();
+        assert!(!export(&mut doc).is_empty());
+        let state = |doc: &mut MotionDocument| {
+            let name = run(doc, "comp.info", json!({}))["layers"][0]["name"].as_str().unwrap().to_owned();
+            let opacity = run(doc, "prop.get", json!({"layer":layer,"path":"transform/opacity"}));
+            (name, opacity["keys"].as_array().unwrap().len())
+        };
+        assert_eq!(state(&mut doc), ("Mine".to_owned(), 2));
+        if person_first {
+            run(&mut doc, "edit.undo", json!({}));
+            assert_eq!(state(&mut doc), ("Title".to_owned(), 2), "the person's undo leaves the agent's keys");
+            doc.execute_as("edit.undo", json!({}), &agent).unwrap();
+        } else {
+            doc.execute_as("edit.undo", json!({}), &agent).unwrap();
+            assert_eq!(state(&mut doc), ("Mine".to_owned(), 0), "the agent's undo takes back its keys alone");
+            run(&mut doc, "edit.undo", json!({}));
+        }
+        assert_eq!(state(&mut doc), ("Title".to_owned(), 0), "person first: {person_first}");
+    }
 }
 
 /// What is undone back to the save leaves nothing unsaved, live as alone: a failed run of an agent is
