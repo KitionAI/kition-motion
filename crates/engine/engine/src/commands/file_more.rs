@@ -463,34 +463,38 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
     let mut copied = 0;
     let mut errors = vec![];
     let mut used_names = BTreeSet::new();
-    for it in proj.items.values_mut() {
-        let ItemKind::Footage(f) = &mut it.kind else { continue };
-        if f.path.is_empty() {
-            continue;
+    let services = s.services.clone();
+    // One copy of a file, wherever the project names it (a frame keeps the number its name ends in).
+    let mut done: BTreeMap<String, String> = BTreeMap::new();
+    let mut take = |path: &mut String| {
+        if path.is_empty() {
+            return;
         }
-        let files: Vec<String> = if f.sequence.is_empty() { vec![f.path.clone()] } else { f.sequence.clone() };
-        let mut new_paths = vec![];
-        for src in &files {
-            let mut name = std::path::Path::new(src).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "footage".into());
-            let mut k = 2;
-            while !used_names.insert(name.clone()) {
-                name = format!("{k}_{name}");
-                k += 1;
+        if let Some(dst) = done.get(path.as_str()) {
+            *path = dst.clone();
+            return;
+        }
+        let file = std::path::Path::new(path.as_str()).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "footage".into());
+        let mut name = file.clone();
+        let mut k = 2;
+        while !used_names.insert(name.clone()) {
+            name = format!("{k}_{file}");
+            k += 1;
+        }
+        let dst = format!("{folder}/(Footage)/{name}");
+        match services.read_file(path).and_then(|bytes| services.write_file(&dst, &bytes)) {
+            Ok(()) => copied += 1,
+            Err(e) => {
+                errors.push(format!("{path}: {e}"));
+                return;
             }
-            let dst = format!("{folder}/(Footage)/{name}");
-            match s.services.read_file(src).and_then(|bytes| s.services.write_file(&dst, &bytes)) {
-                Ok(()) => copied += 1,
-                Err(e) => errors.push(format!("{src}: {e}")),
-            }
-            new_paths.push(dst);
         }
-        if f.sequence.is_empty() {
-            f.path = new_paths.remove(0);
-        } else {
-            f.path = new_paths.first().cloned().unwrap_or_default();
-            f.sequence = new_paths;
-        }
-    }
+        done.insert(std::mem::replace(path, dst.clone()), dst);
+    };
+    crate::assets::sources_mut(&mut proj, &mut |source| match source {
+        crate::assets::Source::Footage(f) => std::iter::once(&mut f.path).chain(f.sequence.iter_mut()).for_each(&mut take),
+        crate::assets::Source::Link(path) => take(path),
+    });
     let stem = s
         .path
         .as_deref()

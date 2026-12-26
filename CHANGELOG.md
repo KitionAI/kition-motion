@@ -9,6 +9,8 @@
 - Cut with only a property selected leaves its layer, and says how to cut the layer. The whole layer went.
 - Pre-composing keeps the place of layers that are parted from their parent, and is refused, with the layers' names,
   when it would part a layer from its track matte.
+- Collect Files keeps the frames of an image sequence in a folder of their own with their names, takes the files of
+  proxies and those that effects link, and names each file it cannot read. Frames were numbered anew and got mixed up.
 - Remove Unused Footage, Reduce Project and Consolidate All Footage keep the footage an expression names.
 - Undoing a long way back keeps the document's comments and what a newer version stored in the file.
 - The person's Undo leaves the keyframes an agent wrote, and the agent's undo takes back those alone.
@@ -16,6 +18,8 @@
 - A `width` or `height` out of range is refused with the range. It was cut to the range, or wrapped around.
 - `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
 - A GIF of a composition faster than 50 frames a second lasts as long as the composition.
+- A file larger than 1 GB is refused at import with its size, a refused file is not kept in memory, and Purge lets go
+  of footage the project no longer has.
 - A comment written while the file is being saved stays unsaved until the next save.
 
 ## 0.2.2026122601

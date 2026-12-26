@@ -12,6 +12,7 @@ pub mod agent;
 pub mod check;
 mod clock;
 mod collab;
+mod collect;
 mod comments;
 #[cfg(test)]
 mod conformance;
@@ -59,6 +60,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
 use kition_media_time::Tick;
+use kition_motion_engine::assets::Source;
 use kition_motion_engine::commands::export::{self, ExportRequest};
 use kition_motion_engine::commands::{font_needs, prop_path};
 use kition_motion_engine::context::LayerRef;
@@ -107,7 +109,7 @@ impl KitServices {
 
     /// A file the pool holds no bytes of, read for one picture (the frames of a sequence).
     fn read_footage(&self, path: &str) -> Result<Vec<u8>, String> {
-        kition_kit::host::read(path).inspect_err(|_| {
+        read_whole(path).inspect_err(|_| {
             self.found().remove(path);
         })
     }
@@ -183,17 +185,34 @@ fn blow_up(rgba: &[u8], from_w: u32, from_h: u32, to_w: u32, to_h: u32) -> Vec<u
     out
 }
 
-/// Lends a footage file to the media pool, which decodes from memory.
-fn lend(pool: &MediaPool, path: &str) -> Result<Arc<[u8]>, String> {
-    let bytes: Arc<[u8]> = kition_kit::host::read(path)?.into();
-    pool.add_bytes(path, bytes.clone());
-    Ok(bytes)
+/// The largest footage file that is imported, 1 GB. A file is read whole, and what a browser tab
+/// holds of it shares 4 GB at most with everything else.
+const MAX_FOOTAGE_BYTES: u64 = 1 << 30;
+
+/// Refuses a file larger than [`MAX_FOOTAGE_BYTES`] before any of it is read.
+fn small_enough(path: &str) -> Result<(), String> {
+    let size = kition_kit::host::size(path)?;
+    if size <= MAX_FOOTAGE_BYTES {
+        return Ok(());
+    }
+    let mb = size.div_ceil(1 << 20);
+    Err(format!("{path} is too large to import: {mb} MB, and the most is 1024 MB. Cut it into parts, or make it smaller, and import that"))
 }
 
-/// Import through the host: the file is lent to the pool, then probed from memory.
+/// A footage file of the project, whole. The editor refuses one larger than it can hold, which
+/// then shows as missing; a native host has the room.
+fn read_whole(path: &str) -> Result<Vec<u8>, String> {
+    if cfg!(target_arch = "wasm32") {
+        small_enough(path)?;
+    }
+    kition_kit::host::read(path)
+}
+
 /// Video codecs the media crates name but cannot decode: their movies would draw black.
 const UNDECODED_CODECS: [&str; 1] = ["VP8"];
 
+/// Import through the host: a file is probed from memory, and lent to the pool, which decodes from
+/// memory too, when it is taken.
 struct LentImporter {
     pool: Arc<MediaPool>,
 }
@@ -201,15 +220,18 @@ struct LentImporter {
 impl Importer for LentImporter {
     /// A movie whose pictures no decoder here reads (VP8) is refused, not imported to draw black.
     fn probe(&self, path: &str) -> Result<Footage, String> {
-        let bytes = lend(&self.pool, path)?;
-        let footage = kition_motion_media::probe_bytes(path, bytes).map_err(|error| error.to_string())?;
+        small_enough(path)?;
+        let bytes: Arc<[u8]> = kition_kit::host::read(path)?.into();
+        let footage = kition_motion_media::probe_bytes(path, bytes.clone()).map_err(|error| error.to_string())?;
         if footage.has_video && UNDECODED_CODECS.iter().any(|codec| footage.codec.eq_ignore_ascii_case(codec)) {
             return Err(format!("{} video cannot be decoded; convert it to VP9 or H.264 and import that", footage.codec));
         }
+        self.pool.add_bytes(path, bytes);
         Ok(footage)
     }
 
     fn describe(&self, path: &str) -> Result<Value, String> {
+        small_enough(path)?;
         let bytes = kition_kit::host::read(path)?;
         kition_motion_media::describe_bytes(path, bytes.into()).map_err(|error| error.to_string())
     }
@@ -473,10 +495,26 @@ impl MotionDocument {
             if path.is_empty() || self.lent.contains(&path) || self.services.memory(&path).is_some() {
                 continue;
             }
-            if lend(&self.pool, &path).is_ok() {
-                self.lent.insert(path);
+            // An import has lent it already.
+            if !self.pool.holds(&path) {
+                let Ok(bytes) = read_whole(&path) else { continue };
+                self.pool.add_bytes(&path, bytes.into());
             }
+            self.lent.insert(path);
         }
+    }
+
+    /// Edit ▸ Purge: the files of footage the project no longer has go with the frames. Undo brings
+    /// the item back, and [`Self::lend_footage`] its file.
+    fn let_go_of_unused_footage(&mut self) {
+        let project = &self.session.project;
+        let own = project.items.values().filter_map(|item| match &item.kind {
+            ItemKind::Footage(footage) => Some(footage.path.as_str()),
+            _ => None,
+        });
+        let used: HashSet<&str> = own.chain(project.items.values().filter_map(|item| Some(item.proxy.as_ref()?.footage.path.as_str()))).collect();
+        self.pool.keep_only(|path| used.contains(path) || self.services.memory(path).is_some());
+        self.lent.retain(|path| used.contains(path.as_str()));
     }
 
     fn comp_size(&self) -> Option<(u32, u32)> {
@@ -982,51 +1020,30 @@ impl MotionDocument {
 
     /// File ▸ Dependencies ▸ Collect Files: a copy of the project and every footage file it uses,
     /// in memory under `folder` (inside the project's folder) for the host to write: the project
-    /// as `<folder>/<project name>` with its footage pointing at `(Footage)/<file>`, each file
-    /// beside it there (same names made unique). Answers `{files, missing}`: the names written (for
-    /// [`Self::take_file`]) and the footage that could not be read (left pointing where it was).
+    /// as `<folder>/<project name>` with its footage, proxies and the files its effects link
+    /// pointing at `(Footage)/<file>`, each file beside it there (same names made unique), and an
+    /// image sequence's frames in a folder of their own, under their own names. Answers
+    /// `{files, missing}`: the names written (for [`Self::take_file`]) and the files that could not
+    /// be read (left pointing where they were).
     pub fn collect_files(&self, folder: &str) -> Result<Value, String> {
         let folder = folder.trim().trim_matches('/');
         if folder.is_empty() || folder.split('/').any(|part| part.is_empty() || part == "." || part == "..") || folder.contains('\\') {
             return Err("the folder must be a name inside the project's folder".to_owned());
         }
         let mut project = (*self.session.project).clone();
-        let mut taken: HashSet<String> = HashSet::new();
-        let mut copied: HashMap<String, String> = HashMap::new();
-        let mut files = Vec::new();
-        let mut missing = Vec::new();
-        let mut memory: Vec<(String, Arc<[u8]>)> = Vec::new();
-        for item in project.items.values_mut() {
-            let ItemKind::Footage(footage) = &mut item.kind else { continue };
-            for path in std::iter::once(&mut footage.path).chain(footage.sequence.iter_mut()) {
-                if path.is_empty() {
-                    continue;
+        let mut collected = collect::Collected::default();
+        kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
+            Source::Footage(footage) if footage.sequence.is_empty() => collected.file(&*self.services, &mut footage.path),
+            Source::Footage(footage) => {
+                for path in std::iter::once(&mut footage.path).chain(footage.sequence.iter_mut()) {
+                    collected.frame(&*self.services, path);
                 }
-                if let Some(done) = copied.get(path.as_str()) {
-                    *path = done.clone();
-                    continue;
-                }
-                let Ok(bytes) = self.services.read_file(path) else {
-                    missing.push(path.clone());
-                    continue;
-                };
-                let base = path.rsplit(['/', '\\']).next().unwrap_or("footage").to_owned();
-                let (stem, extension) = match base.rsplit_once('.') {
-                    Some((stem, extension)) if !stem.is_empty() => (stem.to_owned(), format!(".{extension}")),
-                    _ => (base.clone(), String::new()),
-                };
-                let mut name = base.clone();
-                let mut n = 2;
-                while !taken.insert(name.to_lowercase()) {
-                    name = format!("{stem} {n}{extension}");
-                    n += 1;
-                }
-                let relative = format!("(Footage)/{name}");
-                memory.push((format!("{folder}/{relative}"), Arc::from(bytes)));
-                copied.insert(path.clone(), relative.clone());
-                *path = relative;
             }
-        }
+            Source::Link(path) => collected.file(&*self.services, path),
+        });
+        let collect::Collected { read, missing, .. } = collected;
+        let mut files = Vec::new();
+        let mut memory: Vec<(String, Arc<[u8]>)> = read.into_iter().map(|(name, bytes)| (format!("{folder}/{name}"), bytes)).collect();
         let project_name = self.name.rsplit('/').next().filter(|name| !name.is_empty()).unwrap_or("Project.kmotion").to_owned();
         // The project's own `.kmotion` file (its document, with the copied footage's paths).
         memory.push((format!("{folder}/{project_name}"), Arc::from(self.session.file_bytes_of(&project).map_err(|error| error.to_string())?)));
@@ -1652,6 +1669,9 @@ impl KitDocument for MotionDocument {
         let result = self.session.execute(command, params).map_err(command_failure)?;
         rest_document::after(&mut self.session, command);
         self.keep_kdm_state();
+        if command == "edit.purge" {
+            self.let_go_of_unused_footage();
+        }
         self.lend_footage();
         Ok(self.with_design(command, layer, result))
     }
@@ -2922,6 +2942,92 @@ mod tests {
         assert_eq!((doc.preview_divisor(100, 100), doc.preview_divisor(300, 300)), (4, 4));
     }
 
+    /// Two image sequences named by their numbers alone, each in a folder of its own: collected,
+    /// each has the frames it had and every frame its own picture.
+    #[test]
+    fn a_collected_image_sequence_keeps_its_frames() {
+        use kition_motion_project::FootageKind;
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        // Numbers 1, 2 and 5: frames 3 and 4 are missing, as they are in the project.
+        let sequence = |folder: &str| Footage {
+            kind: FootageKind::Sequence,
+            path: format!("{folder}/0001.png"),
+            sequence: [1, 2, 5].iter().map(|n| format!("{folder}/{n:04}.png")).collect(),
+            has_video: true,
+            width: 8,
+            height: 8,
+            ..Default::default()
+        };
+        let folders = ["shot/beauty", "shot/matte", "more/matte"];
+        for folder in folders {
+            for path in &sequence(folder).sequence {
+                doc.services.write_file(path, path.as_bytes()).unwrap();
+            }
+            Arc::make_mut(&mut doc.session.project).add_item(folder, Default::default(), None, ItemKind::Footage(sequence(folder)));
+        }
+        // One of its frames is a still of its own too.
+        doc.services.write_file("shot/0002.png", b"still").unwrap();
+        for path in ["shot/0002.png", "shot/matte/0002.png"] {
+            let still = Footage { path: path.to_owned(), has_video: true, width: 8, height: 8, ..Default::default() };
+            Arc::make_mut(&mut doc.session.project).add_item(path, Default::default(), None, ItemKind::Footage(still));
+        }
+        let answer = doc.collect_files("Collected").unwrap();
+        assert_eq!(answer["missing"], json!([]), "{answer}");
+        let copy = kdm_model::file::decode(&doc.take_file("Collected/Motion.kmotion").unwrap()).unwrap();
+        for folder in folders {
+            let of = |project: &kition_motion_project::Project| {
+                let item = project.items.values().find(|item| item.name == folder).unwrap();
+                let ItemKind::Footage(footage) = &item.kind else { panic!("{item:?}") };
+                footage.clone()
+            };
+            let (was, now) = (sequence(folder), of(&copy));
+            assert_eq!(now.sequence_frames(), 5, "{now:?}");
+            assert_eq!(now.path, now.sequence[0]);
+            for frame in 0..5 {
+                let picture = |path: &str| doc.services.memory(&format!("Collected/{path}")).map(|bytes| String::from_utf8(bytes.to_vec()).unwrap());
+                assert_eq!(now.sequence_file(frame).and_then(picture), was.sequence_file(frame).map(str::to_owned), "{folder}, frame {frame}");
+            }
+        }
+        for (name, picture) in [("shot/0002.png", "still"), ("shot/matte/0002.png", "shot/matte/0002.png")] {
+            let item = copy.items.values().find(|item| item.name == name).unwrap();
+            let ItemKind::Footage(footage) = &item.kind else { panic!("{item:?}") };
+            assert_eq!(doc.take_file(&format!("Collected/{}", footage.path)).unwrap(), picture.as_bytes(), "{name}");
+        }
+    }
+
+    /// A proxy's file and a file an effect links are the project's too: collected and pointed at,
+    /// and the ones that cannot be read told as missing, each once.
+    #[test]
+    fn collect_files_takes_proxies_and_the_files_effects_link() {
+        use kition_motion_project::Proxy;
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let clip = |path: &str| Footage { path: path.to_owned(), has_video: true, width: 8, height: 8, ..Default::default() };
+        let item = Arc::make_mut(&mut doc.session.project).add_item("shot", Default::default(), None, ItemKind::Footage(clip("clips/shot.mov")));
+        let comp = doc.session.active_comp_id().unwrap();
+        for (id, path) in [(item, "proxies/shot.mov"), (comp, "proxies/comp.mov")] {
+            let proxy = Proxy { footage: clip(path), enabled: true };
+            Arc::make_mut(&mut doc.session.project).items.get_mut(&id).unwrap().proxy = Some(Box::new(proxy));
+        }
+        for path in ["clips/shot.mov", "proxies/shot.mov", "proxies/comp.mov", "luts/grade.cube"] {
+            doc.services.write_file(path, path.as_bytes()).unwrap();
+        }
+        let layer = doc.execute("layer.newSolid", json!({ "color": { "rgb": "#ffffff" } })).unwrap()["layer"].clone();
+        for path in ["luts/grade.cube", "luts/gone.cube", "luts/gone.cube"] {
+            let link = json!({ "kind": "media", "target": { "path": path } });
+            doc.execute("effect.apply", json!({ "layers": [layer], "effect": "ec.color.ociofile", "params": { "file": link } })).unwrap();
+        }
+        let answer = doc.collect_files("Collected").unwrap();
+        assert_eq!(answer["missing"], json!(["luts/gone.cube"]), "{answer}");
+        let copy = kdm_model::file::decode(&doc.take_file("Collected/Motion.kmotion").unwrap()).unwrap();
+        let proxy = |id| copy.items.get(&id).unwrap().proxy.as_ref().unwrap().footage.path.clone();
+        let mut links: Vec<String> = kition_motion_engine::assets::file_links(&copy).into_iter().map(|link| link.path).collect();
+        links.sort();
+        assert_eq!(links, ["(Footage)/grade.cube", "luts/gone.cube", "luts/gone.cube"]);
+        for (path, bytes) in [(proxy(item), "proxies/shot.mov"), (proxy(comp), "proxies/comp.mov"), (links[0].clone(), "luts/grade.cube")] {
+            assert_eq!(doc.take_file(&format!("Collected/{path}")).unwrap(), bytes.as_bytes(), "{path}");
+        }
+    }
+
     #[test]
     fn png_and_jpeg_sequences_write_a_file_per_frame_and_wav_the_sound() {
         let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
@@ -3158,6 +3264,45 @@ mod tests {
         image::RgbImage::from_pixel(64, 36, image::Rgb([250, 0, 0])).save(dir.join("shot/0015.png")).unwrap();
         doc.execute("file.import", json!({ "path": "shot/0015.png", "sequence": true })).unwrap();
         assert_eq!(red(&mut doc, 14), 250);
+        kition_kit::host::set_root(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Every file asked for was kept for good: one that was refused, and one whose item was
+    /// deleted long ago.
+    #[test]
+    fn a_refused_file_and_a_purged_one_are_not_kept() {
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("kition-motion-let-go-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let logo = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="#00ff00"/></svg>"##;
+        std::fs::write(dir.join("logo.svg"), logo).unwrap();
+        std::fs::write(dir.join("damaged.mp4"), vec![7u8; 1 << 20]).unwrap();
+        std::fs::File::create(dir.join("long.mp4")).unwrap().set_len(MAX_FOOTAGE_BYTES + 1).unwrap();
+        kition_kit::host::set_root(Some(dir.clone()));
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let import = |doc: &mut MotionDocument, path: &str| match doc.execute("file.import", json!({ "path": path, "addToComp": true })) {
+            Ok(answer) => answer.to_string(),
+            Err(error) => error,
+        };
+        import(&mut doc, "damaged.mp4");
+        assert_eq!(doc.pool.stats().held, 0, "a file that was refused is not kept");
+        let refused = import(&mut doc, "long.mp4");
+        assert!(refused.contains("long.mp4 is too large to import: 1025 MB, and the most is 1024 MB"), "{refused}");
+        assert!(doc.session.project.items.values().all(|item| !matches!(item.kind, ItemKind::Footage(_))));
+
+        import(&mut doc, "logo.svg");
+        let green = |doc: &MotionDocument| doc.render(32.0, 18.0, 1.0, 1, 1).unwrap() == [0, 255, 0, 255];
+        let item = doc.session.project.items.values().find(|item| matches!(item.kind, ItemKind::Footage(_))).unwrap().id;
+        doc.execute("edit.purge", json!({})).unwrap();
+        assert_eq!(doc.pool.stats().held, logo.len(), "footage in use stays");
+        assert!(green(&doc));
+        doc.execute("project.delete", json!({ "ids": [item.0] })).unwrap();
+        assert!(!green(&doc));
+        doc.execute("edit.purge", json!({})).unwrap();
+        assert_eq!(doc.pool.stats().held, 0, "footage nothing uses goes");
+        doc.execute("edit.undo", json!({})).unwrap();
+        assert!(green(&doc), "undo brings the item back with its file");
         kition_kit::host::set_root(None);
         let _ = std::fs::remove_dir_all(dir);
     }

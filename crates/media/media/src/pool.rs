@@ -393,6 +393,20 @@ impl MediaPool {
         self.forget(path);
     }
 
+    /// Whether the contents of `path` are kept in memory ([`MediaPool::add_bytes`]).
+    pub fn holds(&self, path: &str) -> bool {
+        lock(&self.inner.files).contains_key(path)
+    }
+
+    /// Lets go of the files kept in memory that `keep` does not name, with their decoders and
+    /// frames.
+    pub fn keep_only(&self, keep: impl Fn(&str) -> bool) {
+        let gone: Vec<String> = lock(&self.inner.files).extract_if(|path, _| !keep(path)).map(|(path, _)| path).collect();
+        for path in gone {
+            self.forget(&path);
+        }
+    }
+
     /// Decode (or fetch from cache) the frame of `footage` at source time `t`.
     pub fn frame_at(&self, footage: &Footage, t: Tick) -> Result<Arc<Image>> {
         Inner::frame_at(&self.inner, footage, t, true, None)

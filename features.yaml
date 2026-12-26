@@ -257,7 +257,7 @@ features:
     commands: [file.newProject, file.inspect, file.properties, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-unused-footage-in-expressions, regressions/issue-composition-name-of-two]
+    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-unused-footage-in-expressions, regressions/issue-composition-name-of-two, regressions/issue-collected-sequence-frames, regressions/issue-collect-files-left-links]
     since: "2026-11-17"
   - id: motion.file.links
     title: "The project reports the footage files it links, by the paths it stores (KitLinks LK1, LK4), so Kition packs them with a copy it sends"
@@ -377,7 +377,7 @@ features:
     since: "2026-11-17"
   - id: motion.project.items
     title: "Project panel items, folders, footage and metadata"
-    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen]
+    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen, regressions/issue-refused-import-kept-in-memory]
     dimension: [function]
     priority: P1
     status: partial
@@ -985,12 +985,12 @@ features:
     cases: [motion.editor.graph-tools/editor]
     since: "2026-11-24"
   - id: motion.editor.labels-collect
-    title: "Colour labels and Collect Files by hand: a layer's menu (timeline) and a Project item's menu have Label with the sixteen colours (edit.label, project.setLabel, one undo step) and Select Label Group (edit.selectLabelGroup); a layer's bar shows its label on its left edge and as a tint, a Project row as a square before its icon; File ▸ Dependencies ▸ Collect Files… writes a copy of the project and every footage file it uses into a folder beside it through the host, the copy's footage in its (Footage) folder (collectFiles), and names the footage it could not read"
+    title: "Colour labels and Collect Files by hand: a layer's menu (timeline) and a Project item's menu have Label with the sixteen colours (edit.label, project.setLabel, one undo step) and Select Label Group (edit.selectLabelGroup); a layer's bar shows its label on its left edge and as a tint, a Project row as a square before its icon; File ▸ Dependencies ▸ Collect Files… writes a copy of the project and every file its footage, proxies and effects name into a folder beside it through the host, the copy's files in its (Footage) folder (collectFiles), and names the files it could not read"
     dimension: [function]
     priority: P1
     status: has
     paths: [web/src/labels.tsx, web/src/timeline/LayerMenu.tsx, web/src/timeline/LayerBar.tsx, web/src/timeline/Timeline.tsx, web/src/ProjectPanel.tsx, web/src/footage.ts, web/src/motion.ts, web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, bindings/wasm/src/lib.rs, web/tests/labels.mjs]
-    gap: "Label names are not customisable here (Settings ▸ Labels is the engine's); Collect Files copies every footage item, used or not, and no proxies or fonts. Gated by web/tests/labels.mjs and the Collect Files test in bindings/wasm/src/lib.rs."
+    gap: "Label names are not customisable here (Settings ▸ Labels is the engine's); Collect Files copies every footage item, used or not, and no fonts. Gated by web/tests/labels.mjs and the Collect Files test in bindings/wasm/src/lib.rs."
     cases: [motion.editor.labels-collect/editor]
     since: "2026-11-24"
   - id: motion.editor.two-views
