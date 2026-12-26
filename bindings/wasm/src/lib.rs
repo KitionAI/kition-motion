@@ -264,12 +264,11 @@ impl Importer for LentImporter {
         }
     }
 
-    /// Read without lending the file to the pool, which keeps what it is lent; one too large to
-    /// import is not read here either.
+    /// Read without lending the file to the pool, which keeps what it is lent, and no more of it
+    /// than says its size; one too large to import is not read here either.
     fn size(&self, path: &str) -> Option<(u32, u32)> {
         small_enough(path).ok()?;
-        let bytes = kition_kit::host::read(path).ok()?;
-        kition_motion_media::probe_bytes(path, bytes.into()).ok().map(|footage| (footage.width, footage.height))
+        kition_motion_media::picture_size(path, |len| kition_kit::host::read_range(path, 0, len).ok())
     }
 }
 
@@ -3633,6 +3632,35 @@ mod tests {
         kition_kit::host::set_lender(None);
         assert!(imported.contains("shot1.png is too large to import"), "{imported}");
         assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), 0);
+    }
+
+    /// Every picture of a run is looked at for its size: no more of each is read than says it.
+    #[test]
+    fn a_numbered_pictures_size_is_read_from_its_start() {
+        struct Picture(Vec<u8>, Arc<std::sync::atomic::AtomicUsize>);
+        impl kition_kit::host::LentFiles for Picture {
+            fn size(&self, _path: &str) -> Result<u64, String> {
+                Ok(self.0.len() as u64)
+            }
+            fn read_range(&self, _path: &str, offset: u64, len: usize) -> Result<Vec<u8>, String> {
+                let read: Vec<u8> = self.0.iter().skip(offset as usize).take(len).copied().collect();
+                self.1.fetch_add(read.len(), std::sync::atomic::Ordering::Relaxed);
+                Ok(read)
+            }
+        }
+        // As noisy as a photograph, so that the file is much longer than its header.
+        let picture =
+            image::RgbImage::from_fn(400, 300, |x, y| image::Rgb([(x * y * 7 % 251) as u8, (x * 31 + y * y) as u8, (x * x + y * 17) as u8]));
+        let mut file = std::io::Cursor::new(Vec::new());
+        picture.write_to(&mut file, image::ImageFormat::Bmp).unwrap();
+        let (file, read) = (file.into_inner(), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        assert!(file.len() > 300_000);
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
+        kition_kit::host::set_lender(Some(Box::new(Picture(file, read.clone()))));
+        let size = LentImporter { pool: Arc::new(MediaPool::new()) }.size("shot2.bmp");
+        kition_kit::host::set_lender(None);
+        assert_eq!(size, Some((400, 300)));
+        assert!(read.load(std::sync::atomic::Ordering::Relaxed) <= 1 << 16);
     }
 
     /// A purge while something renders let go of the footage its copy of the project draws, which

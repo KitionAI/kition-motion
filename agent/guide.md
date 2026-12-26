@@ -189,7 +189,7 @@ taken. A member the command does not list is refused, saying the ones it takes.
 | Text animators | `text.addAnimator {id, properties, selectors?, name?}` → `{id, path}` |
 | Shape items | `layer.addShapeItem {id, kind, in?, before?}` → `{id, path}` |
 | Markers | `marker.add {id, start, duration?, comment?, label?, chapter?, url?, frameTarget?, protected?, cuePoint?}` → `{id}`; `marker.set {id, …the same}` |
-| Files | `file.import {path, preserveRgb?}` or `file.import {paths, preserveRgb?}` → `{ids}`; numbered pictures: `file.import {path: "shot/0001.png", frameRate: {"numerator": 24, "denominator": 1}}` brings the whole run as one item (30 frames a second when left out) and says so in `sequences: [{id, first, last, count}]`, `sequence: false` one picture; numbered pictures of different sizes come one by one unless `sequence: true` |
+| Files | `file.import {path, preserveRgb?}` or `file.import {paths, preserveRgb?}` → `{ids}`; numbered pictures: `file.import {path: "shot/0001.png", frameRate: {"numerator": 24, "denominator": 1}}` brings the whole run as one item (30 frames a second when left out) and says so in `sequences: [{id, first, last, count}]`, `sequence: false` one picture; numbered pictures of different sizes come one by one unless `sequence: true` or a `frameRate` asks for the run |
 | Undo | `edit.undo`, `edit.redo`: your own steps only |
 | Comments | `comment.add {anchor, body}`: `anchor` on layers `{ids: ["layer:4"], time?}`, at a point of a composition `{page: "comp:1", point: {x, y}, time?}`, or on a moment of one `{page: "comp:1", time}` (`time` in seconds, as `comment.list` answers it); `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`, `comment.list` |
 

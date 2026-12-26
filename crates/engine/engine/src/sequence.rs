@@ -168,13 +168,10 @@ fn probe_run(services: &dyn Services, path: &str) -> Vec<String> {
     (first..=last).map(at).collect()
 }
 
-/// How many pictures of a run are looked at to see that they are of one size.
-const SIZES_READ: usize = 8;
-
-/// Whether the numbered pictures `files` can be the frames of one film, which are of one size. The
-/// first few say it; one that cannot be read says nothing.
+/// Whether the numbered pictures `files` can be the frames of one film, which are of one size. Each
+/// is looked at, up to the first of another size; one that cannot be read says nothing.
 pub fn one_size(importer: &dyn Importer, files: &[String]) -> bool {
-    let mut sizes = files.iter().take(SIZES_READ).filter_map(|file| importer.size(file));
+    let mut sizes = files.iter().filter_map(|file| importer.size(file));
     let first = sizes.next();
     sizes.all(|size| Some(size) == first)
 }
@@ -195,7 +192,7 @@ pub fn group(services: &dyn Services, paths: &[String], opts: SequenceOptions) -
 }
 
 /// [`group`], with only the runs `is_run` agrees to as sequences; the pictures picked of any other
-/// run stay as they are.
+/// run stay as they are, each in its place.
 pub fn group_if(services: &dyn Services, paths: &[String], opts: SequenceOptions, is_run: &dyn Fn(&[String]) -> bool) -> Vec<Source> {
     // Each file, and whether it may join a sequence.
     let mut files: Vec<(String, bool)> = vec![];
@@ -209,24 +206,25 @@ pub fn group_if(services: &dyn Services, paths: &[String], opts: SequenceOptions
             files.push((p.clone(), opts.sequence));
         }
     }
-    // Runs in the order their first file was picked.
-    let mut runs: Vec<((String, String, String), Vec<String>)> = vec![];
-    let mut out: Vec<Vec<Source>> = vec![];
-    let mut slot: Vec<usize> = vec![];
+    // The files as they are, and the places of each run's: a sequence takes that of its first.
+    let mut runs: Vec<((String, String, String), Vec<usize>)> = vec![];
+    let mut out: Vec<Option<Source>> = vec![];
+    let mut numbered = std::collections::HashSet::new();
     for (f, joins) in files {
-        match run_key(&f, opts.alphabetical).filter(|_| joins) {
-            Some(key) => match runs.iter_mut().find(|(k, _)| *k == key) {
-                Some((_, run)) => run.push(f),
-                None => {
-                    runs.push((key, vec![f]));
-                    slot.push(out.len());
-                    out.push(vec![]);
-                }
-            },
-            None => out.push(vec![Source::File(f)]),
+        if let Some(key) = run_key(&f, opts.alphabetical).filter(|_| joins) {
+            // The same picture twice is one frame.
+            if !numbered.insert(f.clone()) {
+                continue;
+            }
+            match runs.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, places)) => places.push(out.len()),
+                None => runs.push((key, vec![out.len()])),
+            }
         }
+        out.push(Some(Source::File(f)));
     }
-    for ((_, mut picked), at) in runs.into_iter().zip(slot) {
+    for (_, places) in runs {
+        let mut picked: Vec<String> = places.iter().filter_map(|at| Some(out.get(*at)?.as_ref()?.path().to_owned())).collect();
         sort_run(&mut picked, opts.alphabetical);
         // One picked file: its whole run from the folder.
         let mut run = picked.clone();
@@ -238,13 +236,14 @@ pub fn group_if(services: &dyn Services, paths: &[String], opts: SequenceOptions
                 run = all;
             }
         }
-        let made = if run.len() >= 2 && is_run(&run) {
-            vec![Source::Sequence { files: run, alphabetical: opts.alphabetical }]
-        } else {
-            picked.into_iter().map(Source::File).collect()
-        };
-        if let Some(o) = out.get_mut(at) {
-            *o = made;
+        if run.len() < 2 || !is_run(&run) {
+            continue;
+        }
+        let mut sequence = Some(Source::Sequence { files: run, alphabetical: opts.alphabetical });
+        for at in places {
+            if let Some(place) = out.get_mut(at) {
+                *place = sequence.take();
+            }
         }
     }
     out.into_iter().flatten().collect()

@@ -232,11 +232,11 @@ fn single_path_and_batch_paths() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// Probes every file as a still as wide as its number times ten.
-struct Widths;
+/// Probes every file as a still as wide as this says of its number (0 without one).
+struct Widths(fn(u32) -> u32);
 impl crate::Importer for Widths {
     fn probe(&self, path: &str) -> Result<Footage, String> {
-        let width = kition_motion_project::sequence::frame_number(path).ok_or("no number")? as u32 * 10;
+        let width = self.0(kition_motion_project::sequence::frame_number(path).unwrap_or(0) as u32);
         Ok(Footage { path: path.into(), kind: FootageKind::Still, width, height: 32, has_video: true, codec: "PNG".into(), ..Default::default() })
     }
 }
@@ -247,7 +247,7 @@ impl crate::Importer for Widths {
 #[test]
 fn numbered_stills_of_different_sizes_are_stills_unless_asked_for() {
     let dir = folder(&["line1.png", "line2.png"]);
-    let mut s = Session { importer: Some(std::sync::Arc::new(Widths)), ..Default::default() };
+    let mut s = Session { importer: Some(std::sync::Arc::new(Widths(|n| n * 10))), ..Default::default() };
     let kinds = |s: &Session, r: &Value| -> Vec<(FootageKind, u32)> {
         r["ids"].as_array().unwrap().iter().map(|id| footage(s, id).1).map(|f| (f.kind, f.width)).collect()
     };
@@ -274,5 +274,28 @@ fn numbered_stills_of_different_sizes_are_stills_unless_asked_for() {
     s.state.project_selection = vec![ItemId(item.as_u64().unwrap())];
     s.execute("file.replaceFootage", json!({"path": at(&dir, "line2.png")})).unwrap();
     assert_eq!((footage(&s, &item).1.kind, footage(&s, &item).1.width), (FootageKind::Still, 20));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Numbered pictures that are no film come in where they were picked among the others, and every
+/// picture of a run is looked at: one of another size, however late, makes them pictures.
+#[test]
+fn numbered_stills_of_different_sizes_keep_their_places_however_late_one_differs() {
+    let dir = folder(&["line1.png", "line2.png", "logo.png"]);
+    let names = |s: &Session, r: &Value| -> Vec<String> { r["ids"].as_array().unwrap().iter().map(|id| footage(s, id).0).collect() };
+    let mut s = Session { importer: Some(std::sync::Arc::new(Widths(|n| n * 10))), ..Default::default() };
+    for picked in [["line2.png", "logo.png", "line1.png"], ["line1.png", "logo.png", "line2.png"]] {
+        let r = s.execute("file.import", json!({"paths": picked.map(|name| at(&dir, name))})).unwrap();
+        assert_eq!(names(&s, &r), picked);
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+
+    let shots: Vec<String> = (1..=12).map(|n| format!("shot_{n:02}.png")).collect();
+    let dir = folder(&shots.iter().map(String::as_str).collect::<Vec<_>>());
+    let mut s = Session { importer: Some(std::sync::Arc::new(Widths(|n| if n == 9 { 20 } else { 10 }))), ..Default::default() };
+    let r = s.execute("file.import", json!({"path": at(&dir, "shot_09.png")})).unwrap();
+    assert_eq!((names(&s, &r), footage(&s, &r["ids"][0]).1.width), (vec!["shot_09.png".to_owned()], 20));
+    let r = s.execute("file.import", json!({"paths": [dir]})).unwrap();
+    assert_eq!((names(&s, &r), &r["sequences"]), (shots, &json!([])));
     std::fs::remove_dir_all(dir).unwrap();
 }
