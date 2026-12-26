@@ -98,9 +98,9 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
                             .filter_map(|(_, u)| l.props.find(*u))
                             .find(|pr| compatible(pr, sample))
                     })
-                    .or_else(|| l.props.prop(&c.path))
+                    .or_else(|| super::edit::clipboard_prop(&l.props, &c.path))
             } else {
-                l.props.prop(&c.path)
+                super::edit::clipboard_prop(&l.props, &c.path)
             };
             if let Some(pr) = target.filter(|pr| compatible(pr, sample) && !pr.static_only) {
                 plan.push((*lid, pr.uid, ci));
