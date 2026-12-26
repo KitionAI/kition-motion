@@ -2,7 +2,7 @@
 
 use kition_media_time::Tick;
 use kition_motion_color::Label;
-use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, TrackMatte, Uid};
+use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, PropGroup, Property, TrackMatte, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
@@ -352,6 +352,28 @@ fn copy_properties(s: &mut Session) -> Result<Option<Value>> {
     Ok(Some(if v == 0 { json!(n) } else { json!({"keys": n, "values": v}) }))
 }
 
+/// Clipboard paths come from `match_path_of`. Only slashes separate the match ids:
+/// `effects/ec.blur.gaussian#2/blurriness` means the second Gaussian Blur, regardless of
+/// its display name or stack position. The command path parser also splits on dots.
+pub(super) fn clipboard_prop<'a>(group: &'a PropGroup, path: &str) -> Option<&'a Property> {
+    let mut parts = path.splitn(2, '/');
+    let segment = parts.next()?;
+    let (id, index) = match segment.rsplit_once('#') {
+        Some((id, n)) => (id, n.parse::<usize>().ok()?.checked_sub(1)?),
+        None => (segment, 0),
+    };
+    let node = group.children.iter().filter(|c| c.match_id() == id).nth(index)?;
+    match parts.next() {
+        Some(rest) => clipboard_prop(node.as_group()?, rest),
+        None => node.as_prop(),
+    }
+}
+
+fn clipboard_prop_mut<'a>(group: &'a mut PropGroup, path: &str) -> Option<&'a mut Property> {
+    let uid = clipboard_prop(group, path)?.uid;
+    group.find_mut(uid)
+}
+
 /// Paste copied property values (and keyframes, at the CTI) onto the same properties of the
 /// selected layers, as one undo step.
 fn paste_properties(s: &mut Session, p: &Value) -> Result<Value> {
@@ -375,7 +397,7 @@ fn paste_properties(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let lt = l.layer_time(t);
             for (path, v) in &values {
-                if let Some(pr) = l.props.prop_mut(path)
+                if let Some(pr) = clipboard_prop_mut(&mut l.props, path)
                     && let Some(v) = pr.value.coerce_json(&v.to_json())
                 {
                     pr.set_value_at(lt, v);
@@ -490,7 +512,7 @@ fn copy_expression_only(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({"expressions": n}))
 }
 
-/// Paste the keyframe clipboard at the CTI onto the selected layers (same property paths).
+/// Paste links or expressions onto matching properties of the selected layers.
 fn paste_links(s: &mut Session, clip: LinkClip) -> Result<Value> {
     let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
     let ids = s.state.selected_layers.clone();
@@ -506,7 +528,7 @@ fn paste_links(s: &mut Session, clip: LinkClip) -> Result<Value> {
         for lid in &ids {
             let l = super::layer_mut(proj, cid, *lid)?;
             for (path, e) in &pairs {
-                if let Some(pr) = l.props.prop_mut(path) {
+                if let Some(pr) = clipboard_prop_mut(&mut l.props, path) {
                     pr.expr = Some(e.clone());
                     n += 1;
                 }
