@@ -466,7 +466,11 @@ impl Value {
                     })
                 }
             }
-            Value::Layer(_) => Some(Value::Layer(j.as_u64())),
+            // A layer's number, or no layer (`null`). Anything else names none, and is not read as "none".
+            Value::Layer(_) => match j {
+                J::Null => Some(Value::Layer(None)),
+                _ => j.as_u64().map(|id| Value::Layer(Some(id))),
+            },
             Value::Path(_) => {
                 serde_json::from_value::<ShapePath>(j.clone()).ok().map(Value::Path).or_else(|| serde_json::from_value::<Value>(j.clone()).ok())
             }

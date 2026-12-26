@@ -505,7 +505,7 @@ fn prop_set() -> Value {
         ("property", property()),
         (
             "value",
-            json!({ "description": "Its value when it is not animated: a number, [x, y] or [x, y, z], a kdm.Color `{\"rgb\": \"#RRGGBB\"}`, a word for a choice, true or false; ratios (opacity, scale) 1 is 100 %. Refused on an animated property: give `keys`" }),
+            json!({ "description": "Its value when it is not animated: a number, [x, y] or [x, y, z], a kdm.Color `{\"rgb\": \"#RRGGBB\"}`, a word for a choice, true or false, a layer `\"layer:<n>\"` (null: none); ratios (opacity, scale) 1 is 100 %. Refused on an animated property: give `keys`" }),
         ),
         (
             "keys",
@@ -553,7 +553,7 @@ fn effect_apply() -> Value {
             req(json!({
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The effect: `{\"kind\": \"gaussianBlur\", \"blurriness\": 8}`, its kind one word as effect.list's `kind`, its settings by their ids beside it (unset settings keep their defaults)",
+                "description": "The effect: `{\"kind\": \"gaussianBlur\", \"blurriness\": 8}`, its kind one word as effect.list's `kind`, its settings by their ids beside it, each as prop.set takes it: a setting of kind `layer` a layer of the same composition, `\"layer:<n>\"` (unset settings keep their defaults)",
                 "properties": { "kind": { "type": "string", "required": true } }
             })),
         ),

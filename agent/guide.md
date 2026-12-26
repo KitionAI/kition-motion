@@ -267,6 +267,8 @@ easing: it is an expression (`prop.setExpression`).
 options). `effect.apply {id: "layer:4", effect: {kind: "gradientRamp", startColor: {"rgb": "#3a4566"}}}`
 adds one and answers its `id` and its settings' property paths (`effects/#1/startColor`): animate a
 setting with prop.set on that path. `effect.move {id, before}` reorders; `edit.delete {ids}` removes.
+A setting of kind `layer` (`ccImageWipe`'s `layer`) names a layer of the same composition by its id,
+`{kind: "ccImageWipe", completion: 0.5, layer: "layer:7"}`, or `null` for none.
 A setting of kind `file` (`applyColorLut`'s `lut`) takes a workspace file as a link, not a path string:
 `{kind: "applyColorLut", lut: {"kind": "media", "target": {"path": "look.cube"}}}`.
 

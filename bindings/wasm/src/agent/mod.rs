@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use kition_kit::{KitCommand, Under};
 use kition_motion_engine::Session;
+use kition_motion_engine::commands::agent_keys;
 use kition_motion_project::Project;
 use serde_json::{Value, json};
 
@@ -127,6 +128,22 @@ pub fn typed_answer(project: &Project, value: &mut Value) {
     }
 }
 
+/// The settings of the new effect or style `uid` as `params` (the engine's answer) lists them by
+/// path, each value as prop.get reads it.
+fn settings(project: &Project, uid: Option<u64>, params: Option<&Value>) -> Vec<Value> {
+    let layer = uid.and_then(|uid| ids::layer_of(project, uid)).and_then(|(cid, lid, _)| project.comp(cid)?.layer(lid));
+    params
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|setting| {
+            let held = setting.get("path").and_then(Value::as_str).and_then(|path| agent_keys::find(&layer?.props, path));
+            let value = held.map_or_else(|| setting.get("value").cloned().unwrap_or(Value::Null), |held| read::value_read(held, &held.value));
+            json!({ "property": setting.get("path"), "value": value })
+        })
+        .collect()
+}
+
 /// The answer of an offered call: what the plan's steps answered, in the agent's form.
 fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
     let project = &session.project;
@@ -155,14 +172,7 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
         Answer::Effect => {
             let id = first.get("effects").and_then(Value::as_array).and_then(|l| l.first()).and_then(Value::as_u64);
             let path = first.get("paths").and_then(Value::as_array).and_then(|l| l.first()).cloned();
-            let settings: Vec<Value> = first
-                .get("params")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .map(|p| json!({ "property": p.get("path"), "value": p.get("value") }))
-                .collect();
-            json!({ "id": id.map(|n| ids::typed(Kind::Effect, n)), "path": path, "settings": settings })
+            json!({ "id": id.map(|n| ids::typed(Kind::Effect, n)), "path": path, "settings": settings(project, id, first.get("params")) })
         }
         Answer::Imported => {
             let mut out = json!({ "ids": first.get("ids").cloned().unwrap_or(json!([])) });
@@ -193,8 +203,9 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
                 .and_then(|(cid, lid, _)| project.comp(cid).and_then(|c| c.layer(lid)))
                 .and_then(|l| read::property_path(&l.props, uid));
             let mut out = json!({ "id": ids::typed(*kind, uid), "path": path });
-            if let Some(params) = first.get("params").and_then(Value::as_array).filter(|l| !l.is_empty()) {
-                out["settings"] = Value::Array(params.iter().map(|p| json!({ "property": p.get("path"), "value": p.get("value") })).collect());
+            let settings = settings(project, Some(uid), first.get("params"));
+            if !settings.is_empty() {
+                out["settings"] = Value::Array(settings);
             }
             out
         }

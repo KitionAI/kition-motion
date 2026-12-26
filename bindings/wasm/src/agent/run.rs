@@ -2,8 +2,10 @@
 //! one undo step, and its answer in the agent's form.
 
 use kition_media_time::Tick;
-use kition_motion_engine::commands::agent_keys::{Easing, KeyIn};
-use kition_motion_project::{ItemId, ItemKind, LayerId, Project};
+use kition_motion_engine::commands::agent_keys::{self, Easing, KeyIn};
+use kition_motion_engine::effects as engine_effects;
+use kition_motion_project::build::Ids;
+use kition_motion_project::{ItemId, ItemKind, LayerId, Project, Property, Value as KV};
 use serde_json::{Map, Value, json};
 
 use super::catalog::{self, MASK_MODES, MATTE_KINDS, SWITCHES};
@@ -552,18 +554,19 @@ fn tangent(value: Option<&Value>, member: &str) -> Result<Option<[f64; 2]>, Stri
     }
 }
 
-/// A property's value as the engine takes it: a layer named by its typed id as its number, a time
-/// in seconds as ticks.
-pub fn value_in(project: &Project, layer: LayerId, path: &str, value: &Value, member: &str) -> Result<Value, String> {
-    let kind = project
-        .comp_of_layer(layer)
-        .and_then(|cid| project.comp(cid))
-        .and_then(|c| c.layer(layer))
-        .and_then(|l| kition_motion_engine::commands::agent_keys::find(&l.props, path))
-        .map(|pr| pr.value.kind_name());
-    match kind {
-        Some("layer") if value.is_string() => Ok(json!(ids::layer(project, value, member)?.1.0)),
-        Some("time") => Ok(json!(time::from_seconds(value, member)?.0)),
+/// `value`, given for a property that holds what `pr` holds on a layer of composition `cid`, as the
+/// engine takes it: a layer by its typed id as its number, a time in seconds as ticks. Anything
+/// else goes as it is, for the engine to read or refuse.
+fn value_for(project: &Project, cid: ItemId, pr: &Property, value: &Value, member: &str) -> Result<Value, String> {
+    match pr.value {
+        KV::Layer(_) if !value.is_null() => {
+            let (held, layer) = ids::layer(project, value, member)?;
+            if held != cid {
+                return Err(format!("`{member}`: {value} is a layer of another composition; {} names one of its own", pr.name));
+            }
+            Ok(json!(layer.0))
+        }
+        KV::Time(_) => Ok(json!(time::from_seconds(value, member)?.0)),
         _ => Ok(value.clone()),
     }
 }
@@ -572,14 +575,14 @@ fn prop_set(project: &Project, p: &Value) -> Result<Plan, String> {
     let (cid, lid) = layer_n(project, &p["id"], "id")?;
     let path = p["property"].as_str().ok_or("prop.set: `property` is the property's path (`transform/opacity`)")?.to_owned();
     let layer = project.comp(cid).and_then(|c| c.layer(lid)).ok_or("the layer is gone")?;
-    let pr = kition_motion_engine::commands::agent_keys::find(&layer.props, &path)
+    let pr = agent_keys::find(&layer.props, &path)
         .ok_or_else(|| format!("prop.set: layer {} has no property `{path}`; motion_inspect and prop.get name its properties", p["id"]))?;
     match (p.get("value"), p.get("keys")) {
         (Some(value), None) => {
             if !pr.keys.is_empty() {
                 return Err(format!("prop.set: {} has keys; give its whole list in `keys` (prop.get reads them)", pr.name));
             }
-            let value = value_in(project, lid, &path, value, "value")?;
+            let value = value_for(project, cid, pr, value, "value")?;
             Ok(Plan::Steps {
                 comp: Some(cid),
                 steps: vec![step("prop.set", json!({ "comp": cid.0, "layer": lid.0, "path": path, "value": value }))],
@@ -601,7 +604,7 @@ fn prop_set(project: &Project, p: &Value) -> Result<Plan, String> {
                     let value = key.get("value").ok_or_else(|| format!("`{member}` needs `value`"))?;
                     Ok(KeyIn {
                         time,
-                        value: value_in(project, lid, &path, value, &format!("{member}.value"))?,
+                        value: value_for(project, cid, pr, value, &format!("{member}.value"))?,
                         easing: easing_in(key.get("easing"), &format!("{member}.easing"))?,
                         in_tangent: tangent(key.get("inTangent"), &format!("{member}.inTangent"))?,
                         out_tangent: tangent(key.get("outTangent"), &format!("{member}.outTangent"))?,
@@ -626,7 +629,17 @@ fn effect_apply(project: &Project, p: &Value) -> Result<Plan, String> {
             if near.is_empty() { String::new() } else { format!(" (close: {})", near.iter().map(|k| k.as_str()).collect::<Vec<_>>().join(", ")) };
         format!("`effect.kind` {kind:?} is no effect's kind; effect.list lists them{near}")
     })?;
-    let settings: Map<String, Value> = effect.iter().filter(|(k, _)| k.as_str() != "kind").map(|(k, v)| (k.clone(), v.clone())).collect();
+    let mut scratch = project.next_id;
+    let fresh = engine_effects::lookup(id).map(|spec| engine_effects::instantiate(spec, &mut Ids(&mut scratch), spec.name, [100.0, 100.0]));
+    let mut settings = Map::new();
+    for (key, value) in effect.iter().filter(|(key, _)| key.as_str() != "kind") {
+        let value = match fresh.as_ref().and_then(|fresh| agent_keys::setting(fresh, key)) {
+            Some(setting) => value_for(project, cid, setting, value, &format!("effect.{key}"))?,
+            // A setting the effect does not have: the engine refuses it, listing the ones it has.
+            None => value.clone(),
+        };
+        settings.insert(key.clone(), value);
+    }
     let mut params = json!({ "comp": cid.0, "layers": [lid.0], "effect": id });
     if !settings.is_empty() {
         params["params"] = Value::Object(settings);
@@ -759,7 +772,7 @@ fn style_add(project: &Project, p: &Value) -> Result<Plan, String> {
     let kinds = catalog::style_kinds();
     let kind = words(style.get("kind").unwrap_or(&Value::Null), "style.kind", &kinds)?;
     let mut scratch = project.next_id;
-    let probe = kition_motion_project::styles::style(&mut kition_motion_project::build::Ids(&mut scratch), &kind).ok_or("no such style")?;
+    let probe = kition_motion_project::styles::style(&mut Ids(&mut scratch), &kind).ok_or("no such style")?;
     let settings: Vec<String> =
         probe.children.iter().filter_map(|node| node.as_prop()).filter(|pr| !pr.ui.is_hidden()).map(|pr| pr.match_id.clone()).collect();
     let mut params = Map::new();
