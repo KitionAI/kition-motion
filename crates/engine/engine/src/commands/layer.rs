@@ -965,11 +965,15 @@ fn timing(s: &mut Session, p: &Value) -> Result<Value> {
                         let d = st - l.start_time;
                         shift(l, d);
                     }
-                    if let Some(i) = inp {
-                        l.in_point = i.min(l.out_point - fd);
-                    }
-                    if let Some(o) = outp {
-                        l.out_point = o.max(l.in_point + fd);
+                    match (inp, outp) {
+                        // Both ends given: the start is where it says, whatever end the layer had.
+                        (Some(i), Some(o)) => {
+                            l.in_point = i;
+                            l.out_point = o.max(i + fd);
+                        }
+                        (Some(i), None) => l.in_point = i.min(l.out_point - fd),
+                        (None, Some(o)) => l.out_point = o.max(l.in_point + fd),
+                        (None, None) => {}
                     }
                 }
             }

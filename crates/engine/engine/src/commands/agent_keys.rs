@@ -256,6 +256,12 @@ pub fn read_value(pr: &Property, v: &kition_motion_keyframe::Value) -> Value {
     }
 }
 
+/// The setting `key` names on a new effect `group`, as `effect.apply` reads the names of its
+/// settings.
+pub fn setting<'g>(group: &'g PropGroup, key: &str) -> Option<&'g Property> {
+    super::effect::param_node(group, key)?.as_prop()
+}
+
 /// The property `path` names in `props` (`transform/opacity`, `effects/#1/blurriness`).
 pub fn find<'a>(props: &'a PropGroup, path: &str) -> Option<&'a Property> {
     super::prop::find_prop(props, path)

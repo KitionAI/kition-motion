@@ -29,6 +29,35 @@
 - Footage whose file is there and cannot be read is named with the reason when the project opens and by `motion_check`.
 - Purging memory lets go of the files of footage the project no longer has, but for what is being rendered.
 - A comment written while the file is being saved stays unsaved until the next save.
+- An agent's `layer.set` with `start` and `duration` puts the layer where it says. A start past the layer's
+  old end was held one frame before that end, and the layer was cut short.
+
+- An effect's setting that names a layer (`ccImageWipe`'s `layer`) takes the id the tools give, `"layer:7"`,
+  or `null` for none, and is answered as that id. It was taken without a word and left empty.
+- Numbered pictures of different sizes (`line1.png` and `line2.png`, two titles) are imported as pictures, each
+  where it was picked, unless a sequence is asked for with `sequence: true` or `frameRate`. `file.import` answers
+  which pictures became one item (`sequences`).
+- A path without tangents is straight lines, for a shape's path and a mask's. It was refused, and the
+  refusal did not say what a path looks like.
+- In a project two people have open, an agent adds and changes layers with the commands `motion_commands`
+  lists. They were refused as unknown commands.
+- A recipe's answer (`video.storyboard`, `video.montage` and others) names what it made by the ids the next
+  command takes. The members a recipe has of its own were bare numbers.
+- A refused `motion_preview` says what is wrong in seconds, by `comp:1` and with a range as `{start, duration}`, as the
+  agent gives them, and the time it suggests shows the last frame. It answered in ticks, and a range given as
+  `[0, 1]` was read as two ticks.
+- An export that fails while it draws a frame says which frame and why.
+- A failed run of an agent on a project edited live no longer loses the agent's undo steps: a change undone
+  back to what was saved leaves nothing unsaved there either.
+- An edit undone while it was being saved is saved as undone. The project counted as saved, and its file kept the
+  edit.
+- A host's change (`origin: "system"`) is no undo step: your own Undo and Redo go on around it, and what the
+  host wrote stays, however far back you go. Undo took back the host's change.
+- Undo and Edit ▸ History name the steps they took back and no other. History stops at the first step that cannot be
+  undone and says why. In a project two people have open, Undo could name a step already taken back.
+- Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
+  from the menu just after a commit could go into the text before it. What you type right after letting a
+  pick-whip go stays too, beside the reference; the reference's text could replace it.
 - Scene Edit Detection checks whether each piece can be pre-composed before splitting a layer.
   A refusal to lose separate Position keys could leave the layer cut and add undo steps.
 

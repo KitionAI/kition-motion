@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-effect-layer-ref-dropped
+feature: motion.agent.act
+intent: >-
+  An effect's setting that names a layer (`ccImageWipe`'s `layer`) takes the id `layer.add` and
+  `motion_inspect` give, in `effect.apply` and in `prop.set`, and is read back as that id; a name of no
+  layer, or of another composition's, is refused. The id was taken without a word and the setting left
+  empty, so the wipe read the layer itself.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "making a film with an agent", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: agent_writes, filter: an_effects_layer_setting_takes_the_id_the_tools_give }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

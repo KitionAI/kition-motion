@@ -42,7 +42,12 @@ pub fn seconds(tick: Tick) -> Value {
 /// Seconds an agent wrote where Kition does not convert (a preview's `target`), as the nearest
 /// tick, exactly from the decimal.
 pub fn from_seconds(value: &Value, member: &str) -> Result<Tick, String> {
-    kition_kit::kdm::tick::Tick::from_seconds_value(value).map(|t| Tick(t.ticks())).map_err(|why| format!("`{member}`: {why}"))
+    match kition_kit::kdm::tick::Tick::from_seconds_value(value) {
+        Ok(t) => Ok(Tick(t.ticks())),
+        // The shared refusal of a number, one too large, gives the limit in ticks.
+        Err(_) if value.is_number() => Err(format!("`{member}`: {value} s is past the longest time there is, about 9.85 hours")),
+        Err(why) => Err(format!("`{member}`: {why}")),
+    }
 }
 
 /// `frameRate` as an agent writes it: `{numerator, denominator}` (kition-sdk `kdm.FrameRate`); a number or any
