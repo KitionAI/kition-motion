@@ -878,6 +878,20 @@ fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<Lay
     fixes
 }
 
+/// Refuses `cmd` when the change of parents `fixes` are for would lose a layer's movement
+/// ([`ParentFix::loses_keys`]). `instead`: what else the person can do.
+pub(crate) fn keep_movement(comp: &Comp, fixes: &[ParentFix], cmd: &str, instead: &str) -> Result<()> {
+    let Some(l) = comp.layers.iter().find(|l| fixes.iter().any(|f| f.layer == l.id && f.loses_keys(l))) else { return Ok(()) };
+    Err(bad(
+        cmd,
+        format!(
+            "the change of its parent turns or skews `{}`, and its separate Position dimensions have keys at different times, so its movement would be lost: \
+             give the dimensions keys at the same times, or turn Separate Dimensions off{instead}",
+            l.name
+        ),
+    ))
+}
+
 /// Validate the proposed ancestor chain before any authored edit, including when compensation
 /// is disabled. Bound both unique ancestors and linear lookup/selection work on loaded graphs.
 fn check_parent_chain(comp: &Comp, ids: &[LayerId], parent: Option<LayerId>, max_visits: usize, max_work: usize) -> Result<()> {
@@ -931,6 +945,7 @@ fn set_parent(s: &mut Session, p: &Value) -> Result<Value> {
     // in the new parent's space (Position, Rotation, Scale), unless `compensate: false`.
     let compensate = b_p(p, "compensate").unwrap_or(true);
     let fixes = if compensate { parent_fixes(s, cid, &ids, parent) } else { vec![] };
+    keep_movement(comp, &fixes, "layer.setParent", "")?;
     s.edit("Parent", None, |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         for l in comp.layers.iter_mut().filter(|l| ids.contains(&l.id)) {
@@ -1190,16 +1205,7 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
     let orphans: Vec<LayerId> = comp.layers.iter().filter(parted).map(|l| l.id).collect();
     let first_shown = |l: &Layer| parent_fixes_at(s, cid, &[l.id], None, l.in_point.max(Tick::ZERO));
     let fixes: Vec<ParentFix> = comp.layers.iter().filter(parted).flat_map(first_shown).collect();
-    if let Some(l) = comp.layers.iter().find(|l| fixes.iter().any(|f| f.layer == l.id && f.loses_keys(l))) {
-        return Err(bad(
-            c,
-            format!(
-                "`{}` is turned or skewed by its parent, and its separate Position dimensions have keys at different times, so its movement would be lost: \
-                 give the dimensions keys at the same times, turn Separate Dimensions off, or move the layer and its parent together",
-                l.name
-            ),
-        ));
-    }
+    keep_movement(&comp, &fixes, c, ", or move the layer and its parent together")?;
     let unparent = |l: &mut Layer| {
         if orphans.contains(&l.id) {
             l.parent = None;

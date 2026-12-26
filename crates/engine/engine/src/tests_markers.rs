@@ -309,6 +309,58 @@ fn precompose_refuses_to_lose_a_separated_movement() {
     assert!(same(was, now), "{was:?} {now:?}");
 }
 
+/// Giving a layer a turned parent, taking it away and deleting it lost such a movement too.
+#[test]
+fn another_parent_refuses_to_lose_a_separated_movement() {
+    use kition_motion_project::LayerId;
+    let (mut s, parent) = setup();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.rename", json!({"layer": child, "name": "Runner"})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    let times = [0.0, 1.0].map(kition_media_time::Tick::from_seconds_f64);
+    let key = |s: &mut crate::Session, path: &str, values: [i32; 2]| {
+        for (time, value) in times.iter().zip(values) {
+            s.execute("prop.addKey", json!({"layer": child, "path": path, "time": time.0, "value": value})).unwrap();
+        }
+    };
+    key(&mut s, "transform/positionX", [0, 200]);
+    let places = |s: &crate::Session| {
+        let (comp, c) = (s.active_comp_id().unwrap(), s.active_comp().unwrap());
+        times.map(|time| {
+            let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, time).layer_to_comp(c.layer(LayerId(child)).unwrap());
+            m.apply(kition_motion_geom::vec2(0.0, 0.0))
+        })
+    };
+    let refused = |s: &mut crate::Session, command: &str, params: serde_json::Value| {
+        let before = s.project.clone();
+        let why = s.execute(command, params).unwrap_err().to_string();
+        assert!(why.contains("`Runner`") && why.contains("keys at different times"), "{command}: {why}");
+        assert_eq!(s.project, before, "{command}");
+    };
+    let to = |parent: serde_json::Value| json!({"layers": [child], "parent": parent});
+    refused(&mut s, "layer.setParent", to(json!(parent)));
+    // Without compensation nothing is written anew, so nothing can be lost.
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+    refused(&mut s, "layer.setParent", to(json!(null)));
+    refused(&mut s, "edit.delete", json!({"layers": [parent]}));
+    s.execute("edit.delete", json!({"layers": [parent, child]})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    // Keys at the same times carry the whole movement over.
+    key(&mut s, "transform/positionY", [10, 60]);
+    let before = places(&s);
+    let same = |s: &crate::Session| {
+        let after = places(s);
+        assert!(before.iter().zip(&after).all(|(was, is)| (was.x - is.x).abs() < 1e-6 && (was.y - is.y).abs() < 1e-6), "{before:?} {after:?}");
+    };
+    s.execute("layer.setParent", to(json!(null))).unwrap();
+    same(&s);
+    s.execute("layer.setParent", to(json!(parent))).unwrap();
+    same(&s);
+    s.execute("edit.delete", json!({"layers": [parent]})).unwrap();
+    same(&s);
+}
+
 /// A motion path bends where it did when its layer gets a turned and scaled parent, and when it
 /// loses it. Its tangents kept the direction and length they had, so the layer left its way between
 /// two keys.

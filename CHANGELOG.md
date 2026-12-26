@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Giving a layer a turned parent, taking it away or deleting it is refused, with the layer's name, when the layer's
+  separate Position dimensions have keys at different times, for its movement would be lost. The layer stood still, or
+  moved elsewhere.
 - A motion path keeps its bends when its 2D layer gets a turned or scaled parent, or loses one. Its tangents kept
   their old direction and length, so the layer left its way between two keys.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
