@@ -216,7 +216,7 @@ pub fn description(id: &str) -> &'static str {
             "Deletes `layers`: the command that deletes layers. Without `layers` it deletes the selection (keyframes, effects, masks or shape items when selected, else the selected layers; refused for a property that stays with its layer), or, while text is being edited, the character before the caret."
         }
         "edit.copy" => {
-            "Edit ▸ Copy: selected properties copy their keyframes and values, selected keyframes go to the keyframe clipboard, else layers."
+            "Edit ▸ Copy: selected properties copy their keyframes and values, selected keyframes go to the keyframe clipboard, then selected effects, shape items or masks, else layers."
         }
         "edit.copyExpressionOnly" => {
             "Copies only the expressions of the selected properties (not their values or keys) to the clipboard; edit.paste then applies them to matching properties. Fails if none of them has an expression."

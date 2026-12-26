@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Copy and Cut with a mask selected take the mask, and Paste puts it onto the selected layers. The whole layer was
+  copied, so pasting a cut mask made a second layer. Cut is refused for a text animator, a tracker and a puppet pin,
+  which it did the same with.
 - Delete with only a property selected leaves its layer, and says how to delete the layer. The whole layer went.
 - Giving a layer a turned parent, taking it away or deleting it is refused, with the layer's name, when the layer's
   separate Position dimensions have keys at different times, for its movement would be lost. The layer stood still, or

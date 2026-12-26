@@ -1064,6 +1064,61 @@ fn a_layer_selected_by_its_name_is_cut() {
     }
 }
 
+/// Cut with a mask selected copied its whole layer and took the mask, so Paste made a second layer.
+/// It copies the mask, and Paste puts it onto the selected layers.
+#[test]
+fn a_mask_is_cut_and_pasted_and_not_its_layer() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("layer.addMask", json!({"layer": other, "shape": "rectangle"})).unwrap();
+    let masks = |s: &Session, l: u64| s.active_comp().unwrap().layer(LayerId(l)).unwrap().masks().unwrap().groups().cloned().collect::<Vec<_>>();
+    let path = |g: &kition_motion_project::PropGroup| g.get("path").unwrap().value.clone();
+    let cut = masks(&s, l)[0].clone();
+    let steps = s.history.undo.len();
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    s.execute("edit.cut", json!({})).unwrap();
+    assert!(masks(&s, l).is_empty());
+    assert_eq!((s.active_comp().unwrap().layers.len(), s.history.undo.len()), (2, steps + 1));
+    s.execute("layer.select", json!({"layers": [other]})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    let pasted = masks(&s, other);
+    assert_eq!((pasted.len(), path(&pasted[1])), (2, path(&cut)));
+    assert!(pasted[0].uid != pasted[1].uid && pasted[0].name != pasted[1].name, "{} {}", pasted[0].name, pasted[1].name);
+    assert_eq!(s.active_comp().unwrap().layers.len(), 2, "no second layer");
+    // Copy leaves the mask where it is.
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    assert_eq!((masks(&s, l).len(), s.active_comp().unwrap().layers.len()), (2, 2));
+    // A mask cut together with a property that stays would go without having been copied.
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity", "add": true})).unwrap();
+    assert!(s.execute("edit.cut", json!({})).is_err());
+    assert_eq!(masks(&s, l).len(), 2);
+}
+
+/// What Delete takes from its layer and Copy has no clipboard for is refused by Cut: it copied the
+/// whole layer.
+#[test]
+fn an_animator_is_not_cut_as_its_layer() {
+    let (mut s, _) = setup();
+    let text = s.execute("layer.newText", json!({"text": "ABCD"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.addTextAnimator", json!({"layer": text, "properties": ["tracking"]})).unwrap();
+    let animator = |s: &Session| {
+        let c = s.active_comp().unwrap();
+        c.layer(kition_motion_project::LayerId(text)).unwrap().props.group("text/animators").unwrap().groups().next().map(|g| (g.uid, g.name.clone()))
+    };
+    let (uid, name) = animator(&s).unwrap();
+    s.execute("prop.select", json!({"layer": text, "prop": uid, "selectKeys": false})).unwrap();
+    let e = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+    assert!(e.contains(&name) && s.state.clipboard.is_empty(), "{e}");
+    assert!(animator(&s).is_some());
+}
+
 /// Clear with a property selected that stays with its layer took the whole layer, which is selected
 /// for its property only. It is refused by the property's name, as Cut is; a layer selected by its
 /// own name goes, and so does a new one that was made with the property still selected.

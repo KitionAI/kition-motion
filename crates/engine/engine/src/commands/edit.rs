@@ -301,7 +301,7 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("layers").is_none() && !super::effect::selected_effects(s).is_empty() {
         return s.execute("effect.copy", json!({}));
     }
-    // Shape items selected in a shape layer's Contents → copy them (not their layer).
+    // Shape items selected in a shape layer's Contents, or masks → copy them (not their layer).
     if p.get("layers").is_none() {
         let items = super::prop_groups::copy_contents(s);
         if !items.is_empty() {
@@ -546,12 +546,17 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("layers").is_none() && s.state.selected_vertices.is_empty() && super::layer_time::selected_time_remap(s).is_empty() {
         refuse_fixed(s, "edit.cut", "cut", "cut")?;
     }
-    // Shape items selected → copied, then removed from their layers (Paste moves them).
+    // Shape items or masks selected → copied, then removed from their layers (Paste moves them).
     if p.get("layers").is_none() && super::effect::selected_effects(s).is_empty() {
-        let items = super::prop_groups::selected_contents(s);
+        let items = super::prop_groups::selected_to_copy(s);
         if !items.is_empty() {
+            refuse_fixed(s, "edit.cut", "cut", "cut")?;
             copy(s, p)?;
             return super::prop_groups::cut_contents(s, &items);
+        }
+        // Copy would take the whole layer and Clear only this (an animator, a tracker, a pin).
+        if let Some(g) = super::prop_groups::selected_instance(s) {
+            return Err(bad("edit.cut", format!("{} can't be cut, only deleted; to cut the layer, select it by its name", g.name)));
         }
     }
     copy(s, p)?;
