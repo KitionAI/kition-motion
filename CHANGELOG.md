@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Slip Edit on a reversed layer can reach the first and last source frames without slipping past either one.
+  A reversed layer using the whole source could move by a frame even when asked to slip by zero frames.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.

@@ -889,6 +889,44 @@ fn time_reverse_layer_plays_backwards_and_round_trips() {
 }
 
 #[test]
+fn reversed_slip_keeps_a_full_source_in_place() {
+    for stretch in [1.0, 2.0, 0.48] {
+        let (mut s, id) = precomp_setup();
+        // At 48% the source spans 57.6 comp frames. All 58 samples are in use.
+        s.execute("layer.timeStretch", json!({"layers": [id], "stretch": stretch})).unwrap();
+        s.execute("layer.timeReverse", json!({"layers": [id]})).unwrap();
+        let start = s.active_comp().unwrap().layers[0].start_time;
+        for frames in [0, -1, 1] {
+            let result = s.execute("layer.slip", json!({"layers": [id], "frames": frames})).unwrap();
+            assert_eq!(result["slipped"][0]["delta"], 0, "a full reversed source slipped at stretch {stretch}");
+            assert_eq!(s.active_comp().unwrap().layers[0].start_time, start);
+        }
+    }
+}
+
+#[test]
+fn reversed_slip_reaches_both_source_edges_after_a_trim() {
+    let (mut s, id) = precomp_setup();
+    let frame = s.active_comp().unwrap().frame_rate;
+    let (first, end) = (frame.tick_of(30), frame.tick_of(90));
+    s.execute("layer.timeReverse", json!({"layers": [id]})).unwrap();
+    s.execute("layer.timing", json!({"layers": [id], "inPoint": first.0, "outPoint": end.0})).unwrap();
+    let span = |s: &Session| {
+        let layer = &s.active_comp().unwrap().layers[0];
+        assert_eq!((layer.in_point, layer.out_point), (first, end));
+        (layer.layer_time(first), layer.layer_time(end - frame.frame_duration()))
+    };
+    s.execute("layer.slip", json!({"layers": [id], "frames": 200})).unwrap();
+    assert_eq!(span(&s), (frame.tick_of(119), frame.tick_of(60)), "the first sample passed the source end");
+    s.execute("layer.slip", json!({"layers": [id], "frames": -200})).unwrap();
+    undo_redo_roundtrip(
+        &mut s,
+        |s| assert_eq!(span(s), (frame.tick_of(59), frame.tick_of(0))),
+        |s| assert_eq!(span(s), (frame.tick_of(119), frame.tick_of(60))),
+    );
+}
+
+#[test]
 fn time_stretch_holds_in_current_or_out() {
     let (mut s, l) = precomp_setup();
     s.execute("layer.timeStretch", json!({"stretch": 0.5})).unwrap();
