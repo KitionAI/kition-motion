@@ -3124,6 +3124,29 @@ mod tests {
         }
     }
 
+    /// A still that is a frame of a sequence too is collected under two names; it was read and
+    /// held once for each.
+    #[test]
+    fn a_file_collected_under_two_names_is_held_once() {
+        use kition_motion_project::FootageKind;
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let frames = ["shot/0001.png", "shot/0002.png"];
+        for path in frames {
+            doc.services.write_file(path, path.as_bytes()).unwrap();
+        }
+        let still = Footage { path: frames[1].to_owned(), has_video: true, width: 8, height: 8, ..Default::default() };
+        let sequence = frames.iter().map(|path| (*path).to_owned()).collect();
+        let sequence = Footage { kind: FootageKind::Sequence, path: frames[0].to_owned(), sequence, ..still.clone() };
+        for (name, footage) in [("still", still), ("sequence", sequence)] {
+            Arc::make_mut(&mut doc.session.project).add_item(name, Default::default(), None, ItemKind::Footage(footage));
+        }
+        let answer = doc.collect_files("Collected").unwrap();
+        let written = answer["files"].as_array().unwrap().iter().filter_map(|name| doc.services.memory(name.as_str()?));
+        let held: Vec<Arc<[u8]>> = written.filter(|bytes| **bytes == *frames[1].as_bytes()).collect();
+        assert_eq!(held.len(), 2, "{answer}");
+        assert!(Arc::ptr_eq(&held[0], &held[1]), "one copy of the bytes for both names");
+    }
+
     /// Collected into a folder with files in it already: a host writes none over them, so the copy
     /// pointed at the file that was there; and the project's own file there became its proxy.
     #[test]

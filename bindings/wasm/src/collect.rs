@@ -21,7 +21,10 @@ pub(crate) struct Collected {
     frames: HashMap<String, String>,
     /// The folder of its own each folder of frames has in [`FOLDER`].
     folders: HashMap<String, String>,
-    /// The files read, in the order they were met.
+    /// The bytes of each file read, by its own path: one that goes by two names (a still that is a
+    /// frame too) is held once.
+    held: HashMap<String, Arc<[u8]>>,
+    /// The files to write, in the order they were met.
     pub read: Vec<(String, Arc<[u8]>)>,
     /// The files that could not be read, each once.
     pub missing: Vec<String>,
@@ -89,8 +92,15 @@ impl Collected {
     }
 
     fn bytes(&mut self, services: &dyn Services, path: &str) -> Option<Arc<[u8]>> {
+        if let Some(bytes) = self.held.get(path) {
+            return Some(bytes.clone());
+        }
         match services.read_file(path) {
-            Ok(bytes) => Some(bytes.into()),
+            Ok(bytes) => {
+                let bytes: Arc<[u8]> = bytes.into();
+                self.held.insert(path.to_owned(), bytes.clone());
+                Some(bytes)
+            }
             Err(_) => {
                 if !self.missing.iter().any(|known| known == path) {
                     self.missing.push(path.to_owned());
