@@ -465,6 +465,20 @@ fn scene_edit_detection_finds_cuts() {
 }
 
 #[test]
+fn split_precompose_checks_dependents_before_splitting() {
+    let (mut s, _, clip, _) = setup(80, 48, 1.0, shot_frame);
+    let child = s.execute("layer.newSolid", json!({"name": "Follower"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": clip.0})).unwrap();
+    let before = s.project.to_json();
+    let undo = s.history.undo.len();
+    let request = json!({"layer": clip.0, "mode": "splitPrecompose", "wait": true});
+    let error = s.execute("layer.sceneEditDetection", request).unwrap_err();
+    assert!(error.to_string().contains("Follower"), "{error}");
+    assert_eq!(s.project.to_json(), before);
+    assert_eq!(s.history.undo.len(), undo);
+}
+
+#[test]
 fn deferred_scene_detection_refuses_changed_input() {
     for change_input in [true, false] {
         let (mut s, cid, clip, _) = setup(80, 48, 1.0, shot_frame);

@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-16
+feature: motion.layer.create
+intent: >-
+  Moving a parent or track matte into a new composition must not strand a dependent
+  layer in the original composition. Refuse before editing, identify the dependent,
+  and keep the link across save and reopen when both layers are moved together.
+layer: gate
+source: { kind: synthetic, from: crates/engine/engine/src/tests_markers.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: precompose_refuses_to_strand_a_child_or_matted_layer }
+  - cargo-test: { package: kition-motion-engine, filter: split_precompose_checks_dependents_before_splitting }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-26"
