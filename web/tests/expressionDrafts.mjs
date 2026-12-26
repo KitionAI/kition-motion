@@ -143,7 +143,7 @@ try {
   // What is typed stays when the property's text changes meanwhile (the last commit read back a
   // moment later, someone else's change): a function put into the text before it would break it.
   await field.click()
-  await page.keyboard.press(`${h.primary}+KeyA`)
+  await field.selectText()
   await page.keyboard.type('value + 1')
   await h.setUp([{ command: 'prop.setExpression', params: { layer: SHAPE, path: ROTATION, expression: 'time * 2' } }])
   await h.until(async () => (await expression()) === 'time * 2')
@@ -163,7 +163,7 @@ try {
   const whipAndType = async (before, after) => {
     await slow(0)
     await field.click()
-    await page.keyboard.press(`${h.primary}+KeyA`)
+    await field.selectText()
     await page.keyboard.type(before)
     const handle = await settled(kit.getByTestId(`${row}-whip`))
     const target = await settled(kit.getByTestId(`motion-prop-row-${SHAPE}-transform.position`).locator('.motion-prop-label'))
