@@ -1013,6 +1013,50 @@ fn duplicated_and_pasted_layers_keep_their_links() {
 }
 
 #[test]
+fn split_tails_keep_their_parent_and_track_matte() {
+    let mut s = comp();
+    let parent = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let matte = solid(&mut s, "#ffffff");
+    let fill = solid(&mut s, "#0000ff");
+    s.execute("layer.setParent", json!({"layers": [fill], "parent": parent})).unwrap();
+    s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": "alpha"})).unwrap();
+    let cut = Tick::from_seconds_f64(2.0);
+    let after = Tick::from_seconds_f64(5.0);
+    s.execute("comp.workArea", json!({"start": cut.0, "end": Tick::from_seconds_f64(4.0).0})).unwrap();
+    s.execute("time.set", json!({"time": cut.0})).unwrap();
+    let blue = |s: &Session| kition_motion_render::render_frame(&s.project, s.active_comp_id().unwrap(), after, 1.0).get(320, 180)[2];
+    assert!(blue(&s) > 0.99);
+
+    for command in ["edit.splitLayer", "edit.liftWorkArea", "edit.extractWorkArea"] {
+        for ids in [vec![fill, matte, parent], vec![parent, matte, fill], vec![fill]] {
+            s.execute(command, json!({"layers": ids})).unwrap();
+            let check = |s: &Session| {
+                let layers = &s.active_comp().unwrap().layers;
+                assert_eq!(layers.len(), 3 + ids.len());
+                let active = |id| {
+                    let source = layer(s, id).source;
+                    layers.iter().find(|l| l.source == source && l.is_active_at(after)).unwrap()
+                };
+                let tail = active(fill);
+                assert_ne!(tail.id.0, fill);
+                assert!(blue(s) > 0.99, "{command}: the fill disappeared after the cut");
+                assert_eq!(tail.parent, Some(active(parent).id));
+                assert_eq!(tail.track_matte.unwrap().layer, active(matte).id);
+                assert_eq!(layer(s, fill).parent.unwrap().0, parent);
+                assert_eq!(layer(s, fill).track_matte.unwrap().layer.0, matte);
+            };
+            check(&s);
+            assert!(s.undo());
+            assert_eq!(s.active_comp().unwrap().layers.len(), 3);
+            assert!(blue(&s) > 0.99);
+            assert!(s.redo());
+            check(&s);
+            assert!(s.undo());
+        }
+    }
+}
+
+#[test]
 fn precompose_takes_the_compositions_settings() {
     let mut s = Session::default();
     s.execute(
