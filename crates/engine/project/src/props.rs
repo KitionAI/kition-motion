@@ -844,15 +844,20 @@ impl PropGroup {
     }
     /// Re-assign fresh uids (after duplicating a subtree).
     pub fn reassign_uids(&mut self, next: &mut Uid) {
+        self.reassign_uids_with(next, &mut |_, _| {});
+    }
+    /// Also report each property's old and new uid so the copy can reconnect references to it.
+    pub fn reassign_uids_with(&mut self, next: &mut Uid, assigned: &mut impl FnMut(Uid, Uid)) {
         *next += 1;
         self.uid = *next;
         for c in &mut self.children {
             match c {
                 Node::Prop(p) => {
                     *next += 1;
+                    assigned(p.uid, *next);
                     p.uid = *next;
                 }
-                Node::Group(g) => g.reassign_uids(next),
+                Node::Group(g) => g.reassign_uids_with(next, assigned),
             }
         }
     }
