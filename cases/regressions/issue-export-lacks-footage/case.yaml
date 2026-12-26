@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-export-lacks-footage
+feature: motion.render.queue
+intent: >-
+  An export that shows or plays footage which is missing or cannot be decoded fails with the file's name
+  and leaves no output behind; footage it does not use does not stop it. The movie was written without
+  the picture or the sound, and the export reported success.
+layer: gate
+source:
+  kind: probe
+  from: exporting with a file moved or damaged
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-export, test: lost_footage }
+  - cargo-test: { package: kition-motion-engine, filter: a_saved_frame_that_shows_lost_footage_is_refused_with_its_name }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -85,6 +85,7 @@ impl MotionDocument {
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // The file keeps the threads: it has something to save now.
         self.comments_unsaved = true;
+        self.comments_written = self.comments_written.saturating_add(1);
         Ok(written)
     }
 

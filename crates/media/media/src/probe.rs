@@ -67,7 +67,7 @@ pub fn probe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<Footage> {
     if let Ok(fmt) = image::guess_format(&bytes) {
         // An animated GIF is a movie; one with a single frame is a still.
         if fmt == image::ImageFormat::Gif
-            && let Some(f) = crate::gif_anim::probe(path, &bytes)
+            && let Some(f) = crate::gif_anim::probe(path, &bytes)?
         {
             return Ok(f);
         }

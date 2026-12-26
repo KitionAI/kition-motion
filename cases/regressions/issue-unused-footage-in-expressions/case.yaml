@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-unused-footage-in-expressions
+feature: motion.file.projects
+intent: >-
+  Remove Unused Footage and Reduce Project keep the footage an expression names, `footage("logo.png")`,
+  and all footage when an expression builds the name. The items were removed and the expressions failed.
+layer: gate
+source:
+  kind: probe
+  from: removing unused footage an expression reads
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: footage_an_expression_names_is_not_unused }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -22,6 +22,7 @@ pub mod shapes;
 pub mod styles;
 pub mod text;
 pub mod three_d;
+mod watched;
 
 use std::sync::Arc;
 
@@ -38,6 +39,7 @@ use kition_motion_project::{
 pub use kition_motion_raster::Image;
 use kition_motion_raster::{WarpOpts, composite_warp};
 use rayon::prelude::*;
+pub use watched::Watched;
 
 /// Supplies decoded footage frames (implemented by the media layer).
 pub trait FootageSource: Send + Sync {
@@ -61,7 +63,7 @@ pub trait FootageSource: Send + Sync {
         }
     }
     /// `frames` interleaved stereo sample frames of `item`'s audio from source time `t` at
-    /// `rate` Hz (`None` when unavailable). The first sample is `t.to_units_floor(rate)`;
+    /// `rate` Hz (`None` when the footage has none or it cannot be read). The first sample is `t.to_units_floor(rate)`;
     /// a sample boundary uses the earliest representable tick that selects that sample.
     fn audio(&self, _item: ItemId, _footage: &Footage, _t: Tick, _frames: usize, _rate: u32) -> Option<Vec<f32>> {
         None
@@ -651,8 +653,7 @@ impl<'a> Renderer<'a> {
         {
             return None;
         }
-        let s = self.opts.scale;
-        let bs = if s < 1.0 && nc.preserve_resolution { 1.0 } else { s };
+        let bs = self.source_scale(nc.width, nc.height, nc.preserve_resolution);
         let base = self.nested_through(layer);
         Some((Renderer { opts: RenderOpts { scale: bs, ..base.opts }, ..base }, item, lt, bs))
     }
@@ -1103,12 +1104,21 @@ impl<'a> Renderer<'a> {
         }
     }
 
+    /// The scale the content of a `width` × `height` solid or nested comp is drawn at: this
+    /// render's (`full`: 1 when this render is smaller), less where the content alone would be
+    /// larger than one picture may be. The buffer's scale places it.
+    fn source_scale(&self, width: u32, height: u32, full: bool) -> f64 {
+        let s = self.opts.scale;
+        kition_motion_raster::scale_within(width, height, if full { s.max(1.0) } else { s }, kition_motion_raster::MAX_PIXELS)
+    }
+
     /// Source pixels of a layer in layer space (before masks/effects).
     fn source(&self, ctx: &EvalCtx, layer: &Layer) -> Option<Buf> {
         let s = self.opts.scale;
         match &layer.source {
             LayerSource::Solid { item } => {
                 let ItemKind::Solid(sol) = &self.project.item(*item)?.kind else { return None };
+                let s = self.source_scale(sol.width, sol.height, false);
                 let w = ((sol.width as f64 * s).ceil() as u32).max(1);
                 let h = ((sol.height as f64 * s).ceil() as u32).max(1);
                 if layer.switches.adjustment {
@@ -1143,8 +1153,7 @@ impl<'a> Renderer<'a> {
                 let tmp = if ov.is_empty() { None } else { kition_motion_project::controls::with_overrides(self.project, *item, &ov) };
                 // Preserve resolution when nested: drawn at full size even when this comp renders
                 // smaller (the buffer's scale places it).
-                let full = s < 1.0 && self.project.comp(*item).is_some_and(|nc| nc.preserve_resolution);
-                let bs = if full { 1.0 } else { s };
+                let bs = self.project.comp(*item).map_or(s, |nc| self.source_scale(nc.width, nc.height, nc.preserve_resolution));
                 let base = self.nested_through(layer);
                 let base = Renderer { opts: RenderOpts { scale: bs, ..base.opts }, ..base };
                 let sub = match &tmp {

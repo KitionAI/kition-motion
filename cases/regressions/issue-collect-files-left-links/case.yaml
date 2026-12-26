@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-collect-files-left-links
+feature: motion.file.projects
+intent: >-
+  Collect Files copies the files of proxies and the files effects link too, points the copy at them, and
+  lists each one it cannot read under `missing`. They were left out without a word.
+layer: gate
+source:
+  kind: probe
+  from: collecting a project with proxies and linked effect files
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: collect_files_takes_proxies_and_the_files_effects_link }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

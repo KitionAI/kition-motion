@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-undo-far-back-took-others-changes
+feature: motion.edit.history
+intent: >-
+  Undoing a step the document state no longer keeps is refused with the reason, and the step stays, when
+  others changed the project after it; it took their changes back, here and for every reader. A step made
+  after their changes undoes and redoes.
+layer: gate
+source:
+  kind: probe
+  from: undoing past the steps the document state keeps after a file was read again
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_step_too_far_back_does_not_take_others_changes_with_it }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

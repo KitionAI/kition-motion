@@ -193,7 +193,17 @@ impl<'a> EvalCtx<'a> {
 
     /// Layer space → comp (world) space, including parents.
     pub fn world_matrix(&self, layer: &Layer) -> Mat4 {
-        let mut m = self.local_matrix_par(layer, self.par_ratio(layer));
+        self.under_parents(layer, self.local_matrix_par(layer, self.par_ratio(layer)))
+    }
+
+    /// The space `layer`'s children are in → comp space: [`Self::world_matrix`] without the
+    /// stretch of the layer's own pixels, which children don't inherit.
+    pub fn children_matrix(&self, layer: &Layer) -> Mat4 {
+        self.under_parents(layer, self.local_matrix(layer))
+    }
+
+    /// `m`, which maps into the space `layer` is placed in, taken on through its parents.
+    fn under_parents(&self, layer: &Layer, mut m: Mat4) -> Mat4 {
         let mut cur = layer.parent;
         let mut guard = 0;
         while let Some(pid) = cur {
