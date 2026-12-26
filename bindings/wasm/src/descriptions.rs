@@ -213,7 +213,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets the Content-Aware Fill options used by layer.newContentAwareFill: `method` (object, surface, edgeBlend), `range` (workArea, entire), `alphaExpansion` (px), `lightingCorrection` (none, subtle, moderate, strong), `referenceLayer`, `referenceTime` (s)."
         }
         "edit.delete" => {
-            "Deletes `layers`: the command that deletes layers. Without `layers` it deletes the selection (keyframes, effects, masks or shape items when selected, else the selected layers), or, while text is being edited, the character before the caret."
+            "Deletes `layers`: the command that deletes layers. Without `layers` it deletes the selection (keyframes, effects, masks or shape items when selected, else the selected layers; refused for a property that stays with its layer), or, while text is being edited, the character before the caret."
         }
         "edit.copy" => {
             "Edit ▸ Copy: selected properties copy their keyframes and values, selected keyframes go to the keyframe clipboard, else layers."

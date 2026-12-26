@@ -1064,6 +1064,36 @@ fn a_layer_selected_by_its_name_is_cut() {
     }
 }
 
+/// Clear with a property selected that stays with its layer took the whole layer, which is selected
+/// for its property only. It is refused by the property's name, as Cut is; a layer selected by its
+/// own name goes, and so does a new one that was made with the property still selected.
+#[test]
+fn clear_with_a_property_selected_leaves_its_layer() {
+    let (mut s, l) = setup();
+    let layers = |s: &Session| s.active_comp().unwrap().layers.len();
+    let transform = s.active_comp().unwrap().layer(kition_motion_project::LayerId(l)).unwrap().props.sub("transform").unwrap().uid;
+    let steps = s.history.undo.len();
+    for (what, name) in [(json!({"layer": l, "path": "transform/opacity"}), "Opacity"), (json!({"layer": l, "prop": transform}), "Transform")] {
+        s.execute("prop.select", what).unwrap();
+        let e = s.execute("edit.delete", json!({})).unwrap_err().to_string();
+        assert!(e.contains(name) && e.contains("its layer"), "{e}");
+        assert_eq!((layers(&s), s.history.undo.len()), (1, steps));
+    }
+    // A layer style, which adding it selects, goes from its layer as an effect does.
+    s.execute("layer.style.dropShadow", json!({"layers": [l]})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    assert!(s.active_comp().unwrap().layer(kition_motion_project::LayerId(l)).unwrap().layer_styles().is_none());
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+    s.execute("edit.duplicate", json!({"layers": [l]})).unwrap();
+    assert_eq!(layers(&s), 2);
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!(layers(&s), 1, "the copy, which is selected as a layer");
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!(layers(&s), 0);
+}
+
 /// Clear takes the effect that is selected, or turns Time Remap off, and not the layers: selecting
 /// the layers by name forgot both, so Clear after Select All deleted every layer.
 #[test]

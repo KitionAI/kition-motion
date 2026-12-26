@@ -172,25 +172,48 @@ fn find_style(s: &Session, p: &Value, cmd: &str) -> Result<(ItemId, LayerId, Uid
 
 fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid, uid) = find_style(s, p, "layer.style.remove")?;
-    s.edit("Remove Layer Style", None, |proj, state| {
-        let l = layer_mut(proj, cid, lid)?;
-        let whole = l.layer_styles().is_some_and(|g| g.uid == uid);
-        if whole {
-            l.props.children.retain(|c| c.match_id() != GROUP);
-        } else if let Some(g) = l.props.sub_mut(GROUP) {
-            if g.sub(st::BLENDING).is_some_and(|b| b.uid == uid) {
-                return Err(bad("layer.style.remove", "Blending Options can't be removed"));
-            }
-            g.children.retain(|c| c.uid() != uid);
-            // The last style gone removes the Layer Styles group, as is usual.
-            if g.children.iter().all(|c| c.match_id() == st::BLENDING) {
-                l.props.children.retain(|c| c.match_id() != GROUP);
-            }
-        }
-        state.selected_props.retain(|(_, u)| *u != uid);
-        Ok(())
-    })?;
+    remove_each(s, cid, &[(lid, uid)])?;
     Ok(Value::Null)
+}
+
+/// Removes styles, or whole Layer Styles groups, in one undo step.
+fn remove_each(s: &mut Session, cid: ItemId, styles: &[(LayerId, Uid)]) -> Result<()> {
+    s.edit("Remove Layer Style", None, |proj, state| {
+        for (lid, uid) in styles {
+            let l = layer_mut(proj, cid, *lid)?;
+            let whole = l.layer_styles().is_some_and(|g| g.uid == *uid);
+            if whole {
+                l.props.children.retain(|c| c.match_id() != GROUP);
+            } else if let Some(g) = l.props.sub_mut(GROUP) {
+                if g.sub(st::BLENDING).is_some_and(|b| b.uid == *uid) {
+                    return Err(bad("layer.style.remove", "Blending Options can't be removed"));
+                }
+                g.children.retain(|c| c.uid() != *uid);
+                // The last style gone removes the Layer Styles group, as is usual.
+                if g.children.iter().all(|c| c.match_id() == st::BLENDING) {
+                    l.props.children.retain(|c| c.match_id() != GROUP);
+                }
+            }
+            state.selected_props.retain(|(_, u)| u != uid);
+        }
+        Ok(())
+    })
+}
+
+/// Edit ▸ Clear with layer styles selected in the active comp, which adding one selects: removes
+/// them (not their layers). None when none are selected.
+pub(crate) fn remove_selected(s: &mut Session) -> Result<Option<Value>> {
+    let (Some(cid), Some(c)) = (s.active_comp_id(), s.active_comp()) else { return Ok(None) };
+    let mut styles = vec![];
+    for l in &c.layers {
+        let of_layer = l.layer_styles().into_iter().flat_map(|g| g.groups()).filter(|g| g.match_id != st::BLENDING);
+        styles.extend(of_layer.map(|g| (l.id, g.uid)).filter(|style| s.state.selected_props.contains(style)));
+    }
+    if styles.is_empty() {
+        return Ok(None);
+    }
+    remove_each(s, cid, &styles)?;
+    Ok(Some(json!(styles.len())))
 }
 
 /// Eye switch of a style (or of the whole Layer Styles group: `style: "layerStyles"`).

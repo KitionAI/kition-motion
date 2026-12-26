@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-clear-of-a-property-took-its-layer
+feature: motion.edit.history
+intent: >-
+  Clear with a property selected that stays with its layer (Opacity, the whole Transform) is refused by the name
+  of the property, as Cut is, and the layer stays. A layer selected by its own name goes, and so does a new
+  layer made while a property of another was selected.
+layer: gate
+source:
+  kind: probe
+  from: pressing Delete with a property selected in the timeline
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: clear_with_a_property_selected_leaves_its_layer }
+  - cargo-test: { package: kition-motion-engine, filter: delete_removes_selected_groups_not_their_layer }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

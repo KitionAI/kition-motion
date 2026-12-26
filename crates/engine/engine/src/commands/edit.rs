@@ -185,6 +185,15 @@ fn fixed_selected(s: &Session) -> Vec<(LayerId, Uid, String)> {
     s.state.selected_props.iter().filter_map(|(lid, uid)| Some((*lid, *uid, fixed(*lid, *uid)?))).collect()
 }
 
+/// Refuses `cmd` (Cut, Clear) with a property selected that stays with its layer: it would take the
+/// layer, which is selected for that property only. `done`: what it does to a thing (`cut`).
+fn refuse_fixed(s: &Session, cmd: &str, verb: &str, done: &str) -> Result<()> {
+    match fixed_selected(s).iter().find(|(layer, ..)| s.state.selected_layers.contains(layer)) {
+        Some((_, _, name)) => Err(bad(cmd, format!("{name} stays with its layer and can't be {done}; to {verb} the layer, select it by its name"))),
+        None => Ok(()),
+    }
+}
+
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     if s.state.text_edit.is_some() && p.get("layers").is_none() {
         return s.execute("text.delete", json!({}));
@@ -223,6 +232,12 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         && let Some(n) = super::prop_groups::remove_selected(s)?
     {
         return Ok(n);
+    }
+    if p.get("layers").is_none() {
+        if let Some(n) = super::styles::remove_selected(s)? {
+            return Ok(n);
+        }
+        refuse_fixed(s, "edit.delete", "delete", "deleted")?;
     }
     let (cid, ids) = layers_p(s, p)?;
     let ids = super::unlocked(s, cid, ids, "edit.delete")?;
@@ -528,12 +543,8 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // A property that stays with its layer can't be cut: Cut would copy it and take something
     // else. (Time Remap goes with its switch, a mask's points with their path.)
-    if p.get("layers").is_none()
-        && s.state.selected_vertices.is_empty()
-        && super::layer_time::selected_time_remap(s).is_empty()
-        && let Some((_, _, name)) = fixed_selected(s).first()
-    {
-        return Err(bad("edit.cut", format!("{name} stays with its layer and can't be cut; to cut the layer, select it by its name")));
+    if p.get("layers").is_none() && s.state.selected_vertices.is_empty() && super::layer_time::selected_time_remap(s).is_empty() {
+        refuse_fixed(s, "edit.cut", "cut", "cut")?;
     }
     // Shape items selected → copied, then removed from their layers (Paste moves them).
     if p.get("layers").is_none() && super::effect::selected_effects(s).is_empty() {
