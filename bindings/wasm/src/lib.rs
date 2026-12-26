@@ -3021,6 +3021,23 @@ mod tests {
         assert_eq!((doc.preview_divisor(100, 100), doc.preview_divisor(300, 300)), (4, 4));
     }
 
+    /// The sound of a composition was refused for the size of its picture, which none of it draws.
+    #[test]
+    fn a_composition_too_large_to_hold_exports_its_sound() {
+        let mut doc = MotionDocument::create("Big.kmotion", 30_000, 30_000).unwrap();
+        doc.execute("comp.settings", json!({ "duration": Tick::from_seconds_f64(0.1).0 })).unwrap();
+        let sound = finish(&mut doc, r#"{"format":"wav"}"#);
+        assert!(doc.take_file(&sound[0]).is_some_and(|bytes| bytes.starts_with(b"RIFF")));
+        for (format, name, starts) in [("wav", "Sound.wav", b"RIFF"), ("aiff", "Sound.aif", b"FORM")] {
+            doc.execute("renderQueue.add", json!({ "format": format, "output": name })).unwrap();
+            let queued = doc.render_snapshot();
+            let item = queued.as_array().unwrap().last().unwrap().as_u64().unwrap();
+            let files = finish(&mut doc, &json!({ "queueItem": item, "path": name }).to_string());
+            assert_eq!(files, [name]);
+            assert!(doc.take_file(name).is_some_and(|bytes| bytes.starts_with(starts)), "{format}");
+        }
+    }
+
     /// Two image sequences named by their numbers alone, each in a folder of its own: collected,
     /// each has the frames it had and every frame its own picture.
     #[test]

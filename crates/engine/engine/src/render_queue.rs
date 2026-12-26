@@ -597,8 +597,10 @@ impl Session {
             for om in it.output_modules() {
                 let mut m = it.clone();
                 m.output = om.clone();
-                // A picture that cannot be held fails the item before a file is begun.
-                let sizes = self.project.comp(it.comp).map(|c| [it.settings.output_size(c), om.output_size(c, &it.settings)]);
+                // A picture that cannot be held fails the item before a file is begun; sound alone
+                // draws none.
+                let drawn = self.project.comp(it.comp).filter(|_| !om.format.is_audio_only());
+                let sizes = drawn.map(|c| [it.settings.output_size(c), om.output_size(c, &it.settings)]);
                 if let Err(why) = sizes.into_iter().flatten().try_for_each(|(w, h)| self.check_picture(w, h)) {
                     problem = Some(RenderStatus::Failed(why));
                     break;

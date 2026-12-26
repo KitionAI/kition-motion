@@ -220,7 +220,7 @@ features:
     status: has
     commands: [comp.settings, comp.addMarker, comp.info]
     paths: [crates/engine/engine/src/commands/comp.rs, crates/engine/engine/src/commands/markers.rs, bindings/wasm/tests/round_trip.rs, crates/engine/project/src/lib.rs, crates/engine/project/tests/comp_contains_cycle.rs]
-    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle, regressions/issue-composition-too-large-to-hold]
+    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle, regressions/issue-composition-too-large-to-hold, regressions/issue-large-composition-sound]
     since: "2026-11-17"
   - id: motion.keys.basics
     title: Keyframe and set properties, Easy Ease the keys, add expressions; read the values back
