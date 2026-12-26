@@ -183,6 +183,16 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
                     }
                 }
             }
+            // The runs of numbered pictures brought as one item each, so a call that meant one
+            // picture sees that it got more.
+            for one in first.get("sequences").and_then(Value::as_array).into_iter().flatten() {
+                let mut run = one.clone();
+                run["id"] = one.get("id").and_then(Value::as_u64).map_or(Value::Null, |n| ids::typed_in(project, n));
+                match out.get_mut("sequences").and_then(Value::as_array_mut) {
+                    Some(list) => list.push(run),
+                    None => out["sequences"] = json!([run]),
+                }
+            }
             for key in ["errors", "warnings"] {
                 if let Some(v) = first.get(key).filter(|v| v.as_array().is_some_and(|a| !a.is_empty())) {
                     out[key] = v.clone();

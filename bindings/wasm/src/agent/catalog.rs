@@ -594,7 +594,7 @@ fn file_import() -> Value {
         (
             "sequence",
             boolean(
-                "Numbered pictures (`shot_0001.png`, `shot_0002.png`, …): true (also when left out) brings one named picture's whole run as one item, false brings the pictures one by one",
+                "Numbered pictures (`shot_0001.png`, `shot_0002.png`, …): true (also when `frameRate` is given) brings one named picture's whole run as one item, false brings the pictures one by one; left out, a run comes as one item when its pictures are of one size",
             ),
         ),
         ("frameRate", sequence_rate()),
@@ -724,7 +724,7 @@ pub static KEPT: &[Kept] = &[
     Kept { id: "marker.set", description: "Changes a marker: the members given, as motion_inspect reads it.", schema: marker_set, writes: true },
     Kept {
         id: "file.import",
-        description: "Import one workspace file with `path` or a batch with `paths`. One picture of a numbered run brings the whole run as one item, played at `frameRate`. Returns the new items' `ids`.",
+        description: "Import one workspace file with `path` or a batch with `paths`. One picture of a numbered run of pictures of one size brings the whole run as one item, played at `frameRate`; pictures of different sizes stay pictures. Returns the new items' `ids`, and in `sequences` the runs: each item's `id`, its `first` and `last` file and their `count`.",
         schema: file_import,
         writes: true,
     },

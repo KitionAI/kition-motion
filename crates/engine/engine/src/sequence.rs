@@ -3,6 +3,8 @@
 //! become one footage item, as with the usual "PNG Sequence" import option.
 //!
 //! - One picked numbered file brings its whole run from its folder ([`crate::Services::list_dir`]).
+//! - Numbered pictures of different sizes are no film (`line1.png`, `line2.png`, two titles): they
+//!   import one by one unless the import asks for a sequence ([`one_size`]).
 //! - Several picked files of one run import as one sequence of just those files (a range).
 //! - A picked or dropped folder imports its files; each run in it becomes a sequence.
 //! - Force Alphabetical Order: every image of the same type in the folder, in name order,
@@ -166,10 +168,35 @@ fn probe_run(services: &dyn Services, path: &str) -> Vec<String> {
     (first..=last).map(at).collect()
 }
 
+/// How many pictures of a run are looked at to see that they are of one size.
+const SIZES_READ: usize = 8;
+
+/// Whether the numbered pictures `files` can be the frames of one film, which are of one size. The
+/// first few say it; one that cannot be read says nothing.
+pub fn one_size(importer: &dyn Importer, files: &[String]) -> bool {
+    let mut sizes = files.iter().take(SIZES_READ).filter_map(|file| importer.size(file));
+    let first = sizes.next();
+    sizes.all(|size| Some(size) == first)
+}
+
+/// Whether an import's parameters ask for numbered stills as a sequence or as stills: `sequence`
+/// says it, and `alphabetical` and `frameRate` are said of a sequence. Otherwise what the pictures
+/// are decides ([`one_size`]).
+pub fn asked(p: &serde_json::Value) -> bool {
+    let flag = |key: &str| p.get(key).and_then(serde_json::Value::as_bool);
+    flag("sequence").is_some() || flag("alphabetical") == Some(true) || p.get("frameRate").is_some_and(|rate| !rate.is_null())
+}
+
 /// What importing `paths` makes, in the order picked: folders become their importable files,
 /// and (with the Sequence option, or [`SequenceOptions::folders`] for a folder's files) numbered
 /// stills of one run one [`Source::Sequence`].
 pub fn group(services: &dyn Services, paths: &[String], opts: SequenceOptions) -> Vec<Source> {
+    group_if(services, paths, opts, &|_| true)
+}
+
+/// [`group`], with only the runs `is_run` agrees to as sequences; the pictures picked of any other
+/// run stay as they are.
+pub fn group_if(services: &dyn Services, paths: &[String], opts: SequenceOptions, is_run: &dyn Fn(&[String]) -> bool) -> Vec<Source> {
     // Each file, and whether it may join a sequence.
     let mut files: Vec<(String, bool)> = vec![];
     for p in paths {
@@ -184,7 +211,7 @@ pub fn group(services: &dyn Services, paths: &[String], opts: SequenceOptions) -
     }
     // Runs in the order their first file was picked.
     let mut runs: Vec<((String, String, String), Vec<String>)> = vec![];
-    let mut out: Vec<Option<Source>> = vec![];
+    let mut out: Vec<Vec<Source>> = vec![];
     let mut slot: Vec<usize> = vec![];
     for (f, joins) in files {
         match run_key(&f, opts.alphabetical).filter(|_| joins) {
@@ -193,30 +220,31 @@ pub fn group(services: &dyn Services, paths: &[String], opts: SequenceOptions) -
                 None => {
                     runs.push((key, vec![f]));
                     slot.push(out.len());
-                    out.push(None);
+                    out.push(vec![]);
                 }
             },
-            None => out.push(Some(Source::File(f))),
+            None => out.push(vec![Source::File(f)]),
         }
     }
     for ((_, mut picked), at) in runs.into_iter().zip(slot) {
         sort_run(&mut picked, opts.alphabetical);
         // One picked file: its whole run from the folder.
+        let mut run = picked.clone();
         if let [one] = picked.as_slice()
             && opts.sequence
         {
             let all = run_files(services, one, opts.alphabetical);
             if all.len() >= 2 {
-                picked = all;
+                run = all;
             }
         }
-        let src = match picked.len() {
-            0 => None,
-            1 => picked.pop().map(Source::File),
-            _ => Some(Source::Sequence { files: picked, alphabetical: opts.alphabetical }),
+        let made = if run.len() >= 2 && is_run(&run) {
+            vec![Source::Sequence { files: run, alphabetical: opts.alphabetical }]
+        } else {
+            picked.into_iter().map(Source::File).collect()
         };
         if let Some(o) = out.get_mut(at) {
-            *o = src;
+            *o = made;
         }
     }
     out.into_iter().flatten().collect()
@@ -252,15 +280,15 @@ pub fn probe(importer: &dyn Importer, src: &Source, rate: FrameRate) -> Result<F
     Ok(f)
 }
 
-/// Probe one path the way it imports by default: a numbered still with numbered siblings
-/// brings its run as a sequence (Replace Footage, Reload, proxies, render outputs).
+/// Probe one path the way it imports by default: a numbered still with numbered siblings of its
+/// size brings its run as a sequence (Replace Footage, proxies, render outputs).
 pub fn probe_path(importer: &dyn Importer, services: &dyn Services, path: &str, rate: FrameRate) -> Result<Footage, String> {
-    probe(importer, &source_of(services, path, SequenceOptions::default()), rate)
+    probe(importer, &source_of(services, path, SequenceOptions::default(), &|files| one_size(importer, files)), rate)
 }
 
-/// What importing the one file `path` makes.
-pub fn source_of(services: &dyn Services, path: &str, opts: SequenceOptions) -> Source {
-    group(services, &[path.to_string()], opts).into_iter().next().unwrap_or_else(|| Source::File(path.to_string()))
+/// What importing the one file `path` makes; `is_run` as in [`group_if`].
+pub fn source_of(services: &dyn Services, path: &str, opts: SequenceOptions, is_run: &dyn Fn(&[String]) -> bool) -> Source {
+    group_if(services, &[path.to_string()], opts, is_run).into_iter().next().unwrap_or_else(|| Source::File(path.to_string()))
 }
 
 impl crate::Session {
@@ -273,6 +301,19 @@ impl crate::Session {
     pub(crate) fn probe_footage(&self, path: &str) -> Result<Footage, String> {
         let importer = self.importer.as_ref().ok_or("media import is not available in this build")?;
         probe_path(importer.as_ref(), self.services.as_ref(), path, self.sequence_rate())
+    }
+
+    /// Probe item footage `f` again (Reload): a sequence is its run as its files are now, anything
+    /// else the one file it is.
+    pub(crate) fn probe_again(&self, f: &Footage) -> Result<Footage, String> {
+        let importer = self.importer.as_ref().ok_or("media import is not available in this build")?;
+        let source = if f.kind == FootageKind::Sequence {
+            let opts = SequenceOptions { alphabetical: f.alphabetical, ..Default::default() };
+            source_of(self.services.as_ref(), &f.path, opts, &|_| true)
+        } else {
+            Source::File(f.path.clone())
+        };
+        probe(importer.as_ref(), &source, self.sequence_rate())
     }
 }
 

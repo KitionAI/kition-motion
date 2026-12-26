@@ -193,6 +193,11 @@ pub trait Importer: Send + Sync {
     /// Probe one file and return footage metadata. Image sequences are the engine's
     /// ([`sequence`]): it groups numbered stills and probes their first file here.
     fn probe(&self, path: &str) -> std::result::Result<kition_motion_project::Footage, String>;
+    /// The size of the picture at `path`, `None` when it cannot be read: numbered pictures are
+    /// looked at on import, and kept only if they are imported.
+    fn size(&self, path: &str) -> Option<(u32, u32)> {
+        self.probe(path).ok().map(|footage| (footage.width, footage.height))
+    }
     /// A footage file's bytes are now at `path` (extracted from a graphic preset): hosts whose media
     /// layer reads from memory (the browser) register them; file-based ones need nothing.
     fn register(&self, _path: &str, _data: &[u8]) {}

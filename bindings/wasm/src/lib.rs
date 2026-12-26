@@ -263,6 +263,14 @@ impl Importer for LentImporter {
             self.pool.forget(path);
         }
     }
+
+    /// Read without lending the file to the pool, which keeps what it is lent; one too large to
+    /// import is not read here either.
+    fn size(&self, path: &str) -> Option<(u32, u32)> {
+        small_enough(path).ok()?;
+        let bytes = kition_kit::host::read(path).ok()?;
+        kition_motion_media::probe_bytes(path, bytes.into()).ok().map(|footage| (footage.width, footage.height))
+    }
 }
 
 /// The files of `project`'s footage and proxies, an image sequence by its first.
@@ -3566,6 +3574,30 @@ mod tests {
         );
         assert!(!looked_at.contains("too large"), "looking at a file imports nothing: {looked_at}");
         assert!(imported.contains("logo.svg is too large to import"), "{imported}");
+    }
+
+    /// Numbered pictures are looked at for their size before they are imported: one larger than an
+    /// import takes is refused before any of it is read, as any file is.
+    #[test]
+    fn a_numbered_picture_larger_than_an_import_takes_is_not_read() {
+        struct Large(Arc<std::sync::atomic::AtomicUsize>);
+        impl kition_kit::host::LentFiles for Large {
+            fn size(&self, path: &str) -> Result<u64, String> {
+                if ["shot1.png", "shot2.png"].contains(&path) { Ok(MAX_FOOTAGE_BYTES + 1) } else { Err(format!("{path}: not found")) }
+            }
+            fn read_range(&self, path: &str, _offset: u64, _len: usize) -> Result<Vec<u8>, String> {
+                self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                Err(format!("{path} was read"))
+            }
+        }
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
+        let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        kition_kit::host::set_lender(Some(Box::new(Large(reads.clone()))));
+        let imported = format!("{:?}", doc.execute("file.import", json!({ "path": "shot1.png" })));
+        kition_kit::host::set_lender(None);
+        assert!(imported.contains("shot1.png is too large to import"), "{imported}");
+        assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), 0);
     }
 
     /// A purge while something renders let go of the footage its copy of the project draws, which

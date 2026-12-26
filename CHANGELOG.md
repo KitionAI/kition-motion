@@ -34,6 +34,8 @@
 
 - An effect's setting that names a layer (`ccImageWipe`'s `layer`) takes the id the tools give, `"layer:7"`,
   or `null` for none, and is answered as that id. It was taken without a word and left empty.
+- Numbered pictures of different sizes (`line1.png` and `line2.png`, two titles) are imported as pictures
+  unless a sequence is asked for, and `file.import` answers which pictures became one item (`sequences`).
 - A path without tangents is straight lines, for a shape's path and a mask's. It was refused, and the
   refusal did not say what a path looks like.
 ## 0.2.2026122601

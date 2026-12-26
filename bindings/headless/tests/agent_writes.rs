@@ -163,3 +163,39 @@ async fn a_path_without_tangents_is_straight_lines() {
     }
     f.shutdown().await;
 }
+
+/// A picture `width` wide in the workspace.
+fn picture(f: &Fixture, name: &str, width: u32) {
+    image::RgbImage::from_pixel(width, 16, image::Rgb([200, 40, 40])).save(f.workspace.path().join(name)).unwrap();
+}
+
+/// Two titles named `line1.png` and `line2.png`, of two sizes, are two pictures; frames of one size
+/// are a run, and the answer says which pictures became the one item. Asking for either is kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn numbered_pictures_of_two_sizes_are_pictures_and_a_run_is_told() {
+    let f = Fixture::new(1);
+    for (name, width) in [("line1.png", 90), ("line2.png", 60), ("shot_01.png", 32), ("shot_02.png", 32), ("shot_03.png", 32)] {
+        picture(&f, name, width);
+    }
+    let import = |params: Value| json!([{ "command": "file.import", "params": params }]);
+    let items = |seen: &Value| -> Vec<String> {
+        seen["details"]["items"].as_array().unwrap().iter().map(|item| item["name"].as_str().unwrap().to_owned()).collect()
+    };
+
+    let made = run(&f, import(json!({ "path": "line1.png" }))).await[0].clone();
+    assert_eq!(made["ids"].as_array().unwrap().len(), 1, "{made}");
+    assert!(made.get("sequences").is_none(), "one picture, no run: {made}");
+    assert!(items(&f.ok("inspect", json!({})).await).contains(&"line1.png".to_owned()));
+    let made = run(&f, import(json!({ "paths": ["line1.png", "line2.png"] }))).await[0].clone();
+    assert_eq!(made["ids"].as_array().unwrap().len(), 2, "each picture picked: {made}");
+
+    let made = run(&f, import(json!({ "path": "shot_02.png" }))).await[0].clone();
+    let told = json!([{ "id": made["ids"][0], "first": "shot_01.png", "last": "shot_03.png", "count": 3 }]);
+    assert_eq!(made["sequences"], told, "{made}");
+
+    let made = run(&f, import(json!({ "path": "line1.png", "sequence": true }))).await[0].clone();
+    assert_eq!(made["sequences"][0]["count"], 2, "asked for as a run: {made}");
+    let made = run(&f, import(json!({ "path": "shot_02.png", "sequence": false }))).await[0].clone();
+    assert!(made.get("sequences").is_none(), "asked for as a picture: {made}");
+    f.shutdown().await;
+}

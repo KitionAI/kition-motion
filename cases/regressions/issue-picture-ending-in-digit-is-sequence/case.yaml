@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-picture-ending-in-digit-is-sequence
+feature: motion.file.projects
+intent: >-
+  Numbered pictures of different sizes (`line1.png`, `line2.png`, two titles) come in as pictures, unless
+  a sequence is asked for with `sequence: true` or `frameRate`; pictures of one size still come in as one
+  item, and the answer names it with its first and last file and their count. Two titles became one
+  sequence of two frames without a word.
+layer: gate
+dimension: function
+source: { kind: issue, from: "making a film with an agent", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: agent_writes, filter: numbered_pictures_of_two_sizes_are_pictures_and_a_run_is_told }
+  - cargo-test: { package: kition-motion-engine, filter: numbered_stills_of_different_sizes_are_stills_unless_asked_for }
+  - cargo-test: { package: kition-motion-kit, filter: a_numbered_picture_larger_than_an_import_takes_is_not_read }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900
