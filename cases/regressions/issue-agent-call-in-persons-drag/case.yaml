@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-agent-call-in-persons-drag
+feature: motion.edit.history
+intent: >-
+  What an agent calls between two moves of the person's drag, a read, a refused edit or an edit, leaves the drag
+  one step: one Undo takes it back and keeps the agent's edit, which the agent undoes by itself, in a project
+  edited live too. A read adds no step to the project's stored state either, however many come. Every call cut
+  the drag in two.
+layer: gate
+source:
+  kind: probe
+  from: an agent that works while a person drags
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: leaves_the_persons_drag_one_step }
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: undo_names_the_step_it_took_in_a_project_edited_live }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

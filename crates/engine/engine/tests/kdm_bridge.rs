@@ -482,6 +482,59 @@ fn what_a_host_reads_or_is_refused_leaves_the_persons_drag_one_step() {
     }
 }
 
+/// An agent's call in the middle of the person's drag, a read, one that is refused or an edit,
+/// leaves the drag the one step it is, in a project edited live too: one Undo takes all of it back
+/// and keeps what the agent did, and the agent undoes its own.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn what_an_agent_calls_leaves_the_persons_drag_one_step() {
+    for live in [false, true] {
+        let mut s = new_session();
+        let agent = Origin::agent("test");
+        let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+        if live {
+            s.import_live(LiveRequest::Start(0)).unwrap();
+        }
+        s.execute("layer.rename", json!({"layer": red, "name": "Mine"})).unwrap();
+        let past = s.history.undo.len();
+        let rotation =
+            |s: &Session| s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+        let drag = |s: &mut Session, to: usize| {
+            s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": to, "merge": "drag"})).unwrap();
+        };
+        drag(&mut s, 1);
+        // More reads than the KDM state keeps steps: none is a step of the drag's.
+        for to in 2..130 {
+            s.execute_as("comp.info", json!({}), &agent).unwrap();
+            drag(&mut s, to);
+        }
+        assert_eq!(top_steps(&s), 1, "live: {live}");
+        s.execute_as("layer.rename", json!({"layer": 987654, "name": "Nobody"}), &agent).unwrap_err();
+        drag(&mut s, 130);
+        s.execute_as("layer.rename", json!({"layer": green, "name": "Agent"}), &agent).unwrap();
+        for to in [131, 132] {
+            drag(&mut s, to);
+        }
+        assert_eq!(s.history.undo.len(), past + 1, "the drag is one step, live: {live}");
+        assert!(holds(&s));
+        for _ in 0..2 {
+            assert!(s.undo());
+            assert_eq!((rotation(&s), names(&s)), (0.0, ["Mine", "Agent", "Blue"].map(String::from).to_vec()), "live: {live}");
+            assert_eq!(s.history.undo.len(), past, "live: {live}");
+            assert!(holds(&s));
+            assert!(s.redo());
+            assert_eq!((rotation(&s), s.history.undo.len()), (132.0, past + 1), "live: {live}");
+            assert!(holds(&s));
+        }
+        assert!(s.undo() && s.undo());
+        assert_eq!(names(&s), ["Red", "Agent", "Blue"], "the step under it is still its own, live: {live}");
+        s.execute_as("edit.undo", json!({}), &agent).unwrap();
+        assert_eq!((rotation(&s), names(&s)), (0.0, ["Red", "Green", "Blue"].map(String::from).to_vec()), "live: {live}");
+        assert!(holds(&s));
+        assert_eq!(s.kdm_resets(), 0);
+    }
+}
+
 /// M12a: an agent's undo of a step under the person's later edit keeps the person's edit, and
 /// `edit.undo`'s `scope` (engine rule E14a) names whose step to undo.
 #[test]

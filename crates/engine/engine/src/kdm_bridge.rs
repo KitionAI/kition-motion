@@ -84,6 +84,8 @@ pub struct Bridge {
     pub(crate) live: bool,
     /// Who the running command acts for (`None`: [`local_person`]).
     pub(crate) origin: Option<Origin>,
+    /// Whose gesture the KDM state's undo group was last opened for.
+    pub(crate) grouped: Option<UndoScope>,
     /// How deep [`Session::execute`] is nested: only the outermost command is replicated.
     pub(crate) depth: u32,
     /// Where the history stood when a change was held back because an analysis was streaming.
@@ -112,6 +114,7 @@ impl Bridge {
             resets: 0,
             live: false,
             origin: None,
+            grouped: None,
             depth: 0,
             deferred: None,
             clean: true,
@@ -266,12 +269,18 @@ impl Session {
     }
 
     /// Makes `history` the one of `scope` (Kition platform KitModel 1.1 M12a: the person's and the
-    /// agents' steps undo separately). A coalescing gesture never spans two scopes: its open
-    /// KDM state undo group ends here.
+    /// agents' steps undo separately). A gesture of the person goes on as the one step it is after
+    /// an agent's call, which comes between two of its moves: only a change of the agent's ends its
+    /// open KDM state undo group, and the next move opens another for the same step
+    /// ([`Session::record_steps`]). An agent's gesture ends with its call.
     pub(crate) fn use_scope(&mut self, scope: UndoScope) {
         if self.history_scope != scope {
-            self.history.merge_key = None;
-            self.open_or_close_kdm_group(false);
+            if self.history_scope == UndoScope::Agent {
+                self.history.merge_key = None;
+                if self.bridge.grouped == Some(UndoScope::Agent) {
+                    self.open_or_close_kdm_group(false);
+                }
+            }
             if !self.history.undo.is_empty() {
                 // The other scope's steps are like an import to this one: a step the KDM state
                 // holds nothing of is no longer replayed from its snapshot.
@@ -471,38 +480,45 @@ impl Session {
         Ok(damage)
     }
 
-    /// As many entries as the KDM state holds steps. Their next steps are the same ones: what one
-    /// of the two let go, or never had a label for, is the farthest.
+    /// Entries worth as many steps as the KDM state holds. Their next steps are the same ones: what
+    /// one of the two let go, or never had a label for, is the farthest.
     fn align_live_history(&mut self) {
-        fn align(history: &mut crate::History, undo: usize, redo: usize, project: &Arc<Project>) {
-            for (entries, depth) in [(&mut history.undo, undo), (&mut history.redo, redo)] {
-                entries.drain(..entries.len().saturating_sub(depth));
-                let farthest = entries.first().map_or_else(|| project.clone(), |entry| entry.1.clone());
-                let missing = depth - entries.len();
-                entries.splice(..0, std::iter::repeat_n(("Edit".to_owned(), farthest), missing));
-            }
-        }
         let Some(kdm) = self.kdm() else { return };
         let other = if self.history_scope == UndoScope::Person { UndoScope::Agent } else { UndoScope::Person };
         let depths = |scope| (kdm.kdm_state().undo_depth(scope), kdm.kdm_state().redo_depth(scope));
         let ((u, r), (ou, or)) = (depths(self.history_scope), depths(other));
         drop(kdm);
-        align(&mut self.history, u, r, &self.project);
-        align(&mut self.other_history, ou, or, &self.project);
+        self.history.hold(u, r, &self.project);
+        self.other_history.hold(ou, or, &self.project);
     }
 
     pub(crate) fn live_history_step(&mut self, undo: bool) -> bool {
         self.flush_kdm();
+        let mut owed = self.history.worth(undo);
         let Some(mut kdm) = self.kdm() else { return false };
-        let step = if undo { kdm.undo_in(self.history_scope) } else { kdm.redo_in(self.history_scope) };
-        let Ok((outcome, _)) = step else { return false };
-        if outcome.steps() == 0 {
-            return false;
+        let (mut stepped, mut made) = (false, 0u32);
+        while owed > 0 {
+            let step = if undo { kdm.undo_in(self.history_scope) } else { kdm.redo_in(self.history_scope) };
+            let Some(outcome) = step.ok().map(|(outcome, _)| outcome).filter(|outcome| outcome.steps() > 0) else { break };
+            stepped = true;
+            made = made.saturating_add(u32::from(outcome.is_done()));
+            owed = owed.saturating_sub(outcome.steps());
         }
         drop(kdm);
-        let (from, to) = if undo { (&mut self.history.undo, &mut self.history.redo) } else { (&mut self.history.redo, &mut self.history.undo) };
-        if let Some((name, _)) = from.pop() {
-            to.push((name, self.project.clone()));
+        if !stepped {
+            return false;
+        }
+        let project = self.project.clone();
+        if undo {
+            if let Some((name, state)) = self.history.undo.pop() {
+                self.history.kdm.take_undo(&state);
+                self.history.kdm.set_redo(&project, made);
+                self.history.redo.push((name, project));
+            }
+        } else if let Some((name, state)) = self.history.redo.pop() {
+            self.history.kdm.take_redo(&state);
+            self.history.kdm.set_undo(&project, made);
+            self.history.undo.push((name, project));
         }
         self.follow_kdm();
         self.align_live_history();
@@ -686,6 +702,11 @@ impl Session {
         let merging = self.history.merge_key.is_some();
         let pushed = self.history.pushed_since(&mark);
         if pushed.is_empty() {
+            // A move of a gesture whose group ended under it (a change of an agent's) opens another.
+            let open = self.kdm().is_some_and(|kdm| kdm.group_open()) && self.bridge.grouped == Some(self.history_scope);
+            if !open {
+                self.open_or_close_kdm_group(merging);
+            }
             let after = self.project.clone();
             let steps = self.record_kdm(&origin, &after);
             if let Some(top) = self.history.undo.last().map(|e| e.1.clone()) {
@@ -727,6 +748,7 @@ impl Session {
     /// Begins a fresh coalescing undo group (ending any open one) when `open_new`, else just ends
     /// whatever is open.
     fn open_or_close_kdm_group(&mut self, open_new: bool) {
+        self.bridge.grouped = open_new.then_some(self.history_scope);
         let Some(kdm) = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)) else { return };
         if open_new {
             let _ = kdm.begin_undo_group();

@@ -123,6 +123,13 @@ impl KdmSteps {
         self.undo.iter_mut().chain(&mut self.redo).for_each(|entry| entry.1 = Self::LOST);
     }
 
+    /// The steps of the entry holding `state` in a project edited live: every entry is worth one at
+    /// least there ([`History::hold`]).
+    fn worth(list: &[(Weak<Project>, u32)], state: &Arc<Project>) -> usize {
+        let steps = Self::position(list, state).and_then(|i| list.get(i)).map_or(1, |entry| entry.1);
+        if steps == Self::LOST { 1 } else { steps as usize }
+    }
+
     /// The KDM state's steps are not those of the entries any more; a lost one stays lost.
     pub(crate) fn clear_undo(&mut self) {
         self.undo.retain(|entry| entry.1 == Self::LOST);
@@ -308,6 +315,37 @@ impl History {
     pub(crate) fn others_changed(&mut self) {
         let branches = self.branches.iter().flat_map(|branch| &branch.steps);
         self.old = self.undo.iter().chain(&self.redo).chain(branches).map(|(_, state)| Arc::downgrade(state)).collect();
+    }
+
+    /// How many KDM state steps the next undo (`undo`) or redo takes in a project edited live.
+    pub(crate) fn worth(&self, undo: bool) -> usize {
+        let (entries, steps) = if undo { (&self.undo, &self.kdm.undo) } else { (&self.redo, &self.kdm.redo) };
+        entries.last().map_or(1, |(_, state)| KdmSteps::worth(steps, state))
+    }
+
+    /// In a project edited live, makes the entries worth the `undo` and `redo` steps its KDM state
+    /// holds: the farthest ones lose what it let go, and are made up for where it holds more.
+    pub(crate) fn hold(&mut self, undo: usize, redo: usize, project: &Arc<Project>) {
+        for (entries, steps, depth) in [(&mut self.undo, &mut self.kdm.undo, undo), (&mut self.redo, &mut self.kdm.redo, redo)] {
+            let mut held: usize = entries.iter().map(|(_, state)| KdmSteps::worth(steps, state)).sum();
+            while held > depth
+                && let Some((_, state)) = entries.first()
+            {
+                let (worth, over) = (KdmSteps::worth(steps, state), held - depth);
+                if worth > over {
+                    KdmSteps::put(steps, state, u32::try_from(worth - over).unwrap_or(1));
+                    held = depth;
+                } else {
+                    entries.remove(0);
+                    held -= worth;
+                }
+            }
+            if held < depth {
+                // A state of their own, by which they are worth one step each.
+                let farthest = Arc::new(Project::clone(entries.first().map_or(project, |entry| &entry.1)));
+                entries.splice(..0, std::iter::repeat_n(("Edit".to_owned(), farthest), depth - held));
+            }
+        }
     }
 
     /// Whether someone else changed the project after it was `state`, a state of the history.
