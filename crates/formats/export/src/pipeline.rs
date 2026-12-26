@@ -30,7 +30,7 @@ pub(crate) struct Cx<'a> {
     pub frame_times: Option<Mutex<Vec<(u64, f64)>>>,
     /// Files written to an overflow folder.
     pub overflowed: Mutex<Vec<String>>,
-    written: Mutex<Vec<String>>,
+    written: Mutex<Vec<out::Written>>,
     /// The sound so far.
     pub sound: Mutex<kition_motion_render::audio::Mixdown>,
 }
@@ -218,19 +218,17 @@ impl<'a> Cx<'a> {
         crate::fit(px, img.width, img.height, w, h)
     }
 
-    /// Open a file and remember ownership for [`Cx::remove_outputs`] (including overflow paths).
+    /// Open a file, remembered for [`Cx::remove_outputs`] (including overflow paths).
     pub fn create(&self, path: &str) -> crate::Result<out::Out<'_>> {
-        let file = out::create(self.sink, path)?;
-        if self.sink.is_none() {
-            self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.to_owned());
-        }
-        Ok(file)
+        out::create(self.sink, path, &self.written)
     }
 
-    /// Removes what the job has written so far: it was cancelled, or lacks footage.
+    /// Removes what the job has written so far: it was cancelled, or lacks footage. A frame is seen
+    /// as soon as it is made: one replaced since, by a person or another export, stays.
     pub fn remove_outputs(&self) -> crate::Result<()> {
         let mut failure = None;
-        for path in self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter() {
+        for file in self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().filter(|file| file.unchanged()) {
+            let path = &file.path;
             if let Err(e) = std::fs::remove_file(path)
                 && e.kind() != std::io::ErrorKind::NotFound
             {

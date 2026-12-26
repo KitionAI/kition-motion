@@ -275,7 +275,7 @@ features:
     commands: [render.backend, cache.diskStats, renderQueue.add, renderQueue.remove, renderQueue.setRender, renderQueue.setRenderSettings, renderQueue.setOutputModule, renderQueue.setOutput, render.addOutputModule, render.preRender, render.saveCurrentPreview, renderQueue.move, renderQueue.duplicate, renderQueue.render, renderQueue.stop, renderQueue.list, renderQueue.listPresets, renderQueue.savePreset, renderQueue.deletePreset, renderQueue.setPresetDefault, renderQueue.applyPreset, renderQueue.setLog, renderQueue.setNotify, renderQueue.setOverflowFolders, renderQueue.formats, playback.toggle, playback.cacheWhenIdle, playback.audio, playback.scrubAudio, playback.settings.get, playback.settings.set]
     paths: [crates/engine/engine/src/commands/render_queue.rs, crates/engine/engine/src/commands/frontend.rs, crates/engine/host/src/lib.rs, bindings/wasm/src/files.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-export-bitrate, regressions/issue-export-lacks-footage, regressions/issue-gif-of-a-fast-composition]
+    cases: [regressions/issue-export-bitrate, regressions/issue-export-lacks-footage, regressions/issue-gif-of-a-fast-composition, regressions/issue-failed-export-took-others-files]
     since: "2026-11-17"
   - id: motion.ai.models
     title: "Rotoscope Brush and face tracking models"

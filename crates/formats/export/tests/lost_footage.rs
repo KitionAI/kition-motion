@@ -1,5 +1,5 @@
 //! An export that shows or plays footage which is missing or cannot be decoded fails with the
-//! file's name and leaves no output behind but the render log.
+//! file's name and leaves none of what it wrote behind but the render log.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -119,6 +119,56 @@ fn an_export_that_plays_lost_sound_fails_with_its_name() {
         assert!(why.contains("broken.wav"), "{format:?}: {why}");
         assert_eq!((files(&out), handed), (vec![], vec![]), "{format:?}");
     }
+}
+
+/// The frames before the lost clip are there as soon as they are made; the failure took away the ones
+/// a person or another export had put in their places by then.
+#[test]
+fn a_failed_export_leaves_a_frame_replaced_since() {
+    // Ten seconds of the solid, whole batches, then ten that show the clip.
+    let long = Tick::from_seconds_f64(20.0);
+    let (mut p, cid) = project(Footage { missing: true, duration: long, ..clip("/nowhere/moved.mp4", FootageKind::Video) });
+    let comp = p.comp_mut(cid).expect("comp");
+    comp.duration = long;
+    for layer in &mut comp.layers {
+        layer.out_point = long;
+    }
+    comp.layers[0].in_point = Tick::from_seconds_f64(10.0);
+    let settings = RenderSettings { time_span: TimeSpan::LengthOfComp, ..Default::default() };
+    let output = OutputModule::for_format(OutputFormat::PngSequence);
+    let dir = out_dir("replaced-out");
+    let path = dir.join("out_[#####].png").to_string_lossy().to_string();
+    let job = Job {
+        project: &p,
+        footage: &MediaPool::new(),
+        expr: None,
+        accel: None,
+        comp: cid,
+        settings: &settings,
+        output: &output,
+        path: &path,
+        sink: None,
+        options: Default::default(),
+        nested_switches: true,
+    };
+    let (mut replaced, mut same_size) = (dir.join("out_00000.png"), dir.join("out_00001.png"));
+    let result = export(&job, &mut |progress| {
+        if progress.done > 0 && !replaced.as_os_str().is_empty() {
+            std::fs::remove_file(&replaced).expect("the first frame");
+            std::fs::write(&replaced, b"corrected").expect("replace");
+            let bytes = std::fs::read(&same_size).expect("the second frame");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            std::fs::write(&same_size, vec![7u8; bytes.len()]).expect("write to");
+            (replaced, same_size) = Default::default();
+        }
+        true
+    });
+    assert!(matches!(result, Err(ExportError::Footage(_))), "{result:?}");
+    let mut left = files(&dir);
+    left.sort();
+    assert_eq!(left, ["out_00000.png", "out_00001.png"], "what was put there since stays, the frames of the job go");
+    assert_eq!(std::fs::read(dir.join("out_00000.png")).expect("read"), b"corrected");
+    assert!(std::fs::read(dir.join("out_00001.png")).expect("read").iter().all(|b| *b == 7));
 }
 
 /// Footage the span does not reach, a layer that is turned off, and a placeholder keep nothing
