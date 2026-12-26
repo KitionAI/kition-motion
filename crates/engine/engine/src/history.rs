@@ -38,7 +38,7 @@ pub struct History {
     /// A jump to another state ([`Session::goto_history`]) not replicated yet: the bridge writes
     /// it as one change that is no step of anyone's (the history's branches stay this person's).
     pub jumped: bool,
-    /// The states of the two lines that someone else's change came after ([`History::others_changed`]).
+    /// The states that someone else's change came after ([`History::others_changed`]).
     pub(crate) old: Vec<Weak<Project>>,
     /// The project as the other undo scope took over ([`Session::use_scope`]).
     pub(crate) left: Option<Arc<Project>>,
@@ -123,12 +123,13 @@ impl KdmSteps {
         self.undo.iter_mut().chain(&mut self.redo).for_each(|entry| entry.1 = Self::LOST);
     }
 
+    /// The KDM state's steps are not those of the entries any more; a lost one stays lost.
     pub(crate) fn clear_undo(&mut self) {
-        self.undo.clear();
+        self.undo.retain(|entry| entry.1 == Self::LOST);
     }
 
     pub(crate) fn clear_redo(&mut self) {
-        self.redo.clear();
+        self.redo.retain(|entry| entry.1 == Self::LOST);
     }
 }
 
@@ -302,15 +303,26 @@ impl History {
         self.trim(levels, &before);
     }
 
-    /// Someone else changed the project: every state the lines hold lacks that change, so making
-    /// one of them the project again would take it back.
+    /// Someone else changed the project: every state the lines and the branches hold lacks that
+    /// change, so making one of them the project again would take it back.
     pub(crate) fn others_changed(&mut self) {
-        self.old = self.undo.iter().chain(&self.redo).map(|(_, state)| Arc::downgrade(state)).collect();
+        let branches = self.branches.iter().flat_map(|branch| &branch.steps);
+        self.old = self.undo.iter().chain(&self.redo).chain(branches).map(|(_, state)| Arc::downgrade(state)).collect();
     }
 
-    /// Whether someone else changed the project after it was `state`, a state of the lines.
+    /// Whether someone else changed the project after it was `state`, a state of the history.
     pub(crate) fn is_old(&self, state: &Arc<Project>) -> bool {
         self.old.iter().any(|w| w.strong_count() > 0 && std::ptr::eq(w.as_ptr(), Arc::as_ptr(state)))
+    }
+
+    /// [`History::is_old`] of the state `id` ([`HistoryNode::id`]) names.
+    pub(crate) fn is_old_id(&self, id: &str) -> bool {
+        self.old.iter().filter_map(Weak::upgrade).any(|state| state_id(&state) == id)
+    }
+
+    /// Whether the history holds a state that someone else's change came after.
+    pub(crate) fn has_old(&self) -> bool {
+        self.old.iter().any(|state| state.strong_count() > 0)
     }
 
     /// The other undo scope takes over at `project`; [`History::back`] finds what it changed.
@@ -494,8 +506,12 @@ impl Session {
         self.history.branches = branches;
         self.history.merge_key = None;
         // The working line is a new one: none of its steps is one of the KDM state's, and the jump
-        // itself is replicated as one change (`kdm_bridge`).
-        self.history.kdm = KdmSteps::default();
+        // itself is replicated as one change (`kdm_bridge`). One that others' changes came after is
+        // refused from here on ([`Session::step_refused`]).
+        let old = |line: &[(String, Arc<Project>)]| {
+            line.iter().filter(|(_, state)| self.history.is_old(state)).map(|(_, state)| (Arc::downgrade(state), KdmSteps::LOST)).collect()
+        };
+        self.history.kdm = KdmSteps { undo: old(&self.history.undo), redo: old(&self.history.redo) };
         self.history.jumped = true;
         self.sanitize_state();
         self.bump();

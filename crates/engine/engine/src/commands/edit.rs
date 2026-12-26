@@ -965,6 +965,27 @@ pub fn specs() -> Vec<CommandSpec> {
 
 // ---------------------------------------------------------------- History panel
 
+/// Undoes (`steps` below 0) or redoes along the working line, as far as it goes. A step that is
+/// refused ends it; the error says how many were taken before it.
+fn walk(s: &mut Session, steps: i64, cmd: &str) -> Result<()> {
+    let (back, n) = (steps < 0, steps.unsigned_abs());
+    // By what is left of the line: one step may take the entry below it along.
+    let line = |s: &Session| if back { s.history.undo.len() } else { s.history.redo.len() };
+    let left = line(s).saturating_sub(usize::try_from(n).unwrap_or(usize::MAX));
+    let mut taken = 0;
+    while line(s) > left && taken < n {
+        match step(s, back, cmd) {
+            Ok(Some(_)) => taken += 1,
+            Ok(None) => break,
+            Err(EngineError::BadParams { cmd, msg }) if taken > 0 => {
+                return Err(EngineError::BadParams { cmd, msg: format!("{msg}; {taken} of the {n} steps to there were taken") });
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
 /// `edit.history.list`: every state of the (branching) undo history.
 fn history_list(s: &mut Session, _: &Value) -> Result<Value> {
     let nodes = s.history_tree();
@@ -974,25 +995,28 @@ fn history_list(s: &mut Session, _: &Value) -> Result<Value> {
 
 /// `edit.history.goto`: jump to a state by `index` (from `edit.history.list`), `id`, or
 /// `steps` along the working line (negative = back, like Undo).
+///
+/// Once others have changed the project, a state from before that lacks their change. One on the
+/// working line is undone or redone to, which keeps it; going to one of another branch is refused.
 fn history_goto(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "edit.history.goto";
     if let Some(n) = p.get("steps").and_then(Value::as_i64) {
-        for _ in 0..n.unsigned_abs() {
-            if step(s, n < 0, c)?.is_none() {
-                break;
-            }
-        }
+        walk(s, n, c)?;
     } else {
         let nodes = s.history_tree();
-        let id = match (p.get("id").and_then(Value::as_str), p.get("index").and_then(Value::as_u64)) {
-            (Some(id), _) => id.to_string(),
-            (None, Some(i)) => {
-                nodes.get(i as usize).map(|n| n.id.clone()).ok_or_else(|| super::bad(c, format!("no state {i} (0..{})", nodes.len())))?
-            }
+        let to = match (p.get("id").and_then(Value::as_str), p.get("index").and_then(Value::as_u64)) {
+            (Some(id), _) => nodes.iter().find(|n| n.id == id).ok_or_else(|| super::bad(c, format!("no history state `{id}`")))?,
+            (None, Some(i)) => nodes.get(i as usize).ok_or_else(|| super::bad(c, format!("no state {i} (0..{})", nodes.len())))?,
             _ => return Err(super::bad(c, "give `index`, `id` or `steps`")),
         };
-        if !s.goto_history(&id) {
-            return Err(super::bad(c, format!("no history state `{id}`")));
+        // The working line heads the listing.
+        let current = nodes.iter().position(|n| n.current).unwrap_or(0);
+        if to.line && (s.history.has_old() || s.bridge.live) {
+            walk(s, to.index as i64 - current as i64, c)?;
+        } else if s.history.is_old_id(&to.id) {
+            return Err(super::bad(c, format!("cannot go to {}: changes others have made since would be lost with it", to.label)));
+        } else {
+            s.goto_history(&to.id);
         }
     }
     let nodes = s.history_tree();

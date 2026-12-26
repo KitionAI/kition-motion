@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-history-jump-past-others
+feature: motion.edit.history
+intent: >-
+  edit.history.goto to a state from before what others changed undoes to it, so their change stays, alone and in
+  a project edited live; a state of another branch from before it is refused, one made after it is gone to and
+  its line undoes no further than their change. A way that is refused half way says how many of its steps were
+  taken.
+layer: gate
+source:
+  kind: probe
+  from: going back in the history after a host or a colleague changed the project
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: a_history_jump_ }
+  - cargo-test: { package: kition-motion-kit, test: live_editing, filter: live_editing_a_history_jump_keeps_what_others_typed }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

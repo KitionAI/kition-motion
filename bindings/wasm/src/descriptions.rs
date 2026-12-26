@@ -242,7 +242,7 @@ pub fn description(id: &str) -> &'static str {
             "Edit ▸ History: `{steps: n}` undoes the last n steps (the entry n−1 of the list), `{redo: n}` redoes n; without either, lists the steps (newest first)."
         }
         "edit.history.goto" => {
-            "jump to a state by `index` (from `edit.history.list`), `id`, or `steps` along the working line (negative = back, like Undo)."
+            "jump to a state by `index` (from `edit.history.list`), `id`, or `steps` along the working line (negative = back, like Undo). What others changed since stays; a state of another branch from before it is refused."
         }
         "edit.history.list" => {
             "Returns the branching undo history: every state with index, id, label, parent, depth, whether it is current or in the future, plus the current index and the number of branches."

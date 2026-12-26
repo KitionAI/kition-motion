@@ -39,7 +39,8 @@
 //! **Not replicated:** [`crate::EditorState`] (selections, open compositions, current times,
 //! clipboards: this person's own) and the history's branches. A jump to another state of the
 //! History panel ([`Session::goto_history`]) is replicated as one change that is no one's undo
-//! step.
+//! step. Once others have changed the project since that state, `edit.history.goto` undoes to it
+//! instead, which keeps what they changed, and refuses one that is not on the working line.
 //!
 //! **Jobs.** A track or mask-track analysis streams frames into the project while it runs; the
 //! bridge holds them back and replicates the whole analysis as one change when it ends (no
@@ -429,11 +430,16 @@ impl Session {
             None
         };
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
+        let before = kdm.version();
         let damage = request.through(|key| kdm.ordered_import(key), |e| kdm_model::kition_kit::session::KitError::new(e)).map_err(kdm_error)?;
         if start {
             self.bridge.live = true;
             self.history = Default::default();
             self.other_history = Default::default();
+        }
+        let changed = receive && self.kdm().is_some_and(|kdm| kdm.version() != before);
+        if changed {
+            self.history.others_changed();
         }
         if receive {
             let merge = self.history.merge_key.clone();
@@ -715,7 +721,7 @@ impl Session {
             let after = self.project.clone();
             self.record_kdm(&history_origin(), &after);
         }
-        self.bridge.clean = true;
+        self.bridge.clean = !self.history.has_old();
     }
 
     /// Begins a fresh coalescing undo group (ending any open one) when `open_new`, else just ends
@@ -789,7 +795,7 @@ impl Session {
             return;
         }
         if steps == 0 {
-            if self.bridge.clean {
+            if self.bridge.clean || !self.history.is_old(&self.project) {
                 self.open_or_close_kdm_group(false);
                 let before = self.kdm().map(|kdm| kdm.version());
                 let after = self.project.clone();

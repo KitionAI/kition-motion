@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Going to an earlier state in the history (`edit.history.goto`) keeps what others have changed since, as Undo does. A
+  state of another branch from before their change is refused, for it would take the change back, and a way that is
+  refused half way says how many of its steps were taken.
 - The items of the project are taken by a name only when one of them has it: `layer.addItem`, `project.rename`,
   `project.delete`, the proxies, Metadata and a comment's composition refuse a name that several have, with their ids.
   The first of them was taken.

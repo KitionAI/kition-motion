@@ -571,6 +571,74 @@ fn a_history_jump_replicates_as_one_change_and_its_line_undoes() {
     assert_same(&mut a, &mut b, "after undoing on the new line");
 }
 
+/// Going to a state of the history keeps what others changed since: along the line it undoes, and a
+/// state of another branch, which lacks the change, is refused. It wrote the state as it had been.
+// regressions/issue-history-jump-past-others
+#[test]
+fn a_history_jump_keeps_what_others_changed_since() {
+    let mut s = new_session();
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    let rename = |s: &mut Session, name: &str| {
+        s.execute("layer.rename", json!({"layer": red, "name": name})).unwrap();
+    };
+    let states = |s: &mut Session| s.execute("edit.history.list", json!({})).unwrap()["states"].as_array().unwrap().clone();
+    let branch = |s: &mut Session| states(s).iter().rfind(|n| n["line"] == false).unwrap()["id"].clone();
+    rename(&mut s, "One");
+    rename(&mut s, "Two");
+    assert!(s.undo());
+    rename(&mut s, "Three");
+    rename(&mut s, "Four");
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+    rename(&mut s, "Five");
+    let (project, two) = (s.project.clone(), branch(&mut s));
+    let why = s.execute("edit.history.goto", json!({"id": two})).unwrap_err().to_string();
+    assert!(why.contains("changes others have made since"), "{why}");
+    assert!(Arc::ptr_eq(&project, &s.project));
+    let current = states(&mut s).iter().position(|n| n["current"] == true).unwrap();
+    s.execute("edit.history.goto", json!({"index": current - 3})).unwrap();
+    assert_eq!(names(&s), ["One", "Host", "Blue"]);
+    assert!(holds(&s));
+    let five = states(&mut s)[current]["id"].clone();
+    s.execute("edit.history.goto", json!({"id": five})).unwrap();
+    assert_eq!(names(&s), ["Five", "Host", "Blue"]);
+
+    // A branch made since holds the change: it is gone to, and its line undoes back to the change
+    // and no further.
+    assert!(s.undo());
+    rename(&mut s, "Six");
+    let five = branch(&mut s);
+    s.execute("edit.history.goto", json!({"id": five})).unwrap();
+    for name in ["Five", "Four", "Three", "One"] {
+        assert_eq!(names(&s), [name, "Host", "Blue"]);
+        assert!(holds(&s));
+        assert_eq!(s.undo(), name != "One", "{name}");
+    }
+    assert!(s.execute("edit.undo", json!({})).unwrap_err().to_string().contains("changes others have made since"));
+    assert_eq!(names(&s), ["One", "Host", "Blue"]);
+}
+
+/// A way back that is refused half way says how much of it was taken.
+// regressions/issue-history-jump-past-others
+#[test]
+fn a_history_jump_refused_half_way_says_how_far_it_went() {
+    const KEPT: usize = 100;
+    let mut s = new_session();
+    s.prefs.general.undo_levels = 500;
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    for n in 0..=KEPT {
+        s.execute("layer.rename", json!({"layer": red, "name": format!("Red {n}")})).unwrap();
+    }
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+    let steps = s.history.undo.len();
+    let why = s.execute("edit.history.goto", json!({"index": 0})).unwrap_err().to_string();
+    assert!(why.contains("changes others have made since") && why.contains(&format!("{KEPT} of the {steps} steps")), "{why}");
+    assert_eq!(names(&s), ["Red 0", "Host", "Blue"]);
+    let why = s.execute("edit.history.goto", json!({"steps": -3})).unwrap_err().to_string();
+    assert!(!why.contains("steps to there"), "none was taken: {why}");
+    s.execute("edit.history.goto", json!({"steps": KEPT})).unwrap();
+    assert_eq!(names(&s), ["Red 100", "Host", "Blue"]);
+}
+
 #[test]
 fn a_step_taken_before_the_kdm_state_existed_undoes_onto_it() {
     let mut s = Session::default();

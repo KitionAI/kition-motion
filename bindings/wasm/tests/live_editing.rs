@@ -73,6 +73,35 @@ fn live_editing_same_gap_and_personal_undo() {
     assert!(a.snapshot().unwrap() == b.snapshot().unwrap());
 }
 
+/// Going to a state of the history of a project edited live takes back the person's own steps: what
+/// others typed since stays, and a branch from before it is refused.
+// regressions/issue-history-jump-past-others
+#[test]
+fn live_editing_a_history_jump_keeps_what_others_typed() {
+    let mut a = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let layer = run(&mut a, "layer.newText", json!({"text":"xy","name":"Title"}))["layer"].clone();
+    let mut b = checkpoint(&mut a, 0);
+    let mut history = checkpoint(&mut a, 0);
+    start(&mut a, 0);
+    let name = |doc: &mut MotionDocument| run(doc, "comp.info", json!({}))["layers"][0]["name"].clone();
+    let states = |doc: &mut MotionDocument| run(doc, "edit.history.list", json!({}))["states"].as_array().unwrap().clone();
+    run(&mut a, "layer.rename", json!({"layer":layer,"name":"Mine"}));
+    submit(&mut history, &mut a, &mut [&mut b], 1);
+    typing(&mut b, &layer, "1");
+    submit(&mut history, &mut b, &mut [&mut a], 2);
+    let current = states(&mut a).iter().position(|state| state["current"] == true).unwrap();
+    run(&mut a, "edit.history.goto", json!({"index":current - 1}));
+    assert_eq!((name(&mut a), source_text(&mut a, &layer)), (json!("Title"), "x1y".to_owned()));
+    run(&mut a, "layer.rename", json!({"layer":layer,"name":"Other"}));
+    submit(&mut history, &mut a, &mut [&mut b], 3);
+    typing(&mut b, &layer, "2");
+    submit(&mut history, &mut b, &mut [&mut a], 4);
+    let text = source_text(&mut b, &layer);
+    let mine = states(&mut a).iter().find(|state| state["line"] == false).unwrap()["id"].clone();
+    assert!(a.execute("edit.history.goto", json!({"id":mine})).unwrap_err().contains("changes others have made since"));
+    assert_eq!((name(&mut a), source_text(&mut a, &layer)), (json!("Other"), text));
+}
+
 /// Keys an agent writes in a project edited live are the agent's step: the person's Undo leaves them,
 /// and the agent's undo takes back those alone, also after the host read the version and the changes.
 // regressions/issue-agent-layer-commands-refused-in-coedit
