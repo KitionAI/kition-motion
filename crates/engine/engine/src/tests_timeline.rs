@@ -846,6 +846,96 @@ fn freeze_on_last_frame_extends_the_layer() {
 }
 
 #[test]
+fn reversed_layer_time_remap_keeps_source_times() {
+    let (mut s, l) = precomp_setup();
+    let at = kition_media_time::Tick::from_seconds_f64;
+    s.execute("layer.timing", json!({"layers": [l], "inPoint": at(1.0).0, "outPoint": at(3.0).0})).unwrap();
+    s.execute("layer.timeReverse", json!({})).unwrap();
+    let before = s.active_comp().unwrap().layers[0].clone();
+    s.execute("layer.enableTimeRemap", json!({})).unwrap();
+    let after = |s: &Session| {
+        let p = prop(s, l, "timeRemap");
+        for frame in 30..90 {
+            let t = at(f64::from(frame) / 30.0);
+            let lt = s.active_comp().unwrap().layers[0].layer_time(t);
+            assert_eq!(p.value_at(lt), KV::Time(before.layer_time(t)), "enabling remap shifted reversed frame {frame}");
+        }
+    };
+    undo_redo_roundtrip(&mut s, after, |s| assert!(s.active_comp().unwrap().layers[0].props.get("timeRemap").is_none()));
+}
+
+#[test]
+fn reversed_layer_time_remap_freezes_only_the_extension() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    for remapped in [false, true] {
+        let (mut s, l) = precomp_setup();
+        s.execute("layer.timing", json!({"layers": [l], "outPoint": at(2.0).0})).unwrap();
+        s.execute("layer.timeReverse", json!({})).unwrap();
+        if remapped {
+            s.execute("layer.enableTimeRemap", json!({})).unwrap();
+            animate(&mut s, l, "timeRemap", &[(1.0, json!(at(3.0).0))]);
+        }
+        let sample = |s: &Session| [0.0, 1.0, 59.0 / 30.0].map(|t| square_x(s, t));
+        let before = sample(&s);
+        assert!(before[0] > before[2]);
+        s.execute("layer.freezeOnLastFrame", json!({})).unwrap();
+        let after = |s: &Session| {
+            assert_eq!(sample(s), before, "freezing the last frame changed earlier reversed frames");
+            assert!((square_x(s, 3.5) - before[2]).abs() < 0.01);
+        };
+        undo_redo_roundtrip(&mut s, after, |s| assert_eq!(s.active_comp().unwrap().layers[0].out_point, at(2.0)));
+    }
+
+    // A single frame has just one time to hold, including when it already has a remap.
+    let (mut s, l) = precomp_setup();
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": at(1.0 / 30.0).0})).unwrap();
+    s.execute("layer.timeReverse", json!({})).unwrap();
+    s.execute("layer.enableTimeRemap", json!({})).unwrap();
+    s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": at(3.0).0})).unwrap();
+    s.execute("layer.freezeOnLastFrame", json!({})).unwrap();
+    let p = prop(&s, l, "timeRemap");
+    assert_eq!(p.keys.len(), 1);
+    assert_eq!(p.value_at(at(-2.0)), KV::Time(at(3.0)));
+}
+
+#[test]
+fn freeze_last_preserves_existing_remap_on_a_sped_up_layer() {
+    let (mut s, l) = precomp_setup();
+    let at = kition_media_time::Tick::from_seconds_f64;
+    s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 0.5})).unwrap();
+    s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+    // At 0.5 and 1 composition seconds the square shows source seconds 3 and 1.
+    animate(&mut s, l, "timeRemap", &[(1.0, json!(at(3.0).0)), (2.0, json!(at(1.0).0))]);
+    let original = prop(&s, l, "timeRemap");
+    let sample = |s: &Session| [0.0, 0.5, 1.0, 1.5, 59.0 / 30.0].map(|t| square_x(s, t));
+    let before = sample(&s);
+    assert!(before[1] > before[2]);
+    s.execute("layer.freezeOnLastFrame", json!({"layers": [l]})).unwrap();
+    let after = |s: &Session| {
+        assert_eq!(sample(s), before, "freezing discarded the custom remap");
+        assert_eq!(square_x(s, 3.5), before[4]);
+        let remap = prop(s, l, "timeRemap");
+        assert_eq!(remap.keys[..3], original.keys[..3]);
+        assert_eq!(remap.keys.last().unwrap().out_interp, Interp::Hold);
+    };
+    undo_redo_roundtrip(&mut s, after, |s| assert_eq!(prop(s, l, "timeRemap").keys, original.keys));
+}
+
+#[test]
+fn freeze_last_preserves_a_previously_frozen_picture() {
+    let (mut s, l) = precomp_setup();
+    let at = kition_media_time::Tick::from_seconds_f64;
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": at(2.0).0})).unwrap();
+    s.execute("time.set", json!({"time": at(1.5).0})).unwrap();
+    s.execute("layer.freezeFrame", json!({"layers": [l]})).unwrap();
+    let frozen = square_x(&s, 1.5);
+    s.execute("layer.freezeOnLastFrame", json!({"layers": [l]})).unwrap();
+    for t in [0.0, 1.0, 1.5, 3.5] {
+        assert_eq!(square_x(&s, t), frozen, "extending a frozen layer restarted playback at {t}");
+    }
+}
+
+#[test]
 fn time_reverse_layer_plays_backwards_and_round_trips() {
     let (mut s, l) = precomp_setup();
     let before = s.active_comp().unwrap().layers[0].clone();

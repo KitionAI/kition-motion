@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-reversed-layer-remap
+feature: motion.layer.create
+intent: >-
+  Enabling Time Remap on a trimmed, reversed composition layer keeps every
+  source time. Freeze on Last Frame keeps the backwards motion and holds
+  the final visible frame only over the extension.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: reversed_layer_time_remap_keeps_source_times }
+  - cargo-test: { package: kition-motion-engine, filter: reversed_layer_time_remap_freezes_only_the_extension }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

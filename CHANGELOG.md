@@ -24,6 +24,9 @@
 - A `width` or `height` out of range is refused with the range. It was cut to the range, or wrapped around.
 - `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
 - A GIF of a composition faster than 50 frames a second lasts as long as the composition.
+- Enabling Time Remap keeps a reversed layer at its original speed. Freeze on Last Frame holds the final frame over
+  the extension and lets the rest of the layer play backwards. It also keeps earlier Time Remap keys and
+  an existing Freeze Frame on a layer playing forwards.
 - A file larger than 1 GB is refused at import with its size, and a refused file is not kept in memory. Footage a project
   has already is read whatever its size.
 - Footage whose file is there and cannot be read is named with the reason when the project opens and by `motion_check`.
