@@ -609,36 +609,6 @@ fn label(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-/// Edit ▸ Paste Reversed Keyframes: the copied keys mirrored in time over their whole span (the
-/// last key first, incoming and outgoing eases swapped), pasted like Edit ▸ Paste
-/// (`keyframe.paste`: at the current time, into the selected or the same properties).
-fn paste_reversed(s: &mut Session, p: &Value) -> Result<Value> {
-    let original = s.state.key_clipboard.clone();
-    let span = original.iter().flat_map(|c| c.keys.iter().map(|k| k.time)).max().unwrap_or(Tick::ZERO);
-    s.state.key_clipboard = original
-        .iter()
-        .map(|c| crate::KeyClip {
-            keys: c
-                .keys
-                .iter()
-                .rev()
-                .map(|k| {
-                    let mut k = k.clone();
-                    k.time = span - k.time;
-                    std::mem::swap(&mut k.in_interp, &mut k.out_interp);
-                    std::mem::swap(&mut k.in_ease, &mut k.out_ease);
-                    std::mem::swap(&mut k.spatial_in, &mut k.spatial_out);
-                    k
-                })
-                .collect(),
-            ..c.clone()
-        })
-        .collect();
-    let r = s.execute("keyframe.paste", p.clone());
-    s.state.key_clipboard = original;
-    r
-}
-
 /// Lift (leave a gap) or extract (close the gap) the work area from the selected layers (all
 /// unlocked layers when none are selected).
 fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
@@ -856,7 +826,7 @@ pub fn specs() -> Vec<CommandSpec> {
             None,
             "{layers?, prop?|path?, time?: ticks (comp time)}",
             has_key_clip,
-            paste_reversed
+            |s, p| super::anim::paste_keys(s, p, true)
         ),
         cmd!("edit.delete", "Clear", ["Edit"], Some("Delete"), "{layers?}", layers_or_keys, delete),
         cmd!(

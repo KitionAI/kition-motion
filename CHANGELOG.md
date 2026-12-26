@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Time-Reverse Keyframes and Paste Reversed Keyframes now mirror an eased value curve
+  with custom velocities. A rotation could briefly turn the wrong way after reversal.
+
 ## 0.2.2026122601
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.
