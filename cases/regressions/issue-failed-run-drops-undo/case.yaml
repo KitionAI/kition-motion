@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-failed-run-drops-undo
+feature: motion.edit.history
+intent: >-
+  A `motion_run` that fails part way takes its own steps back and leaves the agent those of the runs
+  before it to undo. A project edited live is unsaved after an edit and has nothing unsaved once the edit
+  is undone, as a project edited alone is: it stayed unsaved, and a host reads an unsaved project again
+  after a failed run, which loses every undo step.
+layer: gate
+dimension: data-safety
+source: { kind: issue, from: "a failed run of an agent on a saved project", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: agent_writes, filter: a_failed_run_leaves_the_agent_its_undo_steps }
+  - cargo-test: { package: kition-motion-kit, test: live_editing, filter: an_edit_undone_to_the_save_leaves_nothing_unsaved }
+  - cargo-test: { package: kition-motion-engine, filter: modified_mark_follows_undo_and_no_op_edits_record_nothing }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

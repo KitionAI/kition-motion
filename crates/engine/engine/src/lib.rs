@@ -193,6 +193,11 @@ pub trait Importer: Send + Sync {
     /// Probe one file and return footage metadata. Image sequences are the engine's
     /// ([`sequence`]): it groups numbered stills and probes their first file here.
     fn probe(&self, path: &str) -> std::result::Result<kition_motion_project::Footage, String>;
+    /// The size of the picture at `path`, `None` when it cannot be read: numbered pictures are
+    /// looked at on import, and kept only if they are imported.
+    fn size(&self, path: &str) -> Option<(u32, u32)> {
+        self.probe(path).ok().map(|footage| (footage.width, footage.height))
+    }
     /// A footage file's bytes are now at `path` (extracted from a graphic preset): hosts whose media
     /// layer reads from memory (the browser) register them; file-based ones need nothing.
     fn register(&self, _path: &str, _data: &[u8]) {}
@@ -865,15 +870,17 @@ impl Session {
             self.state = st;
             return Ok(r);
         }
-        let same = merge.is_some() && merge.map(str::to_string) == self.history.merge_key;
-        if !same {
-            // Undone steps aren't lost: they stay in the History panel as a branch.
-            let levels = self.prefs.general.undo_levels.max(1) as usize;
-            self.history.record(label, before, levels);
-        } else {
-            self.history.abandon_redo(&before);
+        if self.records_steps() {
+            let same = merge.is_some() && merge.map(str::to_string) == self.history.merge_key;
+            if !same {
+                // Undone steps aren't lost: they stay in the History panel as a branch.
+                let levels = self.prefs.general.undo_levels.max(1) as usize;
+                self.history.record(label, before, levels);
+            } else {
+                self.history.abandon_redo(&before);
+            }
+            self.history.merge_key = merge.map(str::to_string);
         }
-        self.history.merge_key = merge.map(str::to_string);
         self.project = Arc::new(p);
         self.state = st;
         self.bump();
@@ -890,6 +897,15 @@ impl Session {
             self.layer_cache.set_disk_salt(kition_motion_render::disk_cache::footage_salt(&self.project));
         }
         self.events.push(Event::ProjectChanged { revision: self.revision });
+    }
+
+    /// After an undo or a redo of a document edited live, whose project is read from the KDM state
+    /// anew: holding what was saved, it is saved ([`Session::bump`] knows only the very project that
+    /// was). An empty saved project is no file's content ([`Session::mark_unsaved`]).
+    pub(crate) fn settle_saved(&mut self) {
+        if self.is_dirty() && !self.saved_project.items.is_empty() && kdm_model::same_content(&self.project, &self.saved_project) {
+            self.saved_revision = self.revision;
+        }
     }
 
     /// Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the
