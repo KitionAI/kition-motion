@@ -130,6 +130,22 @@ try {
   await h.until(async () => (await expression()) !== 'time + random(0, 100)')
   h.step('one undo puts back the expression before it (no half-typed step)', (await expression()) === 'time * 0', await expression())
 
+  // What is typed stays when the property's text changes meanwhile (the last commit read back a
+  // moment later, someone else's change): a function put into the text before it would break it.
+  await field.click()
+  await page.keyboard.press(`${h.primary}+KeyA`)
+  await page.keyboard.type('value + 1')
+  await h.setUp([{ command: 'prop.setExpression', params: { layer: SHAPE, path: ROTATION, expression: 'time * 2' } }])
+  await h.until(async () => (await expression()) === 'time * 2')
+  // Long enough for the row to get the new text.
+  await page.waitForTimeout(600)
+  h.step('a change of the expression from elsewhere leaves the text being typed', (await field.inputValue()) === 'value + 1', await field.inputValue())
+  await page.keyboard.press('Escape')
+  await h.until(async () => (await field.inputValue()) === 'time * 2')
+  h.step('and Escape shows the changed one', (await field.inputValue()) === 'time * 2' && (await expression()) === 'time * 2', await field.inputValue())
+  await h.setUp([{ command: 'prop.setExpression', params: { layer: SHAPE, path: ROTATION, expression: 'time * 0' } }])
+  await h.until(async () => (await field.inputValue()) === 'time * 0')
+
   // 4. The field grows with its text (up to eight lines) and can be dragged taller.
   await field.click()
   const lineHeight = await field.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight) || 16)

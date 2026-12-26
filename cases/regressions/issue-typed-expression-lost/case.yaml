@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-typed-expression-lost
+feature: motion.editor.expression-drafts
+intent: >-
+  The text being typed in an expression's field stays when the property's expression changes meanwhile:
+  the last commit read back a moment later, someone else's change. Escape shows the changed expression.
+  The field took the property's text over what was typed, so a function chosen from the menu went into the
+  text before it.
+layer: gate
+dimension: function
+source: { kind: issue, from: "the kit's own browser test on a Mac", license: owned }
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressionDrafts.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressionDrafts.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

@@ -224,6 +224,9 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
   // or the function menu is open: what they insert goes into the draft, and the draft with it is
   // one undo step when it is committed.
   const held = useRef(false)
+  // The draft holds text typed (or a function put in) since the last commit. The property's text
+  // may change meanwhile: the last commit read back a moment later, someone else's change.
+  const typed = useRef(false)
   // A pick-whip let go into the text being edited: where the reference went, to put the cursor after
   // it when the engine's text comes back.
   const whipped = useRef<{ from: number; tail: number } | null>(null)
@@ -236,15 +239,21 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
       .then((answer) => {
         // The engine's new text at once (its document update may come a moment later).
         const written = typeof answer === 'string' ? answer : (answer as { expression?: unknown } | null)?.expression
-        if (typeof written === 'string') setDraft(written)
+        if (typeof written === 'string') {
+          typed.current = false
+          setDraft(written)
+        }
       })
       .finally(() => {
         linking.current = false
       })
   }
   useEffect(() => {
-    setDraft(text)
     const insert = whipped.current
+    // What is being typed stays, until it is committed or given up (Escape shows this text).
+    if (typed.current && !insert) return
+    typed.current = false
+    setDraft(text)
     whipped.current = null
     const element = field.current
     if (insert && element && document.activeElement === element) {
@@ -273,6 +282,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
   const insertText = (insert: string) => {
     const [from, to] = caret.current ?? [0, draft.length]
     const next = draft.slice(0, from) + insert + draft.slice(to)
+    typed.current = true
     setDraft(next)
     const at = from + insert.length
     caret.current = [at, at]
@@ -364,6 +374,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
   }
   const commit = () => {
     caret.current = null
+    typed.current = false
     // The link being written replaces the draft (the engine's text comes back with it).
     if (linking.current) return
     if (dropped.current) {
@@ -468,7 +479,10 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
           spellCheck={false}
           readOnly={readOnly}
           aria-label={t('expr.field', { name })}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            typed.current = true
+            setDraft(event.target.value)
+          }}
           onSelect={remember}
           onKeyUp={remember}
           onScroll={(event) => setScroll(event.currentTarget.scrollTop)}

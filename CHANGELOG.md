@@ -49,6 +49,8 @@
   back to what was saved leaves nothing unsaved there either.
 - A host's change (`origin: "system"`) is no undo step: your own Undo and Redo go on around it, and what the
   host wrote stays. Undo took back the host's change.
+- Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
+  from the menu just after a commit could go into the text before it.
 
 ## 0.2.2026122601
 
