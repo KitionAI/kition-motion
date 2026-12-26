@@ -125,11 +125,21 @@ pub fn nested_markers<'a>(project: &'a Project, comp_id: ItemId, comp: &Comp, la
             (t, kition_motion_render::EvalCtx::new(project, comp_id, comp, t).source_time(layer))
         })
         .collect();
+    let Some(&(_, first)) = frames.first() else { return vec![] };
     let eps = nc.frame_duration().0 / 1000;
     nc.markers
         .iter()
         .enumerate()
-        .filter_map(|(i, m)| frames.iter().find(|(_, src)| src.0.saturating_add(eps) >= m.time.0).map(|(t, _)| (*t, i, m)))
+        .filter_map(|(i, m)| {
+            // A marker before the first source sample can only be reached by
+            // crossing it backwards, even if playback changes direction later.
+            let hit = if m.time < first {
+                frames.iter().find(|(_, src)| src.0.saturating_sub(eps) <= m.time.0)
+            } else {
+                frames.iter().find(|(_, src)| src.0.saturating_add(eps) >= m.time.0)
+            };
+            hit.map(|(t, _)| (*t, i, m))
+        })
         .filter(|(t, _, _)| shown(*t))
         .collect()
 }
