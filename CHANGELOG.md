@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An export that shows or plays footage which is missing or cannot be decoded fails with the file's name and leaves no
+  output behind. The movie was written without the picture or the sound, and the export reported success.
+- A composition too large to hold in memory opens and previews at a coarser scale, and an export that cannot be held is
+  refused before it starts, with its size. The first frame ended the editor.
 - Cut with only a property selected leaves its layer, and says how to cut the layer. The whole layer went.
 - Pre-composing keeps the place of layers that are parted from their parent, and is refused, with the layers' names,
   when it would part a layer from its track matte.
@@ -9,7 +13,9 @@
 - Undoing a long way back keeps the document's comments and what a newer version stored in the file.
 - The person's Undo leaves the keyframes an agent wrote, and the agent's undo takes back those alone.
 - Keyframes an agent writes back as it read them keep roving, their colour label and the depth of their tangents.
+- A `width` or `height` out of range is refused with the range. It was cut to the range, or wrapped around.
 - `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
+- A GIF of a composition faster than 50 frames a second lasts as long as the composition.
 - A comment written while the file is being saved stays unsaved until the next save.
 
 ## 0.2.2026122601

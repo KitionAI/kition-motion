@@ -534,9 +534,14 @@ pub(crate) enum Form {
     Number,
     /// A whole number, 0 or above.
     Whole,
+    /// The side of a picture in pixels: a whole number from the least given to [`MAX_SIDE`].
+    Side(u32),
     /// `true` or `false`.
     Bool,
 }
+
+/// The longest side a composition, a solid or a placeholder has, in pixels.
+pub(crate) const MAX_SIDE: u32 = 30_000;
 
 /// Refuses, before a command changes anything, a parameter of `keys` given in another form than
 /// its [`Form`] (the readers `str_p`, `f_p`, `b_p` and `as_u64` take such a value as absent, so the
@@ -546,16 +551,28 @@ pub(crate) fn forms_p(p: &Value, cmd: &str, keys: &[(&str, Form)]) -> Result<()>
     for (key, form) in keys {
         let Some(v) = p.get(*key).filter(|v| !v.is_null()) else { continue };
         let (ok, wanted) = match form {
-            Form::Text => (v.is_string(), "a string"),
-            Form::Number => (v.as_f64().is_some_and(f64::is_finite), "a number"),
-            Form::Whole => (v.as_u64().is_some(), "a whole number, 0 or above"),
-            Form::Bool => (v.is_boolean(), "true or false"),
+            Form::Text => (v.is_string(), "a string".to_owned()),
+            Form::Number => (v.as_f64().is_some_and(f64::is_finite), "a number".to_owned()),
+            Form::Whole => (v.as_u64().is_some(), "a whole number, 0 or above".to_owned()),
+            Form::Side(least) => (
+                v.as_u64().is_some_and(|n| (u64::from(*least)..=u64::from(MAX_SIDE)).contains(&n)),
+                format!("a whole number of pixels from {least} to {MAX_SIDE}"),
+            ),
+            Form::Bool => (v.is_boolean(), "true or false".to_owned()),
         };
         if !ok {
             return Err(bad(cmd, format!("`{key}` is {wanted}, not {v}")));
         }
     }
     Ok(())
+}
+
+/// `width` and `height` as given, for a picture whose sides are at least `least` pixels
+/// ([`Form::Side`]).
+pub(crate) fn size_p(p: &Value, cmd: &str, least: u32) -> Result<(Option<u32>, Option<u32>)> {
+    forms_p(p, cmd, &[("width", Form::Side(least)), ("height", Form::Side(least))])?;
+    let side = |k: &str| p.get(k).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok());
+    Ok((side("width"), side("height")))
 }
 
 pub(crate) fn str_p<'a>(p: &'a Value, k: &str) -> Option<&'a str> {

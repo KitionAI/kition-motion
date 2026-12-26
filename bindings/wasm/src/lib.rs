@@ -504,7 +504,8 @@ impl MotionDocument {
             })
             .unwrap_or_default();
         let roi = self.region(comp).map(|r| r.iter().map(|v| v.to_bits()).collect()).unwrap_or_default();
-        Some(frames::FrameKey { comp: comp_id, time, preview: self.preview, view, roi, fonts: fonts::revision() })
+        let preview = self.preview_divisor(comp.width, comp.height);
+        Some(frames::FrameKey { comp: comp_id, time, preview, view, roi, fonts: fonts::revision() })
     }
 
     /// The region of interest the viewer renders (View ▸ Region of Interest), inside the
@@ -518,11 +519,24 @@ impl MotionDocument {
         (x1 - x0 >= 1.0 && y1 - y0 >= 1.0).then_some([x0, y0, x1 - x0, y1 - y0])
     }
 
+    /// The divisor a `width` × `height` composition is previewed at: View ▸ Resolution's, or the
+    /// next coarser one whose frame can be held ([`Session::max_pixels`]).
+    fn preview_divisor(&self, width: u32, height: u32) -> u32 {
+        let most = self.session.max_pixels.max(1);
+        let pixels = |divisor: u32| {
+            let side = |n: u32| (f64::from(n) / f64::from(divisor)).round().max(1.0) as u64;
+            side(width) * side(height)
+        };
+        (self.preview.max(1)..).find(|divisor| pixels(*divisor) <= most).unwrap_or(u32::MAX)
+    }
+
     /// The active composition's frame at the current time, at the composition's size, over its
     /// background colour as the viewer shows it: through the 3D view chosen (View ▸ 3D View), only
     /// the region of interest rendered (the rest grey), at View ▸ Resolution (rendered at that
-    /// resolution and blown up to the composition's size). A frame drawn before (same revision and
-    /// settings) comes from the frame cache, which keeps it as rendered.
+    /// resolution and blown up to the composition's size; a composition too large to be held
+    /// ([`Session::max_pixels`]) stays at the size it was rendered, see [`Self::frame_scale`]). A
+    /// frame drawn before (same revision and settings) comes from the frame cache, which keeps it
+    /// as rendered.
     fn frame(&self) -> Result<(Arc<Vec<u8>>, u32, u32), String> {
         let key = self.frame_key().ok_or("no composition is open")?;
         let revision = self.session.revision;
@@ -544,6 +558,7 @@ impl MotionDocument {
     /// viewer shows it, remembered as the last frame shown.
     fn show(&self, revision: u64, key: frames::FrameKey, rgba: &[u8], width: u32, height: u32) -> (Arc<Vec<u8>>, u32, u32) {
         let size = self.session.project.comp(key.comp).map(|comp| (comp.width.max(1), comp.height.max(1)));
+        let size = size.filter(|(w, h)| u64::from(*w) * u64::from(*h) <= self.session.max_pixels);
         let blown = match size {
             Some((to_w, to_h)) if (key.preview > 1 || !key.roi.is_empty()) && (width, height) != (to_w, to_h) => {
                 (Arc::new(blow_up(rgba, width, height, to_w, to_h)), to_w, to_h)
@@ -552,6 +567,12 @@ impl MotionDocument {
         };
         *self.shown.borrow_mut() = Some((revision, key, blown.0.clone(), blown.1, blown.2));
         blown
+    }
+
+    /// Pixels of a frame `width` wide per composition pixel: 1, less for a composition larger than
+    /// a frame may be.
+    fn frame_scale(&self, width: u32) -> f64 {
+        self.session.active_comp().map_or(1.0, |comp| f64::from(width) / f64::from(comp.width.max(1)))
     }
 
     /// Renders the viewer's frame for `key` (see [`Self::frame`]) at the preview resolution (a
@@ -735,6 +756,7 @@ impl MotionDocument {
         };
         params["comp"] = json!(comp.0);
         let mut scratch = Self::new_session(&self.services, &self.pool);
+        scratch.max_pixels = self.session.max_pixels;
         scratch.state = self.session.state.clone();
         scratch.project = Arc::new({
             let mut project = (*self.session.project).clone();
@@ -1588,12 +1610,15 @@ impl KitDocument for MotionDocument {
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
         let (rgba, w, h) = self.frame()?;
-        Ok(raster::render(Frame { rgba: &rgba, width: w, height: h }, x, y, scale, width, height))
+        let k = self.frame_scale(w);
+        Ok(raster::render(Frame { rgba: &rgba, width: w, height: h }, x * k, y * k, scale / k, width, height))
     }
 
     fn render_area(&self, x0: i32, y0: i32, x1: i32, y1: i32, width: u32, height: u32) -> Result<Vec<u8>, String> {
         let (rgba, w, h) = self.frame()?;
-        Ok(raster::render_area(Frame { rgba: &rgba, width: w, height: h }, x0, y0, x1, y1, width, height))
+        let k = self.frame_scale(w);
+        let at = |n: i32| (f64::from(n) * k).round() as i32;
+        Ok(raster::render_area(Frame { rgba: &rgba, width: w, height: h }, at(x0), at(y0), at(x1), at(y1), width, height))
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
@@ -2856,6 +2881,45 @@ mod tests {
         for bad in ["", "..", "a/../b", "/"] {
             assert!(doc.collect_files(bad).is_err(), "{bad:?} should be refused");
         }
+    }
+
+    /// The largest composition there is: its file opens, the viewer draws it reduced to what can
+    /// be held, at the places of the composition's own pixels, and an export of it is refused by
+    /// its size before a file is begun, while a smaller one renders.
+    #[test]
+    fn a_composition_too_large_to_hold_previews_reduced_and_its_export_is_refused() {
+        let mut doc = MotionDocument::create("Big.kmotion", 30_000, 30_000).unwrap();
+        doc.execute("comp.settings", json!({ "duration": Tick::from_seconds_f64(1.0).0 })).unwrap();
+        let layer = doc.execute("layer.newSolid", json!({ "color": { "rgb": "#ff0000" }, "width": 15_000 })).unwrap()["layer"].clone();
+        doc.execute("prop.set", json!({ "layer": layer, "path": "transform/position", "value": [7_500, 15_000] })).unwrap();
+        let mut doc = MotionDocument::open("Big.kmotion", &doc.save(None).unwrap()).unwrap();
+        assert_eq!(doc.comp_size(), Some((30_000, 30_000)));
+        let written = |doc: &MotionDocument| doc.services.memory.lock().unwrap().len();
+        let files = written(&doc);
+
+        for request in [r#"{"format":"mp4"}"#, r#"{"format":"png","timeSpan":"comp"}"#, r#"{"format":"png"}"#] {
+            let error = doc.export_start(request).unwrap_err();
+            assert!(error.contains("30000 × 30000 pixels is too large"), "{request}: {error}");
+        }
+        assert_eq!(written(&doc), files, "no file was begun");
+        assert_eq!(finish(&mut doc, r#"{"format":"png","scale":0.01}"#).len(), 1);
+
+        // Held at 100 × 100 here, which the viewer shows at the composition's coordinates.
+        doc.session.max_pixels = 10_000;
+        assert_eq!((doc.frame().unwrap().1, doc.frame().unwrap().2), (100, 100));
+        let red = |rgba: &[u8]| rgba.chunks(4).map(|px| px[0] > 200).collect::<Vec<_>>();
+        let half: Vec<bool> = (0..2500).map(|at| at % 50 < 25).collect();
+        assert_eq!(red(&doc.render(0.0, 0.0, 50.0 / 30_000.0, 50, 50).unwrap()), half, "the whole composition");
+        assert_eq!(red(&doc.render_area(0, 0, 30_000, 30_000, 50, 50).unwrap()), half);
+        assert!(red(&doc.render(14_000.0, 9_000.0, 1.0, 20, 20).unwrap()).iter().all(|red| *red), "one to one, left of the edge");
+        assert!(red(&doc.render(16_000.0, 9_000.0, 1.0, 20, 20).unwrap()).iter().all(|red| !*red), "and right of it");
+        assert_eq!(doc.pixel_at(14_000.0, 29_999.0).map(|px| px[0] > 200), Some(true));
+        assert_eq!(doc.pixel_at(16_000.0, 0.0).map(|px| px[0] > 200), Some(false));
+        assert_eq!(doc.pixel_at(30_000.0, 0.0), None);
+        // The person's own coarser resolution stays; a composition that can be held is as it was.
+        assert_eq!((doc.preview_divisor(100, 100), doc.preview_divisor(101, 100), doc.preview_divisor(200, 200)), (1, 2, 2));
+        doc.set_preview_resolution(4).unwrap();
+        assert_eq!((doc.preview_divisor(100, 100), doc.preview_divisor(300, 300)), (4, 4));
     }
 
     #[test]

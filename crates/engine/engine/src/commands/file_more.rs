@@ -105,8 +105,8 @@ fn rate_of(p: &Value) -> FrameRate {
 
 fn placeholder_footage(p: &Value, cmd: &str) -> Result<Footage> {
     let duration = super::tick_p(p, "duration", cmd)?.unwrap_or(Tick(30 * kition_media_time::TICKS_PER_SECOND));
-    let w = p.get("width").and_then(Value::as_u64).unwrap_or(1920) as u32;
-    let h = p.get("height").and_then(Value::as_u64).unwrap_or(1080) as u32;
+    let (w, h) = super::size_p(p, cmd, 1)?;
+    let (w, h) = (w.unwrap_or(1920), h.unwrap_or(1080));
     Ok(Footage {
         path: String::new(),
         kind: FootageKind::Video,
@@ -143,12 +143,8 @@ fn import_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
 fn solid_from(p: &Value, s: &Session, cmd: &str) -> Result<Solid> {
     let (cw, ch) = s.active_comp().map(|c| (c.width, c.height)).unwrap_or((1920, 1080));
     let color = super::layer::color_p(p, "color", cmd)?.unwrap_or([0.5, 0.5, 0.5]);
-    Ok(Solid {
-        color,
-        width: p.get("width").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(cw).max(1),
-        height: p.get("height").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(ch).max(1),
-        pixel_aspect: 1.0,
-    })
+    let (width, height) = super::size_p(p, cmd, 1)?;
+    Ok(Solid { color, width: width.unwrap_or(cw), height: height.unwrap_or(ch), pixel_aspect: 1.0 })
 }
 
 fn import_solid(s: &mut Session, p: &Value) -> Result<Value> {

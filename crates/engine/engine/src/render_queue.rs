@@ -597,6 +597,12 @@ impl Session {
             for om in it.output_modules() {
                 let mut m = it.clone();
                 m.output = om.clone();
+                // A picture that cannot be held fails the item before a file is begun.
+                let sizes = self.project.comp(it.comp).map(|c| [it.settings.output_size(c), om.output_size(c, &it.settings)]);
+                if let Err(why) = sizes.into_iter().flatten().try_for_each(|(w, h)| self.check_picture(w, h)) {
+                    problem = Some(RenderStatus::Failed(why));
+                    break;
+                }
                 match self.resolve_output(&m) {
                     Some(p) if formats.contains(&om.format) => {
                         // Settings ▸ Export: Append Bit Depth to File Name, Segment Sequences /
@@ -618,6 +624,7 @@ impl Session {
                 None => items.push(modules),
             }
         }
+        let failed = needs_output.iter().find_map(|(_, st)| if let RenderStatus::Failed(why) = st { Some(why.clone()) } else { None });
         if !needs_output.is_empty() {
             let p = Arc::make_mut(&mut self.project);
             for (id, st) in needs_output {
@@ -628,7 +635,7 @@ impl Session {
             self.bump();
         }
         if items.is_empty() {
-            return Err("nothing is queued: add a composition (Composition ▸ Add to Render Queue) and tick Render".into());
+            return Err(failed.unwrap_or_else(|| "nothing is queued: add a composition (Composition ▸ Add to Render Queue) and tick Render".into()));
         }
         Ok((exporter, items))
     }

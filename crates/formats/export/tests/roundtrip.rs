@@ -374,6 +374,27 @@ fn gif_roundtrip() {
     }
 }
 
+/// Viewers show a frame of less than two hundredths of a second for ten of them: a second at 60
+/// frames a second played for much longer.
+#[test]
+fn a_gif_of_a_fast_composition_keeps_its_length() {
+    for (fps, total) in [(60, 60u64), (100, 100), (120, 120)] {
+        let (mut p, cid) = project(None);
+        let comp = p.comp_mut(cid).expect("comp");
+        comp.frame_rate = FrameRate::new(fps, 1);
+        comp.duration = Tick::from_seconds_f64(1.0);
+        let path = out_dir(&format!("gif-{fps}")).join("fast.gif");
+        run_frames(&p, cid, &NoFootage, &OutputModule::for_format(OutputFormat::Gif), &path, total);
+        let mut dec = gif::DecodeOptions::new().read_info(std::fs::File::open(&path).expect("open")).expect("gif header");
+        let mut delays = Vec::new();
+        while let Some(f) = dec.read_next_frame().expect("frame") {
+            delays.push(f.delay);
+        }
+        assert!(delays.iter().all(|d| *d >= 2), "{fps} frames a second: {delays:?}");
+        assert_eq!(delays.iter().map(|d| u32::from(*d)).sum::<u32>(), 100, "{fps} frames a second last one second");
+    }
+}
+
 #[test]
 fn cancel_stops_early() {
     let (p, cid) = project(None);

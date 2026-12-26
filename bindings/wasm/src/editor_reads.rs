@@ -80,6 +80,7 @@ impl MotionDocument {
         job.extra_outputs.clear();
         job.post_render = PostRenderAction::None;
         let mut scratch = Self::new_session(&self.services, &self.pool);
+        scratch.max_pixels = self.session.max_pixels;
         scratch.state = self.session.state.clone();
         scratch.project = Arc::new({
             let mut copy = (*project).clone();
@@ -97,7 +98,8 @@ impl MotionDocument {
             return None;
         }
         let (rgba, width, height) = self.frame().ok()?;
-        let (px, py) = (x.floor() as u64, y.floor() as u64);
+        let k = self.frame_scale(width);
+        let (px, py) = ((x * k).floor() as u64, (y * k).floor() as u64);
         if px >= u64::from(width) || py >= u64::from(height) {
             return None;
         }

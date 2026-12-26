@@ -220,7 +220,7 @@ features:
     status: has
     commands: [comp.settings, comp.addMarker, comp.info]
     paths: [crates/engine/engine/src/commands/comp.rs, crates/engine/engine/src/commands/markers.rs, bindings/wasm/tests/round_trip.rs, crates/engine/project/src/lib.rs, crates/engine/project/tests/comp_contains_cycle.rs]
-    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle]
+    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle, regressions/issue-composition-too-large-to-hold]
     since: "2026-11-17"
   - id: motion.keys.basics
     title: Keyframe and set properties, Easy Ease the keys, add expressions; read the values back
@@ -275,7 +275,7 @@ features:
     commands: [render.backend, cache.diskStats, renderQueue.add, renderQueue.remove, renderQueue.setRender, renderQueue.setRenderSettings, renderQueue.setOutputModule, renderQueue.setOutput, render.addOutputModule, render.preRender, render.saveCurrentPreview, renderQueue.move, renderQueue.duplicate, renderQueue.render, renderQueue.stop, renderQueue.list, renderQueue.listPresets, renderQueue.savePreset, renderQueue.deletePreset, renderQueue.setPresetDefault, renderQueue.applyPreset, renderQueue.setLog, renderQueue.setNotify, renderQueue.setOverflowFolders, renderQueue.formats, playback.toggle, playback.cacheWhenIdle, playback.audio, playback.scrubAudio, playback.settings.get, playback.settings.set]
     paths: [crates/engine/engine/src/commands/render_queue.rs, crates/engine/engine/src/commands/frontend.rs, crates/engine/host/src/lib.rs, bindings/wasm/src/files.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-export-bitrate]
+    cases: [regressions/issue-export-bitrate, regressions/issue-export-lacks-footage, regressions/issue-gif-of-a-fast-composition]
     since: "2026-11-17"
   - id: motion.ai.models
     title: "Rotoscope Brush and face tracking models"
@@ -298,7 +298,7 @@ features:
     since: "2026-11-17"
   - id: motion.comp.settings
     title: "Compositions: create, settings, trim, poster time and VR"
-    cases: [motion.comp.settings/save-reopen]
+    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped]
     dimension: [function]
     priority: P1
     status: partial

@@ -565,6 +565,9 @@ pub struct Session {
     /// Text tool's new layers, and the name an automatically named text layer goes back to when
     /// its text is emptied. None: the engine's `Text` (agents and scripts). Not saved.
     pub text_layer_name: Option<String>,
+    /// The most pixels a picture this session draws has ([`kition_motion_raster::MAX_PIXELS`]): the
+    /// viewer draws a larger composition reduced, an export of one is refused before it starts.
+    pub max_pixels: u64,
     /// The project's link to its KDM state ([`kdm_bridge`]): the KDM state (made when a host
     /// first asks for it), what it last saw, and who the running command acts for.
     pub bridge: kdm_bridge::Bridge,
@@ -694,6 +697,7 @@ impl Default for Session {
             new_layer_labels: None,
             labeling_new_layers: false,
             text_layer_name: None,
+            max_pixels: kition_motion_raster::MAX_PIXELS,
         }
     }
 }
@@ -1160,16 +1164,50 @@ impl Session {
 
     /// Render a comp frame with the session's footage + expression hosts.
     pub fn render(&self, comp: ItemId, t: Tick, opts: RenderOpts) -> Image {
+        self.renderer(self.footage.as_ref(), &self.layer_cache, opts).comp_frame(comp, t)
+    }
+
+    /// [`Session::render`] for a picture that is written to a file: refused with the footage's
+    /// name when some that it shows is missing or cannot be decoded.
+    pub fn render_whole(&self, comp: ItemId, t: Tick, opts: RenderOpts) -> Result<Image> {
+        let footage = kition_motion_render::Watched::new(self.footage.as_ref());
+        // Layers of its own: those kept for the viewer may lack the footage already.
+        let img = self.renderer(&footage, &Default::default(), opts).comp_frame(comp, t);
+        footage.complete().map_err(EngineError::Other)?;
+        Ok(img)
+    }
+
+    fn renderer<'a>(&'a self, footage: &'a dyn FootageSource, cache: &'a kition_motion_render::LayerCache, opts: RenderOpts) -> Renderer<'a> {
         let opts = RenderOpts {
             nested_switches: self.prefs.general.switches_affect_nested_comps,
             draft_shadows: self.prefs.three_d.realtime_shadows,
             ..opts
         };
-        let mut r = Renderer::new(&self.project, self.footage.as_ref(), opts);
+        let mut r = Renderer::new(&self.project, footage, opts);
         r.expr = self.expr.as_deref();
-        r.cache = Some(&self.layer_cache);
+        r.cache = Some(cache);
         r.accel = self.accel.as_deref();
-        r.comp_frame(comp, t)
+        r
+    }
+
+    /// The scale, `scale` or less, a `width` × `height` composition is drawn at for the picture to
+    /// be held ([`Session::max_pixels`]).
+    pub fn scale_within(&self, width: u32, height: u32, scale: f64) -> f64 {
+        kition_motion_raster::scale_within(width, height, scale, self.max_pixels)
+    }
+
+    /// Refuses a picture that cannot be held ([`Session::max_pixels`]) before it is drawn: the
+    /// sentence says its size and the most there is room for.
+    pub fn check_picture(&self, width: u32, height: u32) -> std::result::Result<(), String> {
+        let pixels = u64::from(width) * u64::from(height);
+        if pixels <= self.max_pixels {
+            return Ok(());
+        }
+        let scale = (self.scale_within(width, height, 1.0) * 1000.0).floor() / 1000.0;
+        let (w, h) = ((f64::from(width) * scale).floor(), (f64::from(height) * scale).floor());
+        Err(format!(
+            "a picture of {width} × {height} pixels is too large to render here; the largest of this shape is about {w} × {h}: export at a smaller scale, or make the composition smaller"
+        ))
     }
 
     /// Resolve a comp reference (item id number or name; `None`/null = the active comp).

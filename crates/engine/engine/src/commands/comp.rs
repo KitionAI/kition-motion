@@ -22,8 +22,6 @@ fn exact_rate(p: &Value) -> Option<FrameRate> {
 /// The settings `comp.new` and `comp.settings` share, in the form each takes.
 const SETTING_FORMS: &[(&str, Form)] = &[
     ("name", Form::Text),
-    ("width", Form::Whole),
-    ("height", Form::Whole),
     ("startTimecode", Form::Text),
     ("pixelAspect", Form::Number),
     ("shutterAngle", Form::Number),
@@ -87,12 +85,9 @@ fn apply_settings(c: &mut Comp, p: &Value, cmd: &str) -> Result<()> {
     let display_start = super::tick_p(p, "displayStart", cmd)?;
     let duration = super::tick_p(p, "duration", cmd)?;
     let (ow, oh) = (c.width, c.height);
-    if let Some(w) = p.get("width").and_then(Value::as_u64) {
-        c.width = (w as u32).clamp(4, 30000);
-    }
-    if let Some(h) = p.get("height").and_then(Value::as_u64) {
-        c.height = (h as u32).clamp(4, 30000);
-    }
+    let (width, height) = super::size_p(p, cmd, 4)?;
+    c.width = width.unwrap_or(ow);
+    c.height = height.unwrap_or(oh);
     // Advanced › Anchor: `origin`, where the old frame sits in the resized one (`center` by
     // default). Unparented layers (and all their position keys) move by that offset.
     let a = origin_p(p, cmd)?;
