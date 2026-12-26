@@ -87,7 +87,7 @@ impl MotionDocument {
             copy.render_queue = vec![job];
             copy
         });
-        Ok(movie::Export::new(scratch.render_stepped()?, path))
+        Ok(movie::Export::new(scratch.render_stepped()?, path, crate::footage_files(&scratch.project)))
     }
 
     /// The colour the viewer shows at composition pixel (`x`, `y`) at the current time, as

@@ -249,6 +249,22 @@ impl Importer for LentImporter {
     }
 }
 
+/// The files of `project`'s footage and proxies, an image sequence by its first.
+fn footage_files(project: &kition_motion_project::Project) -> HashSet<String> {
+    let own = project.items.values().filter_map(|item| match &item.kind {
+        ItemKind::Footage(footage) => Some(footage.path.clone()),
+        _ => None,
+    });
+    own.chain(project.items.values().filter_map(|item| Some(item.proxy.as_ref()?.footage.path.clone()))).collect()
+}
+
+/// Whether `command` empties what memory holds: `edit.purge`, but for the disk cache, the 3D
+/// views' or the snapshot alone.
+pub(crate) fn purges_memory(command: &str, params: &Value) -> bool {
+    let what = params.get("what").and_then(Value::as_str).unwrap_or("all");
+    command == "edit.purge" && matches!(what, "all" | "memoryAndDisk" | "memory" | "image")
+}
+
 /// The transform properties a properties panel shows, in the timeline's order.
 const TRANSFORM: [&str; 5] = ["transform/origin", "transform/position", "transform/scale", "transform/rotation", "transform/opacity"];
 
@@ -504,17 +520,20 @@ impl MotionDocument {
         }
     }
 
-    /// Edit ▸ Purge: the files of footage the project no longer has go with the frames. Undo brings
-    /// the item back, and [`Self::lend_footage`] its file.
-    fn let_go_of_unused_footage(&mut self) {
-        let project = &self.session.project;
-        let own = project.items.values().filter_map(|item| match &item.kind {
-            ItemKind::Footage(footage) => Some(footage.path.as_str()),
-            _ => None,
-        });
-        let used: HashSet<&str> = own.chain(project.items.values().filter_map(|item| Some(item.proxy.as_ref()?.footage.path.as_str()))).collect();
+    /// Edit ▸ Purge of the memory: the files of footage the project no longer has go with the
+    /// frames. Undo brings the item back, and [`Self::lend_footage`] its file; what the Render
+    /// Queue's copy of the project and a running export still draw stays, for the file itself may
+    /// be another one by then.
+    pub(crate) fn let_go_of_unused_footage(&mut self) {
+        let mut used = footage_files(&self.session.project);
+        if let Some(copy) = &self.render_snapshot {
+            used.extend(footage_files(copy));
+        }
+        if let Some(running) = self.export.with(|job| job.render.as_ref().map(|export| export.footage().clone())).flatten() {
+            used.extend(running);
+        }
         self.pool.keep_only(|path| used.contains(path) || self.services.memory(path).is_some());
-        self.lent.retain(|path| used.contains(path.as_str()));
+        self.lent.retain(|path| used.contains(path));
     }
 
     fn comp_size(&self) -> Option<(u32, u32)> {
@@ -806,7 +825,7 @@ impl MotionDocument {
             project
         });
         scratch.execute("renderQueue.add", params).map_err(command_failure)?;
-        Ok(movie::Export::new(scratch.render_stepped()?, path))
+        Ok(movie::Export::new(scratch.render_stepped()?, path, footage_files(&scratch.project)))
     }
 
     /// The export job of `request` (`file.export`'s parameters, without `path`): movies, the sound
@@ -1671,10 +1690,11 @@ impl KitDocument for MotionDocument {
         rest_inputs::check(&self.session, command, &params)?;
         rest_geometry::check(&self.session, command, &params)?;
         let layer = params.get("layer").cloned();
+        let purged = purges_memory(command, &params);
         let result = self.session.execute(command, params).map_err(command_failure)?;
         rest_document::after(&mut self.session, command);
         self.keep_kdm_state();
-        if command == "edit.purge" {
+        if purged {
             self.let_go_of_unused_footage();
         }
         self.lend_footage();
@@ -3351,6 +3371,63 @@ mod tests {
         assert_eq!(doc.pool.stats().held, 0, "footage nothing uses goes");
         doc.execute("edit.undo", json!({})).unwrap();
         assert!(green(&doc), "undo brings the item back with its file");
+        kition_kit::host::set_root(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A purge while something renders let go of the footage its copy of the project draws, which
+    /// was then read again from a file that had changed; and a purge of the disk cache or the
+    /// snapshot let go of footage too.
+    #[test]
+    fn a_purge_keeps_the_footage_that_renders() {
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("kition-motion-purge-render-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let draw = |colour: &str| {
+            let svg =
+                format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="{colour}"/></svg>"##);
+            std::fs::write(dir.join("logo.svg"), &svg).unwrap();
+            svg.len()
+        };
+        kition_kit::host::set_root(Some(dir.clone()));
+        let person = kition_motion_engine::kdm_bridge::local_person();
+        let purge = |doc: &mut MotionDocument, what: Value, as_person: bool| {
+            let answer = if as_person { doc.execute_as("edit.purge", what, &person) } else { doc.execute("edit.purge", what) };
+            answer.unwrap();
+        };
+        for as_person in [false, true] {
+            let size = draw("#ff0000");
+            let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+            doc.execute("file.import", json!({ "path": "logo.svg", "addToComp": true })).unwrap();
+            let item = doc.session.project.items.values().find(|item| matches!(item.kind, ItemKind::Footage(_))).unwrap().id;
+            let end = kition_media_time::Tick::from_seconds_f64(0.1).0;
+            doc.execute("renderQueue.add", json!({ "format": "pngSequence", "timeSpan": "custom", "start": 0, "end": end })).unwrap();
+            let queued = doc.render_snapshot()[0].clone();
+            let running = doc.export_start(r#"{"format":"webm","timeSpan":"comp"}"#).unwrap();
+            doc.execute("project.delete", json!({ "ids": [item.0] })).unwrap();
+            draw("#0000ff");
+
+            for what in ["disk", "3d", "snapshot"] {
+                purge(&mut doc, json!({ "what": what }), as_person);
+            }
+            assert_eq!(doc.pool.stats().held, size, "a purge of something else lets go of no footage");
+            doc.render_snapshot.take();
+            purge(&mut doc, json!({}), as_person);
+            assert_eq!(doc.pool.stats().held, size, "the running export draws it");
+            assert!(doc.export_cancel(running));
+
+            doc.execute("edit.undo", json!({})).unwrap();
+            assert_eq!(doc.render_snapshot()[0], queued);
+            doc.execute("project.delete", json!({ "ids": [item.0] })).unwrap();
+            purge(&mut doc, json!({ "what": "memory" }), as_person);
+            let names = finish(&mut doc, &json!({ "queueItem": queued, "path": "Shot_[#####].png" }).to_string());
+            let picture = image::load_from_memory(&doc.take_file(&names[0]).unwrap()).unwrap().to_rgb8();
+            let [r, _, b] = picture.get_pixel(32, 18).0;
+            assert!(r > 250 && b < 5, "the queued render has the picture it was started with: {r} {b}");
+            doc.drop_render_snapshot();
+            purge(&mut doc, json!({ "what": "memory" }), as_person);
+            assert_eq!(doc.pool.stats().held, 0, "nothing draws it any more");
+        }
         kition_kit::host::set_root(None);
         let _ = std::fs::remove_dir_all(dir);
     }

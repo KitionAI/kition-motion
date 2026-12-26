@@ -4,7 +4,7 @@
 //! ([`kition_motion_engine::commands::export::ExportRequest`]), the panel `{"queueItem": id, "path"}`.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -101,12 +101,18 @@ impl Job {
 pub(crate) struct Export {
     stepper: RenderStepper,
     path: String,
+    /// The files of the footage it renders from.
+    footage: HashSet<String>,
     finished: bool,
 }
 
 impl Export {
-    pub(crate) fn new(stepper: RenderStepper, path: &str) -> Export {
-        Export { stepper, path: path.to_owned(), finished: false }
+    pub(crate) fn new(stepper: RenderStepper, path: &str, footage: HashSet<String>) -> Export {
+        Export { stepper, path: path.to_owned(), footage, finished: false }
+    }
+
+    pub(crate) fn footage(&self) -> &HashSet<String> {
+        &self.footage
     }
 
     pub(crate) fn progress(&self, finished: bool) -> Progress {

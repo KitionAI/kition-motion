@@ -193,6 +193,7 @@ impl MotionDocument {
         crate::rest_inputs::check(&self.session, command, &params)?;
         crate::rest_geometry::check(&self.session, command, &params)?;
         let layer = params.get("layer").cloned();
+        let purged = crate::purges_memory(command, &params);
         // An agent's command given the layers, comp or time it acts on leaves the active comp, the
         // current times and the selections as they were, whatever it moved on the way, also when
         // it fails; only a command whose work is moving them keeps its effect, and so does one that
@@ -216,6 +217,9 @@ impl MotionDocument {
         let result = result?;
         crate::rest_document::after(&mut self.session, command);
         self.keep_kdm_state();
+        if purged {
+            self.let_go_of_unused_footage();
+        }
         self.lend_footage();
         Ok(self.with_design(command, layer, result))
     }
