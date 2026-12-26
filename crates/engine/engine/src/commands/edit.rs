@@ -170,9 +170,10 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
 /// longer stands for them ([`fixed_selected`]). What Clear takes from a layer (an effect, a mask,
 /// Time Remap) stays selected.
 pub(crate) fn name_layers(s: &mut Session, layers: &[LayerId]) {
-    let remapped = super::layer_time::selected_time_remap(s);
-    let named = |l: &LayerId| layers.contains(l) && !remapped.contains(l);
-    let fixed: Vec<(LayerId, Uid)> = fixed_selected(s).into_iter().map(|(l, uid, _)| (l, uid)).filter(|(l, _)| named(l)).collect();
+    let comp = s.active_comp();
+    let remap = |l: LayerId| comp.and_then(|c| c.layer(l)?.props.get("timeRemap")).map(|pr| pr.uid);
+    let fixed: Vec<(LayerId, Uid)> =
+        fixed_selected(s).into_iter().map(|(l, uid, _)| (l, uid)).filter(|(l, uid)| layers.contains(l) && remap(*l) != Some(*uid)).collect();
     s.state.selected_props.retain(|selected| !fixed.contains(selected));
 }
 

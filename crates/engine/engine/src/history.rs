@@ -315,7 +315,7 @@ impl History {
 
     /// The other undo scope takes over at `project`; [`History::back`] finds what it changed.
     pub(crate) fn away(&mut self, project: &Arc<Project>) {
-        self.left = Some(project.clone()).filter(|_| !(self.undo.is_empty() && self.redo.is_empty()));
+        self.left = (!self.undo.is_empty() || !self.redo.is_empty()).then(|| project.clone());
     }
 
     pub(crate) fn back(&mut self, project: &Arc<Project>) {

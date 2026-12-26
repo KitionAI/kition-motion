@@ -1051,7 +1051,7 @@ fn clear_after_selecting_layers_takes_the_selected_effect() {
     use kition_motion_project::LayerId;
     let (mut s, l) = setup();
     let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
-    for step in [json!(["edit.selectAll", {}]), json!(["edit.selectLabelGroup", {}]), json!(["layer.select", {"layers": [l]}])] {
+    for step in [json!(["edit.selectAll", {}]), json!(["edit.selectLabelGroup", {}]), json!(["layer.select", {"layers": [l], "add": true}])] {
         s.execute("effect.apply", json!({"layers": [l], "effect": "ec.blur.gaussian"})).unwrap();
         s.execute(step[0].as_str().unwrap(), step[1].clone()).unwrap();
         s.execute("edit.delete", json!({})).unwrap();
