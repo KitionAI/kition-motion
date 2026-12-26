@@ -480,8 +480,6 @@ fn lift_and_extract_work_area() {
     assert!((spans[1].0 - 2.0).abs() < 1e-6 && (spans[1].1 - 8.0).abs() < 1e-6, "{spans:?}");
 }
 
-/// A project saved with an inverted work area (by an older build) is edited without a panic:
-/// `clamp` with crossed bounds would abort.
 fn check_trim_outside(start: f64, end: f64) {
     let mut s = comp();
     let at = Tick::from_seconds_f64;
@@ -523,6 +521,8 @@ fn trim_work_area_keeps_layers_after_the_end() {
     check_trim_outside(5.0, 6.0);
 }
 
+/// A project saved with an inverted work area (by an older build) is edited without a panic:
+/// `clamp` with crossed bounds would abort.
 #[test]
 fn an_inverted_saved_work_area_takes_an_end_edit() {
     let mut s = comp();

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Trim Comp to Work Area keeps layers outside the work area hidden and at their original length. Their out point
+  could land before their in point, leaving them invisible even when moved back into the composition.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.
