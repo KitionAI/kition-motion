@@ -48,10 +48,14 @@ try {
   await page.mouse.click(ruler.x + ruler.width * 0.5, ruler.y + ruler.height / 2)
   await until(async () => secs((await details()).time) > 1.3)
   step('scrubs the ruler', secs((await details()).time) > 1.3 && secs((await details()).time) < 1.7, String(secs((await details()).time)))
-  await kit.getByTestId('motion-play').click()
-  await page.waitForTimeout(600)
-  await kit.getByTestId('motion-play').click()
-  step('plays and pauses', secs((await details()).time) > 1.6, String(secs((await details()).time)))
+  // On a slow WebKit run the two clicks and a fixed delay can take the playhead
+  // all the way around the three-second loop. Pause as soon as playback advances.
+  const play = kit.getByTestId('motion-play')
+  await play.click()
+  const advanced = await until(async () => (await play.getAttribute('aria-label')) === '暂停' && secs((await details()).time) > 1.6)
+  await play.click()
+  const paused = await until(async () => (await play.getAttribute('aria-label')) === '播放' && secs((await details()).time) > 1.6)
+  step('plays and pauses', advanced && paused, String(secs((await details()).time)))
   // Where playback stopped depends on the machine's speed (it may stop on the key at 2.5 s, where
   // an edit changes that key): the edit happens at 1.8 s, between the layer's keys.
   await page.mouse.click(ruler.x + ruler.width * 0.6, ruler.y + ruler.height / 2)
