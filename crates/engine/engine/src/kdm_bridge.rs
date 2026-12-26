@@ -465,15 +465,15 @@ impl Session {
         Ok(damage)
     }
 
+    /// As many entries as the KDM state holds steps. Their next steps are the same ones: what one
+    /// of the two let go, or never had a label for, is the farthest.
     fn align_live_history(&mut self) {
         fn align(history: &mut crate::History, undo: usize, redo: usize, project: &Arc<Project>) {
             for (entries, depth) in [(&mut history.undo, undo), (&mut history.redo, redo)] {
-                if entries.len() > depth {
-                    entries.truncate(depth);
-                }
-                while entries.len() < depth {
-                    entries.push(entries.last().cloned().unwrap_or_else(|| ("Edit".to_owned(), project.clone())));
-                }
+                entries.drain(..entries.len().saturating_sub(depth));
+                let farthest = entries.first().map_or_else(|| project.clone(), |entry| entry.1.clone());
+                let missing = depth - entries.len();
+                entries.splice(..0, std::iter::repeat_n(("Edit".to_owned(), farthest), missing));
             }
         }
         let Some(kdm) = self.kdm() else { return };

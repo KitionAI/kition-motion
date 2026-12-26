@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use kdm_model::kition_kit::kdm::live_port::LiveRequest;
-use kition_motion_engine::{Origin, Services, Session};
+use kition_motion_engine::{Event, Origin, Services, Session};
 use kition_motion_project::LayerId;
 use serde_json::json;
 
@@ -252,6 +252,71 @@ fn a_step_too_far_back_does_not_take_others_changes_with_it() {
         send(&mut a, &mut b);
         assert_same(&mut a, &mut b, step);
     }
+}
+
+/// Undo, Redo and History name the steps they took and no other. History ends at the first step
+/// that cannot be taken, and says why.
+// regressions/issue-undo-names-another-step
+#[test]
+fn undo_and_history_name_the_steps_they_took() {
+    const KEPT: usize = 100;
+    let mut s = new_session();
+    s.prefs.general.undo_levels = 500;
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    for n in 0..=KEPT {
+        let (command, params) = match n % 2 {
+            0 => ("layer.rename", json!({"layer": red, "name": format!("Red {n}")})),
+            _ => ("prop.set", json!({"layer": red, "path": "transform/rotation", "value": n})),
+        };
+        s.execute(command, params).unwrap();
+    }
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+    let labels = |answer: &serde_json::Value, of: &str| answer[of].as_array().unwrap().clone();
+    let steps = labels(&s.execute("edit.history", json!({})).unwrap(), "undo");
+    assert_ne!(steps[0], steps[1]);
+    s.drain_events();
+    let answer = s.execute("edit.history", json!({"steps": KEPT + 1})).unwrap();
+    assert_eq!(labels(&answer, "undone"), steps[..KEPT], "the steps the KDM state keeps");
+    assert_eq!(labels(&answer, "undo"), steps[KEPT..], "the step before them stays");
+    let why = |e: &Event| matches!(e, Event::Toast { message, error: true } if message.contains("changes others have made since"));
+    assert!(s.drain_events().iter().any(why));
+    assert_eq!(names(&s), ["Red 0", "Host", "Blue"]);
+    let project = s.project.clone();
+    for (command, params) in [("edit.history", json!({"steps": 1})), ("edit.undo", json!({}))] {
+        assert!(s.execute(command, params).is_err(), "{command}");
+        assert!(Arc::ptr_eq(&project, &s.project), "{command} changed nothing");
+    }
+    let answer = s.execute("edit.history", json!({"redo": KEPT})).unwrap();
+    assert!(labels(&answer, "redone").iter().eq(steps[..KEPT].iter().rev()));
+    assert_eq!(names(&s), ["Red 100", "Host", "Blue"]);
+    assert!(holds(&s));
+}
+
+/// So does Undo in a project edited live, where the history here keeps fewer steps than the KDM state:
+/// one it has no label for any more is an edit.
+// regressions/issue-undo-names-another-step
+#[test]
+fn undo_names_the_step_it_took_in_a_project_edited_live() {
+    let mut s = new_session();
+    s.import_live(LiveRequest::Start(0)).unwrap();
+    s.prefs.general.undo_levels = 3;
+    let red = layer(&s, "Red");
+    let mut made = vec![];
+    for n in 1..=5 {
+        let (command, params) = match n % 2 {
+            0 => ("layer.rename", json!({"layer": red, "name": format!("Red {n}")})),
+            _ => ("prop.set", json!({"layer": red, "path": "transform/rotation", "value": n})),
+        };
+        s.execute(command, params).unwrap();
+        made.push(s.history.undo.last().unwrap().0.clone());
+    }
+    assert_ne!(made[4], made[3]);
+    for label in [made[4].as_str(), &made[3], &made[2], "Edit", "Edit"] {
+        assert_eq!(s.execute("edit.undo", json!({})).unwrap()["undone"], json!(label));
+    }
+    assert_eq!(names(&s), ["Red", "Green", "Blue"]);
+    assert_eq!(s.execute("edit.redo", json!({})).unwrap()["redone"], json!("Edit"));
+    assert!(holds(&s));
 }
 
 #[test]

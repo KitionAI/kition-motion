@@ -51,6 +51,8 @@
   edit.
 - A host's change (`origin: "system"`) is no undo step: your own Undo and Redo go on around it, and what the
   host wrote stays, however far back you go. Undo took back the host's change.
+- Undo and Edit ▸ History name the steps they took back and no other. History stops at the first step that cannot be
+  undone and says why. In a project two people have open, Undo could name a step already taken back.
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it.
 

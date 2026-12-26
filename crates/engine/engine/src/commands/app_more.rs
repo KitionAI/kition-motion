@@ -57,26 +57,48 @@ fn id_of(v: &Value, key: &str) -> Result<u64> {
 // ---------------------------------------------------------------- Edit ▸ History
 
 /// Edit ▸ History: `{steps: n}` undoes the last n steps (the entry n−1 of the list), `{redo: n}`
-/// redoes n; without either, lists the steps (newest first).
+/// redoes n, and answers the steps it took (`undone`, `redone`); without either, lists the steps
+/// (newest first). The first step that cannot be taken ends it: the reason is the error when
+/// nothing was undone or redone before it, else a message beside what was.
 fn history(s: &mut Session, p: &Value) -> Result<Value> {
-    if let Some(n) = p.get("steps").and_then(Value::as_u64) {
-        if n as usize > s.history.undo.len() {
-            return Err(bad("edit.history", format!("only {} undo steps", s.history.undo.len())));
-        }
-        for _ in 0..n {
-            super::edit::step(s, true, "edit.history")?;
-        }
-    } else if let Some(n) = p.get("redo").and_then(Value::as_u64) {
-        if n as usize > s.history.redo.len() {
-            return Err(bad("edit.history", format!("only {} redo steps", s.history.redo.len())));
-        }
-        for _ in 0..n {
-            super::edit::step(s, false, "edit.history")?;
-        }
-    }
+    let count = |key: &str| p.get(key).and_then(Value::as_u64);
+    let taken = if let Some(n) = count("steps") {
+        Some(("undone", several(s, true, n)?))
+    } else if let Some(n) = count("redo") {
+        Some(("redone", several(s, false, n)?))
+    } else {
+        None
+    };
     let undo: Vec<&str> = s.history.undo.iter().rev().map(|(l, _)| l.as_str()).collect();
     let redo: Vec<&str> = s.history.redo.iter().rev().map(|(l, _)| l.as_str()).collect();
-    Ok(json!({"undo": undo, "redo": redo}))
+    let mut answer = json!({"undo": undo, "redo": redo});
+    if let Some((what, labels)) = taken {
+        answer[what] = json!(labels);
+    }
+    Ok(answer)
+}
+
+/// Undoes (`undo`) or redoes `n` steps, up to the first that cannot be taken: the labels of those
+/// taken, in order.
+fn several(s: &mut Session, undo: bool, n: u64) -> Result<Vec<String>> {
+    let (what, there) = if undo { ("undo", s.history.undo.len()) } else { ("redo", s.history.redo.len()) };
+    if n > there as u64 {
+        return Err(bad("edit.history", format!("only {there} {what} steps")));
+    }
+    let mut taken = vec![];
+    while (taken.len() as u64) < n {
+        if !taken.is_empty()
+            && let Some(why) = s.step_refused(undo)
+        {
+            s.events.push(Event::Toast { message: why, error: true });
+            break;
+        }
+        match super::edit::step(s, undo, "edit.history")? {
+            Some(label) => taken.push(label),
+            None => break,
+        }
+    }
+    Ok(taken)
 }
 
 fn has_history(s: &Session) -> std::result::Result<(), String> {
