@@ -899,6 +899,43 @@ fn reversed_layer_time_remap_freezes_only_the_extension() {
 }
 
 #[test]
+fn freeze_last_preserves_existing_remap_on_a_sped_up_layer() {
+    let (mut s, l) = precomp_setup();
+    let at = kition_media_time::Tick::from_seconds_f64;
+    s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 0.5})).unwrap();
+    s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+    // At 0.5 and 1 composition seconds the square shows source seconds 3 and 1.
+    animate(&mut s, l, "timeRemap", &[(1.0, json!(at(3.0).0)), (2.0, json!(at(1.0).0))]);
+    let original = prop(&s, l, "timeRemap");
+    let sample = |s: &Session| [0.0, 0.5, 1.0, 1.5, 59.0 / 30.0].map(|t| square_x(s, t));
+    let before = sample(&s);
+    assert!(before[1] > before[2]);
+    s.execute("layer.freezeOnLastFrame", json!({"layers": [l]})).unwrap();
+    let after = |s: &Session| {
+        assert_eq!(sample(s), before, "freezing discarded the custom remap");
+        assert_eq!(square_x(s, 3.5), before[4]);
+        let remap = prop(s, l, "timeRemap");
+        assert_eq!(remap.keys[..3], original.keys[..3]);
+        assert_eq!(remap.keys.last().unwrap().out_interp, Interp::Hold);
+    };
+    undo_redo_roundtrip(&mut s, after, |s| assert_eq!(prop(s, l, "timeRemap").keys, original.keys));
+}
+
+#[test]
+fn freeze_last_preserves_a_previously_frozen_picture() {
+    let (mut s, l) = precomp_setup();
+    let at = kition_media_time::Tick::from_seconds_f64;
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": at(2.0).0})).unwrap();
+    s.execute("time.set", json!({"time": at(1.5).0})).unwrap();
+    s.execute("layer.freezeFrame", json!({"layers": [l]})).unwrap();
+    let frozen = square_x(&s, 1.5);
+    s.execute("layer.freezeOnLastFrame", json!({"layers": [l]})).unwrap();
+    for t in [0.0, 1.0, 1.5, 3.5] {
+        assert_eq!(square_x(&s, t), frozen, "extending a frozen layer restarted playback at {t}");
+    }
+}
+
+#[test]
 fn time_reverse_layer_plays_backwards_and_round_trips() {
     let (mut s, l) = precomp_setup();
     let before = s.active_comp().unwrap().layers[0].clone();

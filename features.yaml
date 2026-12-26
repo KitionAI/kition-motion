@@ -328,7 +328,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.create
     title: "Create, arrange, switch, precompose and transform layers"
-    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name, regressions/issue-reversed-layer-remap]
+    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name, regressions/issue-reversed-layer-remap, regressions/issue-freeze-existing-remap]
     dimension: [function]
     priority: P1
     status: partial
