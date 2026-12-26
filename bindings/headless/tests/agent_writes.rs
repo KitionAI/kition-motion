@@ -199,3 +199,57 @@ async fn numbered_pictures_of_two_sizes_are_pictures_and_a_run_is_told() {
     assert!(made.get("sequences").is_none(), "asked for as a picture: {made}");
     f.shutdown().await;
 }
+
+/// A recipe names the layers and animators of its answer by the ids the next command takes: they
+/// were bare numbers under the names a recipe has of its own (`targetLayer`, `rig`, `headline`).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_recipes_answer_names_its_objects_as_the_next_command_takes_them() {
+    let calls = |comp: &Value, top: &Value, under: &Value, text: &Value| {
+        [
+            ("video.scene", json!({ "comp": comp, "component": "title", "text": "Hello", "duration": 4 }), vec![("/scenes/0/headline", "layer:")]),
+            (
+                "video.storyboard",
+                json!({ "comp": comp, "duration": 8, "scenes": [{ "component": "title", "text": "One" }, { "component": "title", "text": "Two" }] }),
+                vec![("/scenes/0/headline", "layer:"), ("/scenes/1/headline", "layer:")],
+            ),
+            ("layer.applyTextPreset", json!({ "id": text, "preset": "blurSlide" }), vec![("/animators/0", "animator:")]),
+            (
+                "camera.move",
+                json!({ "comp": comp, "preset": "orbit", "targetLayer": top, "duration": 1 }),
+                vec![("/camera", "layer:"), ("/rig", "layer:"), ("/layers3d/0", "layer:")],
+            ),
+            ("light.spotlight", json!({ "comp": comp, "targetLayer": top, "duration": 1 }), vec![("/targetLayer", "layer:")]),
+            ("transition.iris", json!({ "comp": comp, "layer": top, "ring": true, "duration": 0.5 }), vec![("/ring", "layer:"), ("/mask", "mask:")]),
+            (
+                "transition.morphRect",
+                json!({ "comp": comp, "from": under, "to": top, "duration": 0.5 }),
+                vec![("/from", "layer:"), ("/to", "layer:")],
+            ),
+            ("transition.zoomThrough", json!({ "comp": comp, "layer": under, "toLayer": top, "duration": 0.5 }), vec![("/toLayer", "layer:")]),
+        ]
+    };
+    for n in 0.. {
+        let f = Fixture::new(3);
+        let (info, comp, _) = f.inspect().await;
+        let (top, under) = (info["layers"][0]["id"].clone(), info["layers"][2]["id"].clone());
+        let text = run(&f, json!([{ "command": "layer.add", "params": { "comp": item(comp), "kind": "text", "text": "Two words" } }])).await[0]["id"]
+            .clone();
+        let Some((command, params, members)) = calls(&json!(item(comp)), &top, &under, &text).into_iter().nth(n) else {
+            f.shutdown().await;
+            break;
+        };
+        let answer = run(&f, json!([{ "command": command, "params": params }])).await[0].clone();
+        let mut named: Vec<Value> = Vec::new();
+        for (member, kind) in members {
+            let id = answer.pointer(member).unwrap_or_else(|| panic!("{command} answers {member}: {answer}"));
+            assert!(id.as_str().is_some_and(|id| id.starts_with(kind)), "{command} {member} is a {kind}<n>: {answer}");
+            if !named.contains(id) {
+                named.push(id.clone());
+            }
+        }
+        // A mask goes with its layer; every other one is taken on its own.
+        named.retain(|id| !id.as_str().unwrap().starts_with("mask:"));
+        run(&f, json!([{ "command": "edit.delete", "params": { "ids": named } }])).await;
+        f.shutdown().await;
+    }
+}

@@ -40,6 +40,8 @@
   refusal did not say what a path looks like.
 - In a project two people have open, an agent adds and changes layers with the commands `motion_commands`
   lists. They were refused as unknown commands.
+- A recipe's answer (`video.storyboard`, `video.montage` and others) names what it made by the ids the next
+  command takes. The members a recipe has of its own were bare numbers.
 
 ## 0.2.2026122601
 

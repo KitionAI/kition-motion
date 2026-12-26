@@ -62,7 +62,7 @@ features:
     status: has
     paths: [crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/read.rs, crates/kdm/kdm-model/src/validate.rs, bindings/wasm/src/param_keys.rs, bindings/wasm/src/params.rs, crates/engine/engine/src/commands/mod.rs, crates/engine/engine/src/context.rs, bindings/headless/tests/ids.rs, bindings/headless/tests/outside.rs, agent/guide.md]
     requirements: [AX13]
-    cases: [motion.agent.ids/one-id-space, motion.agent.ids/tool-ids-in-kdm-states, motion.agent.ids/outside-file]
+    cases: [motion.agent.ids/one-id-space, motion.agent.ids/tool-ids-in-kdm-states, motion.agent.ids/outside-file, regressions/issue-recipe-answers-bare-numbers]
     since: "2026-11-17"
   - id: motion.agent.places
     title: "A write by stack position (\"#3\") or by time has as premise what that place named, and a layer's startTime, inPoint and outPoint are its place, not its content"

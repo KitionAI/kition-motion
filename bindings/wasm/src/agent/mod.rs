@@ -128,6 +128,21 @@ pub fn typed_answer(project: &Project, value: &mut Value) {
     }
 }
 
+/// The numbers at `path` in `value` (a list on the way stands for each of its members), as typed ids.
+fn typed_at(project: &Project, value: &mut Value, path: &str) {
+    match value {
+        Value::Array(list) => list.iter_mut().for_each(|one| typed_at(project, one, path)),
+        Value::Object(members) => {
+            let (member, rest) = path.split_once('/').unwrap_or((path, ""));
+            if let Some(held) = members.get_mut(member) {
+                typed_at(project, held, rest);
+            }
+        }
+        _ if path.is_empty() => ids::type_numbers(project, value),
+        _ => {}
+    }
+}
+
 /// The settings of the new effect or style `uid` as `params` (the engine's answer) lists them by
 /// path, each value as prop.get reads it.
 fn settings(project: &Project, uid: Option<u64>, params: Option<&Value>) -> Vec<Value> {
@@ -155,6 +170,14 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
                 out = Value::Null;
             }
             typed_answer(project, &mut out);
+            if out.is_null() { json!({}) } else { out }
+        }
+        Answer::Recipe(command) => {
+            let mut out = first;
+            typed_answer(project, &mut out);
+            for path in recipes::named(command) {
+                typed_at(project, &mut out, path);
+            }
             if out.is_null() { json!({}) } else { out }
         }
         Answer::Made(key, kind) => match first.get(*key).and_then(Value::as_u64) {

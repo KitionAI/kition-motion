@@ -28,6 +28,8 @@ fn step(command: &'static str, params: Value) -> Step {
 pub enum Answer {
     /// Nothing to say beyond success.
     Done,
+    /// A recipe's own answer, its objects by typed id ([`super::recipes::named`]).
+    Recipe(&'static str),
     /// The first step's answer's `key`, as a typed id of `kind`.
     Made(&'static str, Kind),
     /// `layer.precompose`: the new composition and its layer.
@@ -1004,7 +1006,7 @@ pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, St
                 .and_then(|n| ids::layer_of(project, n))
                 .map(|(cid, ..)| cid)
         });
-        return Ok(Plan::Steps { comp, steps: vec![step(recipe.id, engine)], answer: Answer::Done });
+        return Ok(Plan::Steps { comp, steps: vec![step(recipe.id, engine)], answer: Answer::Recipe(recipe.id) });
     }
     match command {
         "comp.new" => {
