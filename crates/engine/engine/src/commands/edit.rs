@@ -403,24 +403,21 @@ pub(crate) fn link_expression(s: &Session, lid: LayerId, uid: kition_motion_proj
     let cid = s.active_comp_id()?;
     let comp = s.project.comp(cid)?;
     let l = comp.layer(lid)?;
-    let names = l.props.name_path_of(uid)?;
-    let matches = match_path_of(&l.props, uid)?;
-    let names: Vec<&str> = names.split('/').collect();
-    let first = matches.split('/').next()?.to_string();
+    // A display name such as Shadow/Highlight can itself contain the path separator.
+    let mut nodes = l.props.node_chain(uid)?.into_iter();
     let q = |x: &str| serde_json::to_string(x).unwrap_or_default();
     let base =
         if relative { format!("thisComp.layer({})", q(&l.name)) } else { format!("comp({}).layer({})", q(&s.project.item(cid)?.name), q(&l.name)) };
-    let mut out = match first.as_str() {
+    let mut out = match nodes.next()?.match_id() {
         "transform" => format!("{base}.transform"),
-        "effects" => format!("{base}.effect({})", q(names.get(1)?)),
-        "masks" => format!("{base}.mask({})", q(names.get(1)?)),
+        "effects" => format!("{base}.effect({})", q(nodes.next()?.name())),
+        "masks" => format!("{base}.mask({})", q(nodes.next()?.name())),
         "text" => format!("{base}.text"),
-        "contents" => format!("{base}.content({})", q(names.get(1)?)),
+        "contents" => format!("{base}.content({})", q(nodes.next()?.name())),
         _ => return None,
     };
-    let skip = if matches!(first.as_str(), "effects" | "masks" | "contents") { 2 } else { 1 };
-    for n in names.iter().skip(skip) {
-        out.push_str(&format!("({})", q(n)));
+    for node in nodes {
+        out.push_str(&format!("({})", q(node.name())));
     }
     Some(out)
 }

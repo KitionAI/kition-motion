@@ -58,6 +58,8 @@
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it. What you type right after letting a
   pick-whip go stays too, beside the reference; the reference's text could replace it.
+- Layers copied with property links now follow the original when an effect or parameter name contains a slash,
+  such as Shadow/Highlight or Screen Shrink/Grow. Both absolute and relative links work.
 
 ## 0.2.2026122601
 
