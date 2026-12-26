@@ -1417,6 +1417,9 @@
    "name": {
     "type": "string"
    },
+   "note": {
+    "type": "string"
+   },
    "outputs": {
     "items": {
      "type": "json"

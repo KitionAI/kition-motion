@@ -58,6 +58,8 @@
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it. What you type right after letting a
   pick-whip go stays too, beside the reference; the reference's text could replace it.
+- `motion_export` now tells the agent when a Lottie JSON or dotLottie file leaves
+  out an effect. The summary and the `note` field include the export warnings.
 
 ## 0.2.2026122601
 
