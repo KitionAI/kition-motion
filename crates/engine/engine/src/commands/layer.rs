@@ -605,6 +605,23 @@ pub(crate) struct ParentFix {
 }
 
 impl ParentFix {
+    /// Whether the new space turns or shears one of the layer's separated Position dimensions into
+    /// another whose keys are at other times: [`Self::apply`] writes each dimension at its own
+    /// keys, so the movement between them would be lost.
+    fn loses_keys(&self, l: &Layer) -> bool {
+        let Some(tr) = l.props.sub("transform").filter(|tr| tr.get("positionX").is_some()) else { return false };
+        let of = |name| tr.get(name).map(|pr| pr.keys.iter().map(|key| key.time).collect::<Vec<_>>()).unwrap_or_default();
+        let times = ["positionX", "positionY", "positionZ"].map(of);
+        let into = |to: usize, from: usize| match &self.position_3d {
+            Some(m) => m.0[to][from],
+            None if to < 2 && from < 2 => self.m.0[to][from],
+            None => 0.0,
+        };
+        let axes = [0, 1, 2];
+        let most = axes.iter().flat_map(|to| axes.map(|from| into(*to, from).abs())).fold(0.0, f64::max);
+        axes.iter().any(|to| axes.iter().any(|from| to != from && into(*to, *from).abs() > most * 1e-9 && times[*to] != times[*from]))
+    }
+
     /// Re-express the layer's Position, Rotation and Scale (every key) in the new parent's space.
     pub fn apply(&self, l: &mut Layer) {
         let Some(tr) = l.props.sub_mut("transform") else { return };
@@ -1152,6 +1169,16 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
     let orphans: Vec<LayerId> = comp.layers.iter().filter(parted).map(|l| l.id).collect();
     let first_shown = |l: &Layer| parent_fixes_at(s, cid, &[l.id], None, l.in_point.max(Tick::ZERO));
     let fixes: Vec<ParentFix> = comp.layers.iter().filter(parted).flat_map(first_shown).collect();
+    if let Some(l) = comp.layers.iter().find(|l| fixes.iter().any(|f| f.layer == l.id && f.loses_keys(l))) {
+        return Err(bad(
+            c,
+            format!(
+                "`{}` is turned or skewed by its parent, and its separate Position dimensions have keys at different times, so its movement would be lost: \
+                 give the dimensions keys at the same times, turn Separate Dimensions off, or move the layer and its parent together",
+                l.name
+            ),
+        ));
+    }
     let unparent = |l: &mut Layer| {
         if orphans.contains(&l.id) {
             l.parent = None;

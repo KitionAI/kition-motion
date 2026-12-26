@@ -254,6 +254,61 @@ fn precompose_keeps_the_place_of_layers_parted_from_their_parent() {
     assert_eq!(s.project.comp(inner).unwrap().layer(LayerId(child)).unwrap().parent, Some(LayerId(parent)));
 }
 
+/// Separated X and Y are written each at its own keys, so a turned parent's transform left a
+/// movement along X with Y's place, which has no keys: the layer stood still.
+#[test]
+fn precompose_refuses_to_lose_a_separated_movement() {
+    use kition_motion_project::{ItemId, LayerId};
+    let (mut s, parent) = setup();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.rename", json!({"layer": child, "name": "Runner"})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    let second = kition_media_time::Tick::from_seconds_f64(1.0);
+    let times = [kition_media_time::Tick::ZERO, second];
+    let key = |s: &mut crate::Session, path: &str, values: [i32; 2]| {
+        for (time, value) in times.iter().zip(values) {
+            s.execute("prop.addKey", json!({"layer": child, "path": path, "time": time.0, "value": value})).unwrap();
+        }
+    };
+    key(&mut s, "transform/positionX", [0, 200]);
+    let outer = s.active_comp_id().unwrap();
+    let places = |s: &crate::Session, comp: ItemId| {
+        let c = s.project.comp(comp).unwrap();
+        let l = c.layer(LayerId(child)).unwrap();
+        times.map(|time| {
+            let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, time).layer_to_comp(l);
+            let p = m.apply(kition_motion_geom::vec2(0.0, 0.0));
+            [p.x, p.y]
+        })
+    };
+    let same = |a: [[f64; 2]; 2], b: [[f64; 2]; 2]| a.iter().flatten().zip(b.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-6);
+    let precompose = |s: &mut crate::Session| s.execute("layer.precompose", json!({"layers": [child], "name": "Inner"}));
+
+    let before = s.project.clone();
+    let refused = precompose(&mut s).unwrap_err().to_string();
+    assert!(refused.contains("`Runner`") && refused.contains("keys at different times"), "{refused}");
+    assert_eq!(s.project, before);
+    // Keys at the same times carry the whole movement over.
+    key(&mut s, "transform/positionY", [10, 60]);
+    let was = places(&s, outer);
+    let made = precompose(&mut s).unwrap();
+    let now = places(&s, ItemId(made["comp"].as_u64().unwrap()));
+    assert!(same(was, now), "{was:?} {now:?}");
+    // A parent that is not turned mixes nothing, whatever the keys (Y's two are undone).
+    for _ in 0..3 {
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+    let layer = s.project.comp(outer).unwrap().layer(LayerId(child)).unwrap();
+    assert!(layer.props.prop("transform/positionY").unwrap().keys.is_empty());
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 0})).unwrap();
+    let was = places(&s, outer);
+    let made = precompose(&mut s).unwrap();
+    let now = places(&s, ItemId(made["comp"].as_u64().unwrap()));
+    assert!(same(was, now), "{was:?} {now:?}");
+}
+
 /// A track matte works within one composition only: moving one of the two away showed the matted
 /// layer whole.
 #[test]
