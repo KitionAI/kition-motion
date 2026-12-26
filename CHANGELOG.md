@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Moving or trimming a layer to the current time, stretching it around the current frame and freezing that frame
-  now use the playhead of the named composition. Layer markers, animated text, transforms, anchor points
-  and masks use that frame too, leaving keys at the active viewer’s time alone. Parenting to a moving layer
+  now use the playhead of the named composition. Composition and layer markers, animated text, transforms,
+  anchor points and masks use that frame too, leaving keys at the active viewer’s time alone. Parenting to a moving layer
   keeps the child in place at the named composition’s current frame. Setting the work area start or end
   at the playhead and choosing a poster frame also use that composition’s time.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was

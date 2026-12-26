@@ -713,13 +713,15 @@ pub(crate) fn visible_p(p: &Value) -> Option<Vec<(LayerId, kition_motion_project
 /// The `time` param (`kdm.Tick`, ticks), else the `frame` param, else the current time. A `time`
 /// in any other form is an error.
 pub(crate) fn time_p(s: &Session, p: &Value, comp: Option<&Comp>, cmd: &str) -> Result<Tick> {
+    Ok(explicit_time_p(p, comp, cmd)?.unwrap_or_else(|| s.time()))
+}
+
+/// Resolve a supplied time or frame before choosing which composition's playhead to use.
+fn explicit_time_p(p: &Value, comp: Option<&Comp>, cmd: &str) -> Result<Option<Tick>> {
     if let Some(t) = tick_p(p, "time", cmd)? {
-        return Ok(t);
+        return Ok(Some(t));
     }
-    if let (Some(f), Some(c)) = (p.get("frame").and_then(Value::as_i64), comp) {
-        return Ok(c.frame_rate.tick_of(f));
-    }
-    Ok(s.time())
+    Ok(p.get("frame").and_then(Value::as_i64).zip(comp).map(|(frame, c)| c.frame_rate.tick_of(frame)))
 }
 
 /// A time or duration param `k` (`kdm.Tick`): a whole number of ticks (254,016,000,000 a second)
