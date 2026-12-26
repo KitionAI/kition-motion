@@ -1021,8 +1021,9 @@ impl MotionDocument {
     /// File ▸ Dependencies ▸ Collect Files: a copy of the project and every footage file it uses,
     /// in memory under `folder` (inside the project's folder) for the host to write: the project
     /// as `<folder>/<project name>` with its footage, proxies and the files its effects link
-    /// pointing at `(Footage)/<file>`, each file beside it there (same names made unique), and an
-    /// image sequence's frames in a folder of their own, under their own names. Answers
+    /// pointing at `(Footage)/<file>`, each file beside it there (same names made unique, and names
+    /// files there already have passed over), and an image sequence's frames in a folder of their
+    /// own, under their own names. Answers
     /// `{files, missing}`: the names written (for [`Self::take_file`]) and the files that could not
     /// be read (left pointing where they were).
     pub fn collect_files(&self, folder: &str) -> Result<Value, String> {
@@ -1031,7 +1032,11 @@ impl MotionDocument {
             return Err("the folder must be a name inside the project's folder".to_owned());
         }
         let mut project = (*self.session.project).clone();
-        let mut collected = collect::Collected::default();
+        let mut collected = collect::Collected::new(folder);
+        kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
+            Source::Footage(footage) => std::iter::once(&footage.path).chain(&footage.sequence).for_each(|path| collected.keep(path)),
+            Source::Link(path) => collected.keep(path),
+        });
         kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
             Source::Footage(footage) if footage.sequence.is_empty() => collected.file(&*self.services, &mut footage.path),
             Source::Footage(footage) => {
@@ -3026,6 +3031,49 @@ mod tests {
         for (path, bytes) in [(proxy(item), "proxies/shot.mov"), (proxy(comp), "proxies/comp.mov"), (links[0].clone(), "luts/grade.cube")] {
             assert_eq!(doc.take_file(&format!("Collected/{path}")).unwrap(), bytes.as_bytes(), "{path}");
         }
+    }
+
+    /// Collected into a folder with files in it already: a host writes none over them, so the copy
+    /// pointed at the file that was there; and the project's own file there became its proxy.
+    #[test]
+    fn collect_files_passes_over_the_names_a_folder_has() {
+        use kition_motion_project::{FootageKind, Proxy};
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let clip = |path: &str| Footage { path: path.to_owned(), has_video: true, width: 8, height: 8, ..Default::default() };
+        let frames = |folder: &str| [1, 2].map(|n| format!("{folder}/{n:04}.png"));
+        let sequence = Footage { kind: FootageKind::Sequence, sequence: frames("shot").to_vec(), ..clip("shot/0001.png") };
+        let (original, lost) = ("Collected/(Footage)/clip.mov", "Collected/(Footage)/lost.mov");
+        let project = Arc::make_mut(&mut doc.session.project);
+        for (name, footage) in [("logo", clip("art/logo.svg")), ("shot", sequence), ("clip", clip(original)), ("lost", clip(lost))] {
+            let id = project.add_item(name, Default::default(), None, ItemKind::Footage(footage));
+            if matches!(name, "clip" | "lost") {
+                let footage = clip(&format!("proxies/{name}.mov"));
+                project.items.get_mut(&id).unwrap().proxy = Some(Box::new(Proxy { footage, enabled: true }));
+            }
+        }
+        let there = ["Collected/(Footage)/logo.svg", "Collected/(Footage)/shot/0002.png", original];
+        let elsewhere = ["art/logo.svg", "proxies/clip.mov", "proxies/lost.mov"];
+        for path in elsewhere.into_iter().chain(there).map(str::to_owned).chain(frames("shot")) {
+            doc.services.write_file(&path, path.as_bytes()).unwrap();
+        }
+        let answer = doc.collect_files("Collected").unwrap();
+        assert_eq!(answer["missing"], json!([lost]), "{answer}");
+        for path in there {
+            assert_eq!(doc.services.memory(path).as_deref(), Some(path.as_bytes()), "{path} stays as it was");
+        }
+        assert!(doc.services.memory(lost).is_none(), "a missing file's place is not another file's");
+        let copy = kdm_model::file::decode(&doc.take_file("Collected/Motion.kmotion").unwrap()).unwrap();
+        let mut sources = Vec::new();
+        for item in copy.items.values() {
+            let ItemKind::Footage(footage) = &item.kind else { continue };
+            sources
+                .extend(std::iter::once(&footage.path).chain(&footage.sequence).chain(item.proxy.iter().map(|proxy| &proxy.footage.path)).cloned());
+        }
+        let picture = |path: &String| doc.services.memory(&format!("Collected/{path}")).map(|bytes| String::from_utf8(bytes.to_vec()).unwrap());
+        let pictures: Vec<String> = sources.iter().map(|path| picture(path).unwrap_or_default()).collect();
+        let [first, second] = frames("shot");
+        let expected = ["art/logo.svg", &first, &first, &second, original, "proxies/clip.mov", "", "proxies/lost.mov"];
+        assert_eq!(pictures, expected, "{sources:?}");
     }
 
     #[test]

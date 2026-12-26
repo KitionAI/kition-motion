@@ -1525,6 +1525,79 @@ fn collect_files_writes_a_kmotion_file_of_the_project() {
     assert_eq!(opened.base.doc_id(), s.doc_id(), "a copy of the same document");
 }
 
+/// Collected into the folder its original lies in, the project's proxy of the same name was written
+/// over the original.
+#[test]
+fn collect_files_replaces_no_file_the_folder_has() {
+    use kition_motion_project::{Footage, Proxy};
+    let base = std::path::PathBuf::from(tmp("collect-in-place"));
+    let _ = std::fs::remove_dir_all(&base);
+    let file = |path: &str| base.join(path).to_string_lossy().to_string();
+    let put = |path: &str, bytes: &[u8]| {
+        std::fs::create_dir_all(base.join(path).parent().unwrap()).unwrap();
+        std::fs::write(base.join(path), bytes).unwrap();
+    };
+    put("X/(Footage)/shot.mov", b"original");
+    put("X/(Footage)/Notes.txt", b"theirs");
+    put("X/Untitled Project.kmotion", b"another project");
+    for path in ["proxies/shot.mov", "proxies/lost.mov", "in/notes.txt"] {
+        put(path, path.as_bytes());
+    }
+    let mut s = comp();
+    let clip = |path: &str| Footage { path: file(path), has_video: true, width: 8, height: 8, ..Default::default() };
+    // `lost.mov` was in the folder too, and is not there now.
+    for (path, proxy) in [("X/(Footage)/shot.mov", "proxies/shot.mov"), ("X/(Footage)/lost.mov", "proxies/lost.mov"), ("in/notes.txt", "")] {
+        let project = std::sync::Arc::make_mut(&mut s.project);
+        let id = project.add_item(path, Default::default(), None, ItemKind::Footage(clip(path)));
+        if !proxy.is_empty() {
+            project.items.get_mut(&id).unwrap().proxy = Some(Box::new(Proxy { footage: clip(proxy), enabled: true }));
+        }
+    }
+    let r = s.execute("file.collectFiles", json!({"folder": file("X")})).unwrap();
+    let read = |path: &str| String::from_utf8(std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(read(&file("X/(Footage)/shot.mov")), "original", "the original is not written over by its proxy");
+    assert_eq!(read(&file("X/(Footage)/Notes.txt")), "theirs");
+    assert_eq!(read(&file("X/Untitled Project.kmotion")), "another project");
+    assert!(!std::path::Path::new(&file("X/(Footage)/lost.mov")).exists(), "a missing original's place is not another file's");
+    assert_eq!(r["copied"], 4, "{r}");
+    let errors = r["errors"].as_array().unwrap();
+    assert!(errors.len() == 1 && errors[0].as_str().unwrap().contains("lost.mov"), "{r}");
+
+    // The copy points at the files with the pictures the project shows.
+    let of = |r: &Value| {
+        let opened = kdm_model::file::open_file(&std::fs::read(r["project"].as_str().unwrap()).unwrap()).unwrap();
+        let project = opened.session.project();
+        let item = |name: &str| project.items.values().find(|i| i.name == name).unwrap().clone();
+        let path = |name: &str| match item(name).kind {
+            ItemKind::Footage(f) => f.path,
+            kind => panic!("{kind:?}"),
+        };
+        let proxy = |name: &str| item(name).proxy.unwrap().footage.path;
+        [
+            path("X/(Footage)/shot.mov"),
+            proxy("X/(Footage)/shot.mov"),
+            path("X/(Footage)/lost.mov"),
+            proxy("X/(Footage)/lost.mov"),
+            path("in/notes.txt"),
+        ]
+    };
+    let paths = of(&r);
+    assert_eq!((read(&paths[0]), read(&paths[1])), ("original".into(), "proxies/shot.mov".into()));
+    assert_eq!((paths[2].clone(), read(&paths[3])), (file("X/(Footage)/lost.mov"), "proxies/lost.mov".into()));
+    assert_eq!(read(&paths[4]), "in/notes.txt");
+
+    // Collected there again, the copies made before are used as they are.
+    let files = || {
+        let mut names: Vec<_> = std::fs::read_dir(base.join("X/(Footage)")).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        names
+    };
+    let before = files();
+    let again = s.execute("file.collectFiles", json!({"folder": file("X")})).unwrap();
+    assert_eq!((of(&again), files()), (paths, before));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Expressions find footage by its name (`footage("logo.png")`): footage no layer shows is used
 /// all the same when one asks for it.
 #[test]

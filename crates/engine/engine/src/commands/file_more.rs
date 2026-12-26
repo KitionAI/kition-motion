@@ -453,7 +453,18 @@ fn find_missing(s: &mut Session, p: &Value) -> Result<Value> {
     }
 }
 
+/// Whether anything lies at `path`, by whatever name the file system finds it (a link to nothing
+/// too), or at the temporary file it is written through.
+fn occupied(services: &dyn crate::Services, path: &str) -> bool {
+    let at = std::path::Path::new(path);
+    services.exists(path) || at.symlink_metadata().is_ok() || crate::config::temp_path(at).symlink_metadata().is_ok()
+}
+
+/// File ▸ Dependencies ▸ Collect Files: a copy of the project in `folder`, and of the files it uses
+/// in the `(Footage)` folder there. A file the folder has is never written over: a copy gets another
+/// name, and a file of the project that lies there already is the copy itself.
 fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
+    use std::path::{Path, PathBuf};
     let folder = str_p(p, "folder").ok_or_else(|| bad("file.collectFiles", "missing `folder`"))?.trim_end_matches('/').to_string();
     s.need_file_system("file.collectFiles")?;
     // Collect Files makes its folder (and the footage folder inside it).
@@ -462,8 +473,24 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
     let mut proj = (*s.project).clone();
     let mut copied = 0;
     let mut errors = vec![];
-    let mut used_names = BTreeSet::new();
     let services = s.services.clone();
+    let real = |dir: &Path| -> PathBuf { Path::new(".").join(dir).canonicalize().unwrap_or_else(|_| dir.to_path_buf()) };
+    let footage = real(Path::new(&format!("{folder}/(Footage)")));
+    // The name of a file of the project that lies in the footage folder.
+    let own_name = |path: &str| {
+        let path = Path::new(path);
+        let name = path.file_name()?.to_string_lossy().to_string();
+        (real(path.parent()?) == footage).then_some(name)
+    };
+    // Those names are taken before the first copy, a missing file's too (file systems differ in case).
+    let mut own_names = BTreeSet::new();
+    crate::assets::sources_mut(&mut proj, &mut |source| {
+        let paths: Vec<&mut String> = match source {
+            crate::assets::Source::Footage(f) => std::iter::once(&mut f.path).chain(f.sequence.iter_mut()).collect(),
+            crate::assets::Source::Link(path) => vec![path],
+        };
+        own_names.extend(paths.into_iter().filter_map(|path| own_name(path)).map(|name| name.to_lowercase()));
+    });
     // One copy of a file, wherever the project names it (a frame keeps the number its name ends in).
     let mut done: BTreeMap<String, String> = BTreeMap::new();
     let mut take = |path: &mut String| {
@@ -474,22 +501,40 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
             *path = dst.clone();
             return;
         }
-        let file = std::path::Path::new(path.as_str()).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "footage".into());
-        let mut name = file.clone();
-        let mut k = 2;
-        while !used_names.insert(name.clone()) {
-            name = format!("{k}_{file}");
-            k += 1;
-        }
-        let dst = format!("{folder}/(Footage)/{name}");
-        match services.read_file(path).and_then(|bytes| services.write_file(&dst, &bytes)) {
-            Ok(()) => copied += 1,
-            Err(e) => {
-                errors.push(format!("{path}: {e}"));
-                return;
+        let collected = match own_name(path) {
+            Some(name) if services.exists(path) => Ok(format!("{folder}/(Footage)/{name}")),
+            Some(_) => Err("the file is not there".to_owned()),
+            None => services.read_file(path).map_err(|e| e.to_string()).and_then(|bytes| {
+                let file = Path::new(path.as_str()).file_name().map_or_else(|| "footage".into(), |n| n.to_string_lossy().to_string());
+                // The same file from an earlier time serves as the copy.
+                let same = |dst: &str| {
+                    services.stamp(dst).is_some_and(|(size, _)| size == bytes.len() as u64)
+                        && services.read_file(dst).is_ok_and(|there| there == bytes)
+                };
+                let mut name = file.clone();
+                let mut k = 2;
+                loop {
+                    let dst = format!("{folder}/(Footage)/{name}");
+                    if !own_names.contains(&name.to_lowercase()) {
+                        if !occupied(&*services, &dst) {
+                            return services.write_file(&dst, &bytes).map(|()| dst).map_err(|e| e.to_string());
+                        }
+                        if same(&dst) {
+                            return Ok(dst);
+                        }
+                    }
+                    name = format!("{k}_{file}");
+                    k += 1;
+                }
+            }),
+        };
+        match collected {
+            Ok(dst) => {
+                copied += 1;
+                done.insert(std::mem::replace(path, dst.clone()), dst);
             }
+            Err(e) => errors.push(format!("{path}: {e}")),
         }
-        done.insert(std::mem::replace(path, dst.clone()), dst);
     };
     crate::assets::sources_mut(&mut proj, &mut |source| match source {
         crate::assets::Source::Footage(f) => std::iter::once(&mut f.path).chain(f.sequence.iter_mut()).for_each(&mut take),
@@ -501,7 +546,12 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
         .and_then(|p| std::path::Path::new(p).file_stem())
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_else(|| "Untitled Project".into());
-    let out = format!("{folder}/{stem}.kmotion");
+    let mut out = format!("{folder}/{stem}.kmotion");
+    let mut k = 2;
+    while occupied(&*s.services, &out) {
+        out = format!("{folder}/{k}_{stem}.kmotion");
+        k += 1;
+    }
     let bytes = s.file_bytes_of(&proj)?;
     s.services.write_file(&out, &bytes).map_err(|e| EngineError::Other(format!("cannot write {out}: {e}")))?;
     s.toast(format!("Collected {copied} file(s) into {folder}"));

@@ -1,5 +1,5 @@
 //! The files a collected project carries (File ▸ Dependencies ▸ Collect Files): read once each and
-//! named in one `(Footage)` folder.
+//! named in one `(Footage)` folder, by names no file there has yet.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -12,6 +12,8 @@ const FOLDER: &str = "(Footage)";
 /// The files read so far and where each goes, by its path in the collected project.
 #[derive(Default)]
 pub(crate) struct Collected {
+    /// The folder the project is collected into.
+    into: String,
     /// The names given out in [`FOLDER`], in lower case (file systems differ in case).
     taken: HashSet<String>,
     /// Where a file already collected lies; an image sequence's frames only among `frames`.
@@ -26,6 +28,19 @@ pub(crate) struct Collected {
 }
 
 impl Collected {
+    pub fn new(into: &str) -> Self {
+        Self { into: into.to_owned(), ..Self::default() }
+    }
+
+    /// Keeps the name of `path`, a file of the project, from the copies when it lies in the folder
+    /// they go to: a file that is missing there does not become another one.
+    pub fn keep(&mut self, path: &str) {
+        let inside = path.strip_prefix(&self.into).and_then(|rest| rest.strip_prefix('/')?.strip_prefix(FOLDER)?.strip_prefix('/'));
+        if let Some(name) = inside.and_then(|inside| inside.split('/').next()) {
+            self.taken.insert(name.to_lowercase());
+        }
+    }
+
     /// Collects the file at `path` and points `path` at the copy; a file that cannot be read stays
     /// where it is and is told in `missing`.
     pub fn file(&mut self, services: &dyn Services, path: &mut String) {
@@ -37,7 +52,7 @@ impl Collected {
             return;
         }
         let Some(bytes) = self.bytes(services, path) else { return };
-        let to = format!("{FOLDER}/{}", self.name(file_name(path), true));
+        let to = format!("{FOLDER}/{}", self.name(services, file_name(path), true));
         self.read.push((to.clone(), bytes));
         self.files.insert(std::mem::replace(path, to.clone()), to);
     }
@@ -55,16 +70,20 @@ impl Collected {
         let Some(bytes) = self.bytes(services, path) else { return };
         let name = file_name(path);
         let from = path[..path.len() - name.len()].trim_end_matches(['/', '\\']).to_owned();
-        let folder = match self.folders.get(&from) {
-            Some(folder) => folder.clone(),
-            None => {
-                let name = file_name(&from);
-                let folder = self.name(if matches!(name, "" | "." | "..") { "Frames" } else { name }, false);
-                self.folders.insert(from, folder.clone());
-                folder
+        let mut folder = self.folders.get(&from).cloned();
+        // A folder with a frame of that name in it already is another one.
+        let to = loop {
+            if let Some(folder) = &folder {
+                let to = format!("{FOLDER}/{folder}/{name}");
+                if !self.exists(services, &to) {
+                    break to;
+                }
             }
+            let base = file_name(&from);
+            let next = self.name(services, if matches!(base, "" | "." | "..") { "Frames" } else { base }, false);
+            self.folders.insert(from.clone(), next.clone());
+            folder = Some(next);
         };
-        let to = format!("{FOLDER}/{folder}/{name}");
         self.read.push((to.clone(), bytes));
         self.frames.insert(std::mem::replace(path, to.clone()), to);
     }
@@ -81,16 +100,22 @@ impl Collected {
         }
     }
 
+    /// Whether a file lies at `to`, a path in the collected project: what was collected there before
+    /// stays, and a file written beside it would not have the name the project looks for.
+    fn exists(&self, services: &dyn Services, to: &str) -> bool {
+        services.exists(&format!("{}/{to}", self.into))
+    }
+
     /// `base`, numbered when [`FOLDER`] has that name: before its extension for a file's
     /// (`logo 2.svg`), at its end for a folder's.
-    fn name(&mut self, base: &str, extension: bool) -> String {
+    fn name(&mut self, services: &dyn Services, base: &str, extension: bool) -> String {
         let (stem, extension) = match base.rsplit_once('.') {
             Some((stem, _)) if extension && !stem.is_empty() => base.split_at(stem.len()),
             _ => (base, ""),
         };
         let mut name = base.to_owned();
         let mut n = 2;
-        while !self.taken.insert(name.to_lowercase()) {
+        while !self.taken.insert(name.to_lowercase()) || self.exists(services, &format!("{FOLDER}/{name}")) {
             name = format!("{stem} {n}{extension}");
             n += 1;
         }
