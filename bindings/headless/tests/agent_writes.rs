@@ -106,3 +106,60 @@ async fn an_effects_layer_setting_takes_the_id_the_tools_give() {
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
 }
+
+/// A path without tangents is straight lines, for a shape's path and a mask's, as `value` and in
+/// `keys`; tangents that are not one a vertex are refused, saying the form; a path read is one to
+/// write back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_path_without_tangents_is_straight_lines() {
+    let f = Fixture::new(1);
+    let (info, comp, _) = f.inspect().await;
+    let solid = info["layers"][0]["id"].clone();
+    let shape =
+        run(&f, json!([{ "command": "layer.add", "params": { "comp": item(comp), "kind": "shape", "shape": "ellipse" } }])).await[0]["id"].clone();
+    let outline = run(&f, json!([{ "command": "layer.addShapeItem", "params": { "id": shape, "kind": "path" } }])).await[0]["path"].clone();
+    let frame = json!({ "x": 10, "y": 10, "width": 40, "height": 40 });
+    run(&f, json!([{ "command": "mask.add", "params": { "id": solid, "shape": "rectangle", "frame": frame } }])).await;
+    let places = [(shape, format!("{}/path", outline.as_str().unwrap())), (solid, "masks/#1/path".to_owned())];
+
+    let straight = json!({ "vertices": [[0, 0], [100, 0], [50, 80]], "closed": true });
+    let bent = json!({ "vertices": [[0, 0], [100, 0]], "inTangents": [[0, 0], [-20, -20]], "outTangents": [[20, -20], [0, 0]], "closed": false });
+    let straight_read = json!({
+        "vertices": [[0.0, 0.0], [100.0, 0.0], [50.0, 80.0]],
+        "inTangents": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]],
+        "outTangents": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]],
+        "closed": true,
+    });
+    for (id, property) in places {
+        let get = json!([{ "command": "prop.get", "params": { "id": id, "property": property } }]);
+        let set = |more: Value| {
+            let mut params = json!({ "id": id, "property": property });
+            params.as_object_mut().unwrap().extend(more.as_object().cloned().unwrap());
+            json!([{ "command": "prop.set", "params": params }])
+        };
+        run(&f, set(json!({ "value": straight }))).await;
+        let read = run(&f, get.clone()).await[0]["value"].clone();
+        assert_eq!(read, straight_read, "{property}");
+        run(&f, set(json!({ "value": read }))).await;
+        assert_eq!(run(&f, get.clone()).await[0]["value"], straight_read, "{property}: written back as read");
+
+        for (wrong, says) in [
+            (json!({ "vertices": [[0, 0], [100, 0]], "inTangents": [[0, 0]], "closed": true }), "one [dx, dy] a vertex"),
+            (json!({ "vertices": [[0, 0], [100, 0]], "tangents": [], "closed": true }), "inTangents"),
+            (json!({ "vertices": [[0, 0], [100, 0]] }), "closed"),
+        ] {
+            for more in [json!({ "value": wrong }), json!({ "keys": [{ "time": 0, "value": wrong }] })] {
+                let refused = f.refused("run", json!({ "steps": set(more) })).await.to_string();
+                assert!(refused.contains(says), "{property} {wrong}: {refused}");
+            }
+        }
+
+        run(&f, set(json!({ "keys": [{ "time": 0, "value": straight }, { "time": 1, "value": bent }] }))).await;
+        let keys = run(&f, get.clone()).await[0]["keys"].clone();
+        assert_eq!(keys[0]["value"], straight_read, "{property}: {keys}");
+        assert_eq!(keys[1]["value"]["outTangents"], json!([[20.0, -20.0], [0.0, 0.0]]), "{property}: {keys}");
+        run(&f, set(json!({ "keys": keys }))).await;
+        assert_eq!(run(&f, get).await[0]["keys"], keys, "{property}: written back as read");
+    }
+    f.shutdown().await;
+}

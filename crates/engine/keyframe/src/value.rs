@@ -33,6 +33,22 @@ pub struct FeatherPoint {
     pub tension: f64,
 }
 
+/// A path as a command gives it: `{vertices, inTangents?, outTangents?, closed, feather?}`. A list
+/// of tangents left out is straight lines; one given holds a tangent for each vertex. A member a
+/// path does not have, or any other shape, is no path.
+fn path_json(j: &serde_json::Value) -> Option<ShapePath> {
+    let mut path = j.as_object()?.clone();
+    if path.keys().any(|member| !matches!(member.as_str(), "vertices" | "inTangents" | "outTangents" | "closed" | "feather")) {
+        return None;
+    }
+    let vertices = path.get("vertices")?.as_array()?.len();
+    for side in ["inTangents", "outTangents"] {
+        path.entry(side).or_insert_with(|| serde_json::json!(vec![[0.0, 0.0]; vertices]));
+    }
+    let path = serde_json::from_value::<ShapePath>(serde_json::Value::Object(path)).ok()?;
+    (path.in_tangents.len() == vertices && path.out_tangents.len() == vertices).then_some(path)
+}
+
 impl ShapePath {
     pub fn polygon(points: &[[f64; 2]], closed: bool) -> ShapePath {
         ShapePath {
@@ -471,8 +487,10 @@ impl Value {
                 J::Null => Some(Value::Layer(None)),
                 _ => j.as_u64().map(|id| Value::Layer(Some(id))),
             },
+            // The path itself, or the stored form (`{"kind":"path","value":…}`).
             Value::Path(_) => {
-                serde_json::from_value::<ShapePath>(j.clone()).ok().map(Value::Path).or_else(|| serde_json::from_value::<Value>(j.clone()).ok())
+                let path = if j.get("kind").and_then(J::as_str) == Some("path") { j.get("value")? } else { j };
+                path_json(path).map(Value::Path)
             }
             Value::Gradient(_) => serde_json::from_value::<Value>(j.clone())
                 .ok()

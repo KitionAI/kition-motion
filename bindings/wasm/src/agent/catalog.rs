@@ -505,7 +505,7 @@ fn prop_set() -> Value {
         ("property", property()),
         (
             "value",
-            json!({ "description": "Its value when it is not animated: a number, [x, y] or [x, y, z], a kdm.Color `{\"rgb\": \"#RRGGBB\"}`, a word for a choice, true or false, a layer `\"layer:<n>\"` (null: none); ratios (opacity, scale) 1 is 100 %. Refused on an animated property: give `keys`" }),
+            json!({ "description": "Its value when it is not animated: a number, [x, y] or [x, y, z], a kdm.Color `{\"rgb\": \"#RRGGBB\"}`, a word for a choice, true or false, a layer `\"layer:<n>\"` (null: none), a path `{vertices: [[x, y], …], inTangents?, outTangents?, closed}` (without tangents its lines are straight); ratios (opacity, scale) 1 is 100 %. Refused on an animated property: give `keys`" }),
         ),
         (
             "keys",

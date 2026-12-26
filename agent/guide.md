@@ -215,7 +215,7 @@ answers give is what you write back.
 | `easing` | The segment from this key to the next: left out linear, `"hold"`, or a CSS cubic-bezier `[x1, y1, x2, y2]` with x1 and x2 from 0 to 1. On a motion path (position) y1 and y2 stay in 0 to 1 |
 | `inTangent`, `outTangent` | A motion path's handles at a position key, `[dx, dy]` relative to the key |
 | An effect | `{"kind": "gaussianBlur", "blurriness": 8}`: its kind one word (effect.list), its settings by their ids beside it |
-| A mask's `path` | `{vertices: [[x, y], …], inTangents?, outTangents?, closed}` in layer pixels, tangents relative to their vertex |
+| A path (a mask's `path`, a shape item's) | `{vertices: [[x, y], …], inTangents?, outTangents?, closed}` in layer pixels: tangents relative to their vertex, one for each, or left out for straight lines |
 | A layer style | `{"kind": "dropShadow", "distance": 12}`: kind dropShadow, innerShadow, outerGlow, innerGlow, bevelEmboss, satin, colorOverlay, gradientOverlay or stroke; its settings by their ids as motion_inspect reads a layer's `styles` |
 | A marker | `start` (seconds of the composition, also for a layer's marker), `duration`, `comment`, `label` (a label word: none, red, yellow, aqua, …, seaFoam), `chapter`, `url`, `frameTarget`, `protected`, `cuePoint` (`{name, navigation?, params?: [{name, value}]}` or null) |
 

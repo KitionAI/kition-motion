@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-path-needs-tangents
+feature: motion.agent.act
+intent: >-
+  A path given with vertices alone is straight lines, for a shape's path and a mask's, as one value and in
+  keyframes. Tangents that are not one for each vertex are refused with the form a path has. The guide
+  showed `inTangents?`, and a path without them was refused with the value it was given and nothing else.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "making a film with an agent", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: agent_writes, filter: a_path_without_tangents_is_straight_lines }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

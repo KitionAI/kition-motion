@@ -34,6 +34,8 @@
 
 - An effect's setting that names a layer (`ccImageWipe`'s `layer`) takes the id the tools give, `"layer:7"`,
   or `null` for none, and is answered as that id. It was taken without a word and left empty.
+- A path without tangents is straight lines, for a shape's path and a mask's. It was refused, and the
+  refusal did not say what a path looks like.
 ## 0.2.2026122601
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.
