@@ -36,10 +36,11 @@ impl Agent {
         for n in 1..=12 {
             std::fs::write(root.join(format!("shot/{n:04}.png")), RED).unwrap();
         }
-        let doc = MotionDocument::create("Film.kmotion", 320, 180).unwrap();
-        let comp = format!("comp:{}", doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap());
-        std::fs::write(root.join("Film.kmotion"), doc.save(None).unwrap()).unwrap();
+        // Before the first read: it is a switch of the whole process, which each of these tests turns on.
         kition_motion_kit::serve_agents();
+        let doc = MotionDocument::create("Film.kmotion", 320, 180).unwrap();
+        let comp = doc.inspect().unwrap()["comps"][0]["id"].as_str().unwrap().to_owned();
+        std::fs::write(root.join("Film.kmotion"), doc.save(None).unwrap()).unwrap();
         let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_motion_kit::EDITOR_STATE).unwrap();
         let mut kit = Headless::<MotionDocument>::with_kdm_state_port(info);
         let folder = HostFolder::new(&root).unwrap();

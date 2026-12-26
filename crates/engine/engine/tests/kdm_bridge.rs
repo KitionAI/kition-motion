@@ -9,7 +9,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use kition_motion_engine::{Origin, Services, Session};
+use kdm_model::kition_kit::kdm::live_port::LiveRequest;
+use kition_motion_engine::{Event, Origin, Services, Session};
 use kition_motion_project::LayerId;
 use serde_json::json;
 
@@ -253,6 +254,71 @@ fn a_step_too_far_back_does_not_take_others_changes_with_it() {
     }
 }
 
+/// Undo, Redo and History name the steps they took and no other. History ends at the first step
+/// that cannot be taken, and says why.
+// regressions/issue-undo-names-another-step
+#[test]
+fn undo_and_history_name_the_steps_they_took() {
+    const KEPT: usize = 100;
+    let mut s = new_session();
+    s.prefs.general.undo_levels = 500;
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    for n in 0..=KEPT {
+        let (command, params) = match n % 2 {
+            0 => ("layer.rename", json!({"layer": red, "name": format!("Red {n}")})),
+            _ => ("prop.set", json!({"layer": red, "path": "transform/rotation", "value": n})),
+        };
+        s.execute(command, params).unwrap();
+    }
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+    let labels = |answer: &serde_json::Value, of: &str| answer[of].as_array().unwrap().clone();
+    let steps = labels(&s.execute("edit.history", json!({})).unwrap(), "undo");
+    assert_ne!(steps[0], steps[1]);
+    s.drain_events();
+    let answer = s.execute("edit.history", json!({"steps": KEPT + 1})).unwrap();
+    assert_eq!(labels(&answer, "undone"), steps[..KEPT], "the steps the KDM state keeps");
+    assert_eq!(labels(&answer, "undo"), steps[KEPT..], "the step before them stays");
+    let why = |e: &Event| matches!(e, Event::Toast { message, error: true } if message.contains("changes others have made since"));
+    assert!(s.drain_events().iter().any(why));
+    assert_eq!(names(&s), ["Red 0", "Host", "Blue"]);
+    let project = s.project.clone();
+    for (command, params) in [("edit.history", json!({"steps": 1})), ("edit.undo", json!({}))] {
+        assert!(s.execute(command, params).is_err(), "{command}");
+        assert!(Arc::ptr_eq(&project, &s.project), "{command} changed nothing");
+    }
+    let answer = s.execute("edit.history", json!({"redo": KEPT})).unwrap();
+    assert!(labels(&answer, "redone").iter().eq(steps[..KEPT].iter().rev()));
+    assert_eq!(names(&s), ["Red 100", "Host", "Blue"]);
+    assert!(holds(&s));
+}
+
+/// So does Undo in a project edited live, where the history here keeps fewer steps than the KDM state:
+/// one it has no label for any more is an edit.
+// regressions/issue-undo-names-another-step
+#[test]
+fn undo_names_the_step_it_took_in_a_project_edited_live() {
+    let mut s = new_session();
+    s.import_live(LiveRequest::Start(0)).unwrap();
+    s.prefs.general.undo_levels = 3;
+    let red = layer(&s, "Red");
+    let mut made = vec![];
+    for n in 1..=5 {
+        let (command, params) = match n % 2 {
+            0 => ("layer.rename", json!({"layer": red, "name": format!("Red {n}")})),
+            _ => ("prop.set", json!({"layer": red, "path": "transform/rotation", "value": n})),
+        };
+        s.execute(command, params).unwrap();
+        made.push(s.history.undo.last().unwrap().0.clone());
+    }
+    assert_ne!(made[4], made[3]);
+    for label in [made[4].as_str(), &made[3], &made[2], "Edit", "Edit"] {
+        assert_eq!(s.execute("edit.undo", json!({})).unwrap()["undone"], json!(label));
+    }
+    assert_eq!(names(&s), ["Red", "Green", "Blue"]);
+    assert_eq!(s.execute("edit.redo", json!({})).unwrap()["redone"], json!("Edit"));
+    assert!(holds(&s));
+}
+
 #[test]
 fn single_user_undo_keeps_the_engines_own_states() {
     let mut s = new_session();
@@ -316,6 +382,104 @@ fn agent_edits_undo_in_their_own_scope() {
     s.execute_as("edit.undo", json!({}), &agent).unwrap();
     assert!(!names(&s).contains(&"Agent".to_string()), "the agent's undo takes it back");
     assert!(holds(&s));
+}
+
+/// Kition platform KitModel 1.1 M12a: what a host changed stays through every Undo, also when the
+/// history here is worth more steps than the KDM state keeps: Undo ends with the last step the KDM
+/// state can take back.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_changes_outlasts_the_steps_the_kdm_state_keeps() {
+    let mut s = new_session();
+    s.prefs.general.undo_levels = 99;
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    for n in 1..=60 {
+        s.execute("layer.rename", json!({"layer": red, "name": format!("Red {n}")})).unwrap();
+        // As a job's result comes in: one step here with the command's, two in the KDM state.
+        let mut p = (*s.project).clone();
+        p.items.values_mut().filter(|item| item.name == "Main").for_each(|item| item.comment = format!("result {n}"));
+        s.project = Arc::new(p);
+    }
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+    assert_eq!(top_steps(&s), 2);
+    let undone = std::iter::from_fn(|| s.undo().then_some(())).count();
+    assert_eq!(undone, 50, "the hundred steps the KDM state keeps");
+    assert_eq!(names(&s), ["Red 10", "Host", "Blue"]);
+    assert!(holds(&s) && s.step_refused(true).is_some(), "the step before them is refused with the reason");
+    let redone = std::iter::from_fn(|| s.redo().then_some(())).count();
+    assert_eq!(redone, 50);
+    assert_eq!(names(&s), ["Red 60", "Host", "Blue"]);
+    assert!(holds(&s));
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// The order a host gives the layers stays through the person's Undo and Redo of a step before it.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn the_layer_order_a_host_sets_stays() {
+    let mut s = new_session();
+    let (red, blue) = (layer(&s, "Red"), layer(&s, "Blue"));
+    s.execute("layer.rename", json!({"layer": red, "name": "Mine"})).unwrap();
+    s.execute_as("layer.arrange", json!({"layers": [blue], "to": "front"}), &Origin::system("sync")).unwrap();
+    assert_eq!(names(&s), ["Blue", "Mine", "Green"]);
+    assert!(s.undo());
+    assert_eq!(names(&s), ["Blue", "Red", "Green"]);
+    assert!(s.redo());
+    assert_eq!(names(&s), ["Blue", "Mine", "Green"]);
+    assert!(holds(&s));
+}
+
+/// What a host reads, asks for in vain or is refused half way does not end the person's drag: it
+/// stays one step, and one Undo takes it back, in a project edited live too.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_reads_or_is_refused_leaves_the_persons_drag_one_step() {
+    for live in [false, true] {
+        let mut s = new_session();
+        let host = Origin::system("sync");
+        let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+        for id in [red, green] {
+            s.execute("prop.separateDimensions", json!({"layer": id, "value": true})).unwrap();
+        }
+        s.execute("layer.select", json!({"layers": [red, green]})).unwrap();
+        let scale = s.execute("prop.get", json!({"layer": red, "path": "transform/scale"})).unwrap()["value"].clone();
+        // On both selected layers at once: the scale they have, a value that is none, and a position
+        // whose second part is none.
+        let both = |path: &str, value: &serde_json::Value| json!({"layer": red, "path": path, "value": value, "selected": true});
+        let half = json!([
+            {"command": "layer.rename", "params": {"layer": green, "name": "Host"}},
+            {"command": "layer.rename", "params": {"layer": 987654, "name": "Nobody"}},
+        ]);
+        let calls = [
+            ("comp.info", json!({}), true),
+            ("prop.set", both("transform/scale", &scale), true),
+            ("prop.set", both("transform/scale", &json!("wide")), false),
+            ("prop.set", both("transform/position", &json!([5.0, "low"])), false),
+            ("engine.batch", json!({"steps": half}), false),
+            ("layer.rename", json!({"layer": 987654, "name": "Nobody"}), false),
+        ];
+        if live {
+            s.import_live(LiveRequest::Start(0)).unwrap();
+        }
+        let past = s.history.undo.len();
+        let drag = |s: &mut Session, to: usize| {
+            s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": 10 * to, "merge": "drag"})).unwrap();
+        };
+        drag(&mut s, 1);
+        for (n, (command, params, runs)) in calls.into_iter().enumerate() {
+            let project = s.project.clone();
+            assert_eq!(s.execute_as(command, params, &host).is_ok(), runs, "{command} {n}");
+            assert!(kdm_model::same_content(&project, &s.project), "{command} {n} changed nothing");
+            drag(&mut s, n + 2);
+            assert_eq!(s.history.undo.len(), past + 1, "{command} {n}: the drag is still one step");
+        }
+        assert!(holds(&s));
+        assert!(s.undo());
+        let rotation = s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+        assert_eq!(rotation, 0.0, "one Undo takes the whole drag back, live: {live}");
+        assert_eq!(names(&s), ["Red", "Green", "Blue"]);
+        assert!(holds(&s));
+    }
 }
 
 /// M12a: an agent's undo of a step under the person's later edit keeps the person's edit, and

@@ -980,7 +980,8 @@ fn replace_footage(s: &mut Session, p: &Value) -> Result<Value> {
     let importer = s.importer.clone().ok_or_else(|| EngineError::Other("media import is not available in this build".into()))?;
     // A numbered still brings its image sequence, as on import (`sequence: false` for one frame).
     let opts = SequenceOptions::from_params(p);
-    let src = crate::sequence::source_of(s.services.as_ref(), &path, opts);
+    let is_run = |files: &[String]| crate::sequence::asked(p) || crate::sequence::one_size(importer.as_ref(), files);
+    let src = crate::sequence::source_of(s.services.as_ref(), &path, opts, &is_run);
     let f = importer
         .admits(src.path())
         .and_then(|()| crate::sequence::probe(importer.as_ref(), &src, s.sequence_rate()))

@@ -263,6 +263,13 @@ impl Importer for LentImporter {
             self.pool.forget(path);
         }
     }
+
+    /// Read without lending the file to the pool, which keeps what it is lent, and no more of it
+    /// than says its size; one too large to import is not read here either.
+    fn size(&self, path: &str) -> Option<(u32, u32)> {
+        small_enough(path).ok()?;
+        kition_motion_media::picture_size(path, |len| kition_kit::host::read_range(path, 0, len).ok())
+    }
 }
 
 /// The files of `project`'s footage and proxies, an image sequence by its first.
@@ -333,6 +340,14 @@ pub struct MotionDocument {
     /// Comments written since the document opened: each moves its revision, so a save under way
     /// does not count one written meanwhile as saved.
     pub(crate) comments_written: u64,
+    /// The revision whose unsaved content was last taken to be written ([`KitDocument::save`]) by a
+    /// host that writes later, with the project saved before it, until a save is marked or another
+    /// project takes this one's place: the file may hold it, whatever is undone meanwhile.
+    writing: RefCell<Option<(u64, Arc<kition_motion_project::Project>)>>,
+    /// The host writes the bytes of a save after [`KitDocument::save`] returned them, while the person
+    /// goes on: a page's does. The headless host writes and marks a save within one call, so there
+    /// bytes that no mark followed were asked for alone, or their write failed: no file holds them.
+    writes_later: bool,
     /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
     /// permission says (`setCommentRole`); `edit` until it is set.
     pub(crate) comment_role: kition_kit::comments::Role,
@@ -349,6 +364,12 @@ const _: fn() = || {
 };
 
 impl MotionDocument {
+    /// Makes this document one whose host writes a save after taking its bytes, as a page's does.
+    #[doc(hidden)]
+    pub fn set_writes_later(&mut self) {
+        self.writes_later = true;
+    }
+
     /// Asks for the fonts of the package `command` draws text with while it runs, and answers the
     /// families that text names.
     fn want_command_fonts(&self, command: &str, params: &Value) -> Vec<String> {
@@ -511,6 +532,8 @@ impl MotionDocument {
             shape_layer_name: None,
             comments_unsaved: false,
             comments_written: 0,
+            writing: RefCell::new(None),
+            writes_later: cfg!(target_arch = "wasm32"),
             comment_role: kition_kit::comments::Role::Edit,
             comment_name: None,
         };
@@ -1693,7 +1716,10 @@ impl KitDocument for MotionDocument {
     }
 
     fn dirty(&self) -> bool {
-        self.comments_unsaved || self.session.is_dirty()
+        let undone_while_saved = |(taken, saved): &(u64, Arc<kition_motion_project::Project>)| {
+            *taken != self.session.revision && Arc::ptr_eq(saved, &self.session.saved_project)
+        };
+        self.comments_unsaved || self.session.is_dirty() || self.writing.borrow().as_ref().is_some_and(undone_while_saved)
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -1866,7 +1892,7 @@ impl KitDocument for MotionDocument {
     fn fork_for_premises(&self) -> Result<Self, String> {
         let mut copy = match self.session.kdm() {
             Some(kdm_state) => Self::open_with_kdm_state(&self.name, &[], &kdm_state.snapshot().map_err(|error| error.to_string())?, &[])?,
-            None => Self::open(&self.name, &self.save(None)?)?,
+            None => Self::open(&self.name, &self.session.file_bytes().map_err(|error| error.to_string())?)?,
         };
         *copy.services.memory.lock().unwrap_or_else(PoisonError::into_inner) =
             self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).clone();
@@ -2017,7 +2043,12 @@ impl KitDocument for MotionDocument {
     /// The project's `.kmotion` file: its content with its document id and object ids, no history
     /// (`Session::file_bytes`); the person's view is their view state, not the file's.
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
-        self.session.file_bytes().map_err(|error| error.to_string())
+        let bytes = self.session.file_bytes().map_err(|error| error.to_string())?;
+        // Only now: a save that failed here wrote nothing.
+        if self.writes_later && self.session.is_dirty() {
+            *self.writing.borrow_mut() = Some((self.session.revision, self.session.saved_project.clone()));
+        }
+        Ok(bytes)
     }
 
     /// A `.kmotion` as a new document (`KitTemplates 1.0` TI1): its KDM state copied under a new
@@ -2052,6 +2083,7 @@ impl KitDocument for MotionDocument {
 
     fn mark_saved(&mut self) {
         self.comments_unsaved = false;
+        *self.writing.get_mut() = None;
         self.session.mark_saved();
         if self.session.path.is_none() {
             self.session.path = Some(self.name.clone());
@@ -2450,12 +2482,24 @@ pub mod web {
         }
 
         /// The leases a command needs, from a trial run on a scratch copy, as JSON (see
-        /// [`MotionDocument::lease_scopes`]): `agent` is the SDK's agent call (`null` for the person).
+        /// [`MotionDocument::lease_scopes_as`]): `agent` is the SDK's agent call (`null` for the
+        /// person), `origin` and `published` as [`Self::execute_as`] takes them.
         #[wasm_bindgen(js_name = leaseScopes)]
-        pub fn lease_scopes(&mut self, command: &str, params: &str, agent: &str) -> Result<String, JsError> {
+        pub fn lease_scopes(
+            &mut self,
+            command: &str,
+            params: &str,
+            agent: &str,
+            origin: Option<String>,
+            published: Option<bool>,
+        ) -> Result<String, JsError> {
             let params = kition_kit::parse_params(params).map_err(|message| JsError::new(&message))?;
             let agent: serde_json::Value = serde_json::from_str(agent).unwrap_or(serde_json::Value::Null);
-            Ok(self.0.lease_scopes(command, params, &agent).to_string())
+            let Some(origin) = origin else { return Ok(self.0.lease_scopes(command, params, &agent).to_string()) };
+            let origin = kition_motion_engine::Origin::decode(&origin)
+                .ok_or_else(|| JsError::new(&format!("origin is not [kind, principal, label]: {origin}")))?;
+            Ok(kition_kit::dispatch::in_page(origin.kind, published.unwrap_or(false), || self.0.lease_scopes_as(command, params, &agent, &origin))
+                .to_string())
         }
 
         #[wasm_bindgen(js_name = collaborationScene)]
@@ -2651,6 +2695,26 @@ mod tests {
         let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
         doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap();
         doc.save(None).unwrap()
+    }
+
+    /// A save that failed before it had the file's bytes wrote none: once the edit is undone nothing is
+    /// unsaved.
+    // regressions/issue-undo-while-saving
+    #[test]
+    fn a_save_that_failed_leaves_nothing_unsaved_once_undone() {
+        let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
+        // A page writes the bytes after it took them.
+        doc.set_writes_later();
+        doc.execute("layer.newNull", json!({ "name": "Title" })).unwrap();
+        // A value a project file cannot hold.
+        let edited = doc.session.project.clone();
+        let comp = doc.session.active_comp_id().unwrap();
+        let layers = &mut Arc::make_mut(&mut doc.session.project).comp_mut(comp).unwrap().layers;
+        layers[0].props.prop_mut("transform/opacity").unwrap().value = kition_motion_project::Value::Scalar(f64::NAN);
+        assert!(doc.save(None).is_err());
+        doc.session.project = edited;
+        assert!(doc.undo().unwrap().0);
+        assert!(!doc.dirty());
     }
 
     #[test]
@@ -3566,6 +3630,59 @@ mod tests {
         );
         assert!(!looked_at.contains("too large"), "looking at a file imports nothing: {looked_at}");
         assert!(imported.contains("logo.svg is too large to import"), "{imported}");
+    }
+
+    /// Numbered pictures are looked at for their size before they are imported: one larger than an
+    /// import takes is refused before any of it is read, as any file is.
+    #[test]
+    fn a_numbered_picture_larger_than_an_import_takes_is_not_read() {
+        struct Large(Arc<std::sync::atomic::AtomicUsize>);
+        impl kition_kit::host::LentFiles for Large {
+            fn size(&self, path: &str) -> Result<u64, String> {
+                if ["shot1.png", "shot2.png"].contains(&path) { Ok(MAX_FOOTAGE_BYTES + 1) } else { Err(format!("{path}: not found")) }
+            }
+            fn read_range(&self, path: &str, _offset: u64, _len: usize) -> Result<Vec<u8>, String> {
+                self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                Err(format!("{path} was read"))
+            }
+        }
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
+        let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        kition_kit::host::set_lender(Some(Box::new(Large(reads.clone()))));
+        let imported = format!("{:?}", doc.execute("file.import", json!({ "path": "shot1.png" })));
+        kition_kit::host::set_lender(None);
+        assert!(imported.contains("shot1.png is too large to import"), "{imported}");
+        assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), 0);
+    }
+
+    /// Every picture of a run is looked at for its size: no more of each is read than says it.
+    #[test]
+    fn a_numbered_pictures_size_is_read_from_its_start() {
+        struct Picture(Vec<u8>, Arc<std::sync::atomic::AtomicUsize>);
+        impl kition_kit::host::LentFiles for Picture {
+            fn size(&self, _path: &str) -> Result<u64, String> {
+                Ok(self.0.len() as u64)
+            }
+            fn read_range(&self, _path: &str, offset: u64, len: usize) -> Result<Vec<u8>, String> {
+                let read: Vec<u8> = self.0.iter().skip(offset as usize).take(len).copied().collect();
+                self.1.fetch_add(read.len(), std::sync::atomic::Ordering::Relaxed);
+                Ok(read)
+            }
+        }
+        // As noisy as a photograph, so that the file is much longer than its header.
+        let picture =
+            image::RgbImage::from_fn(400, 300, |x, y| image::Rgb([(x * y * 7 % 251) as u8, (x * 31 + y * y) as u8, (x * x + y * 17) as u8]));
+        let mut file = std::io::Cursor::new(Vec::new());
+        picture.write_to(&mut file, image::ImageFormat::Bmp).unwrap();
+        let (file, read) = (file.into_inner(), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        assert!(file.len() > 300_000);
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
+        kition_kit::host::set_lender(Some(Box::new(Picture(file, read.clone()))));
+        let size = LentImporter { pool: Arc::new(MediaPool::new()) }.size("shot2.bmp");
+        kition_kit::host::set_lender(None);
+        assert_eq!(size, Some((400, 300)));
+        assert!(read.load(std::sync::atomic::Ordering::Relaxed) <= 1 << 16);
     }
 
     /// A purge while something renders let go of the footage its copy of the project draws, which

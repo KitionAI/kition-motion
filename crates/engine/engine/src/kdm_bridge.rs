@@ -27,6 +27,10 @@
 //! (it keeps a hundred) goes by its snapshot too, unless someone else changed the project after
 //! it: then it is refused, with the reason, and stays ([`Session::step_refused`]).
 //!
+//! **A host's changes are no one's step.** What a host writes (origin `system`) or an import brings
+//! ([`Session::records_steps`]) stays out of the history: the person's and the agents' steps, done
+//! and undone, are the ones they were, and stepping through them keeps it.
+//!
 //! **Drafts and restores.** A draft's changes ([`Session::merge_draft`], `mergeChanges`) and an
 //! earlier state written back ([`Session::restore_version`], `restoreState`) are taken in as a
 //! command's edit is: one entry of the person's history worth one KDM state step, so one Undo
@@ -242,12 +246,18 @@ impl Session {
     /// Sets who the following commands act for (`None`: the local person); answers the previous
     /// setting, to put back.
     pub fn set_origin(&mut self, origin: Option<Origin>) -> Option<Origin> {
-        let scope = scope_of(origin.as_ref().unwrap_or(&local_person()));
-        if scope != self.history_scope
+        let next = origin.as_ref().unwrap_or(&local_person()).kind;
+        let scope = UndoScope::of(next).unwrap_or(UndoScope::Person);
+        // To or from an origin whose changes are no one's steps: what is not written yet is not its.
+        let hosts = UndoScope::of(next).is_none() != UndoScope::of(self.origin().kind).is_none();
+        if (scope != self.history_scope || hosts)
             && let Some(mark) = self.bridge.deferred.take()
         {
             // A change held back for the old scope's history is written as its own first.
             self.record_steps(mark);
+        }
+        if hosts && self.bridge.depth == 0 {
+            self.flush_kdm();
         }
         let previous = std::mem::replace(&mut self.bridge.origin, origin);
         self.use_scope(scope);
@@ -273,6 +283,27 @@ impl Session {
         }
     }
 
+    /// Whether the running command's edits are steps to undo: not a host's (`system`) or an
+    /// import's, which are no one's (Kition platform KitModel 1.1 M12a). Without a KDM state, which
+    /// alone can take a step back and keep a change made since, every edit is a step.
+    pub(crate) fn records_steps(&self) -> bool {
+        self.bridge.kdm_state.is_none() || UndoScope::of(self.origin().kind).is_some()
+    }
+
+    /// Before a change that is no step ([`Session::records_steps`]) is written: the steps done and
+    /// undone stay as they are, but their states lack it ([`Session::step_refused`]) and none is
+    /// replayed from its snapshot any more, and the person's gesture ends. A call that is refused,
+    /// or whose edits are taken back again, writes nothing and leaves the gesture going.
+    fn pass_history_by(&mut self) {
+        if self.records_steps() {
+            return;
+        }
+        self.history.others_changed();
+        self.history.merge_key = None;
+        self.open_or_close_kdm_group(false);
+        self.bridge.clean = false;
+    }
+
     /// Runs `step` (an undo or a redo) in `scope` (`None`: the caller's, engine rule E14a).
     pub(crate) fn in_scope<T>(&mut self, scope: Option<UndoScope>, step: impl FnOnce(&mut Self) -> T) -> T {
         let own = scope_of(&self.origin());
@@ -283,8 +314,15 @@ impl Session {
     }
 
     /// [`Session::execute`] as `origin` (a person, an agent): the KDM state records the edit as
-    /// theirs, and it undoes as that KDM state's own step.
+    /// theirs, and it undoes as that KDM state's own step. What an origin whose changes are no one's
+    /// steps (a host's `system`) only reads writes nothing: the frames of an analysis that is still
+    /// running stay to be written with the rest of it.
     pub fn execute_as(&mut self, id: &str, params: serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {
+        // A command the journal leaves out reads, but for a batch, whose steps journal themselves.
+        let reads = crate::commands::find(id).is_some_and(|spec| !spec.journal && spec.id != "engine.batch");
+        if reads && UndoScope::of(origin.kind).is_none() {
+            return self.execute(id, params);
+        }
         let previous = self.set_origin(Some(origin.clone()));
         let r = self.execute(id, params);
         self.set_origin(previous);
@@ -427,15 +465,15 @@ impl Session {
         Ok(damage)
     }
 
+    /// As many entries as the KDM state holds steps. Their next steps are the same ones: what one
+    /// of the two let go, or never had a label for, is the farthest.
     fn align_live_history(&mut self) {
         fn align(history: &mut crate::History, undo: usize, redo: usize, project: &Arc<Project>) {
             for (entries, depth) in [(&mut history.undo, undo), (&mut history.redo, redo)] {
-                if entries.len() > depth {
-                    entries.truncate(depth);
-                }
-                while entries.len() < depth {
-                    entries.push(entries.last().cloned().unwrap_or_else(|| ("Edit".to_owned(), project.clone())));
-                }
+                entries.drain(..entries.len().saturating_sub(depth));
+                let farthest = entries.first().map_or_else(|| project.clone(), |entry| entry.1.clone());
+                let missing = depth - entries.len();
+                entries.splice(..0, std::iter::repeat_n(("Edit".to_owned(), farthest), missing));
             }
         }
         let Some(kdm) = self.kdm() else { return };
@@ -462,6 +500,7 @@ impl Session {
         }
         self.follow_kdm();
         self.align_live_history();
+        self.settle_saved();
         true
     }
 
@@ -599,6 +638,7 @@ impl Session {
         if Arc::ptr_eq(&self.bridge.synced, &self.project) {
             return;
         }
+        self.pass_history_by();
         self.open_or_close_kdm_group(false);
         let origin = self.origin();
         let after = self.project.clone();
@@ -635,6 +675,7 @@ impl Session {
         if Arc::ptr_eq(&self.bridge.synced, &self.project) {
             return;
         }
+        self.pass_history_by();
         let origin = self.origin();
         let merging = self.history.merge_key.is_some();
         let pushed = self.history.pushed_since(&mark);

@@ -13,6 +13,7 @@
 // its layers and leaves the viewer most of the width at 1280 × 800. Results are read from the
 // engine (`layer.tree`, `prop.get`, `comp.info`, `view.get3D`). Prints PASS or FAIL per step.
 import { openExportDialog, start, ticks } from './harness.mjs'
+import { engineCanBeSlowed } from './slowEngine.mjs'
 
 const h = await start(process.argv[2] ?? 'chromium')
 const { page, kit } = h
@@ -76,6 +77,7 @@ async function dragPart(part, dx, dy) {
 }
 
 try {
+  await engineCanBeSlowed(page)
   await h.open()
 
   // 1. The pick-whip with the expression never clicked: the whole text is replaced (it was the
@@ -137,6 +139,58 @@ try {
   await h.undo()
   await h.until(async () => (await expression()) !== 'time + random(0, 100)')
   h.step('one undo puts back the expression before it (no half-typed step)', (await expression()) === 'time * 0', await expression())
+
+  // What is typed stays when the property's text changes meanwhile (the last commit read back a
+  // moment later, someone else's change): a function put into the text before it would break it.
+  await field.click()
+  await page.keyboard.press(`${h.primary}+KeyA`)
+  await page.keyboard.type('value + 1')
+  await h.setUp([{ command: 'prop.setExpression', params: { layer: SHAPE, path: ROTATION, expression: 'time * 2' } }])
+  await h.until(async () => (await expression()) === 'time * 2')
+  // Long enough for the row to get the new text.
+  await page.waitForTimeout(600)
+  h.step('a change of the expression from elsewhere leaves the text being typed', (await field.inputValue()) === 'value + 1', await field.inputValue())
+  await page.keyboard.press('Escape')
+  await h.until(async () => (await field.inputValue()) === 'time * 2')
+  h.step('and Escape shows the changed one', (await field.inputValue()) === 'time * 2' && (await expression()) === 'time * 2', await field.inputValue())
+  await h.setUp([{ command: 'prop.setExpression', params: { layer: SHAPE, path: ROTATION, expression: 'time * 0' } }])
+  await h.until(async () => (await field.inputValue()) === 'time * 0')
+
+  // An answer to the pick-whip that comes late leaves what is typed meanwhile: the reference goes
+  // where the whip was let go, the typing stays after it.
+  const slow = (ms) => field.evaluate((_, delay) => void (globalThis.__engineDelayMs = delay), ms)
+  /** Types `before`, drags the pick-whip to Position and types `after` before the engine has answered. */
+  const whipAndType = async (before, after) => {
+    await slow(0)
+    await field.click()
+    await page.keyboard.press(`${h.primary}+KeyA`)
+    await page.keyboard.type(before)
+    const handle = await settled(kit.getByTestId(`${row}-whip`))
+    const target = await settled(kit.getByTestId(`motion-prop-row-${SHAPE}-transform.position`).locator('.motion-prop-label'))
+    await slow(2500)
+    await h.drag(handle, target, 12)
+    await h.until(async () => field.evaluate((element) => element === document.activeElement))
+    await page.keyboard.type(after)
+  }
+  await whipAndType('2 * ', ' + 1')
+  h.step('text typed after the whip is in the field before the answer', (await field.inputValue()) === '2 *  + 1', await field.inputValue())
+  await slow(0)
+  await h.until(async () => (await field.inputValue()).includes('position'))
+  // Long enough for the row to get the property's text too.
+  await page.waitForTimeout(600)
+  h.step('the answer puts the reference in and leaves that text', (await field.inputValue()) === '2 * transform.position[0] + 1', await field.inputValue())
+  await page.keyboard.type(' + 5')
+  h.step('and the cursor after it', (await field.inputValue()) === '2 * transform.position[0] + 1 + 5', await field.inputValue())
+  await page.keyboard.press('Enter')
+  await h.until(async () => (await expression()) === '2 * transform.position[0] + 1 + 5')
+  h.step('Enter keeps both', (await expression()) === '2 * transform.position[0] + 1 + 5', await expression())
+  await whipAndType('3 * ', ' + 2')
+  await page.keyboard.press('Enter')
+  await slow(0)
+  await h.until(async () => (await expression()) === '3 * transform.position[0] + 2')
+  h.step('a field left before the answer keeps both too', (await expression()) === '3 * transform.position[0] + 2', await expression())
+  await h.setUp([{ command: 'prop.setExpression', params: { layer: SHAPE, path: ROTATION, expression: 'time * 0' } }])
+  await h.until(async () => (await field.inputValue()) === 'time * 0')
 
   // 4. The field grows with its text (up to eight lines) and can be dragged taller.
   await field.click()

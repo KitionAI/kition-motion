@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-recipe-answers-bare-numbers
+feature: motion.agent.ids
+intent: >-
+  A recipe's answer names the layers, animators and compositions it made by the ids the next command
+  takes, in the members a recipe has of its own too (`headline`, `rig`, `targetLayer`, `scenes`). They
+  were bare numbers, which no command of an agent takes.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an agent using a recipe and naming what it made", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: agent_writes, filter: a_recipes_answer_names_its_objects_as_the_next_command_takes_them }
+  - cargo-test: { package: kition-motion-kit, test: footage_montage, filter: a_montage_answers_an_agent_the_ids_its_next_command_takes }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900
