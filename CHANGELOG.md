@@ -29,6 +29,8 @@
 - Footage whose file is there and cannot be read is named with the reason when the project opens and by `motion_check`.
 - Purging memory lets go of the files of footage the project no longer has, but for what is being rendered.
 - A comment written while the file is being saved stays unsaved until the next save.
+- Layers copied with property links now follow the original when an effect or parameter name contains a slash,
+  such as Shadow/Highlight or Screen Shrink/Grow. Both absolute and relative links work.
 
 ## 0.2.2026122601
 
