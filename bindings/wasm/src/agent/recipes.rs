@@ -356,6 +356,24 @@ pub fn output(command: &str, engine: Option<Value>) -> Option<Value> {
     Some(of(answer))
 }
 
+/// The members of recipe `command`'s answer that name objects under a name of the recipe's own, by
+/// their path (a list on the way stands for each of its members): layers and animators, answered
+/// by the ids the next command takes, as the members every answer has are
+/// ([`super::typed_answer`]).
+pub fn named(command: &str) -> &'static [&'static str] {
+    match command {
+        "video.storyboard" | "video.scene" => &["scenes/headline"],
+        "video.montage" => &["title", "end"],
+        "layer.applyTextPreset" => &["animators"],
+        "camera.move" => &["rig", "layers3d"],
+        "light.spotlight" => &["targetLayer"],
+        "transition.iris" => &["ring"],
+        "transition.morphRect" => &["from", "to"],
+        "transition.zoomThrough" => &["toLayer"],
+        _ => &[],
+    }
+}
+
 /// The recipe's members as an agent writes them: the engine's, with the members of
 /// [`Recipe::members`] in their agent form and [`Recipe::left_out`] gone.
 pub fn schema(recipe: &Recipe, engine: Option<&Value>) -> Value {

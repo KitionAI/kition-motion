@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-layer-set-start-held-by-old-end
+feature: motion.agent.act
+intent: >-
+  An agent's `layer.set {start, duration}` puts a layer where it says, wherever the layer was: the end it
+  had no longer holds its new start back. A layer moved past its old end started one frame before that end
+  and was cut short, and the call answered as if it had done what it was asked.
+layer: gate
+dimension: function
+source: { kind: issue, from: "making a film with an agent", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: agent_writes, filter: a_layer_starts_where_it_is_set_past_its_old_end }
+  - cargo-test: { package: kition-motion-engine, filter: both_ends_given_place_the_layer_wherever_it_was }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

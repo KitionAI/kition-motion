@@ -3,6 +3,7 @@
 //! apply (Transform, Stabilize, Corner Pin), undo/redo and serde.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kition_media_time::{FrameRate, Tick};
@@ -167,6 +168,47 @@ fn deferred_native_tracking_refuses_changed_input() {
             assert_eq!(after[0].get("featureCenter").unwrap().keys.len(), 25);
         }
     }
+}
+
+/// A running analysis is written to the KDM state as one change when it ends: what a host reads
+/// meanwhile writes none of its frames.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_reads_leaves_a_running_analysis_one_change() {
+    let go_on = Arc::new(AtomicBool::new(false));
+    let (gate, patch) = (go_on.clone(), patch_frames(translate_pose));
+    let (mut s, clip, _) = setup(move |f| {
+        while f > 5 && !gate.load(Ordering::Relaxed) {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        patch(f)
+    });
+    s.execute("track.motion", json!({})).unwrap();
+    s.execute("track.setPoint", json!({"point": 1, "center": translate_pose(0).0, "featureSize": [36, 36], "searchSize": [80, 80]})).unwrap();
+    let keys = |s: &Session| tracker_points(s, clip)[0].get("featureCenter").unwrap().keys.len();
+    let (version, at_first) = (s.version().unwrap(), keys(&s));
+    s.execute("track.analyze", json!({"direction": "forward", "wait": false})).unwrap();
+    let wait = |s: &mut Session, done: &dyn Fn(&Session) -> bool| {
+        let started = std::time::Instant::now();
+        while !done(s) && started.elapsed().as_secs() < 45 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            s.poll_track();
+        }
+    };
+    wait(&mut s, &|s: &Session| keys(s) > at_first + 1);
+    let read = s.execute_as("comp.info", json!({}), &crate::Origin::system("sync"));
+    let (running, meanwhile) = (s.is_tracking(), s.version().unwrap());
+    // Let the analysis go on before anything can fail.
+    go_on.store(true, Ordering::Relaxed);
+    wait(&mut s, &|s: &Session| s.track_job.is_none());
+    read.unwrap();
+    assert!(running, "the analysis ran while the host read");
+    assert_eq!(meanwhile, version, "the host's read wrote nothing");
+    assert_eq!(keys(&s), 25);
+    let step = s.history.undo.last().unwrap().1.clone();
+    assert_eq!(s.history.kdm.undo_steps(&step), 1, "the whole analysis is one change");
+    assert!(s.undo());
+    assert_eq!(keys(&s), at_first);
 }
 
 #[test]

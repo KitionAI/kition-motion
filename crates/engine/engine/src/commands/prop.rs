@@ -523,6 +523,10 @@ pub(crate) fn cant_use(v: &Value, pr: &kition_motion_project::Property, cur: &ki
                 kition_motion_keyframe::Value::File(_) => {
                     "; a file of the workspace is {\"kind\": \"media\", \"target\": {\"path\": \"look.cube\"}}, a file's text {\"text\": \"…\", \"name\": \"look.cube\"}, no file null"
                 }
+                kition_motion_keyframe::Value::Path(_) => {
+                    "; a path is {\"vertices\": [[x, y], …], \"closed\": true} with \"inTangents\" and \"outTangents\", one [dx, dy] a vertex in each, or without them for straight lines"
+                }
+                kition_motion_keyframe::Value::Layer(_) => "; it names a layer, or null for none",
                 _ if pr.ui.is_ratio() => "; it is a ratio (1 is 100 %)",
                 _ => "",
             };
