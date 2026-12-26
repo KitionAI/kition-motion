@@ -377,7 +377,7 @@ features:
     since: "2026-11-17"
   - id: motion.project.items
     title: "Project panel items, folders, footage and metadata"
-    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen, regressions/issue-refused-import-kept-in-memory, regressions/issue-large-footage-opened-as-nothing]
+    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen, regressions/issue-refused-import-kept-in-memory, regressions/issue-large-footage-opened-as-nothing, regressions/issue-duplicate-comp-controls]
     dimension: [function]
     priority: P1
     status: partial
