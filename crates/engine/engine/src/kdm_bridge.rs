@@ -27,6 +27,10 @@
 //! (it keeps a hundred) goes by its snapshot too, unless someone else changed the project after
 //! it: then it is refused, with the reason, and stays ([`Session::step_refused`]).
 //!
+//! **A host's changes are no one's step.** What a host writes (origin `system`) or an import brings
+//! ([`Session::records_steps`]) stays out of the history: the person's and the agents' steps, done
+//! and undone, are the ones they were, and stepping through them keeps it.
+//!
 //! **Drafts and restores.** A draft's changes ([`Session::merge_draft`], `mergeChanges`) and an
 //! earlier state written back ([`Session::restore_version`], `restoreState`) are taken in as a
 //! command's edit is: one entry of the person's history worth one KDM state step, so one Undo
@@ -242,12 +246,18 @@ impl Session {
     /// Sets who the following commands act for (`None`: the local person); answers the previous
     /// setting, to put back.
     pub fn set_origin(&mut self, origin: Option<Origin>) -> Option<Origin> {
-        let scope = scope_of(origin.as_ref().unwrap_or(&local_person()));
-        if scope != self.history_scope
+        let next = origin.as_ref().unwrap_or(&local_person()).kind;
+        let scope = UndoScope::of(next).unwrap_or(UndoScope::Person);
+        // To or from an origin whose changes are no one's steps: what is not written yet is not its.
+        let hosts = UndoScope::of(next).is_none() != UndoScope::of(self.origin().kind).is_none();
+        if (scope != self.history_scope || hosts)
             && let Some(mark) = self.bridge.deferred.take()
         {
             // A change held back for the old scope's history is written as its own first.
             self.record_steps(mark);
+        }
+        if hosts && self.bridge.depth == 0 {
+            self.flush_kdm();
         }
         let previous = std::mem::replace(&mut self.bridge.origin, origin);
         self.use_scope(scope);
@@ -271,6 +281,21 @@ impl Session {
             self.history.back(&self.project);
             self.history_scope = scope;
         }
+    }
+
+    /// Whether the running command's edits are steps to undo: not a host's (`system`) or an
+    /// import's, which are no one's (Kition platform KitModel 1.1 M12a). Without a KDM state, which
+    /// alone can take a step back and keep a change made since, every edit is a step.
+    pub(crate) fn records_steps(&self) -> bool {
+        self.bridge.kdm_state.is_none() || UndoScope::of(self.origin().kind).is_some()
+    }
+
+    /// An edit that is no step ([`Session::records_steps`]) is made: the steps done and undone stay
+    /// as they are, but none is replayed from its snapshot any more, and the person's gesture ends.
+    pub(crate) fn passed_history_by(&mut self) {
+        self.history.merge_key = None;
+        self.open_or_close_kdm_group(false);
+        self.bridge.clean = false;
     }
 
     /// Runs `step` (an undo or a redo) in `scope` (`None`: the caller's, engine rule E14a).

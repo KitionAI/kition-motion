@@ -47,6 +47,8 @@
 - An export whose frame cannot be drawn ends with an error that names the frame.
 - A failed run of an agent on a project edited live no longer loses the agent's undo steps: a change undone
   back to what was saved leaves nothing unsaved there either.
+- A host's change (`origin: "system"`) is no undo step: your own Undo and Redo go on around it, and what the
+  host wrote stays. Undo took back the host's change.
 
 ## 0.2.2026122601
 

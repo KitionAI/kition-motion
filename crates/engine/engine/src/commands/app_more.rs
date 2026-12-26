@@ -3,6 +3,8 @@
 //! (Create VR Environment, Extract Cubemap), the "Assign Shortcut to …" submenus, Help ▸ Enable
 //! Logging / Reveal Logging File / System Compatibility Report, and `File.execute()` for scripts.
 
+use std::sync::Arc;
+
 use kition_motion_geom::{Mat4, Vec3, vec3};
 use kition_motion_project::{ItemId, ItemKind, LayerSource};
 use serde_json::{Value, json};
@@ -19,6 +21,8 @@ pub(crate) fn grouped<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sessi
     let before = s.project.clone();
     let r = f(s);
     let changed = !s.history.undo.is_empty();
+    // A host's edits are no steps, and go back with the rest when a later one is refused.
+    let edited = changed || !s.records_steps() && !Arc::ptr_eq(&s.project, &before);
     s.history.undo = saved;
     s.history.merge_key = None;
     match r {
@@ -34,7 +38,7 @@ pub(crate) fn grouped<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sessi
             Ok(v)
         }
         Err(e) => {
-            if changed {
+            if edited {
                 s.project = before;
                 s.sanitize_state();
                 s.bump();

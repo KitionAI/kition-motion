@@ -870,15 +870,19 @@ impl Session {
             self.state = st;
             return Ok(r);
         }
-        let same = merge.is_some() && merge.map(str::to_string) == self.history.merge_key;
-        if !same {
-            // Undone steps aren't lost: they stay in the History panel as a branch.
-            let levels = self.prefs.general.undo_levels.max(1) as usize;
-            self.history.record(label, before, levels);
+        if self.records_steps() {
+            let same = merge.is_some() && merge.map(str::to_string) == self.history.merge_key;
+            if !same {
+                // Undone steps aren't lost: they stay in the History panel as a branch.
+                let levels = self.prefs.general.undo_levels.max(1) as usize;
+                self.history.record(label, before, levels);
+            } else {
+                self.history.abandon_redo(&before);
+            }
+            self.history.merge_key = merge.map(str::to_string);
         } else {
-            self.history.abandon_redo(&before);
+            self.passed_history_by();
         }
-        self.history.merge_key = merge.map(str::to_string);
         self.project = Arc::new(p);
         self.state = st;
         self.bump();
