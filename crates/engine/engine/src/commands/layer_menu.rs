@@ -181,7 +181,7 @@ fn set_transform(s: &mut Session, p: &Value) -> Result<Value> {
     let prop = str_p(p, "prop").ok_or_else(|| bad("layer.setTransform", "missing `prop`"))?;
     let m = transform_member(prop).ok_or_else(|| bad("layer.setTransform", "prop: origin|position|scale|orientation|rotation|opacity"))?;
     let v = p.get("value").ok_or_else(|| bad("layer.setTransform", "missing `value`"))?.clone();
-    let t = s.time();
+    let t = s.time_of(cid);
     let label = match m {
         "origin" => "Anchor Point",
         "position" => "Position",
@@ -553,7 +553,7 @@ fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
     if ids.is_empty() {
         return Err(bad("layer.addMarker", "no layer"));
     }
-    let t = super::tick_p(p, "time", "layer.addMarker")?.unwrap_or(s.time());
+    let t = super::tick_p(p, "time", "layer.addMarker")?.unwrap_or_else(|| s.time_of(cid));
     let comment = str_p(p, "comment").unwrap_or_default().to_string();
     let added = s.edit("Add Marker", None, |proj, _| {
         let mut added = vec![];

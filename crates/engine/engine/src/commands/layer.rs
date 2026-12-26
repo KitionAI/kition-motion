@@ -931,7 +931,7 @@ fn set_parent(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn timing(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let op = str_p(p, "op").unwrap_or("set").to_string();
     // Layer times stay on frame boundaries of the comp (as is usual).
     let fr = s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_rate;
