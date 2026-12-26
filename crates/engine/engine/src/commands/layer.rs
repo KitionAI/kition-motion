@@ -782,7 +782,7 @@ pub(crate) fn parent_fixes(s: &Session, cid: ItemId, ids: &[LayerId], parent: Op
 }
 
 /// [`parent_fixes`] evaluated at comp time `time`.
-fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>, time: Tick) -> Vec<ParentFix> {
+pub(super) fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>, time: Tick) -> Vec<ParentFix> {
     let Some(comp) = s.project.comp(cid) else { return vec![] };
     let ectx =
         kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time, expr: s.expr.as_deref(), footage: Some(s.footage.as_ref()) };
