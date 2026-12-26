@@ -889,17 +889,17 @@ impl Session {
 
     /// Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the
     /// project becomes what the KDM state holds then (a merged draft's or an imported file's
-    /// changes made since kept); see [`kdm_bridge`].
+    /// changes made since kept); see [`kdm_bridge`]. False (nothing changes) when there is no step,
+    /// or it is refused ([`Session::step_refused`]).
     pub fn undo(&mut self) -> bool {
         if self.bridge.live {
             return self.live_history_step(true);
         }
-        if self.history.undo.is_empty() {
+        // A change not replicated yet (made outside any command) is the top step's: written
+        // into it first (here), so it undoes (and redoes) with it.
+        if self.history.undo.is_empty() || self.step_refused(true).is_some() {
             return false;
         }
-        // A change not replicated yet (made outside any command) is the top step's: written
-        // into it first, so it undoes (and redoes) with it.
-        self.flush_kdm();
         let Some((label, p)) = self.history.undo.pop() else { return false };
         let steps = self.history.kdm.take_undo(&p);
         let floor = self.project.next_id;
@@ -933,10 +933,9 @@ impl Session {
         if self.bridge.live {
             return self.live_history_step(false);
         }
-        if self.history.redo.is_empty() {
+        if self.history.redo.is_empty() || self.step_refused(false).is_some() {
             return false;
         }
-        self.flush_kdm();
         let Some((label, p)) = self.history.redo.pop() else { return false };
         let steps = self.history.kdm.take_redo(&p);
         let floor = self.project.next_id;

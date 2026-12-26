@@ -38,6 +38,10 @@ pub struct History {
     /// A jump to another state ([`Session::goto_history`]) not replicated yet: the bridge writes
     /// it as one change that is no step of anyone's (the history's branches stay this person's).
     pub jumped: bool,
+    /// The states of the two lines that someone else's change came after ([`History::others_changed`]).
+    pub(crate) old: Vec<Weak<Project>>,
+    /// The project as the other undo scope took over ([`Session::use_scope`]).
+    pub(crate) left: Option<Arc<Project>>,
 }
 
 /// The KDM state undo steps each history step is worth ([`crate::kdm_bridge`]), by the state its
@@ -51,6 +55,9 @@ pub struct KdmSteps {
 }
 
 impl KdmSteps {
+    /// The count of an entry whose steps the KDM state held and no longer does.
+    pub(crate) const LOST: u32 = u32::MAX;
+
     fn position(list: &[(Weak<Project>, u32)], state: &Arc<Project>) -> Option<usize> {
         list.iter().position(|(w, _)| w.strong_count() > 0 && std::ptr::eq(w.as_ptr(), Arc::as_ptr(state)))
     }
@@ -109,6 +116,11 @@ impl KdmSteps {
 
     pub(crate) fn take_redo(&mut self, state: &Arc<Project>) -> u32 {
         Self::take(&mut self.redo, state)
+    }
+
+    /// The KDM state holds the steps of no entry any more.
+    pub(crate) fn lose(&mut self) {
+        self.undo.iter_mut().chain(&mut self.redo).for_each(|entry| entry.1 = Self::LOST);
     }
 
     pub(crate) fn clear_undo(&mut self) {
@@ -288,6 +300,28 @@ impl History {
         self.undo.push((label.to_string(), before.clone()));
         self.merge_key = None;
         self.trim(levels, &before);
+    }
+
+    /// Someone else changed the project: every state the lines hold lacks that change, so making
+    /// one of them the project again would take it back.
+    pub(crate) fn others_changed(&mut self) {
+        self.old = self.undo.iter().chain(&self.redo).map(|(_, state)| Arc::downgrade(state)).collect();
+    }
+
+    /// Whether someone else changed the project after it was `state`, a state of the lines.
+    pub(crate) fn is_old(&self, state: &Arc<Project>) -> bool {
+        self.old.iter().any(|w| w.strong_count() > 0 && std::ptr::eq(w.as_ptr(), Arc::as_ptr(state)))
+    }
+
+    /// The other undo scope takes over at `project`; [`History::back`] finds what it changed.
+    pub(crate) fn away(&mut self, project: &Arc<Project>) {
+        self.left = Some(project.clone()).filter(|_| !(self.undo.is_empty() && self.redo.is_empty()));
+    }
+
+    pub(crate) fn back(&mut self, project: &Arc<Project>) {
+        if self.left.take().is_some_and(|left| !Arc::ptr_eq(&left, project)) {
+            self.others_changed();
+        }
     }
 
     /// Where the undo line stands now, for [`History::pushed_since`].

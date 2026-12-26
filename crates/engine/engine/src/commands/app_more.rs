@@ -58,14 +58,14 @@ fn history(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("edit.history", format!("only {} undo steps", s.history.undo.len())));
         }
         for _ in 0..n {
-            s.undo();
+            super::edit::step(s, true, "edit.history")?;
         }
     } else if let Some(n) = p.get("redo").and_then(Value::as_u64) {
         if n as usize > s.history.redo.len() {
             return Err(bad("edit.history", format!("only {} redo steps", s.history.redo.len())));
         }
         for _ in 0..n {
-            s.redo();
+            super::edit::step(s, false, "edit.history")?;
         }
     }
     let undo: Vec<&str> = s.history.undo.iter().rev().map(|(l, _)| l.as_str()).collect();

@@ -117,17 +117,20 @@ impl MotionDocument {
     }
 
     /// Undoes the project's last local step on its KDM state. `done` is `false`, not an error, when
-    /// there is nothing to undo.
+    /// there is nothing to undo; a step that cannot be taken back alone is refused with the reason.
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.undo();
-        if done {
-            self.lend_footage();
-        }
-        Ok((done, if done { Damage::Full } else { Damage::None }))
+        self.history_step(true)
     }
 
     pub fn redo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.redo();
+        self.history_step(false)
+    }
+
+    fn history_step(&mut self, undo: bool) -> Result<(bool, Damage), String> {
+        if let Some(why) = self.session.step_refused(undo) {
+            return Err(why);
+        }
+        let done = if undo { self.session.undo() } else { self.session.redo() };
         if done {
             self.lend_footage();
         }

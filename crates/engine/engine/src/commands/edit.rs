@@ -59,19 +59,28 @@ fn has_selected_footage(s: &Session) -> std::result::Result<(), String> {
 
 fn undo(s: &mut Session, p: &Value) -> Result<Value> {
     let scope = undo_scope(p)?;
-    Ok(s.in_scope(scope, |s| {
+    s.in_scope(scope, |s| {
         let label = s.history.undo.last().map(|u| u.0.clone());
-        s.undo();
-        json!({"undone": label})
-    }))
+        step(s, true, "edit.undo")?;
+        Ok(json!({"undone": label}))
+    })
 }
 fn redo(s: &mut Session, p: &Value) -> Result<Value> {
     let scope = undo_scope(p)?;
-    Ok(s.in_scope(scope, |s| {
+    s.in_scope(scope, |s| {
         let label = s.history.redo.last().map(|u| u.0.clone());
-        s.redo();
-        json!({"redone": label})
-    }))
+        step(s, false, "edit.redo")?;
+        Ok(json!({"redone": label}))
+    })
+}
+
+/// One undo (`undo`) or redo; whether there was a step. A step that is refused is an error with the
+/// reason.
+pub(crate) fn step(s: &mut Session, undo: bool, cmd: &str) -> Result<bool> {
+    match s.step_refused(undo) {
+        Some(why) => Err(bad(cmd, why)),
+        None => Ok(if undo { s.undo() } else { s.redo() }),
+    }
 }
 
 fn select_all(s: &mut Session, _: &Value) -> Result<Value> {
@@ -956,8 +965,7 @@ fn history_goto(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "edit.history.goto";
     if let Some(n) = p.get("steps").and_then(Value::as_i64) {
         for _ in 0..n.unsigned_abs() {
-            let moved = if n < 0 { s.undo() } else { s.redo() };
-            if !moved {
+            if !step(s, n < 0, c)? {
                 break;
             }
         }

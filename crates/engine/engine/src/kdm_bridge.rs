@@ -23,7 +23,9 @@
 //! since). A step worth no KDM state steps (taken before the KDM state existed, after a reset, or on
 //! a line a history jump made) is replayed onto the KDM state as a change of its own when nothing
 //! was merged or imported since (its snapshot is then exactly right); otherwise the project stays
-//! what the KDM state holds, rather than drop those changes.
+//! what the KDM state holds, rather than drop those changes. A step the KDM state held and let go
+//! (it keeps a hundred) goes by its snapshot too, unless someone else changed the project after
+//! it: then it is refused, with the reason, and stays ([`Session::step_refused`]).
 //!
 //! **Drafts and restores.** A draft's changes ([`Session::merge_draft`], `mergeChanges`) and an
 //! earlier state written back ([`Session::restore_version`], `restoreState`) are taken in as a
@@ -51,7 +53,7 @@ use kdm_model::kition_kit::session::Damage;
 use kition_motion_project::Project;
 
 use crate::history::HistoryMark;
-use crate::{EngineError, Event, Result, Session};
+use crate::{EngineError, Event, KdmSteps, Result, Session};
 
 /// The origin of the local person's commands (used when nothing else was set with
 /// [`Session::execute_as`]/[`Session::set_origin`]).
@@ -264,7 +266,9 @@ impl Session {
                 // holds nothing of is no longer replayed from its snapshot.
                 self.bridge.clean = false;
             }
+            self.history.away(&self.project);
             std::mem::swap(&mut self.history, &mut self.other_history);
+            self.history.back(&self.project);
             self.history_scope = scope;
         }
     }
@@ -357,6 +361,7 @@ impl Session {
             Ok(damage) => {
                 if kdm.version() != before {
                     self.follow_kdm();
+                    self.history.others_changed();
                 }
                 Ok(damage)
             }
@@ -364,6 +369,7 @@ impl Session {
                 if kdm.version() != before {
                     if kdm.view_loaded() {
                         self.follow_kdm();
+                        self.history.others_changed();
                     } else {
                         self.detach_kdm();
                     }
@@ -465,6 +471,7 @@ impl Session {
         project.next_id = project.next_id.max(self.project.next_id);
         self.ensure_kdm().ok_or_else(no_kdm_state)?.reread(&project).map_err(kdm_error)?;
         self.follow_kdm();
+        self.history.others_changed();
         Ok(())
     }
 
@@ -714,7 +721,7 @@ impl Session {
         self.bridge.synced = self.project.clone();
         self.bridge.deferred = None;
         self.bridge.clean = true;
-        self.history.kdm = crate::KdmSteps::default();
+        self.history.kdm = KdmSteps::default();
     }
 
     /// Undoes (or redoes) `steps` KDM state transactions and makes the result the project, in
@@ -733,7 +740,8 @@ impl Session {
     /// The KDM state keeps a hundred steps a scope and a bounded log of changes, which the entries
     /// here may outnumber. When it no longer holds the entry's steps the project is the entry's
     /// own snapshot, written to the KDM state as a change that is no one's undo step, and every
-    /// entry left goes by its snapshot too ([`Session::step_from_snapshot`]).
+    /// entry left goes by its snapshot too ([`Session::step_from_snapshot`]); an entry whose
+    /// snapshot lacks someone else's change does not get here ([`Session::step_refused`]).
     pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64, moved: &Arc<Project>) {
         if self.bridge.kdm_state.is_none() {
             self.bridge.synced = self.project.clone();
@@ -762,6 +770,10 @@ impl Session {
             self.bridge.synced = self.project.clone();
             return;
         }
+        if steps == KdmSteps::LOST {
+            self.step_from_snapshot();
+            return;
+        }
         let Some(kdm) = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)) else { return };
         let scope = self.history_scope;
         let mut owed = usize::try_from(steps).unwrap_or(usize::MAX);
@@ -776,6 +788,9 @@ impl Session {
             };
             let took = outcome.steps();
             if took == 0 {
+                if self.history.is_old(&self.project) {
+                    break;
+                }
                 self.step_from_snapshot();
                 return;
             }
@@ -793,12 +808,35 @@ impl Session {
         self.take_steps_below(undo, beyond);
     }
 
+    /// Why the next undo (`undo`) or redo cannot be made, when it cannot: the KDM state no longer
+    /// holds the step, and making the project what it was before (or after) it would also take
+    /// back what someone else changed since. The step stays where it is.
+    pub fn step_refused(&mut self, undo: bool) -> Option<String> {
+        let line = if undo { &self.history.undo } else { &self.history.redo };
+        if self.bridge.live || line.is_empty() {
+            return None;
+        }
+        // A change not replicated yet is the top step's: what the KDM state holds counts it.
+        self.flush_kdm();
+        let kdm = self.kdm()?;
+        let (what, line) = if undo { ("undo", &self.history.undo) } else { ("redo", &self.history.redo) };
+        let (label, state) = line.last()?;
+        let (steps, held) = if undo {
+            (self.history.kdm.undo_steps(state), kdm.kdm_state().undo_depth(self.history_scope))
+        } else {
+            (self.history.kdm.redo_steps(state), kdm.kdm_state().redo_depth(self.history_scope))
+        };
+        let lost = usize::try_from(steps).is_ok_and(|steps| steps > held);
+        (lost && self.history.is_old(state)).then(|| {
+            format!("cannot {what} {label}: it is too many steps back to {what} by itself, and changes others have made since would be lost with it")
+        })
+    }
+
     /// The KDM state holds no more steps of this scope: the project, which is the history entry's
-    /// snapshot, is written to it as a history change, and the entries of both stacks hold none of
-    /// its steps from here on, so each undoes and redoes by its snapshot.
+    /// snapshot, is written to it as a history change, and it holds the steps of no entry of either
+    /// stack from here on, so each undoes and redoes by its snapshot.
     fn step_from_snapshot(&mut self) {
-        self.history.kdm = crate::KdmSteps::default();
-        self.bridge.clean = true;
+        self.history.kdm.lose();
         self.open_or_close_kdm_group(false);
         let after = self.project.clone();
         self.record_kdm(&history_origin(), &after);
@@ -816,7 +854,7 @@ impl Session {
             let Some(state) = stack.get(at).map(|entry| entry.1.clone()) else { break };
             let held =
                 usize::try_from(if undo { self.history.kdm.undo_steps(&state) } else { self.history.kdm.redo_steps(&state) }).unwrap_or(usize::MAX);
-            if held == 0 {
+            if held == 0 || held == KdmSteps::LOST as usize {
                 continue;
             }
             let left = held.saturating_sub(beyond);
@@ -880,6 +918,10 @@ impl Session {
         if loaded {
             let previous = self.project.clone();
             self.follow_kdm();
+            // In another scope, or in none, it is someone else's change to this history.
+            if !matches!(&result, Ok((Some(scope), _)) if *scope == self.history_scope) {
+                self.history.others_changed();
+            }
             if let Ok((Some(scope), _)) = &result {
                 let levels = self.prefs.general.undo_levels.max(1) as usize;
                 self.in_scope(Some(*scope), |session| {

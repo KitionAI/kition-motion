@@ -192,6 +192,67 @@ fn undo_after_a_file_reread_keeps_it_and_reverts_only_the_local_one() {
     assert_same(&mut a, &mut b, "after the redo");
 }
 
+/// More steps undone than the KDM state keeps (a hundred). A file read again after them: the last
+/// one made the project the one before all of them, and the file's change went here and in every
+/// reader. It is refused, and stays; one made after the file's change goes.
+#[test]
+fn a_step_too_far_back_does_not_take_others_changes_with_it() {
+    const STEPS: usize = 101;
+    let rotate = |s: &mut Session| {
+        let red = layer(s, "Red");
+        for step in 1..=STEPS {
+            s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": step})).unwrap();
+        }
+    };
+    let rotation = |s: &Session| {
+        let l = s.active_comp().unwrap().layer(LayerId(layer(s, "Red"))).unwrap();
+        l.props.prop("transform/rotation").unwrap().value.components()[0]
+    };
+    let rename_outside = |s: &mut Session| {
+        let green = LayerId(layer(s, "Green"));
+        let mut file = (*s.project).clone();
+        let main = *file.comps().find(|(_, c)| c.layer(green).is_some()).unwrap().0;
+        file.comp_mut(main).unwrap().layer_mut(green).unwrap().name = "Outside".into();
+        s.reconcile_reread(&file).unwrap();
+    };
+    let outside = |s: &Session| names(s).contains(&"Outside".to_string());
+
+    let mut a = new_session();
+    a.prefs.general.undo_levels = 500;
+    rotate(&mut a);
+    rename_outside(&mut a);
+    let mut b = peer(&mut a);
+    for _ in 1..STEPS {
+        a.execute("edit.undo", json!({})).unwrap();
+    }
+    let left = (a.history.undo.len(), a.history.redo.len());
+    let why = a.execute("edit.undo", json!({})).unwrap_err().to_string();
+    assert!(why.contains("changes others have made since"), "{why}");
+    assert!(!a.undo());
+    assert_eq!((a.history.undo.len(), a.history.redo.len()), left, "the step stays");
+    assert_eq!((rotation(&a), outside(&a), a.kdm_resets()), (1.0, true, 0));
+    send(&mut a, &mut b);
+    assert_same(&mut a, &mut b, "refused");
+    assert!(outside(&b), "the reader keeps the file's change");
+    a.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(rotation(&a), 2.0);
+
+    let mut a = new_session();
+    a.prefs.general.undo_levels = 500;
+    rename_outside(&mut a);
+    rotate(&mut a);
+    let mut b = peer(&mut a);
+    for (step, end) in [("edit.undo", 0.0), ("edit.redo", 101.0)] {
+        for _ in 0..STEPS {
+            a.execute(step, json!({})).unwrap();
+        }
+        assert_eq!((rotation(&a), outside(&a), a.kdm_resets()), (end, true, 0), "{step}");
+        assert!(holds(&a), "{step}");
+        send(&mut a, &mut b);
+        assert_same(&mut a, &mut b, step);
+    }
+}
+
 #[test]
 fn single_user_undo_keeps_the_engines_own_states() {
     let mut s = new_session();
