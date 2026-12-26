@@ -153,7 +153,11 @@ impl<'a> Cx<'a> {
 
     /// Output frame `i`: sampled (fields, pulldown), at the colour depth, cropped and resized.
     pub fn frame(&self, comp: &Comp, i: u64) -> Image {
-        kition_motion_render::passes::block_on(self.frame_async(comp, i))
+        let at = || {
+            let settings = self.job.settings;
+            format!("frame {} of {} ({:.3} s)", i + 1, settings.frame_count(comp), settings.frame_time(comp, i).seconds())
+        };
+        crate::stopped::naming(at, || kition_motion_render::passes::block_on(self.frame_async(comp, i)))
     }
 
     /// [`Cx::frame`] as a future (deferred readbacks: the frame renders in passes).

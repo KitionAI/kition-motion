@@ -44,6 +44,7 @@
   command takes. The members a recipe has of its own were bare numbers.
 - A refused `motion_preview` says what is wrong in seconds and by `comp:1`, as the agent gives them. It
   answered in ticks.
+- An export whose frame cannot be drawn ends with an error that names the frame.
 
 ## 0.2.2026122601
 
