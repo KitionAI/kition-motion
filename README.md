@@ -76,7 +76,7 @@ Every sample is built with Motion's own commands. [See all of them](https://gith
 
 | Opens | Creates | Exports |
 | --- | --- | --- |
-| `.kmotion` | `.kmotion` | `.mp4` |
+| `.kmotion` | `.kmotion` | Video: `.mp4`, `.webm`, `.gif`<br />Pictures: `.png`, `.jpg`<br />Sound: `.wav`<br />Lottie animation: `.json`, `.lottie` |
 
 ## Quick start
 

@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-agent-layer-commands-refused-in-coedit
+feature: motion.collab.live
+intent: >-
+  In a project edited live, an agent and a host run the commands the tools list in their own form:
+  `layer.add`, `layer.set` and `prop.set` take the leases of what they change, a layer another person
+  holds is refused with that person's name, and a call the kit refuses says why. Keys an agent writes
+  there are the agent's undo step, not the person's. The lease check read every call as the editor's own
+  command and refused these as unknown.
+layer: gate
+dimension: collab
+source: { kind: issue, from: "an agent working in a project two people have open", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_call_in_the_listed_form_ }
+  - cargo-test: { package: kition-motion-kit, test: live_editing, filter: live_editing_the_keys_an_agent_writes_undo_in_the_agents_scope }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/liveEditing.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/liveEditing.mjs, webkit]
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900
