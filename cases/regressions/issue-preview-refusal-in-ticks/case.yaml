@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-preview-refusal-in-ticks
+feature: motion.agent.preview
+intent: >-
+  A refused preview says what an agent gives: a composition as `comp:1`, a time in seconds, the member of
+  the call that was wrong, a range as `{start, duration}`; and the last time it names shows the last frame.
+  It said that a composition runs from 0 to 508032000000 ticks. The editor's own calls are answered in
+  ticks, as they are made.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an agent that asked for a frame past the end", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: agent_face_in_editor, filter: a_refused_preview_says_what_the_agents_next_call_takes }
+  - cargo-test: { package: kition-motion-kit, test: agent_face_in_editor, filter: a_refused_preview_gives_a_range_and_a_time_that_can_be_given_back }
+  - cargo-test: { package: kition-motion, test: agent_render, filter: the_agent_renders_a_time_and_changes_nothing }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

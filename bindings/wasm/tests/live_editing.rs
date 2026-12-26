@@ -1,5 +1,6 @@
 //! Ordered submissions through the same KDM state ports the host uses.
 use kition_kit::KitDocument;
+use kition_kit::kdm::Origin;
 use kition_kit::kdm::live_port::LiveRequest;
 use kition_kit::session::model::KdmStatePort;
 use kition_motion_kit::MotionDocument;
@@ -70,6 +71,101 @@ fn live_editing_same_gap_and_personal_undo() {
     submit(&mut history, &mut a, &mut [&mut b], 3);
     assert_eq!(source_text(&mut b, &layer), "x青y");
     assert!(a.snapshot().unwrap() == b.snapshot().unwrap());
+}
+
+/// Keys an agent writes in a project edited live are the agent's step: the person's Undo leaves them,
+/// and the agent's undo takes back those alone, also after the host read the version and the changes.
+// regressions/issue-agent-layer-commands-refused-in-coedit
+#[test]
+fn live_editing_the_keys_an_agent_writes_undo_in_the_agents_scope() {
+    let agent = Origin::agent("agent:test");
+    let second = kition_media_time::Tick::from_seconds_f64(1.0).0;
+    for person_first in [true, false] {
+        let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+        let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+        start(&mut doc, 0);
+        run(&mut doc, "layer.rename", json!({"layer":layer,"name":"Mine"}));
+        let keys = json!([{"time":0,"value":0},{"time":second,"value":1}]);
+        doc.execute_as("prop.set", json!({"id":format!("layer:{layer}"),"property":"transform/opacity","keys":keys}), &agent).unwrap();
+        doc.version().unwrap();
+        assert!(!export(&mut doc).is_empty());
+        let state = |doc: &mut MotionDocument| {
+            let name = run(doc, "comp.info", json!({}))["layers"][0]["name"].as_str().unwrap().to_owned();
+            let opacity = run(doc, "prop.get", json!({"layer":layer,"path":"transform/opacity"}));
+            (name, opacity["keys"].as_array().unwrap().len())
+        };
+        assert_eq!(state(&mut doc), ("Mine".to_owned(), 2));
+        if person_first {
+            run(&mut doc, "edit.undo", json!({}));
+            assert_eq!(state(&mut doc), ("Title".to_owned(), 2), "the person's undo leaves the agent's keys");
+            doc.execute_as("edit.undo", json!({}), &agent).unwrap();
+        } else {
+            doc.execute_as("edit.undo", json!({}), &agent).unwrap();
+            assert_eq!(state(&mut doc), ("Mine".to_owned(), 0), "the agent's undo takes back its keys alone");
+            run(&mut doc, "edit.undo", json!({}));
+        }
+        assert_eq!(state(&mut doc), ("Title".to_owned(), 0), "person first: {person_first}");
+    }
+}
+
+/// What is undone back to the save leaves nothing unsaved, live as alone: a failed run of an agent is
+/// taken back this way, and a document that still said "unsaved" was read again without its undo steps.
+// regressions/issue-failed-run-drops-undo
+#[test]
+fn an_edit_undone_to_the_save_leaves_nothing_unsaved() {
+    let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+    let opacity = |doc: &mut MotionDocument, value: f64| run(doc, "prop.set", json!({"layer":layer,"path":"transform/opacity","value":value}));
+    // A save that reached no file is no save.
+    doc.save(None).unwrap();
+    assert!(doc.dirty());
+    doc.mark_saved();
+    start(&mut doc, 0);
+    assert!(!doc.dirty());
+    opacity(&mut doc, 0.5);
+    assert!(doc.dirty());
+    assert!(doc.undo().unwrap().0);
+    assert!(!doc.dirty(), "undone to what was saved");
+    assert!(doc.redo().unwrap().0);
+    assert!(doc.dirty(), "redone");
+    assert!(doc.undo().unwrap().0);
+    opacity(&mut doc, 0.25);
+    assert!(doc.dirty(), "edited again");
+}
+
+/// An edit undone while a save writes it is unsaved, although the project is what was saved before: the
+/// host marks a save only when nothing changed since it took the bytes, and the file holds the edit.
+// regressions/issue-undo-while-saving
+#[test]
+fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
+    for live in [false, true] {
+        let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+        // A page writes the bytes after it took them.
+        doc.set_writes_later();
+        let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+        doc.mark_saved();
+        if live {
+            start(&mut doc, 0);
+        }
+        run(&mut doc, "prop.set", json!({"layer":layer,"path":"transform/opacity","value":0.5}));
+        let taken = doc.revision();
+        doc.save(None).unwrap();
+        assert!(doc.undo().unwrap().0);
+        assert_ne!(doc.revision(), taken, "the save is not marked");
+        assert!(doc.dirty(), "live {live}: the file holds the undone edit");
+        // The next save writes the project as it is.
+        doc.save(None).unwrap();
+        doc.mark_saved();
+        assert!(!doc.dirty(), "live {live}");
+    }
+    // What was taken of a project is not of the one read in its place.
+    let file = MotionDocument::create("Live.kmotion", 64, 48).unwrap().save(None).unwrap();
+    let mut doc = MotionDocument::open("Live.kmotion", &file).unwrap();
+    doc.set_writes_later();
+    run(&mut doc, "layer.newNull", json!({"name":"Title"}));
+    doc.save(None).unwrap();
+    run(&mut doc, "file.revert", json!({}));
+    assert!(!doc.dirty());
 }
 
 #[test]

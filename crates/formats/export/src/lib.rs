@@ -38,6 +38,7 @@ mod remux;
 pub use kition_media_source::wav::write_wav16;
 pub use remux::remux;
 mod pipeline;
+mod stopped;
 mod webm;
 mod webm_av1;
 
@@ -70,6 +71,9 @@ pub enum ExportError {
     Encode(String),
     #[error("{0}")]
     Unsupported(String),
+    /// A frame, the sound or an encoder panicked (a bug): the job ends with where and why.
+    #[error("stopped by an internal error: {0}")]
+    Internal(String),
 }
 
 pub type Result<T> = std::result::Result<T, ExportError>;
@@ -196,6 +200,10 @@ pub async fn export_async(job: &Job<'_>, progress: &mut dyn FnMut(&Progress) -> 
 }
 
 async fn export_with(cx: &Cx<'_>, progress: &mut dyn FnMut(&Progress) -> bool, t0: Instant) -> Result<Report> {
+    stopped::told(export_frames(cx, progress, t0)).await
+}
+
+async fn export_frames(cx: &Cx<'_>, progress: &mut dyn FnMut(&Progress) -> bool, t0: Instant) -> Result<Report> {
     let comp = cx.comp().ok_or(ExportError::NoComp)?;
     let total = cx.settings.frame_count(comp);
     let mut st = State { t0, total, done: 0, progress };

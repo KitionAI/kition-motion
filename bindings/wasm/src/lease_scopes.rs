@@ -22,13 +22,16 @@
 use std::collections::{BTreeSet, HashMap};
 
 use kdm_model::{Ids, LayerKey, NodeKey, changed_nodes};
-use kition_kit::kdm::ObjectId;
+use kition_kit::kdm::{ObjectId, Origin};
 use kition_motion_engine::Session;
+use kition_motion_engine::commands::agent_keys;
 use kition_motion_engine::context::LayerRef;
 use kition_motion_project::{Comp, Item, ItemId, ItemKind, Layer, Project};
 use serde_json::{Value, json};
 
 use crate::MotionDocument;
+use crate::agent::catalog;
+use crate::agent::run::{self, Plan};
 
 const PROJECT: &str = "project";
 
@@ -204,6 +207,40 @@ impl MotionDocument {
     /// project, or `{"failed": message}` when the trial's call fails (the real call fails the same
     /// way and writes nothing).
     pub fn lease_scopes(&mut self, command: &str, params: Value, agent: &Value) -> Value {
+        self.tried(agent, |scratch| scratch.execute(command, params).map(drop).map_err(|error| error.to_string()))
+    }
+
+    /// [`Self::lease_scopes`] for a call of `origin`: one in the form the tools list (an agent's, a
+    /// host's through the tools) is tried as [`Self::execute_as`] runs it, by the engine's commands
+    /// it stands for. What writes nothing of the project needs no lease: a read, the agent's own
+    /// undo, the tools' preview and export, and a call the kit refuses before anything runs (the
+    /// real call answers the refusal).
+    pub fn lease_scopes_as(&mut self, command: &str, params: Value, agent: &Value, origin: &Origin) -> Value {
+        if !crate::agent::listed(command, origin) {
+            return self.lease_scopes(command, params, agent);
+        }
+        let free = json!({ "free": true });
+        if crate::agent::passes_as_editor(command) || !catalog::offered(command) {
+            return free;
+        }
+        match run::plan(&self.session.project, command, &params) {
+            Err(_) | Ok(Plan::Property { .. } | Plan::EffectList { .. }) => free,
+            Ok(Plan::Keys { comp, layer, path, keys }) => self.tried(agent, |scratch| {
+                scratch.set_call_context(Some(comp.0), None, &[]).map_err(crate::params_failure)?;
+                agent_keys::set_keys(scratch, layer, &path, &keys, command).map(drop).map_err(crate::command_failure)
+            }),
+            Ok(Plan::Steps { comp, steps, .. }) => self.tried(agent, |scratch| {
+                if let Some(comp) = comp {
+                    scratch.set_call_context(Some(comp.0), None, &[]).map_err(crate::params_failure)?;
+                }
+                let (engine, params) = run::as_one(command, &steps);
+                scratch.execute(engine, params).map(drop).map_err(crate::command_failure)
+            }),
+        }
+    }
+
+    /// What `call` changes on a scratch copy of the session, in `agent`'s context.
+    fn tried(&mut self, agent: &Value, call: impl FnOnce(&mut Session) -> Result<(), String>) -> Value {
         self.keep_kdm_state_now();
         let mut scratch = Session {
             project: self.session.project.clone(),
@@ -218,8 +255,8 @@ impl MotionDocument {
             return json!({ "failed": error });
         }
         let before = scratch.project.clone();
-        if let Err(error) = scratch.execute(command, params) {
-            return json!({ "failed": error.to_string() });
+        if let Err(error) = call(&mut scratch) {
+            return json!({ "failed": error });
         }
         if scratch.project.same_content(&before) {
             return json!({ "free": true });
@@ -270,6 +307,7 @@ fn apply_agent(scratch: &mut Session, agent: &Value) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use kition_kit::KitDocument;
+    use kition_kit::kdm::Origin;
     use serde_json::{Value, json};
 
     use crate::MotionDocument;
@@ -354,5 +392,124 @@ mod tests {
             kdm.ids().layers[&kdm_model::LayerKey { id: kition_motion_project::LayerId(red), nth: 0 }].object.as_str().to_owned()
         };
         assert!(answer["scopes"].as_array().unwrap().iter().any(|s| s["id"] == red_object.as_str()), "{answer}");
+    }
+
+    /// An agent's call is in the form the tools list, and so is a host's through the tools: the
+    /// trial reads it as the call itself is read, so it holds what it changes. Read as the
+    /// editor's command of the same name it failed, or told nothing.
+    #[test]
+    fn a_call_in_the_listed_form_names_what_it_changes() {
+        // The host turns the seconds of the call into ticks before the kit reads it.
+        const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+        let mut doc = MotionDocument::create("Lease.kmotion", 320, 180).unwrap();
+        let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": {"rgb": "#ff0000"} })).unwrap()["layer"].as_u64().unwrap();
+        let title = doc.execute("layer.newText", json!({ "text": "Title" })).unwrap()["layer"].as_u64().unwrap();
+        let revision = doc.revision();
+        let (comp_page, red_object, opacity, comp) = {
+            let cid = doc.session.active_comp_id().unwrap();
+            let kdm = doc.session.kdm().unwrap();
+            let ids = kdm.ids();
+            let layer = &ids.layers[&kdm_model::LayerKey { id: kition_motion_project::LayerId(red), nth: 0 }];
+            let props = &doc.session.project.comp(cid).unwrap().layer(kition_motion_project::LayerId(red)).unwrap().props;
+            let opacity = kdm_model::NodeKey { uid: props.prop("transform/opacity").unwrap().uid, nth: 0 };
+            (
+                ids.comps[&cid].as_str().to_owned(),
+                layer.object.as_str().to_owned(),
+                layer.nodes[&opacity].as_str().to_owned(),
+                format!("comp:{}", cid.0),
+            )
+        };
+        let agent = Origin::agent("agent:test");
+        let (red, title) = (format!("layer:{red}"), format!("layer:{title}"));
+        let list = ("page".to_owned(), comp_page.clone(), None);
+        let layer = ("object".to_owned(), comp_page.clone(), Some(red_object.clone()));
+        let property = ("object".to_owned(), red_object.clone(), Some(opacity));
+        // What each call holds: the composition's list, the layer, or the property it writes.
+        let calls = [
+            ("layer.add", json!({ "comp": comp, "kind": "null" }), Some(&list)),
+            ("layer.set", json!({ "ids": [red], "name": "Sky" }), Some(&layer)),
+            ("layer.setText", json!({ "id": title, "text": "Changed" }), None),
+            ("prop.set", json!({ "id": red, "property": "transform/opacity", "value": 0.2 }), Some(&property)),
+            (
+                "prop.set",
+                json!({ "id": red, "property": "transform/opacity", "keys": [{ "time": 0, "value": 0 }, { "time": SECOND, "value": 1 }] }),
+                Some(&property),
+            ),
+            ("effect.apply", json!({ "id": red, "effect": { "kind": "gaussianBlur" } }), None),
+            ("edit.duplicate", json!({ "ids": [red] }), Some(&list)),
+            ("edit.delete", json!({ "ids": [red] }), Some(&layer)),
+            ("layer.precompose", json!({ "ids": [red], "name": "Inner" }), Some(&list)),
+            ("comp.settings", json!({ "id": comp, "width": 640 }), Some(&list)),
+        ];
+        for (command, params, held) in &calls {
+            let answer = doc.lease_scopes_as(command, params.clone(), &Value::Null, &agent);
+            assert!(answer["scopes"].as_array().is_some_and(|scopes| !scopes.is_empty()), "{command} {params}: {answer}");
+            if let Some(held) = held {
+                assert!(kinds(&answer).contains(held), "{command} {params} holds {held:?}: {answer}");
+            }
+        }
+        // A host's step through the tools has the same form.
+        let system = Origin::system("sync");
+        let (command, params, _) = &calls[1];
+        let published = kition_kit::dispatch::in_page(system.kind, true, || doc.lease_scopes_as(command, params.clone(), &Value::Null, &system));
+        assert!(kinds(&published).contains(&layer), "{published}");
+        // A read, the agent's own undo and a call that is refused hold nothing: the call answers.
+        for (command, params) in [
+            ("prop.get", json!({ "id": red, "property": "transform/opacity" })),
+            ("edit.undo", json!({})),
+            ("layer.set", json!({ "ids": ["layer:987654"], "name": "x" })),
+            ("layer.newSolid", json!({})),
+        ] {
+            assert_eq!(doc.lease_scopes_as(command, params, &Value::Null, &agent), json!({ "free": true }), "{command}");
+        }
+        // The trial changes nothing of the document.
+        assert_eq!(doc.revision(), revision);
+    }
+
+    /// The listed commands that only move something, each changing what the one before it left: the
+    /// trial names the list they reorder, and the call itself runs.
+    #[test]
+    fn a_call_in_the_listed_form_that_moves_something_holds_its_list_and_runs() {
+        let mut doc = MotionDocument::create("Lease.kmotion", 320, 180).unwrap();
+        let agent = Origin::agent("agent:test");
+        let cid = doc.session.active_comp_id().unwrap();
+        let made = |doc: &mut MotionDocument, command: &str, params: Value| -> String {
+            let answer = doc.execute_as(command, params, &agent).unwrap();
+            answer["id"].as_str().unwrap_or_else(|| panic!("{command}: {answer}")).to_owned()
+        };
+        let comp = format!("comp:{}", cid.0);
+        let red = made(&mut doc, "layer.add", json!({ "comp": comp, "kind": "null", "name": "Red" }));
+        let top = made(&mut doc, "layer.add", json!({ "comp": comp, "kind": "null", "name": "Top" }));
+        let blur = made(&mut doc, "effect.apply", json!({ "id": red, "effect": { "kind": "gaussianBlur" } }));
+        let last = made(&mut doc, "effect.apply", json!({ "id": red, "effect": { "kind": "gaussianBlur" } }));
+        let red_id = kition_motion_project::LayerId(red.trim_start_matches("layer:").parse().unwrap());
+        let (comp_page, red_object) = {
+            let kdm = doc.session.kdm().unwrap();
+            let ids = kdm.ids();
+            (ids.comps[&cid].as_str().to_owned(), ids.layers[&kdm_model::LayerKey { id: red_id, nth: 0 }].object.as_str().to_owned())
+        };
+        // Which layer is on top, and which of Red's effects renders first.
+        let read = |doc: &MotionDocument| {
+            let comp = doc.session.project.comp(cid).unwrap();
+            let effects = comp.layer(red_id).unwrap().props.sub("effects").unwrap();
+            (format!("layer:{}", comp.layers[0].id.0), format!("effect:{}", effects.children[0].uid()))
+        };
+        assert_eq!(read(&doc), (top.clone(), blur.clone()));
+        for (command, params, on_top, first, held) in [
+            ("layer.move", json!({ "ids": [red], "before": top }), &red, &blur, &comp_page),
+            ("arrange.sendBackward", json!({ "ids": [red] }), &top, &blur, &comp_page),
+            ("arrange.bringForward", json!({ "ids": [red] }), &red, &blur, &comp_page),
+            ("arrange.sendToBack", json!({ "ids": [red] }), &top, &blur, &comp_page),
+            ("arrange.bringToFront", json!({ "ids": [red] }), &red, &blur, &comp_page),
+            ("effect.move", json!({ "id": blur }), &red, &last, &red_object),
+        ] {
+            let answer = doc.lease_scopes_as(command, params.clone(), &Value::Null, &agent);
+            assert!(answer["scopes"].as_array().is_some_and(|scopes| !scopes.is_empty()), "{command} {params}: {answer}");
+            assert!(kinds(&answer).iter().any(|(_, page, _)| page == held), "{command} holds {held}: {answer}");
+            if let Err(why) = doc.execute_as(command, params, &agent) {
+                panic!("{command}: {why}");
+            }
+            assert_eq!(read(&doc), (on_top.clone(), first.clone()), "{command}");
+        }
     }
 }

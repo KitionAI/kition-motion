@@ -78,6 +78,26 @@ pub fn probe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<Footage> {
     Ok(footage_from_info(path, src.info()))
 }
 
+/// How much of a picture file is read first for its size: more than the header of most.
+const HEAD: usize = 1 << 16;
+
+/// The size of the picture file `path`, from as much of its start as says it: `read` answers the
+/// first so many bytes of the file, fewer when it is shorter. `None` when it cannot be read.
+pub fn picture_size(path: &str, read: impl Fn(usize) -> Option<Vec<u8>>) -> Option<(u32, u32)> {
+    let mut len = HEAD;
+    loop {
+        let bytes = read(len)?;
+        let header = image::ImageReader::new(std::io::Cursor::new(&bytes[..])).with_guessed_format().ok();
+        if let Some(size) = header.and_then(|reader| reader.into_dimensions().ok()) {
+            return Some(size);
+        }
+        if bytes.len() < len {
+            return probe_bytes(path, bytes.into()).ok().map(|footage| (footage.width, footage.height));
+        }
+        len = len.saturating_mul(16);
+    }
+}
+
 /// Stream metadata for the agent-facing file probe, in source time (`duration` in ticks).
 pub fn describe_bytes(path: &str, bytes: Arc<[u8]>) -> Result<serde_json::Value> {
     use serde_json::json;

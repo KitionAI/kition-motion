@@ -163,6 +163,10 @@ impl ParamUi {
             if kind == "text" && j.get("value").and_then(kition_motion_keyframe::text_doc::unknown_member).is_some() {
                 return None;
             }
+            // A path is read as a bare one is: its tangents may be left out, and are one a vertex.
+            if kind == "path" {
+                return current.coerce_json(j).filter(|v| v.kind_name() == kind);
+            }
             return self.value_from_stored(j.clone()).ok().filter(|v| v.kind_name() == kind && v.kind_name() == current.kind_name());
         }
         if let (Value::Enum(_), Some(words)) = (current, self.option_words()) {
