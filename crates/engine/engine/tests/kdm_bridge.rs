@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use kdm_model::kition_kit::kdm::live_port::LiveRequest;
 use kition_motion_engine::{Origin, Services, Session};
 use kition_motion_project::LayerId;
 use serde_json::json;
@@ -364,51 +365,56 @@ fn the_layer_order_a_host_sets_stays() {
 }
 
 /// What a host reads, asks for in vain or is refused half way does not end the person's drag: it
-/// stays one step, and one Undo takes it back.
+/// stays one step, and one Undo takes it back, in a project edited live too.
 // regressions/issue-host-change-in-persons-undo
 #[test]
 fn what_a_host_reads_or_is_refused_leaves_the_persons_drag_one_step() {
-    let mut s = new_session();
-    let host = Origin::system("sync");
-    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
-    for id in [red, green] {
-        s.execute("prop.separateDimensions", json!({"layer": id, "value": true})).unwrap();
+    for live in [false, true] {
+        let mut s = new_session();
+        let host = Origin::system("sync");
+        let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+        for id in [red, green] {
+            s.execute("prop.separateDimensions", json!({"layer": id, "value": true})).unwrap();
+        }
+        s.execute("layer.select", json!({"layers": [red, green]})).unwrap();
+        let scale = s.execute("prop.get", json!({"layer": red, "path": "transform/scale"})).unwrap()["value"].clone();
+        // On both selected layers at once: the scale they have, a value that is none, and a position
+        // whose second part is none.
+        let both = |path: &str, value: &serde_json::Value| json!({"layer": red, "path": path, "value": value, "selected": true});
+        let half = json!([
+            {"command": "layer.rename", "params": {"layer": green, "name": "Host"}},
+            {"command": "layer.rename", "params": {"layer": 987654, "name": "Nobody"}},
+        ]);
+        let calls = [
+            ("comp.info", json!({}), true),
+            ("prop.set", both("transform/scale", &scale), true),
+            ("prop.set", both("transform/scale", &json!("wide")), false),
+            ("prop.set", both("transform/position", &json!([5.0, "low"])), false),
+            ("engine.batch", json!({"steps": half}), false),
+            ("layer.rename", json!({"layer": 987654, "name": "Nobody"}), false),
+        ];
+        if live {
+            s.import_live(LiveRequest::Start(0)).unwrap();
+        }
+        let past = s.history.undo.len();
+        let drag = |s: &mut Session, to: usize| {
+            s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": 10 * to, "merge": "drag"})).unwrap();
+        };
+        drag(&mut s, 1);
+        for (n, (command, params, runs)) in calls.into_iter().enumerate() {
+            let project = s.project.clone();
+            assert_eq!(s.execute_as(command, params, &host).is_ok(), runs, "{command} {n}");
+            assert!(kdm_model::same_content(&project, &s.project), "{command} {n} changed nothing");
+            drag(&mut s, n + 2);
+            assert_eq!(s.history.undo.len(), past + 1, "{command} {n}: the drag is still one step");
+        }
+        assert!(holds(&s));
+        assert!(s.undo());
+        let rotation = s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+        assert_eq!(rotation, 0.0, "one Undo takes the whole drag back, live: {live}");
+        assert_eq!(names(&s), ["Red", "Green", "Blue"]);
+        assert!(holds(&s));
     }
-    s.execute("layer.select", json!({"layers": [red, green]})).unwrap();
-    let scale = s.execute("prop.get", json!({"layer": red, "path": "transform/scale"})).unwrap()["value"].clone();
-    // On both selected layers at once: the scale they have, a value that is none, and a position
-    // whose second part is none.
-    let both = |path: &str, value: &serde_json::Value| json!({"layer": red, "path": path, "value": value, "selected": true});
-    let half = json!([
-        {"command": "layer.rename", "params": {"layer": green, "name": "Host"}},
-        {"command": "layer.rename", "params": {"layer": 987654, "name": "Nobody"}},
-    ]);
-    let calls = [
-        ("comp.info", json!({}), true),
-        ("prop.set", both("transform/scale", &scale), true),
-        ("prop.set", both("transform/scale", &json!("wide")), false),
-        ("prop.set", both("transform/position", &json!([5.0, "low"])), false),
-        ("engine.batch", json!({"steps": half}), false),
-        ("layer.rename", json!({"layer": 987654, "name": "Nobody"}), false),
-    ];
-    let past = s.history.undo.len();
-    let drag = |s: &mut Session, to: usize| {
-        s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": 10 * to, "merge": "drag"})).unwrap();
-    };
-    drag(&mut s, 1);
-    for (n, (command, params, runs)) in calls.into_iter().enumerate() {
-        let project = s.project.clone();
-        assert_eq!(s.execute_as(command, params, &host).is_ok(), runs, "{command} {n}");
-        assert!(kdm_model::same_content(&project, &s.project), "{command} {n} changed nothing");
-        drag(&mut s, n + 2);
-        assert_eq!(s.history.undo.len(), past + 1, "{command} {n}: the drag is still one step");
-    }
-    assert!(holds(&s));
-    assert!(s.undo());
-    let rotation = s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
-    assert_eq!(rotation, 0.0, "one Undo takes the whole drag back");
-    assert_eq!(names(&s), ["Red", "Green", "Blue"]);
-    assert!(holds(&s));
 }
 
 /// M12a: an agent's undo of a step under the person's later edit keeps the person's edit, and

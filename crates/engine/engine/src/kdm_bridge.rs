@@ -290,9 +290,15 @@ impl Session {
         self.bridge.kdm_state.is_none() || UndoScope::of(self.origin().kind).is_some()
     }
 
-    /// An edit that is no step ([`Session::records_steps`]) is made: the steps done and undone stay
-    /// as they are, but none is replayed from its snapshot any more, and the person's gesture ends.
-    pub(crate) fn passed_history_by(&mut self) {
+    /// Before a change that is no step ([`Session::records_steps`]) is written: the steps done and
+    /// undone stay as they are, but their states lack it ([`Session::step_refused`]) and none is
+    /// replayed from its snapshot any more, and the person's gesture ends. A call that is refused,
+    /// or whose edits are taken back again, writes nothing and leaves the gesture going.
+    fn pass_history_by(&mut self) {
+        if self.records_steps() {
+            return;
+        }
+        self.history.others_changed();
         self.history.merge_key = None;
         self.open_or_close_kdm_group(false);
         self.bridge.clean = false;
@@ -632,6 +638,7 @@ impl Session {
         if Arc::ptr_eq(&self.bridge.synced, &self.project) {
             return;
         }
+        self.pass_history_by();
         self.open_or_close_kdm_group(false);
         let origin = self.origin();
         let after = self.project.clone();
@@ -668,10 +675,7 @@ impl Session {
         if Arc::ptr_eq(&self.bridge.synced, &self.project) {
             return;
         }
-        if !self.records_steps() {
-            // The states of the steps lack what a host changes ([`Session::step_refused`]).
-            self.history.others_changed();
-        }
+        self.pass_history_by();
         let origin = self.origin();
         let merging = self.history.merge_key.is_some();
         let pushed = self.history.pushed_since(&mark);

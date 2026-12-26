@@ -880,8 +880,6 @@ impl Session {
                 self.history.abandon_redo(&before);
             }
             self.history.merge_key = merge.map(str::to_string);
-        } else {
-            self.passed_history_by();
         }
         self.project = Arc::new(p);
         self.state = st;
