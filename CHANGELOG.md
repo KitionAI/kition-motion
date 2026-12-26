@@ -56,7 +56,8 @@
 - Undo and Edit ▸ History name the steps they took back and no other. History stops at the first step that cannot be
   undone and says why. In a project two people have open, Undo could name a step already taken back.
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
-  from the menu just after a commit could go into the text before it.
+  from the menu just after a commit could go into the text before it. What you type right after letting a
+  pick-whip go stays too, beside the reference; the reference's text could replace it.
 
 ## 0.2.2026122601
 

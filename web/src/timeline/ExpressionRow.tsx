@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { LinkIcon, SigmaIcon } from '@kition/tessera/icons/react'
 import { Button, IconButton, MenuButton, MenuItem, SubMenu, Textarea, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { parseAnswer } from '../footage'
 
 /** An expression failure as `expr.errors` lists it. */
 export type ExprError = { layer: number; path: string; message: string }
@@ -206,6 +207,27 @@ function shownValue(value: unknown): string | null {
 }
 
 /**
+ * What is typed now (`now`), with the `reference` a pick-whip put in place of [from, to] of the text
+ * it was let go over (`base`). All that was typed since stays: after the reference when it was typed
+ * where the reference went. `at`: where the reference begins.
+ */
+function withReference(base: string, from: number, to: number, reference: string, now: string): { text: string; at: number } {
+  // What was typed since, as one change of `base`: its characters from `first` to `end` became others.
+  const shorter = Math.min(base.length, now.length)
+  let first = 0
+  while (first < shorter && base[first] === now[first]) first += 1
+  let same = 0
+  while (same < shorter - first && base[base.length - 1 - same] === now[now.length - 1 - same]) same += 1
+  const end = base.length - same
+  const put = (start: number, stop: number) => ({ text: now.slice(0, start) + reference + now.slice(stop), at: start })
+  if (first >= to) return put(from, to)
+  const moved = now.length - base.length
+  if (end <= from) return put(from + moved, to + moved)
+  // Typed over the text the reference replaced.
+  return put(Math.min(first, from), Math.min(first, from))
+}
+
+/**
  * A property's expression on the timeline, on the row under the property: the text (committed
  * when the field is left or with Enter; Shift+Enter starts a new line, Escape goes back), a switch
  * that turns it on and off, Remove, and, when it fails, why. Each change is one undo step
@@ -227,40 +249,72 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
   // The draft holds text typed (or a function put in) since the last commit. The property's text
   // may change meanwhile: the last commit read back a moment later, someone else's change.
   const typed = useRef(false)
-  // A pick-whip let go into the text being edited: where the reference went, to put the cursor after
-  // it when the engine's text comes back.
-  const whipped = useRef<{ from: number; tail: number } | null>(null)
-  // A pick-whip's link on its way to the engine: until it is written the draft (the text before
-  // it) is not committed, or a click elsewhere in that moment would write the old text over the link.
-  const linking = useRef(false)
-  const link = (command: string, params: Record<string, unknown>) => {
-    linking.current = true
-    void run(command, params)
-      .then((answer) => {
+  // The draft as it is now, for an answer that comes later, and the property's text as last heard.
+  const latest = useRef(text)
+  const known = useRef(text)
+  // Where the cursor goes once the draft it belongs to is in the field.
+  const place = useRef<number | null>(null)
+  /** Shows `next` in the field, the cursor at `at` while it is being edited. */
+  const show = (next: string, at: number | null = null) => {
+    latest.current = next
+    place.current = caret.current && at
+    if (caret.current && at !== null) caret.current = [at, at]
+    setDraft(next)
+  }
+  useLayoutEffect(() => {
+    const at = place.current
+    place.current = null
+    const element = field.current
+    if (at !== null && element && document.activeElement === element) element.setSelectionRange(at, at)
+  }, [draft])
+  /** Writes `next` as the property's expression (one undo step), unless it is that; an emptied field keeps what was there. */
+  const write = (next: string) => {
+    if (next !== known.current) void run('prop.setExpression', { layer, path, expression: next.trim() ? next : known.current })
+  }
+  // A pick-whip's link on its way to the engine: the draft it was let go over, the characters the
+  // reference goes in place of, whether that draft held typed text, and whether the field was left
+  // since. The draft is not committed meanwhile, or a click elsewhere in that moment would write the
+  // text without the link over it: what was typed since is committed when the link is written.
+  const linking = useRef<{ base: string; from: number; to: number; typed: boolean; left: boolean } | null>(null)
+  const link = (command: string, params: Record<string, unknown>, from: number, to: number) => {
+    const asked = { base: draft, from, to, typed: typed.current, left: false }
+    linking.current = asked
+    // The text typed up to now is written with the link; from here on `typed` is what comes after it.
+    typed.current = false
+    const answered = (answer: string | null) => {
+      if (linking.current !== asked) return
+      linking.current = null
+      remember()
+      const made = parseAnswer<string | { expression?: string }>(answer)
+      const written = typeof made === 'string' ? made : made?.expression
+      if (typeof written === 'string') {
         // The engine's new text at once (its document update may come a moment later).
-        const written = typeof answer === 'string' ? answer : (answer as { expression?: unknown } | null)?.expression
-        if (typeof written === 'string') {
-          typed.current = false
-          setDraft(written)
-        }
-      })
-      .finally(() => {
-        linking.current = false
-      })
+        known.current = written
+        const end = written.length - (asked.base.length - to)
+        if (typed.current) {
+          const before = latest.current
+          const { text: next, at } = withReference(asked.base, from, to, written.slice(from, end), before)
+          const cursor = caret.current?.[1] ?? before.length
+          show(next, cursor >= at ? cursor + next.length - before.length : cursor)
+        } else show(written, end)
+      } else {
+        // Refused: the draft is still what was typed, before the whip and after it.
+        typed.current ||= asked.typed
+        if (!typed.current) show(known.current)
+      }
+      if (asked.left && typed.current) {
+        typed.current = false
+        write(latest.current)
+      }
+    }
+    void run(command, params).then(answered, () => answered(null))
   }
   useEffect(() => {
-    const insert = whipped.current
-    // What is being typed stays, until it is committed or given up (Escape shows this text).
-    if (typed.current && !insert) return
-    typed.current = false
-    setDraft(text)
-    whipped.current = null
-    const element = field.current
-    if (insert && element && document.activeElement === element) {
-      const at = Math.max(insert.from, text.length - insert.tail)
-      caret.current = [at, at]
-      element.setSelectionRange(at, at)
-    }
+    known.current = text
+    // What is being typed stays, until it is committed or given up (Escape shows this text); a
+    // pick-whip's link shows its own when it is answered.
+    if (typed.current || linking.current) return
+    show(text)
   }, [text])
   const remember = () => {
     const element = field.current
@@ -283,7 +337,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
     const [from, to] = caret.current ?? [0, draft.length]
     const next = draft.slice(0, from) + insert + draft.slice(to)
     typed.current = true
-    setDraft(next)
+    show(next)
     const at = from + insert.length
     caret.current = [at, at]
     refocus(at)
@@ -330,18 +384,17 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
       else held.current = false
       return
     }
-    if (editingText) whipped.current = { from, tail: draft.length - to }
     if (editingText) refocus()
     else held.current = false
     if (target.path) {
       // The engine counts characters, not UTF-16 units.
       const chars = (end: number) => [...draft.slice(0, end)].length
-      link('prop.pickWhip', { layer, path, target: { layer: target.layer, path: target.path }, expression: draft, range: [chars(from), chars(to)] })
+      link('prop.pickWhip', { layer, path, target: { layer: target.layer, path: target.path }, expression: draft, range: [chars(from), chars(to)] }, from, to)
       return
     }
     const reference = target.layer === layer ? 'thisLayer' : `thisComp.layer(${JSON.stringify(target.name ?? '')})`
     const next = draft.slice(0, from) + reference + draft.slice(to)
-    link('prop.setExpression', { layer, path, expression: next })
+    link('prop.setExpression', { layer, path, expression: next }, from, to)
   }
   // What the expression makes of the property now (what renders), as `prop.get` evaluates it.
   const read = useEngineQuery<{ evaluated?: unknown }>('prop.get', { layer, path }, `${text} ${enabled} ${time}`)
@@ -374,15 +427,20 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
   }
   const commit = () => {
     caret.current = null
-    typed.current = false
-    // The link being written replaces the draft (the engine's text comes back with it).
-    if (linking.current) return
     if (dropped.current) {
       dropped.current = false
-      setDraft(text)
+      typed.current = false
+      if (linking.current) linking.current.typed = false
+      show(known.current)
       return
     }
-    if (draft !== text) void run('prop.setExpression', { layer, path, expression: draft.trim() ? draft : text })
+    // What was typed since a pick-whip was let go is committed once its link is written (`link`).
+    if (linking.current) {
+      linking.current.left = true
+      return
+    }
+    typed.current = false
+    write(draft)
   }
   return (
     <div className="motion-row motion-prop-row motion-expr-row" data-failed={error ? true : undefined} data-testid={testId}>
@@ -481,7 +539,11 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
           aria-label={t('expr.field', { name })}
           onChange={(event) => {
             typed.current = true
-            setDraft(event.target.value)
+            show(event.target.value)
+          }}
+          onFocus={() => {
+            // Back in the field before a pick-whip's link was answered: it is being edited again.
+            if (linking.current) linking.current.left = false
           }}
           onSelect={remember}
           onKeyUp={remember}
