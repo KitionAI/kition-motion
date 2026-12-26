@@ -42,6 +42,8 @@
   lists. They were refused as unknown commands.
 - A recipe's answer (`video.storyboard`, `video.montage` and others) names what it made by the ids the next
   command takes. The members a recipe has of its own were bare numbers.
+- A refused `motion_preview` says what is wrong in seconds and by `comp:1`, as the agent gives them. It
+  answered in ticks.
 
 ## 0.2.2026122601
 

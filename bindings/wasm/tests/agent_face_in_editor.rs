@@ -167,6 +167,33 @@ fn an_agents_check_target_previews_as_given() {
     assert!(error.contains("target.id") && error.contains("target.path"), "{error}");
 }
 
+/// A refused preview tells an agent what its next call takes: times in seconds, compositions by
+/// their ids, under `target.id`. It told both the engine's ticks and the seconds, and named
+/// `target.comp`, which the agent's preview does not take. The person's editor reads its own form.
+#[test]
+fn a_refused_preview_says_what_the_agents_next_call_takes() {
+    let agent = Origin::agent("agent:editor");
+    let mut doc = MotionDocument::create("Refused.kmotion", 320, 180).unwrap();
+    let first = doc.inspect().unwrap()["comp"]["id"].clone();
+    doc.execute("comp.settings", json!({ "duration": 2 * kition_media_time::TICKS_PER_SECOND })).unwrap();
+    let refused = |doc: &mut MotionDocument, target: Value| {
+        let error = doc.execute_as("file.render", json!({ "target": target }), &agent).expect_err("refused");
+        assert!(!error.contains("tick"), "an agent reads no ticks: {error}");
+        error
+    };
+    let late = refused(&mut doc, json!({ "id": format!("comp:{first}"), "time": 9 }));
+    assert!(late.contains(&format!("9 s is outside comp:{first} ")) && late.contains("runs from 0 to 2 s"), "{late}");
+    let long = refused(&mut doc, json!({ "range": { "start": 1, "duration": 8 } }));
+    assert!(long.contains("from 1 s to 9 s") && long.contains("runs from 0 to 2 s"), "{long}");
+    let missing = refused(&mut doc, json!({ "id": "comp:999999" }));
+    assert!(missing.contains("/target/id") && missing.contains(&format!("comp:{first} ")), "{missing}");
+    doc.execute("comp.new", json!({ "name": "Other", "width": 64, "height": 36 })).unwrap();
+    let which = refused(&mut doc, json!({ "time": 0 }));
+    assert!(which.contains("`target.id`") && which.contains(&format!("comp:{first} ")), "{which}");
+    let person = doc.execute("file.render", json!({ "target": { "comp": first, "time": 9 * kition_media_time::TICKS_PER_SECOND } })).unwrap_err();
+    assert!(person.contains("runs from 0 to 508032000000 ticks (2 s)"), "{person}");
+}
+
 /// Every time an offered command takes or answers is declared as one (`"unit": "tick"`), however
 /// deep it sits, so Kition gives and takes it in seconds; no text an agent reads speaks of ticks.
 #[test]

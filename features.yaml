@@ -43,7 +43,7 @@ features:
     status: has
     commands: [file.render]
     paths: [bindings/wasm/src/render.rs, crates/render/render/src/label.rs, bindings/headless/src/main.rs, kit.json, agent/guide.md]
-    cases: [motion.agent.preview/explicit-view, motion.agent.preview/headless-agent-view, motion.agent.preview/agent-ready, regressions/issue-preview-scale-two, regressions/issue-missing-footage-target]
+    cases: [motion.agent.preview/explicit-view, motion.agent.preview/headless-agent-view, motion.agent.preview/agent-ready, regressions/issue-preview-scale-two, regressions/issue-missing-footage-target, regressions/issue-preview-refusal-in-ticks]
     since: "2026-11-17"
   - id: motion.agent.context
     title: An agent's call names the comp, time and layers it acts on, and leaves the editor's open comp, current time and selection as they were
