@@ -64,7 +64,8 @@ import { RegionOfInterest, type Region } from './RegionOfInterest'
 import { SecondView } from './SecondView'
 import { installPointerdownFallback } from './pointerFallback'
 import { installFocusBack } from './focusBack'
-import { ITEM_MIME, parseAnswer, relativePath, useFootage, type ProjectItem, type ProjectSummary } from './footage'
+import { relativePath, writeCollected } from './collect'
+import { ITEM_MIME, parseAnswer, useFootage, type ProjectItem, type ProjectSummary } from './footage'
 import { MotionAssets } from './assets'
 import { engineAssets, hostAssetStore } from './hostAssets'
 import { QUEUE_FORMATS, SCALES, QueueExportButton, RenderQueuePanel, compsOf, useRenderQueue } from './RenderQueue'
@@ -840,20 +841,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const addMarker = () => void run(state?.layers.some((layer) => layer.selected) ? 'layer.addMarker' : 'comp.addMarker', {})
   /**
    * File ▸ Dependencies ▸ Collect Files: a copy of the project and every footage file it uses, in
-   * a folder beside the project (the engine's `collectFiles` makes them in memory, the host writes
-   * each one); the copy's footage points at its `(Footage)` folder.
+   * a folder beside the project; the copy's footage points at its `(Footage)` folder.
    */
   const collectFiles = async (inside: string) => {
     const doc = session.doc
     if (!doc) return
     const folder = host.init.document.path.split('/').slice(0, -1).join('/')
     try {
-      const answer = JSON.parse(await doc.invoke<string>('collectFiles', inside)) as { files: string[]; missing: string[] }
-      for (const name of answer.files) {
-        const bytes = await doc.invoke<Uint8Array | undefined>('takeFile', name)
-        if (!bytes) throw new Error(name)
-        await host.exportFile([folder, name].filter(Boolean).join('/'), bytes)
-      }
+      const answer = await writeCollected(doc, (path, bytes) => host.exportFile(path, bytes), folder, inside)
       toast.success(counted(t, 'collect.done', answer.files.length, { folder: inside }), answer.missing.length ? { description: t('collect.missing', { names: answer.missing.join(', ') }) } : undefined)
     } catch (error) {
       failed(t, t('collect.failed'), error)

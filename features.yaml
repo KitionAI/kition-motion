@@ -989,9 +989,9 @@ features:
     dimension: [function]
     priority: P1
     status: has
-    paths: [web/src/labels.tsx, web/src/timeline/LayerMenu.tsx, web/src/timeline/LayerBar.tsx, web/src/timeline/Timeline.tsx, web/src/ProjectPanel.tsx, web/src/footage.ts, web/src/motion.ts, web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, bindings/wasm/src/lib.rs, web/tests/labels.mjs]
+    paths: [web/src/labels.tsx, web/src/timeline/LayerMenu.tsx, web/src/timeline/LayerBar.tsx, web/src/timeline/Timeline.tsx, web/src/ProjectPanel.tsx, web/src/footage.ts, web/src/motion.ts, web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, web/src/collect.ts, bindings/wasm/src/lib.rs, web/tests/labels.mjs, web/tests/collect.test.mjs]
     gap: "Label names are not customisable here (Settings ▸ Labels is the engine's); Collect Files copies every footage item, used or not, and no fonts. Gated by web/tests/labels.mjs and the Collect Files test in bindings/wasm/src/lib.rs."
-    cases: [motion.editor.labels-collect/editor]
+    cases: [motion.editor.labels-collect/editor, regressions/issue-collect-files-host-renamed]
     since: "2026-11-24"
   - id: motion.editor.two-views
     title: "Two-view layout for 3D: View ▸ Two Views (with 3D layers; View ▸ One View or its close button hides it) shows a second 3D view beside the viewer, Top by default (the active camera's when the viewer shows Top), with that view's ground, 3D layers' outlines, cameras and lights, drawn again a moment after each change (viewFrame); its drop-down picks the view and Make Main swaps it with the viewer's"

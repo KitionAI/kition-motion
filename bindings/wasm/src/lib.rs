@@ -67,7 +67,7 @@ use kition_motion_engine::context::LayerRef;
 use kition_motion_engine::render::{RenderOpts, Renderer};
 use kition_motion_engine::{Importer, Services, Session};
 use kition_motion_media::MediaPool;
-use kition_motion_project::{Footage, ItemKind};
+use kition_motion_project::{Footage, ItemKind, sequence};
 use kition_motion_text::fonts;
 pub use kition_motion_text::fonts::fonts_from_package;
 use serde_json::{Map, Value, json};
@@ -1153,6 +1153,45 @@ impl MotionDocument {
             written.insert(name, bytes);
         }
         Ok(json!({ "files": files, "missing": missing }))
+    }
+
+    /// The project file [`Self::collect_files`] made (`bytes`), for the files a host wrote under
+    /// other names than it was asked to, for it writes none over another: `moved` has each by the
+    /// name the project points at it with, and the one it has now. An image sequence whose frames
+    /// have their numbers no longer plays them one after another, as it did, and is refused when
+    /// its numbers left some out.
+    pub fn collected_at(bytes: &[u8], moved: &HashMap<String, String>) -> Result<Vec<u8>, String> {
+        let text = |error: kition_kit::session::KitError| error.to_string();
+        let mut file = kdm_model::file::open_file(bytes).map_err(text)?;
+        let mut project = file.session.project().clone();
+        let point = |path: &mut String| {
+            if let Some(now) = moved.get(path.as_str()) {
+                path.clone_from(now);
+            }
+        };
+        let numbers = |frames: &[String]| frames.iter().map(|frame| sequence::frame_number(frame)).collect::<Vec<_>>();
+        let mut parted = None;
+        kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
+            Source::Footage(footage) => {
+                let (had, gaps) = (numbers(&footage.sequence), sequence::missing_frame_ranges(&footage.sequence));
+                point(&mut footage.path);
+                footage.sequence.iter_mut().for_each(point);
+                if !footage.alphabetical && numbers(&footage.sequence) != had {
+                    footage.alphabetical = true;
+                    if !gaps.is_empty() {
+                        parted = Some(footage.path.clone());
+                    }
+                }
+            }
+            Source::Link(path) => point(path),
+        });
+        if let Some(frame) = parted {
+            return Err(format!(
+                "the folder has files of the same names, and an image sequence with missing frames ({frame}) needs the names it has: collect into another folder"
+            ));
+        }
+        file.session.record(&kition_motion_engine::Origin::system("save"), &project).map_err(text)?;
+        kdm_model::file::save_file(&file.session, Some(&file.base)).map_err(text)
     }
 
     /// Whether the Selection tool snaps moved layers to the guides and to the grid; answers the
@@ -2457,6 +2496,14 @@ pub mod web {
             self.0.collect_files(folder).map(|answer| answer.to_string()).map_err(|message| JsError::new(&message))
         }
 
+        /// The collected project `bytes` with the files of `moved` (JSON, `{"asked for": "written"}`)
+        /// where they lie (see [`MotionDocument::collected_at`]).
+        #[wasm_bindgen(js_name = collectedAt)]
+        pub fn collected_at(&self, bytes: &[u8], moved: &str) -> Result<Vec<u8>, JsError> {
+            let moved = serde_json::from_str(moved).map_err(|error| JsError::new(&error.to_string()))?;
+            crate::MotionDocument::collected_at(bytes, &moved).map_err(|message| JsError::new(&message))
+        }
+
         /// Stops job `job` and keeps no file (see [`MotionDocument::export_cancel`]).
         #[wasm_bindgen(js_name = exportCancel)]
         pub fn export_cancel(&mut self, job: f64) -> bool {
@@ -3153,6 +3200,60 @@ mod tests {
             let ItemKind::Footage(footage) = &item.kind else { panic!("{item:?}") };
             assert_eq!(doc.take_file(&format!("Collected/{}", footage.path)).unwrap(), picture.as_bytes(), "{name}");
         }
+    }
+
+    /// A host writes no file over another: what it wrote under another name than it was asked to is
+    /// where the project's file says it is, in footage, a proxy, a link and a sequence's frames.
+    #[test]
+    fn a_collected_project_points_at_the_names_the_host_wrote() {
+        use kition_motion_project::{FootageKind, Proxy};
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let clip = |path: &str| Footage { path: path.to_owned(), has_video: true, width: 8, height: 8, ..Default::default() };
+        let sequence = |numbers: &[u32]| {
+            let sequence: Vec<String> = numbers.iter().map(|n| format!("shot/{n:04}.png")).collect();
+            Footage { kind: FootageKind::Sequence, sequence, ..clip("shot/0001.png") }
+        };
+        for path in ["a/logo.svg", "b/logo.svg", "luts/grade.cube", "shot/0001.png", "shot/0002.png", "shot/0004.png"] {
+            doc.services.write_file(path, path.as_bytes()).unwrap();
+        }
+        let project = Arc::make_mut(&mut doc.session.project);
+        let logo = project.add_item("logo", Default::default(), None, ItemKind::Footage(clip("a/logo.svg")));
+        project.items.get_mut(&logo).unwrap().proxy = Some(Box::new(Proxy { footage: clip("b/logo.svg"), enabled: true }));
+        let shot = project.add_item("shot", Default::default(), None, ItemKind::Footage(sequence(&[1, 2])));
+        let layer = doc.execute("layer.newSolid", json!({ "color": { "rgb": "#ffffff" } })).unwrap()["layer"].clone();
+        let link = json!({ "kind": "media", "target": { "path": "luts/grade.cube" } });
+        doc.execute("effect.apply", json!({ "layers": [layer], "effect": "ec.color.ociofile", "params": { "file": link } })).unwrap();
+        doc.collect_files("Collected").unwrap();
+        let asked = doc.take_file("Collected/Motion.kmotion").unwrap();
+        // The folder had a `logo.svg`, a `grade.cube` and frames of these names.
+        let moved: HashMap<String, String> = [
+            ("(Footage)/logo.svg", "(Footage)/logo 3.svg"),
+            ("(Footage)/grade.cube", "(Footage)/grade 2.cube"),
+            ("(Footage)/shot/0001.png", "(Footage)/shot/0001 2.png"),
+            ("(Footage)/shot/0002.png", "(Footage)/shot/0002 2.png"),
+        ]
+        .map(|(from, to)| (from.to_owned(), to.to_owned()))
+        .into();
+        let copy = kdm_model::file::decode(&MotionDocument::collected_at(&asked, &moved).unwrap()).unwrap();
+        let footage = |id| match &copy.items.get(&id).unwrap().kind {
+            ItemKind::Footage(footage) => footage.clone(),
+            _ => panic!("footage"),
+        };
+        assert_eq!(copy.items.get(&logo).unwrap().proxy.as_ref().unwrap().footage.path, "(Footage)/logo 3.svg");
+        assert_eq!(footage(logo).path, "(Footage)/logo 2.svg", "written as asked");
+        let links: Vec<String> = kition_motion_engine::assets::file_links(&copy).into_iter().map(|link| link.path).collect();
+        assert_eq!(links, ["(Footage)/grade 2.cube"]);
+        let frames = footage(shot);
+        assert_eq!((frames.path.as_str(), frames.sequence_frames()), ("(Footage)/shot/0001 2.png", 2));
+        assert_eq!((frames.sequence_file(0), frames.sequence_file(1)), (Some("(Footage)/shot/0001 2.png"), Some("(Footage)/shot/0002 2.png")));
+
+        // Frame 3 is missing: which frame the fourth is, only its name says.
+        let gapped = Arc::make_mut(&mut doc.session.project).items.get_mut(&shot).unwrap();
+        gapped.kind = ItemKind::Footage(sequence(&[1, 2, 4]));
+        doc.collect_files("Again").unwrap();
+        let asked = doc.take_file("Again/Motion.kmotion").unwrap();
+        let refused = MotionDocument::collected_at(&asked, &moved).unwrap_err();
+        assert!(refused.contains("(Footage)/shot/0001 2.png") && refused.contains("another folder"), "{refused}");
     }
 
     /// A proxy's file and a file an effect links are the project's too: collected and pointed at,

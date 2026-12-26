@@ -67,6 +67,7 @@
     "test:frame-ui": "node tests/frame-ui.mjs chromium && node tests/frame-ui.mjs webkit",
     "test:viewState": "node tests/viewState.mjs chromium && node tests/viewState.mjs webkit",
     "test:exportFiles": "node --test tests/exportFiles.test.mjs",
+    "test:collect": "node --test tests/collect.test.mjs",
     "test:contract": "node ../../kition-sdk/tools/check-manifest.mjs ../kit.json --module public/engine"
   },
   "dependencies": {
