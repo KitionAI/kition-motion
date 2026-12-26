@@ -1056,6 +1056,72 @@ fn split_tails_keep_their_parent_and_track_matte() {
     }
 }
 
+fn check_retained_tail(command: &str, start: f64) {
+    let mut s = comp();
+    let parent = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let matte = solid(&mut s, "#ffffff");
+    let fill = solid(&mut s, "#0000ff");
+    s.execute("layer.timing", json!({"layers": [fill], "inPoint": Tick::from_seconds_f64(start).0})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [fill], "parent": parent})).unwrap();
+    s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": "alpha"})).unwrap();
+    let cut = Tick::from_seconds_f64(2.0);
+    let after = Tick::from_seconds_f64(5.0);
+    s.execute("comp.workArea", json!({"start": cut.0, "end": Tick::from_seconds_f64(4.0).0})).unwrap();
+    s.execute("time.set", json!({"time": cut.0})).unwrap();
+    let blue = |s: &Session| kition_motion_render::render_frame(&s.project, s.active_comp_id().unwrap(), after, 1.0).get(320, 180)[2];
+    assert!(blue(&s) > 0.99);
+
+    // Only the two sources span the cut. The fill keeps its original ID.
+    let result = s.execute(command, json!({"layers": [fill, parent, matte]})).unwrap();
+    if command == "edit.splitLayer" {
+        assert_eq!(result.as_array().unwrap().len(), 2);
+        assert!(!result.as_array().unwrap().contains(&json!(fill)));
+    }
+    let check = |s: &Session| {
+        let layers = &s.active_comp().unwrap().layers;
+        assert_eq!(layers.len(), 5);
+        let active = |id| {
+            let source = layer(s, id).source;
+            layers.iter().find(|l| l.source == source && l.is_active_at(after)).unwrap()
+        };
+        let retained = layer(s, fill);
+        assert!(retained.is_active_at(after));
+        assert!(blue(s) > 0.99, "{command} hid the retained fill");
+        assert_eq!(retained.parent, Some(active(parent).id));
+        assert_eq!(retained.track_matte.unwrap().layer, active(matte).id);
+    };
+    check(&s);
+    assert!(s.undo());
+    assert_eq!(layer(&s, fill).parent.unwrap().0, parent);
+    assert_eq!(layer(&s, fill).track_matte.unwrap().layer.0, matte);
+    assert!(s.redo());
+    check(&s);
+    assert!(s.undo());
+
+    // Cutting the sources alone must not rewrite an untargeted layer.
+    s.execute(command, json!({"layers": [parent, matte]})).unwrap();
+    assert_eq!(layer(&s, fill).parent.unwrap().0, parent);
+    assert_eq!(layer(&s, fill).track_matte.unwrap().layer.0, matte);
+}
+
+#[test]
+fn retained_tail_at_or_after_the_split() {
+    check_retained_tail("edit.splitLayer", 2.0);
+    check_retained_tail("edit.splitLayer", 3.0);
+}
+
+#[test]
+fn retained_tail_after_lifting_the_work_area() {
+    check_retained_tail("edit.liftWorkArea", 3.0);
+    check_retained_tail("edit.liftWorkArea", 4.0);
+}
+
+#[test]
+fn retained_tail_after_extracting_the_work_area() {
+    check_retained_tail("edit.extractWorkArea", 4.0);
+    check_retained_tail("edit.extractWorkArea", 3.0);
+}
+
 #[test]
 fn precompose_takes_the_compositions_settings() {
     let mut s = Session::default();

@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-retained-layer-links
+feature: motion.edit.history
+intent: >-
+  A targeted fill starting at or beyond a split, or inside a lifted or extracted
+  work area, may survive with its original ID. It must still follow the later
+  pieces of a split parent and matte and stay visible after the cut.
+layer: gate
+source: { kind: synthetic, from: crates/engine/engine/src/tests_menu_cmds.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: retained_tail_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"
