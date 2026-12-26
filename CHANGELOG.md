@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `comp.settings` now returns the saved duration in seconds and the exact frame rate as a fraction
+  through `motion_run`. Both values can be used again as they appear in `motion_inspect`.
+
 ## 0.2.2026122601
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.
