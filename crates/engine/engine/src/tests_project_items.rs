@@ -177,6 +177,9 @@ fn delete_removes_selected_groups_not_their_layer() {
 
     let tr = s.active_comp().unwrap().layer(LayerId(t)).unwrap().props.sub("transform").unwrap().uid;
     s.execute("prop.select", json!({"layer": t, "prop": tr, "selectKeys": false})).unwrap();
-    delete(&mut s);
-    assert!(s.active_comp().unwrap().layer(LayerId(t)).is_none(), "a fixed group selected: the layer goes");
+    let undo = s.history.undo.len();
+    let refused = s.execute("edit.delete", json!({})).unwrap_err().to_string();
+    assert!(refused.contains("Transform stays with its layer"), "{refused}");
+    assert_eq!(s.history.undo.len(), undo);
+    assert!(s.active_comp().unwrap().layer(LayerId(t)).is_some(), "a fixed group selected: the layer stays");
 }
