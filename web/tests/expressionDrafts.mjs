@@ -95,7 +95,7 @@ try {
 
   // 2. A broken expression says why in Chinese (the engine's words for an empty value).
   await field.click()
-  await page.keyboard.press(`${h.primary}+KeyA`)
+  await field.selectText()
   await page.keyboard.type('var a; a.b')
   await page.keyboard.press('Enter')
   const error = kit.getByTestId(`${row}-error`)
@@ -106,12 +106,12 @@ try {
   // 3. Σ with half-typed text: no error, still on, the function goes into the draft; one undo
   // after Enter puts back what was there before.
   await field.click()
-  await page.keyboard.press(`${h.primary}+KeyA`)
+  await field.selectText()
   await page.keyboard.type('time * 0')
   await page.keyboard.press('Enter')
   await h.until(async () => (await expression()) === 'time * 0')
   await field.click()
-  await page.keyboard.press(`${h.primary}+KeyA`)
+  await field.selectText()
   await page.keyboard.type('time + ')
   await kit.getByTestId(`${row}-functions`).click()
   const group = kit.getByTestId(`${row}-fn-random`)
@@ -121,8 +121,16 @@ try {
   h.step('opening the function menu does not commit the half-typed text', (await expression()) === 'time * 0' && (await error.count()) === 0 && (await rotationNode())?.expressionEnabled !== false, `${await expression()} ${(await rotationNode())?.expressionEnabled}`)
   await group.hover()
   await kit.getByTestId(`${row}-fn-random-random-0-100-`).click()
-  await h.until(async () => (await field.inputValue()) === 'time + random(0, 100)')
-  h.step('the function goes into the draft, the cursor after it', (await field.inputValue()) === 'time + random(0, 100)' && (await field.evaluate((element) => element === document.activeElement)))
+  // The draft changes before the menu gives focus back. Wait for the caret too, so Enter reaches the field.
+  const inserted = await h.until(() =>
+    field.evaluate((element) =>
+      element.value === 'time + random(0, 100)' &&
+      document.activeElement === element &&
+      element.selectionStart === element.value.length &&
+      element.selectionEnd === element.value.length,
+    ),
+  )
+  h.step('the function goes into the draft, the cursor after it', inserted)
   await page.keyboard.press('Enter')
   await h.until(async () => (await expression()) === 'time + random(0, 100)')
   h.step('Enter keeps it, turned on', (await expression()) === 'time + random(0, 100)' && (await rotationNode())?.expressionEnabled !== false)
@@ -134,7 +142,7 @@ try {
   await field.click()
   const lineHeight = await field.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight) || 16)
   h.step('the field can be made taller by dragging its corner', (await field.evaluate((element) => getComputedStyle(element).resize)) === 'vertical')
-  await page.keyboard.press(`${h.primary}+KeyA`)
+  await field.selectText()
   await page.keyboard.type('var a = 1;')
   for (const text of ['var b = 2;', 'var c = 3;', 'var d = 4;', 'var e = 5;', 'a + b + c + d + e']) {
     await page.keyboard.press('Shift+Enter')
