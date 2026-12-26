@@ -96,10 +96,24 @@ pub fn catalogue_json() -> serde_json::Value {
     )
 }
 
-/// Everything worth fixing in the project, errors first, and the design advice for the `active`
-/// composition (the one `_export` renders; [`crate::design::diagnostics`]). `exists` says whether
-/// a footage file can be read here.
+/// A footage file, as the host has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum File {
+    There,
+    Missing,
+    /// It is there and cannot be read, with the reason.
+    Unread(String),
+}
+
+/// [`check_files`] where a file is there or is not.
 pub fn check(project: &Project, active: Option<ItemId>, exists: &mut dyn FnMut(&str) -> bool) -> Vec<Diagnostic> {
+    check_files(project, active, &mut |path| if exists(path) { File::There } else { File::Missing })
+}
+
+/// Everything worth fixing in the project, errors first, and the design advice for the `active`
+/// composition (the one `_export` renders; [`crate::design::diagnostics`]). `state` says whether
+/// a footage file can be read here.
+pub fn check_files(project: &Project, active: Option<ItemId>, state: &mut dyn FnMut(&str) -> File) -> Vec<Diagnostic> {
     let mut found = Found::default();
     if let Some((id, comp)) = active.and_then(|id| project.comp(id).map(|comp| (id, comp))) {
         for diagnostic in crate::design::diagnostics(project, id, comp) {
@@ -140,14 +154,25 @@ pub fn check(project: &Project, active: Option<ItemId>, exists: &mut dyn FnMut(&
                 };
                 // Footage made in the project (a placeholder, data typed in) has no file.
                 let needs_file = !footage.path.is_empty() || !footage.sequence.is_empty();
-                if footage.missing || (needs_file && files.iter().any(|file| file.is_empty() || !exists(file))) {
+                // The first of its files that shows nothing.
+                let wrong = if footage.missing {
+                    Some((footage.path.as_str(), File::Missing))
+                } else {
+                    files.iter().filter(|_| needs_file).find_map(|file| {
+                        let now = if file.is_empty() { File::Missing } else { state(file) };
+                        (now != File::There).then_some((*file, now))
+                    })
+                };
+                if let Some((file, now)) = wrong {
+                    let message = match now {
+                        File::Unread(why) => {
+                            format!("Footage \"{}\" cannot read its file \"{file}\" ({why}), so the layers that use it show nothing.", item.name)
+                        }
+                        _ => format!("Footage \"{}\" cannot find its file \"{}\", so the layers that use it show nothing.", item.name, footage.path),
+                    };
                     found.push(
-                        Diagnostic::new(
-                            "motion.missing-footage",
-                            Severity::Error,
-                            format!("Footage \"{}\" cannot find its file \"{}\", so the layers that use it show nothing.", item.name, footage.path),
-                        )
-                        .on(Target { path: Some(format!("item:{}", id.0)), ..Target::default() }),
+                        Diagnostic::new("motion.missing-footage", Severity::Error, message)
+                            .on(Target { path: Some(format!("item:{}", id.0)), ..Target::default() }),
                     );
                 }
             }

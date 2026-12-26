@@ -981,7 +981,10 @@ fn replace_footage(s: &mut Session, p: &Value) -> Result<Value> {
     // A numbered still brings its image sequence, as on import (`sequence: false` for one frame).
     let opts = SequenceOptions::from_params(p);
     let src = crate::sequence::source_of(s.services.as_ref(), &path, opts);
-    let f = crate::sequence::probe(importer.as_ref(), &src, s.sequence_rate()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let f = importer
+        .admits(src.path())
+        .and_then(|()| crate::sequence::probe(importer.as_ref(), &src, s.sequence_rate()))
+        .map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let name = src.name();
     s.edit("Replace Footage", None, |proj, _| {
         let it = proj.item_mut(item).ok_or_else(|| bad("file.replaceFootage", "no such item"))?;

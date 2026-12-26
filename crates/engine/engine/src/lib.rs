@@ -185,6 +185,11 @@ impl Services for FsServices {
 
 /// Imports media files into the project (implemented by the media layer).
 pub trait Importer: Send + Sync {
+    /// Whether the file may come into the project, before any of it is read: a new import asks.
+    /// Footage the project has already is not asked about.
+    fn admits(&self, _path: &str) -> std::result::Result<(), String> {
+        Ok(())
+    }
     /// Probe one file and return footage metadata. Image sequences are the engine's
     /// ([`sequence`]): it groups numbered stills and probes their first file here.
     fn probe(&self, path: &str) -> std::result::Result<kition_motion_project::Footage, String>;

@@ -54,7 +54,7 @@ mod units;
 pub use agent::serve_agents;
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use kition_kit::raster::{self, Frame};
@@ -83,6 +83,8 @@ struct KitServices {
     memory: Mutex<HashMap<String, Arc<[u8]>>>,
     /// Lent files found where the project names them, until one cannot be read.
     found: Mutex<HashSet<String>>,
+    /// Lent files that are there and could not be read, with the reason.
+    unread: Mutex<BTreeMap<String, String>>,
 }
 
 impl KitServices {
@@ -94,24 +96,44 @@ impl KitServices {
         self.found.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether a footage file is there, asking the host about it once: a check looks at every
-    /// frame of a sequence.
-    fn has_footage(&self, path: &str) -> bool {
-        if self.found().contains(path) {
-            return true;
-        }
-        let there = self.exists(path);
-        if there {
-            self.found().insert(path.to_owned());
-        }
-        there
+    fn unread(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, String>> {
+        self.unread.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A file the pool holds no bytes of, read for one picture (the frames of a sequence).
+    /// Whether a footage file is there and can be read, asking the host about it once: a check
+    /// looks at every frame of a sequence.
+    fn footage_state(&self, path: &str) -> check::File {
+        if self.found().contains(path) {
+            return check::File::There;
+        }
+        if !self.exists(path) {
+            return check::File::Missing;
+        }
+        if let Some(why) = self.unread().get(path) {
+            return check::File::Unread(why.clone());
+        }
+        self.found().insert(path.to_owned());
+        check::File::There
+    }
+
+    /// A footage file of the project, whole. One that is there and cannot be read (it can be
+    /// larger than what this host can hold) is kept with the reason, for the check to name.
     fn read_footage(&self, path: &str) -> Result<Vec<u8>, String> {
-        read_whole(path).inspect_err(|_| {
-            self.found().remove(path);
-        })
+        let read = kition_kit::host::read(path);
+        match &read {
+            Ok(_) => {
+                self.unread().remove(path);
+            }
+            Err(why) => {
+                self.found().remove(path);
+                if kition_kit::host::size(path).is_ok() {
+                    self.unread().insert(path.to_owned(), why.clone());
+                } else {
+                    self.unread().remove(path);
+                }
+            }
+        }
+        read
     }
 }
 
@@ -186,7 +208,8 @@ fn blow_up(rgba: &[u8], from_w: u32, from_h: u32, to_w: u32, to_h: u32) -> Vec<u
 }
 
 /// The largest footage file that is imported, 1 GB. A file is read whole, and what a browser tab
-/// holds of it shares 4 GB at most with everything else.
+/// holds of it shares 4 GB at most with everything else. What a project has already is read
+/// whatever its size.
 const MAX_FOOTAGE_BYTES: u64 = 1 << 30;
 
 /// Refuses a file larger than [`MAX_FOOTAGE_BYTES`] before any of it is read.
@@ -199,15 +222,6 @@ fn small_enough(path: &str) -> Result<(), String> {
     Err(format!("{path} is too large to import: {mb} MB, and the most is 1024 MB. Cut it into parts, or make it smaller, and import that"))
 }
 
-/// A footage file of the project, whole. The editor refuses one larger than it can hold, which
-/// then shows as missing; a native host has the room.
-fn read_whole(path: &str) -> Result<Vec<u8>, String> {
-    if cfg!(target_arch = "wasm32") {
-        small_enough(path)?;
-    }
-    kition_kit::host::read(path)
-}
-
 /// Video codecs the media crates name but cannot decode: their movies would draw black.
 const UNDECODED_CODECS: [&str; 1] = ["VP8"];
 
@@ -218,9 +232,12 @@ struct LentImporter {
 }
 
 impl Importer for LentImporter {
+    fn admits(&self, path: &str) -> Result<(), String> {
+        small_enough(path)
+    }
+
     /// A movie whose pictures no decoder here reads (VP8) is refused, not imported to draw black.
     fn probe(&self, path: &str) -> Result<Footage, String> {
-        small_enough(path)?;
         let bytes: Arc<[u8]> = kition_kit::host::read(path)?.into();
         let footage = kition_motion_media::probe_bytes(path, bytes.clone()).map_err(|error| error.to_string())?;
         if footage.has_video && UNDECODED_CODECS.iter().any(|codec| footage.codec.eq_ignore_ascii_case(codec)) {
@@ -231,7 +248,6 @@ impl Importer for LentImporter {
     }
 
     fn describe(&self, path: &str) -> Result<Value, String> {
-        small_enough(path)?;
         let bytes = kition_kit::host::read(path)?;
         kition_motion_media::describe_bytes(path, bytes.into()).map_err(|error| error.to_string())
     }
@@ -531,11 +547,19 @@ impl MotionDocument {
             }
             // An import has lent it already.
             if !self.pool.holds(&path) {
-                let Ok(bytes) = read_whole(&path) else { continue };
+                let Ok(bytes) = self.services.read_footage(&path) else { continue };
                 self.pool.add_bytes(&path, bytes.into());
             }
             self.lent.insert(path);
         }
+    }
+
+    /// The project's footage files that are there and could not be read, with the reason (JSON
+    /// `[{"path", "reason"}]`): their layers show nothing, which the editor says when it opens one.
+    pub fn unread_footage(&self) -> Value {
+        let used = footage_files(&self.session.project);
+        let unread = self.services.unread();
+        unread.iter().filter(|(path, _)| used.contains(*path)).map(|(path, reason)| json!({ "path": path, "reason": reason })).collect()
     }
 
     /// Edit ▸ Purge of the memory: the files of footage the project no longer has go with the
@@ -1595,8 +1619,8 @@ impl KitDocument for MotionDocument {
     /// What is wrong with the project (KHP A21): see [`check`]. Footage counts as
     /// present when it was lent to the engine or the host can read it.
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        let found = check::check(&self.session.project, self.session.active_comp_id(), &mut |path| {
-            self.lent.contains(path) || self.services.has_footage(path)
+        let found = check::check_files(&self.session.project, self.session.active_comp_id(), &mut |path| {
+            if self.lent.contains(path) { check::File::There } else { self.services.footage_state(path) }
         });
         if agent::face() { agent::diagnostics::for_agent(&self.session.project, found) } else { found }
     }
@@ -2416,6 +2440,13 @@ pub mod web {
         #[wasm_bindgen(js_name = linksOf)]
         pub fn links_of(&self) -> String {
             self.0.links_of().to_string()
+        }
+
+        /// The footage files that are there and could not be read (see
+        /// [`MotionDocument::unread_footage`]), JSON.
+        #[wasm_bindgen(js_name = unreadFootage)]
+        pub fn unread_footage(&self) -> String {
+            self.0.unread_footage().to_string()
         }
 
         /// The leases a command needs, from a trial run on a scratch copy, as JSON (see
@@ -3447,6 +3478,54 @@ mod tests {
         assert!(green(&doc), "undo brings the item back with its file");
         kition_kit::host::set_root(None);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The most an import takes was asked of the footage a project has too: one with a larger
+    /// file opened with nothing in its place, and its check found nothing wrong.
+    #[test]
+    fn a_project_shows_footage_larger_than_an_import_takes() {
+        const LOGO: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><rect width="64" height="36" fill="#00ff00"/></svg>"##;
+        /// Both files are larger than an import takes; one cannot be read either.
+        struct Large;
+        impl kition_kit::host::LentFiles for Large {
+            fn size(&self, path: &str) -> Result<u64, String> {
+                if ["logo.svg", "long.svg"].contains(&path) { Ok(MAX_FOOTAGE_BYTES + 1) } else { Err(format!("{path}: not found")) }
+            }
+            fn read_range(&self, path: &str, _offset: u64, _len: usize) -> Result<Vec<u8>, String> {
+                if path == "logo.svg" { Ok(LOGO.into()) } else { Err("there is no room for it".to_owned()) }
+            }
+        }
+        let _turn = LENT_ROOT.lock().unwrap_or_else(PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("kition-motion-large-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["logo.svg", "long.svg"] {
+            std::fs::write(dir.join(name), LOGO).unwrap();
+        }
+        kition_kit::host::set_root(Some(dir.clone()));
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        doc.execute("file.import", json!({ "path": "long.svg" })).unwrap();
+        doc.execute("file.import", json!({ "path": "logo.svg", "addToComp": true })).unwrap();
+        let bytes = doc.save(None).unwrap();
+
+        kition_kit::host::set_lender(Some(Box::new(Large)));
+        let mut doc = MotionDocument::open("Motion.kmotion", &bytes).unwrap();
+        let shown = doc.render(32.0, 18.0, 1.0, 1, 1).unwrap();
+        let unread = doc.unread_footage();
+        let found: Vec<String> = doc.check().into_iter().filter(|found| found.code == "motion.missing-footage").map(|found| found.message).collect();
+        let looked_at = format!("{:?}", doc.execute("media.probe", json!({ "file": "logo.svg" })));
+        let imported = format!("{:?}", doc.execute("file.import", json!({ "path": "logo.svg" })));
+        kition_kit::host::set_lender(None);
+        kition_kit::host::set_root(None);
+        let _ = std::fs::remove_dir_all(dir);
+
+        assert_eq!(shown, [0, 255, 0, 255], "the project's own footage is read whatever its size");
+        assert_eq!(unread, json!([{ "path": "long.svg", "reason": "there is no room for it" }]));
+        assert_eq!(
+            found,
+            ["Footage \"long.svg\" cannot read its file \"long.svg\" (there is no room for it), so the layers that use it show nothing."]
+        );
+        assert!(!looked_at.contains("too large"), "looking at a file imports nothing: {looked_at}");
+        assert!(imported.contains("logo.svg is too large to import"), "{imported}");
     }
 
     /// A purge while something renders let go of the footage its copy of the project draws, which
