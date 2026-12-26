@@ -5,7 +5,8 @@ intent: >-
   A host's change (`origin: "system"`) is no one's undo step: the person's Undo after it takes back the
   person's own last step, what the person had undone can still be redone, and what the host wrote stays
   throughout, the order of the layers included, also when the project's history is longer than its
-  KDM state's. Undo took back the host's change, and Redo was lost.
+  KDM state's. What a host only reads, or is refused, leaves the person's drag and a running analysis one
+  step. Undo took back the host's change, and Redo was lost.
 layer: gate
 dimension: data-safety
 source: { kind: issue, from: "a host writing into a project a person has open", license: owned }
@@ -14,6 +15,7 @@ steps:
   - cargo-test: { package: kition-motion-kit, test: host_steps, filter: a_hosts_change_is_no_step_of_anyones_undo }
   - cargo-test: { package: kition-motion-kit, test: host_steps, filter: a_hosts_refused_steps_change_nothing }
   - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: _a_host_ }
+  - cargo-test: { package: kition-motion-engine, filter: what_a_host_reads_leaves_a_running_analysis_one_change }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-26"

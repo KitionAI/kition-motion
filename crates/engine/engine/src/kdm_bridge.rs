@@ -308,8 +308,15 @@ impl Session {
     }
 
     /// [`Session::execute`] as `origin` (a person, an agent): the KDM state records the edit as
-    /// theirs, and it undoes as that KDM state's own step.
+    /// theirs, and it undoes as that KDM state's own step. What an origin whose changes are no one's
+    /// steps (a host's `system`) only reads writes nothing: the frames of an analysis that is still
+    /// running stay to be written with the rest of it.
     pub fn execute_as(&mut self, id: &str, params: serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {
+        // A command the journal leaves out reads, but for a batch, whose steps journal themselves.
+        let reads = crate::commands::find(id).is_some_and(|spec| !spec.journal && spec.id != "engine.batch");
+        if reads && UndoScope::of(origin.kind).is_none() {
+            return self.execute(id, params);
+        }
         let previous = self.set_origin(Some(origin.clone()));
         let r = self.execute(id, params);
         self.set_origin(previous);

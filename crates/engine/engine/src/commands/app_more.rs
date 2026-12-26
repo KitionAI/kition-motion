@@ -19,12 +19,14 @@ pub(crate) fn grouped<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sessi
     // taken before them), then become one step on the real one.
     let saved = std::mem::take(&mut s.history.undo);
     let before = s.project.clone();
+    // A host's call that changes nothing, or is refused, leaves the person's gesture going.
+    let gesture = if s.records_steps() { None } else { s.history.merge_key.clone() };
     let r = f(s);
     let changed = !s.history.undo.is_empty();
     // A host's edits are no steps, and go back with the rest when a later one is refused.
     let edited = changed || !s.records_steps() && !Arc::ptr_eq(&s.project, &before);
     s.history.undo = saved;
-    s.history.merge_key = None;
+    s.history.merge_key = gesture.filter(|_| r.is_err() || !edited);
     match r {
         Ok(v) => {
             if changed {
