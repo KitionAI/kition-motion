@@ -913,6 +913,90 @@ fn time_stretch_holds_in_current_or_out() {
     assert!(s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 0})).is_err());
 }
 
+/// Outer is parked at 2 s. An unrelated viewer is active at half a second.
+fn open_other_viewer(s: &mut Session) {
+    s.execute("time.set", json!({"frame": 60})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "frameRate": 24})).unwrap();
+    s.execute("time.set", json!({"frame": 12})).unwrap();
+}
+
+fn background_precomp() -> (Session, u64) {
+    let (mut s, layer) = precomp_setup();
+    open_other_viewer(&mut s);
+    (s, layer)
+}
+
+#[test]
+fn target_playhead_for_layer_markers_unless_time_is_explicit() {
+    let (mut s, layer) = background_precomp();
+    let at = |t| kition_media_time::Tick::from_seconds_f64(t).0;
+    let explicit = json!({"comp": "Outer", "layers": [layer], "time": at(0.5), "comment": "keep"});
+    s.execute_checked("layer.addMarker", explicit).unwrap();
+    let reply = s.execute_checked("layer.addMarker", json!({"comp": "Outer", "layers": [layer], "comment": "new"})).unwrap();
+    assert_eq!(reply["time"], at(2.0), "marker uses the target playhead");
+    assert_eq!(s.time().seconds(), 0.5);
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let markers = &s.active_comp().unwrap().layers[0].markers;
+    assert_eq!(markers.len(), 2);
+    assert_eq!(markers[0].comment, "keep");
+    assert_eq!(markers[1].time.seconds(), 2.0);
+    assert_eq!(markers[1].comment, "new");
+}
+
+#[test]
+fn target_playhead_for_an_animated_transform() {
+    let (mut s, layer) = precomp_setup();
+    animate(&mut s, layer, "transform/opacity", &[(0.5, json!(0.25)), (2.0, json!(1.0))]);
+    open_other_viewer(&mut s);
+    let edit = json!({"comp": "Outer", "layers": [layer], "prop": "opacity", "value": 0.75});
+    s.execute_checked("layer.setTransform", edit).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let opacity = prop(&s, layer, "transform/opacity");
+    assert_eq!(opacity.keys[0].value.as_f64(), 0.25, "keep the key at the other viewer's time");
+    assert_eq!(opacity.keys[1].value.as_f64(), 0.75);
+}
+
+#[test]
+fn target_playhead_for_trim_and_move() {
+    for op in ["trimInToTime", "moveInToTime", "trimOutToTime", "moveOutToTime"] {
+        let (mut s, layer) = background_precomp();
+        s.execute_checked("layer.timing", json!({"comp": "Outer", "layers": [layer], "op": op})).unwrap();
+        assert_eq!(s.time().seconds(), 0.5);
+        s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+        let ly = &s.active_comp().unwrap().layers[0];
+        let edge = if op.contains("In") { ly.in_point } else { ly.out_point };
+        assert_eq!(edge.seconds(), 2.0, "{op}");
+        assert_eq!((ly.out_point - ly.in_point).seconds(), if op.starts_with("move") { 4.0 } else { 2.0 }, "{op}");
+    }
+}
+
+#[test]
+fn target_playhead_for_time_stretch() {
+    let (mut s, layer) = background_precomp();
+    s.execute_checked("layer.timeStretch", json!({"comp": "Outer", "layers": [layer], "stretch": 2, "hold": "current"})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let ly = &s.active_comp().unwrap().layers[0];
+    assert_eq!(ly.in_point.seconds(), -2.0);
+    assert_eq!(ly.out_point.seconds(), 6.0);
+    assert!((square_x(&s, 2.0) - 50.0).abs() < 1.5);
+}
+
+#[test]
+fn target_playhead_for_freeze_frame() {
+    let (mut s, layer) = background_precomp();
+    s.execute_checked("layer.freezeFrame", json!({"comp": "Outer", "layers": [layer]})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let frozen = |s: &Session| {
+        let remap = prop(s, layer, "timeRemap");
+        assert_eq!(remap.keys[0].time.seconds(), 2.0);
+        assert_eq!(remap.keys[0].value, KV::Time(remap.keys[0].time));
+        for t in [0.0, 3.5] {
+            assert!((square_x(s, t) - 50.0).abs() < 1.5);
+        }
+    };
+    undo_redo_roundtrip(&mut s, frozen, |s| assert!(s.active_comp().unwrap().layers[0].props.get("timeRemap").is_none()));
+}
+
 #[test]
 fn arrange_above_moves_layers_to_a_place_in_the_stack() {
     let mut s = Session::default();
