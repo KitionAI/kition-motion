@@ -566,6 +566,17 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         return super::prop_groups::paste_contents(s, p);
     }
     let cid = super::comp_id(s, p)?;
+    // The destination and the project can both change between Copy and Paste.
+    // Check every source before adding any layer, as when adding an item directly.
+    for layer in &s.state.clipboard {
+        let Some(item) = layer.source.item() else { continue };
+        if s.project.item(item).is_none() {
+            return Err(bad("edit.paste", format!("the source of layer `{}` no longer exists", layer.name)));
+        }
+        if matches!(layer.source, LayerSource::Comp { .. }) && s.project.comp_contains(item, cid) {
+            return Err(bad("edit.paste", format!("layer `{}` would make the composition contain itself", layer.name)));
+        }
+    }
     let clip = s.state.clipboard.clone();
     let new = s.edit("Paste", None, |proj, st| {
         let mut next = proj.next_id;
