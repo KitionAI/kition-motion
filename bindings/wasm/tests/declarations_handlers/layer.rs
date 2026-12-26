@@ -427,6 +427,7 @@ pub(super) const ROWS: &[Row] = &[
         reads: &[
             "all selected layers content copied",
             "selected parents/track_mattes to clear external references",
+            "an unselected parent's chain transforms: checked for animation, folded into the moved layer (parent_fixes)",
             "selected in_point/out_point for adjusted span",
             "comp.duration/width/height",
             "comp nested_like settings: frame_rate/pixel_aspect/background/shutter_angle/shutter_phase/motion_blur_samples/motion_blur_adaptive_limit/renderer/enable_motion_blur/enable_frame_blending/preserve_frame_rate/preserve_resolution",

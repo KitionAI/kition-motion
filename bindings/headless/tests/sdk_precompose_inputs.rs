@@ -44,3 +44,20 @@ async fn precompose_holds_copied_settings_and_preserves_other_opacity_and_leave_
         fixture.shutdown().await;
     }
 }
+
+/// Moving a layer without its parent re-expresses its transform from that parent's, so the call
+/// rests on it: a parent moved since the agent's read refuses, and the file stays as it was.
+#[tokio::test]
+async fn precompose_holds_the_transform_of_a_parent_left_behind() {
+    let fixture = Fixture::new(2);
+    let layers = layers_on_disk(&fixture.file());
+    fixture.colleague(&[("layer.setParent", json!({"layers":[layers[0]],"parent":layers[1]}))]);
+    let (_, _, basis) = fixture.inspect().await;
+    fixture.colleague(&[("prop.set", json!({"layer":layers[1],"path":"transform/position","value":[10, 20]}))]);
+    let saved = std::fs::read(fixture.file()).unwrap();
+    let step = json!({"command":"layer.precompose","params":{"ids":[layer(layers[0])],"name":"Inner"}});
+    let refused = fixture.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(refused["error"]["code"], "conflict", "{refused}");
+    assert_eq!(std::fs::read(fixture.file()).unwrap(), saved);
+    fixture.shutdown().await;
+}

@@ -1,6 +1,6 @@
 format: 1
 kit: motion
-updated: "2026-12-13"
+updated: "2026-12-25"
 gate_budget_s: 600
 protected: []
 features:
@@ -328,7 +328,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.create
     title: "Create, arrange, switch, precompose and transform layers"
-    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name]
+    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name, regressions/issue-precompose-unparent]
     dimension: [function]
     priority: P1
     status: partial

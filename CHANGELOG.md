@@ -11,6 +11,12 @@
 - `media.cutsOnBeat` finds a cut in the dark, and the first and last frame of a card on black: such a change moves
   few levels of light, and one fixed threshold passed it over. It no longer takes the flickering light of an old
   film for cuts, and where light flickers beside a cut it answers the cut's own frame.
+- Pre-composing a layer without its parent leaves it where it was. The link to the parent was dropped and the
+  layer kept its parent-space Position, Rotation and Scale, so it moved, often out of the picture. Leaving out a
+  parent that can move over time (a keyframed or expression-driven transform, or one turned towards the camera)
+  is now refused: select the parents too.
+  The values are converted as unparenting does, with its limits: under a mirrored or unevenly scaled parent a
+  rotated layer can still change.
 - `footage.analyze` answers each shot from its first frame, and `video.montage` cuts from the same shots. A
   movie is sampled four times a second (less often past three minutes), and a shot started at the nearest
   sample: up to three frames off at 24 frames a second.
