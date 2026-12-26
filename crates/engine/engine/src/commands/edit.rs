@@ -113,6 +113,20 @@ fn relink_copies(comp: &mut Comp, map: &[(LayerId, LayerId)]) {
     }
 }
 
+/// A targeted layer wholly on the later side of the cut is its own tail. Include
+/// it when relinking, but keep it out of the list of newly created layers.
+fn relink_tails(comp: &mut Comp, mut map: Vec<(LayerId, LayerId)>, targets: &[LayerId], start: Tick) {
+    if map.is_empty() {
+        return;
+    }
+    for l in &comp.layers {
+        if targets.contains(&l.id) && !l.switches.locked && l.in_point >= start {
+            map.push((l.id, l.id));
+        }
+    }
+    relink_copies(comp, &map);
+}
+
 /// Fresh ids for a copied layer (and its property uids).
 pub(crate) fn reid(layer: &mut Layer, next: &mut u64) {
     layer.id = LayerId(*next);
@@ -611,8 +625,8 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
             comp.layers.insert(if above { i } else { i + 1 }, b);
         }
         // Wait for every tail so a parent or matte can be split after its dependent.
-        relink_copies(comp, &map);
-        let created: Vec<_> = map.into_iter().map(|(_, tail)| tail).collect();
+        let created: Vec<_> = map.iter().map(|(_, tail)| *tail).collect();
+        relink_tails(comp, map, &ids, t);
         proj.next_id = next;
         st.selected_layers = created.clone();
         Ok(created)
@@ -740,7 +754,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                 i += 1;
             }
         }
-        relink_copies(c, &map);
+        relink_tails(c, map, &ids, if extract { a } else { b });
         let alive: Vec<LayerId> = c.layers.iter().map(|l| l.id).collect();
         st.selected_layers.retain(|l| alive.contains(l));
         proj.next_id = next;
