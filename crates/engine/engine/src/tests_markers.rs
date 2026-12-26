@@ -309,6 +309,36 @@ fn precompose_refuses_to_lose_a_separated_movement() {
     assert!(same(was, now), "{was:?} {now:?}");
 }
 
+/// The renderer keeps a parent's own pixel aspect from its children; parting a child from such a
+/// parent stretched it by that.
+#[test]
+fn precompose_leaves_a_parents_pixel_aspect_behind() {
+    use kition_motion_project::{ItemId, LayerId};
+    let (mut s, _) = setup();
+    let wide = json!({"color": {"rgb": "#0000ff"}, "width": 100, "height": 100, "pixelAspect": 2.0});
+    let parent = s.execute("layer.newSolid", wide).unwrap()["layer"].as_u64().unwrap();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [300, 200]})).unwrap();
+    s.execute("prop.set", json!({"layer": child, "path": "transform/position", "value": [90, 60]})).unwrap();
+    let corners = |s: &crate::Session, comp: ItemId| {
+        let c = s.project.comp(comp).unwrap();
+        let l = c.layer(LayerId(child)).unwrap();
+        let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, kition_media_time::Tick::ZERO).layer_to_comp(l);
+        [[0.0, 0.0], [100.0, 0.0], [0.0, 100.0]].map(|[x, y]| m.apply(kition_motion_geom::vec2(x, y)))
+    };
+    let outer = s.active_comp_id().unwrap();
+    let unparented = corners(&s, outer);
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    let before = corners(&s, outer);
+    let made = s.execute("layer.precompose", json!({"layers": [child], "name": "Inner"})).unwrap();
+    let after = corners(&s, ItemId(made["comp"].as_u64().unwrap()));
+    for is in [&before, &after] {
+        for (was, is) in unparented.iter().zip(is) {
+            assert!((was.x - is.x).abs() < 1e-6 && (was.y - is.y).abs() < 1e-6, "{unparented:?} {before:?} {after:?}");
+        }
+    }
+}
+
 /// A track matte works within one composition only: moving one of the two away showed the matted
 /// layer whole.
 #[test]

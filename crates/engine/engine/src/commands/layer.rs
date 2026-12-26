@@ -787,7 +787,9 @@ fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<Lay
     let ectx =
         kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time, expr: s.expr.as_deref(), footage: Some(s.footage.as_ref()) };
     let space = |id: Option<LayerId>| -> kition_motion_geom::Mat3 {
-        id.and_then(|i| comp.layer(i)).filter(|l| !l.is_3d()).map(|l| ectx.layer_to_comp(l).0).unwrap_or(kition_motion_geom::Mat3::IDENTITY)
+        let Some(l) = id.and_then(|i| comp.layer(i)).filter(|l| !l.is_3d()) else { return kition_motion_geom::Mat3::IDENTITY };
+        let m = ectx.children_matrix(l).0;
+        kition_motion_geom::Mat3([[m[0][0], m[0][1], m[0][3]], [m[1][0], m[1][1], m[1][3]], [0.0, 0.0, 1.0]])
     };
     let decompose = |m: &kition_motion_geom::Mat3| {
         let a = m.0;
