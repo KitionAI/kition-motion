@@ -1012,6 +1012,69 @@ fn duplicated_and_pasted_layers_keep_their_links() {
     assert_eq!((layer(&s, other).parent, layer(&s, other).track_matte), (None, None));
 }
 
+fn refused_layer_paste(s: &mut Session, reason: &str) {
+    let project = s.project.clone();
+    let selected = s.state.selected_layers.clone();
+    let clipboard = s.state.clipboard.clone();
+    let steps = s.history.undo.len();
+    let error = s.execute("edit.paste", json!({})).expect_err(reason);
+    assert!(error.to_string().contains(reason), "{error}");
+    assert_eq!(s.project, project);
+    assert_eq!(s.state.selected_layers, selected);
+    assert_eq!(s.state.clipboard, clipboard);
+    assert_eq!(s.history.undo.len(), steps);
+}
+
+#[test]
+fn pasted_layer_sources_cannot_include_the_destination() {
+    let mut s = comp();
+    s.execute("comp.new", json!({"name": "Outer"})).unwrap();
+    let nested = s.execute("layer.addItem", json!({"source": "Main"})).unwrap()["layer"].as_u64().unwrap();
+    let child = solid(&mut s, "#ff0000");
+    s.execute("layer.setParent", json!({"layers": [child], "parent": nested})).unwrap();
+    s.execute("edit.copy", json!({"layers": [child, nested]})).unwrap();
+    s.execute("comp.open", json!({"comp": "Main"})).unwrap();
+    refused_layer_paste(&mut s, "contain itself");
+
+    // The same pair can still be pasted into a sibling, complete with its parent link.
+    s.execute("comp.new", json!({"name": "Sibling"})).unwrap();
+    let ids = s.execute("edit.paste", json!({})).unwrap();
+    let (a, b) = (ids[0].as_u64().unwrap(), ids[1].as_u64().unwrap());
+    assert_eq!(layer(&s, a).parent.map(|id| id.0), Some(b));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(s.active_comp().unwrap().layers.is_empty());
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(layer(&s, a).parent.map(|id| id.0), Some(b));
+}
+
+#[test]
+fn pasted_layer_sources_cannot_contain_the_destination_indirectly() {
+    let mut s = comp();
+    for (outer, inner) in [("Middle", "Main"), ("Outer", "Middle"), ("Source", "Outer")] {
+        s.execute("comp.new", json!({"name": outer})).unwrap();
+        s.execute("layer.addItem", json!({"source": inner})).unwrap();
+    }
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("comp.open", json!({"comp": "Main"})).unwrap();
+    refused_layer_paste(&mut s, "contain itself");
+}
+
+#[test]
+fn pasted_layer_sources_must_still_exist() {
+    let mut s = comp();
+    let a = solid(&mut s, "#00ff00");
+    let item = solid_of(&s, a).0;
+    let b = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("edit.copy", json!({"layers": [a, b]})).unwrap();
+    s.execute("project.delete", json!({"ids": [item]})).unwrap();
+    refused_layer_paste(&mut s, "no longer exists");
+
+    s.execute("edit.undo", json!({})).unwrap();
+    let ids = s.execute("edit.paste", json!({})).unwrap();
+    assert_eq!(ids.as_array().unwrap().len(), 2);
+    assert_eq!(solid_of(&s, ids[1].as_u64().unwrap()).0, item);
+}
+
 #[test]
 fn precompose_takes_the_compositions_settings() {
     let mut s = Session::default();
