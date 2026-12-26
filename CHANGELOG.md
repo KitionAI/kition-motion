@@ -7,6 +7,8 @@
   anchor points and masks use that frame too, leaving keys at the active viewer’s time alone. Parenting to a moving layer
   keeps the child in place at the named composition’s current frame. Setting the work area start or end
   at the playhead and choosing a poster frame also use that composition’s time.
+  Pasting keyframes and changing animated camera or light settings there also preserve
+  keys at the active viewer’s time.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.
