@@ -431,8 +431,9 @@ pub struct Session {
     pub revision: u64,
     pub saved_revision: u64,
     /// The project as last opened or saved: the project is unmodified while it is this very
-    /// snapshot, so undoing back to the saved state clears the modified mark.
-    pub saved_project: Arc<Project>,
+    /// snapshot, so undoing back to the saved state clears the modified mark. None when no file
+    /// holds it ([`Session::mark_unsaved`]).
+    pub saved_project: Option<Arc<Project>>,
     pub path: Option<String>,
     pub state: EditorState,
     pub services: Arc<dyn Services>,
@@ -636,7 +637,7 @@ impl Default for Session {
     fn default() -> Self {
         let project = Arc::new(Project::default());
         Session {
-            saved_project: project.clone(),
+            saved_project: Some(project.clone()),
             bridge: kdm_bridge::Bridge::new(project.clone()),
             project,
             history: History::default(),
@@ -890,7 +891,7 @@ impl Session {
     pub fn bump(&mut self) {
         self.revision += 1;
         // Back at the saved state (undo, redo, a history jump or a rolled-back batch).
-        if Arc::ptr_eq(&self.project, &self.saved_project) {
+        if self.saved_project.as_ref().is_some_and(|saved| Arc::ptr_eq(&self.project, saved)) {
             self.saved_revision = self.revision;
         }
         if self.disk_cache.is_some() {
@@ -901,9 +902,9 @@ impl Session {
 
     /// After an undo or a redo of a document edited live, whose project is read from the KDM state
     /// anew: holding what was saved, it is saved ([`Session::bump`] knows only the very project that
-    /// was). An empty saved project is no file's content ([`Session::mark_unsaved`]).
+    /// was).
     pub(crate) fn settle_saved(&mut self) {
-        if self.is_dirty() && !self.saved_project.items.is_empty() && kdm_model::same_content(&self.project, &self.saved_project) {
+        if self.is_dirty() && self.saved_project.as_ref().is_some_and(|saved| kdm_model::same_content(&self.project, saved)) {
             self.saved_revision = self.revision;
         }
     }
@@ -1062,14 +1063,14 @@ impl Session {
 
     /// The project as it is now is the saved one (after opening or saving it).
     pub fn mark_saved(&mut self) {
-        self.saved_project = self.project.clone();
+        self.saved_project = Some(self.project.clone());
         self.saved_revision = self.revision;
     }
 
     /// The project has changes its file doesn't (a session restored with unsaved changes): it
     /// stays modified until it is saved, whatever is undone.
     pub fn mark_unsaved(&mut self) {
-        self.saved_project = Arc::new(Project::default());
+        self.saved_project = None;
         self.bump();
     }
 

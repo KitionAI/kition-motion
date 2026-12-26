@@ -531,7 +531,7 @@ impl Session {
         let project = Arc::new(kdm.project().clone());
         self.project = project.clone();
         self.bridge.synced = project.clone();
-        self.saved_project = project;
+        self.saved_project = Some(project);
         self.bridge.kdm_state = Some(Mutex::new(kdm));
         self.bridge.resets = 0;
         self.bridge.live = false;
@@ -601,7 +601,7 @@ impl Session {
             kdm.replace(&Origin::system("import"), &file).map_err(kdm_error)?;
             self.project = file.clone();
             self.bridge.synced = file.clone();
-            self.saved_project = file;
+            self.saved_project = Some(file);
             self.sanitize_state();
             let first = self.project.comps().next().map(|(id, _)| *id);
             if self.state.active_comp.is_none()

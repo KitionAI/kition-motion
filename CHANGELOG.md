@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A project that was saved empty has nothing unsaved once an edit is undone, while it is edited live. It stayed marked
+  as unsaved.
 - Collect Files into a folder that has files of the same names points the copy of the project at the names its own
   files were written under. It pointed at the files that were there before.
 - Going to an earlier state in the history (`edit.history.goto`) keeps what others have changed since, as Undo does. A

@@ -162,6 +162,36 @@ fn an_edit_undone_to_the_save_leaves_nothing_unsaved() {
     assert!(doc.dirty(), "edited again");
 }
 
+/// A saved project without a single item is a saved one as well: it was taken for one that no file
+/// holds. One that no file holds is unsaved whatever is undone, with items or without.
+// regressions/issue-saved-empty-project
+#[test]
+fn an_edit_undone_to_a_saved_empty_project_leaves_nothing_unsaved() {
+    let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let items: Vec<Value> = run(&mut doc, "project.summary", json!({}))["items"].as_array().unwrap().iter().map(|item| item["id"].clone()).collect();
+    run(&mut doc, "project.delete", json!({"ids":items}));
+    doc.mark_saved();
+    start(&mut doc, 0);
+    let edit = |doc: &mut MotionDocument| {
+        run(doc, "project.newFolder", json!({"name":"Shots"}));
+        assert!(doc.dirty());
+        assert!(doc.undo().unwrap().0);
+    };
+    edit(&mut doc);
+    assert!(!doc.dirty(), "undone to what was saved");
+
+    let mut new = MotionDocument::create("New.kmotion", 64, 48).unwrap();
+    run(&mut new, "file.newProject", json!({}));
+    assert_eq!(run(&mut new, "project.summary", json!({}))["items"], json!([]));
+    start(&mut new, 0);
+    edit(&mut new);
+    assert!(new.dirty(), "no file holds the new project");
+    new.mark_saved();
+    assert!(!new.dirty());
+    edit(&mut new);
+    assert!(!new.dirty(), "undone to what was saved then");
+}
+
 /// An edit undone while a save writes it is unsaved, although the project is what was saved before: the
 /// host marks a save only when nothing changed since it took the bytes, and the file holds the edit.
 // regressions/issue-undo-while-saving

@@ -343,7 +343,7 @@ pub struct MotionDocument {
     /// The revision whose unsaved content was last taken to be written ([`KitDocument::save`]) by a
     /// host that writes later, with the project saved before it, until a save is marked or another
     /// project takes this one's place: the file may hold it, whatever is undone meanwhile.
-    writing: RefCell<Option<(u64, Arc<kition_motion_project::Project>)>>,
+    writing: RefCell<Option<(u64, Option<Arc<kition_motion_project::Project>>)>>,
     /// The host writes the bytes of a save after [`KitDocument::save`] returned them, while the person
     /// goes on: a page's does. The headless host writes and marks a save within one call, so there
     /// bytes that no mark followed were asked for alone, or their write failed: no file holds them.
@@ -1755,8 +1755,8 @@ impl KitDocument for MotionDocument {
     }
 
     fn dirty(&self) -> bool {
-        let undone_while_saved = |(taken, saved): &(u64, Arc<kition_motion_project::Project>)| {
-            *taken != self.session.revision && Arc::ptr_eq(saved, &self.session.saved_project)
+        let undone_while_saved = |(taken, saved): &(u64, Option<Arc<kition_motion_project::Project>>)| {
+            *taken != self.session.revision && saved.as_ref().map(Arc::as_ptr) == self.session.saved_project.as_ref().map(Arc::as_ptr)
         };
         self.comments_unsaved || self.session.is_dirty() || self.writing.borrow().as_ref().is_some_and(undone_while_saved)
     }
