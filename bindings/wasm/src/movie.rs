@@ -6,6 +6,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use kition_motion_engine::render_queue::RenderStepper;
@@ -97,18 +98,34 @@ impl Job {
     }
 }
 
+/// The names of the files an export has written to memory so far, its render log's too.
+#[derive(Clone, Default)]
+pub(crate) struct Files(Arc<Mutex<Vec<String>>>);
+
+impl Files {
+    pub(crate) fn add(&self, name: &str) {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).push(name.to_owned());
+    }
+}
+
 /// A movie being rendered for the Export dialog, a batch of frames at a time.
 pub(crate) struct Export {
     stepper: RenderStepper,
     path: String,
     /// The files of the footage it renders from.
     footage: HashSet<String>,
+    files: Files,
     finished: bool,
 }
 
 impl Export {
-    pub(crate) fn new(stepper: RenderStepper, path: &str, footage: HashSet<String>) -> Export {
-        Export { stepper, path: path.to_owned(), footage, finished: false }
+    pub(crate) fn new(stepper: RenderStepper, path: &str, footage: HashSet<String>, files: Files) -> Export {
+        Export { stepper, path: path.to_owned(), footage, files, finished: false }
+    }
+
+    /// What it has written so far, as it was named.
+    pub(crate) fn files(&self) -> Vec<String> {
+        self.files.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     pub(crate) fn footage(&self) -> &HashSet<String> {

@@ -426,17 +426,35 @@ impl MotionDocument {
         schemas.get(command).map_or(Ok(()), |schema| kition_kit::schema::refuse_unknown(command, schema, params).map_err(params_failure))
     }
 
+    /// Renders land in memory, where the host takes them out and saves them as new files, and
+    /// their names on `files`.
+    fn exporter(services: &Arc<KitServices>, files: movie::Files) -> Arc<dyn kition_motion_engine::render_queue::Exporter> {
+        let services = services.clone();
+        let sink: Arc<kition_motion_export::Sink> = Arc::new(move |path: &str, data: Vec<u8>| {
+            files.add(path);
+            services.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), Arc::from(data));
+        });
+        Arc::new(kition_motion_host::FileExporter { sink: Some(sink) })
+    }
+
+    /// The session an export of `project`, a copy of the document's, renders in, and the list its
+    /// files go on.
+    pub(crate) fn export_session(&self, project: kition_motion_project::Project) -> (Session, movie::Files) {
+        let files = movie::Files::default();
+        let mut session = Self::new_session(&self.services, &self.pool);
+        session.exporter = Some(Self::exporter(&self.services, files.clone()));
+        session.max_pixels = self.session.max_pixels;
+        session.state = self.session.state.clone();
+        session.project = Arc::new(project);
+        (session, files)
+    }
+
     fn new_session(services: &Arc<KitServices>, pool: &Arc<MediaPool>) -> Session {
         let mut session = kition_motion_host::session();
         session.services = services.clone();
         session.footage = pool.clone();
         session.importer = Some(Arc::new(LentImporter { pool: pool.clone() }));
-        // Renders land in memory; the host takes them out and saves them as new files.
-        let memory = services.clone();
-        let sink: Arc<kition_motion_export::Sink> = Arc::new(move |path: &str, data: Vec<u8>| {
-            memory.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), Arc::from(data));
-        });
-        session.exporter = Some(Arc::new(kition_motion_host::FileExporter { sink: Some(sink) }));
+        session.exporter = Some(Self::exporter(services, movie::Files::default()));
         session.models_dir = None;
         // The host owns every file (KHP A29): nothing reaches the file system by path, neither
         // the engine (auto-saves, the log file, disk caches, scripts, folders), the footage
@@ -797,7 +815,7 @@ impl MotionDocument {
         let request = ExportRequest::parse(params).map_err(command_failure)?;
         let mut export = self.new_request_export(&request, path)?;
         while !export.step(f64::INFINITY).finished {}
-        let path = export.finished()?;
+        let path = export.finished().inspect_err(|_| self.drop_files(&export))?;
         self.take_file(&path).ok_or_else(|| "the render produced no file".to_owned())
     }
 
@@ -812,20 +830,15 @@ impl MotionDocument {
             None => self.session.active_comp_id().ok_or("no composition is open")?,
         };
         params["comp"] = json!(comp.0);
-        let mut scratch = Self::new_session(&self.services, &self.pool);
-        scratch.max_pixels = self.session.max_pixels;
-        scratch.state = self.session.state.clone();
-        scratch.project = Arc::new({
-            let mut project = (*self.session.project).clone();
-            project.render_queue.clear();
-            // A PNG flattened on a colour of its own: the copy's composition has it as its background.
-            if let (export::Background::Color(color), Some(composition)) = (request.background, project.comp_mut(comp)) {
-                composition.background = color;
-            }
-            project
-        });
+        let mut project = (*self.session.project).clone();
+        project.render_queue.clear();
+        // A PNG flattened on a colour of its own: the copy's composition has it as its background.
+        if let (export::Background::Color(color), Some(composition)) = (request.background, project.comp_mut(comp)) {
+            composition.background = color;
+        }
+        let (mut scratch, files) = self.export_session(project);
         scratch.execute("renderQueue.add", params).map_err(command_failure)?;
-        Ok(movie::Export::new(scratch.render_stepped()?, path, footage_files(&scratch.project)))
+        Ok(movie::Export::new(scratch.render_stepped()?, path, footage_files(&scratch.project), files))
     }
 
     /// The export job of `request` (`file.export`'s parameters, without `path`): movies, the sound
@@ -886,7 +899,10 @@ impl MotionDocument {
         report.facts = job.facts.clone();
         match self.finished_files(export) {
             Ok(files) => report.files = files,
-            Err(error) => report.error = Some(error),
+            Err(error) => {
+                self.drop_files(export);
+                report.error = Some(error);
+            }
         }
         report
     }
@@ -998,13 +1014,18 @@ impl MotionDocument {
         Ok(report)
     }
 
-    /// A finished render's files, by name, left in memory: the one file of a movie or a sound, or
-    /// every frame of an image sequence (its output named the frame number `[#####]`), in order.
+    /// A finished render's own files, by name, left in memory: the one file of a movie or a sound,
+    /// or every frame of an image sequence (its output named the frame number `[#####]`), in order.
     /// A render that failed answers why.
     fn finished_files(&self, export: &movie::Export) -> Result<Vec<String>, String> {
         let first = export.finished()?;
         let pattern = export.path().to_owned();
-        let names = if pattern.contains('#') { self.sequence_files(&pattern) } else { vec![first.trim_start_matches('/').to_owned()] };
+        let names = if pattern.contains('#') {
+            let own: HashSet<String> = export.files().iter().map(|name| name.trim_start_matches('/').to_owned()).collect();
+            self.sequence_files(&pattern).into_iter().filter(|name| own.contains(name)).collect()
+        } else {
+            vec![first.trim_start_matches('/').to_owned()]
+        };
         if names.is_empty() {
             return Err("the render produced no file".to_owned());
         }
@@ -1035,6 +1056,14 @@ impl MotionDocument {
         names.sort();
         names.dedup();
         names
+    }
+
+    /// Drops what `export` wrote, its render log too: a render that failed or was stopped leaves
+    /// nothing for a later one of the same name to answer with.
+    fn drop_files(&self, export: &movie::Export) {
+        for name in export.files() {
+            let _ = self.take_file(&name);
+        }
     }
 
     /// File ▸ Dependencies ▸ Collect Files: a copy of the project and every footage file it uses,
@@ -1129,13 +1158,7 @@ impl MotionDocument {
         }
         let Some(mut export) = job.render else { return true };
         export.cancel();
-        let _ = self.take_file(export.path());
-        // An image sequence's frames written so far go too.
-        if export.path().contains('#') {
-            for name in self.sequence_files(export.path()) {
-                let _ = self.take_file(&name);
-            }
-        }
+        self.drop_files(&export);
         true
     }
 
@@ -3121,6 +3144,57 @@ mod tests {
         assert!(doc.take_file(&names[0]).is_some_and(|bytes| bytes.starts_with(b"RIFF")));
     }
 
+    /// An export that fails part way had handed over its first frames: they stayed, and a shorter
+    /// export of the same name answered with them as its own.
+    #[test]
+    fn a_failed_export_leaves_no_frame_for_the_next_one() {
+        let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
+        let ticks = |seconds: f64| kition_media_time::Tick::from_seconds_f64(seconds);
+        doc.execute("comp.settings", json!({ "duration": ticks(4.0).0, "frameRate": 10 })).unwrap();
+        let clip = Footage {
+            path: "clips/moved.mp4".to_owned(),
+            kind: kition_motion_project::FootageKind::Video,
+            has_video: true,
+            missing: true,
+            width: 64,
+            height: 36,
+            duration: ticks(4.0),
+            ..Default::default()
+        };
+        let item = Arc::make_mut(&mut doc.session.project).add_item("moved.mp4", Default::default(), None, ItemKind::Footage(clip));
+        let layer = doc.execute("layer.addItem", json!({ "source": item.0 })).unwrap()["layer"].as_u64().unwrap();
+        // Whole batches of frames come before the clip shows.
+        doc.session
+            .edit("Trim", None, |project, state| {
+                let comp = project.comp_mut(state.active_comp.unwrap()).unwrap();
+                comp.layer_mut(kition_motion_project::LayerId(layer)).unwrap().in_point = ticks(3.0);
+                Ok(())
+            })
+            .unwrap();
+        let before = doc.services.memory.lock().unwrap().len();
+        let whole = json!({ "format": "png", "timeSpan": "comp" });
+        let job = doc.export_start(&whole.to_string()).unwrap();
+        let mut held = 0;
+        let error = loop {
+            let report = doc.export_step(job, 0.0).unwrap();
+            if report.finished {
+                break report.error.unwrap();
+            }
+            held = held.max(doc.services.memory.lock().unwrap().len() - before);
+        };
+        assert!(error.contains("moved.mp4"), "{error}");
+        assert!(held > 2, "its first frames were there: {held}");
+        assert_eq!(doc.services.memory.lock().unwrap().len(), before, "a failed export leaves no file");
+        assert!(doc.execute("file.export", whole).is_err());
+        assert_eq!(doc.services.memory.lock().unwrap().len(), before, "nor one run to its end at once");
+
+        // A file of an earlier export that nobody took is not this one's either.
+        let shot = export::comp_of(&doc.session, &ExportRequest::parse(&json!({ "format": "png" })).unwrap()).unwrap().1;
+        doc.services.write_file(&format!("{shot}_00007.png"), b"earlier").unwrap();
+        let names = finish(&mut doc, &json!({ "format": "png", "timeSpan": { "start": 0, "end": ticks(0.2).0 } }).to_string());
+        assert_eq!(names, [format!("{shot}_00000.png"), format!("{shot}_00001.png")]);
+    }
+
     /// `file.export` is the one export: every format in one call, the files in the answer, the
     /// document left as it is, and a parameter that does not apply to the format refused.
     #[test]
@@ -3411,7 +3485,7 @@ mod tests {
                 purge(&mut doc, json!({ "what": what }), as_person);
             }
             assert_eq!(doc.pool.stats().held, size, "a purge of something else lets go of no footage");
-            doc.render_snapshot.take();
+            assert!(doc.drop_render_snapshot());
             purge(&mut doc, json!({}), as_person);
             assert_eq!(doc.pool.stats().held, size, "the running export draws it");
             assert!(doc.export_cancel(running));
