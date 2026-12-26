@@ -31,6 +31,7 @@
 - A comment written while the file is being saved stays unsaved until the next save.
 - Time-Reverse Keyframes and Paste Reversed Keyframes now mirror an eased value curve
   with custom velocities. A rotation could briefly turn the wrong way after reversal.
+  Pasting also keeps the easing when either layer plays backwards or at a different speed.
 
 ## 0.2.2026122601
 
