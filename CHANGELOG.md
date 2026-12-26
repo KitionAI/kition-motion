@@ -50,7 +50,7 @@
 - An edit undone while it was being saved is saved as undone. The project counted as saved, and its file kept the
   edit.
 - A host's change (`origin: "system"`) is no undo step: your own Undo and Redo go on around it, and what the
-  host wrote stays. Undo took back the host's change.
+  host wrote stays, however far back you go. Undo took back the host's change.
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it.
 

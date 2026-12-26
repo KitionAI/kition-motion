@@ -661,6 +661,10 @@ impl Session {
         if Arc::ptr_eq(&self.bridge.synced, &self.project) {
             return;
         }
+        if !self.records_steps() {
+            // The states of the steps lack what a host changes ([`Session::step_refused`]).
+            self.history.others_changed();
+        }
         let origin = self.origin();
         let merging = self.history.merge_key.is_some();
         let pushed = self.history.pushed_since(&mark);

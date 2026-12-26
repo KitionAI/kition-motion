@@ -318,6 +318,51 @@ fn agent_edits_undo_in_their_own_scope() {
     assert!(holds(&s));
 }
 
+/// Kition platform KitModel 1.1 M12a: what a host changed stays through every Undo, also when the
+/// history here is worth more steps than the KDM state keeps: Undo ends with the last step the KDM
+/// state can take back.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_changes_outlasts_the_steps_the_kdm_state_keeps() {
+    let mut s = new_session();
+    s.prefs.general.undo_levels = 99;
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    for n in 1..=60 {
+        s.execute("layer.rename", json!({"layer": red, "name": format!("Red {n}")})).unwrap();
+        // As a job's result comes in: one step here with the command's, two in the KDM state.
+        let mut p = (*s.project).clone();
+        p.items.values_mut().filter(|item| item.name == "Main").for_each(|item| item.comment = format!("result {n}"));
+        s.project = Arc::new(p);
+    }
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+    assert_eq!(top_steps(&s), 2);
+    let undone = std::iter::from_fn(|| s.undo().then_some(())).count();
+    assert_eq!(undone, 50, "the hundred steps the KDM state keeps");
+    assert_eq!(names(&s), ["Red 10", "Host", "Blue"]);
+    assert!(holds(&s) && s.step_refused(true).is_some(), "the step before them is refused with the reason");
+    let redone = std::iter::from_fn(|| s.redo().then_some(())).count();
+    assert_eq!(redone, 50);
+    assert_eq!(names(&s), ["Red 60", "Host", "Blue"]);
+    assert!(holds(&s));
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// The order a host gives the layers stays through the person's Undo and Redo of a step before it.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn the_layer_order_a_host_sets_stays() {
+    let mut s = new_session();
+    let (red, blue) = (layer(&s, "Red"), layer(&s, "Blue"));
+    s.execute("layer.rename", json!({"layer": red, "name": "Mine"})).unwrap();
+    s.execute_as("layer.arrange", json!({"layers": [blue], "to": "front"}), &Origin::system("sync")).unwrap();
+    assert_eq!(names(&s), ["Blue", "Mine", "Green"]);
+    assert!(s.undo());
+    assert_eq!(names(&s), ["Blue", "Red", "Green"]);
+    assert!(s.redo());
+    assert_eq!(names(&s), ["Blue", "Mine", "Green"]);
+    assert!(holds(&s));
+}
+
 /// M12a: an agent's undo of a step under the person's later edit keeps the person's edit, and
 /// `edit.undo`'s `scope` (engine rule E14a) names whose step to undo.
 #[test]
