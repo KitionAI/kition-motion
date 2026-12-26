@@ -457,6 +457,59 @@ fn property_links_and_expression_only() {
 }
 
 #[test]
+fn effect_parameter_clipboard_links_and_expressions() {
+    let mut s = comp();
+    let a = solid(&mut s, "#ff0000");
+    let b = solid(&mut s, "#00ff00");
+    // The second Gaussian Blur is effect #2 on the source and #3 on the destination, with a different name.
+    s.execute("effect.apply", json!({"layers": [b], "effect": "ec.color.tint"})).unwrap();
+    for _ in 0..2 {
+        s.execute("effect.apply", json!({"layers": [a, b], "effect": "ec.blur.gaussian"})).unwrap();
+    }
+    let uid = layer(&s, b).props.group("effects/#3").unwrap().uid;
+    s.execute("prop.renameGroup", json!({"layer": b, "prop": uid, "name": "Soft focus"})).unwrap();
+    let path = "effects/#2/blurriness";
+    s.execute("prop.setExpression", json!({"layer": a, "path": path, "expression": "time * 10"})).unwrap();
+    for command in ["edit.copyWithPropertyLinks", "edit.copyWithRelativePropertyLinks", "edit.copyExpressionOnly"] {
+        s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        s.execute("layer.select", json!({"layers": [b]})).unwrap();
+        assert_eq!(s.execute("edit.paste", json!({})).unwrap()["expressions"], 1, "{command}");
+        let dest = layer(&s, b);
+        assert!(dest.props.prop("effects/#2/blurriness").unwrap().expr.is_none());
+        let expr = &dest.props.prop("effects/#3/blurriness").unwrap().expr.as_ref().unwrap().text;
+        if command == "edit.copyExpressionOnly" {
+            assert_eq!(expr, "time * 10");
+        } else {
+            assert!(expr.ends_with(r#".effect("Gaussian Blur 2")("Blurriness")"#), "{expr}");
+            assert_eq!(expr.starts_with("thisComp."), command == "edit.copyWithRelativePropertyLinks");
+        }
+    }
+}
+
+#[test]
+fn effect_parameter_clipboard_values_and_keys() {
+    let mut s = comp();
+    let a = solid(&mut s, "#ff0000");
+    let b = solid(&mut s, "#00ff00");
+    s.execute("effect.apply", json!({"layers": [a, b], "effect": "ec.blur.gaussian"})).unwrap();
+    let path = "effects/#1/blurriness";
+    s.execute("prop.set", json!({"layer": a, "path": path, "value": 12})).unwrap();
+    s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [b]})).unwrap();
+    assert_eq!(s.execute("edit.paste", json!({})).unwrap()["values"], 1);
+    assert_eq!(layer(&s, b).props.prop(path).unwrap().value, KV::Scalar(12.0));
+
+    s.execute("prop.addKey", json!({"layer": a, "path": path, "time": 0, "value": 25})).unwrap();
+    s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [b]})).unwrap();
+    assert_eq!(s.execute("edit.paste", json!({})).unwrap(), 1);
+    assert_eq!(layer(&s, b).props.prop(path).unwrap().keys[0].value, KV::Scalar(25.0));
+}
+
+#[test]
 fn lift_and_extract_work_area() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");

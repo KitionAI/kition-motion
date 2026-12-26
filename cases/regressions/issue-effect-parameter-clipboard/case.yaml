@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-effect-parameter-clipboard
+feature: motion.edit.history
+intent: >-
+  A selected effect parameter's links, expression, value and keyframes paste onto
+  the matching parameter of another layer, including the second instance of an
+  effect when the layers have different effect stacks.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_menu_cmds.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: effect_parameter_clipboard_links_and_expressions }
+  - cargo-test: { package: kition-motion-engine, filter: effect_parameter_clipboard_values_and_keys }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"
