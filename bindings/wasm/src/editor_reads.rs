@@ -2,8 +2,6 @@
 //! beyond the commands: a copy of the project for the render queue to render from (so edits made
 //! while it renders never reach a job), the colour under the pointer, and a layer's waveform.
 
-use std::sync::Arc;
-
 use kition_media_time::Tick;
 use kition_motion_project::render_queue::{PostRenderAction, RenderStatus};
 use serde_json::{Value, json};
@@ -79,14 +77,10 @@ impl MotionDocument {
         job.output.output = path.to_owned();
         job.extra_outputs.clear();
         job.post_render = PostRenderAction::None;
-        let mut scratch = Self::new_session(&self.services, &self.pool);
-        scratch.state = self.session.state.clone();
-        scratch.project = Arc::new({
-            let mut copy = (*project).clone();
-            copy.render_queue = vec![job];
-            copy
-        });
-        Ok(movie::Export::new(scratch.render_stepped()?, path))
+        let mut copy = (*project).clone();
+        copy.render_queue = vec![job];
+        let (mut scratch, files) = self.export_session(copy);
+        Ok(movie::Export::new(scratch.render_stepped()?, path, crate::footage_files(&scratch.project), files))
     }
 
     /// The colour the viewer shows at composition pixel (`x`, `y`) at the current time, as
@@ -97,7 +91,8 @@ impl MotionDocument {
             return None;
         }
         let (rgba, width, height) = self.frame().ok()?;
-        let (px, py) = (x.floor() as u64, y.floor() as u64);
+        let k = self.frame_scale(width);
+        let (px, py) = ((x * k).floor() as u64, (y * k).floor() as u64);
         if px >= u64::from(width) || py >= u64::from(height) {
             return None;
         }

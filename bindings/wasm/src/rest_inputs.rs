@@ -1,7 +1,9 @@
 //! Additional command inputs established by independent-file regressions.
+use std::collections::HashSet;
+
 use kition_kit::{Premise, Under};
 use kition_motion_engine::{Session, commands::resolve_layer};
-use kition_motion_project::ItemId;
+use kition_motion_project::{Comp, ItemId, LayerId};
 use serde_json::{Value, json};
 
 fn fields(id: impl Into<Value>, names: impl IntoIterator<Item = impl Into<String>>) -> Premise {
@@ -360,20 +362,25 @@ fn clear_inputs(session: &Session, command: &str, params: &Value, answer: &mut O
             answer.premises.push(fields(json!(layer.id.0), ["matte", "matteLayer"]));
         }
     }
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     for target in &targets {
         answer.premises.push(Premise::on(json!(target.0)).positions(Vec::<String>::new()));
-        if !orphaned {
-            continue;
+        if orphaned {
+            ancestors(comp, *target, &targets, &mut seen, answer);
         }
-        let mut current = comp.layer(*target).and_then(|layer| layer.parent);
-        while let Some(id) = current {
-            if targets.contains(&id) || !seen.insert(id) || seen.len() > 4096 {
-                break;
-            }
-            answer.premises.push(Premise::on(json!(id.0)).positions(Vec::<String>::new()));
-            current = comp.layer(id).and_then(|layer| layer.parent);
+    }
+}
+
+/// The layers above `target` that are not among `targets` (nor `seen` before), whole: their
+/// transforms place what is parented to it.
+pub(crate) fn ancestors(comp: &Comp, target: LayerId, targets: &[LayerId], seen: &mut HashSet<LayerId>, answer: &mut Under) {
+    let mut current = comp.layer(target).and_then(|layer| layer.parent);
+    while let Some(id) = current {
+        if targets.contains(&id) || !seen.insert(id) || seen.len() > 4096 {
+            break;
         }
+        answer.premises.push(Premise::on(json!(id.0)).positions(Vec::<String>::new()));
+        current = comp.layer(id).and_then(|layer| layer.parent);
     }
 }
 

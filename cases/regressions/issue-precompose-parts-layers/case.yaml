@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-precompose-parts-layers
+feature: motion.layer.basics
+intent: >-
+  Pre-composing layers keeps the place of every layer that is parted from its parent by it, on either
+  side, and is refused, with the layers' names, when it would part a layer from its track matte.
+layer: gate
+source:
+  kind: probe
+  from: pre-composing a parent or a matte
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: "tests_markers::precompose_" }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

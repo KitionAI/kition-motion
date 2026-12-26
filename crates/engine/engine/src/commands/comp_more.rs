@@ -112,7 +112,10 @@ fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {
     let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or(s.time());
     let scale = f_p(p, "scale").unwrap_or(1.0).clamp(0.01, 4.0);
     let bg = comp.background;
-    let img = s.render(cid, t, kition_motion_render::RenderOpts { scale, backend: kition_motion_render::Backend::Auto, ..Default::default() });
+    let side = |n: u32| (f64::from(n) * scale).round() as u32;
+    s.check_picture(side(comp.width), side(comp.height)).map_err(EngineError::Other)?;
+    let img =
+        s.render_whole(cid, t, kition_motion_render::RenderOpts { scale, backend: kition_motion_render::Backend::Auto, ..Default::default() })?;
     let rgba = img.to_rgba8_over(bg);
     let png = encode_png(&rgba, img.width, img.height).map_err(|e| EngineError::Other(format!("PNG encoding failed: {e}")))?;
     s.services.write_file(&path, &png).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;

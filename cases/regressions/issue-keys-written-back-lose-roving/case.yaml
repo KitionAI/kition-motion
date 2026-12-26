@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-keys-written-back-lose-roving
+feature: motion.keys.basics
+intent: >-
+  Keys an agent reads and writes back stay the keys they were: roving, the colour label and the depth of
+  a motion path's tangents, which the form has no words for, are kept for a key at the same time.
+layer: gate
+source:
+  kind: probe
+  from: an agent writing back the keys it read
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: keys_written_back_as_they_were_read_keep_what_the_form_cannot_say }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -202,3 +202,159 @@ fn nested_comp_markers_follow_the_precomp_layers_timing() {
     let solid = s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}})).unwrap()["layer"].as_u64().unwrap();
     assert!(s.execute("marker.nested", json!({"layer": solid})).is_err());
 }
+
+/// The parents of a layer that is pre-composed and of one that stays are parted from them; both
+/// stay where they are, as the children of a deleted layer do.
+#[test]
+fn precompose_keeps_the_place_of_layers_parted_from_their_parent() {
+    use kition_motion_project::{ItemId, LayerId};
+    let (mut s, grandparent) = setup();
+    let solid = |s: &mut crate::Session| {
+        s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap()
+    };
+    let (parent, child) = (solid(&mut s), solid(&mut s));
+    for (layer, position, rotation) in [(grandparent, [220, 90], 30), (parent, [300, 200], 90), (child, [100, 50], 0)] {
+        s.execute("prop.set", json!({"layer": layer, "path": "transform/position", "value": position})).unwrap();
+        s.execute("prop.set", json!({"layer": layer, "path": "transform/rotation", "value": rotation})).unwrap();
+    }
+    s.execute("layer.setParent", json!({"layers": [parent], "parent": grandparent})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    let corners = |s: &crate::Session, comp: ItemId, layer: u64| {
+        let c = s.project.comp(comp).unwrap();
+        let l = c.layer(LayerId(layer)).unwrap();
+        let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, kition_media_time::Tick::ZERO).layer_to_comp(l);
+        [[0.0, 0.0], [100.0, 0.0], [0.0, 100.0]].map(|[x, y]| m.apply(kition_motion_geom::vec2(x, y)))
+    };
+    let outer = s.active_comp_id().unwrap();
+    let before = [corners(&s, outer, parent), corners(&s, outer, child)];
+    let made = s.execute("layer.precompose", json!({"layers": [parent], "name": "Inner"})).unwrap();
+    let inner = ItemId(made["comp"].as_u64().unwrap());
+    let after = [corners(&s, inner, parent), corners(&s, outer, child)];
+    for (was, is) in before.iter().flatten().zip(after.iter().flatten()) {
+        assert!((was.x - is.x).abs() < 1e-6 && (was.y - is.y).abs() < 1e-6, "{before:?} {after:?}");
+    }
+    assert!(s.project.comp(inner).unwrap().layer(LayerId(parent)).unwrap().parent.is_none());
+    assert!(s.project.comp(outer).unwrap().layer(LayerId(child)).unwrap().parent.is_none());
+    // Under a parent that moves they stay where they first show, whatever time is shown now.
+    s.execute("edit.undo", json!({})).unwrap();
+    let second = kition_media_time::Tick::from_seconds_f64(1.0);
+    for (time, value) in [(kition_media_time::Tick::ZERO, 30), (second, 90)] {
+        s.execute("prop.addKey", json!({"layer": grandparent, "path": "transform/rotation", "time": time.0, "value": value})).unwrap();
+    }
+    s.set_time(second);
+    let made = s.execute("layer.precompose", json!({"layers": [parent, grandparent], "name": "Moving"})).unwrap();
+    assert!(made["comp"].is_u64());
+    for (was, is) in before[1].iter().zip(corners(&s, outer, child)) {
+        assert!((was.x - is.x).abs() < 1e-6 && (was.y - is.y).abs() < 1e-6, "{before:?}");
+    }
+    // Layers that move together keep their parent.
+    s.execute("edit.undo", json!({})).unwrap();
+    let made = s.execute("layer.precompose", json!({"layers": [parent, child, grandparent], "name": "All"})).unwrap();
+    let inner = ItemId(made["comp"].as_u64().unwrap());
+    assert_eq!(s.project.comp(inner).unwrap().layer(LayerId(child)).unwrap().parent, Some(LayerId(parent)));
+}
+
+/// Separated X and Y are written each at its own keys, so a turned parent's transform left a
+/// movement along X with Y's place, which has no keys: the layer stood still.
+#[test]
+fn precompose_refuses_to_lose_a_separated_movement() {
+    use kition_motion_project::{ItemId, LayerId};
+    let (mut s, parent) = setup();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.rename", json!({"layer": child, "name": "Runner"})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    let second = kition_media_time::Tick::from_seconds_f64(1.0);
+    let times = [kition_media_time::Tick::ZERO, second];
+    let key = |s: &mut crate::Session, path: &str, values: [i32; 2]| {
+        for (time, value) in times.iter().zip(values) {
+            s.execute("prop.addKey", json!({"layer": child, "path": path, "time": time.0, "value": value})).unwrap();
+        }
+    };
+    key(&mut s, "transform/positionX", [0, 200]);
+    let outer = s.active_comp_id().unwrap();
+    let places = |s: &crate::Session, comp: ItemId| {
+        let c = s.project.comp(comp).unwrap();
+        let l = c.layer(LayerId(child)).unwrap();
+        times.map(|time| {
+            let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, time).layer_to_comp(l);
+            let p = m.apply(kition_motion_geom::vec2(0.0, 0.0));
+            [p.x, p.y]
+        })
+    };
+    let same = |a: [[f64; 2]; 2], b: [[f64; 2]; 2]| a.iter().flatten().zip(b.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-6);
+    let precompose = |s: &mut crate::Session| s.execute("layer.precompose", json!({"layers": [child], "name": "Inner"}));
+
+    let before = s.project.clone();
+    let refused = precompose(&mut s).unwrap_err().to_string();
+    assert!(refused.contains("`Runner`") && refused.contains("keys at different times"), "{refused}");
+    assert_eq!(s.project, before);
+    // Keys at the same times carry the whole movement over.
+    key(&mut s, "transform/positionY", [10, 60]);
+    let was = places(&s, outer);
+    let made = precompose(&mut s).unwrap();
+    let now = places(&s, ItemId(made["comp"].as_u64().unwrap()));
+    assert!(same(was, now), "{was:?} {now:?}");
+    // A parent that is not turned mixes nothing, whatever the keys (Y's two are undone).
+    for _ in 0..3 {
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+    let layer = s.project.comp(outer).unwrap().layer(LayerId(child)).unwrap();
+    assert!(layer.props.prop("transform/positionY").unwrap().keys.is_empty());
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 0})).unwrap();
+    let was = places(&s, outer);
+    let made = precompose(&mut s).unwrap();
+    let now = places(&s, ItemId(made["comp"].as_u64().unwrap()));
+    assert!(same(was, now), "{was:?} {now:?}");
+}
+
+/// The renderer keeps a parent's own pixel aspect from its children; parting a child from such a
+/// parent stretched it by that.
+#[test]
+fn precompose_leaves_a_parents_pixel_aspect_behind() {
+    use kition_motion_project::{ItemId, LayerId};
+    let (mut s, _) = setup();
+    let wide = json!({"color": {"rgb": "#0000ff"}, "width": 100, "height": 100, "pixelAspect": 2.0});
+    let parent = s.execute("layer.newSolid", wide).unwrap()["layer"].as_u64().unwrap();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [300, 200]})).unwrap();
+    s.execute("prop.set", json!({"layer": child, "path": "transform/position", "value": [90, 60]})).unwrap();
+    let corners = |s: &crate::Session, comp: ItemId| {
+        let c = s.project.comp(comp).unwrap();
+        let l = c.layer(LayerId(child)).unwrap();
+        let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, kition_media_time::Tick::ZERO).layer_to_comp(l);
+        [[0.0, 0.0], [100.0, 0.0], [0.0, 100.0]].map(|[x, y]| m.apply(kition_motion_geom::vec2(x, y)))
+    };
+    let outer = s.active_comp_id().unwrap();
+    let unparented = corners(&s, outer);
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    let before = corners(&s, outer);
+    let made = s.execute("layer.precompose", json!({"layers": [child], "name": "Inner"})).unwrap();
+    let after = corners(&s, ItemId(made["comp"].as_u64().unwrap()));
+    for is in [&before, &after] {
+        for (was, is) in unparented.iter().zip(is) {
+            assert!((was.x - is.x).abs() < 1e-6 && (was.y - is.y).abs() < 1e-6, "{unparented:?} {before:?} {after:?}");
+        }
+    }
+}
+
+/// A track matte works within one composition only: moving one of the two away showed the matted
+/// layer whole.
+#[test]
+fn precompose_refuses_to_part_a_layer_from_its_matte() {
+    use kition_motion_project::{ItemId, LayerId};
+    let (mut s, picture) = setup();
+    s.execute("layer.rename", json!({"layer": picture, "name": "Picture"})).unwrap();
+    let matte = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 50, "height": 50})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.setTrackMatte", json!({"layer": picture, "matte": matte})).unwrap();
+    let before = s.project.clone();
+    for one in [matte, picture] {
+        let refused = s.execute("layer.precompose", json!({"layers": [one], "name": "Inner"})).unwrap_err().to_string();
+        assert!(refused.contains("`Picture`"), "{refused}");
+        assert_eq!(s.project, before);
+    }
+    let made = s.execute("layer.precompose", json!({"layers": [picture, matte], "name": "Both"})).unwrap();
+    let inner = s.project.comp(ItemId(made["comp"].as_u64().unwrap())).unwrap();
+    assert_eq!(inner.layer(LayerId(picture)).unwrap().track_matte.unwrap().layer, LayerId(matte));
+}
