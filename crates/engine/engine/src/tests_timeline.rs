@@ -832,6 +832,26 @@ fn time_remap_on_an_extended_layer_ends_at_the_source_end() {
     assert_eq!(s.active_comp().unwrap().layers[0].out_point.seconds(), 4.0, "the layer stays extended");
 }
 
+/// Both ends given place the layer, whatever end it had: the new in point past the old out point
+/// was held one frame before it. One end alone still stays within the other.
+#[test]
+fn both_ends_given_place_the_layer_wherever_it_was() {
+    let at = |seconds: f64| kition_media_time::Tick::from_seconds_f64(seconds).0;
+    let (mut s, l) = setup();
+    let ends = |s: &Session| {
+        let layer = &s.active_comp().unwrap().layers[0];
+        (layer.in_point.0, layer.out_point.0)
+    };
+    s.execute("layer.timing", json!({"layers": [l], "inPoint": at(60.0), "outPoint": at(76.4)})).unwrap();
+    assert_eq!(ends(&s), (at(60.0), at(76.4)), "later than the end it had");
+    s.execute("layer.timing", json!({"layers": [l], "inPoint": at(0.0), "outPoint": at(1.0)})).unwrap();
+    assert_eq!(ends(&s), (at(0.0), at(1.0)), "and back");
+    s.execute("layer.timing", json!({"layers": [l], "inPoint": at(3.0), "outPoint": at(2.0)})).unwrap();
+    assert_eq!(ends(&s), (at(3.0), at(3.0) + at(1.0) / 30), "an end before the start leaves one frame at the start");
+    s.execute("layer.timing", json!({"layers": [l], "inPoint": at(9.0)})).unwrap();
+    assert_eq!(ends(&s), (at(3.0), at(3.0) + at(1.0) / 30), "a start alone stays before the end");
+}
+
 #[test]
 fn freeze_on_last_frame_extends_the_layer() {
     let (mut s, l) = precomp_setup();

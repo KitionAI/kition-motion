@@ -29,6 +29,8 @@
 - Footage whose file is there and cannot be read is named with the reason when the project opens and by `motion_check`.
 - Purging memory lets go of the files of footage the project no longer has, but for what is being rendered.
 - A comment written while the file is being saved stays unsaved until the next save.
+- An agent's `layer.set` with `start` and `duration` puts the layer where it says. A start past the layer's
+  old end was held one frame before that end, and the layer was cut short.
 
 ## 0.2.2026122601
 
