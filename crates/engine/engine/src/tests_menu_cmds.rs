@@ -482,6 +482,47 @@ fn lift_and_extract_work_area() {
 
 /// A project saved with an inverted work area (by an older build) is edited without a panic:
 /// `clamp` with crossed bounds would abort.
+fn check_trim_outside(start: f64, end: f64) {
+    let mut s = comp();
+    let at = Tick::from_seconds_f64;
+    let id = solid(&mut s, "#ff0000");
+    let across = solid(&mut s, "#00ff00");
+    s.execute("layer.timing", json!({"layers": [id], "inPoint": at(start).0, "outPoint": at(end).0})).unwrap();
+    s.execute("layer.timing", json!({"layers": [across], "inPoint": at(1.0).0, "outPoint": at(4.0).0})).unwrap();
+    s.execute("comp.workArea", json!({"start": at(2.0).0, "end": at(5.0).0})).unwrap();
+    let original = layer(&s, id);
+    s.execute("comp.trimToWorkArea", json!({})).unwrap();
+
+    let outside = layer(&s, id);
+    assert_eq!(outside.out_point - outside.in_point, at(end - start), "trim lost the excluded layer's duration");
+    assert_eq!((outside.in_point, outside.out_point), (at(start - 2.0), at(end - 2.0)));
+    let rate = s.active_comp().unwrap().frame_rate;
+    assert!((0..90).all(|frame| !outside.is_active_at(rate.tick_of(frame))));
+    let clipped = layer(&s, across);
+    assert_eq!((clipped.in_point, clipped.out_point), (Tick::ZERO, at(2.0)));
+    assert_eq!(clipped.layer_time(Tick::ZERO), at(2.0));
+
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(layer(&s, id).in_point, original.in_point);
+    s.execute("edit.redo", json!({})).unwrap();
+    s.execute("layer.timing", json!({"layers": [id], "delta": at(3.0 - start).0})).unwrap();
+    let moved = layer(&s, id);
+    assert_eq!((moved.in_point, moved.out_point), (at(1.0), at(2.0)));
+    assert_eq!(moved.layer_time(moved.in_point), original.layer_time(original.in_point));
+}
+
+#[test]
+fn trim_work_area_keeps_layers_before_the_start() {
+    check_trim_outside(0.0, 1.0);
+    check_trim_outside(1.0, 2.0);
+}
+
+#[test]
+fn trim_work_area_keeps_layers_after_the_end() {
+    check_trim_outside(7.0, 8.0);
+    check_trim_outside(5.0, 6.0);
+}
+
 #[test]
 fn an_inverted_saved_work_area_takes_an_end_edit() {
     let mut s = comp();

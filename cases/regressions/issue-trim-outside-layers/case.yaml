@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-trim-outside-layers
+feature: motion.comp.settings
+intent: >-
+  Trim Comp to Work Area shifts layers that lie entirely outside the work area, including
+  ones that touch either edge. They stay invisible but can be moved back into view with
+  their duration and source time intact. Layers crossing the boundary are still clipped.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_menu_cmds.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: trim_work_area_keeps_layers_ }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"
