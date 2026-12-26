@@ -238,7 +238,7 @@ fn set_transform(s: &mut Session, p: &Value) -> Result<Value> {
 fn center_anchor(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let ids = super::unlocked(s, cid, ids, "layer.centerOrigin")?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, t);
     let mut centers = vec![];
@@ -345,7 +345,7 @@ fn edit_masks(
             "{label}: no masks to change (the layer has none, or `mask` matched none): add one with layer.addMask {{layer, shape?: rectangle|ellipse, frame?: {{x, y, width, height}}}}"
         )));
     }
-    let t = s.time();
+    let t = s.time_of(cid);
     let sizes: Vec<(LayerId, (f64, f64))> = targets
         .iter()
         .filter_map(|(lid, _)| s.project.comp(cid)?.layer(*lid).map(|l| (*lid, kition_motion_render::source_size(&s.project, l))))
