@@ -940,6 +940,36 @@ fn deleting_a_parent_keeps_its_children_in_place() {
 }
 
 #[test]
+fn project_delete_parent_keeps_children_in_place() {
+    let mut s = comp();
+    let parent = solid(&mut s, "#ff0000");
+    let item = layer(&s, parent).source.item().unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [300, 200]})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    let child = solid(&mut s, "#00ff00");
+    s.execute("prop.set", json!({"layer": child, "path": "transform/position", "value": [210, 160]})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    s.execute("layer.setTrackMatte", json!({"layer": child, "matte": parent, "kind": "alpha"})).unwrap();
+    let local = pos(&s, child);
+    assert_ne!(local[..2], [210.0, 160.0]);
+
+    s.execute("project.delete", json!({"ids": [item.0]})).unwrap();
+    let p = pos(&s, child);
+    assert!((p[0] - 210.0).abs() < 1e-6 && (p[1] - 160.0).abs() < 1e-6, "project deletion moved the child to {p:?}");
+    assert!(layer(&s, child).transform().unwrap().get("rotation").unwrap().value.as_f64().abs() < 1e-6);
+    assert_eq!(order(&s), vec![child]);
+    assert_eq!(layer(&s, child).parent, None);
+    assert!(layer(&s, child).track_matte.is_none());
+
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(pos(&s, child), local);
+    assert_eq!(layer(&s, child).parent.unwrap().0, parent);
+    assert_eq!(layer(&s, child).track_matte.unwrap().layer.0, parent);
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(pos(&s, child), p);
+}
+
+#[test]
 fn bring_forward_and_send_backward_move_each_layer_one_step() {
     let mut s = comp();
     let ids: Vec<u64> = (0..4).map(|_| solid(&mut s, "#ffffff")).collect();
