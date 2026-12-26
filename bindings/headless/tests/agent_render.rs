@@ -77,10 +77,7 @@ fn the_agent_renders_a_time_and_changes_nothing() {
     // Out of range, the agent is told the range, as invalid parameters.
     let error = kit.execute(&id, "file.render", params(json!({ "target": { "time": 9 } })), Origin::Agent).unwrap_err();
     let shown = format!("{error:?}");
-    assert!(
-        shown.contains("invalid_params") && shown.contains("/target/time") && shown.contains("runs from 0 to 508032000000 ticks (2 s)"),
-        "{shown}"
-    );
+    assert!(shown.contains("invalid_params") && shown.contains("/target/time") && shown.contains("runs from 0 to 2 s"), "{shown}");
     let _ = std::fs::remove_dir_all(root);
 }
 
