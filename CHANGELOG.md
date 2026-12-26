@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Split Layer, Lift Work Area and Extract Work Area now keep the later pieces linked to the
+  corresponding parent and track matte. A layer cut together with its alpha matte could disappear
+  after the cut.
+
 ## 0.2.2026122601
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.

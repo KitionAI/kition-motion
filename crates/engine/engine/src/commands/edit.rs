@@ -558,7 +558,7 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     let new = s.edit("Split Layer", None, |proj, st| {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
-        let mut created = vec![];
+        let mut map = vec![];
         for id in &ids {
             let Some(i) = comp.layers.iter().position(|l| l.id == *id) else { continue };
             if !(t > comp.layers[i].in_point && t < comp.layers[i].out_point) {
@@ -568,9 +568,12 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
             reid(&mut b, &mut next);
             b.in_point = t;
             comp.layers[i].out_point = t;
-            created.push(b.id);
+            map.push((*id, b.id));
             comp.layers.insert(if above { i } else { i + 1 }, b);
         }
+        // Wait for every tail so a parent or matte can be split after its dependent.
+        relink_copies(comp, &map);
+        let created: Vec<_> = map.into_iter().map(|(_, tail)| tail).collect();
         proj.next_id = next;
         st.selected_layers = created.clone();
         Ok(created)
@@ -658,6 +661,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
             l.in_point += d;
             l.out_point += d;
         };
+        let mut map = vec![];
         let mut i = 0;
         while i < c.layers.len() {
             if !ids.contains(&c.layers[i].id) || c.layers[i].switches.locked {
@@ -678,6 +682,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                 // Split around the work area: the layer keeps the head, a copy takes the tail.
                 let mut tail = c.layers[i].clone();
                 reid(&mut tail, &mut next);
+                map.push((c.layers[i].id, tail.id));
                 tail.in_point = b;
                 if extract {
                     shift(&mut tail, Tick::ZERO - gap);
@@ -696,6 +701,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                 i += 1;
             }
         }
+        relink_copies(c, &map);
         let alive: Vec<LayerId> = c.layers.iter().map(|l| l.id).collect();
         st.selected_layers.retain(|l| alive.contains(l));
         proj.next_id = next;
