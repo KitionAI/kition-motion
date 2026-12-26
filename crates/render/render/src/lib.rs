@@ -2269,10 +2269,14 @@ pub fn seen_bounds(ctx: &EvalCtx, layer: &kition_motion_project::Layer, alpha: f
     if ctx.opacity(layer) < alpha {
         return None;
     }
-    match &layer.source {
+    let bounds = match &layer.source {
         LayerSource::Text => kition_motion_path::bounds(&text::seen_paths(ctx, layer, alpha as f32)).map(|r| [r.x0, r.y0, r.x1, r.y1]),
         _ => content_bounds(ctx, layer),
-    }
+    }?;
+    let Some(mask) = masks::clip_bounds(ctx, layer) else { return Some(bounds) };
+    let [x0, y0, x1, y1] = bounds;
+    let seen = kurbo::Rect::new(x0, y0, x1, y1).intersect(mask);
+    (seen.width() > 0.0 && seen.height() > 0.0).then_some([seen.x0, seen.y0, seen.x1, seen.y1])
 }
 
 /// A mask/shape path as a kurbo path (for drawing overlays).

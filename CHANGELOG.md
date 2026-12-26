@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `motion_check` no longer reports that a solid covers a caption when the caption ends before
+  the solid's iris transition opens.
+
 ## 0.2.2026122601
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.
