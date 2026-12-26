@@ -73,6 +73,16 @@ pub enum Plan {
     },
 }
 
+/// The one engine call `command`'s steps run as: the step itself, or a batch of them, which is one
+/// undo step.
+pub fn as_one(command: &str, steps: &[Step]) -> (&'static str, Value) {
+    if let [one] = steps {
+        return (one.command, one.params.clone());
+    }
+    let batch: Vec<Value> = steps.iter().map(|s| json!({ "command": s.command, "params": s.params })).collect();
+    ("engine.batch", json!({ "steps": batch, "label": command }))
+}
+
 fn members(params: &Value) -> Map<String, Value> {
     params.as_object().cloned().unwrap_or_default()
 }

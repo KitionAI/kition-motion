@@ -38,6 +38,9 @@
   unless a sequence is asked for, and `file.import` answers which pictures became one item (`sequences`).
 - A path without tangents is straight lines, for a shape's path and a mask's. It was refused, and the
   refusal did not say what a path looks like.
+- In a project two people have open, an agent adds and changes layers with the commands `motion_commands`
+  lists. They were refused as unknown commands.
+
 ## 0.2.2026122601
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `motion_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.

@@ -337,15 +337,11 @@ impl crate::MotionDocument {
                 if let Some(comp) = comp {
                     self.session.set_call_context(Some(comp.0), None, &[]).map_err(crate::params_failure)?;
                 }
-                let result = if steps.len() == 1 {
-                    let one = &steps[0];
-                    self.session.execute_as(one.command, one.params.clone(), origin).map(|r| vec![r])
-                } else {
-                    let batch: Vec<Value> = steps.iter().map(|s| json!({ "command": s.command, "params": s.params })).collect();
-                    self.session
-                        .execute_as("engine.batch", json!({ "steps": batch, "label": command }), origin)
-                        .map(|r| r.get("results").and_then(Value::as_array).cloned().unwrap_or_default())
-                };
+                let (engine, params) = run::as_one(command, &steps);
+                let result = self.session.execute_as(engine, params, origin).map(|r| match steps.len() {
+                    1 => vec![r],
+                    _ => r.get("results").and_then(Value::as_array).cloned().unwrap_or_default(),
+                });
                 // What the call made stays selected or open in no editor: the agent names it by id.
                 self.session.restore_call_state(&saved);
                 let results = result.map_err(crate::command_failure)?;

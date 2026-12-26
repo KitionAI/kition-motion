@@ -2458,12 +2458,24 @@ pub mod web {
         }
 
         /// The leases a command needs, from a trial run on a scratch copy, as JSON (see
-        /// [`MotionDocument::lease_scopes`]): `agent` is the SDK's agent call (`null` for the person).
+        /// [`MotionDocument::lease_scopes_as`]): `agent` is the SDK's agent call (`null` for the
+        /// person), `origin` and `published` as [`Self::execute_as`] takes them.
         #[wasm_bindgen(js_name = leaseScopes)]
-        pub fn lease_scopes(&mut self, command: &str, params: &str, agent: &str) -> Result<String, JsError> {
+        pub fn lease_scopes(
+            &mut self,
+            command: &str,
+            params: &str,
+            agent: &str,
+            origin: Option<String>,
+            published: Option<bool>,
+        ) -> Result<String, JsError> {
             let params = kition_kit::parse_params(params).map_err(|message| JsError::new(&message))?;
             let agent: serde_json::Value = serde_json::from_str(agent).unwrap_or(serde_json::Value::Null);
-            Ok(self.0.lease_scopes(command, params, &agent).to_string())
+            let Some(origin) = origin else { return Ok(self.0.lease_scopes(command, params, &agent).to_string()) };
+            let origin = kition_motion_engine::Origin::decode(&origin)
+                .ok_or_else(|| JsError::new(&format!("origin is not [kind, principal, label]: {origin}")))?;
+            Ok(kition_kit::dispatch::in_page(origin.kind, published.unwrap_or(false), || self.0.lease_scopes_as(command, params, &agent, &origin))
+                .to_string())
         }
 
         #[wasm_bindgen(js_name = collaborationScene)]
