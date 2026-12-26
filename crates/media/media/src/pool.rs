@@ -393,6 +393,20 @@ impl MediaPool {
         self.forget(path);
     }
 
+    /// Whether the contents of `path` are kept in memory ([`MediaPool::add_bytes`]).
+    pub fn holds(&self, path: &str) -> bool {
+        lock(&self.inner.files).contains_key(path)
+    }
+
+    /// Lets go of the files kept in memory that `keep` does not name, with their decoders and
+    /// frames.
+    pub fn keep_only(&self, keep: impl Fn(&str) -> bool) {
+        let gone: Vec<String> = lock(&self.inner.files).extract_if(|path, _| !keep(path)).map(|(path, _)| path).collect();
+        for path in gone {
+            self.forget(&path);
+        }
+    }
+
     /// Decode (or fetch from cache) the frame of `footage` at source time `t`.
     pub fn frame_at(&self, footage: &Footage, t: Tick) -> Result<Arc<Image>> {
         Inner::frame_at(&self.inner, footage, t, true, None)
@@ -505,8 +519,16 @@ impl MediaPool {
     /// the first two are dropped. Silence where there is no audio (or before the media starts).
     /// With a conformed audio folder, reads come from the conformed file once it is written.
     pub fn audio_samples(&self, footage: &Footage, start: Tick, frames: usize, rate: u32) -> Vec<f32> {
-        if !footage.has_audio || footage.missing || rate == 0 || frames == 0 {
-            return vec![0.0; frames * 2];
+        self.read_audio(footage, start, frames, rate).unwrap_or_else(|| vec![0.0; frames * 2])
+    }
+
+    /// [`MediaPool::audio_samples`], or `None` when the footage has no sound that can be read.
+    fn read_audio(&self, footage: &Footage, start: Tick, frames: usize, rate: u32) -> Option<Vec<f32>> {
+        if !footage.has_audio || footage.missing {
+            return None;
+        }
+        if rate == 0 || frames == 0 {
+            return Some(vec![0.0; frames * 2]);
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(conform) = conform_frames(footage, rate)
@@ -516,12 +538,12 @@ impl MediaPool {
             if file.exists() && !lock(&self.inner.conforming).contains(&file) {
                 let skip = (-s0).max(0) as usize;
                 if skip >= frames {
-                    return vec![0.0; frames * 2];
+                    return Some(vec![0.0; frames * 2]);
                 }
                 if let Some(v) = Self::read_conformed(&file, s0.max(0) as usize, frames - skip) {
                     let mut out = vec![0.0; skip * 2];
                     out.extend(v);
-                    return out;
+                    return Some(out);
                 }
             } else {
                 self.conform(footage, file, conform, rate);
@@ -535,11 +557,8 @@ impl MediaPool {
     /// same however it is split into reads). Kition SDK's MP4 reader, asked for another rate,
     /// applied the edit list's priming offset twice and ramped the start of every read: AAC
     /// footage not at the mix rate stuttered in previews and exports.
-    fn decode_audio(&self, footage: &Footage, start: Tick, frames: usize, rate: u32) -> Vec<f32> {
-        self.try_decode_audio(footage, start, frames, rate).unwrap_or_else(|e| {
-            log::warn!("media: audio of {}: {e}", footage.path);
-            vec![0.0; frames * 2]
-        })
+    fn decode_audio(&self, footage: &Footage, start: Tick, frames: usize, rate: u32) -> Option<Vec<f32>> {
+        self.try_decode_audio(footage, start, frames, rate).map_err(|e| log::warn!("media: audio of {}: {e}", footage.path)).ok()
     }
 
     /// [`MediaPool::decode_audio`], failing when the source can't be opened or read.
@@ -960,10 +979,7 @@ impl FootageSource for MediaPool {
     }
 
     fn audio(&self, _item: ItemId, footage: &Footage, t: Tick, frames: usize, rate: u32) -> Option<Vec<f32>> {
-        if !footage.has_audio || footage.missing {
-            return None;
-        }
-        Some(self.audio_samples(footage, t, frames, rate))
+        self.read_audio(footage, t, frames, rate)
     }
 }
 

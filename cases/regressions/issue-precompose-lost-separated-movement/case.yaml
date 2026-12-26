@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-precompose-lost-separated-movement
+feature: motion.layer.basics
+intent: >-
+  Pre-composing a layer without its parent is refused, with the layer's name, when the parent turns or skews
+  it and its separated Position dimensions have keys at different times: each dimension is written at its
+  own keys, so the movement was lost. With keys at the same times, or under a parent that is not turned, the
+  layer moves as before.
+layer: gate
+source:
+  kind: probe
+  from: pre-composing a layer with separated dimensions under a turned parent
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: precompose_refuses_to_lose_a_separated_movement }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

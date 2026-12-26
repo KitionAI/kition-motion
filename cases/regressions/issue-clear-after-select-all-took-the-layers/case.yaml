@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-clear-after-select-all-took-the-layers
+feature: motion.edit.history
+intent: >-
+  Selecting layers by name keeps the effect or Time Remap that is selected, so Clear takes that and leaves
+  the layers. After Select All it deleted every layer.
+layer: gate
+source:
+  kind: probe
+  from: clearing after Select All with an effect selected
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: clear_after_selecting_layers_takes_the_selected_effect }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

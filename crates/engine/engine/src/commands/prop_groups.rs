@@ -9,7 +9,7 @@ use super::{CommandSpec, b_p, bad, has_layers, layer_mut, layer_p, layers_p, str
 use crate::{EngineError, Result, Session, cmd};
 
 /// Groups that can be renamed, removed, duplicated and reordered: instances in indexed lists.
-fn is_instance(g: &PropGroup) -> bool {
+pub(crate) fn is_instance(g: &PropGroup) -> bool {
     matches!(g.kind, GroupKind::Indexed | GroupKind::Effect { .. } | GroupKind::Mask { .. } | GroupKind::Tracker { .. })
 }
 

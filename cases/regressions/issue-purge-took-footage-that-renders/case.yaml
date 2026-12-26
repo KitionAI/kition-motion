@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-purge-took-footage-that-renders
+feature: motion.render.queue
+intent: >-
+  Purging memory keeps the files of the footage the Render Queue's copy of the project and a running export
+  draw, for a person and through the host alike; purging the disk cache, the 3D views or the snapshot lets
+  go of no footage. A render went on with whatever the file held by then.
+layer: gate
+source:
+  kind: probe
+  from: purging while the Render Queue renders
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_purge_keeps_the_footage_that_renders }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

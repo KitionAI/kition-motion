@@ -745,3 +745,38 @@ fn unsaved_project_renders_to_movies_or_home_not_the_working_directory() {
     assert_eq!(crate::render_queue::default_output_base(Some(home.clone())), Some(home.join("Movies")));
     assert_eq!(crate::render_queue::default_output_base(None), None);
 }
+
+/// A size out of range is refused with the range: never cast to 32 bits, never taken as the
+/// nearest size allowed, and nothing changes.
+#[test]
+fn a_size_out_of_range_is_refused_with_the_range() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name": "C", "width": 64, "height": 36})).unwrap();
+    s.execute("layer.newSolid", json!({"color": {"rgb": "#ffffff"}, "width": 20, "height": 10})).unwrap();
+    let before = s.project.clone();
+    let commands = [
+        ("comp.new", 4),
+        ("comp.settings", 4),
+        ("layer.newSolid", 1),
+        ("layer.newAdjustment", 1),
+        ("layer.settings", 1),
+        ("file.importSolid", 1),
+        ("file.importPlaceholder", 1),
+    ];
+    for (cmd, least) in commands {
+        for side in ["width", "height"] {
+            for size in [json!(least - 1), json!(30_001), json!((1u64 << 32) + 100), json!(-5), json!(12.5), json!("12")] {
+                let mut params = json!({"width": 100, "height": 100});
+                params[side] = size.clone();
+                let e = s.execute(cmd, params).unwrap_err().to_string();
+                assert!(e.contains(side) && e.contains(&format!("from {least} to 30000")), "{cmd} {side} {size}: {e}");
+            }
+        }
+        assert!(std::sync::Arc::ptr_eq(&s.project, &before), "{cmd} changed nothing");
+    }
+    for size in [4, 30_000] {
+        s.execute("comp.settings", json!({"width": size, "height": size})).unwrap();
+        let c = s.active_comp().unwrap();
+        assert_eq!((c.width, c.height), (size, size));
+    }
+}

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-refused-import-kept-in-memory
+feature: motion.project.items
+intent: >-
+  A file whose import is refused is not kept in memory, one larger than 1 GB is refused with its size
+  before it is read, and Purge lets go of footage the project no longer has, which Undo reads again.
+layer: gate
+source:
+  kind: probe
+  from: importing files that are refused
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_refused_file_and_a_purged_one_are_not_kept }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

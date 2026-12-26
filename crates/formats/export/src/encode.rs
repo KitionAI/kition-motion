@@ -162,11 +162,13 @@ enum Audio {
 }
 
 /// The comp's audio over `n` samples from `start`, interleaved with the module's channel count
-/// (mono = the average of left and right). A block goes on from the one before it.
-pub(crate) fn mix(cx: &Cx, start: kition_media_time::Tick, n: usize, sr: u32) -> Vec<f32> {
+/// (mono = the average of left and right). A block goes on from the one before it. An error when
+/// footage that sounds could not be read ([`Cx::complete`]).
+pub(crate) fn mix(cx: &Cx, start: kition_media_time::Tick, n: usize, sr: u32) -> Result<Vec<f32>> {
     let mut sound = cx.sound.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let st = sound.mix(&cx.project, cx.footage, cx.expr, cx.comp, start, n, sr);
-    if cx.output.audio_channels == 1 { pcm::stereo_to_mono(&st) } else { st }
+    let st = sound.mix(&cx.project, &cx.footage, cx.expr, cx.comp, start, n, sr);
+    cx.complete()?;
+    Ok(if cx.output.audio_channels == 1 { pcm::stereo_to_mono(&st) } else { st })
 }
 
 pub(crate) fn sample_format(fmt: AudioFormat) -> pcm::AudioFormat {
@@ -203,7 +205,7 @@ pub(crate) async fn movie(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut St
 
     // Encode the first batch before creating tracks: encoders finalise their config on frame 1.
     let first_end = batch.min(st.total);
-    let first: Vec<Vec<u8>> = job.frames(comp, (0..first_end).collect(), render).await;
+    let first: Vec<Vec<u8>> = job.frames(comp, (0..first_end).collect(), render).await?;
     let mut pending = Vec::new();
     for (k, px) in first.iter().enumerate() {
         pending.extend(venc.encode(px, k as u64)?);
@@ -269,7 +271,7 @@ pub(crate) async fn movie(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut St
         let n = (end - *cursor) as usize;
         let start = Tick::from_units(*cursor, i64::from(sr));
         let start = if start.to_units_floor(i64::from(sr)) < *cursor { Tick(start.0.saturating_add(1)) } else { start };
-        let buf = mix(job, start, n, sr);
+        let buf = mix(job, start, n, sr)?;
         *cursor = end;
         match a {
             Audio::Aac(e) => {
@@ -293,7 +295,7 @@ pub(crate) async fn movie(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut St
     let mut i = first_end;
     while i < total {
         let end = (i + batch).min(total);
-        let frames: Vec<Vec<u8>> = job.frames(comp, (i..end).collect(), render).await;
+        let frames: Vec<Vec<u8>> = job.frames(comp, (i..end).collect(), render).await?;
         for (k, px) in frames.iter().enumerate() {
             let ps = venc.encode(px, i + k as u64)?;
             write_video(&mut mux, ps)?;

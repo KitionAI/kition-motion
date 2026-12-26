@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-collected-sequence-frames
+feature: motion.file.projects
+intent: >-
+  Collect Files keeps an image sequence in a folder of its own with its files' names as they are: the
+  copy has as many frames, gaps included, and each is the same picture. The frames were numbered anew
+  among the other files, and two sequences ran into each other.
+layer: gate
+source:
+  kind: probe
+  from: collecting a project with numbered pictures
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_collected_image_sequence_keeps_its_frames }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

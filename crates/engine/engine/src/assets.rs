@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use kition_motion_keyframe::{AssetRef, FileRef, Value as KV};
-use kition_motion_project::{ItemKind, Project, PropGroup};
+use kition_motion_project::{Footage, ItemKind, Project, PropGroup};
 use serde_json::Value;
 
 /// Keeps `bytes` as an asset this process holds and answers its reference (`name`: the file's
@@ -88,6 +88,47 @@ pub fn file_links(project: &Project) -> Vec<FileLink> {
         }
     }
     out
+}
+
+/// A place in a project that names files on disk ([`sources_mut`]).
+pub enum Source<'a> {
+    /// The file of a footage item or of a proxy: `path`, or an image sequence's files in frame
+    /// order (`sequence`, the first of them `path`).
+    Footage(&'a mut Footage),
+    /// A file of the workspace an effect parameter links, in its value or in a key.
+    Link(&'a mut String),
+}
+
+/// Visits every place `project` names files at, for a copy whose files lie elsewhere: footage,
+/// the proxies of footage and compositions, and the files effect parameters link.
+pub fn sources_mut(project: &mut Project, visit: &mut dyn FnMut(Source)) {
+    for item in project.items.values_mut() {
+        if let Some(proxy) = &mut item.proxy {
+            visit(Source::Footage(&mut proxy.footage));
+        }
+        match &mut item.kind {
+            ItemKind::Footage(footage) => visit(Source::Footage(footage)),
+            ItemKind::Comp(comp) if comp.layers.iter().any(|l| links_files(&l.props)) => {
+                for layer in &mut Arc::make_mut(comp).layers {
+                    layer.props.walk_mut(&mut |pr| {
+                        for value in std::iter::once(&mut pr.value).chain(pr.keys.iter_mut().map(|k| &mut k.value)) {
+                            if let KV::File(Some(FileRef::Link(path))) = value {
+                                visit(Source::Link(path));
+                            }
+                        }
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Whether a property of `group` links a file of the workspace.
+fn links_files(group: &PropGroup) -> bool {
+    let mut files = Vec::new();
+    files_of(group, &mut files);
+    files.iter().any(|(_, file)| matches!(file, FileRef::Link(_)))
 }
 
 /// Every asset the project names (effect file parameters, data footage), each once, in item and

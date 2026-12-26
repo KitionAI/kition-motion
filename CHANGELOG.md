@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
+  written without the picture or the sound, and the export reported success.
+- An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.
+  A sequence answers with its own frames only, not with those a failed one of the same name had left.
+- A composition too large to hold in memory opens and previews at a coarser scale, and an export that cannot be held is
+  refused before it starts, with its size; its sound alone (WAV, AIFF) still exports. The first frame ended the editor.
+- Cut with only a property selected leaves its layer, and says how to cut the layer. The whole layer went.
+- Pre-composing keeps the place of layers that are parted from their parent. It is refused, with the layers' names, when
+  it would part a layer from its track matte, or when the parent turns or skews a layer whose separate Position
+  dimensions have keys at different times, for its movement would be lost.
+- A layer that gets a parent with non-square pixels, or loses one, keeps its place and its width.
+- Collect Files keeps the frames of an image sequence in a folder of their own with their names, takes the files of
+  proxies and those that effects link, and names each file it cannot read. Frames were numbered anew and got mixed up.
+- Collect Files writes over nothing in the folder it collects into: a file whose name is taken gets a number.
+- Remove Unused Footage, Reduce Project and Consolidate All Footage keep the footage an expression names.
+- Undoing a long way back keeps the document's comments and what a newer version stored in the file. A step further back
+  than what others have changed since is refused with that reason. It took their changes back too.
+- The person's Undo leaves the keyframes an agent wrote, and the agent's undo takes back those alone.
+- Keyframes an agent writes back as it read them keep roving, their colour label and the depth of their tangents.
+- A `width` or `height` out of range is refused with the range. It was cut to the range, or wrapped around.
+- `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
+- A GIF of a composition faster than 50 frames a second lasts as long as the composition.
+- A file larger than 1 GB is refused at import with its size, and a refused file is not kept in memory. Footage a project
+  has already is read whatever its size.
+- Footage whose file is there and cannot be read is named with the reason when the project opens and by `motion_check`.
+- Purging memory lets go of the files of footage the project no longer has, but for what is being rendered.
+- A comment written while the file is being saved stays unsaved until the next save.
 - `comp.settings` now returns the saved duration in seconds and the exact frame rate as a fraction
   through `motion_run`. Both values can be used again as they appear in `motion_inspect`.
 

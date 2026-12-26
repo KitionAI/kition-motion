@@ -63,6 +63,9 @@ pub enum ExportError {
     Cancelled,
     #[error("i/o: {0}")]
     Io(String),
+    /// Footage the frames show or play is missing or cannot be decoded.
+    #[error("{0}")]
+    Footage(String),
     #[error("encode: {0}")]
     Encode(String),
     #[error("{0}")]
@@ -178,8 +181,10 @@ pub async fn export_async(job: &Job<'_>, progress: &mut dyn FnMut(&Progress) -> 
     let t0 = Instant::now();
     let cx = Cx::new(job);
     let mut r = export_with(&cx, progress, t0).await;
+    if matches!(r, Err(ExportError::Cancelled | ExportError::Footage(_))) {
+        cx.remove_outputs()?;
+    }
     if matches!(r, Err(ExportError::Cancelled)) {
-        cx.remove_cancelled_outputs()?;
         return r;
     }
     let log = cx.write_log(&r, t0.elapsed().as_secs_f64());
@@ -293,6 +298,7 @@ async fn sequence(cx: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_>) 
             (i..end).filter(|k| !(cx.settings.skip_existing && out::exists(cx.sink, &sequence_path(cx.path, f0 + *k as i64)))).collect();
         let written: Vec<Result<u64>> = cx
             .frames(comp, ks, |k, img| {
+                cx.complete()?;
                 let path = sequence_path(cx.path, f0 + k as i64);
                 // Encode in memory first: the storage hook decides where it fits.
                 let mut buf = std::io::Cursor::new(Vec::new());
@@ -303,7 +309,7 @@ async fn sequence(cx: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_>) 
                 std::io::Write::write_all(&mut f, &data).map_err(io)?;
                 f.finish()
             })
-            .await;
+            .await?;
         for r in written {
             bytes += r?;
         }
@@ -382,6 +388,25 @@ fn write_still<W: std::io::Write + std::io::Seek>(
     }
 }
 
+/// The frames of `total` a GIF shows and the delay of each in hundredths of a second, where a
+/// frame lasts `length` hundredths. Delays are the distances between the frames' rounded times, so
+/// a long animation keeps its timing. Viewers show a delay of 0 or 1 as 10: a frame that would
+/// last less than two hundredths is left out, and the one before it stays on.
+fn gif_frames(total: u64, length: f64) -> Vec<(u64, u16)> {
+    const LEAST: u64 = 2;
+    let at = |k: u64| (k as f64 * length).round() as u64;
+    let end = at(total);
+    let mut shown: Vec<u64> = Vec::new();
+    for k in 0..total {
+        if shown.last().is_none_or(|before| at(k) - at(*before) >= LEAST && end - at(k) >= LEAST) {
+            shown.push(k);
+        }
+    }
+    let ends = shown.iter().skip(1).map(|k| at(*k)).chain([end]);
+    let delays = shown.iter().zip(ends).map(|(k, until)| (until - at(*k)).clamp(LEAST, u64::from(u16::MAX)) as u16);
+    shown.iter().copied().zip(delays).collect()
+}
+
 async fn gif_export(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_>) -> Result<Report> {
     if w > u16::MAX as u32 || h > u16::MAX as u32 {
         return Err(ExportError::Unsupported("GIF frames are limited to 65535 px".into()));
@@ -392,25 +417,22 @@ async fn gif_export(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_
     enc.set_repeat(if job.output.gif_loop { gif::Repeat::Infinite } else { gif::Repeat::Finite(0) })
         .map_err(|e| ExportError::Encode(e.to_string()))?;
     let rate = job.settings.rate(comp);
-    // GIF delays are in 1/100 s: carry the rounding error so long animations keep their timing.
-    let cs_per_frame = 100.0 * rate.den as f64 / rate.num as f64;
-    let mut clock = 0.0f64;
-    let mut emitted = 0u64;
+    let shown = gif_frames(st.total, 100.0 * rate.den as f64 / rate.num as f64);
+    let mut shown = shown.as_slice();
     let batch = batch_size();
     let mut i = 0;
     while i < st.total {
         let end = (i + batch).min(st.total);
+        let (now, later) = shown.split_at(shown.partition_point(|(k, _)| *k < end));
+        shown = later;
         let frames: Vec<gif::Frame<'static>> = job
-            .frames(comp, (i..end).collect(), |_, img| {
+            .frames(comp, now.iter().map(|(k, _)| *k).collect(), |_, img| {
                 let mut px = job.pixels(&img, comp, job.output.channels, w, h);
                 gif::Frame::from_rgba_speed(w as u16, h as u16, &mut px, 10)
             })
-            .await;
-        for mut f in frames {
-            clock += cs_per_frame;
-            let d = (clock.round() as u64).saturating_sub(emitted).max(1);
-            emitted += d;
-            f.delay = d.min(u16::MAX as u64) as u16;
+            .await?;
+        for (mut f, (_, delay)) in frames.into_iter().zip(now) {
+            f.delay = *delay;
             if job.output.channels == Channels::Rgba {
                 f.dispose = gif::DisposalMethod::Background;
             }
@@ -427,6 +449,24 @@ async fn gif_export(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gif_frames_last_two_hundredths_or_more_and_keep_the_length() {
+        for fps in [10.0, 23.976, 25.0, 30.0, 50.0, 59.94, 60.0, 90.0, 100.0, 120.0, 240.0] {
+            for total in [2u64, 7, 60, 601] {
+                let length = 100.0 / fps;
+                let frames = gif_frames(total, length);
+                let sum: u64 = frames.iter().map(|(_, delay)| u64::from(*delay)).sum();
+                assert!(frames.iter().all(|(_, delay)| *delay >= 2), "{total} frames at {fps}: {frames:?}");
+                assert_eq!(sum, ((total as f64 * length).round() as u64).max(2), "{total} frames at {fps}");
+                if fps <= 50.0 {
+                    assert_eq!(frames.len() as u64, total, "every frame is shown at {fps}");
+                }
+            }
+        }
+        assert_eq!(gif_frames(6, 100.0 / 60.0), [(0, 2), (1, 3), (3, 2), (4, 3)]);
+        assert_eq!(gif_frames(1, 100.0 / 120.0), [(0, 2)]);
+    }
 
     #[test]
     fn fit_crops_and_pads() {

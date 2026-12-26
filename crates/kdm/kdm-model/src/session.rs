@@ -206,6 +206,27 @@ impl MotionSession {
     /// `.kmotion` holds its comments, and the file wins (data model 7.3). Answers whether anything
     /// changed.
     pub fn take_comments(&mut self, file: &KdmState) -> Result<bool> {
+        self.take_comments_as(file, |_| None)
+    }
+
+    /// [`MotionSession::take_comments`] of `left`, another KDM state of this project (the one it
+    /// left before this one was made): a thread's anchor names the layers and the composition by
+    /// the object ids they have here.
+    pub fn carry_comments(&mut self, left: &MotionSession) -> Result<bool> {
+        let (was, now) = (left.model().ids(), self.model().ids());
+        let mut names: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        for (key, layer) in &was.layers {
+            names.extend(now.layer(*key).map(|id| (layer.object.as_str().to_owned(), id.as_str().to_owned())));
+        }
+        for (id, comp) in &was.comps {
+            names.extend(now.comps.get(id).map(|id| (comp.as_str().to_owned(), id.as_str().to_owned())));
+        }
+        self.take_comments_as(left.kdm_state(), |id| names.get(id).cloned())
+    }
+
+    /// Takes `file`'s comment threads, each object an anchor names by the id `renamed` answers for
+    /// it (`None`: the one it has).
+    fn take_comments_as(&mut self, file: &KdmState, renamed: impl Fn(&str) -> Option<String>) -> Result<bool> {
         use kition_kit::session::{KitModel, state, write_state};
         let is_comment = |object: &serde_json::Value| {
             kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
@@ -213,7 +234,20 @@ impl MotionSession {
         let before = state(self.inner.kdm_state())?;
         let mut after = before.clone();
         after.retain(|_, object| !is_comment(object));
-        after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)));
+        after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)).map(|(id, mut object)| {
+            if let Some(serde_json::Value::Object(anchor)) = object.get_mut("anchor") {
+                let named = anchor.iter_mut().filter(|(key, _)| matches!(key.as_str(), "ids" | "page"));
+                for id in named.flat_map(|(_, value)| match value {
+                    serde_json::Value::Array(ids) => ids.iter_mut().collect::<Vec<_>>(),
+                    page => vec![page],
+                }) {
+                    if let Some(now) = id.as_str().and_then(&renamed) {
+                        *id = now.into();
+                    }
+                }
+            }
+            (id, object)
+        }));
         if before == after {
             return Ok(false);
         }
